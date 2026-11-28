@@ -1,0 +1,28 @@
+# The app in a browser against the real agentx serve, on a home built from the machine preset
+# PRESET names (typical when unset), with agent-browser beside it. Run it from the repository root
+# with one project name per worktree; the evidence skill shows how.
+services:
+  app:
+    build:
+      context: ../../..
+      dockerfile: apps/desktop/container/Dockerfile
+      # Behind a proxy, the build reaches it through this machine's network and trusts the CA
+      # bundle SSL_CERT_FILE names.
+      network: host
+      args:
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        https_proxy: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-}
+        no_proxy: ${NO_PROXY:-}
+      secrets: [ca]
+    environment:
+      PRESET: ${PRESET:-typical}
+    network_mode: none
+    init: true
+    healthcheck:
+      test: [CMD, curl, --silent, --fail, --output, /dev/null, http://localhost:1431/agentx-serve.json]
+      interval: 2s
+      start_period: 4m
+secrets:
+  ca:
+    file: ${SSL_CERT_FILE:-/dev/null}

@@ -1,16 +1,13 @@
 # syntax=docker/dockerfile:1
-# check=skip=InvalidDefaultArgInFrom
 #
 # The container that runs the frontend in a browser against the real agentx serve, on a home built
-# from a machine preset. Agents drive it with agent-browser for screenshots and recordings. Build
-# and run it with apps/desktop/container/browser, which runs it with no network, no host folder and
-# no published port. The build context is the repository root.
+# from a machine preset. Agents drive it with agent-browser for screenshots and recordings.
+# compose.yaml builds and runs it with no network, no host folder and no published port. The build
+# context is the repository root.
 
-ARG GO_VERSION
-ARG NODE_VERSION
-FROM golang:${GO_VERSION}-trixie AS go
+FROM golang:1.27-trixie AS go
 
-FROM node:${NODE_VERSION}-trixie
+FROM node:26-trixie
 
 ARG AGENT_BROWSER_VERSION=0.44.0
 
@@ -30,7 +27,6 @@ RUN apt-get update \
 
 COPY --from=go /usr/local/go /usr/local/go
 ENV PATH=/usr/local/go/bin:$PATH \
-    GOTOOLCHAIN=local \
     GOPATH=/opt/go \
     GOFLAGS=-mod=readonly \
     PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
