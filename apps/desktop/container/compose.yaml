@@ -20,7 +20,7 @@ services:
     network_mode: none
     init: true
     healthcheck:
-      test: [CMD, curl, --silent, --fail, --output, /dev/null, http://localhost:1431/agentx-serve.json]
+      test: curl --silent --fail --output /dev/null http://localhost:1431/agentx-serve.json
       interval: 2s
       start_period: 4m
 secrets:
