@@ -12,7 +12,6 @@ import {
 
 import {
   ACME,
-  adoption,
   history,
   inventory,
   registerShowReads,
@@ -33,7 +32,6 @@ const details = (page: Page) =>
 /** Starts the app on the fixture machine, with the read of every skill. */
 const start = (cli: MockCli) => {
   cli.onServeStart({ events: [inventory] });
-  cli.register(["skill", "import"], { events: adoption });
   registerShowReads(cli);
 };
 

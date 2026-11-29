@@ -13,8 +13,8 @@ import {
   refusedInPlace,
   twoPluginsInventory,
 } from "./fixtures/fork.ts";
-import { adoption, filesOf, registerShowReads } from "./fixtures/skills.ts";
-import { expect, loadLines, test } from "./harness/cli.ts";
+import { filesOf, registerShowReads } from "./fixtures/skills.ts";
+import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -22,11 +22,10 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-/** The reads the launch, the store and the detail pane run on their own. */
+/** The reads the launch and the detail pane run on their own. */
 const isRead = (line: string[]) =>
-  [...launchLines, ...loadLines].some(
-    (known) => known.join(" ") === line.join(" ")
-  ) || line.slice(0, 2).join(" ") === "skill show";
+  launchLines.some((known) => known.join(" ") === line.join(" ")) ||
+  line.slice(0, 2).join(" ") === "skill show";
 
 /** The command lines the Fork controls ran. */
 const forks = (cli: MockCli) => cli.commands.filter((l) => !isRead(l));
@@ -62,7 +61,6 @@ const openSkill = async (
   { key = name, first = inventory } = {}
 ) => {
   cli.onServeStart({ events: [first] });
-  cli.register(["skill", "import"], { events: adoption });
   for (const n of libraryNames) {
     cli.register(["skill", "show", n], { events: filesOf(n) });
   }

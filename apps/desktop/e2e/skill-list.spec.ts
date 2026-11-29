@@ -11,7 +11,7 @@ import {
   showReads,
   SKILLS_PER_PLUGIN,
 } from "./fixtures/many-skills.ts";
-import { adoption, registerShowReads } from "./fixtures/skills.ts";
+import { registerShowReads } from "./fixtures/skills.ts";
 import type { MockCli } from "./harness/cli.ts";
 import { expect, test } from "./harness/cli.ts";
 
@@ -26,7 +26,6 @@ const pane = (page: Page, name: string) =>
 /** Opens the Skills screen on the machine with hundreds of skills, at the skill `name`. */
 const openAt = async (cli: MockCli, page: Page, name: string) => {
   cli.onServeStart({ events: [inventory] });
-  cli.register(["skill", "import"], { events: adoption });
   registerShowReads(cli, showReads);
   // The route names a skill far down the list, as when another screen opens it.
   await page.goto(`/#/skills/${encodeURIComponent(`skill:h-${name}`)}`);

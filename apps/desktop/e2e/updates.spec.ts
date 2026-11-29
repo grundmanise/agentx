@@ -24,7 +24,7 @@ import {
   updatesLibrary,
   ZETA,
 } from "./fixtures/updates.ts";
-import { expect, loadLines, test } from "./harness/cli.ts";
+import { expect, test } from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 declare global {
@@ -39,13 +39,12 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-/** The command lines the buttons ran: everything but the launch, the store's and the pane's reads. */
+/** The command lines the buttons ran: everything but the launch and the pane's reads. */
 const later = (cli: MockCli) =>
   cli.commands.filter(
     (l) =>
-      ![...launchLines, ...loadLines].some(
-        (k) => k.join(" ") === l.join(" ")
-      ) && l.slice(0, 2).join(" ") !== "skill show"
+      !launchLines.some((k) => k.join(" ") === l.join(" ")) &&
+      l.slice(0, 2).join(" ") !== "skill show"
   );
 
 /** What `skill show <name>` emits when the update of the fixture skill `name` changes `diffs`. */

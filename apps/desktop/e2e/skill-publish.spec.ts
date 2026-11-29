@@ -12,7 +12,7 @@ import {
   sourcesWithoutHub,
 } from "./fixtures/publish.ts";
 import { HUB, ACME } from "./fixtures/skills.ts";
-import { expect, loadLines, test } from "./harness/cli.ts";
+import { expect, test } from "./harness/cli.ts";
 import type { InlineEvent, MockCli, Reply } from "./harness/cli.ts";
 
 const launchLines = [
@@ -20,15 +20,13 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-const isLaunchOrLoad = (line: string[]) =>
-  [...launchLines, ...loadLines].some(
-    (known) => known.join(" ") === line.join(" ")
-  );
+const isLaunch = (line: string[]) =>
+  launchLines.some((known) => known.join(" ") === line.join(" "));
 
 /** The command lines run after the launch, but the detail pane's own read of the skill it shows. */
 const later = (cli: MockCli) =>
   cli.commands.filter(
-    (l) => !(isLaunchOrLoad(l) || l.slice(0, 2).join(" ") === "skill show")
+    (l) => !(isLaunch(l) || l.slice(0, 2).join(" ") === "skill show")
   );
 
 const toasts = (page: Page) =>

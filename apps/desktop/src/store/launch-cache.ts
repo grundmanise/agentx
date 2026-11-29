@@ -1,10 +1,9 @@
-// The kept inventory: the last inventory the app applied, with the slices the store loads at
-// start, kept for the next launch. A launch that finds it fills the store from it before the first
-// render, so the screens show at once, while the checks run and the serve child scans; what they
-// report then replaces it. The browser's localStorage holds it, as one item: the read is
-// synchronous, and the app writes no file. What another build of the app kept is dropped, since
-// its events may have another shape. It is a cache: nothing reads it but a launch, and the app
-// works the same without it.
+// The kept inventory: the last inventory the app applied, kept for the next launch. A launch that
+// finds it fills the store from it before the first render, so the screens show at once, while
+// the checks run and the serve child scans; what they report then replaces it. The browser's
+// localStorage holds it, as one item: the read is synchronous, and the app writes no file. What
+// another build of the app kept is dropped, since its events may have another shape. It is a
+// cache: nothing reads it but a launch, and the app works the same without it.
 import type { InventoryEvent } from "#/cli/events.gen.ts";
 import { useAppStore } from "#/store/store.ts";
 import type { AppState } from "#/store/store.ts";
@@ -13,11 +12,8 @@ const KEY = "agentx.launch";
 /** How long the store is quiet before it is written: a launch changes every slice within moments. */
 const WRITE_AFTER_MS = 500;
 
-/** What is kept: the inventory, and what the store loads once the checks pass. */
-const SLICES = [
-  "adoption",
-  "inventory",
-] as const satisfies readonly (keyof AppState)[];
+/** What is kept: the inventory. */
+const SLICES = ["inventory"] as const satisfies readonly (keyof AppState)[];
 
 type Slices = Pick<AppState, (typeof SLICES)[number]>;
 
@@ -27,7 +23,6 @@ interface Kept extends Slices {
 }
 
 const slicesOf = (s: AppState): Slices => ({
-  adoption: s.adoption,
   inventory: s.inventory,
 });
 

@@ -5,7 +5,6 @@
 import { create } from "zustand";
 
 import type {
-  AdoptionEvent,
   ConflictEvent,
   DiffEvent,
   HandshakeError,
@@ -94,8 +93,6 @@ export interface AppState {
   store: Pick<MachineEvent, "store" | "store_bytes"> | "unknown" | undefined;
   /** Whether the telemetry question was answered this session: it is not asked again. */
   telemetryAnswered: boolean;
-  /** What `skill import` would take over, from its preview. */
-  adoption: AdoptionEvent[];
   /** The controls whose command runs: label → run id. */
   pending: Record<string, string>;
   /**
@@ -167,7 +164,6 @@ export type SkillMdRead =
   | { version: string; file?: undefined; failed: true };
 
 export const useAppStore = create<AppState>()(() => ({
-  adoption: [],
   applied: undefined,
   conflicts: {},
   freshness: { kind: "stale" },

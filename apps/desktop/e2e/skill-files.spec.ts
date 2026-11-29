@@ -5,7 +5,6 @@ import { locationsOf, projectRows } from "#/screens/skills/projection.ts";
 
 import { manyAgentsInventory, manyConfigurations } from "./fixtures/agents.ts";
 import {
-  adoption,
   deletedWithFrontMatter,
   filesOf,
   history,
@@ -19,7 +18,6 @@ import {
   expect,
   keptReads,
   libraryPath,
-  loadLines,
   test,
   thisMachine,
 } from "./harness/cli.ts";
@@ -31,13 +29,11 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-const isLaunchOrLoad = (line: string[]) =>
-  [...launchLines, ...loadLines].some(
-    (known) => known.join(" ") === line.join(" ")
-  );
+const isLaunch = (line: string[]) =>
+  launchLines.some((known) => known.join(" ") === line.join(" "));
 
 /** The command lines the Skills screen ran. */
-const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunchOrLoad(l));
+const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
 /** What `skill show` emits for the fixture skill `name`. */
 const showOf = (name: string) =>
@@ -85,7 +81,6 @@ const openSkills = async (
   machine: typeof inventory = inventory
 ) => {
   cli.onServeStart({ events: [machine] });
-  cli.register(["skill", "import"], { events: adoption });
   registerShowReads(cli);
   await page.goto(path);
   await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
@@ -478,7 +473,7 @@ test("the places of a skill come from the inventory, the library first", () => {
     warnings: [],
     ...inventory,
   };
-  const rows = projectRows({ adoption, inventory: whole });
+  const rows = projectRows({ inventory: whole });
   // `library` is where agentx keeps the library, or null while that is not known.
   const places = (name: string, library: string | null) =>
     locationsOf(

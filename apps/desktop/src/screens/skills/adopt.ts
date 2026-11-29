@@ -1,17 +1,24 @@
-// Adopting the skills another tool installed, all at once: which tools have skills to adopt, and
-// the one run that adopts them, which the Adopt skills section of Settings and the Unmanaged
-// group's Adopt all both start through the adopt dialog (`adopt-dialog.tsx`). The run is
-// `skill import --from <tool> --all` per tool, one after another. Each skill of the dialog is a
-// row whose state follows the run's `progress` events, and whose result is the `adoption` event
-// the run reports for it. The dialog shows the result, so no toast does; the Activity log has
-// each run's command line and how it ended.
+// Adopting the skills another tool installed, all at once: which tools have skills to adopt, as
+// the inventory lists them (`adoptable`), and the one run that adopts them, which the Adopt skills
+// section of Settings and the Unmanaged group's Adopt all both start through the adopt dialog
+// (`adopt-dialog.tsx`). The run is `skill import --from <tool> --all` per tool, one after another.
+// Each skill of the dialog is a row whose state follows the run's `progress` events, and whose
+// result is the `adoption` event the run reports for it. The dialog shows the result, so no toast
+// does; the Activity log has each run's command line and how it ended.
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
-import type { AdoptionEvent, CliEvent } from "#/cli/events.gen.ts";
+import type {
+  AdoptionEvent,
+  AdoptionTool,
+  CliEvent,
+  InventoryEvent,
+} from "#/cli/events.gen.ts";
 import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import { plural } from "#/lib/plural.ts";
-import { toolName } from "#/screens/skills/projection.ts";
+import { refusalText } from "#/screens/skills/placements.ts";
+import { refusalOf, sorted, toolName } from "#/screens/skills/projection.ts";
+import type { Refusal } from "#/screens/skills/projection.ts";
 import { asOneUpdate } from "#/store/feed.ts";
 import { agentx, cancelCommand } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
@@ -20,9 +27,9 @@ import type { Problem } from "#/store/store.ts";
 /** The value of `skill import --from` that names a tool. */
 export type ToolArg = "skills-cli" | "skillshare";
 
-/** A tool `skill import` takes the skills of: the `tool` of its records, and its `--from` value. */
+/** A tool `skill import` takes the skills of: as the inventory names it, and its `--from` value. */
 interface Tool {
-  tool: AdoptionEvent["tool"];
+  tool: AdoptionTool;
   arg: ToolArg;
 }
 
@@ -32,29 +39,42 @@ const TOOLS: Tool[] = [
   { arg: "skillshare", tool: "skillshare" },
 ];
 
-/** One tool's records in the adoption preview: the skills to adopt and the ones it refuses. */
+/** One tool's skills in the inventory: the names to adopt and the skills `skill import` refuses. */
 export interface ToolRecords {
   arg: ToolArg;
   /** The tool as the product calls it: "Skills CLI", "Skillshare". */
   name: string;
-  candidates: AdoptionEvent[];
-  refused: AdoptionEvent[];
+  candidates: string[];
+  refused: Refusal[];
 }
 
-/** The tools with a skill to adopt, from the adoption preview, in the app's order. */
-export const toolsToAdopt = (adoption: readonly AdoptionEvent[]) =>
+/** In the order of the CLI's lists: by code unit. */
+const byName = (a: string, b: string) => (a < b ? -1 : Number(a > b));
+
+/**
+ * The tools with a skill to adopt, from the inventory's `adoptable`, in the app's order, each
+ * with its skills of every source in name order.
+ */
+export const toolsToAdopt = (inventory: InventoryEvent | undefined) =>
   TOOLS.flatMap((tool): ToolRecords[] => {
-    const records = adoption.filter((r) => r.tool === tool.tool);
-    const candidates = records.filter((r) => r.state === "candidate");
-    const [first] = candidates;
-    return first === undefined
+    const entries = (inventory?.adoptable ?? []).filter(
+      (a) => a.tool === tool.tool
+    );
+    const candidates = sorted(
+      entries.flatMap((a) => a.skills),
+      byName
+    );
+    return inventory === undefined || candidates.length === 0
       ? []
       : [
           {
             arg: tool.arg,
             candidates,
-            name: toolName(first),
-            refused: records.filter((r) => r.state === "refused"),
+            name: toolName(tool.tool),
+            refused: sorted(
+              entries.flatMap((a) => a.refused ?? []),
+              (a, b) => byName(a.name, b.name)
+            ).map((r) => refusalOf(r, inventory.machine.library)),
           },
         ];
   });
@@ -62,8 +82,8 @@ export const toolsToAdopt = (adoption: readonly AdoptionEvent[]) =>
 /**
  * Where a skill of the dialog is. Before the run every skill to adopt is `waiting`; a step of the
  * run that names it makes it `running`, and its `install` step `installed`. When the run ends its
- * `adoption` event makes it `adopted` or `failed`. A record the preview refuses is `left-out` from
- * the start, with the preview's reason.
+ * `adoption` event makes it `adopted` or `failed`. A skill the inventory lists as refused is
+ * `left-out` from the start, with why.
  */
 export type RowStatus =
   | "waiting"
@@ -78,8 +98,8 @@ export interface AdoptRow {
   tool: ToolArg;
   status: RowStatus;
   /**
-   * Why the CLI did not adopt it, in its words. The preview's reason of a record it refuses is a
-   * sentence about the skill that does not name it; a run's is the refusal's message, which may
+   * Why the CLI does not adopt it. Before the run, the app's sentence for the inventory's reason,
+   * which does not name the skill; after it, the run's own words, a refusal's message, which may
    * start with the name.
    */
   reason?: string;
@@ -88,16 +108,16 @@ export interface AdoptRow {
 /** The rows of a dialog over `tools`: each tool's skills to adopt, then the ones it refuses. */
 export const rowsOf = (tools: readonly ToolRecords[]): AdoptRow[] =>
   tools.flatMap((t) => [
-    ...t.candidates.map((r): AdoptRow => ({
-      name: r.name,
+    ...t.candidates.map((name): AdoptRow => ({
+      name,
       status: "waiting",
       tool: t.arg,
     })),
     ...t.refused.map((r): AdoptRow => ({
       name: r.name,
+      reason: refusalText(r),
       status: "left-out",
       tool: t.arg,
-      ...(r.reason === undefined ? {} : { reason: r.reason }),
     })),
   ]);
 
@@ -107,7 +127,7 @@ export interface ToolSummary {
   name: string;
   /** Its skills to adopt. */
   offered: number;
-  /** Its records the preview refuses. */
+  /** Its skills `skill import` refuses. */
   refused: number;
 }
 
@@ -327,7 +347,7 @@ const adoptTool = async (tool: ToolArg, rows: AdoptRow[]) => {
 
 /**
  * Adopts every skill of `rows` that is waiting, one tool after another, in the dialog's order.
- * Each run reads the preview again (src/store/loaders.ts), and the inventory follows it.
+ * The inventory follows each run.
  */
 export const adoptAll = async (tools: ToolSummary[], rows: AdoptRow[]) => {
   if (useAdoptRun.getState().run !== undefined) {
