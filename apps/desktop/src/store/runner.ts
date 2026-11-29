@@ -19,7 +19,7 @@ import {
 import type { ErrorToast, ToastAction } from "#/components/toast.tsx";
 import { navigateTo } from "#/lib/navigate.ts";
 import { skillNamesOf } from "#/lib/problem-text.ts";
-import { holdForWrite } from "#/store/feed.ts";
+import { holdForWrite, inAction, withUpdate } from "#/store/feed.ts";
 import { useAppStore } from "#/store/store.ts";
 import type { Problem } from "#/store/store.ts";
 
@@ -336,7 +336,9 @@ const report = (
  * Runs `agentx <args> --json` for the control named `options.label`, and returns how it ended
  * so that the caller can follow up. It never rejects: a CLI that could not start is an outcome.
  * It resolves once the inventory of the scan that follows the command is in the store. A command
- * that only reads (`options.sideEffect` is false) asks for no scan, and resolves when it ends.
+ * that only reads (`options.sideEffect` is false) asks for no scan, and resolves when it ends. So
+ * does a command of an action of several (`asOneUpdate`, src/store/feed.ts): its toast waits for
+ * the update that ends the action.
  */
 export const agentx = async (
   args: readonly string[],
@@ -344,7 +346,7 @@ export const agentx = async (
 ): Promise<Outcome> => {
   const read = options.sideEffect === false;
   const started = run(args, { deadlineMs: options.deadlineMs });
-  const scanned = read ? undefined : holdForWrite();
+  const scanned = read || inAction() ? undefined : holdForWrite();
   setPending(options.label, started.runId);
   const following =
     options.onProgress === undefined &&
@@ -373,16 +375,18 @@ export const agentx = async (
     };
   }
   await scanned?.();
-  keepConflicts(outcome.events);
-  report(
-    args,
-    options,
-    outcome,
-    options.retry ??
-      (() => {
-        void agentx(args, options);
-      })
-  );
+  withUpdate(() => {
+    keepConflicts(outcome.events);
+    report(
+      args,
+      options,
+      outcome,
+      options.retry ??
+        (() => {
+          void agentx(args, options);
+        })
+    );
+  });
   for (const handle of finishedListeners) {
     handle({ ...outcome, args, command: commandOf(args), read });
   }

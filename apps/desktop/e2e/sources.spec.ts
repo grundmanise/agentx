@@ -1633,6 +1633,52 @@ test("Remove with its installed skills removes each skill, then the source", asy
   ]);
 });
 
+test("Remove with its installed skills is one update: one scan asked for, and the list and the toast change with its inventory", async ({
+  cli,
+  page,
+}) => {
+  await openSources(cli, page);
+  await details(page).getByRole("button", { name: "Remove" }).click();
+  const confirm = page.getByRole("alertdialog", {
+    name: "Remove acme/skills?",
+  });
+  await confirm
+    .getByRole("checkbox", { name: "Also remove its 1 installed skill pdf" })
+    .click();
+  const skillRemove = cli.register(["skill", "remove", "pdf"], {
+    events: [{ name: "pdf", type: "library_skill" }],
+    holdAfter: 0,
+  });
+  cli.register(["source", "remove", ACME], {
+    events: [{ id: ACME_ID, type: "source", url: ACME }],
+  });
+  cli.answersRefreshes = false;
+  const asked = cli.serveRequests.length;
+  await confirm.getByRole("button", { name: "Remove" }).click();
+  await expect.poll(() => commandLines(cli)).toContain("skill remove pdf");
+  // An inventory that comes between the two commands is held.
+  const gone = sources.filter((s) => s.id !== ACME_ID);
+  await cli.serveEmit([{ ...inventory, scan_counter: 2, sources: gone }]);
+  skillRemove.release();
+  await expect.poll(() => cli.serveRequests.length).toBe(asked + 1);
+  expect(commandLines(cli)).toContain(`source remove ${ACME}`);
+  await expect(pill(page, "acme/skills")).toHaveCount(1);
+  await expect(toasts(page)).not.toContainText("removed");
+  await cli.serveEmit([
+    { ...inventory, scan_counter: 3, sources: gone },
+    {
+      ok: true,
+      request_id: cli.requestIds.at(-1) ?? "",
+      scan_counter: 3,
+      type: "refresh_complete",
+    },
+  ]);
+  await expect(pill(page, "acme/skills")).toHaveCount(0);
+  await expect(
+    toasts(page).getByText("Source and 1 skill removed")
+  ).toBeVisible();
+});
+
 test("Retry after the lock resumes the removal: the skill, then the source", async ({
   cli,
   page,

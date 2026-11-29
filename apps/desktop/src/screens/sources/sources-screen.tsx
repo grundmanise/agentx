@@ -48,7 +48,7 @@ import type {
 import { SelectAllRow } from "#/screens/sources/select-all-row.tsx";
 import { SkillList } from "#/screens/sources/skill-list.tsx";
 import { SourceRow } from "#/screens/sources/source-row.tsx";
-import { search } from "#/store/feed.ts";
+import { asOneUpdate, search, withUpdate } from "#/store/feed.ts";
 import { loadInstallable, loadLabel, loadListing } from "#/store/loaders.ts";
 import { cancelCommand, agentx, usePending } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
@@ -527,40 +527,48 @@ export const SourcesScreen = () => {
         (e) => e.type === "progress" && e.phase === "install"
       ).length;
       const added = so.added + steps;
-      notify(
-        `Stopped. ${count(added, "skill")} ${added === 1 ? "was" : "were"} added.`
-      );
+      withUpdate(() => {
+        notify(
+          `Stopped. ${count(added, "skill")} ${added === 1 ? "was" : "were"} added.`
+        );
+      });
       return false;
     }
     if (outcome.exitCode === 0) {
-      setSelection((prev) => without(prev, (c) => c.source === plan.source));
-      setAllOf((prev) => only(prev, (s) => s !== plan.source));
+      withUpdate(() => {
+        setSelection((prev) => without(prev, (c) => c.source === plan.source));
+        setAllOf((prev) => only(prev, (s) => s !== plan.source));
+      });
     } else {
       const error = outcome.events.find((e) => e.type === "error");
       if (installed.length > 0 && error !== undefined) {
         // Some skills were skipped: what was added, and why the rest was not.
         const words = addProblem(error);
-        notifyError({
-          details:
-            words !== undefined || error.hint === undefined ? [] : [error.hint],
-          // In the app's words, the reason and its way out read as one sentence each.
-          hint:
-            words === undefined
-              ? error.message
-              : problemSentence(words, { keep: plan.names }),
-          // A skill's name that starts the CLI's message keeps its case.
-          keep: [
-            ...plan.names,
-            ...skillNamesOf(useAppStore.getState().inventory),
-          ],
-          message: `Added ${installed.length} of ${count(plan.names.length, "skill")}`,
+        withUpdate(() => {
+          notifyError({
+            details:
+              words !== undefined || error.hint === undefined
+                ? []
+                : [error.hint],
+            // In the app's words, the reason and its way out read as one sentence each.
+            hint:
+              words === undefined
+                ? error.message
+                : problemSentence(words, { keep: plan.names }),
+            // A skill's name that starts the CLI's message keeps its case.
+            keep: [
+              ...plan.names,
+              ...skillNamesOf(useAppStore.getState().inventory),
+            ],
+            message: `Added ${installed.length} of ${count(plan.names.length, "skill")}`,
+          });
+          setSelection((prev) =>
+            without(
+              prev,
+              (c) => c.source === plan.source && installed.includes(c.name)
+            )
+          );
         });
-        setSelection((prev) =>
-          without(
-            prev,
-            (c) => c.source === plan.source && installed.includes(c.name)
-          )
-        );
       }
     }
     const ok = outcome.exitCode === 0;
@@ -585,18 +593,24 @@ export const SourcesScreen = () => {
     return ok && restOk;
   };
 
-  /** Runs the plans as one install, its progress on the bar's rim. */
+  /**
+   * Runs the plans as one install, its progress on the bar's rim: the cards, the selection and
+   * the toast change once, when the last plan has ended.
+   */
   const install = async (plans: AddPlan[]) => {
     setRim({ fraction: 0, state: "running" });
     // Retry after the lock runs the plan as an install of its own, so its rim ends too.
-    const ok = await runPlans(
-      plans,
-      { added: 0, failed: false, warnings: [] },
-      0,
-      plans.length,
-      (plan) => {
-        void install([plan]);
-      }
+    const ok = await asOneUpdate(
+      async () =>
+        await runPlans(
+          plans,
+          { added: 0, failed: false, warnings: [] },
+          0,
+          plans.length,
+          (plan) => {
+            void install([plan]);
+          }
+        )
     );
     // The rim fills and fades, or drains, before the bar may close (DESIGN.md §8 "Progress rim").
     setRim({ fraction: ok ? 1 : 0, state: ok ? "done" : "stopped" });

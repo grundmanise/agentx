@@ -12,6 +12,7 @@ import type { AdoptionEvent, CliEvent } from "#/cli/events.gen.ts";
 import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import { plural } from "#/lib/plural.ts";
 import { toolName } from "#/screens/skills/projection.ts";
+import { asOneUpdate } from "#/store/feed.ts";
 import { agentx, cancelCommand } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
 import type { Problem } from "#/store/store.ts";
@@ -342,13 +343,15 @@ export const adoptAll = async (tools: ToolSummary[], rows: AdoptRow[]) => {
       warnings: [],
     },
   });
-  let going = true;
-  for (const { arg } of tools) {
-    if (going) {
-      // One tool after another: the CLI's lock admits one run at a time.
-      // oxlint-disable-next-line no-await-in-loop
-      going = await adoptTool(arg, rows);
+  await asOneUpdate(async () => {
+    let going = true;
+    for (const { arg } of tools) {
+      if (going) {
+        // One tool after another: the CLI's lock admits one run at a time.
+        // oxlint-disable-next-line no-await-in-loop
+        going = await adoptTool(arg, rows);
+      }
     }
-  }
+  });
   update((run) => (run.phase === "running" ? { ...run, phase: "ended" } : run));
 };

@@ -211,12 +211,10 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
       type: "refresh_complete",
     },
   ]);
-  await expect(toasts(page)).toContainText(
-    "Applied snapshot agentx-snapshot.json"
-  );
   cli.answersRefreshes = true;
 
-  // The sources are added one after another, with no click, and Apply… waits for the last.
+  // The sources are added one after another, with no click, and Apply… waits for the last. The
+  // apply and its sources are one update: the toast waits for it.
   await expect
     .poll(() => later(cli))
     .toEqual([
@@ -225,8 +223,12 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
     ]);
   await expect(applyButton).toBeDisabled();
   await expect(applyButton).toHaveAttribute("aria-busy", "true");
+  await expect(toasts(page)).not.toContainText("Applied snapshot");
   hubAdd.release();
   const result = section.getByRole("region", { name: "Apply result" });
+  await expect(toasts(page)).toContainText(
+    "Applied snapshot agentx-snapshot.json"
+  );
 
   await expect(result.getByRole("paragraph")).toHaveText([
     "Installed: pdf, review-kit",
