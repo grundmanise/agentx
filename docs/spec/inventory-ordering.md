@@ -20,7 +20,7 @@ An action of the desktop that runs several commands one after another, such as t
 
 A client of serve's WebSocket door runs its commands through serve with `run`, and follows the same rule: serve does not scan for a command it ran, so the client sends the `refresh` method after one that might have changed state.
 
-Serve serializes scans. A refresh requires a scan begun after the request was received. A scan already in progress cannot satisfy it. Multiple requests received before a subsequent scan begins may share that scan. The initial scan may satisfy a request only if it begins after that request.
+Serve serializes scans. A refresh starts a scan at once, without the quiet time a watched change waits for. A refresh requires a scan begun after the request was received. A scan already in progress cannot satisfy it. Multiple requests received before a subsequent scan begins may share that scan. The initial scan may satisfy a request only if it begins after that request.
 
 Compute identities and drift before comparing canonical inventory data. Exclude instance ids, counters, observation times and request ids from that comparison. When the inventory changed, emit the whole inventory first. Always answer each satisfied request with the `instance_id` and the `scan_counter` of the current inventory, even when the inventory is unchanged. Accept a matching answer even when its counter equals the displayed inventory's counter. A failed or unstable scan answers with an error and cannot mark inventory fresh. If serve restarts, the desktop reissues pending requests to the new child.
 
