@@ -22,8 +22,9 @@ import {
   notFetched,
   sourceAddArgs,
 } from "#/screens/settings/transfer.ts";
+import { asOneUpdate, scanned } from "#/store/feed.ts";
 import { agentx, usePending } from "#/store/runner.ts";
-import { sourcesOf, useAppStore } from "#/store/store.ts";
+import { useAppStore } from "#/store/store.ts";
 
 const APPLY_LABEL = "apply snapshot";
 const ADD_SOURCES_LABEL = "add snapshot sources";
@@ -143,25 +144,28 @@ export const ApplySnapshotRow = () => {
     }
   };
 
-  /** The apply, then the sources it names that this machine lacks; undefined when it failed. */
-  const runApply = async (path: string): Promise<ApplyResult | undefined> => {
-    const outcome = await agentx(["snapshot", "apply", path, "--yes"], {
-      label: APPLY_LABEL,
-      success: `Applied snapshot ${fileName(path)}`,
+  /**
+   * The apply, then the sources it names that this machine lacks, as one update; undefined when
+   * the apply failed.
+   */
+  const runApply = async (path: string) =>
+    await asOneUpdate(async (): Promise<ApplyResult | undefined> => {
+      const outcome = await agentx(["snapshot", "apply", path, "--yes"], {
+        label: APPLY_LABEL,
+        success: `Applied snapshot ${fileName(path)}`,
+      });
+      if (outcome.exitCode !== EXIT_CODES.ok) {
+        return undefined;
+      }
+      // The settings name the sources now; which of them this machine has downloaded is what the
+      // inventory after the apply lists.
+      const applied = await scanned();
+      const unreachable = await addMissingSources(applied?.sources ?? []);
+      return {
+        skills: outcome.events.filter((e) => e.type === "import_skill"),
+        unreachable,
+      };
     });
-    if (outcome.exitCode !== EXIT_CODES.ok) {
-      return undefined;
-    }
-    // The settings name the sources now; which of them this machine has downloaded is what the
-    // inventory after the apply lists.
-    const unreachable = await addMissingSources(
-      sourcesOf(useAppStore.getState())
-    );
-    return {
-      skills: outcome.events.filter((e) => e.type === "import_skill"),
-      unreachable,
-    };
-  };
 
   const applyFile = async (path: string) => {
     setConfirming(false);

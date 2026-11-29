@@ -291,6 +291,28 @@ const withHeld = (): Partial<AppState> => {
 };
 
 /**
+ * The actions that run now. An action runs several commands and shows as one update: while it
+ * runs, every inventory is held, a command of it asks for no scan of its own, and what
+ * `withUpdate` is given waits. When the last action ends, one refresh request brings the inventory
+ * of all its commands, and the store takes it with what waited, in the same frame.
+ */
+let actions = 0;
+/** What waits for the update of the actions that run. */
+let waiting: (() => void)[] = [];
+
+/** Whether an action of several commands runs. */
+export const inAction = () => actions > 0;
+
+/** Shows `show` now, or, while an action runs, with the update that ends it. */
+export const withUpdate = (show: () => void) => {
+  if (actions === 0) {
+    show();
+  } else {
+    waiting.push(show);
+  }
+};
+
+/**
  * The commands that write and have not ended. Serve watches the files such a command changes, and
  * may send their inventory before the command ends: it is held for the next answer.
  */
@@ -310,13 +332,50 @@ export const holdForWrite = () => {
   };
 };
 
-/** Applies an inventory, or holds it for a command that writes or a refresh request that waits for its answer. */
+/** Applies an inventory, or holds it for an action that runs, a command that writes or a refresh request that waits for its answer. */
 const applyInventory = (childId: number, event: InventoryEvent) => {
-  if (writing > 0 || Object.keys(useAppStore.getState().refreshes).length > 0) {
+  if (
+    actions > 0 ||
+    writing > 0 ||
+    Object.keys(useAppStore.getState().refreshes).length > 0
+  ) {
     held = { childId, event };
     return;
   }
   set(withInventory(childId, event));
+};
+
+/**
+ * The inventory of the machine as it is now, for an action that reads it between two of its
+ * commands: the scan is asked for and its inventory held, not shown.
+ */
+export const scanned = async (): Promise<InventoryEvent | undefined> => {
+  await refresh();
+  return held?.event ?? useAppStore.getState().inventory;
+};
+
+/**
+ * Runs `action`, which runs several commands one after another, as one update of the screen:
+ * the list, the toasts and what the action itself gives `withUpdate` change once, when it ends.
+ */
+export const asOneUpdate = async <T>(action: () => Promise<T>): Promise<T> => {
+  actions += 1;
+  try {
+    return await action();
+  } finally {
+    if (actions === 1) {
+      await refresh();
+    }
+    actions -= 1;
+    if (actions === 0) {
+      const shows = waiting;
+      waiting = [];
+      set(withHeld());
+      for (const show of shows) {
+        show();
+      }
+    }
+  }
 };
 
 /**
@@ -330,7 +389,7 @@ const acknowledge = (event: RefreshCompleteEvent) => {
   const { [event.request_id]: asked, ...rest } =
     useAppStore.getState().refreshes;
   set({
-    ...withHeld(),
+    ...(actions > 0 ? {} : withHeld()),
     ...(asked === undefined
       ? {}
       : {
