@@ -24,13 +24,8 @@ import {
   NEW_SKILL,
   sourceSkillEvents,
 } from "./fixtures/skill-create.ts";
-import {
-  adoption,
-  filesOf,
-  inventory,
-  registerShowReads,
-} from "./fixtures/skills.ts";
-import { expect, libraryPath, loadLines, test } from "./harness/cli.ts";
+import { filesOf, inventory, registerShowReads } from "./fixtures/skills.ts";
+import { expect, libraryPath, test } from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 import { paintedFrames, recordFrames } from "./harness/frames.ts";
 import {
@@ -44,13 +39,12 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-/** The command lines the dialog ran: everything but the launch, the store's and the pane's reads. */
+/** The command lines the dialog ran: everything but the launch and the pane's reads. */
 const later = (cli: MockCli) =>
   cli.commands.filter(
     (l) =>
-      ![...launchLines, ...loadLines].some(
-        (known) => known.join(" ") === l.join(" ")
-      ) && l.slice(0, 2).join(" ") !== "skill show"
+      !launchLines.some((known) => known.join(" ") === l.join(" ")) &&
+      l.slice(0, 2).join(" ") !== "skill show"
   );
 
 const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
@@ -76,7 +70,6 @@ const createButton = (page: Page) =>
 /** Registers the reads of the fixture machine and of the new skill once it is selected. */
 const registerReads = (cli: MockCli, machine: InlineEvent = inventory) => {
   cli.onServeStart({ events: [machine] });
-  cli.register(["skill", "import"], { events: adoption });
   registerShowReads(cli);
   cli.register(["skill", "show", NEW_SKILL], { events: filesOf(NEW_SKILL) });
 };

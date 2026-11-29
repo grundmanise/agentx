@@ -4,7 +4,7 @@
 // macOS.
 import type { Page } from "@playwright/test";
 
-import { adoption, inventory, registerShowReads } from "./fixtures/skills.ts";
+import { inventory, registerShowReads } from "./fixtures/skills.ts";
 import { expect, libraryPath, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
@@ -27,7 +27,6 @@ const openSkill = async (
   key = name
 ) => {
   cli.onServeStart({ events: [inventory] });
-  cli.register(["skill", "import"], { events: adoption });
   registerShowReads(cli);
   await page.goto(`/#/skills/${encodeURIComponent(key)}`);
   await expect(pane(page, name)).toBeVisible();
