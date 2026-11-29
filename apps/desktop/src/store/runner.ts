@@ -107,21 +107,6 @@ export interface Outcome {
   startError?: string;
 }
 
-/** What a finished command was, for the slices that reload after it (src/store/loaders.ts). */
-export interface Finished extends Outcome {
-  args: readonly string[];
-  command: string;
-  /** The caller said it only reads, with `sideEffect: false`: it changed nothing. */
-  read: boolean;
-}
-
-const finishedListeners = new Set<(finished: Finished) => void>();
-
-/** Calls `handle` after every command the runner runs. */
-export const onFinished = (handle: (finished: Finished) => void) => {
-  finishedListeners.add(handle);
-};
-
 const setPending = (label: string, runId: string | undefined) => {
   useAppStore.setState(({ pending }) => {
     const { [label]: _, ...rest } = pending;
@@ -386,9 +371,6 @@ export const agentx = async (
         })
     );
   });
-  for (const handle of finishedListeners) {
-    handle({ ...outcome, args, command: commandOf(args), read });
-  }
   // The caller goes on in the microtask after this function returns. The control is released in
   // the one after that, so React renders the release and what the caller did, such as closing
   // its dialog or selecting a skill, in one commit.
