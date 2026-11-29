@@ -162,7 +162,7 @@ pub async fn app_update_install(
 
 /// Quits and opens the app again, so the installed update runs. The exit stops the serve child
 /// first, as quitting does. On macOS the exit then opens the app bundle through LaunchServices,
-/// which brings the new version to the front, as the app was when the user clicked Restart.
+/// in front when one of the app's windows had the focus, in the background otherwise.
 #[tauri::command(rename_all = "snake_case")]
 pub fn app_restart(app: AppHandle) {
     let bundle = cfg!(target_os = "macos")
@@ -171,10 +171,14 @@ pub fn app_restart(app: AppHandle) {
         .and_then(|exe| app_bundle(&exe).map(Path::to_path_buf));
     match bundle {
         Some(bundle) => {
+            let front = app
+                .webview_windows()
+                .values()
+                .any(|window| window.is_focused().unwrap_or(false));
             *app.state::<Relaunch>()
                 .0
                 .lock()
-                .unwrap_or_else(|err| err.into_inner()) = Some(bundle);
+                .unwrap_or_else(|err| err.into_inner()) = Some((bundle, front));
             app.exit(0);
         }
         None => app.request_restart(),
@@ -192,12 +196,14 @@ fn app_bundle(exe: &Path) -> Option<&Path> {
     in_bundle.then_some(bundle)
 }
 
-/// The app bundle to open once the app has exited, after the user restarted into an update.
+/// The app bundle to open once the app has exited, after the user restarted into an update, and
+/// whether it opens in front.
 #[derive(Default)]
-pub struct Relaunch(Mutex<Option<PathBuf>>);
+pub struct Relaunch(Mutex<Option<(PathBuf, bool)>>);
 
 /// Opens the app bundle again when a restart asked for it; `-n` starts a new instance while this
-/// one exits. When `open` fails, Tauri's own restart starts the app instead.
+/// one exits, and `-g` keeps it in the background. When `open` fails, Tauri's own restart starts
+/// the app instead.
 pub fn relaunch(app: &AppHandle) {
     let bundle = app
         .state::<Relaunch>()
@@ -205,9 +211,12 @@ pub fn relaunch(app: &AppHandle) {
         .lock()
         .unwrap_or_else(|err| err.into_inner())
         .take();
-    let Some(bundle) = bundle else { return };
+    let Some((bundle, front)) = bundle else {
+        return;
+    };
     let opened = Command::new("/usr/bin/open")
         .arg("-n")
+        .args((!front).then_some("-g"))
         .arg(&bundle)
         .status()
         .is_ok_and(|status| status.success());
