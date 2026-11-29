@@ -7,7 +7,6 @@ import { create } from "zustand";
 import type {
   ConflictEvent,
   DiffEvent,
-  HandshakeError,
   HistoryEvent,
   InstallableSkillEvent,
   InventoryEvent,
@@ -80,12 +79,6 @@ export interface AppState {
    */
   serveError: ServeError | undefined;
   /**
-   * When an update check last ended well (RFC 3339): serve's own, by its `update_check` event, or
-   * a `skill check-updates` run, which reached every source or all but some (exit 3). Undefined
-   * until one did this session.
-   */
-  lastChecked: string | undefined;
-  /**
    * The store and its size on disk, from `machine`, measured each time Settings shows Storage:
    * the inventory leaves them out, since every git write changes the size. Undefined while it is
    * measured, "unknown" when it could not be.
@@ -117,24 +110,11 @@ export interface AppState {
    */
   skillMds: Record<string, SkillMdRead>;
   /**
-   * The declarations whose handshake failed in the last Check tools of this session, from that
-   * one-shot's inventory, which is not applied. Replaced by the next check; gone on a restart.
-   */
-  handshakeFailures: HandshakeFailure[];
-  /**
    * The last `conflict` event of each skill, by name, from the commands the runner ran this
    * session: which files a pending merge left to resolve. Gone on a restart, when a skill with a
    * pending merge has none.
    */
   conflicts: Record<string, ConflictEvent>;
-}
-
-/** One declaration of a server whose handshake failed: the server, where it is declared, and why. */
-export interface HandshakeFailure {
-  logicalId: string;
-  configuration: string;
-  plugin?: string;
-  error: HandshakeError;
 }
 
 /**
@@ -167,10 +147,8 @@ export const useAppStore = create<AppState>()(() => ({
   applied: undefined,
   conflicts: {},
   freshness: { kind: "stale" },
-  handshakeFailures: [],
   installable: undefined,
   inventory: undefined,
-  lastChecked: undefined,
   listings: {},
   pending: {},
   refreshes: {},
