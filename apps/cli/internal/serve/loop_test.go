@@ -137,6 +137,75 @@ func TestServeGoesOnFromAFailedInitialScan(t *testing.T) {
 	}
 }
 
+// TestServeScansAtOnceForARefresh asks for twenty scans one after another:
+// each is answered by a scan of its own, and none waits out the quiet time a
+// watched change does, which alone would take them two seconds.
+func TestServeScansAtOnceForARefresh(t *testing.T) {
+	t.Parallel()
+	scans := 0
+	r := start(t, Options{
+		Scan: func(context.Context) (scan.Inventory, error) {
+			scans++
+			return scan.Inventory{}, nil
+		},
+		Inventory: func(scan.Inventory) {},
+	})
+	const asked = 20
+	began := time.Now()
+	for range asked {
+		if _, err := r.refresh(); err != nil {
+			t.Fatalf("a refresh answered %v", err)
+		}
+	}
+	if took := time.Since(began); took > asked*debounce/2 {
+		t.Errorf("%d refreshes took %v, as if each waited for the quiet time", asked, took)
+	}
+	if scans != asked+1 {
+		t.Errorf("%d scans, want the initial one and one per refresh", scans)
+	}
+}
+
+// TestServeSharesAScanAmongTheRefreshesThatWaited asks for three scans while
+// one runs: the three are answered by the one scan that follows it.
+func TestServeSharesAScanAmongTheRefreshesThatWaited(t *testing.T) {
+	t.Parallel()
+	scans := 0
+	began := make(chan struct{})
+	resume := make(chan struct{})
+	r := start(t, Options{
+		Scan: func(context.Context) (scan.Inventory, error) {
+			if scans++; scans == 2 {
+				close(began)
+				<-resume
+			}
+			return scan.Inventory{}, nil
+		},
+		Inventory: func(scan.Inventory) {},
+	})
+	answered := make(chan error, 4)
+	ask := func() {
+		_, err := r.refresh()
+		answered <- err
+	}
+	go ask()
+	<-began
+	const waiting = 3
+	for range waiting {
+		go ask()
+	}
+	// The three are blocked on the loop, which is in the scan, before it goes on.
+	time.Sleep(200 * time.Millisecond)
+	close(resume)
+	for range waiting + 1 {
+		if err := <-answered; err != nil {
+			t.Fatalf("a refresh answered %v", err)
+		}
+	}
+	if scans != 3 {
+		t.Errorf("%d scans, want the initial one, the first refresh's and one for the three", scans)
+	}
+}
+
 // TestServeGoesOnWithoutWatching watches a directory that is a symlink
 // loop, which cannot be watched: the failure is reported as ErrWatch, and
 // a refresh still scans.

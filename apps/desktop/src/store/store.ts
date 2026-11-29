@@ -5,18 +5,25 @@
 import { create } from "zustand";
 
 import type {
-  AdoptionEvent,
   ConflictEvent,
   DiffEvent,
-  HandshakeError,
   HistoryEvent,
   InstallableSkillEvent,
   InventoryEvent,
+  ListedSkill,
   MachineEvent,
   SkillFileEvent,
   Source,
-  SourceSkillEvent,
 } from "#/cli/events.gen.ts";
+
+/**
+ * A source's skills as serve's `listing` gave them, each with the id of the source, and the commit
+ * they were read at: none for a source not fetched.
+ */
+export interface Listing {
+  commit?: string;
+  skills: (ListedSkill & { source: string })[];
+}
 
 /** Why a command or the serve child failed, as the CLI said it. */
 export interface Problem {
@@ -72,48 +79,36 @@ export interface AppState {
    */
   serveError: ServeError | undefined;
   /**
-   * When an update check last ended well (RFC 3339): serve's own, by its `update_check` event, or
-   * a `skill check-updates` run, which reached every source or all but some (exit 3). Undefined
-   * until one did this session.
+   * The store and its size on disk, from `machine`, measured each time Settings shows Storage:
+   * the inventory leaves them out, since every git write changes the size. Undefined while it is
+   * measured, "unknown" when it could not be.
    */
-  lastChecked: string | undefined;
-  /**
-   * The store and its size on disk, from `machine`, read when Settings shows Storage: the
-   * inventory leaves them out, since every git write changes the size. Undefined before a read.
-   */
-  store: Pick<MachineEvent, "store" | "store_bytes"> | undefined;
+  store: Pick<MachineEvent, "store" | "store_bytes"> | "unknown" | undefined;
   /** Whether the telemetry question was answered this session: it is not asked again. */
   telemetryAnswered: boolean;
-  /** What `skill import` would take over, from its preview. */
-  adoption: AdoptionEvent[];
   /** The controls whose command runs: label → run id. */
   pending: Record<string, string>;
-  /** The history of each hub skill read so far, by name. */
-  histories: Record<string, HistoryRead>;
-  /** The skills of each source opened so far, by source id, from `source skills <id>`. */
-  listings: Record<string, SourceSkillEvent[]>;
+  /**
+   * The skills of each source opened so far, by source id, as serve's `listing` gave them, with
+   * the commit they were read at.
+   */
+  listings: Record<string, Listing>;
   /**
    * Your skills on the hub that this machine has not installed, from
    * `skill list --remote`; undefined until read.
    */
   installable: InstallableSkillEvent[] | undefined;
-  /** The files of each skill read so far, by the row's key. */
-  files: Record<string, FilesRead>;
+  /**
+   * What `skill show` read of each skill so far, by the row's key: its files, its unpublished
+   * edits, what its update changes and its history. The detail pane reads a skill when it is
+   * selected; the Publish dialog and the What's new sheet show the same read.
+   */
+  skillReads: Record<string, SkillRead>;
   /**
    * The SKILL.md of each skill of a source read so far, by the Sources card's key, from
    * `source read`: a row of the Sources list reads it when it opens.
    */
   skillMds: Record<string, SkillMdRead>;
-  /**
-   * The declarations whose handshake failed in the last Check tools of this session, from that
-   * one-shot's inventory, which is not applied. Replaced by the next check; gone on a restart.
-   */
-  handshakeFailures: HandshakeFailure[];
-  /**
-   * What each update changes, read so far, by skill name, from `skill diff <name> --update`:
-   * the What's new sheet reads it when it opens.
-   */
-  updateDiffs: Record<string, UpdateDiffRead>;
   /**
    * The last `conflict` event of each skill, by name, from the commands the runner ran this
    * session: which files a pending merge left to resolve. Gone on a restart, when a skill with a
@@ -122,37 +117,22 @@ export interface AppState {
   conflicts: Record<string, ConflictEvent>;
 }
 
-/** One declaration of a server whose handshake failed: the server, where it is declared, and why. */
-export interface HandshakeFailure {
-  logicalId: string;
-  configuration: string;
-  plugin?: string;
-  error: HandshakeError;
-}
-
 /**
- * One read of `skill history <name>`, kept with the version of the skill it was read for, so
- * that a change to the skill never shows the entries of the version before it.
+ * One read of `skill show` for a skill, kept with the version of the skill it was read for. It
+ * stays while a later version is read, and that read replaces it in one write, so every section
+ * that shows it changes at once. `edits` are the files edited since the version the skill is
+ * compared with, and `update` what its update changes: the `diff` events that say `update`.
  */
-export type HistoryRead =
-  | { version: string; entries: HistoryEvent[]; failed?: undefined }
-  | { version: string; entries?: undefined; failed: true };
-
-/**
- * One read of `skill files` for a skill, kept with the version of the skill it was read for, as a
- * HistoryRead is. For a modified skill it also holds the `diff` events of `skill diff <name>`,
- * the files edited since the version the skill is compared with; `diffFailed` when that read
- * failed while the files were read.
- */
-export type FilesRead =
+export type SkillRead =
   | {
       version: string;
       files: SkillFileEvent[];
-      diffs?: DiffEvent[];
-      diffFailed?: boolean;
+      edits: DiffEvent[];
+      update: DiffEvent[];
+      history: HistoryEvent[];
       failed?: undefined;
     }
-  | { version: string; files?: undefined; failed: true };
+  | { version: string; files?: undefined; failed: true; problem: Problem };
 
 /**
  * One read of `source read` for a skill of a source, kept with the version it was read for, its
@@ -163,34 +143,21 @@ export type SkillMdRead =
   | { version: string; file: SkillFileEvent; failed?: undefined }
   | { version: string; file?: undefined; failed: true };
 
-/**
- * One read of `skill diff <name> --update`, kept with the update candidate it was read for, so
- * that a newer update never shows the changes of the one before it.
- */
-export type UpdateDiffRead =
-  | { candidate: string; diffs: DiffEvent[]; failed?: undefined }
-  | { candidate: string; diffs?: undefined; failed: true; problem: Problem };
-
 export const useAppStore = create<AppState>()(() => ({
-  adoption: [],
   applied: undefined,
   conflicts: {},
-  files: {},
   freshness: { kind: "stale" },
-  handshakeFailures: [],
-  histories: {},
   installable: undefined,
   inventory: undefined,
-  lastChecked: undefined,
   listings: {},
   pending: {},
   refreshes: {},
   serveEnd: undefined,
   serveError: undefined,
   skillMds: {},
+  skillReads: {},
   store: undefined,
   telemetryAnswered: false,
-  updateDiffs: {},
 }));
 
 const noSources: Source[] = [];

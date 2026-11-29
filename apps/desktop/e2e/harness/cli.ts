@@ -17,11 +17,10 @@
 //
 // The app checks the machine on launch (src/startup/startup.ts), so the mock starts out with a
 // passing launch: `version` and `doctor` replies, and a serve child that writes its first inventory
-// when it starts, which the first command does. Once the checks pass the store loads its slices
-// (src/store/loaders.ts), so the mock answers the adoption preview, `skill import`, too. This
-// machine, its settings and its sources come in the inventory: serveEmit fills in this machine,
-// the default settings and no sources unless the test's inventory says otherwise. A test replaces
-// any reply with register() and onServeStart().
+// when it starts, which the first command does. This machine, its settings, its sources and the
+// skills another tool installed come in the inventory: serveEmit fills in this machine, the
+// default settings, no sources and no such skills unless the test's inventory says otherwise. A
+// test replaces any reply with register() and onServeStart().
 //
 // The mock also answers the native open dialog of Tauri's dialog plugin with the path a test gives
 // answerOpenDialog(), or with null, a Cancel, until one does, and records every Tauri call in `calls`.
@@ -31,7 +30,7 @@ import { test as base } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { SCHEMA_VERSION } from "#/cli/events.gen.ts";
-import type { Configuration, LogEvent } from "#/cli/events.gen.ts";
+import type { Configuration, ListedSkill, LogEvent } from "#/cli/events.gen.ts";
 import type { ServeEvent } from "#/cli/transport.ts";
 
 import { refusal } from "./command-line.ts";
@@ -153,9 +152,6 @@ export const passingDoctor: InlineEvent[] = [
     type: "doctor",
   },
 ];
-
-/** The reads the store runs once the checks pass (src/store/loaders.ts), with --json. */
-export const loadLines = [["skill", "import", "--json"]];
 
 /** The library on the machine a passing launch reports. */
 export const libraryPath = "/home/me/.agents/skills";
@@ -345,6 +341,8 @@ export class MockCli {
    * the opener plugin's open, else the editor the saved preferences held when `editor_open` ran.
    */
   readonly editorOpens: { path: string; editor: unknown }[] = [];
+  /** The source URL of every listing request written to serve's stdin, in order. */
+  readonly listingsRead: string[] = [];
   /** The request id of every refresh and search request, in order. */
   get requestIds(): string[] {
     return this.serveRequests.map((written) => {
@@ -364,12 +362,22 @@ export class MockCli {
 
   /** How many times the app started serve. */
   serveStarts = 0;
+  /**
+   * Whether serve answers each refresh request as it reads it, ok, as after a scan that found no
+   * change. A test that answers the requests itself, to say when and with what, turns it off first.
+   */
+  answersRefreshes = true;
 
   private readonly page: Page;
   private readonly replies = new Map<string, Pending>();
   private readonly running = new Map<string, Pending>();
   /** The refresh and search requests serve has not answered, by request id. */
   private readonly asked = new Map<string, Asked>();
+  /** What serve answers a listing request with, by source URL. */
+  private readonly listed = new Map<
+    string,
+    { commit?: string; skills: ListedSkill[] }
+  >();
   private readonly problems: string[] = [];
   private resolution: Resolution = {
     found: "bundled",
@@ -408,7 +416,6 @@ export class MockCli {
       events: [{ cli_version: cliVersion, type: "version" }],
     });
     this.register(["doctor"], { events: passingDoctor });
-    this.register(["skill", "import"]);
     this.register(["machine"], {
       events: [{ ...thisMachine, type: "machine" }],
     });
@@ -553,6 +560,17 @@ export class MockCli {
   }
 
   /**
+   * Sets what serve answers a listing request for the source at `url` with: its skills, at
+   * `commit` for a fetched source. Serve holds no listing of a source never set.
+   */
+  serveListing(url: string, skills: ListedSkill[], commit?: string) {
+    this.listed.set(
+      url,
+      commit === undefined ? { skills } : { commit, skills }
+    );
+  }
+
+  /**
    * Emits serve stdout events under the current child id, or `childId` for a child that ended, as
    * `event` notifications of serve's own. An inventory gets the fields it must have and the test
    * left out: no items, this machine, and `instance-<child id>`. A `refresh_complete` or `search`
@@ -572,6 +590,7 @@ export class MockCli {
             event: full(
               event.type === "inventory"
                 ? {
+                    adoptable: [],
                     configurations: [],
                     edges: [],
                     installs: [],
@@ -838,22 +857,21 @@ export class MockCli {
         this.serveVerbose.push(field(args, "on") === true);
         return null;
       }
-      case "editor_detect": {
-        return this.editors;
-      }
       case "set_telemetry": {
         this.telemetryTold.push(args);
         return null;
       }
-      case "preferences_read": {
-        return this.preferences;
+      case "app_settings": {
+        return {
+          editors: this.editors,
+          nightlies_default: this.appVersion.includes("-nightly."),
+          preferences: this.preferences,
+          version: this.appVersion,
+        };
       }
       case "preferences_write": {
         this.preferences = field(args, "preferences");
         return null;
-      }
-      case "plugin:app|version": {
-        return this.appVersion;
       }
       case "app_update_check": {
         this.appUpdateChecks += 1;
@@ -930,8 +948,40 @@ export class MockCli {
             : { query, request_id: id, type: method }
         )
       );
+      if (method === "refresh" && this.answersRefreshes) {
+        void this.answerRefresh(id);
+      }
+    } else if (method === "listing") {
+      const source = String(field(params, "source"));
+      this.listingsRead.push(source);
+      const held = this.listed.get(source);
+      void this.emitMessages([
+        held === undefined
+          ? {
+              error: { code: -32_000, message: `no listing of ${source}` },
+              id,
+              jsonrpc: "2.0",
+            }
+          : {
+              id,
+              jsonrpc: "2.0",
+              result: {
+                instance_id: `instance-${this.childId}`,
+                source,
+                ...held,
+              },
+            },
+      ]);
     } else {
       this.refuse(`serve has no method ${String(method)}`);
+    }
+  }
+
+  private async answerRefresh(id: string) {
+    try {
+      await this.serveEmit([{ request_id: id, type: "refresh_complete" }]);
+    } catch {
+      // The page closed while the request waited: nothing reads its answer.
     }
   }
 

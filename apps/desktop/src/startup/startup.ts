@@ -18,7 +18,7 @@ import { onRunEnd, resolveCli, run } from "#/cli/transport.ts";
 import type { RefreshCompleteEvent, RunResult } from "#/cli/transport.ts";
 import { readChecks } from "#/startup/checks.ts";
 import type { Findings, Problem } from "#/startup/checks.ts";
-import { connect, rescan, startServe } from "#/store/feed.ts";
+import { connect, refresh, startServe } from "#/store/feed.ts";
 import { keepLaunch, restoreLaunch } from "#/store/launch-cache.ts";
 import { useAppStore } from "#/store/store.ts";
 import type { ServeEnd, ServeError } from "#/store/store.ts";
@@ -236,8 +236,8 @@ const sequence = async () => {
       return;
     }
 
-    // Both read the machine and neither waits for the other: doctor's rows count only once the
-    // version is known.
+    // Both read the machine and neither waits for the other. A version that is known shows with
+    // doctor's rows, in one update: Settings shows the CLI's version and git's as one line.
     nextStep();
     const versioning = oneShot(["version"]);
     const checking = oneShot(["doctor"]);
@@ -258,11 +258,14 @@ const sequence = async () => {
       });
       return;
     }
-    found({ version: { cliVersion: cliVersion.cli_version } });
+    const known = { cliVersion: cliVersion.cli_version };
 
     const doctor = await checking;
     if ("error" in doctor) {
-      found({ doctor: { error: doctor.error, exitCode: null, rows: [] } });
+      found({
+        doctor: { error: doctor.error, exitCode: null, rows: [] },
+        version: known,
+      });
       return;
     }
     const rows = doctor.events.filter(
@@ -283,6 +286,7 @@ const sequence = async () => {
               ),
             }),
       },
+      version: known,
     });
     if (readChecks(findings, false).failure !== undefined) {
       return;
@@ -310,7 +314,7 @@ const sequence = async () => {
       serve: await serveOutcome(
         childId,
         reported,
-        again ? rescan() : undefined
+        again ? refresh() : undefined
       ),
     });
   } finally {

@@ -166,10 +166,6 @@ test.describe("the question", () => {
     unanswered(cli);
     await page.goto("/");
     await isLaunched(page);
-    // The adoption preview runs once the first inventory has arrived and the checks pass.
-    await expect
-      .poll(() => cli.commands)
-      .toContainEqual(["skill", "import", "--json"]);
     await expect(dialog(page)).toHaveCount(0);
   });
 
@@ -202,10 +198,6 @@ test.describe("the question", () => {
     launches(cli, "off");
     await page.goto("/");
     await isLaunched(page);
-    // The adoption preview runs once the first inventory has arrived and the checks pass.
-    await expect
-      .poll(() => cli.commands)
-      .toContainEqual(["skill", "import", "--json"]);
     await expect(dialog(page)).toHaveCount(0);
   });
 
@@ -290,7 +282,6 @@ test.describe("the question", () => {
     on.release();
     await expect.poll(() => refreshes(cli)).toBe(first + 1);
     // The switch shows the setting as the inventory lists it until the next inventory.
-    await expect(usageSwitch(page)).toHaveAttribute("aria-busy", "true");
     await expect(usageSwitch(page)).not.toBeChecked();
     await scanned(cli, inventoryOf("on", { scanCounter: 2 }));
     await expect(usageSwitch(page)).toBeChecked();

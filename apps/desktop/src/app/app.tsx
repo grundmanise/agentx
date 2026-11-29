@@ -17,6 +17,7 @@ import { StartupLayer } from "#/app/startup-layer.tsx";
 import { TelemetryDialog } from "#/app/telemetry-dialog.tsx";
 import { TopBar } from "#/app/top-bar.tsx";
 import { Toaster } from "#/components/ui/sonner.tsx";
+import { readAppSettings } from "#/lib/app-settings.ts";
 import { setNavigate } from "#/lib/navigate.ts";
 import { viewScreen } from "#/lib/telemetry.ts";
 import { cn } from "#/lib/utils.ts";
@@ -29,7 +30,6 @@ import { SkillsScreen } from "#/screens/skills/skills-screen.tsx";
 import { SourcesScreen } from "#/screens/sources/sources-screen.tsx";
 import { launch, useStartup } from "#/startup/startup.ts";
 import type { Step, StartupState } from "#/startup/startup.ts";
-import { startLoaders } from "#/store/loaders.ts";
 
 /** The screens built so far, by path; the others show their placeholder. */
 const built: Record<string, ReactElement> = {
@@ -107,16 +107,11 @@ export const App = () => {
     setPaletteOpen(false);
   }
 
+  // The app's own settings are read with the launch, so Settings shows them the moment it opens.
   useEffect(() => {
     launch();
+    void readAppSettings();
   }, []);
-
-  // The store loads its slices once the checks pass: nothing runs a command before they do.
-  useEffect(() => {
-    if (startup.ready) {
-      startLoaders();
-    }
-  }, [startup.ready]);
 
   // The app checks for its own update once the checks pass, so the startup stays offline.
   useEffect(

@@ -155,9 +155,11 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 	var sc *scan.Scan
 	var listing *skillContext // what the library entries are built from, read with the rest; nil lists none
 	var installs []home.Install
-	var machine scan.Machine   // this machine and where agentx keeps its files, when listed
-	var settings scan.Settings // the settings nothing else in the inventory carries, when listed
-	var sources []scan.Source  // the sources of the settings, when listed
+	var machine scan.Machine       // this machine and where agentx keeps its files, when listed
+	var settings scan.Settings     // the settings nothing else in the inventory carries, when listed
+	var sources []scan.Source      // the sources of the settings, when listed
+	var checked string             // when an update check last ended well, when listed and one did
+	var adoptable []scan.Adoptable // the skills the other tools installed, when the lineage was read
 	for sc == nil {
 		var journals []string
 		err = home.ReadLocked(lockCtx, inv.dirs.Home, func() error {
@@ -196,6 +198,9 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 				settings.AnonymousID = anonymousID(machineID)
 			}
 			machine = inv.machineOf(machineID, derivation, s)
+			if at, ok := home.Checked(inv.dirs.Home); ok {
+				checked = at.UTC().Format(time.RFC3339)
+			}
 			// When each skill last entered and left the library, as the
 			// commands that did it recorded, read under the lock they write
 			// it under and listed as it is stored.
@@ -225,6 +230,10 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 				for _, w := range read.absentWarnings(inv, sc.Library()) {
 					sc.Warn(w)
 				}
+				// The other tools' records are judged against the lineage
+				// and the settings of this lock, so that an inventory never
+				// calls a skill adoptable that it lists as managed.
+				adoptable = inv.adoptable(records, s, sc.Warn)
 			case errors.As(err, &f) && f.status == exitStore && ctx.Err() == nil && !inv.git.StoppedChild():
 				// The store's own answer, and not a stop that killed
 				// the git reading it: that is the run's to answer for.
@@ -256,7 +265,10 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 		inventory.Installs = installs
 	}
 	if listed {
-		inventory.Machine, inventory.Settings, inventory.Sources = machine, settings, sources
+		inventory.Machine, inventory.Settings, inventory.Sources, inventory.UpdatesChecked = machine, settings, sources, checked
+	}
+	if adoptable != nil {
+		inventory.Adoptable = adoptable
 	}
 	if listing != nil {
 		for _, lib := range sc.Library() {
@@ -361,7 +373,7 @@ func (inv *invocation) printInventory(inventory scan.Inventory) {
 			}
 			if e := o.HandshakeErr; e != nil {
 				cells = append(cells, c(handshakeLabels[e.Reason], warnStyle))
-				if h := handshakeLabels[e.Reason] + ": " + e.Hint; !slices.Contains(hints, h) {
+				if h := handshakeLabels[e.Reason] + ": " + e.Hint; !e.Stored && !slices.Contains(hints, h) {
 					hints = append(hints, h)
 				}
 			}

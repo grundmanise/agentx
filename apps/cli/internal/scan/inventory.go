@@ -27,13 +27,15 @@ type Options struct {
 type Inventory struct {
 	InstanceID     string          `json:"instance_id"`
 	ScanCounter    int             `json:"scan_counter"`
-	Machine        Machine         `json:"machine"`  // id and label from the scan; the rest filled in by the caller
-	Settings       Settings        `json:"settings"` // filled in by the caller, from the machine settings
-	Sources        []Source        `json:"sources"`  // filled in by the caller, from the machine settings and the store
+	Machine        Machine         `json:"machine"`                   // id and label from the scan; the rest filled in by the caller
+	Settings       Settings        `json:"settings"`                  // filled in by the caller, from the machine settings
+	Sources        []Source        `json:"sources"`                   // filled in by the caller, from the machine settings and the store
+	UpdatesChecked string          `json:"updates_checked,omitempty"` // filled in by the caller: when an update check last ended well, RFC 3339 in UTC
 	Configurations []Configuration `json:"configurations"`
 	Skills         []Skill         `json:"skills"`
-	Library        []LibraryEntry  `json:"library"`  // filled in by the caller, which reads the lineage
-	Installs       []home.Install  `json:"installs"` // filled in by the caller, as installs.json holds them
+	Library        []LibraryEntry  `json:"library"`   // filled in by the caller, which reads the lineage
+	Installs       []home.Install  `json:"installs"`  // filled in by the caller, as installs.json holds them
+	Adoptable      []Adoptable     `json:"adoptable"` // filled in by the caller, from the other tools' install records
 	MCPServers     []Server        `json:"mcp_servers"`
 	Plugins        []Plugin        `json:"plugins"`
 	Edges          []Edge          `json:"edges"`
@@ -166,6 +168,28 @@ type LibraryEntry struct {
 	Universal       []string           `json:"universal"` // every detected universal client, which sees the skill whatever its placements
 }
 
+// Adoptable is what one other tool installed on this machine from one
+// source, as agentx skill import judges that tool's install records: the
+// skills it can adopt, the ones agentx manages already and the ones it
+// cannot adopt. They are facts only: matching a name to a library entry or
+// to a skill node is the reader's.
+type Adoptable struct {
+	Tool    string            `json:"tool"`              // the tool whose records name them: vercel or skillshare
+	Source  string            `json:"source,omitempty"`  // the canonical URL of the source the records name; absent for the records that name none agentx can install from
+	Skills  []string          `json:"skills"`            // the names of the skills an import can adopt, sorted
+	Managed []string          `json:"managed,omitempty"` // the names of the skills agentx manages already, sorted
+	Refused []RefusedAdoption `json:"refused,omitempty"` // the skills an import cannot adopt, sorted by name
+}
+
+// RefusedAdoption is one skill another tool installed that agentx skill
+// import cannot adopt.
+type RefusedAdoption struct {
+	Name   string `json:"name"`
+	Reason string `json:"reason"`         // what is in the way, as a code
+	Path   string `json:"path,omitempty"` // the path the reason is about, when it is not the skill's library path: the folder a symlink leads to, the tool's folder, the folder with the name, the .git
+	Link   string `json:"link,omitempty"` // the symlink, for one that is not at the skill's library path
+}
+
 // LibraryCandidate is the update the last update check found for a managed
 // skill or a fork: the newer upstream version its candidate ref pins, by
 // the upstream commit and the content hash that version's import commit
@@ -237,11 +261,13 @@ type ServerOccurrence struct {
 	Enabled       *bool           `json:"enabled,omitempty"` // false only when the client records the server as turned off
 }
 
-// HandshakeError is why this scan's handshake of a declaration failed.
+// HandshakeError is why the last handshake of a declaration failed: this
+// scan's, else the one the handshakes file keeps.
 type HandshakeError struct {
 	Reason  string `json:"reason"` // one of the mcp reasons
 	Message string `json:"message"`
 	Hint    string `json:"hint"`
+	Stored  bool   `json:"-"` // the handshakes file keeps it: no handshake of this scan failed so
 }
 
 // Plugin is one plugin bundle installed in one configuration, in one version.
@@ -284,6 +310,7 @@ func Read(o Options) *Scan {
 			Skills:         []Skill{},
 			Library:        []LibraryEntry{},
 			Installs:       []home.Install{},
+			Adoptable:      []Adoptable{},
 			MCPServers:     []Server{},
 			Plugins:        []Plugin{},
 			Edges:          []Edge{},
@@ -368,7 +395,8 @@ func (s *Scan) Library() []LibrarySkill { return s.library }
 func (s *Scan) Warn(message string) { s.warn(message) }
 
 // Inventory composes the inventory, once per Scan, and returns it with the
-// handshakes this scan took, by occurrence id, for the handshakes file.
+// handshakes this scan took, those that failed among them, by occurrence
+// id, for the handshakes file.
 func (s *Scan) Inventory() (Inventory, map[string]home.Handshake) {
 	fresh := s.composeServers()
 	return s.finish(), fresh

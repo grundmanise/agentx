@@ -24,17 +24,10 @@ import {
   NEW_SKILL,
   sourceSkillEvents,
 } from "./fixtures/skill-create.ts";
-import {
-  adoption,
-  fileReads,
-  filesOf,
-  history,
-  inventory,
-  releaseNotesDiffs,
-  reviewDiffs,
-} from "./fixtures/skills.ts";
-import { expect, libraryPath, loadLines, test } from "./harness/cli.ts";
+import { filesOf, inventory, registerShowReads } from "./fixtures/skills.ts";
+import { expect, libraryPath, test } from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
+import { paintedFrames, recordFrames } from "./harness/frames.ts";
 import {
   moreAddActions,
   openCreateSkillDialog,
@@ -46,16 +39,12 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-/** The reads the detail pane runs on its own when a skill is selected. */
-const detailReads = new Set(["skill history", "skill files", "skill diff"]);
-
-/** The command lines the dialog ran: everything but the launch, the store's and the pane's reads. */
+/** The command lines the dialog ran: everything but the launch and the pane's reads. */
 const later = (cli: MockCli) =>
   cli.commands.filter(
     (l) =>
-      ![...launchLines, ...loadLines].some(
-        (known) => known.join(" ") === l.join(" ")
-      ) && !detailReads.has(l.slice(0, 2).join(" "))
+      !launchLines.some((known) => known.join(" ") === l.join(" ")) &&
+      l.slice(0, 2).join(" ") !== "skill show"
   );
 
 const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
@@ -81,20 +70,8 @@ const createButton = (page: Page) =>
 /** Registers the reads of the fixture machine and of the new skill once it is selected. */
 const registerReads = (cli: MockCli, machine: InlineEvent = inventory) => {
   cli.onServeStart({ events: [machine] });
-  cli.register(["skill", "import"], { events: adoption });
-  cli.register(["skill", "history", "pdf-letters"], { events: history });
-  cli.register(["skill", "history", "release-notes"], { events: [] });
-  cli.register(["skill", "history", "draft"], { events: [] });
-  cli.register(["skill", "history", NEW_SKILL], { events: [] });
-  for (const read of fileReads) {
-    cli.register(["skill", "files", ...read.args], { events: read.events });
-  }
-  cli.register(["skill", "files", NEW_SKILL], { events: filesOf(NEW_SKILL) });
-  cli.register(["skill", "diff", "review"], { events: reviewDiffs });
-  cli.register(["skill", "diff", "release-notes"], {
-    events: releaseNotesDiffs,
-  });
-  cli.register(["skill", "diff", "pdf-letters"], { events: [] });
+  registerShowReads(cli);
+  cli.register(["skill", "show", NEW_SKILL], { events: filesOf(NEW_SKILL) });
 };
 
 /** Opens the Skills screen on the fixture machine and waits for its rows. */
@@ -143,6 +120,7 @@ test("Create in the Skills header runs skill new with the description and select
   cli,
   page,
 }) => {
+  cli.answersRefreshes = false;
   await openDialog(cli, page);
   await expect(
     dialog(page).getByText("Add a new skill to your agents.")
@@ -156,20 +134,31 @@ test("Create in the Skills header runs skill new with the description and select
     ["skill", "new", NEW_SKILL, "--description", NEW_DESCRIPTION],
     { events: createdEvents, holdAfter: 0 }
   );
+  await recordFrames(page, [
+    '[role="dialog"][data-state="open"] h2',
+    "article h1",
+  ]);
   await createButton(page).click();
   await create.started;
   await expect(createButton(page)).toHaveAttribute("aria-busy", "true");
   create.release();
-  await expect(
-    toasts(page).getByText(`Created ${NEW_SKILL} skill`)
-  ).toBeVisible();
 
   // The command ended; the inventory that follows has not come: the dialog stays busy.
+  await expect.poll(() => cli.serveRequests.length).toBe(1);
   await expect(dialog(page)).toBeVisible();
   await expect(createButton(page)).toHaveAttribute("aria-busy", "true");
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 
   await answerRefresh(cli);
   await expect(dialog(page)).toBeHidden();
+  await expect(
+    toasts(page).getByText(`Created ${NEW_SKILL} skill`)
+  ).toBeVisible();
+  // The dialog closes and the new skill is selected in one frame.
+  expect(await paintedFrames(page)).toEqual([
+    "Create skill|draft",
+    `|${NEW_SKILL}`,
+  ]);
   await expect(
     hubGroup(page).getByRole("button", { exact: true, name: NEW_SKILL })
   ).toHaveAttribute("aria-current", "true");
@@ -251,6 +240,7 @@ test("Add skill finds the skills under a link, and installs the two picked in th
   cli,
   page,
 }) => {
+  cli.answersRefreshes = false;
   await openAddDialog(cli, page);
   await expect(linkField(page)).toHaveAccessibleDescription(
     "A GitHub or GitLab link to a repository, a folder or a skill"
@@ -258,7 +248,7 @@ test("Add skill finds the skills under a link, and installs the two picked in th
   await expect(findButton(page)).toBeDisabled();
   await expect(nextButton(page)).toBeDisabled();
   for (const name of ADDED_SKILLS) {
-    cli.register(["skill", "files", name], { events: filesOf(name) });
+    cli.register(["skill", "show", name], { events: filesOf(name) });
   }
 
   // Enter in the field finds the skills under the link.
@@ -330,13 +320,10 @@ test("Add skill finds the skills under a link, and installs the two picked in th
   await add.started;
   await expect(installButton(page)).toHaveAttribute("aria-busy", "true");
   add.release();
+  await answerRefresh(cli, inventoryAfterAdd);
   await expect(
     toasts(page).getByText("Installed 2 skills from anthropics/skills")
   ).toBeVisible();
-
-  // The command ended; the inventory that follows has not come: the dialog stays busy.
-  await expect(installButton(page)).toHaveAttribute("aria-busy", "true");
-  await answerRefresh(cli, inventoryAfterAdd);
   await expect(addDialog(page)).toBeHidden();
   await expect(row(page, "docx")).toHaveAttribute("aria-current", "true");
   await expect(pane(page, "docx")).toBeVisible();

@@ -8,16 +8,8 @@ import {
   manyAgentsInventory,
   manyConfigurations,
 } from "./fixtures/agents.ts";
-import {
-  adoption,
-  fileReads,
-  filesOf,
-  history,
-  linked,
-  releaseNotesDiffs,
-  reviewDiffs,
-} from "./fixtures/skills.ts";
-import { expect, loadLines, test } from "./harness/cli.ts";
+import { filesOf, linked, registerShowReads } from "./fixtures/skills.ts";
+import { expect, test } from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -25,19 +17,14 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-/** Whether a command line is one the launch or the store's reads run. */
-const isLaunchOrLoad = (line: string[]) =>
-  [...launchLines, ...loadLines].some(
-    (known) => known.join(" ") === line.join(" ")
-  );
+/** Whether a command line is one the launch runs. */
+const isLaunch = (line: string[]) =>
+  launchLines.some((known) => known.join(" ") === line.join(" "));
 
-/** The reads the detail pane runs on its own when a skill is selected. */
-const detailReads = new Set(["skill history", "skill files", "skill diff"]);
-
-/** The command lines the controls ran: everything but the launch, the store's and the pane's reads. */
+/** The command lines the controls ran: everything but the launch and the pane's reads. */
 const later = (cli: MockCli) =>
   cli.commands.filter(
-    (l) => !(isLaunchOrLoad(l) || detailReads.has(l.slice(0, 2).join(" ")))
+    (l) => !(isLaunch(l) || l.slice(0, 2).join(" ") === "skill show")
   );
 
 const toasts = (page: Page) =>
@@ -57,44 +44,22 @@ const pane = (page: Page, name: string) =>
 const chip = (article: Locator, name: string) =>
   article.getByRole("switch", { exact: true, name });
 
+/** The fixture machine with no skill another tool recorded. */
+const unrecorded = { ...inventory, adoptable: [] } satisfies InlineEvent;
+
 /** Opens a skill on the fixture machine: a library skill by its name, any other by its row's key. */
 const openSkill = async (
   cli: MockCli,
   page: Page,
   name: string,
   key = name,
-  machine: InlineEvent = inventory,
-  records: InlineEvent[] = adoption
+  machine: InlineEvent = inventory
 ) => {
   cli.onServeStart({ events: [machine] });
-  cli.register(["skill", "import"], { events: records });
-  cli.register(["skill", "history", "pdf-letters"], { events: history });
-  cli.register(["skill", "history", "release-notes"], { events: [] });
-  cli.register(["skill", "history", "draft"], { events: [] });
-  for (const read of fileReads) {
-    cli.register(["skill", "files", ...read.args], { events: read.events });
-  }
-  cli.register(["skill", "diff", "review"], { events: reviewDiffs });
-  cli.register(["skill", "diff", "release-notes"], {
-    events: releaseNotesDiffs,
-  });
-  cli.register(["skill", "diff", "pdf-letters"], { events: [] });
+  registerShowReads(cli);
   await page.goto(`/#/skills/${encodeURIComponent(key)}`);
   await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
   await expect(pane(page, name)).toBeVisible();
-};
-
-/** Answers the last refresh request, as serve does after the scan that follows a command. */
-const answerRefresh = async (cli: MockCli) => {
-  const requestId = cli.requestIds.at(-1) ?? "";
-  await cli.serveEmit([
-    {
-      ok: true,
-      request_id: requestId,
-      scan_counter: 1,
-      type: "refresh_complete",
-    },
-  ]);
 };
 
 test.describe("chips", () => {
@@ -124,9 +89,6 @@ test.describe("chips", () => {
       toasts(page).getByText("Added pdf skill to Cursor")
     ).toBeVisible();
     await expect.poll(() => cli.serveRequests.length).toBe(1);
-    // The command ended; the inventory that follows has not come: still pending.
-    await expect(cursor).toHaveAttribute("aria-busy", "true");
-    await answerRefresh(cli);
     await expect(cursor).not.toHaveAttribute("aria-busy");
     expect(later(cli)).toEqual([
       ["skill", "place", "pdf", "--to", "cursor", "--json"],
@@ -236,7 +198,7 @@ test.describe("chips", () => {
   });
 
   test("locked chips toast the lock reason", async ({ cli, page }) => {
-    cli.register(["skill", "files", "linked", "--configuration", "cursor"], {
+    cli.register(["skill", "show", "linked", "--configuration", "cursor"], {
       events: filesOf("linked"),
     });
     await openSkill(cli, page, "commit-helper", "skill:h-commit", {
@@ -306,7 +268,7 @@ test.describe("chips", () => {
     cli,
     page,
   }) => {
-    await openSkill(cli, page, "scratch", "scratch", inventory, []);
+    await openSkill(cli, page, "scratch", "scratch", unrecorded);
     await chip(pane(page, "scratch"), "Claude Code").click();
     await expect(
       toasts(page).getByText(
@@ -327,7 +289,7 @@ test.describe("chips", () => {
     cli,
     page,
   }) => {
-    await openSkill(cli, page, "scratch", "scratch", inventory, []);
+    await openSkill(cli, page, "scratch", "scratch", unrecorded);
     await chip(pane(page, "scratch"), "Claude Code").click();
     cli.register(["skill", "import", "scratch"], {
       events: [
@@ -369,7 +331,7 @@ test.describe("chips", () => {
     cli,
     page,
   }) => {
-    await openSkill(cli, page, "scratch", "scratch", inventory, []);
+    await openSkill(cli, page, "scratch", "scratch", unrecorded);
     await chip(pane(page, "scratch"), "Claude Code").click();
     cli.register(["skill", "import", "scratch"], {
       events: [
@@ -546,7 +508,7 @@ test.describe("banners", () => {
       ],
       physical_id: "skill:h-own-pdf",
     };
-    cli.register(["skill", "files", "pdf", "--configuration", "cursor"], {
+    cli.register(["skill", "show", "pdf", "--configuration", "cursor"], {
       events: filesOf("pdf"),
     });
     await openSkill(cli, page, "pdf", "skill:h-own-pdf", {
@@ -641,11 +603,7 @@ test.describe("banners", () => {
     expect(later(cli)).toEqual([
       ["skill", "place", "release-notes", "--to", "cursor", "--json"],
     ]);
-    // A refused command may still have changed something: the refresh that follows it is
-    // answered before the button is ready again.
     const reconnect = banner.getByRole("button", { name: "Reconnect" });
-    await expect(reconnect).toBeDisabled();
-    await answerRefresh(cli);
     await expect(reconnect).toBeEnabled();
 
     cli.register(
@@ -831,7 +789,7 @@ test.describe("Remove", () => {
     cli,
     page,
   }) => {
-    cli.register(["skill", "files", "notes", "--configuration", "cursor"], {
+    cli.register(["skill", "show", "notes", "--configuration", "cursor"], {
       events: filesOf("notes"),
     });
     await openSkill(cli, page, "notes", "skill:h-notes");

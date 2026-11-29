@@ -79,11 +79,11 @@ type Conflicts = Record<string, ConflictEvent>;
 export interface BannerFacts {
   /** The added sources, from `source list`: the hub, and each source's access. */
   sources: Source[];
-  /** How many files `skill diff <name>` reports changed; undefined until it was read. */
+  /** How many files the skill's edits changed, from the pane's read; undefined until it was read. */
   changedFiles?: number;
   /** The store's last `conflict` event of each skill, for the files a pending merge left. */
   conflicts?: Conflicts;
-  /** The paths `skill diff <name> --update` reports for the skill's update; undefined until it was read. */
+  /** The paths the skill's update changes, from the pane's read; undefined until it was read. */
   updateFiles?: string[];
 }
 
@@ -204,7 +204,8 @@ const table: BannerRule[] = [
   },
   {
     banner: (row) => {
-      const tool = row.adoption === undefined ? "" : toolName(row.adoption);
+      const tool =
+        row.recorded === undefined ? "" : toolName(row.recorded.tool);
       return {
         action: { kind: "adopt" },
         coversOrigin: true,
@@ -213,7 +214,10 @@ const table: BannerRule[] = [
         tone: "neutral",
       };
     },
-    when: (row) => row.adoption?.state === "candidate",
+    when: (row) =>
+      row.recorded !== undefined &&
+      row.recorded.managed !== true &&
+      row.recorded.refusal === undefined,
   },
   {
     // An unmanaged skill no tool recorded.
@@ -230,7 +234,7 @@ const table: BannerRule[] = [
     banner: (row) => {
       const result = importOf(row);
       const why = result !== undefined && "why" in result ? result : undefined;
-      const refused = row.adoption?.state === "refused";
+      const refused = row.recorded?.refusal !== undefined;
       return {
         action:
           why?.inTheWay === undefined
@@ -239,9 +243,9 @@ const table: BannerRule[] = [
         coversOrigin: refused,
         text: why?.why,
         title:
-          refused && row.adoption !== undefined
-            ? `Added by ${toolName(row.adoption)}`
-            : "Not managed by agentx",
+          row.recorded?.refusal === undefined
+            ? "Not managed by agentx"
+            : `Added by ${toolName(row.recorded.tool)}`,
         tone: "neutral",
       };
     },
