@@ -317,7 +317,9 @@ func Run(ctx context.Context, o Options) (err error) {
 	startJobs()
 
 	// A change starts the debounce timer and, unless one is running, the
-	// deadline timer; whichever fires first triggers the rescan.
+	// deadline timer; whichever fires first triggers the rescan. A refresh
+	// request waits for neither: a client asks once what it waits for is
+	// written, so the rescan runs at once.
 	var debounceC, deadlineC <-chan time.Time
 	schedule := func() {
 		if deadlineC == nil {
@@ -348,7 +350,16 @@ func Run(ctx context.Context, o Options) (err error) {
 			return nil
 		case done := <-refreshes:
 			l.pending = append(l.pending, done)
-			schedule()
+			// The requests that waited for the scan before share this one.
+			for waiting := true; waiting; {
+				select {
+				case more := <-refreshes:
+					l.pending = append(l.pending, more)
+				default:
+					waiting = false
+				}
+			}
+			rescan()
 		case <-events:
 			schedule()
 		case err := <-watchErrors:
