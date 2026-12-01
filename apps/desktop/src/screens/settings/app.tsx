@@ -256,7 +256,9 @@ const AutomaticChecks = ({ checked }: { checked: boolean }) => {
 /** What the command row says: where `agentx` runs from, or what Install does. */
 const commandLine = ({ first, linked }: CliCommand): string => {
   if (first !== null && !first.ours) {
-    return `Another agentx at ${first.path} runs first. Remove it to use this app's.`;
+    return linked
+      ? `Another agentx at ${first.path} runs before this app's link at ${LINK}.`
+      : `Another agentx at ${first.path} runs first. Remove it to use this app's.`;
   }
   if (first !== null) {
     return `Installed at ${first.path}.`;

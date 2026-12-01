@@ -407,6 +407,20 @@ test("the agentx command row says when Homebrew or another agentx comes first, a
     section(page).getByRole("button", { name: "Install" })
   ).toHaveCount(0);
 
+  cli.answerCliCommand({
+    first: { ours: false, path: "~/.local/bin/agentx" },
+    linked: true,
+    supported: true,
+  });
+  await page.getByRole("link", { name: "Skills" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(section(page)).toContainText(
+    "Another agentx at ~/.local/bin/agentx runs before this app's link at /usr/local/bin/agentx."
+  );
+  await expect(
+    section(page).getByRole("button", { name: "Remove" })
+  ).toBeVisible();
+
   cli.answerCliCommand({ first: null, linked: false, supported: false });
   await page.getByRole("link", { name: "Skills" }).click();
   await page.getByRole("link", { name: "Settings" }).click();

@@ -6,6 +6,7 @@
 // itself, and an AppImage's CLI lives in a folder that goes when the app quits.
 
 use std::io;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -32,6 +33,12 @@ pub struct CliCommand {
     pub first: Option<OnPath>,
     /// Whether `LINK` is the app's link, which Remove removes.
     pub linked: bool,
+}
+
+/// Whether `path` is a file a shell would run.
+fn is_executable(path: &Path) -> bool {
+    path.metadata()
+        .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 
 /// `path` with `~` for `home`.
@@ -61,7 +68,7 @@ pub fn state(
         .split(':')
         .filter(|dir| !dir.is_empty())
         .map(|dir| Path::new(dir).join("agentx"))
-        .find(|candidate| candidate.is_file())
+        .find(|candidate| is_executable(candidate))
         .map(|found| OnPath {
             ours: runs_ours(&found),
             path: tilde(&found, home),
@@ -104,9 +111,16 @@ fn as_admin(script: &str) -> Result<(), String> {
     Err(err.trim().to_owned())
 }
 
-/// Links `link` to `cli`, replacing a link that was there, never a file.
+/// Whether `link` runs something other than `cli`: a file, or a link to one. The app's own link
+/// and a link to nothing, such as one into an app that moved, are not.
+fn foreign(link: &Path, cli: &Path) -> bool {
+    link.exists() && link.canonicalize().ok() != cli.canonicalize().ok()
+}
+
+/// Links `link` to `cli`. It replaces the app's own link or a link to nothing, never another
+/// agentx.
 fn link_to(cli: &Path, link: &Path) -> io::Result<()> {
-    if link.exists() && !link.is_symlink() {
+    if foreign(link, cli) {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
             format!("{} is another agentx. Remove it first", link.display()),
@@ -122,6 +136,8 @@ fn link_to(cli: &Path, link: &Path) -> io::Result<()> {
 }
 
 /// Links `LINK` to the app's CLI `cli`, as an administrator when the user cannot write its folder.
+/// `link_to` refuses another agentx before it writes anything, so the administrator's `ln` only
+/// ever replaces what `link_to` would.
 pub fn install(cli: &Path) -> Result<(), String> {
     let link = Path::new(LINK);
     match link_to(cli, link) {
@@ -152,8 +168,6 @@ pub fn remove(cli: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use std::os::unix::fs::PermissionsExt;
-
     use super::*;
 
     fn executable(path: &Path) {
@@ -202,6 +216,28 @@ mod tests {
             })
         );
         assert!(shadowed.linked);
+
+        std::fs::remove_file(brew.join("agentx")).unwrap();
+        std::fs::write(brew.join("agentx"), "not executable").unwrap();
+        assert_eq!(
+            state(Some(&cli), Some(&path), Some(&dir), &link).first,
+            Some(OnPath {
+                path: "~/local/agentx".into(),
+                ours: true
+            })
+        );
+
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(dir.join("gone/agentx"), &link).unwrap();
+        link_to(&cli, &link).unwrap();
+        assert!(state(Some(&cli), Some(&path), Some(&dir), &link).linked);
+
+        let other = dir.join("other/agentx");
+        executable(&other);
+        std::fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&other, &link).unwrap();
+        assert!(link_to(&cli, &link).is_err());
+        assert_eq!(std::fs::read_link(&link).unwrap(), other);
 
         std::fs::remove_file(&link).unwrap();
         executable(&link);

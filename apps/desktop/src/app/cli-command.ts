@@ -43,12 +43,21 @@ export const useCliCommand = () => useStore((s) => s.command);
 /** Whether Install or Remove runs. */
 export const useCliCommandBusy = () => useStore((s) => s.busy);
 
+// How many reads started, so an answer that arrives after a later read's keeps the later one.
+let reads = 0;
+
 /** Reads where the command stands into the store. */
 export const readCliCommand = async () => {
+  reads += 1;
+  const read = reads;
+  let command: CliCommand | undefined;
   try {
-    useStore.setState({ command: await invoke<CliCommand>("cli_command") });
+    command = await invoke<CliCommand>("cli_command");
   } catch {
-    useStore.setState({ command: undefined });
+    command = undefined;
+  }
+  if (read === reads) {
+    useStore.setState({ command });
   }
 };
 
