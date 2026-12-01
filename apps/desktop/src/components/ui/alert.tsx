@@ -32,10 +32,10 @@ const alertVariants = cva("flex items-center", {
     },
     tone: {
       attention: "border-tone-attention-border bg-tone-attention-bg",
+      // On the card's fill, for a Notification over the screens.
+      card: "border-card-border bg-card-bg",
       danger: "border-tone-danger-border bg-tone-danger-bg",
       neutral: "border-tone-neutral-border bg-tone-neutral-bg",
-      // On the card's fill, for an alert that floats over the screens (the telemetry prompt).
-      plain: "border-card-border bg-card-bg",
       primary: "border-tone-primary-border bg-tone-primary-bg",
       yours: "border-tone-yours-border bg-tone-yours-bg",
     },
@@ -76,9 +76,9 @@ const alertTileVariants = cva(
     variants: {
       tone: {
         attention: "text-tone-attention-fg",
+        card: "text-tone-neutral-fg",
         danger: "text-tone-danger-fg",
         neutral: "text-tone-neutral-fg",
-        plain: "text-tone-neutral-fg",
         primary: "text-tone-primary-fg",
         yours: "text-tone-yours-fg",
       },
@@ -86,13 +86,15 @@ const alertTileVariants = cva(
   }
 );
 
+type AlertIconName = "alert" | "health" | "update";
+
 /** The icon tile, in its alert's tone: `update` for an update, `health` for the telemetry prompt, `alert` for everything else. */
 const AlertTile = ({
   tone,
   icon = "alert",
 }: {
   tone: AlertTone;
-  icon?: "alert" | "health" | "update";
+  icon?: AlertIconName;
 }) => (
   <span data-slot="alert-tile" className={alertTileVariants({ tone })}>
     {icon === "update" && <RefreshIcon size="lg" />}
@@ -150,6 +152,7 @@ const AlertAction = ({ ...props }: OwnProps<"div">) => (
   />
 );
 
+export type { AlertIconName };
 export {
   Alert,
   AlertAction,

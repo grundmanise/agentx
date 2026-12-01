@@ -1,19 +1,17 @@
 // The telemetry question (docs/help-center/telemetry.mdx, DESIGN.md §6 "Telemetry prompt"): the
-// shadcn Alert in the bottom-left corner, asked once the app has started, in a release build (one
+// Notification in the bottom-left corner, asked once the app has started, in a release build (one
 // whose CLI reports a stable or nightly version), while the inventory this launch's serve child
 // sent says the `telemetry` setting has no value, and no `config set telemetry` runs, such as one
-// the Usage data switch in Settings started. It is not modal: the rest of the app stays live
-// and it takes no focus. It links to what is sent, and both answers run `config set telemetry`,
+// the Usage data switch in Settings started. It links to what is sent, and both answers run `config set telemetry`,
 // which gives the setting a value, so no later launch asks.
 import {
-  Alert,
   AlertAction,
   AlertContent,
   AlertDescription,
-  AlertTile,
   AlertTitle,
 } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { Notification } from "#/components/ui/notification.tsx";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { releaseChannel } from "#/lib/telemetry.ts";
 import { useStartup } from "#/startup/startup.ts";
@@ -54,53 +52,50 @@ export const TelemetryPrompt = () => {
     return null;
   }
   return (
-    <div className="animate-floating-bar w-telemetry-prompt bottom-telemetry-prompt left-telemetry-prompt shadow-popover rounded-banner fixed z-40">
-      <Alert
-        tone="plain"
-        aria-label="Help improve agentx?"
-        aria-describedby="telemetry-prompt-text"
-      >
-        <AlertTile tone="plain" icon="health" />
-        <AlertContent>
-          <AlertTitle>Help improve agentx?</AlertTitle>
-          <AlertDescription id="telemetry-prompt-text">
-            Help us fix bugs and shape new features with anonymous crash reports
-            and usage stats. No personal data is sent.{" "}
-            <Button
-              track="telemetry-prompt.details"
-              variant="link"
-              size="inline"
-              onClick={() => {
-                void openInBrowser(TELEMETRY_PAGE);
-              }}
-            >
-              What is sent
-            </Button>
-          </AlertDescription>
-        </AlertContent>
-        <AlertAction>
+    <Notification
+      icon="health"
+      label="Help improve agentx?"
+      describedBy="telemetry-prompt-text"
+    >
+      <AlertContent>
+        <AlertTitle>Help improve agentx?</AlertTitle>
+        <AlertDescription id="telemetry-prompt-text">
+          Help us fix bugs and shape new features with anonymous crash reports
+          and usage stats. No personal data is sent.{" "}
           <Button
-            track="telemetry-prompt.no"
-            variant="plain"
-            size="sm"
+            track="telemetry-prompt.details"
+            variant="link"
+            size="inline"
             onClick={() => {
-              answer(false);
+              void openInBrowser(TELEMETRY_PAGE);
             }}
           >
-            No thanks
+            What is sent
           </Button>
-          <Button
-            track="telemetry-prompt.allow"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              answer(true);
-            }}
-          >
-            Allow
-          </Button>
-        </AlertAction>
-      </Alert>
-    </div>
+        </AlertDescription>
+      </AlertContent>
+      <AlertAction>
+        <Button
+          track="telemetry-prompt.no"
+          variant="plain"
+          size="sm"
+          onClick={() => {
+            answer(false);
+          }}
+        >
+          No thanks
+        </Button>
+        <Button
+          track="telemetry-prompt.allow"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            answer(true);
+          }}
+        >
+          Allow
+        </Button>
+      </AlertAction>
+    </Notification>
   );
 };
