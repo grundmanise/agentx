@@ -16,12 +16,15 @@ import {
   installAppUpdate,
   restartApp,
   setCheckUpdates,
+  settleAppUpdateRim,
   setUpdateTrack,
   updateTrack,
   useAppUpdate,
   useAppUpdateCheckedAt,
   useAppUpdateChecking,
+  useAppUpdateRim,
 } from "#/app/app-update.ts";
+import type { AppUpdate } from "#/app/app-update.ts";
 import {
   installCliCommand,
   LINK,
@@ -31,6 +34,7 @@ import {
   useCliCommandBusy,
 } from "#/app/cli-command.ts";
 import type { CliCommand } from "#/app/cli-command.ts";
+import { ProgressRim } from "#/components/progress-rim/progress-rim.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
@@ -40,6 +44,7 @@ import type { UpdateTrack } from "#/lib/app-settings.ts";
 import { formatDate } from "#/lib/dates.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { inApp } from "#/lib/platform.ts";
+import { useMorph } from "#/lib/use-morph.ts";
 import { SettingsCard, SettingsRow } from "#/screens/settings/section.tsx";
 
 const RELEASES = "https://github.com/grundmanise/agentx/releases";
@@ -47,68 +52,92 @@ const RELEASES = "https://github.com/grundmanise/agentx/releases";
 /** A build that is no release has this version, and no release page. */
 const NO_RELEASE = "0.0.0";
 
-/** The button of the version row: Check for updates, or the update a check found. */
-const UpdateButton = () => {
-  const update = useAppUpdate();
-  const checking = useAppUpdateChecking();
+/** What the version row's button does in each phase. */
+const updateAction = (
+  update: AppUpdate | undefined,
+  checking: boolean
+): {
+  phase: string;
+  label: string;
+  variant: "primary" | "secondary";
+  track: string;
+  onClick?: () => void;
+} => {
   if (update?.phase === "available") {
-    return (
-      <Button
-        variant="primary"
-        size="sm"
-        track="settings.app-update-install"
-        onClick={() => {
-          void installAppUpdate();
-        }}
-      >
-        Update
-      </Button>
-    );
+    return {
+      label: "Update",
+      onClick: () => {
+        void installAppUpdate("settings");
+      },
+      phase: "available",
+      track: "settings.app-update-install",
+      variant: "primary",
+    };
   }
   if (update?.phase === "installing") {
-    return (
-      <Button
-        variant="secondary"
-        size="sm"
-        track="settings.app-update-installing"
-        aria-busy
-        disabled
-      >
-        <Spinner />
-        {update.percent === undefined
+    return {
+      label:
+        update.percent === undefined
           ? "Installing…"
-          : `Installing ${update.percent}%`}
-      </Button>
-    );
+          : `Installing ${update.percent}%`,
+      phase: "installing",
+      track: "settings.app-update-installing",
+      variant: "secondary",
+    };
   }
   if (update?.phase === "installed") {
-    return (
-      <Button
-        variant="primary"
-        size="sm"
-        track="settings.app-update-restart"
-        onClick={() => {
-          void restartApp();
-        }}
-      >
-        Restart to update
-      </Button>
-    );
+    return {
+      label: "Restart to update",
+      onClick: () => {
+        void restartApp();
+      },
+      phase: "installed",
+      track: "settings.app-update-restart",
+      variant: "primary",
+    };
   }
+  return {
+    label: checking ? "Checking…" : "Check for updates",
+    onClick: () => {
+      void checkAppUpdateNow();
+    },
+    phase: checking ? "checking" : "check",
+    track: "settings.check-updates-now",
+    variant: "secondary",
+  };
+};
+
+/**
+ * The button of the version row: Check for updates, or the update a check found. One button
+ * through every phase, so its width and colours ease from one to the next; an install started here
+ * shows its download on the button's rim.
+ */
+const UpdateButton = () => {
+  const update = useAppUpdate();
+  const rim = useAppUpdateRim("settings");
+  const checking = useAppUpdateChecking();
+  const { phase, label, variant, track, onClick } = updateAction(
+    update,
+    checking
+  );
+  const morph = useMorph<HTMLButtonElement>(phase);
+  const busy = phase === "checking" || phase === "installing";
   return (
-    <Button
-      variant="secondary"
-      size="sm"
-      track="settings.check-updates-now"
-      aria-busy={checking ? true : undefined}
-      disabled={checking}
-      onClick={() => {
-        void checkAppUpdateNow();
-      }}
-    >
-      {checking && <Spinner />}
-      {checking ? "Checking…" : "Check for updates"}
-    </Button>
+    <span className="relative inline-flex tabular-nums">
+      <Button
+        ref={morph}
+        variant={variant}
+        size="sm"
+        track={track}
+        aria-busy={busy ? true : undefined}
+        disabled={phase === "checking"}
+        onClick={onClick}
+      >
+        {phase === "checking" && <Spinner />}
+        {label}
+      </Button>
+      <ProgressRim run={rim} onSettled={settleAppUpdateRim} size="sm" />
+    </span>
   );
 };
 
@@ -153,7 +182,7 @@ const checkedLine = (at: number | undefined) => {
 const VersionRow = ({ version }: { version: string }) => {
   const update = useAppUpdate();
   const checkedAt = useAppUpdateCheckedAt();
-  const available = update?.phase === "available" ? update.version : undefined;
+  const available = update?.version;
   let notes: ReactNode;
   if (available !== undefined) {
     notes = (

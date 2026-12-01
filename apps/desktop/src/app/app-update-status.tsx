@@ -41,7 +41,7 @@ const describe = (update: AppUpdate): { label: string; tooltip: string[] } => {
 
 export const AppUpdateStatus = () => {
   const update = useAppUpdate();
-  const rim = useAppUpdateRim();
+  const rim = useAppUpdateRim("title-bar");
   if (update === undefined) {
     return null;
   }
@@ -66,7 +66,7 @@ export const AppUpdateStatus = () => {
             ? undefined
             : () => {
                 void (update.phase === "available"
-                  ? installAppUpdate()
+                  ? installAppUpdate("title-bar")
                   : restartApp());
               }
         }

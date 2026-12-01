@@ -265,7 +265,7 @@ test("a build that is no release has no Release notes", async ({
   ).toHaveCount(0);
 });
 
-test("an update a check finds opens its release from What's new and installs from App, as from the title bar", async ({
+test("an update a check finds opens its release from What's new and installs from App, its rim on App's button alone", async ({
   cli,
   page,
 }) => {
@@ -284,7 +284,17 @@ test("an update a check finds opens its release from What's new and installs fro
     .click();
   await expect(
     section(page).getByRole("button", { name: "Installing…" })
-  ).toBeDisabled();
+  ).toHaveAttribute("aria-busy", "true");
+  await cli.appUpdateProgress(42, 100);
+  await expect(
+    section(page).getByRole("button", { name: "Installing 42%" })
+  ).toBeVisible();
+  await expect(updateButton(page)).toHaveAccessibleName("Installing 42%");
+  await expect(section(page)).toContainText("agentx 0.4.0 is available");
+  await expect(section(page).locator("canvas[data-progress]")).toHaveCount(1);
+  await expect(updateButton(page).locator("canvas[data-progress]")).toHaveCount(
+    0
+  );
 
   cli.endAppUpdateInstall();
   await section(page)
