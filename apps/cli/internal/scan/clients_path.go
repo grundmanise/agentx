@@ -46,7 +46,7 @@ var pathClients = []Client{
 	pathClient{"adal", "AdaL", ".adal", ".adal/skills", ".adal/skills"},
 	pathClient{"aider-desk", "AiderDesk", ".aider-desk", ".aider-desk/skills", ".aider-desk/skills"},
 	pathClient{"amp", "Amp", "xdg/amp", "xdg/agents/skills", ".agents/skills"},
-	antigravity{pathClient{"antigravity", "Antigravity", ".gemini/antigravity", ".gemini/antigravity/skills", ".agents/skills"}},
+	antigravity{pathClient{"antigravity", "Antigravity", ".gemini/antigravity", ".gemini/config/skills", ".agents/skills"}},
 	antigravity{pathClient{"antigravity-cli", "Antigravity CLI", ".gemini/antigravity-cli", ".gemini/antigravity-cli/skills", ".agents/skills"}},
 	pathClient{"astrbot", "AstrBot", ".astrbot", ".astrbot/data/skills", "data/skills"},
 	pathClient{"augment", "Augment", ".augment", ".augment/skills", ".augment/skills"},

@@ -15,8 +15,7 @@ const lines = (page: Page, text: string) =>
     .filter({ hasText: text });
 const checkButton = (page: Page) =>
   page.getByRole("button", { exact: true, name: "Check updates" });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 
 const openFromPalette = async (page: Page) => {
   // ⌘K opens nothing until the startup checks pass.

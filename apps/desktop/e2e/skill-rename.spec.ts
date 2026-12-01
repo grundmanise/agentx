@@ -62,7 +62,7 @@ test("Rename renames your skill and selects it under its new name", async ({
   await expect(dialog).toHaveCount(0);
   await expect(
     page
-      .getByRole("region", { name: /^Notifications/u })
+      .getByRole("region", { name: /^Messages/u })
       .getByText("Renamed commit-helper skill to my-commit-helper", {
         exact: true,
       })

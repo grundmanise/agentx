@@ -7,9 +7,9 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/mcp"
 )
 
-// antigravity is the Antigravity app or the Antigravity CLI: each keeps its
-// skills in its own directory, and both read their user-scope MCP servers
-// from ~/.gemini/config/mcp_config.json.
+// antigravity is the Antigravity app or the Antigravity CLI: the app keeps
+// its skills in ~/.gemini/config/skills, the CLI in its own directory, and
+// both read their user-scope MCP servers from ~/.gemini/config/mcp_config.json.
 type antigravity struct{ pathClient }
 
 func (antigravity) MCPConfigs(d home.Dirs) []MCPConfig {
