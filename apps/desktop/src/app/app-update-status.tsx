@@ -58,6 +58,7 @@ export const AppUpdateStatus = () => {
         label={label}
         tooltip={tooltip}
         busy={update.phase === "installing"}
+        narrows
         rim={rim}
         onRimSettled={settleAppUpdateRim}
         track="top-bar.app-update"

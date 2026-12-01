@@ -102,7 +102,7 @@ test("the rim stays drawn while the pill changes size", async ({
   await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d* [1-9]\d*$/u);
 });
 
-test("the update and sync pills stay clear of the command field in the narrowest window", async ({
+test("in the narrowest window the command field stays centred and the update pill narrows beside it", async ({
   cli,
   page,
 }) => {
@@ -111,22 +111,28 @@ test("the update and sync pills stay clear of the command field in the narrowest
   cli.offerAppUpdate("0.1.0-nightly.20261201.120");
   await page.goto("/#/skills");
 
-  const field = page
-    .getByRole("banner")
-    .getByRole("button", { name: /^Search skills/u });
+  const banner = page.getByRole("banner");
+  const field = banner.getByRole("button", { name: /^Search skills/u });
+  const sync = banner.getByRole("button", {
+    name: /to publish · 1 incoming$/u,
+  });
   await expect(updateButton(page)).toHaveAccessibleName(latest);
-  await expect(
-    page
-      .getByRole("banner")
-      .getByRole("button", { name: /to publish · 1 incoming$/u })
-  ).toBeVisible();
+  await expect(sync).toBeVisible();
   const fieldBox = await field.boundingBox();
   const pillBox = await updateButton(page).boundingBox();
-  expect(fieldBox).not.toBeNull();
-  expect(pillBox).not.toBeNull();
-  expect((fieldBox?.x ?? 0) + (fieldBox?.width ?? 0)).toBeLessThanOrEqual(
+  const syncBox = await sync.boundingBox();
+  expect(fieldBox?.width).toBe(460);
+  expect((fieldBox?.x ?? 0) + (fieldBox?.width ?? 0) / 2).toBe(550);
+  expect((fieldBox?.x ?? 0) + (fieldBox?.width ?? 0)).toBeLessThan(
     pillBox?.x ?? 0
   );
+  expect((pillBox?.x ?? 0) + (pillBox?.width ?? 0)).toBeLessThan(
+    syncBox?.x ?? 0
+  );
+  const label = updateButton(page).getByText(latest, { exact: true });
+  expect(
+    await label.evaluate((element) => element.scrollWidth > element.clientWidth)
+  ).toBe(true);
 });
 
 test("a failed install says so and offers the update again", async ({
