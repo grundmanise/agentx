@@ -311,7 +311,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 
 | Token | Primitive | Element |
 | --- | --- | --- |
-| `card.bg` | `gray-950` | Inbox card, agent client card, file-tree card, expanded review file card, a skill's card on the Sources list |
+| `card.bg` | `gray-950` | Inbox card, agent client card, file-tree card, expanded review file card, a skill's card on the Sources list, the telemetry prompt |
 | `card.border` | `gray-870` |  |
 | `card.title` | `gray-50` |  |
 | `card.text` | `gray-300` |  |
@@ -956,7 +956,7 @@ The section toggle also heads a source in the Update skills dialog (§6 "Update 
 
 ### Alert
 
-shadcn's Alert (`src/components/ui/alert.tsx`): `Alert` with its `tone` (`attention`, `danger`, `neutral`, `primary`, `yours`), `AlertTile`, `AlertContent` holding `AlertTitle` and `AlertDescription`, and `AlertAction`. In its `banner` layout, a box: `banner.radius`, `banner.padding`, `tone.*.bg` with a 1px `tone.*.border`; a `banner.tile` icon tile in `tone.*.fg` (the `RefreshIcon` for an update, the `AlertIcon` otherwise); title `type.banner-title` `banner.title`, text `type.secondary` `banner.text`; its buttons on the right, vertically centred, wrapping to a line of their own under the text, still on the right, when they would leave the text narrower than `banner.text-width` (240px). That wrap is why the box is a wrapping flex row and not shadcn's grid. The detail pane's banner and the notice under AGENTS when an agent sees more than one skill of a name are alert banners; nothing else draws a box like it.
+shadcn's Alert (`src/components/ui/alert.tsx`): `Alert` with its `tone` (`attention`, `danger`, `neutral`, `primary`, `yours`, and `plain`, on `card.bg` with a 1px `card.border` and a `tone.neutral.fg` tile, for an alert over the screens), `AlertTile`, `AlertContent` holding `AlertTitle` and `AlertDescription`, and `AlertAction`. In its `banner` layout, a box: `banner.radius`, `banner.padding`, `tone.*.bg` with a 1px `tone.*.border`; a `banner.tile` icon tile in `tone.*.fg` (the `RefreshIcon` for an update, the `StethoscopeIcon` for the telemetry prompt, the `AlertIcon` otherwise); title `type.banner-title` `banner.title`, text `type.secondary` `banner.text`; its buttons on the right, vertically centred, wrapping to a line of their own under the text, still on the right, when they would leave the text narrower than `banner.text-width` (240px). That wrap is why the box is a wrapping flex row and not shadcn's grid. The detail pane's banner, the notice under AGENTS when an agent sees more than one skill of a name and the telemetry prompt are alert banners; nothing else draws a box like it.
 
 A banner's role is `note`, named by its title, not shadcn's `alert`: a screen reader would announce an alert each time a skill opens. In its `bar` layout, the stale bar (§6 "Stale bar"), it is an `<output>`, a polite status region.
 
@@ -1126,7 +1126,7 @@ Its kind (`ToastKind` in `src/components/toast.tsx`) sets its icon and its tint,
 
 ### Telemetry prompt
 
-The question about usage data and crash reports (`src/app/telemetry-prompt.tsx`): shadcn's Card (§6 "Settings") in the bottom-left corner of the window, `telemetry-prompt.offset` from its bottom and left edges, `telemetry-prompt.width` wide, with `popover.shadow`. It is not modal: it takes no focus, and the rest of the app stays live while it shows. It slides up as the floating bar does (§8). The card's title, a line in `type.secondary` `text.secondary` that ends with the What is sent link, then two small buttons at the bottom right: No thanks (plain) and Allow (ghost), so neither reads as a call to action. Either answer runs `config set telemetry` and the card goes. It also hides while the Usage data switch in Settings runs that command.
+The question about usage data and crash reports (`src/app/telemetry-prompt.tsx`): an alert banner (§6 "Alert") in the `plain` tone with the `StethoscopeIcon`, in the bottom-left corner of the window, `telemetry-prompt.offset` from its bottom and left edges, `telemetry-prompt.width` wide, with `popover.shadow`. It is not modal: it takes no focus, and the rest of the app stays live while it shows. It slides up as the floating bar does (§8). Its text ends with the What is sent link; its buttons are No thanks (plain) and Allow (ghost), so neither reads as a call to action. Either answer runs `config set telemetry` and the alert goes. It also hides while the Usage data switch in Settings runs that command.
 
 ### Attention toast
 

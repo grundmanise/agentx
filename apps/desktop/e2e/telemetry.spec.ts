@@ -53,7 +53,7 @@ const unanswered = (cli: MockCli) => {
 };
 
 const prompt = (page: Page) =>
-  page.getByRole("region", { name: "Help improve agentx?" });
+  page.getByRole("note", { name: "Help improve agentx?" });
 
 const usageSwitch = (page: Page) =>
   page.getByRole("switch", { name: "Allow anonymous usage data" });
@@ -179,7 +179,7 @@ test.describe("the question", () => {
     await expect(prompt(page)).toBeVisible();
     await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
     await expect(prompt(page)).toHaveAccessibleDescription(
-      "Share anonymous usage data and crash reports with PostHog. Never paths, names or anything you type. What is sent"
+      "Send anonymous crash reports and usage stats to PostHog. No paths, names or typed text. What is sent"
     );
     // A card in the bottom-left corner that takes no focus.
     await expect(prompt(page).locator(":focus")).toHaveCount(0);

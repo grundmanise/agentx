@@ -1,12 +1,19 @@
 // The telemetry question (docs/help-center/telemetry.mdx, DESIGN.md §6 "Telemetry prompt"): the
-// shadcn Card in the bottom-left corner, asked once the app has started, in a release build (one
+// shadcn Alert in the bottom-left corner, asked once the app has started, in a release build (one
 // whose CLI reports a stable or nightly version), while the inventory this launch's serve child
 // sent says the `telemetry` setting has no value, and no `config set telemetry` runs, such as one
 // the Usage data switch in Settings started. It is not modal: the rest of the app stays live
 // and it takes no focus. It links to what is sent, and both answers run `config set telemetry`,
 // which gives the setting a value, so no later launch asks.
+import {
+  Alert,
+  AlertAction,
+  AlertContent,
+  AlertDescription,
+  AlertTile,
+  AlertTitle,
+} from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Card, CardTitle } from "#/components/ui/card.tsx";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { releaseChannel } from "#/lib/telemetry.ts";
 import { useStartup } from "#/startup/startup.ts";
@@ -47,30 +54,31 @@ export const TelemetryPrompt = () => {
     return null;
   }
   return (
-    <div className="animate-floating-bar w-telemetry-prompt bottom-telemetry-prompt left-telemetry-prompt shadow-popover rounded-card fixed z-40">
-      <Card
-        aria-labelledby="telemetry-prompt-title"
+    <div className="animate-floating-bar w-telemetry-prompt bottom-telemetry-prompt left-telemetry-prompt shadow-popover rounded-banner fixed z-40">
+      <Alert
+        tone="plain"
+        aria-label="Help improve agentx?"
         aria-describedby="telemetry-prompt-text"
       >
-        <CardTitle id="telemetry-prompt-title">Help improve agentx?</CardTitle>
-        <p
-          id="telemetry-prompt-text"
-          className="type-secondary text-text-secondary mt-2 mb-4"
-        >
-          Share anonymous usage data and crash reports with PostHog. Never
-          paths, names or anything you type.{" "}
-          <Button
-            track="telemetry-prompt.details"
-            variant="link"
-            size="inline"
-            onClick={() => {
-              void openInBrowser(TELEMETRY_PAGE);
-            }}
-          >
-            What is sent
-          </Button>
-        </p>
-        <div className="flex justify-end gap-1.5">
+        <AlertTile tone="plain" icon="health" />
+        <AlertContent>
+          <AlertTitle>Help improve agentx?</AlertTitle>
+          <AlertDescription id="telemetry-prompt-text">
+            Send anonymous crash reports and usage stats to PostHog. No paths,
+            names or typed text.{" "}
+            <Button
+              track="telemetry-prompt.details"
+              variant="link"
+              size="inline"
+              onClick={() => {
+                void openInBrowser(TELEMETRY_PAGE);
+              }}
+            >
+              What is sent
+            </Button>
+          </AlertDescription>
+        </AlertContent>
+        <AlertAction>
           <Button
             track="telemetry-prompt.no"
             variant="plain"
@@ -91,8 +99,8 @@ export const TelemetryPrompt = () => {
           >
             Allow
           </Button>
-        </div>
-      </Card>
+        </AlertAction>
+      </Alert>
     </div>
   );
 };
