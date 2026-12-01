@@ -26,7 +26,8 @@ const (
 // starts or connects to the server.
 type expander func(value string, env map[string]string, f field) string
 
-// expanders are the placeholder syntaxes by format; Codex expands nothing.
+// expanders are the placeholder syntaxes by format; Codex and Antigravity
+// expand nothing.
 var expanders = map[Format]expander{
 	JSON:         claudeExpand,
 	CursorJSON:   cursorExpand,
