@@ -63,6 +63,16 @@ const isLaunch = (line: string[]) =>
 /** The command lines the screen itself ran. */
 const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
+/** The occurrence of an unmanaged skill at `path`, as `configurationId` sees it. */
+const occurrenceAt = (configurationId: string, path: string) => ({
+  configuration: configurationId,
+  id: `${configurationId}:${path}`,
+  kind: "directory" as const,
+  path,
+  resolved_path: path,
+  scope: "user" as const,
+});
+
 /** Opens the Skills screen on the fixture machine and waits for its rows. */
 const openSkills = async (
   cli: MockCli,
@@ -916,6 +926,48 @@ test.describe("the detail pane", () => {
           - term: Installed by
           - definition: Skills CLI · https://github.com/vercel/skills
     `);
+  });
+
+  test("a skill in more than one place: Found at counts the places, and each path shows in Finder", async ({
+    cli,
+    page,
+  }) => {
+    const library = "/home/me/.agents/skills/notes";
+    await openSkills(cli, page, "/#/skills", {
+      ...inventory,
+      skills: inventory.skills.map((node) =>
+        node.name === "notes"
+          ? {
+              ...node,
+              occurrences: [
+                ...node.occurrences,
+                occurrenceAt("claude-code", "/home/me/.claude/skills/notes"),
+                occurrenceAt("codex", library),
+                occurrenceAt("gemini-cli", library),
+              ],
+            }
+          : node
+      ),
+    });
+    cli.register(["skill", "show", "notes", "--configuration", "claude-code"], {
+      events: filesOf("notes"),
+    });
+    await row(page, "notes").click();
+    const details = pane(page, "notes").getByRole("region", {
+      name: "Details",
+    });
+    await expect(details.getByRole("term")).toHaveText(["Found at"]);
+    await details.getByRole("button", { name: "3 locations" }).click();
+    const paths = page
+      .getByRole("list", { name: "Locations" })
+      .getByRole("button");
+    await expect(paths).toHaveText([
+      "/home/me/.cursor/skills/notes",
+      "/home/me/.claude/skills/notes",
+      library,
+    ]);
+    await paths.filter({ hasText: library }).click();
+    await expect.poll(() => cli.reveals).toEqual([[library]]);
   });
 
   test("an upstream-removed skill shows the banner, and a displaced placement its chip", async ({
