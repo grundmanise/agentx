@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -1594,19 +1595,12 @@ func TestServeWarnsAboutASourceItCannotCheck(t *testing.T) {
 // warned waits until serve has written a warning that starts with prefix.
 func (p *serveProc) warned(h *harness, prefix string) {
 	p.t.Helper()
-	deadline := time.Now().Add(serveDeadline)
-	for {
+	awaitTrue(p.t, "a warning "+prefix, func() bool {
 		text := p.stderr.String()
-		for _, w := range warnings(h, text[:strings.LastIndex(text, "\n")+1]) {
-			if strings.HasPrefix(w, prefix) {
-				return
-			}
-		}
-		if time.Now().After(deadline) {
-			p.t.Fatalf("no warning %q within %s:\n%s", prefix, serveDeadline, p.stderr.String())
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+		return slices.ContainsFunc(warnings(h, text[:strings.LastIndex(text, "\n")+1]), func(w string) bool {
+			return strings.HasPrefix(w, prefix)
+		})
+	})
 }
 
 // nextEntry reads the child's events up to the first inventory whose
