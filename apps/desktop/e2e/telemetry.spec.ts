@@ -179,7 +179,7 @@ test.describe("the question", () => {
     await expect(prompt(page)).toBeVisible();
     await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
     await expect(prompt(page)).toHaveAccessibleDescription(
-      "Anonymous crash reports and usage stats help us fix bugs and make agentx better for you. We use PostHog, paths, names, setup details, or any typed text is masked and excluded. What is sent"
+      "Help us fix bugs and shape new features with anonymous crash reports and usage stats. No personal data is sent. What is sent"
     );
     // A card in the bottom-left corner that takes no focus.
     await expect(prompt(page).locator(":focus")).toHaveCount(0);
