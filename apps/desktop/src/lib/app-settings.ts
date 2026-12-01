@@ -1,9 +1,9 @@
 // The app's own settings (ADR 0013, ADR 0019): its preferences, one file the Rust side reads and
 // writes whole (the editor a skill opens in, whether it opens a skill the app just created,
-// whether the app checks for its own updates and whether it takes nightly builds), with the app's
+// whether the app checks for its own updates and the update track it follows), with the app's
 // version and the editors found on this machine. The Rust side's `app_settings` answers all of
 // them at once, and that answer is kept here as one value: Settings reads it each time it shows,
-// and its Editor and Updates cards render from it. A save changes the value at once and then
+// and its Editor and App cards render from it. A save changes the value at once and then
 // writes the file; one that fails puts the preference back. The editor (`editor.ts`) and app
 // updates (`app-update.ts`) call this and never the commands.
 import { invoke } from "@tauri-apps/api/core";
@@ -11,14 +11,17 @@ import { create } from "zustand";
 
 import type { DetectedEditor, EditorChoice } from "#/lib/editor.ts";
 
+/** The releases the app updates to: stable releases alone, or nightly builds too. */
+export type UpdateTrack = "stable" | "nightly";
+
 export interface Preferences {
   editor: EditorChoice;
   /** Whether the editor opens a skill once the app creates it. */
   open_after_create: boolean;
   /** Whether the app checks for its own updates after it starts and once a day. */
   check_updates: boolean;
-  /** Whether the app takes nightly builds too; unset, a nightly build does and a release not. */
-  include_nightlies?: boolean;
+  /** The update track; unset, a nightly build follows the nightly one and a release the stable one. */
+  update_track?: UpdateTrack;
 }
 
 /** What `app_settings` answers. */
@@ -26,8 +29,8 @@ export interface AppSettings {
   preferences: Preferences;
   /** The app's version. */
   version: string;
-  /** Whether the app takes nightly builds while the preferences do not say: a nightly build does. */
-  nightlies_default: boolean;
+  /** The update track while the preferences do not say: nightly in a nightly build. */
+  track_default: UpdateTrack;
   /** The editors the app knows that are on this machine, in the order Settings lists them. */
   editors: DetectedEditor[];
 }
@@ -41,8 +44,8 @@ const DEFAULTS: Preferences = {
 /** The settings when they cannot be read, as in a browser: the defaults, of a build that is no release. */
 const UNREAD: AppSettings = {
   editors: [],
-  nightlies_default: false,
   preferences: DEFAULTS,
+  track_default: "stable",
   version: "0.0.0",
 };
 

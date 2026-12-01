@@ -1,9 +1,9 @@
 // The app's own updates (ADR 0019): Tauri's updater plugin reads the stable releases' update
-// manifest, and the nightlies' too when the Include nightly builds preference is on, and on
+// manifest, and the nightlies' too on the nightly update track, and on
 // Install downloads the newest update it found, checks its signature against the public key in
 // `tauri.conf.json` and replaces the app, the CLI inside it included. The new version runs after
-// a restart, which the user starts. An update is only ever newer than the app, so turning
-// nightlies off leaves a nightly as it is until a newer stable release comes; a build that is no
+// a restart, which the user starts. An update is only ever newer than the app, so moving to the
+// stable track leaves a nightly as it is until a newer stable release comes; a build that is no
 // release, version 0.0.0, finds nothing. Beside panic_reports.rs, this is the one place the Rust side reaches
 // the network.
 
@@ -12,7 +12,7 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
@@ -29,22 +29,34 @@ const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 /// The event that carries the download's progress while an update installs.
 pub const PROGRESS_EVENT: &str = "app-update-progress";
 
-/// The manifests a check reads for `version`: none for a build that is no release, the stable
-/// releases' one, and the nightlies' too with `nightlies`.
-pub fn manifest_urls(version: &str, nightlies: bool) -> Vec<&'static str> {
-    if version == "0.0.0" {
-        Vec::new()
-    } else if nightlies {
-        vec![STABLE, NIGHTLY]
-    } else {
-        vec![STABLE]
+/// The releases the app updates to: stable releases alone, or nightly builds too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Track {
+    Stable,
+    Nightly,
+}
+
+impl Track {
+    /// The track of a build of `version` while the preferences do not say: a nightly build's
+    /// version has `-nightly.` in it.
+    pub fn of(version: &str) -> Self {
+        if version.contains("-nightly.") {
+            Self::Nightly
+        } else {
+            Self::Stable
+        }
     }
 }
 
-/// Whether `version` is a nightly build's, which takes nightly builds unless the Include nightly
-/// builds preference says otherwise.
-pub fn is_nightly(version: &str) -> bool {
-    version.contains("-nightly.")
+/// The manifests a check reads for `version`: none for a build that is no release, the stable
+/// releases' one, and the nightlies' too on the nightly track.
+pub fn manifest_urls(version: &str, track: Track) -> Vec<&'static str> {
+    match (version, track) {
+        ("0.0.0", _) => Vec::new(),
+        (_, Track::Stable) => vec![STABLE],
+        (_, Track::Nightly) => vec![STABLE, NIGHTLY],
+    }
 }
 
 /// The update of the newest version, or none.
@@ -98,9 +110,9 @@ pub struct Progress {
 pub async fn app_update_check(
     app: AppHandle,
     found: State<'_, Found>,
-    nightlies: bool,
+    track: Track,
 ) -> Result<Option<Available>, String> {
-    let urls = manifest_urls(&app.package_info().version.to_string(), nightlies);
+    let urls = manifest_urls(&app.package_info().version.to_string(), track);
     let mut updates = Vec::new();
     let mut failure = None;
     let mut read = false;
@@ -236,17 +248,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_manifests_follow_the_nightlies_preference() {
-        assert!(manifest_urls("0.0.0", true).is_empty());
-        assert!(manifest_urls("0.0.0", false).is_empty());
-        assert_eq!(manifest_urls("0.3.0", false), vec![STABLE]);
-        assert_eq!(manifest_urls("0.3.0", true), vec![STABLE, NIGHTLY]);
+    fn the_manifests_follow_the_update_track() {
+        assert!(manifest_urls("0.0.0", Track::Nightly).is_empty());
+        assert!(manifest_urls("0.0.0", Track::Stable).is_empty());
+        assert_eq!(manifest_urls("0.3.0", Track::Stable), vec![STABLE]);
         assert_eq!(
-            manifest_urls("0.3.0-nightly.20261001.42", false),
+            manifest_urls("0.3.0", Track::Nightly),
+            vec![STABLE, NIGHTLY]
+        );
+        assert_eq!(
+            manifest_urls("0.3.0-nightly.20261001.42", Track::Stable),
             vec![STABLE]
         );
         assert_eq!(
-            manifest_urls("0.3.0-nightly.20261001.42", true),
+            manifest_urls("0.3.0-nightly.20261001.42", Track::Nightly),
             vec![STABLE, NIGHTLY]
         );
     }
@@ -265,9 +280,9 @@ mod tests {
     }
 
     #[test]
-    fn a_nightly_build_is_known_by_its_version() {
-        assert!(is_nightly("0.3.0-nightly.20261001.42"));
-        assert!(!is_nightly("0.3.0"));
-        assert!(!is_nightly("0.0.0"));
+    fn a_build_takes_the_track_of_its_version() {
+        assert_eq!(Track::of("0.3.0-nightly.20261001.42"), Track::Nightly);
+        assert_eq!(Track::of("0.3.0"), Track::Stable);
+        assert_eq!(Track::of("0.0.0"), Track::Stable);
     }
 }
