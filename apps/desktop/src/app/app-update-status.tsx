@@ -16,8 +16,14 @@ import {
   StatusButton,
 } from "#/components/status-button.tsx";
 
-/** The label and tooltip of each phase. */
-const describe = (update: AppUpdate): { label: string; tooltip: string[] } => {
+/** The label, count and tooltip of each phase. */
+const describe = (
+  update: AppUpdate
+): {
+  label: string;
+  count?: { value: string; widest: string };
+  tooltip: string[];
+} => {
   if (update.phase === "available") {
     return {
       label: `Update to ${update.version}`,
@@ -25,13 +31,17 @@ const describe = (update: AppUpdate): { label: string; tooltip: string[] } => {
     };
   }
   if (update.phase === "installing") {
-    return {
-      label:
-        update.percent === undefined
-          ? "Installing…"
-          : `Installing ${update.percent}%`,
-      tooltip: [],
-    };
+    return update.percent === undefined
+      ? {
+          count: { value: "", widest: "100%" },
+          label: "Installing…",
+          tooltip: [],
+        }
+      : {
+          count: { value: `${update.percent}%`, widest: "100%" },
+          label: "Installing",
+          tooltip: [],
+        };
   }
   return {
     label: "Restart to update",
@@ -45,7 +55,7 @@ export const AppUpdateStatus = () => {
   if (update === undefined) {
     return null;
   }
-  const { label, tooltip } = describe(update);
+  const { label, count, tooltip } = describe(update);
   return (
     <>
       <StatusButton
@@ -58,6 +68,7 @@ export const AppUpdateStatus = () => {
         label={label}
         tooltip={tooltip}
         busy={update.phase === "installing"}
+        count={count}
         rim={rim}
         onRimSettled={settleAppUpdateRim}
         track="top-bar.app-update"
