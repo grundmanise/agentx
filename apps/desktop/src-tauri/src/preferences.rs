@@ -1,6 +1,6 @@
 // The app's preferences (ADR 0013): what the desktop app alone decides on this machine, today the
 // editor a skill opens in, whether it opens a skill the app just created, whether the app
-// checks for its own updates and whether it takes nightly builds (ADR 0019). They are one JSON file, `preferences.json`, in the app's
+// checks for its own updates and the update track it follows (ADR 0019). They are one JSON file, `preferences.json`, in the app's
 // config directory, which the app reads and writes itself. They are not machine settings: the CLI
 // never reads them, and a snapshot does not carry them.
 
@@ -9,6 +9,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use crate::app_update::Track;
 use crate::editor::Editor;
 
 /// The file's name in the app's config directory.
@@ -25,10 +26,10 @@ pub struct Preferences {
     /// Whether the app checks for its own updates after it starts and once a day. On by default.
     #[serde(default = "on")]
     pub check_updates: bool,
-    /// Whether the app takes nightly builds too. Unset, a nightly build takes them and a release
-    /// does not.
+    /// The update track the app follows. Unset, a nightly build follows the nightly track and a
+    /// release the stable one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub include_nightlies: Option<bool>,
+    pub update_track: Option<Track>,
 }
 
 const fn on() -> bool {
@@ -41,7 +42,7 @@ impl Default for Preferences {
             editor: Editor::default(),
             open_after_create: false,
             check_updates: true,
-            include_nightlies: None,
+            update_track: None,
         }
     }
 }
@@ -83,7 +84,7 @@ mod tests {
             },
             open_after_create: true,
             check_updates: false,
-            include_nightlies: Some(true),
+            update_track: Some(Track::Nightly),
         };
         write(&file, &custom).unwrap();
         assert_eq!(read(&file), custom);
@@ -91,7 +92,10 @@ mod tests {
         assert!(written.contains("\"kind\": \"custom\""), "{written}");
         assert!(written.contains("\"check_updates\": false"), "{written}");
         assert!(written.contains("\"open_after_create\": true"), "{written}");
-        assert!(written.contains("\"include_nightlies\": true"), "{written}");
+        assert!(
+            written.contains("\"update_track\": \"nightly\""),
+            "{written}"
+        );
 
         std::fs::write(&file, b"{\"editor\":{\"kind\":\"vim\"}}").unwrap();
         assert_eq!(read(&file), Preferences::default());

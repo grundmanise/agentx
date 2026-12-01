@@ -9,6 +9,8 @@ The desktop app had no way to update. The CLI lives inside the app's bundle, so 
 
 Amended 2026-11-25: the app preference Include nightly builds, on by default in a nightly build and off in a release, decides which manifests a check reads: the stable one, and the nightly one too when it is on. The check offers the newest update the manifests announce, and only one newer than the app, so turning nightlies off leaves a nightly as it is until a newer stable release. Settings has an Updates card: the version, when the app last checked, Check for updates, Release notes, Automatic update checks (the Check for updates preference) and Include nightly builds.
 
+Amended 2026-12-01: the update track replaces Include nightly builds. The app preference `update_track`, Stable or Nightly, Nightly by default in a nightly build and Stable in a release, decides the manifests: the stable one, and the nightly one too on Nightly. The card is now App, with one button that checks and then installs what it found, and on macOS the `agentx` command, which the app links into `PATH` on demand.
+
 ## Decision
 
 | Concern | Choice | Why |

@@ -1,8 +1,8 @@
 // The app's own updates: the check after the startup checks pass, the title bar's Update to,
-// Installing with the download's percent, Restart to update, the Updates card in Settings with the
-// version, when the app last checked, Check for updates, Release notes and the Automatic update
-// checks switch, and the macOS app menu's Settings… and Check for Updates…. The Rust side's
-// updater is the mocked CLI's.
+// Installing with the download's percent, Restart to update, the App card in Settings with the
+// version, when the app last checked, Check for updates, Release notes, the update track and the
+// Automatic update checks switch, the `agentx` command's Install and Remove, and the macOS app
+// menu's Settings… and Check for Updates…. The Rust side's updater is the mocked CLI's.
 import type { Page } from "@playwright/test";
 
 import { launch } from "./fixtures/palette-publish.ts";
@@ -15,7 +15,9 @@ const updateButton = (page: Page) =>
 const toasts = (page: Page) =>
   page.getByRole("region", { name: /^Notifications/u });
 const section = (page: Page) =>
-  page.getByRole("region", { exact: true, name: "Updates" });
+  page.getByRole("region", { exact: true, name: "App" });
+const trackSelect = (page: Page) =>
+  section(page).getByRole("combobox", { name: "Update track" });
 const checkSwitch = (page: Page) =>
   section(page).getByRole("switch", { name: "Automatic update checks" });
 
@@ -216,14 +218,14 @@ test("the app menu's Settings… and ⌘, open Settings", async ({ cli, page }) 
   await expect(page).toHaveURL(/#\/settings$/u);
 });
 
-test("Updates shows the version and when the app last checked, and Release notes opens its release", async ({
+test("App shows the version and when the app last checked, and Release notes opens its release", async ({
   cli,
   page,
 }) => {
   launch(cli, "synced");
   await page.goto("/#/settings");
 
-  await expect(section(page)).toContainText("agentx 0.3.0");
+  await expect(section(page)).toContainText("Version 0.3.0");
   await expect(section(page)).toContainText("Checked just now");
 
   await section(page).getByRole("button", { name: "Release notes" }).click();
@@ -232,7 +234,7 @@ test("Updates shows the version and when the app last checked, and Release notes
     .toEqual(["https://github.com/grundmanise/agentx/releases/tag/v0.3.0"]);
 });
 
-test("with Automatic update checks off, Updates says it has not checked yet", async ({
+test("with Automatic update checks off, App says it has not checked yet", async ({
   cli,
   page,
 }) => {
@@ -251,13 +253,13 @@ test("a build that is no release has no Release notes", async ({
   cli.appVersion = "0.0.0";
   await page.goto("/#/settings");
 
-  await expect(section(page)).toContainText("agentx 0.0.0");
+  await expect(section(page)).toContainText("Version 0.0.0");
   await expect(
     section(page).getByRole("button", { name: "Release notes" })
   ).toHaveCount(0);
 });
 
-test("an update a check finds opens its release from What's new and installs from Updates, as from the title bar", async ({
+test("an update a check finds opens its release from What's new and installs from App, as from the title bar", async ({
   cli,
   page,
 }) => {
@@ -271,7 +273,9 @@ test("an update a check finds opens its release from What's new and installs fro
   await expect
     .poll(() => cli.openedUrls)
     .toEqual(["https://github.com/grundmanise/agentx/releases/tag/v0.4.0"]);
-  await section(page).getByRole("button", { name: "Update to 0.4.0" }).click();
+  await section(page)
+    .getByRole("button", { exact: true, name: "Update" })
+    .click();
   await expect(
     section(page).getByRole("button", { name: "Installing…" })
   ).toBeDisabled();
@@ -283,39 +287,48 @@ test("an update a check finds opens its release from What's new and installs fro
   await expect.poll(() => cli.restarts).toBe(1);
 });
 
-test("a release leaves nightly builds out until Include nightly builds is on, which checks again", async ({
+test("a release follows the stable track until Nightly is chosen, which checks again", async ({
   cli,
   page,
 }) => {
   launch(cli, "synced");
   await page.goto("/#/settings");
-  const nightlies = section(page).getByRole("switch", {
-    name: "Include nightly builds",
-  });
 
-  await expect(nightlies).not.toBeChecked();
-  await expect.poll(() => cli.appUpdateNightlies).toEqual([false]);
+  await expect(trackSelect(page)).toHaveText("Stable");
+  await expect(section(page)).toContainText("Tested releases.");
+  await expect.poll(() => cli.appUpdateTracks).toEqual(["stable"]);
 
   cli.offerAppUpdate("0.4.0-nightly.20261126.7");
-  await nightlies.click();
-  await expect(nightlies).toBeChecked();
+  await trackSelect(page).click();
+  await page.getByRole("option", { name: "Nightly" }).click();
+  await expect(trackSelect(page)).toHaveText("Nightly");
+  await expect(section(page)).toContainText(
+    "Builds of main, published daily. They may be less stable."
+  );
   await expect
     .poll(() => cli.savedPreferences)
-    .toMatchObject({
-      include_nightlies: true,
-    });
-  await expect.poll(() => cli.appUpdateNightlies).toEqual([false, true]);
+    .toMatchObject({ update_track: "nightly" });
+  await expect.poll(() => cli.appUpdateTracks).toEqual(["stable", "nightly"]);
   await expect(updateButton(page)).toHaveAccessibleName(
     "Update to 0.4.0-nightly.20261126.7"
   );
+  await expect(section(page)).toContainText(
+    "agentx 0.4.0-nightly.20261126.7 is available"
+  );
 
   cli.offerAppUpdate(null);
-  await nightlies.click();
-  await expect.poll(() => cli.appUpdateNightlies).toEqual([false, true, false]);
+  await trackSelect(page).click();
+  await page.getByRole("option", { name: "Stable" }).click();
+  await expect
+    .poll(() => cli.appUpdateTracks)
+    .toEqual(["stable", "nightly", "stable"]);
   await expect(updateButton(page)).toHaveCount(0);
+  await expect(
+    section(page).getByRole("button", { name: "Check for updates" })
+  ).toBeVisible();
 });
 
-test("a nightly build takes nightly builds unless the preference says otherwise", async ({
+test("a nightly build follows the nightly track unless the preference says otherwise", async ({
   cli,
   page,
 }) => {
@@ -323,8 +336,80 @@ test("a nightly build takes nightly builds unless the preference says otherwise"
   cli.appVersion = "0.3.0-nightly.20261125.100";
   await page.goto("/#/settings");
 
+  await expect(trackSelect(page)).toHaveText("Nightly");
+  await expect.poll(() => cli.appUpdateTracks).toEqual(["nightly"]);
+});
+
+test("Install links the agentx command and Remove takes it away; a cancelled prompt says nothing", async ({
+  cli,
+  page,
+}) => {
+  launch(cli, "synced");
+  cli.answerCliCommand({ first: null, linked: false, supported: true });
+  await page.goto("/#/settings");
+
+  await expect(section(page)).toContainText("Run agentx from any terminal.");
+  cli.endCliCommandRuns("canceled");
+  await section(page).getByRole("button", { name: "Install" }).click();
+  await expect.poll(() => cli.cliCommandRuns).toEqual(["cli_command_install"]);
+  await expect(section(page)).toContainText("Run agentx from any terminal.");
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
+
+  cli.endCliCommandRuns("done");
+  await section(page).getByRole("button", { name: "Install" }).click();
+  await expect(section(page)).toContainText(
+    "Installed at /usr/local/bin/agentx."
+  );
+  await section(page).getByRole("button", { name: "Remove" }).click();
+  await expect(section(page)).toContainText("Run agentx from any terminal.");
+  expect(cli.cliCommandRuns).toEqual([
+    "cli_command_install",
+    "cli_command_install",
+    "cli_command_remove",
+  ]);
+
+  cli.endCliCommandRuns("failed");
+  await section(page).getByRole("button", { name: "Install" }).click();
+  await expect(toasts(page)).toContainText(
+    "Couldn't install the agentx command"
+  );
+});
+
+test("the agentx command row says when Homebrew or another agentx comes first, and is left out where the app can't install it", async ({
+  cli,
+  page,
+}) => {
+  launch(cli, "synced");
+  cli.answerCliCommand({
+    first: { ours: true, path: "/opt/homebrew/bin/agentx" },
+    linked: false,
+    supported: true,
+  });
+  await page.goto("/#/settings");
+  await expect(section(page)).toContainText(
+    "Installed at /opt/homebrew/bin/agentx."
+  );
   await expect(
-    section(page).getByRole("switch", { name: "Include nightly builds" })
-  ).toBeChecked();
-  await expect.poll(() => cli.appUpdateNightlies).toEqual([true]);
+    section(page).getByRole("button", { name: "Install" })
+  ).toHaveCount(0);
+
+  cli.answerCliCommand({
+    first: { ours: false, path: "~/.local/bin/agentx" },
+    linked: false,
+    supported: true,
+  });
+  await page.getByRole("link", { name: "Skills" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(section(page)).toContainText(
+    "Another agentx at ~/.local/bin/agentx runs first. Remove it to use this app's."
+  );
+  await expect(
+    section(page).getByRole("button", { name: "Install" })
+  ).toHaveCount(0);
+
+  cli.answerCliCommand({ first: null, linked: false, supported: false });
+  await page.getByRole("link", { name: "Skills" }).click();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(section(page)).toContainText("Automatic update checks");
+  await expect(section(page)).not.toContainText("Terminal command");
 });
