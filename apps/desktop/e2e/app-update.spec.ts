@@ -94,6 +94,30 @@ test("the rim stays drawn while the pill changes size", async ({
   await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d* [1-9]\d*$/u);
 });
 
+test("a long version keeps the pill clear of the command field in the narrowest window", async ({
+  cli,
+  page,
+}) => {
+  await page.setViewportSize({ height: 720, width: 1100 });
+  launch(cli, "synced");
+  cli.offerAppUpdate("0.1.0-nightly.20261201.120");
+  await page.goto("/#/skills");
+
+  const field = page
+    .getByRole("banner")
+    .getByRole("button", { name: /^Search skills/u });
+  await expect(updateButton(page)).toHaveAccessibleName(
+    "Update to 0.1.0-nightly.20261201.120"
+  );
+  const fieldBox = await field.boundingBox();
+  const pillBox = await updateButton(page).boundingBox();
+  expect(fieldBox).not.toBeNull();
+  expect(pillBox).not.toBeNull();
+  expect((fieldBox?.x ?? 0) + (fieldBox?.width ?? 0)).toBeLessThanOrEqual(
+    pillBox?.x ?? 0
+  );
+});
+
 test("a failed install says so and offers the update again", async ({
   cli,
   page,

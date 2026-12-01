@@ -5,7 +5,8 @@ import { CommandField } from "#/components/command-field.tsx";
 /**
  * The 50px title bar. On macOS the window's own traffic lights sit in the left column; the whole
  * bar drags the window. The right column holds the app update, when there is one, and the sync
- * status. The startup layer hides the
+ * status. The command field sits in the middle while the right column fits beside it; when it
+ * does not, the field moves left, then narrows, so the two never overlap. The startup layer hides the
  * command field and the sync status; until the startup checks pass, both are `locked`: shown, but
  * out of reach. The bar still drags the window.
  */
@@ -20,7 +21,7 @@ export const TopBar = ({
 }) => (
   <header
     data-tauri-drag-region
-    className="h-titlebar flex flex-none items-center px-4"
+    className="h-titlebar gap-button flex flex-none items-center px-4"
   >
     <div data-tauri-drag-region className="flex-1 self-stretch" />
     {commandField && (
