@@ -64,8 +64,9 @@ export const TelemetryPrompt = () => {
         <AlertContent>
           <AlertTitle>Help improve agentx?</AlertTitle>
           <AlertDescription id="telemetry-prompt-text">
-            Send anonymous crash reports and usage stats to PostHog. No paths,
-            names or typed text.{" "}
+            Anonymous crash reports and usage stats help us fix bugs and make
+            agentx better for you. We use PostHog, paths, names, setup details,
+            or any typed text is masked and excluded.{" "}
             <Button
               track="telemetry-prompt.details"
               variant="link"
