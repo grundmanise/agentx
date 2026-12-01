@@ -16,13 +16,11 @@ import {
   installAppUpdate,
   restartApp,
   setCheckUpdates,
-  settleAppUpdateRim,
   setUpdateTrack,
   updateTrack,
   useAppUpdate,
   useAppUpdateCheckedAt,
   useAppUpdateChecking,
-  useAppUpdateRim,
 } from "#/app/app-update.ts";
 import type { AppUpdate } from "#/app/app-update.ts";
 import {
@@ -34,7 +32,6 @@ import {
   useCliCommandBusy,
 } from "#/app/cli-command.ts";
 import type { CliCommand } from "#/app/cli-command.ts";
-import { ProgressRim } from "#/components/progress-rim/progress-rim.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
@@ -67,7 +64,7 @@ const updateAction = (
     return {
       label: "Update",
       onClick: () => {
-        void installAppUpdate("settings");
+        void installAppUpdate();
       },
       phase: "available",
       track: "settings.app-update-install",
@@ -109,12 +106,11 @@ const updateAction = (
 
 /**
  * The button of the version row: Check for updates, or the update a check found. One button
- * through every phase, so its width and colours ease from one to the next; an install started here
- * shows its download on the button's rim.
+ * through every phase, so its width and colours ease from one to the next. The download's progress
+ * shows on the title bar's pill alone.
  */
 const UpdateButton = () => {
   const update = useAppUpdate();
-  const rim = useAppUpdateRim("settings");
   const checking = useAppUpdateChecking();
   const { phase, label, variant, track, onClick } = updateAction(
     update,
@@ -123,7 +119,7 @@ const UpdateButton = () => {
   const morph = useMorph<HTMLButtonElement>(phase);
   const busy = phase === "checking" || phase === "installing";
   return (
-    <span className="relative inline-flex tabular-nums">
+    <span className="inline-flex tabular-nums">
       <Button
         ref={morph}
         variant={variant}
@@ -136,7 +132,6 @@ const UpdateButton = () => {
         {phase === "checking" && <Spinner />}
         {label}
       </Button>
-      <ProgressRim run={rim} onSettled={settleAppUpdateRim} size="sm" />
     </span>
   );
 };

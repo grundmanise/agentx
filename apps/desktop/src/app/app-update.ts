@@ -3,9 +3,8 @@
 // default in a nightly build). After the startup checks pass, and then once a day,
 // the app checks for an update unless Automatic update checks is off in Settings, whose Check for
 // updates checks at once. An update the check finds shows in the title bar
-// (`app-update-status.tsx`) and in Settings' App card, where a click installs it: the download's
-// progress runs on the rim of the one that was clicked, and once it is installed a click restarts
-// the app into the new version. A browser has no app to
+// (`app-update-status.tsx`), whose click installs it: the download's progress runs on its rim,
+// and once it is installed a click restarts the app into the new version. A browser has no app to
 // update, so none of this runs there.
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -38,15 +37,10 @@ export type AppUpdate =
   | { phase: "installing"; version: string; percent?: number }
   | { phase: "installed"; version: string };
 
-/** Where an install starts: the title bar's pill, or the App card in Settings. */
-export type InstallFrom = "title-bar" | "settings";
-
 interface AppUpdateState {
   update?: AppUpdate;
   /** The install the rim shows: while it runs, then until the rim has faded. */
   rim?: RimRun;
-  /** Where the install started, the one control whose rim shows it. */
-  rimAt: InstallFrom;
   /** Whether Check for updates in Settings runs. */
   checking: boolean;
   /** When the last check that reached the manifest ended (Date.now()); undefined before one. */
@@ -55,15 +49,13 @@ interface AppUpdateState {
 
 const useAppUpdateStore = create<AppUpdateState>()(() => ({
   checking: false,
-  rimAt: "title-bar",
 }));
 
 /** Where the update stands, for the title bar; undefined when there is none. */
 export const useAppUpdate = () => useAppUpdateStore((s) => s.update);
 
-/** The install the rim of `at` shows: only the control the install started from has one. */
-export const useAppUpdateRim = (at: InstallFrom) =>
-  useAppUpdateStore((s) => (s.rimAt === at ? s.rim : undefined));
+/** The install the title bar's rim shows. */
+export const useAppUpdateRim = () => useAppUpdateStore((s) => s.rim);
 
 /** The rim has faded. */
 export const settleAppUpdateRim = () => {
@@ -180,8 +172,8 @@ export const startAppUpdateChecks = (): (() => void) => {
   };
 };
 
-/** Downloads and installs the update found; the rim of `from` shows the download. */
-export const installAppUpdate = async (from: InstallFrom) => {
+/** Downloads and installs the update found; the rim shows the download. */
+export const installAppUpdate = async () => {
   const { update } = useAppUpdateStore.getState();
   if (update?.phase !== "available") {
     return;
@@ -189,7 +181,6 @@ export const installAppUpdate = async (from: InstallFrom) => {
   const { version } = update;
   useAppUpdateStore.setState({
     rim: { fraction: 0, state: "running" },
-    rimAt: from,
     update: { phase: "installing", version },
   });
   let stop: (() => void) | undefined;
@@ -220,7 +211,7 @@ export const installAppUpdate = async (from: InstallFrom) => {
       notifyFailure(`Update failed. agentx ${newer} is available`, {
         label: "Update",
         onClick: () => {
-          void installAppUpdate(from);
+          void installAppUpdate();
         },
         track: "toast.app-update",
       });
