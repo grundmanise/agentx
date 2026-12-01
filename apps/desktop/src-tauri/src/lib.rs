@@ -40,13 +40,9 @@ async fn cli_resolve(sup: Sup<'_>) -> Result<Resolution, String> {
     Ok(sup.resolution().await)
 }
 
-/// The app's own CLI, inside its bundle; none in a debug build, which runs the one on `PATH`.
-async fn bundled_cli(sup: &Supervisor) -> Option<PathBuf> {
-    let resolution = sup.resolution().await;
-    match resolution.found {
-        Some(shell::Found::Bundled) => resolution.path,
-        _ => None,
-    }
+/// The CLI the app runs.
+async fn app_cli(sup: &Supervisor) -> Option<PathBuf> {
+    sup.resolution().await.path
 }
 
 /// The `agentx` command in a terminal: whether the app can install it, the first `agentx` on the
@@ -55,7 +51,7 @@ async fn bundled_cli(sup: &Supervisor) -> Option<PathBuf> {
 async fn cli_command(sup: Sup<'_>) -> Result<cli_command::CliCommand, String> {
     let env = sup.login_env().await;
     Ok(cli_command::state(
-        bundled_cli(&sup).await.as_deref(),
+        app_cli(&sup).await.as_deref(),
         env.get("PATH").map(String::as_str),
         env.get("HOME").map(std::path::Path::new),
         std::path::Path::new(cli_command::LINK),
@@ -65,9 +61,7 @@ async fn cli_command(sup: Sup<'_>) -> Result<cli_command::CliCommand, String> {
 /// Links the app's CLI as the `agentx` command, asking for an administrator's password when needed.
 #[tauri::command(rename_all = "snake_case")]
 async fn cli_command_install(sup: Sup<'_>) -> Result<(), String> {
-    let cli = bundled_cli(&sup)
-        .await
-        .ok_or("the app has no CLI inside it")?;
+    let cli = app_cli(&sup).await.ok_or("the app found no CLI")?;
     tauri::async_runtime::spawn_blocking(move || cli_command::install(&cli))
         .await
         .map_err(|err| err.to_string())?
@@ -76,9 +70,7 @@ async fn cli_command_install(sup: Sup<'_>) -> Result<(), String> {
 /// Removes the app's link to its CLI.
 #[tauri::command(rename_all = "snake_case")]
 async fn cli_command_remove(sup: Sup<'_>) -> Result<(), String> {
-    let cli = bundled_cli(&sup)
-        .await
-        .ok_or("the app has no CLI inside it")?;
+    let cli = app_cli(&sup).await.ok_or("the app found no CLI")?;
     tauri::async_runtime::spawn_blocking(move || cli_command::remove(&cli))
         .await
         .map_err(|err| err.to_string())?

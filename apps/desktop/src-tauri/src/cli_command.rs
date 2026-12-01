@@ -27,7 +27,7 @@ pub struct OnPath {
 /// What Settings shows of the `agentx` command.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct CliCommand {
-    /// Whether the app can install the command: on macOS, with its CLI inside it.
+    /// Whether the app can install the command: on macOS, once it found its CLI.
     pub supported: bool,
     /// The first `agentx` on the login shell's `PATH`.
     pub first: Option<OnPath>,

@@ -19,7 +19,7 @@ export interface OnPath {
 
 /** What the Rust side's `cli_command` answers. */
 export interface CliCommand {
-  /** Whether the app can install the command: on macOS, with its CLI inside it. */
+  /** Whether the app can install the command: on macOS, once it found its CLI. */
   supported: boolean;
   first: OnPath | null;
   /** Whether the app's link is there, which Remove removes. */
