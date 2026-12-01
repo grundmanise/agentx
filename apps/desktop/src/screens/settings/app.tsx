@@ -174,7 +174,7 @@ const VersionRow = ({ version }: { version: string }) => {
   }
   return (
     <SettingsRow
-      name={`agentx ${version}`}
+      name={<span className="select-text">agentx {version}</span>}
       line={
         <span className="flex flex-col gap-1">
           <span>
@@ -207,7 +207,7 @@ const UpdateTrackRow = ({ track }: { track: UpdateTrack }) => {
   return (
     <SettingsRow
       name="Update track"
-      line="Nightly gets fixes and features first."
+      line="Nightly gets fixes and features first, but could be less stable."
       lineId={`${id}-line`}
       control={
         <ToggleGroup
@@ -272,7 +272,7 @@ const commandLine = ({ first, linked }: CliCommand): string => {
   if (linked) {
     return `Installed at ${LINK}, which is not on PATH.`;
   }
-  return "Run agentx from any terminal.";
+  return "Use agentx CLI from your terminal.";
 };
 
 const TerminalCommandRow = () => {
