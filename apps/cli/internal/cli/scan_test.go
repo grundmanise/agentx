@@ -213,7 +213,7 @@ var fixtures = map[string]fixture{
 		project: "work/app",
 	},
 	"mcp-all-clients": {
-		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".config/devin", ".copilot"},
+		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".config/devin", ".copilot", ".config/opencode"},
 		files: map[string]string{
 			".claude.json": `{"numStartups": 3, "mcpServers": {
   "context7": {"type": "stdio", "command": "npx", "args": ["-y", "@upstash/context7-mcp@1.0.0"], "env": {"CONTEXT7_TOKEN": "secret-claude-env-value"}},
@@ -236,6 +236,20 @@ var fixtures = map[string]fixture{
   "sentry": {"type": "local", "command": "npx", "args": ["@sentry/mcp-server@latest"], "env": {"SENTRY_TOKEN": "secret-copilot-env-value"}, "tools": ["*"]},
   "cloudflare": {"type": "sse", "url": "https://docs.mcp.cloudflare.com/sse", "tools": ["*"]},
   "gh": {"type": "http", "url": "https://api.githubcopilot.com/mcp/readonly", "headers": {"X-MCP-Toolsets": "secret-copilot-header-value"}, "tools": ["*"]}}}`,
+			// OpenCode: JSONC, servers in both shapes it reads, the one under
+			// mcp.servers winning a name both declare.
+			".config/opencode/opencode.jsonc": `{
+  // Servers for every project.
+  "mcp": {
+    "timeout": {"catalog": 30000},
+    "servers": {
+      "context7": {"type": "remote", "url": "https://mcp.context7.com/mcp", "headers": {"CONTEXT7_API_KEY": "secret-opencode-header-value"}},
+      "everything": {"type": "local", "command": ["npx", "-y", "@modelcontextprotocol/server-everything"], "environment": {"LOG_LEVEL": "secret-opencode-env-value"}, "disabled": true},
+    },
+    "playwright": {"type": "local", "command": ["npx", "@playwright/mcp"], "enabled": false},
+    "everything": {"type": "local", "command": ["must-not-appear"]},
+  },
+}`,
 		},
 	},
 	"mcp-malformed": {
@@ -943,7 +957,7 @@ func TestScanPrintsWhatTheInventoryHolds(t *testing.T) {
 			"~/.codex/config.toml: invalid TOML, skipped",
 			"~/.cursor/mcp.json: invalid JSON, skipped",
 		}},
-		{fixture: "mcp-all-clients", secrets: 12, stdout: func(t *testing.T, h *harness, stdout string) {
+		{fixture: "mcp-all-clients", secrets: 14, stdout: func(t *testing.T, h *harness, stdout string) {
 			contains(t, "stdout", stdout, "  servers:\n")
 			contains(t, "stdout", stdout, "npx -y @upstash/context7-mcp@1.0.0")
 			contains(t, "stdout", stdout, "streamable-http")
