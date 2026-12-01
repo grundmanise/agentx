@@ -7,6 +7,7 @@ import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { CliEvent, LibraryPlacement } from "#/cli/events.gen.ts";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { dismissToast } from "#/components/toast.tsx";
 import type { ErrorToast } from "#/components/toast.tsx";
 import {
@@ -160,7 +161,8 @@ const ActionButton = ({
   pending: boolean;
   onClick: () => void;
 }) => (
-  <Button
+  <MorphButton
+    morph={pending}
     track={track}
     variant="ghost"
     size="sm"
@@ -170,7 +172,7 @@ const ActionButton = ({
   >
     {pending && <Spinner />}
     {label}
-  </Button>
+  </MorphButton>
 );
 
 /** Add to agents: `skill place <name>`, into every enabled agent. */
@@ -380,7 +382,8 @@ export const OpenSkill = ({ name }: { name: string }) => (
 export const UpdateButton = ({ row }: { row: SkillRow }) => {
   const pending = usePending(updateLabel(row.name));
   return (
-    <Button
+    <MorphButton
+      morph={pending}
       track="skill-banner.update"
       variant="primary"
       size="sm"
@@ -392,7 +395,7 @@ export const UpdateButton = ({ row }: { row: SkillRow }) => {
     >
       {pending && <Spinner />}
       Update
-    </Button>
+    </MorphButton>
   );
 };
 
@@ -477,7 +480,8 @@ export const ShowMergeFolder = ({ name }: { name: string }) => {
 export const ApplyMerge = ({ row }: { row: SkillRow }) => {
   const pending = usePending(updateLabel(row.name));
   return (
-    <Button
+    <MorphButton
+      morph={pending}
       track="skill-banner.apply-merge"
       variant="primary"
       size="sm"
@@ -489,7 +493,7 @@ export const ApplyMerge = ({ row }: { row: SkillRow }) => {
     >
       {pending && <Spinner />}
       Apply merge
-    </Button>
+    </MorphButton>
   );
 };
 

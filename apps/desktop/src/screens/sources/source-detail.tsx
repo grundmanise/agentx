@@ -7,6 +7,7 @@ import type { Ref } from "react";
 
 import type { Source } from "#/cli/events.gen.ts";
 import { RefreshIcon } from "#/components/icons/refresh.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -137,7 +138,8 @@ export const SourceDetail = ({
           Refresh
         </Button>
         {onRemove !== undefined && (
-          <Button
+          <MorphButton
+            morph={removing === true}
             ref={removeRef}
             variant="danger"
             size="sm"
@@ -148,7 +150,7 @@ export const SourceDetail = ({
           >
             {removing === true && <Spinner />}
             Remove
-          </Button>
+          </MorphButton>
         )}
       </div>
     </div>

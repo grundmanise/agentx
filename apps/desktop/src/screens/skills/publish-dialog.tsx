@@ -13,6 +13,7 @@ import { useId, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { DiffEvent, ProgressEvent } from "#/cli/events.gen.ts";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { notify, notifySuccess } from "#/components/toast.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -307,7 +308,8 @@ const PublishForm = ({
             Cancel
           </Button>
         </DialogClose>
-        <Button
+        <MorphButton
+          morph={running}
           track="publish-dialog.confirm"
           type="submit"
           variant="primary"
@@ -316,7 +318,7 @@ const PublishForm = ({
         >
           {running && <Spinner />}
           Publish
-        </Button>
+        </MorphButton>
       </DialogFooter>
     </form>
   );
@@ -389,7 +391,8 @@ export const PublishButton = ({
   return (
     <>
       <WithReason reason={readOnly}>
-        <Button
+        <MorphButton
+          morph={pending}
           track="skill-banner.publish"
           variant="ghost"
           size="sm"
@@ -406,7 +409,7 @@ export const PublishButton = ({
         >
           {pending && <Spinner />}
           {label}
-        </Button>
+        </MorphButton>
       </WithReason>
       <PublishDialog
         row={row}

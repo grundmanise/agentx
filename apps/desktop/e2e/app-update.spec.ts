@@ -3,9 +3,10 @@
 // version, when the app last checked, Check for updates, Release notes, the update track and the
 // Automatic update checks switch, the `agentx` command's Install and Remove, and the macOS app
 // menu's Settings… and Check for Updates…. The Rust side's updater is the mocked CLI's.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { launch } from "./fixtures/palette-publish.ts";
+import { settled } from "./harness/animations.ts";
 import { expect, test } from "./harness/cli.ts";
 
 const updateButton = (page: Page) =>
@@ -306,6 +307,98 @@ test("an update a check finds opens its release from What's new and installs fro
     .getByRole("button", { name: "Restart to update" })
     .click();
   await expect.poll(() => cli.restarts).toBe(1);
+});
+
+/** Records each animation `button` runs when its label changes, for `easesOf`. */
+const recordEases = async (button: Locator) => {
+  await button.evaluate((el) => {
+    const seen = new Set<Animation>();
+    const eases: { background: string[]; width: number[] }[] = [];
+    new MutationObserver(() => {
+      for (const animation of el.getAnimations()) {
+        if (
+          !seen.has(animation) &&
+          animation.effect instanceof KeyframeEffect
+        ) {
+          seen.add(animation);
+          const frames = animation.effect.getKeyframes();
+          eases.push({
+            background: frames.map((frame) => String(frame.backgroundColor)),
+            width: frames.map((frame) =>
+              Math.round(Number(String(frame.width).replace("px", "")))
+            ),
+          });
+          el.dataset.eases = JSON.stringify(eases);
+        }
+      }
+    }).observe(el, { characterData: true, childList: true, subtree: true });
+  });
+};
+
+/** The animations `recordEases` recorded, by their keyframes' width and background. */
+const easesOf = async (button: Locator): Promise<unknown> =>
+  await button.evaluate((el) => {
+    const eases: unknown = JSON.parse(el.dataset.eases ?? "[]");
+    return eases;
+  });
+
+const lookOf = async (button: Locator) =>
+  await button.evaluate((el) => ({
+    background: getComputedStyle(el).backgroundColor,
+    width: Math.round(el.getBoundingClientRect().width),
+  }));
+
+test("the App button eases its width and colours from one phase to the next", async ({
+  cli,
+  page,
+}) => {
+  launch(cli, "synced");
+  cli.offerAppUpdate("0.4.0");
+  cli.holdAppUpdateInstall();
+  await page.goto("/#/settings");
+  const update = section(page).getByRole("button", {
+    exact: true,
+    name: "Update",
+  });
+  await expect(update).toBeVisible();
+  await settled(update);
+  const from = await lookOf(update);
+  await recordEases(update);
+
+  await update.click();
+  const installing = section(page).getByRole("button", { name: "Installing…" });
+  await expect(installing).toBeVisible();
+  await settled(installing);
+  const to = await lookOf(installing);
+  expect(from.width).not.toBe(to.width);
+  expect(await easesOf(installing)).toEqual([
+    {
+      background: [from.background, to.background],
+      width: [from.width, to.width],
+    },
+  ]);
+});
+
+test("with reduced motion, the App button changes phase at once", async ({
+  cli,
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  launch(cli, "synced");
+  cli.offerAppUpdate("0.4.0");
+  cli.holdAppUpdateInstall();
+  await page.goto("/#/settings");
+  const update = section(page).getByRole("button", {
+    exact: true,
+    name: "Update",
+  });
+  await expect(update).toBeVisible();
+  await recordEases(update);
+
+  await update.click();
+  const installing = section(page).getByRole("button", { name: "Installing…" });
+  await expect(installing).toBeVisible();
+  expect(await easesOf(installing)).toEqual([]);
 });
 
 test("a release follows the stable track until Nightly is chosen, which checks again", async ({
