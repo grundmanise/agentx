@@ -12,6 +12,14 @@ const updateButton = (page: Page) =>
   page.getByRole("banner").getByRole("button", {
     name: /^Update to|^Installing|^Restart to update/u,
   });
+const latest = "Update to latest version";
+const offers = async (page: Page, version: string) => {
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
+  await updateButton(page).hover();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    `Install agentx ${version}`
+  );
+};
 const toasts = (page: Page) =>
   page.getByRole("region", { name: /^Notifications/u });
 const section = (page: Page) =>
@@ -28,7 +36,7 @@ test("an update the check finds installs from the title bar, then restarts the a
   cli.holdAppUpdateInstall();
   await page.goto("/#/skills");
 
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.4.0");
+  await offers(page, "0.4.0");
   await updateButton(page).click();
   await expect(updateButton(page)).toHaveAccessibleName("Installing…");
   await expect(updateButton(page)).toHaveAttribute("aria-busy", "true");
@@ -94,21 +102,24 @@ test("the rim stays drawn while the pill changes size", async ({
   await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d* [1-9]\d*$/u);
 });
 
-test("a long version keeps the pill clear of the command field in the narrowest window", async ({
+test("the update and sync pills stay clear of the command field in the narrowest window", async ({
   cli,
   page,
 }) => {
   await page.setViewportSize({ height: 720, width: 1100 });
-  launch(cli, "synced");
+  launch(cli, "edited", { incoming: true });
   cli.offerAppUpdate("0.1.0-nightly.20261201.120");
   await page.goto("/#/skills");
 
   const field = page
     .getByRole("banner")
     .getByRole("button", { name: /^Search skills/u });
-  await expect(updateButton(page)).toHaveAccessibleName(
-    "Update to 0.1.0-nightly.20261201.120"
-  );
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
+  await expect(
+    page
+      .getByRole("banner")
+      .getByRole("button", { name: /to publish · 1 incoming$/u })
+  ).toBeVisible();
   const fieldBox = await field.boundingBox();
   const pillBox = await updateButton(page).boundingBox();
   expect(fieldBox).not.toBeNull();
@@ -130,7 +141,7 @@ test("a failed install says so and offers the update again", async ({
   await updateButton(page).click();
   cli.endAppUpdateInstall({ failed: true });
   await expect(toasts(page)).toContainText("Couldn't install agentx 0.4.0");
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.4.0");
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
   expect(cli.restarts).toBe(0);
 });
 
@@ -149,7 +160,7 @@ test("a newer update found during an install installs nothing and offers the new
   await expect(toasts(page)).toContainText(
     "Update failed. agentx 0.5.0 is available"
   );
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.5.0");
+  await offers(page, "0.5.0");
 
   await toasts(page).getByRole("button", { name: "Update" }).click();
   await expect(updateButton(page)).toHaveAccessibleName("Restart to update");
@@ -187,7 +198,7 @@ test("Automatic update checks off: the app does not check, and Check for updates
   await section(page)
     .getByRole("button", { name: "Check for updates" })
     .click();
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.4.0");
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
 });
 
 test("the switch saves Automatic update checks and keeps the editor", async ({
@@ -329,9 +340,7 @@ test("a release leaves nightly builds out until Include nightly builds is on, wh
       include_nightlies: true,
     });
   await expect.poll(() => cli.appUpdateNightlies).toEqual([false, true]);
-  await expect(updateButton(page)).toHaveAccessibleName(
-    "Update to 0.4.0-nightly.20261126.7"
-  );
+  await offers(page, "0.4.0-nightly.20261126.7");
 
   cli.offerAppUpdate(null);
   await nightlies.click();

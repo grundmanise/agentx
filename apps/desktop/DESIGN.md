@@ -1272,11 +1272,11 @@ At the right end of the title bar (`src/app/publish-status.tsx`, drawn by `src/c
 
 Left of the sync status, `button.gap` apart (`src/app/app-update-status.tsx`, which holds its wording): the same pill (§6 "Publish status (title bar)"), with the `ArrowUpIcon` (`2xs`, `accent.primary`) in the dot's box. It shows only while a check found an update of the app (ADR 0019), and never in a browser. It has three phases:
 
-- Available, naming the version: a click downloads and installs it. A tooltip says what the click does.
+- Available: Update to latest version, whatever the version, so the pill stays short; its tooltip names the version the click downloads and installs.
 - Installing, with the download's percent once the server gives a size: `aria-busy`, no tooltip, and the download on the pill's rim, the `sm` progress rim (§8 "Progress rim"). A failed install says so in a failure toast and the pill goes back to available. When a check found a newer update meanwhile, nothing is installed: the pill offers the newer version, and the failure toast names it with an action that installs it.
 - Installed: a click restarts the app into the new version. The app never restarts on its own.
 - A visually hidden polite live region beside the pill (`StatusAnnouncement`) holds the phase, never the percent.
-- The command field stays centred in the title bar while the pills fit beside it, `button.gap` apart. When they do not, as a long nightly version does in a narrow window, the field moves left, then narrows, its placeholder cut with an ellipsis, so it never runs under them. A pill's label never wraps.
+- The command field stays centred in the title bar while the pills fit beside it, `button.gap` apart. When they do not, as in a narrow window with counts on the sync pill, the field moves left, then narrows, its placeholder cut with an ellipsis, so it never runs under them. A pill's label never wraps.
 - The app checks after the startup checks pass, never during them, and once a day while it runs, unless Automatic update checks is off in Settings (§6 "Settings").
 - On macOS the app menu holds Settings… (⌘,) and Check for Updates… under About, as Mac apps place them (`src-tauri/src/app_menu.rs`, `src/app/app-menu.ts`). Check for Updates… checks at once, as Check for updates in Settings does. ⌘, (Ctrl+, on Linux) opens Settings from the app too, once the startup checks pass.
 
