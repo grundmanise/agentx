@@ -7,6 +7,7 @@ import cursor from "#/assets/logos/cursor.svg";
 import devin from "#/assets/logos/devin.svg";
 import geminiCli from "#/assets/logos/gemini-cli.svg";
 import githubCopilot from "#/assets/logos/github-copilot.svg";
+import opencode from "#/assets/logos/opencode.svg";
 import type { Configuration } from "#/cli/events.gen.ts";
 import {
   HoverCard,
@@ -31,6 +32,7 @@ const logos: Record<string, string> = {
   devin,
   "gemini-cli": geminiCli,
   "github-copilot": githubCopilot,
+  opencode,
 };
 
 /**
