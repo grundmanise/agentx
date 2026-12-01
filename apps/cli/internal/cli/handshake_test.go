@@ -452,7 +452,7 @@ func TestScanHandshakeDeclarations(t *testing.T) {
 	h := newHarness(t)
 	web := webServer(t).URL
 	h.build(t, fixture{
-		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".config/devin", ".copilot"},
+		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".config/devin", ".copilot", ".config/opencode"},
 		files: map[string]string{
 			// Claude Code: a variable, a default, a credential variable a
 			// remote header never receives, and a local command.
@@ -485,6 +485,14 @@ func TestScanHandshakeDeclarations(t *testing.T) {
   "copilot-home": {"command": "./mcpserver", "args": ["--variant", "b"], "cwd": "~/bin"},
   "copilot-off": {"command": %q, "args": ["--hang", "--exit"]}}}`, web+"/copilot", mcpServer),
 			".copilot/settings.json": `{"disabledMcpServers": ["copilot-off"]}`,
+			// OpenCode: {env:NAME}, {file:path} relative to its configuration,
+			// ~ in cwd, and disabled.
+			".config/opencode/opencode.json": fmt.Sprintf(`{"mcp": {"servers": {
+  "opencode-env": {"type": "remote", "url": %q, "headers": {"X-Key": "{env:AGENTX_TEST_KEY}"}},
+  "opencode-file": {"type": "remote", "url": %q, "headers": {"X-Key": "{file:key.txt}"}},
+  "opencode-home": {"type": "local", "command": ["./mcpserver", "--variant", "b"], "cwd": "~/bin"},
+  "opencode-off": {"type": "local", "command": [%q, "--hang", "--exit"], "disabled": true}}}}`, web+"/opencode-env", web+"/opencode-file", mcpServer),
+			".config/opencode/key.txt": "secret-hand-header-value\n",
 			".codex/config.toml": fmt.Sprintf(`[mcp_servers.bearer]
 url = %[1]q
 bearer_token_env_var = "AGENTX_TEST_BEARER"
@@ -540,6 +548,7 @@ enabled = false
 		"cursor-key": "tool search", "cursor-local": "tool add",
 		"gemini-key": "tool search", "devin-env": "tool search", "devin-file": "tool search",
 		"copilot-key": "tool search", "copilot-home": "tool add",
+		"opencode-env": "tool search", "opencode-file": "tool search", "opencode-home": "tool add",
 	} {
 		equal(t, name+" handshake", occurrence(name)["handshake"], true)
 		if rows, _ := tools(decls[name][0].version()); len(rows) == 0 || !slices.Contains(rows, want) {
@@ -559,7 +568,7 @@ enabled = false
 
 	// Turned off, by its own declaration or with its plugin: never started,
 	// no warning, no failure.
-	for _, name := range []string{"off", "quiet", "gemini-excluded", "Gemini-Toggled", "copilot-off", "devin-off"} {
+	for _, name := range []string{"off", "quiet", "gemini-excluded", "Gemini-Toggled", "copilot-off", "devin-off", "opencode-off"} {
 		occ := occurrence(name)
 		equal(t, name+" enabled", occ["enabled"], false)
 		equal(t, name+" handshake", occ["handshake"], false)
