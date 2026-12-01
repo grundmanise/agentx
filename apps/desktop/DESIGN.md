@@ -1126,7 +1126,7 @@ Its kind (`ToastKind` in `src/components/toast.tsx`) sets its icon and its tint,
 
 ### Notification
 
-A message that floats over the screens and waits for an answer, such as the telemetry prompt: a toast in a second Sonner toaster (`NotificationToaster`, `src/components/ui/sonner.tsx`), in the bottom-left corner of the window, `notification.offset` from its bottom and left edges, `notification.width` wide. The toast is the app's own card, `toast.custom`: an Alert (§6 "Alert") in the `card` tone with its icon tile and `popover.shadow`. It stays until it is answered (no timeout, no swipe), slides in as Sonner's toasts do, and takes no focus, so the rest of the app stays live. The toaster has no hotkey and is named Questions, so Alt+T and the Notifications region stay the toasts'. Its buttons never read as a call to action. A report that needs no answer is a toast (§6 "Toast"), not a notification.
+A message that floats over the screens and waits for an answer, such as the telemetry prompt: a toast in a second Sonner toaster (`NotificationToaster`, `src/components/ui/sonner.tsx`), in the bottom-left corner of the window, `notification.offset` from its bottom and left edges, `notification.width` wide. The toast is the app's own card, `toast.custom`: an Alert (§6 "Alert") in the `card` tone with its icon tile and `popover.shadow`. It stays until it is answered (no timeout, no swipe), slides in as Sonner's toasts do, and takes no focus, so the rest of the app stays live. The toaster has no hotkey, so Alt+T stays the toasts'. Its region is named Notifications; the toasts' region is named Messages. Its buttons never read as a call to action. A report that needs no answer is a toast (§6 "Toast"), not a notification.
 
 ### Telemetry prompt
 

@@ -301,9 +301,7 @@ test.describe("the question", () => {
     await expect(usageSwitch(page)).toBeChecked();
     await expect(usageSwitch(page)).not.toHaveAttribute("aria-busy");
     await expect(
-      page
-        .getByRole("region", { name: /^Notifications/u })
-        .getByText(/usage data/u)
+      page.getByRole("region", { name: /^Messages/u }).getByText(/usage data/u)
     ).toHaveCount(0);
 
     const before = refreshes(cli);

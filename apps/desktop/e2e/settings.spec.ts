@@ -47,8 +47,7 @@ const runs = (cli: MockCli, args: string[]) =>
   cli.commands.filter((l) => l.join(" ") === [...args, "--json"].join(" "))
     .length;
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const section = (page: Page, name: string) =>
   page.getByRole("region", { exact: true, name });
 const labelField = (page: Page) =>

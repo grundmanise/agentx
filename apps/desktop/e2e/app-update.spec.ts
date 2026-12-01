@@ -12,8 +12,7 @@ const updateButton = (page: Page) =>
   page.getByRole("banner").getByRole("button", {
     name: /^Update to|^Installing|^Restart to update/u,
   });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const section = (page: Page) =>
   page.getByRole("region", { exact: true, name: "Updates" });
 const checkSwitch = (page: Page) =>
