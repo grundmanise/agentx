@@ -52,8 +52,8 @@ const unanswered = (cli: MockCli) => {
   launches(cli);
 };
 
-const dialog = (page: Page) =>
-  page.getByRole("alertdialog", { name: "Analytics and crash reporting" });
+const prompt = (page: Page) =>
+  page.getByRole("region", { name: "Help improve agentx?" });
 
 const usageSwitch = (page: Page) =>
   page.getByRole("switch", { name: "Allow anonymous usage data" });
@@ -166,7 +166,7 @@ test.describe("the question", () => {
     unanswered(cli);
     await page.goto("/");
     await isLaunched(page);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(prompt(page)).toHaveCount(0);
   });
 
   test("a release build asks once it has started, while the setting has no value", async ({
@@ -176,20 +176,28 @@ test.describe("the question", () => {
     release(cli);
     unanswered(cli);
     await page.goto("/");
-    await expect(dialog(page)).toBeVisible();
-    // Under it, the screens the first inventory filled, out of reach while it asks.
+    await expect(prompt(page)).toBeVisible();
     await expect(page.locator("main")).toHaveAttribute("aria-busy", "false");
-
-    await expect(dialog(page)).toContainText(
-      "Allow agentx to send anonymous usage data and crash reports to PostHog? This helps us fix bugs and improve agentx for you."
+    await expect(prompt(page)).toHaveAccessibleDescription(
+      "Share anonymous usage data and crash reports with PostHog. Never paths, names or anything you type. What is sent"
     );
-    await expect(dialog(page)).toContainText(
-      "Data never includes paths, names or anything you type. You can change this any time in Settings."
-    );
-    // No button has the focus when it opens.
-    await expect(dialog(page).locator(":focus")).toHaveCount(0);
+    // A card in the bottom-left corner that takes no focus.
+    await expect(prompt(page).locator(":focus")).toHaveCount(0);
+    // Once it has slid up into place.
+    const height = page.viewportSize()?.height ?? 0;
+    await expect
+      .poll(async () => {
+        const box = await prompt(page).boundingBox();
+        return box && [box.x, box.y + box.height];
+      })
+      .toEqual([24, height - 24]);
 
-    await dialog(page).getByRole("button", { name: "What is sent" }).click();
+    // Not modal: the rest of the app works while it asks.
+    await page.getByRole("link", { name: "Settings" }).click();
+    await expect(usageSwitch(page)).toBeVisible();
+    await expect(prompt(page)).toBeVisible();
+
+    await prompt(page).getByRole("button", { name: "What is sent" }).click();
     expect(cli.openedUrls).toEqual(["https://docs.agentx.wtf/telemetry"]);
   });
 
@@ -198,10 +206,10 @@ test.describe("the question", () => {
     launches(cli, "off");
     await page.goto("/");
     await isLaunched(page);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(prompt(page)).toHaveCount(0);
   });
 
-  test("Allow runs config set telemetry on, then a refresh, and asks no more", async ({
+  test("Share runs config set telemetry on, then a refresh, and asks no more", async ({
     cli,
     page,
   }) => {
@@ -209,16 +217,16 @@ test.describe("the question", () => {
     unanswered(cli);
     answers(cli, "on");
     await page.goto("/");
-    await expect(dialog(page)).toBeVisible();
+    await expect(prompt(page)).toBeVisible();
     const before = refreshes(cli);
 
-    await dialog(page)
+    await prompt(page)
       .getByRole("button", {
         exact: true,
-        name: "Allow",
+        name: "Share",
       })
       .click();
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(prompt(page)).toHaveCount(0);
     await expect
       .poll(() => telemetrySets(cli))
       .toEqual(["config set telemetry on --json"]);
@@ -226,10 +234,10 @@ test.describe("the question", () => {
 
     // The refresh still finds no value, as if the command failed: the answer stands this session.
     await cli.serveEmit([{ ...firstInventory(), scan_counter: 2 }]);
-    await expect(dialog(page)).toHaveCount(0);
+    await expect(prompt(page)).toHaveCount(0);
   });
 
-  test("No thanks, and Escape, run config set telemetry off", async ({
+  test("No thanks runs config set telemetry off, and asks no more", async ({
     cli,
     page,
   }) => {
@@ -237,24 +245,11 @@ test.describe("the question", () => {
     unanswered(cli);
     answers(cli, "off");
     await page.goto("/");
-    await dialog(page).getByRole("button", { name: "No thanks" }).click();
+    await prompt(page).getByRole("button", { name: "No thanks" }).click();
+    await expect(prompt(page)).toHaveCount(0);
     await expect
       .poll(() => telemetrySets(cli))
       .toEqual(["config set telemetry off --json"]);
-
-    cli.restart();
-    release(cli);
-    unanswered(cli);
-    await page.reload();
-    await expect(dialog(page)).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(dialog(page)).toHaveCount(0);
-    await expect
-      .poll(() => telemetrySets(cli))
-      .toEqual([
-        "config set telemetry off --json",
-        "config set telemetry off --json",
-      ]);
   });
 
   test("the switch in Settings shows the setting and runs the same command", async ({
@@ -475,7 +470,7 @@ test.describe("what the app sends", () => {
     release(cli);
     unanswered(cli);
     await page.reload();
-    await expect(dialog(page)).toBeVisible();
+    await expect(prompt(page)).toBeVisible();
 
     // On, without the anonymous id, which the CLI leaves out while DO_NOT_TRACK is set.
     cli.restart();

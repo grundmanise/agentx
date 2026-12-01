@@ -758,6 +758,9 @@
   /* A toast's gap from the title bar above it and from the window's right edge. */
   --inset-toast: 24px;
   --height-floating-bar: 56px;
+  /* The telemetry prompt: its width, and its gap from the window's bottom and left edges. */
+  --width-telemetry-prompt: 340px;
+  --inset-telemetry-prompt: 24px;
 
   /* Code, diff, timeline, startup */
   --padding-code: 14px;

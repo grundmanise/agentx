@@ -726,6 +726,8 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `toast.offset` | 24 | none: `--inset-toast`, passed to Sonner's `offset` in `Toaster` (`src/components/ui/sonner.tsx`) | Below the title bar (`shell.titlebar-height` + `toast.offset` from the top edge) and from the right edge |
 | `floating-bar.offset` | 24 | `bottom-floating-bar` | From the bottom edge |
 | `floating-bar.height` | 56 | `h-floating-bar` |  |
+| `telemetry-prompt.width` | 340 | `w-telemetry-prompt` | The telemetry prompt (§6 "Telemetry prompt") |
+| `telemetry-prompt.offset` | 24 | `bottom-telemetry-prompt`, `left-telemetry-prompt` | From the window's bottom and left edges |
 
 ### Code, diff, timeline, startup
 
@@ -1121,6 +1123,10 @@ Its kind (`ToastKind` in `src/components/toast.tsx`) sets its icon and its tint,
 - One toast at a time: a new one replaces the one showing.
 - It goes after 2.6s, or 5s with an action.
 - A toast for a command that runs, with its cancel, stays until the command ends and the toast of its outcome replaces it. Progress changes its text in place, the count in `tabular-nums`: Check updates says "Checking for updates…", then "Checking for updates… 1/10".
+
+### Telemetry prompt
+
+The question about usage data and crash reports (`src/app/telemetry-prompt.tsx`): a card in the bottom-left corner of the window, `telemetry-prompt.offset` from its bottom and left edges, `telemetry-prompt.width` wide. It is not modal: it takes no focus, and the rest of the app stays live while it shows. `overlay.bg`, 1px `overlay.border`, `popover.radius`, `popover.shadow`; it slides up as the floating bar does (§8). A `PulseIcon` on a `card.tile-radius` ghost-fill tile, then the title in `type.row-name` `dialog.title`, a line in `type.row-desc` `dialog.subtitle` that ends with the What is sent link, and two small buttons of equal width: No thanks (ghost) and Share (secondary). Either answer runs `config set telemetry` and the card goes.
 
 ### Attention toast
 
