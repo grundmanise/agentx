@@ -213,7 +213,7 @@ var fixtures = map[string]fixture{
 		project: "work/app",
 	},
 	"mcp-all-clients": {
-		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".config/devin", ".copilot", ".config/opencode"},
+		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".gemini/antigravity", ".gemini/antigravity-cli", ".config/devin", ".copilot", ".config/opencode"},
 		files: map[string]string{
 			".claude.json": `{"numStartups": 3, "mcpServers": {
   "context7": {"type": "stdio", "command": "npx", "args": ["-y", "@upstash/context7-mcp@1.0.0"], "env": {"CONTEXT7_TOKEN": "secret-claude-env-value"}},
@@ -236,6 +236,11 @@ var fixtures = map[string]fixture{
   "sentry": {"type": "local", "command": "npx", "args": ["@sentry/mcp-server@latest"], "env": {"SENTRY_TOKEN": "secret-copilot-env-value"}, "tools": ["*"]},
   "cloudflare": {"type": "sse", "url": "https://docs.mcp.cloudflare.com/sse", "tools": ["*"]},
   "gh": {"type": "http", "url": "https://api.githubcopilot.com/mcp/readonly", "headers": {"X-MCP-Toolsets": "secret-copilot-header-value"}, "tools": ["*"]}}}`,
+			".gemini/config/mcp_config.json": `{"mcpServers": {
+  "workspace": {"serverUrl": "https://workspace.example.com/mcp/", "headers": {"Authorization": "Bearer secret-antigravity-header-value"}},
+  "docs": {"url": "https://docs.example.com/mcp", "disabled": true},
+  "legacy": {"httpUrl": "https://legacy.example.com/mcp"},
+  "sqlite": {"command": "node", "args": ["/usr/local/bin/sqlite-mcp-server.js"], "env": {"SQLITE_DB_PATH": "secret-antigravity-env-value"}, "disabledTools": ["drop_table"]}}}`,
 			// OpenCode: JSONC, servers in both shapes it reads, the one under
 			// mcp.servers winning a name both declare.
 			".config/opencode/opencode.jsonc": `{
@@ -957,11 +962,15 @@ func TestScanPrintsWhatTheInventoryHolds(t *testing.T) {
 			"~/.codex/config.toml: invalid TOML, skipped",
 			"~/.cursor/mcp.json: invalid JSON, skipped",
 		}},
-		{fixture: "mcp-all-clients", secrets: 14, stdout: func(t *testing.T, h *harness, stdout string) {
+		{fixture: "mcp-all-clients", secrets: 16, stdout: func(t *testing.T, h *harness, stdout string) {
 			contains(t, "stdout", stdout, "  servers:\n")
 			contains(t, "stdout", stdout, "npx -y @upstash/context7-mcp@1.0.0")
 			contains(t, "stdout", stdout, "streamable-http")
 			contains(t, "stdout", stdout, "https://stream.example.com/mcp")
+			contains(t, "stdout", stdout, "https://workspace.example.com/mcp/")
+			if strings.Contains(stdout, "legacy.example.com/mcp") {
+				t.Errorf("stdout lists the Antigravity server declared with httpUrl, which Antigravity does not read:\n%s", stdout)
+			}
 		}},
 		{fixture: "plugins", secrets: 1, warnings: []string{
 			"~/.claude/plugins/cache/acme-tools/gone/2.0.0: plugin gone@acme-tools is not installed there, skipped",
