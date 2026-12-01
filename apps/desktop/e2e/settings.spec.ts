@@ -2,7 +2,7 @@
 // Comparing edits (`config set ignore_system_files`), Storage (the library's path and the
 // store's size from `machine`) and Command line (the versions and Run checks). Every row reads
 // the store, whose machine and settings come with the inventory, and every control runs exactly
-// its command. The Editor and Updates cards fill from one read of the app's own settings.
+// its command. The Editor and App cards fill from one read of the app's own settings.
 import type { Page } from "@playwright/test";
 
 import {
@@ -73,7 +73,7 @@ test("each card shows what the store holds", async ({ cli, page }) => {
     /^This machine/u,
     /^Hub/u,
     /^Editor/u,
-    /^Updates/u,
+    /^App/u,
     /^Analytics and crash reporting/u,
     /^Troubleshooting/u,
     /^Snapshot/u,
@@ -143,7 +143,7 @@ test("the store says Measuring until each measurement ends", async ({
   await expect(thisMachine).toContainText("Store3.0 MiB");
 });
 
-test("the Editor and Updates rows show together with the inventory's, from one read each time Settings shows", async ({
+test("the Editor and App rows show together with the inventory's, from one read each time Settings shows", async ({
   cli,
   page,
 }) => {
@@ -157,8 +157,8 @@ test("the Editor and Updates rows show together with the inventory's, from one r
         automaticChecks: '[aria-label="Automatic update checks"]',
         editor: '[role="radiogroup"][aria-label="Editor"]',
         label: '[aria-label="Machine label"]',
-        nightlies: '[aria-label="Include nightly builds"]',
         openAfterCreate: '[aria-label="Open editor after creating a skill"]',
+        track: '[aria-label="Update track"]',
         version:
           '[data-ph-capture-attribute-action="settings.check-updates-now"]',
       };
@@ -173,13 +173,11 @@ test("the Editor and Updates rows show together with the inventory's, from one r
   });
   await openSettings(cli, page);
   await expect(
-    section(page, "Updates").getByRole("switch", {
-      name: "Include nightly builds",
-    })
+    section(page, "App").getByRole("radiogroup", { name: "Update track" })
   ).toBeVisible();
   expect(await page.evaluate(() => window.appRowsSeen)).toEqual([
     "",
-    "automaticChecks editor label nightlies openAfterCreate version",
+    "automaticChecks editor label openAfterCreate track version",
   ]);
   const reads = () => cli.calls.filter((c) => c === "app_settings").length;
   const before = reads();
