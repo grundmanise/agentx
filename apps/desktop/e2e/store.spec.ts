@@ -233,7 +233,7 @@ test("ignores the inventory a one-shot writes, and keeps its outcome", async ({
   });
   await expect(
     page
-      .getByRole("region", { name: /^Notifications/u })
+      .getByRole("region", { name: /^Messages/u })
       .getByText("Scanned", { exact: true })
   ).toBeVisible();
   await expect(value(page, "Counter")).toHaveText("1");
@@ -326,7 +326,7 @@ test("what a command ends with shows in the frame of the inventory that follows 
   await recordFrames(page, [
     '[aria-label="Counter"]',
     '[aria-label="Running"]',
-    '[aria-label^="Notifications"]',
+    '[aria-label^="Messages"]',
   ]);
 
   await page.evaluate(() => {
@@ -371,7 +371,7 @@ test("a command is over when serve ended and does not come back", async ({
   await expect(value(page, "Running")).toHaveText("");
   await expect(
     page
-      .getByRole("region", { name: /^Notifications/u })
+      .getByRole("region", { name: /^Messages/u })
       .getByText("Removed pdf", { exact: true })
   ).toBeVisible();
 });

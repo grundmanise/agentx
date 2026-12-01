@@ -13,8 +13,7 @@ const group = (page: Page, name: string) =>
   palette(page).getByRole("group", { name });
 const option = (page: Page, name: string) =>
   palette(page).getByRole("option").filter({ hasText: name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 
 /** Opens the app on the fixture machine, then the palette. */
 const openPalette = async (page: Page) => {

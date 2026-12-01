@@ -311,7 +311,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 
 | Token | Primitive | Element |
 | --- | --- | --- |
-| `card.bg` | `gray-950` | Inbox card, agent client card, file-tree card, expanded review file card, a skill's card on the Sources list |
+| `card.bg` | `gray-950` | Inbox card, agent client card, file-tree card, expanded review file card, a skill's card on the Sources list, a notification |
 | `card.border` | `gray-870` |  |
 | `card.title` | `gray-50` |  |
 | `card.text` | `gray-300` |  |
@@ -726,6 +726,8 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `toast.offset` | 24 | none: `--inset-toast`, passed to Sonner's `offset` in `Toaster` (`src/components/ui/sonner.tsx`) | Below the title bar (`shell.titlebar-height` + `toast.offset` from the top edge) and from the right edge |
 | `floating-bar.offset` | 24 | `bottom-floating-bar` | From the bottom edge |
 | `floating-bar.height` | 56 | `h-floating-bar` |  |
+| `notification.width` | 340 | `src/styles/index.css` | A notification (§6 "Notification") |
+| `notification.offset` | 24 | `NotificationToaster` | From the window's bottom and left edges |
 
 ### Code, diff, timeline, startup
 
@@ -954,7 +956,7 @@ The section toggle also heads a source in the Update skills dialog (§6 "Update 
 
 ### Alert
 
-shadcn's Alert (`src/components/ui/alert.tsx`): `Alert` with its `tone` (`attention`, `danger`, `neutral`, `primary`, `yours`), `AlertTile`, `AlertContent` holding `AlertTitle` and `AlertDescription`, and `AlertAction`. In its `banner` layout, a box: `banner.radius`, `banner.padding`, `tone.*.bg` with a 1px `tone.*.border`; a `banner.tile` icon tile in `tone.*.fg` (the `RefreshIcon` for an update, the `AlertIcon` otherwise); title `type.banner-title` `banner.title`, text `type.secondary` `banner.text`; its buttons on the right, vertically centred, wrapping to a line of their own under the text, still on the right, when they would leave the text narrower than `banner.text-width` (240px). That wrap is why the box is a wrapping flex row and not shadcn's grid. The detail pane's banner and the notice under AGENTS when an agent sees more than one skill of a name are alert banners; nothing else draws a box like it.
+shadcn's Alert (`src/components/ui/alert.tsx`): `Alert` with its `tone` (`attention`, `danger`, `neutral`, `primary`, `yours`, and `card`, on `card.bg` with a 1px `card.border` and a `tone.neutral.fg` tile, for a notification), `AlertTile`, `AlertContent` holding `AlertTitle` and `AlertDescription`, and `AlertAction`. In its `banner` layout, a box: `banner.radius`, `banner.padding`, `tone.*.bg` with a 1px `tone.*.border`; a `banner.tile` icon tile in `tone.*.fg` (the `RefreshIcon` for an update, the `StethoscopeIcon` for the telemetry prompt, the `AlertIcon` otherwise); title `type.banner-title` `banner.title`, text `type.secondary` `banner.text`; its buttons on the right, vertically centred, wrapping to a line of their own under the text, still on the right, when they would leave the text narrower than `banner.text-width` (240px). That wrap is why the box is a wrapping flex row and not shadcn's grid. The detail pane's banner, the notice under AGENTS when an agent sees more than one skill of a name and each notification are alert banners; nothing else draws a box like it.
 
 A banner's role is `note`, named by its title, not shadcn's `alert`: a screen reader would announce an alert each time a skill opens. In its `bar` layout, the stale bar (§6 "Stale bar"), it is an `<output>`, a polite status region.
 
@@ -1121,6 +1123,14 @@ Its kind (`ToastKind` in `src/components/toast.tsx`) sets its icon and its tint,
 - One toast at a time: a new one replaces the one showing.
 - It goes after 2.6s, or 5s with an action.
 - A toast for a command that runs, with its cancel, stays until the command ends and the toast of its outcome replaces it. Progress changes its text in place, the count in `tabular-nums`: Check updates says "Checking for updates…", then "Checking for updates… 1/10".
+
+### Notification
+
+A message that floats over the screens and waits for an answer, such as the telemetry prompt: a toast in a second Sonner toaster (`NotificationToaster`, `src/components/ui/sonner.tsx`), in the bottom-left corner of the window, `notification.offset` from its bottom and left edges, `notification.width` wide. The toast is the app's own card, `toast.custom`: an Alert (§6 "Alert") in the `card` tone with its icon tile and `popover.shadow`. It stays until it is answered (no timeout, no swipe), slides in as Sonner's toasts do, and takes no focus, so the rest of the app stays live. The toaster has no hotkey, so Alt+T stays the toasts'. Its region is named Notifications; the toasts' region is named Messages. Its buttons never read as a call to action. A report that needs no answer is a toast (§6 "Toast"), not a notification.
+
+### Telemetry prompt
+
+The question about usage data and crash reports (`src/app/telemetry-prompt.tsx`): a notification (§6 "Notification") with the `StethoscopeIcon`. Its text ends with the What is sent link; its buttons are No thanks (plain) and Allow (ghost). Either answer runs `config set telemetry` and the notification goes. It also goes while the Usage data switch in Settings runs that command.
 
 ### Attention toast
 
