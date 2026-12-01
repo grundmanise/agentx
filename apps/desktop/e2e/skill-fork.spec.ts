@@ -30,8 +30,7 @@ const isRead = (line: string[]) =>
 /** The command lines the Fork controls ran. */
 const forks = (cli: MockCli) => cli.commands.filter((l) => !isRead(l));
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })

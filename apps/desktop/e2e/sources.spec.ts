@@ -65,8 +65,7 @@ const bar = (page: Page) =>
   page.getByRole("toolbar", { name: "Selected skills" });
 const target = (page: Page, name: string) =>
   bar(page).getByRole("button", { exact: true, name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Add source" });
 const details = (page: Page) =>
   page.getByRole("region", { exact: true, name: "Source details" });
