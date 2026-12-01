@@ -1,10 +1,11 @@
-// App: the app's version with when it last checked and its Release notes, and one button that
-// checks for updates and, once a check finds one, follows it as the title bar does
+// App: the app's version, when it last checked, Release notes and All releases, and one button
+// that checks for updates and, once a check finds one, follows it as the title bar does
 // (`src/app/app-update-status.tsx`): Update, Installing, Restart to update. Then the update track
-// (Stable or Nightly) and Automatic update checks, app preferences (ADR 0013, ADR 0019), and on
-// macOS the `agentx` command, which Install links into `PATH` on demand (`src/app/cli-command.ts`).
-// Release notes opens this version's release on GitHub, and What's new the release of the update a
-// check found; a build that is no release, version 0.0.0, has no Release notes. The version and
+// (Stable or Nightly, a segmented control) and Automatic update checks, app preferences (ADR 0013,
+// ADR 0019), and on macOS the `agentx` command, which Install links into `PATH` on demand
+// (`src/app/cli-command.ts`). Release notes opens this version's release on GitHub, What's new
+// the release of the update a check found, and All releases every release's notes; a build that
+// is no release, version 0.0.0, has no Release notes. The version and
 // the preferences come with the app's settings (`src/lib/app-settings.ts`), so the rows show
 // together. A browser has no app, so there the card is left out.
 import { useEffect, useId } from "react";
@@ -31,24 +32,17 @@ import {
 } from "#/app/cli-command.ts";
 import type { CliCommand } from "#/app/cli-command.ts";
 import { Button } from "#/components/ui/button.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "#/components/ui/select.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
+import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group.tsx";
 import { useAppSettings } from "#/lib/app-settings.ts";
 import type { UpdateTrack } from "#/lib/app-settings.ts";
-import { formatAgo } from "#/lib/dates.ts";
-import { useNow } from "#/lib/now.ts";
+import { formatDate } from "#/lib/dates.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { inApp } from "#/lib/platform.ts";
 import { SettingsCard, SettingsRow } from "#/screens/settings/section.tsx";
 
-const RELEASES = "https://github.com/grundmanise/agentx/releases/tag";
+const RELEASES = "https://github.com/grundmanise/agentx/releases";
 
 /** A build that is no release has this version, and no release page. */
 const NO_RELEASE = "0.0.0";
@@ -133,65 +127,79 @@ const ReleaseLink = ({
     size="inline"
     track={track}
     onClick={() => {
-      void openInBrowser(`${RELEASES}/v${version}`);
+      void openInBrowser(`${RELEASES}/tag/v${version}`);
     }}
   >
     {label}
   </Button>
 );
 
-/** The version, then when the app last checked with Release notes, or the update it found. */
+/** When the app last checked, as "Last checked Dec 1 at 09:42". */
+const checkedLine = (at: number | undefined) => {
+  if (at === undefined) {
+    return "Not checked yet";
+  }
+  const time = new Date(at).toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `Last checked ${formatDate(new Date(at).toISOString())} at ${time}`;
+};
+
+/**
+ * The version, then when the app last checked or the update it found, then Release notes (What's
+ * new for a found update) and All releases.
+ */
 const VersionRow = ({ version }: { version: string }) => {
   const update = useAppUpdate();
   const checkedAt = useAppUpdateCheckedAt();
-  const now = useNow();
-  let line: ReactNode;
-  if (update?.phase === "available") {
-    line = (
-      <>
-        agentx {update.version} is available.{" "}
-        <ReleaseLink
-          version={update.version}
-          track="settings.whats-new"
-          label="What's new"
-        />
-      </>
+  const available = update?.phase === "available" ? update.version : undefined;
+  let notes: ReactNode;
+  if (available !== undefined) {
+    notes = (
+      <ReleaseLink
+        version={available}
+        track="settings.whats-new"
+        label="What's new"
+      />
     );
-  } else {
-    const checked =
-      checkedAt === undefined
-        ? "Not checked yet."
-        : `Checked ${formatAgo(new Date(checkedAt).toISOString(), now) ?? "just now"}.`;
-    line =
-      version === NO_RELEASE ? (
-        checked
-      ) : (
-        <>
-          {checked}{" "}
-          <ReleaseLink
-            version={version}
-            track="settings.release-notes"
-            label="Release notes"
-          />
-        </>
-      );
+  } else if (version !== NO_RELEASE) {
+    notes = (
+      <ReleaseLink
+        version={version}
+        track="settings.release-notes"
+        label="Release notes"
+      />
+    );
   }
   return (
     <SettingsRow
-      name={
-        <>
-          Version <span className="text-text-muted">{version}</span>
-        </>
+      name={`agentx ${version}`}
+      line={
+        <span className="flex flex-col gap-1">
+          <span>
+            {available === undefined
+              ? checkedLine(checkedAt)
+              : `agentx ${available} is available`}
+          </span>
+          <span className="flex gap-3">
+            {notes}
+            <Button
+              variant="link"
+              size="inline"
+              track="settings.all-releases"
+              onClick={() => {
+                void openInBrowser(RELEASES);
+              }}
+            >
+              All releases
+            </Button>
+          </span>
+        </span>
       }
-      line={line}
       control={<UpdateButton />}
     />
   );
-};
-
-const TRACK_LINES: Record<UpdateTrack, string> = {
-  nightly: "Builds of main, published daily. They may be less stable.",
-  stable: "Tested releases.",
 };
 
 const UpdateTrackRow = ({ track }: { track: UpdateTrack }) => {
@@ -199,31 +207,29 @@ const UpdateTrackRow = ({ track }: { track: UpdateTrack }) => {
   return (
     <SettingsRow
       name="Update track"
-      line={TRACK_LINES[track]}
+      line="Nightly gets fixes and features first."
       lineId={`${id}-line`}
       control={
-        <Select
+        <ToggleGroup
+          kind="segmented"
+          surface="card"
+          aria-label="Update track"
+          aria-describedby={`${id}-line`}
           value={track}
           onValueChange={(value) => {
             void setUpdateTrack(value === "nightly" ? "nightly" : "stable");
           }}
         >
-          <SelectTrigger
-            track="settings.update-track"
-            aria-label="Update track"
-            aria-describedby={`${id}-line`}
+          <ToggleGroupItem value="stable" track="settings.update-track-stable">
+            Stable
+          </ToggleGroupItem>
+          <ToggleGroupItem
+            value="nightly"
+            track="settings.update-track-nightly"
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="stable" track="settings.update-track-stable">
-              Stable
-            </SelectItem>
-            <SelectItem value="nightly" track="settings.update-track-nightly">
-              Nightly
-            </SelectItem>
-          </SelectContent>
-        </Select>
+            Nightly
+          </ToggleGroupItem>
+        </ToggleGroup>
       }
     />
   );

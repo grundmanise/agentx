@@ -16,8 +16,10 @@ const toasts = (page: Page) =>
   page.getByRole("region", { name: /^Notifications/u });
 const section = (page: Page) =>
   page.getByRole("region", { exact: true, name: "App" });
-const trackSelect = (page: Page) =>
-  section(page).getByRole("combobox", { name: "Update track" });
+const trackSegment = (page: Page, name: "Stable" | "Nightly") =>
+  section(page)
+    .getByRole("radiogroup", { name: "Update track" })
+    .getByRole("radio", { name });
 const checkSwitch = (page: Page) =>
   section(page).getByRole("switch", { name: "Automatic update checks" });
 
@@ -218,20 +220,24 @@ test("the app menu's Settings… and ⌘, open Settings", async ({ cli, page }) 
   await expect(page).toHaveURL(/#\/settings$/u);
 });
 
-test("App shows the version and when the app last checked, and Release notes opens its release", async ({
+test("App shows the version and when the app last checked; Release notes and All releases open on GitHub", async ({
   cli,
   page,
 }) => {
   launch(cli, "synced");
   await page.goto("/#/settings");
 
-  await expect(section(page)).toContainText("Version 0.3.0");
-  await expect(section(page)).toContainText("Checked just now");
+  await expect(section(page)).toContainText("agentx 0.3.0");
+  await expect(section(page)).toContainText(/Last checked .+ at \d\d:\d\d/u);
 
   await section(page).getByRole("button", { name: "Release notes" }).click();
+  await section(page).getByRole("button", { name: "All releases" }).click();
   await expect
     .poll(() => cli.openedUrls)
-    .toEqual(["https://github.com/grundmanise/agentx/releases/tag/v0.3.0"]);
+    .toEqual([
+      "https://github.com/grundmanise/agentx/releases/tag/v0.3.0",
+      "https://github.com/grundmanise/agentx/releases",
+    ]);
 });
 
 test("with Automatic update checks off, App says it has not checked yet", async ({
@@ -253,7 +259,7 @@ test("a build that is no release has no Release notes", async ({
   cli.appVersion = "0.0.0";
   await page.goto("/#/settings");
 
-  await expect(section(page)).toContainText("Version 0.0.0");
+  await expect(section(page)).toContainText("agentx 0.0.0");
   await expect(
     section(page).getByRole("button", { name: "Release notes" })
   ).toHaveCount(0);
@@ -294,17 +300,12 @@ test("a release follows the stable track until Nightly is chosen, which checks a
   launch(cli, "synced");
   await page.goto("/#/settings");
 
-  await expect(trackSelect(page)).toHaveText("Stable");
-  await expect(section(page)).toContainText("Tested releases.");
+  await expect(trackSegment(page, "Stable")).toBeChecked();
   await expect.poll(() => cli.appUpdateTracks).toEqual(["stable"]);
 
   cli.offerAppUpdate("0.4.0-nightly.20261126.7");
-  await trackSelect(page).click();
-  await page.getByRole("option", { name: "Nightly" }).click();
-  await expect(trackSelect(page)).toHaveText("Nightly");
-  await expect(section(page)).toContainText(
-    "Builds of main, published daily. They may be less stable."
-  );
+  await trackSegment(page, "Nightly").click();
+  await expect(trackSegment(page, "Nightly")).toBeChecked();
   await expect
     .poll(() => cli.savedPreferences)
     .toMatchObject({ update_track: "nightly" });
@@ -317,8 +318,7 @@ test("a release follows the stable track until Nightly is chosen, which checks a
   );
 
   cli.offerAppUpdate(null);
-  await trackSelect(page).click();
-  await page.getByRole("option", { name: "Stable" }).click();
+  await trackSegment(page, "Stable").click();
   await expect
     .poll(() => cli.appUpdateTracks)
     .toEqual(["stable", "nightly", "stable"]);
@@ -336,7 +336,7 @@ test("a nightly build follows the nightly track unless the preference says other
   cli.appVersion = "0.3.0-nightly.20261125.100";
   await page.goto("/#/settings");
 
-  await expect(trackSelect(page)).toHaveText("Nightly");
+  await expect(trackSegment(page, "Nightly")).toBeChecked();
   await expect.poll(() => cli.appUpdateTracks).toEqual(["nightly"]);
 });
 

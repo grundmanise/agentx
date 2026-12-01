@@ -174,7 +174,7 @@ test("the Editor and App rows show together with the inventory's, from one read 
   });
   await openSettings(cli, page);
   await expect(
-    section(page, "App").getByRole("combobox", { name: "Update track" })
+    section(page, "App").getByRole("radiogroup", { name: "Update track" })
   ).toBeVisible();
   expect(await page.evaluate(() => window.appRowsSeen)).toEqual([
     "",
