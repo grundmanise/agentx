@@ -1,7 +1,8 @@
 // The telemetry question (docs/help-center/telemetry.mdx, DESIGN.md §6 "Telemetry prompt"): a
 // small card in the bottom-left corner, asked once the app has started, in a release build (one
 // whose CLI reports a stable or nightly version), while the inventory this launch's serve child
-// sent says the `telemetry` setting has no value. It is not modal: the rest of the app stays live
+// sent says the `telemetry` setting has no value, and no `config set telemetry` runs, such as one
+// the Usage data switch in Settings started. It is not modal: the rest of the app stays live
 // and it takes no focus. It links to what is sent, and both answers run `config set telemetry`,
 // which gives the setting a value, so no later launch asks.
 import { PulseIcon } from "#/components/icons/pulse.tsx";
@@ -9,8 +10,10 @@ import { Button } from "#/components/ui/button.tsx";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { releaseChannel } from "#/lib/telemetry.ts";
 import { useStartup } from "#/startup/startup.ts";
+import { usePending } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
 import {
+  TELEMETRY_LABEL,
   TELEMETRY_PAGE,
   liveSettings,
   setTelemetry,
@@ -39,7 +42,8 @@ export const TelemetryPrompt = () => {
       settings.telemetry === undefined
     );
   });
-  if (!(release && unanswered)) {
+  const setting = usePending(TELEMETRY_LABEL);
+  if (!release || !unanswered || setting) {
     return null;
   }
   return (

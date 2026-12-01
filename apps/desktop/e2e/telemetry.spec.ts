@@ -209,6 +209,25 @@ test.describe("the question", () => {
     await expect(prompt(page)).toHaveCount(0);
   });
 
+  test("the switch in Settings answers it too", async ({ cli, page }) => {
+    release(cli);
+    unanswered(cli);
+    const on = cli.register(["config", "set", "telemetry", "on"], {
+      events: [{ type: "settings" }],
+      holdAfter: 0,
+    });
+    await page.goto("/#/settings");
+    await expect(prompt(page)).toBeVisible();
+
+    await usageSwitch(page).click();
+    await on.started;
+    await expect(prompt(page)).toHaveCount(0);
+    on.release();
+    await scanned(cli, inventoryOf("on", { scanCounter: 2 }));
+    await expect(usageSwitch(page)).toBeChecked();
+    await expect(prompt(page)).toHaveCount(0);
+  });
+
   test("Share runs config set telemetry on, then a refresh, and asks no more", async ({
     cli,
     page,
