@@ -1572,6 +1572,7 @@ func TestServeWarnsAboutASourceItCannotCheck(t *testing.T) {
 	p := h.serve(t, "--json")
 	p.next("inventory")
 	p.nextEntry("alpha", candidateAt(second))
+	p.warned(h, "update check: ")
 	p.until("alive")
 	equal(t, "exit", p.close(), 0)
 
@@ -1588,6 +1589,24 @@ func TestServeWarnsAboutASourceItCannotCheck(t *testing.T) {
 		t.Errorf("the warning = %q, want the failure of %s and the skill it left unchecked", w, other.url)
 	}
 	equal(t, "gamma's candidate", h.ref(lineage.CandidateRef("gamma")), "")
+}
+
+// warned waits until serve has written a warning that starts with prefix.
+func (p *serveProc) warned(h *harness, prefix string) {
+	p.t.Helper()
+	deadline := time.Now().Add(serveDeadline)
+	for {
+		text := p.stderr.String()
+		for _, w := range warnings(h, text[:strings.LastIndex(text, "\n")+1]) {
+			if strings.HasPrefix(w, prefix) {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			p.t.Fatalf("no warning %q within %s:\n%s", prefix, serveDeadline, p.stderr.String())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 }
 
 // nextEntry reads the child's events up to the first inventory whose
