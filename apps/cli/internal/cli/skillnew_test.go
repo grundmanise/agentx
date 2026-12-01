@@ -95,7 +95,7 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 		equal(t, "what is left beside the worktree", strings.Join(hiddenEntries(t, filepath.Join(h.agentx, "worktrees")), " "), "")
 	}
 	equal(t, "the fallback author", a.storeGit("log", "-1", "--format=%an <%ae>", "refs/heads/skills/notes"),
-		"test-host <machine-"+machines[a][:12]+"@agentx.invalid>")
+		"agentx <machine-"+machines[a][:12]+"@agentx.invalid>")
 	equal(t, "the user's author", b.storeGit("log", "-1", "--format=%an <%ae>|%cn <%ce>", "refs/heads/skills/notes"),
 		"Ada Lovelace <ada@example.com>|Ada Lovelace <ada@example.com>")
 	if ids[a] == ids[b] || !regexp.MustCompile(`^[0-9a-f-]{36}$`).MatchString(ids[a]) {

@@ -188,7 +188,7 @@ func (inv *invocation) judgeForkUpdate(ctx context.Context, gitDir string, rec l
 	if u.merged, err = mergeVersions(ctx, inv.git, gitDir, u.merge); err != nil {
 		return nil, failureOf(storeFailure(err))
 	}
-	subject := upstreamMergeSubject(name, w.label, next.Import.Commit)
+	subject := upstreamMergeSubject(name, next.Import.Commit)
 	if u.merged.conflicted {
 		files, err := conflictFiles(u.merged.stages, site.dir)
 		if err == nil {

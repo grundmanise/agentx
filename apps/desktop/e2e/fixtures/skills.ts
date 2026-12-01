@@ -325,7 +325,7 @@ export const history: HistoryEvent[] = [
   historyEvent(
     "e07d5b2cccc",
     "2026-10-01T09:12:00Z",
-    "pdf-letters: edit SKILL.md (laptop)",
+    "pdf-letters: edit SKILL.md",
     [{ path: "SKILL.md", status: "modified" }],
     { machine: "7c41e09b5a2d4f6e8b1c3d5e7f9a0b2c" }
   ),
