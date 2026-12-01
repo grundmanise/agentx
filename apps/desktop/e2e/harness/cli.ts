@@ -246,7 +246,16 @@ const installInPage = () => {
           );
           return null;
         }
-        return await window.agentxMockCli(command, args);
+        const answer = await window.agentxMockCli(command, args);
+        // A Rust command's Err reaches the page as the bare value, as Tauri rejects with it.
+        if (
+          typeof answer === "object" &&
+          answer !== null &&
+          "tauriReject" in answer
+        ) {
+          throw answer.tauriReject;
+        }
+        return answer;
       },
       metadata: {
         currentWebview: { label: "main", windowLabel: "main" },
@@ -399,8 +408,18 @@ export class MockCli {
   private appUpdate: { version: string; current_version: string } | null = null;
   /** The version the app reports for itself. */
   appVersion = "0.3.0";
-  /** The `nightlies` argument of each update check, in order. */
-  readonly appUpdateNightlies: unknown[] = [];
+  /** The `track` argument of each update check, in order. */
+  readonly appUpdateTracks: unknown[] = [];
+  /** Where the `agentx` command stands, as the Rust side's `cli_command` answers. */
+  private cliCommand: unknown = {
+    first: null,
+    linked: false,
+    supported: false,
+  };
+  /** How the next Install or Remove of the command ends: done, cancelled at the prompt, or failed. */
+  private cliCommandEnd: "done" | "canceled" | "failed" = "done";
+  /** The `cli_command_install` and `cli_command_remove` calls, in order. */
+  readonly cliCommandRuns: string[] = [];
   private holdingInstall = false;
   /** How the held install ended, once the test ended it: failed or not. */
   private installEnded: boolean | undefined;
@@ -485,6 +504,20 @@ export class MockCli {
   /** Sets the app's preferences file, as an earlier run of the app would have left it. */
   savePreferences(preferences: unknown) {
     this.preferences = preferences;
+  }
+
+  /** Where the `agentx` command stands from the next read on. */
+  answerCliCommand(state: {
+    supported: boolean;
+    first: { path: string; ours: boolean } | null;
+    linked: boolean;
+  }) {
+    this.cliCommand = state;
+  }
+
+  /** How every later Install or Remove of the command ends. */
+  endCliCommandRuns(end: "done" | "canceled" | "failed") {
+    this.cliCommandEnd = end;
   }
 
   /** The app update every later check finds, as `version` over `current`; null for none. */
@@ -864,8 +897,10 @@ export class MockCli {
       case "app_settings": {
         return {
           editors: this.editors,
-          nightlies_default: this.appVersion.includes("-nightly."),
           preferences: this.preferences,
+          track_default: this.appVersion.includes("-nightly.")
+            ? "nightly"
+            : "stable",
           version: this.appVersion,
         };
       }
@@ -875,7 +910,7 @@ export class MockCli {
       }
       case "app_update_check": {
         this.appUpdateChecks += 1;
-        this.appUpdateNightlies.push(field(args, "nightlies"));
+        this.appUpdateTracks.push(field(args, "track"));
         return this.appUpdate;
       }
       case "app_update_install": {
@@ -885,12 +920,39 @@ export class MockCli {
         this.restarts += 1;
         return null;
       }
+      case "cli_command": {
+        return this.cliCommand;
+      }
+      case "cli_command_install":
+      case "cli_command_remove": {
+        return this.runCliCommand(command);
+      }
       default: {
         return this.refuse(
           `the app called ${command}, which the supervisor does not have`
         );
       }
     }
+  }
+
+  /** Install or Remove of the `agentx` command, which ends as `endCliCommandRuns` said. */
+  private runCliCommand(command: string): unknown {
+    this.cliCommandRuns.push(command);
+    if (this.cliCommandEnd === "canceled") {
+      return { tauriReject: "canceled" };
+    }
+    if (this.cliCommandEnd === "failed") {
+      return {
+        tauriReject: "ln: /usr/local/bin/agentx: Operation not permitted",
+      };
+    }
+    const install = command === "cli_command_install";
+    this.cliCommand = {
+      first: install ? { ours: true, path: "/usr/local/bin/agentx" } : null,
+      linked: install,
+      supported: true,
+    };
+    return null;
   }
 
   private async installAppUpdate(version: unknown) {
