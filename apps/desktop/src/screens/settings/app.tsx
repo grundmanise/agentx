@@ -286,9 +286,7 @@ const AutomaticChecks = ({ checked }: { checked: boolean }) => {
 /** What the command row says: where `agentx` runs from, or what Install does. */
 const commandLine = ({ first, linked }: CliCommand): string => {
   if (first !== null && !first.ours) {
-    return linked
-      ? `Another agentx at ${first.path} runs before this app's link at ${LINK}.`
-      : `Another agentx at ${first.path} runs first. Remove it to use this app's.`;
+    return `Another agentx is already at ${first.path}. Remove it to use the CLI bundled with this app.`;
   }
   if (first !== null) {
     return `Installed at ${first.path}.`;
@@ -308,8 +306,9 @@ const TerminalCommandRow = () => {
   if (command === undefined || !command.supported) {
     return null;
   }
+  const shadowed = command.first !== null && !command.first.ours;
   let control: ReactNode;
-  if (command.linked) {
+  if (command.linked && !shadowed) {
     control = (
       <Button
         variant="secondary"
