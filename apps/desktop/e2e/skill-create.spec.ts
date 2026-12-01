@@ -56,8 +56,7 @@ const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })
     .getByRole("article", { name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const dialog = (page: Page) =>
   page.getByRole("dialog", { name: "Create skill" });
 const nameField = (page: Page) =>

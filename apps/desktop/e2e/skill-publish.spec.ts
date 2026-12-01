@@ -29,8 +29,7 @@ const later = (cli: MockCli) =>
     (l) => !(isLaunch(l) || l.slice(0, 2).join(" ") === "skill show")
   );
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })

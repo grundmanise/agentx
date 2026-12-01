@@ -31,8 +31,7 @@ const launchLines = [
 const table = (page: Page) => page.getByRole("table", { name: "MCP servers" });
 const row = (page: Page, name: string) =>
   table(page).getByRole("row", { exact: true, name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const checkTools = (page: Page) =>
   page.getByRole("button", { name: "Check tools" });
 
