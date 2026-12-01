@@ -228,7 +228,7 @@ test.describe("the question", () => {
     await expect(prompt(page)).toHaveCount(0);
   });
 
-  test("Share runs config set telemetry on, then a refresh, and asks no more", async ({
+  test("Allow runs config set telemetry on, then a refresh, and asks no more", async ({
     cli,
     page,
   }) => {
@@ -242,7 +242,7 @@ test.describe("the question", () => {
     await prompt(page)
       .getByRole("button", {
         exact: true,
-        name: "Share",
+        name: "Allow",
       })
       .click();
     await expect(prompt(page)).toHaveCount(0);

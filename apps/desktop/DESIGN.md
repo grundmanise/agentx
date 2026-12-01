@@ -1126,7 +1126,7 @@ Its kind (`ToastKind` in `src/components/toast.tsx`) sets its icon and its tint,
 
 ### Telemetry prompt
 
-The question about usage data and crash reports (`src/app/telemetry-prompt.tsx`): a card in the bottom-left corner of the window, `telemetry-prompt.offset` from its bottom and left edges, `telemetry-prompt.width` wide. It is not modal: it takes no focus, and the rest of the app stays live while it shows. `overlay.bg`, 1px `overlay.border`, `popover.radius`, `popover.shadow`; it slides up as the floating bar does (§8). A `PulseIcon` on a `card.tile-radius` ghost-fill tile, then the title in `type.row-name` `dialog.title`, a line in `type.row-desc` `dialog.subtitle` that ends with the What is sent link, and two small buttons of equal width: No thanks (ghost) and Share (secondary). Either answer runs `config set telemetry` and the card goes. It also hides while the Usage data switch in Settings runs that command.
+The question about usage data and crash reports (`src/app/telemetry-prompt.tsx`): shadcn's Card (§6 "Settings") in the bottom-left corner of the window, `telemetry-prompt.offset` from its bottom and left edges, `telemetry-prompt.width` wide, with `popover.shadow`. It is not modal: it takes no focus, and the rest of the app stays live while it shows. It slides up as the floating bar does (§8). The card's title, a line in `type.secondary` `text.secondary` that ends with the What is sent link, then two small buttons at the bottom right: No thanks (plain) and Allow (ghost), so neither reads as a call to action. Either answer runs `config set telemetry` and the card goes. It also hides while the Usage data switch in Settings runs that command.
 
 ### Attention toast
 
