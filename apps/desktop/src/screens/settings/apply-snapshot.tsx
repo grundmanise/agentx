@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { ImportSkillEvent, Source } from "#/cli/events.gen.ts";
 import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { pickSnapshot } from "#/lib/file-dialog.ts";
 import { Confirm } from "#/screens/settings/confirm.tsx";
@@ -181,7 +181,8 @@ export const ApplySnapshotRow = () => {
       name="Apply snapshot"
       line="Load settings and skills from a snapshot."
       control={
-        <Button
+        <MorphButton
+          morph={pending}
           variant="secondary"
           size="sm"
           track="settings.snapshot-apply"
@@ -193,7 +194,7 @@ export const ApplySnapshotRow = () => {
         >
           {pending && <Spinner />}
           Apply…
-        </Button>
+        </MorphButton>
       }
     >
       <Confirm

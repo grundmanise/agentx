@@ -14,6 +14,7 @@ import type { KeyboardEvent } from "react";
 import { AlertIcon } from "#/components/icons/alert.tsx";
 import { CheckIcon } from "#/components/icons/check.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { SectionToggle } from "#/components/section-toggle.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -644,7 +645,8 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
                   Cancel
                 </Button>
               </DialogClose>
-              <Button
+              <MorphButton
+                morph={running}
                 track="update-dialog.confirm"
                 ref={confirm}
                 variant="primary"
@@ -654,7 +656,7 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
               >
                 {running && <Spinner />}
                 {confirmLabel(selected, total)}
-              </Button>
+              </MorphButton>
             </>
           ) : (
             <Button

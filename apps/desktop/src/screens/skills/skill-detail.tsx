@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { PathsPopover } from "#/components/paths-popover.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
 import { SkillGlyph } from "#/components/skill-glyph.tsx";
@@ -114,7 +115,8 @@ const RemoveButton = ({
 }) => {
   const pending = usePending(removeLabel(row));
   return (
-    <Button
+    <MorphButton
+      morph={pending}
       track="skill-detail.remove"
       variant="danger"
       size="sm"
@@ -124,7 +126,7 @@ const RemoveButton = ({
     >
       {pending && <Spinner />}
       Remove
-    </Button>
+    </MorphButton>
   );
 };
 
