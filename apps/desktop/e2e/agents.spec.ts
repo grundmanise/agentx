@@ -25,8 +25,7 @@ const isLaunch = (line: string[]) =>
 /** The command lines the page ran. */
 const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const card = (page: Page, name: string) =>
   page.getByRole("article", { exact: true, name });
 
