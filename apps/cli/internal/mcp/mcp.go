@@ -5,6 +5,7 @@
 package mcp
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -79,6 +80,9 @@ const (
 	// streamable HTTP endpoint; disabled: true or enabled: false turns a
 	// server off.
 	OpenCodeJSON
+	// AntigravityJSON is JSON where serverUrl, or url, is always a streamable
+	// HTTP endpoint, and disabled: true turns a server off.
+	AntigravityJSON
 )
 
 // Parse reads every server in data. Unknown keys are ignored; an entry that
@@ -180,6 +184,11 @@ func server(f Format, name string, e map[string]any) Server {
 		disabled, _ := e["disabled"].(bool)
 		enabled, set := e["enabled"].(bool)
 		s.Disabled = disabled || set && !enabled
+	case AntigravityJSON:
+		s.URL = cmp.Or(str(e["serverUrl"]), str(e["url"]))
+		s.HeaderKeys, s.headers = keys(e["headers"]), values(e["headers"])
+		s.Disabled, _ = e["disabled"].(bool)
+		sse = false
 	default:
 		s.URL = str(e["httpUrl"])
 		if s.URL == "" {

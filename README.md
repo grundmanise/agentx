@@ -77,7 +77,7 @@ Supports 73 agents. The 10 most used agents get full support first.
 | Claude Code, Codex, Cursor, Gemini CLI | ✓ | ✓ | ✓ |
 | GitHub Copilot, OpenCode | ✓ | ✓ | planned |
 | Devin | ✓ | ✓ | – |
-| Antigravity | ✓ | planned | planned |
+| Antigravity | ✓ | ✓ | planned |
 | Cline, Junie | ✓ | planned | – |
 | All others | ✓ | | |
 
