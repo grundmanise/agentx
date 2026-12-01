@@ -16,7 +16,7 @@ import { StaleBar } from "#/app/stale-bar.tsx";
 import { StartupLayer } from "#/app/startup-layer.tsx";
 import { TelemetryPrompt } from "#/app/telemetry-prompt.tsx";
 import { TopBar } from "#/app/top-bar.tsx";
-import { Toaster } from "#/components/ui/sonner.tsx";
+import { NotificationToaster, Toaster } from "#/components/ui/sonner.tsx";
 import { readAppSettings } from "#/lib/app-settings.ts";
 import { setNavigate } from "#/lib/navigate.ts";
 import { viewScreen } from "#/lib/telemetry.ts";
@@ -196,6 +196,7 @@ export const App = () => {
       <ActivityLogSheet />
       {startup.ready && <TelemetryPrompt />}
       <Toaster />
+      <NotificationToaster />
     </div>
   );
 };

@@ -35,3 +35,27 @@ export const Toaster = () => (
     toastOptions={{ closeButtonAriaLabel: "Dismiss" }}
   />
 );
+
+/** The id of the toaster that holds notifications, for `toasterId`. */
+export const NOTIFICATIONS = "notifications";
+
+/**
+ * Where notifications show (DESIGN.md §6 "Notification"): a second toaster, bottom left,
+ * `notification.offset` from the window's bottom and left edges; `src/styles/index.css` makes it
+ * `notification.width` wide. A
+ * notification waits for an answer, so it is never in the toasts' one-at-a-time queue. It has no
+ * hotkey, so Alt+T still goes to the toasts, and its own name, so the two regions differ.
+ */
+export const NotificationToaster = () => (
+  <Sonner
+    id={NOTIFICATIONS}
+    theme="dark"
+    position="bottom-left"
+    offset={{
+      bottom: "var(--inset-notification)",
+      left: "var(--inset-notification)",
+    }}
+    hotkey={[]}
+    customAriaLabel="Questions"
+  />
+);

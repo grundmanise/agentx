@@ -80,6 +80,11 @@
   width: fit-content;
   max-width: var(--width);
 }
+/* A notification (DESIGN.md §6 "Notification"), the one toaster on the left, is as wide as its
+   card. Sonner sets the toaster's own `--width` inline, so the rule sizes the toast. */
+:root [data-sonner-toaster][data-x-position="left"] [data-sonner-toast] {
+  width: var(--width-notification);
+}
 /* The lines under a tinted toast's message stay quiet, so its tone shows in the title and icon. */
 :root [data-sonner-toaster] [data-sonner-toast] [data-description] {
   color: var(--color-toast-description);
