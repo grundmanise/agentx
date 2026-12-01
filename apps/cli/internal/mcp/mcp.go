@@ -5,6 +5,7 @@
 package mcp
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -71,6 +72,9 @@ const (
 	// CodexJSON is a Codex plugin's server file: the CodexTOML fields as JSON,
 	// under `mcpServers` or as a bare map of name to declaration.
 	CodexJSON
+	// AntigravityJSON is JSON where serverUrl, or url, is always a streamable
+	// HTTP endpoint, and disabled: true turns a server off.
+	AntigravityJSON
 )
 
 // Parse reads every server in data. Unknown keys are ignored; an entry that
@@ -144,17 +148,22 @@ func server(f Format, name string, e map[string]any) Server {
 		enabled, set := e["enabled"].(bool)
 		s.Disabled = set && !enabled
 	} else {
-		s.URL = str(e["httpUrl"])
-		if s.URL == "" {
-			s.URL = str(e["url"])
-			sse = sse || f == GeminiJSON && s.URL != "" && kind == ""
-		}
-		if s.URL == "" {
-			s.URL = str(e["serverUrl"])
+		if f == AntigravityJSON {
+			s.URL = cmp.Or(str(e["serverUrl"]), str(e["url"]))
+			sse = false
+		} else {
+			s.URL = str(e["httpUrl"])
+			if s.URL == "" {
+				s.URL = str(e["url"])
+				sse = sse || f == GeminiJSON && s.URL != "" && kind == ""
+			}
+			if s.URL == "" {
+				s.URL = str(e["serverUrl"])
+			}
 		}
 		s.HeaderKeys = keys(e["headers"])
 		s.headers = values(e["headers"])
-		if f == DevinJSON {
+		if f == DevinJSON || f == AntigravityJSON {
 			s.Disabled, _ = e["disabled"].(bool)
 		}
 	}
