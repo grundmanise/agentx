@@ -31,7 +31,7 @@ agentx writes two kinds of branches, and does not use any other branch, such as 
 
 Create a repository on any Git host, such as GitHub or GitLab. Only these choices matter to agentx:
 
-- **Private or public**: make it private, so that only you and your agents can read your skills. Each machine then needs Git credentials for it, such as an SSH key or a credential helper, and a cloud agent needs a [read-only token](/cloud#create-a-read-only-token). A public hub needs no credentials to read over HTTPS, but anyone can read your skills and the cloud machine's snapshot. An SSH URL needs an SSH key, even for a public repository.
+- **Private or public**: make it private, so that only you and your agents can read your skills. Each machine then needs Git credentials for it, such as an SSH key or a credential helper, and a cloud agent needs a [read-only token](/cloud#create-a-read-only-token). A public hub needs no credentials to read over HTTPS, but anyone can read your skills and the cloud machine's snapshot. When you change the cloud machine's snapshot on a hub that anyone can read, agentx saves it and warns you. An SSH URL needs an SSH key, even for a public repository.
 - **First files**: choose any. The repository can be empty, or have a README, a license or a `.gitignore` on its default branch, because agentx does not use that branch.
 - **Access**: a machine that publishes or changes the cloud machine's snapshot needs write access. A machine that only installs and applies the snapshot needs read access.
 - **A new repository**: use a repository that is not a source on any machine. One repository cannot be both a shared source and the hub.

@@ -450,7 +450,8 @@ func TestCloudSnapshot(t *testing.T) {
 	settings.DisabledConfigurations = []string{"cursor"}
 	settings.CopyConfigurations = []string{"claude-code"}
 	settings.CopyMode = json.RawMessage(`{"pdf":["codex"]}`)
-	settings.SetSource(home.Source{URL: "https://github.com/example/skills", Pin: "v1"})
+	settings.SetSource(home.Source{URL: "https://github.com/example/skills", Pin: "v1", Access: home.AccessReadOnly})
+	settings.SetSource(home.Source{URL: "https://github.com/example/unused", Pin: "v2"})
 	settings.SetSource(home.Source{URL: "https://github.com/me/agentx-hub", Hub: true, Access: home.AccessWritable,
 		AccessChecked: "2026-11-01T00:00:00Z", LastFetched: "2026-11-01T00:00:00Z", Added: "2026-10-01T00:00:00Z", DefaultBranch: "main"})
 	snap := snapshot{
@@ -468,7 +469,7 @@ func TestCloudSnapshot(t *testing.T) {
 	}
 	equal(t, "the cloud snapshot", string(b), `{"schema_version":4,`+
 		`"settings":{"schema_version":1,"accept_operations":false,"ignore_system_files":true,"disabled_configurations":[],"copy_configurations":["claude-code"],`+
-		`"sources":[{"url":"https://github.com/me/agentx-hub","hub":true}],"copy_mode":{"pdf":["codex"]}},`+
+		`"sources":[{"url":"https://github.com/example/skills","pin":"v1"},{"url":"https://github.com/me/agentx-hub","hub":true}],"copy_mode":{"pdf":["codex"]}},`+
 		`"configurations":[],"skills":[{"name":"pdf","kind":"managed","source":"https://github.com/example/skills","subpath":"pdf","placements":["codex"]}],`+
 		`"mcp_servers":[],"plugins":[]}`)
 }

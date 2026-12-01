@@ -14,6 +14,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
+	"github.com/grundmanise/agentx/apps/cli/internal/weburl"
 )
 
 // The cloud machine's snapshot lives on the hub, on the branch
@@ -183,6 +184,7 @@ func (inv *invocation) pushSnapshot(ctx context.Context, b machineBranch, snap s
 	run := "run '" + again + "' again"
 	switch {
 	case class == gitx.PushPushed, class == gitx.PushUpToDate:
+		inv.warnPublicHub(ctx, b)
 		return commit, true, nil
 	case class == gitx.PushMoved:
 		return "", false, fail(exitRefused, branch+" on the hub changed since it was read, so nothing was pushed",
@@ -582,14 +584,22 @@ func removeFromSnapshot(snap *snapshot, name string, from []string) (whole, ok b
 
 // cloudSnapshot is snap in the form the cloud machine's branch holds: its
 // skills, with their placements, and of its settings only what an apply of
-// them reads, the hub, by its URL alone, copy_configurations and
-// copy_mode, the rest those of a fresh home. Every other part is written
+// them reads, the hub, by its URL alone, the pin of each source a skill
+// comes from that is pinned, copy_configurations and copy_mode, the rest
+// those of a fresh home. Every other part is written
 // empty, so nothing that describes the machine it was taken on, or what it
 // runs, reaches the hub. Pure.
 func cloudSnapshot(snap snapshot) snapshot {
 	s := home.DefaultSettings()
 	if hub, ok := hubEntry(snap.Settings); ok {
 		s.SetSource(home.Source{URL: hub.URL, Hub: true})
+	}
+	for _, e := range snap.Skills {
+		if i := snap.Settings.FindSource(e.Source); e.Source != "" && i >= 0 {
+			if src := snap.Settings.Sources[i]; !src.Hub && src.Pin != "" {
+				s.SetSource(home.Source{URL: src.URL, Pin: src.Pin})
+			}
+		}
 	}
 	s.CopyConfigurations = slices.Clone(snap.Settings.CopyConfigurations)
 	s.CopyMode = snap.Settings.CopyMode
@@ -606,4 +616,17 @@ func cloudSnapshot(snap snapshot) snapshot {
 		MCPServers:     []snapshotServer{},
 		Plugins:        []snapshotPlugin{},
 	}
+}
+
+// warnPublicHub warns that the hub at b's URL, which a browser reaches,
+// can be read without credentials, so that what b's branch now holds is
+// public. A hub at a path or a file URL is no one's but this machine's,
+// and a hub that cannot be read without credentials, or not reached at
+// all, gets no warning.
+func (inv *invocation) warnPublicHub(ctx context.Context, b machineBranch) {
+	web := weburl.Of(b.url)
+	if web == "" || !inv.git.ReadableWithoutCredentials(ctx, web) {
+		return
+	}
+	inv.out.warn("the hub " + shownURL(b.url) + " can be read without credentials, so anyone can see the skills of the " + cloudMachine + " machine on " + b.name())
 }
