@@ -1,18 +1,18 @@
 // The Settings page (DESIGN.md §6 "Settings"): every machine setting on one page, in cards. Each
 // row reads a store slice and writes only through the CLI command named beside it; the app writes
-// no file of the CLI's. The settings the app keeps itself are Editor and Updates, app preferences
+// no file of the CLI's. The settings the app keeps itself are Editor and App, app preferences
 // (ADR 0013): the page reads them in one read each time it shows (`src/lib/app-settings.ts`).
 //
 // The page is the title and the cards below it. A card is a component that renders
 // `SettingsCard` (`section.tsx`) with its title and its rows, or nothing when it has nothing to
 // show. To add a card, write it in its own file in this folder and add it to `cards` at its slot
-// below, in this order: This machine, Hub, Editor, Updates, Analytics and crash reporting,
+// below, in this order: This machine, Hub, Editor, App, Analytics and crash reporting,
 // Troubleshooting, Snapshot. A new row goes into the card it belongs to.
 import { useEffect } from "react";
 import type { ComponentType } from "react";
 
 import { readAppSettings } from "#/lib/app-settings.ts";
-import { AppUpdatesCard } from "#/screens/settings/app-updates.tsx";
+import { AppCard } from "#/screens/settings/app.tsx";
 import { EditorCard } from "#/screens/settings/editor.tsx";
 import { HubCard } from "#/screens/settings/hub.tsx";
 import { SnapshotCard } from "#/screens/settings/snapshot.tsx";
@@ -31,7 +31,7 @@ const cards: Card[] = [
   { Card: ThisMachineCard, id: "this-machine" },
   { Card: HubCard, id: "hub" },
   { Card: EditorCard, id: "editor" },
-  { Card: AppUpdatesCard, id: "updates" },
+  { Card: AppCard, id: "app" },
   { Card: UsageDataCard, id: "usage-data" },
   { Card: TroubleshootingCard, id: "troubleshooting" },
   { Card: SnapshotCard, id: "snapshot" },

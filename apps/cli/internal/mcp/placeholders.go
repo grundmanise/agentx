@@ -29,11 +29,12 @@ type expander func(value string, env map[string]string, f field) string
 // expanders are the placeholder syntaxes by format; Codex and Antigravity
 // expand nothing.
 var expanders = map[Format]expander{
-	JSON:        claudeExpand,
-	CursorJSON:  cursorExpand,
-	GeminiJSON:  geminiExpand,
-	DevinJSON:   devinExpand,
-	CopilotJSON: copilotExpand,
+	JSON:         claudeExpand,
+	CursorJSON:   cursorExpand,
+	GeminiJSON:   geminiExpand,
+	DevinJSON:    devinExpand,
+	CopilotJSON:  copilotExpand,
+	OpenCodeJSON: openCodeExpand,
 }
 
 // expanded is s with its command, arguments, environment, working
@@ -186,4 +187,38 @@ func devinExpand(value string, env map[string]string, _ field) string {
 		}
 		return strings.TrimSpace(string(b))
 	})
+}
+
+// openCodeVar is OpenCode's `{env:NAME}` and `{file:path}`.
+var openCodeVar = regexp.MustCompile(`\{(env|file):([^}]+)\}`)
+
+// openCodeExpand is OpenCode's expansion: an unset variable is empty, and
+// a file gives its contents trimmed, or nothing when it cannot be read. A
+// file path starting with ~/ is in the home directory, and a relative one
+// is in the directory of the global configuration, the only OpenCode file
+// agentx reads. `~` at the start of cwd is the home directory.
+func openCodeExpand(value string, env map[string]string, f field) string {
+	value = openCodeVar.ReplaceAllStringFunc(value, func(m string) string {
+		sub := openCodeVar.FindStringSubmatch(m)
+		if sub[1] == "env" {
+			return env[sub[2]]
+		}
+		path := sub[2]
+		switch {
+		case strings.HasPrefix(path, "~/"):
+			path = filepath.Join(env["HOME"], path[2:])
+		case !filepath.IsAbs(path):
+			config := env["XDG_CONFIG_HOME"]
+			if config == "" {
+				config = filepath.Join(env["HOME"], ".config")
+			}
+			path = filepath.Join(config, "opencode", path)
+		}
+		b, _ := os.ReadFile(path)
+		return strings.TrimSpace(string(b))
+	})
+	if f == fieldCwd && (value == "~" || strings.HasPrefix(value, "~/")) {
+		value = env["HOME"] + value[1:]
+	}
+	return value
 }

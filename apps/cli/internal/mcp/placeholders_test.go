@@ -50,6 +50,11 @@ func TestExpanders(t *testing.T) {
 		{"copilot tilde in cwd", copilotExpand, "~/bin", fieldCwd, "/home/me/bin"},
 		{"copilot tilde elsewhere", copilotExpand, "~/bin", fieldLocal, "~/bin"},
 		{"copilot unset", copilotExpand, "${NONE}", fieldEnv, "${NONE}"},
+		{"opencode env", openCodeExpand, "Bearer {env:KEY}", fieldHeader, "Bearer k"},
+		{"opencode unset", openCodeExpand, "{env:NONE}", fieldEnv, ""},
+		{"opencode shell syntax", openCodeExpand, "${KEY} $KEY", fieldLocal, "${KEY} $KEY"},
+		{"opencode unreadable file", openCodeExpand, "{file:/nonexistent/key}", fieldHeader, ""},
+		{"opencode tilde in cwd", openCodeExpand, "~", fieldCwd, "/home/me"},
 	} {
 		if got := c.x(c.in, env, c.f); got != c.want {
 			t.Errorf("%s: %q = %q, want %q", c.name, c.in, got, c.want)

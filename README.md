@@ -75,10 +75,9 @@ Supports 73 agents. The 10 most used agents get full support first.
 | Agent | Skills | MCP servers | Plugins |
 | --- | :---: | :---: | :---: |
 | Claude Code, Codex, Cursor, Gemini CLI | ✓ | ✓ | ✓ |
-| GitHub Copilot | ✓ | ✓ | planned |
+| GitHub Copilot, OpenCode | ✓ | ✓ | planned |
 | Devin | ✓ | ✓ | – |
 | Antigravity | ✓ | ✓ | planned |
-| OpenCode | ✓ | planned | planned |
 | Cline, Junie | ✓ | planned | – |
 | All others | ✓ | | |
 
