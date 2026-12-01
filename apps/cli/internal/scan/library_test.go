@@ -214,6 +214,8 @@ func TestSkillsDirsOfTheClientsThatReadTheLibrary(t *testing.T) {
 		{"opencode", d, []string{"/u/.config/opencode/skills", "/u/.agents/skills"}, true},
 		{"cline", d, []string{"/u/.cline/skills", "/u/.agents/skills"}, true},
 		{"devin", d, []string{"/u/.config/devin/skills", "/u/.agents/skills"}, true},
+		{"antigravity", d, []string{"/u/.gemini/config/skills"}, false},
+		{"antigravity-cli", d, []string{"/u/.gemini/antigravity-cli/skills"}, false},
 	}
 	for _, tt := range tests {
 		c, ok := Lookup(tt.slug)
