@@ -1,12 +1,12 @@
-// A value that stands for several paths, such as "15 locations": a click opens a popover that lists
-// each path, and a click on a path shows it in Finder.
+// A value that stands for several paths, such as "15 locations": pointing at it opens a hover card
+// that lists each path, and a click on a path shows it in Finder.
 import { FolderIcon } from "#/components/icons/folder.tsx";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "#/components/ui/popover.tsx";
-import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "#/components/ui/hover-card.tsx";
+import { revealInFinder } from "#/lib/reveal.ts";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 
@@ -18,24 +18,23 @@ export const PathsPopover = ({
   label: string;
   paths: string[];
 }) => (
-  <Popover>
-    <PopoverTrigger asChild>
-      <button
-        type="button"
-        {...trackAttribute(track)}
-        className="text-text-secondary hover:text-text-primary cursor-pointer border-0 bg-transparent p-0 text-left hover:underline"
-      >
+  <HoverCard>
+    <HoverCardTrigger asChild>
+      <span className="text-text-secondary hover:text-text-primary cursor-default hover:underline">
         {label}
-      </button>
-    </PopoverTrigger>
-    <PopoverContent padding="rows" width="fit" placement="below-start">
-      <ul aria-label="Locations" className="m-0 flex list-none flex-col p-0">
+      </span>
+    </HoverCardTrigger>
+    <HoverCardContent padding="list" placement="below-start">
+      <ul
+        aria-label="Locations"
+        className="-mx-2.5 my-0 flex list-none flex-col px-0 py-2"
+      >
         {paths.map((path) => (
           <li key={path}>
             <button
               type="button"
-              {...trackAttribute(`${track}.show`)}
-              title={showInLabel()}
+              {...trackAttribute(track)}
+              title={path}
               onClick={() => {
                 void revealInFinder(path);
               }}
@@ -49,6 +48,6 @@ export const PathsPopover = ({
           </li>
         ))}
       </ul>
-    </PopoverContent>
-  </Popover>
+    </HoverCardContent>
+  </HoverCard>
 );

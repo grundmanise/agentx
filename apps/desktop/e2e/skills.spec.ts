@@ -928,7 +928,7 @@ test.describe("the detail pane", () => {
     `);
   });
 
-  test("a skill in more than one place: Found at counts the places, and each path shows in Finder", async ({
+  test("a skill in more than one place: Found at counts the places, lists their paths on hover, and each path shows in Finder", async ({
     cli,
     page,
   }) => {
@@ -957,7 +957,7 @@ test.describe("the detail pane", () => {
       name: "Details",
     });
     await expect(details.getByRole("term")).toHaveText(["Found at"]);
-    await details.getByRole("button", { name: "3 locations" }).click();
+    await details.getByText("3 locations").hover();
     const paths = page
       .getByRole("list", { name: "Locations" })
       .getByRole("button");

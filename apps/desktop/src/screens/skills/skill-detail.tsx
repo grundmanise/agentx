@@ -56,7 +56,7 @@ const DetailValue = ({ detail }: { detail: Detail }) => {
   if (link.kind === "paths") {
     return (
       <PathsPopover
-        track="skill-detail.open-locations"
+        track="skill-detail.show-location"
         label={value}
         paths={link.paths}
       />
