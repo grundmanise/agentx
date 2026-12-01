@@ -36,7 +36,7 @@ func (pathClient) at(d home.Dirs, spec string) string {
 }
 
 // pathClients is the agent list of the skills CLI (npm package skills 1.7.0)
-// minus the six clients with their own file and minus the agents that are
+// minus the seven clients with their own file and minus the agents that are
 // only detected from a project directory, which have no user-scope
 // configuration: eve, promptscript, replit and the universal pseudo-agent.
 // Zenflow is left out as well: it is Zencoder's desktop app, reads the same
@@ -89,7 +89,6 @@ var pathClients = []Client{
 	pathClient{"neovate", "Neovate", ".neovate", ".neovate/skills", ".neovate/skills"},
 	pathClient{"ona", "Ona", ".ona", ".ona/skills", ".ona/skills"},
 	pathClient{"openclaw", "OpenClaw", ".openclaw", ".openclaw/skills", "skills"},
-	pathClient{"opencode", "OpenCode", "xdg/opencode", "xdg/opencode/skills", ".agents/skills"},
 	pathClient{"openhands", "OpenHands", ".openhands", ".openhands/skills", ".openhands/skills"},
 	pathClient{"pi", "Pi", ".pi/agent", ".pi/agent/skills", ".pi/skills"},
 	pathClient{"pochi", "Pochi", ".pochi", ".pochi/skills", ".pochi/skills"},
