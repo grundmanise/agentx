@@ -190,7 +190,7 @@ const VersionRow = ({ version }: { version: string }) => {
 };
 
 const TRACK_LINES: Record<UpdateTrack, string> = {
-  nightly: "Builds of main, published daily. They may be less stable.",
+  nightly: "Nightly gets fixes and features first, but could be less stable.",
   stable: "Tested releases.",
 };
 

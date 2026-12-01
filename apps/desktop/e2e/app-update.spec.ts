@@ -303,7 +303,7 @@ test("a release follows the stable track until Nightly is chosen, which checks a
   await page.getByRole("option", { name: "Nightly" }).click();
   await expect(trackSelect(page)).toHaveText("Nightly");
   await expect(section(page)).toContainText(
-    "Builds of main, published daily. They may be less stable."
+    "Nightly gets fixes and features first, but could be less stable."
   );
   await expect
     .poll(() => cli.savedPreferences)
