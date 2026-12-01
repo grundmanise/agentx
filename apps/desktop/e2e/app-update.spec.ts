@@ -42,7 +42,7 @@ test("an update the check finds installs from the title bar, then restarts the a
   await expect.poll(() => cli.restarts).toBe(1);
 });
 
-test("the rim stays drawn while the pill changes size", async ({
+test("the pill keeps its width while the percent counts, and its rim stays drawn as it resizes", async ({
   cli,
   page,
 }) => {
@@ -87,9 +87,16 @@ test("the rim stays drawn while the pill changes size", async ({
     }).observe(pill);
   });
   await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d*$/u);
+  const before = await updateButton(page).boundingBox();
 
-  await cli.appUpdateProgress(42, 100);
-  await expect(updateButton(page)).toHaveAccessibleName("Installing 42%");
+  await cli.appUpdateProgress(100, 100);
+  await expect(updateButton(page)).toHaveAccessibleName("Installing 100%");
+  const after = await updateButton(page).boundingBox();
+  expect(after?.width).toBe(before?.width);
+  await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d*$/u);
+
+  cli.endAppUpdateInstall();
+  await expect(updateButton(page)).toHaveAccessibleName("Restart to update");
   // The first count is the observer's own first call; the second, the resize the new label brings.
   await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d* [1-9]\d*$/u);
 });
