@@ -29,14 +29,14 @@ You need:
   Or turn on one skill at a time, see [Change the cloud machine's skills](#change-the-cloud-machine’s-skills). Until the cloud machine has a snapshot, sessions start without your skills.
 - A token that can only read the hub. See [Create a read-only token](#create-a-read-only-token).
 
-`agentx snapshot save --machine cloud` copies your computer's settings, skills and placements to the cloud machine:
+`agentx snapshot save --machine cloud` copies your computer's skills and their placements to the cloud machine:
 
-- The snapshot keeps each MCP server's command, arguments and URL as your configuration writes them, and these can hold a token. Keep the hub private, or remove such values from your configuration before you save the snapshot.
+- The cloud snapshot holds your skills, the version of each one, where each one is placed, your hub's URL, and which clients get a copy instead of a symlink. It holds none of your other settings or sources, and none of your MCP servers or plugins.
 - It replaces the cloud machine's whole snapshot. A skill you placed only on the cloud machine, or a `--copy` you gave with `--machine cloud`, is gone until you place it again.
 - A skill from a shared source stays at the version your computer had. To move it to a newer version, save the snapshot again, or run `agentx skill place <name> --machine cloud`. After that, sessions take its latest version.
 - Sessions install your hub skills at their latest version on the hub.
 
-See [Seed another machine](/cli/snapshot#seed-another-machine).
+See [Seed the cloud machine](/cli/snapshot#seed-the-cloud-machine).
 
 ## Create a read-only token
 
@@ -130,7 +130,7 @@ exit 0
 3. Adds the hub with `agentx source add <url> --hub`.
 4. Adds a `SessionStart` hook to `~/.claude/settings.json`. It keeps every other setting and hook in the file, and replaces only an earlier agentx hook, so running the script again adds no second hook.
 
-The hook runs `agentx snapshot apply --machine cloud --yes` each time a session starts or resumes. It installs the skills that the snapshot on `machines/cloud` lists, and places them. Then the hook asks Claude Code to look for skills again, so a skill it installs is there in that same session. See [Restore from the hub](/cli/snapshot#restore-from-the-hub).
+The hook runs `agentx snapshot apply --machine cloud --yes` each time a session starts or resumes. It installs the skills that the snapshot on `machines/cloud` lists, and places them. Then the hook asks Claude Code to look for skills again, so a skill it installs is there in that same session. See [Apply the cloud snapshot](/cli/snapshot#apply-the-cloud-snapshot).
 
 The script always exits 0, so the environment starts even if a step fails. The setup output shows the error.
 
@@ -149,7 +149,7 @@ agentx skill remove <name> --machine cloud
 - Add `--copy` to `skill place` for a client that cannot follow a symlink. Sessions then give that client a copy of the skill.
 - `skill remove` with `--from` takes the skill out of those configurations and keeps it on the cloud machine. Without `--from`, it takes the skill off the cloud machine.
 - Each command commits to `machines/cloud` on your hub, pushes, and changes nothing on your computer.
-- A later `agentx snapshot save --machine cloud` replaces all of these changes with your computer's skills and settings.
+- A later `agentx snapshot save --machine cloud` replaces all of these changes with your computer's skills.
 
 The next session that starts or resumes applies the change. A session that already installed a skill you took off keeps it until a new session starts. For the details and the refusals, see [Turn skills on for your cloud agents](/cli/skill#turn-skills-on-for-your-cloud-agents).
 
