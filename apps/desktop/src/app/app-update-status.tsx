@@ -1,6 +1,6 @@
 // The app update in the title bar, left of the sync status (DESIGN.md §6 "App update (title
-// bar)"), while the last check found one (`app-update.ts`): "Update to 0.4.0", whose click
-// installs it, then "Installing 42%" with the download on its rim, then "Restart to update",
+// bar)"), while the last check found one (`app-update.ts`): "Update to latest version", whose
+// click installs it and whose tooltip names the version, then "Installing 42%" with the download on its rim, then "Restart to update",
 // whose click restarts the app into it. Nothing shows while there is no update.
 import {
   installAppUpdate,
@@ -26,7 +26,7 @@ const describe = (
 } => {
   if (update.phase === "available") {
     return {
-      label: `Update to ${update.version}`,
+      label: "Update to latest version",
       tooltip: [`Install agentx ${update.version}`],
     };
   }
@@ -69,6 +69,7 @@ export const AppUpdateStatus = () => {
         tooltip={tooltip}
         busy={update.phase === "installing"}
         count={count}
+        narrows
         rim={rim}
         onRimSettled={settleAppUpdateRim}
         track="top-bar.app-update"
