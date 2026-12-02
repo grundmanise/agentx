@@ -334,7 +334,8 @@ func TestServeFetchesSourcesSettingsNameWithoutAStore(t *testing.T) {
 // update_check ends it. Then, while the hub holds what b's
 // remote-tracking branches hold, each hub check is one ls-remote, fetches
 // nothing, bumps no version and ends in an update_check that is ok, with
-// the time agentx home then holds; no inventory follows any of them.
+// the time agentx home then holds; once serve has scanned again for what
+// the check at launch wrote, no inventory follows any of them.
 // Once machine a publishes alpha, the next hub check fetches, and the next
 // inventory says what the hub holds of alpha that b lacks, with the time of
 // that check, which is no earlier than the last update_check gave. With the hub out of
@@ -361,17 +362,23 @@ func TestServeChecksTheHubRemoteWhileItRuns(t *testing.T) {
 	first, last := checked()
 	equal(t, "the first hub check: ok", first["ok"], true)
 	fetched := func() int { return strings.Count(strings.Join(calls(), "\n"), " fetch --") }
-	atLaunch, version, inventories := fetched(), mutationVersion(t, b), p.emitted("inventory")
+	atLaunch, version := fetched(), mutationVersion(t, b)
 	if atLaunch == 0 {
 		t.Error("the check at launch fetched nothing")
 	}
 
 	// For longer than serve waits before it scans again for a change it saw.
-	for until := time.Now().Add(time.Second); time.Now().Before(until); {
-		var e jsonEvent
-		e, last = checked()
-		equal(t, "an unchanged remote: ok", e["ok"], true)
+	unchanged := func() {
+		t.Helper()
+		for until := time.Now().Add(time.Second); time.Now().Before(until); {
+			var e jsonEvent
+			e, last = checked()
+			equal(t, "an unchanged remote: ok", e["ok"], true)
+		}
 	}
+	unchanged()
+	inventories := p.emitted("inventory")
+	unchanged()
 	equal(t, "an unchanged remote: fetches", fetched(), atLaunch)
 	equal(t, "an unchanged remote: writes", mutationVersion(t, b), version)
 	equal(t, "an unchanged remote: inventories", p.emitted("inventory"), inventories)
