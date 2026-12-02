@@ -10,6 +10,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import {
   AlertDialog,
@@ -204,7 +205,8 @@ const RemoteForm = ({
               Cancel
             </Button>
           )}
-          <Button
+          <MorphButton
+            morph={saving}
             type="submit"
             variant="primary"
             track="settings.hub-save"
@@ -212,7 +214,7 @@ const RemoteForm = ({
           >
             {saving && <Spinner />}
             Save
-          </Button>
+          </MorphButton>
         </div>
         {problem !== undefined && (
           <ProblemText problem={problem} keep={[refused]} />
@@ -275,7 +277,8 @@ const HubRow = ({ url, readOnly }: { url: string; readOnly: boolean }) => {
             >
               Change…
             </Button>
-            <Button
+            <MorphButton
+              morph={busy}
               variant="danger"
               size="sm"
               track="settings.hub-unlink"
@@ -286,7 +289,7 @@ const HubRow = ({ url, readOnly }: { url: string; readOnly: boolean }) => {
             >
               {busy && <Spinner />}
               Unlink
-            </Button>
+            </MorphButton>
           </>
         )
       }

@@ -40,7 +40,7 @@ func TestConfigRemoveDeletesTheNamedDirectories(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.build(t, fixture{
-		dirs: []string{".zencoder/skills", ".gemini/antigravity/skills"},
+		dirs: []string{".zencoder/skills", ".gemini/antigravity"},
 		files: map[string]string{
 			".agents/skills/pdf/SKILL.md":  skill("pdf", "Reads PDFs"),
 			".augment/skills/pdf/SKILL.md": skill("pdf", "Reads other PDFs"),

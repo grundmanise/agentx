@@ -14,8 +14,7 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 
 /** Launches the app, waits for its checks, and loads the store harness. */
 const launch = async (cli: MockCli, page: Page) => {

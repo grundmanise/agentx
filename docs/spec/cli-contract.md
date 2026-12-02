@@ -733,12 +733,14 @@ Server discovery reads these user-scope files, each parsed as a map of server na
 
 | Configuration | File | Format |
 |---|---|---|
+| `antigravity`, `antigravity-cli` | `~/.gemini/config/mcp_config.json`, which both read | JSON, `mcpServers`, with `serverUrl` or `url` always a streamable HTTP endpoint; `disabled: true` turns a server off |
 | `claude-code` | `~/.claude.json` | JSON, `mcpServers` |
 | `codex` | `~/.codex/config.toml` | TOML, `[mcp_servers.<name>]` tables with `command`, `args`, `env`, `cwd`, `url`, `http_headers`, `env_http_headers`, `bearer_token_env_var` and `enabled` |
 | `cursor` | `~/.cursor/mcp.json` | JSON, `mcpServers` |
 | `gemini-cli` | `~/.gemini/settings.json` | JSON, `mcpServers`, with `url` an SSE endpoint and `httpUrl` a streamable HTTP one; `mcp.excluded` and `mcp.allowed` turn servers off |
 | `devin` | `~/.config/devin/mcp_config.json`, and `~/.codeium/windsurf/mcp_config.json`, which Devin still reads from when it was Windsurf | JSON, `mcpServers`, with `url` or `serverUrl`; `disabled: true` turns a server off |
 | `github-copilot` | `~/.copilot/mcp-config.json` | JSON, `mcpServers`; `disabledMcpServers` in `~/.copilot/settings.json` turns servers off |
+| `opencode` | `~/.config/opencode/opencode.json` and `~/.config/opencode/opencode.jsonc` | JSON with comments and trailing commas, `mcp.servers`, and directly under `mcp` in the V1 format OpenCode still reads, `mcp.servers` winning a name both declare; `command` is one array of the executable and its arguments, `environment` the variables, `url` and `headers` a streamable HTTP endpoint; `disabled: true` or `enabled: false` turns a server off |
 
 In the JSON files a declaration holds `command`, `args`, `env` and an optional `cwd` for a local server, `url` (or the client's variant) and `headers` for a remote one, and an optional `type` or `transport`. Every other configuration contributes skills only.
 
@@ -757,7 +759,9 @@ Before a declaration is handshaken, the placeholders in its command, arguments, 
 | `gemini-cli` | `$VAR`, `${VAR}`, `${VAR:-default}` | stays as written, except in an environment value or a header, where it is empty |
 | `devin` | `${env:NAME}`, and `${file:/path}` for the file's contents, trimmed | is empty; a file that cannot be read stays as written |
 | `github-copilot` | `$VAR`, `${VAR}`, `${VAR:-default}`, and `~` at the start of `cwd` for the home directory | stays as written |
+| `opencode` | `{env:NAME}`, `{file:path}` for the file's contents, trimmed, a relative path resolved against `~/.config/opencode` and `~/` against the home directory, and `~` at the start of `cwd` for the home directory | is empty; so is a file that cannot be read |
 | `codex` | none; the environment enters through `env_http_headers` and `bearer_token_env_var` | |
+| `antigravity`, `antigravity-cli` | none | |
 
 A server on `sse` speaks the legacy HTTP+SSE transport of protocol revision `2024-11-05`. A `GET` to its URL with the declared headers and `Accept: text/event-stream` opens an event stream whose first `endpoint` event names, relative to the URL, where each JSON-RPC message is `POST`ed with the same headers; the answers arrive on the stream as `message` events. An endpoint on another scheme or host than the URL is refused before anything is sent to it, since the declared headers would follow. The stream is closed at the end. A `streamable-http` server whose opening `POST` is refused with HTTP 400, 404 or 405 and a body that is not a JSON-RPC error (which is how a current server refuses a method) is tried once more on this transport at the same URL, as the protocol's backwards compatibility asks; when that URL opens no event stream, the original refusal is the failure. No other URL is ever tried: a handshake reaches the server where its client does.
 
