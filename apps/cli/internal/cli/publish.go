@@ -688,7 +688,7 @@ func (inv *invocation) writeCommits(ctx context.Context, w *forkWriter, gitDir s
 			f.Path = strings.TrimPrefix(f.Path, prefix)
 			files = append(files, f)
 		}
-		subject, body := commitSubject(c.site.name, w.label, files), ""
+		subject, body := commitSubject(c.site.name, files), ""
 		if text := strings.TrimSpace(message); text != "" {
 			subject, body, _ = strings.Cut(text, "\n")
 		}
@@ -764,11 +764,10 @@ var commitVerbs = map[string]string{diffAdded: "add", diffModified: "edit", diff
 // commitSubject is the subject of the commit a publish, or an update or a
 // fork that records a skill's edits first, records them as when -m gives
 // none: the skill, the first two files the commit
-// changes, by path, each with what it does to them, how many more it
-// changes, and the label of the machine it was made on, as in "notes: edit
-// SKILL.md, add examples.md and 3 more files (laptop)". Paths and the
-// label are sanitised, so the subject stays one line.
-func commitSubject(name, label string, files []changedFile) string {
+// changes, by path, each with what it does to them, and how many more it
+// changes, as in "notes: edit SKILL.md, add examples.md and 3 more files".
+// Paths are sanitised, so the subject stays one line.
+func commitSubject(name string, files []changedFile) string {
 	var said []string
 	for _, f := range files[:min(2, len(files))] {
 		said = append(said, commitVerbs[f.Status]+" "+sanitised(f.Path))
@@ -784,7 +783,7 @@ func commitSubject(name, label string, files []changedFile) string {
 	default:
 		what = said[0] + ", " + said[1] + " and " + plural(len(files)-2, "more file")
 	}
-	return name + ": " + what + " (" + sanitised(label) + ")"
+	return name + ": " + what
 }
 
 // pushForks pushes branches in one push to the hub, the git

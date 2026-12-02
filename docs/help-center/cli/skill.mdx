@@ -825,7 +825,7 @@ agentx skill publish release-notes -m "Cover reverted pull requests"
 ```
 
 - Your edits stay on this machine until you publish them. Publishing records them as one commit on the skill's history, then pushes it. There is no separate commit step.
-- Give the commit a message with `-m`. Its first line is the subject. Without `-m`, agentx writes one that names the skill, the files you changed and this machine, such as `release-notes: edit SKILL.md (laptop)`.
+- Give the commit a message with `-m`. Its first line is the subject. Without `-m`, agentx writes one that names the skill and the files you changed, such as `release-notes: edit SKILL.md`.
 - With `-m`, agentx publishes all your unpublished changes as one commit under your message. A rename or an upstream update keeps its own commit.
 - Publish a skill the first time by name. Its push creates the skill's branch on the hub.
 - Name several skills to publish them in one run, such as `agentx skill publish release-notes changelog`. Each one you never published gets its branch. A skill installed from a shared source is published only when you name it alone.
