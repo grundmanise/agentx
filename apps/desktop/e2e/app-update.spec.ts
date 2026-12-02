@@ -13,6 +13,14 @@ const updateButton = (page: Page) =>
   page.getByRole("banner").getByRole("button", {
     name: /^Update to|^Installing|^Restart to update/u,
   });
+const latest = "Update to latest version";
+const offers = async (page: Page, version: string) => {
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
+  await updateButton(page).hover();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    `Install agentx ${version}`
+  );
+};
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const section = (page: Page) =>
   page.getByRole("region", { exact: true, name: "App" });
@@ -32,7 +40,7 @@ test("an update the check finds installs from the title bar, then restarts the a
   cli.holdAppUpdateInstall();
   await page.goto("/#/skills");
 
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.4.0");
+  await offers(page, "0.4.0");
   await updateButton(page).click();
   await expect(updateButton(page)).toHaveAccessibleName("Installing…");
   await expect(updateButton(page)).toHaveAttribute("aria-busy", "true");
@@ -105,6 +113,39 @@ test("the pill keeps its width while the percent counts, and its rim stays drawn
   await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d* [1-9]\d*$/u);
 });
 
+test("in the narrowest window the command field stays centred and the update pill narrows beside it", async ({
+  cli,
+  page,
+}) => {
+  await page.setViewportSize({ height: 720, width: 1100 });
+  launch(cli, "edited", { incoming: true });
+  cli.offerAppUpdate("0.1.0-nightly.20261201.120");
+  await page.goto("/#/skills");
+
+  const banner = page.getByRole("banner");
+  const field = banner.getByRole("button", { name: /^Search skills/u });
+  const sync = banner.getByRole("button", {
+    name: /to publish · 1 incoming$/u,
+  });
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
+  await expect(sync).toBeVisible();
+  const fieldBox = await field.boundingBox();
+  const pillBox = await updateButton(page).boundingBox();
+  const syncBox = await sync.boundingBox();
+  expect(fieldBox?.width).toBe(460);
+  expect((fieldBox?.x ?? 0) + (fieldBox?.width ?? 0) / 2).toBe(550);
+  expect((fieldBox?.x ?? 0) + (fieldBox?.width ?? 0)).toBeLessThan(
+    pillBox?.x ?? 0
+  );
+  expect((pillBox?.x ?? 0) + (pillBox?.width ?? 0)).toBeLessThan(
+    syncBox?.x ?? 0
+  );
+  const label = updateButton(page).getByText(latest, { exact: true });
+  expect(
+    await label.evaluate((element) => element.scrollWidth > element.clientWidth)
+  ).toBe(true);
+});
+
 test("a failed install says so and offers the update again", async ({
   cli,
   page,
@@ -117,7 +158,7 @@ test("a failed install says so and offers the update again", async ({
   await updateButton(page).click();
   cli.endAppUpdateInstall({ failed: true });
   await expect(toasts(page)).toContainText("Couldn't install agentx 0.4.0");
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.4.0");
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
   expect(cli.restarts).toBe(0);
 });
 
@@ -136,7 +177,7 @@ test("a newer update found during an install installs nothing and offers the new
   await expect(toasts(page)).toContainText(
     "Update failed. agentx 0.5.0 is available"
   );
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.5.0");
+  await offers(page, "0.5.0");
 
   await toasts(page).getByRole("button", { name: "Update" }).click();
   await expect(updateButton(page)).toHaveAccessibleName("Restart to update");
@@ -174,7 +215,7 @@ test("Automatic update checks off: the app does not check, and Check for updates
   await section(page)
     .getByRole("button", { name: "Check for updates" })
     .click();
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.4.0");
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
 });
 
 test("the switch saves Automatic update checks and keeps the editor", async ({
@@ -418,9 +459,7 @@ test("a release follows the stable track until Nightly is chosen, which checks a
     .poll(() => cli.savedPreferences)
     .toMatchObject({ update_track: "nightly" });
   await expect.poll(() => cli.appUpdateTracks).toEqual(["stable", "nightly"]);
-  await expect(updateButton(page)).toHaveAccessibleName(
-    "Update to 0.4.0-nightly.20261126.7"
-  );
+  await offers(page, "0.4.0-nightly.20261126.7");
   await expect(section(page)).toContainText(
     "agentx 0.4.0-nightly.20261126.7 is available"
   );
