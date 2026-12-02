@@ -155,7 +155,7 @@ If apply stops part way, for example because the machine shut down, the next age
 
 Your cloud agents are one [cloud machine](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md). Its snapshot is on your [hub](/hub), on the branch `machines/cloud`. Save writes it with `--machine cloud`, and apply reads it from there. agentx writes to the hub only when you pass `--machine cloud`, never on its own.
 
-The cloud snapshot holds only what a cloud session needs: your skills with their versions and placements, your hub's URL, and which clients get a copy instead of a symlink. It holds no label, none of your other settings or sources, and no MCP servers or plugins. The branch holds one file, `snapshot.json`.
+The cloud snapshot holds only what a cloud session needs: your skills with their versions and placements, your hub's URL, the pin of each source those skills come from, and which clients get a copy instead of a symlink. It holds no label, none of your other settings or sources, and no MCP servers or plugins. The branch holds one file, `snapshot.json`.
 
 `--machine` accepts only `cloud`. Keep a computer's snapshot in a file, see [Move to a new machine](#move-to-a-new-machine).
 
