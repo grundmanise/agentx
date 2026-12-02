@@ -33,8 +33,7 @@ const status = (page: Page) =>
 const popover = (page: Page) => page.getByRole("dialog", { name: "Sync" });
 const group = (page: Page, name: string) =>
   popover(page).getByRole("region", { name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })

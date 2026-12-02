@@ -3,17 +3,25 @@
 // version, when the app last checked, Check for updates, Release notes, the update track and the
 // Automatic update checks switch, the `agentx` command's Install and Remove, and the macOS app
 // menu's Settings… and Check for Updates…. The Rust side's updater is the mocked CLI's.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { launch } from "./fixtures/palette-publish.ts";
+import { settled } from "./harness/animations.ts";
 import { expect, test } from "./harness/cli.ts";
 
 const updateButton = (page: Page) =>
   page.getByRole("banner").getByRole("button", {
     name: /^Update to|^Installing|^Restart to update/u,
   });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const latest = "Update to latest version";
+const offers = async (page: Page, version: string) => {
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
+  await updateButton(page).hover();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    `Install agentx ${version}`
+  );
+};
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const section = (page: Page) =>
   page.getByRole("region", { exact: true, name: "App" });
 const trackSegment = (page: Page, name: "Stable" | "Nightly") =>
@@ -32,7 +40,7 @@ test("an update the check finds installs from the title bar, then restarts the a
   cli.holdAppUpdateInstall();
   await page.goto("/#/skills");
 
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.4.0");
+  await offers(page, "0.4.0");
   await updateButton(page).click();
   await expect(updateButton(page)).toHaveAccessibleName("Installing…");
   await expect(updateButton(page)).toHaveAttribute("aria-busy", "true");
@@ -46,7 +54,7 @@ test("an update the check finds installs from the title bar, then restarts the a
   await expect.poll(() => cli.restarts).toBe(1);
 });
 
-test("the rim stays drawn while the pill changes size", async ({
+test("the pill keeps its width while the percent counts, and its rim stays drawn as it resizes", async ({
   cli,
   page,
 }) => {
@@ -91,11 +99,51 @@ test("the rim stays drawn while the pill changes size", async ({
     }).observe(pill);
   });
   await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d*$/u);
+  const before = await updateButton(page).boundingBox();
 
-  await cli.appUpdateProgress(42, 100);
-  await expect(updateButton(page)).toHaveAccessibleName("Installing 42%");
+  await cli.appUpdateProgress(100, 100);
+  await expect(updateButton(page)).toHaveAccessibleName("Installing 100%");
+  const after = await updateButton(page).boundingBox();
+  expect(after?.width).toBe(before?.width);
+  await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d*$/u);
+
+  cli.endAppUpdateInstall();
+  await expect(updateButton(page)).toHaveAccessibleName("Restart to update");
   // The first count is the observer's own first call; the second, the resize the new label brings.
   await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d* [1-9]\d*$/u);
+});
+
+test("in the narrowest window the command field stays centred and the update pill narrows beside it", async ({
+  cli,
+  page,
+}) => {
+  await page.setViewportSize({ height: 720, width: 1100 });
+  launch(cli, "edited", { incoming: true });
+  cli.offerAppUpdate("0.1.0-nightly.20261201.120");
+  await page.goto("/#/skills");
+
+  const banner = page.getByRole("banner");
+  const field = banner.getByRole("button", { name: /^Search skills/u });
+  const sync = banner.getByRole("button", {
+    name: /to publish · 1 incoming$/u,
+  });
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
+  await expect(sync).toBeVisible();
+  const fieldBox = await field.boundingBox();
+  const pillBox = await updateButton(page).boundingBox();
+  const syncBox = await sync.boundingBox();
+  expect(fieldBox?.width).toBe(460);
+  expect((fieldBox?.x ?? 0) + (fieldBox?.width ?? 0) / 2).toBe(550);
+  expect((fieldBox?.x ?? 0) + (fieldBox?.width ?? 0)).toBeLessThan(
+    pillBox?.x ?? 0
+  );
+  expect((pillBox?.x ?? 0) + (pillBox?.width ?? 0)).toBeLessThan(
+    syncBox?.x ?? 0
+  );
+  const label = updateButton(page).getByText(latest, { exact: true });
+  expect(
+    await label.evaluate((element) => element.scrollWidth > element.clientWidth)
+  ).toBe(true);
 });
 
 test("a failed install says so and offers the update again", async ({
@@ -110,7 +158,7 @@ test("a failed install says so and offers the update again", async ({
   await updateButton(page).click();
   cli.endAppUpdateInstall({ failed: true });
   await expect(toasts(page)).toContainText("Couldn't install agentx 0.4.0");
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.4.0");
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
   expect(cli.restarts).toBe(0);
 });
 
@@ -129,7 +177,7 @@ test("a newer update found during an install installs nothing and offers the new
   await expect(toasts(page)).toContainText(
     "Update failed. agentx 0.5.0 is available"
   );
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.5.0");
+  await offers(page, "0.5.0");
 
   await toasts(page).getByRole("button", { name: "Update" }).click();
   await expect(updateButton(page)).toHaveAccessibleName("Restart to update");
@@ -167,7 +215,7 @@ test("Automatic update checks off: the app does not check, and Check for updates
   await section(page)
     .getByRole("button", { name: "Check for updates" })
     .click();
-  await expect(updateButton(page)).toHaveAccessibleName("Update to 0.4.0");
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
 });
 
 test("the switch saves Automatic update checks and keeps the editor", async ({
@@ -302,6 +350,98 @@ test("an update a check finds opens its release from What's new and installs fro
   await expect.poll(() => cli.restarts).toBe(1);
 });
 
+/** Records each animation `button` runs when its label changes, for `easesOf`. */
+const recordEases = async (button: Locator) => {
+  await button.evaluate((el) => {
+    const seen = new Set<Animation>();
+    const eases: { background: string[]; width: number[] }[] = [];
+    new MutationObserver(() => {
+      for (const animation of el.getAnimations()) {
+        if (
+          !seen.has(animation) &&
+          animation.effect instanceof KeyframeEffect
+        ) {
+          seen.add(animation);
+          const frames = animation.effect.getKeyframes();
+          eases.push({
+            background: frames.map((frame) => String(frame.backgroundColor)),
+            width: frames.map((frame) =>
+              Math.round(Number(String(frame.width).replace("px", "")))
+            ),
+          });
+          el.dataset.eases = JSON.stringify(eases);
+        }
+      }
+    }).observe(el, { characterData: true, childList: true, subtree: true });
+  });
+};
+
+/** The animations `recordEases` recorded, by their keyframes' width and background. */
+const easesOf = async (button: Locator): Promise<unknown> =>
+  await button.evaluate((el) => {
+    const eases: unknown = JSON.parse(el.dataset.eases ?? "[]");
+    return eases;
+  });
+
+const lookOf = async (button: Locator) =>
+  await button.evaluate((el) => ({
+    background: getComputedStyle(el).backgroundColor,
+    width: Math.round(el.getBoundingClientRect().width),
+  }));
+
+test("the App button eases its width and colours from one phase to the next", async ({
+  cli,
+  page,
+}) => {
+  launch(cli, "synced");
+  cli.offerAppUpdate("0.4.0");
+  cli.holdAppUpdateInstall();
+  await page.goto("/#/settings");
+  const update = section(page).getByRole("button", {
+    exact: true,
+    name: "Update",
+  });
+  await expect(update).toBeVisible();
+  await settled(update);
+  const from = await lookOf(update);
+  await recordEases(update);
+
+  await update.click();
+  const installing = section(page).getByRole("button", { name: "Installing…" });
+  await expect(installing).toBeVisible();
+  await settled(installing);
+  const to = await lookOf(installing);
+  expect(from.width).not.toBe(to.width);
+  expect(await easesOf(installing)).toEqual([
+    {
+      background: [from.background, to.background],
+      width: [from.width, to.width],
+    },
+  ]);
+});
+
+test("with reduced motion, the App button changes phase at once", async ({
+  cli,
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  launch(cli, "synced");
+  cli.offerAppUpdate("0.4.0");
+  cli.holdAppUpdateInstall();
+  await page.goto("/#/settings");
+  const update = section(page).getByRole("button", {
+    exact: true,
+    name: "Update",
+  });
+  await expect(update).toBeVisible();
+  await recordEases(update);
+
+  await update.click();
+  const installing = section(page).getByRole("button", { name: "Installing…" });
+  await expect(installing).toBeVisible();
+  expect(await easesOf(installing)).toEqual([]);
+});
+
 test("a release follows the stable track until Nightly is chosen, which checks again", async ({
   cli,
   page,
@@ -319,9 +459,7 @@ test("a release follows the stable track until Nightly is chosen, which checks a
     .poll(() => cli.savedPreferences)
     .toMatchObject({ update_track: "nightly" });
   await expect.poll(() => cli.appUpdateTracks).toEqual(["stable", "nightly"]);
-  await expect(updateButton(page)).toHaveAccessibleName(
-    "Update to 0.4.0-nightly.20261126.7"
-  );
+  await offers(page, "0.4.0-nightly.20261126.7");
   await expect(section(page)).toContainText(
     "agentx 0.4.0-nightly.20261126.7 is available"
   );

@@ -50,8 +50,7 @@ const detail = (page: Page) =>
   page.getByRole("region", { name: "Skill details" });
 const pane = (page: Page, name: string) =>
   detail(page).getByRole("article", { name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const filters = (page: Page) => page.getByRole("dialog", { name: "Filters" });
 /** The alert triangles in `where`: a row's triangle carries its banner's title as its label and tooltip. */
 const alertTriangles = (where: Locator) => where.locator("[aria-label][title]");

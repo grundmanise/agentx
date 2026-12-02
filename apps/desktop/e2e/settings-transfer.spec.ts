@@ -40,8 +40,7 @@ const later = (cli: MockCli) =>
       )
   );
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const saveSnapshot = (page: Page) =>
   page.getByRole("form", { name: "Save snapshot" });
 const applySnapshot = (page: Page) =>

@@ -1,8 +1,8 @@
-// A control that turns into another, as the app update's button does (Check for updates, Update,
-// Installing, Restart to update): when `state` changes, its width and colours ease from the old
-// look to the new over `.2s`, instead of jumping. The label is the new one from the start and is
-// clipped while the width catches up. Reduced motion shows the new look at once.
+import { useMergedRef } from "@mantine/hooks";
 import { useLayoutEffect, useRef } from "react";
+
+import { Button } from "#/components/ui/button.tsx";
+import type { ButtonProps } from "#/components/ui/button.tsx";
 
 interface Look {
   width: number;
@@ -19,10 +19,9 @@ const lookOf = (element: HTMLElement): Look => {
   };
 };
 
-/** A ref for the element whose width and colours ease when `state` changes. */
-export const useMorph = <T extends HTMLElement>(state: string) => {
-  const ref = useRef<T>(null);
-  const last = useRef<{ state: string; look: Look } | null>(null);
+const useMorph = (state: string | boolean) => {
+  const ref = useRef<HTMLButtonElement>(null);
+  const last = useRef<{ state: string | boolean; look: Look } | null>(null);
   const morph = useRef<Animation | null>(null);
 
   useLayoutEffect(() => {
@@ -31,22 +30,23 @@ export const useMorph = <T extends HTMLElement>(state: string) => {
       return;
     }
     const before = last.current;
+    const running = morph.current?.playState === "running";
     if (before !== null && before.state === state) {
-      if (morph.current?.playState !== "running") {
+      if (!running) {
         last.current = { look: lookOf(element), state };
       }
       return;
     }
+    const from = running ? lookOf(element) : before?.look;
     morph.current?.cancel();
     const to = lookOf(element);
     last.current = { look: to, state };
     if (
-      before === null ||
+      from === undefined ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       return;
     }
-    const from = before.look;
     morph.current = element.animate(
       [
         {
@@ -67,4 +67,21 @@ export const useMorph = <T extends HTMLElement>(state: string) => {
   });
 
   return ref;
+};
+
+/**
+ * A Button that turns into another (DESIGN.md §6 "Morph button"): when `morph`, the state it
+ * shows, changes, its width and colours ease from the old look to the new over `.2s` instead of
+ * jumping. The new label shows at once, clipped while the width catches up; a change in the middle
+ * of an ease starts from where it is. Reduced motion shows the new look at once. For a button whose
+ * label, spinner or variant changes with a state, such as Check for updates turning into Update.
+ */
+export const MorphButton = ({
+  morph,
+  ref,
+  ...props
+}: ButtonProps & { morph: string | boolean }) => {
+  const own = useMorph(morph);
+  const merged = useMergedRef(own, ref);
+  return <Button ref={merged} {...props} />;
 };
