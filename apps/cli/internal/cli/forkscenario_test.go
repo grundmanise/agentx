@@ -165,7 +165,7 @@ func TestScenarioDisjointEditsMergeClean(t *testing.T) {
 	equal(t, "b's state once published", b.listed("alpha")["state"], stateCurrent)
 	out = a.mustRun("skill", "update", "alpha")
 	equal(t, "a's update, naming only the subject of the newest of the three commits it lacked", out.stdout,
-		"✓ updated alpha to the latest published version: \"alpha: merge the hub (test-host)\"\n")
+		"✓ updated alpha to the latest published version: \"alpha: merge the hub\"\n")
 	equal(t, "a's alpha", a.ref(lineage.ForkRef("alpha")), merged)
 	for _, h := range []*harness{a, b} {
 		dir := h.forkDir("alpha", "alpha")
