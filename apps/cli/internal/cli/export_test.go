@@ -264,19 +264,15 @@ func TestExportRefusesANameWithAnExtension(t *testing.T) {
 	}
 }
 
-// TestExportHelpNamesTheMachineAndTheFile: the help says where the file
-// goes and what this machine's id is, so that a backup needs no other
-// command first.
-func TestExportHelpNamesTheMachineAndTheFile(t *testing.T) {
+// TestExportHelpNamesTheFile: the help says where the file goes.
+func TestExportHelpNamesTheFile(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	id := h.one(h.run("--json", "machine").stdout, "machine")["id"].(string)
 	for _, args := range [][]string{{"snapshot", "save", "--help"}, {"help", "snapshot", "save"}} {
 		out := h.run(args...)
 		equal(t, strings.Join(args, " ")+": exit", out.exit, 0)
 		contains(t, "stdout", out.stdout, "The snapshot goes to the library, as snapshot.json or as <name>.json:\n  "+h.snapshotPath(defaultSnapshot)+"\n")
-		contains(t, "stdout", out.stdout, "Use this machine's id ("+id+") to keep a\n")
-		contains(t, "stdout", out.stdout, "Usage:\n  agentx snapshot save [<name> | --machine <id>] [flags]\n")
+		contains(t, "stdout", out.stdout, "Usage:\n  agentx snapshot save [<name> | --machine cloud] [flags]\n")
 	}
 }
 

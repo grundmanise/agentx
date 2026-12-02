@@ -1020,7 +1020,7 @@ Removing a hub skill from the machine also deletes its local history. Add `--rem
 
 ## Turn skills on for your cloud agents
 
-Every agent you run in the cloud, such as Claude Code on the web, is one [cloud machine](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md). It has no disk that lasts, so its skills live in its snapshot on your [hub](/hub), on the branch `machines/cloud`. Each cloud session reads that snapshot when it starts. To apply it yourself, for example in a cloud environment's setup script, run `agentx snapshot apply --machine cloud --yes`, see [Restore from the hub](/cli/snapshot#restore-from-the-hub). Turn a skill on and off there with the same commands you use on this machine, adding `--machine cloud`. Nothing on this machine changes.
+Every agent you run in the cloud, such as Claude Code on the web, is one [cloud machine](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md). It has no disk that lasts, so its skills live in its snapshot on your [hub](/hub), on the branch `machines/cloud`. Each cloud session reads that snapshot when it starts. To apply it yourself, for example in a cloud environment's setup script, run `agentx snapshot apply --machine cloud --yes`, see [Apply the cloud snapshot](/cli/snapshot#apply-the-cloud-snapshot). Turn a skill on and off there with the same commands you use on this machine, adding `--machine cloud`. Nothing on this machine changes.
 
 Place a skill on the cloud machine:
 
@@ -1059,7 +1059,7 @@ Each command writes one commit to `machines/cloud` and pushes it. agentx never f
 
 - `--machine` accepts only `cloud`. A computer's skills live on its own disk, so run the command on that computer.
 - `--force` replaces a directory on this machine's disk, and `--remote` deletes a skill's branch, so agentx refuses each of them with `--machine`.
-- To copy every skill of this machine to the cloud machine at once, save a snapshot to it: see [Seed another machine](/cli/snapshot#seed-another-machine).
+- To copy every skill of this machine to the cloud machine at once, save a snapshot to it: see [Seed the cloud machine](/cli/snapshot#seed-the-cloud-machine).
 
 ## Exit codes
 

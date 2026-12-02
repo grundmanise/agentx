@@ -52,9 +52,9 @@ func newSnapshotApplyCommand(inv *invocation) *cobra.Command {
 	var yes bool
 	var machine string
 	cmd := &cobra.Command{
-		Use:         "apply (<file> | --machine <id>)",
+		Use:         "apply (<file> | --machine cloud)",
 		Short:       "Apply a snapshot: settings, skills and placements",
-		Annotations: map[string]string{annotationSection: "machines", annotationSynopsis: "<file>|--machine <id>"},
+		Annotations: map[string]string{annotationSection: "machines", annotationSynopsis: "<file>|--machine cloud"},
 		Example: examples(
 			"agentx snapshot apply ~/.agents/skills/snapshot.json", "apply a snapshot file, after confirming",
 			"agentx snapshot apply --machine cloud", "apply the cloud machine's snapshot",
@@ -77,10 +77,10 @@ func newSnapshotApplyCommand(inv *invocation) *cobra.Command {
 			"included, is added as 'agentx source add' adds it, at the pin the\n" +
 			"settings hold. A source that cannot be reached is a warning, and the snapshot\n" +
 			"is applied without it.\n\n" +
-			"With --machine <id>, read the snapshot from the branch machines/<id> of the\n" +
-			"hub instead of a file, fetching that one branch and pushing\n" +
-			"nothing, so a credential that can only read is enough, and apply it as a\n" +
-			"file's.\n\n" +
+			"With --machine cloud, read the cloud machine's snapshot from the branch\n" +
+			"machines/cloud of the hub instead of a file, fetching that one branch and\n" +
+			"pushing nothing, so a credential that can only read is enough, and apply it\n" +
+			"as a file's.\n\n" +
 			"The command asks once before it changes anything. Pass --yes to apply without\n" +
 			"asking, which is required whenever it cannot ask: with --json, or when either\n" +
 			"stream is not a terminal.",
@@ -96,14 +96,14 @@ func newSnapshotApplyCommand(inv *invocation) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false, "apply the snapshot without asking")
-	cmd.Flags().StringVar(&machine, "machine", "", "read the snapshot from the branch machines/<id> of the hub instead of a file: cloud, or a computer's machine id")
+	cmd.Flags().StringVar(&machine, "machine", "", "read the cloud machine's snapshot from the branch machines/cloud of the hub instead of a file; only cloud is accepted")
 	return cmd
 }
 
 // importSnapshot reads a snapshot and applies it, see applySnapshot. The
-// snapshot is the file at path, or, when machine names one, what that
-// machine's branch on the hub holds, see importMachine, whose
-// name, machines/<id>, then stands for the file in every line.
+// snapshot is the file at path, or, when machine names the cloud machine,
+// what its branch on the hub holds, see importMachine, whose name,
+// machines/cloud, then stands for the file in every line.
 //
 // The snapshot is read and validated whole before anything is locked, so
 // that a snapshot agentx will not accept costs the machine nothing at all.

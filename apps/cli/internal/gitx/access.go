@@ -477,3 +477,18 @@ func ParseSymref(out string) string {
 	}
 	return ""
 }
+
+// ReadableWithoutCredentials reports whether git reads the repository at
+// url with none of the user's configuration: no credential helper, no URL
+// rewrite, no SSH key a rewrite would bring in, and nothing that asks. It
+// is one ls-remote of HEAD within AccessBudget, so that a repository
+// anyone can read is told from one only the user can. Any failure, a
+// remote git cannot reach among them, is false.
+func (r *Runner) ReadableWithoutCredentials(ctx context.Context, url string) bool {
+	budget, cancel := context.WithTimeout(ctx, AccessBudget)
+	defer cancel()
+	env := map[string]string{"GIT_CONFIG_GLOBAL": os.DevNull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_COUNT": "0", "GIT_CONFIG_PARAMETERS": ""}
+	args := append(networkConfig(), "-c", "credential.helper=", "ls-remote", url, "HEAD")
+	_, err := r.run(budget, call{dir: os.TempDir(), unattended: true, env: env}, args...)
+	return err == nil
+}
