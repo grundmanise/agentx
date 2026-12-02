@@ -31,8 +31,7 @@ const section = (page: Page, name: string) =>
 const hubSection = (page: Page) => section(page, "Hub");
 const urlField = (page: Page) =>
   hubSection(page).getByRole("textbox", { name: "Hub URL" });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 
 /** The first inventory, with `listed` as the sources. */
 const inventoryWith = (listed: Source[], scanCounter = 1) => ({

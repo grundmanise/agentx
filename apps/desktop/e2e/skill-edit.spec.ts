@@ -8,8 +8,7 @@ import { inventory, registerShowReads } from "./fixtures/skills.ts";
 import { expect, libraryPath, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })

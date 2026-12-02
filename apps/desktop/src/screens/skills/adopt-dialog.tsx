@@ -9,6 +9,7 @@ import { useState } from "react";
 import { CheckIcon } from "#/components/icons/check.tsx";
 import { ChevronIcon } from "#/components/icons/chevron.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -316,7 +317,8 @@ export const AdoptDialog = ({
                   Cancel
                 </Button>
               </DialogClose>
-              <Button
+              <MorphButton
+                morph={running}
                 track="adopt-dialog.import"
                 variant="primary"
                 disabled={running || offered.length === 0}
@@ -327,7 +329,7 @@ export const AdoptDialog = ({
               >
                 {running && <Spinner />}
                 Import
-              </Button>
+              </MorphButton>
             </>
           ) : (
             <Button track="adopt-dialog.done" variant="primary" onClick={close}>

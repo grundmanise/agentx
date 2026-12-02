@@ -32,6 +32,7 @@ import {
   useCliCommandBusy,
 } from "#/app/cli-command.ts";
 import type { CliCommand } from "#/app/cli-command.ts";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
@@ -41,7 +42,6 @@ import type { UpdateTrack } from "#/lib/app-settings.ts";
 import { formatDate } from "#/lib/dates.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { inApp } from "#/lib/platform.ts";
-import { useMorph } from "#/lib/use-morph.ts";
 import { SettingsCard, SettingsRow } from "#/screens/settings/section.tsx";
 
 const RELEASES = "https://github.com/grundmanise/agentx/releases";
@@ -116,12 +116,11 @@ const UpdateButton = () => {
     update,
     checking
   );
-  const morph = useMorph<HTMLButtonElement>(phase);
   const busy = phase === "checking" || phase === "installing";
   return (
     <span className="inline-flex tabular-nums">
-      <Button
-        ref={morph}
+      <MorphButton
+        morph={phase}
         variant={variant}
         size="sm"
         track={track}
@@ -131,7 +130,7 @@ const UpdateButton = () => {
       >
         {phase === "checking" && <Spinner />}
         {label}
-      </Button>
+      </MorphButton>
     </span>
   );
 };
@@ -310,7 +309,8 @@ const TerminalCommandRow = () => {
   let control: ReactNode;
   if (command.linked && !shadowed) {
     control = (
-      <Button
+      <MorphButton
+        morph={busy}
         variant="secondary"
         size="sm"
         track="settings.cli-command-remove"
@@ -322,11 +322,12 @@ const TerminalCommandRow = () => {
       >
         {busy && <Spinner />}
         Remove
-      </Button>
+      </MorphButton>
     );
   } else if (command.first === null) {
     control = (
-      <Button
+      <MorphButton
+        morph={busy}
         variant="secondary"
         size="sm"
         track="settings.cli-command-install"
@@ -338,7 +339,7 @@ const TerminalCommandRow = () => {
       >
         {busy && <Spinner />}
         Install
-      </Button>
+      </MorphButton>
     );
   }
   return (
