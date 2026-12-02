@@ -187,7 +187,7 @@ func TestSkillPublishRecordsEditsAndPushes(t *testing.T) {
 	equal(t, "an edit over a tip the remote holds: outcome", h.one(out.stdout, "publish")["outcome"], publishPushed)
 	equal(t, "its parent", h.storeGit("rev-parse", tip+"^"), published)
 	equal(t, "its tree, the file beside the skill kept", h.storeGit("ls-tree", "-r", "--name-only", tip), "README.md\nnotes/SKILL.md")
-	equal(t, "its subject", h.storeGit("log", "-1", "--format=%s", tip), "notes: edit SKILL.md (test-host)")
+	equal(t, "its subject", h.storeGit("log", "-1", "--format=%s", tip), "notes: edit SKILL.md")
 	equal(t, "the remote's notes", remoteGit(t, h, remote, "rev-parse", "refs/heads/skills/notes"), tip)
 	out = h.mustRun("skill", "publish", "notes", "-m", "unused")
 	contains(t, "-m with nothing to record", out.stderr, "notes has no edits to record, so -m was not used")
@@ -374,14 +374,14 @@ func TestCommitSubject(t *testing.T) {
 		files []changedFile
 		want  string
 	}{
-		{[]changedFile{f("SKILL.md", diffModified)}, "notes: edit SKILL.md (laptop)"},
-		{[]changedFile{f("a.md", diffAdded), f("b.md", diffDeleted)}, "notes: add a.md and delete b.md (laptop)"},
-		{[]changedFile{f("a.md", diffAdded), f("b.md", diffModified), f("c.md", diffDeleted)}, "notes: add a.md, edit b.md and 1 more file (laptop)"},
-		{[]changedFile{f("a.md", diffAdded), f("b.md", diffAdded), f("c", diffAdded), f("d", diffAdded), f("e", diffAdded)}, "notes: add a.md, add b.md and 3 more files (laptop)"},
-		{[]changedFile{f("two\nlines.md", diffAdded)}, "notes: add two lines.md (laptop)"},
-		{nil, "notes: edit (laptop)"},
+		{[]changedFile{f("SKILL.md", diffModified)}, "notes: edit SKILL.md"},
+		{[]changedFile{f("a.md", diffAdded), f("b.md", diffDeleted)}, "notes: add a.md and delete b.md"},
+		{[]changedFile{f("a.md", diffAdded), f("b.md", diffModified), f("c.md", diffDeleted)}, "notes: add a.md, edit b.md and 1 more file"},
+		{[]changedFile{f("a.md", diffAdded), f("b.md", diffAdded), f("c", diffAdded), f("d", diffAdded), f("e", diffAdded)}, "notes: add a.md, add b.md and 3 more files"},
+		{[]changedFile{f("two\nlines.md", diffAdded)}, "notes: add two lines.md"},
+		{nil, "notes: edit"},
 	} {
-		equal(t, tc.want, commitSubject("notes", "laptop", tc.files), tc.want)
+		equal(t, tc.want, commitSubject("notes", tc.files), tc.want)
 	}
 }
 

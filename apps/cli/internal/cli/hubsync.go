@@ -224,7 +224,7 @@ func (inv *invocation) judgePull(ctx context.Context, gitDir string, rec lineage
 	if rec.Fork != nil {
 		fork.base = lineage.PickBase(ctx, inv.git, gitDir, *rec.Fork, there)
 	}
-	subject := hubMergeSubject(name, w.label)
+	subject := hubMergeSubject(name)
 	if u.merged.conflicted {
 		files, err := conflictFiles(u.merged.stages, site.dir)
 		if err == nil {
@@ -281,10 +281,9 @@ func unrelatedHubRefusal(rec lineage.Record) *failure {
 }
 
 // hubMergeSubject is the subject of the commit that merges what the
-// hub holds of a fork into it: the skill and the label of the
-// machine it was merged on, as in "pdf: merge the hub (laptop)".
-func hubMergeSubject(name, label string) string {
-	return name + ": merge the hub (" + sanitised(label) + ")"
+// hub holds of a fork into it, as in "pdf: merge the hub".
+func hubMergeSubject(name string) string {
+	return name + ": merge the hub"
 }
 
 // forkRecords is the lineage of the store with every fork's

@@ -751,7 +751,7 @@ test.describe("the detail pane", () => {
           - list "History":
             - listitem: /Tighten the examples\\s+Oct 2(, 2026)?\\s+· 1 file/
             - listitem: /pdf-letters:\\sedit SKILL\\.md and add examples\\.md \\(studio-mac\\)\\s+Oct 2(, 2026)?\\s+· this (machine|Mac) · 2 files/
-            - listitem: /pdf-letters:\\sedit SKILL\\.md \\(laptop\\)\\s+Oct 1(, 2026)?\\s+· 7c41e09b · 1 file/
+            - listitem: /pdf-letters:\\sedit SKILL\\.md\\s+Oct 1(, 2026)?\\s+· 7c41e09b · 1 file/
             - listitem:
               - button "Show all 4"
     `);
