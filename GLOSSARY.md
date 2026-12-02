@@ -65,7 +65,7 @@ What one of the desktop app's reads returned, kept in the app's own storage for 
 _Avoid_: cache entry, offline data
 
 **Snapshot**:
-An inventory saved with the machine settings, in a file or on the hub, where each machine has at most one. Leaves out what only describes the machine it was taken on: absolute paths, state and drift, scan counters and physical ids. `agentx snapshot save` saves it, and `agentx snapshot apply` applies it: it installs and places the skills it lists, each at its version or, for an entry with no version, which follows, at the latest; it skips a skill it cannot install, such as an unmanaged skill, and ignores MCP servers and plugins for now. A computer takes its own as a backup, with every entry exact; the cloud machine's is written by `skill place` and `skill remove` naming it, from the desktop app or the CLI, or by the web app, and may be partial. A scan's inventory is always complete.
+An inventory saved with the machine settings, in a file, or on the hub for the cloud machine alone. Leaves out what only describes the machine it was taken on: absolute paths, state and drift, scan counters and physical ids. `agentx snapshot save` saves it, and `agentx snapshot apply` applies it: it installs and places the skills it lists, each at its version or, for an entry with no version, which follows, at the latest; it skips a skill it cannot install, such as an unmanaged skill, and ignores MCP servers and plugins for now. A computer keeps its own in a file, as a backup, with every entry exact. The cloud machine's holds only its skills, their placements and the settings applying them needs, and is written by `snapshot save`, `skill place` and `skill remove` naming it, from the desktop app or the CLI, or by the web app, and may be partial. A scan's inventory is always complete.
 _Avoid_: machine snapshot, machine document, export file, profile, manifest, pinned (for an entry's version)
 
 **Cloud machine**:
@@ -144,7 +144,7 @@ Something of the user's where a fork placed on this machine belongs: a directory
 _Avoid_: orphan, stray directory
 
 **Hub**:
-The source whose settings entry carries the hub flag, added with `agentx source add <url> --hub`: the one repository of the user's own that stores push forks to and fetch them from, and the only place agentx publishes to (ADR 0020). In the MVP it is a Git repository the user's machines share, which may be read-only for one of them; later, hosted by agentx once the machine is signed in. Only hub skills' branches and snapshots travel through it. A repository other people share, such as a company's, is a shared source, never the hub.
+The source whose settings entry carries the hub flag, added with `agentx source add <url> --hub`: the one repository of the user's own that stores push forks to and fetch them from, and the only place agentx publishes to (ADR 0020). In the MVP it is a Git repository the user's machines share, which may be read-only for one of them; later, hosted by agentx once the machine is signed in. Only hub skills' branches and the cloud machine's snapshot travel through it. A repository other people share, such as a company's, is a shared source, never the hub.
 _Avoid_: account remote (old name), personal, own, cloud, server, origin, fork source
 
 **Hub skill**:
@@ -231,7 +231,7 @@ _Avoid_: original, parent, snapshot
 The ~/.agentx directory holding the store clone with its worktrees, the machine settings, local mutation journals and in-flight operation records. There is no database. Agents read forks through symlinks from the library into those worktrees; nothing else in it is read by agents.
 
 **Machine settings**:
-The one file in agentx home holding what only this machine decides: its label, enabled configurations, the placement mode of each configuration, sources and their pins, copy modes, and whether to send usage data. Leaves the machine only inside a snapshot, without the answer about usage data.
+The one file in agentx home holding what only this machine decides: its label, enabled configurations, the placement mode of each configuration, sources and their pins, copy modes, and whether to send usage data. Leaves the machine only inside a snapshot file, without the answer about usage data.
 _Avoid_: config, preferences, local state
 
 **App preference**:
