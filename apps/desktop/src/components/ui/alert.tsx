@@ -16,6 +16,7 @@ import type { HTMLAttributes } from "react";
 
 import { AlertIcon } from "#/components/icons/alert.tsx";
 import { RefreshIcon } from "#/components/icons/refresh.tsx";
+import { StethoscopeIcon } from "#/components/icons/stethoscope.tsx";
 import type { OwnProps } from "#/lib/utils.ts";
 
 const alertVariants = cva("flex items-center", {
@@ -31,6 +32,8 @@ const alertVariants = cva("flex items-center", {
     },
     tone: {
       attention: "border-tone-attention-border bg-tone-attention-bg",
+      // On the card's fill, for a Notification over the screens.
+      card: "border-card-border bg-card-bg",
       danger: "border-tone-danger-border bg-tone-danger-bg",
       neutral: "border-tone-neutral-border bg-tone-neutral-bg",
       primary: "border-tone-primary-border bg-tone-primary-bg",
@@ -73,6 +76,7 @@ const alertTileVariants = cva(
     variants: {
       tone: {
         attention: "text-tone-attention-fg",
+        card: "text-tone-neutral-fg",
         danger: "text-tone-danger-fg",
         neutral: "text-tone-neutral-fg",
         primary: "text-tone-primary-fg",
@@ -82,16 +86,20 @@ const alertTileVariants = cva(
   }
 );
 
-/** The icon tile, in its alert's tone: `update` for an update, `alert` for everything else. */
+type AlertIconName = "alert" | "health" | "update";
+
+/** The icon tile, in its alert's tone: `update` for an update, `health` for the telemetry prompt, `alert` for everything else. */
 const AlertTile = ({
   tone,
   icon = "alert",
 }: {
   tone: AlertTone;
-  icon?: "alert" | "update";
+  icon?: AlertIconName;
 }) => (
   <span data-slot="alert-tile" className={alertTileVariants({ tone })}>
-    {icon === "update" ? <RefreshIcon size="lg" /> : <AlertIcon size="lg" />}
+    {icon === "update" && <RefreshIcon size="lg" />}
+    {icon === "health" && <StethoscopeIcon size="lg" />}
+    {icon === "alert" && <AlertIcon size="lg" />}
   </span>
 );
 
@@ -144,6 +152,7 @@ const AlertAction = ({ ...props }: OwnProps<"div">) => (
   />
 );
 
+export type { AlertIconName };
 export {
   Alert,
   AlertAction,

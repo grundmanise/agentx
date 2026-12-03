@@ -50,8 +50,7 @@ const detail = (page: Page) =>
   page.getByRole("region", { name: "Skill details" });
 const pane = (page: Page, name: string) =>
   detail(page).getByRole("article", { name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const filters = (page: Page) => page.getByRole("dialog", { name: "Filters" });
 /** The alert triangles in `where`: a row's triangle carries its banner's title as its label and tooltip. */
 const alertTriangles = (where: Locator) => where.locator("[aria-label][title]");
@@ -752,7 +751,7 @@ test.describe("the detail pane", () => {
           - list "History":
             - listitem: /Tighten the examples\\s+Oct 2(, 2026)?\\s+· 1 file/
             - listitem: /pdf-letters:\\sedit SKILL\\.md and add examples\\.md \\(studio-mac\\)\\s+Oct 2(, 2026)?\\s+· this (machine|Mac) · 2 files/
-            - listitem: /pdf-letters:\\sedit SKILL\\.md \\(laptop\\)\\s+Oct 1(, 2026)?\\s+· 7c41e09b · 1 file/
+            - listitem: /pdf-letters:\\sedit SKILL\\.md\\s+Oct 1(, 2026)?\\s+· 7c41e09b · 1 file/
             - listitem:
               - button "Show all 4"
     `);

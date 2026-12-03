@@ -31,17 +31,15 @@ type forkWriter struct {
 	gitDir  string
 	ident   gitx.Ident
 	machine string // the machine id, which every commit carries in its Agentx-Machine trailer
-	label   string // the machine label, the author's name when the user set no identity
 	env     map[string]string
 }
 
 // newForkWriter reads what the commits of one command are written with:
 // the user's identity, in the same read of their git configuration that
 // fetches their core.excludesFile, which every git over a fork's directory
-// is then given, the machine id and the machine label. A user who set no
-// identity, or one git could not carry, gets the machine's: its label as
-// the name and an address of agentx's own that names the machine and
-// reaches nobody.
+// is then given, and the machine id. A user who set no identity, or one
+// git could not carry, gets agentx's: agentx as the name and an address of
+// agentx's own that names the machine and reaches nobody.
 func (inv *invocation) newForkWriter(ctx context.Context, gitDir string) (*forkWriter, error) {
 	config := inv.git.ReadUserConfig(ctx, gitDir)
 	inv.excludes.Do(func() { inv.excludesPath = config.ExcludesFile })
@@ -49,24 +47,16 @@ func (inv *invocation) newForkWriter(ctx context.Context, gitDir string) (*forkW
 	if err != nil {
 		return nil, err
 	}
-	s, err := inv.loadSettings()
-	if err != nil {
-		return nil, err
-	}
-	w := &forkWriter{git: inv.git, gitDir: gitDir, ident: config.Ident.Sanitised(), machine: machine, label: inv.label(s), env: inv.env}
+	w := &forkWriter{git: inv.git, gitDir: gitDir, ident: config.Ident.Sanitised(), machine: machine, env: inv.env}
 	if w.ident.Name == "" || w.ident.Email == "" {
-		w.ident = fallbackIdent(w.label, machine)
+		w.ident = fallbackIdent(machine)
 	}
 	return w, nil
 }
 
 // fallbackIdent is the identity of a machine whose user set none.
-func fallbackIdent(label, machine string) gitx.Ident {
-	id := gitx.Ident{Name: label, Email: "machine-" + machine[:min(12, len(machine))] + "@agentx.invalid"}.Sanitised()
-	if id.Name == "" {
-		id.Name = "agentx"
-	}
-	return id
+func fallbackIdent(machine string) gitx.Ident {
+	return gitx.Ident{Name: "agentx", Email: "machine-" + machine[:min(12, len(machine))] + "@agentx.invalid"}
 }
 
 // forkMessage is what one commit says: its subject, an optional body and
@@ -150,9 +140,8 @@ func (w *forkWriter) keptMessage(message, base string) (string, error) {
 }
 
 // upstreamMergeSubject is the subject of the commit that merges an update
-// into a fork: the skill, the upstream commit of the version merged and
-// the label of the machine it was merged on, as in "pdf: merge upstream
-// 1a2b3c4 (laptop)".
-func upstreamMergeSubject(name, label, upstream string) string {
-	return name + ": merge upstream " + short(upstream) + " (" + sanitised(label) + ")"
+// into a fork: the skill and the upstream commit of the version merged, as
+// in "pdf: merge upstream 1a2b3c4".
+func upstreamMergeSubject(name, upstream string) string {
+	return name + ": merge upstream " + short(upstream)
 }

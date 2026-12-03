@@ -8,6 +8,7 @@ import { useId, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { CliEvent } from "#/cli/events.gen.ts";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -242,7 +243,8 @@ const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
             Cancel
           </Button>
         </DialogClose>
-        <Button
+        <MorphButton
+          morph={pending}
           track="create-dialog.create"
           type="submit"
           variant="primary"
@@ -251,7 +253,7 @@ const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
         >
           {pending && <Spinner />}
           Create
-        </Button>
+        </MorphButton>
       </DialogFooter>
     </form>
   );

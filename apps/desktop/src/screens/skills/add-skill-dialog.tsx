@@ -20,6 +20,7 @@ import type {
 import { LogoStack } from "#/components/agent-logo.tsx";
 import { LockMark } from "#/components/check-mark.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -504,7 +505,8 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
             }}
           />
           {found === undefined && (
-            <Button
+            <MorphButton
+              morph={finding}
               track="add-skill-dialog.find"
               type="submit"
               variant="secondary"
@@ -513,7 +515,7 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
             >
               {finding && <Spinner />}
               Find skills
-            </Button>
+            </MorphButton>
           )}
         </div>
         <p id={hintId} className="type-secondary text-text-hint m-0">
@@ -598,7 +600,8 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
             >
               Back
             </Button>
-            <Button
+            <MorphButton
+              morph={adding}
               track="add-skill-dialog.install"
               variant="primary"
               aria-busy={adding ? true : undefined}
@@ -608,7 +611,7 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
             >
               {adding && <Spinner />}
               {`Install ${selected.length}`}
-            </Button>
+            </MorphButton>
           </>
         )}
       </DialogFooter>
