@@ -121,7 +121,7 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 		}
 		equal(t, name+": the merge's parents", h.parents(tip), mine+"\n"+candidates[name])
 		equal(t, name+": its base", h.trailer(tip, lineage.TrailerBase), candidates[name])
-		equal(t, name+": its subject", h.storeGit("log", "-1", "--format=%s", tip), name+": merge upstream "+short(second)+" (test-host)")
+		equal(t, name+": its subject", h.storeGit("log", "-1", "--format=%s", tip), name+": merge upstream "+short(second)+"")
 		equal(t, name+": its author", h.storeGit("log", "-1", "--format=%an <%ae>", tip), "Fork Writer <writer@example.com>")
 		equal(t, name+": the candidate", h.ref(lineage.CandidateRef(name)), "")
 		equal(t, name+": git status", gitIn(t, h, filepath.Join(h.agentx, "worktrees", name), "status", "--porcelain"), "")
@@ -186,7 +186,7 @@ func TestSkillUpdateOfAForkConflicts(t *testing.T) {
 	equal(t, "the checkout's HEAD", head, tip)
 	equal(t, "the checkout's MERGE_HEAD", mergeHead, candidate)
 	equal(t, "the checkout's ORIG_HEAD", strings.TrimSpace(checkoutGit(t, h, "alpha", "rev-parse", "ORIG_HEAD")), tip)
-	contains(t, "the checkout's MERGE_MSG", msg, "alpha: merge upstream "+short(second)+" (test-host)\n\nAgentx-Base: "+candidate+"\nAgentx-Machine: ")
+	contains(t, "the checkout's MERGE_MSG", msg, "alpha: merge upstream "+short(second)+"\n\nAgentx-Base: "+candidate+"\nAgentx-Machine: ")
 	merged := fileBody(t, filepath.Join(pendingCheckout(h, "alpha"), "alpha", "notes.md"))
 	contains(t, "the sized markers", merged, "four\n=======\nsix\n<<<<<<<< "+tip+"\nseven, mine\n|||||||| "+base+"\nseven\n========\nseven, upstream\n>>>>>>>> "+candidate+"\n")
 	equal(t, "the clean file", fileBody(t, filepath.Join(pendingCheckout(h, "alpha"), "alpha", "SKILL.md")), skill("alpha", "The first skill, revised"))

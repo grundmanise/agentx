@@ -50,8 +50,7 @@ const detail = (page: Page) =>
   page.getByRole("region", { name: "Skill details" });
 const pane = (page: Page, name: string) =>
   detail(page).getByRole("article", { name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const filters = (page: Page) => page.getByRole("dialog", { name: "Filters" });
 /** The alert triangles in `where`: a row's triangle carries its banner's title as its label and tooltip. */
 const alertTriangles = (where: Locator) => where.locator("[aria-label][title]");
@@ -62,6 +61,16 @@ const isLaunch = (line: string[]) =>
 
 /** The command lines the screen itself ran. */
 const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
+
+/** The occurrence of an unmanaged skill at `path`, as `configurationId` sees it. */
+const occurrenceAt = (configurationId: string, path: string) => ({
+  configuration: configurationId,
+  id: `${configurationId}:${path}`,
+  kind: "directory" as const,
+  path,
+  resolved_path: path,
+  scope: "user" as const,
+});
 
 /** Opens the Skills screen on the fixture machine and waits for its rows. */
 const openSkills = async (
@@ -742,7 +751,7 @@ test.describe("the detail pane", () => {
           - list "History":
             - listitem: /Tighten the examples\\s+Oct 2(, 2026)?\\s+· 1 file/
             - listitem: /pdf-letters:\\sedit SKILL\\.md and add examples\\.md \\(studio-mac\\)\\s+Oct 2(, 2026)?\\s+· this (machine|Mac) · 2 files/
-            - listitem: /pdf-letters:\\sedit SKILL\\.md \\(laptop\\)\\s+Oct 1(, 2026)?\\s+· 7c41e09b · 1 file/
+            - listitem: /pdf-letters:\\sedit SKILL\\.md\\s+Oct 1(, 2026)?\\s+· 7c41e09b · 1 file/
             - listitem:
               - button "Show all 4"
     `);
@@ -916,6 +925,48 @@ test.describe("the detail pane", () => {
           - term: Installed by
           - definition: Skills CLI · https://github.com/vercel/skills
     `);
+  });
+
+  test("a skill in more than one place: Found at counts the places, lists their paths on hover, and each path shows in Finder", async ({
+    cli,
+    page,
+  }) => {
+    const library = "/home/me/.agents/skills/notes";
+    await openSkills(cli, page, "/#/skills", {
+      ...inventory,
+      skills: inventory.skills.map((node) =>
+        node.name === "notes"
+          ? {
+              ...node,
+              occurrences: [
+                ...node.occurrences,
+                occurrenceAt("claude-code", "/home/me/.claude/skills/notes"),
+                occurrenceAt("codex", library),
+                occurrenceAt("gemini-cli", library),
+              ],
+            }
+          : node
+      ),
+    });
+    cli.register(["skill", "show", "notes", "--configuration", "claude-code"], {
+      events: filesOf("notes"),
+    });
+    await row(page, "notes").click();
+    const details = pane(page, "notes").getByRole("region", {
+      name: "Details",
+    });
+    await expect(details.getByRole("term")).toHaveText(["Found at"]);
+    await details.getByText("3 locations").hover();
+    const paths = page
+      .getByRole("list", { name: "Locations" })
+      .getByRole("button");
+    await expect(paths).toHaveText([
+      "/home/me/.cursor/skills/notes",
+      "/home/me/.claude/skills/notes",
+      library,
+    ]);
+    await paths.filter({ hasText: library }).click();
+    await expect.poll(() => cli.reveals).toEqual([[library]]);
   });
 
   test("an upstream-removed skill shows the banner, and a displaced placement its chip", async ({

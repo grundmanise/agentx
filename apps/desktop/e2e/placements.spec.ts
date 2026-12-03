@@ -27,8 +27,7 @@ const later = (cli: MockCli) =>
     (l) => !(isLaunch(l) || l.slice(0, 2).join(" ") === "skill show")
   );
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 /**
  * The toast on screen. A replaced toast stays in the region for its exit animation (Sonner marks
  * it not front, then removed), so this skips it.

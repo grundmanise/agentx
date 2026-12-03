@@ -14,9 +14,9 @@ import { SOURCES_PATH, titles } from "#/app/screens.ts";
 import { Sidebar } from "#/app/sidebar.tsx";
 import { StaleBar } from "#/app/stale-bar.tsx";
 import { StartupLayer } from "#/app/startup-layer.tsx";
-import { TelemetryDialog } from "#/app/telemetry-dialog.tsx";
+import { TelemetryPrompt } from "#/app/telemetry-prompt.tsx";
 import { TopBar } from "#/app/top-bar.tsx";
-import { Toaster } from "#/components/ui/sonner.tsx";
+import { NotificationToaster, Toaster } from "#/components/ui/sonner.tsx";
 import { readAppSettings } from "#/lib/app-settings.ts";
 import { setNavigate } from "#/lib/navigate.ts";
 import { viewScreen } from "#/lib/telemetry.ts";
@@ -194,8 +194,9 @@ export const App = () => {
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ChecksDialog />
       <ActivityLogSheet />
-      {startup.ready && <TelemetryDialog />}
+      {startup.ready && <TelemetryPrompt />}
       <Toaster />
+      <NotificationToaster />
     </div>
   );
 };

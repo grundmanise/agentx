@@ -5,6 +5,7 @@
 package mcp
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -13,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/tailscale/hujson"
 )
 
 // The transports of a server: a local command, or a URL that speaks the
@@ -71,6 +73,16 @@ const (
 	// CodexJSON is a Codex plugin's server file: the CodexTOML fields as JSON,
 	// under `mcpServers` or as a bare map of name to declaration.
 	CodexJSON
+	// OpenCodeJSON is OpenCode's JSON or JSONC: servers under `mcp.servers`,
+	// or directly under `mcp` in the V1 shape OpenCode still reads, the
+	// former winning a name both declare. command is the executable and its
+	// arguments in one array, environment the variables, url and headers a
+	// streamable HTTP endpoint; disabled: true or enabled: false turns a
+	// server off.
+	OpenCodeJSON
+	// AntigravityJSON is JSON where serverUrl, or url, is always a streamable
+	// HTTP endpoint, and disabled: true turns a server off.
+	AntigravityJSON
 )
 
 // Parse reads every server in data. Unknown keys are ignored; an entry that
@@ -94,6 +106,23 @@ func Parse(f Format, data []byte) ([]Server, error) {
 		}
 		if wrapped, ok := entries["mcpServers"].(map[string]any); ok {
 			entries = wrapped
+		}
+	case OpenCodeJSON:
+		var doc struct {
+			MCP map[string]any `json:"mcp"`
+		}
+		standard, err := hujson.Standardize(data)
+		if err != nil || json.Unmarshal(standard, &doc) != nil {
+			return nil, errors.New("invalid JSON")
+		}
+		entries = map[string]any{}
+		for name, e := range doc.MCP {
+			if name != "servers" {
+				entries[name] = e
+			}
+		}
+		if servers, ok := doc.MCP["servers"].(map[string]any); ok {
+			maps.Copy(entries, servers)
 		}
 	default:
 		var doc struct {
@@ -132,7 +161,8 @@ func server(f Format, name string, e map[string]any) Server {
 	}
 	sse := strings.EqualFold(kind, "sse")
 	s.cwd = str(e["cwd"])
-	if f == CodexTOML || f == CodexJSON {
+	switch f {
+	case CodexTOML, CodexJSON:
 		s.URL = str(e["url"])
 		s.HeaderKeys = append(keys(e["http_headers"]), keys(e["env_http_headers"])...)
 		s.headers = values(e["http_headers"])
@@ -143,7 +173,23 @@ func server(f Format, name string, e map[string]any) Server {
 		sort.Strings(s.HeaderKeys)
 		enabled, set := e["enabled"].(bool)
 		s.Disabled = set && !enabled
-	} else {
+	case OpenCodeJSON:
+		command := strs(e["command"])
+		if len(command) > 0 {
+			s.Command, s.Args = command[0], command[1:]
+		}
+		s.EnvKeys, s.env = keys(e["environment"]), values(e["environment"])
+		s.URL = str(e["url"])
+		s.HeaderKeys, s.headers = keys(e["headers"]), values(e["headers"])
+		disabled, _ := e["disabled"].(bool)
+		enabled, set := e["enabled"].(bool)
+		s.Disabled = disabled || set && !enabled
+	case AntigravityJSON:
+		s.URL = cmp.Or(str(e["serverUrl"]), str(e["url"]))
+		s.HeaderKeys, s.headers = keys(e["headers"]), values(e["headers"])
+		s.Disabled, _ = e["disabled"].(bool)
+		sse = false
+	default:
 		s.URL = str(e["httpUrl"])
 		if s.URL == "" {
 			s.URL = str(e["url"])

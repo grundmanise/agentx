@@ -1,6 +1,6 @@
 // The app's own updates (ADR 0019), which the Rust side's updater finds and installs: it reads
-// the stable releases' update manifest, and the nightlies' too while Include nightly builds is on
-// (by default in a nightly build). After the startup checks pass, and then once a day,
+// the stable releases' update manifest, and the nightlies' too on the nightly update track (by
+// default in a nightly build). After the startup checks pass, and then once a day,
 // the app checks for an update unless Automatic update checks is off in Settings, whose Check for
 // updates checks at once. An update the check finds shows in the title bar
 // (`app-update-status.tsx`), whose click installs it: the download's progress runs on its rim,
@@ -13,7 +13,7 @@ import { create } from "zustand";
 import type { RimRun } from "#/components/progress-rim/rim-progress.ts";
 import { notify, notifyFailure } from "#/components/toast.tsx";
 import { appSettings, savePreference } from "#/lib/app-settings.ts";
-import type { AppSettings } from "#/lib/app-settings.ts";
+import type { AppSettings, UpdateTrack } from "#/lib/app-settings.ts";
 import { inApp } from "#/lib/platform.ts";
 
 /** How often the app checks again while it runs: once a day. */
@@ -69,14 +69,11 @@ export const useAppUpdateCheckedAt = () =>
 /** Whether Check for updates in Settings runs. */
 export const useAppUpdateChecking = () => useAppUpdateStore((s) => s.checking);
 
-/**
- * Whether checks take nightly builds too: as the Include nightly builds preference says, and
- * unset, on in a nightly build and off in a release.
- */
-export const includesNightlies = ({
-  nightlies_default: byDefault,
+/** The update track checks follow: as the preference says, and unset, the build's own. */
+export const updateTrack = ({
+  track_default: byDefault,
   preferences,
-}: AppSettings) => preferences.include_nightlies ?? byDefault;
+}: AppSettings): UpdateTrack => preferences.update_track ?? byDefault;
 
 /**
  * Asks the Rust side for an update. An update already installing or installed stays as it is.
@@ -89,9 +86,9 @@ const check = async (manual: boolean) => {
     return;
   }
   try {
-    const nightlies = includesNightlies(await appSettings());
+    const track = updateTrack(await appSettings());
     const found = await invoke<Available | null>("app_update_check", {
-      nightlies,
+      track,
     });
     useAppUpdateStore.setState({ checkedAt: Date.now() });
     // An install that started meanwhile keeps its state.
@@ -135,12 +132,12 @@ export const setCheckUpdates = async (on: boolean) => {
 };
 
 /**
- * Turns Include nightly builds on or off, then checks again in the background, so the update the
- * title bar offers follows it. A toast says when it could not be saved.
+ * Saves the update track, then checks again in the background, so the update the title bar offers
+ * follows it. A toast says when it could not be saved.
  */
-export const setIncludeNightlies = async (on: boolean) => {
+export const setUpdateTrack = async (track: UpdateTrack) => {
   try {
-    await savePreference("include_nightlies", on);
+    await savePreference("update_track", track);
   } catch {
     notifyFailure("Couldn't save the setting");
     return;

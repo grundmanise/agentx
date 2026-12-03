@@ -521,29 +521,32 @@ func TestServeKeepsServingWhenTheStoreCannotBeRead(t *testing.T) {
 	p.refreshed("idle")
 	p.passInventories = false
 
+	inventoryUntil := func(id string) jsonEvent {
+		t.Helper()
+		var last jsonEvent
+		for _, e := range p.until(id) {
+			if e["type"] == "inventory" {
+				last = e
+			}
+		}
+		if last == nil {
+			t.Fatalf("no inventory before the response to %s", id)
+		}
+		return last
+	}
+
 	setHead("garbage\n")
-	p.refresh("broken")
-	broken := p.next("inventory")
+	broken := inventoryUntil("broken")
 	equal(t, "library while broken", len(broken["library"].([]any)), 0)
 	equal(t, "skills while broken", strings.Join(skillNames(broken), " "), "alpha")
 	warnings := broken["warnings"].([]any)
 	if len(warnings) != 1 || !strings.Contains(warnings[0].(string), store) {
 		t.Errorf("warnings = %q, want one naming %s", warnings, store)
 	}
-	p.answered("broken")
 
 	replaceFile(t, filepath.Join(h.library, "alpha", "notes.md"), "edited while the store was broken\n")
 	setHead(string(healthy))
-	events := p.until("repaired")
-	var repaired jsonEvent
-	for _, e := range events {
-		if e["type"] == "inventory" {
-			repaired = e
-		}
-	}
-	if repaired == nil {
-		t.Fatal("no inventory after the repair")
-	}
+	repaired := inventoryUntil("repaired")
 	library := repaired["library"].([]any)
 	if len(library) != 1 {
 		t.Fatalf("library after the repair = %v, want alpha alone", library)

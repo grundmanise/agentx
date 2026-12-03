@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -71,7 +72,8 @@ const refusalOf = (outcome: Outcome): Problem => {
 export const RenameButton = ({ row }: { row: SkillRow }) => {
   const pending = usePending(renameLabel(row));
   return (
-    <Button
+    <MorphButton
+      morph={pending}
       track="skill-detail.rename"
       variant="secondary"
       size="sm"
@@ -83,7 +85,7 @@ export const RenameButton = ({ row }: { row: SkillRow }) => {
     >
       {pending && <Spinner />}
       Rename
-    </Button>
+    </MorphButton>
   );
 };
 
@@ -177,7 +179,8 @@ const RenameForm = ({ row }: { row: SkillRow }) => {
             Cancel
           </Button>
         </DialogClose>
-        <Button
+        <MorphButton
+          morph={pending}
           track="rename-dialog.confirm"
           type="submit"
           variant="primary"
@@ -186,7 +189,7 @@ const RenameForm = ({ row }: { row: SkillRow }) => {
         >
           {pending && <Spinner />}
           Rename
-        </Button>
+        </MorphButton>
       </DialogFooter>
     </form>
   );

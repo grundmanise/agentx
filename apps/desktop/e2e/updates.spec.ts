@@ -64,8 +64,7 @@ const pane = (page: Page, name: string) =>
 /** The Update of `name`'s banner, in the detail pane while `name` is selected. */
 const update = (page: Page, name: string) =>
   pane(page, name).getByRole("button", { exact: true, name: "Update" });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const checkButton = (page: Page) =>
   page.getByRole("button", { exact: true, name: "Check updates" });
 const updateDialog = (page: Page) =>

@@ -2,10 +2,12 @@
 // environment and keeps the serve child open, relaying the JSON-RPC messages the app exchanges
 // with it over its stdin and stdout; every command the app runs is a `run` request to serve. It
 // has no file, git or network code of its own beyond writing serve's log, reading its end back,
-// the app's preferences, the updater plugin, which checks for and installs the app's own
+// the app's preferences, the `agentx` command's link, which it makes and removes when the user
+// asks (cli_command.rs), the updater plugin, which checks for and installs the app's own
 // updates (ADR 0019), and the PostHog SDK, which reports a panic of its own while the app's
 // usage data setting is on (panic_reports.rs). It starts no program but the login shell, agentx
-// and, when the user asks, the editor of their choice (ADR 0001, ADR 0013). Its calls to the
+// and, when the user asks, the editor of their choice (ADR 0001, ADR 0013) and macOS's
+// administrator prompt for the command's link. Its calls to the
 // operating system beside that are the opener plugin, which shows a path selected in Finder (the
 // file manager elsewhere) and opens a skill's file in the system's default application when the
 // user asks, and the dialog plugin's open dialog, in which the user picks a snapshot to apply: it
@@ -14,6 +16,7 @@
 #[cfg(target_os = "macos")]
 mod app_menu;
 mod app_update;
+mod cli_command;
 mod editor;
 mod logfile;
 mod panic_reports;
@@ -35,6 +38,42 @@ type Sup<'a> = State<'a, Arc<Supervisor>>;
 #[tauri::command(rename_all = "snake_case")]
 async fn cli_resolve(sup: Sup<'_>) -> Result<Resolution, String> {
     Ok(sup.resolution().await)
+}
+
+/// The CLI the app runs.
+async fn app_cli(sup: &Supervisor) -> Option<PathBuf> {
+    sup.resolution().await.path
+}
+
+/// The `agentx` command in a terminal: whether the app can install it, the first `agentx` on the
+/// login shell's `PATH`, and whether the app's link is there.
+#[tauri::command(rename_all = "snake_case")]
+async fn cli_command(sup: Sup<'_>) -> Result<cli_command::CliCommand, String> {
+    let env = sup.login_env().await;
+    Ok(cli_command::state(
+        app_cli(&sup).await.as_deref(),
+        env.get("PATH").map(String::as_str),
+        env.get("HOME").map(std::path::Path::new),
+        std::path::Path::new(cli_command::LINK),
+    ))
+}
+
+/// Links the app's CLI as the `agentx` command, asking for an administrator's password when needed.
+#[tauri::command(rename_all = "snake_case")]
+async fn cli_command_install(sup: Sup<'_>) -> Result<(), String> {
+    let cli = app_cli(&sup).await.ok_or("the app found no CLI")?;
+    tauri::async_runtime::spawn_blocking(move || cli_command::install(&cli))
+        .await
+        .map_err(|err| err.to_string())?
+}
+
+/// Removes the app's link to its CLI.
+#[tauri::command(rename_all = "snake_case")]
+async fn cli_command_remove(sup: Sup<'_>) -> Result<(), String> {
+    let cli = app_cli(&sup).await.ok_or("the app found no CLI")?;
+    tauri::async_runtime::spawn_blocking(move || cli_command::remove(&cli))
+        .await
+        .map_err(|err| err.to_string())?
 }
 
 /// Starts the serve child unless one is running, and returns its child id; it is safe to call
@@ -81,8 +120,8 @@ struct AppSettings {
     preferences: preferences::Preferences,
     /// The app's version.
     version: String,
-    /// Whether the app takes nightly builds while the preferences do not say.
-    nightlies_default: bool,
+    /// The update track the app follows while the preferences do not say.
+    track_default: app_update::Track,
     /// The editors the app knows that are on this machine, in the order Settings lists them.
     editors: Vec<editor::Detected>,
 }
@@ -94,7 +133,7 @@ async fn app_settings(app: tauri::AppHandle, sup: Sup<'_>) -> Result<AppSettings
     let version = app.package_info().version.to_string();
     Ok(AppSettings {
         preferences: preferences::read(&preferences_file(&app)?),
-        nightlies_default: app_update::is_nightly(&version),
+        track_default: app_update::Track::of(&version),
         version,
         editors: detected(&sup.login_env().await),
     })
@@ -196,6 +235,9 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             cli_resolve,
+            cli_command,
+            cli_command_install,
+            cli_command_remove,
             serve_start,
             serve_request,
             serve_log_path,
