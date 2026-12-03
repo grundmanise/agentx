@@ -58,7 +58,7 @@ func TestSkillHistoryListsEveryCommit(t *testing.T) {
 		commit, parents, subject, machine, files string
 	}{
 		{foreign, committed, "By hand", "", "../README.md added,extra.md modified"},
-		{committed, created, "alpha: add extra.md (test-host)", machine, "extra.md added"},
+		{committed, created, "alpha: add extra.md", machine, "extra.md added"},
 		{created, imported, h.storeGit("log", "-1", "--format=%s", created), machine, "SKILL.md modified"},
 		{imported, "", h.storeGit("log", "-1", "--format=%s", imported), "", strings.Join(importFiles, ",")},
 	} {
@@ -106,7 +106,7 @@ func TestSkillHistoryListsEveryCommit(t *testing.T) {
 	equal(t, "text lines", len(lines), 4)
 	contains(t, "the foreign line", lines[0], short(foreign)+"  ")
 	contains(t, "the foreign line", lines[0], "  By hand  2 files")
-	contains(t, "the commit line", lines[1], "  alpha: add extra.md (test-host)  1 file")
+	contains(t, "the commit line", lines[1], "  alpha: add extra.md  1 file")
 	contains(t, "the import line", lines[3], "  "+plural(len(importFiles), "file"))
 
 	for _, c := range []struct {

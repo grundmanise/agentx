@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -15,46 +14,35 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
+	"github.com/grundmanise/agentx/apps/cli/internal/weburl"
 )
 
-// A machine's snapshot can live on the hub, on the branch
-// machines/<machine id>, whose tree holds one file, the snapshot, see
-// gitx.SnapshotFile (ADR 0011). Every write is a command the user runs:
-// export naming a machine writes this machine's snapshot there, and skill
-// place and skill remove naming the cloud machine change one entry of the
-// cloud machine's. Each writes one commit on the tip the branch was read
-// at and pushes it leased on that tip, never forced, so that a write over
-// another writer's change is refused and the writer reads the branch
-// again. Import naming a machine reads the branch, fetching that one ref
-// and nothing else, which a read-only credential can do. A fetch of the
-// hub's skills never fetches a machine's branch.
+// The cloud machine's snapshot lives on the hub, on the branch
+// machines/cloud, whose tree holds one file, the snapshot, see
+// gitx.SnapshotFile (ADR 0011). It holds only what a cloud session applies,
+// see cloudSnapshot: a computer keeps its snapshots in files of its own.
+// Every write is a command the user runs: export naming the cloud machine
+// writes this machine's skills there, and skill place and skill remove
+// naming it change one entry. Each writes one commit on the tip the branch
+// was read at and pushes it leased on that tip, never forced, so that a
+// write over another writer's change is refused and the writer reads the
+// branch again. Import naming the cloud machine reads the branch, fetching
+// that one ref and nothing else, which a read-only credential can do. A
+// fetch of the hub's skills never fetches it.
 
 // cloudMachine is the machine id of the cloud machine: a fixed name, not
 // one derived on a computer, so that every cloud virtual machine reads the
 // same branch, whoever runs it.
 const cloudMachine = "cloud"
 
-// computerID is the shape of a computer's machine id, see home.MachineID.
-var computerID = regexp.MustCompile(`^[0-9a-f]{32}$`)
-
-// machineArg holds the --machine of export and import to a machine id:
-// the cloud machine's, or a computer's.
-func machineArg(id string) error {
-	if id == cloudMachine || computerID.MatchString(id) {
-		return nil
-	}
-	return fail(exitUsage, clipped(sanitised(id))+" is not a machine id",
-		"give "+cloudMachine+" for the cloud machine, or the id 'agentx machine' prints on a computer")
-}
-
-// cloudOnly holds the --machine of skill place and skill remove to the
+// cloudOnly holds the --machine of every command that takes one to the
 // cloud machine. A computer's disk is its state, so its skills are placed
-// and removed there, and never through its branch.
+// and removed there, and its snapshot is a file there, never a branch.
 func cloudOnly(id string) error {
 	if id == cloudMachine {
 		return nil
 	}
-	return fail(exitUsage, "--machine accepts only "+cloudMachine+": a computer's skills are placed on its own disk",
+	return fail(exitUsage, "--machine accepts only "+cloudMachine+": a computer keeps its skills and its snapshots on its own disk",
 		"run the command on that computer without --machine, or give --machine "+cloudMachine)
 }
 
@@ -140,7 +128,8 @@ func (inv *invocation) importMachine(ctx context.Context, id string) (snapshot, 
 	return snap, b.name(), nil
 }
 
-// pushSnapshot writes snap as the one file of a commit on the tip of b and
+// pushSnapshot writes snap, in the form the cloud machine's branch holds,
+// see cloudSnapshot, as the one file of a commit on the tip of b and
 // pushes it to b's branch, leased on that tip, "" for a branch that must
 // not exist yet, and never forced. A snapshot the tip holds already is
 // written nowhere: commit is the tip then and pushed false. subject is the
@@ -158,8 +147,7 @@ func (inv *invocation) importMachine(ctx context.Context, id string) (snapshot, 
 // which a read-only credential is, and so is a push git could not make or
 // whose answer is not known.
 func (inv *invocation) pushSnapshot(ctx context.Context, b machineBranch, snap snapshot, subject string, op lineage.OperationTrailers, again string) (commit string, pushed bool, err error) {
-	snap.SchemaVersion = snapshotSchemaVersion
-	data, err := json.MarshalIndent(snap, "", "  ")
+	data, err := json.MarshalIndent(cloudSnapshot(snap), "", "  ")
 	if err != nil {
 		return "", false, fail(exitInternal, err.Error(), "")
 	}
@@ -196,6 +184,7 @@ func (inv *invocation) pushSnapshot(ctx context.Context, b machineBranch, snap s
 	run := "run '" + again + "' again"
 	switch {
 	case class == gitx.PushPushed, class == gitx.PushUpToDate:
+		inv.warnPublicHub(ctx, b)
 		return commit, true, nil
 	case class == gitx.PushMoved:
 		return "", false, fail(exitRefused, branch+" on the hub changed since it was read, so nothing was pushed",
@@ -212,11 +201,11 @@ func (inv *invocation) pushSnapshot(ctx context.Context, b machineBranch, snap s
 	return "", false, unreachableRemote(b.url, errors.New(reason))
 }
 
-// exportToMachine writes this machine's snapshot to the branch of the
-// machine id on the hub: its own as a backup, or another
-// machine's to seed it. The hub is required, and read before
-// the scan, so that a machine with none is refused before anything is
-// read.
+// exportToMachine writes this machine's skills and their placements to the
+// cloud machine's branch on the hub, as cloudSnapshot reduces its
+// snapshot, to seed the cloud machine with them. The hub is required, and
+// read before the scan, so that a machine with none is refused before
+// anything is read.
 func (inv *invocation) exportToMachine(ctx context.Context, id string) error {
 	if _, _, ok, err := inv.hubSource(); err != nil || !ok {
 		if err == nil {
@@ -232,11 +221,7 @@ func (inv *invocation) exportToMachine(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	label := cloudMachine
-	if snap.Machine != nil {
-		label = snap.Machine.Label
-	}
-	commit, pushed, err := inv.pushSnapshot(ctx, b, snap, "Export "+sanitised(label), lineage.OperationTrailers{Operation: lineage.OperationExport}, "agentx snapshot save --machine "+id)
+	commit, pushed, err := inv.pushSnapshot(ctx, b, snap, "Save cloud snapshot", lineage.OperationTrailers{Operation: lineage.OperationExport}, "agentx snapshot save --machine "+id)
 	if err != nil {
 		return err
 	}
@@ -269,12 +254,11 @@ type machineSkillEvent struct {
 // the cloud machine's snapshot, and changes nothing on this machine's
 // disk. The entry is the skill as this machine's library knows it, or, for
 // a skill this machine does not hold, as the snapshot already lists it. A
-// branch the hub does not hold yet is born with the settings of
-// a fresh home and this machine's hub, as a snapshot always
-// holds its machine's settings. With asCopy, the configurations it places
-// the skill in are recorded in the snapshot's copy_mode, as skill place
-// --copy records them in this machine's, but for a universal client, which
-// holds no copy.
+// branch the hub does not hold yet is born with this machine's hub, as a
+// snapshot always holds the settings an apply needs. With asCopy, the
+// configurations it places the skill in are recorded in the snapshot's
+// copy_mode, as skill place --copy records them in this machine's, but for
+// a universal client, which holds no copy.
 func (inv *invocation) placeOnMachine(ctx context.Context, id, name string, to []string, asCopy, force bool) error {
 	if err := cloudOnly(id); err != nil {
 		return err
@@ -331,7 +315,6 @@ func (inv *invocation) placeOnMachine(ctx context.Context, id, name string, to [
 		hub, _ := hubEntry(here) // set, or readMachineBranch had refused
 		snap.Settings = home.DefaultSettings()
 		snap.Settings.SetSource(hub)
-		forgetAccess(&snap.Settings)
 	}
 	entry, err := inv.machineEntry(sc, snap, name)
 	if err != nil {
@@ -560,8 +543,7 @@ func snapshotEntry(snap snapshot, name string) *snapshotSkill {
 // placeInSnapshot sets the entry of snap for entry's skill to entry, as
 // one that follows, with the placements of the entry snap held, if any,
 // and ids, each once, sorted. The skills stay sorted by name, as an export
-// writes them, and every list a partial snapshot left out is written
-// empty. Pure.
+// writes them. Pure.
 func placeInSnapshot(snap *snapshot, entry snapshotSkill, ids []string) {
 	entry = following(entry)
 	placements := slices.Clone(ids)
@@ -576,7 +558,6 @@ func placeInSnapshot(snap *snapshot, entry snapshotSkill, ids []string) {
 		snap.Skills = append(snap.Skills, entry)
 	}
 	sort.SliceStable(snap.Skills, func(i, j int) bool { return snap.Skills[i].Name < snap.Skills[j].Name })
-	fillLists(snap)
 }
 
 // removeFromSnapshot takes the configurations from out of the entry of snap
@@ -591,7 +572,6 @@ func removeFromSnapshot(snap *snapshot, name string, from []string) (whole, ok b
 	}
 	if len(from) == 0 {
 		snap.Skills = slices.DeleteFunc(snap.Skills, func(e snapshotSkill) bool { return e.Name == name })
-		fillLists(snap)
 		return true, true
 	}
 	kept := following(*held)
@@ -599,26 +579,54 @@ func removeFromSnapshot(snap *snapshot, name string, from []string) (whole, ok b
 	if !slices.Equal(kept.Placements, held.Placements) {
 		*held = kept
 	}
-	fillLists(snap)
 	return false, true
 }
 
-// fillLists writes [] for every list a partial snapshot left out, as an
-// export writes a list with nothing in it.
-func fillLists(snap *snapshot) {
-	if snap.SchemaVersion == 0 {
-		snap.SchemaVersion = snapshotSchemaVersion
+// cloudSnapshot is snap in the form the cloud machine's branch holds: its
+// skills, with their placements, and of its settings only what an apply of
+// them reads, the hub, by its URL alone, the pin of each source a skill
+// comes from that is pinned, copy_configurations and copy_mode, the rest
+// those of a fresh home. Every other part is written
+// empty, so nothing that describes the machine it was taken on, or what it
+// runs, reaches the hub. Pure.
+func cloudSnapshot(snap snapshot) snapshot {
+	s := home.DefaultSettings()
+	if hub, ok := hubEntry(snap.Settings); ok {
+		s.SetSource(home.Source{URL: hub.URL, Hub: true})
 	}
-	if snap.Configurations == nil {
-		snap.Configurations = []snapshotConfiguration{}
+	for _, e := range snap.Skills {
+		if i := snap.Settings.FindSource(e.Source); e.Source != "" && i >= 0 {
+			if src := snap.Settings.Sources[i]; !src.Hub && src.Pin != "" {
+				s.SetSource(home.Source{URL: src.URL, Pin: src.Pin})
+			}
+		}
 	}
-	if snap.Skills == nil {
-		snap.Skills = []snapshotSkill{}
+	s.CopyConfigurations = slices.Clone(snap.Settings.CopyConfigurations)
+	s.CopyMode = snap.Settings.CopyMode
+	home.Normalise(&s)
+	skills := slices.Clone(snap.Skills)
+	if skills == nil {
+		skills = []snapshotSkill{}
 	}
-	if snap.MCPServers == nil {
-		snap.MCPServers = []snapshotServer{}
+	return snapshot{
+		SchemaVersion:  snapshotSchemaVersion,
+		Settings:       s,
+		Configurations: []snapshotConfiguration{},
+		Skills:         skills,
+		MCPServers:     []snapshotServer{},
+		Plugins:        []snapshotPlugin{},
 	}
-	if snap.Plugins == nil {
-		snap.Plugins = []snapshotPlugin{}
+}
+
+// warnPublicHub warns that the hub at b's URL, which a browser reaches,
+// can be read without credentials, so that what b's branch now holds is
+// public. A hub at a path or a file URL is no one's but this machine's,
+// and a hub that cannot be read without credentials, or not reached at
+// all, gets no warning.
+func (inv *invocation) warnPublicHub(ctx context.Context, b machineBranch) {
+	web := weburl.Of(b.url)
+	if web == "" || !inv.git.ReadableWithoutCredentials(ctx, web) {
+		return
 	}
+	inv.out.warn("the hub " + shownURL(b.url) + " can be read without credentials, so anyone can see the skills of the " + cloudMachine + " machine on " + b.name())
 }

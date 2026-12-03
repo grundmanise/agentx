@@ -374,7 +374,7 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	equal(t, "the summary", b.one(out.stdout, "result")["summary"], "updated alpha to the latest published version")
 	hub := b.ref(lineage.ForkRef("alpha"))
 	equal(t, "the hub merge's parents", b.parents(hub), mine+"\n"+theirs)
-	equal(t, "its subject", b.storeGit("log", "-1", "--format=%s", hub), "alpha: merge the hub (test-host)")
+	equal(t, "its subject", b.storeGit("log", "-1", "--format=%s", hub), "alpha: merge the hub")
 	equal(t, "its author", b.storeGit("log", "-1", "--format=%an <%ae>", hub), "Machine B <b@example.com>")
 	equal(t, "b's notes after the hub step", fileBody(t, filepath.Join(b.forkDir("alpha", "alpha"), "notes.md")), forkNotes("one", "one, a", "three", "three, b"))
 	equal(t, "the candidate the hub step left", b.ref(lineage.CandidateRef("alpha")), candidate)

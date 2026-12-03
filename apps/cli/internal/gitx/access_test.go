@@ -3,6 +3,7 @@ package gitx
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -283,5 +284,22 @@ func TestRepoDirs(t *testing.T) {
 		if ok != (tt.want != nil) || !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("%s: RepoDirs = %q, %v, want %q", tt.name, got, ok, tt.want)
 		}
+	}
+}
+
+func TestReadableWithoutCredentialsIgnoresTheUsersConfiguration(t *testing.T) {
+	t.Parallel()
+	bare := filepath.Join(t.TempDir(), "hub.git")
+	if out, err := exec.Command("git", "init", "--quiet", "--bare", bare).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v: %s", err, out)
+	}
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	testshim.Write(t, global, "[url \"file://"+bare+"\"]\n\tinsteadOf = https://example.invalid/private\n")
+	r := New(map[string]string{"PATH": os.Getenv("PATH"), "HOME": t.TempDir(), "GIT_CONFIG_GLOBAL": global}, false, func(string, ...any) {})
+	if !r.ReadableWithoutCredentials(context.Background(), "file://"+bare) {
+		t.Error("a repository git reads with no credentials is not readable")
+	}
+	if r.ReadableWithoutCredentials(context.Background(), "https://example.invalid/private") {
+		t.Error("a URL rewrite of the user's made a repository readable")
 	}
 }

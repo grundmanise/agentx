@@ -52,12 +52,12 @@ const settingsSchemaVersion = home.SettingsSchemaVersion
 // that the tools of one server can be compared across machines. Nothing it
 // holds is the content of a skill.
 //
-// A snapshot is one machine's whole state, so it always holds the settings.
-// An export writes every part, with every skill it can name exactly; any
-// other writer may write a partial snapshot, see readExport: the machine,
-// the configurations, the servers and the plugins may be left out, and so
-// may each skill's version, an entry with none following the latest
-// version.
+// A snapshot always holds the settings. An export to a file writes every
+// part, with every skill it can name exactly; the cloud machine's branch
+// holds a partial one, see cloudSnapshot, and any other writer may write
+// one too, see readExport: the machine, the configurations, the servers
+// and the plugins may be left out, and so may each skill's version, an
+// entry with none following the latest version.
 //
 // The snapshot is a pure function of the machine's state: two exports of
 // an unchanged machine are byte-identical, so two snapshots can be diffed.
@@ -181,19 +181,19 @@ type snapshotPlugin struct {
 
 // exportEvent reports the snapshot agentx snapshot save wrote. The entries
 // themselves are in the file or on the branch; the event says where it is
-// and how many skills it holds: a file by its path, or a machine's branch
-// on the hub by the machine id and the commit that holds it.
+// and how many skills it holds: a file by its path, or the cloud machine's
+// branch on the hub by the machine id and the commit that holds it.
 type exportEvent struct {
 	event
-	Path    string `json:"path,omitempty"`    // the file, absent for a machine's branch
-	Machine string `json:"machine,omitempty"` // the machine whose branch holds it, absent for a file
-	Commit  string `json:"commit,omitempty"`  // the tip of machines/<machine> now, absent for a file
+	Path    string `json:"path,omitempty"`    // the file, absent for the cloud machine's branch
+	Machine string `json:"machine,omitempty"` // the machine whose branch holds it, cloud; absent for a file
+	Commit  string `json:"commit,omitempty"`  // the tip of machines/cloud now, absent for a file
 	Skills  int    `json:"skills"`
 }
 
 // defaultSnapshot is the name of the file agentx snapshot save writes when no name
-// is given: snapshot.json in the library, the name a machine's branch holds
-// it under too.
+// is given: snapshot.json in the library, the name the cloud machine's
+// branch holds it under too.
 const defaultSnapshot = "snapshot"
 
 // newSnapshotCommand groups the commands that save a snapshot of this
@@ -220,14 +220,13 @@ func newSnapshotSaveCommand(inv *invocation) *cobra.Command {
 	var force bool
 	var machine string
 	cmd := &cobra.Command{
-		Use:         "save [<name> | --machine <id>]",
+		Use:         "save [<name> | --machine cloud]",
 		Short:       "Save a snapshot to the library or the hub",
-		Annotations: map[string]string{annotationSection: "machines", annotationSynopsis: "[<name>]|--machine <id>"},
+		Annotations: map[string]string{annotationSection: "machines", annotationSynopsis: "[<name>]|--machine cloud"},
 		Example: examples(
 			"agentx snapshot save", "write snapshot.json to the library",
 			"agentx snapshot save work-laptop --force", "write work-laptop.json, replacing one that is there",
 			"agentx snapshot save --machine cloud", "seed the cloud machine with this one's skills",
-			"agentx snapshot save --machine <id>", "a backup on the remote; 'agentx machine' prints the id",
 		),
 		Args: func(cmd *cobra.Command, args []string) error {
 			switch {
@@ -238,7 +237,7 @@ func newSnapshotSaveCommand(inv *invocation) *cobra.Command {
 				return fail(exitUsage, "a name and --machine cannot both be given",
 					"give the name, or --machine to save the snapshot to the hub")
 			case machine != "":
-				return machineArg(machine)
+				return cloudOnly(machine)
 			case len(args) == 1:
 				return snapshotName(args[0])
 			}
@@ -248,7 +247,7 @@ func newSnapshotSaveCommand(inv *invocation) *cobra.Command {
 			if machine != "" {
 				if force {
 					return fail(exitUsage, "--force overwrites a file, and --machine writes no file",
-						"drop --force: a machine's branch takes a new commit on the one it holds")
+						"drop --force: the cloud machine's branch takes a new commit on the one it holds")
 				}
 				return inv.exportToMachine(cmd.Context(), machine)
 			}
@@ -260,11 +259,10 @@ func newSnapshotSaveCommand(inv *invocation) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "replace the file when one of that name is there")
-	cmd.Flags().StringVar(&machine, "machine", "", "write to the branch machines/<id> of the hub instead: cloud, or a computer's machine id")
-	// The long help names this machine's id and the file the export writes,
-	// which are known before the command runs: help is printed before the
-	// root's PersistentPreRunE resolves the directories, so it resolves them
-	// itself.
+	cmd.Flags().StringVar(&machine, "machine", "", "write the cloud machine's skills to the branch machines/cloud of the hub instead; only cloud is accepted")
+	// The long help names the file the export writes, which is known before
+	// the command runs: help is printed before the root's PersistentPreRunE
+	// resolves the directories, so it resolves them itself.
 	cmd.SetHelpFunc(func(cmd *cobra.Command, args []string) {
 		cmd.Long = inv.exportHelp()
 		inv.help(cmd, args)
@@ -273,13 +271,10 @@ func newSnapshotSaveCommand(inv *invocation) *cobra.Command {
 }
 
 // exportHelp is the long help of export, with the file a plain export
-// writes and this machine's id filled in. Each is read only when it can
-// be: without a home directory the help names the library in words, and a
-// machine whose id is still to be generated is sent to 'agentx machine',
-// which generates it.
+// writes filled in. Without a home directory the help names the library in
+// words.
 func (inv *invocation) exportHelp() string {
 	file := "  snapshot.json in the library\n"
-	id := "'agentx machine' prints it"
 	dirs := inv.dirs
 	if dirs.Home == "" {
 		dirs, _ = home.Resolve(inv.env)
@@ -287,22 +282,16 @@ func (inv *invocation) exportHelp() string {
 	if dirs.Library != "" {
 		file = "  " + filepath.Join(dirs.Library, defaultSnapshot+".json") + "\n"
 	}
-	if dirs.Home != "" {
-		if known, err := home.KnownMachineID(dirs.Home, inv.env); err == nil && known != "" {
-			id = known
-		}
-	}
 	return "Save a snapshot of this machine: its settings, agent configurations, skill\n" +
 		"list, versions and placements, and its MCP servers and plugins. Use 'agentx\n" +
 		"snapshot apply' to restore from the snapshot.\n\n" +
 		"The snapshot goes to the library, as snapshot.json or as <name>.json:\n" +
 		file + "\n" +
-		"With --machine <id>, it is committed to the branch machines/<id> of the hub.\n" +
-		"Use this machine's id (" + id + ") to keep a\n" +
-		"backup on the remote. Use 'cloud', or another computer's id, to sync this\n" +
-		"machine with another.\n\n" +
 		"The snapshot keeps each MCP server's command, arguments and URL as written,\n" +
-		"which can hold a token. Keep it private."
+		"which can hold a token. Keep it private.\n\n" +
+		"With --machine cloud, seed the cloud machine with this machine's skills: the\n" +
+		"skills with their versions and placements, the hub and the copy settings are\n" +
+		"committed to the branch machines/cloud of the hub, and nothing else."
 }
 
 // snapshotName holds the name of a snapshot to a file name the library can
@@ -327,17 +316,17 @@ func (inv *invocation) snapshotPath(name string) string {
 }
 
 // importArgs holds import to one place a snapshot is read from: a file,
-// the one argument, or a machine's branch, named with --machine, and never
-// both.
+// the one argument, or the cloud machine's branch, named with --machine,
+// and never both.
 func importArgs(args []string, machine string) error {
 	switch {
 	case machine != "" && len(args) > 0:
 		return fail(exitUsage, "a file and --machine cannot both be given",
 			"give the file, or --machine to apply the snapshot from the hub")
 	case machine != "":
-		return machineArg(machine)
+		return cloudOnly(machine)
 	case len(args) != 1:
-		return fail(exitUsage, "snapshot apply takes one argument, the file to read, or --machine <id>",
+		return fail(exitUsage, "snapshot apply takes one argument, the file to read, or --machine cloud",
 			"run 'agentx snapshot apply --help' for usage")
 	}
 	return nil
