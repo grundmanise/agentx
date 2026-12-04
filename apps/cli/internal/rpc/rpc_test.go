@@ -33,7 +33,7 @@ func open(t *testing.T, methods map[string]Method) *door {
 		methods = map[string]Method{}
 	}
 	methods["ping"] = func(context.Context, Call) (any, *Error) { return nil, nil }
-	s = New(Options{Token: token, Hosts: []string{host}, Origins: []string{"http://localhost:1420"}, Methods: methods})
+	s = New(Options{Token: token, Hosts: []string{host}, Methods: methods})
 	t.Cleanup(func() {
 		s.Close()
 		ts.Close()
@@ -316,7 +316,7 @@ func TestAClientThatFallsBehindIsDisconnected(t *testing.T) {
 }
 
 // Who may connect: a client with the token, on the host the server answers
-// to, from an allowed origin or from none.
+// to, from a page of any origin or from none.
 func TestWhoMayConnect(t *testing.T) {
 	t.Parallel()
 	d := open(t, nil)
@@ -330,8 +330,6 @@ func TestWhoMayConnect(t *testing.T) {
 	}{
 		{"another path", "/rpc?token=" + token, host, nil, http.StatusNotFound},
 		{"a name that resolves here", "/?token=" + token, "attacker.example", nil, http.StatusForbidden},
-		{"an origin that is not allowed", "/?token=" + token, host, http.Header{"Origin": {"http://localhost:9999"}}, http.StatusForbidden},
-		{"the null origin", "/?token=" + token, host, http.Header{"Origin": {"null"}}, http.StatusForbidden},
 		{"no token", "/", host, nil, http.StatusUnauthorized},
 		{"a wrong token", "/?token=wrong", host, nil, http.StatusUnauthorized},
 	} {
@@ -353,8 +351,8 @@ func TestWhoMayConnect(t *testing.T) {
 		}
 	}
 	for name, header := range map[string]http.Header{
-		"an allowed origin": {"Origin": {"http://localhost:1420"}},
-		"no origin":         nil,
+		"a page":    {"Origin": {"http://localhost:1430"}},
+		"no origin": nil,
 	} {
 		ws, _, err := websocket.Dial(context.Background(), d.url+"?token="+token, &websocket.DialOptions{HTTPHeader: header})
 		if err != nil {

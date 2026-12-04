@@ -296,9 +296,7 @@ func finish(ctx context.Context, inv *invocation, err error) int {
 	default:
 		f = &failure{status: exitUsage, message: err.Error(), hint: "run 'agentx help' for usage"}
 	}
-	if !f.reported {
-		out.fail(f)
-	}
+	out.fail(f)
 	out.result(false, f.message)
 	return f.status.exit
 }

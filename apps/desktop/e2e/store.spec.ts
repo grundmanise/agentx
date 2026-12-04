@@ -103,9 +103,9 @@ test("a restarted child that ends for good before its first line says so", async
   await expect(staleBar(page)).toHaveText("Reconnecting to agentx…");
 
   cli.serveRestart(2);
-  await cli.serveExit(6, ["another agentx serve is running"], null);
+  await cli.serveExit(6, ["cannot listen on 127.0.0.1:0"], null);
   await expect(staleBar(page)).toContainText(
-    "Couldn't read this machine: another agentx serve is running"
+    "Couldn't read this machine: cannot listen on 127.0.0.1:0"
   );
   await expect(
     staleBar(page).getByRole("button", { name: "Retry" })

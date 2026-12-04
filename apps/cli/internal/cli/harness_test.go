@@ -291,11 +291,12 @@ func contains(t *testing.T, what, text, sub string) {
 // what serve does on its timer and logs there has no stdout event to wait
 // for, so a test polls for it with awaitTrue.
 //
-// With --json, and without --once, every line serve writes on stdout is a
-// JSON-RPC message, and lines holds each of serve's own events as the
-// event itself, taken out of its notification, so that a test reads them
-// as a one-shot command's events are read; a response, and a notification
-// of a run, is held as the message it is. A line that is no JSON-RPC
+// With --json every line serve writes on stdout is a JSON-RPC message, and
+// lines holds each of serve's own events as the event itself, taken out of
+// its notification, so that a test reads them as a one-shot command's
+// events are read; a response, and a notification of a run, is held as
+// the message it is. The listening event, which must be the first line
+// serve writes, is held apart, see listening. A line that is no JSON-RPC
 // message is held with a prefix that no JSON parses, so that the test that
 // reads it fails on it.
 type serveProc struct {
@@ -306,6 +307,7 @@ type serveProc struct {
 	exit   int           // read only after done
 	stderr lockedBuffer
 	cancel context.CancelFunc
+	door   chan jsonEvent // the listening event, which lines leaves out, see listening
 	// passInventories has response pass over inventory events too, for a
 	// test about something else while sources are added or fetched beside
 	// serve: each changes the inventory's sources.
@@ -390,16 +392,27 @@ func (h *harness) serve(t *testing.T, args ...string) *serveProc {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	p := &serveProc{t: t, stdin: inW, lines: make(chan string, 256), done: make(chan struct{}), cancel: cancel, seen: map[string]int{}}
-	rpc := slices.Contains(args, "--json") && !slices.Contains(args, "--once")
+	p := &serveProc{t: t, stdin: inW, lines: make(chan string, 256), done: make(chan struct{}), cancel: cancel, door: make(chan jsonEvent, 1), seen: map[string]int{}}
+	rpc := slices.Contains(args, "--json")
 	go func() {
 		defer close(p.lines)
 		defer outR.Close()
 		sc := bufio.NewScanner(outR)
 		sc.Buffer(nil, 16<<20)
 		var last string // the last inventory passed on, without its fetch times
+		// The listening event is the first line serve writes, before any
+		// answer to stdin: a first line that is anything else is held with
+		// a prefix no JSON parses, so that the test that reads it fails.
+		first := true
 		for sc.Scan() {
 			line := sc.Text()
+			if first {
+				first = false
+				if !strings.HasPrefix(line, "listening: ") && !strings.Contains(ownEvent(line), `"type":"listening"`) {
+					p.lines <- "not the listening event first: " + line
+					continue
+				}
+			}
 			if rpc {
 				line = ownEvent(line)
 				var e struct {
@@ -409,6 +422,12 @@ func (h *harness) serve(t *testing.T, args ...string) *serveProc {
 					p.mu.Lock()
 					p.seen[e.Type]++
 					p.mu.Unlock()
+				}
+				if e.Type == "listening" {
+					var door jsonEvent
+					_ = json.Unmarshal([]byte(line), &door)
+					p.door <- door
+					continue
 				}
 				if key, ok := withoutFetchTimes(line); ok {
 					if key == last {
@@ -456,6 +475,20 @@ func ownEvent(line string) string {
 		return string(m.Params.Event)
 	}
 	return line
+}
+
+// listening returns the listening event serve wrote first, which tells
+// where its door is.
+func (p *serveProc) listening() jsonEvent {
+	p.t.Helper()
+	select {
+	case e := <-p.door:
+		checkEvent(p.t, e)
+		return e
+	case <-time.After(serveDeadline):
+		p.t.Fatalf("no listening event within %s", serveDeadline)
+	}
+	return nil
 }
 
 // send writes one line to the child's stdin.
@@ -626,6 +659,25 @@ func (p *serveProc) line(want string) {
 	case <-time.After(serveDeadline):
 		p.t.Fatalf("no line %q within %s", want, serveDeadline)
 	}
+}
+
+// lineStarting reads the next stdout line, which must start with prefix,
+// and returns it.
+func (p *serveProc) lineStarting(prefix string) string {
+	p.t.Helper()
+	select {
+	case line, ok := <-p.lines:
+		if !ok {
+			p.t.Fatalf("serve ended before a line %q...", prefix)
+		}
+		if !strings.HasPrefix(line, prefix) {
+			p.t.Errorf("line = %q, want one starting %q", line, prefix)
+		}
+		return line
+	case <-time.After(serveDeadline):
+		p.t.Fatalf("no line %q... within %s", prefix, serveDeadline)
+	}
+	return ""
 }
 
 // close ends stdin and returns the exit code once Run returned.

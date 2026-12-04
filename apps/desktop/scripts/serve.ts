@@ -1,11 +1,12 @@
-// Runs the frontend in a browser against `agentx serve --listen` on this machine (ADR 0016).
+// Runs the frontend in a browser against its own `agentx serve` on this machine (ADR 0016, ADR 0022).
 //
 //   node scripts/serve.ts dev       the source, on Vite's development server
 //   node scripts/serve.ts preview   the built bundle, so that a bug only the build has shows too
 //
 // It starts Vite on the first free port from 1430 (dev) or 1431 (preview), so that several
-// worktrees can run at once, then starts serve with that port's origins and reads the address
-// and token from serve's `listening` event. A plugin answers GET /agentx-serve.json with them.
+// worktrees can run at once, then starts serve with its WebSocket door on a free port, and reads
+// the address and token from serve's `listening` event. A plugin answers
+// GET /agentx-serve.json with them.
 // The page asks for them when it loads, so the bundle holds no token and one build works with
 // any serve.
 // The CLI is built from apps/cli, the commit the frontend's generated event types come from;
@@ -127,7 +128,7 @@ const parseDoor = (line: string): Door | null => {
 
 /**
  * Answers the page's request for the door, before Vite's fallback answers it with index.html.
- * Vite starts before serve, since serve needs Vite's port, so the door is set once serve listens.
+ * Vite starts before serve, so the door is set once serve listens.
  */
 const doorPlugin = (): { plugin: Plugin; open: (door: Door) => void } => {
   let body = "";
@@ -172,42 +173,30 @@ if (mode === "preview") {
 }
 
 const door = doorPlugin();
+// Vite sends CORS headers to a localhost origin by default, which would let a page of another
+// site on this machine read the token from the door's answer, so they are turned off.
 const startServer = async () => {
   const options = { plugins: [door.plugin], root: appDir };
   const port = ports[mode];
   if (mode === "preview") {
     return await preview({
       ...options,
-      preview: { port, strictPort: false },
+      preview: { cors: false, port, strictPort: false },
     });
   }
   const dev = await createServer({
     ...options,
-    server: { port, strictPort: false },
+    server: { cors: false, port, strictPort: false },
   });
   return await dev.listen();
 };
 const server = await startServer();
-const address = server.httpServer?.address();
-const port =
-  typeof address === "object" && address !== null
-    ? address.port
-    : fail("Vite did not say which port it listens on");
-const origins = [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
 
 // Serve reads JSON-RPC on its standard input and ends when it closes, so the pipe stays open,
 // and unwritten, while this script runs.
-const serve = spawn(
-  cli,
-  [
-    "serve",
-    "--json",
-    "--listen",
-    "127.0.0.1:0",
-    ...origins.flatMap((origin) => ["--origin", origin]),
-  ],
-  { stdio: ["pipe", "pipe", "inherit"] }
-);
+const serve = spawn(cli, ["serve", "--json", "--listen", "127.0.0.1:0"], {
+  stdio: ["pipe", "pipe", "inherit"],
+});
 serve.on("error", (error) => {
   fail(`cannot start ${cli}: ${error.message}`);
 });

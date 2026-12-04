@@ -4,14 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"math"
 	"os"
 	"slices"
 	"time"
 
-	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/proc"
 	"github.com/grundmanise/agentx/apps/cli/internal/rpc"
 	"github.com/grundmanise/agentx/apps/cli/internal/serve"
@@ -162,15 +160,12 @@ type refreshResult struct {
 }
 
 // refresh is the method refresh, answered with its result once a scan that
-// began after the request has ended. A serve that found another serve
-// holding its lock runs no scan, and answers with what keeps it from it.
+// began after the request has ended.
 func (m *serveMethods) refresh(ctx context.Context, _ rpc.Call) (any, *rpc.Error) {
 	counter, err := m.requests.Refresh(ctx)
 	switch {
 	case ctx.Err() != nil:
 		return nil, &rpc.Error{Code: rpc.CodeCancelled, Message: "the request was cancelled"}
-	case errors.Is(err, home.ErrServing):
-		return nil, &rpc.Error{Code: rpc.CodeFailed, Message: err.Error()}
 	case err != nil:
 		return nil, &rpc.Error{Code: rpc.CodeFailed, Message: "the scan failed: " + err.Error()}
 	}

@@ -74,8 +74,8 @@ export interface AppState {
   /** How the last serve child that ended did so. */
   serveEnd: ServeEnd | undefined;
   /**
-   * The last problem a serve child reported, such as a scan that failed or the serve lock another
-   * serve holds: serve keeps running and answering, and reports it with an `error` event.
+   * The last problem a serve child reported, such as a scan that failed or a directory it cannot
+   * watch: serve keeps running and answering, and reports it with an `error` event.
    */
   serveError: ServeError | undefined;
   /**

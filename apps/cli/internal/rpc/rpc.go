@@ -75,7 +75,6 @@ type Method func(ctx context.Context, c Call) (result any, err *Error)
 type Options struct {
 	Token   string            // what a client presents, as ?token=
 	Hosts   []string          // the values of Host the server answers to, in lower case
-	Origins []string          // the web origins that may connect; a client that sends no Origin is no browser
 	Methods map[string]Method // by name
 }
 
@@ -101,20 +100,16 @@ func New(o Options) *Server {
 }
 
 // ServeHTTP refuses a request that is not for this door, in this order: a
-// path other than "/", a Host the server does not answer to, an Origin
-// that is not allowed, and a missing or wrong token. Anything else must be
-// a WebSocket handshake, and the connection is served until either side
-// ends it.
+// path other than "/", a Host the server does not answer to, and a missing
+// or wrong token. Anything else must be a WebSocket handshake, and the
+// connection is served until either side ends it.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	switch origin := r.Header.Get("Origin"); {
+	switch {
 	case r.URL.Path != "/":
 		http.NotFound(w, r)
 		return
 	case !slices.Contains(s.o.Hosts, strings.ToLower(r.Host)):
 		http.Error(w, "this host name is not served", http.StatusForbidden)
-		return
-	case origin != "" && !slices.Contains(s.o.Origins, origin):
-		http.Error(w, "this origin may not connect", http.StatusForbidden)
 		return
 	case !s.authorised(r):
 		http.Error(w, "the token is missing or wrong", http.StatusUnauthorized)
@@ -123,8 +118,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "serve is stopping", http.StatusServiceUnavailable)
 		return
 	}
-	// The origin is checked above, against whole origins rather than the
-	// host names the library compares.
+	// A page of any origin may connect: the token and the Host check above
+	// are what admit a client, so the library's check of the origin's host
+	// against Host is skipped.
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err != nil {
 		return // Accept has answered
