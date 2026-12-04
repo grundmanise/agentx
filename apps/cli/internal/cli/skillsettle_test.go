@@ -95,7 +95,7 @@ func TestSkillUpdateTheirsReportsAMergeFolderGitCannotRead(t *testing.T) {
 	e := h.one(out.stdout, "error")
 	contains(t, "message", e["message"].(string), "the merge of alpha pending in "+quotedPath(checkout)+" cannot be read: ")
 	contains(t, "message", e["message"].(string), "unable to read tree")
-	equal(t, "hint", e["hint"], "run 'agentx skill update alpha --abort' to give the merge up, then update again")
+	equal(t, "hint", e["hint"], "run 'agentx skill update alpha --abort' to give the merge up")
 	equal(t, "the library", onDisk(t, h.library), was.library)
 	h.mustRun("skill", "update", "alpha", "--abort")
 	noCheckout(t, h, "alpha")

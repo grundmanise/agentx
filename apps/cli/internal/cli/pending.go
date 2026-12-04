@@ -188,7 +188,7 @@ type pendingState struct {
 // and giving the merge up removes the checkout.
 func mergeFolderFailure(name, path string, err error) *failure {
 	return refuse(exitPendingMerge, "the merge of "+sanitised(name)+" pending in "+quotedPath(path)+" cannot be read: "+err.Error(),
-		"run '"+skillCommand("update", name, "--abort")+"' to give the merge up, then update again")
+		"run '"+skillCommand("update", name, "--abort")+"' to give the merge up")
 }
 
 // readMerge reads the merge in the checkout at dir, see pendingState, in
