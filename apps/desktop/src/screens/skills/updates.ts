@@ -109,7 +109,7 @@ export const updateSkill = async (row: SkillRow) => {
 };
 
 /**
- * Apply merge and Discard my edits, on the banner of a pending merge: `skill update <name>
+ * Apply merge and Use update, on the banner of a pending merge: `skill update <name>
  * --continue` applies the merge with the merge folder's files as the user left them, and `--theirs`
  * drops the edits and applies the update. Both share Update's label, so the banner shows one
  * command pending. A file still holding a conflict marker is exit 4 with no conflict, which the
@@ -133,6 +133,14 @@ export const settleMerge = async (
       { kind: "warning" }
     );
   }
+};
+
+/** Keep my edits: `skill update <name> --abort` gives the merge up; the skill keeps its edits. */
+export const giveUpMerge = async (row: SkillRow) => {
+  await agentx(["skill", "update", row.name, "--abort"], {
+    label: updateLabel(row.name),
+    success: `Kept your edits to ${row.name} skill`,
+  });
 };
 
 /**
