@@ -205,6 +205,10 @@
   --color-switch-on-knob: var(--color-on-accent);
   --color-switch-off-track: var(--gray-850);
   --color-switch-off-knob: var(--gray-400);
+  --color-progress-track: var(--gray-800);
+  --color-progress-fill: var(--color-text-muted);
+  --color-progress-done: var(--color-tone-primary-fg);
+  --color-progress-failed: var(--color-tone-danger-fg);
   --color-checkbox-ring: var(--gray-700);
   --color-checkbox-checked-bg: var(--color-accent-primary);
   --color-checkbox-check: var(--color-on-accent);
@@ -740,6 +744,7 @@
   --inset-palette: 112px;
   --max-height-palette-list: 420px;
   --max-height-adopt-list: 280px;
+  --height-progress: 6px;
   --max-height-confirm-list: 200px;
   --max-height-agent-picker-list: 320px;
   --max-height-add-skill-list: 264px;
@@ -1087,6 +1092,10 @@
 /* menu.max-width: the room the window has for the menu across. */
 @utility max-w-menu {
   max-width: var(--radix-dropdown-menu-content-available-width);
+}
+/* progress.value: how far a progress bar is, which the bar sets on itself as it moves. */
+@utility w-progress-value {
+  width: calc(var(--progress-value, 0) * 100%);
 }
 /* sheet.width: the width the user dragged a sheet to, else its default. */
 @utility w-sheet-dragged {

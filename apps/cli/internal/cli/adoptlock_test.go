@@ -309,9 +309,13 @@ func TestAdoptOneSkillOfSeveral(t *testing.T) {
 	contains(t, "stderr", out.stderr, "beta: "+s.url+" holds no skill at skills/moved/beta now")
 	var events []string
 	for _, ev := range h.eventsOfType(out.stdout, "adoption") {
-		events = append(events, ev["name"].(string)+" "+ev["state"].(string))
+		line := ev["name"].(string) + " " + ev["state"].(string)
+		if problem, ok := ev["problem"].(string); ok {
+			line += " " + problem
+		}
+		events = append(events, line)
 	}
-	equal(t, "the adoption events", strings.Join(events, ", "), "alpha "+adoptAdopted+", beta "+adoptRefused)
+	equal(t, "the adoption events", strings.Join(events, ", "), "alpha "+adoptAdopted+", beta "+adoptRefused+" "+problemRemoved)
 	if _, err := h.storeGitErr("rev-parse", "--verify", "refs/heads/managed/beta"); err == nil {
 		t.Error("beta was imported although the source holds no skill at its subpath")
 	}
