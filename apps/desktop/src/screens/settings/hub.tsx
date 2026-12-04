@@ -107,12 +107,8 @@ const saveProblem = (
   typed: string,
   outcome: Awaited<ReturnType<typeof agentx>>
 ): Problem | undefined => {
-  // Exit 7 is the runner's "Another agentx command is running" with its Retry, and exit 8 brings
-  // the startup layer back, which says why.
-  if (
-    outcome.exitCode === EXIT_CODES.locked ||
-    outcome.exitCode === EXIT_CODES.store
-  ) {
+  // Exit 7 is the runner's "Another agentx command is running" with its Retry.
+  if (outcome.exitCode === EXIT_CODES.locked) {
     return undefined;
   }
   const error = outcome.events.find((e) => e.type === "error");
