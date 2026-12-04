@@ -466,9 +466,9 @@ func remoteStillHolds(name, done string) string {
 // remoteDeleteRefusal is the answer to a deletion of the fork called
 // name's branch that the hub rejected, s being what git push
 // reported of it, after done. A hosting service refuses to delete a
-// repository's default branch, and a remote that only ever received fork
-// branches has the first of them as its default, so running the command
-// again would be refused again: the hint says what to change first. A
+// repository's default branch, which a hub whose first push was a fork's
+// branch has that branch as, so running the command again would be
+// refused again: the hint says what to change first. A
 // branch another machine moved since the fetch is rejected as stale, and
 // running the command again fetches it anew. Pure.
 func remoteDeleteRefusal(name, done string, s gitx.PushStatus) *failure {

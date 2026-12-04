@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
 // ForkRefspec is the one fetch refspec of the remote of fork branches
@@ -276,6 +278,36 @@ func (r *Runner) Push(ctx context.Context, gitDir, remote string, branches []str
 	}
 	statuses, err = ParsePushPorcelain(out)
 	return statuses, stderr, exit, err
+}
+
+// HubBranch is the branch StartHub gives a hub that holds no branch yet.
+const HubBranch = "main"
+
+// StartHub gives the hub, the remote called remote, its HubBranch when
+// it holds no branch at all, before anything else is pushed there: a
+// hosting service makes the first branch pushed to an empty repository
+// its default branch, and refuses to delete its default branch, which a
+// skill's branch must never be. The branch holds one commit of the empty
+// tree, written in the isolated environment, so that every machine
+// writes the same commit, and is pushed alone, never forced, in the
+// user's environment as Push pushes. A push the remote refuses is left
+// to the push that follows, which reports what it answers; err is an
+// ls-remote or a git that could not run.
+func (r *Runner) StartHub(ctx context.Context, gitDir, remote string) error {
+	args := append(networkConfig(), "--git-dir="+gitDir, "ls-remote", "--heads", remote)
+	out, err := r.run(ctx, call{}, args...)
+	if err != nil || strings.TrimSpace(out) != "" {
+		return err
+	}
+	commit, err := r.IsolatedInput(ctx, gitDir, strings.NewReader("Start the hub\n"), "commit-tree", treeid.EmptyTree)
+	if err != nil {
+		return err
+	}
+	args = append(pushConfig(), "--git-dir="+gitDir, "push", "--porcelain",
+		"--no-signed", "--no-verify", "--no-recurse-submodules", "--no-follow-tags",
+		remote, strings.TrimSpace(commit)+":refs/heads/"+HubBranch)
+	_, _, err = r.runStatus(ctx, call{}, 255, args...)
+	return err
 }
 
 // DeleteRemoteBranch deletes the branch of the remote called remote, named
