@@ -55,13 +55,10 @@ export interface ServeError {
   problem: Problem;
 }
 
-/** How a serve child ended. */
+/** A serve child that ended, and why; the next one follows. */
 export interface ServeEnd {
   childId: number;
-  exitCode: number | null;
   problem: Problem;
-  /** Whether the supervisor starts a new child. */
-  restarting: boolean;
 }
 
 export interface AppState {

@@ -434,10 +434,8 @@ test("a closed connection is a serve exit, and the next connection is a new chil
       {
         value: {
           childId: 1,
-          exitCode: null,
+          reason: "the connection to agentx serve closed with code 1011",
           restartInMs: 500,
-          restarting: true,
-          stderr: ["the connection to agentx serve closed with code 1011"],
         },
         what: "exit",
       },

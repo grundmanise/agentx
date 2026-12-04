@@ -1,17 +1,17 @@
 // The Rust side hosts the window and supervises the CLI: it finds the CLI, reads the login shell's
-// environment and keeps the serve child open, relaying the JSON-RPC messages the app exchanges
-// with it over its stdin and stdout; every command the app runs is a `run` request to serve. It
-// has no file, git or network code of its own beyond writing serve's log, reading its end back,
-// the app's preferences, the `agentx` command's link, which it makes and removes when the user
-// asks (cli_command.rs), the updater plugin, which checks for and installs the app's own
-// updates (ADR 0019), and the PostHog SDK, which reports a panic of its own while the app's
-// usage data setting is on (panic_reports.rs). It starts no program but the login shell, agentx
-// and, when the user asks, the editor of their choice (ADR 0001, ADR 0013) and macOS's
-// administrator prompt for the command's link. Its calls to the
-// operating system beside that are the opener plugin, which shows a path selected in Finder (the
-// file manager elsewhere) and opens a skill's file in the system's default application when the
-// user asks, and the dialog plugin's open dialog, in which the user picks a snapshot to apply: it
-// returns the path, and the app passes it to the CLI without reading the file.
+// environment, keeps the serve child open and tells the page where serve's WebSocket door is; the
+// page talks to serve on the door, and every command the app runs is a `run` request to serve
+// (ADR 0022). It has no file, git or network code of its own beyond writing serve's log, reading
+// its end back, the app's preferences, the `agentx` command's link, which it makes and removes when
+// the user asks (cli_command.rs), the updater plugin, which checks for and installs the app's own
+// updates (ADR 0019), and the PostHog SDK, which reports a panic of its own while the app's usage
+// data setting is on (panic_reports.rs). It starts no program but the login shell, agentx and, when
+// the user asks, the editor of their choice (ADR 0001, ADR 0013) and macOS's administrator prompt
+// for the command's link. Its calls to the operating system beside that are the opener plugin,
+// which shows a path selected in Finder (the file manager elsewhere) and opens a skill's file in
+// the system's default application when the user asks, and the dialog plugin's open dialog, in
+// which the user picks a snapshot to apply: it returns the path, and the app passes it to the CLI
+// without reading the file.
 
 #[cfg(target_os = "macos")]
 mod app_menu;
@@ -28,9 +28,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tauri::{Emitter, Manager, RunEvent, State};
+use tauri::{Manager, RunEvent, State};
 
-use supervisor::{Config, Resolution, Supervisor};
+use supervisor::{Config, Door, Resolution, Supervisor};
 
 type Sup<'a> = State<'a, Arc<Supervisor>>;
 
@@ -76,20 +76,12 @@ async fn cli_command_remove(sup: Sup<'_>) -> Result<(), String> {
         .map_err(|err| err.to_string())?
 }
 
-/// Starts the serve child unless one is running, and returns its child id; it is safe to call
-/// before each request. Its stdout and stderr arrive as `serve-event` events and its end as
-/// `serve-exit`, each with `child_id`.
+/// Where serve's WebSocket door is, `{url, token}` as `/agentx-serve.json` answers in a browser.
+/// The first call starts serve. While serve restarts it answers that serve is not ready: the page
+/// asks again each time it connects.
 #[tauri::command(rename_all = "snake_case")]
-async fn serve_start(sup: Sup<'_>) -> Result<u64, String> {
-    sup.inner().serve_start().await
-}
-
-/// Writes one JSON-RPC message, a request or a notification, to the stdin of serve child
-/// `child_id` as one line, and refuses when that child is no longer the one running. Its answers
-/// arrive as `serve-event` events.
-#[tauri::command(rename_all = "snake_case")]
-async fn serve_request(sup: Sup<'_>, child_id: u64, line: String) -> Result<(), String> {
-    sup.serve_request(child_id, &line).await
+async fn serve_door(sup: Sup<'_>) -> Result<Door, String> {
+    sup.inner().serve_door().await
 }
 
 /// The path of the serve log file, which holds everything serve wrote to stderr.
@@ -216,20 +208,14 @@ pub fn run() {
                     )
                 })
                 .collect();
-            let handle = app.handle().clone();
-            let sup = Supervisor::new(
-                Config {
-                    exe_dir: std::env::current_exe()
-                        .ok()
-                        .and_then(|exe| exe.parent().map(PathBuf::from)),
-                    log_dir: log_dir(&base_env),
-                    base_env,
-                    debug: cfg!(debug_assertions),
-                },
-                Arc::new(move |name, payload| {
-                    let _ = handle.emit(name, payload);
-                }),
-            );
+            let sup = Supervisor::new(Config {
+                exe_dir: std::env::current_exe()
+                    .ok()
+                    .and_then(|exe| exe.parent().map(PathBuf::from)),
+                log_dir: log_dir(&base_env),
+                base_env,
+                debug: cfg!(debug_assertions),
+            });
             app.manage(sup);
             Ok(())
         })
@@ -238,8 +224,7 @@ pub fn run() {
             cli_command,
             cli_command_install,
             cli_command_remove,
-            serve_start,
-            serve_request,
+            serve_door,
             serve_log_path,
             serve_verbose,
             app_settings,

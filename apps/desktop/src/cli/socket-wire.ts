@@ -1,13 +1,17 @@
-// The wire in a browser: JSON-RPC 2.0 over the WebSocket door of `agentx serve --listen`
-// (docs/spec/cli-contract.md, The WebSocket door). The page asks its own server where the door is:
-// GET /agentx-serve.json answers the url and token of serve's `listening` event, as
-// `pnpm dev:serve` does. One connection carries every run and request of the page, and stands
-// for the serve child of the Tauri window: each connection has a child id of its own, a closed one
-// is a child that ended, and the next one is its restart, with the supervisor's backoff. The
-// JSON-RPC itself is rpc-client.ts.
+// The wire to serve: JSON-RPC 2.0 over serve's WebSocket door (docs/spec/cli-contract.md, The
+// WebSocket door), in the app as in a browser (ADR 0022). The page asks its launcher where the door
+// is each time it connects: inside the Tauri window the Rust shell answers the command
+// `serve_door`, and in a browser `pnpm dev:serve` answers GET /agentx-serve.json, each with the url
+// and token of serve's `listening` event. One connection carries every run and request of the
+// page, and stands for a serve child: each connection has a child id of its own, a closed one is a
+// child that ended, and the next one is its restart, with the supervisor's backoff. The JSON-RPC
+// itself is rpc-client.ts.
+import { invoke } from "@tauri-apps/api/core";
+
 import { isObject, peer, rpcCalls, wireEvents } from "#/cli/rpc-client.ts";
 import type { Peer } from "#/cli/rpc-client.ts";
 import type { Resolution, Wire } from "#/cli/transport.ts";
+import { inApp } from "#/lib/platform.ts";
 import { slot } from "#/lib/slot.ts";
 
 /** The path, on the page's own server, that answers where serve's door is. */
@@ -30,8 +34,8 @@ const isDoor = (value: unknown): value is Door =>
   typeof value.url === "string" &&
   typeof value.token === "string";
 
-/** Where the door is; undefined when the page's server knows of no serve. */
-const findDoor = async (): Promise<Door | undefined> => {
+/** Where the door is, as the page's server says; undefined when it knows of no serve. */
+const fetchDoor = async (): Promise<Door | undefined> => {
   try {
     const response = await fetch(DOOR_PATH, {
       cache: "no-store",
@@ -47,6 +51,29 @@ const findDoor = async (): Promise<Door | undefined> => {
   }
 };
 
+/**
+ * Where the door is, as the page's launcher says: the Rust shell inside the Tauri window, which
+ * says why when serve is not ready, or the page's own server in a browser.
+ */
+const askDoor = async (): Promise<Door> => {
+  if (inApp) {
+    const door: unknown = await invoke("serve_door").catch((error: unknown) => {
+      throw new Error(String(error));
+    });
+    if (!isDoor(door)) {
+      throw new Error("the app named no door of agentx serve");
+    }
+    return door;
+  }
+  const door = await fetchDoor();
+  if (door === undefined) {
+    throw new Error(
+      `no agentx serve answers this page: ${DOOR_PATH} names none, so start the page with pnpm dev:serve`
+    );
+  }
+  return door;
+};
+
 const events = wireEvents();
 
 /** Whether serve was started: its own events are passed on, and a closed connection reopens. */
@@ -57,12 +84,7 @@ const open = async (
   childId: number,
   onClose: (reason: string, openedAt: number) => void
 ): Promise<Peer> => {
-  const door = await findDoor();
-  if (door === undefined) {
-    throw new Error(
-      `no agentx serve answers this page: ${DOOR_PATH} names none, so start the page with pnpm dev:serve`
-    );
-  }
+  const door = await askDoor();
   const ws = new WebSocket(
     `${door.url}?token=${encodeURIComponent(door.token)}`
   );
@@ -101,7 +123,7 @@ const open = async (
 /** The connection open or opening, if any, and its child id. */
 let current: Promise<Peer> | undefined;
 let currentChild = 0;
-/** The child id of the next connection; the first is 1, as the supervisor's first child is. */
+/** The child id of the next connection; the first is 1. */
 let nextChild = 1;
 let delay = BACKOFF_FIRST_MS;
 let reopening: ReturnType<typeof setTimeout> | undefined;
@@ -117,16 +139,10 @@ const connection = async (): Promise<Peer> => {
   nextChild += 1;
 
   /** Reports this connection as a serve child that ended, and opens another after the delay. */
-  const restart = (stderr: string[]) => {
+  const restart = (reason: string) => {
     const wait = delay;
     delay = Math.min(delay * 2, BACKOFF_CAP_MS);
-    events.emitExit({
-      childId,
-      exitCode: null,
-      restartInMs: wait,
-      restarting: true,
-      stderr,
-    });
+    events.emitExit({ childId, reason, restartInMs: wait });
     reopening = setTimeout(() => {
       reopening = undefined;
       void (async () => {
@@ -148,7 +164,7 @@ const connection = async (): Promise<Peer> => {
       delay = BACKOFF_FIRST_MS;
     }
     if (started) {
-      restart([reason]);
+      restart(reason);
     }
   });
   current = opening;
@@ -158,18 +174,22 @@ const connection = async (): Promise<Peer> => {
   } catch (error) {
     if (currentChild === childId) {
       current = undefined;
-      // While serve is started, a connection that cannot open is a child that could not start,
-      // and is tried again.
+      // While serve is started, a connection that cannot open, as while serve is not ready, is a
+      // child that could not start, and is tried again.
       if (started) {
-        restart([String(error)]);
+        restart(error instanceof Error ? error.message : String(error));
       }
     }
     throw error;
   }
 };
 
+/** Inside the Tauri window, the CLI the Rust shell found; in a browser, the door of the page's serve. */
 const resolve = async (): Promise<Resolution> => {
-  const door = await findDoor();
+  if (inApp) {
+    return await invoke<Resolution>("cli_resolve");
+  }
+  const door = await fetchDoor();
   return door === undefined
     ? { found: null, path: null }
     : { found: "serve", path: door.url };
@@ -191,15 +211,21 @@ export const socketWire: Wire = {
   resolve,
   run: calls.run,
   serve: {
-    logPath: () => {
-      throw new Error("the serve log is not reachable from a browser");
+    logPath: async () => {
+      if (!inApp) {
+        throw new Error("the serve log is not reachable from a browser");
+      }
+      return await invoke<string>("serve_log_path");
     },
     onEvent: events.onLine,
     onExit: events.onExit,
     request: calls.request,
     start: calls.start,
-    verbose: () => {
-      throw new Error("serve's log level cannot be set from a browser");
+    verbose: async (on: boolean) => {
+      if (!inApp) {
+        throw new Error("serve's log level cannot be set from a browser");
+      }
+      await invoke("serve_verbose", { on });
     },
   },
 };

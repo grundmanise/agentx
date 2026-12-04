@@ -1306,7 +1306,7 @@ A listing is answered from the source index, so it takes no lock, runs no git pr
 
 ### JSON-RPC on stdin and stdout
 
-A long-running serve speaks JSON-RPC 2.0 on its stdin and stdout, one message per line, with the methods, results, errors and notifications of [the protocol](#the-protocol) ([ADR 0016](../adr/0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md)). The process that started serve is its one client on these streams: that is how the desktop app talks to it. Serve reads stdin as soon as it has opened its door, before it reconciles or scans, so a `run` is answered while serve starts. A blank line is ignored, and a line that is no JSON is answered with error `-32700` and the id `null`.
+A long-running serve speaks JSON-RPC 2.0 on its stdin and stdout, one message per line, with the methods, results, errors and notifications of [the protocol](#the-protocol) ([ADR 0016](../adr/0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md)). The process that started serve is its one client on these streams. Serve reads stdin as soon as it has opened its door, before it reconciles or scans, so a `run` is answered while serve starts. A blank line is ignored, and a line that is no JSON is answered with error `-32700` and the id `null`.
 
 With `--json`, every line serve writes on stdout is a JSON-RPC message: the responses to stdin's requests, the `event` notifications of their runs, and every event serve emits on its own as an `event` notification with no `id` and `stream` `stdout`. Those are `inventory`, `update_check`, `listening`, `error` and the `result` serve ends with:
 
@@ -1332,7 +1332,7 @@ When serve ends for another reason, a stop signal or a cancelled context, it sto
 
 ### The WebSocket door
 
-Serve always answers clients on a WebSocket too, its door, so that the desktop app's frontend can run in a browser on this machine ([ADR 0016](../adr/0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md), [ADR 0022](../adr/0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md)). The door listens on a free port of `127.0.0.1`. Stdin and stdout stay as they are, and serve still ends when its stdin closes, so whoever starts it keeps its stdin open.
+Serve always answers clients on a WebSocket too, its door: the desktop app talks to it there, and so does its frontend in a browser on this machine ([ADR 0016](../adr/0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md), [ADR 0022](../adr/0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md)). The door listens on a free port of `127.0.0.1`. Stdin and stdout stay as they are, and serve still ends when its stdin closes, so whoever starts it keeps its stdin open.
 
 `--listen <address>` opens the door at `<address>` instead. It is a loopback address, so that the door is open to this machine alone: an address in `127.0.0.0/8`, `localhost`, which stands for `127.0.0.1`, or `::1`, in brackets when a port follows, each with an optional `:<port>`. With no port, or port `0`, serve takes a free one. Any other address is a usage error. A port that is taken, or a door serve cannot open, ends serve with exit code 6.
 

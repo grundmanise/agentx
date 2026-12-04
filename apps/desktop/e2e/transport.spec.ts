@@ -2,17 +2,17 @@ import type { Page } from "@playwright/test";
 
 import { expect, firstInventory, test } from "./harness/cli.ts";
 
-// Inside the Tauri window every command is a JSON-RPC request to the serve child, over its stdin
-// and stdout, which the mocked Rust shell relays. A harness module calls the transport module and
-// writes what it receives into the page: one list item per line, result, serve line or serve
-// exit, as "<what> <JSON>".
+// Inside the Tauri window every command is a JSON-RPC request to serve, on the WebSocket door the
+// mocked Rust shell names. A harness module calls the transport module and writes what it
+// receives into the page: one list item per line, result, serve line or serve exit, as
+// "<what> <JSON>".
 test.beforeEach(async ({ cli, page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
   // The launch ran version and doctor; each test reads only its own lines.
   await expect.poll(() => cli.commands.length).toBe(2);
   cli.commands.splice(0);
-  cli.stdin.splice(0);
+  cli.messages.splice(0);
   await page.addScriptTag({ type: "module", url: "/e2e/harness/transport.ts" });
   await page.waitForFunction(() => "transport" in window);
 });
@@ -66,16 +66,15 @@ test("a run streams its events as they arrive", async ({ cli, page }) => {
     what: "result",
   });
   expect(cli.commands).toEqual([["version", "--json"]]);
-  // The run was one JSON-RPC request, one line on serve's stdin.
-  expect(cli.stdin).toHaveLength(1);
-  const [line = ""] = cli.stdin;
-  expect(line).not.toContain("\n");
-  expect(JSON.parse(line)).toEqual({
-    id: expect.any(String),
-    jsonrpc: "2.0",
-    method: "run",
-    params: { args: ["version"], deadline_ms: null },
-  });
+  // The run was one JSON-RPC request on serve's door.
+  expect(cli.messages).toEqual([
+    {
+      id: expect.any(String),
+      jsonrpc: "2.0",
+      method: "run",
+      params: { args: ["version"], deadline_ms: null },
+    },
+  ]);
 });
 
 test("a reader may stop reading a run's lines", async ({ cli, page }) => {
@@ -198,15 +197,16 @@ test("the first run starts serve, whose lines are passed on, in order, once serv
   // Serve is not started yet: its lines wait.
   await expect(received(page)).toHaveCount(2);
 
+  // The page numbers its connections from 1 again: its first is to serve's second child.
   expect(
     await page.evaluate(async () => await window.transport.serveStart())
-  ).toBe(2);
+  ).toBe(1);
   await expect(received(page)).toHaveCount(5);
   const lines = await items(page);
   expect(lines.slice(2)).toEqual([
     {
       value: {
-        childId: 2,
+        childId: 1,
         event: expect.objectContaining(firstInventory()),
         kind: "event",
       },
@@ -214,7 +214,7 @@ test("the first run starts serve, whose lines are passed on, in order, once serv
     },
     {
       value: {
-        childId: 2,
+        childId: 1,
         event: {
           level: "warn",
           message: "cannot fetch a source",
@@ -227,7 +227,7 @@ test("the first run starts serve, whose lines are passed on, in order, once serv
     },
     {
       value: {
-        childId: 2,
+        childId: 1,
         event: {
           checked_at: "2026-11-24T09:00:00Z",
           ok: true,
@@ -252,14 +252,9 @@ test("a refresh is a JSON-RPC request, whose answer arrives as a refresh_complet
     await window.transport.serveRequest({ request_id: "r1", type: "refresh" });
   });
 
-  expect(cli.stdin).toHaveLength(1);
-  const [line = ""] = cli.stdin;
-  expect(line).not.toContain("\n");
-  expect(JSON.parse(line)).toEqual({
-    id: "r1",
-    jsonrpc: "2.0",
-    method: "refresh",
-  });
+  expect(cli.messages).toEqual([
+    { id: "r1", jsonrpc: "2.0", method: "refresh" },
+  ]);
   await cli.serveEmit([
     { ok: true, request_id: "r1", scan_counter: 3, type: "refresh_complete" },
   ]);
@@ -292,7 +287,7 @@ test("a serve exit is reported, and later events carry the new child's id", asyn
   await page.evaluate(() => window.transport.run(["doctor"]));
   await doctor.started;
   await cli.serveEmit([{ type: "inventory" }]);
-  await cli.serveExit(1, ["first line", "second line"]);
+  await cli.serveExit();
   cli.serveRestart(2);
   await cli.serveEmit([{ type: "inventory" }]);
 
@@ -301,21 +296,19 @@ test("a serve exit is reported, and later events carry the new child's id", asyn
   const [first] = all;
   const [exit, next] = all.filter((item) => item.what !== "error").slice(1);
   expect(first).toMatchObject({ value: { childId: 1 }, what: "serve" });
-  // The run the child had not answered fails with how the child ended.
+  // The run the child had not answered fails with how its connection ended.
   expect(all.filter((item) => item.what === "error")).toEqual([
     {
       value:
-        "Error: agentx serve exited with code 1: second line, which stopped the command",
+        "Error: the connection to agentx serve closed with code 1006, which stopped the command",
       what: "error",
     },
   ]);
   expect(exit).toEqual({
     value: {
       childId: 1,
-      exitCode: 1,
+      reason: "the connection to agentx serve closed with code 1006",
       restartInMs: 500,
-      restarting: true,
-      stderr: ["first line", "second line"],
     },
     what: "exit",
   });

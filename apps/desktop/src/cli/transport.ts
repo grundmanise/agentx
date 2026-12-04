@@ -1,19 +1,16 @@
-// The app's one way to the CLI: runs whose lines arrive as they are written, and the one serve
-// child the window keeps open, whose own lines arrive the same way. Every run goes through serve,
-// with JSON-RPC 2.0 (ADR 0016), on one of two wires: the serve child's stdin and stdout, which the
-// Rust supervisor relays, inside the Tauri window (tauri-wire.ts), and the WebSocket door of
-// `agentx serve --listen` in a browser (socket-wire.ts). Events are typed by events.gen.ts, which
-// is generated from the CLI of this app's own release, so no schema_version is checked here. An
-// event of a type the app does not know is passed on as it came.
+// The app's one way to the CLI: runs whose lines arrive as they are written, and the serve the
+// page's launcher keeps open, whose own lines arrive the same way. Every run goes through serve,
+// with JSON-RPC 2.0 (ADR 0016), on serve's WebSocket door, inside the Tauri window as in a browser
+// (ADR 0022, socket-wire.ts). Events are typed by events.gen.ts, which is generated from the CLI of
+// this app's own release, so no schema_version is checked here. An event of a type the app does
+// not know is passed on as it came.
 import type {
   CliEvent,
   ListedSkill,
   LogEvent,
   SearchResult,
 } from "#/cli/events.gen.ts";
-import { socketWire } from "#/cli/socket-wire.ts";
-import { tauriWire } from "#/cli/tauri-wire.ts";
-import { inApp } from "#/lib/platform.ts";
+import { socketWire as wire } from "#/cli/socket-wire.ts";
 import {
   logCommandEnd,
   logCommandStart,
@@ -61,8 +58,8 @@ export interface Resolution {
   /** The CLI's path; null when none was found. */
   path: string | null;
   /**
-   * Found next to the app, or, in a debug build, on the login shell's PATH; in a browser, the CLI
-   * of the serve whose door the path is.
+   * Inside the Tauri window, found next to the app, or, in a debug build, on the login shell's
+   * PATH; in a browser, the CLI of the serve whose door the path is.
    */
   found: "bundled" | "path" | "serve" | null;
 }
@@ -139,20 +136,20 @@ export type ServeLine = { childId: number } & (
   | ({ kind: "invalid" } & InvalidLine)
 );
 
+/**
+ * A serve child that ended: its connection to serve's door closed, or could not open. The next
+ * connection opens after restartInMs.
+ */
 export interface ServeExit {
   childId: number;
-  /** The exit code; null when a signal ended it or it could not start. */
-  exitCode: number | null;
-  /** Its last stderr lines, debug log events left out. */
-  stderr: string[];
-  /** Whether the supervisor starts a new child, after restartInMs. */
-  restarting: boolean;
-  restartInMs: number | null;
+  /** Why: how the connection closed, or why it could not open. */
+  reason: string;
+  restartInMs: number;
 }
 
 type MaybePromise<T> = T | Promise<T>;
 
-/** What the transport sends through: the Rust shell inside the Tauri window, or serve's door. */
+/** What the transport sends through: serve's door. */
 export interface Wire {
   resolve: () => Promise<Resolution>;
   /** Runs the command line; each line goes to onLine as it arrives, before the run ends. */
@@ -175,12 +172,6 @@ export interface Wire {
     verbose: (on: boolean) => MaybePromise<void>;
   };
 }
-
-/**
- * Inside the Tauri window, and under the end-to-end tests' mocked Rust shell, the serve child's
- * stdin and stdout, through the Rust shell; in a browser, serve's WebSocket door.
- */
-const wire: Wire = inApp ? tauriWire : socketWire;
 
 /** A stream and the functions that feed it. Nothing waits on its reader: it holds every chunk. */
 const channel = <T>() => {
@@ -289,9 +280,9 @@ export const serve = {
   request: async (request: ServeRequest) => {
     await wire.serve.request(request);
   },
-  /** Starts the serve child unless one runs, and gives its child id. */
+  /** Connects to serve unless a connection is open, and gives its child id. */
   start: async () => await wire.serve.start(),
-  /** Whether serve logs at debug level; a change restarts the serve child. */
+  /** Whether serve logs at debug level; a change restarts serve. */
   verbose: async (on: boolean) => {
     await wire.serve.verbose(on);
   },
