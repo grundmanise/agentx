@@ -34,7 +34,8 @@ func newSkillUpdateCommand(inv *invocation) *cobra.Command {
 			"resolve with git. Run the update again once it is resolved to apply it, or pass\n" +
 			"--abort to give it up. Pass --continue to apply the files of the worktree as you\n" +
 			"left them, with no git, once no conflict marker is left in them, or --theirs to\n" +
-			"drop your edits and apply the update as published. Files git ignores in the skill, such as a .DS_Store or an\n" +
+			"give the merge up, drop your edits and apply the update as published. Files git\n" +
+			"ignores in the skill, such as a .DS_Store or an\n" +
 			"ignored build directory, are not edits, and stay. A copy placement that holds the\n" +
 			"version replaced is refreshed; a copy edited on its own is kept and named.\n\n" +
 			"A forked skill's update is always merged, with the upstream version it was last\n" +
@@ -79,7 +80,7 @@ func newSkillUpdateCommand(inv *invocation) *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&all, "all", false, "update every managed skill the last check found an update for, and every hub skill another machine published to")
 	cmd.Flags().BoolVar(&resume, "continue", false, "apply the merge pending for the skill with the files of its worktree as you left them, once no conflict marker is left")
-	cmd.Flags().BoolVar(&theirs, "theirs", false, "drop your edits and apply the update the merge pending for the skill merges, as published")
+	cmd.Flags().BoolVar(&theirs, "theirs", false, "give the merge pending for the skill up, drop your edits and apply the update as published")
 	cmd.Flags().BoolVar(&abort, "abort", false, "give up the merge pending for the skill; the library directory, or the worktree and branch of a hub skill, stay as they are")
 	cmd.MarkFlagsMutuallyExclusive("continue", "theirs", "abort")
 	return cmd
@@ -825,7 +826,7 @@ func (inv *invocation) judgeUpdate(ctx context.Context, gitDir, name string, rec
 			"run '"+skillCommand("update", name, "--abort")+"' and update again")
 	}
 	u.captured, u.written, u.ignored = captured, j.written, j.ignored
-	u.edited = !j.holds || u.checkout != "" // a resolved merge is laid out as a clean one is
+	u.edited = (!j.holds || u.checkout != "") && inv.dropEdits != name // a resolved merge is laid out as a clean one is
 	return u, nil
 }
 
@@ -842,7 +843,7 @@ func (inv *invocation) judgePending(ctx context.Context, gitDir string, u *updat
 	u.checkout = inv.checkoutPath(u.name)
 	s, err := inv.readMerge(ctx, u.checkout)
 	if err != nil {
-		return failureOf(storeFailure(err))
+		return mergeFolderFailure(u.name, u.checkout, err)
 	}
 	if s.theirs == "" {
 		s.theirs = u.rec.CandidateCommit() // no merge in progress: the update it would merge
@@ -902,6 +903,9 @@ func (r *updateRun) read(ctx context.Context) error {
 		u.theirs, u.base = theirs, theirs
 		u.target = baseVersion(u.next)
 		u.placed = []version{baseVersion(u.rec)}
+		if u.written != "" && !u.edited {
+			u.placed = append(u.placed, treeVersion(u.written)) // edits dropped: copies of them are refreshed
+		}
 		if u.edited {
 			if f := r.merge(ctx, u); f != nil {
 				r.drop(u.name, f)

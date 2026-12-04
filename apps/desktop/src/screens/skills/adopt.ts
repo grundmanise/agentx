@@ -284,11 +284,9 @@ const failureOf = (outcome: Outcome): Problem => {
     : { hint, message: error.message };
 };
 
-/** Whether a run ended in a way the runner answers itself: the lock, the store, a cancel. */
+/** Whether a run ended in a way the runner answers itself: the lock or a cancel. */
 const answeredByRunner = (outcome: Outcome) =>
-  outcome.exitCode === EXIT_CODES.locked ||
-  outcome.exitCode === EXIT_CODES.store ||
-  outcome.cancelled;
+  outcome.exitCode === EXIT_CODES.locked || outcome.cancelled;
 
 /**
  * Runs one tool's `skill import --from <tool> --all` and settles its rows. Returns false when the

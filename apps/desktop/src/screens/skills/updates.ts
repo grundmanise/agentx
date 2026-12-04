@@ -467,19 +467,25 @@ const rowChange = (
   ...(warnings.length > 0 ? { warnings } : {}),
 });
 
-/** Whether a command ended in a way the runner answers itself: the lock, the store, a cancel. */
+/** Whether a command ended in a way the runner answers itself: the lock or a cancel. */
 const answeredByRunner = (outcome: Outcome) =>
-  outcome.exitCode === EXIT_CODES.locked ||
-  outcome.exitCode === EXIT_CODES.store ||
-  outcome.cancelled;
+  outcome.exitCode === EXIT_CODES.locked || outcome.cancelled;
 
-/** A command that failed with no word from the CLI: it could not start, or was stopped. */
-const stoppedProblem = (outcome: Outcome): Problem => ({
-  message:
-    outcome.startError === undefined
-      ? "agentx skill update did not finish"
-      : `agentx could not start: ${outcome.startError}`,
-});
+/** A command that did not settle every skill: the CLI's error, or why it could not start or stopped. */
+const stoppedProblem = (outcome: Outcome): Problem => {
+  const error = outcome.events.find((e) => e.type === "error");
+  if (error !== undefined) {
+    return error.hint === undefined
+      ? { message: error.message }
+      : { hint: error.hint, message: error.message };
+  }
+  return {
+    message:
+      outcome.startError === undefined
+        ? "agentx skill update did not finish"
+        : `agentx could not start: ${outcome.startError}`,
+  };
+};
 
 /**
  * Updates the skills of `rows` that are selected in one `skill update <name>...`, the names in the
