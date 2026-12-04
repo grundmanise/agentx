@@ -70,4 +70,4 @@ The startup check "Watching this machine" loses its case of another serve holdin
 
 The end-to-end tests of the desktop app mock a WebSocket in place of the Rust shell.
 
-The work lands in order, each step usable on its own: `serve.lock`, `--once` and `--origin` go and the door always opens; the end-to-end tests on a mocked WebSocket; the app on the door; JSON-RPC on the standard streams and `--listen` go; then a test of the app and a browser tab, each on its own serve, each seeing the other's change.
+The work lands in order, each step usable on its own: `serve.lock`, `--once` and `--origin` go and the door always opens; the app on the door, with its end-to-end tests on a mocked WebSocket; JSON-RPC on the standard streams and `--listen` go; then a test of the app and a browser tab, each on its own serve, each seeing the other's change.
