@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -69,6 +70,35 @@ func TestSkillUpdateTheirsDropsTheEdits(t *testing.T) {
 	sameTree(t, "the library directory", libraryTree(t, filepath.Join(h.library, "alpha")), withFile(secondTree(t, s), ".DS_Store", "finder data\n"))
 	noCheckout(t, h, "alpha")
 	equal(t, "state", h.listed("alpha")["state"], stateCurrent)
+}
+
+// TestSkillUpdateTheirsReportsAMergeFolderGitCannotRead: a git command
+// that fails in the checkout of a pending merge blocks that merge, not the
+// store: exit 4 with git's error and --abort as the way out, and nothing
+// changes. Giving the merge up then works.
+func TestSkillUpdateTheirsReportsAMergeFolderGitCannotRead(t *testing.T) {
+	t.Parallel()
+	h, s, _ := updateHarness(t)
+	pendingMerge(t, h, s)
+	checkout := pendingCheckout(h, "alpha")
+	was := h.unchangedHome()
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := h.env["PATH"]
+	stubGit(t, h, "#!/bin/sh\ncase \" $* \" in\n*\" read-tree \"*) echo 'fatal: unable to read tree' >&2; exit 128 ;;\nesac\nexec "+shellWord(real)+" \"$@\"\n")
+	out := h.run("--json", "skill", "update", "alpha", "--theirs")
+	h.env["PATH"] = path
+
+	equal(t, "exit", out.exit, 4)
+	e := h.one(out.stdout, "error")
+	contains(t, "message", e["message"].(string), "the merge of alpha pending in "+quotedPath(checkout)+" cannot be read: ")
+	contains(t, "message", e["message"].(string), "unable to read tree")
+	equal(t, "hint", e["hint"], "run 'agentx skill update alpha --abort' to give the merge up, then update again")
+	equal(t, "the library", onDisk(t, h.library), was.library)
+	h.mustRun("skill", "update", "alpha", "--abort")
+	noCheckout(t, h, "alpha")
 }
 
 // TestSkillUpdateContinueAndTheirsNeedAPendingMerge: with no merge

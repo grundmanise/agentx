@@ -182,6 +182,15 @@ type pendingState struct {
 	tree                         string
 }
 
+// mergeFolderFailure is how a git command that fails in the checkout at
+// path of the merge pending for the skill called name answers: exit code
+// 4, with git's error, since it blocks that one merge and no other command,
+// and giving the merge up removes the checkout.
+func mergeFolderFailure(name, path string, err error) *failure {
+	return refuse(exitPendingMerge, "the merge of "+sanitised(name)+" pending in "+quotedPath(path)+" cannot be read: "+err.Error(),
+		"run '"+skillCommand("update", name, "--abort")+"' to give the merge up, then update again")
+}
+
 // readMerge reads the merge in the checkout at dir, see pendingState, in
 // four git processes at most and one file read.
 func (inv *invocation) readMerge(ctx context.Context, dir string) (pendingState, error) {

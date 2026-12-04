@@ -842,7 +842,7 @@ func (inv *invocation) judgePending(ctx context.Context, gitDir string, u *updat
 	u.checkout = inv.checkoutPath(u.name)
 	s, err := inv.readMerge(ctx, u.checkout)
 	if err != nil {
-		return failureOf(storeFailure(err))
+		return mergeFolderFailure(u.name, u.checkout, err)
 	}
 	if s.theirs == "" {
 		s.theirs = u.rec.CandidateCommit() // no merge in progress: the update it would merge

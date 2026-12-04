@@ -51,7 +51,7 @@ func (inv *invocation) settleMerge(ctx context.Context, name string, theirs bool
 func (inv *invocation) takeTheirs(ctx context.Context, name, path string) error {
 	paths, err := inv.gitPaths(ctx, path, "MERGE_HEAD")
 	if err != nil {
-		return storeFailure(err)
+		return mergeFolderFailure(name, path, err)
 	}
 	b, err := os.ReadFile(paths[0])
 	if errors.Is(err, fs.ErrNotExist) {
@@ -62,7 +62,7 @@ func (inv *invocation) takeTheirs(ctx context.Context, name, path string) error 
 		return err
 	}
 	if _, err := inv.git.InCheckout(ctx, path, "read-tree", "--reset", "-u", strings.TrimSpace(string(b))); err != nil {
-		return storeFailure(err)
+		return mergeFolderFailure(name, path, err)
 	}
 	return nil
 }
@@ -76,7 +76,7 @@ func (inv *invocation) takeTheirs(ctx context.Context, name, path string) error 
 func (inv *invocation) takeResolved(ctx context.Context, gitDir, name, path string) error {
 	s, err := inv.readMerge(ctx, path)
 	if err != nil {
-		return storeFailure(err)
+		return mergeFolderFailure(name, path, err)
 	}
 	if len(s.unmerged) == 0 {
 		return nil
@@ -100,7 +100,7 @@ func (inv *invocation) takeResolved(ctx context.Context, gitDir, name, path stri
 		}
 	}
 	if _, err := inv.git.InCheckout(ctx, path, "add", "-A"); err != nil {
-		return storeFailure(err)
+		return mergeFolderFailure(name, path, err)
 	}
 	return nil
 }
