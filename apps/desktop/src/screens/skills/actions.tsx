@@ -454,6 +454,30 @@ const revealMergeFolder = async (checkout: string, name: string) => {
   }
 };
 
+/** Which banner action of a pending merge runs, by skill, so only that control shows it pending. */
+type MergeAction = "apply" | "keep" | "use";
+const useMergeAction = create<Partial<Record<string, MergeAction>>>(() => ({}));
+
+const runMergeAction = async (
+  name: string,
+  action: MergeAction,
+  run: () => Promise<unknown>
+) => {
+  useMergeAction.setState({ [name]: action });
+  try {
+    await run();
+  } finally {
+    useMergeAction.setState({ [name]: undefined });
+  }
+};
+
+/** Whether the update command of the skill called name runs, and whether `action` started it. */
+const useMergePending = (name: string, action: MergeAction) => {
+  const pending = usePending(updateLabel(name));
+  const running = useMergeAction((s) => s[name]) === action;
+  return { busy: pending && running, pending };
+};
+
 /**
  * More on a pending merge, for merging by hand: Show merge folder shows the skill's folder in the
  * checkout of the merge, `<agentx home>/merges/<name>`, in Finder. That folder is named after the
@@ -464,7 +488,7 @@ const revealMergeFolder = async (checkout: string, name: string) => {
  */
 export const MergeMenu = ({ row }: { row: SkillRow }) => {
   const home = useAppStore((s) => s.inventory?.machine.home);
-  const pending = usePending(updateLabel(row.name));
+  const { busy, pending } = useMergePending(row.name, "apply");
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -474,8 +498,9 @@ export const MergeMenu = ({ row }: { row: SkillRow }) => {
           track="skill-banner.merge-menu"
           aria-label="Merge by hand"
           disabled={pending}
+          aria-busy={busy ? true : undefined}
         >
-          <MoreIcon />
+          {busy ? <Spinner /> : <MoreIcon />}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent>
@@ -493,7 +518,9 @@ export const MergeMenu = ({ row }: { row: SkillRow }) => {
         <DropdownMenuItem
           track="skill-banner.apply-merge"
           onSelect={() => {
-            void settleMerge(row, "--continue");
+            void runMergeAction(row.name, "apply", async () => {
+              await settleMerge(row, "--continue");
+            });
           }}
         >
           <span className="type-body text-text-primary">Apply merge</span>
@@ -508,19 +535,24 @@ export const MergeMenu = ({ row }: { row: SkillRow }) => {
  * the update stays offered.
  */
 export const KeepEdits = ({ row }: { row: SkillRow }) => {
-  const pending = usePending(updateLabel(row.name));
+  const { busy, pending } = useMergePending(row.name, "keep");
   return (
-    <Button
+    <MorphButton
+      morph={busy}
       track="skill-banner.keep-edits"
       variant="ghost"
       size="sm"
       disabled={pending}
+      aria-busy={busy ? true : undefined}
       onClick={() => {
-        void giveUpMerge(row);
+        void runMergeAction(row.name, "keep", async () => {
+          await giveUpMerge(row);
+        });
       }}
     >
+      {busy && <Spinner />}
       Keep my edits
-    </Button>
+    </MorphButton>
   );
 };
 
@@ -529,22 +561,22 @@ export const KeepEdits = ({ row }: { row: SkillRow }) => {
  * applies the update as published, after a confirm dialog, since the edits are lost.
  */
 export const UseUpdate = ({ row }: { row: SkillRow }) => {
-  const pending = usePending(updateLabel(row.name));
+  const { busy, pending } = useMergePending(row.name, "use");
   const [confirm, setConfirm] = useState(false);
   return (
     <>
       <MorphButton
-        morph={pending}
+        morph={busy}
         track="skill-banner.use-update"
         variant="primary"
         size="sm"
         disabled={pending}
-        aria-busy={pending ? true : undefined}
+        aria-busy={busy ? true : undefined}
         onClick={() => {
           setConfirm(true);
         }}
       >
-        {pending && <Spinner />}
+        {busy && <Spinner />}
         Use update
       </MorphButton>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
@@ -566,7 +598,9 @@ export const UseUpdate = ({ row }: { row: SkillRow }) => {
               variant="danger"
               onClick={() => {
                 setConfirm(false);
-                void settleMerge(row, "--theirs");
+                void runMergeAction(row.name, "use", async () => {
+                  await settleMerge(row, "--theirs");
+                });
               }}
             >
               Use update
