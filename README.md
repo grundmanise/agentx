@@ -74,7 +74,7 @@ Supports 73 agents. The 10 most used agents get full support first.
 
 | Agent | Skills | MCP servers | Plugins |
 | --- | :---: | :---: | :---: |
-| Claude Code, Codex, Cursor, Gemini CLI | ✓ | ✓ | ✓ |
+| Claude Code, Codex, Grok Build, Gemini CLI | ✓ | ✓ | ✓ |
 | GitHub Copilot, OpenCode | ✓ | ✓ | planned |
 | Devin | ✓ | ✓ | – |
 | Antigravity | ✓ | ✓ | planned |
@@ -92,7 +92,7 @@ V1, global only ([#401](https://github.com/grundmanise/agentx/issues/401)):
 - Manage skills across agents and machines
 - Create custom skills
 - Show MCP servers and plugins, read-only
-- Cloud agents: Claude Code, Codex and Cursor
+- Cloud agents: Claude Code, Codex and Grok Build
 
 V2 ([#402](https://github.com/grundmanise/agentx/issues/402)):
 

@@ -211,7 +211,7 @@ func TestDoctorReportsDetectedClients(t *testing.T) {
 	equal(t, "client:claude-code.status", rows["client:claude-code"]["status"], "info")
 	equal(t, "client:claude-code.detail", rows["client:claude-code"]["detail"], "Claude Code: "+claude)
 	equal(t, "client:cursor.status", rows["client:cursor"]["status"], "info")
-	equal(t, "client:cursor.detail", rows["client:cursor"]["detail"], "Cursor: "+cursor)
+	equal(t, "client:cursor.detail", rows["client:cursor"]["detail"], "Grok Build: "+cursor)
 	equal(t, "clients.status", rows["clients"]["status"], "info")
 	equal(t, "clients.detail", rows["clients"]["detail"], summary)
 	if _, ok := rows["clients"]["hint"]; ok {
@@ -223,7 +223,7 @@ func TestDoctorReportsDetectedClients(t *testing.T) {
 	equal(t, "exit", out.exit, 0)
 	for _, line := range []string{
 		"\nClients  " + summary + "\n  • client:claude-code  info  Claude Code: " + claude + "\n",
-		"  • client:cursor       info  Cursor: " + cursor + "\n\n✓ No issues detected\n",
+		"  • client:cursor       info  Grok Build: " + cursor + "\n\n✓ No issues detected\n",
 	} {
 		contains(t, "stdout", out.stdout, line)
 	}

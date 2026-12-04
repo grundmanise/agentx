@@ -15,7 +15,7 @@ A skill is a folder with a `SKILL.md`. It lives in one of three places:
 
 A client sees every skill in every folder it reads. Clients reach your library skills in one of two ways:
 
-- A client that reads the library sees every library skill. Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode and Cline read the library. GitHub Copilot does not when `COPILOT_HOME` is set.
+- A client that reads the library sees every library skill. Codex, Grok Build, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode and Cline read the library. GitHub Copilot does not when `COPILOT_HOME` is set.
 - For every other client, agentx puts a link to the library skill in the client's own skills folder, or a copy if you chose copy for that client.
 
 See [Clients that see every skill](#clients-that-see-every-skill) and [Copy instead of link](#copy-instead-of-link).
@@ -127,7 +127,7 @@ agentx skill add owner/repo --name skills/pdf-v2
 
 ### Clients that see every skill
 
-Some clients read the library directly: Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode and Cline, among others. These are universal clients. They see every skill in the library, so they get no link of their own. GitHub Copilot reads the library only while `COPILOT_HOME` is not set; with `COPILOT_HOME` set, it gets a link in `$COPILOT_HOME/skills`. A client also becomes universal when its skills directory and the library are one directory through a symlink. For example, if `~/.claude/skills` is a symlink to the library, Claude Code reads the library.
+Some clients read the library directly: Codex, Grok Build, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode and Cline, among others. These are universal clients. They see every skill in the library, so they get no link of their own. GitHub Copilot reads the library only while `COPILOT_HOME` is not set; with `COPILOT_HOME` set, it gets a link in `$COPILOT_HOME/skills`. A client also becomes universal when its skills directory and the library are one directory through a symlink. For example, if `~/.claude/skills` is a symlink to the library, Claude Code reads the library.
 
 Every other client gets a symlink in its own skills directory, pointing at the library.
 
