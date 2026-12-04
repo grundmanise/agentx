@@ -25,6 +25,9 @@
 // machine, the default settings, no sources and no such skills unless the test's inventory says
 // otherwise. A test replaces any reply with register() and onServeStart().
 //
+// A test can point `serve_door` at a real `agentx serve` instead, with serveAt(): the page's
+// connection then goes to that serve, and only the Rust shell's own commands come to the mock.
+//
 // The mock also answers the native open dialog of Tauri's dialog plugin with the path a test gives
 // answerOpenDialog(), or with null, a Cancel, until one does, and records every Tauri call in `calls`.
 import { once } from "node:events";
@@ -37,6 +40,7 @@ import { SCHEMA_VERSION } from "#/cli/events.gen.ts";
 import type { Configuration, ListedSkill, LogEvent } from "#/cli/events.gen.ts";
 import type { ServeEvent } from "#/cli/transport.ts";
 
+import type { Door } from "../../scripts/agentx-serve.ts";
 import { refusal } from "./command-line.ts";
 
 type EventType = ServeEvent["type"];
@@ -72,7 +76,7 @@ export interface ServeStart {
 }
 
 /** The door of every serve child of the mock, as `serve_door` answers. */
-const door = { token: "e2e-t0ken", url: "ws://127.0.0.1:4999/" };
+const door: Door = { token: "e2e-t0ken", url: "ws://127.0.0.1:4999/" };
 
 /**
  * A configuration as an inventory lists it, with `overrides` in place of the defaults: one that
@@ -399,6 +403,8 @@ export class MockCli {
   };
   private childId = 1;
   private serving = false;
+  /** The door of a real serve that `serve_door` answers with, in place of the mock's own. */
+  private realDoor: Door | undefined;
   /** What `serve_door` refuses with while serve cannot start, as refuseDoor() says. */
   private doorRefusal: string | undefined;
   /** How the last serve child ended, as `serve_end` answers; null when the test did not say. */
@@ -777,6 +783,11 @@ export class MockCli {
   }
 
   /** What every later serve child does when the app starts it. */
+  /** Answers `serve_door` with the door of a real `agentx serve` from now on. */
+  serveAt(real: Door) {
+    this.realDoor = real;
+  }
+
   onServeStart(start: ServeStart) {
     this.serveStart = start;
   }
@@ -918,6 +929,9 @@ export class MockCli {
         };
       }
       case "serve_door": {
+        if (this.realDoor !== undefined) {
+          return this.realDoor;
+        }
         if (this.doorRefusal !== undefined) {
           return { tauriReject: this.doorRefusal };
         }
