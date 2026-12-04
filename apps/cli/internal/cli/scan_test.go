@@ -282,6 +282,13 @@ args = ["-y", "@modelcontextprotocol/server-memory"]
 }`,
 		},
 	},
+	"grok-cursor-mcps-off": {
+		dirs: []string{".cursor", ".grok"},
+		files: map[string]string{
+			".cursor/mcp.json":  `{"mcpServers": {"context7": {"command": "npx", "args": ["-y", "@upstash/context7-mcp"]}}}`,
+			".grok/config.toml": "[compat.cursor]\nmcps = false\n",
+		},
+	},
 	"mcp-malformed": {
 		dirs: []string{".claude", ".codex", ".cursor"},
 		files: map[string]string{
