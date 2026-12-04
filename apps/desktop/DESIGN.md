@@ -684,7 +684,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | Token | px | Class | Element |
 | --- | --- | --- | --- |
 | `dialog.width` | 480 | `w-dialog` |  |
-| `dialog.cta-width` | 120 | `w-dialog-cta` | A dialog's one button whose label changes with its run (Button size `dialog-cta`), such as Import, then Done |
+| `dialog.cta-min-width` | 120 | `min-w-dialog-cta` | A dialog's one button whose label changes with its run (Button size `dialog-cta`), such as Import, then Done: wider than each of its labels, so it keeps its width |
 | `dialog.padding` | 32 | `p-dialog` |  |
 | `dialog.gap` | 22 | `gap-dialog` | Between dialog blocks |
 | `dialog.window-inset` | 32 | none: part of `dialog.max-height` | The least gap between a dialog and the window's top and bottom |
@@ -1030,7 +1030,7 @@ A bulk adopt, Import in the app's words, confirms in a dialog titled "Import N s
 
 The dialog changes only between three phases, since the run reports steps, not skills, and says how each skill ended only once it ends:
 
-- Before the run: one group per origin, Skills CLI, Skillshare, then Other, all folded. The first row of a tool's group is "Custom edits to these skills will be lost." in `type.secondary` `text.hint`; Other's skills keep their files, so its group has none. The skills `skill import` cannot take come last, folded under "Can't be imported", each with why under it in `type.secondary` `text.hint`. The footer holds one primary button, Import, `dialog.cta-width` wide (Button size `dialog-cta`); there is no Cancel, so Escape or a click outside closes the dialog.
+- Before the run: one group per origin, Skills CLI, Skillshare, then Other, all folded. The first row of a tool's group is "Custom edits to these skills will be lost." in `type.secondary` `text.hint`; Other's skills keep their files, so its group has none. The skills `skill import` cannot take come last, folded under "Can't be imported", each with why under it in `type.secondary` `text.hint`. The footer holds one primary button, Import, at least `dialog.cta-min-width` wide (Button size `dialog-cta`); there is no Cancel, so Escape or a click outside closes the dialog.
 - While it runs: the list stays as it was. The footer's left side (`DialogStatus`) shows "Importing x of N", x the skills whose install began, over a progress bar (§6 "Progress bar"). Import shows a `Spinner` and is disabled, at the same width. Nothing closes the dialog: Escape and a click outside do nothing.
 - Once it ended: Imported comes first, folded, with a check in `tone.primary.fg` before its caption; then one open group for each reason a skill failed, with a cross in `tone.danger.fg`: "No longer in source", "Couldn't reach source", then "Couldn't import", whose rows say the CLI's reason under the name; then "Can't be imported", now with a cross too, since those skills were not imported either. The footer says "Imported k of N" over the bar, which shows the imported share in `progress.done` and the rest in `progress.failed`. The button turns into Done, at the same width, and closes the dialog.
 

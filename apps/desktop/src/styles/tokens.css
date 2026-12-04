@@ -720,7 +720,7 @@
 
   /* Overlays */
   --width-dialog: 480px;
-  --width-dialog-cta: 120px;
+  --min-width-dialog-cta: 120px;
   --padding-dialog: 32px;
   --gap-dialog: 22px;
   /* The window's height less dialog.window-inset, 32, above and below. */
