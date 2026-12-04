@@ -84,6 +84,8 @@ const (
 	// AntigravityJSON is JSON where serverUrl, or url, is always a streamable
 	// HTTP endpoint, and disabled: true turns a server off.
 	AntigravityJSON
+	// GrokJSON is JSON with the Grok Build CLI's placeholders.
+	GrokJSON
 	// GrokTOML is the Grok Build CLI's `[mcp_servers.<name>]` tables:
 	// command, args, env and cwd for a local server, whose url is ignored;
 	// url, or url_template, headers, and bearer_token_env_var or

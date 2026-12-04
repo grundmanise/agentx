@@ -69,7 +69,7 @@ Each client is listed with the skills in its own directory. Some clients, such a
 
 ## Read the servers
 
-agentx reads the user-scope MCP configuration of Claude Code (`~/.claude.json`), Codex (`~/.codex/config.toml`), Grok Build (`~/.cursor/mcp.json`), Gemini CLI (`~/.gemini/settings.json`), Devin (`~/.config/devin/mcp_config.json` and `~/.codeium/windsurf/mcp_config.json`), GitHub Copilot (`~/.copilot/mcp-config.json`), OpenCode (`~/.config/opencode/opencode.json` and `opencode.jsonc`), Antigravity, app and CLI (`~/.gemini/config/mcp_config.json`) and Grok Build CLI (`~/.grok/config.toml`). The Grok Build CLI also loads the servers that Claude Code and Grok Build declare; agentx lists each server under the client whose file declares it. Other clients contribute skills only.
+agentx reads the user-scope MCP configuration of Claude Code (`~/.claude.json`), Codex (`~/.codex/config.toml`), Grok Build (`~/.cursor/mcp.json`), Gemini CLI (`~/.gemini/settings.json`), Devin (`~/.config/devin/mcp_config.json` and `~/.codeium/windsurf/mcp_config.json`), GitHub Copilot (`~/.copilot/mcp-config.json`), OpenCode (`~/.config/opencode/opencode.json` and `opencode.jsonc`), Antigravity, app and CLI (`~/.gemini/config/mcp_config.json`) and Grok Build CLI (`~/.grok/config.toml`). The Grok Build CLI also reads `~/.cursor/mcp.json`, unless `[compat.cursor]` sets `mcps = false`, so agentx lists those servers under both Grok Build and Grok Build CLI. Other clients contribute skills only.
 
 The inventory shows the command and arguments of a local server and the URL of a remote one. It hides the values of environment variables and headers. A secret written directly into a command argument or a URL still appears.
 

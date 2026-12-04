@@ -36,6 +36,7 @@ var expanders = map[Format]expander{
 	DevinJSON:    devinExpand,
 	CopilotJSON:  copilotExpand,
 	OpenCodeJSON: openCodeExpand,
+	GrokJSON:     grokExpand,
 	GrokTOML:     grokExpand,
 }
 

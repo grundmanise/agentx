@@ -565,6 +565,17 @@ enabled = false
 
 	inventory := h.inventory(t, "--handshake")
 	decls := serverDeclarations(inventory)
+	// The Grok Build CLI reads ~/.cursor/mcp.json too, without Cursor's
+	// placeholders.
+	for _, name := range []string{"cursor-key", "cursor-local"} {
+		var byClient []string
+		for _, d := range decls[name] {
+			byClient = append(byClient, d.occurrence["configuration"].(string))
+		}
+		slices.Sort(byClient)
+		equal(t, name+" configurations", fmt.Sprint(byClient), "[cursor grok]")
+		decls[name] = slices.DeleteFunc(decls[name], func(d declaration) bool { return d.occurrence["configuration"] == "grok" })
+	}
 	occurrence := func(name string) map[string]any {
 		t.Helper()
 		equal(t, name+" declarations", len(decls[name]), 1)
@@ -607,9 +618,11 @@ enabled = false
 		}
 	}
 	warnings := fmt.Sprint(inventory["warnings"])
-	equal(t, "warnings", len(inventory["warnings"].([]any)), 2)
+	equal(t, "warnings", len(inventory["warnings"].([]any)), 4)
 	contains(t, "warnings", warnings, "server unset: initialize: HTTP 401 Unauthorized")
 	contains(t, "warnings", warnings, "server claude-credential: initialize: HTTP 401 Unauthorized")
+	contains(t, "warnings", warnings, "server cursor-key: initialize: HTTP 401 Unauthorized")
+	contains(t, "warnings", warnings, "server cursor-local: fork/exec ${userHome}${/}bin${/}mcpserver")
 
 	// --verbose names what was withheld, never its value.
 	out := h.run("--verbose", "scan", "--handshake")
