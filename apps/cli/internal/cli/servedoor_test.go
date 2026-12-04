@@ -16,14 +16,14 @@ import (
 	"github.com/coder/websocket"
 )
 
-// doorClient is one client of the door of a serve started with --listen.
+// doorClient is one client of the door of a serve.
 type doorClient struct {
 	t  *testing.T
 	ws *websocket.Conn
 }
 
-// dialDoor connects to the door a listening event names, as a browser at
-// origin does.
+// dialDoor connects to the door a listening event names, as a page at
+// origin does, or a client that is no browser with no origin.
 func dialDoor(t *testing.T, listening jsonEvent, origin string) *doorClient {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), serveDeadline)
@@ -112,24 +112,26 @@ func alike(t *testing.T, what string, got, want any) {
 	}
 }
 
-// A browser on this machine does through the door what the desktop app
-// does through its shell: it gets the inventory, runs commands, whose
-// events and exit code come back, and asks for a refresh and a search.
-// After a command that changed something, the refresh it asks for names
-// the inventory that holds the change, which was sent before it. What
-// serve answers stdin with stays on stdout.
-func TestServeListenAnswersABrowser(t *testing.T) {
+// A page, in the app or in a browser, does everything through the door: it
+// gets the inventory, runs commands, whose events and exit code come back,
+// and asks for a refresh and a search. After a command that changed
+// something, the refresh it asks for names the inventory that holds the
+// change, which was sent before it. What serve answers one client with is
+// sent to no other. The door is on a free port of 127.0.0.1, and a page of
+// any origin may connect with the token.
+func TestServeAnswersABrowser(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
 	h.env[cliChildEnv] = "1"
-	p := h.serve(t, "--json", "--listen", "localhost", "--origin", "http://localhost:1420")
-	listening := p.next("listening")
+	p := h.serve(t, "--json")
+	listening := p.listening()
+	contains(t, "listening.url", listening["url"].(string), "ws://127.0.0.1:")
 	inventory := p.next("inventory")
-	c := dialDoor(t, listening, "http://localhost:1420")
+	c := dialDoor(t, listening, "http://localhost:1430")
 	p.refreshed("r1")
 
 	// The inventory serve last emitted is what a new client is sent first,
-	// and the answer to stdin's refresh is not sent at all.
+	// and the answer to the other client's refresh is not sent to it.
 	c.send(1, "run", map[string]any{"args": []string{"version"}})
 	result, _, run, own := c.answer(1)
 	alike(t, "run events", h.types(run), []string{"version", "result"})
@@ -170,11 +172,7 @@ func TestServeListenAnswersABrowser(t *testing.T) {
 	c.send(8, "run", map[string]any{"args": []string{"version"}, "deadline_ms": int64(9223372036855)})
 	_, rpcError, _, _ = c.answer(8)
 	equal(t, "error.code", rpcError["code"], float64(-32602))
-
-	// Nothing of the door reaches stdout but where it is.
 	equal(t, "exit", p.close(), 0)
-	p.next("inventory")
-	p.next("result")
 }
 
 func libraryNames(inventory jsonEvent) []string {
@@ -188,7 +186,7 @@ func libraryNames(inventory jsonEvent) []string {
 // A cancel stops the command and the git it waits for, and the command
 // says so itself: it ends with the exit code of a run that was stopped.
 // So does serve ending, which leaves no command behind.
-func TestServeListenStopsARunOnCancel(t *testing.T) {
+func TestServeStopsARunOnCancel(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
 	h.env[cliChildEnv] = "1"
@@ -206,8 +204,8 @@ exec git "$@"
 		})
 		return pid
 	}
-	p := h.serve(t, "--json", "--listen", "127.0.0.1")
-	c := dialDoor(t, p.next("listening"), "")
+	p := h.serve(t, "--json")
+	c := dialDoor(t, p.listening(), "")
 	// Serve answers a run while it reconciles, which holds the lock, and
 	// source add gives up on a held lock before it runs any git. The first
 	// inventory comes once serve has reconciled.
@@ -231,91 +229,20 @@ exec git "$@"
 	equal(t, "the git the command waited for", syscall.Kill(git, 0), error(syscall.ESRCH))
 }
 
-// What --listen and --origin refuse, each before serve takes its lock, and
-// a port that is taken.
-func TestServeListenRefusals(t *testing.T) {
-	t.Parallel()
+// A door that cannot open ends serve before it reconciles, and says why.
+// It swaps doorAddress, so it does not run in parallel.
+func TestServeFailsWhenTheDoorCannotOpen(t *testing.T) {
 	h := newHarness(t)
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer taken.Close()
-	for _, tc := range []struct {
-		args    []string
-		exit    int
-		message string
-	}{
-		{[]string{"--listen", "0.0.0.0"}, exitUsage.exit, "not a loopback address"},
-		{[]string{"--listen", "localhost", "--once"}, exitUsage.exit, "--listen and --once cannot both be given"},
-		{[]string{"--origin", "http://localhost:1420"}, exitUsage.exit, "--origin needs --listen"},
-		{[]string{"--listen", "localhost", "--origin", "localhost:1420"}, exitUsage.exit, "not a web origin"},
-		{[]string{"--listen", taken.Addr().String()}, exitRefused.exit, "cannot listen on " + taken.Addr().String()},
-	} {
-		out := h.run(append([]string{"serve", "--json"}, tc.args...)...)
-		equal(t, "exit", out.exit, tc.exit)
-		contains(t, "error", out.stdout, tc.message)
-	}
-}
-
-func TestListenAddress(t *testing.T) {
-	t.Parallel()
-	for value, want := range map[string]string{
-		"localhost":      "127.0.0.1:0",
-		"localhost:4319": "127.0.0.1:4319",
-		"127.0.0.1":      "127.0.0.1:0",
-		"127.0.0.1:0":    "127.0.0.1:0",
-		"127.8.9.10:80":  "127.8.9.10:80",
-		"::1":            "[::1]:0",
-		"[::1]":          "[::1]:0",
-		"[::1]:4319":     "[::1]:4319",
-		"":               "",
-		"4319":           "",
-		":4319":          "",
-		"0.0.0.0":        "",
-		"192.168.1.5:80": "",
-		"example.com":    "",
-		"[::]:4319":      "",
-		"localhost:http": "",
-		"localhost:-1":   "",
-		"localhost:":     "",
-	} {
-		got, err := listenAddress(value)
-		if got != want || (err == nil) != (want != "") {
-			t.Errorf("listenAddress(%q) = %q, %v, want %q", value, got, err, want)
-		}
-	}
-}
-
-func TestWebOrigin(t *testing.T) {
-	t.Parallel()
-	for value, ok := range map[string]bool{
-		"http://localhost:1420":    true,
-		"https://app.example.com":  true,
-		"http://127.0.0.1:5173":    true,
-		"http://[::1]:5173":        true,
-		"http://localhost:1420/":   false,
-		"http://localhost:1420/x":  false,
-		"http://localhost:1420?x":  false,
-		"http://user@localhost":    false,
-		"HTTP://localhost:1420":    false,
-		"http://LocalHost:1420":    false,
-		"localhost:1420":           false,
-		"ws://localhost:1420":      false,
-		"file:///tmp/x":            false,
-		"http://":                  false,
-		"*":                        false,
-		"null":                     false,
-		"":                         false,
-		"http://localhost:1420\n":  false,
-		"http://localhost:1420 ":   false,
-		"http://localhost:1420#":   false,
-		"http://localhost:1420/#x": false,
-	} {
-		if err := webOrigin(value); (err == nil) != ok {
-			t.Errorf("webOrigin(%q) = %v, want ok %t", value, err, ok)
-		}
-	}
+	defer func(was string) { doorAddress = was }(doorAddress)
+	doorAddress = taken.Addr().String()
+	out := h.run("serve", "--json")
+	equal(t, "exit", out.exit, exitRefused.exit)
+	contains(t, "error", out.stdout, "cannot listen on "+taken.Addr().String())
 }
 
 // A line of a run is sent as the event it is, or as text when it is no

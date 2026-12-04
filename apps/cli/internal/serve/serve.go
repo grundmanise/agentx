@@ -1,6 +1,6 @@
-// Package serve is the long-running child the desktop app holds open: it
-// scans on start, rescans when the machine changes, and answers what the
-// doors of the process ask through its Requests.
+// Package serve is the long-running child a surface holds open: it scans
+// on start, rescans when the machine changes, and answers what the door of
+// the process asks through its Requests.
 package serve
 
 import (
@@ -37,21 +37,20 @@ type Options struct {
 	Index func(ctx context.Context, prev *source.Index) (*source.Index, []string, error) // the source index after a scan, prev being the last one built; nil indexes nothing
 	Watch []string                                                                       // directories to watch, in order; a missing one is retried before each rescan
 	Trees []string                                                                       // directories whose subdirectories, present or added later, are watched too
-	Once  bool                                                                           // scan once, emit and return
 
-	// Requests is what the doors of the process ask through; nil for none.
+	// Requests is what the door of the process asks through; nil for none.
 	Requests *Requests
 
 	// Check is the update check, run once, off the loop's goroutine, after
 	// the first inventory; it returns what reports its outcome, nil for
-	// nothing to report. nil checks nothing, and so does Once. It starts
-	// with the jobs, see Job.
+	// nothing to report. nil checks nothing. It starts with the jobs, see
+	// Job.
 	Check Job
 	// Recheck is the check serve repeats while it runs, off the loop's
 	// goroutine as Check is: RecheckEvery after the report of Check is
 	// made, or after the first inventory when Check is nil, and again
 	// RecheckEvery after each report of its own. So it never runs beside
-	// itself or beside Check. nil repeats nothing, and so does Once.
+	// itself or beside Check. nil repeats nothing.
 	Recheck      Job
 	RecheckEvery time.Duration
 	// Jobs are the other jobs serve runs once at start, such as the home
@@ -61,70 +60,30 @@ type Options struct {
 	Inventory func(scan.Inventory) // a changed whole inventory, counter set
 	// Fail reports what goes wrong that serve goes on from: the initial
 	// scan failing, and watching failing, at start or later, wrapped in
-	// ErrWatch. Under Once the initial scan's error is returned instead.
+	// ErrWatch.
 	Fail func(err error)
 	Warn func(message string)
 }
 
-// Requests is how the doors of the serve process, its standard streams and
-// its WebSocket, ask the loop for a scan and search the index it built. Its
-// methods are called from any goroutine, before and while Run serves; one
-// Requests serves one Run, or none, see Refuse.
+// Requests is how the door of the serve process, its WebSocket, asks the
+// loop for a scan and searches the index it built. Its methods are called
+// from any goroutine, before and while Run serves; one Requests serves one
+// Run.
 type Requests struct {
 	refreshes chan func(counter int, err error)
 	loop      atomic.Pointer[loop]
 	scanned   chan struct{} // closed by Run once its first scan has ended, with the index it built
-
-	mu      sync.Mutex
-	refused chan struct{} // closed by Refuse, once refusal is set; replaced when again succeeds
-	refusal error
-	again   func() error
 }
 
 // NewRequests makes the Requests of one Run, to be passed in its Options.
 func NewRequests() *Requests {
-	return &Requests{refreshes: make(chan func(int, error)), scanned: make(chan struct{}), refused: make(chan struct{})}
-}
-
-// Refuse says that no Run answers yet: every Refresh waiting returns err at
-// once. A later Refresh calls again first and returns what it returns, until
-// again returns nil: Refuse is then over, and that Refresh and every one
-// after it waits for Run. It is called at most once, by a serve that cannot
-// serve, such as one that found another serve holding its lock, before its
-// Run.
-func (r *Requests) Refuse(err error, again func() error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.refusal, r.again = err, again
-	close(r.refused)
-}
-
-// tryAgain is the error of a refusal that again does not end, or nil.
-func (r *Requests) tryAgain() error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.refusal == nil {
-		return nil
-	}
-	if err := r.again(); err != nil {
-		return err
-	}
-	r.refusal, r.again = nil, nil
-	r.refused = make(chan struct{})
-	return nil
-}
-
-// refusedNow is the refused channel and the refusal of the moment.
-func (r *Requests) refusedNow() (<-chan struct{}, error) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.refused, r.refusal
+	return &Requests{refreshes: make(chan func(int, error)), scanned: make(chan struct{})}
 }
 
 // Refresh asks for a scan and waits for it: the counter it returns is that
 // of the current inventory, changed or not, after a scan that began once
-// Refresh was called. The error is the scan's, the one Refuse or its again
-// gave, or ctx's when ctx is done first. Run answers no request once it has
+// Refresh was called. The error is the scan's, or ctx's when ctx is done
+// first. Run answers no request once it has
 // returned, so ctx must be done by then.
 func (r *Requests) Refresh(ctx context.Context) (counter int, err error) {
 	type outcome struct {
@@ -133,21 +92,10 @@ func (r *Requests) Refresh(ctx context.Context) (counter int, err error) {
 	}
 	done := make(chan outcome, 1)
 	answer := func(counter int, err error) { done <- outcome{counter, err} }
-	for sent := false; !sent; {
-		if err := r.tryAgain(); err != nil {
-			return 0, err
-		}
-		refused, _ := r.refusedNow()
-		select {
-		case r.refreshes <- answer:
-			sent = true
-		case <-refused:
-			if _, refusal := r.refusedNow(); refusal != nil {
-				return 0, refusal
-			}
-		case <-ctx.Done():
-			return 0, ctx.Err()
-		}
+	select {
+	case r.refreshes <- answer:
+	case <-ctx.Done():
+		return 0, ctx.Err()
 	}
 	select {
 	case o := <-done:
@@ -161,13 +109,11 @@ func (r *Requests) Refresh(ctx context.Context) (counter int, err error) {
 // runs no git. It waits for the first scan of Run to end, so that a search
 // sent while serve starts is answered from the index that scan built, and
 // never waits after that: it is answered while a scan is in progress. One
-// that Refuse answers, or that came before a first scan that failed, finds
-// nothing. The error is ctx's when ctx is done first.
+// that came before a first scan that failed finds nothing. The error is
+// ctx's when ctx is done first.
 func (r *Requests) Search(ctx context.Context, query string) ([]source.Match, error) {
-	refused, _ := r.refusedNow()
 	select {
 	case <-r.scanned:
-	case <-refused:
 	case <-ctx.Done():
 		return nil, ctx.Err()
 	}
@@ -187,7 +133,6 @@ func (r *Requests) Search(ctx context.Context, query string) ([]source.Match, er
 func (r *Requests) Listing(ctx context.Context, url string) (source.Indexed, bool, error) {
 	select {
 	case <-r.scanned:
-	case <-r.refused:
 	case <-ctx.Done():
 		return source.Indexed{}, false, ctx.Err()
 	}
@@ -210,15 +155,14 @@ func (r *Requests) Listing(ctx context.Context, url string) (source.Indexed, boo
 // inventory is out: each of Jobs once, beside each other, and the checks,
 // see Check and Recheck. The report a run returns, nil
 // for nothing to report, is made on the loop's goroutine, where every other
-// report is. Under Once no job runs, and Run waits for a run still going,
-// stopped by its context, before it returns.
+// report is. Run waits for a run still going, stopped by its context,
+// before it returns.
 type Job func(ctx context.Context) (report func())
 
-// Run serves until ctx is done or, under Once, the initial inventory is
-// emitted. Under Once it returns the error of the initial scan. Otherwise
-// it reports what fails through Fail and goes on: a scan that failed is
-// tried again on the next change or refresh, and once watching fails serve
-// scans only when it is asked to. A cancelled ctx is a clean end.
+// Run serves until ctx is done. It reports what fails through Fail and
+// goes on: a scan that failed is tried again on the next change or
+// refresh, and once watching fails serve scans only when it is asked to.
+// A cancelled ctx is a clean end.
 func Run(ctx context.Context, o Options) (err error) {
 	// The jobs and the watcher run on goroutines of their own; a panic in
 	// one of them ends Run with that panic as its error, as a panic in Run
@@ -247,10 +191,6 @@ func Run(ctx context.Context, o Options) (err error) {
 			err = p
 		}
 	}()
-	if o.Once {
-		return l.initial(ctx)
-	}
-
 	// The watcher is made before the initial scan, so a change during it is
 	// not missed. Without one the watch channels are nil, which are never
 	// ready, and serve scans only when it is asked to.
@@ -403,15 +343,6 @@ type loop struct {
 	indexed atomic.Pointer[chan struct{}]
 }
 
-// initial is the one scan of Once, whose failure ends serve unless serve
-// is ending anyway.
-func (l *loop) initial(ctx context.Context) error {
-	if err := l.scan(ctx); err != nil && ctx.Err() == nil {
-		return err
-	}
-	return nil
-}
-
 // scan runs one scan and emits the inventory when it changed, then one
 // acknowledgement per refresh request received before the scan began. The
 // first scan that succeeds always emits. Nothing is emitted once ctx is
@@ -450,10 +381,9 @@ func (l *loop) scan(ctx context.Context) error {
 // and before that scan's acknowledgements go out, so that a refresh
 // acknowledged after a source was added, fetched again or removed is
 // answered from the new index, while the inventory never waits for the lock
-// this takes. A rebuild that fails leaves the last index in force. Nothing
-// is indexed under Once, which answers no requests.
+// this takes. A rebuild that fails leaves the last index in force.
 func (l *loop) reindex(ctx context.Context) {
-	if l.Index == nil || l.Once {
+	if l.Index == nil {
 		return
 	}
 	idx, warnings, err := l.Index(ctx, l.index.Load())

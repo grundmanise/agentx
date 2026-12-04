@@ -92,7 +92,7 @@ const skillNames = async (where: Locator) =>
     .getByRole("button")
     .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label")));
 
-/** The last search request written to serve's stdin: its type, request id and query. */
+/** The last search request sent to serve: its type, request id and query. */
 const lastSearch = (cli: MockCli) => {
   const line = cli.serveRequests.at(-1) ?? "";
   const request: unknown = JSON.parse(line);

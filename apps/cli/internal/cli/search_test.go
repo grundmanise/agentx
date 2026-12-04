@@ -148,7 +148,6 @@ func TestServeAnswersSearchFromTheSourceIndex(t *testing.T) {
 	}
 
 	equal(t, "exit", p.close(), 0)
-	equal(t, "result.ok", p.next("result")["ok"], true)
 }
 
 // TestServeAnswersSearchWhileAScanWaits holds the mutation lock, so the

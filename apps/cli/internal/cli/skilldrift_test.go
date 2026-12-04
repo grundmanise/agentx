@@ -461,20 +461,6 @@ func TestServeInventoriesFollowEachTransition(t *testing.T) {
 	equal(t, "unmanaged", change("unmanaged", func() { h.storeGit("update-ref", "-d", "refs/heads/managed/alpha") }), "unmanaged  []")
 
 	equal(t, "exit", p.close(), 0)
-	p.next("result")
-	// A single pass emits its inventory alone, which shows the skill as it
-	// now is.
-	out := h.serveOnce("--json")
-	if got := strings.Join(h.types(h.events(out.stdout)), ","); got != "inventory,result" {
-		t.Errorf("serve --once emitted %s, want inventory,result", got)
-	}
-	library := h.one(out.stdout, "inventory")["library"].([]any)
-	if len(library) != 2 {
-		t.Fatalf("the inventory's library = %v, want alpha and beta", library)
-	}
-	entry := library[0].(map[string]any)
-	equal(t, "the inventory's first skill", entry["name"], "alpha")
-	equal(t, "the inventory's kind", entry["kind"], "unmanaged")
 }
 
 // TestAManagedSkillWithoutItsDirectoryIsNamedInAWarning: a managed skill
@@ -517,7 +503,6 @@ func TestAManagedSkillWithoutItsDirectoryIsNamedInAWarning(t *testing.T) {
 	}
 	equal(t, "the inventory's warnings about alpha", strings.Join(named, "\n"), want)
 	equal(t, "exit", p.close(), 0)
-	p.next("result")
 
 	out := h.mustRun("--json", "skill", "list")
 	equal(t, "skill list's warnings", strings.Join(warnings(h, out.stderr), "\n"), want)
@@ -546,9 +531,8 @@ func TestAManagedSkillWithoutItsSKILLmdNamesTheDirectory(t *testing.T) {
 	want := "alpha is managed in the store but " + lib + " holds no SKILL.md; move " + lib + " aside, then run 'agentx skill add " +
 		shellWord(s.url) + " --name alpha' to install it again, or run 'agentx skill remove alpha' to stop managing it"
 	equal(t, "skill list's warnings", strings.Join(warnings(h, h.mustRun("--json", "skill", "list").stderr), "\n"), want)
-	out := h.serveOnce("--json")
 	var named []string
-	for _, w := range h.one(out.stdout, "inventory")["warnings"].([]any) {
+	for _, w := range h.inventory(t)["warnings"].([]any) {
 		if strings.Contains(w.(string), "alpha is managed") {
 			named = append(named, w.(string))
 		}
