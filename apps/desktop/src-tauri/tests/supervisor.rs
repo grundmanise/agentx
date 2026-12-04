@@ -29,8 +29,8 @@ serve)
     echo 'boom' >&2
     exit 1
     ;;
-  locked)
-    echo '{"type":"error","schema_version":1,"code":"refused","message":"another agentx serve holds serve.lock"}'
+  refused)
+    echo '{"type":"error","schema_version":1,"code":"refused","message":"cannot listen on 127.0.0.1:0"}'
     exit 6
     ;;
   stuck)
@@ -381,7 +381,7 @@ async fn serve_verbose_restarts_serve_with_the_flag_and_both_children_write_the_
 #[tokio::test(flavor = "multi_thread")]
 async fn a_refused_serve_is_not_restarted_in_a_loop() {
     let f = Fixture::new("refused");
-    f.serve_mode("locked");
+    f.serve_mode("refused");
     let first = f.sup.serve_start().await.unwrap();
     let exits = f.wait_for(SERVE_EXIT, 1).await;
     assert_eq!(exits[0].1["exit_code"], 6);

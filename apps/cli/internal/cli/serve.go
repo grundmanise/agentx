@@ -48,24 +48,19 @@ const hubCheckInterval = 10 * time.Minute
 var hubCheckEvery = hubCheckInterval
 
 func newServeCommand(inv *invocation) *cobra.Command {
-	var (
-		once    bool
-		listen  string
-		origins []string
-	)
+	var listen string
 	cmd := &cobra.Command{
 		Use:         "serve",
 		Short:       "Stream an inventory on every change, for the desktop app",
 		Annotations: map[string]string{annotationSection: "diagnostics"},
 		Args:        cobra.NoArgs,
 		Example: examples(
-			"agentx serve --json", "the desktop app's mode: JSON-RPC on stdin and stdout until stdin closes",
-			"agentx serve --once", "scan once, emit the inventory and exit",
-			"agentx serve --json --listen localhost --origin http://localhost:1420", "answer the frontend in a browser on this machine too",
+			"agentx serve --json", "the desktop app's mode: JSON-RPC on stdin and stdout and on a WebSocket on a free port, until stdin closes",
+			"agentx serve --json --listen localhost:4319", "open the WebSocket on this port",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			stdout := inv.out.stdout
-			if !once && inv.out.json {
+			if inv.out.json {
 				// Everything serve writes on stdout is a JSON-RPC message, so
 				// that its client reads one protocol: its own events, the
 				// error and the result it ends with among them, go out as
@@ -73,43 +68,22 @@ func newServeCommand(inv *invocation) *cobra.Command {
 				// stdout as they are.
 				inv.out.stdout = eventNotifications{out: stdout}
 			}
-			var address string
-			switch {
-			case listen != "" && once:
-				return fail(exitUsage, "--listen and --once cannot both be given", "--once scans once and exits, so it has no door to open")
-			case listen == "" && len(origins) > 0:
-				return fail(exitUsage, "--origin needs --listen", "--origin names who may connect to the door --listen opens")
-			case listen != "":
+			address := defaultDoor
+			if listen != "" {
 				var err error
 				if address, err = listenAddress(listen); err != nil {
 					return fail(exitUsage, err.Error(), listenHint)
 				}
-				for _, origin := range origins {
-					if err := webOrigin(origin); err != nil {
-						return fail(exitUsage, err.Error(), originHint)
-					}
-				}
 			}
-			if once {
-				return inv.serveOnce(cmd.Context())
-			}
-			return inv.serve(cmd.Context(), cmd.InOrStdin(), stdout, address, origins)
+			return inv.serve(cmd.Context(), cmd.InOrStdin(), stdout, address)
 		},
 	}
-	cmd.Flags().BoolVar(&once, "once", false, "scan once, emit the inventory and exit")
-	cmd.Flags().StringVar(&listen, "listen", "", "also answer JSON-RPC on a WebSocket at this address of this machine, such as localhost or 127.0.0.1:4319")
-	cmd.Flags().StringArrayVar(&origins, "origin", nil, "a web origin that may connect to --listen, such as http://localhost:1420 (repeatable)")
+	cmd.Flags().StringVar(&listen, "listen", "", "answer JSON-RPC on a WebSocket at this address of this machine, such as localhost or 127.0.0.1:4319, rather than on a free port of 127.0.0.1")
 	return cmd
 }
 
 // watchHint is what to do about a directory serve cannot watch.
 const watchHint = "raise the system's watch limit: fs.inotify.max_user_watches on Linux, open files (ulimit -n) on macOS"
-
-// serveLockRefusal is how serve answers err, another serve holding the
-// serve lock of agentx home dir.
-func serveLockRefusal(dir string, err error) *failure {
-	return refuse(exitRefused, err.Error(), "stop the agentx serve holding "+home.ServeLockPath(dir)+" first")
-}
 
 // prepareServe sets what the scans of one serve process share.
 func (inv *invocation) prepareServe() {
@@ -138,34 +112,17 @@ func (inv *invocation) inventoryReporter() func(scan.Inventory) {
 	}
 }
 
-// serveOnce is serve --once: the initial scan and its inventory, and
-// nothing else. It reads no stdin, and another serve holding the lock, or
-// a scan that fails, ends it with that error.
-func (inv *invocation) serveOnce(ctx context.Context) error {
-	lock, err := home.TakeServeLock(inv.dirs.Home)
-	if errors.Is(err, home.ErrServing) {
-		return serveLockRefusal(inv.dirs.Home, err)
-	}
-	if err != nil {
-		return err
-	}
-	defer home.Unlock(lock)
-	inv.prepareServe()
-	return serve.Run(ctx, serve.Options{Scan: inv.serveScan, Once: true, Inventory: inv.inventoryReporter(), Warn: inv.out.warn})
-}
-
-// serve is serve without --once: JSON-RPC on stdin and stdout, and on the
-// WebSocket door when address is set, until stdin ends or ctx is done. It
-// answers stdin before it does anything else, so that run is answered
-// while serve takes its lock, reconciles and scans, and what keeps it from
-// serving is an error event of its own rather than its end: another serve
-// holding the lock, a scan that fails, as one does without git, and
+// serve is JSON-RPC on stdin and stdout, and on the WebSocket door at
+// address, until stdin ends or ctx is done. It answers stdin before it
+// does anything else, so that run is answered while serve reconciles and
+// scans, and what keeps it from serving is an error event of its own
+// rather than its end: a scan that fails, as one does without git, and
 // watching that fails.
 //
 // A panic in a request's method ends serve as a panic in serve itself
 // would: the request is answered with it, and serve returns it once the
 // runs in flight have stopped.
-func (inv *invocation) serve(ctx context.Context, stdin io.Reader, stdout io.Writer, address string, origins []string) (err error) {
+func (inv *invocation) serve(ctx context.Context, stdin io.Reader, stdout io.Writer, address string) (err error) {
 	inv.prepareServe()
 	inv.capture(ctx, eventServeStart, posthog.Properties{"duration_ms": time.Since(inv.started).Milliseconds()})
 	methods, err := inv.newServeMethods()
@@ -196,44 +153,14 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader, stdout io.Wri
 		stop()
 		<-stdio.Done()
 	}()
-	// The door opens before the lock, reconciliation and the first scan,
-	// so that whoever started serve learns at once where it is; a client
-	// that connects meanwhile is answered as stdin is.
-	if address != "" {
-		door, err := inv.openDoor(address, origins, table)
-		if err != nil {
-			return err
-		}
-		defer door.close()
-	}
-	lock, err := home.TakeServeLock(inv.dirs.Home)
-	if errors.Is(err, home.ErrServing) {
-		// Without the lock serve scans, watches and checks nothing until
-		// stdin ends: the client that started it reads why from the error
-		// event, and can still run commands through it. Each refresh tries
-		// the lock again and, once it is free, serve goes on as it would
-		// have.
-		f := serveLockRefusal(inv.dirs.Home, err)
-		inv.out.fail(f)
-		taken := make(chan *os.File, 1)
-		methods.requests.Refuse(err, func() error {
-			l, err := home.TakeServeLock(inv.dirs.Home)
-			if err != nil {
-				return err
-			}
-			taken <- l
-			return nil
-		})
-		select {
-		case <-ctx.Done():
-			f.reported = true
-			return f
-		case lock = <-taken:
-		}
-	} else if err != nil {
+	// The door opens before reconciliation and the first scan, so that
+	// whoever started serve learns at once where it is; a client that
+	// connects meanwhile is answered as stdin is.
+	door, err := inv.openDoor(address, table)
+	if err != nil {
 		return err
 	}
-	defer home.Unlock(lock)
+	defer door.close()
 	// Reconciliation repairs before the first scan, so the
 	// inventory shows what it put back. One that cannot run leaves serve
 	// to report what the scan finds, and without git the scan says so.

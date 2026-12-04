@@ -16,14 +16,14 @@ import (
 	"github.com/coder/websocket"
 )
 
-// doorClient is one client of the door of a serve started with --listen.
+// doorClient is one client of the door of a serve.
 type doorClient struct {
 	t  *testing.T
 	ws *websocket.Conn
 }
 
-// dialDoor connects to the door a listening event names, as a browser at
-// origin does.
+// dialDoor connects to the door a listening event names, as a page at
+// origin does, or a client that is no browser with no origin.
 func dialDoor(t *testing.T, listening jsonEvent, origin string) *doorClient {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), serveDeadline)
@@ -117,15 +117,17 @@ func alike(t *testing.T, what string, got, want any) {
 // events and exit code come back, and asks for a refresh and a search.
 // After a command that changed something, the refresh it asks for names
 // the inventory that holds the change, which was sent before it. What
-// serve answers stdin with stays on stdout.
-func TestServeListenAnswersABrowser(t *testing.T) {
+// serve answers stdin with stays on stdout. The door is on a free port of
+// 127.0.0.1, and a page of any origin may connect with the token.
+func TestServeAnswersABrowser(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
 	h.env[cliChildEnv] = "1"
-	p := h.serve(t, "--json", "--listen", "localhost", "--origin", "http://localhost:1420")
-	listening := p.next("listening")
+	p := h.serve(t, "--json")
+	listening := p.listening()
+	contains(t, "listening.url", listening["url"].(string), "ws://127.0.0.1:")
 	inventory := p.next("inventory")
-	c := dialDoor(t, listening, "http://localhost:1420")
+	c := dialDoor(t, listening, "http://localhost:1430")
 	p.refreshed("r1")
 
 	// The inventory serve last emitted is what a new client is sent first,
@@ -207,7 +209,7 @@ exec git "$@"
 		return pid
 	}
 	p := h.serve(t, "--json", "--listen", "127.0.0.1")
-	c := dialDoor(t, p.next("listening"), "")
+	c := dialDoor(t, p.listening(), "")
 	// Serve answers a run while it reconciles, which holds the lock, and
 	// source add gives up on a held lock before it runs any git. The first
 	// inventory comes once serve has reconciled.
@@ -231,8 +233,8 @@ exec git "$@"
 	equal(t, "the git the command waited for", syscall.Kill(git, 0), error(syscall.ESRCH))
 }
 
-// What --listen and --origin refuse, each before serve takes its lock, and
-// a port that is taken.
+// What --listen refuses, before serve reconciles, and a port that is
+// taken.
 func TestServeListenRefusals(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -247,9 +249,6 @@ func TestServeListenRefusals(t *testing.T) {
 		message string
 	}{
 		{[]string{"--listen", "0.0.0.0"}, exitUsage.exit, "not a loopback address"},
-		{[]string{"--listen", "localhost", "--once"}, exitUsage.exit, "--listen and --once cannot both be given"},
-		{[]string{"--origin", "http://localhost:1420"}, exitUsage.exit, "--origin needs --listen"},
-		{[]string{"--listen", "localhost", "--origin", "localhost:1420"}, exitUsage.exit, "not a web origin"},
 		{[]string{"--listen", taken.Addr().String()}, exitRefused.exit, "cannot listen on " + taken.Addr().String()},
 	} {
 		out := h.run(append([]string{"serve", "--json"}, tc.args...)...)
@@ -283,37 +282,6 @@ func TestListenAddress(t *testing.T) {
 		got, err := listenAddress(value)
 		if got != want || (err == nil) != (want != "") {
 			t.Errorf("listenAddress(%q) = %q, %v, want %q", value, got, err, want)
-		}
-	}
-}
-
-func TestWebOrigin(t *testing.T) {
-	t.Parallel()
-	for value, ok := range map[string]bool{
-		"http://localhost:1420":    true,
-		"https://app.example.com":  true,
-		"http://127.0.0.1:5173":    true,
-		"http://[::1]:5173":        true,
-		"http://localhost:1420/":   false,
-		"http://localhost:1420/x":  false,
-		"http://localhost:1420?x":  false,
-		"http://user@localhost":    false,
-		"HTTP://localhost:1420":    false,
-		"http://LocalHost:1420":    false,
-		"localhost:1420":           false,
-		"ws://localhost:1420":      false,
-		"file:///tmp/x":            false,
-		"http://":                  false,
-		"*":                        false,
-		"null":                     false,
-		"":                         false,
-		"http://localhost:1420\n":  false,
-		"http://localhost:1420 ":   false,
-		"http://localhost:1420#":   false,
-		"http://localhost:1420/#x": false,
-	} {
-		if err := webOrigin(value); (err == nil) != ok {
-			t.Errorf("webOrigin(%q) = %v, want ok %t", value, err, ok)
 		}
 	}
 }

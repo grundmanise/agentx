@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -78,14 +79,6 @@ func skillDescriptions(e jsonEvent) []string {
 	return descriptions
 }
 
-// serveOnce runs `serve --once`. A serve of the same home that ended has
-// released its lock by then: home.Unlock lets go of the lock itself rather
-// than closing a descriptor that a git another test forks meanwhile may
-// hold a copy of, so a refusal here is a lock serve leaked.
-func (h *harness) serveOnce(args ...string) outcome {
-	return h.run(append([]string{"serve", "--once"}, args...)...)
-}
-
 func skillNames(e jsonEvent) []string {
 	var names []string
 	for _, s := range e["skills"].([]any) {
@@ -94,80 +87,41 @@ func skillNames(e jsonEvent) []string {
 	return names
 }
 
-func TestServeOnceEmitsInitialInventory(t *testing.T) {
+// Two serves of one home both serve: each opens a door of its own and
+// sends its own first inventory, under an instance id of its own, and a
+// change a command makes while both run reaches both, through stdout and
+// through the door.
+func TestTwoServesShareOneHome(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
-	h.addLibrarySkill(t, "commit")
+	serves := []*serveProc{h.serve(t, "--json"), h.serve(t, "--json")}
+	doors := make([]*doorClient, len(serves))
 	var instances []string
-	for range 2 {
-		out := h.serveOnce("--json")
-		equal(t, "exit", out.exit, 0)
-		events := h.events(out.stdout)
-		if got, want := h.types(events), []string{"inventory", "result"}; !reflect.DeepEqual(got, want) {
-			t.Fatalf("event types = %v, want %v", got, want)
-		}
-		equal(t, "scan_counter", events[0]["scan_counter"], float64(1))
-		equal(t, "skills", strings.Join(skillNames(events[0]), " "), "commit")
-		equal(t, "result.ok", events[1]["ok"], true)
-		instances = append(instances, events[0]["instance_id"].(string))
+	for i, p := range serves {
+		listening := p.listening()
+		contains(t, "listening.url", listening["url"].(string), "ws://127.0.0.1:")
+		inventory := p.next("inventory")
+		equal(t, "scan_counter", inventory["scan_counter"], float64(1))
+		instances = append(instances, inventory["instance_id"].(string))
+		doors[i] = dialDoor(t, listening, "")
 	}
 	if instances[0] == instances[1] || len(instances[0]) != 32 {
 		t.Errorf("instance ids %v: want two distinct 32-character ids", instances)
 	}
 
-	out := h.serveOnce()
-	equal(t, "exit", out.exit, 0)
-	contains(t, "stdout", out.stdout, "inventory 1: 1 configuration, 1 skill")
-}
-
-// A second serve of one home cannot serve, says so in an error event of
-// its own and stays up to run commands until its stdin ends: it refuses a
-// refresh and finds nothing on a search. Once the first has ended, a
-// refresh takes the lock and the second serves. A one-shot serve is
-// refused at once.
-func TestServeStaysUpBesideASecondChild(t *testing.T) {
-	t.Parallel()
-	h := serveHarness(t)
-	h.env[cliChildEnv] = "1"
-	p := h.serve(t, "--json")
-	p.next("inventory")
-
-	second := h.serve(t, "--json", "--listen", "127.0.0.1")
-	c := dialDoor(t, second.next("listening"), "")
-	e := second.next("error")
-	equal(t, "error.code", e["code"], "refused")
-	contains(t, "error.hint", e["hint"].(string), filepath.Join(h.agentx, "serve.lock"))
-	second.request(1, "run", map[string]any{"args": []string{"version"}})
-	result, _, run, _ := second.answer(float64(1))
-	alike(t, "run events", h.types(run), []string{"version", "result"})
-	equal(t, "exit_code", result["exit_code"], float64(0))
-	// The door is open too, and answers as stdin does.
-	c.send(1, "refresh", nil)
-	_, rpcError, _, _ := c.answer(1)
-	equal(t, "refresh error.code", rpcError["code"], float64(-32000))
-	contains(t, "refresh error.message", rpcError["message"].(string), "another agentx serve is running")
-	second.request("s1", "search", map[string]any{"query": "commit"})
-	alike(t, "search results", second.answered("s1")["results"], []any{})
-
-	out := h.run("serve", "--once")
-	equal(t, "exit", out.exit, 6)
-	contains(t, "stderr", out.stderr, "serve.lock")
-
-	equal(t, "exit", p.close(), 0)
-	p.next("result")
-
-	// The lock is released with the child, and a refresh of the second
-	// takes it: the second then serves as the first did.
-	second.refresh("r1")
-	equal(t, "scan_counter", second.next("inventory")["scan_counter"], float64(1))
-	equal(t, "scan_counter", second.answered("r1")["scan_counter"], float64(1))
-	second.request("s2", "search", map[string]any{"query": "commit"})
-	second.answered("s2")
-	equal(t, "exit", second.close(), 0)
-	equal(t, "result.ok", second.next("result")["ok"], true)
-
-	out = h.serveOnce("--json")
-	equal(t, "exit", out.exit, 0)
+	h.mustRun("skill", "new", "notes")
+	for i, p := range serves {
+		p.nextMatching("inventory with notes", func(e jsonEvent) bool {
+			return e["type"] == "inventory" && slices.Contains(libraryNames(e), "notes")
+		})
+		doors[i].send(1, "refresh", nil)
+		result, _, _, own := doors[i].answer(1)
+		equal(t, "refresh.instance_id", result["instance_id"], instances[i])
+		alike(t, "skills the door was sent last", libraryNames(own[len(own)-1]), []string{"notes"})
+	}
+	for _, p := range serves {
+		equal(t, "exit", p.close(), 0)
+	}
 }
 
 // Stdin carries JSON-RPC: a refresh is answered with the counter of the
