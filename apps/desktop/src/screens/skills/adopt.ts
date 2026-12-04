@@ -124,9 +124,6 @@ export const importPlan = (
 /** Why a skill was not imported: the source no longer holds it, the source failed, or another. */
 export type FailKind = AdoptionProblem | "other";
 
-/** The failure groups, in the order the dialog shows them. */
-export const FAIL_KINDS: FailKind[] = ["removed", "source", "other"];
-
 /** A skill the run did not import, and why: the run's own words when it said them. */
 export interface Failed extends ImportSkill {
   kind: FailKind;
