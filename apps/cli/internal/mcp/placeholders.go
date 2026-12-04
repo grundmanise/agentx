@@ -35,6 +35,7 @@ var expanders = map[Format]expander{
 	DevinJSON:    devinExpand,
 	CopilotJSON:  copilotExpand,
 	OpenCodeJSON: openCodeExpand,
+	GrokJSON:     grokExpand,
 }
 
 // expanded is s with its command, arguments, environment, working
@@ -124,6 +125,22 @@ func copilotExpand(value string, env map[string]string, f field) string {
 		value = env["HOME"] + value[1:]
 	}
 	return value
+}
+
+// grokExpand is the Grok Build CLI's `$VAR`, `${VAR}` and
+// `${VAR:-default}`: a variable that is unset or empty takes its default,
+// and without one stays as written.
+func grokExpand(value string, env map[string]string, _ field) string {
+	return shellVar.ReplaceAllStringFunc(value, func(m string) string {
+		sub := shellVar.FindStringSubmatch(m)
+		if v := env[sub[1]+sub[3]]; v != "" {
+			return v
+		}
+		if sub[2] != "" {
+			return sub[2][len(":-"):]
+		}
+		return m
+	})
 }
 
 // Withheld names the variables the handshake of s leaves empty though its

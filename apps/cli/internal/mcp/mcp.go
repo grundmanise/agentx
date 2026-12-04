@@ -83,6 +83,8 @@ const (
 	// AntigravityJSON is JSON where serverUrl, or url, is always a streamable
 	// HTTP endpoint, and disabled: true turns a server off.
 	AntigravityJSON
+	// GrokJSON is JSON with the Grok Build CLI's placeholders.
+	GrokJSON
 )
 
 // Parse reads every server in data. Unknown keys are ignored; an entry that
