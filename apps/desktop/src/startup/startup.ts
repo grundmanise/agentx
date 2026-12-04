@@ -343,7 +343,7 @@ const storeLost = () => {
   if (useStartup.getState().running) {
     return;
   }
-  update({ mode: "launch" });
+  update({ mode: "launch", open: false });
   void sequence();
 };
 

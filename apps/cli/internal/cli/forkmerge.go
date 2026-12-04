@@ -127,7 +127,7 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	u := &updating{name: name, libPath: site.libPath, checkout: inv.checkoutPath(name), fork: &forkUpdate{site: site}}
 	p, err := inv.readForkMerge(ctx, u.checkout)
 	if err != nil {
-		return nil, failureOf(storeFailure(err))
+		return nil, mergeFolderFailure(name, u.checkout, err)
 	}
 	if p.theirs == "" {
 		p.theirs = rec.CandidateCommit() // no merge in progress: the update it would merge
