@@ -5,7 +5,7 @@ date: 2026-12-03
 
 # Each surface owns its serve, and many serves share one home
 
-Since [ADR 0016](0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md) the desktop app starts `agentx serve` as its child and talks to it on its standard input and output, and the frontend in a browser talks to a serve that `pnpm dev:serve` started with `--listen`. One serve runs per agentx home, held by `serve.lock` ([ADR 0001](0001-go-cli-owns-machine-and-account-tauri-renders.md)). So the two cannot run at once: with the frontend open in a browser, the app's own serve finds the lock held and says "agentx can't watch this machine".
+Since [ADR 0016](0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md) the desktop app starts `agentx serve` as its child and talks to it on its standard input and output, and the frontend in a browser talks to a serve that `pnpm dev:serve` started with `--listen`. One serve child runs per agentx home ([ADR 0001](0001-go-cli-owns-machine-and-account-tauri-renders.md)), and a second serve reports that another serve holds the lock and scans nothing (ADR 0016). The [CLI contract](../spec/cli-contract.md) names that lock `serve.lock`. So the two cannot run at once: with the frontend open in a browser, the app's own serve finds the lock held and says "agentx can't watch this machine".
 
 A person works in one surface at a time: the app, a browser tab or the terminal. Serve is a local instance over the state that lives in agentx home and, beyond it, in the hub. So each surface starts its own serve and owns it, and many serves may run on one home.
 
@@ -13,14 +13,14 @@ A person works in one surface at a time: the app, a browser tab or the terminal.
 
 ### Each surface owns its serve
 
-A launcher, the app's Rust shell or the script behind `pnpm dev:serve`, starts `agentx serve --json` and keeps its standard input open. Serve opens its WebSocket door on a free port of `127.0.0.1`. Serve ends when its standard input closes, so it ends with the surface that started it. The launcher chooses the executable and the environment, writes serve's standard error to its log, and starts serve again after a crash.
+A launcher, the app's Rust shell or the script behind `pnpm dev:serve`, starts `agentx serve --json` and keeps its standard input open. Serve opens its WebSocket door on a free port of `127.0.0.1`. Serve ends when its standard input closes, so it ends with the surface that started it. The launcher chooses the executable and the environment. The app's Rust shell also writes serve's standard error to its log and starts serve again after a crash; `pnpm dev:serve` leaves serve's standard error on the terminal and ends when serve ends.
 
 ```text
 launcher ──starts, owns──▶ serve ◀──WebSocket── page
          ◀──asks for url, token───────────────── page
 ```
 
-Serve writes one `listening` event on its standard output, with its `url` and `token`, as today. The page asks its launcher for them each time it connects, and gets the same `{url, token}` from both: the development server answers at `/agentx-serve.json`, as today, and the app's Rust shell answers the command `serve_door`. While serve restarts, the launcher answers that it is not ready. When the connection drops, the page connects again and asks again, so a serve that restarted needs no message of its own. The page never looks for a door anywhere else.
+Serve writes one `listening` event on its standard output, with its `url` and `token`, as today. The page asks its launcher for them each time it connects, and gets the same `{url, token}` from both: the development server answers at `/agentx-serve.json`, as today, and the app's Rust shell answers the command `serve_door`. Until its serve names a door, the development server answers that serve is not ready. The app's Rust shell waits for the door instead, and starts serve again at once if it ended; it answers that serve is not ready when serve ends before it names one. When the connection drops, the page connects again and asks again, so a serve that restarted needs no message of its own. The page never looks for a door anywhere else.
 
 ### Many serves on one home
 
@@ -68,6 +68,6 @@ This amends ADR 0001 and ADR 0016: one serve runs per surface, and many may run 
 
 The startup check "Watching this machine" loses its case of another serve holding the lock.
 
-The end-to-end tests of the desktop app mock a WebSocket in place of the Rust shell.
+The end-to-end tests of the desktop app still mock the Rust shell, which now names the door, and put a mocked serve behind a WebSocket that the test routes.
 
-The work lands in order, each step usable on its own: `serve.lock`, `--once` and `--origin` go, `pnpm dev:serve` stops passing `--origin`, and the door always opens; the app on the door, with its end-to-end tests on a mocked WebSocket; JSON-RPC on the standard streams and `--listen` go, and `pnpm dev:serve` stops passing `--listen`; then a test of the app and a browser tab, each on its own serve, each seeing the other's change.
+The work lands in order, each step usable on its own: `serve.lock`, `--once` and `--origin` go, `pnpm dev:serve` stops passing `--origin`, and the door always opens; the app on the door, with its end-to-end tests on a mocked serve behind a WebSocket; JSON-RPC on the standard streams and `--listen` go, and `pnpm dev:serve` stops passing `--listen`; then a test of the app and a browser tab, each on its own serve, each seeing the other's change.
