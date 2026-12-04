@@ -39,7 +39,8 @@ type Server struct {
 	env        map[string]string // the declared environment, for the handshake only
 	headers    map[string]string // the declared headers, for the handshake only
 	envHeaders map[string]string // header name to the environment variable holding its value (Codex env_http_headers)
-	bearerVar  string            // the variable holding a bearer token (Codex bearer_token_env_var)
+	bearerVar  string            // the variable holding a bearer token (Codex and Grok bearer_token_env_var)
+	bearerFile string            // the file holding a bearer token (Grok bearer_token_file)
 	cwd        string            // the working directory of a stdio server, as declared
 	root       string            // what a relative cwd resolves against, see SetRoot
 	inRoot     bool              // a server without cwd runs in root
@@ -85,6 +86,12 @@ const (
 	AntigravityJSON
 	// GrokJSON is JSON with the Grok Build CLI's placeholders.
 	GrokJSON
+	// GrokTOML is the Grok Build CLI's `[mcp_servers.<name>]` tables:
+	// command, args, env and cwd for a local server, whose url is ignored;
+	// url, or url_template, headers, and bearer_token_env_var or
+	// bearer_token_file for a remote one, which is an SSE endpoint when type
+	// is "sse" or the URL ends in /sse; enabled = false turns one off.
+	GrokTOML
 )
 
 // Parse reads every server in data. Unknown keys are ignored; an entry that
@@ -94,7 +101,7 @@ const (
 func Parse(f Format, data []byte) ([]Server, error) {
 	var entries map[string]any
 	switch f {
-	case CodexTOML:
+	case CodexTOML, GrokTOML:
 		var doc struct {
 			Servers map[string]any `toml:"mcp_servers"`
 		}
@@ -186,6 +193,19 @@ func server(f Format, name string, e map[string]any) Server {
 		disabled, _ := e["disabled"].(bool)
 		enabled, set := e["enabled"].(bool)
 		s.Disabled = disabled || set && !enabled
+	case GrokTOML:
+		if s.Command == "" {
+			s.URL = cmp.Or(str(e["url"]), str(e["url_template"]), str(e["urlTemplate"]))
+		}
+		s.HeaderKeys, s.headers = keys(e["headers"]), values(e["headers"])
+		s.bearerVar, s.bearerFile = str(e["bearer_token_env_var"]), str(e["bearer_token_file"])
+		if (s.bearerVar != "" || s.bearerFile != "") && !slices.Contains(s.HeaderKeys, "Authorization") {
+			s.HeaderKeys = append(s.HeaderKeys, "Authorization")
+			sort.Strings(s.HeaderKeys)
+		}
+		enabled, set := e["enabled"].(bool)
+		s.Disabled = set && !enabled
+		sse = strings.EqualFold(str(e["type"]), "sse") || strings.HasSuffix(s.URL, "/sse")
 	case AntigravityJSON:
 		s.URL = cmp.Or(str(e["serverUrl"]), str(e["url"]))
 		s.HeaderKeys, s.headers = keys(e["headers"]), values(e["headers"])

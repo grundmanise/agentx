@@ -74,7 +74,7 @@ Supports 73 agents. The 10 most used agents get full support first.
 
 | Agent | Skills | MCP servers | Plugins |
 | --- | :---: | :---: | :---: |
-| Claude Code, Codex, Grok Build, Gemini CLI | ✓ | ✓ | ✓ |
+| Claude Code, Codex, Grok Build, Grok Build CLI, Gemini CLI | ✓ | ✓ | ✓ |
 | GitHub Copilot, OpenCode | ✓ | ✓ | planned |
 | Devin | ✓ | ✓ | – |
 | Antigravity | ✓ | ✓ | planned |

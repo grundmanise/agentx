@@ -213,7 +213,7 @@ var fixtures = map[string]fixture{
 		project: "work/app",
 	},
 	"mcp-all-clients": {
-		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".gemini/antigravity", ".gemini/antigravity-cli", ".config/devin", ".copilot", ".config/opencode"},
+		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".gemini/antigravity", ".gemini/antigravity-cli", ".config/devin", ".copilot", ".config/opencode", ".grok"},
 		files: map[string]string{
 			".claude.json": `{"numStartups": 3, "mcpServers": {
   "context7": {"type": "stdio", "command": "npx", "args": ["-y", "@upstash/context7-mcp@1.0.0"], "env": {"CONTEXT7_TOKEN": "secret-claude-env-value"}},
@@ -223,6 +223,31 @@ var fixtures = map[string]fixture{
   "context7": {"command": "npx", "args": ["-y", "@upstash/context7-mcp"]},
   "stripe": {"url": "https://mcp.stripe.com", "headers": {"X-Key": "secret-cursor-header-value"}},
   "pg": {"command": "docker", "args": ["run", "-i", "--rm", "-e", "PGURL", "ghcr.io/example/pg-mcp:1.4"], "env": {"PGURL": "secret-cursor-env-value"}}}}`,
+			// Grok Build CLI: a URL ending in /sse is an SSE endpoint, and
+			// enabled = false or disabled_mcp_servers turns a server off.
+			".grok/config.toml": `disabled_mcp_servers = ["memory"]
+
+[mcp_servers.git]
+command = "uvx"
+args = ["mcp-server-git==0.6"]
+env = { GIT_TOKEN = "secret-grok-env-value" }
+
+[mcp_servers.linear]
+url = "https://mcp.linear.app/mcp"
+headers = { "X-Team" = "secret-grok-header-value" }
+bearer_token_env_var = "LINEAR_TOKEN"
+
+[mcp_servers.events]
+url = "https://events.example.com/sse"
+
+[mcp_servers.sentry]
+url = "https://mcp.sentry.dev/mcp"
+enabled = false
+
+[mcp_servers.memory]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-memory"]
+`,
 			".codex/config.toml": "model = \"o3\"\n\n[mcp_servers.fetch]\ncommand = \"uvx\"\nargs = [\"mcp-server-fetch==0.6\"]\nenv = { FETCH_KEY = \"secret-codex-env-value\" }\n\n[mcp_servers.figma]\nurl = \"https://mcp.figma.com/mcp\"\nbearer_token_env_var = \"FIGMA_TOKEN\"\nhttp_headers = { \"X-Figma-Region\" = \"secret-codex-header-value\" }\nenv_http_headers = { \"X-Env\" = \"FIGMA_ENV\" }\n",
 			".gemini/settings.json": `{"theme": "dark", "mcpServers": {
   "events": {"url": "https://events.example.com/sse", "headers": {"Authorization": "secret-gemini-header-value"}},
@@ -1008,7 +1033,7 @@ func TestScanPrintsWhatTheInventoryHolds(t *testing.T) {
 			"~/.codex/config.toml: invalid TOML, skipped",
 			"~/.cursor/mcp.json: invalid JSON, skipped",
 		}},
-		{fixture: "mcp-all-clients", secrets: 16, stdout: func(t *testing.T, h *harness, stdout string) {
+		{fixture: "mcp-all-clients", secrets: 18, stdout: func(t *testing.T, h *harness, stdout string) {
 			contains(t, "stdout", stdout, "  servers:\n")
 			contains(t, "stdout", stdout, "npx -y @upstash/context7-mcp@1.0.0")
 			contains(t, "stdout", stdout, "streamable-http")
