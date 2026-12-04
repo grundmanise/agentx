@@ -12,6 +12,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
+	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
 // withIdentity gives the user of h a global git identity, as git config
@@ -433,4 +434,45 @@ func TestRemoteSelection(t *testing.T) {
 	equal(t, "covered", strings.Join(names, " "), "published renamed same")
 	equal(t, "skipped", strings.Join(skipped, " "), "fresh no-id replaced")
 	equal(t, "the renamed skill's branch", remote.branchOf(records["renamed"]), "was")
+}
+
+// TestTheFirstPushToAnEmptyHubStartsItOnMain: a publish to a hub that
+// holds no branch pushes main first, one commit of the empty tree that
+// every machine writes alike, so that a host making the first branch
+// pushed its default never makes it a skill's; the skill's branch can
+// then be deleted. A hub holding a branch already, and the cloud
+// machine's first snapshot on an empty hub, are given main only when it
+// holds none.
+func TestTheFirstPushToAnEmptyHubStartsItOnMain(t *testing.T) {
+	t.Parallel()
+	const start = "agentx <agentx@localhost> 946684800 " + treeid.EmptyTree + " Start the hub"
+	h, _, _ := forkUpdateHarness(t)
+	h.mustRun("skill", "fork", "alpha")
+	h.mustRun("skill", "fork", "beta")
+	remote := newHubRemote(t, h)
+	h.setHub(remote)
+	h.mustRun("skill", "publish", "alpha")
+	equal(t, "main on the hub", remoteGit(t, h, remote, "log", "--format=%an <%ae> %at %T %s", "refs/heads/main"), start)
+	h.mustRun("skill", "publish", "beta")
+	equal(t, "the hub's branches", remoteGit(t, h, remote, "for-each-ref", "--format=%(refname)"),
+		"refs/heads/main\nrefs/heads/skills/alpha\nrefs/heads/skills/beta")
+	h.mustRun("skill", "remove", "alpha", "--remote")
+	equal(t, "the hub's branches after the removal", remoteGit(t, h, remote, "for-each-ref", "--format=%(refname)"),
+		"refs/heads/main\nrefs/heads/skills/beta")
+
+	held, _, _ := forkUpdateHarness(t)
+	held.mustRun("skill", "fork", "alpha")
+	other := newHubRemote(t, held)
+	commit := remoteGit(t, held, other, "commit-tree", treeid.EmptyTree, "-m", "README")
+	remoteGit(t, held, other, "update-ref", "refs/heads/trunk", commit)
+	held.setHub(other)
+	held.mustRun("skill", "publish", "alpha")
+	equal(t, "the branches of a hub that held one", remoteGit(t, held, other, "for-each-ref", "--format=%(refname)"),
+		"refs/heads/skills/alpha\nrefs/heads/trunk")
+
+	cloud, _ := installHarness(t)
+	empty := newHubRemote(t, cloud)
+	cloud.setHub(empty)
+	cloud.mustRun("snapshot", "save", "--machine", "cloud")
+	equal(t, "main on a hub the cloud snapshot was saved to first", remoteGit(t, cloud, empty, "log", "--format=%an <%ae> %at %T %s", "refs/heads/main"), start)
 }
