@@ -1,15 +1,18 @@
 // The import dialog: the unmanaged skills one run imports, then how the run went (`adopt.ts`). It
-// changes only between three phases. Before the run, the skills are grouped by where they come
-// from, folded, and the ones `skill import` cannot take are folded under them. While it runs, the
-// list stays as it is and the footer's left side counts the skills over a bar. Once it ended, the
-// imported skills come first, folded, then one open group for each reason a skill failed, and the
-// bar shows how many were imported. The dialog keeps its size through the three phases, and its
-// one button its width. Nothing closes it while the run goes; Done closes it after.
+// changes only between three phases, over one list: the skills grouped by where they come from,
+// open, then the ones `skill import` cannot take. While the run goes, the list stays as it is and
+// the footer's left side counts the skills over a bar. Once it ended, each group counts what it
+// imported and its mark says whether all, none or some of its skills were imported; each skill
+// is marked imported or not, with why under the ones that failed. A group keeps the open state it
+// had. The dialog keeps its size through the three phases, and its one button its width. Nothing
+// closes it while the run goes; Done closes it after.
 import { useState } from "react";
 import type { ReactNode } from "react";
 
+import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
 import { CheckIcon } from "#/components/icons/check.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
+import { InfoIcon } from "#/components/icons/info.tsx";
 import { LIST_GUIDE } from "#/components/list-guide.ts";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { SectionToggle } from "#/components/section-toggle.tsx";
@@ -31,7 +34,6 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { plural } from "#/lib/plural.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import {
-  FAIL_KINDS,
   ORIGINS,
   dismissAdoptRun,
   doneShare,
@@ -44,7 +46,7 @@ import {
   useAdoptRun,
 } from "#/screens/skills/adopt.ts";
 import type {
-  FailKind,
+  Failed,
   ImportPlan,
   ImportRun,
   ImportScope,
@@ -53,49 +55,91 @@ import type {
 import { useSkillRows } from "#/screens/skills/rows.ts";
 import { useAppStore } from "#/store/store.ts";
 
-/** The caption of each failure group. */
-const failNames: Record<FailKind, string> = {
-  other: "Couldn't import",
-  removed: "No longer in source",
-  source: "Couldn't reach source",
+const ROW = `pl-subgroup-indent relative flex min-w-0 py-1.5 pr-2 ${LIST_GUIDE}`;
+
+const Imported = ({ label = "Imported" }: { label?: string }) => (
+  <span aria-label={label} title={label} className="text-tone-primary-fg flex">
+    <CheckIcon size="sm" />
+  </span>
+);
+
+const NotImported = ({ label = "Not imported" }: { label?: string }) => (
+  <span aria-label={label} title={label} className="text-tone-danger-fg flex">
+    <CloseIcon size="sm" />
+  </span>
+);
+
+const SomeImported = () => (
+  <span
+    aria-label="Some not imported"
+    title="Some not imported"
+    className="text-tone-attention-fg flex"
+  >
+    <AlertTriangleIcon size="sm" />
+  </span>
+);
+
+/** Why a skill was not imported. The row shows its source, so the words leave it out. */
+const whyOf = (failed: Failed) => {
+  if (failed.kind === "removed") {
+    return "No longer in source";
+  }
+  if (failed.kind === "source") {
+    return "Couldn't reach source";
+  }
+  return failed.reason;
 };
 
-const ROW = `pl-subgroup-indent relative flex min-w-0 flex-col py-1.5 pr-2 ${LIST_GUIDE}`;
-
-/** One skill: its name, where it is from at the right end, and why under them when it failed. */
-const Row = ({ skill, why }: { skill: ImportSkill; why?: string }) => (
+/**
+ * One skill: its mark once the run ended, its name, where it is from at the right end, and why
+ * under them when it failed.
+ */
+const Row = ({
+  skill,
+  mark,
+  why,
+}: {
+  skill: ImportSkill;
+  mark?: ReactNode;
+  why?: string;
+}) => (
   <li className={ROW}>
-    <span className="flex min-w-0 items-center gap-3">
-      <span className="type-body text-text-primary min-w-0 flex-1 truncate">
-        {skill.name}
-      </span>
-      <span className="type-technical-sm text-text-caption flex-none truncate">
-        {skill.from}
+    <span className="pl-row-left flex min-w-0 flex-1 items-start gap-2">
+      {mark !== undefined && (
+        <span className="flex h-6 flex-none items-center">{mark}</span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="type-body text-text-primary min-w-0 flex-1 truncate">
+            {skill.name}
+          </span>
+          <span className="type-technical-sm text-text-caption flex-none truncate">
+            {skill.from}
+          </span>
+        </span>
+        {why !== undefined && (
+          <span className="type-secondary text-text-hint">
+            {problemSentence({ message: why }, { keep: [skill.name] })}
+          </span>
+        )}
       </span>
     </span>
-    {why !== undefined && (
-      <span className="type-secondary text-text-hint">
-        {problemSentence({ message: why }, { keep: [skill.name] })}
-      </span>
-    )}
   </li>
 );
 
-/** A group of the list, folded or open as it starts, with a mark before its caption. */
+/** A group of the list, open as it starts, with a mark before its caption. */
 const Group = ({
   label,
   count,
   icon,
-  open: initial,
   children,
 }: {
   label: string;
-  count: number;
+  count: number | string;
   icon?: ReactNode;
-  open: boolean;
   children: ReactNode;
 }) => {
-  const [open, setOpen] = useState(initial);
+  const [open, setOpen] = useState(true);
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
       <section aria-label={label} className="flex flex-col">
@@ -113,105 +157,105 @@ const Group = ({
   );
 };
 
-const Imported = () => (
-  <span className="text-tone-primary-fg flex">
-    <CheckIcon size="sm" />
-  </span>
-);
-
-const NotImported = () => (
-  <span className="text-tone-danger-fg flex">
-    <CloseIcon size="sm" />
-  </span>
-);
-
-/** The skills `skill import` cannot take, folded, each with why; a failure once the run ended. */
-const LeftOut = ({ plan, ended }: { plan: ImportPlan; ended: boolean }) =>
-  plan.leftOut.length > 0 && (
-    <Group
-      label="Can't be imported"
-      count={plan.leftOut.length}
-      icon={ended ? <NotImported /> : undefined}
-      open={false}
-    >
-      {plan.leftOut.map((skill) => (
-        <Row key={skill.name} skill={skill} why={skill.why} />
-      ))}
-    </Group>
+/** The mark of a group once the run ended: all of its skills imported, none, or some. */
+const groupMark = (imported: number, total: number) => {
+  if (imported === total) {
+    return <Imported label="All imported" />;
+  }
+  return imported === 0 ? (
+    <NotImported label="None imported" />
+  ) : (
+    <SomeImported />
   );
+};
 
-/** Before and while the run: the skills by where they come from, folded. */
-const ByOrigin = ({ plan }: { plan: ImportPlan }) => (
-  <>
-    {ORIGINS.map((origin) => {
-      const skills = plan.skills.filter((s) => s.origin === origin);
-      return (
-        skills.length > 0 && (
+/**
+ * The skills by where they come from, then the ones `skill import` cannot take, each with why.
+ * Once the run ended, each skill and group is marked, and every skill left out failed.
+ */
+const Skills = ({ plan, run }: { plan: ImportPlan; run?: ImportRun }) => {
+  const results = run?.phase === "ended" ? run.results : undefined;
+  return (
+    <>
+      {ORIGINS.map((origin) => {
+        const skills = plan.skills.filter((s) => s.origin === origin);
+        if (skills.length === 0) {
+          return null;
+        }
+        if (results === undefined) {
+          return (
+            <Group
+              key={origin}
+              label={originName(origin)}
+              count={skills.length}
+            >
+              {origin !== "other" && (
+                <li className={ROW}>
+                  <span className="type-secondary text-text-hint pl-row-left flex items-center gap-2">
+                    <InfoIcon size="sm" />
+                    Custom edits to these skills will be lost.
+                  </span>
+                </li>
+              )}
+              {skills.map((skill) => (
+                <Row key={skill.name} skill={skill} />
+              ))}
+            </Group>
+          );
+        }
+        const imported = new Set(results.imported.map((s) => s.name));
+        const failed = new Map(results.failed.map((f) => [f.name, f]));
+        const done = skills.filter((s) => imported.has(s.name)).length;
+        return (
           <Group
             key={origin}
             label={originName(origin)}
-            count={skills.length}
-            open={false}
+            count={`${done} of ${skills.length}`}
+            icon={groupMark(done, skills.length)}
           >
-            {origin !== "other" && (
-              <li className={ROW}>
-                <span className="type-secondary text-text-hint">
-                  Custom edits to these skills will be lost.
-                </span>
-              </li>
-            )}
-            {skills.map((skill) => (
-              <Row key={skill.name} skill={skill} />
-            ))}
-          </Group>
-        )
-      );
-    })}
-    <LeftOut plan={plan} ended={false} />
-  </>
-);
-
-/** Once the run ended: the imported skills, folded, then one open group for each reason. */
-const Results = ({ run }: { run: ImportRun }) => {
-  const imported = run.results?.imported ?? [];
-  const failed = run.results?.failed ?? [];
-  return (
-    <>
-      {imported.length > 0 && (
-        <Group
-          label="Imported"
-          count={imported.length}
-          icon={<Imported />}
-          open={false}
-        >
-          {imported.map((skill) => (
-            <Row key={skill.name} skill={skill} />
-          ))}
-        </Group>
-      )}
-      {FAIL_KINDS.map((kind) => {
-        const skills = failed.filter((f) => f.kind === kind);
-        return (
-          skills.length > 0 && (
-            <Group
-              key={kind}
-              label={failNames[kind]}
-              count={skills.length}
-              icon={<NotImported />}
-              open
-            >
-              {skills.map((skill) => (
+            {skills.map((skill) => {
+              const failure = failed.get(skill.name);
+              if (failure !== undefined) {
+                return (
+                  <Row
+                    key={skill.name}
+                    skill={skill}
+                    mark={<NotImported />}
+                    why={whyOf(failure)}
+                  />
+                );
+              }
+              return (
                 <Row
                   key={skill.name}
                   skill={skill}
-                  why={kind === "other" ? skill.reason : undefined}
+                  mark={imported.has(skill.name) ? <Imported /> : undefined}
                 />
-              ))}
-            </Group>
-          )
+              );
+            })}
+          </Group>
         );
       })}
-      <LeftOut plan={run.plan} ended />
+      {plan.leftOut.length > 0 && (
+        <Group
+          label="Can't be imported"
+          count={plan.leftOut.length}
+          icon={
+            results === undefined ? undefined : (
+              <NotImported label="None imported" />
+            )
+          }
+        >
+          {plan.leftOut.map((skill) => (
+            <Row
+              key={skill.name}
+              skill={skill}
+              mark={results === undefined ? undefined : <NotImported />}
+              why={skill.why}
+            />
+          ))}
+        </Group>
+      )}
     </>
   );
 };
@@ -294,11 +338,7 @@ export const AdoptDialog = ({
           aria-label="Skills"
           className="h-adopt-list -mx-3 flex min-h-0 flex-col gap-2 overflow-auto"
         >
-          {run?.phase === "ended" ? (
-            <Results run={run} />
-          ) : (
-            <ByOrigin plan={plan} />
-          )}
+          <Skills plan={plan} run={run} />
         </section>
         {run?.failure !== undefined && <ProblemText problem={run.failure} />}
         {run?.phase === "ended" &&
