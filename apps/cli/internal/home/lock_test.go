@@ -84,24 +84,6 @@ func TestTheLockIsFreeOnceItsHolderFinishes(t *testing.T) {
 			}
 		})
 	}
-	t.Run("a serve", func(t *testing.T) {
-		t.Parallel()
-		dir := t.TempDir()
-		lock, err := TakeServeLock(dir)
-		if err != nil {
-			t.Fatal(err)
-		}
-		shareLock(t, ServeLockPath(dir))
-		Unlock(lock)
-		next, err := TakeServeLock(dir)
-		if errors.Is(err, ErrServing) {
-			t.Fatal("the next serve finds the first one still running")
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		Unlock(next)
-	})
 }
 
 // TestAMutationWaitsForReadersAndNotForWriters: a lock only readers hold is

@@ -16,11 +16,7 @@ import (
 // ErrLocked is returned when another agentx command holds the lock.
 var ErrLocked = errors.New("another agentx command holds the lock")
 
-// ErrServing is returned when another agentx serve runs for the same home.
-var ErrServing = errors.New("another agentx serve is running for this agentx home")
-
-func LockPath(dir string) string      { return filepath.Join(dir, "lock") }
-func ServeLockPath(dir string) string { return filepath.Join(dir, "serve.lock") }
+func LockPath(dir string) string { return filepath.Join(dir, "lock") }
 
 // Mutate runs fn while holding the lock of agentx home dir, then rewrites the
 // version file as the change signal and releases the lock. A failing fn
@@ -115,19 +111,6 @@ func ReadLocked(ctx context.Context, dir string, fn func() error) error {
 	}
 	defer Unlock(lock)
 	return fn()
-}
-
-// TakeServeLock takes the lock one serve child holds for its lifetime; a
-// second serve for the same home gets ErrServing at once. Unlock releases it.
-func TakeServeLock(dir string) (*os.File, error) {
-	if err := createHome(dir); err != nil {
-		return nil, err
-	}
-	f, err := flock(ServeLockPath(dir), syscall.LOCK_EX)
-	if errors.Is(err, ErrLocked) {
-		return nil, ErrServing
-	}
-	return f, err
 }
 
 // takeLock takes the exclusive advisory lock of agentx home; a lock another

@@ -1,8 +1,7 @@
-// JSON-RPC 2.0 with `agentx serve` (docs/spec/cli-contract.md, The WebSocket door), whatever
-// carries the messages: a WebSocket in a browser (socket-wire.ts), or the serve child's stdin and
-// stdout inside the Tauri window (tauri-wire.ts). Serve answers `refresh`, `search` and `listing` with
-// results; they reach the store as `refresh_complete`, `search` and `listing` events of the child
-// (transport.ts), so the store reads every wire alike.
+// JSON-RPC 2.0 with `agentx serve` (docs/spec/cli-contract.md, The WebSocket door), over the
+// connection socket-wire.ts opens. Serve answers `refresh`, `search` and `listing` with results;
+// they reach the store as `refresh_complete`, `search` and `listing` events of the child
+// (transport.ts), as serve's own events do.
 import { SCHEMA_VERSION } from "#/cli/events.gen.ts";
 import type {
   CliEvent,
@@ -36,7 +35,7 @@ export type Answer =
   | { error: { code: number; message: string } }
   | { closed: string };
 
-/** One connection to serve: a WebSocket, or the serve child's stdin and stdout. */
+/** One connection to serve's door. */
 export interface Peer {
   childId: number;
   /**
@@ -73,7 +72,7 @@ const isEventParams = (value: unknown): value is EventParams =>
 const isCliEvent = (value: unknown): value is CliEvent =>
   isObject(value) && typeof value.type === "string";
 
-/** An object on stderr is a log event, as the supervisor reads it. */
+/** An object on stderr is a log event. */
 const isLogEvent = (value: unknown): value is LogEvent => isObject(value);
 
 const isRpcError = (
@@ -106,7 +105,7 @@ const isListingAnswer = (value: unknown): value is ListingMethodResult =>
   typeof value.source === "string" &&
   Array.isArray(value.skills);
 
-/** An event's line as the supervisor reads a line: an event, a log event or an invalid line. */
+/** An event's line: an event, a log event or an invalid line. */
 const lineOf = (params: EventParams): RunLine | undefined => {
   if (params.stream === "stdout" && isCliEvent(params.event)) {
     return { event: params.event, kind: "event" };
@@ -316,8 +315,8 @@ const callAll =
   };
 
 /**
- * What a wire tells the transport, whatever carries it: each line of serve's own, each end of a
- * serve child and each end of a run. `on…` adds a handler, `emit…` calls them all.
+ * What the wire tells the transport: each line of serve's own, each end of a serve child and each
+ * end of a run. `on…` adds a handler, `emit…` calls them all.
  */
 export const wireEvents = () => {
   const lines = new Set<(line: ServeLine) => void>();

@@ -5,6 +5,8 @@ date: 2026-11-18
 
 # Serve is the backend of the desktop app and of the frontend in a browser
 
+Amended 2026-12-03: each surface, the app or a browser tab, starts and owns its own serve, and many serves may run on one agentx home. The app reaches its serve on the WebSocket door, and JSON-RPC on the standard streams goes. See [ADR 0022](0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md).
+
 Today the desktop app reaches the machine two ways ([ADR 0001](0001-go-cli-owns-machine-and-account-tauri-renders.md)): one `agentx` process per action, whose NDJSON and exit code the Rust shell reads, and one long-lived `agentx serve` child for the inventory stream and the `refresh` and `search` requests. Only the Rust shell can start those processes, so the frontend works only inside the Tauri window. It cannot run in a browser against the CLI on this machine, so a change to the frontend can be checked against a real machine only by building the whole app.
 
 `agentx serve` becomes the backend of this machine for every graphical client. It speaks JSON-RPC 2.0, and the desktop app and the same frontend in a browser send it the same requests. The terminal CLI is unchanged: every command runs in its own process, as today.

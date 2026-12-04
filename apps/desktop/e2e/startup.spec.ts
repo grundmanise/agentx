@@ -328,6 +328,22 @@ test("a CLI that is not found stops at check 1", async ({ cli, page }) => {
   ).toBeVisible();
 });
 
+test("a serve that cannot start fails the launch with why, and Retry starts it", async ({
+  cli,
+  page,
+}) => {
+  const why = "agentx serve is not ready: it exited with code 1: boom";
+  cli.refuseDoor(why);
+  await page.goto("/");
+  await expect(layer(page)).toContainText(why);
+  expect(cli.serveStarts).toBe(0);
+
+  cli.refuseDoor();
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(skills(page)).toBeVisible();
+  expect(cli.serveStarts).toBe(1);
+});
+
 test("an old git blocks with the CLI's hint as the fix", async ({
   cli,
   page,
@@ -380,40 +396,6 @@ test("a warning does not block, and Run checks shows it", async ({
   ).toBeVisible();
   await expect(store).toContainText(lock.detail);
   await expect(store.getByRole("paragraph")).toHaveText(`Fix: ${lock.hint}`);
-});
-
-test("serve refused fails check 5 with serve's message and hint", async ({
-  cli,
-  page,
-}) => {
-  const refused = {
-    code: "refused",
-    hint: "another agentx serve holds /home/me/.agentx/serve.lock; close it first",
-    message: "agentx serve is already running for /home/me/.agentx",
-    type: "error",
-  } as const;
-  // Serve keeps running and answering, and says why it does not watch.
-  cli.answersRefreshes = false;
-  cli.onServeStart({ events: [refused] });
-  await page.goto("/");
-  await expect(title(page)).toHaveText("agentx can't watch this machine");
-  const watching = row(page, "Watching this machine");
-  await expect(watching.getByText("Failed:", { exact: true })).toBeVisible();
-  await expect(watching).toContainText(refused.message);
-  await expect(watching.getByRole("paragraph")).toHaveText(
-    `Fix: ${refused.hint}`
-  );
-  expect(cli.commands).toEqual(launchLines);
-
-  // Retry asks the same child to scan again, and its inventory passes the check.
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect.poll(() => cli.requestIds).toHaveLength(1);
-  await cli.serveEmit([
-    firstInventory(),
-    { ok: true, request_id: cli.requestIds[0], type: "refresh_complete" },
-  ]);
-  await expect(skills(page)).toBeVisible();
-  expect(cli.serveStarts).toBe(1);
 });
 
 test("a problem serve reports again on Retry shows at once", async ({
