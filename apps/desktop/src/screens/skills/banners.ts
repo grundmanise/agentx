@@ -33,9 +33,9 @@ export type BannerAction =
    */
   | { kind: "update" }
   /**
-   * A pending merge: Show folder reveals it, Discard my edits runs `skill update <name> --theirs`
-   * after a confirm dialog, and Apply merge runs `skill update <name> --continue` to apply the
-   * merge folder's files as they were left.
+   * A pending merge: Keep my edits runs `skill update <name> --abort`, Force update runs
+   * `skill update <name> --theirs` after a confirm dialog, and the More menu shows the merge
+   * folder and applies its files as they were left, `skill update <name> --continue`.
    */
   | { kind: "conflict" }
   /** `skill place <name>`: every enabled agent, and puts back what is missing. */
@@ -145,12 +145,12 @@ const updateOrigin = (row: SkillRow) => {
 /** What a pending merge left to resolve, with the number of files when a `conflict` event said it. */
 const conflictText = (conflict: ConflictEvent | undefined) => {
   if (conflict === undefined || conflict.files.length === 0) {
-    return "Your edits and the update changed the same lines. Edit the files in the merge folder, then apply the merge.";
+    return "Your edits and the update changed the same lines.";
   }
   const n = conflict.files.length;
   return n === 1
-    ? `Your edits and the update changed the same lines in ${conflict.files[0]?.path ?? "1 file"}. Edit it in the merge folder, then apply the merge.`
-    : `Your edits and the update changed the same lines in ${n} files. Edit them in the merge folder, then apply the merge.`;
+    ? `Your edits and the update changed the same lines in ${conflict.files[0]?.path ?? "1 file"}.`
+    : `Your edits and the update changed the same lines in ${n} files.`;
 };
 
 const table: BannerRule[] = [

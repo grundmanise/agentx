@@ -109,7 +109,7 @@ export const updateSkill = async (row: SkillRow) => {
 };
 
 /**
- * Apply merge and Discard my edits, on the banner of a pending merge: `skill update <name>
+ * Apply merge and Force update, on the banner of a pending merge: `skill update <name>
  * --continue` applies the merge with the merge folder's files as the user left them, and `--theirs`
  * drops the edits and applies the update. Both share Update's label, so the banner shows one
  * command pending. A file still holding a conflict marker is exit 4 with no conflict, which the
@@ -133,6 +133,14 @@ export const settleMerge = async (
       { kind: "warning" }
     );
   }
+};
+
+/** Keep my edits: `skill update <name> --abort` gives the merge up; the skill keeps its edits. */
+export const giveUpMerge = async (row: SkillRow) => {
+  await agentx(["skill", "update", row.name, "--abort"], {
+    label: updateLabel(row.name),
+    success: `Kept your edits to ${row.name} skill`,
+  });
 };
 
 /**
@@ -459,19 +467,25 @@ const rowChange = (
   ...(warnings.length > 0 ? { warnings } : {}),
 });
 
-/** Whether a command ended in a way the runner answers itself: the lock, the store, a cancel. */
+/** Whether a command ended in a way the runner answers itself: the lock or a cancel. */
 const answeredByRunner = (outcome: Outcome) =>
-  outcome.exitCode === EXIT_CODES.locked ||
-  outcome.exitCode === EXIT_CODES.store ||
-  outcome.cancelled;
+  outcome.exitCode === EXIT_CODES.locked || outcome.cancelled;
 
-/** A command that failed with no word from the CLI: it could not start, or was stopped. */
-const stoppedProblem = (outcome: Outcome): Problem => ({
-  message:
-    outcome.startError === undefined
-      ? "agentx skill update did not finish"
-      : `agentx could not start: ${outcome.startError}`,
-});
+/** A command that did not settle every skill: the CLI's error, or why it could not start or stopped. */
+const stoppedProblem = (outcome: Outcome): Problem => {
+  const error = outcome.events.find((e) => e.type === "error");
+  if (error !== undefined) {
+    return error.hint === undefined
+      ? { message: error.message }
+      : { hint: error.hint, message: error.message };
+  }
+  return {
+    message:
+      outcome.startError === undefined
+        ? "agentx skill update did not finish"
+        : `agentx could not start: ${outcome.startError}`,
+  };
+};
 
 /**
  * Updates the skills of `rows` that are selected in one `skill update <name>...`, the names in the

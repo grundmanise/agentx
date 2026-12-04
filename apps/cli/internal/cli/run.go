@@ -39,6 +39,9 @@ type invocation struct {
 	// adoptForce is agentx skill import --force: an adoption replaces an agent
 	// client's folder of the skill that holds other files, see readAdoptCopies.
 	adoptForce bool
+	// dropEdits is the skill whose edits skill update --theirs drops: its
+	// update replaces the library directory, as for a skill not edited.
+	dropEdits string
 
 	excludes     sync.Once // reads excludesPath, the user's core.excludesFile; see excludesFile
 	excludesPath string

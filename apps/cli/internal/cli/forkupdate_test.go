@@ -285,6 +285,27 @@ func TestForkCompletionAfterTheTipMoved(t *testing.T) {
 	equal(t, "a check right after", h.one(check.stdout, "result")["summary"], "checked 2 skills from 1 source: no update available")
 }
 
+// TestAForkMergeFolderGitCannotReadIsExit4: a git command that fails as
+// the update reads a fork's pending merge is exit 4 with git's error and
+// --abort as the way out, not a store failure.
+func TestAForkMergeFolderGitCannotReadIsExit4(t *testing.T) {
+	t.Parallel()
+	h, _, _, _ := movedWhilePending(t)
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := h.env["PATH"]
+	stubGit(t, h, "#!/bin/sh\ncase \" $* \" in\n*\" ls-files -u \"*) echo 'fatal: index file corrupt' >&2; exit 128 ;;\nesac\nexec "+shellWord(real)+" \"$@\"\n")
+	out := h.run("--json", "skill", "update", "alpha")
+	h.env["PATH"] = path
+
+	equal(t, "exit", out.exit, 4)
+	e := h.one(out.stdout, "error")
+	contains(t, "message", e["message"].(string), "the merge of alpha pending in "+quotedPath(pendingCheckout(h, "alpha"))+" cannot be read: ")
+	equal(t, "hint", e["hint"], "run 'agentx skill update alpha --abort' to give the merge up")
+}
+
 // movedWhilePending is a home whose fork alpha has its update's merge
 // pending and resolved, but not completed, and a commit made in the fork
 // meanwhile on a line the resolution changed too. It returns the tip the
