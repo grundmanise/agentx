@@ -13,7 +13,6 @@ import { useId, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { DiffEvent, ProgressEvent } from "#/cli/events.gen.ts";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { notify, notifySuccess } from "#/components/toast.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -27,7 +26,6 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import { WithReason } from "#/components/with-reason.tsx";
 import { navigateTo } from "#/lib/navigate.ts";
 import {
@@ -308,17 +306,15 @@ const PublishForm = ({
             Cancel
           </Button>
         </DialogClose>
-        <MorphButton
-          morph={running}
+        <Button
+          pending={running}
           track="publish-dialog.confirm"
           type="submit"
           variant="primary"
           disabled={running}
-          aria-busy={running ? true : undefined}
         >
-          {running && <Spinner />}
           Publish
-        </MorphButton>
+        </Button>
       </DialogFooter>
     </form>
   );
@@ -391,13 +387,12 @@ export const PublishButton = ({
   return (
     <>
       <WithReason reason={readOnly}>
-        <MorphButton
-          morph={pending}
+        <Button
+          pending={pending}
           track="skill-banner.publish"
           variant="ghost"
           size="sm"
           disabled={pending}
-          aria-busy={pending ? true : undefined}
           aria-disabled={readOnly === undefined ? undefined : true}
           onClick={
             readOnly === undefined
@@ -407,9 +402,8 @@ export const PublishButton = ({
               : undefined
           }
         >
-          {pending && <Spinner />}
           {label}
-        </MorphButton>
+        </Button>
       </WithReason>
       <PublishDialog
         row={row}

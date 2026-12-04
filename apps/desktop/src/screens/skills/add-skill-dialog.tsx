@@ -20,7 +20,6 @@ import type {
 import { LogoStack } from "#/components/agent-logo.tsx";
 import { LockMark } from "#/components/check-mark.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -38,7 +37,6 @@ import {
   InputGroupInput,
 } from "#/components/ui/input-group.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import { doctorRule } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
 import { openSkill } from "#/screens/skills/open.ts";
@@ -505,17 +503,15 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
             }}
           />
           {found === undefined && (
-            <MorphButton
-              morph={finding}
+            <Button
+              pending={finding}
               track="add-skill-dialog.find"
               type="submit"
               variant="secondary"
               disabled={link.trim() === "" || adding}
-              aria-busy={finding ? true : undefined}
             >
-              {finding && <Spinner />}
               Find skills
-            </MorphButton>
+            </Button>
           )}
         </div>
         <p id={hintId} className="type-secondary text-text-hint m-0">
@@ -600,18 +596,16 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
             >
               Back
             </Button>
-            <MorphButton
-              morph={adding}
+            <Button
+              pending={adding}
               track="add-skill-dialog.install"
               variant="primary"
-              aria-busy={adding ? true : undefined}
               onClick={() => {
                 void install();
               }}
             >
-              {adding && <Spinner />}
               {`Install ${selected.length}`}
-            </MorphButton>
+            </Button>
           </>
         )}
       </DialogFooter>

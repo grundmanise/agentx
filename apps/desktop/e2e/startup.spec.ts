@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { filesOf } from "./fixtures/skills.ts";
 import {
@@ -10,6 +10,12 @@ import {
   test,
 } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
+
+/** A control's width, in px. */
+const widthOf = async (control: Locator) => {
+  const box = await control.boundingBox();
+  return box?.width;
+};
 
 declare global {
   interface Window {
@@ -457,9 +463,13 @@ test("Retry runs everything again", async ({ cli, page }) => {
     events: doctorWith(),
     holdAfter: 0,
   });
-  await page.getByRole("button", { name: "Retry" }).click();
+  const retry = page.getByRole("button", { name: "Retry" });
+  const width = await widthOf(retry);
+  await retry.click();
   await doctor.started;
-  await expect(page.getByRole("button", { name: "Retry" })).toBeDisabled();
+  await expect(retry).toBeDisabled();
+  await expect(retry).toHaveAttribute("aria-busy", "true");
+  expect(await widthOf(retry)).toBe(width);
   await expect(title(page)).toHaveText("Checking this machine");
   doctor.release();
 

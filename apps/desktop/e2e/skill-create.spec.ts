@@ -7,7 +7,7 @@
 // agents chosen on the next step with one `skill add`, which adds the source, the first is selected
 // once the inventory lists it, Cancel after a lookup runs nothing, and a refusal shows under the
 // field.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import {
   ADD_LINK,
@@ -33,6 +33,12 @@ import {
   openCreateSkillDialog,
   skillsHeader,
 } from "./harness/skills-header.ts";
+
+/** A control's width, in px. */
+const widthOf = async (control: Locator) => {
+  const box = await control.boundingBox();
+  return box?.width;
+};
 
 const launchLines = [
   ["version", "--json"],
@@ -137,9 +143,11 @@ test("Create in the Skills header runs skill new with the description and select
     '[role="dialog"][data-state="open"] h2',
     "article h1",
   ]);
+  const width = await widthOf(createButton(page));
   await createButton(page).click();
   await create.started;
   await expect(createButton(page)).toHaveAttribute("aria-busy", "true");
+  expect(await widthOf(createButton(page))).toBe(width);
   create.release();
 
   // The command ended; the inventory that follows has not come: the dialog stays busy.

@@ -9,7 +9,6 @@ import { useState } from "react";
 import { CheckIcon } from "#/components/icons/check.tsx";
 import { ChevronIcon } from "#/components/icons/chevron.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -317,19 +316,17 @@ export const AdoptDialog = ({
                   Cancel
                 </Button>
               </DialogClose>
-              <MorphButton
-                morph={running}
+              <Button
+                pending={running}
                 track="adopt-dialog.import"
                 variant="primary"
                 disabled={running || offered.length === 0}
-                aria-busy={running ? true : undefined}
                 onClick={() => {
                   void adoptAll(tools, rows);
                 }}
               >
-                {running && <Spinner />}
                 Import
-              </MorphButton>
+              </Button>
             </>
           ) : (
             <Button track="adopt-dialog.done" variant="primary" onClick={close}>

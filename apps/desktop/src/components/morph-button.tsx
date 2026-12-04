@@ -5,7 +5,6 @@ import { Button } from "#/components/ui/button.tsx";
 import type { ButtonProps } from "#/components/ui/button.tsx";
 
 interface Look {
-  width: number;
   background: string;
   color: string;
 }
@@ -15,7 +14,6 @@ const lookOf = (element: HTMLElement): Look => {
   return {
     background: style.backgroundColor,
     color: style.color,
-    width: element.getBoundingClientRect().width,
   };
 };
 
@@ -49,18 +47,8 @@ const useMorph = (state: string | boolean) => {
     }
     morph.current = element.animate(
       [
-        {
-          backgroundColor: from.background,
-          color: from.color,
-          overflow: "hidden",
-          width: `${from.width}px`,
-        },
-        {
-          backgroundColor: to.background,
-          color: to.color,
-          overflow: "hidden",
-          width: `${to.width}px`,
-        },
+        { backgroundColor: from.background, color: from.color },
+        { backgroundColor: to.background, color: to.color },
       ],
       { duration: 200, easing: "ease-out" }
     );
@@ -71,10 +59,10 @@ const useMorph = (state: string | boolean) => {
 
 /**
  * A Button that turns into another (DESIGN.md §6 "Morph button"): when `morph`, the state it
- * shows, changes, its width and colours ease from the old look to the new over `.2s` instead of
- * jumping. The new label shows at once, clipped while the width catches up; a change in the middle
- * of an ease starts from where it is. Reduced motion shows the new look at once. For a button whose
- * label, spinner or variant changes with a state, such as Check for updates turning into Update.
+ * shows, changes, its colours ease from the old look to the new over `.2s` instead of jumping; a
+ * change in the middle of an ease starts from where it is. Reduced motion shows the new look at
+ * once. For a button whose variant changes with a state, such as Check for updates turning into
+ * Update; give it every label it shows as `labels`, so its width holds.
  */
 export const MorphButton = ({
   morph,

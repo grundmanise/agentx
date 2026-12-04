@@ -4,7 +4,6 @@ import { AgentxMark } from "#/components/agentx-mark.tsx";
 import { CheckList } from "#/components/check-row.tsx";
 import { CopyButton } from "#/components/copy-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import { checksTitle, readChecks, report } from "#/startup/checks.ts";
 import { retry, useStartup } from "#/startup/startup.ts";
 
@@ -39,15 +38,16 @@ export const StartupLayer = () => {
         </h1>
         <CheckList checks={read.checks} />
         <div className="flex items-center gap-2">
-          {running && (
-            <Button variant="primary" disabled track="startup.checking">
-              <Spinner />
-              {retrying ? "Retry" : "Checking"}
-            </Button>
-          )}
-          {failed && (
-            <Button variant="primary" track="startup.retry" onClick={retry}>
-              Retry
+          {(running || failed) && (
+            <Button
+              variant="primary"
+              pending={running}
+              labels={["Checking"]}
+              disabled={running}
+              track={running ? "startup.checking" : "startup.retry"}
+              onClick={retry}
+            >
+              {running && !retrying ? "Checking" : "Retry"}
             </Button>
           )}
           {failed && (

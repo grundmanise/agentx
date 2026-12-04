@@ -8,7 +8,6 @@ import { useId, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { CliEvent } from "#/cli/events.gen.ts";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -21,7 +20,6 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import { doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import { useAppSettings } from "#/lib/app-settings.ts";
 import { openInEditor } from "#/lib/editor.ts";
@@ -243,17 +241,15 @@ const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
             Cancel
           </Button>
         </DialogClose>
-        <MorphButton
-          morph={pending}
+        <Button
+          pending={pending}
           track="create-dialog.create"
           type="submit"
           variant="primary"
           disabled={!isSkillName(name) || tooLong}
-          aria-busy={pending ? true : undefined}
         >
-          {pending && <Spinner />}
           Create
-        </MorphButton>
+        </Button>
       </DialogFooter>
     </form>
   );

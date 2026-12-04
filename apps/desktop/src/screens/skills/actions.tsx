@@ -8,7 +8,6 @@ import { create } from "zustand";
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { CliEvent, LibraryPlacement } from "#/cli/events.gen.ts";
 import { MoreIcon } from "#/components/icons/more.tsx";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { dismissToast } from "#/components/toast.tsx";
 import type { ErrorToast } from "#/components/toast.tsx";
 import {
@@ -169,18 +168,16 @@ const ActionButton = ({
   pending: boolean;
   onClick: () => void;
 }) => (
-  <MorphButton
-    morph={pending}
+  <Button
+    pending={pending}
     track={track}
     variant="ghost"
     size="sm"
     disabled={pending}
-    aria-busy={pending ? true : undefined}
     onClick={onClick}
   >
-    {pending && <Spinner />}
     {label}
-  </MorphButton>
+  </Button>
 );
 
 /** Add to agents: `skill place <name>`, into every enabled agent. */
@@ -390,20 +387,18 @@ export const OpenSkill = ({ name }: { name: string }) => (
 export const UpdateButton = ({ row }: { row: SkillRow }) => {
   const pending = usePending(updateLabel(row.name));
   return (
-    <MorphButton
-      morph={pending}
+    <Button
+      pending={pending}
       track="skill-banner.update"
       variant="primary"
       size="sm"
       disabled={pending}
-      aria-busy={pending ? true : undefined}
       onClick={() => {
         void updateSkill(row);
       }}
     >
-      {pending && <Spinner />}
       Update
-    </MorphButton>
+    </Button>
   );
 };
 
@@ -537,22 +532,20 @@ export const MergeMenu = ({ row }: { row: SkillRow }) => {
 export const KeepEdits = ({ row }: { row: SkillRow }) => {
   const { busy, pending } = useMergePending(row.name, "keep");
   return (
-    <MorphButton
-      morph={busy}
+    <Button
+      pending={busy}
       track="skill-banner.keep-edits"
       variant="ghost"
       size="sm"
       disabled={pending}
-      aria-busy={busy ? true : undefined}
       onClick={() => {
         void runMergeAction(row.name, "keep", async () => {
           await giveUpMerge(row);
         });
       }}
     >
-      {busy && <Spinner />}
       Keep my edits
-    </MorphButton>
+    </Button>
   );
 };
 
@@ -565,20 +558,18 @@ export const ForceUpdate = ({ row }: { row: SkillRow }) => {
   const [confirm, setConfirm] = useState(false);
   return (
     <>
-      <MorphButton
-        morph={busy}
+      <Button
+        pending={busy}
         track="skill-banner.force-update"
         variant="primary"
         size="sm"
         disabled={pending}
-        aria-busy={busy ? true : undefined}
         onClick={() => {
           setConfirm(true);
         }}
       >
-        {busy && <Spinner />}
         Force update
-      </MorphButton>
+      </Button>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>

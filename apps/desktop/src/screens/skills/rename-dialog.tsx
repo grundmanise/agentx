@@ -9,7 +9,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -22,7 +21,6 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import {
   breaksSkillNameRule,
   isSkillName,
@@ -72,20 +70,18 @@ const refusalOf = (outcome: Outcome): Problem => {
 export const RenameButton = ({ row }: { row: SkillRow }) => {
   const pending = usePending(renameLabel(row));
   return (
-    <MorphButton
-      morph={pending}
+    <Button
+      pending={pending}
       track="skill-detail.rename"
       variant="secondary"
       size="sm"
       disabled={pending}
-      aria-busy={pending ? true : undefined}
       onClick={() => {
         openRename(row);
       }}
     >
-      {pending && <Spinner />}
       Rename
-    </MorphButton>
+    </Button>
   );
 };
 
@@ -179,17 +175,15 @@ const RenameForm = ({ row }: { row: SkillRow }) => {
             Cancel
           </Button>
         </DialogClose>
-        <MorphButton
-          morph={pending}
+        <Button
+          pending={pending}
           track="rename-dialog.confirm"
           type="submit"
           variant="primary"
           disabled={pending || !ready}
-          aria-busy={pending ? true : undefined}
         >
-          {pending && <Spinner />}
           Rename
-        </MorphButton>
+        </Button>
       </DialogFooter>
     </form>
   );

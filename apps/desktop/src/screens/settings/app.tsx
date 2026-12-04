@@ -34,7 +34,6 @@ import {
 import type { CliCommand } from "#/app/cli-command.ts";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group.tsx";
 import { useAppSettings } from "#/lib/app-settings.ts";
@@ -104,9 +103,17 @@ const updateAction = (
   };
 };
 
+/** Every label the update button shows, the percent at its widest. */
+const UPDATE_LABELS = [
+  "Check for updates",
+  "Update",
+  "Installing 100%",
+  "Restart to update",
+];
+
 /**
  * The button of the version row: Check for updates, or the update a check found. One button
- * through every phase, so its width and colours ease from one to the next. The download's progress
+ * through every phase, as wide as its widest label, so its colours ease from one to the next. The download's progress
  * shows on the title bar's pill alone.
  */
 const UpdateButton = () => {
@@ -124,11 +131,12 @@ const UpdateButton = () => {
         variant={variant}
         size="sm"
         track={track}
+        pending={phase === "checking"}
+        labels={UPDATE_LABELS}
         aria-busy={busy ? true : undefined}
         disabled={phase === "checking"}
         onClick={onClick}
       >
-        {phase === "checking" && <Spinner />}
         {label}
       </MorphButton>
     </span>
@@ -309,37 +317,33 @@ const TerminalCommandRow = () => {
   let control: ReactNode;
   if (command.linked && !shadowed) {
     control = (
-      <MorphButton
-        morph={busy}
+      <Button
+        pending={busy}
         variant="secondary"
         size="sm"
         track="settings.cli-command-remove"
-        aria-busy={busy ? true : undefined}
         disabled={busy}
         onClick={() => {
           void removeCliCommand();
         }}
       >
-        {busy && <Spinner />}
         Remove
-      </MorphButton>
+      </Button>
     );
   } else if (command.first === null) {
     control = (
-      <MorphButton
-        morph={busy}
+      <Button
+        pending={busy}
         variant="secondary"
         size="sm"
         track="settings.cli-command-install"
-        aria-busy={busy ? true : undefined}
         disabled={busy}
         onClick={() => {
           void installCliCommand();
         }}
       >
-        {busy && <Spinner />}
         Install
-      </MorphButton>
+      </Button>
     );
   }
   return (

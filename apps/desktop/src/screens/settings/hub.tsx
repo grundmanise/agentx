@@ -10,7 +10,6 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import {
   AlertDialog,
@@ -24,7 +23,6 @@ import {
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import { rewriteHint } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
 import { AdoptSkillsRow } from "#/screens/settings/adopt-skills.tsx";
@@ -201,16 +199,15 @@ const RemoteForm = ({
               Cancel
             </Button>
           )}
-          <MorphButton
-            morph={saving}
+          <Button
+            pending={saving}
             type="submit"
             variant="primary"
             track="settings.hub-save"
             disabled={unchanged || saving}
           >
-            {saving && <Spinner />}
             Save
-          </MorphButton>
+          </Button>
         </div>
         {problem !== undefined && (
           <ProblemText problem={problem} keep={[refused]} />
@@ -273,8 +270,8 @@ const HubRow = ({ url, readOnly }: { url: string; readOnly: boolean }) => {
             >
               Change…
             </Button>
-            <MorphButton
-              morph={busy}
+            <Button
+              pending={busy}
               variant="danger"
               size="sm"
               track="settings.hub-unlink"
@@ -283,9 +280,8 @@ const HubRow = ({ url, readOnly }: { url: string; readOnly: boolean }) => {
                 setDetaching(true);
               }}
             >
-              {busy && <Spinner />}
               Unlink
-            </MorphButton>
+            </Button>
           </>
         )
       }

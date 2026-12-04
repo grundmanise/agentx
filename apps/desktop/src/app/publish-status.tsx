@@ -8,7 +8,6 @@
 // the Skills screen checks by hand.
 import { useState } from "react";
 
-import { MorphButton } from "#/components/morph-button.tsx";
 import {
   StatusAnnouncement,
   StatusButton,
@@ -21,12 +20,12 @@ import {
   SyncRow,
   SyncRows,
 } from "#/components/sync-list.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "#/components/ui/popover.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import { WithReason } from "#/components/with-reason.tsx";
 import { formatAgo } from "#/lib/dates.ts";
 import { navigateTo } from "#/lib/navigate.ts";
@@ -207,11 +206,10 @@ export const PublishStatus = () => {
               </SyncRows>
               <div className="mt-2 flex justify-end px-2">
                 <WithReason reason={readOnly}>
-                  <MorphButton
-                    morph={publishing}
+                  <Button
+                    pending={publishing}
                     variant="primary"
                     size="sm"
-                    aria-busy={publishing}
                     track="sync.publish-all"
                     aria-disabled={readOnly === undefined ? undefined : true}
                     onClick={
@@ -225,9 +223,8 @@ export const PublishStatus = () => {
                         : undefined
                     }
                   >
-                    {publishing && <Spinner />}
                     Publish all
-                  </MorphButton>
+                  </Button>
                 </WithReason>
               </div>
             </SyncGroup>

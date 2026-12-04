@@ -2,13 +2,11 @@ import { useEffect, useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { PathsPopover } from "#/components/paths-popover.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
 import { SkillGlyph } from "#/components/skill-glyph.tsx";
 import { BadgeButton } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import { openInEditor } from "#/lib/editor.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
@@ -115,18 +113,16 @@ const RemoveButton = ({
 }) => {
   const pending = usePending(removeLabel(row));
   return (
-    <MorphButton
-      morph={pending}
+    <Button
+      pending={pending}
       track="skill-detail.remove"
       variant="danger"
       size="sm"
       disabled={pending}
-      aria-busy={pending ? true : undefined}
       onClick={onClick}
     >
-      {pending && <Spinner />}
       Remove
-    </MorphButton>
+    </Button>
   );
 };
 

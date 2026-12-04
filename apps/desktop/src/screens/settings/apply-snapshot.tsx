@@ -12,8 +12,7 @@ import type { ReactNode } from "react";
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { ImportSkillEvent, Source } from "#/cli/events.gen.ts";
 import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
-import { MorphButton } from "#/components/morph-button.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import { pickSnapshot } from "#/lib/file-dialog.ts";
 import { Confirm } from "#/screens/settings/confirm.tsx";
 import { SettingsRow } from "#/screens/settings/section.tsx";
@@ -181,20 +180,18 @@ export const ApplySnapshotRow = () => {
       name="Apply snapshot"
       line="Load settings and skills from a snapshot."
       control={
-        <MorphButton
-          morph={pending}
+        <Button
+          pending={pending}
           variant="secondary"
           size="sm"
           track="settings.snapshot-apply"
           disabled={pending}
-          aria-busy={pending ? true : undefined}
           onClick={() => {
             void pick();
           }}
         >
-          {pending && <Spinner />}
           Apply…
-        </MorphButton>
+        </Button>
       }
     >
       <Confirm

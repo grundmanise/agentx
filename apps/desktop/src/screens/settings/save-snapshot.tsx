@@ -5,10 +5,9 @@
 import { useId, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import { revealInFinder } from "#/lib/reveal.ts";
 import { Confirm } from "#/screens/settings/confirm.tsx";
 import { SettingsRow } from "#/screens/settings/section.tsx";
@@ -100,16 +99,15 @@ const SaveForm = () => {
             setProblem(undefined);
           }}
         />
-        <MorphButton
-          morph={pending}
+        <Button
+          pending={pending}
           type="submit"
           variant="secondary"
           track="settings.snapshot-save"
           disabled={!valid || pending}
         >
-          {pending && <Spinner />}
           Save
-        </MorphButton>
+        </Button>
       </div>
       {!valid && (
         <p id={hintId} className="type-secondary text-text-muted m-0">

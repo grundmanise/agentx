@@ -5,13 +5,18 @@
 // `aria-disabled` looks the same but stays hoverable and focusable, for a button whose Tooltip
 // says why it does nothing. A button is one line, except `sm-wrap`: a small button whose label
 // wraps, as tall as its lines, for a label that is a sentence, and `inline`, a `plain` button as
-// tall as its text (a commit's subject in the History sheet).
+// tall as its text (a commit's subject in the History sheet). A button keeps its width through
+// its states: `pending` shows a Spinner over its label, which stays in place, unseen, and `labels`
+// names the other labels it can show, so it is always as wide as the widest of them.
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
+import type { ReactNode } from "react";
 
+import { Spinner } from "#/components/ui/spinner.tsx";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
+import { cn } from "#/lib/utils.ts";
 import type { OwnProps } from "#/lib/utils.ts";
 
 const buttonVariants = cva(
@@ -103,7 +108,48 @@ export type ButtonProps = Omit<OwnProps<"button">, "type"> &
     type?: "button" | "submit";
     /** Renders the child element (a link, a trigger's child) with the button's look instead of a `<button>`. */
     asChild?: boolean;
+    /** Its action runs: a Spinner over the label, which keeps its place, and `aria-busy`. */
+    pending?: boolean;
+    /** The other labels the button shows in other states, so its width is the widest one's. */
+    labels?: readonly string[];
   };
+
+const cell = "col-start-1 row-start-1 inline-flex items-center justify-center";
+
+/**
+ * The label in one grid cell with the `labels` it can turn into, laid out unseen in the heaviest
+ * weight a variant uses, and the Spinner over it while `pending`. The label only fades, so it
+ * still names the button.
+ */
+const Steady = ({
+  pending,
+  labels,
+  children,
+}: {
+  pending: boolean;
+  labels?: readonly string[];
+  children: ReactNode;
+}) => (
+  <span className="grid">
+    {labels?.map((label) => (
+      <span
+        key={label}
+        aria-hidden
+        className={cn(cell, "invisible font-semibold")}
+      >
+        {label}
+      </span>
+    ))}
+    <span className={cn(cell, "gap-2", pending && "opacity-0")}>
+      {children}
+    </span>
+    {pending && (
+      <span className={cell}>
+        <Spinner />
+      </span>
+    )}
+  </span>
+);
 
 const Button = ({
   variant,
@@ -111,6 +157,9 @@ const Button = ({
   type = "button",
   asChild = false,
   track,
+  pending,
+  labels,
+  children,
   ...props
 }: ButtonProps) =>
   asChild ? (
@@ -119,15 +168,26 @@ const Button = ({
       data-slot="button"
       className={buttonVariants({ size, variant })}
       {...props}
-    />
+    >
+      {children}
+    </Slot.Root>
   ) : (
     <button
       {...trackAttribute(track)}
       data-slot="button"
       type={type === "submit" ? "submit" : "button"}
       className={buttonVariants({ size, variant })}
+      aria-busy={pending === true ? true : undefined}
       {...props}
-    />
+    >
+      {pending === undefined && labels === undefined ? (
+        children
+      ) : (
+        <Steady pending={pending === true} labels={labels}>
+          {children}
+        </Steady>
+      )}
+    </button>
   );
 
 export { Button, buttonVariants };

@@ -14,7 +14,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -27,7 +26,6 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
-import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import {
   Tooltip,
@@ -121,13 +119,12 @@ export const ForkButton = ({ row }: { row: SkillRow }) => {
   const pending = usePending(forkLabel(row));
   const merging = row.entry?.pending_merge === true;
   const button = (
-    <MorphButton
-      morph={pending}
+    <Button
+      pending={pending}
       track="skill-detail.fork"
       variant="secondary"
       size="sm"
       disabled={pending}
-      aria-busy={pending ? true : undefined}
       aria-disabled={merging ? true : undefined}
       onClick={
         merging
@@ -137,9 +134,8 @@ export const ForkButton = ({ row }: { row: SkillRow }) => {
             }
       }
     >
-      {pending && <Spinner />}
       Fork
-    </MorphButton>
+    </Button>
   );
   if (!merging) {
     return button;
@@ -278,17 +274,15 @@ const ForkForm = ({ row }: { row: SkillRow }) => {
             Cancel
           </Button>
         </DialogClose>
-        <MorphButton
-          morph={pending}
+        <Button
+          pending={pending}
           track="fork-dialog.confirm"
           type="submit"
           variant="primary"
           disabled={pending || (renaming && !nameValid)}
-          aria-busy={pending ? true : undefined}
         >
-          {pending && <Spinner />}
           Fork
-        </MorphButton>
+        </Button>
       </DialogFooter>
     </form>
   );

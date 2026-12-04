@@ -354,7 +354,7 @@ test("an update a check finds opens its release from What's new and installs fro
 const recordEases = async (button: Locator) => {
   await button.evaluate((el) => {
     const seen = new Set<Animation>();
-    const eases: { background: string[]; width: number[] }[] = [];
+    const eases: { background: string[] }[] = [];
     new MutationObserver(() => {
       for (const animation of el.getAnimations()) {
         if (
@@ -365,9 +365,6 @@ const recordEases = async (button: Locator) => {
           const frames = animation.effect.getKeyframes();
           eases.push({
             background: frames.map((frame) => String(frame.backgroundColor)),
-            width: frames.map((frame) =>
-              Math.round(Number(String(frame.width).replace("px", "")))
-            ),
           });
           el.dataset.eases = JSON.stringify(eases);
         }
@@ -376,7 +373,7 @@ const recordEases = async (button: Locator) => {
   });
 };
 
-/** The animations `recordEases` recorded, by their keyframes' width and background. */
+/** The animations `recordEases` recorded, by their keyframes' background. */
 const easesOf = async (button: Locator): Promise<unknown> =>
   await button.evaluate((el) => {
     const eases: unknown = JSON.parse(el.dataset.eases ?? "[]");
@@ -389,7 +386,7 @@ const lookOf = async (button: Locator) =>
     width: Math.round(el.getBoundingClientRect().width),
   }));
 
-test("the App button eases its width and colours from one phase to the next", async ({
+test("the App button keeps its width and eases its colours from one phase to the next", async ({
   cli,
   page,
 }) => {
@@ -411,12 +408,9 @@ test("the App button eases its width and colours from one phase to the next", as
   await expect(installing).toBeVisible();
   await settled(installing);
   const to = await lookOf(installing);
-  expect(from.width).not.toBe(to.width);
+  expect(to.width).toBe(from.width);
   expect(await easesOf(installing)).toEqual([
-    {
-      background: [from.background, to.background],
-      width: [from.width, to.width],
-    },
+    { background: [from.background, to.background] },
   ]);
 });
 
