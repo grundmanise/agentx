@@ -7,28 +7,20 @@
 // worktrees can run at once, then starts serve with its WebSocket door on a free port, and reads
 // the address and token from serve's `listening` event. A plugin answers
 // GET /agentx-serve.json with them.
-// The page asks for them when it loads, so the bundle holds no token and one build works with
-// any serve.
-// The CLI is built from apps/cli, the commit the frontend's generated event types come from;
-// AGENTX_CLI names another executable instead. Serve uses this shell's environment, so
-// AGENTX_HOME and HOME decide which home it serves.
-import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import { mkdirSync } from "node:fs";
+// The page asks for them each time it connects to serve, so the bundle holds no token and one
+// build works with any serve.
+// The CLI is built from apps/cli, or AGENTX_CLI names it (agentx-serve.ts). Serve uses this
+// shell's environment, so AGENTX_HOME and HOME decide which home it serves.
 import path from "node:path";
-import { createInterface } from "node:readline";
 
 import { build, createServer, preview } from "vite";
 import type { Connect, Plugin } from "vite";
 
+import { cliPath, startServe } from "./agentx-serve.ts";
+import type { Door } from "./agentx-serve.ts";
+
 /** Where the page asks for the address and token of serve's WebSocket door. */
 const doorPath = "/agentx-serve.json";
-
-/** What serve's `listening` event says, and what the page is answered. */
-interface Door {
-  url: string;
-  token: string;
-}
 
 const ports = { dev: 1430, preview: 1431 } as const;
 type Mode = keyof typeof ports;
@@ -37,68 +29,10 @@ const isMode = (value: string | undefined): value is Mode =>
   value === "dev" || value === "preview";
 
 const appDir = path.join(import.meta.dirname, "..");
-const cliDir = path.join(appDir, "..", "cli");
 
 const fail = (message: string): never => {
   process.stderr.write(`serve: ${message}\n`);
   process.exit(1);
-};
-
-/** The agentx to serve with: AGENTX_CLI, or one built from apps/cli. */
-const cliPath = (): string => {
-  const given = process.env.AGENTX_CLI;
-  if (given !== undefined && given !== "") {
-    return given;
-  }
-  const out = path.join(appDir, "node_modules", ".cache", "agentx", "agentx");
-  mkdirSync(path.dirname(out), { recursive: true });
-  const built = spawnSync("go", ["build", "-o", out, "."], {
-    cwd: cliDir,
-    stdio: "inherit",
-  });
-  if (built.error !== undefined) {
-    fail(
-      `cannot run go to build the CLI (${built.error.message}); set AGENTX_CLI to an agentx`
-    );
-  }
-  if (built.status !== 0) {
-    fail("go build of apps/cli failed");
-  }
-  return out;
-};
-
-/** A string field of an event, or "" when it has none. */
-const field = (event: object, key: string): string => {
-  const value: unknown = Reflect.get(event, key);
-  return typeof value === "string" ? value : "";
-};
-
-/**
- * The door a line of serve's stdout names, when it is the `listening` event. An `error` event,
- * which serve writes when it ends before it listens, is shown, since with --json serve says why on
- * stdout alone.
- */
-const parseDoor = (line: string): Door | null => {
-  let event: unknown = null;
-  try {
-    event = JSON.parse(line);
-  } catch {
-    return null;
-  }
-  if (typeof event !== "object" || event === null) {
-    return null;
-  }
-  const type = field(event, "type");
-  if (type === "error") {
-    const hint = field(event, "hint");
-    process.stderr.write(
-      `agentx serve: ${field(event, "message")}\n${hint === "" ? "" : `  ${hint}\n`}`
-    );
-  }
-  const [url, token] = [field(event, "url"), field(event, "token")];
-  return type === "listening" && url !== "" && token !== ""
-    ? { token, url }
-    : null;
 };
 
 /**
@@ -142,7 +76,13 @@ if (!isMode(mode)) {
   process.stderr.write("usage: node scripts/serve.ts dev|preview\n");
   process.exit(2);
 }
-const cli = cliPath();
+const cli = (() => {
+  try {
+    return cliPath();
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error));
+  }
+})();
 if (mode === "preview") {
   await build({ root: appDir });
 }
@@ -167,36 +107,18 @@ const startServer = async () => {
 };
 const server = await startServer();
 
-// Serve ends when its standard input closes, so the pipe stays open, and unwritten, while this
-// script runs.
-const serve = spawn(cli, ["serve", "--json"], {
-  stdio: ["pipe", "pipe", "inherit"],
-});
-serve.on("error", (error) => {
-  fail(`cannot start ${cli}: ${error.message}`);
-});
-const exited = once(serve, "exit");
-const serveExit = async (): Promise<number> => {
-  await exited;
-  return serve.exitCode ?? 128;
-};
-
-// Serve writes the `listening` event early, and nothing after it; an `error` event before it is
-// shown.
-const readDoor = async (): Promise<Door | null> => {
-  for await (const line of createInterface({ input: serve.stdout })) {
-    const found = parseDoor(line);
-    if (found !== null) {
-      return found;
-    }
+const serve = startServe(cli);
+const listening = await (async () => {
+  try {
+    return await serve.door;
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error));
   }
-  return null;
-};
-const listening = await readDoor();
+})();
 if (listening === null) {
   // Serve ended before it listened, such as on a flag it refused.
   await server.close();
-  process.exit(await serveExit());
+  process.exit(await serve.exited);
 }
 door.open(listening);
 
@@ -209,8 +131,8 @@ const stop = async (code: number) => {
   }
   stopping = true;
   await server.close();
-  serve.stdin.end();
-  process.exit(Math.max(code, await serveExit()));
+  serve.end();
+  process.exit(Math.max(code, await serve.exited));
 };
 process.on("SIGINT", () => {
   void stop(0);
@@ -220,7 +142,7 @@ process.on("SIGTERM", () => {
 });
 
 // Serve ending on its own leaves the page with nothing to talk to.
-const code = await serveExit();
+const code = await serve.exited;
 if (!stopping) {
   process.stderr.write(`serve: agentx serve exited with code ${code}\n`);
   await stop(code === 0 ? 1 : code);
