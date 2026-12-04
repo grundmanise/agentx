@@ -17,10 +17,10 @@ A launcher, the app's Rust shell or the script behind `pnpm dev:serve`, starts `
 
 ```text
 launcher ──starts, owns──▶ serve ◀──WebSocket── page
-         ──url, token────▶ page
+         ◀──asks for url, token───────────────── page
 ```
 
-Serve writes one `listening` event on its standard output, with its `url` and `token`, as today. The launcher gives them to its page: the app through a command of its own and an event after a restart, the development server at `/agentx-serve.json`, as today. The page's transport connects to the door it was given and never looks for one.
+Serve writes one `listening` event on its standard output, with its `url` and `token`, as today. The page asks its launcher for them each time it connects, and gets the same `{url, token}` from both: the development server answers at `/agentx-serve.json`, as today, and the app's Rust shell answers the command `serve_door`. While serve restarts, the launcher answers that it is not ready. When the connection drops, the page connects again and asks again, so a serve that restarted needs no message of its own. The page never looks for a door anywhere else.
 
 ### Many serves on one home
 
