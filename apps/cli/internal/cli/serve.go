@@ -48,38 +48,18 @@ const hubCheckInterval = 10 * time.Minute
 var hubCheckEvery = hubCheckInterval
 
 func newServeCommand(inv *invocation) *cobra.Command {
-	var listen string
-	cmd := &cobra.Command{
+	return &cobra.Command{
 		Use:         "serve",
 		Short:       "Stream an inventory on every change, for the desktop app",
 		Annotations: map[string]string{annotationSection: "diagnostics"},
 		Args:        cobra.NoArgs,
 		Example: examples(
-			"agentx serve --json", "the desktop app's mode: JSON-RPC on stdin and stdout and on a WebSocket on a free port, until stdin closes",
-			"agentx serve --json --listen localhost:4319", "open the WebSocket on this port",
+			"agentx serve --json", "the desktop app's mode: JSON-RPC on a WebSocket on a free port, until stdin closes",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			stdout := inv.out.stdout
-			if inv.out.json {
-				// Everything serve writes on stdout is a JSON-RPC message, so
-				// that its client reads one protocol: its own events, the
-				// error and the result it ends with among them, go out as
-				// event notifications, and the answers to stdin go to
-				// stdout as they are.
-				inv.out.stdout = eventNotifications{out: stdout}
-			}
-			address := defaultDoor
-			if listen != "" {
-				var err error
-				if address, err = listenAddress(listen); err != nil {
-					return fail(exitUsage, err.Error(), listenHint)
-				}
-			}
-			return inv.serve(cmd.Context(), cmd.InOrStdin(), stdout, address)
+			return inv.serve(cmd.Context(), cmd.InOrStdin())
 		},
 	}
-	cmd.Flags().StringVar(&listen, "listen", "", "answer JSON-RPC on a WebSocket at this address of this machine, such as localhost or 127.0.0.1:4319, rather than on a free port of 127.0.0.1")
-	return cmd
 }
 
 // watchHint is what to do about a directory serve cannot watch.
@@ -112,17 +92,18 @@ func (inv *invocation) inventoryReporter() func(scan.Inventory) {
 	}
 }
 
-// serve is JSON-RPC on stdin and stdout, and on the WebSocket door at
-// address, until stdin ends or ctx is done. It opens the door and answers
-// stdin before it does anything else, so that run is answered while serve
-// reconciles and scans, and what keeps it from serving is an error event of its own
+// serve is JSON-RPC on the WebSocket door until stdin ends or ctx is done.
+// It ignores whatever is written to stdin: whoever started serve holds
+// stdin open, and serve ends when it closes. It opens the door before it
+// does anything else, so that run is answered while serve reconciles and
+// scans, and what keeps it from serving is an error event of its own
 // rather than its end: a scan that fails, as one does without git, and
 // watching that fails.
 //
 // A panic in a request's method ends serve as a panic in serve itself
 // would: the request is answered with it, and serve returns it once the
 // runs in flight have stopped.
-func (inv *invocation) serve(ctx context.Context, stdin io.Reader, stdout io.Writer, address string) (err error) {
+func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 	inv.prepareServe()
 	inv.capture(ctx, eventServeStart, posthog.Properties{"duration_ms": time.Since(inv.started).Milliseconds()})
 	methods, err := inv.newServeMethods()
@@ -141,27 +122,19 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader, stdout io.Wri
 		panicked.CompareAndSwap(nil, p)
 		stop()
 	})
-	// The door opens first, before stdin is answered, reconciliation and
-	// the first scan, so that whoever started serve learns at once where it
-	// is, and listening is the first line on stdout; a client that connects
-	// meanwhile is answered as stdin is.
-	door, err := inv.openDoor(address, table)
+	go func() {
+		_, _ = io.Copy(io.Discard, stdin)
+		stop()
+	}()
+	// The door opens before reconciliation and the first scan, so that
+	// whoever started serve learns at once where it is, and a client that
+	// connects meanwhile is answered. Closing it stops the runs in progress
+	// and waits for them, so that no command serve started outlives it.
+	door, err := inv.openDoor(table)
 	if err != nil {
 		return err
 	}
 	defer door.close()
-	stdio := rpc.ServeStdio(ctx, stdin, lockedWriter{w: inv.out, out: stdout}, table)
-	// The end of stdin ends serve once the runs it asked for have stopped,
-	// and serve ending for another reason stops them and waits for them
-	// too, so that no command it started outlives it.
-	go func() {
-		<-stdio.Done()
-		stop()
-	}()
-	defer func() {
-		stop()
-		<-stdio.Done()
-	}()
 	// Reconciliation repairs before the first scan, so the
 	// inventory shows what it put back. One that cannot run leaves serve
 	// to report what the scan finds, and without git the scan says so.

@@ -74,43 +74,18 @@ const field = (event: object, key: string): string => {
 };
 
 /**
- * The event of serve's own a line of its stdout carries. Under --json serve's stdout is JSON-RPC:
- * its own events are `event` notifications with no request id.
- */
-const ownEvent = (line: string): object | null => {
-  let message: unknown = null;
-  try {
-    message = JSON.parse(line);
-  } catch {
-    return null;
-  }
-  if (
-    typeof message !== "object" ||
-    message === null ||
-    field(message, "method") !== "event"
-  ) {
-    return null;
-  }
-  const params: unknown = Reflect.get(message, "params");
-  if (
-    typeof params !== "object" ||
-    params === null ||
-    Reflect.get(params, "id") !== undefined
-  ) {
-    return null;
-  }
-  const event: unknown = Reflect.get(params, "event");
-  return typeof event === "object" && event !== null ? event : null;
-};
-
-/**
  * The door a line of serve's stdout names, when it is the `listening` event. An `error` event,
- * which serve writes when it cannot serve this home, is shown, since with --json serve says why on
+ * which serve writes when it ends before it listens, is shown, since with --json serve says why on
  * stdout alone.
  */
 const parseDoor = (line: string): Door | null => {
-  const event = ownEvent(line);
-  if (event === null) {
+  let event: unknown = null;
+  try {
+    event = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  if (typeof event !== "object" || event === null) {
     return null;
   }
   const type = field(event, "type");
@@ -192,9 +167,9 @@ const startServer = async () => {
 };
 const server = await startServer();
 
-// Serve reads JSON-RPC on its standard input and ends when it closes, so the pipe stays open,
-// and unwritten, while this script runs.
-const serve = spawn(cli, ["serve", "--json", "--listen", "127.0.0.1:0"], {
+// Serve ends when its standard input closes, so the pipe stays open, and unwritten, while this
+// script runs.
+const serve = spawn(cli, ["serve", "--json"], {
   stdio: ["pipe", "pipe", "inherit"],
 });
 serve.on("error", (error) => {
@@ -206,8 +181,8 @@ const serveExit = async (): Promise<number> => {
   return serve.exitCode ?? 128;
 };
 
-// Serve writes the `listening` event early; an `error` event before it is shown. Once it has, the
-// lines after it are dropped unread, so that a full pipe never holds serve up.
+// Serve writes the `listening` event early, and nothing after it; an `error` event before it is
+// shown.
 const readDoor = async (): Promise<Door | null> => {
   for await (const line of createInterface({ input: serve.stdout })) {
     const found = parseDoor(line);
@@ -224,7 +199,6 @@ if (listening === null) {
   process.exit(await serveExit());
 }
 door.open(listening);
-serve.stdout.resume();
 
 server.printUrls();
 

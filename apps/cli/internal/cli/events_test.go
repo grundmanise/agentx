@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"strconv"
 	"testing"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
@@ -77,4 +78,17 @@ func TestWriterAbout(t *testing.T) {
 	w = &writer{stdout: &text, stderr: &text, env: map[string]string{}, color: "off"}
 	w.skillFailed("docx", refuse(exitRefused, "docx changed", "run it again"))
 	equal(t, "text", text.String(), "warning: docx changed\n")
+}
+
+// Once serve has listened with --json, stdout carries nothing more: the
+// failure the run ends with goes to stderr as a log event at level error,
+// after the log events before it.
+func TestWriterFailsOnStderrOnceServeListened(t *testing.T) {
+	t.Parallel()
+	var stdout, stderr bytes.Buffer
+	w := &writer{stdout: &stdout, stderr: &stderr, json: true, listened: true}
+	w.emit(newEvent("inventory"))
+	w.failRun(&failure{status: exitInternal, message: "panic: boom"})
+	equal(t, "stdout", stdout.String(), "")
+	equal(t, "stderr", stderr.String(), `{"type":"log","schema_version":`+strconv.Itoa(schemaVersion)+`,"level":"error","message":"panic: boom"}`+"\n")
 }

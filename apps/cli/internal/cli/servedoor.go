@@ -2,11 +2,9 @@ package cli
 
 import (
 	"crypto/rand"
-	"fmt"
 	"net"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/proc"
@@ -18,37 +16,13 @@ import (
 // is never sent through the door and never logged.
 type listeningEvent struct {
 	event
-	URL   string `json:"url"`   // what a client connects to: ws://<host>:<port>/, the port being the one that was free when none was asked for
+	URL   string `json:"url"`   // what a client connects to: ws://127.0.0.1:<port>/, the port being the one that was free
 	Token string `json:"token"` // random for each serve process
 }
 
-const listenHint = "pass a loopback address, such as 127.0.0.1, localhost:4319 or [::1]"
-
-// defaultDoor is where the door opens without --listen: a free port of
-// 127.0.0.1.
-const defaultDoor = "127.0.0.1:0"
-
-// listenAddress is the address --listen names, as net.Listen takes it: a
-// loopback address, 127.0.0.1 for localhost, with the port after it, 0
-// when none is given, which is any free port. Any other address is
-// refused: the door is for this machine alone.
-func listenAddress(value string) (string, error) {
-	host, port, err := net.SplitHostPort(value)
-	if err != nil {
-		host, port = strings.TrimSuffix(strings.TrimPrefix(value, "["), "]"), "0"
-	}
-	if host == "localhost" {
-		host = "127.0.0.1"
-	}
-	ip := net.ParseIP(host)
-	if ip == nil || !ip.IsLoopback() {
-		return "", fmt.Errorf("--listen %s is not a loopback address", value)
-	}
-	if _, err := strconv.ParseUint(port, 10, 16); err != nil {
-		return "", fmt.Errorf("--listen %s has no valid port", value)
-	}
-	return net.JoinHostPort(ip.String(), port), nil
-}
+// doorAddress is where the door opens: a free port of 127.0.0.1, so that
+// it is open to this machine alone. A test takes a port that is not free.
+var doorAddress = "127.0.0.1:0"
 
 // serveDoor is the WebSocket door of one serve process: the JSON-RPC
 // server and the listener it answers on.
@@ -57,15 +31,16 @@ type serveDoor struct {
 	http *http.Server
 }
 
-// openDoor listens on address, an address listenAddress returned, reports
-// where with a listening event, and only then starts to send every event
-// serve emits on its own through the door as well, so the token goes to
-// stdout alone. The inventory is retained: it is the first thing a client
-// that connects later is sent. Its methods are those of serve's stdin.
-func (inv *invocation) openDoor(address string, methods map[string]rpc.Method) (*serveDoor, error) {
-	l, err := net.Listen("tcp", address)
+// openDoor listens on doorAddress, reports where with a listening event,
+// and only then starts to send every event serve emits on its own through
+// the door, so the token goes to stdout alone. With --json, that event is
+// all stdout carries: every event after it goes through the door alone.
+// The inventory is retained: it is the first thing a client that connects
+// later is sent.
+func (inv *invocation) openDoor(methods map[string]rpc.Method) (*serveDoor, error) {
+	l, err := net.Listen("tcp", doorAddress)
 	if err != nil {
-		return nil, fail(exitRefused, "cannot listen on "+address+": "+err.Error(), "pass another port, or none for one that is free")
+		return nil, fail(exitRefused, "cannot listen on "+doorAddress+": "+err.Error(), "")
 	}
 	token := rand.Text()
 	at := l.Addr().(*net.TCPAddr)
@@ -83,6 +58,7 @@ func (inv *invocation) openDoor(address string, methods map[string]rpc.Method) (
 	inv.out.emit(ev)
 	inv.out.print(inv.out.paint(heading, "listening"), ": ", ev.URL)
 	inv.out.print(inv.out.paint(heading, "token"), ": ", ev.Token)
+	inv.out.listened = inv.out.json
 	inv.out.tee = d.own
 	return d, nil
 }

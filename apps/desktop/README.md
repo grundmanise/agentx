@@ -104,7 +104,7 @@ From the repository root, `make check-desktop` runs what CI runs for the desktop
 
 ### The frontend against serve
 
-`pnpm dev:serve` and `pnpm preview:serve` (`scripts/serve.ts`) build the CLI from `apps/cli` into `node_modules/.cache/agentx`, so you need Go too; set `AGENTX_CLI` to an `agentx` to use that one instead. They start Vite on the first free port from 1430 or 1431, then `agentx serve --json --listen 127.0.0.1:0`, whose WebSocket door is on a free port, and read the address and token from its `listening` event. Vite answers `GET /agentx-serve.json` with `{"url", "token"}`, so the bundle holds no token and one build works with any serve. The page asks for it each time it connects to serve. Ctrl-C stops both.
+`pnpm dev:serve` and `pnpm preview:serve` (`scripts/serve.ts`) build the CLI from `apps/cli` into `node_modules/.cache/agentx`, so you need Go too; set `AGENTX_CLI` to an `agentx` to use that one instead. They start Vite on the first free port from 1430 or 1431, then `agentx serve --json`, whose WebSocket door is on a free port, and read the address and token from its `listening` event. Vite answers `GET /agentx-serve.json` with `{"url", "token"}`, so the bundle holds no token and one build works with any serve. The page asks for it each time it connects to serve. Ctrl-C stops both.
 
 Serve uses your shell's environment, so it serves the agentx home of `HOME`, or `AGENTX_HOME` when set. It runs beside the desktop app's serve and any other `dev:serve` on the same home, and each sees what the others change. To keep a worktree's changes apart, give it its own home, such as `AGENTX_HOME=/tmp/wt2/.agentx pnpm dev:serve`; set `HOME` to a temporary folder too to keep it off your agent folders.
 

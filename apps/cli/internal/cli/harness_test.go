@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -15,6 +14,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/coder/websocket"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
@@ -283,42 +284,77 @@ func contains(t *testing.T, what, text, sub string) {
 	}
 }
 
-// serveProc is one `agentx serve` run in a goroutine, driven through pipes.
-// Every wait on stdout is a channel or a pipe read, never a sleep: send
-// writes a line, request a JSON-RPC request, next reads the next event of
-// serve's own, close ends stdin and cancelRun ends the context; both return
-// the exit code once Run returned. stderr can be read while serve runs:
-// what serve does on its timer and logs there has no stdout event to wait
-// for, so a test polls for it with awaitTrue.
+// serveProc is one `agentx serve` run in a goroutine, driven through its
+// door. Every wait is a channel or a read, never a sleep: send writes a
+// message to the door, request a JSON-RPC request, next reads the next
+// event of serve's own, close ends stdin and cancelRun ends the context;
+// both return the exit code once Run returned. stderr can be read while
+// serve runs: what serve does on its timer and logs there has no event to
+// wait for, so a test polls for it with awaitTrue.
 //
-// With --json every line serve writes on stdout is a JSON-RPC message, and
-// lines holds each of serve's own events as the event itself, taken out of
-// its notification, so that a test reads them as a one-shot command's
-// events are read; a response, and a notification of a run, is held as
-// the message it is. The listening event, which must be the first line
-// serve writes, is held apart, see listening. A line that is no JSON-RPC
-// message is held with a prefix that no JSON parses, so that the test that
-// reads it fails on it.
+// With --json, serve writes the listening event on stdout, first, and the
+// harness connects to the door it names before serve goes on, so that it
+// misses nothing serve sends; a first line that is anything else is held in
+// lines with a prefix no JSON parses, and any line after it fails the test,
+// since stdout carries the listening event alone. lines then holds what the door sends: each of
+// serve's own events as the event itself, taken out of its notification,
+// so that a test reads them as a one-shot command's events are read, and a
+// response, and a notification of a run, as the message it is. The log
+// events the door sends too are left out: stderr holds them. A message
+// that is no JSON-RPC message is held with a prefix that no JSON parses,
+// so that the test that reads it fails on it. Without --json, lines holds
+// the lines of stdout.
 type serveProc struct {
 	t      *testing.T
 	stdin  *os.File
 	lines  chan string
 	done   chan struct{} // closed once Run returned
 	exit   int           // read only after done
+	stdout serveStdout
 	stderr lockedBuffer
 	cancel context.CancelFunc
-	door   chan jsonEvent // the listening event, which lines leaves out, see listening
+	door   chan jsonEvent // the listening event, see listening
 	// passInventories has response pass over inventory events too, for a
 	// test about something else while sources are added or fetched beside
 	// serve: each changes the inventory's sources.
 	passInventories bool
 
-	mu   sync.Mutex
-	seen map[string]int // every event serve wrote on stdout so far, by type, the ones lines leaves out included
+	mu        sync.Mutex
+	seen      map[string]int  // every event of serve's own the door sent so far, by type, the ones lines leaves out included
+	client    *websocket.Conn // the harness's client of the door, once serve listens with --json
+	wrote     bool            // whether serve has written a line on stdout
+	connected chan struct{}   // closed once client is set
 }
 
-// emitted is how many events of type typ serve has written on stdout so
-// far, an inventory the harness dropped for its times included.
+// serveStdout is serve's stdout in the harness: it hands each line, whole,
+// to line, in the goroutine that wrote it.
+type serveStdout struct {
+	mu      sync.Mutex
+	partial []byte
+	line    func(string)
+}
+
+func (o *serveStdout) Write(b []byte) (int, error) {
+	o.mu.Lock()
+	o.partial = append(o.partial, b...)
+	var lines []string
+	for {
+		i := bytes.IndexByte(o.partial, '\n')
+		if i < 0 {
+			break
+		}
+		lines = append(lines, string(o.partial[:i]))
+		o.partial = o.partial[i+1:]
+	}
+	o.mu.Unlock()
+	for _, line := range lines {
+		o.line(line)
+	}
+	return len(b), nil
+}
+
+// emitted is how many events of type typ the door has sent so far, an
+// inventory the harness dropped for its times included.
 func (p *serveProc) emitted(typ string) int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -387,62 +423,21 @@ func (h *harness) serve(t *testing.T, args ...string) *serveProc {
 	if err != nil {
 		t.Fatal(err)
 	}
-	outR, outW, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx, cancel := context.WithCancel(context.Background())
-	p := &serveProc{t: t, stdin: inW, lines: make(chan string, 256), done: make(chan struct{}), cancel: cancel, door: make(chan jsonEvent, 1), seen: map[string]int{}}
-	rpc := slices.Contains(args, "--json")
+	p := &serveProc{t: t, stdin: inW, lines: make(chan string, 4096), done: make(chan struct{}), cancel: cancel, door: make(chan jsonEvent, 1), seen: map[string]int{}, connected: make(chan struct{})}
+	if slices.Contains(args, "--json") {
+		p.stdout.line = p.listened
+	} else {
+		p.stdout.line = func(line string) { p.lines <- line }
+	}
 	go func() {
-		defer close(p.lines)
-		defer outR.Close()
-		sc := bufio.NewScanner(outR)
-		sc.Buffer(nil, 16<<20)
-		var last string // the last inventory passed on, without its fetch times
-		// The listening event is the first line serve writes, before any
-		// answer to stdin: a first line that is anything else is held with
-		// a prefix no JSON parses, so that the test that reads it fails.
-		first := true
-		for sc.Scan() {
-			line := sc.Text()
-			if first {
-				first = false
-				if !strings.HasPrefix(line, "listening: ") && !strings.Contains(ownEvent(line), `"type":"listening"`) {
-					p.lines <- "not the listening event first: " + line
-					continue
-				}
-			}
-			if rpc {
-				line = ownEvent(line)
-				var e struct {
-					Type string `json:"type"`
-				}
-				if json.Unmarshal([]byte(line), &e) == nil {
-					p.mu.Lock()
-					p.seen[e.Type]++
-					p.mu.Unlock()
-				}
-				if e.Type == "listening" {
-					var door jsonEvent
-					_ = json.Unmarshal([]byte(line), &door)
-					p.door <- door
-					continue
-				}
-				if key, ok := withoutFetchTimes(line); ok {
-					if key == last {
-						continue
-					}
-					last = key
-				}
-			}
-			p.lines <- line
-		}
-	}()
-	go func() {
-		p.exit = Run(ctx, append([]string{"serve"}, args...), h.env, inR, outW, &p.stderr)
-		outW.Close()
+		p.exit = Run(ctx, append([]string{"serve"}, args...), h.env, inR, &p.stdout, &p.stderr)
 		inR.Close()
+		p.mu.Lock()
+		if p.client == nil {
+			close(p.lines)
+		}
+		p.mu.Unlock()
 		close(p.done)
 	}()
 	t.Cleanup(func() { // no serve outlives its test, whichever way the test ended
@@ -453,8 +448,74 @@ func (h *harness) serve(t *testing.T, args ...string) *serveProc {
 	return p
 }
 
-// ownEvent is a line serve wrote on stdout as lines holds it, see serveProc.
-func ownEvent(line string) string {
+// listened takes the first line serve writes on stdout with --json, the
+// listening event, and connects to the door it names before serve goes on,
+// as serve waits for the write. What the door sends goes to lines from
+// then on, see serveProc.
+func (p *serveProc) listened(line string) {
+	if p.wrote {
+		p.t.Errorf("serve wrote on stdout after its first line: %s", line)
+		return
+	}
+	p.wrote = true
+	var door jsonEvent
+	if json.Unmarshal([]byte(line), &door) != nil || door["type"] != "listening" {
+		p.lines <- "not the listening event first: " + line
+		return
+	}
+	url, _ := door["url"].(string)
+	token, _ := door["token"].(string)
+	ctx, cancel := context.WithTimeout(context.Background(), serveDeadline)
+	defer cancel()
+	ws, _, err := websocket.Dial(ctx, url+"?token="+token, nil)
+	if err != nil {
+		p.t.Errorf("cannot connect to the door: %v", err)
+		return
+	}
+	ws.SetReadLimit(-1)
+	p.mu.Lock()
+	p.client = ws
+	p.mu.Unlock()
+	close(p.connected)
+	p.t.Cleanup(func() { _ = ws.CloseNow() })
+	p.door <- door
+	go p.read(ws)
+}
+
+// read hands what the door sends to lines until the door closes.
+func (p *serveProc) read(ws *websocket.Conn) {
+	defer close(p.lines)
+	var last string // the last inventory passed on, without its fetch times
+	for {
+		_, data, err := ws.Read(context.Background())
+		if err != nil {
+			return
+		}
+		line, ok := ownEvent(string(data))
+		if !ok {
+			continue
+		}
+		var e struct {
+			Type string `json:"type"`
+		}
+		if json.Unmarshal([]byte(line), &e) == nil && e.Type != "" {
+			p.mu.Lock()
+			p.seen[e.Type]++
+			p.mu.Unlock()
+		}
+		if key, ok := withoutFetchTimes(line); ok {
+			if key == last {
+				continue
+			}
+			last = key
+		}
+		p.lines <- line
+	}
+}
+
+// ownEvent is a message the door sent as lines holds it, see serveProc,
+// and false for a log event, which lines leaves out.
+func ownEvent(message string) (string, bool) {
 	var m struct {
 		JSONRPC string          `json:"jsonrpc"`
 		ID      json.RawMessage `json:"id"`
@@ -465,16 +526,19 @@ func ownEvent(line string) string {
 			Event  json.RawMessage `json:"event"`
 		} `json:"params"`
 	}
-	switch err := json.Unmarshal([]byte(line), &m); {
+	switch err := json.Unmarshal([]byte(message), &m); {
 	case err != nil || m.JSONRPC != "2.0":
-		return "not a JSON-RPC message: " + line
+		return "not a JSON-RPC message: " + message, true
 	case m.Method == "event" && m.ID == nil && m.Params.ID == nil:
-		if m.Params.Stream != "stdout" || m.Params.Event == nil {
-			return "not an event of serve's own: " + line
+		switch {
+		case m.Params.Stream == "stderr":
+			return "", false
+		case m.Params.Stream != "stdout" || m.Params.Event == nil:
+			return "not an event of serve's own: " + message, true
 		}
-		return string(m.Params.Event)
+		return string(m.Params.Event), true
 	}
-	return line
+	return message, true
 }
 
 // listening returns the listening event serve wrote first, which tells
@@ -491,10 +555,20 @@ func (p *serveProc) listening() jsonEvent {
 	return nil
 }
 
-// send writes one line to the child's stdin.
-func (p *serveProc) send(line string) {
+// send writes one message to the door, once the harness is connected.
+func (p *serveProc) send(message string) {
 	p.t.Helper()
-	if _, err := p.stdin.Write([]byte(line + "\n")); err != nil {
+	select {
+	case <-p.connected:
+	case <-time.After(serveDeadline):
+		p.t.Fatalf("serve did not listen within %s", serveDeadline)
+	}
+	p.mu.Lock()
+	ws := p.client
+	p.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), serveDeadline)
+	defer cancel()
+	if err := ws.Write(ctx, websocket.MessageText, []byte(message)); err != nil {
 		p.t.Fatal(err)
 	}
 }
@@ -553,44 +627,6 @@ func (p *serveProc) response(id any) (result, rpcError jsonEvent) {
 	}
 }
 
-// answer reads up to the response to the request with id. It returns the
-// response's result, or its error, the events of the request's run and the
-// events serve emitted on its own meanwhile, each in the order it came.
-func (p *serveProc) answer(id any) (result, rpcError jsonEvent, run, own []jsonEvent) {
-	p.t.Helper()
-	deadline := time.After(runDeadline)
-	for {
-		select {
-		case line, ok := <-p.lines:
-			if !ok {
-				p.t.Fatalf("serve ended before the response to %v", id)
-			}
-			var m jsonEvent
-			if err := json.Unmarshal([]byte(line), &m); err != nil {
-				p.t.Fatalf("not a JSON message: %q: %v", line, err)
-			}
-			if m["jsonrpc"] == nil {
-				own = append(own, m)
-				continue
-			}
-			if m["id"] == id {
-				result, _ = m["result"].(map[string]any)
-				rpcError, _ = m["error"].(map[string]any)
-				return result, rpcError, run, own
-			}
-			params, _ := m["params"].(map[string]any)
-			ev, ok := params["event"].(map[string]any)
-			if m["method"] != "event" || params["id"] != id || !ok {
-				p.t.Fatalf("a message that is no event of the run of %v: %v", id, m)
-			}
-			checkEvent(p.t, ev)
-			run = append(run, ev)
-		case <-deadline:
-			p.t.Fatalf("no response to %v within %s", id, runDeadline)
-		}
-	}
-}
-
 // refreshed sends a refresh request and returns its result, which must be
 // the next message but for the events next passes over.
 func (p *serveProc) refreshed(id string) jsonEvent {
@@ -610,7 +646,7 @@ func (p *serveProc) answered(id any) jsonEvent {
 	return result
 }
 
-// next returns the next stdout event, which must be of type typ. The
+// next returns the next event of serve's own, which must be of type typ. The
 // update_check that ends an update check of serve no inventory follows,
 // whenever that check ends, is passed over unless typ asks for one: most
 // tests are about what comes around them.

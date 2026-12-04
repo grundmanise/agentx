@@ -1,15 +1,12 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -89,8 +86,8 @@ func skillNames(e jsonEvent) []string {
 
 // Two serves of one home both serve: each opens a door of its own and
 // sends its own first inventory, under an instance id of its own, and a
-// change a command makes while both run reaches both, through stdout and
-// through the door.
+// change a command makes while both run reaches every client of both
+// doors.
 func TestTwoServesShareOneHome(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
@@ -124,11 +121,10 @@ func TestTwoServesShareOneHome(t *testing.T) {
 	}
 }
 
-// Stdin carries JSON-RPC: a refresh is answered with the counter of the
-// inventory after its scan, a search from the index, and a line that is no
-// JSON with the error JSON-RPC gives it, after which serve goes on. A
-// line sent at once is answered after the listening event, which is
-// always the first line on stdout, see serve in the harness.
+// The door answers JSON-RPC: a refresh with the counter of the inventory
+// after its scan, a search from the index, and a message that is no JSON
+// with the error JSON-RPC gives it, after which serve goes on. A message
+// sent as soon as serve listens is answered while serve starts.
 func TestServeAnswersRequests(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
@@ -146,65 +142,21 @@ func TestServeAnswersRequests(t *testing.T) {
 	equal(t, "refresh.instance_id", len(e["instance_id"].(string)), 32)
 
 	equal(t, "exit", p.close(), 0)
-	r := p.next("result")
-	equal(t, "result.ok", r["ok"], true)
 }
 
-// A command runs through stdin as through the door: its events come as
-// they are written and its exit code after them. A cancel stops it, and so
-// does the end of stdin, which ends serve once the command has ended.
-func TestServeRunsCommandsFromStdin(t *testing.T) {
+// Serve's stdin carries nothing: serve reads past what is written to it
+// and ends when it closes. That its stdout carries the listening event
+// alone the harness checks of every serve.
+func TestServeEndsWhenItsStdinCloses(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
-	h.env[cliChildEnv] = "1"
-	waiting := filepath.Join(t.TempDir(), "waiting")
-	stubGit(t, h, "#!/bin/sh\n"+hostPATH()+`case "$*" in *never.invalid*) echo $$ > `+shellWord(waiting)+`; exec sleep 60 ;; esac
-exec git "$@"
-`)
-	waitingGit := func() (pid int) {
-		awaitTrue(t, "the command to wait for its git", func() bool {
-			b, _ := os.ReadFile(waiting)
-			pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
-			return pid != 0
-		})
-		return pid
-	}
 	p := h.serve(t, "--json")
-	// Serve answers a run while it reconciles, which holds the lock, and
-	// source add gives up on a held lock before it runs any git. The first
-	// inventory comes once serve has reconciled.
 	p.next("inventory")
-	p.request("v", "run", map[string]any{"args": []string{"version"}})
-	result, _, run, _ := p.answer("v")
-	alike(t, "run events", h.types(run), []string{"version", "result"})
-	alike(t, "result", result, jsonEvent{"exit_code": float64(0), "cancelled": false, "timed_out": false})
-
-	p.request(1, "run", map[string]any{"args": []string{"source", "add", "https://never.invalid/skills.git"}})
-	waitingGit()
-	p.request(nil, "$/cancelRequest", map[string]any{"id": 1})
-	result, _, _, _ = p.answer(float64(1))
-	equal(t, "cancelled", result["cancelled"], true)
-	equal(t, "exit_code", result["exit_code"], float64(exitInterrupted.exit))
-
-	if err := os.Remove(waiting); err != nil {
+	if _, err := p.stdin.Write([]byte(`{"jsonrpc":"2.0","id":1,"method":"refresh"}` + "\n")); err != nil {
 		t.Fatal(err)
 	}
-	p.request(2, "run", map[string]any{"args": []string{"source", "add", "https://never.invalid/skills.git"}})
-	git := waitingGit()
+	equal(t, "refresh", p.refreshed("r1")["scan_counter"], float64(1))
 	equal(t, "exit", p.close(), 0)
-	equal(t, "the git the command waited for", syscall.Kill(git, 0), error(syscall.ESRCH))
-	result, _, _, _ = p.answer(float64(2))
-	equal(t, "cancelled", result["cancelled"], true)
-}
-
-// Under --json every event of serve's own goes out as an event
-// notification with no id, one line each.
-func TestEventNotificationsEncloseEachEvent(t *testing.T) {
-	t.Parallel()
-	var out bytes.Buffer
-	w := &writer{stdout: eventNotifications{out: &out}, stderr: io.Discard, json: true}
-	w.result(true, "")
-	equal(t, "stdout", out.String(), `{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"result","schema_version":`+strconv.Itoa(schemaVersion)+`,"ok":true}}}`+"\n")
 }
 
 func TestServeWaitsForTheMutationLockAndCoalescesRefreshes(t *testing.T) {
@@ -519,7 +471,6 @@ func TestServeEndsOnCancel(t *testing.T) {
 	p := h.serve(t, "--json")
 	p.next("inventory")
 	equal(t, "exit", p.cancelRun(), 0)
-	p.next("result")
 	equal(t, "stderr", p.stderr.String(), "")
 }
 
@@ -544,7 +495,6 @@ func TestServeGoesOnWhenWatchingFails(t *testing.T) {
 	p.next("inventory")
 	equal(t, "refresh", p.refreshed("r1")["scan_counter"], float64(1))
 	equal(t, "exit", p.close(), 0)
-	equal(t, "result.ok", p.next("result")["ok"], true)
 }
 
 // A scan that fails at start, as one does while git is broken, is

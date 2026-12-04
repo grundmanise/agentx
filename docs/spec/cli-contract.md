@@ -58,7 +58,7 @@ The desktop app reads the events through types generated from the structs the CL
 
 ## Event types
 
-Every run emits exactly one `result` as its last stdout event, after any `error`.
+Every run emits exactly one `result` as its last stdout event, after any `error`. A serve that listens emits none: its stdout carries the `listening` event alone, see [Stdin and stdout](#stdin-and-stdout).
 
 `version`, emitted by `agentx version`:
 
@@ -332,7 +332,7 @@ An update another machine published to a hub skill, see **Checking for updates**
 
 | Field | Type | Meaning |
 |---|---|---|
-| `level` | string | the log level: `warn` or `debug`, and it will gain more, a level a consumer does not know being shown as it is written; `debug` lines appear only with `--verbose` |
+| `level` | string | the log level: `error`, `warn` or `debug`, and it will gain more, a level a consumer does not know being shown as it is written; `debug` lines appear only with `--verbose` |
 | `message` | string | the log line; for a warning with a second line, the two lines joined by `; ` |
 | `skill` | string | the skill a warning is about, in a run of `agentx skill update` given several names: a copy placement it kept or skipped, or a new name its update gives it; absent for a warning about the run as a whole and in every other run |
 
@@ -514,7 +514,7 @@ Usage data is opt-in and anonymous, and goes to PostHog through its Go SDK (`pos
 
 plus what the SDK adds itself, such as `$os`, `$os_version`, `$lib` and `$lib_version`. GeoIP is off. Before an event is sent, the SDK's `BeforeSend` hook replaces every path under `/Users/`, `/home/`, `/root/`, `/private/`, `/tmp/` or `/var/folders/` in any string it carries, an exception's messages, stack frames and binary path included, with `<path>`.
 
-**Crashes.** A panic ends the run as an internal error, exit code 10, see [Exit codes](#exit-codes); a panic on a goroutine serve starts, its jobs, its watcher and the methods it answers requests with, ends serve the same way. While usage data is sent, the run also sends one `$exception` event to PostHog's error tracking: the Go type of the value passed to `panic`, the panic's message and the stack it was raised on, as the SDK reads it, the frames of agentx's own code marked `in_app`, with `mechanism.handled` false. The release build passes `-trimpath`, so the frames name module-relative files. The message on stderr, or in the `error` event, keeps its paths: it goes to the user's own terminal.
+**Crashes.** A panic ends the run as an internal error, exit code 10, see [Exit codes](#exit-codes); a panic on a goroutine serve starts, its jobs, its watcher and the methods it answers requests with, ends serve the same way. While usage data is sent, the run also sends one `$exception` event to PostHog's error tracking: the Go type of the value passed to `panic`, the panic's message and the stack it was raised on, as the SDK reads it, the frames of agentx's own code marked `in_app`, with `mechanism.handled` false. The release build passes `-trimpath`, so the frames name module-relative files. The message on stderr, or in the `error` event, or in the `log` event of a serve that listens (see [Stdin and stdout](#stdin-and-stdout)), keeps its paths: it goes to the user's own terminal or to the log of the surface that started serve.
 
 **Sending.** The SDK batches events in the background. A run makes one client on its first event and closes it when it ends, waiting at most one second for what is queued and dropping the rest; serve keeps its client open while it runs. A failed send is not retried after that, and never changes the exit code or the output.
 
@@ -1244,7 +1244,7 @@ Without `--json`: `snapshot save` prints `✓ saved the snapshot of the settings
 
 ## Serve
 
-`agentx serve --json` is the long-running child a surface starts and holds open: the desktop app, or the frontend in a browser through `pnpm dev:serve` ([ADR 0022](../adr/0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md)). It scans once on start, emits that inventory, then rescans when the machine changes and emits the inventory again only when it changed. It speaks JSON-RPC 2.0 on its stdin and stdout, see [JSON-RPC on stdin and stdout](#json-rpc-on-stdin-and-stdout), and on its WebSocket door, see [the WebSocket door](#the-websocket-door). It runs until its stdin closes or its context is cancelled, then emits `result` and exits 0. Without `--json` it prints one line per event, beside the JSON-RPC messages that answer stdin: first `listening: <url>` and `token: <token>`, then `inventory <counter>: <n> configurations, <n> skills`, and `check: ok` or `check: failed` for an `update_check`.
+`agentx serve --json` is the long-running child a surface starts and holds open: the desktop app, or the frontend in a browser through `pnpm dev:serve` ([ADR 0022](../adr/0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md)). It scans once on start, emits that inventory, then rescans when the machine changes and emits the inventory again only when it changed. It speaks JSON-RPC 2.0 on its WebSocket door, see [the WebSocket door](#the-websocket-door). It runs until its stdin closes or its context is cancelled, then exits 0, see [Stdin and stdout](#stdin-and-stdout). Without `--json` it prints one line per event: first `listening: <url>` and `token: <token>`, then `inventory <counter>: <n> configurations, <n> skills`, and `check: ok` or `check: failed` for an `update_check`.
 
 Many serves may run on one agentx home, each started and owned by its own surface, and each serves as the only one would. They stay correct together because every write takes `lock` (see [Lock and version file](#lock-and-version-file)): reconciliation runs under it and waits for it, so a second serve finds nothing left to put back; the update check records what it fetched under it; maintenance takes git's own maintenance lock and leaves the run for later when another serve holds it; and every write rewrites `version`, which every serve watches, so each serve sees what another changed. What doubles while two serves run is their own work: the watches, the scans after a change, and the checks of the hub and the sources.
 
@@ -1304,25 +1304,17 @@ A search takes no lock, runs no git process and makes no network call. It waits 
 
 A listing is answered from the source index, so it takes no lock, runs no git process and makes no network call. It waits for serve's first scan to end, and for the index of the scan whose inventory serve emitted last. The listing a client asks for on an inventory is therefore of the commit that inventory gives the source in `sources`, or of the commit of a later inventory, which the client receives before the answer. A URL that is no shared source of the settings, the hub's among them, and a source the store could not list are answered with error `-32000`, `no listing of <url>`.
 
-### JSON-RPC on stdin and stdout
+### Stdin and stdout
 
-A long-running serve speaks JSON-RPC 2.0 on its stdin and stdout, one message per line, with the methods, results, errors and notifications of [the protocol](#the-protocol) ([ADR 0016](../adr/0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md)). The process that started serve is its one client on these streams. Serve reads stdin as soon as it has opened its door, before it reconciles or scans, so a `run` is answered while serve starts. A blank line is ignored, and a line that is no JSON is answered with error `-32700` and the id `null`.
+Serve's stdin carries nothing. The process that started serve holds it open, and serve ends when it closes, at its end or on an error reading it, so serve ends with the surface that started it ([ADR 0022](../adr/0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md)). Serve reads past whatever is written to it.
 
-With `--json`, every line serve writes on stdout is a JSON-RPC message: the responses to stdin's requests, the `event` notifications of their runs, and every event serve emits on its own as an `event` notification with no `id` and `stream` `stdout`. Those are `inventory`, `update_check`, `listening`, `error` and the `result` serve ends with:
+With `--json`, stdout carries one line, the `listening` event, see [the WebSocket door](#the-websocket-door). Every event serve emits after it, `inventory`, `update_check` and `error`, goes to the clients of the door alone, and no `result` follows when serve ends: its exit code says how it ended. Its `log` events go to stderr, one per line, as for every command, and to the clients of the door. A serve that fails after it listens, as on a panic, writes its failure's message to stderr as a last `log` event at level `error`, so the log of the surface that started it says why it ended. A serve that ends before it listens, as on a door it cannot open, writes its `error` and `result` on stdout as every command does. Without `--json`, stdout carries the lines a person reads.
 
-```json
-{"jsonrpc": "2.0", "method": "event", "params": {"stream": "stdout", "event": {"type": "result", "schema_version": 4, "ok": true}}}
-```
-
-Its `log` events stay on stderr, one per line, as for every command. Without `--json`, stdout carries the lines a person reads and the JSON-RPC messages that answer stdin.
-
-Every message waits for stdout's reader, as a pipe makes it wait: a reader that falls behind slows serve down and loses nothing. When stdin closes, serve stops every run in progress as `$/cancelRequest` does, waits for it and writes its response, then emits `result` and exits.
-
-The request lines serve read before, `{"type": "refresh", ...}` and `{"type": "search", ...}`, and their `refresh_complete` and `search` events, are gone. Such a line is answered with error `-32600`.
+When stdin closes, serve stops every run in progress as `$/cancelRequest` does, waits for it, and exits.
 
 ### Staying up
 
-A long-running serve stays up when it cannot serve. It reports why in an `error` event of its own, with no `id` under JSON-RPC, and keeps answering stdin and the door until stdin closes or it is stopped. Under serve an `error` event therefore does not announce the end of the run.
+A long-running serve stays up when it cannot serve. It reports why in an `error` event of its own, sent to the clients of the door with no `id`, and keeps answering the door until stdin closes or it is stopped. Under serve an `error` event therefore does not announce the end of the run.
 
 - The initial scan fails: the `error` event carries the code of the error, as the exit code of `agentx scan` would, such as `git` for a git that is missing or older than 2.40, `refused` for a [mutation journal](#mutation-journal) that cannot be recovered, or `store`. Serve keeps watching, and the next change signal or `refresh` scans again. The first scan that succeeds emits the inventory with `scan_counter` `1`, and the update check and maintenance start once it is out. Serve checks git before each scan until one succeeds, and reconciles only when git is there at start.
 - A directory cannot be watched, at start or when a later scan brings the watches in line: the `error` event has code `refused`, a message naming the directory and the cause, and a hint to raise the system's watch limit, `fs.inotify.max_user_watches` on Linux or open files (`ulimit -n`) on macOS. Serve stops watching and scans only when a `refresh` asks it to, or when an update check of its own fetched, see `update_check`.
@@ -1332,15 +1324,13 @@ When serve ends for another reason, a stop signal or a cancelled context, it sto
 
 ### The WebSocket door
 
-Serve always answers clients on a WebSocket too, its door: the desktop app talks to it there, and so does its frontend in a browser on this machine ([ADR 0016](../adr/0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md), [ADR 0022](../adr/0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md)). The door listens on a free port of `127.0.0.1`. Stdin and stdout stay as they are, and serve still ends when its stdin closes, so whoever starts it keeps its stdin open.
+Serve answers its clients on a WebSocket, its door: the desktop app's frontend, in the app or in a browser on this machine ([ADR 0016](../adr/0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md), [ADR 0022](../adr/0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md)). The door listens on a free port of `127.0.0.1`, so that it is open to this machine alone. A door serve cannot open ends serve with exit code 6.
 
-`--listen <address>` opens the door at `<address>` instead. It is a loopback address, so that the door is open to this machine alone: an address in `127.0.0.0/8`, `localhost`, which stands for `127.0.0.1`, or `::1`, in brackets when a port follows, each with an optional `:<port>`. With no port, or port `0`, serve takes a free one. Any other address is a usage error. A port that is taken, or a door serve cannot open, ends serve with exit code 6.
-
-Serve opens the door before it reconciles or scans, so the door answers as stdin does whatever keeps serve from serving, see [Staying up](#staying-up). It emits one `listening` event, first, on stdout alone, as a notification under `--json`:
+Serve opens the door before it reconciles or scans, so the door answers whatever keeps serve from serving, see [Staying up](#staying-up). It emits one `listening` event, first, on stdout alone:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `url` | string | what a client connects to: `ws://<host>:<port>/`, the address the door listens on, the port being the one serve took when none was given |
+| `url` | string | what a client connects to: `ws://127.0.0.1:<port>/`, the port being the one serve took |
 | `token` | string | what a client presents; random for each serve process |
 
 The token appears in this event, in the `token:` line without `--json`, and nowhere else: serve writes it to no log and sends it to no client.
@@ -1351,7 +1341,7 @@ Each message is one frame. A message over 1 MiB ends the connection.
 
 ### The protocol
 
-The protocol is JSON-RPC 2.0, the same on stdin and stdout and on the door: one message per line on the streams, one per frame on the door. A connection is the client on stdin and stdout, or one client of the door. Serve answers a batch, an array of messages, with error `-32600`: a client sends one message at a time. Serve sends no request of its own, and ignores a response and a notification it does not know.
+The protocol is JSON-RPC 2.0, one message per frame of the door. A connection is one client of the door. Serve answers a batch, an array of messages, with error `-32600`: a client sends one message at a time. Serve sends no request of its own, and ignores a response and a notification it does not know.
 
 | Method | Kind | Params | Result |
 |---|---|---|---|
@@ -1394,6 +1384,6 @@ Serve does not scan for a command it ran. A client that needs the inventory to h
 
 `refresh`, `search` and `listing` are answered as [Serve](#serve) describes: a refresh once the scan that satisfies it has ended, a search and a listing from the source index.
 
-Serve's own events: every event serve emits on its own, on stdout or as a `log` event on stderr, is also sent to every client of the door in an `event` notification with no `id`: `inventory`, `update_check`, `error` and `log`. `listening` and `result` go to stdout alone. The last `inventory` serve emitted, once it has emitted one, is the first message a client is sent when it connects, so a client that connects later starts from the current inventory. The last `error` event serve emitted since that inventory, or since start when there is none, such as a first scan that failed, follows it, so such a client still learns why no inventory comes; it is sent no other earlier event. An event of serve's own never waits for a client: one that is 1024 messages behind is disconnected.
+Serve's own events: every event serve emits on its own after `listening`, and every `log` event it writes on stderr, is sent to every client of the door in an `event` notification with no `id`: `inventory`, `update_check`, `error` and `log`. `listening` goes to stdout alone. The last `inventory` serve emitted, once it has emitted one, is the first message a client is sent when it connects, so a client that connects later starts from the current inventory. The last `error` event serve emitted since that inventory, or since start when there is none, such as a first scan that failed, follows it, so such a client still learns why no inventory comes; it is sent no other earlier event. An event of serve's own never waits for a client: one that is 1024 messages behind is disconnected.
 
 A connection that closes cancels its requests in progress as `$/cancelRequest` does. When serve ends, it does the same for every connection and waits for the commands to end before it exits, so that no command it started outlives it.

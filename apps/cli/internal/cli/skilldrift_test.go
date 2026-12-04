@@ -461,7 +461,6 @@ func TestServeInventoriesFollowEachTransition(t *testing.T) {
 	equal(t, "unmanaged", change("unmanaged", func() { h.storeGit("update-ref", "-d", "refs/heads/managed/alpha") }), "unmanaged  []")
 
 	equal(t, "exit", p.close(), 0)
-	p.next("result")
 }
 
 // TestAManagedSkillWithoutItsDirectoryIsNamedInAWarning: a managed skill
@@ -504,7 +503,6 @@ func TestAManagedSkillWithoutItsDirectoryIsNamedInAWarning(t *testing.T) {
 	}
 	equal(t, "the inventory's warnings about alpha", strings.Join(named, "\n"), want)
 	equal(t, "exit", p.close(), 0)
-	p.next("result")
 
 	out := h.mustRun("--json", "skill", "list")
 	equal(t, "skill list's warnings", strings.Join(warnings(h, out.stderr), "\n"), want)
