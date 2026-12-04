@@ -7,6 +7,11 @@ packages:
 # Dependencies are pinned to exact versions; `pnpm add` saves them without ^ or ~.
 saveExact: true
 
+# Raise vulnerable transitive versions to their patched release, whatever the lockfile holds.
+overrides:
+  "cross-spawn@<7.1.2": ^7.1.2
+  "minimatch@>=11 <11.0.10": ^11.0.10
+
 # Fail the install when a peer dependency is missing or out of range, instead of a warning.
 strictPeerDependencies: true
 
