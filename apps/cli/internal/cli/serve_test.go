@@ -126,15 +126,15 @@ func TestTwoServesShareOneHome(t *testing.T) {
 
 // Stdin carries JSON-RPC: a refresh is answered with the counter of the
 // inventory after its scan, a search from the index, and a line that is no
-// JSON with the error JSON-RPC gives it, after which serve goes on.
+// JSON with the error JSON-RPC gives it, after which serve goes on. A
+// line sent at once is answered after the listening event, which is
+// always the first line on stdout, see serve in the harness.
 func TestServeAnswersRequests(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
 	p := h.serve(t, "--json")
-	inventory := p.next("inventory")
-	equal(t, "scan_counter", inventory["scan_counter"], float64(1))
-
 	p.send(`not json`)
+	p.passInventories = true // the first inventory may come before or after the answer
 	_, rpcError := p.response(nil)
 	equal(t, "error.code", rpcError["code"], float64(-32700))
 	p.request("q", "search", nil)
@@ -142,7 +142,8 @@ func TestServeAnswersRequests(t *testing.T) {
 	equal(t, "error.code", rpcError["code"], float64(-32602))
 
 	e := p.refreshed("r1")
-	alike(t, "refresh", e, jsonEvent{"instance_id": inventory["instance_id"], "scan_counter": float64(1)})
+	equal(t, "refresh.scan_counter", e["scan_counter"], float64(1))
+	equal(t, "refresh.instance_id", len(e["instance_id"].(string)), 32)
 
 	equal(t, "exit", p.close(), 0)
 	r := p.next("result")

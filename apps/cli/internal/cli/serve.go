@@ -113,9 +113,9 @@ func (inv *invocation) inventoryReporter() func(scan.Inventory) {
 }
 
 // serve is JSON-RPC on stdin and stdout, and on the WebSocket door at
-// address, until stdin ends or ctx is done. It answers stdin before it
-// does anything else, so that run is answered while serve reconciles and
-// scans, and what keeps it from serving is an error event of its own
+// address, until stdin ends or ctx is done. It opens the door and answers
+// stdin before it does anything else, so that run is answered while serve
+// reconciles and scans, and what keeps it from serving is an error event of its own
 // rather than its end: a scan that fails, as one does without git, and
 // watching that fails.
 //
@@ -141,6 +141,15 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader, stdout io.Wri
 		panicked.CompareAndSwap(nil, p)
 		stop()
 	})
+	// The door opens first, before stdin is answered, reconciliation and
+	// the first scan, so that whoever started serve learns at once where it
+	// is, and listening is the first line on stdout; a client that connects
+	// meanwhile is answered as stdin is.
+	door, err := inv.openDoor(address, table)
+	if err != nil {
+		return err
+	}
+	defer door.close()
 	stdio := rpc.ServeStdio(ctx, stdin, lockedWriter{w: inv.out, out: stdout}, table)
 	// The end of stdin ends serve once the runs it asked for have stopped,
 	// and serve ending for another reason stops them and waits for them
@@ -153,14 +162,6 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader, stdout io.Wri
 		stop()
 		<-stdio.Done()
 	}()
-	// The door opens before reconciliation and the first scan, so that
-	// whoever started serve learns at once where it is; a client that
-	// connects meanwhile is answered as stdin is.
-	door, err := inv.openDoor(address, table)
-	if err != nil {
-		return err
-	}
-	defer door.close()
 	// Reconciliation repairs before the first scan, so the
 	// inventory shows what it put back. One that cannot run leaves serve
 	// to report what the scan finds, and without git the scan says so.

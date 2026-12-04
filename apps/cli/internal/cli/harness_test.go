@@ -295,8 +295,8 @@ func contains(t *testing.T, what, text, sub string) {
 // lines holds each of serve's own events as the event itself, taken out of
 // its notification, so that a test reads them as a one-shot command's
 // events are read; a response, and a notification of a run, is held as
-// the message it is. The listening event serve writes first is held apart,
-// see listening. A line that is no JSON-RPC
+// the message it is. The listening event, which must be the first line
+// serve writes, is held apart, see listening. A line that is no JSON-RPC
 // message is held with a prefix that no JSON parses, so that the test that
 // reads it fails on it.
 type serveProc struct {
@@ -400,8 +400,19 @@ func (h *harness) serve(t *testing.T, args ...string) *serveProc {
 		sc := bufio.NewScanner(outR)
 		sc.Buffer(nil, 16<<20)
 		var last string // the last inventory passed on, without its fetch times
+		// The listening event is the first line serve writes, before any
+		// answer to stdin: a first line that is anything else is held with
+		// a prefix no JSON parses, so that the test that reads it fails.
+		first := true
 		for sc.Scan() {
 			line := sc.Text()
+			if first {
+				first = false
+				if !strings.HasPrefix(line, "listening: ") && !strings.Contains(ownEvent(line), `"type":"listening"`) {
+					p.lines <- "not the listening event first: " + line
+					continue
+				}
+			}
 			if rpc {
 				line = ownEvent(line)
 				var e struct {

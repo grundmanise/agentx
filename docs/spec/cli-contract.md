@@ -1306,7 +1306,7 @@ A listing is answered from the source index, so it takes no lock, runs no git pr
 
 ### JSON-RPC on stdin and stdout
 
-A long-running serve speaks JSON-RPC 2.0 on its stdin and stdout, one message per line, with the methods, results, errors and notifications of [the protocol](#the-protocol) ([ADR 0016](../adr/0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md)). The process that started serve is its one client on these streams: that is how the desktop app talks to it. Serve reads stdin as soon as it has parsed its flags, before it reconciles or scans, so a `run` is answered while serve starts. A blank line is ignored, and a line that is no JSON is answered with error `-32700` and the id `null`.
+A long-running serve speaks JSON-RPC 2.0 on its stdin and stdout, one message per line, with the methods, results, errors and notifications of [the protocol](#the-protocol) ([ADR 0016](../adr/0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md)). The process that started serve is its one client on these streams: that is how the desktop app talks to it. Serve reads stdin as soon as it has opened its door, before it reconciles or scans, so a `run` is answered while serve starts. A blank line is ignored, and a line that is no JSON is answered with error `-32700` and the id `null`.
 
 With `--json`, every line serve writes on stdout is a JSON-RPC message: the responses to stdin's requests, the `event` notifications of their runs, and every event serve emits on its own as an `event` notification with no `id` and `stream` `stdout`. Those are `inventory`, `update_check`, `listening`, `error` and the `result` serve ends with:
 
