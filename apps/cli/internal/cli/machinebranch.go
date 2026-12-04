@@ -176,8 +176,8 @@ func (inv *invocation) pushSnapshot(ctx context.Context, b machineBranch, snap s
 		return "", false, storeFailure(err)
 	}
 	if b.tip == "" {
-		if err := inv.startHub(ctx, b.gitDir, b.remote, b.url); err != nil {
-			return "", false, err
+		if err := inv.git.StartHub(ctx, b.gitDir, b.remote); err != nil {
+			return "", false, unreachableRemote(b.url, err)
 		}
 	}
 	branch := b.name()

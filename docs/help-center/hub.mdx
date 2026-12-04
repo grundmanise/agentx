@@ -25,7 +25,7 @@ agentx writes these branches, and does not use any other branch.
 | Branch | Holds | Written by | Read by |
 |---|---|---|---|
 | `skills/<name>` | A hub skill, with its history. | `agentx skill publish` | `agentx skill add --name <name>` and `agentx skill update` on your other machines |
-| `main` | Nothing. agentx adds it before its first push to an empty hub, so that a skill's branch never becomes the hub's default branch, which the hosting service would refuse to delete. | Your first publish to an empty hub | Nobody |
+| `main` | Nothing. agentx adds it before its first push to an empty hub, so that the hosting service makes it the default branch rather than a skill's branch, which it would refuse to delete. If the host refuses `main`, change the default branch there before you remove that skill from the hub. | Your first publish to an empty hub | Nobody |
 | `machines/cloud` | The snapshot of the cloud machine: its skills with their placements, your hub's URL and your copy settings. It holds no skill content. | `agentx snapshot save --machine cloud`, and `agentx skill place` or `agentx skill remove` with `--machine cloud` | `agentx snapshot apply --machine cloud`, and each cloud agent session |
 
 ## Create it
