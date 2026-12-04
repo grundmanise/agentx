@@ -1,56 +1,45 @@
-// The CLI's process supervisor: the one serve child the window keeps open. The app sends serve
-// every command as a JSON-RPC request, which the supervisor writes to serve's stdin, and serve's
-// answers and events come back on its stdout, which the supervisor reports line by line. It knows
-// nothing about Tauri or JSON-RPC; what it reports goes through an `Emit` function, which the app
-// turns into Tauri events and the tests collect.
+// The CLI's process supervisor: the one serve child the window keeps open. Serve opens its
+// WebSocket door on a free port of 127.0.0.1 and writes one `listening` event on stdout, with the
+// door's url and token; the page asks for them with `serve_door` each time it connects, and talks
+// to serve on the door itself (ADR 0022). The supervisor keeps the door serve last named, clears it
+// when serve exits and starts serve again after a delay. It knows nothing about Tauri.
 //
 // The child gets the login shell's environment, runs in a process group of its own and is stopped
-// by signalling that group, so the git and the helpers it started stop with it.
+// by signalling that group, so the git and the helpers it started stop with it. Its stdin stays
+// open, and unwritten, while the window is: serve ends when it closes. Its stderr goes to the
+// serve log.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::Stdio;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::{Child, ChildStdin, Command};
 use tokio::sync::{mpsc, watch, Notify};
 
 use crate::logfile::RotatingLog;
 use crate::shell::{self, Found};
 
-/// Reports to the frontend: an event name and its payload.
-pub type Emit = Arc<dyn Fn(&'static str, Value) + Send + Sync>;
-
-/// A line of the serve child's output, an event on stdout or a log event on stderr, with its
-/// `child_id`.
-pub const SERVE_LINE: &str = "serve-event";
-/// The serve child ended.
-pub const SERVE_EXIT: &str = "serve-exit";
-
 /// How long the output a child left in its pipes is read after it exits. A grandchild that keeps
 /// a pipe open must not hold the exit back.
 const DRAIN: Duration = Duration::from_secs(1);
 /// How long closing the window waits for serve to end after its stdin closes.
 const SERVE_STOP: Duration = Duration::from_secs(3);
+/// How long `serve_door` waits for a child to name its door: as long as the app's startup checks
+/// wait for a command.
+const DOOR_WAIT: Duration = Duration::from_secs(30);
+/// How long `serve_end` waits for the child whose door the page lost to be seen to end.
+const END_WAIT: Duration = Duration::from_secs(3);
 /// The serve restart backoff: the first delay, the cap, and how long a child must have run for
 /// the next delay to start from the first again.
 const BACKOFF_FIRST: Duration = Duration::from_millis(500);
 const BACKOFF_CAP: Duration = Duration::from_secs(30);
 const BACKOFF_RESET: Duration = Duration::from_secs(60);
-/// Exit codes after which serve is not restarted: git missing (2), serve refused (6, such as the
-/// watch limit), and the store unusable (8). Serve reports
-/// these as `error` events and stays up to answer requests; should it still exit with one of
-/// them, a restart cannot fix it, so the startup screen shows it and offers Retry, which starts
-/// serve again.
-const NO_RESTART: [i32; 3] = [2, 6, 8];
-/// How many of serve's last stderr lines its exit carries. Debug log events do not count: with
-/// `--verbose` they would push out the line that says why serve stopped.
-const STDERR_TAIL: usize = 20;
 
 /// The serve log: 5 files of 5 MB.
 const LOG_NAME: &str = "serve.log";
@@ -77,46 +66,39 @@ pub struct Resolution {
     pub found: Option<Found>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Stream {
+/// Where serve's door is, as its `listening` event says: what `serve_door` answers, in the shape of
+/// the development server's `/agentx-serve.json`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Door {
+    pub url: String,
+    pub token: String,
+}
+
+/// How a serve child ended, as `serve_end` answers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct End {
+    /// How it ended, with the last stderr line it wrote that is no debug line.
+    pub reason: String,
+    /// Whether it exited with a code other than 0. One a signal stopped, as the Debug output
+    /// switch's restart does, did not fail.
+    pub failed: bool,
+}
+
+/// The serve child's door, as `serve_door` finds it.
+#[derive(Clone, Debug)]
+enum DoorState {
+    /// A child runs and has not named its door yet.
+    Starting,
+    Open(Door),
+    /// No child runs, and why: the last one ended or could not start, or none was started yet.
+    Closed(String),
+}
+
+/// The stream a line of a child's output came on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stream {
     Stdout,
     Stderr,
-}
-
-/// A line a child wrote that is not a JSON object. It is reported, never dropped.
-#[derive(Clone, Debug, Serialize)]
-pub struct Invalid {
-    pub stream: Stream,
-    pub line: String,
-}
-
-/// One line of a child's output.
-#[derive(Clone, Debug, Serialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
-pub enum Line {
-    /// An event on stdout.
-    Event {
-        event: Value,
-    },
-    /// A log event on stderr.
-    Log {
-        event: Value,
-    },
-    Invalid(Invalid),
-}
-
-/// How a serve child ended.
-#[derive(Clone, Debug, Serialize)]
-pub struct ServeExit {
-    pub child_id: u64,
-    /// The exit code; absent when a signal ended it or it could not start.
-    pub exit_code: Option<i32>,
-    /// Its last stderr lines, debug log events left out.
-    pub stderr: Vec<String>,
-    /// Whether the supervisor starts a new child, after `restart_in_ms`.
-    pub restarting: bool,
-    pub restart_in_ms: Option<u64>,
 }
 
 /// The login shell's environment and the CLI found on its `PATH`.
@@ -127,43 +109,38 @@ struct Shell {
 
 #[derive(Default)]
 struct ServeState {
-    child_id: u64,
     pid: Option<u32>,
     stdin: Option<ChildStdin>,
     running: bool,
     stopping: bool,
-    /// Whether the restart loop waits to start the next child after one exited.
-    waiting: bool,
-    /// A child `serve_start` started during that wait, which the restart loop takes up and
-    /// watches in place of one of its own.
-    started: Option<Child>,
 }
 
 pub struct Supervisor {
     config: Config,
-    emit: Emit,
     shell: tokio::sync::Mutex<Option<Arc<Shell>>>,
     serve: tokio::sync::Mutex<ServeState>,
     serve_running: watch::Sender<bool>,
-    /// Wakes the restart wait: the window closes, or a child was started on request.
+    door: watch::Sender<DoorState>,
+    /// Wakes the restart wait: the window closes, or the page asks for the door.
     serve_wake: Notify,
-    next_child: AtomicU64,
+    /// The door of the last child that ended, and how it ended.
+    last_end: Mutex<Option<(Option<String>, End)>>,
     /// Whether serve children run with `--verbose`.
     serve_verbose: AtomicBool,
     log: Mutex<RotatingLog>,
 }
 
 impl Supervisor {
-    pub fn new(config: Config, emit: Emit) -> Arc<Self> {
+    pub fn new(config: Config) -> Arc<Self> {
         let log = RotatingLog::new(config.log_dir.clone(), LOG_NAME, LOG_MAX_BYTES, LOG_FILES);
         Arc::new(Supervisor {
             config,
-            emit,
             shell: tokio::sync::Mutex::new(None),
             serve: tokio::sync::Mutex::new(ServeState::default()),
             serve_running: watch::Sender::new(false),
+            door: watch::Sender::new(DoorState::Closed("it has not started".to_owned())),
             serve_wake: Notify::new(),
-            next_child: AtomicU64::new(1),
+            last_end: Mutex::new(None),
             serve_verbose: AtomicBool::new(false),
             log: Mutex::new(log),
         })
@@ -241,33 +218,68 @@ impl Supervisor {
         Ok(cmd)
     }
 
-    /// Starts the serve child unless one is running, and returns its child id. The app calls it
-    /// before it sends a request, so it may be called often and at once: the calls take the serve
-    /// lock in turn, and all but the one that starts the child return the id of the running child.
-    /// While serve waits to be restarted after an exit, the next child is started at once, since a
-    /// request is waiting for it; the restart loop then watches that child and starts none of its
-    /// own, and keeps its delay for the next restart nobody asked for.
-    pub async fn serve_start(self: &Arc<Self>) -> Result<u64, String> {
-        let mut state = self.serve.lock().await;
-        if state.running && state.waiting && !state.stopping {
-            // The environment is captured again, as for a restart.
-            let shell = self.refresh_shell().await;
-            let child = self.spawn_serve(&shell, &mut state)?;
-            state.waiting = false;
-            state.started = Some(child);
-            self.serve_wake.notify_one();
-            return Ok(state.child_id);
+    /// Where serve's door is: the url and token of the `listening` event of the child that runs.
+    /// The first call starts serve. It may be called often and at once: the calls take the serve
+    /// lock in turn, and only the first starts a child. While the child that runs has not named
+    /// its door yet, it waits for it. While serve waits to be restarted after an exit, the next
+    /// child is started at once, since the page waits for it: the restart loop keeps its delay for
+    /// the next restart nobody asked for. A child that ends before it names its door, or cannot
+    /// start, is answered as serve not ready, and why.
+    pub async fn serve_door(self: &Arc<Self>) -> Result<Door, String> {
+        let mut door = self.door.subscribe();
+        let restarting = {
+            let mut state = self.serve.lock().await;
+            if !state.running {
+                let shell = self.shell().await;
+                let child = self.spawn_serve(&shell, &mut state)?;
+                state.running = true;
+                self.serve_running.send_replace(true);
+                tokio::spawn(self.clone().keep_serving(child));
+                false
+            } else if !state.stopping && matches!(*door.borrow_and_update(), DoorState::Closed(_)) {
+                self.serve_wake.notify_one();
+                true
+            } else {
+                false
+            }
+        };
+        let named = tokio::time::timeout(DOOR_WAIT, async {
+            if restarting {
+                door.changed().await?;
+            }
+            door.wait_for(|d| !matches!(d, DoorState::Starting))
+                .await
+                .map(|state| state.clone())
+        })
+        .await;
+        let state = match named {
+            Ok(Ok(state)) => state,
+            _ => DoorState::Starting,
+        };
+        match state {
+            DoorState::Open(door) => Ok(door),
+            DoorState::Closed(why) => Err(format!("agentx serve is not ready: {why}")),
+            DoorState::Starting => Err(format!(
+                "agentx serve is not ready: it named no door in {}s",
+                DOOR_WAIT.as_secs()
+            )),
         }
-        if state.running {
-            return Ok(state.child_id);
+    }
+
+    /// How the serve child whose door is `url` ended, once it has: the page asks when its
+    /// connection to that door closes, which it may see before the supervisor sees the child end.
+    /// None when that child still runs after a while, as when only the connection closed.
+    pub async fn serve_end(&self, url: &str) -> Option<End> {
+        let mut door = self.door.subscribe();
+        let _ = tokio::time::timeout(
+            END_WAIT,
+            door.wait_for(|d| !matches!(d, DoorState::Open(open) if open.url == url)),
+        )
+        .await;
+        match &*self.last_end.lock().unwrap() {
+            Some((Some(ended), end)) if ended == url => Some(end.clone()),
+            _ => None,
         }
-        let shell = self.shell().await;
-        let child = self.spawn_serve(&shell, &mut state)?;
-        state.running = true;
-        state.stopping = false;
-        self.serve_running.send_replace(true);
-        tokio::spawn(self.clone().keep_serving(child));
-        Ok(state.child_id)
     }
 
     /// Whether serve logs at debug level (`--verbose`), which its log file then holds. A change
@@ -301,20 +313,18 @@ impl Supervisor {
             .stdin(Stdio::piped())
             .spawn()
             .map_err(|err| format!("agentx: {err}"))?;
-        state.child_id = self.next_child.fetch_add(1, Ordering::SeqCst);
         state.pid = child.id();
         state.stdin = child.stdin.take();
+        self.door.send_replace(DoorState::Starting);
         Ok(child)
     }
 
-    /// Watches the serve child and restarts it with backoff until the window closes or it ends in
-    /// a way a restart cannot fix.
+    /// Watches the serve child and restarts it with backoff until the window closes.
     async fn keep_serving(self: Arc<Self>, mut child: Child) {
         let mut delay = BACKOFF_FIRST;
         loop {
-            let child_id = self.serve.lock().await.child_id;
             let started = Instant::now();
-            let (exit_code, stderr) = self.watch_serve(child_id, &mut child).await;
+            let (url, code, how) = self.watch_serve(&mut child).await;
             if started.elapsed() >= BACKOFF_RESET {
                 delay = BACKOFF_FIRST;
             }
@@ -322,13 +332,17 @@ impl Supervisor {
                 let mut state = self.serve.lock().await;
                 state.pid = None;
                 state.stdin = None;
-                let restart = !state.stopping && exit_code.is_none_or(|c| !NO_RESTART.contains(&c));
-                self.serve_exited(child_id, exit_code, stderr, restart.then_some(delay));
-                if !restart {
+                let end = End {
+                    reason: format!("agentx serve {how}"),
+                    failed: code.is_some_and(|code| code != 0),
+                };
+                *self.last_end.lock().unwrap() = Some((url, end));
+                self.door
+                    .send_replace(DoorState::Closed(format!("it {how}")));
+                if state.stopping {
                     self.serve_ended(&mut state);
                     return;
                 }
-                state.waiting = true;
             }
             match self.restart(&mut delay).await {
                 Some(next) => child = next,
@@ -338,109 +352,72 @@ impl Supervisor {
     }
 
     /// Waits `delay`, then starts a new serve child, doubling the delay up to the cap each time.
-    /// A child that cannot start is reported as one that exited, and tried again. A child that
-    /// `serve_start` started during the wait is returned instead, and none is started here.
-    /// Returns None once the window is closing.
+    /// A child that cannot start is tried again, and `serve_door` answers why meanwhile. Returns
+    /// None once the window is closing.
     async fn restart(&self, delay: &mut Duration) -> Option<Child> {
         loop {
             let wait = tokio::time::sleep(*delay);
             *delay = (*delay * 2).min(BACKOFF_CAP);
-            tokio::pin!(wait);
-            // A wake left over from an earlier wait finds nothing to do, and the wait goes on.
-            loop {
-                tokio::select! {
-                    () = &mut wait => break,
-                    () = self.serve_wake.notified() => {
-                        let state = self.serve.lock().await;
-                        if state.stopping || state.started.is_some() {
-                            break;
-                        }
-                    }
-                }
+            // Closing the window ends the wait early, and so does the page asking for the door,
+            // which then waits for the next child.
+            tokio::select! {
+                () = wait => {}
+                () = self.serve_wake.notified() => {}
             }
-            // Closing the window or a child started on request ends the wait: neither needs the
-            // login shell read again.
-            if let Some(next) = self.after_wait(&mut *self.serve.lock().await) {
-                return next;
+            if self.stopped(&mut *self.serve.lock().await) {
+                return None;
             }
             // The environment is captured again, so that a change to the user's shell profile
             // reaches the next child.
             let shell = self.refresh_shell().await;
             let mut state = self.serve.lock().await;
-            if let Some(next) = self.after_wait(&mut state) {
-                return next;
+            if self.stopped(&mut state) {
+                return None;
             }
             match self.spawn_serve(&shell, &mut state) {
-                Ok(child) => {
-                    state.waiting = false;
-                    return Some(child);
-                }
+                Ok(child) => return Some(child),
                 Err(err) => {
-                    state.child_id = self.next_child.fetch_add(1, Ordering::SeqCst);
-                    self.serve_exited(state.child_id, None, vec![err], Some(*delay));
+                    self.door.send_replace(DoorState::Closed(err));
                 }
             }
         }
     }
 
-    fn serve_exited(
-        &self,
-        child_id: u64,
-        exit_code: Option<i32>,
-        stderr: Vec<String>,
-        restart_in: Option<Duration>,
-    ) {
-        let exit = ServeExit {
-            child_id,
-            exit_code,
-            stderr,
-            restarting: restart_in.is_some(),
-            restart_in_ms: restart_in.map(|d| d.as_millis() as u64),
-        };
-        (self.emit)(SERVE_EXIT, to_value(&exit));
-    }
-
-    /// What ends a restart wait other than its delay: the child `serve_start` started, which is
-    /// taken up even when the window is closing, as closing it stops that child too; or else the
-    /// window closing, after which no child is started.
-    fn after_wait(&self, state: &mut ServeState) -> Option<Option<Child>> {
-        if let Some(child) = state.started.take() {
-            return Some(Some(child));
-        }
+    /// Whether the window is closing; if so, no child is started again.
+    fn stopped(&self, state: &mut ServeState) -> bool {
         if state.stopping {
             self.serve_ended(state);
-            return Some(None);
         }
-        None
+        !state.running
     }
 
     fn serve_ended(&self, state: &mut ServeState) {
         state.running = false;
         state.stopping = false;
-        state.waiting = false;
         self.serve_running.send_replace(false);
     }
 
-    /// Emits each of the serve child's lines as it arrives, and returns its exit code and last
-    /// stderr lines once it exits. Its stderr also goes to the log, whole, so that the warnings
-    /// the app shows and the debug lines it does not can be read back after the fact.
-    async fn watch_serve(&self, child_id: u64, child: &mut Child) -> (Option<i32>, Vec<String>) {
-        let mut tail = VecDeque::with_capacity(STDERR_TAIL);
+    /// Reads the serve child's output until it exits, and returns the url of its door, if it
+    /// named one, its exit code and how it ended. A `listening` event on stdout opens its door;
+    /// the rest of stdout is read and dropped, so that serve never waits for its reader. Its
+    /// stderr goes to the log, whole, so that the warnings and the debug lines can be read back
+    /// after the fact; its last line that is no debug line says why it ended.
+    async fn watch_serve(&self, child: &mut Child) -> (Option<String>, Option<i32>, String) {
+        let mut last = None;
+        let mut url = None;
         let mut lines = read_lines(child);
-        let mut record = |stream, text: String| {
-            let stderr = (stream == Stream::Stderr).then(|| text.clone());
-            if let Some(text) = &stderr {
-                self.log.lock().unwrap().write_line(text);
-            }
-            let line = classify(stream, text);
-            if let Some(text) = stderr.filter(|_| !is_debug(line.as_ref())) {
-                if tail.len() == STDERR_TAIL {
-                    tail.pop_front();
+        let mut record = |stream, text: String| match stream {
+            Stream::Stdout => {
+                if let Some(door) = door_of(&text) {
+                    url = Some(door.url.clone());
+                    self.door.send_replace(DoorState::Open(door));
                 }
-                tail.push_back(text);
             }
-            if let Some(line) = line {
-                (self.emit)(SERVE_LINE, with_id("child_id", child_id, &line));
+            Stream::Stderr => {
+                self.log.lock().unwrap().write_line(&text);
+                if !text.trim().is_empty() && !is_debug(&text) {
+                    last = Some(text);
+                }
             }
         };
         let mut open = true;
@@ -454,36 +431,8 @@ impl Supervisor {
             }
         };
         drain(&mut lines, &mut record).await;
-        (status.ok().and_then(|s| s.code()), tail.into())
-    }
-
-    /// Writes one message to the serve child's stdin, as one line. Any JSON object is written, so
-    /// that JSON-RPC requests and notifications both pass; serve answers one it cannot take with
-    /// a JSON-RPC error. What is not a JSON object, a JSON-RPC batch included, is refused here.
-    /// It is written only to child `child_id`, the one the caller sent the request to: once that
-    /// child has ended, a command meant for it must not run on the next one, whose answer the
-    /// caller would never read.
-    pub async fn serve_request(&self, child_id: u64, line: &str) -> Result<(), String> {
-        let request: Value =
-            serde_json::from_str(line).map_err(|err| format!("not a JSON request: {err}"))?;
-        if !request.is_object() {
-            return Err("a serve request is a JSON object".to_owned());
-        }
-        let mut state = self.serve.lock().await;
-        if state.child_id != child_id {
-            return Err(format!("serve child {child_id} has ended"));
-        }
-        let stdin = state.stdin.as_mut().ok_or("serve is not running")?;
-        let mut bytes = request.to_string().into_bytes();
-        bytes.push(b'\n');
-        stdin
-            .write_all(&bytes)
-            .await
-            .map_err(|err| format!("serve's stdin: {err}"))?;
-        stdin
-            .flush()
-            .await
-            .map_err(|err| format!("serve's stdin: {err}"))
+        let code = status.ok().and_then(|s| s.code());
+        (url, code, ended(code, last.as_deref()))
     }
 
     /// Stops serve when the window closes: its stdin is closed, on which it stops the runs in
@@ -558,36 +507,41 @@ async fn drain(
     .await;
 }
 
-/// A line as an event, a log event or an invalid line. A blank line carries nothing.
-fn classify(stream: Stream, text: String) -> Option<Line> {
-    if text.trim().is_empty() {
+/// The door a line of serve's stdout names, when it is the `listening` event: under `--json`, an
+/// `event` notification of serve's own, with no request id.
+fn door_of(line: &str) -> Option<Door> {
+    let message: Value = serde_json::from_str(line).ok()?;
+    let params = &message["params"];
+    if message["method"] != "event" || params.get("id").is_some() {
         return None;
     }
-    Some(match serde_json::from_str::<Value>(&text) {
-        Ok(event) if event.is_object() => match stream {
-            Stream::Stdout => Line::Event { event },
-            Stream::Stderr => Line::Log { event },
-        },
-        _ => Line::Invalid(Invalid { stream, line: text }),
-    })
-}
-
-/// Whether the line is a log event at the debug level.
-fn is_debug(line: Option<&Line>) -> bool {
-    matches!(line, Some(Line::Log { event }) if event["level"] == "debug")
-}
-
-fn to_value(v: &impl Serialize) -> Value {
-    serde_json::to_value(v).unwrap_or(Value::Null)
-}
-
-/// The line with `key` set to `id`, as the frontend receives it.
-fn with_id(key: &str, id: impl Serialize, line: &Line) -> Value {
-    let mut value = to_value(line);
-    if let Value::Object(map) = &mut value {
-        map.insert(key.to_owned(), to_value(&id));
+    let event = &params["event"];
+    if event["type"] != "listening" {
+        return None;
     }
-    value
+    serde_json::from_value(event.clone()).ok()
+}
+
+/// Whether a stderr line is a log event at the debug level.
+fn is_debug(line: &str) -> bool {
+    serde_json::from_str::<Value>(line).is_ok_and(|event| event["level"] == "debug")
+}
+
+/// How a child ended, with the last stderr line it wrote: the message of a log event, or the
+/// line as it is.
+fn ended(code: Option<i32>, last: Option<&str>) -> String {
+    let how = code.map_or_else(
+        || "was stopped by a signal".to_owned(),
+        |code| format!("exited with code {code}"),
+    );
+    let Some(line) = last else {
+        return how;
+    };
+    let words = serde_json::from_str::<Value>(line)
+        .ok()
+        .and_then(|event| event["message"].as_str().map(str::to_owned))
+        .unwrap_or_else(|| line.to_owned());
+    format!("{how}: {words}")
 }
 
 /// Sends `signal` to the process group `pid` leads. A group that is gone is not an error.
@@ -605,22 +559,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn classify_reports_what_is_not_a_json_object() {
-        assert!(classify(Stream::Stdout, " ".to_owned()).is_none());
-        assert!(matches!(
-            classify(Stream::Stdout, r#"{"type":"result"}"#.to_owned()),
-            Some(Line::Event { .. })
-        ));
-        assert!(matches!(
-            classify(Stream::Stderr, r#"{"type":"log"}"#.to_owned()),
-            Some(Line::Log { .. })
-        ));
-        assert!(matches!(
-            classify(Stream::Stdout, "[1]".to_owned()),
-            Some(Line::Invalid(Invalid {
-                stream: Stream::Stdout,
-                ..
-            }))
-        ));
+    fn door_of_reads_the_listening_event_alone() {
+        let listening = r#"{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"listening","schema_version":5,"url":"ws://127.0.0.1:4000/","token":"t0k"}}}"#;
+        assert_eq!(
+            door_of(listening),
+            Some(Door {
+                url: "ws://127.0.0.1:4000/".to_owned(),
+                token: "t0k".to_owned(),
+            })
+        );
+        let inventory = r#"{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"inventory"}}}"#;
+        assert_eq!(door_of(inventory), None);
+        let of_a_run = listening.replace(r#""params":{"#, r#""params":{"id":1,"#);
+        assert_eq!(door_of(&of_a_run), None);
+        assert_eq!(door_of("listening: ws://127.0.0.1:4000/"), None);
+    }
+
+    #[test]
+    fn ended_says_how_and_the_last_words() {
+        assert_eq!(ended(Some(1), Some("boom")), "exited with code 1: boom");
+        assert_eq!(
+            ended(
+                Some(2),
+                Some(r#"{"type":"log","level":"error","message":"git is missing"}"#)
+            ),
+            "exited with code 2: git is missing"
+        );
+        assert_eq!(ended(None, None), "was stopped by a signal");
     }
 }

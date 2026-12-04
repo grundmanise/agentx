@@ -8,8 +8,8 @@ export const isMac =
 
 /**
  * Whether the page runs inside the app's Tauri window, or under the end-to-end tests' mocked Rust
- * shell, rather than in a browser on serve's WebSocket door (ADR 0016). The modules that reach the
- * operating system (the transport, links, Finder, the editor, the open dialog) read it; a screen
- * never does.
+ * shell, rather than in a browser that `pnpm dev:serve` serves (ADR 0016). The modules that reach
+ * the operating system (where serve's door is, links, Finder, the editor, the open dialog) read
+ * it; a screen never does.
  */
 export const inApp = "__TAURI_INTERNALS__" in globalThis;

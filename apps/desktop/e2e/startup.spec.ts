@@ -328,6 +328,22 @@ test("a CLI that is not found stops at check 1", async ({ cli, page }) => {
   ).toBeVisible();
 });
 
+test("a serve that cannot start fails the launch with why, and Retry starts it", async ({
+  cli,
+  page,
+}) => {
+  const why = "agentx serve is not ready: it exited with code 1: boom";
+  cli.refuseDoor(why);
+  await page.goto("/");
+  await expect(layer(page)).toContainText(why);
+  expect(cli.serveStarts).toBe(0);
+
+  cli.refuseDoor();
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(skills(page)).toBeVisible();
+  expect(cli.serveStarts).toBe(1);
+});
+
 test("an old git blocks with the CLI's hint as the fix", async ({
   cli,
   page,

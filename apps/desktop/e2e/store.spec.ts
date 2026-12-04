@@ -71,6 +71,13 @@ test("drops an inventory whose counter is lower or equal", async ({
   await expect(value(page, "Agents")).toHaveText("2");
 });
 
+/** The activity log's lines whose text holds `text`, read through the store harness. */
+const logLines = (page: Page, text: string) =>
+  page
+    .getByRole("list", { exact: true, name: "Activity log" })
+    .getByRole("listitem")
+    .filter({ hasText: text });
+
 test("after a restart, shows the inventory as stale until the new child's first one", async ({
   cli,
   page,
@@ -79,9 +86,21 @@ test("after a restart, shows the inventory as stale until the new child's first 
   await cli.serveEmit([{ ...firstInventory(), scan_counter: 4 }]);
   await expect(value(page, "Counter")).toHaveText("4");
 
-  await cli.serveExit(null);
+  await cli.serveExit({
+    failed: true,
+    reason: "agentx serve exited with code 1: lost the store",
+  });
   await expect(staleBar(page)).toHaveText("Reconnecting to agentx…");
   await expect(value(page, "Freshness")).toHaveText("stale");
+  // The activity log says why, as a failure.
+  await expect(logLines(page, "background scan stopped")).toHaveAttribute(
+    "data-tone",
+    "failed"
+  );
+  await expect(logLines(page, "lost the store")).toHaveAttribute(
+    "data-tone",
+    "failed"
+  );
   // The inventory shown stays while the new child scans.
   await expect(value(page, "Agents")).toHaveText("2");
 
@@ -94,29 +113,11 @@ test("after a restart, shows the inventory as stale until the new child's first 
   await expect(staleBar(page)).toHaveCount(0);
 });
 
-test("a restarted child that ends for good before its first line says so", async ({
-  cli,
-  page,
-}) => {
-  await launch(cli, page);
-  await cli.serveExit(null);
-  await expect(staleBar(page)).toHaveText("Reconnecting to agentx…");
-
-  cli.serveRestart(2);
-  await cli.serveExit(6, ["cannot listen on 127.0.0.1:0"], null);
-  await expect(staleBar(page)).toContainText(
-    "Couldn't read this machine: cannot listen on 127.0.0.1:0"
-  );
-  await expect(
-    staleBar(page).getByRole("button", { name: "Retry" })
-  ).toBeVisible();
-});
-
 test("ignores an old child's events after a restart", async ({ cli, page }) => {
   await launch(cli, page);
   const sentToOld = await refresh(cli, page);
 
-  await cli.serveExit(null);
+  await cli.serveExit();
   cli.serveRestart(2);
   await cli.serveEmit([firstInventory(["codex"])]);
   // The request the old child did not answer went to the new one, with a new id.
@@ -153,13 +154,6 @@ test("ignores an old child's events after a restart", async ({ cli, page }) => {
   await expect(value(page, "Freshness")).toHaveText("fresh");
 });
 
-/** The activity log's lines whose text holds `text`, read through the store harness. */
-const logLines = (page: Page, text: string) =>
-  page
-    .getByRole("list", { exact: true, name: "Activity log" })
-    .getByRole("listitem")
-    .filter({ hasText: text });
-
 test("logs serve's warnings in its own words, not its debug lines or an old child's", async ({
   cli,
   page,
@@ -174,7 +168,7 @@ test("logs serve's warnings in its own words, not its debug lines or an old chil
   ]);
   await expect(logLines(page, "update check:")).toHaveText([warning]);
 
-  await cli.serveExit(null);
+  await cli.serveExit();
   cli.serveRestart(2);
   await cli.serveEmit([firstInventory(["codex"])]);
   await expect(value(page, "Instance")).toHaveText("instance-2");
@@ -349,31 +343,6 @@ test("what a command ends with shows in the frame of the inventory that follows 
       return frames.filter((f) => f !== "2||");
     })
     .toEqual(["1||", "1|remove pdf|", "2||Removed pdf"]);
-});
-
-test("a command is over when serve ended and does not come back", async ({
-  cli,
-  page,
-}) => {
-  await launch(cli, page);
-  cli.register(["skill", "remove", "pdf"], {});
-
-  await page.evaluate(() => {
-    window.store.run(["skill", "remove", "pdf"], {
-      label: "remove pdf",
-      success: "Removed pdf",
-    });
-  });
-  await expect.poll(() => cli.serveRequests).toHaveLength(1);
-  await expect(value(page, "Running")).toHaveText("remove pdf");
-
-  await cli.serveExit(1, [], null);
-  await expect(value(page, "Running")).toHaveText("");
-  await expect(
-    page
-      .getByRole("region", { name: /^Messages/u })
-      .getByText("Removed pdf", { exact: true })
-  ).toBeVisible();
 });
 
 test("accepts an acknowledgement for an unchanged inventory", async ({
