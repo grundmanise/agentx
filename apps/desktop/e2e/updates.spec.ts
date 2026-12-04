@@ -1,6 +1,6 @@
 // Updates on the Skills screen: Check updates, which opens the Update skills dialog when it finds
 // an update, the banners of an update and their Update button, the banner of a pending merge with
-// Keep my edits, Use update and its More menu, and the Update skills dialog the sidebar's update pill opens.
+// Keep my edits, Force update and its More menu, and the Update skills dialog the sidebar's update pill opens.
 // Each button runs exactly one command line, which the mocked CLI records, and its outcome is the
 // toast of the results table; the dialog runs one for every skill selected and shows the outcome
 // itself.
@@ -886,7 +886,7 @@ test.describe("the Update skills dialog", () => {
 /** The banner of draft's pending merge. */
 const conflictBanner = (page: Page) =>
   pane(page, "draft").getByRole("note", { name: "Update has conflicts" });
-const useUpdateDialog = (page: Page) =>
+const forceUpdateDialog = (page: Page) =>
   page.getByRole("alertdialog", { name: "Update discarding local edits?" });
 
 /** What `skill update draft --continue` or `--theirs` emits once it applied the merge. */
@@ -915,7 +915,7 @@ test.describe("a pending merge", () => {
     await page.getByRole("menuitem", { exact: true, name }).click();
   };
 
-  test("says so in attention, with More, Keep my edits and Use update in that order; Keep my edits records skill update <name> --abort", async ({
+  test("says so in attention, with More, Keep my edits and Force update in that order; Keep my edits records skill update <name> --abort", async ({
     cli,
     page,
   }) => {
@@ -934,7 +934,7 @@ test.describe("a pending merge", () => {
         .evaluateAll((buttons) =>
           buttons.map((b) => b.getAttribute("aria-label") ?? b.textContent)
         )
-    ).toEqual(["Merge by hand", "Keep my edits", "Use update"]);
+    ).toEqual(["Merge by hand", "Keep my edits", "Force update"]);
 
     cli.register(["skill", "update", "draft", "--abort"], { events: [] });
     await button(page, "Keep my edits").click();
@@ -1009,31 +1009,31 @@ test.describe("a pending merge", () => {
     await expect(banner(page)).toBeVisible();
   });
 
-  test("Use update asks first: Cancel closes the dialog, Use update records skill update <name> --theirs", async ({
+  test("Force update asks first: Cancel closes the dialog, Force update records skill update <name> --theirs", async ({
     cli,
     page,
   }) => {
     await open(cli, page, "draft");
-    await button(page, "Use update").click();
-    await expect(useUpdateDialog(page)).toBeVisible();
+    await button(page, "Force update").click();
+    await expect(forceUpdateDialog(page)).toBeVisible();
     await expect(
-      useUpdateDialog(page).getByText(
+      forceUpdateDialog(page).getByText(
         "Your local changes to the skill will be overwritten by the update.",
         { exact: true }
       )
     ).toBeVisible();
-    await useUpdateDialog(page)
+    await forceUpdateDialog(page)
       .getByRole("button", { exact: true, name: "Cancel" })
       .click();
-    await expect(useUpdateDialog(page)).toBeHidden();
+    await expect(forceUpdateDialog(page)).toBeHidden();
     expect(later(cli)).toEqual([]);
 
     cli.register(["skill", "update", "draft", "--theirs"], applied("current"));
-    await button(page, "Use update").click();
-    await useUpdateDialog(page)
-      .getByRole("button", { exact: true, name: "Use update" })
+    await button(page, "Force update").click();
+    await forceUpdateDialog(page)
+      .getByRole("button", { exact: true, name: "Force update" })
       .click();
-    await expect(useUpdateDialog(page)).toBeHidden();
+    await expect(forceUpdateDialog(page)).toBeHidden();
     await expect(
       toasts(page).getByText("Updated draft skill. Publish when ready.", {
         exact: true,

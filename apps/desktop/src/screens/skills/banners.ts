@@ -33,7 +33,7 @@ export type BannerAction =
    */
   | { kind: "update" }
   /**
-   * A pending merge: Keep my edits runs `skill update <name> --abort`, Use update runs
+   * A pending merge: Keep my edits runs `skill update <name> --abort`, Force update runs
    * `skill update <name> --theirs` after a confirm dialog, and the More menu shows the merge
    * folder and applies its files as they were left, `skill update <name> --continue`.
    */

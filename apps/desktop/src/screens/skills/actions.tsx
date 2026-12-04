@@ -1,6 +1,6 @@
 // The buttons of the Skills detail pane's banners. Each runs exactly one command line and redraws from the inventory that
 // follows; a Reconnect the CLI refuses because the folder holds another version opens a confirm
-// dialog, whose Replace runs the same command with --force. Use update, on a pending merge,
+// dialog, whose Replace runs the same command with --force. Force update, on a pending merge,
 // asks first too. Show merge folder runs no command: it shows the merge folder in Finder.
 import { useRef, useState } from "react";
 import { create } from "zustand";
@@ -455,7 +455,7 @@ const revealMergeFolder = async (checkout: string, name: string) => {
 };
 
 /** Which banner action of a pending merge runs, by skill, so only that control shows it pending. */
-type MergeAction = "apply" | "keep" | "use";
+type MergeAction = "apply" | "force" | "keep";
 const useMergeAction = create<Partial<Record<string, MergeAction>>>(() => ({}));
 
 const runMergeAction = async (
@@ -557,17 +557,17 @@ export const KeepEdits = ({ row }: { row: SkillRow }) => {
 };
 
 /**
- * Use update: `skill update <name> --theirs` gives the merge up, drops the skill's edits and
+ * Force update: `skill update <name> --theirs` gives the merge up, drops the skill's edits and
  * applies the update as published, after a confirm dialog, since the edits are lost.
  */
-export const UseUpdate = ({ row }: { row: SkillRow }) => {
-  const { busy, pending } = useMergePending(row.name, "use");
+export const ForceUpdate = ({ row }: { row: SkillRow }) => {
+  const { busy, pending } = useMergePending(row.name, "force");
   const [confirm, setConfirm] = useState(false);
   return (
     <>
       <MorphButton
         morph={busy}
-        track="skill-banner.use-update"
+        track="skill-banner.force-update"
         variant="primary"
         size="sm"
         disabled={pending}
@@ -577,7 +577,7 @@ export const UseUpdate = ({ row }: { row: SkillRow }) => {
         }}
       >
         {busy && <Spinner />}
-        Use update
+        Force update
       </MorphButton>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
@@ -589,21 +589,21 @@ export const UseUpdate = ({ row }: { row: SkillRow }) => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel asChild>
-              <Button track="use-update-dialog.cancel" variant="ghost">
+              <Button track="force-update-dialog.cancel" variant="ghost">
                 Cancel
               </Button>
             </AlertDialogCancel>
             <Button
-              track="use-update-dialog.confirm"
+              track="force-update-dialog.confirm"
               variant="danger"
               onClick={() => {
                 setConfirm(false);
-                void runMergeAction(row.name, "use", async () => {
+                void runMergeAction(row.name, "force", async () => {
                   await settleMerge(row, "--theirs");
                 });
               }}
             >
-              Use update
+              Force update
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
