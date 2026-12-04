@@ -53,6 +53,13 @@ const (
 	refusedRepository  = "repository"    // its folder is a Git repository of its own
 )
 
+// What a run met once it ran that made it give up on a record's skill, as
+// the record's adoption event names it.
+const (
+	problemRemoved = "removed" // the source holds no skill at the record's subpath now
+	problemSource  = "source"  // the source could not be added or read
+)
+
 // adoptionEvent is one skill another tool installed, as that tool recorded
 // it: where the record says it came from, and what agentx did or would do
 // about it.
@@ -65,6 +72,7 @@ type adoptionEvent struct {
 	Subpath *string `json:"subpath,omitempty"` // the skill's directory in that source, "" for its root
 	State   string  `json:"state"`             // candidate, adopted, managed or refused
 	Reason  string  `json:"reason,omitempty"`  // why it was refused, or what an adoption would still have to do
+	Problem string  `json:"problem,omitempty"` // for a record a run gave up on once it ran: removed or source
 }
 
 // phaseFetch is the step a run reports for one source it fetches: the one
@@ -953,6 +961,7 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 			return nil, "", err
 		}
 		if f != nil {
+			f.problem = problemSource
 			dropAll(f)
 			continue
 		}
@@ -966,8 +975,10 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 		for _, c := range cands {
 			sk, ok := skillAt(listing, c.rec.subpath)
 			if !ok {
-				b.drop(c.rec.name, stepsPerSkill, refuse(exitNotFound, fmt.Sprintf("%s holds no skill at %s now", url, dirOrRoot(c.rec.subpath)),
-					"the source moved or removed it; leave the skill unmanaged, or install another with 'agentx skill add'"))
+				f := refuse(exitNotFound, fmt.Sprintf("%s holds no skill at %s now", url, dirOrRoot(c.rec.subpath)),
+					"the source moved or removed it; leave the skill unmanaged, or install another with 'agentx skill add'")
+				f.problem = problemRemoved
+				b.drop(c.rec.name, stepsPerSkill, f)
 				continue
 			}
 			// The library keeps the name the skill was installed under,
@@ -1115,6 +1126,9 @@ func (inv *invocation) reportAdopted(b *batch, covered []*candidate, kept map[st
 // eventOf is the adoption event of one candidate.
 func (c *candidate) eventOf() adoptionEvent {
 	ev := adoptionEvent{event: newEvent("adoption"), Name: c.rec.name, Tool: c.rec.tool, File: c.rec.file, State: c.state, Reason: c.reason}
+	if c.state == adoptRefused && c.fail != nil {
+		ev.Problem = c.fail.problem
+	}
 	if c.src.URL != "" {
 		subpath := c.rec.subpath
 		ev.Source, ev.Subpath = c.src.URL, &subpath

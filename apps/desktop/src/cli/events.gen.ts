@@ -65,6 +65,7 @@ export type PublishOutcome =
   | "refused";
 export type PullOutcome = "fast-forward" | "merged" | "conflict" | "refused";
 export type AdoptionState = "candidate" | "adopted" | "managed" | "refused";
+export type AdoptionProblem = "removed" | "source";
 export type AdoptionTool = "vercel" | "skillshare";
 export type AdoptionRefusal =
   | "name_taken"
@@ -663,6 +664,7 @@ export interface AdoptionEvent {
   subpath?: string;
   state: AdoptionState;
   reason?: string;
+  problem?: AdoptionProblem;
 }
 
 export interface UpdateCheckEvent {

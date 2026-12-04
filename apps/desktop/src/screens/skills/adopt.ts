@@ -1,24 +1,31 @@
-// Adopting the skills another tool installed, all at once: which tools have skills to adopt, as
-// the inventory lists them (`adoptable`), and the one run that adopts them, which the Adopt skills
-// section of Settings and the Unmanaged group's Adopt all both start through the adopt dialog
-// (`adopt-dialog.tsx`). The run is `skill import --from <tool> --all` per tool, one after another.
-// Each skill of the dialog is a row whose state follows the run's `progress` events, and whose
-// result is the `adoption` event the run reports for it. The dialog shows the result, so no toast
-// does; the Activity log has each run's command line and how it ended.
+// Importing unmanaged skills in bulk: the skills one run covers, by where they come from, and the
+// run, which the Unmanaged group's Import all and the Import skills row of Settings both start
+// through the import dialog (`adopt-dialog.tsx`). Import all runs `skill import --all`, which
+// takes every unmanaged skill the CLI can: the ones the Skills CLI and Skillshare recorded, from
+// their source, and every other one with its files as they are. Settings runs
+// `skill import --from <tool> --all` for the skills one tool recorded. The run reports steps, not
+// skills, and says how each skill ended only once it ends, so the dialog changes only between
+// three phases: before the run, while it runs, and once every skill has an outcome. The dialog
+// shows the result, so no toast does; the Activity log has the command line and how it ended.
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type {
   AdoptionEvent,
+  AdoptionProblem,
   AdoptionTool,
   CliEvent,
   InventoryEvent,
 } from "#/cli/events.gen.ts";
 import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
-import { plural } from "#/lib/plural.ts";
-import { refusalText } from "#/screens/skills/placements.ts";
-import { refusalOf, sorted, toolName } from "#/screens/skills/projection.ts";
-import type { Refusal } from "#/screens/skills/projection.ts";
+import { importOf } from "#/screens/skills/placements.ts";
+import {
+  occurrenceOf,
+  shortSource,
+  sorted,
+  toolName,
+} from "#/screens/skills/projection.ts";
+import type { SkillRow } from "#/screens/skills/projection.ts";
 import { asOneUpdate } from "#/store/feed.ts";
 import { agentx, cancelCommand } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
@@ -27,155 +34,153 @@ import type { Problem } from "#/store/store.ts";
 /** The value of `skill import --from` that names a tool. */
 export type ToolArg = "skills-cli" | "skillshare";
 
-/** A tool `skill import` takes the skills of: as the inventory names it, and its `--from` value. */
-interface Tool {
-  tool: AdoptionTool;
-  arg: ToolArg;
+/** The `--from` value of each tool, in the order the app lists them. */
+export const TOOL_ARGS: Record<AdoptionTool, ToolArg> = {
+  skillshare: "skillshare",
+  vercel: "skills-cli",
+};
+
+/** What a run covers: every unmanaged skill, or the skills one tool recorded. */
+export type ImportScope = "all" | ToolArg;
+
+/** Where an unmanaged skill comes from: the tool that recorded it, or none. */
+export type Origin = AdoptionTool | "other";
+
+/** The origins, in the order the dialog groups them. */
+export const ORIGINS: Origin[] = ["vercel", "skillshare", "other"];
+
+/** An origin as the product calls it: "Skills CLI", "Skillshare", "Other". */
+export const originName = (origin: Origin) =>
+  origin === "other" ? "Other" : toolName(origin);
+
+/** A skill a run imports. */
+export interface ImportSkill {
+  /** The name `skill import` takes it by: its own, or its folder's for one in an agent's folder. */
+  name: string;
+  origin: Origin;
+  /** Where it is from: its record's source, else the agent whose folder holds it, or Library. */
+  from: string;
 }
 
-/** The tools, in the order the app lists them. */
-const TOOLS: Tool[] = [
-  { arg: "skills-cli", tool: "vercel" },
-  { arg: "skillshare", tool: "skillshare" },
-];
-
-/** One tool's skills in the inventory: the names to adopt and the skills `skill import` refuses. */
-export interface ToolRecords {
-  arg: ToolArg;
-  /** The tool as the product calls it: "Skills CLI", "Skillshare". */
-  name: string;
-  candidates: string[];
-  refused: Refusal[];
+/** An unmanaged skill `skill import` cannot take, and why. */
+export interface LeftOut extends ImportSkill {
+  why: string;
 }
 
-/** In the order of the CLI's lists: by code unit. */
-const byName = (a: string, b: string) => (a < b ? -1 : Number(a > b));
+/** The skills of a dialog: the ones its run imports, then the ones it cannot. */
+export interface ImportPlan {
+  skills: ImportSkill[];
+  leftOut: LeftOut[];
+}
 
-/**
- * The tools with a skill to adopt, from the inventory's `adoptable`, in the app's order, each
- * with its skills of every source in name order.
- */
-export const toolsToAdopt = (inventory: InventoryEvent | undefined) =>
-  TOOLS.flatMap((tool): ToolRecords[] => {
-    const entries = (inventory?.adoptable ?? []).filter(
-      (a) => a.tool === tool.tool
-    );
-    const candidates = sorted(
-      entries.flatMap((a) => a.skills),
-      byName
-    );
-    return inventory === undefined || candidates.length === 0
-      ? []
-      : [
-          {
-            arg: tool.arg,
-            candidates,
-            name: toolName(tool.tool),
-            refused: sorted(
-              entries.flatMap((a) => a.refused ?? []),
-              (a, b) => byName(a.name, b.name)
-            ).map((r) => refusalOf(r, inventory.machine.library)),
-          },
-        ];
-  });
+const byName = (a: { name: string }, b: { name: string }) =>
+  a.name < b.name ? -1 : Number(a.name > b.name);
 
-/**
- * Where a skill of the dialog is. Before the run every skill to adopt is `waiting`; a step of the
- * run that names it makes it `running`, and its `install` step `installed`. When the run ends its
- * `adoption` event makes it `adopted` or `failed`. A skill the inventory lists as refused is
- * `left-out` from the start, with why.
- */
-export type RowStatus =
-  | "waiting"
-  | "running"
-  | "installed"
-  | "adopted"
-  | "failed"
-  | "left-out";
+/** Where an unmanaged skill is from, as its row shows it. */
+const fromOf = (row: SkillRow, inventory: InventoryEvent) => {
+  const source = row.recorded?.source;
+  if (source !== undefined) {
+    return shortSource(source);
+  }
+  if (row.entry !== undefined) {
+    return "Library";
+  }
+  const id = occurrenceOf(row)?.configuration;
+  return inventory.configurations.find((c) => c.id === id)?.name ?? "";
+};
 
-export interface AdoptRow {
-  name: string;
-  tool: ToolArg;
-  status: RowStatus;
-  /**
-   * Why the CLI does not adopt it. Before the run, the app's sentence for the inventory's reason,
-   * which does not name the skill; after it, the run's own words, a refusal's message, which may
-   * start with the name.
-   */
+/** The unmanaged skills `scope` covers, in name order: the ones `skill import` takes, and not. */
+export const importPlan = (
+  rows: readonly SkillRow[],
+  inventory: InventoryEvent | undefined,
+  scope: ImportScope
+): ImportPlan => {
+  const skills: ImportSkill[] = [];
+  const leftOut: LeftOut[] = [];
+  if (inventory === undefined) {
+    return { leftOut, skills };
+  }
+  for (const row of rows) {
+    const origin = row.recorded?.tool ?? "other";
+    const result = importOf(row);
+    if (
+      result !== undefined &&
+      (scope === "all" || (origin !== "other" && TOOL_ARGS[origin] === scope))
+    ) {
+      const from = fromOf(row, inventory);
+      if ("args" in result) {
+        const name = result.args.at(-1) ?? row.name;
+        if (!skills.some((s) => s.name === name)) {
+          skills.push({ from, name, origin });
+        }
+      } else {
+        leftOut.push({ from, name: row.name, origin, why: result.why });
+      }
+    }
+  }
+  return { leftOut: sorted(leftOut, byName), skills: sorted(skills, byName) };
+};
+
+/** Why a skill was not imported: the source no longer holds it, the source failed, or another. */
+export type FailKind = AdoptionProblem | "other";
+
+/** The failure groups, in the order the dialog shows them. */
+export const FAIL_KINDS: FailKind[] = ["removed", "source", "other"];
+
+/** A skill the run did not import, and why: the run's own words when it said them. */
+export interface Failed extends ImportSkill {
+  kind: FailKind;
   reason?: string;
 }
 
-/** The rows of a dialog over `tools`: each tool's skills to adopt, then the ones it refuses. */
-export const rowsOf = (tools: readonly ToolRecords[]): AdoptRow[] =>
-  tools.flatMap((t) => [
-    ...t.candidates.map((name): AdoptRow => ({
-      name,
-      status: "waiting",
-      tool: t.arg,
-    })),
-    ...t.refused.map((r): AdoptRow => ({
-      name: r.name,
-      reason: refusalText(r),
-      status: "left-out",
-      tool: t.arg,
-    })),
-  ]);
-
-/** A tool a dialog covers, as it was when the dialog opened: its name and its counts. */
-export interface ToolSummary {
-  arg: ToolArg;
-  name: string;
-  /** Its skills to adopt. */
-  offered: number;
-  /** Its skills `skill import` refuses. */
-  refused: number;
+/** How the run ended for each skill. */
+export interface Results {
+  imported: ImportSkill[];
+  failed: Failed[];
 }
 
-/** The tools of `records`, as a dialog names and counts them. */
-export const summariesOf = (records: readonly ToolRecords[]): ToolSummary[] =>
-  records.map((t) => ({
-    arg: t.arg,
-    name: t.name,
-    offered: t.candidates.length,
-    refused: t.refused.length,
-  }));
-
-/** The run of the dialog: the rows it covers and how far it is. */
-export interface AdoptRun {
-  /** The tools it covers, as the dialog named them when Adopt was pressed. */
-  tools: ToolSummary[];
-  /** `running` until the last tool's run ends; `ended` with every result; `failed` when a run reported no skill. */
+/** The run of the dialog. */
+export interface ImportRun {
+  scope: ImportScope;
+  /** The skills, as the dialog listed them when Import was pressed. */
+  plan: ImportPlan;
+  /** `running` until the run ends; `ended` with every skill's outcome; `failed` with none. */
   phase: "running" | "ended" | "failed";
-  rows: AdoptRow[];
-  /** How many skills the dialog offered: its rows that were waiting when the run started. */
-  total: number;
-  /** How many skills the run has started to install: one `blobs` step each. */
-  started: number;
-  /** Why a run failed as a whole, before it reported any skill. */
+  /** The skills whose install began, and the ones it finished: the share of the run done. */
+  begun: ReadonlySet<string>;
+  finished: ReadonlySet<string>;
+  results?: Results;
+  /** Why the run failed as a whole. */
   failure?: Problem;
-  /** The warnings the runs logged that no row says. */
+  /** The warnings the run logged that no skill's outcome says. */
   warnings: string[];
 }
 
-/** The one adopt run, from Adopt until the dialog is closed after it: one at a time. */
-export const useAdoptRun = create<{ run: AdoptRun | undefined }>()(() => ({
+/** The one import run, from Import until the dialog is closed after it: one at a time. */
+export const useAdoptRun = create<{ run: ImportRun | undefined }>()(() => ({
   run: undefined,
 }));
 
-const update = (change: (run: AdoptRun) => AdoptRun) => {
+const update = (change: (run: ImportRun) => ImportRun) => {
   useAdoptRun.setState(({ run }) => ({
     run: run === undefined ? run : change(run),
   }));
 };
 
-/** The label of the run of `skill import --from <tool> --all`. */
-const adoptAllLabel = (tool: ToolArg) => `adopt all ${tool}`;
+/** The label of the run's command. */
+const labelOf = (scope: ImportScope) => `import ${scope}`;
 
-/** Stops the run of the dialog, if one runs: the tool it is on, and the ones after it. */
+/** The command line of a run over `scope`. */
+const argsOf = (scope: ImportScope) =>
+  scope === "all"
+    ? ["skill", "import", "--all"]
+    : ["skill", "import", "--from", scope, "--all"];
+
+/** Stops the run of the dialog, if one runs. */
 export const stopAdoptRun = () => {
   const { run } = useAdoptRun.getState();
   if (run?.phase === "running") {
-    void cancelCommand(...run.tools.map((t) => adoptAllLabel(t.arg)));
+    void cancelCommand(labelOf(run.scope));
   }
 };
 
@@ -186,86 +191,115 @@ export const dismissAdoptRun = () => {
   }
 };
 
-/** "Adopting 2 of 3" in skills, or "Adopting…" before the first skill, while sources are fetched. */
-export const progressText = ({ started, total }: AdoptRun) =>
-  started === 0
-    ? "Importing…"
-    : `Importing ${Math.min(started, total)} of ${total}`;
+/** The share of the run done: each skill's install begins, then ends. */
+export const doneShare = ({ begun, finished, plan }: ImportRun) =>
+  plan.skills.length === 0
+    ? 0
+    : (begun.size + finished.size) / (2 * plan.skills.length);
 
-/** What a run adopted out of the skills it offered: "Adopted 2 of 3 skills". */
-const adoptedText = (adopted: number, offered: number) => {
-  if (adopted === 0) {
-    return "No skills were imported";
-  }
-  return adopted >= offered
-    ? `Imported ${plural(adopted, "skill")}`
-    : `Imported ${adopted} of ${plural(offered, "skill")}`;
+/** "Importing 2 of 38": the skill the run is on, from the first. */
+export const progressText = ({ begun, plan }: ImportRun) => {
+  const total = plan.skills.length;
+  return `Importing ${Math.min(Math.max(begun.size, 1), total)} of ${total}`;
 };
 
-/** The dialog's line once the run ended: how many of the skills it offered were adopted. */
-export const summaryText = (run: AdoptRun) =>
-  adoptedText(run.rows.filter((r) => r.status === "adopted").length, run.total);
+/** "Imported 35 of 38". */
+export const summaryText = ({ plan, results }: ImportRun) =>
+  `Imported ${results?.imported.length ?? 0} of ${plan.skills.length}`;
 
-/** The `adoption` events of a run. */
-const adoptionsOf = (events: CliEvent[]) =>
-  events.filter((e) => e.type === "adoption");
+const add = (set: ReadonlySet<string>, name: string) => new Set([...set, name]);
 
-/** A step of the run that names a skill moves its row on. */
-const stepped = (row: AdoptRow, phase: string): AdoptRow => {
-  if (row.status !== "waiting" && row.status !== "running") {
-    return row;
+/** What the run says of a skill as it goes: its install begins, ends, or it lands at once. */
+const followed = (run: ImportRun, event: CliEvent): ImportRun => {
+  const named = (name: string | undefined) =>
+    name !== undefined && run.plan.skills.some((s) => s.name === name);
+  if (event.type === "library_skill" && named(event.name)) {
+    return {
+      ...run,
+      begun: add(run.begun, event.name),
+      finished: add(run.finished, event.name),
+    };
   }
-  return { ...row, status: phase === "install" ? "installed" : "running" };
+  if (event.type === "progress" && named(event.subject)) {
+    const subject = event.subject ?? "";
+    if (event.phase === "blobs") {
+      return { ...run, begun: add(run.begun, subject) };
+    }
+    if (event.phase === "install") {
+      return { ...run, finished: add(run.finished, subject) };
+    }
+  }
+  return run;
 };
 
-/** A row as the run's `adoption` event for it says; a row of another tool is left as it is. */
-const settled = (
-  row: AdoptRow,
-  tool: ToolArg,
-  adoption: AdoptionEvent[]
-): AdoptRow => {
-  if (row.tool !== tool) {
-    return row;
-  }
-  const event = adoption.find((e) => e.name === row.name);
-  if (event?.state === "adopted" || event?.state === "managed") {
-    return { name: row.name, status: "adopted", tool };
-  }
-  const reason = event?.reason ?? row.reason;
-  return {
-    name: row.name,
-    status: row.status === "left-out" ? "left-out" : "failed",
-    tool,
-    ...(reason === undefined ? {} : { reason }),
-  };
-};
+/** The warnings of a run, in the order it logged them. */
+const warningsOf = (outcome: Outcome) =>
+  outcome.logs.filter((l) => l.level === "warn").map((l) => l.message);
 
-/** How the CLI starts the warning it logs for a skill a run of every skill cannot adopt. */
-const cannotAdopt = (name: string) => `${name} could not be imported: `;
+/** Whether a warning is about the skill `name`: "<name> could not be imported: …", "<name>: …". */
+const about = (message: string, name: string) =>
+  message === name ||
+  message.startsWith(`${name} `) ||
+  message.startsWith(`${name}:`);
+
+/** What the run's warnings say of why `name` was not imported, in the CLI's words. */
+const reasonIn = (warnings: string[], name: string): string | undefined => {
+  const message = warnings.find((m) => about(m, name));
+  if (message === undefined) {
+    return undefined;
+  }
+  for (const lead of [`${name} could not be imported: `, `${name}: `]) {
+    if (message.startsWith(lead)) {
+      return message.slice(lead.length);
+    }
+  }
+  return message;
+};
 
 /**
- * The warnings a run logged, but those about a skill it did not adopt, whose row says why: the
- * warning that the skill could not be imported ("<name> could not be imported: …"), and one that only
- * repeats a row's reason ("<name>: <reason>").
+ * How the run ended for each skill. A skill a tool recorded has its `adoption` event; any other
+ * one was imported when the run reported it as a library skill, and else failed with what its
+ * warning says.
  */
-const otherWarnings = (outcome: Outcome) => {
-  const adoption = adoptionsOf(outcome.events);
-  const said = new Set(
-    adoption.flatMap((e) =>
-      e.reason === undefined
-        ? []
-        : [e.reason, `${e.name}: ${e.reason}`, `${e.name} ${e.reason}`]
-    )
-  );
-  const refused = adoption.filter((e) => e.state === "refused");
-  return outcome.logs
-    .filter((l) => l.level === "warn")
-    .map((l) => l.message)
-    .filter(
-      (m) =>
-        !said.has(m) && !refused.some((e) => m.startsWith(cannotAdopt(e.name)))
-    );
+const resultsOf = (plan: ImportPlan, outcome: Outcome): Results => {
+  const adoption = new Map<string, AdoptionEvent>();
+  const landed = new Set<string>();
+  for (const event of outcome.events) {
+    if (event.type === "adoption" && !adoption.has(event.name)) {
+      adoption.set(event.name, event);
+    } else if (event.type === "library_skill") {
+      landed.add(event.name);
+    }
+  }
+  const warnings = warningsOf(outcome);
+  const imported: ImportSkill[] = [];
+  const failed: Failed[] = [];
+  for (const skill of plan.skills) {
+    const event =
+      skill.origin === "other" ? undefined : adoption.get(skill.name);
+    if (
+      event?.state === "adopted" ||
+      event?.state === "managed" ||
+      (event === undefined && landed.has(skill.name))
+    ) {
+      imported.push(skill);
+    } else {
+      const reason = event?.reason ?? reasonIn(warnings, skill.name);
+      failed.push({
+        ...skill,
+        kind: event?.problem ?? "other",
+        ...(reason === undefined ? {} : { reason }),
+      });
+    }
+  }
+  return { failed, imported };
 };
+
+/** The warnings of a run that name no skill of the dialog, whose outcome says them. */
+const otherWarnings = (plan: ImportPlan, outcome: Outcome) =>
+  warningsOf(outcome).filter(
+    (m) => ![...plan.skills, ...plan.leftOut].some((s) => about(m, s.name))
+  );
 
 /** A run that failed as a whole: the CLI's problem, its hint in the app's words. */
 const failureOf = (outcome: Outcome): Problem => {
@@ -288,88 +322,62 @@ const failureOf = (outcome: Outcome): Problem => {
 const answeredByRunner = (outcome: Outcome) =>
   outcome.exitCode === EXIT_CODES.locked || outcome.cancelled;
 
-/**
- * Runs one tool's `skill import --from <tool> --all` and settles its rows. Returns false when the
- * run did not report its skills or was stopped, and the runs after it should not start.
- */
-const adoptTool = async (tool: ToolArg, rows: AdoptRow[]) => {
-  const offered = new Set(
-    rows
-      .filter((r) => r.tool === tool && r.status === "waiting")
-      .map((r) => r.name)
+/** Whether the run said how it went for any skill. */
+const reported = (outcome: Outcome) =>
+  outcome.events.some(
+    (e) => e.type === "adoption" || e.type === "library_skill"
   );
-  const outcome = await agentx(["skill", "import", "--from", tool, "--all"], {
-    label: adoptAllLabel(tool),
-    onProgress: (progress) => {
-      const { phase, subject } = progress;
-      update((run) => ({
-        ...run,
-        rows: run.rows.map((row) =>
-          row.tool === tool && row.name === subject ? stepped(row, phase) : row
-        ),
-        started: run.started + (phase === "blobs" ? 1 : 0),
-      }));
-    },
-    ownFailure: true,
-  });
-  const adoption = adoptionsOf(outcome.events);
-  if (adoption.length > 0) {
-    update((run) => ({
-      ...run,
-      rows: run.rows.map((row) => settled(row, tool, adoption)),
-      warnings: [...run.warnings, ...otherWarnings(outcome)],
-    }));
-    return !outcome.cancelled;
-  }
-  if (outcome.exitCode === EXIT_CODES.ok) {
-    return true;
-  }
-  // Nothing was reported: the rows stay as they were before the run.
-  const before = (row: AdoptRow): AdoptRow =>
-    row.tool === tool && offered.has(row.name)
-      ? { name: row.name, status: "waiting", tool }
-      : row;
-  if (answeredByRunner(outcome)) {
-    // The runner said why; the dialog goes back to before the run, so Adopt can run again.
-    useAdoptRun.setState({ run: undefined });
-    return false;
-  }
-  update((run) => ({
-    ...run,
-    failure: failureOf(outcome),
-    phase: "failed",
-    rows: run.rows.map(before),
-  }));
-  return false;
-};
 
 /**
- * Adopts every skill of `rows` that is waiting, one tool after another, in the dialog's order.
- * The inventory follows each run.
+ * Imports every skill of `plan` in one run over `scope`. The inventory follows the run. A run
+ * stopped, which closed the dialog, is forgotten; one the runner answered before it reported a
+ * skill leaves the dialog as it was before, so Import can run again.
  */
-export const adoptAll = async (tools: ToolSummary[], rows: AdoptRow[]) => {
+export const importAll = async (scope: ImportScope, plan: ImportPlan) => {
   if (useAdoptRun.getState().run !== undefined) {
     return;
   }
   useAdoptRun.setState({
     run: {
+      begun: new Set(),
+      finished: new Set(),
       phase: "running",
-      rows,
-      started: 0,
-      tools,
-      total: rows.filter((r) => r.status === "waiting").length,
+      plan,
+      scope,
       warnings: [],
     },
   });
-  await asOneUpdate(async () => {
-    let going = true;
-    for (const { arg } of tools) {
-      if (going) {
-        // One tool after another: the CLI's lock admits one run at a time.
-        // oxlint-disable-next-line no-await-in-loop
-        going = await adoptTool(arg, rows);
-      }
+  const outcome = await asOneUpdate(
+    async () =>
+      await agentx(argsOf(scope), {
+        label: labelOf(scope),
+        onEvent: (event) => {
+          update((run) => followed(run, event));
+        },
+        ownFailure: true,
+      })
+  );
+  if (outcome.cancelled) {
+    useAdoptRun.setState({ run: undefined });
+    return;
+  }
+  if (!reported(outcome) && outcome.exitCode !== EXIT_CODES.ok) {
+    if (answeredByRunner(outcome)) {
+      useAdoptRun.setState({ run: undefined });
+      return;
     }
-  });
-  update((run) => (run.phase === "running" ? { ...run, phase: "ended" } : run));
+    update((run) => ({ ...run, failure: failureOf(outcome), phase: "failed" }));
+    return;
+  }
+  const results = resultsOf(plan, outcome);
+  update((run) => ({
+    ...run,
+    phase: "ended",
+    results,
+    warnings: otherWarnings(plan, outcome),
+    ...(outcome.exitCode !== EXIT_CODES.ok &&
+    results.failed.some((f) => f.reason === undefined)
+      ? { failure: failureOf(outcome) }
+      : {}),
+  }));
 };

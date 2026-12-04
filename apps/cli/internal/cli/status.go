@@ -53,6 +53,10 @@ type failure struct {
 	// a preview says it of a skill it cannot adopt. "" for one no list
 	// words on its own, see adoptRow.
 	row string
+	// problem is what a run of agentx skill import met that made it give
+	// up on a record's skill, as its adoption event names it: removed or
+	// source, and "" for anything else.
+	problem string
 	// reported says the run reported the failure as an error event when
 	// it happened, as serve does with a lock another serve holds, staying
 	// up afterwards: its end says so in the result alone.

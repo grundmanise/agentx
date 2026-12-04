@@ -186,6 +186,9 @@ var valueLists = []valueList{
 	{name: "AdoptionState", values: []string{adoptCandidate, adoptAdopted, adoptManaged, adoptRefused}, fields: []fieldRef{
 		{adoptionEvent{}, "State"},
 	}},
+	{name: "AdoptionProblem", values: []string{problemRemoved, problemSource}, fields: []fieldRef{
+		{adoptionEvent{}, "Problem"},
+	}},
 	{name: "AdoptionTool", values: []string{toolVercel, toolSkillshare}, fields: []fieldRef{
 		{scan.Adoptable{}, "Tool"},
 	}},
