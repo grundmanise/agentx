@@ -130,7 +130,12 @@ const NotImported = () => (
 /** The skills `skill import` cannot take, folded, each with why. */
 const LeftOut = ({ plan }: { plan: ImportPlan }) =>
   plan.leftOut.length > 0 && (
-    <Group label="Can't be imported" count={plan.leftOut.length} open={false}>
+    <Group
+      label="Can't be imported"
+      count={plan.leftOut.length}
+      icon={<NotImported />}
+      open={false}
+    >
       {plan.leftOut.map((skill) => (
         <Row key={skill.name} skill={skill} why={skill.why} />
       ))}
