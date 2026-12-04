@@ -11,6 +11,8 @@ Amended 2026-11-24: once the user agrees to send usage data, the app sends its o
 
 Also amended 2026-11-24: with the same setting on, the Rust side sends its own panics to PostHog through PostHog's Rust SDK (`panic_reports.rs`), the third exception: nothing else sees a panic of the Rust side, since it ends the app. It sends nothing until the window tells it the setting is on.
 
+Amended 2026-12-03: one serve runs per surface that started it, and many may run per agentx home. The app reaches serve on the WebSocket door, as the browser does. Serve always opens the door, so `--listen` goes, and so does JSON-RPC on serve's standard input and output. See [ADR 0022](0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md).
+
 agentx has two executables that ship together. The Go CLI, `agentx`, is the only component that reads or writes the machine, runs git, computes identities, signs in, and syncs. The desktop app is a Tauri 2 shell with a React frontend that spawns the CLI, reads its structured output and renders it. The app never scans, never parses a config file, never computes an identity, never opens a network connection. The CLI is a single static binary that is complete on its own from a terminal or CI.
 
 ## Contract between the two
