@@ -7,7 +7,7 @@ A desktop app and CLI that inventories the AI agent clients, skills, MCP servers
 ### Assets
 
 **Agent client**:
-A product that runs an AI coding agent on a machine. Examples: Claude Code, Cursor, Codex, Gemini CLI.
+A product that runs an AI coding agent on a machine. Examples: Claude Code, Grok Build, Codex, Gemini CLI.
 _Avoid_: harness, agent, client (accepted as aliases in conversation, never in code or docs)
 
 **Agent configuration**:
@@ -69,7 +69,7 @@ An inventory saved with the machine settings, in a file, or on the hub for the c
 _Avoid_: machine snapshot, machine document, export file, profile, manifest, pinned (for an entry's version)
 
 **Cloud machine**:
-The one machine that stands for every agent client the user runs in the cloud, such as Claude Code on the web, Codex cloud or Cursor's cloud agents. It has no computer of its own: its snapshot is its only state. Its skills are turned on and off with the same `skill place` and `skill remove` as a computer's, naming the machine, which commit to its snapshot instead of changing a disk. Each session applies it when it starts and never writes it.
+The one machine that stands for every agent client the user runs in the cloud, such as Claude Code on the web, Codex cloud or Grok Build's cloud agents. It has no computer of its own: its snapshot is its only state. Its skills are turned on and off with the same `skill place` and `skill remove` as a computer's, naming the machine, which commit to its snapshot instead of changing a disk. Each session applies it when it starts and never writes it.
 _Avoid_: cloud, cloud environment, virtual machine, remote machine
 
 ### Skill lifecycle
@@ -220,7 +220,7 @@ A fork placed on this machine whose worktree, the skill directory in it or its l
 _Avoid_: missing fork, broken fork
 
 **Universal client**:
-An agent client that reads the library as one of its own skills directories, such as Codex, Cursor, Gemini CLI, GitHub Copilot (while `COPILOT_HOME` is not set), OpenCode and Cline, or one of whose skills directories is the library through a symlink: Claude Code is one once its skills directory is linked to the library. It sees every library skill whether or not its agent configuration is enabled and whatever the placements, since the library entry is its placement. A skill leaves it only by leaving the library, which takes the skill from every agent client.
+An agent client that reads the library as one of its own skills directories, such as Codex, Grok Build, Gemini CLI, GitHub Copilot (while `COPILOT_HOME` is not set), Grok Build CLI, OpenCode and Cline, or one of whose skills directories is the library through a symlink: Claude Code is one once its skills directory is linked to the library. It sees every library skill whether or not its agent configuration is enabled and whatever the placements, since the library entry is its placement. A skill leaves it only by leaving the library, which takes the skill from every agent client.
 _Avoid_: library client, library reader
 
 **Base version**:

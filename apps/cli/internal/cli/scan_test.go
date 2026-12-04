@@ -516,7 +516,7 @@ func TestScanCursorReadsOnlyItsOwnFolderAndTheLibrary(t *testing.T) {
 	equal(t, "exit", out.exit, 0)
 	equal(t, "stderr", out.stderr, "")
 	contains(t, "stdout", out.stdout, "Claude Code (claude-code)")
-	contains(t, "stdout", out.stdout, "Cursor (cursor)")
+	contains(t, "stdout", out.stdout, "Grok Build (cursor)")
 	contains(t, "stdout", out.stdout, "Claude Code (claude-code)  "+filepath.Join(h.home, ".claude")+"  enabled")
 	contains(t, "stdout", out.stdout, "commit  directory  user  "+filepath.Join(h.home, ".claude/skills/commit"))
 	equal(t, "commit rows", strings.Count(out.stdout, "commit  directory  user"), 1)
@@ -557,7 +557,7 @@ func TestScanSymlinkChainAndLibrary(t *testing.T) {
 	}
 
 	out := h.run("scan")
-	contains(t, "stdout", out.stdout, "Cursor (cursor)  "+filepath.Join(h.home, ".cursor")+"  enabled  1 skill\n")
+	contains(t, "stdout", out.stdout, "Grok Build (cursor)  "+filepath.Join(h.home, ".cursor")+"  enabled  1 skill\n")
 }
 
 // TestScanSanitisesUntrustedNames covers a skill whose frontmatter names it

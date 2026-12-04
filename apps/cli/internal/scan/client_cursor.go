@@ -9,10 +9,13 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/mcp"
 )
 
+// cursor is the Grok Build desktop app, named Cursor until November 2026,
+// which still keeps its configuration in ~/.cursor. The Grok Build CLI keeps
+// its own in ~/.grok and is the grok client.
 type cursor struct{}
 
 func (cursor) Slug() string                 { return "cursor" }
-func (cursor) Name() string                 { return "Cursor" }
+func (cursor) Name() string                 { return "Grok Build" }
 func (cursor) ConfigDir(d home.Dirs) string { return filepath.Join(d.User, ".cursor") }
 
 func (c cursor) SkillsDir(d home.Dirs) string { return filepath.Join(c.ConfigDir(d), "skills") }

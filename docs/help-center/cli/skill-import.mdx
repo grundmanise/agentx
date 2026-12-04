@@ -213,7 +213,7 @@ No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish j
 ```
 
 - The folder moves into your library, and a symlink to the library takes its place. The client sees the skill as before.
-- Clients that read the library directly, such as Codex, Cursor and Gemini CLI, now see the skill too. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill).
+- Clients that read the library directly, such as Codex, Grok Build and Gemini CLI, now see the skill too. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill).
 - If several clients hold a folder of that name with the same files, agentx moves the first one and replaces each of the others with a symlink. A client that reads the library directly gets no symlink: it sees the skill in the library.
 - A client that held no folder of that name gets no placement. Run [`agentx skill place <name>`](/cli/skill#place-a-skill-you-already-have) to place the skill there.
 - agentx reads each client's own skills folder for your user, enabled or not. The folder must hold a `SKILL.md`. A skill inside a project is left alone, and so is a plugin's skill: [fork a plugin's skill](/cli/fork#fork-a-plugin’s-skill) instead.

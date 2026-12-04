@@ -140,14 +140,14 @@ func newEnableCommand(inv *invocation, use, short string) *cobra.Command {
 	disable := use == "disable"
 	var placeAll bool
 	example := examples(
-		"agentx config enable cursor", "new installs also go to Cursor",
-		"agentx config enable cursor devin", "new installs also go to Cursor and Devin",
+		"agentx config enable cursor", "new installs also go to Grok Build",
+		"agentx config enable cursor devin", "new installs also go to Grok Build and Devin",
 		"agentx config enable cursor --place-all", "and place every skill the library holds in it now",
 	)
 	if disable {
 		example = examples(
-			"agentx config disable cursor", "new installs skip Cursor",
-			"agentx config disable cursor devin", "new installs skip Cursor and Devin",
+			"agentx config disable cursor", "new installs skip Grok Build",
+			"agentx config disable cursor devin", "new installs skip Grok Build and Devin",
 		)
 	}
 	cmd := &cobra.Command{
@@ -231,9 +231,9 @@ func newPlacementCommand(inv *invocation) *cobra.Command {
 			"library has no choice to make: the library entry is its placement.",
 		Args: cobra.ExactArgs(2),
 		Example: examples(
-			"agentx config placement cursor copy", "skills placed in Cursor from now on are copies",
+			"agentx config placement cursor copy", "skills placed in Grok Build from now on are copies",
 			"agentx config placement cursor symlink", "and symlinks to the library again",
-			"agentx config placement cursor copy --convert", "and turn the symlinks already in Cursor into copies",
+			"agentx config placement cursor copy --convert", "and turn the symlinks already in Grok Build into copies",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, mode := args[0], args[1]
