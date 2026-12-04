@@ -782,12 +782,12 @@ export class MockCli {
     this.doorRefusal = reason;
   }
 
-  /** What every later serve child does when the app starts it. */
   /** Answers `serve_door` with the door of a real `agentx serve` from now on. */
   serveAt(real: Door) {
     this.realDoor = real;
   }
 
+  /** What every later serve child does when the app starts it. */
   onServeStart(start: ServeStart) {
     this.serveStart = start;
   }

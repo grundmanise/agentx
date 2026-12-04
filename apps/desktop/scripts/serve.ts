@@ -7,8 +7,8 @@
 // worktrees can run at once, then starts serve with its WebSocket door on a free port, and reads
 // the address and token from serve's `listening` event. A plugin answers
 // GET /agentx-serve.json with them.
-// The page asks for them when it loads, so the bundle holds no token and one build works with
-// any serve.
+// The page asks for them each time it connects to serve, so the bundle holds no token and one
+// build works with any serve.
 // The CLI is built from apps/cli, or AGENTX_CLI names it (agentx-serve.ts). Serve uses this
 // shell's environment, so AGENTX_HOME and HOME decide which home it serves.
 import path from "node:path";
