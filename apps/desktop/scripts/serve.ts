@@ -1,33 +1,26 @@
-// Runs the frontend in a browser against `agentx serve --listen` on this machine (ADR 0016).
+// Runs the frontend in a browser against its own `agentx serve` on this machine (ADR 0016, ADR 0022).
 //
 //   node scripts/serve.ts dev       the source, on Vite's development server
 //   node scripts/serve.ts preview   the built bundle, so that a bug only the build has shows too
 //
 // It starts Vite on the first free port from 1430 (dev) or 1431 (preview), so that several
-// worktrees can run at once, then starts serve with that port's origins and reads the address
-// and token from serve's `listening` event. A plugin answers GET /agentx-serve.json with them.
-// The page asks for them when it loads, so the bundle holds no token and one build works with
-// any serve.
-// The CLI is built from apps/cli, the commit the frontend's generated event types come from;
-// AGENTX_CLI names another executable instead. Serve uses this shell's environment, so
-// AGENTX_HOME and HOME decide which home it serves.
-import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import { mkdirSync } from "node:fs";
+// worktrees can run at once, then starts serve with its WebSocket door on a free port, and reads
+// the address and token from serve's `listening` event. A plugin answers
+// GET /agentx-serve.json with them.
+// The page asks for them each time it connects to serve, so the bundle holds no token and one
+// build works with any serve.
+// The CLI is built from apps/cli, or AGENTX_CLI names it (agentx-serve.ts). Serve uses this
+// shell's environment, so AGENTX_HOME and HOME decide which home it serves.
 import path from "node:path";
-import { createInterface } from "node:readline";
 
 import { build, createServer, preview } from "vite";
 import type { Connect, Plugin } from "vite";
 
+import { cliPath, startServe } from "./agentx-serve.ts";
+import type { Door } from "./agentx-serve.ts";
+
 /** Where the page asks for the address and token of serve's WebSocket door. */
 const doorPath = "/agentx-serve.json";
-
-/** What serve's `listening` event says, and what the page is answered. */
-interface Door {
-  url: string;
-  token: string;
-}
 
 const ports = { dev: 1430, preview: 1431 } as const;
 type Mode = keyof typeof ports;
@@ -36,98 +29,15 @@ const isMode = (value: string | undefined): value is Mode =>
   value === "dev" || value === "preview";
 
 const appDir = path.join(import.meta.dirname, "..");
-const cliDir = path.join(appDir, "..", "cli");
 
 const fail = (message: string): never => {
   process.stderr.write(`serve: ${message}\n`);
   process.exit(1);
 };
 
-/** The agentx to serve with: AGENTX_CLI, or one built from apps/cli. */
-const cliPath = (): string => {
-  const given = process.env.AGENTX_CLI;
-  if (given !== undefined && given !== "") {
-    return given;
-  }
-  const out = path.join(appDir, "node_modules", ".cache", "agentx", "agentx");
-  mkdirSync(path.dirname(out), { recursive: true });
-  const built = spawnSync("go", ["build", "-o", out, "."], {
-    cwd: cliDir,
-    stdio: "inherit",
-  });
-  if (built.error !== undefined) {
-    fail(
-      `cannot run go to build the CLI (${built.error.message}); set AGENTX_CLI to an agentx`
-    );
-  }
-  if (built.status !== 0) {
-    fail("go build of apps/cli failed");
-  }
-  return out;
-};
-
-/** A string field of an event, or "" when it has none. */
-const field = (event: object, key: string): string => {
-  const value: unknown = Reflect.get(event, key);
-  return typeof value === "string" ? value : "";
-};
-
-/**
- * The event of serve's own a line of its stdout carries. Under --json serve's stdout is JSON-RPC:
- * its own events are `event` notifications with no request id.
- */
-const ownEvent = (line: string): object | null => {
-  let message: unknown = null;
-  try {
-    message = JSON.parse(line);
-  } catch {
-    return null;
-  }
-  if (
-    typeof message !== "object" ||
-    message === null ||
-    field(message, "method") !== "event"
-  ) {
-    return null;
-  }
-  const params: unknown = Reflect.get(message, "params");
-  if (
-    typeof params !== "object" ||
-    params === null ||
-    Reflect.get(params, "id") !== undefined
-  ) {
-    return null;
-  }
-  const event: unknown = Reflect.get(params, "event");
-  return typeof event === "object" && event !== null ? event : null;
-};
-
-/**
- * The door a line of serve's stdout names, when it is the `listening` event. An `error` event,
- * which serve writes when it cannot serve this home, is shown, since with --json serve says why on
- * stdout alone.
- */
-const parseDoor = (line: string): Door | null => {
-  const event = ownEvent(line);
-  if (event === null) {
-    return null;
-  }
-  const type = field(event, "type");
-  if (type === "error") {
-    const hint = field(event, "hint");
-    process.stderr.write(
-      `agentx serve: ${field(event, "message")}\n${hint === "" ? "" : `  ${hint}\n`}`
-    );
-  }
-  const [url, token] = [field(event, "url"), field(event, "token")];
-  return type === "listening" && url !== "" && token !== ""
-    ? { token, url }
-    : null;
-};
-
 /**
  * Answers the page's request for the door, before Vite's fallback answers it with index.html.
- * Vite starts before serve, since serve needs Vite's port, so the door is set once serve listens.
+ * Vite starts before serve, so the door is set once serve listens.
  */
 const doorPlugin = (): { plugin: Plugin; open: (door: Door) => void } => {
   let body = "";
@@ -166,76 +76,51 @@ if (!isMode(mode)) {
   process.stderr.write("usage: node scripts/serve.ts dev|preview\n");
   process.exit(2);
 }
-const cli = cliPath();
+const cli = (() => {
+  try {
+    return cliPath();
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error));
+  }
+})();
 if (mode === "preview") {
   await build({ root: appDir });
 }
 
 const door = doorPlugin();
+// Vite sends CORS headers to a localhost origin by default, which would let a page of another
+// site on this machine read the token from the door's answer, so they are turned off.
 const startServer = async () => {
   const options = { plugins: [door.plugin], root: appDir };
   const port = ports[mode];
   if (mode === "preview") {
     return await preview({
       ...options,
-      preview: { port, strictPort: false },
+      preview: { cors: false, port, strictPort: false },
     });
   }
   const dev = await createServer({
     ...options,
-    server: { port, strictPort: false },
+    server: { cors: false, port, strictPort: false },
   });
   return await dev.listen();
 };
 const server = await startServer();
-const address = server.httpServer?.address();
-const port =
-  typeof address === "object" && address !== null
-    ? address.port
-    : fail("Vite did not say which port it listens on");
-const origins = [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
 
-// Serve reads JSON-RPC on its standard input and ends when it closes, so the pipe stays open,
-// and unwritten, while this script runs.
-const serve = spawn(
-  cli,
-  [
-    "serve",
-    "--json",
-    "--listen",
-    "127.0.0.1:0",
-    ...origins.flatMap((origin) => ["--origin", origin]),
-  ],
-  { stdio: ["pipe", "pipe", "inherit"] }
-);
-serve.on("error", (error) => {
-  fail(`cannot start ${cli}: ${error.message}`);
-});
-const exited = once(serve, "exit");
-const serveExit = async (): Promise<number> => {
-  await exited;
-  return serve.exitCode ?? 128;
-};
-
-// Serve writes the `listening` event early; an `error` event before it is shown. Once it has, the
-// lines after it are dropped unread, so that a full pipe never holds serve up.
-const readDoor = async (): Promise<Door | null> => {
-  for await (const line of createInterface({ input: serve.stdout })) {
-    const found = parseDoor(line);
-    if (found !== null) {
-      return found;
-    }
+const serve = startServe(cli);
+const listening = await (async () => {
+  try {
+    return await serve.door;
+  } catch (error) {
+    return fail(error instanceof Error ? error.message : String(error));
   }
-  return null;
-};
-const listening = await readDoor();
+})();
 if (listening === null) {
   // Serve ended before it listened, such as on a flag it refused.
   await server.close();
-  process.exit(await serveExit());
+  process.exit(await serve.exited);
 }
 door.open(listening);
-serve.stdout.resume();
 
 server.printUrls();
 
@@ -246,8 +131,8 @@ const stop = async (code: number) => {
   }
   stopping = true;
   await server.close();
-  serve.stdin.end();
-  process.exit(Math.max(code, await serveExit()));
+  serve.end();
+  process.exit(Math.max(code, await serve.exited));
 };
 process.on("SIGINT", () => {
   void stop(0);
@@ -257,7 +142,7 @@ process.on("SIGTERM", () => {
 });
 
 // Serve ending on its own leaves the page with nothing to talk to.
-const code = await serveExit();
+const code = await serve.exited;
 if (!stopping) {
   process.stderr.write(`serve: agentx serve exited with code ${code}\n`);
   await stop(code === 0 ? 1 : code);

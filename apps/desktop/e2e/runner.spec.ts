@@ -204,7 +204,7 @@ test("a serve restart before the refresh is answered sends it again to the new c
 
   await run(page, ["skill", "remove", "pdf"], "Removed pdf");
   await expect.poll(() => cli.serveRequests.length).toBe(1);
-  await cli.serveExit(null);
+  await cli.serveExit();
   cli.serveRestart(2);
   await cli.serveEmit([firstInventory()]);
 

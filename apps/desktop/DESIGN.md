@@ -1160,7 +1160,7 @@ A command that fails for a reason the app does not handle itself (`src/store/run
 
 ### Stale bar
 
-A bar across the top of the main panel while the screens show an inventory that may be out of date (`src/app/stale-bar.tsx`), the Alert's `bar` layout (§6 "Alert"), an `<output>`: `stale-bar.height`, `stale-bar.padding`, a 1px bottom border, text `type.notice` `text.secondary`. While serve restarts: `tone.attention` with a `Spinner`. When a scan fails or serve stops for good: `tone.danger`, the reason on one line with an ellipsis, and a small ghost retry on the right. Nothing shows while the inventory is fresh.
+A bar across the top of the main panel while the screens show an inventory that may be out of date (`src/app/stale-bar.tsx`), the Alert's `bar` layout (§6 "Alert"), an `<output>`: `stale-bar.height`, `stale-bar.padding`, a 1px bottom border, text `type.notice` `text.secondary`. While serve restarts: `tone.attention` with a `Spinner`. When a scan fails or serve cannot be reached: `tone.danger`, the reason on one line with an ellipsis, and a small ghost retry on the right. Nothing shows while the inventory is fresh.
 
 ### Machine label
 
