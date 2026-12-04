@@ -296,10 +296,6 @@ const report = (
     return;
   }
   const problem = problemOf(args, outcome);
-  // Exit 8: the startup layer comes back (src/startup/startup.ts) and says why.
-  if (exitCode === EXIT_CODES.store) {
-    return;
-  }
   // Exit 4: the skill with the pending merge opens, where the merge is finished or cancelled.
   const conflict = events.find((e) => e.type === "conflict");
   if (

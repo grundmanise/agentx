@@ -121,6 +121,38 @@ test("exit 7 says another command runs, and Retry runs it again", async ({
   ]);
 });
 
+test("exit 8 with checks that pass keeps the screen and shows the error", async ({
+  cli,
+  page,
+}) => {
+  await launch(cli, page);
+  cli.register(["skill", "update", "pdf", "--theirs"], {
+    events: [
+      {
+        code: "store",
+        message: "git read-tree: fatal: unable to read tree",
+        type: "error",
+      },
+    ],
+    exitCode: 8,
+  });
+
+  await run(page, ["skill", "update", "pdf", "--theirs"], "Updated pdf");
+  await expect(
+    toasts(page).getByText("git read-tree: fatal: unable to read tree")
+  ).toBeVisible();
+  await expect
+    .poll(() => later(cli))
+    .toEqual([
+      ["skill", "update", "pdf", "--theirs", "--json"],
+      ...launchLines,
+    ]);
+  await expect(
+    page.getByRole("region", { name: "Startup checks" })
+  ).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
+});
+
 test("exit 8 brings the startup layer back", async ({ cli, page }) => {
   await launch(cli, page);
   const unusable = {

@@ -335,12 +335,15 @@ const sequence = async () => {
   }
 };
 
-/** A command exited with code 8: the store is unusable, so the checks run again. */
+/**
+ * A command exited with code 8, or serve reported a store error: the checks run again, and the
+ * layer shows only if one fails.
+ */
 const storeLost = () => {
   if (useStartup.getState().running) {
     return;
   }
-  update({ mode: "launch", open: true });
+  update({ mode: "launch" });
   void sequence();
 };
 
