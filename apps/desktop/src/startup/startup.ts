@@ -2,8 +2,9 @@
 // `version` and `doctor` at the same time, then starts the serve child and waits for its first
 // inventory, or for a problem it reports. Both commands run through serve, so the first of them
 // starts its child; serve's own events count from the serve step on. The layer shows only when a
-// check fails and when a command exits with code 8; manual mode shows the checks in a dialog
-// instead (src/app/checks-dialog.tsx). Until the checks pass, the panel shows the kept inventory
+// check of the launch fails; manual mode, Run checks, shows them in a dialog instead
+// (src/app/checks-dialog.tsx). After the launch, the checks run only when the user asks: a store
+// problem shows a toast with Run checks. Until the checks pass, the panel shows the kept inventory
 // under a frosted pane (src/store/launch-cache.ts), or, on a launch with none, that it loads. The only commands it runs are `version`, `doctor` and `serve`: it
 // changes nothing on disk.
 import { create } from "zustand";
@@ -14,8 +15,11 @@ import type {
   DoctorEvent,
   InventoryEvent,
 } from "#/cli/events.gen.ts";
-import { onRunEnd, resolveCli, run } from "#/cli/transport.ts";
+import { resolveCli, run } from "#/cli/transport.ts";
 import type { RefreshCompleteEvent, RunResult } from "#/cli/transport.ts";
+import { notifyError } from "#/components/toast.tsx";
+import type { ToastAction } from "#/components/toast.tsx";
+import { doctorRule } from "#/lib/app-hint.ts";
 import { readChecks } from "#/startup/checks.ts";
 import type { Findings, Problem } from "#/startup/checks.ts";
 import { connect, refresh, startServe } from "#/store/feed.ts";
@@ -73,9 +77,6 @@ export const useStartup = create<StartupState>()(() => ({
 const update = (patch: Partial<StartupState>) => {
   useStartup.setState(patch);
 };
-
-// The runs the sequence started: their exit 8 is a check result, not a reason to restart.
-const ownRuns = new Set<string>();
 
 const problemOf = (events: CliEvent[], fallback: string): Problem => {
   const error = events.find((e) => e.type === "error");
@@ -190,7 +191,6 @@ const oneShot = async (
   args: string[]
 ): Promise<RunResult | { error: Problem }> => {
   const started = run(args, { deadlineMs: CHECK_DEADLINE_MS });
-  ownRuns.add(started.runId);
   try {
     const result = await started.result;
     return result.timedOut
@@ -202,8 +202,6 @@ const oneShot = async (
       : result;
   } catch (error) {
     return { error: { message: String(error) } };
-  } finally {
-    ownRuns.delete(started.runId);
   }
 };
 
@@ -336,34 +334,53 @@ const sequence = async () => {
 };
 
 /**
- * A command exited with code 8, or serve reported a store error: the checks run again, and the
- * layer shows only if one fails.
+ * Opens the Run checks dialog and runs the checks: Settings › Run checks and a store problem's
+ * toast. After the launch, nothing else opens the checks.
  */
-const storeLost = () => {
-  if (useStartup.getState().running) {
-    return;
-  }
-  update({ mode: "launch", open: false });
+export const runChecks = () => {
+  update({ mode: "manual", open: true });
   void sequence();
 };
 
+/** Run checks, on the toast of a store problem. */
+export const runChecksAction: ToastAction = {
+  label: "Run checks",
+  onClick: runChecks,
+  track: "toast.run-checks",
+};
+
 /**
- * Runs the checks again whenever a serve child exits with code 8, reports a `store` error
- * while it keeps running, or a run exits with code 8.
+ * A store problem serve reported after the launch: a toast with Run checks. Doctor's hint is left
+ * out, since the action does what it says. While the checks run or show, they report it.
  */
-const listen = async () => {
+const storeLost = (problem: Problem) => {
+  const { open, running } = useStartup.getState();
+  if (open || running) {
+    return;
+  }
+  const hint =
+    problem.hint === undefined || doctorRule.cli.test(problem.hint)
+      ? {}
+      : { hint: problem.hint };
+  notifyError({
+    ...hint,
+    action: runChecksAction,
+    lasting: true,
+    message: problem.message,
+  });
+};
+
+/** Shows a toast whenever a serve child exits with code 8 or reports a `store` error. */
+const listen = () => {
   useAppStore.subscribe(({ serveEnd, serveError }, previous) => {
     if (
-      (serveEnd !== previous.serveEnd &&
-        serveEnd?.exitCode === EXIT_CODES.store) ||
-      (serveError !== previous.serveError && serveError?.code === "store")
+      serveEnd !== previous.serveEnd &&
+      serveEnd?.exitCode === EXIT_CODES.store
     ) {
-      storeLost();
+      storeLost(serveEnd.problem);
     }
-  });
-  await onRunEnd(({ runId, exitCode }) => {
-    if (exitCode === EXIT_CODES.store && !ownRuns.has(runId)) {
-      storeLost();
+    if (serveError !== previous.serveError && serveError?.code === "store") {
+      storeLost(serveError.problem);
     }
   });
 };
@@ -413,7 +430,7 @@ export const launch = () => {
     launched = true;
     void (async () => {
       await connect();
-      await listen();
+      listen();
       await sequence();
     })();
   }
@@ -422,12 +439,6 @@ export const launch = () => {
 /** Retry: runs the whole sequence again. */
 export const retry = () => {
   update({ retrying: true });
-  void sequence();
-};
-
-/** Opens the Run checks dialog and runs the checks, as Settings › Run checks does. */
-export const runChecks = () => {
-  update({ mode: "manual", open: true });
   void sequence();
 };
 

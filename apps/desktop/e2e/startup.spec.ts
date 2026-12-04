@@ -614,25 +614,26 @@ test("a serve child that writes no inventory fails check 5 at the deadline", asy
   expect(cli.serveStarts).toBe(1);
 });
 
-test("the layer closes the palette, which stays closed after it", async ({
+test("the Run checks dialog closes the palette, which stays closed after it", async ({
   cli,
   page,
 }) => {
   await page.goto("/");
   await expect(skills(page)).toBeVisible();
+  await launched(cli);
   await page.keyboard.press("Control+K");
   await expect(page.getByRole("dialog")).toBeVisible();
 
-  cli.register(["doctor"], { events: doctorWith(unusableRepo), exitCode: 8 });
-  await cli.serveExit(8, [], null);
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  cli.register(["doctor"], { events: doctorWith() });
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect(skills(page)).toBeVisible();
+  await runChecks(page);
+  await expect(dialog(page)).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Done" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("a serve exit with code 8 after launch brings the checks back", async ({
+const storeToast = (page: Page) =>
+  page.getByRole("region", { name: /^Messages/u }).getByRole("listitem");
+
+test("a serve exit with code 8 after launch shows a toast with Run checks, and no checks", async ({
   cli,
   page,
 }) => {
@@ -640,13 +641,15 @@ test("a serve exit with code 8 after launch brings the checks back", async ({
   await expect(skills(page)).toBeVisible();
   await launched(cli);
 
-  cli.register(["doctor"], { events: doctorWith(unusableRepo), exitCode: 8 });
-  await cli.serveExit(8, [], null);
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  expect(cli.commands).toEqual([...launchLines, ...launchLines]);
+  await cli.serveExit(8, ["the store is not a git repository"], null);
+  await expect(
+    storeToast(page).getByRole("button", { name: "Run checks" })
+  ).toBeVisible();
+  await expect(layer(page)).toHaveCount(0);
+  expect(launchCommands(cli)).toEqual(launchLines);
 });
 
-test("a store error serve reports after launch brings the checks back", async ({
+test("a store error serve reports after launch shows a toast with Run checks, and no checks", async ({
   cli,
   page,
 }) => {
@@ -658,31 +661,35 @@ test("a store error serve reports after launch brings the checks back", async ({
   await cli.serveEmit([
     {
       code: "store",
+      hint: "run 'agentx doctor' and check the store it names",
       message: "the store is not a git repository",
       type: "error",
     },
   ]);
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  expect(cli.commands).toEqual([...launchLines, ...launchLines]);
+  await expect(storeToast(page)).toContainText(
+    "The store is not a git repository"
+  );
+  await expect(storeToast(page)).not.toContainText("doctor");
+  await expect(layer(page)).toHaveCount(0);
+  expect(launchCommands(cli)).toEqual(launchLines);
+
+  await storeToast(page).getByRole("button", { name: "Run checks" }).click();
+  await expect(dialogTitle(page)).toHaveText("agentx can't open its store");
+  expect(launchCommands(cli)).toEqual([...launchLines, ...launchLines]);
 });
 
-test("a run exiting with code 8 brings the checks back", async ({
-  cli,
-  page,
-}) => {
+test("a run exiting with code 8 opens no checks", async ({ cli, page }) => {
   await page.goto("/");
   await expect(skills(page)).toBeVisible();
   await launched(cli);
   await page.addScriptTag({ type: "module", url: "/e2e/harness/transport.ts" });
   await page.waitForFunction(() => "transport" in window);
 
-  cli.register(["doctor"], { events: [unusableRepo], exitCode: 8 });
   cli.register(["scan"], { exitCode: 8 });
   await page.evaluate(() => window.transport.run(["scan"]));
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  expect(cli.commands).toEqual([
-    ...launchLines,
-    ["scan", "--json"],
-    ...launchLines,
-  ]);
+  await expect
+    .poll(() => launchCommands(cli))
+    .toContainEqual(["scan", "--json"]);
+  await expect(layer(page)).toHaveCount(0);
+  expect(launchCommands(cli)).toEqual([...launchLines, ["scan", "--json"]]);
 });

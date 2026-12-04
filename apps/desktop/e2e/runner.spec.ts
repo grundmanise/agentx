@@ -121,7 +121,7 @@ test("exit 7 says another command runs, and Retry runs it again", async ({
   ]);
 });
 
-test("exit 8 with checks that pass keeps the screen and shows the error", async ({
+test("exit 8 shows the error with Run checks, and opens no checks", async ({
   cli,
   page,
 }) => {
@@ -130,6 +130,7 @@ test("exit 8 with checks that pass keeps the screen and shows the error", async 
     events: [
       {
         code: "store",
+        hint: "run 'agentx doctor' and check the store it names",
         message: "git read-tree: fatal: unable to read tree",
         type: "error",
       },
@@ -138,22 +139,24 @@ test("exit 8 with checks that pass keeps the screen and shows the error", async 
   });
 
   await run(page, ["skill", "update", "pdf", "--theirs"], "Updated pdf");
-  await expect(
-    toasts(page).getByText("git read-tree: fatal: unable to read tree")
-  ).toBeVisible();
-  await expect
-    .poll(() => later(cli))
-    .toEqual([
-      ["skill", "update", "pdf", "--theirs", "--json"],
-      ...launchLines,
-    ]);
+  const toast = toasts(page).getByRole("listitem");
+  await expect(toast).toContainText(
+    "Git read-tree: fatal: unable to read tree"
+  );
+  await expect(toast).not.toContainText("doctor");
+  await expect(toast.getByRole("button", { name: "Run checks" })).toBeVisible();
   await expect(
     page.getByRole("region", { name: "Startup checks" })
   ).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
+  expect(later(cli)).toEqual([
+    ["skill", "update", "pdf", "--theirs", "--json"],
+  ]);
 });
 
-test("exit 8 brings the startup layer back", async ({ cli, page }) => {
+test("Run checks on the toast of an exit 8 opens the checks", async ({
+  cli,
+  page,
+}) => {
   await launch(cli, page);
   const unusable = {
     check: "store",
@@ -175,10 +178,12 @@ test("exit 8 brings the startup layer back", async ({ cli, page }) => {
   });
 
   await run(page, ["skill", "remove", "pdf"], "Removed pdf");
+  await toasts(page).getByRole("button", { name: "Run checks" }).click();
   await expect(
     page
-      .getByRole("region", { name: "Startup checks" })
-      .getByRole("heading", { level: 1 })
+      .getByRole("dialog")
+      .filter({ has: page.getByRole("list", { name: "Checks" }) })
+      .getByRole("heading")
   ).toHaveText("agentx can't open its store");
   expect(later(cli)).toEqual([
     ["skill", "remove", "pdf", "--json"],

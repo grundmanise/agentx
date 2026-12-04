@@ -17,8 +17,10 @@ import {
   notifySuccess,
 } from "#/components/toast.tsx";
 import type { ErrorToast, ToastAction } from "#/components/toast.tsx";
+import { doctorRule } from "#/lib/app-hint.ts";
 import { navigateTo } from "#/lib/navigate.ts";
 import { skillNamesOf } from "#/lib/problem-text.ts";
+import { runChecksAction } from "#/startup/startup.ts";
 import { holdForWrite, inAction, withUpdate } from "#/store/feed.ts";
 import { useAppStore } from "#/store/store.ts";
 import type { Problem } from "#/store/store.ts";
@@ -307,6 +309,17 @@ const report = (
     return;
   }
   if (options.ownFailure === true) {
+    return;
+  }
+  // Exit 8: the store may be unusable, and Run checks tells; doctor's hint is the action's.
+  if (exitCode === EXIT_CODES.store) {
+    const { hint, ...toast } = errorToastOf(options, problem, outcome);
+    notifyError({
+      ...toast,
+      ...(hint === undefined || doctorRule.cli.test(hint) ? {} : { hint }),
+      action: runChecksAction,
+      lasting: true,
+    });
     return;
   }
   notifyError(errorToastOf(options, problem, outcome));
