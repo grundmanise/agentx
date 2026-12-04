@@ -231,9 +231,9 @@ func newPlacementCommand(inv *invocation) *cobra.Command {
 			"library has no choice to make: the library entry is its placement.",
 		Args: cobra.ExactArgs(2),
 		Example: examples(
-			"agentx config placement cursor copy", "skills placed in Grok Build from now on are copies",
-			"agentx config placement cursor symlink", "and symlinks to the library again",
-			"agentx config placement cursor copy --convert", "and turn the symlinks already in Grok Build into copies",
+			"agentx config placement claude-code copy", "skills placed in Claude Code from now on are copies",
+			"agentx config placement claude-code symlink", "and symlinks to the library again",
+			"agentx config placement claude-code copy --convert", "and turn the symlinks already in Claude Code into copies",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, mode := args[0], args[1]
