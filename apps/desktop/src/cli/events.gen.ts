@@ -43,7 +43,11 @@ export type DiffStep = "hub" | "upstream";
 export type DoctorStatus = "ok" | "warn" | "fail" | "info";
 export type UpdateState = "current" | "available" | "updated";
 export type UpdateChannel = "stable" | "nightly";
-export type LogLevel = "warn" | "debug" | (string & Record<never, never>);
+export type LogLevel =
+  | "error"
+  | "warn"
+  | "debug"
+  | (string & Record<never, never>);
 export type ErrorCode =
   | "usage"
   | "git"
