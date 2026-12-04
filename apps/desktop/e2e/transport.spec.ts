@@ -287,7 +287,10 @@ test("a serve exit is reported, and later events carry the new child's id", asyn
   await page.evaluate(() => window.transport.run(["doctor"]));
   await doctor.started;
   await cli.serveEmit([{ type: "inventory" }]);
-  await cli.serveExit();
+  await cli.serveExit({
+    failed: true,
+    reason: "agentx serve exited with code 1: boom",
+  });
   cli.serveRestart(2);
   await cli.serveEmit([{ type: "inventory" }]);
 
@@ -296,23 +299,50 @@ test("a serve exit is reported, and later events carry the new child's id", asyn
   const [first] = all;
   const [exit, next] = all.filter((item) => item.what !== "error").slice(1);
   expect(first).toMatchObject({ value: { childId: 1 }, what: "serve" });
-  // The run the child had not answered fails with how its connection ended.
+  // The run the child had not answered fails with how the child ended, as the Rust shell saw it.
   expect(all.filter((item) => item.what === "error")).toEqual([
     {
       value:
-        "Error: the connection to agentx serve closed with code 1006, which stopped the command",
+        "Error: agentx serve exited with code 1: boom, which stopped the command",
       what: "error",
     },
   ]);
   expect(exit).toEqual({
     value: {
       childId: 1,
-      reason: "the connection to agentx serve closed with code 1006",
+      failed: true,
+      reason: "agentx serve exited with code 1: boom",
       restartInMs: 500,
     },
     what: "exit",
   });
   expect(next).toMatchObject({ value: { childId: 2 }, what: "serve" });
+});
+
+test("a command run while serve waits to restart starts the next child at once", async ({
+  cli,
+  page,
+}) => {
+  await page.evaluate(async () => await window.transport.serveStart());
+  await cli.serveExit();
+  await page.evaluate(() => window.transport.run(["version"]));
+
+  await expect(received(page).filter({ hasText: /^result /u })).toHaveCount(1);
+  const all = await items(page);
+  expect(all.find((item) => item.what === "result")).toMatchObject({
+    value: { events: [{ type: "version" }], exitCode: 0 },
+  });
+  // A connection that closed while serve still runs carries no reason of serve's own.
+  expect(all.find((item) => item.what === "exit")).toEqual({
+    value: {
+      childId: 1,
+      failed: false,
+      reason: "the connection to agentx serve closed with code 1006",
+      restartInMs: 500,
+    },
+    what: "exit",
+  });
+  expect(cli.serveStarts).toBe(2);
 });
 
 test("the mock refuses a command line the CLI would refuse", async ({

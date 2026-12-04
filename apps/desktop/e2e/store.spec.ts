@@ -71,6 +71,13 @@ test("drops an inventory whose counter is lower or equal", async ({
   await expect(value(page, "Agents")).toHaveText("2");
 });
 
+/** The activity log's lines whose text holds `text`, read through the store harness. */
+const logLines = (page: Page, text: string) =>
+  page
+    .getByRole("list", { exact: true, name: "Activity log" })
+    .getByRole("listitem")
+    .filter({ hasText: text });
+
 test("after a restart, shows the inventory as stale until the new child's first one", async ({
   cli,
   page,
@@ -79,9 +86,21 @@ test("after a restart, shows the inventory as stale until the new child's first 
   await cli.serveEmit([{ ...firstInventory(), scan_counter: 4 }]);
   await expect(value(page, "Counter")).toHaveText("4");
 
-  await cli.serveExit();
+  await cli.serveExit({
+    failed: true,
+    reason: "agentx serve exited with code 1: lost the store",
+  });
   await expect(staleBar(page)).toHaveText("Reconnecting to agentx…");
   await expect(value(page, "Freshness")).toHaveText("stale");
+  // The activity log says why, as a failure.
+  await expect(logLines(page, "background scan stopped")).toHaveAttribute(
+    "data-tone",
+    "failed"
+  );
+  await expect(logLines(page, "lost the store")).toHaveAttribute(
+    "data-tone",
+    "failed"
+  );
   // The inventory shown stays while the new child scans.
   await expect(value(page, "Agents")).toHaveText("2");
 
@@ -134,13 +153,6 @@ test("ignores an old child's events after a restart", async ({ cli, page }) => {
   await expect(value(page, "Agents")).toHaveText("1");
   await expect(value(page, "Freshness")).toHaveText("fresh");
 });
-
-/** The activity log's lines whose text holds `text`, read through the store harness. */
-const logLines = (page: Page, text: string) =>
-  page
-    .getByRole("list", { exact: true, name: "Activity log" })
-    .getByRole("listitem")
-    .filter({ hasText: text });
 
 test("logs serve's warnings in its own words, not its debug lines or an old child's", async ({
   cli,

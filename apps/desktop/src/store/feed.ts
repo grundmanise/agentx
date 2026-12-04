@@ -222,7 +222,7 @@ export const startServe = async (): Promise<number> => {
   return childId;
 };
 
-/** Retry on the stale bar: starts serve if it ended for good, then asks it to scan again. */
+/** Retry on the stale bar: connects to serve unless a connection is open, then asks it to scan again. */
 export const retryRefresh = async () => {
   try {
     await startServe();
@@ -449,8 +449,8 @@ const onExit = (exit: ServeExit) => {
   const reason = serveLogLine(exit.reason);
   const problem = errors.get(exit.childId) ?? { message: reason };
   errors.delete(exit.childId);
-  // No failure: serve comes back, as after the Debug output switch restarts it.
   logBackground("background scan stopped", {
+    failed: exit.failed,
     note: `reconnects in ${formatDuration(exit.restartInMs)}`,
     output: [reason],
   });

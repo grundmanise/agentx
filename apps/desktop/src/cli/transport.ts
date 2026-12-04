@@ -142,8 +142,10 @@ export type ServeLine = { childId: number } & (
  */
 export interface ServeExit {
   childId: number;
-  /** Why: how the connection closed, or why it could not open. */
+  /** Why: how serve ended, how the connection closed, or why it could not open. */
   reason: string;
+  /** Whether serve failed: it exited with a code other than 0, or could not be reached. */
+  failed: boolean;
   restartInMs: number;
 }
 

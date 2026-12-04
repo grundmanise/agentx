@@ -1,6 +1,6 @@
 // The supervisor against a stub agentx serve: a shell script that writes serve's `listening` event,
-// with the profile variable and its arguments as the token, reads its stdin until it closes, sleeps
-// or exits with the code each case needs. It runs through a stub login shell profile, so the cases
+// with a port of its own for each start and the profile variable and its arguments as the token,
+// reads its stdin until it closes, sleeps or exits with the code each case needs. It runs through a stub login shell profile, so the cases
 // also show what a child gets from the user's shell.
 
 use std::collections::HashMap;
@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use agentx_desktop_lib::supervisor::{Config, Door, Supervisor};
+use agentx_desktop_lib::supervisor::{Config, Door, End, Supervisor};
 
 const STUB: &str = r#"#!/bin/sh
 case "$1" in
@@ -22,12 +22,18 @@ serve)
     echo 'boom' >&2
     exit 1
   fi
-  printf '{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"listening","schema_version":1,"url":"ws://127.0.0.1:4000/","token":"%s"}}}\n' "$AGENTX_STUB_PROFILE $*"
+  port=$((4000 + $(wc -l < "$STUB_DIR/starts")))
+  printf '{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"listening","schema_version":1,"url":"ws://127.0.0.1:%s/","token":"%s"}}}\n' "$port" "$AGENTX_STUB_PROFILE $*"
   printf '{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"inventory","schema_version":1}}}\n'
   case "$mode" in
   listen)
     cat > /dev/null
     echo closed > "$STUB_DIR/stdin-closed"
+    ;;
+  listen-crash)
+    sleep 0.2
+    echo '{"type":"log","schema_version":1,"level":"error","message":"lost the store"}' >&2
+    exit 3
     ;;
   stuck)
     sleep 60 &
@@ -174,7 +180,7 @@ async fn serve_door_starts_one_serve_with_the_login_shell_environment_and_answer
         assert_eq!(
             ask.await.unwrap().unwrap(),
             Door {
-                url: "ws://127.0.0.1:4000/".to_owned(),
+                url: "ws://127.0.0.1:4001/".to_owned(),
                 token: "from-profile serve --json".to_owned(),
             }
         );
@@ -184,7 +190,7 @@ async fn serve_door_starts_one_serve_with_the_login_shell_environment_and_answer
     let door = f.sup.serve_door().await.unwrap();
     assert_eq!(
         serde_json::to_value(&door).unwrap(),
-        serde_json::json!({"url": "ws://127.0.0.1:4000/", "token": "from-profile serve --json"})
+        serde_json::json!({"url": "ws://127.0.0.1:4001/", "token": "from-profile serve --json"})
     );
     f.sup.shutdown().await;
 }
@@ -213,9 +219,6 @@ async fn serve_that_ends_is_not_ready_and_is_restarted_with_backoff_and_a_fresh_
         refused,
         "agentx serve is not ready: it exited with code 1: boom"
     );
-    // While serve waits to be restarted it is not ready, and asking starts no child.
-    assert!(f.sup.serve_door().await.is_err());
-    assert_eq!(f.starts().len(), 1);
 
     // Each child starts only after its delay.
     let mut started = vec![Instant::now()];
@@ -233,6 +236,52 @@ async fn serve_that_ends_is_not_ready_and_is_restarted_with_backoff_and_a_fresh_
     f.profile("after-restart");
     f.serve_mode("listen");
     f.door_with("after-restart serve --json").await;
+    f.sup.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn serve_door_during_the_restart_wait_starts_the_next_child_at_once() {
+    let f = Fixture::new("door-in-wait");
+    f.serve_mode("crash");
+    assert!(f.sup.serve_door().await.is_err());
+    f.serve_mode("listen");
+
+    // The page asking during the wait does not wait for the delay.
+    let asked = Instant::now();
+    let door = f.sup.serve_door().await.unwrap();
+    assert!(asked.elapsed() < Duration::from_millis(450), "{asked:?}");
+    assert_eq!(door.url, "ws://127.0.0.1:4002/");
+    // The wait ends without starting another child: the one started on request runs on.
+    tokio::time::sleep(Duration::from_millis(1200)).await;
+    assert_eq!(f.starts().len(), 2);
+    assert_eq!(f.sup.serve_door().await.unwrap(), door);
+    f.sup.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn serve_end_says_how_the_serve_whose_door_closed_ended() {
+    let f = Fixture::new("end");
+    f.serve_mode("listen-crash");
+    let door = f.sup.serve_door().await.unwrap();
+    assert_eq!(
+        f.sup.serve_end(&door.url).await,
+        Some(End {
+            reason: "agentx serve exited with code 3: lost the store".to_owned(),
+            failed: true,
+        })
+    );
+
+    // A serve the Debug output switch restarts was stopped by a signal, and did not fail.
+    f.serve_mode("listen");
+    let door = f.door_with("from-profile serve --json").await;
+    f.sup.serve_verbose(true).await;
+    assert_eq!(
+        f.sup.serve_end(&door.url).await,
+        Some(End {
+            reason: "agentx serve was stopped by a signal".to_owned(),
+            failed: false,
+        })
+    );
     f.sup.shutdown().await;
 }
 

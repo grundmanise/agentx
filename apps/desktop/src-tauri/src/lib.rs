@@ -30,7 +30,7 @@ use std::sync::Arc;
 
 use tauri::{Manager, RunEvent, State};
 
-use supervisor::{Config, Door, Resolution, Supervisor};
+use supervisor::{Config, Door, End, Resolution, Supervisor};
 
 type Sup<'a> = State<'a, Arc<Supervisor>>;
 
@@ -82,6 +82,13 @@ async fn cli_command_remove(sup: Sup<'_>) -> Result<(), String> {
 #[tauri::command(rename_all = "snake_case")]
 async fn serve_door(sup: Sup<'_>) -> Result<Door, String> {
     sup.inner().serve_door().await
+}
+
+/// How the serve whose door was `url` ended, for the page whose connection to it closed: its
+/// reason and whether it failed; null when that serve still runs.
+#[tauri::command(rename_all = "snake_case")]
+async fn serve_end(sup: Sup<'_>, url: String) -> Result<Option<End>, String> {
+    Ok(sup.serve_end(&url).await)
 }
 
 /// The path of the serve log file, which holds everything serve wrote to stderr.
@@ -225,6 +232,7 @@ pub fn run() {
             cli_command_install,
             cli_command_remove,
             serve_door,
+            serve_end,
             serve_log_path,
             serve_verbose,
             app_settings,

@@ -30,8 +30,11 @@ use crate::shell::{self, Found};
 const DRAIN: Duration = Duration::from_secs(1);
 /// How long closing the window waits for serve to end after its stdin closes.
 const SERVE_STOP: Duration = Duration::from_secs(3);
-/// How long `serve_door` waits for a child that runs to name its door.
-const DOOR_WAIT: Duration = Duration::from_secs(10);
+/// How long `serve_door` waits for a child to name its door: as long as the app's startup checks
+/// wait for a command.
+const DOOR_WAIT: Duration = Duration::from_secs(30);
+/// How long `serve_end` waits for the child whose door the page lost to be seen to end.
+const END_WAIT: Duration = Duration::from_secs(3);
 /// The serve restart backoff: the first delay, the cap, and how long a child must have run for
 /// the next delay to start from the first again.
 const BACKOFF_FIRST: Duration = Duration::from_millis(500);
@@ -71,6 +74,16 @@ pub struct Door {
     pub token: String,
 }
 
+/// How a serve child ended, as `serve_end` answers.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct End {
+    /// How it ended, with the last stderr line it wrote that is no debug line.
+    pub reason: String,
+    /// Whether it exited with a code other than 0. One a signal stopped, as the Debug output
+    /// switch's restart does, did not fail.
+    pub failed: bool,
+}
+
 /// The serve child's door, as `serve_door` finds it.
 #[derive(Clone, Debug)]
 enum DoorState {
@@ -108,8 +121,10 @@ pub struct Supervisor {
     serve: tokio::sync::Mutex<ServeState>,
     serve_running: watch::Sender<bool>,
     door: watch::Sender<DoorState>,
-    /// Wakes the restart wait: the window closes.
+    /// Wakes the restart wait: the window closes, or the page asks for the door.
     serve_wake: Notify,
+    /// The door of the last child that ended, and how it ended.
+    last_end: Mutex<Option<(Option<String>, End)>>,
     /// Whether serve children run with `--verbose`.
     serve_verbose: AtomicBool,
     log: Mutex<RotatingLog>,
@@ -125,6 +140,7 @@ impl Supervisor {
             serve_running: watch::Sender::new(false),
             door: watch::Sender::new(DoorState::Closed("it has not started".to_owned())),
             serve_wake: Notify::new(),
+            last_end: Mutex::new(None),
             serve_verbose: AtomicBool::new(false),
             log: Mutex::new(log),
         })
@@ -205,10 +221,13 @@ impl Supervisor {
     /// Where serve's door is: the url and token of the `listening` event of the child that runs.
     /// The first call starts serve. It may be called often and at once: the calls take the serve
     /// lock in turn, and only the first starts a child. While the child that runs has not named
-    /// its door yet, it waits for it. While no child runs, as while serve waits to be restarted
-    /// after an exit, it answers that serve is not ready, and why.
+    /// its door yet, it waits for it. While serve waits to be restarted after an exit, the next
+    /// child is started at once, since the page waits for it: the restart loop keeps its delay for
+    /// the next restart nobody asked for. A child that ends before it names its door, or cannot
+    /// start, is answered as serve not ready, and why.
     pub async fn serve_door(self: &Arc<Self>) -> Result<Door, String> {
-        {
+        let mut door = self.door.subscribe();
+        let restarting = {
             let mut state = self.serve.lock().await;
             if !state.running {
                 let shell = self.shell().await;
@@ -216,16 +235,25 @@ impl Supervisor {
                 state.running = true;
                 self.serve_running.send_replace(true);
                 tokio::spawn(self.clone().keep_serving(child));
+                false
+            } else if !state.stopping && matches!(*door.borrow_and_update(), DoorState::Closed(_)) {
+                self.serve_wake.notify_one();
+                true
+            } else {
+                false
             }
-        }
-        let mut door = self.door.subscribe();
-        let named = tokio::time::timeout(
-            DOOR_WAIT,
-            door.wait_for(|d| !matches!(d, DoorState::Starting)),
-        )
+        };
+        let named = tokio::time::timeout(DOOR_WAIT, async {
+            if restarting {
+                door.changed().await?;
+            }
+            door.wait_for(|d| !matches!(d, DoorState::Starting))
+                .await
+                .map(|state| state.clone())
+        })
         .await;
         let state = match named {
-            Ok(Ok(state)) => state.clone(),
+            Ok(Ok(state)) => state,
             _ => DoorState::Starting,
         };
         match state {
@@ -235,6 +263,22 @@ impl Supervisor {
                 "agentx serve is not ready: it named no door in {}s",
                 DOOR_WAIT.as_secs()
             )),
+        }
+    }
+
+    /// How the serve child whose door is `url` ended, once it has: the page asks when its
+    /// connection to that door closes, which it may see before the supervisor sees the child end.
+    /// None when that child still runs after a while, as when only the connection closed.
+    pub async fn serve_end(&self, url: &str) -> Option<End> {
+        let mut door = self.door.subscribe();
+        let _ = tokio::time::timeout(
+            END_WAIT,
+            door.wait_for(|d| !matches!(d, DoorState::Open(open) if open.url == url)),
+        )
+        .await;
+        match &*self.last_end.lock().unwrap() {
+            Some((Some(ended), end)) if ended == url => Some(end.clone()),
+            _ => None,
         }
     }
 
@@ -280,7 +324,7 @@ impl Supervisor {
         let mut delay = BACKOFF_FIRST;
         loop {
             let started = Instant::now();
-            let why = self.watch_serve(&mut child).await;
+            let (url, code, how) = self.watch_serve(&mut child).await;
             if started.elapsed() >= BACKOFF_RESET {
                 delay = BACKOFF_FIRST;
             }
@@ -288,7 +332,13 @@ impl Supervisor {
                 let mut state = self.serve.lock().await;
                 state.pid = None;
                 state.stdin = None;
-                self.door.send_replace(DoorState::Closed(why));
+                let end = End {
+                    reason: format!("agentx serve {how}"),
+                    failed: code.is_some_and(|code| code != 0),
+                };
+                *self.last_end.lock().unwrap() = Some((url, end));
+                self.door
+                    .send_replace(DoorState::Closed(format!("it {how}")));
                 if state.stopping {
                     self.serve_ended(&mut state);
                     return;
@@ -308,7 +358,8 @@ impl Supervisor {
         loop {
             let wait = tokio::time::sleep(*delay);
             *delay = (*delay * 2).min(BACKOFF_CAP);
-            // Only closing the window ends the wait early.
+            // Closing the window ends the wait early, and so does the page asking for the door,
+            // which then waits for the next child.
             tokio::select! {
                 () = wait => {}
                 () = self.serve_wake.notified() => {}
@@ -346,17 +397,19 @@ impl Supervisor {
         self.serve_running.send_replace(false);
     }
 
-    /// Reads the serve child's output until it exits, and returns how it ended. A `listening`
-    /// event on stdout opens its door; the rest of stdout is read and dropped, so that serve never
-    /// waits for its reader. Its stderr goes to the log, whole, so that the warnings and the
-    /// debug lines can be read back after the fact; its last line that is no debug line says why
-    /// it ended.
-    async fn watch_serve(&self, child: &mut Child) -> String {
+    /// Reads the serve child's output until it exits, and returns the url of its door, if it
+    /// named one, its exit code and how it ended. A `listening` event on stdout opens its door;
+    /// the rest of stdout is read and dropped, so that serve never waits for its reader. Its
+    /// stderr goes to the log, whole, so that the warnings and the debug lines can be read back
+    /// after the fact; its last line that is no debug line says why it ended.
+    async fn watch_serve(&self, child: &mut Child) -> (Option<String>, Option<i32>, String) {
         let mut last = None;
+        let mut url = None;
         let mut lines = read_lines(child);
         let mut record = |stream, text: String| match stream {
             Stream::Stdout => {
                 if let Some(door) = door_of(&text) {
+                    url = Some(door.url.clone());
                     self.door.send_replace(DoorState::Open(door));
                 }
             }
@@ -378,7 +431,8 @@ impl Supervisor {
             }
         };
         drain(&mut lines, &mut record).await;
-        ended(status.ok().and_then(|s| s.code()), last.as_deref())
+        let code = status.ok().and_then(|s| s.code());
+        (url, code, ended(code, last.as_deref()))
     }
 
     /// Stops serve when the window closes: its stdin is closed, on which it stops the runs in
@@ -477,8 +531,8 @@ fn is_debug(line: &str) -> bool {
 /// line as it is.
 fn ended(code: Option<i32>, last: Option<&str>) -> String {
     let how = code.map_or_else(
-        || "a signal stopped it".to_owned(),
-        |code| format!("it exited with code {code}"),
+        || "was stopped by a signal".to_owned(),
+        |code| format!("exited with code {code}"),
     );
     let Some(line) = last else {
         return how;
@@ -523,14 +577,14 @@ mod tests {
 
     #[test]
     fn ended_says_how_and_the_last_words() {
-        assert_eq!(ended(Some(1), Some("boom")), "it exited with code 1: boom");
+        assert_eq!(ended(Some(1), Some("boom")), "exited with code 1: boom");
         assert_eq!(
             ended(
                 Some(2),
                 Some(r#"{"type":"log","level":"error","message":"git is missing"}"#)
             ),
-            "it exited with code 2: git is missing"
+            "exited with code 2: git is missing"
         );
-        assert_eq!(ended(None, None), "a signal stopped it");
+        assert_eq!(ended(None, None), "was stopped by a signal");
     }
 }

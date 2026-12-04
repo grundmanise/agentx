@@ -4,13 +4,14 @@
 // `serve_door`, and in a browser `pnpm dev:serve` answers GET /agentx-serve.json, each with the url
 // and token of serve's `listening` event. One connection carries every run and request of the
 // page, and stands for a serve child: each connection has a child id of its own, a closed one is a
-// child that ended, and the next one is its restart, with the supervisor's backoff. The JSON-RPC
+// child that ended, and the next one is its restart, with the supervisor's backoff. Inside the
+// window, the Rust shell's `serve_end` says why a serve whose connection closed ended. The JSON-RPC
 // itself is rpc-client.ts.
 import { invoke } from "@tauri-apps/api/core";
 
 import { isObject, peer, rpcCalls, wireEvents } from "#/cli/rpc-client.ts";
 import type { Peer } from "#/cli/rpc-client.ts";
-import type { Resolution, Wire } from "#/cli/transport.ts";
+import type { Resolution, ServeExit, Wire } from "#/cli/transport.ts";
 import { inApp } from "#/lib/platform.ts";
 import { slot } from "#/lib/slot.ts";
 
@@ -74,15 +75,47 @@ const askDoor = async (): Promise<Door> => {
   return door;
 };
 
+/** How a serve child ended. */
+type End = Pick<ServeExit, "reason" | "failed">;
+
+const isEnd = (value: unknown): value is End =>
+  isObject(value) &&
+  typeof value.reason === "string" &&
+  typeof value.failed === "boolean";
+
+/**
+ * How the serve whose door is at `url` ended, now that the connection to it closed with `code`:
+ * inside the Tauri window as the Rust shell says once it has seen serve end, which carries why;
+ * else, as for a serve that still runs or in a browser, how the connection closed.
+ */
+const endOf = async (url: string, code: number): Promise<End> => {
+  const closed = {
+    failed: false,
+    reason: `the connection to agentx serve closed with code ${code}`,
+  };
+  if (!inApp) {
+    return closed;
+  }
+  try {
+    const end: unknown = await invoke("serve_end", { url });
+    return isEnd(end) ? end : closed;
+  } catch {
+    return closed;
+  }
+};
+
 const events = wireEvents();
 
 /** Whether serve was started: its own events are passed on, and a closed connection reopens. */
 let started = false;
 
-/** Opens a connection; `onClose` is called when an open one closes. */
+/**
+ * Opens a connection; `onClose` is called as soon as an open one closes, with how serve ended
+ * once that is known. The connection's requests fail with it.
+ */
 const open = async (
   childId: number,
-  onClose: (reason: string, openedAt: number) => void
+  onClose: (end: Promise<End>, openedAt: number) => void
 ): Promise<Peer> => {
   const door = await askDoor();
   const ws = new WebSocket(
@@ -113,9 +146,12 @@ const open = async (
   const openedAt = Date.now();
 
   ws.addEventListener("close", ({ code }) => {
-    const reason = `the connection to agentx serve closed with code ${code}`;
-    connected.close(reason);
-    onClose(reason, openedAt);
+    const end = endOf(door.url, code);
+    onClose(end, openedAt);
+    void (async () => {
+      const { reason } = await end;
+      connected.close(reason);
+    })();
   });
   return connected;
 };
@@ -139,10 +175,10 @@ const connection = async (): Promise<Peer> => {
   nextChild += 1;
 
   /** Reports this connection as a serve child that ended, and opens another after the delay. */
-  const restart = (reason: string) => {
+  const restart = (end: End) => {
     const wait = delay;
     delay = Math.min(delay * 2, BACKOFF_CAP_MS);
-    events.emitExit({ childId, reason, restartInMs: wait });
+    events.emitExit({ childId, restartInMs: wait, ...end });
     reopening = setTimeout(() => {
       reopening = undefined;
       void (async () => {
@@ -155,7 +191,7 @@ const connection = async (): Promise<Peer> => {
     }, wait);
   };
 
-  const opening = open(childId, (reason, openedAt) => {
+  const opening = open(childId, (end, openedAt) => {
     if (currentChild !== childId) {
       return;
     }
@@ -164,7 +200,9 @@ const connection = async (): Promise<Peer> => {
       delay = BACKOFF_FIRST_MS;
     }
     if (started) {
-      restart(reason);
+      void (async () => {
+        restart(await end);
+      })();
     }
   });
   current = opening;
@@ -177,7 +215,10 @@ const connection = async (): Promise<Peer> => {
       // While serve is started, a connection that cannot open, as while serve is not ready, is a
       // child that could not start, and is tried again.
       if (started) {
-        restart(error instanceof Error ? error.message : String(error));
+        restart({
+          failed: true,
+          reason: error instanceof Error ? error.message : String(error),
+        });
       }
     }
     throw error;

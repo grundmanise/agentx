@@ -28,6 +28,7 @@
 // The mock also answers the native open dialog of Tauri's dialog plugin with the path a test gives
 // answerOpenDialog(), or with null, a Cancel, until one does, and records every Tauri call in `calls`.
 import { once } from "node:events";
+import { setImmediate } from "node:timers/promises";
 
 import { test as base } from "@playwright/test";
 import type { Page, WebSocketRoute } from "@playwright/test";
@@ -398,8 +399,15 @@ export class MockCli {
   };
   private childId = 1;
   private serving = false;
-  /** Whether the serve child ended and the supervisor waits to restart it: serve is not ready. */
-  private restarting = false;
+  /** What `serve_door` refuses with while serve cannot start, as refuseDoor() says. */
+  private doorRefusal: string | undefined;
+  /** How the last serve child ended, as `serve_end` answers; null when the test did not say. */
+  private end: { reason: string; failed: boolean } | null = null;
+  /**
+   * What each serve child sends a later connection first, as serve does: its last inventory and
+   * the last `error` since, by child id.
+   */
+  private readonly retained = new Map<number, object[]>();
   /** The open connection to each serve child's door, by child id. */
   private readonly connections = new Map<number, WebSocketRoute>();
   /** Dispatches "open <child id>" when the page opens a connection to a serve child's door. */
@@ -731,14 +739,16 @@ export class MockCli {
   }
 
   /**
-   * Ends the current serve child: its connection closes, and `serve_door` answers that serve is
-   * not ready until serveRestart() starts the next one, as the supervisor's restart does. The page
-   * has handled the close when it returns.
+   * Ends the current serve child: its connection closes, and `serve_end` answers with `end`, how
+   * the supervisor saw it end, or null when the test does not say. The next child is the one
+   * serveRestart() starts, as the supervisor's restart does, or the one `serve_door` starts at
+   * once when the page asks first. The page has handled the close when it returns.
    */
-  async serveExit() {
+  async serveExit(end?: { reason: string; failed?: boolean }) {
     const ended = this.childId;
     this.serving = false;
-    this.restarting = true;
+    this.end =
+      end === undefined ? null : { failed: end.failed ?? false, ...end };
     // An ended child answers nothing more.
     for (const [id, asked] of this.asked) {
       if (asked.childId === ended) {
@@ -747,8 +757,23 @@ export class MockCli {
     }
     const ws = this.connections.get(ended);
     this.connections.delete(ended);
-    await ws?.close({ code: 1006 });
+    if (ws === undefined) {
+      return;
+    }
+    const asked = nextDetail(this.doorEvents, "end");
+    await ws.close({ code: 1006 });
+    await asked;
+    // The page gets the answer to `serve_end` before the evaluation that follows it.
+    await setImmediate();
     await this.handled();
+  }
+
+  /**
+   * Makes `serve_door` refuse with `reason`, as the Rust shell does for a serve that cannot
+   * start, until it is called with none.
+   */
+  refuseDoor(reason?: string) {
+    this.doorRefusal = reason;
   }
 
   /** What every later serve child does when the app starts it. */
@@ -763,7 +788,6 @@ export class MockCli {
   serveRestart(childId: number) {
     this.childId = childId;
     this.serving = true;
-    this.restarting = false;
   }
 
   /**
@@ -772,7 +796,6 @@ export class MockCli {
    */
   restart() {
     this.serving = false;
-    this.restarting = false;
   }
 
   /** Whether `childId` is the serve child that runs. */
@@ -815,13 +838,15 @@ export class MockCli {
         this.connections.delete(childId);
       }
     });
-    for (const message of this.ownMessages(
-      this.owed.get(childId) ?? [],
-      childId
-    )) {
-      ws.send(JSON.stringify(message));
-    }
+    const owed = this.owed.get(childId);
     this.owed.delete(childId);
+    this.send(
+      ws,
+      childId,
+      owed === undefined
+        ? (this.retained.get(childId) ?? [])
+        : this.ownMessages(owed, childId)
+    );
     this.doorEvents.dispatchEvent(new CustomEvent(`open ${childId}`));
   }
 
@@ -830,11 +855,33 @@ export class MockCli {
     if (!this.live(childId)) {
       return;
     }
-    const ws = await this.connection(childId);
+    this.send(await this.connection(childId), childId, messages);
+    await this.handled();
+  }
+
+  /** Sends messages on a connection to `childId`'s door, and retains what serve resends. */
+  private send(ws: WebSocketRoute, childId: number, messages: object[]) {
     for (const message of messages) {
+      const params = field(message, "params");
+      const type =
+        field(message, "method") === "event" &&
+        field(params, "id") === undefined
+          ? field(field(params, "event"), "type")
+          : undefined;
+      if (type === "inventory") {
+        this.retained.set(childId, [message]);
+      } else if (type === "error") {
+        const inventory = (this.retained.get(childId) ?? []).find(
+          (m) =>
+            field(field(field(m, "params"), "event"), "type") === "inventory"
+        );
+        this.retained.set(
+          childId,
+          inventory === undefined ? [message] : [inventory, message]
+        );
+      }
       ws.send(JSON.stringify(message));
     }
-    await this.handled();
   }
 
   /**
@@ -871,15 +918,17 @@ export class MockCli {
         };
       }
       case "serve_door": {
+        if (this.doorRefusal !== undefined) {
+          return { tauriReject: this.doorRefusal };
+        }
         if (!this.serving) {
-          if (this.restarting) {
-            return {
-              tauriReject: "agentx serve is not ready: a signal stopped it",
-            };
-          }
           this.startServe();
         }
         return door;
+      }
+      case "serve_end": {
+        this.doorEvents.dispatchEvent(new CustomEvent("end"));
+        return this.end;
       }
       case "plugin:opener|reveal_item_in_dir": {
         const paths = field(args, "paths");
