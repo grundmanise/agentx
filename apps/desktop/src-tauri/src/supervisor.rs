@@ -398,10 +398,10 @@ impl Supervisor {
     }
 
     /// Reads the serve child's output until it exits, and returns the url of its door, if it
-    /// named one, its exit code and how it ended. A `listening` event on stdout opens its door;
-    /// the rest of stdout is read and dropped, so that serve never waits for its reader. Its
-    /// stderr goes to the log, whole, so that the warnings and the debug lines can be read back
-    /// after the fact; its last line that is no debug line says why it ended.
+    /// named one, its exit code and how it ended. The `listening` event, the one line serve
+    /// writes on stdout once its door is open, opens its door. Its stderr goes to the log, whole,
+    /// so that the warnings and the debug lines can be read back after the fact; its last line
+    /// that is no debug line says why it ended.
     async fn watch_serve(&self, child: &mut Child) -> (Option<String>, Option<i32>, String) {
         let mut last = None;
         let mut url = None;
@@ -507,19 +507,13 @@ async fn drain(
     .await;
 }
 
-/// The door a line of serve's stdout names, when it is the `listening` event: under `--json`, an
-/// `event` notification of serve's own, with no request id.
+/// The door a line of serve's stdout names, when it is the `listening` event.
 fn door_of(line: &str) -> Option<Door> {
-    let message: Value = serde_json::from_str(line).ok()?;
-    let params = &message["params"];
-    if message["method"] != "event" || params.get("id").is_some() {
-        return None;
-    }
-    let event = &params["event"];
+    let event: Value = serde_json::from_str(line).ok()?;
     if event["type"] != "listening" {
         return None;
     }
-    serde_json::from_value(event.clone()).ok()
+    serde_json::from_value(event).ok()
 }
 
 /// Whether a stderr line is a log event at the debug level.
@@ -560,7 +554,8 @@ mod tests {
 
     #[test]
     fn door_of_reads_the_listening_event_alone() {
-        let listening = r#"{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"listening","schema_version":5,"url":"ws://127.0.0.1:4000/","token":"t0k"}}}"#;
+        let listening =
+            r#"{"type":"listening","schema_version":5,"url":"ws://127.0.0.1:4000/","token":"t0k"}"#;
         assert_eq!(
             door_of(listening),
             Some(Door {
@@ -568,10 +563,9 @@ mod tests {
                 token: "t0k".to_owned(),
             })
         );
-        let inventory = r#"{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"inventory"}}}"#;
-        assert_eq!(door_of(inventory), None);
-        let of_a_run = listening.replace(r#""params":{"#, r#""params":{"id":1,"#);
-        assert_eq!(door_of(&of_a_run), None);
+        let error =
+            r#"{"type":"error","schema_version":5,"code":"refused","message":"cannot listen"}"#;
+        assert_eq!(door_of(error), None);
         assert_eq!(door_of("listening: ws://127.0.0.1:4000/"), None);
     }
 

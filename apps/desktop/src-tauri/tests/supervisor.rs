@@ -23,8 +23,7 @@ serve)
     exit 1
   fi
   port=$((4000 + $(wc -l < "$STUB_DIR/starts")))
-  printf '{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"listening","schema_version":1,"url":"ws://127.0.0.1:%s/","token":"%s"}}}\n' "$port" "$AGENTX_STUB_PROFILE $*"
-  printf '{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"inventory","schema_version":1}}}\n'
+  printf '{"type":"listening","schema_version":1,"url":"ws://127.0.0.1:%s/","token":"%s"}\n' "$port" "$AGENTX_STUB_PROFILE $*"
   case "$mode" in
   listen)
     cat > /dev/null

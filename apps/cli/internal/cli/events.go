@@ -123,9 +123,9 @@ type resultEvent struct {
 // before it is painted. Neither applies in JSON mode, where an event carries
 // what was read and the encoder escapes it.
 //
-// Serve answers searches from the goroutine that reads its stdin while the
-// loop reports scans from its own, so every write of one event or one line
-// is made under mu and lands whole.
+// Serve reports from its loop and from the requests of its door, each on a
+// goroutine of its own, so every write of one event or one line is made
+// under mu and lands whole.
 type writer struct {
 	stdout  io.Writer
 	stderr  io.Writer
@@ -149,8 +149,8 @@ type writer struct {
 
 	// tee, when set, is handed every event, in either mode: what stdout
 	// carries with --json, and the log events stderr does. Serve sets it
-	// for good, to send its own events through its other door, see
-	// serveDoor; caught is set for the length of one inner run.
+	// for good, to send its own events through its door, see serveDoor;
+	// caught is set for the length of one inner run.
 	tee func(ev any)
 }
 

@@ -112,13 +112,13 @@ func alike(t *testing.T, what string, got, want any) {
 	}
 }
 
-// A browser on this machine does through the door what the desktop app
-// does through its shell: it gets the inventory, runs commands, whose
-// events and exit code come back, and asks for a refresh and a search.
-// After a command that changed something, the refresh it asks for names
-// the inventory that holds the change, which was sent before it. What
-// serve answers stdin with stays on stdout. The door is on a free port of
-// 127.0.0.1, and a page of any origin may connect with the token.
+// A page, in the app or in a browser, does everything through the door: it
+// gets the inventory, runs commands, whose events and exit code come back,
+// and asks for a refresh and a search. After a command that changed
+// something, the refresh it asks for names the inventory that holds the
+// change, which was sent before it. What serve answers one client with is
+// sent to no other. The door is on a free port of 127.0.0.1, and a page of
+// any origin may connect with the token.
 func TestServeAnswersABrowser(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
@@ -131,7 +131,7 @@ func TestServeAnswersABrowser(t *testing.T) {
 	p.refreshed("r1")
 
 	// The inventory serve last emitted is what a new client is sent first,
-	// and the answer to stdin's refresh is not sent at all.
+	// and the answer to the other client's refresh is not sent to it.
 	c.send(1, "run", map[string]any{"args": []string{"version"}})
 	result, _, run, own := c.answer(1)
 	alike(t, "run events", h.types(run), []string{"version", "result"})
@@ -172,11 +172,7 @@ func TestServeAnswersABrowser(t *testing.T) {
 	c.send(8, "run", map[string]any{"args": []string{"version"}, "deadline_ms": int64(9223372036855)})
 	_, rpcError, _, _ = c.answer(8)
 	equal(t, "error.code", rpcError["code"], float64(-32602))
-
-	// Nothing of the door reaches stdout but where it is.
 	equal(t, "exit", p.close(), 0)
-	p.next("inventory")
-	p.next("result")
 }
 
 func libraryNames(inventory jsonEvent) []string {
@@ -190,7 +186,7 @@ func libraryNames(inventory jsonEvent) []string {
 // A cancel stops the command and the git it waits for, and the command
 // says so itself: it ends with the exit code of a run that was stopped.
 // So does serve ending, which leaves no command behind.
-func TestServeListenStopsARunOnCancel(t *testing.T) {
+func TestServeStopsARunOnCancel(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
 	h.env[cliChildEnv] = "1"
@@ -208,7 +204,7 @@ exec git "$@"
 		})
 		return pid
 	}
-	p := h.serve(t, "--json", "--listen", "127.0.0.1")
+	p := h.serve(t, "--json")
 	c := dialDoor(t, p.listening(), "")
 	// Serve answers a run while it reconciles, which holds the lock, and
 	// source add gives up on a held lock before it runs any git. The first
@@ -233,57 +229,20 @@ exec git "$@"
 	equal(t, "the git the command waited for", syscall.Kill(git, 0), error(syscall.ESRCH))
 }
 
-// What --listen refuses, before serve reconciles, and a port that is
-// taken.
-func TestServeListenRefusals(t *testing.T) {
-	t.Parallel()
+// A door that cannot open ends serve before it reconciles, and says why.
+// It swaps doorAddress, so it does not run in parallel.
+func TestServeFailsWhenTheDoorCannotOpen(t *testing.T) {
 	h := newHarness(t)
 	taken, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer taken.Close()
-	for _, tc := range []struct {
-		args    []string
-		exit    int
-		message string
-	}{
-		{[]string{"--listen", "0.0.0.0"}, exitUsage.exit, "not a loopback address"},
-		{[]string{"--listen", taken.Addr().String()}, exitRefused.exit, "cannot listen on " + taken.Addr().String()},
-	} {
-		out := h.run(append([]string{"serve", "--json"}, tc.args...)...)
-		equal(t, "exit", out.exit, tc.exit)
-		contains(t, "error", out.stdout, tc.message)
-	}
-}
-
-func TestListenAddress(t *testing.T) {
-	t.Parallel()
-	for value, want := range map[string]string{
-		"localhost":      "127.0.0.1:0",
-		"localhost:4319": "127.0.0.1:4319",
-		"127.0.0.1":      "127.0.0.1:0",
-		"127.0.0.1:0":    "127.0.0.1:0",
-		"127.8.9.10:80":  "127.8.9.10:80",
-		"::1":            "[::1]:0",
-		"[::1]":          "[::1]:0",
-		"[::1]:4319":     "[::1]:4319",
-		"":               "",
-		"4319":           "",
-		":4319":          "",
-		"0.0.0.0":        "",
-		"192.168.1.5:80": "",
-		"example.com":    "",
-		"[::]:4319":      "",
-		"localhost:http": "",
-		"localhost:-1":   "",
-		"localhost:":     "",
-	} {
-		got, err := listenAddress(value)
-		if got != want || (err == nil) != (want != "") {
-			t.Errorf("listenAddress(%q) = %q, %v, want %q", value, got, err, want)
-		}
-	}
+	defer func(was string) { doorAddress = was }(doorAddress)
+	doorAddress = taken.Addr().String()
+	out := h.run("serve", "--json")
+	equal(t, "exit", out.exit, exitRefused.exit)
+	contains(t, "error", out.stdout, "cannot listen on "+taken.Addr().String())
 }
 
 // A line of a run is sent as the event it is, or as text when it is no

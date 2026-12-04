@@ -1,6 +1,6 @@
-// Package serve is the long-running child the desktop app holds open: it
-// scans on start, rescans when the machine changes, and answers what the
-// doors of the process ask through its Requests.
+// Package serve is the long-running child a surface holds open: it scans
+// on start, rescans when the machine changes, and answers what the door of
+// the process asks through its Requests.
 package serve
 
 import (
@@ -38,7 +38,7 @@ type Options struct {
 	Watch []string                                                                       // directories to watch, in order; a missing one is retried before each rescan
 	Trees []string                                                                       // directories whose subdirectories, present or added later, are watched too
 
-	// Requests is what the doors of the process ask through; nil for none.
+	// Requests is what the door of the process asks through; nil for none.
 	Requests *Requests
 
 	// Check is the update check, run once, off the loop's goroutine, after
@@ -65,10 +65,10 @@ type Options struct {
 	Warn func(message string)
 }
 
-// Requests is how the doors of the serve process, its standard streams and
-// its WebSocket, ask the loop for a scan and search the index it built. Its
-// methods are called from any goroutine, before and while Run serves; one
-// Requests serves one Run.
+// Requests is how the door of the serve process, its WebSocket, asks the
+// loop for a scan and searches the index it built. Its methods are called
+// from any goroutine, before and while Run serves; one Requests serves one
+// Run.
 type Requests struct {
 	refreshes chan func(counter int, err error)
 	loop      atomic.Pointer[loop]

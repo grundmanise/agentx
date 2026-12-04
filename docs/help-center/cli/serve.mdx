@@ -23,7 +23,7 @@ inventory 2: 3 configurations, 5 skills
 
 The `listening` and `token` lines say where serve answers clients on a WebSocket, see [Answer a browser on this machine](#answer-a-browser-on-this-machine). The first `inventory` line is the inventory when serve starts. Each later `inventory` line means the inventory changed. A change that leaves the inventory as it was prints nothing. Each `update` line is a skill with an update available. To stop serve, press Ctrl-C or close its stdin. Serve then exits with code `0`.
 
-The desktop app runs serve with [`--json`](/cli/output#json-output) and talks to it in JSON-RPC 2.0 on its WebSocket door: it runs its commands through serve, asks for a rescan and searches your sources. The JSON output also carries the whole inventory and a notice each time a skill changes state.
+The desktop app runs serve with [`--json`](/cli/output#json-output) and keeps its stdin open. With `--json`, serve writes one line on stdout, the `listening` event with its address and token, and nothing else. The app talks to it in JSON-RPC 2.0 on its WebSocket door: it runs its commands through serve, asks for a rescan and searches your sources. It gets the whole inventory there, and a notice each time a skill changes state.
 
 To read the inventory once, run [`agentx scan`](/cli/scan) instead.
 
@@ -73,10 +73,9 @@ When serve starts, it tidies the store (`~/.agentx/store.git`) in the background
 
 ## Answer a browser on this machine
 
-Serve answers on a WebSocket, so that a page in a browser on this machine can be its client too. A page in a browser is for developing agentx. The desktop app uses the same WebSocket. The `listening` line is its address, on a free port of `127.0.0.1`.
+Serve answers on a WebSocket, so that a page in a browser on this machine can be its client too. A page in a browser is for developing agentx. The desktop app uses the same WebSocket. The `listening` line is its address, on a free port of `127.0.0.1`, so other machines cannot connect.
 
-- **Address**: to choose it, pass `--listen` with a loopback address, such as `localhost`, `127.0.0.1` or `[::1]`, and a port if you want a fixed one, such as `localhost:4319`. Without a port, serve takes a free one. Serve refuses any other address, so other machines cannot connect.
-- **Token**: serve makes a new token each time it starts and prints it once. A client must present it. Keep it secret: a client that has it can run any agentx command as you.
+Serve makes a new token each time it starts and prints it once. A client must present it. Keep it secret: a client that has it can run any agentx command as you.
 
 A client speaks JSON-RPC 2.0. It can run agentx commands, ask for a rescan and search your sources, and it gets every inventory as serve reports it. The [CLI contract](https://github.com/grundmanise/agentx/blob/main/docs/spec/cli-contract.md#the-websocket-door) describes the protocol.
 
