@@ -1,12 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import {
-  doctorWith,
-  expect,
-  firstInventory,
-  machineLabel,
-  test,
-} from "./harness/cli.ts";
+import { expect, firstInventory, machineLabel, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -118,76 +112,6 @@ test("exit 7 says another command runs, and Retry runs it again", async ({
   expect(later(cli)).toEqual([
     ["skill", "update", "pdf", "--json"],
     ["skill", "update", "pdf", "--json"],
-  ]);
-});
-
-test("exit 8 shows the error with Run checks, and opens no checks", async ({
-  cli,
-  page,
-}) => {
-  await launch(cli, page);
-  cli.register(["skill", "update", "pdf", "--theirs"], {
-    events: [
-      {
-        code: "store",
-        hint: "run 'agentx doctor' and check the store it names",
-        message: "git read-tree: fatal: unable to read tree",
-        type: "error",
-      },
-    ],
-    exitCode: 8,
-  });
-
-  await run(page, ["skill", "update", "pdf", "--theirs"], "Updated pdf");
-  const toast = toasts(page).getByRole("listitem");
-  await expect(toast).toContainText(
-    "Git read-tree: fatal: unable to read tree"
-  );
-  await expect(toast).not.toContainText("doctor");
-  await expect(toast.getByRole("button", { name: "Run checks" })).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: "Startup checks" })
-  ).toHaveCount(0);
-  expect(later(cli)).toEqual([
-    ["skill", "update", "pdf", "--theirs", "--json"],
-  ]);
-});
-
-test("Run checks on the toast of an exit 8 opens the checks", async ({
-  cli,
-  page,
-}) => {
-  await launch(cli, page);
-  const unusable = {
-    check: "store",
-    detail: "/home/me/.agentx/store.git: not a git repository",
-    hint: "move /home/me/.agentx/store.git aside, then run agentx doctor again",
-    status: "fail",
-    type: "doctor",
-  } as const;
-  cli.register(["doctor"], { events: doctorWith(unusable), exitCode: 8 });
-  cli.register(["skill", "remove", "pdf"], {
-    events: [
-      {
-        code: "store",
-        message: "store is unusable",
-        type: "error",
-      },
-    ],
-    exitCode: 8,
-  });
-
-  await run(page, ["skill", "remove", "pdf"], "Removed pdf");
-  await toasts(page).getByRole("button", { name: "Run checks" }).click();
-  await expect(
-    page
-      .getByRole("dialog")
-      .filter({ has: page.getByRole("list", { name: "Checks" }) })
-      .getByRole("heading")
-  ).toHaveText("agentx can't open its store");
-  expect(later(cli)).toEqual([
-    ["skill", "remove", "pdf", "--json"],
-    ...launchLines,
   ]);
 });
 

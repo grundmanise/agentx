@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -72,33 +71,22 @@ func TestSkillUpdateTheirsDropsTheEdits(t *testing.T) {
 	equal(t, "state", h.listed("alpha")["state"], stateCurrent)
 }
 
-// TestSkillUpdateTheirsReportsAMergeFolderGitCannotRead: a git command
-// that fails in the checkout of a pending merge blocks that merge, not the
-// store: exit 4 with git's error and --abort as the way out, and nothing
-// changes. Giving the merge up then works.
-func TestSkillUpdateTheirsReportsAMergeFolderGitCannotRead(t *testing.T) {
+// TestSkillUpdateTheirsGivesUpAMergeGitCannotRead: --theirs gives the
+// merge up without reading its checkout, so a checkout git cannot read
+// blocks nothing: the update replaces the skill and the checkout goes.
+func TestSkillUpdateTheirsGivesUpAMergeGitCannotRead(t *testing.T) {
 	t.Parallel()
 	h, s, _ := updateHarness(t)
 	pendingMerge(t, h, s)
-	checkout := pendingCheckout(h, "alpha")
-	was := h.unchangedHome()
-	real, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	path := h.env["PATH"]
-	stubGit(t, h, "#!/bin/sh\ncase \" $* \" in\n*\" read-tree \"*) echo 'fatal: unable to read tree' >&2; exit 128 ;;\nesac\nexec "+shellWord(real)+" \"$@\"\n")
-	out := h.run("--json", "skill", "update", "alpha", "--theirs")
-	h.env["PATH"] = path
+	candidate := h.ref(lineage.CandidateRef("alpha"))
+	gitDir := strings.TrimSpace(checkoutGit(t, h, "alpha", "rev-parse", "--absolute-git-dir"))
+	writeFile(t, filepath.Join(gitDir, "index"), "not an index\n")
 
-	equal(t, "exit", out.exit, 4)
-	e := h.one(out.stdout, "error")
-	contains(t, "message", e["message"].(string), "the merge of alpha pending in "+quotedPath(checkout)+" cannot be read: ")
-	contains(t, "message", e["message"].(string), "unable to read tree")
-	equal(t, "hint", e["hint"], "run 'agentx skill update alpha --abort' to give the merge up")
-	equal(t, "the library", onDisk(t, h.library), was.library)
-	h.mustRun("skill", "update", "alpha", "--abort")
+	h.mustRun("skill", "update", "alpha", "--theirs")
+	equal(t, "the import branch", h.ref(lineage.ManagedRef("alpha")), candidate)
+	sameTree(t, "the library directory", libraryTree(t, filepath.Join(h.library, "alpha")), secondTree(t, s))
 	noCheckout(t, h, "alpha")
+	equal(t, "state", h.listed("alpha")["state"], stateCurrent)
 }
 
 // TestSkillUpdateContinueAndTheirsNeedAPendingMerge: with no merge

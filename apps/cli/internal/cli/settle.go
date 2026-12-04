@@ -10,18 +10,21 @@ import (
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
+	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 )
 
 // settleMerge readies the merge pending for the skill called name, under
-// the lock, for the update that applies it right after: with theirs false,
-// it takes every file of the checkout as the user left it, as 'git add -A'
+// the lock, for the update that runs right after: with theirs false, it
+// takes every file of the checkout as the user left it, as 'git add -A'
 // in the checkout does, once no file that conflicted still holds a
-// conflict marker; with theirs true, it drops the edits and takes the
-// update whole, the checkout's index and work tree set to MERGE_HEAD's
-// tree. Either way the merge is then resolved, and the update applies it
-// as it applies one resolved with git, see judgePending and
-// judgeForkCompletion. Only the checkout changes: the library directory,
-// every placement and every branch stay as they are until the update.
+// conflict marker, and the update applies the merge as it applies one
+// resolved with git, see judgePending and judgeForkCompletion. With theirs
+// true, a skill of a shared source gives the merge up, its checkout
+// removed unread as --abort removes it, and the update replaces the
+// library directory with the update, its edits dropped; a fork's checkout
+// is set to MERGE_HEAD's tree, so its merge resolves to the update. The
+// library directory, every placement and every branch stay as they are
+// until the update.
 func (inv *invocation) settleMerge(ctx context.Context, name string, theirs bool) error {
 	gitDir, _, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
 	if err != nil {
@@ -33,10 +36,22 @@ func (inv *invocation) settleMerge(ctx context.Context, name string, theirs bool
 				"a merge is left pending by '"+skillCommand("update", name)+"' when your edits conflict with the update; run 'agentx skill list' to see which skills have one")
 		}
 		path := inv.checkoutPath(name)
-		if theirs {
+		if !theirs {
+			return inv.takeResolved(ctx, gitDir, name, path)
+		}
+		values, err := inv.git.Refs(ctx).RefValues(gitDir, []string{lineage.ForkRef(name)})
+		if err != nil {
+			return storeFailure(err)
+		}
+		if values[lineage.ForkRef(name)] != "" {
 			return inv.takeTheirs(ctx, name, path)
 		}
-		return inv.takeResolved(ctx, gitDir, name, path)
+		inv.leaveCheckout(path)
+		if err := inv.git.RemoveCheckout(ctx, gitDir, path); err != nil {
+			return storeFailure(err)
+		}
+		inv.dropEdits = name
+		return nil
 	})
 	if err != nil {
 		return mutationFailure(err)
@@ -44,7 +59,7 @@ func (inv *invocation) settleMerge(ctx context.Context, name string, theirs bool
 	return nil
 }
 
-// takeTheirs sets the checkout at path of the merge pending for the skill
+// takeTheirs sets the checkout at path of the merge pending for the fork
 // called name to the update it merges, MERGE_HEAD, in its index and its
 // work tree, every edit dropped. A merge already committed in the checkout
 // has no MERGE_HEAD, and is refused.
