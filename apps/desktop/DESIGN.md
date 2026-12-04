@@ -684,6 +684,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | Token | px | Class | Element |
 | --- | --- | --- | --- |
 | `dialog.width` | 480 | `w-dialog` |  |
+| `dialog.cta-width` | 120 | `w-dialog-cta` | A dialog's one button whose label changes with its run (Button size `dialog-cta`), such as Import, then Done |
 | `dialog.padding` | 32 | `p-dialog` |  |
 | `dialog.gap` | 22 | `gap-dialog` | Between dialog blocks |
 | `dialog.window-inset` | 32 | none: part of `dialog.max-height` | The least gap between a dialog and the window's top and bottom |
@@ -716,7 +717,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `palette.input-height` | 60 | `h-palette-input` |  |
 | `palette.top` | 112 | `top-palette` | From the window top |
 | `palette.list-max-height` | 420 | `max-h-palette-list` | Palette result list |
-| `adopt.list-max-height` | 280 | `max-h-adopt-list` | The adopt dialog's list of skills; it scrolls past it |
+| `adopt.list-height` | 320 | `h-adopt-list` | The adopt dialog's list of skills, the same in every phase so the dialog keeps its size; it scrolls past it |
 | `progress.height` | 6 | `h-progress` | The progress bar (§6 "Progress bar") |
 | `progress.value` | how far the bar is, 0 to 1, which it sets on itself | `w-progress-value` | The bar's fill. It moves every frame, so it is a utility in `tokens.css` with no theme value |
 | `confirm.list-max-height` | 200 | `max-h-confirm-list` | The paths a confirm dialog lists, such as removing several agents; it scrolls past it |
@@ -1025,13 +1026,13 @@ Under the subtitle, an optional message field, then FILES (`type.caption` `text.
 
 ### Adopt dialog
 
-A bulk adopt, Import in the app's words, confirms in a dialog titled "Import N skills", with no subtitle (`src/screens/skills/adopt-dialog.tsx`). Import all covers every unmanaged skill `skill import` can take and runs `skill import --all`; a button of Settings covers the skills one tool recorded and runs `skill import --from <tool> --all`. The list scrolls past `adopt.list-max-height`, and gives up room when the window is short, so the dialog stays inside the window. Its groups follow the grouped list pattern (§6 "Group header (lists)"): a section toggle with its caption and count, its rows inset under it with the guide line. Each row is the skill's name in `type.body` `text.primary`, and where it is from at its right end in `type.technical-sm` `text.caption`: its record's source in short form, the agent whose folder holds it, or Library.
+A bulk adopt, Import in the app's words, confirms in a dialog titled "Import N skills", with no subtitle (`src/screens/skills/adopt-dialog.tsx`). Import all covers every unmanaged skill `skill import` can take and runs `skill import --all`; a button of Settings covers the skills one tool recorded and runs `skill import --from <tool> --all`. The list is `adopt.list-height` tall in every phase, so the dialog keeps its size; it scrolls past it, and gives up room when the window is short, so the dialog stays inside the window. Its groups are 8 apart and its rows have 6 above and below. Its groups follow the grouped list pattern (§6 "Group header (lists)"): a section toggle with its caption and count, its rows inset under it with the guide line. Each row is the skill's name in `type.body` `text.primary`, and where it is from at its right end in `type.technical-sm` `text.caption`: its record's source in short form, the agent whose folder holds it, or Library.
 
 The dialog changes only between three phases, since the run reports steps, not skills, and says how each skill ended only once it ends:
 
-- Before the run: one group per origin, Skills CLI, Skillshare, then Other, all folded. The first row of a tool's group is "Custom edits to these skills will be lost." in `type.secondary` `text.hint`; Other's skills keep their files, so its group has none. The skills `skill import` cannot take come last, folded under "Can't be imported" with a cross in `tone.danger.fg` before its caption, each with why under it in `type.secondary` `text.hint`.
-- While it runs: the list stays as it was. The footer's left side (`DialogStatus`) shows "Importing x of N", x the skills whose install began, over a progress bar (§6 "Progress bar"). Import shows a `Spinner` and is disabled; Cancel stops the run and closes the dialog. Escape and a click outside do nothing.
-- Once it ended: Imported comes first, folded, with a check in `tone.primary.fg` before its caption; then one open group for each reason a skill failed, with a cross in `tone.danger.fg`: "No longer in source", "Couldn't reach source", then "Couldn't import", whose rows say the CLI's reason under the name; then "Can't be imported", as before. The footer says "Imported k of N" over the bar, which shows the imported share in `progress.done` and the rest in `progress.failed`. One primary button, Done, closes the dialog.
+- Before the run: one group per origin, Skills CLI, Skillshare, then Other, all folded. The first row of a tool's group is "Custom edits to these skills will be lost." in `type.secondary` `text.hint`; Other's skills keep their files, so its group has none. The skills `skill import` cannot take come last, folded under "Can't be imported", each with why under it in `type.secondary` `text.hint`. The footer holds one primary button, Import, `dialog.cta-width` wide (Button size `dialog-cta`); there is no Cancel, so Escape or a click outside closes the dialog.
+- While it runs: the list stays as it was. The footer's left side (`DialogStatus`) shows "Importing x of N", x the skills whose install began, over a progress bar (§6 "Progress bar"). Import shows a `Spinner` and is disabled, at the same width. Nothing closes the dialog: Escape and a click outside do nothing.
+- Once it ended: Imported comes first, folded, with a check in `tone.primary.fg` before its caption; then one open group for each reason a skill failed, with a cross in `tone.danger.fg`: "No longer in source", "Couldn't reach source", then "Couldn't import", whose rows say the CLI's reason under the name; then "Can't be imported", now with a cross too, since those skills were not imported either. The footer says "Imported k of N" over the bar, which shows the imported share in `progress.done` and the rest in `progress.failed`. The button turns into Done, at the same width, and closes the dialog.
 
 It shows the result, so no toast does; the activity log (§6 "Sheet (Activity log)") has the run's command and how it ended. A run that fails before it reports any skill is a refusal paragraph (§6 "Refusal under a field") above the footer, the list as before the run, and Done. A warning the run logs about no skill of the dialog is a `type.notice` `tone.attention.fg` paragraph above the footer.
 

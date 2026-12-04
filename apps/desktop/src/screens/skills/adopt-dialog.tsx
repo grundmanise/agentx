@@ -3,15 +3,14 @@
 // from, folded, and the ones `skill import` cannot take are folded under them. While it runs, the
 // list stays as it is and the footer's left side counts the skills over a bar. Once it ended, the
 // imported skills come first, folded, then one open group for each reason a skill failed, and the
-// bar shows how many were imported. While the run goes, only Cancel closes the dialog, and it
-// stops the run; Done closes it after.
+// bar shows how many were imported. The dialog keeps its size through the three phases, and its
+// one button its width. Nothing closes it while the run goes; Done closes it after.
 import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { CheckIcon } from "#/components/icons/check.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
 import { LIST_GUIDE } from "#/components/list-guide.ts";
-import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { SectionToggle } from "#/components/section-toggle.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -21,7 +20,6 @@ import {
 } from "#/components/ui/collapsible.tsx";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogFooter,
   DialogHeader,
@@ -62,7 +60,7 @@ const failNames: Record<FailKind, string> = {
   source: "Couldn't reach source",
 };
 
-const ROW = `pl-subgroup-indent relative flex min-w-0 flex-col py-1 pr-2 ${LIST_GUIDE}`;
+const ROW = `pl-subgroup-indent relative flex min-w-0 flex-col py-1.5 pr-2 ${LIST_GUIDE}`;
 
 /** One skill: its name, where it is from at the right end, and why under them when it failed. */
 const Row = ({ skill, why }: { skill: ImportSkill; why?: string }) => (
@@ -127,13 +125,13 @@ const NotImported = () => (
   </span>
 );
 
-/** The skills `skill import` cannot take, folded, each with why. */
-const LeftOut = ({ plan }: { plan: ImportPlan }) =>
+/** The skills `skill import` cannot take, folded, each with why; a failure once the run ended. */
+const LeftOut = ({ plan, ended }: { plan: ImportPlan; ended: boolean }) =>
   plan.leftOut.length > 0 && (
     <Group
       label="Can't be imported"
       count={plan.leftOut.length}
-      icon={<NotImported />}
+      icon={ended ? <NotImported /> : undefined}
       open={false}
     >
       {plan.leftOut.map((skill) => (
@@ -169,7 +167,7 @@ const ByOrigin = ({ plan }: { plan: ImportPlan }) => (
         )
       );
     })}
-    <LeftOut plan={plan} />
+    <LeftOut plan={plan} ended={false} />
   </>
 );
 
@@ -213,7 +211,7 @@ const Results = ({ run }: { run: ImportRun }) => {
           )
         );
       })}
-      <LeftOut plan={run.plan} />
+      <LeftOut plan={run.plan} ended />
     </>
   );
 };
@@ -294,7 +292,7 @@ export const AdoptDialog = ({
         </DialogHeader>
         <section
           aria-label="Skills"
-          className="max-h-adopt-list -mx-3 flex min-h-0 flex-col gap-1 overflow-auto"
+          className="h-adopt-list -mx-3 flex min-h-0 flex-col gap-2 overflow-auto"
         >
           {run?.phase === "ended" ? (
             <Results run={run} />
@@ -313,32 +311,27 @@ export const AdoptDialog = ({
           {run !== undefined && run.phase !== "failed" && (
             <RunStatus run={run} />
           )}
-          {run === undefined || running ? (
-            <>
-              <DialogClose asChild>
-                <Button track="adopt-dialog.cancel" variant="ghost">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <MorphButton
-                morph={running}
-                track="adopt-dialog.import"
-                variant="primary"
-                disabled={running || total === 0}
-                aria-busy={running ? true : undefined}
-                onClick={() => {
-                  void importAll(scope, plan);
-                }}
-              >
-                {running && <Spinner />}
-                Import
-              </MorphButton>
-            </>
-          ) : (
-            <Button track="adopt-dialog.done" variant="primary" onClick={close}>
-              Done
-            </Button>
-          )}
+          <Button
+            track={
+              run === undefined || running
+                ? "adopt-dialog.import"
+                : "adopt-dialog.done"
+            }
+            variant="primary"
+            size="dialog-cta"
+            disabled={running || total === 0}
+            aria-busy={running ? true : undefined}
+            onClick={() => {
+              if (run === undefined) {
+                void importAll(scope, plan);
+              } else {
+                close();
+              }
+            }}
+          >
+            {running && <Spinner />}
+            {run === undefined || running ? "Import" : "Done"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

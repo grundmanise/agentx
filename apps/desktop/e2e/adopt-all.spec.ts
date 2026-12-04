@@ -139,7 +139,7 @@ test.describe("Import skills in the Hub card of Settings", () => {
     );
   });
 
-  test("the dialog lists the tool's skills folded, the one it can't take with why, and Cancel closes it", async ({
+  test("the dialog lists the tool's skills folded, the one it can't take with why, and Escape closes it", async ({
     cli,
     page,
   }) => {
@@ -164,7 +164,9 @@ test.describe("Import skills in the Hub card of Settings", () => {
     ]);
     await toggle(open, "Can't be imported").click();
     await expect(rows(open, "Can't be imported")).toHaveText([legacyRow]);
-    await open.getByRole("button", { name: "Cancel" }).click();
+    // One button, Import: no Cancel.
+    await expect(open.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await expect(open).toHaveCount(0);
   });
 
@@ -202,7 +204,17 @@ test.describe("Import skills in the Hub card of Settings", () => {
       .click();
     const open = dialog(page);
     await toggle(open, "Skills CLI").click();
-    await open.getByRole("button", { exact: true, name: "Import" }).click();
+    const adopt = open.getByRole("button", { exact: true, name: "Import" });
+    // The dialog keeps its size, and its button its width, through the three phases.
+    const sizes = async () => {
+      const box = await open.boundingBox();
+      const button = await open
+        .getByRole("button", { name: /^(?:Import|Done)$/u })
+        .boundingBox();
+      return [box?.width, box?.height, button?.width];
+    };
+    const before = await sizes();
+    await adopt.click();
     await run.started;
     await expect(status(open)).toHaveText("Importing 1 of 3");
     await expect(bar(open)).toBeVisible();
@@ -212,10 +224,10 @@ test.describe("Import skills in the Hub card of Settings", () => {
       "Can't be imported1",
     ]);
     await expect(rows(open, "Skills CLI")).toHaveCount(4);
-    const adopt = open.getByRole("button", { exact: true, name: "Import" });
     await expect(adopt).toBeDisabled();
     await expect(adopt).toHaveAttribute("aria-busy", "true");
-    // Only Cancel, which stops the run, closes it while it runs.
+    expect(await sizes()).toEqual(before);
+    // Nothing closes it while it runs.
     await page.keyboard.press("Escape");
     await expect(open).toBeVisible();
     // The button behind it, hidden by the dialog, waits too.
@@ -245,6 +257,7 @@ test.describe("Import skills in the Hub card of Settings", () => {
     await expect(rows(open, "No longer in source")).toHaveText([
       "commit-stylevercel/skills",
     ]);
+    expect(await sizes()).toEqual(before);
     await toggle(open, "Imported").click();
     await expect(rows(open, "Imported")).toHaveText([
       "deck-outlinevercel/skills",
@@ -257,26 +270,6 @@ test.describe("Import skills in the Hub card of Settings", () => {
     expect(ran(cli)).toEqual([
       ["skill", "import", "--from", "skills-cli", "--all", "--json"],
     ]);
-  });
-
-  test("Cancel stops the import that runs and closes the dialog", async ({
-    cli,
-    page,
-  }) => {
-    await openSettings(cli, page);
-    const run = cli.register(
-      ["skill", "import", "--from", "skills-cli", "--all"],
-      { events: skillsCliRun, holdAfter: 3 }
-    );
-    await settingsSection(page)
-      .getByRole("button", { name: "Import from Skills CLI" })
-      .click();
-    const open = dialog(page);
-    await open.getByRole("button", { exact: true, name: "Import" }).click();
-    await run.started;
-    await open.getByRole("button", { name: "Cancel" }).click();
-    await expect(open).toHaveCount(0);
-    expect(cli.cancels).toHaveLength(1);
   });
 
   test("a tool's button goes once its skills are imported", async ({

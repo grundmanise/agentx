@@ -42,6 +42,10 @@ const buttonVariants = cva(
         chip: "size-5.5 items-center justify-center p-0",
         default:
           "type-button h-9.5 items-center justify-center px-4 whitespace-nowrap",
+        // A dialog's one button whose label changes with its run, such as Import, then Done:
+        // `dialog.cta-width` wide, so it keeps its width.
+        "dialog-cta":
+          "type-button w-dialog-cta h-9.5 items-center justify-center gap-2 px-4 whitespace-nowrap",
         // The Filter button, `filter.height` tall.
         filter:
           "type-button-sm h-filter items-center justify-center px-3 whitespace-nowrap",

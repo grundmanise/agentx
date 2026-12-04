@@ -720,6 +720,7 @@
 
   /* Overlays */
   --width-dialog: 480px;
+  --width-dialog-cta: 120px;
   --padding-dialog: 32px;
   --gap-dialog: 22px;
   /* The window's height less dialog.window-inset, 32, above and below. */
@@ -743,7 +744,7 @@
   --height-palette-input: 60px;
   --inset-palette: 112px;
   --max-height-palette-list: 420px;
-  --max-height-adopt-list: 280px;
+  --height-adopt-list: 320px;
   --height-progress: 6px;
   --max-height-confirm-list: 200px;
   --max-height-agent-picker-list: 320px;
