@@ -19,6 +19,7 @@ const (
 	fieldEnv                 // environment value
 	fieldURL                 // URL of a remote server
 	fieldHeader              // header value
+	fieldFile                // file holding a bearer token
 )
 
 // expander replaces the placeholders of one declared value with values from
@@ -35,12 +36,13 @@ var expanders = map[Format]expander{
 	DevinJSON:    devinExpand,
 	CopilotJSON:  copilotExpand,
 	OpenCodeJSON: openCodeExpand,
+	GrokTOML:     grokExpand,
 }
 
 // expanded is s with its command, arguments, environment, working
-// directory, URL and headers expanded from env, and its working directory
-// located, see SetRoot. The result goes to the handshake alone: an inventory
-// records the declaration as written.
+// directory, URL, headers and bearer token file expanded from env, and its
+// working directory located, see SetRoot. The result goes to the handshake
+// alone: an inventory records the declaration as written.
 func (s Server) expanded(env map[string]string) Server {
 	if x := expanders[s.format]; x != nil {
 		s.Command = x(s.Command, env, fieldLocal)
@@ -58,6 +60,7 @@ func (s Server) expanded(env map[string]string) Server {
 		for k, v := range s.headers {
 			s.headers[k] = x(v, env, fieldHeader)
 		}
+		s.bearerFile = x(s.bearerFile, env, fieldFile)
 	}
 	switch {
 	case s.cwd == "" && s.inRoot:
@@ -124,6 +127,12 @@ func copilotExpand(value string, env map[string]string, f field) string {
 		value = env["HOME"] + value[1:]
 	}
 	return value
+}
+
+// grokExpand is the Grok Build CLI's `$VAR`, `${VAR}` and `${VAR:-default}`,
+// an unset variable staying as written.
+func grokExpand(value string, env map[string]string, _ field) string {
+	return shellExpand(value, env, true, false, nil)
 }
 
 // Withheld names the variables the handshake of s leaves empty though its

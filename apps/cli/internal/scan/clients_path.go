@@ -68,7 +68,7 @@ var pathClients = []Client{
 	pathClient{"forgecode", "ForgeCode", ".forge", ".forge/skills", ".forge/skills"},
 	pathClient{"fx", "fx", ".fx", ".fx/skills", ".fx/skills"},
 	pathClient{"goose", "Goose", "xdg/goose", "xdg/goose/skills", ".goose/skills"},
-	pathClient{"grok", "Grok Build CLI", ".grok", ".grok/skills", ".grok/skills"},
+	grok{pathClient{"grok", "Grok Build CLI", ".grok", ".grok/skills", ".grok/skills"}},
 	pathClient{"hermes-agent", "Hermes Agent", ".hermes", ".hermes/skills", ".hermes/skills"},
 	pathClient{"iflow-cli", "iFlow CLI", ".iflow", ".iflow/skills", ".iflow/skills"},
 	pathClient{"inference-sh", "inference.sh", ".inferencesh", ".inferencesh/skills", ".inferencesh/skills"},

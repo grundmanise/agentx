@@ -69,7 +69,7 @@ Each client is listed with the skills in its own directory. Some clients, such a
 
 ## Read the servers
 
-agentx reads the user-scope MCP configuration of Claude Code (`~/.claude.json`), Codex (`~/.codex/config.toml`), Grok Build (`~/.cursor/mcp.json`), Gemini CLI (`~/.gemini/settings.json`), Devin (`~/.config/devin/mcp_config.json` and `~/.codeium/windsurf/mcp_config.json`), GitHub Copilot (`~/.copilot/mcp-config.json`), OpenCode (`~/.config/opencode/opencode.json` and `opencode.jsonc`) and Antigravity, app and CLI (`~/.gemini/config/mcp_config.json`). Other clients contribute skills only.
+agentx reads the user-scope MCP configuration of Claude Code (`~/.claude.json`), Codex (`~/.codex/config.toml`), Grok Build (`~/.cursor/mcp.json`), Gemini CLI (`~/.gemini/settings.json`), Devin (`~/.config/devin/mcp_config.json` and `~/.codeium/windsurf/mcp_config.json`), GitHub Copilot (`~/.copilot/mcp-config.json`), OpenCode (`~/.config/opencode/opencode.json` and `opencode.jsonc`), Antigravity, app and CLI (`~/.gemini/config/mcp_config.json`) and Grok Build CLI (`~/.grok/config.toml`). The Grok Build CLI also loads the servers that Claude Code and Grok Build declare; agentx lists each server under the client whose file declares it. Other clients contribute skills only.
 
 The inventory shows the command and arguments of a local server and the URL of a remote one. It hides the values of environment variables and headers. A secret written directly into a command argument or a URL still appears.
 
@@ -91,8 +91,8 @@ A handshake starts or connects to every MCP server and records the tools, prompt
 
 - agentx fills in placeholders such as `${API_KEY}` from your environment, the way the declaring client does. The inventory shows the declaration as written.
 - For a remote server that Claude Code declares, agentx leaves Claude Code's credential variables empty in the URL and headers, as Claude Code does. These include `AWS_SECRET_ACCESS_KEY` and every `ANTHROPIC_*` and `CLAUDE_*` variable. Run with `--verbose` to see which ones agentx left empty.
-- A remote server receives its declared headers at its declared URL. For Codex, agentx reads the values of `env_http_headers` and `bearer_token_env_var` from your environment.
-- agentx skips a server you turned off in its client, and its row shows `(disabled)`. agentx reads this setting from Codex (`enabled = false`), Gemini CLI (`mcp.excluded`, `mcp.allowed` and `gemini mcp disable`), GitHub Copilot (`/mcp disable`), Devin (`disabled: true`) and OpenCode (`disabled: true`, or `enabled: false` in the older format). Claude Code and Grok Build store it where agentx cannot read it, so agentx handshakes those servers. agentx also skips every server of a plugin you turned off in Claude Code or Codex.
+- A remote server receives its declared headers at its declared URL. For Codex, agentx reads the values of `env_http_headers` and `bearer_token_env_var` from your environment. For Grok Build CLI, it reads `bearer_token_env_var` from your environment and the token in the file `bearer_token_file` names.
+- agentx skips a server you turned off in its client, and its row shows `(disabled)`. agentx reads this setting from Codex (`enabled = false`), Gemini CLI (`mcp.excluded`, `mcp.allowed` and `gemini mcp disable`), GitHub Copilot (`/mcp disable`), Devin (`disabled: true`), OpenCode (`disabled: true`, or `enabled: false` in the older format) and Grok Build CLI (`enabled = false` and `grok mcp disable`). Claude Code and Grok Build store it where agentx cannot read it, so agentx handshakes those servers. agentx also skips every server of a plugin you turned off in Claude Code or Codex.
 
 agentx compares what each server offers. The same server declared in two clients stays one server. When the two declarations offer different tools, the server has two versions, and each declaration shows the one it answered with.
 
