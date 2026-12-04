@@ -93,11 +93,12 @@ func (inv *invocation) inventoryReporter() func(scan.Inventory) {
 }
 
 // serve is JSON-RPC on the WebSocket door until stdin ends or ctx is done.
-// It reads nothing from stdin: whoever started serve holds stdin open, and
-// serve ends with it. It opens the door before it does anything else, so
-// that run is answered while serve reconciles and scans, and what keeps it
-// from serving is an error event of its own rather than its end: a scan
-// that fails, as one does without git, and watching that fails.
+// It ignores whatever is written to stdin: whoever started serve holds
+// stdin open, and serve ends when it closes. It opens the door before it
+// does anything else, so that run is answered while serve reconciles and
+// scans, and what keeps it from serving is an error event of its own
+// rather than its end: a scan that fails, as one does without git, and
+// watching that fails.
 //
 // A panic in a request's method ends serve as a panic in serve itself
 // would: the request is answered with it, and serve returns it once the

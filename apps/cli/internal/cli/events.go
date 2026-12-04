@@ -154,10 +154,10 @@ type writer struct {
 	// that whoever started serve can read why it ended.
 	listened bool
 
-	// tee, when set, is handed every event, in either mode: what stdout
-	// carries with --json, and the log events stderr does. Serve sets it
-	// for good, to send its own events through its door, see serveDoor;
-	// caught is set for the length of one inner run.
+	// tee, when set, is handed every event emit is given, in either mode
+	// and after listened too, when stdout no longer carries them, and every
+	// log event. Serve sets it for good, to send its own events through its
+	// door, see serveDoor; caught is set for the length of one inner run.
 	tee func(ev any)
 }
 
