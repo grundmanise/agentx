@@ -5,7 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
 
 // TestManifestWebURL reads where a plugin can be seen off its manifest:
@@ -70,5 +73,57 @@ func TestMarketplaceURLs(t *testing.T) {
 	}
 	if got := marketplaceURLs(path); len(got) != 0 {
 		t.Errorf("a file that is no object gives %v", got)
+	}
+}
+
+// TestGrokPluginID is the ID Grok gives a user-scope plugin: the first 4
+// bytes of the SHA-256 of its real path, in hex, between the scope and the
+// name.
+func TestGrokPluginID(t *testing.T) {
+	t.Parallel()
+	if got, want := grokPluginID("/home/u/.grok/plugins/deploy", "deploy"), "user/d847698c/deploy"; got != want {
+		t.Errorf("grokPluginID = %q, want %q", got, want)
+	}
+}
+
+// TestGrokPluginsEnabled turns a Grok plugin on by its name or its ID in
+// the enabled list, and off by either in the disabled list, which wins; a
+// plugin in neither is off. A plugin's data directory is under
+// plugin-data by its ID.
+func TestGrokPluginsEnabled(t *testing.T) {
+	t.Parallel()
+	user := t.TempDir()
+	grokHome := filepath.Join(user, ".grok")
+	ids := map[string]string{}
+	for _, name := range []string{"by-id", "by-name", "both", "unlisted"} {
+		dir := filepath.Join(grokHome, "plugins", name)
+		if err := os.MkdirAll(filepath.Join(dir, "skills"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		real, err := filepath.EvalSymlinks(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids[name] = grokPluginID(real, name)
+	}
+	config := "[plugins]\nenabled = [\"" + ids["by-id"] + "\", \"by-name\", \"both\"]\ndisabled = [\"" + ids["both"] + "\"]\n"
+	if err := os.WriteFile(filepath.Join(grokHome, "config.toml"), []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var warnings []string
+	plugins := grok{pathClient{config: ".grok"}}.Plugins(home.Dirs{User: user}, func(w string) { warnings = append(warnings, w) })
+	if len(warnings) > 0 {
+		t.Errorf("warnings: %v", warnings)
+	}
+	got := map[string]bool{}
+	for _, p := range plugins {
+		got[p.Name] = p.Enabled != nil && *p.Enabled
+		if data := p.Servers.Vars["GROK_PLUGIN_DATA"]; !strings.HasSuffix(data, filepath.FromSlash("/.grok/plugin-data/"+ids[p.Name])) {
+			t.Errorf("%s: GROK_PLUGIN_DATA = %q", p.Name, data)
+		}
+	}
+	want := map[string]bool{"by-id": true, "by-name": true, "both": false, "unlisted": false}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("enabled = %v, want %v", got, want)
 	}
 }

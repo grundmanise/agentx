@@ -417,6 +417,52 @@ args = ["-y", "@modelcontextprotocol/server-memory"]
 			".cursor/plugins/local/named/assets/logo.svg": "elsewhere/logo.svg",
 		},
 	},
+	"grok-plugins": {
+		dirs: []string{".grok/plugins/empty"},
+		files: map[string]string{
+			// config.toml turns three plugins on, its list replacing the one
+			// of managed_config.toml, whose disabled list still turns
+			// local-kit off.
+			".grok/config.toml":         "[plugins]\nenabled = [\"deploy-tools\", \"local-kit\", \"lint-pack\"]\n",
+			".grok/managed_config.toml": "[plugins]\nenabled = [\"notes\"]\ndisabled = [\"local-kit\"]\n",
+			// plugins: one without a manifest, named after its directory, with
+			// the default hooks file; one whose root manifest names its skills
+			// root and its hooks file and wraps its inline servers in
+			// mcpServers; a manifest that is not JSON, one with a name Grok
+			// refuses, a file and a directory with no plugin in it.
+			".grok/plugins/notes/skills/jot/SKILL.md":         skill("jot", "Jot a note"),
+			".grok/plugins/notes/hooks/hooks.json":            `{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "${GROK_PLUGIN_ROOT}/hooks/start.sh"}]}]}}`,
+			".grok/plugins/local-kit/plugin.json":             `{"name": "local-kit", "version": "0.2.0", "skills": ["tools"], "hooks": "./conf/hooks.json", "mcpServers": {"mcpServers": {"kit-srv": {"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/srv.js"], "env": {"TOKEN": "secret-grok-inline-env-value"}}}}}`,
+			".grok/plugins/local-kit/conf/hooks.json":         `{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "./conf/stop.sh"}]}]}}`,
+			".grok/plugins/local-kit/hooks/hooks.json":        `{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "./must-not-appear.sh"}]}]}}`,
+			".grok/plugins/local-kit/tools/plan/SKILL.md":     skill("plan", "Plan the work"),
+			".grok/plugins/local-kit/skills/ignored/SKILL.md": skill("ignored", "Must not appear"),
+			".grok/plugins/broken/.grok-plugin/plugin.json":   `{not json`,
+			".grok/plugins/bad-name/plugin.json":              `{"name": "Bad_Name"}`,
+			".grok/plugins/README.md":                         "not a plugin\n",
+			".grok/plugins/empty/README.md":                   "not a plugin\n",
+			"elsewhere/linked/.claude-plugin/plugin.json":     `{"name": "linked", "version": "3.0.0", "repository": "https://github.com/acme/linked"}`,
+			"elsewhere/linked/agents/reviewer.md":             "# reviewer\n",
+			// installed-plugins: a marketplace install, a git install of one
+			// plugin in a subdirectory with no manifest, versioned by the
+			// registry, a plugin that is gone, one whose subdirectory leaves
+			// its source and one whose name a plugin above already has.
+			".grok/installed-plugins/registry.json": `{"version": 1, "repos": {` +
+				`"deploy-tools-1a2b3c4d": {"kind": {"type": "Local", "source_path": "$HOME/.grok/marketplaces/team/plugins/deploy-tools"}, "installed_at": "2026-12-01T10:00:00Z", "updated_at": "2026-12-01T10:00:00Z", "path": "$HOME/.grok/installed-plugins/deploy-tools-1a2b3c4d", "plugins": {"deploy-tools": {"version": "1.4.0"}}, "marketplace": {"source_url_or_path": "https://github.com/acme/team-plugins.git", "source_display_name": "Team Plugins", "plugin_subdir": "plugins/deploy-tools"}}, ` +
+				`"lint-pack-5e6f7a8b": {"kind": {"type": "Git", "url": "https://github.com/acme/lint-pack.git", "commit": "0123456789abcdef0123456789abcdef01234567", "subdir": "plugins/lint-pack"}, "installed_at": "2026-12-02T10:00:00Z", "updated_at": "2026-12-02T10:00:00Z", "path": "$HOME/.grok/installed-plugins/lint-pack-5e6f7a8b", "plugins": {"lint-pack": {"subdir": "plugins/lint-pack", "version": "2.1.0"}, "escape": {"subdir": "../outside"}}}, ` +
+				`"ghost-9c0d1e2f": {"kind": {"type": "Git", "url": "https://github.com/acme/ghost.git", "commit": "0123456789abcdef0123456789abcdef01234567"}, "installed_at": "2026-12-02T10:00:00Z", "updated_at": "2026-12-02T10:00:00Z", "path": "$HOME/.grok/installed-plugins/ghost-9c0d1e2f", "plugins": {"ghost": {}}}, ` +
+				`"notes-3a4b5c6d": {"kind": {"type": "Local", "source_path": "$HOME/notes"}, "installed_at": "2026-12-03T10:00:00Z", "updated_at": "2026-12-03T10:00:00Z", "path": "$HOME/.grok/installed-plugins/notes-3a4b5c6d", "plugins": {"notes": {}}}}}`,
+			".grok/installed-plugins/deploy-tools-1a2b3c4d/.grok-plugin/plugin.json":            `{"name": "deploy-tools", "version": "1.4.0", "description": "Release helpers"}`,
+			".grok/installed-plugins/deploy-tools-1a2b3c4d/skills/release/SKILL.md":             skill("release", "Cut a release"),
+			".grok/installed-plugins/deploy-tools-1a2b3c4d/.mcp.json":                           `{"mcpServers": {"deploy-api": {"command": "${GROK_PLUGIN_ROOT}/bin/deploy-mcp", "env": {"DEPLOY_TOKEN": "secret-grok-plugin-env-value"}}, "deploy-web": {"type": "sse", "url": "https://deploy.example.com/sse", "headers": {"Authorization": "secret-grok-plugin-header-value"}}}}`,
+			".grok/installed-plugins/lint-pack-5e6f7a8b/plugins/lint-pack/skills/lint/SKILL.md": skill("lint", "Lint the code"),
+			".grok/installed-plugins/notes-3a4b5c6d/plugin.json":                                `{"name": "notes"}`,
+			".grok/installed-plugins/notes-3a4b5c6d/skills/other/SKILL.md":                      skill("other", "Must not appear"),
+		},
+		links: map[string]string{
+			".grok/plugins/linked": "elsewhere/linked",
+		},
+	},
 }
 
 func scanArgs(h *harness, f fixture) []string {
@@ -1037,6 +1083,28 @@ func TestScanPrintsWhatTheInventoryHolds(t *testing.T) {
 			contains(t, "stdout", h.portable(stdout), "~/.cursor/plugins/local/agent-std/bin/srv --root ~/.cursor/plugins/local/agent-std  (plugin agent-std)")
 			if !regexp.MustCompile(`(?m)^ +thermos +9f86d081884c7d659a2feaa0c55ad015a3bf4f1b  1 skill, 1 server$`).MatchString(stdout) {
 				t.Errorf("stdout has no thermos plugin line with its commit as the version:\n%s", stdout)
+			}
+		}},
+		{fixture: "grok-plugins", secrets: 3, warnings: []string{
+			"~/.grok/installed-plugins/ghost-9c0d1e2f: plugin ghost is not installed there, skipped",
+			"~/.grok/installed-plugins/notes-3a4b5c6d: plugin notes is also at ~/.grok/plugins/notes, skipped",
+			"~/.grok/installed-plugins/registry.json: plugin escape has a subdir outside its source, skipped",
+			"~/.grok/plugins/bad-name/plugin.json: plugin name \"Bad_Name\" is not 1 to 64 lowercase letters, digits and hyphens, skipped",
+			"~/.grok/plugins/broken/.grok-plugin/plugin.json: invalid JSON, skipped",
+		}, stdout: func(t *testing.T, h *harness, stdout string) {
+			contains(t, "stdout", stdout, "  plugins:\n")
+			contains(t, "stdout", h.portable(stdout), "~/.grok/installed-plugins/deploy-tools-1a2b3c4d/bin/deploy-mcp  (plugin deploy-tools)")
+			contains(t, "stdout", h.portable(stdout), "node ~/.grok/plugins/local-kit/srv.js  (plugin local-kit)")
+			for _, want := range []string{
+				`(?m)^ +deploy-tools +1\.4\.0 +1 skill, 2 servers$`,
+				`(?m)^ +lint-pack +2\.1\.0 +1 skill$`,
+				`(?m)^ +local-kit +0\.2\.0 +1 skill, 1 server +\(disabled\)$`,
+				`(?m)^ +notes +1 skill +\(disabled\)$`,
+				`(?m)^ +linked +3\.0\.0 +\(disabled\)$`,
+			} {
+				if !regexp.MustCompile(want).MatchString(stdout) {
+					t.Errorf("stdout has no line matching %s:\n%s", want, stdout)
+				}
 			}
 		}},
 	}
