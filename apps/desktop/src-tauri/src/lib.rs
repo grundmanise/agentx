@@ -77,8 +77,9 @@ async fn cli_command_remove(sup: Sup<'_>) -> Result<(), String> {
 }
 
 /// Where serve's WebSocket door is, `{url, token}` as `/agentx-serve.json` answers in a browser.
-/// The first call starts serve. While serve restarts it answers that serve is not ready: the page
-/// asks again each time it connects.
+/// The first call starts serve. A call while serve waits to be restarted starts the next child at
+/// once and waits for its door. It answers that serve is not ready when a child ends, or cannot
+/// start, before it names a door: the page asks again each time it connects.
 #[tauri::command(rename_all = "snake_case")]
 async fn serve_door(sup: Sup<'_>) -> Result<Door, String> {
     sup.inner().serve_door().await

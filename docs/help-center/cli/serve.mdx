@@ -73,7 +73,7 @@ When serve starts, it tidies the store (`~/.agentx/store.git`) in the background
 
 ## Answer a browser on this machine
 
-Serve also answers on a WebSocket, so that a page in a browser on this machine can be its client. It is for the development of agentx. The `listening` line is its address, on a free port of `127.0.0.1`.
+Serve answers on a WebSocket, so that a page in a browser on this machine can be its client too. A page in a browser is for developing agentx. The desktop app uses the same WebSocket. The `listening` line is its address, on a free port of `127.0.0.1`.
 
 - **Address**: to choose it, pass `--listen` with a loopback address, such as `localhost`, `127.0.0.1` or `[::1]`, and a port if you want a fixed one, such as `localhost:4319`. Without a port, serve takes a free one. Serve refuses any other address, so other machines cannot connect.
 - **Token**: serve makes a new token each time it starts and prints it once. A client must present it. Keep it secret: a client that has it can run any agentx command as you.
