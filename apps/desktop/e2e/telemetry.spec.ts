@@ -70,7 +70,7 @@ const telemetrySets = (cli: MockCli) =>
     .filter((l) => l.slice(0, 3).join(" ") === "config set telemetry")
     .map((l) => l.join(" "));
 
-/** How many refresh requests the app wrote to serve's stdin. */
+/** How many refresh requests the app sent serve. */
 const refreshes = (cli: MockCli) =>
   cli.serveRequests.filter((r) => r.includes('"refresh"')).length;
 

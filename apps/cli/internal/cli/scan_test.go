@@ -907,19 +907,14 @@ func TestScanListsTheLibrary(t *testing.T) {
 	equal(t, "for-each-ref calls", refs, 2)
 	equal(t, "ls-tree calls, one per fetched shared source", trees, 1)
 
-	// Without --json nothing prints the library, so a text scan and a text
-	// serve read none of its lineage: the startup gate's --version is the
-	// one git either spawns, and neither can fail on the store.
-	for what, run := range map[string]func() outcome{
-		"scan":         func() outcome { return h.run("scan") },
-		"serve --once": func() outcome { return h.serveOnce() },
-	} {
-		before := len(calls())
-		equal(t, what+" exit", run().exit, 0)
-		for _, call := range calls()[before:] {
-			if !strings.Contains(call, "--version") {
-				t.Errorf("%s ran git %s", what, call)
-			}
+	// Without --json nothing prints the library, so a text scan reads none
+	// of its lineage: the startup gate's --version is the one git it
+	// spawns, and it cannot fail on the store.
+	before := len(calls())
+	equal(t, "scan exit", h.run("scan").exit, 0)
+	for _, call := range calls()[before:] {
+		if !strings.Contains(call, "--version") {
+			t.Errorf("scan ran git %s", call)
 		}
 	}
 }
@@ -930,9 +925,9 @@ func TestScanListsTheLibrary(t *testing.T) {
 const storeWarning = "; the library is not listed, run 'agentx doctor' and check the store it names"
 
 // TestScanListsNoLibraryWhenTheStoreCannotBeRead breaks the home
-// repo under a managed skill. Neither scan nor serve reads it for anything
-// in the inventory but the library's lineage, so each still inventories the
-// machine and exits 0: the library is listed empty, rather than with every
+// repo under a managed skill. Scan reads it for nothing in the inventory
+// but the library's lineage, so it still inventories the machine and
+// exits 0: the library is listed empty, rather than with every
 // skill in it called unmanaged, and one warning names the store and
 // the command that looks into it. skill list, which is there to report the
 // lineage, still refuses.
@@ -950,12 +945,6 @@ func TestScanListsNoLibraryWhenTheStoreCannotBeRead(t *testing.T) {
 	warnings := inventory["warnings"].([]any)
 	if len(warnings) != 1 || !strings.Contains(warnings[0].(string), store) || !strings.HasSuffix(warnings[0].(string), storeWarning) {
 		t.Errorf("warnings = %q, want one naming %s and ending %q", warnings, store, storeWarning)
-	}
-
-	served := h.serveOnce("--json")
-	equal(t, "serve exit", served.exit, 0)
-	if fromServe := h.one(served.stdout, "inventory"); !reflect.DeepEqual(fromServe, inventory) {
-		t.Errorf("serve --once and scan disagree:\nserve: %v\nscan:  %v", fromServe, inventory)
 	}
 
 	// A text scan reads no lineage, and inventories the machine all the same.

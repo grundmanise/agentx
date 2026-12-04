@@ -33,7 +33,7 @@ func open(t *testing.T, methods map[string]Method) *door {
 		methods = map[string]Method{}
 	}
 	methods["ping"] = func(context.Context, Call) (any, *Error) { return nil, nil }
-	s = New(Options{Token: token, Hosts: []string{host}, Origins: []string{"http://localhost:1420"}, Methods: methods})
+	s = New(Options{Token: token, Hosts: []string{host}, Methods: methods})
 	t.Cleanup(func() {
 		s.Close()
 		ts.Close()
@@ -315,8 +315,56 @@ func TestAClientThatFallsBehindIsDisconnected(t *testing.T) {
 	}
 }
 
+// A request's own notifications wait for a client that is behind on
+// reading, rather than drop it: they all arrive, in order, before the
+// request's answer. Meanwhile the next request is taken and answered.
+func TestARequestsNotificationsWaitForASlowClient(t *testing.T) {
+	t.Parallel()
+	const sent = 400 // more than the sockets and the queue hold between them
+	big := strings.Repeat("x", 64<<10)
+	release := make(chan struct{})
+	d := open(t, map[string]Method{
+		"flood": func(_ context.Context, c Call) (any, *Error) {
+			for n := range sent {
+				c.Notify("event", map[string]any{"n": n, "pad": big})
+			}
+			<-release
+			return "flooded", nil
+		},
+		"release": func(context.Context, Call) (any, *Error) {
+			close(release)
+			return "released", nil
+		},
+	})
+	d.queue = 16
+	c := d.dial(t)
+	c.send(`{"jsonrpc":"2.0","id":1,"method":"flood"}`)
+	c.send(`{"jsonrpc":"2.0","id":2,"method":"release"}`)
+	next, released := 0, false
+	for {
+		m := c.next()
+		switch m {
+		case `{"jsonrpc":"2.0","id":2,"result":"released"}`:
+			released = true
+		case `{"jsonrpc":"2.0","id":1,"result":"flooded"}`:
+			if next != sent || !released {
+				t.Fatalf("the answer came after %d notifications of %d, released %t", next, sent, released)
+			}
+			return
+		default:
+			var e struct {
+				Params struct{ N int } `json:"params"`
+			}
+			if err := json.Unmarshal([]byte(m), &e); err != nil || e.Params.N != next {
+				t.Fatalf("notification %d: got %.80s", next, m)
+			}
+			next++
+		}
+	}
+}
+
 // Who may connect: a client with the token, on the host the server answers
-// to, from an allowed origin or from none.
+// to, from a page of any origin or from none.
 func TestWhoMayConnect(t *testing.T) {
 	t.Parallel()
 	d := open(t, nil)
@@ -330,8 +378,6 @@ func TestWhoMayConnect(t *testing.T) {
 	}{
 		{"another path", "/rpc?token=" + token, host, nil, http.StatusNotFound},
 		{"a name that resolves here", "/?token=" + token, "attacker.example", nil, http.StatusForbidden},
-		{"an origin that is not allowed", "/?token=" + token, host, http.Header{"Origin": {"http://localhost:9999"}}, http.StatusForbidden},
-		{"the null origin", "/?token=" + token, host, http.Header{"Origin": {"null"}}, http.StatusForbidden},
 		{"no token", "/", host, nil, http.StatusUnauthorized},
 		{"a wrong token", "/?token=wrong", host, nil, http.StatusUnauthorized},
 	} {
@@ -353,8 +399,8 @@ func TestWhoMayConnect(t *testing.T) {
 		}
 	}
 	for name, header := range map[string]http.Header{
-		"an allowed origin": {"Origin": {"http://localhost:1420"}},
-		"no origin":         nil,
+		"a page":    {"Origin": {"http://localhost:1430"}},
+		"no origin": nil,
 	} {
 		ws, _, err := websocket.Dial(context.Background(), d.url+"?token="+token, &websocket.DialOptions{HTTPHeader: header})
 		if err != nil {

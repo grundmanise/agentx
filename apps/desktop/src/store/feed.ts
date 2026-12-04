@@ -25,7 +25,6 @@ import type {
 import {
   eventLine,
   formatDuration,
-  lastStderr,
   logBackground,
   serveLogLine,
 } from "#/store/activity-log.ts";
@@ -53,17 +52,6 @@ const send = async (requestId: string) => {
 
 /** Who waits for the answer to a refresh request, by request id. */
 const waiters = new Map<string, (event?: RefreshCompleteEvent) => void>();
-
-/** Whether the last serve child ended and none comes back: no request is answered until Retry. */
-let gone = false;
-
-/** Answers every waiter with undefined: serve ended for good, and answers none of them. */
-const release = () => {
-  for (const put of waiters.values()) {
-    put();
-  }
-  waiters.clear();
-};
 
 /** Sends again, with a new id, a request an earlier child did not answer; its waiter waits on. */
 const resend = async (requestId: string) => {
@@ -108,16 +96,13 @@ const slot = <T>() => {
  * for Rescan this machine. It resolves with the request's `refresh_complete`, ok or with the error
  * the scan failed with, once the store holds the inventory of that scan: what follows a command
  * shows with the inventory, in the same frame. A request the serve child does not answer goes to
- * the next child; when serve ended and none comes back, it resolves with undefined.
+ * the next child.
  */
 export const refresh = async (): Promise<RefreshCompleteEvent | undefined> => {
   const requestId = crypto.randomUUID();
   const answer = slot<RefreshCompleteEvent>();
   waiters.set(requestId, answer.put);
   await send(requestId);
-  if (gone) {
-    release();
-  }
   return await answer.take();
 };
 
@@ -214,7 +199,6 @@ const activate = (childId: number) => {
     return;
   }
   active = childId;
-  gone = false;
   logBackground("background scan started");
   // A search the child before did not answer is never answered: the new child's index is asked anew.
   dropSearch();
@@ -238,7 +222,7 @@ export const startServe = async (): Promise<number> => {
   return childId;
 };
 
-/** Retry on the stale bar: starts serve if it ended for good, then asks it to scan again. */
+/** Retry on the stale bar: connects to serve unless a connection is open, then asks it to scan again. */
 export const retryRefresh = async () => {
   try {
     await startServe();
@@ -462,52 +446,24 @@ const onLine = (line: ServeLine) => {
 const onExit = (exit: ServeExit) => {
   ended = Math.max(ended, exit.childId);
   set(withHeld());
-  const code = exit.exitCode === null ? "a signal" : `code ${exit.exitCode}`;
-  const problem = errors.get(exit.childId) ?? {
-    message: lastStderr(exit.stderr) ?? `agentx serve stopped with ${code}`,
-  };
+  const reason = serveLogLine(exit.reason);
+  const problem = errors.get(exit.childId) ?? { message: reason };
   errors.delete(exit.childId);
-  logBackground(
-    exit.exitCode === null
-      ? "background scan stopped by the system"
-      : `background scan stopped · exit ${exit.exitCode}`,
-    {
-      // A scan the app restarts on purpose, as the Debug output switch does, is no failure: it
-      // ends on a signal or exits 0, and comes back.
-      failed:
-        !exit.restarting || (exit.exitCode !== null && exit.exitCode !== 0),
-      note: exit.restarting
-        ? `restarts in ${formatDuration(exit.restartInMs ?? 0)}`
-        : "restart agentx to scan again",
-      output: exit.stderr.map(serveLogLine),
-    }
-  );
-  set({
-    serveEnd: {
-      childId: exit.childId,
-      exitCode: exit.exitCode,
-      problem,
-      restarting: exit.restarting,
-    },
+  logBackground("background scan stopped", {
+    failed: exit.failed,
+    note: `reconnects in ${formatDuration(exit.restartInMs)}`,
+    output: [reason],
   });
-  // A restarted child is active only from its first line: one that ends before it writes any
-  // still says whether serve comes back.
+  set({ serveEnd: { childId: exit.childId, problem } });
+  // A restarted child is active only from its first line.
   if (exit.childId >= active) {
-    set({
-      freshness: exit.restarting
-        ? { kind: "stale" }
-        : { error: problem.message, kind: "failed" },
-    });
-    if (!exit.restarting) {
-      gone = true;
-      release();
-    }
+    set({ freshness: { kind: "stale" } });
   }
 };
 
 /**
  * Where the serve log file is: everything serve wrote to stderr, this session and the ones before
- * it. Undefined when the supervisor does not answer.
+ * it. Undefined in a browser, where it is not reachable.
  */
 export const serveLogPath = async (): Promise<string | undefined> => {
   try {
@@ -518,8 +474,8 @@ export const serveLogPath = async (): Promise<string | undefined> => {
 };
 
 /**
- * Whether serve logs at debug level, for its log file. The supervisor restarts the serve child
- * on a change, which shows as any restart does.
+ * Whether serve logs at debug level, for its log file. The app restarts serve on a change, which
+ * shows as any restart does.
  */
 export const setServeDebug = async (on: boolean) => {
   try {

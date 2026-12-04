@@ -169,7 +169,7 @@ var valueLists = []valueList{
 	{name: "UpdateChannel", values: []string{channelStable, channelNightly}, fields: []fieldRef{
 		{updateEvent{}, "Channel"},
 	}},
-	{name: "LogLevel", open: true, values: []string{levelWarn, levelDebug}, fields: []fieldRef{
+	{name: "LogLevel", open: true, values: []string{levelError, levelWarn, levelDebug}, fields: []fieldRef{
 		{logEvent{}, "Level"},
 	}},
 	{name: "ErrorCode", values: errorCodes(), fields: []fieldRef{

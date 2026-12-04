@@ -92,9 +92,9 @@ type ServeOutcome = { inventory: InventoryEvent } | { error: Problem };
 
 /**
  * What serve child `childId`, or a later one, has reported: its first inventory, a problem it
- * reported before that, or its exit, if any is in. `ended` is a child that had already ended, with
- * a restart to come, when the wait began: not the answer, since the next child is. `reported` is
- * a problem the last wait already showed: not the answer either, since a Retry asks again.
+ * reported before that, or its end, if any is in. `ended` is a child that had already ended when
+ * the wait began: not the answer, since the next child is. `reported` is a problem the last wait
+ * already showed: not the answer either, since a Retry asks again.
  */
 const outcomeOf = (
   childId: number,
@@ -130,7 +130,7 @@ const outcomeOf = (
 
 /**
  * Waits for serve child `childId`, or a later one, to write an inventory, to report a problem
- * other than `reported`, or to exit, until the deadline. `rescanning`, the scan a Retry asked a
+ * other than `reported`, or to end, until the deadline. `rescanning`, the scan a Retry asked a
  * running child for, ends the wait too when it fails. A child that is only slow keeps running: a
  * Retry waits for it again.
  */
@@ -139,8 +139,7 @@ const serveOutcome = async (
   reported: ServeError | undefined,
   rescanning: Promise<RefreshCompleteEvent | undefined> | undefined
 ): Promise<ServeOutcome> => {
-  const { serveEnd } = useAppStore.getState();
-  const ended = serveEnd?.restarting === true ? serveEnd : undefined;
+  const ended = useAppStore.getState().serveEnd;
   let unsubscribe: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const outcomes = new ReadableStream<ServeOutcome>({
@@ -370,15 +369,9 @@ const storeLost = (problem: Problem) => {
   });
 };
 
-/** Shows a toast whenever a serve child exits with code 8 or reports a `store` error. */
+/** Shows a toast whenever serve reports a `store` error. */
 const listen = () => {
-  useAppStore.subscribe(({ serveEnd, serveError }, previous) => {
-    if (
-      serveEnd !== previous.serveEnd &&
-      serveEnd?.exitCode === EXIT_CODES.store
-    ) {
-      storeLost(serveEnd.problem);
-    }
+  useAppStore.subscribe(({ serveError }, previous) => {
     if (serveError !== previous.serveError && serveError?.code === "store") {
       storeLost(serveError.problem);
     }

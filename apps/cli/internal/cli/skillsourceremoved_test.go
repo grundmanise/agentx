@@ -32,20 +32,16 @@ func (h *harness) librarySkill(text, name string) jsonEvent {
 }
 
 // inventoryLibrary returns the entry of the named skill in the library of
-// the inventory serve --once emits, the inventory the desktop app applies.
+// the inventory scan emits, the inventory serve sends the desktop app.
 func (h *harness) inventoryLibrary(name string) map[string]any {
 	h.t.Helper()
-	out := h.serveOnce("--json")
-	if out.exit != 0 {
-		h.t.Fatalf("serve --once: exit %d\n%s", out.exit, out.stderr)
-	}
-	inventory := h.one(out.stdout, "inventory")
-	for _, e := range inventory["library"].([]any) {
+	library := h.inventory(h.t)["library"].([]any)
+	for _, e := range library {
 		if entry := e.(map[string]any); entry["name"] == name {
 			return entry
 		}
 	}
-	h.t.Fatalf("the inventory's library holds no %s:\n%s", name, out.stdout)
+	h.t.Fatalf("the inventory's library holds no %s: %v", name, library)
 	return nil
 }
 
