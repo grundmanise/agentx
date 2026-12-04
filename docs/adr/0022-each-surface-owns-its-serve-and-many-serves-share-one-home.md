@@ -40,7 +40,7 @@ The page talks to serve on the WebSocket door, in the app as in a browser. The a
 
 ### Who may connect
 
-A client presents the token, and serve checks the `Host` header, as ADR 0016 says. The check of the `Origin` header and `--origin` go. The token is random for each serve, written to no file and given out by the launcher alone, to its own page; the development server sends no CORS headers, so a page of another site cannot read it from `/agentx-serve.json`. A web page without the token cannot connect, whatever its origin, and the `Host` check stops one that reaches the door through a name that resolves to this machine.
+A client presents the token, and serve checks the `Host` header, as ADR 0016 says. The check of the `Origin` header and `--origin` go. The token is random for each serve, written to no file and given out by the launcher alone, to its own page; the development server and its preview turn CORS off, so a page of another origin, one on `localhost` too, cannot read it from `/agentx-serve.json`. A web page without the token cannot connect, whatever its origin, and the `Host` check stops one that reaches the door through a name that resolves to this machine.
 
 `agentx serve --once` goes too: `agentx scan --json` gives the same inventory.
 
@@ -70,4 +70,4 @@ The startup check "Watching this machine" loses its case of another serve holdin
 
 The end-to-end tests of the desktop app mock a WebSocket in place of the Rust shell.
 
-The work lands in order, each step usable on its own: `serve.lock`, `--once` and `--origin` go and the door always opens; the app on the door, with its end-to-end tests on a mocked WebSocket; JSON-RPC on the standard streams and `--listen` go; then a test of the app and a browser tab, each on its own serve, each seeing the other's change.
+The work lands in order, each step usable on its own: `serve.lock`, `--once` and `--origin` go, `pnpm dev:serve` stops passing `--origin`, and the door always opens; the app on the door, with its end-to-end tests on a mocked WebSocket; JSON-RPC on the standard streams and `--listen` go, and `pnpm dev:serve` stops passing `--listen`; then a test of the app and a browser tab, each on its own serve, each seeing the other's change.
