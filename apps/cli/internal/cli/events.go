@@ -78,6 +78,7 @@ func ptr(s string) *string { return &s }
 
 // The levels of a log event.
 const (
+	levelError = "error"
 	levelWarn  = "warn"
 	levelDebug = "debug"
 )
@@ -147,6 +148,12 @@ type writer struct {
 	// about, which its log event names, see about.
 	skill string
 
+	// listened is set once serve has written its listening event with
+	// --json: stdout carries nothing more, see openDoor, and the failure
+	// the run ends with goes to stderr as a log event too, see failRun, so
+	// that whoever started serve can read why it ended.
+	listened bool
+
 	// tee, when set, is handed every event, in either mode: what stdout
 	// carries with --json, and the log events stderr does. Serve sets it
 	// for good, to send its own events through its door, see serveDoor;
@@ -192,7 +199,7 @@ func (w *writer) emit(ev any) {
 		w.caught(ev)
 	}
 	w.teed(ev)
-	if w.json {
+	if w.json && !w.listened {
 		w.line(w.stdout, ev)
 	}
 }
@@ -321,6 +328,17 @@ func (w *writer) fail(f *failure) {
 		text += fmt.Sprintf("%s %s\n", k.paint(warnStyle, "hint:"), sanitised(f.hint))
 	}
 	w.write(w.stderr, text)
+}
+
+// failRun reports the failure a run ends with and terminates the event
+// stream. Once serve has listened with --json, the failure is also a log
+// event at level error on stderr, the one stream left to say it on.
+func (w *writer) failRun(f *failure) {
+	w.fail(f)
+	if w.json && w.listened {
+		w.line(w.stderr, logEvent{event: newEvent("log"), Level: levelError, Message: f.message})
+	}
+	w.result(false, f.message)
 }
 
 // result terminates the event stream; it is emitted exactly once per run.

@@ -315,6 +315,54 @@ func TestAClientThatFallsBehindIsDisconnected(t *testing.T) {
 	}
 }
 
+// A request's own notifications wait for a client that is behind on
+// reading, rather than drop it: they all arrive, in order, before the
+// request's answer. Meanwhile the next request is taken and answered.
+func TestARequestsNotificationsWaitForASlowClient(t *testing.T) {
+	t.Parallel()
+	const sent = 400 // more than the sockets and the queue hold between them
+	big := strings.Repeat("x", 64<<10)
+	release := make(chan struct{})
+	d := open(t, map[string]Method{
+		"flood": func(_ context.Context, c Call) (any, *Error) {
+			for n := range sent {
+				c.Notify("event", map[string]any{"n": n, "pad": big})
+			}
+			<-release
+			return "flooded", nil
+		},
+		"release": func(context.Context, Call) (any, *Error) {
+			close(release)
+			return "released", nil
+		},
+	})
+	d.queue = 16
+	c := d.dial(t)
+	c.send(`{"jsonrpc":"2.0","id":1,"method":"flood"}`)
+	c.send(`{"jsonrpc":"2.0","id":2,"method":"release"}`)
+	next, released := 0, false
+	for {
+		m := c.next()
+		switch m {
+		case `{"jsonrpc":"2.0","id":2,"result":"released"}`:
+			released = true
+		case `{"jsonrpc":"2.0","id":1,"result":"flooded"}`:
+			if next != sent || !released {
+				t.Fatalf("the answer came after %d notifications of %d, released %t", next, sent, released)
+			}
+			return
+		default:
+			var e struct {
+				Params struct{ N int } `json:"params"`
+			}
+			if err := json.Unmarshal([]byte(m), &e); err != nil || e.Params.N != next {
+				t.Fatalf("notification %d: got %.80s", next, m)
+			}
+			next++
+		}
+	}
+}
+
 // Who may connect: a client with the token, on the host the server answers
 // to, from a page of any origin or from none.
 func TestWhoMayConnect(t *testing.T) {

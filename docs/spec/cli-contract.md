@@ -332,7 +332,7 @@ An update another machine published to a hub skill, see **Checking for updates**
 
 | Field | Type | Meaning |
 |---|---|---|
-| `level` | string | the log level: `warn` or `debug`, and it will gain more, a level a consumer does not know being shown as it is written; `debug` lines appear only with `--verbose` |
+| `level` | string | the log level: `error`, `warn` or `debug`, and it will gain more, a level a consumer does not know being shown as it is written; `debug` lines appear only with `--verbose` |
 | `message` | string | the log line; for a warning with a second line, the two lines joined by `; ` |
 | `skill` | string | the skill a warning is about, in a run of `agentx skill update` given several names: a copy placement it kept or skipped, or a new name its update gives it; absent for a warning about the run as a whole and in every other run |
 
@@ -514,7 +514,7 @@ Usage data is opt-in and anonymous, and goes to PostHog through its Go SDK (`pos
 
 plus what the SDK adds itself, such as `$os`, `$os_version`, `$lib` and `$lib_version`. GeoIP is off. Before an event is sent, the SDK's `BeforeSend` hook replaces every path under `/Users/`, `/home/`, `/root/`, `/private/`, `/tmp/` or `/var/folders/` in any string it carries, an exception's messages, stack frames and binary path included, with `<path>`.
 
-**Crashes.** A panic ends the run as an internal error, exit code 10, see [Exit codes](#exit-codes); a panic on a goroutine serve starts, its jobs, its watcher and the methods it answers requests with, ends serve the same way. While usage data is sent, the run also sends one `$exception` event to PostHog's error tracking: the Go type of the value passed to `panic`, the panic's message and the stack it was raised on, as the SDK reads it, the frames of agentx's own code marked `in_app`, with `mechanism.handled` false. The release build passes `-trimpath`, so the frames name module-relative files. The message on stderr, or in the `error` event, keeps its paths: it goes to the user's own terminal.
+**Crashes.** A panic ends the run as an internal error, exit code 10, see [Exit codes](#exit-codes); a panic on a goroutine serve starts, its jobs, its watcher and the methods it answers requests with, ends serve the same way. While usage data is sent, the run also sends one `$exception` event to PostHog's error tracking: the Go type of the value passed to `panic`, the panic's message and the stack it was raised on, as the SDK reads it, the frames of agentx's own code marked `in_app`, with `mechanism.handled` false. The release build passes `-trimpath`, so the frames name module-relative files. The message on stderr, or in the `error` event, or in the `log` event of a serve that listens (see [Stdin and stdout](#stdin-and-stdout)), keeps its paths: it goes to the user's own terminal or to the log of the surface that started serve.
 
 **Sending.** The SDK batches events in the background. A run makes one client on its first event and closes it when it ends, waiting at most one second for what is queued and dropping the rest; serve keeps its client open while it runs. A failed send is not retried after that, and never changes the exit code or the output.
 
@@ -1308,7 +1308,7 @@ A listing is answered from the source index, so it takes no lock, runs no git pr
 
 Serve's stdin carries nothing. The process that started serve holds it open, and serve ends when it closes, at its end or on an error reading it, so serve ends with the surface that started it ([ADR 0022](../adr/0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md)). Serve reads past whatever is written to it.
 
-With `--json`, stdout carries one line, the `listening` event, see [the WebSocket door](#the-websocket-door). Every event serve emits after it, `inventory`, `update_check` and `error`, goes to the clients of the door alone, and no `result` follows when serve ends: its exit code says how it ended. Its `log` events go to stderr, one per line, as for every command, and to the clients of the door. A serve that ends before it listens, as on a door it cannot open, writes its `error` and `result` on stdout as every command does. Without `--json`, stdout carries the lines a person reads.
+With `--json`, stdout carries one line, the `listening` event, see [the WebSocket door](#the-websocket-door). Every event serve emits after it, `inventory`, `update_check` and `error`, goes to the clients of the door alone, and no `result` follows when serve ends: its exit code says how it ended. Its `log` events go to stderr, one per line, as for every command, and to the clients of the door. A serve that fails after it listens, as on a panic, writes its failure's message to stderr as a last `log` event at level `error`, so the log of the surface that started it says why it ended. A serve that ends before it listens, as on a door it cannot open, writes its `error` and `result` on stdout as every command does. Without `--json`, stdout carries the lines a person reads.
 
 When stdin closes, serve stops every run in progress as `$/cancelRequest` does, waits for it, and exits.
 

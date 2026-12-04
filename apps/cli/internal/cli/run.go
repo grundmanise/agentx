@@ -267,8 +267,7 @@ func finish(ctx context.Context, inv *invocation, err error) int {
 		}
 		inv.reportCrash(ctx, p)
 		f := &failure{status: exitInternal, message: p.Error()}
-		out.fail(f)
-		out.result(false, f.message)
+		out.failRun(f)
 		return f.status.exit
 	}
 	// A terminal signals the whole foreground process group, so the git the
@@ -296,8 +295,7 @@ func finish(ctx context.Context, inv *invocation, err error) int {
 	default:
 		f = &failure{status: exitUsage, message: err.Error(), hint: "run 'agentx help' for usage"}
 	}
-	out.fail(f)
-	out.result(false, f.message)
+	out.failRun(f)
 	return f.status.exit
 }
 

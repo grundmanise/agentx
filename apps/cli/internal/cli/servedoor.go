@@ -2,7 +2,6 @@ package cli
 
 import (
 	"crypto/rand"
-	"io"
 	"net"
 	"net/http"
 	"strconv"
@@ -59,9 +58,7 @@ func (inv *invocation) openDoor(methods map[string]rpc.Method) (*serveDoor, erro
 	inv.out.emit(ev)
 	inv.out.print(inv.out.paint(heading, "listening"), ": ", ev.URL)
 	inv.out.print(inv.out.paint(heading, "token"), ": ", ev.Token)
-	if inv.out.json {
-		inv.out.stdout = io.Discard
-	}
+	inv.out.listened = inv.out.json
 	inv.out.tee = d.own
 	return d, nil
 }

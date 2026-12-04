@@ -295,7 +295,8 @@ func contains(t *testing.T, what, text, sub string) {
 // With --json, serve writes the listening event on stdout, first, and the
 // harness connects to the door it names before serve goes on, so that it
 // misses nothing serve sends; a first line that is anything else is held in
-// lines with a prefix no JSON parses. lines then holds what the door sends: each of
+// lines with a prefix no JSON parses, and any line after it fails the test,
+// since stdout carries the listening event alone. lines then holds what the door sends: each of
 // serve's own events as the event itself, taken out of its notification,
 // so that a test reads them as a one-shot command's events are read, and a
 // response, and a notification of a run, as the message it is. The log
@@ -325,12 +326,11 @@ type serveProc struct {
 	connected chan struct{}   // closed once client is set
 }
 
-// serveStdout is serve's stdout in the harness: it keeps every line and
-// hands each, whole, to line, in the goroutine that wrote it.
+// serveStdout is serve's stdout in the harness: it hands each line, whole,
+// to line, in the goroutine that wrote it.
 type serveStdout struct {
 	mu      sync.Mutex
 	partial []byte
-	written []string
 	line    func(string)
 }
 
@@ -346,19 +346,11 @@ func (o *serveStdout) Write(b []byte) (int, error) {
 		lines = append(lines, string(o.partial[:i]))
 		o.partial = o.partial[i+1:]
 	}
-	o.written = append(o.written, lines...)
 	o.mu.Unlock()
 	for _, line := range lines {
 		o.line(line)
 	}
 	return len(b), nil
-}
-
-// lines is every line serve wrote on stdout so far.
-func (o *serveStdout) lines() []string {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	return slices.Clone(o.written)
 }
 
 // emitted is how many events of type typ the door has sent so far, an
@@ -462,6 +454,7 @@ func (h *harness) serve(t *testing.T, args ...string) *serveProc {
 // then on, see serveProc.
 func (p *serveProc) listened(line string) {
 	if p.wrote {
+		p.t.Errorf("serve wrote on stdout after its first line: %s", line)
 		return
 	}
 	p.wrote = true

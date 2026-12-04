@@ -145,24 +145,18 @@ func TestServeAnswersRequests(t *testing.T) {
 }
 
 // Serve's stdin carries nothing: serve reads past what is written to it
-// and ends when it closes. Its stdout carries the listening event alone.
-func TestServeEndsWithStdinAndWritesOnlyListening(t *testing.T) {
+// and ends when it closes. That its stdout carries the listening event
+// alone the harness checks of every serve.
+func TestServeEndsWhenItsStdinCloses(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
 	p := h.serve(t, "--json")
-	listening := p.listening()
 	p.next("inventory")
 	if _, err := p.stdin.Write([]byte(`{"jsonrpc":"2.0","id":1,"method":"refresh"}` + "\n")); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "refresh", p.refreshed("r1")["scan_counter"], float64(1))
 	equal(t, "exit", p.close(), 0)
-	lines := p.stdout.lines()
-	var first jsonEvent
-	if len(lines) != 1 || json.Unmarshal([]byte(lines[0]), &first) != nil {
-		t.Fatalf("stdout = %q, want the listening event alone", lines)
-	}
-	alike(t, "stdout", first, listening)
 }
 
 func TestServeWaitsForTheMutationLockAndCoalescesRefreshes(t *testing.T) {

@@ -436,8 +436,7 @@ impl Supervisor {
     }
 
     /// Stops serve when the window closes: its stdin is closed, on which it stops the runs in
-    /// progress, emits its `result` and exits, and its process group is killed if it has not
-    /// within 3s.
+    /// progress and exits, and its process group is killed if it has not within 3s.
     pub async fn shutdown(&self) {
         let pid = {
             let mut state = self.serve.lock().await;
