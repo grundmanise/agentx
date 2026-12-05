@@ -134,6 +134,49 @@ const tryDoor = async (page: Page, url: string, name: string) =>
     [url, name]
   );
 
+/**
+ * Runs `skill new <name>` from the page through a door, and says how the run ended: its exit
+ * code, or "refused" when the door does not open.
+ */
+const runThrough = async (page: Page, url: string, name: string) =>
+  await page.evaluate(
+    async ([door, skill]) =>
+      // oxlint-disable-next-line promise/avoid-new -- a WebSocket says how it ended in its events alone
+      await new Promise<string>((resolve) => {
+        const ws = new WebSocket(door);
+        ws.addEventListener("open", () => {
+          ws.send(
+            JSON.stringify({
+              id: 1,
+              jsonrpc: "2.0",
+              method: "run",
+              params: { args: ["skill", "new", skill] },
+            })
+          );
+        });
+        ws.addEventListener("message", (event) => {
+          const message: unknown = JSON.parse(String(event.data));
+          if (
+            typeof message === "object" &&
+            message !== null &&
+            Reflect.get(message, "id") === 1
+          ) {
+            const result: unknown = Reflect.get(message, "result");
+            const code: unknown =
+              typeof result === "object" && result !== null
+                ? Reflect.get(result, "exit_code")
+                : undefined;
+            resolve(`exit ${String(code)}`);
+            ws.close();
+          }
+        });
+        ws.addEventListener("close", () => {
+          resolve("refused");
+        });
+      }),
+    [url, name]
+  );
+
 /** Reads a URL from the page with fetch, as its script would; "refused" when it cannot. */
 const tryRead = async (page: Page, url: string): Promise<string> =>
   await page.evaluate(async (at) => {
@@ -208,21 +251,28 @@ test("a page of another site cannot open serve's door, nor reach the launcher or
       [`${rebound}:${servePort}`]: "403",
     });
 
-    // The app's own page opens both doors, and the commands it sends run.
+    // The app's own page opens both doors, and the commands it sends run. The two serves share
+    // the home, so a command that finds it locked by the other's work runs again.
     const app = await browser.newPage();
     await app.goto(`http://${launcher}/#/skills`);
     await expect(app.getByRole("heading", { name: "Skills" })).toBeVisible();
-    expect([
-      await tryDoor(
-        app,
+    for (const [url, name] of [
+      [
         `ws://${launcher}/agentx-serve-door?token=${token}`,
-        "from-the-launcher"
-      ),
-      await tryDoor(app, `${door.url}?token=${door.token}`, "from-the-door"),
-    ]).toEqual(["opened", "opened"]);
-    await expect
-      .poll(async () => await libraryNames(machine), { timeout: 15_000 })
-      .toEqual(expect.arrayContaining(["from-the-launcher", "from-the-door"]));
+        "from-the-launcher",
+      ],
+      [`${door.url}?token=${door.token}`, "from-the-door"],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- one command at a time holds the home lock
+      await expect
+        .poll(async () => await runThrough(app, url, name), {
+          timeout: 30_000,
+        })
+        .toBe("exit 0");
+    }
+    expect(await libraryNames(machine)).toEqual(
+      expect.arrayContaining(["from-the-launcher", "from-the-door"])
+    );
 
     expect(await libraryNames(machine)).not.toContain("pwned");
     expect(onDisk(path.join(machine.home, ".agents", "skills", "pwned"))).toBe(
