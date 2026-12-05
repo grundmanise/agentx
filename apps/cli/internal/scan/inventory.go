@@ -133,6 +133,9 @@ type Occurrence struct {
 	Kind          string `json:"kind"` // symlink, copy or directory
 	Scope         string `json:"scope"`
 	Plugin        string `json:"plugin,omitempty"` // the plugin the placement belongs to
+	// BuiltIn says the client installed the placement itself: it is in the
+	// client's built-in skills directory, or in a plugin the client installed.
+	BuiltIn bool `json:"built_in,omitempty"`
 	// AlsoAt are the other paths the configuration reaches the same
 	// directory through, sorted, as Cursor reaches a library skill through
 	// a link to it in ~/.cursor/skills too; the client loads it once.
@@ -338,7 +341,12 @@ func Read(o Options) *Scan {
 		b.inventory.Configurations = append(b.inventory.Configurations, conf)
 		b.inventory.Edges = append(b.inventory.Edges, Edge{From: o.MachineID, To: conf.PhysicalID})
 		for _, l := range b.loadedOnce(dirs, o.Dirs.Library) {
-			b.add(conf, l.placement, ScopeUser, "", l.also...)
+			b.add(conf, l.placement, ScopeUser, "", false, l.also...)
+		}
+		if bi, ok := c.(builtInSkills); ok {
+			for _, p := range b.skillsIn(bi.BuiltInSkillsDir(o.Dirs)) {
+				b.add(conf, p, ScopeUser, "", true)
+			}
 		}
 		if o.Project != "" {
 			var project []string
@@ -346,7 +354,7 @@ func Read(o Options) *Scan {
 				project = append(project, filepath.Join(o.Project, rel))
 			}
 			for _, l := range b.loadedOnce(project, filepath.Join(o.Project, projectLibrary)) {
-				b.add(conf, l.placement, ScopeProject, "", l.also...)
+				b.add(conf, l.placement, ScopeProject, "", false, l.also...)
 			}
 		}
 		for _, cfg := range c.MCPConfigs(o.Dirs) {
@@ -404,7 +412,7 @@ func (s *Scan) Inventory() (Inventory, map[string]home.Handshake) {
 
 // add records one placement of a skill inside conf, owned by plugin when
 // the placement is inside one, and returns the skill's node.
-func (s *Scan) add(conf Configuration, p placement, scope, plugin string, also ...string) *Skill {
+func (s *Scan) add(conf Configuration, p placement, scope, plugin string, builtIn bool, also ...string) *Skill {
 	node, ok := s.nodes[p.info.contentHash]
 	if !ok {
 		node = &Skill{
@@ -423,6 +431,7 @@ func (s *Scan) add(conf Configuration, p placement, scope, plugin string, also .
 		Kind:          s.kind(conf, p, scope),
 		Scope:         scope,
 		Plugin:        plugin,
+		BuiltIn:       builtIn,
 		AlsoAt:        also,
 	}
 	occ.ID = id("occurrence", conf.PhysicalID, node.PhysicalID, scope, s.portable(p.path))
