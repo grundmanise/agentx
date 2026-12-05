@@ -99,12 +99,11 @@ const screen = (name: string, route: string, title: string): State => ({
   route,
 });
 
-/** Waits for dialog to show and for the page's animations that end, such as its fade in, to end. */
-const opened = async (dialog: Locator) => {
-  await expect(dialog).toBeVisible();
-  await dialog.evaluate(async (element) => {
+/** Waits for the page's animations that end, such as a fade in, to end. */
+export const animationsEnded = async (page: Page) => {
+  await page.evaluate(async () => {
     await Promise.all(
-      element.ownerDocument
+      document
         .getAnimations()
         .filter(
           (animation) =>
@@ -116,6 +115,11 @@ const opened = async (dialog: Locator) => {
         })
     );
   });
+};
+
+const opened = async (dialog: Locator) => {
+  await expect(dialog).toBeVisible();
+  await animationsEnded(dialog.page());
   return dialog;
 };
 
@@ -260,6 +264,10 @@ export const states: State[] = [
     name: "fork",
     open: async (page, preset) => {
       const name = forked[preset] ?? "";
+      // The filter lists the skill alone, so the list behind the dialog sits in one place.
+      await page
+        .getByRole("searchbox", { name: "Filter skills by name" })
+        .fill(name);
       await page
         .getByRole("navigation", { name: "Skills" })
         .getByRole("button", { exact: true, name })
@@ -302,6 +310,8 @@ export const states: State[] = [
         .getByRole("button", { exact: true, name: "lattice-ops/ops-skills" })
         .click();
       await page.getByRole("checkbox", { name: /^Select all/u }).check();
+      // A click while the toolbar slides in scrolls the list by a few pixels.
+      await animationsEnded(page);
       await page
         .getByRole("toolbar", { name: "Selected skills" })
         .getByRole("button", { name: /^\d+ more agents/u })

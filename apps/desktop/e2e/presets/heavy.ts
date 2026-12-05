@@ -1,5 +1,8 @@
 // A big machine for the list views and their speed: 40 agents, 300 skills in four sources, most
 // of them installed into every enabled agent, hub skills, and many MCP servers.
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
 import { agentIds } from "./agents.ts";
 import {
   addAgents,
@@ -83,6 +86,41 @@ const npxServers = (names: string[]) =>
     ])
   );
 
+/**
+ * Sets when each source was added a minute apart, in the order of urls. Adds a second apart or
+ * less share a time, and the Sources screen orders those by URL, so the pills' order would change
+ * from run to run.
+ */
+const addedMinutesApart = (m: Machine, urls: string[]): void => {
+  const file = path.join(m.home, ".agentx", "settings.json");
+  const found = new Set<string>();
+  const settings: unknown = JSON.parse(
+    readFileSync(file, "utf-8"),
+    (_key, value: unknown) => {
+      if (
+        typeof value !== "object" ||
+        value === null ||
+        !("url" in value) ||
+        typeof value.url !== "string" ||
+        !urls.includes(value.url)
+      ) {
+        return value;
+      }
+      found.add(value.url);
+      return {
+        ...value,
+        added: `2026-10-01T09:0${urls.indexOf(value.url)}:00Z`,
+      };
+    }
+  );
+  if (found.size !== urls.length) {
+    throw new Error(
+      `settings.json lists ${found.size} of ${urls.length} sources`
+    );
+  }
+  writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`);
+};
+
 export const heavy = (m: Machine): void => {
   addAgents(m, agentIds);
   const big = sourceRepo(m, "acme-labs/skills-catalog", catalog.slice(0, 120));
@@ -139,6 +177,7 @@ export const heavy = (m: Machine): void => {
     ...catalog.slice(270, 290).flatMap((skill) => ["--name", skill.name])
   );
   m.made.push("installed 290 skills from them; the last 10 agents disabled");
+  addedMinutesApart(m, [big.url, dev.url, data.url, ops.url]);
 
   hub(m, "example-dev/agentx-hub");
   const own = topics.slice(0, 12).map((topic) => ({

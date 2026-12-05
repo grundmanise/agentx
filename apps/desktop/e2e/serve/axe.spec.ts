@@ -5,6 +5,7 @@ import { AxeBuilder } from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 
 import {
+  animationsEnded,
   gallery,
   launched,
   smallestWindow,
@@ -15,8 +16,12 @@ import { expect, test } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import type { PresetName } from "../presets/index.ts";
 
-/** The rules of the serious and critical findings on the page, with the elements they found. */
+/**
+ * The rules of the serious and critical findings on the page, with the elements they found, once
+ * its fades end: a half faded text fails contrast.
+ */
 const findings = async (page: Page): Promise<string[]> => {
+  await animationsEnded(page);
   const { violations } = await new AxeBuilder({ page }).analyze();
   return violations
     .filter(({ impact }) => impact === "serious" || impact === "critical")
