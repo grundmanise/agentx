@@ -16,7 +16,7 @@ permissions:
 # by side, and on a pull request each one runs its checks only when the pull request changes what
 # they check. A job that skips its checks passes.
 env:
-  CLI_PATHS: apps/cli Makefile .github
+  CLI_PATHS: apps/cli apps/desktop/src/cli/events.gen.ts apps/desktop/src/cli/commands.gen.ts Makefile .github
   DESKTOP_PATHS: apps/desktop package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version Makefile .github
 
 jobs:

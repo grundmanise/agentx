@@ -51,13 +51,13 @@ RACE ?= -race
 # `make test-cli SHARD=2/3` runs one third of the tests of internal/cli, which take most of the
 # time: every third test by name, from the second. Shard 1 also runs the other packages.
 SHARD ?=
-CLI_SHARD_TESTS = go test $(RACE) -list . ./internal/cli | grep -v '^ok' | awk -v shard=$(SHARD) 'BEGIN { split(shard, s, "/") } NR % s[2] == s[1] % s[2]' | paste -sd '|' -
+CLI_SHARD_TESTS = printf '%s\n' "$$tests" | grep -v '^ok' | awk -v shard=$(SHARD) 'BEGIN { split(shard, s, "/") } NR % s[2] == s[1] % s[2]' | paste -sd '|' -
 
 test-cli:
 ifeq ($(SHARD),)
 	cd $(CLI) && go test $(RACE) -count=1 ./...
 else
-	cd $(CLI) && go test $(RACE) -count=1 -run "^($$($(CLI_SHARD_TESTS)))$$" ./internal/cli
+	cd $(CLI) && tests=$$(go test $(RACE) -list . ./internal/cli) && go test $(RACE) -count=1 -run "^($$($(CLI_SHARD_TESTS)))$$" ./internal/cli
 	$(if $(filter 1/%,$(SHARD)),cd $(CLI) && go test $(RACE) -count=1 $$(go list ./... | grep -v '/internal/cli$$'))
 endif
 
