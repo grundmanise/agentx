@@ -1434,6 +1434,9 @@ test("Add source shows a source git cannot reach, and the CLI's refusals, in a t
       { exact: true }
     )
   ).toBeVisible();
+  // The toast covers Add source until it is dismissed.
+  await toasts(page).getByRole("button", { name: "Dismiss" }).click();
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Add source" }).click();
   await urlField(page).fill("me/hub");
