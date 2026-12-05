@@ -1,4 +1,4 @@
-// Ignore system files, in the Hub card of Settings: the switch bound to the `ignore_system_files` setting. It
+// Ignore system files, in the Skills card of Settings: the switch bound to the `ignore_system_files` setting. It
 // runs `config set ignore_system_files true|false` and shows the setting as the inventory carries
 // it: pending while the command runs and until the inventory that follows it arrives.
 import { useId } from "react";

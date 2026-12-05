@@ -30,7 +30,7 @@ const pane = (page: Page, name: string) =>
     .getByRole("region", { name: "Skill details" })
     .getByRole("article", { name });
 const settingsSection = (page: Page) =>
-  page.getByRole("region", { exact: true, name: "Hub" });
+  page.getByRole("region", { exact: true, name: "Skills" });
 const dialog = (page: Page) => page.getByRole("dialog");
 /** The headers of the dialog's groups, each read as its caption, then its count. */
 const headers = (where: Locator) =>
@@ -106,7 +106,7 @@ const logsOf = (messages: string[]) =>
 const legacyRow =
   "legacyLibraryA symlink to /home/me/work/legacy. To import it, move that folder to /home/me/.agents/skills/legacy.";
 
-test.describe("Import all in the Hub card of Settings", () => {
+test.describe("Import all in the Skills card of Settings", () => {
   test("lists every unmanaged skill by origin, open, the one it can't take with why, and Escape closes it", async ({
     cli,
     page,
@@ -216,7 +216,7 @@ test.describe("Import all in the Hub card of Settings", () => {
         .getByRole("region", {
           exact: true,
           includeHidden: true,
-          name: "Hub",
+          name: "Skills",
         })
         .getByRole("button", { includeHidden: true, name: "Import all" })
     ).toBeDisabled();

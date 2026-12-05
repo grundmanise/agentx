@@ -1,5 +1,4 @@
-// The Hub card of Settings: the Git repository your hub skills publish to, then Import skills
-// (`adopt-skills.tsx`) and Ignore system files (`comparing-edits.tsx`). With no hub set, a URL
+// The Hub card of Settings: the Git repository your hub skills publish to. With no hub set, a URL
 // field and Save, which runs `source add <url> --hub`. With one set, its URL, a Read-only tag when
 // access is limited, and Change… (a new URL, after the replace warning) and Unlink
 // (`source remove <url>`, after its warning).
@@ -28,8 +27,6 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { rewriteHint } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
 import { noResultOf } from "#/lib/problem-text.ts";
-import { AdoptSkillsRow } from "#/screens/settings/adopt-skills.tsx";
-import { IgnoreSystemFilesRow } from "#/screens/settings/comparing-edits.tsx";
 import { SettingsCard, SettingsRow } from "#/screens/settings/section.tsx";
 import { hubSource } from "#/screens/settings/source-rows.ts";
 import { agentx, cancelCommand, usePending } from "#/store/runner.ts";
@@ -323,7 +320,7 @@ const HubRow = ({ url, readOnly }: { url: string; readOnly: boolean }) => {
   );
 };
 
-/** The Hub card: the hub from the Sources slice, Import skills and Ignore system files. */
+/** The Hub card: the hub from the Sources slice. */
 export const HubCard = () => {
   const hub = useAppStore((s) => hubSource(sourcesOf(s)));
   return (
@@ -340,8 +337,6 @@ export const HubCard = () => {
           readOnly={hub.access === "read-only"}
         />
       )}
-      <AdoptSkillsRow />
-      <IgnoreSystemFilesRow />
     </SettingsCard>
   );
 };

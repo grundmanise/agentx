@@ -1,4 +1,4 @@
-// Import skills, in the Hub card of Settings: Import all opens the import dialog for every
+// Import skills, in the Skills card of Settings: Import all opens the import dialog for every
 // unmanaged skill, as the Unmanaged group's Import all does. With none to import, a line under the
 // row says so, and the row stays.
 import { useState } from "react";

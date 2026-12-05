@@ -131,7 +131,7 @@ test("Import all in Settings takes every skill it can, from its source or as it 
 }) => {
   await page.goto("/#/settings");
   await page
-    .getByRole("region", { exact: true, name: "Hub" })
+    .getByRole("region", { exact: true, name: "Skills" })
     .getByRole("button", { name: "Import all" })
     .click();
   const dialog = page.getByRole("dialog");
