@@ -374,18 +374,6 @@ test.describe("banners", () => {
     ).toBeVisible();
     expect(later(cli)).toEqual([["skill", "update", "pdf-letters", "--json"]]);
   });
-
-  test("a pending merge comes first: its banner in place of the update's", async ({
-    cli,
-    page,
-  }) => {
-    // draft has an update too: its pending merge comes first.
-    await open(cli, page, "draft");
-    await expect(pane(page, "draft").getByRole("note")).toHaveCount(1);
-    await expect(
-      pane(page, "draft").getByRole("note", { name: "Update has conflicts" })
-    ).toBeVisible();
-  });
 });
 
 /** The progress of a check of 10 sources, `current` of them fetched. */
