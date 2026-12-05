@@ -4,8 +4,8 @@
 // refused and no command runs, while the app's own page opens both doors. door.spec.ts checks the
 // launcher from a client that is not a browser.
 import { once } from "node:events";
-import { createServer, request } from "node:http";
-import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import { IncomingMessage, createServer, request } from "node:http";
+import type { Server, ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import path from "node:path";
 
@@ -187,6 +187,27 @@ const runThrough = async (page: Page, url: string, name: string) =>
     [url, name]
   );
 
+/** Reads JSON from this machine's server at `port`, on its loopback address, as a local client. */
+const readJson = async (port: number, at: string): Promise<unknown> => {
+  const socket = await connectLocal(port);
+  const asked = request({
+    createConnection: () => socket,
+    headers: { host: `localhost:${port}` },
+    path: at,
+  });
+  asked.end();
+  const answered: unknown[] = await once(asked, "response");
+  const [answer] = answered;
+  if (!(answer instanceof IncomingMessage)) {
+    throw new TypeError(`no answer from localhost:${port}${at}`);
+  }
+  let body = "";
+  for await (const chunk of answer) {
+    body += String(chunk);
+  }
+  return JSON.parse(body);
+};
+
 /** Reads a URL from the page with fetch, as its script would; "refused" when it cannot. */
 const tryRead = async (page: Page, url: string): Promise<string> =>
   await page.evaluate(async (at) => {
@@ -218,8 +239,7 @@ test("a page of another site cannot open serve's door, nor reach the launcher or
     const door = await machine.serve();
     const servePort = new URL(door.url).port;
     const launcher = `localhost:${launcherPort}`;
-    const response = await fetch(`http://${launcher}/agentx-serve.json`);
-    const answer: unknown = await response.json();
+    const answer = await readJson(launcherPort, "/agentx-serve.json");
     const token =
       typeof answer === "object" && answer !== null
         ? String(Reflect.get(answer, "token"))
