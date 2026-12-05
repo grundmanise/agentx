@@ -18,9 +18,11 @@ jobs:
         with:
           go-version-file: apps/cli/go.mod
           cache-dependency-path: apps/cli/go.sum
-      - run: sysctl -n hw.ncpu; go env GOMAXPROCS || true
+      - run: |
+          sysctl -n hw.ncpu; go env GOMAXPROCS || true
       - run: cd apps/cli && go test -c -o /tmp/cli.test ./internal/cli
-      - run: cd apps/cli/internal/cli && time /tmp/cli.test -test.count=1 -test.parallel ${{ matrix.p }} -test.v > /tmp/out.txt 2>&1; tail -3 /tmp/out.txt; grep -E '^\s*--- (PASS|FAIL)' /tmp/out.txt | sed -E 's/.*--- (PASS|FAIL): (\S+) \(([0-9.]+)s\)/\3 \2/' | sort -rn | head -40; grep -c -- '--- PASS' /tmp/out.txt
+      - run: |
+          cd apps/cli/internal/cli && time /tmp/cli.test -test.count=1 -test.parallel ${{ matrix.p }} -test.v > /tmp/out.txt 2>&1; tail -3 /tmp/out.txt; grep -E '^\s*--- (PASS|FAIL)' /tmp/out.txt | sed -E 's/.*--- (PASS|FAIL): (\S+) \(([0-9.]+)s\)/\3 \2/' | sort -rn | head -40; grep -c -- '--- PASS' /tmp/out.txt
   linux:
     name: linux race parallel 4 cores
     runs-on: ubuntu-latest
@@ -32,7 +34,8 @@ jobs:
           cache-dependency-path: apps/cli/go.sum
       - run: nproc
       - run: cd apps/cli && go test -race -c -o /tmp/cli.test ./internal/cli
-      - run: cd apps/cli/internal/cli && time /tmp/cli.test -test.count=1 -test.v > /tmp/out.txt 2>&1; tail -3 /tmp/out.txt; grep -E '^\s*--- (PASS|FAIL)' /tmp/out.txt | sed -E 's/.*--- (PASS|FAIL): (\S+) \(([0-9.]+)s\)/\3 \2/' | sort -rn | head -15
+      - run: |
+          cd apps/cli/internal/cli && time /tmp/cli.test -test.count=1 -test.v > /tmp/out.txt 2>&1; tail -3 /tmp/out.txt; grep -E '^\s*--- (PASS|FAIL)' /tmp/out.txt | sed -E 's/.*--- (PASS|FAIL): (\S+) \(([0-9.]+)s\)/\3 \2/' | sort -rn | head -15
   e2e:
     name: e2e workers ${{ matrix.w }}
     strategy:
