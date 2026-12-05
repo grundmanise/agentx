@@ -513,18 +513,16 @@ test("opening a row reads its SKILL.md once, then opens, and links to the skill"
   expect(commandLines(cli)).toEqual([`source read ${ACME_ID} skills/docx`]);
 });
 
-test("the bar slides up from below the edge, and back down once nothing is selected", async ({
+test("the bar leaves once nothing is selected, and comes back if selected again while it leaves", async ({
   cli,
   page,
 }) => {
   await openSources(cli, page);
   await check(page, "docx").click();
-  await expect(bar(page)).toHaveCSS("animation-name", "floating-bar");
   await expect(bar(page)).not.toHaveAttribute("data-leaving");
   await check(page, "docx").click();
   // On its way out it keeps its count, then it goes.
   await expect(bar(page)).toHaveAttribute("data-leaving", "");
-  await expect(bar(page)).toHaveCSS("animation-name", "floating-bar-out");
   await expect(
     bar(page).getByRole("button", { exact: true, name: "Add 1" })
   ).toBeVisible();

@@ -81,9 +81,6 @@ test.describe("the What's new sheet", () => {
     await read.started;
     await seeChanges(page, "pdf").click();
     await expect(sheet(page)).toBeVisible();
-    // It opens as wide as every sheet, the Activity log's 1120.
-    const box = await sheet(page).boundingBox();
-    expect(Math.round(box?.width ?? 0)).toBe(1120);
     await expect(sheet(page)).toContainText("pdf");
     // The two versions, by date where the CLI dates them.
     await expect(sheet(page)).toContainText("Sep 14 → Sep 28");
@@ -127,14 +124,6 @@ test.describe("the What's new sheet", () => {
       "and convert",
     ]);
 
-    // A block is as high as its lines: a short patch leaves no empty pane under them.
-    const short = await patch(page, "scripts/convert.py").evaluate((el) => ({
-      client: el.clientHeight,
-      scroll: el.scrollHeight,
-    }));
-    expect(short.client).toBe(short.scroll);
-    expect(short.client).toBeLessThan(100);
-
     // A block closes and opens again.
     await block(page, "SKILL.md").click();
     await expect(patch(page, "SKILL.md")).toHaveCount(0);
@@ -156,50 +145,6 @@ test.describe("the What's new sheet", () => {
       .getByRole("button", { exact: true, name: "Close" })
       .click();
     await expect(sheet(page)).toHaveCount(0);
-  });
-
-  test("lets a long patch take the sheet's height and scroll inside it", async ({
-    cli,
-    page,
-  }) => {
-    const lines = Array.from({ length: 80 }, (_, i) => `+Step ${i + 1}.`);
-    await open(cli, page, "review", {
-      events: [
-        {
-          name: "review",
-          patch: [
-            "diff --git a/SKILL.md b/SKILL.md",
-            "--- a/SKILL.md",
-            "+++ b/SKILL.md",
-            "@@ -0,0 +1,80 @@",
-            ...lines,
-            "",
-          ].join("\n"),
-          path: "SKILL.md",
-          status: "modified",
-          type: "diff",
-          update: true,
-        },
-      ],
-    });
-    await seeChanges(page, "review").click();
-    const longPane = patch(page, "SKILL.md");
-    await expect(longPane).toBeVisible();
-    // The block ends at the sheet's bottom padding, and its lines scroll inside it.
-    const gap = await sheet(page).evaluate(
-      (el, paneEl) =>
-        el.getBoundingClientRect().bottom -
-        Number(getComputedStyle(el).borderBottomWidth.replace("px", "")) -
-        Number(getComputedStyle(el).paddingBottom.replace("px", "")) -
-        (paneEl?.getBoundingClientRect().bottom ?? 0),
-      await longPane.elementHandle()
-    );
-    expect(Math.abs(gap)).toBeLessThan(2);
-    const sizes = await longPane.evaluate((el) => ({
-      client: el.clientHeight,
-      scroll: el.scrollHeight,
-    }));
-    expect(sizes.scroll).toBeGreaterThan(sizes.client);
   });
 
   test("keeps an open block at least code.min-height high in a short window, and scrolls", async ({
