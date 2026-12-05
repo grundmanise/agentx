@@ -199,10 +199,6 @@ test("a copy in an agent that differs from the library shows displaced, and Reco
   machine,
   page,
 }) => {
-  test.fail(
-    true,
-    "agentx scan reports the edited copy as drift with no Junie placement, so Junie's chip is a plain switch whose click shows the CLI's 'content differs from the library' refusal, and no Reconnect banner shows"
-  );
   const copy = editedCopyInJunie(machine);
   await page.goto("/#/skills/pdf-forms");
   const skill = page
