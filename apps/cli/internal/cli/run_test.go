@@ -3,6 +3,7 @@ package cli
 import (
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -45,18 +46,22 @@ func TestUsageErrors(t *testing.T) {
 func TestHelp(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	for _, args := range [][]string{nil, {"help"}, {"--help"}, {"-h"}, {"version", "--help"}} {
+	// Bare agentx, help and -h print what --help prints, which
+	// TestHelpGolden pins.
+	help := h.run("--help").stdout
+	for _, args := range [][]string{nil, {"help"}, {"-h"}} {
 		out := h.run(args...)
 		equal(t, "exit", out.exit, 0)
-		contains(t, "stdout", out.stdout, "Usage:")
-		contains(t, "stdout", out.stdout, "agentx")
-		contains(t, "stdout", out.stdout, "version")
-		contains(t, "stdout", out.stdout, "--json")
+		equal(t, "stdout of agentx "+strings.Join(args, " "), out.stdout, help)
 		equal(t, "stderr", out.stderr, "")
 	}
+	out := h.run("version", "--help")
+	equal(t, "exit", out.exit, 0)
+	contains(t, "stdout", out.stdout, "agentx version [flags]")
+	equal(t, "stderr", out.stderr, "")
 
 	// In JSON mode help text goes to stderr so stdout stays events only.
-	out := h.run("--json", "help")
+	out = h.run("--json", "help")
 	equal(t, "exit", out.exit, 0)
 	contains(t, "stderr", out.stderr, "Usage:")
 	if got, want := h.types(h.events(out.stdout)), []string{"result"}; !reflect.DeepEqual(got, want) {

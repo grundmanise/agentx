@@ -176,6 +176,25 @@ func TestSkillPlaceAdoptsADirectoryHoldingTheLibrarysContent(t *testing.T) {
 	cleanAfterPlace(t, h, h.library, filepath.Dir(claude), filepath.Dir(cortex))
 }
 
+// TestSkillPlaceWithCopyAdoptsADirectoryHoldingTheLibrarysContent: with
+// --copy, a displaced directory holding exactly what the library holds is
+// adopted as the copy without a byte written, and only copy_mode changes.
+// Its removal deletes it from then on, so the run reports the adoption as
+// a run without --copy does.
+func TestSkillPlaceWithCopyAdoptsADirectoryHoldingTheLibrarysContent(t *testing.T) {
+	t.Parallel()
+	h, lib, claude, _ := everywhereHarness(t)
+	displace(t, lib, claude, false)
+
+	out := h.mustRun("--json", "skill", "place", "alpha", "--to", "claude-code", "--copy")
+	if _, ok := isSymlink(t, claude); ok {
+		t.Fatal("claude's placement is a symlink, want the adopted directory")
+	}
+	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code")
+	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "1 placement adopted")
+	cleanAfterPlace(t, h, h.library, filepath.Dir(claude))
+}
+
 // TestSkillPlaceRefusesADirectoryThatDiffers: a displaced directory whose
 // content is not the library's would be discarded by replacing it, so
 // without --force skill place refuses, names --force and what it deletes

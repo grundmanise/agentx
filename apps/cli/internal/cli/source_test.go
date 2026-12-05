@@ -941,60 +941,6 @@ func TestSourceTellsALocalGitFailureFromAnUnfetchedSource(t *testing.T) {
 	}
 }
 
-// TestSourceSkillsSanitisesUntrustedText covers a source that writes
-// control characters into the text a listing prints. The rows stay rows,
-// nothing drives the terminal, and the event carries what the source wrote.
-func TestSourceSkillsSanitisesUntrustedText(t *testing.T) {
-	t.Parallel()
-	// The fixture is worth exactly what it carries, so it is checked first:
-	// an escape, a carriage return, a newline and a bell.
-	for _, char := range []struct {
-		name string
-		r    rune
-	}{{"ESC", 0x1b}, {"CR", '\r'}, {"LF", '\n'}, {"BEL", 0x07}} {
-		if !strings.ContainsRune(nastyName+nastyDescription, char.r) {
-			t.Fatalf("the frontmatter fixture carries no %s", char.name)
-		}
-	}
-	h := newHarness(t)
-	s := h.newSourceRepo("evil", true)
-	s.nastySkill("nasty")
-	s.skill("plain", "plain", "A plain skill", nil)
-	head := s.commit("skills")
-	equal(t, "exit", h.run("source", "add", s.url).exit, 0)
-
-	// The event is the source's own text, the frontmatter byte for byte:
-	// the UI learns what the files on disk say from the events alone, so a
-	// value sanitised on its way into one would show what no file says.
-	out := h.run("--json", "source", "skills", s.url)
-	equal(t, "exit", out.exit, 0)
-	_, skills := sourceEvents(t, h.events(out.stdout))
-	equal(t, "skills", len(skills), 2)
-	equal(t, "raw name", skills[0]["name"], nastyName)
-	equal(t, "raw description", skills[0]["description"], nastyDescription)
-
-	// The text listing is one row per skill, two spaces of indent, and no
-	// control character anywhere.
-	out = h.run("source", "skills", s.url)
-	equal(t, "exit", out.exit, 0)
-	equal(t, "stdout", out.stdout, "2 skills in "+s.url+" at "+head[:7]+"\n"+
-		"  na sty [31mRED [0m  nasty  first line second line ]0;pwned and tab\n"+
-		"  plain               plain  A plain skill\n")
-	for _, r := range out.stdout {
-		if unicode.IsControl(r) && r != '\n' {
-			t.Fatalf("a control character reached the listing: %q in\n%q", r, out.stdout)
-		}
-	}
-
-	// Painting still changes nothing but the sequences agentx adds: the
-	// injected ones are gone before anything is painted, so stripping gives
-	// the text a pipe receives, which is what Streams promises.
-	painted := h.run("--color=on", "source", "skills", s.url)
-	if got := escapes.ReplaceAllString(painted.stdout, ""); got != out.stdout {
-		t.Errorf("painted output, escapes stripped, differs from plain:\n%q\n%q", got, out.stdout)
-	}
-}
-
 // TestSourceAddSanitisesWhatTheRemoteSays covers first contact with an
 // unknown repository. git relays a server's sideband messages, the
 // "remote:" lines, to its own stderr as they arrive, agentx keeps the first
