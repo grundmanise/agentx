@@ -307,7 +307,7 @@ export const states: State[] = [
       // Heavy installs all but the last ten skills of lattice-ops/ops-skills.
       await page
         .getByRole("group", { name: "Sources" })
-        .getByRole("button", { exact: true, name: "lattice-ops/ops-skills" })
+        .getByRole("button", { name: "lattice-ops/ops-skills" })
         .click();
       await page.getByRole("checkbox", { name: /^Select all/u }).check();
       // A click while the toolbar slides in scrolls the list by a few pixels.

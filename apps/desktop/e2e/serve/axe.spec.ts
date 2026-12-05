@@ -55,15 +55,7 @@ const pastTheWindow = async (shown: Locator): Promise<string[]> =>
       )
   );
 
-// The app's bugs these checks find, by axe rule.
-/** A button whose name leaves out its text: Sort's "A-Z", a source pill's count, a row's text. */
-const nameMismatch = "axe label-content-name-mismatch";
-/** The plugin's version, and a line number on an added line, under 4.5:1. */
-const contrast = "axe color-contrast";
-/** A sheet's Resize handle, a focusable separator with no aria-valuenow. */
-const resizeHandle = "axe aria-required-attr";
-/** A list or file pane that scrolls but takes no focus. */
-const scrollable = "axe scrollable-region-focusable";
+// The app's bugs these checks find.
 /** At 200% zoom the screen keeps its desktop layout and cuts controls off at the right. */
 const cutOff = "controls past the window at 200% zoom";
 
@@ -72,22 +64,12 @@ const cutOff = "controls past the window at 200% zoom";
  * for the zoom check).
  */
 const known: Partial<Record<PresetName, Record<string, string>>> = {
-  empty: { plugins: nameMismatch, skills: nameMismatch },
-  heavy: { plugins: nameMismatch, skills: nameMismatch, sources: nameMismatch },
   typical: {
-    "activity-log": resizeHandle,
-    "activity-log at 200% zoom": `${resizeHandle}, ${scrollable}`,
     "agents at 200% zoom": cutOff,
     "mcp-servers at 200% zoom": cutOff,
-    plugins: `${nameMismatch}, ${contrast}`,
-    "plugins at 200% zoom": `${nameMismatch}, ${cutOff}`,
-    "run-checks at 200% zoom": scrollable,
-    skills: nameMismatch,
-    "skills at 200% zoom": `${nameMismatch}, ${scrollable}, ${cutOff}`,
-    sources: nameMismatch,
-    "sources at 200% zoom": `${nameMismatch}, ${cutOff}`,
-    "whats-new": `${nameMismatch}, ${contrast}, ${resizeHandle}`,
-    "whats-new at 200% zoom": `${nameMismatch}, ${contrast}, ${resizeHandle}`,
+    "plugins at 200% zoom": cutOff,
+    "skills at 200% zoom": cutOff,
+    "sources at 200% zoom": cutOff,
   },
 };
 

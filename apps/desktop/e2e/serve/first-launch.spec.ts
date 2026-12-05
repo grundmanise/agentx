@@ -73,8 +73,11 @@ test("every screen shows the machine as agentx scan reports it", async ({
           ? "Hub"
           : source.url.replace("https://github.com/", "");
       await expect(
-        pills.getByRole("button", { exact: true, name })
-      ).toContainText(String(source.skills));
+        pills.getByRole("button", {
+          exact: true,
+          name: `${name} ${source.skills}`,
+        })
+      ).toBeVisible();
     })
   );
 

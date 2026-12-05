@@ -164,7 +164,7 @@ test("a long source name stays inside the Sources screen", async ({
     name: "Source details",
   });
   for (const source of ["intl-team/skills", longSource]) {
-    const pill = pills.getByRole("button", { exact: true, name: source });
+    const pill = pills.getByRole("button", { name: source });
     // oxlint-disable-next-line no-await-in-loop -- one source at a time
     await pill.click();
     // oxlint-disable-next-line no-await-in-loop -- one source at a time
