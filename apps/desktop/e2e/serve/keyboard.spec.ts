@@ -190,7 +190,7 @@ test("install a skill from a new source as a link and a copy, remove it, and rem
   });
   await openDialog(
     page,
-    page.getByRole("button", { exact: true, name: "Remove pr-summary" }),
+    page.getByRole("button", { name: /^Remove pr-summary, Added/u }),
     removing
   );
   await press(

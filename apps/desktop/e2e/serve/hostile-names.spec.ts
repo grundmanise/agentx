@@ -217,7 +217,6 @@ test("the Sources screen lists a source's long and right-to-left names inside it
   await page.setViewportSize(smallestWindow);
   await page.goto("/#/sources");
   const pill = sourcePills(page).getByRole("button", {
-    exact: true,
     name: "intl-team/skills",
   });
   await pill.click();

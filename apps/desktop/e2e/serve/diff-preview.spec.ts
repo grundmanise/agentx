@@ -218,8 +218,11 @@ const sheetDiff = async (page: Page): Promise<Record<string, FileDiff>> => {
   for (const toggle of await toggles.all()) {
     // oxlint-disable-next-line no-await-in-loop -- one file at a time
     const file = (await toggle.getAttribute("aria-label")) ?? "";
-    // oxlint-disable-next-line no-await-in-loop -- one file at a time
-    const text = (await toggle.textContent()) ?? "";
+    const text =
+      // oxlint-disable-next-line no-await-in-loop -- one file at a time
+      (await toggle
+        .locator("xpath=ancestor::*[@data-slot='accordion-row'][1]")
+        .textContent()) ?? "";
     const code = sheet.getByRole("region", { name: `Changes to ${file}` });
     // oxlint-disable-next-line no-await-in-loop -- one file at a time
     const binary = await sheet
