@@ -48,9 +48,9 @@ for (const preset of gallery) {
         await page.goto(`/#/${state.route}`);
         await launched(page, machine);
         await state.open(page, preset);
-        expect.soft(await findings(page)).toEqual({});
-        await page.emulateMedia({ reducedMotion: "reduce" });
         expect.soft(await findings(page), "reduced motion").toEqual({});
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        expect.soft(await findings(page)).toEqual({});
       });
     }
   });

@@ -53,6 +53,19 @@
   }
 }
 
+/* Reduced motion (DESIGN.md §8): every animation and transition ends at once, and still sends
+   its end event; a spinner still turns. Outside the layers, so it wins over the utilities. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-check-spin),
+  ::before,
+  ::after {
+    animation-delay: 0s !important;
+    animation-duration: 1ms !important;
+    transition-delay: 0s !important;
+    transition-duration: 1ms !important;
+  }
+}
+
 /* Toasts (DESIGN.md §6 "Toast"): shadcn's Sonner keeps its own styles and reads its colours from
    these variables, which shadcn sets with `style` and the app sets here, from the tokens. Sonner
    adds its stylesheet after this one, so these rules name the toaster with `:root` to win. */
