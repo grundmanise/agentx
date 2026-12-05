@@ -778,10 +778,11 @@ test.describe("Remove", () => {
     await expect(dialog).toBeHidden();
     await article.getByRole("button", { name: "Remove" }).click();
     await expect(remote).not.toBeChecked();
-    // Escape dismisses it the same way.
+    // Escape dismisses it the same way, and gives the focus back to Remove.
     await remote.click();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(article.getByRole("button", { name: "Remove" })).toBeFocused();
     await article.getByRole("button", { name: "Remove" }).click();
     await expect(remote).not.toBeChecked();
     await dialog.getByRole("button", { name: "Remove" }).click();
