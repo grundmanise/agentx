@@ -386,6 +386,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | Token | Primitive | Element |
 | --- | --- | --- |
 | `code.bg` | `gray-980` | Code pane, hunk block, the activity log's block of lines |
+| `code.filler` | `gray-940` | The empty side of a row of the merge dialog, under the shorter side of a change |
 | `code.border` | `gray-890` | Hunk block border, output block border |
 | `code.line-number` | `gray-400` | Line numbers: 5.3:1 on `code.bg`, 4:1 on the added tint, where the marker carries the meaning |
 | `code.frontmatter` | `gray-400` | Front-matter and keys |
@@ -411,8 +412,13 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `diff.yours-bg` | `violet-400/6` | Your side's pane ground |
 | `diff.theirs-label` | `accent.theirs` | Base version or update side's label, dot and chosen-pane ring |
 | `diff.theirs-bg` | `blue-400/6` | Base version or update side's pane ground |
+| `diff.yours-line` | `violet-400/12` | A local line that differs from the remote, in the merge dialog |
+| `diff.yours-word` | `violet-400/30` | Its changed text |
+| `diff.theirs-line` | `blue-400/12` | A remote line that differs from the local, in the merge dialog |
+| `diff.theirs-word` | `blue-400/30` | Its changed text |
 | `diff.file-pending` | `accent.attention` | File dot while changes remain |
 | `diff.file-done` | `accent.primary` | File dot when every change is decided |
+| `diff.file-merged` | `gray-500` | File dot of a file that merged with no conflict and no side picked |
 | `diff.progress-done` | `accent.primary` | Progress segment, decided |
 | `diff.progress-pending` | `gray-850` | Progress segment, pending |
 
@@ -687,7 +693,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `dialog.cta-min-width` | 120 | `min-w-dialog-cta` | A dialog's one button whose label changes with its run (Button size `dialog-cta`), such as Import, then Done: wider than each of its labels, so it keeps its width |
 | `dialog.padding` | 32 | `p-dialog` |  |
 | `dialog.gap` | 22 | `gap-dialog` | Between dialog blocks |
-| `dialog.window-inset` | 32 | none: part of `dialog.max-height` | The least gap between a dialog and the window's top and bottom |
+| `dialog.window-inset` | 32 | `inset-dialog-window`; part of `dialog.max-height` | The least gap between a dialog and the window's top and bottom; a `fullscreen` dialog's gap to every window edge, such as the merge dialog |
 | `dialog.max-height` | the window's height, less `dialog.window-inset` above and below | `max-h-dialog` | A block of the dialog that scrolls, such as the Remove dialog's agents, gives up the room; the rest stays |
 | `popover.width` | 360 | `w-popover`, `min-w-popover` | Filter popover: room for three choice pills in a row; the least width of a popover that fits its content |
 | `popover.padding` | 8–14 |  | 8 for row lists, 14 for grouped content |
@@ -766,6 +772,9 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `check.details-min-height` | 1 or 2 detail lines | `min-h-check-details-1`, `min-h-check-details-2` | Room a check keeps under its label while it runs (`reservedLines`) |
 | `check.mark` | 20 | `size-check-mark` | Status circle |
 | `check.mark-gap` | 14 | `gap-check-mark` | Mark → text |
+| `merge.columns` | 48 1fr 48 1fr | `grid-cols-merge` | The merge dialog's rows: local number and text, remote number and text |
+| `merge.side-columns` | 48 1fr | `grid-cols-merge-side` | One side alone, when the other has no text |
+| `merge.rail-width` | 240 | `w-merge-rail` | The merge dialog's list of files |
 
 ## 5. Radii
 
@@ -811,6 +820,8 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `hunk.radius` | 14 | Hunk block |
 | `hunk.pane-radius` | 10 | Yours / theirs panes (outer corners only) |
 | `diff.segment-radius` | 4 | Progress segment |
+| `merge.frame-radius` | 12 | The merge dialog's frame of files and versions |
+| `merge.dot-radius` | 50% | A file's dot and a side's dot in the merge dialog |
 | `popover.radius` | 16 |  |
 | `dialog.radius` | 24 |  |
 | `sheet.radius` | 20 |  |
@@ -999,7 +1010,17 @@ An alert banner (§6 "Alert").
 
 ### Dialog
 
-`dialog.width`, `dialog.padding`, `dialog.radius`, `overlay.bg` with 1px `overlay.border` and `overlay.shadow`, over `shell.scrim-strong`; blocks `dialog.gap` apart, at most `dialog.max-height` high. Title `type.dialog-title` `dialog.title`, subtitle `type.secondary` `dialog.subtitle`. The footer ends with a ghost cancel and the confirm button (primary, or danger for what cannot be undone); Enter confirms. While its command runs, the confirm shows a `Spinner` and the dialog stays open; Cancel stays enabled, and closing the dialog stops the command (`stopOnClose` in `src/store/runner.ts`). A dialog whose run is long (Import, Update skills) ignores Escape and a click outside while it runs, so only Cancel stops it. A dialog that says how its run stands does so at the footer's left side, in `DialogStatus` (`src/components/ui/dialog.tsx`): `type.secondary` `text.hint`, the same in every dialog. A confirm before a command that deletes or replaces work (Remove, Replace, Detach, Force update) is an alert dialog (`src/components/ui/alert-dialog.tsx`): it looks and moves the same, but a click outside does not close it, Cancel takes the focus on open, and assistive technology announces it as an alert. A field label is `type.secondary`, `input.label-gap` above the field; a hint under it is `type.secondary` `text.hint`. A refusal of what a field holds shows under the field (§6 "Refusal under a field"), and a change to the form clears it.
+`dialog.width`, `dialog.padding`, `dialog.radius`, `overlay.bg` with 1px `overlay.border` and `overlay.shadow`, over `shell.scrim-strong`; blocks `dialog.gap` apart, at most `dialog.max-height` high. Title `type.dialog-title` `dialog.title`, subtitle `type.secondary` `dialog.subtitle`. The footer ends with a ghost cancel and the confirm button (primary, or danger for what cannot be undone); Enter confirms. While its command runs, the confirm shows a `Spinner` and the dialog stays open; Cancel stays enabled, and closing the dialog stops the command (`stopOnClose` in `src/store/runner.ts`). A dialog whose run is long (Import, Update skills) ignores Escape and a click outside while it runs, so only Cancel stops it. A dialog that says how its run stands does so at the footer's left side, in `DialogStatus` (`src/components/ui/dialog.tsx`): `type.secondary` `text.hint`, the same in every dialog. A confirm before a command that deletes or replaces work (Remove, Replace, Detach) is an alert dialog (`src/components/ui/alert-dialog.tsx`): it looks and moves the same, but a click outside does not close it, Cancel takes the focus on open, and assistive technology announces it as an alert. A field label is `type.secondary`, `input.label-gap` above the field; a hint under it is `type.secondary` `text.hint`. A refusal of what a field holds shows under the field (§6 "Refusal under a field"), and a change to the form clears it.
+
+### Merge dialog (detail pane)
+
+Resolve, the primary button of a pending merge's banner beside its More menu, opens it (`src/screens/skills/merge-dialog.tsx`). A Dialog of kind `fullscreen`, `dialog.window-inset` from every window edge. Under the title, one frame (`code.bg`, 1px `code.border`, `merge.frame-radius`):
+
+- The rail of files, `merge.rail-width`, when the update changes more than one file: the files that conflict first, then those that merged, each by path. It is vertical Tabs, variant `side` (§6 "Tabs"), one tab per file: a dot (`diff.file-pending` until a side is picked, `diff.file-merged` for a merged file, `diff.file-done` once a side is picked), the path, truncated, and the side picked, or Merged, in `type.technical-sm` `text.caption`. The open file is the active tab, and arrow keys move between files.
+- Two columns, Local on the left and Remote on the right, each headed by its dot (`diff.yours-label`, `diff.theirs-label`), its name and a caption. The two versions' lines are aligned in one scroll with VS Code's diff (`src/screens/skills/side-by-side.ts`): a change has as many rows as its longer side, `code.filler` under the shorter one. A line that differs is tinted `diff.yours-line` or `diff.theirs-line`, its changed words `diff.yours-word` or `diff.theirs-word`. Lines wrap. A side with no file says so in `text.hint`, centred, and so does a binary file.
+- Under each column, its Keep button: secondary, primary with a check once picked. Picking a side dims the other column to 35% and opens the next file that conflicts with no side yet; pressing the picked side again takes the pick back.
+
+The footer: how many files that conflict have a side, in `DialogStatus`, when there are several; Cancel; Apply update, primary, enabled once every file that conflicts has a side. Apply update runs one `skill update` with the side of every file picked and closes the dialog when it succeeds.
 
 ### Fork dialog (detail pane)
 
@@ -1104,6 +1125,8 @@ One full-width card above the grid, the same surface, for every configuration wh
 ### Tabs
 
 shadcn's Tabs (`src/components/ui/tabs.tsx`) with its default look on our tokens: a `tabs.list-bg` track, `tabs.list-radius`, `tabs.list-height`, `tabs.list-padding`, as wide as its tabs; each tab `type.tab` in `tabs.text`, `tabs.trigger-radius`; the active one on `tabs.active-bg` with a 1px `tabs.active-border` edge and `tabs.active-text`. The active tab's content follows `tabs.gap` below. A tab can end with a count in `type.technical-sm` `text.caption`. With `fill` on `Tabs` and on each `TabsContent`, the tabs take the rest of the column's height and pass it to the content; what scrolls is the content's own child, such as a `Table` with `scroll`. A tall panel with no such child is clipped, not scrolled.
+
+Variant `side` is vertical tabs: a column of one-line rows beside the content, `type.technical` in `file-row.path`, `button` radius, `file-row.hover` under the pointer and on the active tab, whose text is `file-row.path-open`. The merge dialog's files use it (§6 "Merge dialog").
 
 ### Plugins screen
 
