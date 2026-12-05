@@ -205,7 +205,7 @@ const FoldingCard = ({
   >
     <div
       className={cn(
-        "min-h-0 transition-opacity motion-reduce:transition-none",
+        "min-h-0 min-w-0 transition-opacity motion-reduce:transition-none",
         folded ? "opacity-0 duration-150" : "duration-300"
       )}
     >
