@@ -385,6 +385,39 @@ export const runSummaryText = (run: UpdateRun) => {
   return `${updated} of ${plural(rows.length, "skill", "skills")} updated`;
 };
 
+/**
+ * The run as the inventory has it now: a skill the stopped run left waiting is updated once the
+ * library holds it with no update or merge left for it.
+ */
+const runInInventory = (
+  run: UpdateRun,
+  library: readonly LibraryEntry[]
+): UpdateRun =>
+  run.phase === "failed"
+    ? {
+        ...run,
+        rows: run.rows.map((row) => {
+          const entry = library.find((e) => e.name === row.update.name);
+          return row.status === "waiting" &&
+            entry !== undefined &&
+            entry.pending_merge !== true &&
+            offerOf(entry) === undefined
+            ? { ...row, status: "updated" }
+            : row;
+        }),
+      }
+    : run;
+
+/** The dialog's run, as the inventory has it now; undefined before Update. */
+export const useRunInInventory = () => {
+  const run = useUpdateRun((s) => s.run);
+  const library = useAppStore((s) => s.inventory?.library) ?? noLibrary;
+  return useMemo(
+    () => (run === undefined ? run : runInInventory(run, library)),
+    [run, library]
+  );
+};
+
 /** Where the run left a skill, and the CLI's reason when it did not update it. */
 interface Settled {
   status: UpdateStatus;
