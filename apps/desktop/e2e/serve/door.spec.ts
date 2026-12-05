@@ -38,18 +38,6 @@ const test = harness.extend<{ devServe: number }>({
       }
       expect(port, "the port pnpm dev:serve names").toBeGreaterThan(0);
       await provide(port);
-      const { readFileSync } = await import("node:fs");
-      await testInfo.attach("diag", {
-        body: ["/etc/hosts", "/proc/net/tcp", "/proc/net/tcp6"]
-          .map((f) => {
-            try {
-              return `${f}\n${readFileSync(f, "utf-8")}`;
-            } catch (error) {
-              return `${f}: ${String(error)}`;
-            }
-          })
-          .join("\n"),
-      });
       expect(
         child.exitCode,
         `pnpm dev:serve ended early:\n${stderr}`
@@ -62,6 +50,25 @@ const test = harness.extend<{ devServe: number }>({
   },
 });
 
+/** A connection to the page's server on the loopback address, IPv4 or IPv6, it listens on. */
+const connectLocal = async (port: number) => {
+  const sockets = ["127.0.0.1", "::1"].map((address) => connect(port, address));
+  const opened = await Promise.any(
+    sockets.map(async (socket) => {
+      await once(socket, "connect");
+      return socket;
+    })
+  ).catch(() => {
+    throw new Error(`nothing listens on localhost:${port}`);
+  });
+  for (const socket of sockets) {
+    if (socket !== opened) {
+      socket.destroy();
+    }
+  }
+  return opened;
+};
+
 /**
  * Sends one request to the page's server as a client that names `host`, the way a client that is
  * not a browser can, and returns the status and body of the answer. An upgrade asks for a
@@ -73,7 +80,7 @@ const ask = async (
   target: string,
   upgrade = false
 ) => {
-  const socket = connect(port, "localhost");
+  const socket = await connectLocal(port);
   socket.setEncoding("utf-8");
   const headers = upgrade
     ? [
