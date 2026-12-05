@@ -31,6 +31,7 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Progress } from "#/components/ui/progress.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { escapeControls } from "#/lib/control-chars.ts";
 import { plural } from "#/lib/plural.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import {
@@ -111,7 +112,7 @@ const Row = ({
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-3">
           <span className="type-body text-text-primary min-w-0 flex-1 truncate">
-            {skill.name}
+            {escapeControls(skill.name)}
           </span>
           <span className="type-technical-sm text-text-caption flex-none truncate">
             {skill.from}
