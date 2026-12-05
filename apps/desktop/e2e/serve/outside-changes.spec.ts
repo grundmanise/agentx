@@ -121,10 +121,6 @@ test("a skills folder renamed away and back shows its skills again with no reloa
   machine,
   page,
 }) => {
-  test.fail(
-    process.platform === "linux",
-    "serve stops watching a skills folder once it is renamed away, so its return shows only after an unrelated change"
-  );
   await page.goto("/#/skills/meeting-notes");
   const claude = pane(page, "meeting-notes")
     .getByRole("region", { name: "Agents" })
