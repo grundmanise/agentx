@@ -9,6 +9,7 @@ import type {
   LibraryCandidate,
   LibraryEntry,
   LibraryHubAhead,
+  LibraryPlacement,
   Occurrence,
   Plugin,
   RefusedAdoption,
@@ -35,6 +36,10 @@ export interface SkillRow {
   kind: SkillKindName;
   /** The group the row is in; the key of a Group. */
   group: string;
+  /**
+   * The library entry, with a placement for each folder of another version that drift
+   * `displaced` stands for, see `displacedFolders`.
+   */
   entry?: LibraryEntry;
   node?: SkillNode;
   /** Every occurrence of the skill on the machine, from its node. */
@@ -50,6 +55,8 @@ export interface SkillRow {
   agents: string[];
   /** Whether a universal client sees it: it is in the library. */
   universal: boolean;
+  /** The name of the agent client that installed it itself, for a skill no one else placed. */
+  builtIn?: string;
   /** An update is known for it. */
   hasUpdate: boolean;
   /**
@@ -261,12 +268,14 @@ const recordedOf = ({ adoptable, machine }: InventoryEvent) => {
 export const GROUP_HUB = "hub";
 export const GROUP_PLUGINS = "plugins";
 export const GROUP_DISK = "disk";
+export const GROUP_BUILT_IN = "built-in";
 const SOURCE_PREFIX = "source:";
 
 const groupNames: Record<string, string> = {
   [GROUP_DISK]: "Unmanaged",
   [GROUP_PLUGINS]: "Plugins",
   [GROUP_HUB]: "Hub",
+  [GROUP_BUILT_IN]: "Built in",
 };
 
 /** The name of a group: a source's short form, or the fixed ones, which SHOW offers as choices. */
@@ -343,9 +352,61 @@ interface Context extends ProjectionInput {
   recorded: Map<string, Recorded>;
 }
 
-const entryRow = (entry: LibraryEntry, c: Context): SkillRow => {
-  const kind = kindOf(entry);
-  const node = nodeOf(entry, c.inventory.skills);
+/** The last segment of an occurrence's path: the skill directory's own name. */
+const LAST_SEGMENT = /(?<name>[^/]+)\/*$/u;
+export const directoryName = (path: string) =>
+  LAST_SEGMENT.exec(path)?.groups?.name ?? "";
+
+/**
+ * The folders drift `displaced` stands for that the entry lists no placement for: a real folder
+ * under the skill's name, holding another version, in the skills folder of an enabled agent that
+ * agentx places links in. Each is a placement whose kind on disk is a directory, so the agent's
+ * chip shows displaced and Reconnect puts the link back.
+ */
+const displacedFolders = (
+  entry: LibraryEntry,
+  c: Context
+): LibraryPlacement[] => {
+  if (!(entry.drift ?? []).includes("displaced")) {
+    return [];
+  }
+  const placed = new Set(entry.placements.map((p) => p.configuration));
+  const linked = new Set(
+    c.inventory.configurations
+      .filter(
+        (cfg) =>
+          cfg.enabled && cfg.placement === "symlink" && !placed.has(cfg.id)
+      )
+      .map((cfg) => cfg.id)
+  );
+  const folders: LibraryPlacement[] = [];
+  for (const o of c.inventory.skills.flatMap((n) => n.occurrences)) {
+    if (
+      linked.has(o.configuration) &&
+      o.scope === "user" &&
+      o.plugin === undefined &&
+      o.kind === "directory" &&
+      directoryName(o.path) === entry.name
+    ) {
+      linked.delete(o.configuration);
+      folders.push({
+        configuration: o.configuration,
+        kind: "directory",
+        mode: "symlink",
+        path: o.path,
+      });
+    }
+  }
+  return folders;
+};
+
+const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
+  const kind = kindOf(scanned);
+  const node = nodeOf(scanned, c.inventory.skills);
+  const entry = {
+    ...scanned,
+    placements: [...scanned.placements, ...displacedFolders(scanned, c)],
+  };
   const direct = entry.placements
     .filter((p) => !c.universal.has(p.configuration))
     .map((p) => p.configuration);
@@ -388,11 +449,6 @@ const entryRow = (entry: LibraryEntry, c: Context): SkillRow => {
   }
   return row;
 };
-
-/** The last segment of an occurrence's path: the skill directory's own name. */
-const LAST_SEGMENT = /(?<name>[^/]+)\/*$/u;
-export const directoryName = (path: string) =>
-  LAST_SEGMENT.exec(path)?.groups?.name ?? "";
 
 /**
  * The one occurrence a plugin's skill or a skill a client holds on its own is read and shown
@@ -444,6 +500,15 @@ const nodeRow = (node: SkillNode, c: Context): SkillRow => {
   };
   if (plugin !== undefined) {
     row.plugin = plugin;
+  }
+  if (
+    first !== undefined &&
+    node.occurrences.every((o) => o.built_in === true)
+  ) {
+    row.builtIn =
+      c.inventory.configurations.find((cfg) => cfg.id === first.configuration)
+        ?.name ?? first.configuration;
+    row.group = GROUP_BUILT_IN;
   }
   const recorded = inPlugin ? undefined : c.recorded.get(node.name);
   if (recorded !== undefined) {
@@ -545,8 +610,9 @@ const pluginSubgroups = (rows: SkillRow[]): Subgroup[] => {
 };
 
 /**
- * The rows in groups: HUB, each source A to Z by its short form, PLUGINS, then UNMANAGED,
- * each sorted in `order`. PLUGINS holds one subgroup per plugin. A group with no row is left out.
+ * The rows in groups: HUB, each source A to Z by its short form, PLUGINS, UNMANAGED, then BUILT
+ * IN, each sorted in `order`. PLUGINS holds one subgroup per plugin. A group with no row is left
+ * out.
  */
 export const groupRows = (rows: SkillRow[], order: SortOrder): Group[] => {
   const keys = [...new Set(rows.map((r) => r.group))];
@@ -554,9 +620,13 @@ export const groupRows = (rows: SkillRow[], order: SortOrder): Group[] => {
     keys.filter((k) => k.startsWith(SOURCE_PREFIX)),
     (a, b) => groupLabel(a).localeCompare(groupLabel(b))
   );
-  const ordered = [GROUP_HUB, ...sources, GROUP_PLUGINS, GROUP_DISK].filter(
-    (k) => keys.includes(k)
-  );
+  const ordered = [
+    GROUP_HUB,
+    ...sources,
+    GROUP_PLUGINS,
+    GROUP_DISK,
+    GROUP_BUILT_IN,
+  ].filter((k) => keys.includes(k));
   return ordered.map((key) => {
     const inGroup = sorted(
       rows.filter((r) => r.group === key),
@@ -580,6 +650,13 @@ export const forksOf = (row: Pick<SkillRow, "name">, rows: SkillRow[]) =>
     rows.filter((r) => r.forkedFrom === row.name),
     compareNames
   );
+
+/** Which skills the list holds: the ones installed by hand or with agentx, or every one. */
+export type Scope = "mine" | "all";
+
+/** The rows `scope` holds: without the skills the agent clients installed themselves, or all. */
+export const scopeRows = (rows: SkillRow[], scope: Scope) =>
+  scope === "all" ? rows : rows.filter((row) => row.builtIn === undefined);
 
 export type Show = "all" | "hub" | "plugins" | "unmanaged" | "updates";
 export type State = "all" | "enabled" | "disabled";
@@ -691,6 +768,9 @@ export const originOf = (row: SkillRow): string => {
       return `${row.plugin?.name ?? row.occurrences[0]?.plugin ?? ""} plugin`;
     }
     case "disk": {
+      if (row.builtIn !== undefined) {
+        return `comes with ${row.builtIn}`;
+      }
       return row.recorded === undefined
         ? "found on disk"
         : toolName(row.recorded.tool);
@@ -710,7 +790,8 @@ const kindWords: Record<SkillKindName, string> = {
 
 /** What the glyph's title says: the skill's kind and whether an agent client sees it. */
 export const glyphTitle = (row: SkillRow): string => {
-  const what = row.modified ? "Edited" : kindWords[row.kind];
+  const kind = row.builtIn === undefined ? kindWords[row.kind] : "Built in";
+  const what = row.modified ? "Edited" : kind;
   const where = row.enabled ? "Enabled" : "Not in any agent";
   return `${what} · ${where}`;
 };
@@ -894,6 +975,7 @@ export const entryVersionOf = (entry: LibraryEntry) =>
     (entry.drift ?? []).join(","),
     entry.hub_ahead?.commit ?? "",
     entry.candidate?.upstream_commit ?? "",
+    entry.pending_merge === true ? "merging" : "",
   ].join(":");
 
 /** The version of a skill that `skill show` is read for: a library skill's, else its content. */

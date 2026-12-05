@@ -22,6 +22,14 @@ func (codex) Name() string                   { return "Codex" }
 func (codex) ConfigDir(d home.Dirs) string   { return filepath.Join(d.User, ".codex") }
 func (c codex) SkillsDir(d home.Dirs) string { return filepath.Join(c.ConfigDir(d), "skills") }
 func (codex) ProjectSkillsDir() string       { return ".codex/skills" }
+
+// BuiltInSkillsDir holds the system skills Codex installs and updates.
+func (c codex) BuiltInSkillsDir(d home.Dirs) string { return filepath.Join(c.SkillsDir(d), ".system") }
+
+// codexBuiltInMarketplaces are the marketplaces whose plugins Codex installs
+// itself: the ones its app ships and the ones its runtime brings.
+var codexBuiltInMarketplaces = []string{"openai-bundled", "openai-primary-runtime"}
+
 func (c codex) MCPConfigs(d home.Dirs) []MCPConfig {
 	return []MCPConfig{{Path: filepath.Join(c.ConfigDir(d), "config.toml"), Format: mcp.CodexTOML}}
 }
@@ -121,7 +129,13 @@ func pluginKey(key string) (name, marketplace string, ok bool) {
 // keeps both under extensions."com.openai" when it has that object. Its
 // URL is the manifest's.
 func codexPlugin(name, marketplace, dir string, warn func(string)) InstalledPlugin {
-	p := InstalledPlugin{Name: name, Marketplace: marketplace, Version: filepath.Base(dir), Path: dir}
+	p := InstalledPlugin{
+		Name:        name,
+		Marketplace: marketplace,
+		Version:     filepath.Base(dir),
+		Path:        dir,
+		BuiltIn:     slices.Contains(codexBuiltInMarketplaces, marketplace),
+	}
 	var m pluginManifest
 	manifest := firstFile(dir, "plugin.json")
 	if manifest == "" || !readJSON(manifest, &m, warn) || !strings.HasPrefix(m.Schema, "https://agent-plugins.org/schemas/") {

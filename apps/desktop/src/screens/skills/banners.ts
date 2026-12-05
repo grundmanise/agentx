@@ -164,6 +164,25 @@ const table: BannerRule[] = [
     when: (row) => row.entry?.pending_merge === true,
   },
   {
+    banner: (row, configurations) => {
+      const placement = displacedPlacement(row);
+      const agent =
+        placement === undefined
+          ? ""
+          : agentName(configurations, placement.configuration);
+      return {
+        action:
+          placement === undefined
+            ? undefined
+            : { agent, kind: "put-back", placement },
+        text: "It owns a copy of the skill, so your library changes don't reach it.",
+        title: `${agent} is not managed by agentx`,
+        tone: "attention",
+      };
+    },
+    when: (row) => displacedPlacement(row) !== undefined,
+  },
+  {
     banner: (row, _configurations, facts) => ({
       action: { kind: "update" },
       icon: "update",
@@ -182,25 +201,6 @@ const table: BannerRule[] = [
       tone: "primary",
     }),
     when: (row) => row.update !== undefined && fromAnotherMachine(row.update),
-  },
-  {
-    banner: (row, configurations) => {
-      const placement = displacedPlacement(row);
-      const agent =
-        placement === undefined
-          ? ""
-          : agentName(configurations, placement.configuration);
-      return {
-        action:
-          placement === undefined
-            ? undefined
-            : { agent, kind: "put-back", placement },
-        text: "It owns a copy of the skill, so your library changes don't reach it.",
-        title: `${agent} is not managed by agentx`,
-        tone: "attention",
-      };
-    },
-    when: (row) => displacedPlacement(row) !== undefined,
   },
   {
     banner: (row) => {

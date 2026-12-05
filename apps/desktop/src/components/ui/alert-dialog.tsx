@@ -10,6 +10,7 @@ import type { ReactNode } from "react";
 import {
   DIALOG_OVERLAY,
   dialogContentVariants,
+  useReturnFocus,
 } from "#/components/ui/dialog.tsx";
 import type { OwnProps } from "#/lib/utils.ts";
 
@@ -42,20 +43,29 @@ const AlertDialogOverlay = ({
   />
 );
 
+/** The content itself, which mounts as the dialog opens. */
+const AlertDialogPopup = ({
+  onCloseAutoFocus,
+  ...props
+}: OwnProps<typeof AlertDialogPrimitive.Content>) => {
+  const returnFocus = useReturnFocus(onCloseAutoFocus);
+  return (
+    <AlertDialogPrimitive.Content
+      data-slot="alert-dialog-content"
+      className={dialogContentVariants({ kind: "dialog" })}
+      onCloseAutoFocus={returnFocus}
+      {...props}
+    />
+  );
+};
+
 /** Centred, like a Dialog's content. */
 const AlertDialogContent = ({
-  children,
   ...props
 }: OwnProps<typeof AlertDialogPrimitive.Content>) => (
   <AlertDialogPortal>
     <AlertDialogOverlay />
-    <AlertDialogPrimitive.Content
-      data-slot="alert-dialog-content"
-      className={dialogContentVariants({ kind: "dialog" })}
-      {...props}
-    >
-      {children}
-    </AlertDialogPrimitive.Content>
+    <AlertDialogPopup {...props} />
   </AlertDialogPortal>
 );
 

@@ -4,7 +4,9 @@
 // child is asked to scan again: the screens redraw from the inventory that follows, never from a
 // result the app predicts. The command is over for the app when that inventory is in the store:
 // the control stops being pending, the toast shows and the caller goes on then, so that a dialog
-// that closes and a skill that opens do so in the frame the lists change in.
+// that closes and a skill that opens do so in the frame the lists change in. A command that
+// another one kept from running (exit 7) changed nothing: it is over when it ends, and its scan
+// is asked for all the same.
 import { CLI_COMMANDS } from "#/cli/commands.gen.ts";
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { CliEvent, LogEvent, ProgressEvent } from "#/cli/events.gen.ts";
@@ -19,7 +21,7 @@ import {
 import type { ErrorToast, ToastAction } from "#/components/toast.tsx";
 import { doctorRule } from "#/lib/app-hint.ts";
 import { navigateTo } from "#/lib/navigate.ts";
-import { skillNamesOf } from "#/lib/problem-text.ts";
+import { noResultOf, skillNamesOf } from "#/lib/problem-text.ts";
 import { runChecksAction } from "#/startup/startup.ts";
 import { holdForWrite, inAction, withUpdate } from "#/store/feed.ts";
 import { useAppStore } from "#/store/store.ts";
@@ -98,7 +100,7 @@ export interface CommandOptions {
 }
 
 export interface Outcome {
-  /** null when a signal ended the CLI or it could not start. */
+  /** null when a signal ended the CLI, it could not start, or its result is lost. */
   exitCode: number | null;
   events: CliEvent[];
   logs: LogEvent[];
@@ -107,6 +109,8 @@ export interface Outcome {
   timedOut: boolean;
   /** Why the CLI could not start; absent when it ran. */
   startError?: string;
+  /** How the connection to serve closed while the command ran, so that the app has no result of it. */
+  lost?: string;
 }
 
 const setPending = (label: string, runId: string | undefined) => {
@@ -169,8 +173,9 @@ const follow = async (
 };
 
 const problemOf = (args: readonly string[], outcome: Outcome): Problem => {
-  if (outcome.startError !== undefined) {
-    return { message: `agentx could not start: ${outcome.startError}` };
+  const noResult = noResultOf(outcome);
+  if (noResult !== undefined) {
+    return { message: noResult };
   }
   const error = outcome.events.find((e) => e.type === "error");
   if (error !== undefined) {
@@ -331,7 +336,8 @@ const report = (
  * It resolves once the inventory of the scan that follows the command is in the store. A command
  * that only reads (`options.sideEffect` is false) asks for no scan, and resolves when it ends. So
  * does a command of an action of several (`asOneUpdate`, src/store/feed.ts): its toast waits for
- * the update that ends the action.
+ * the update that ends the action. A command that exits 7 resolves when it ends too: the scan it
+ * asks for waits for the lock that kept it from running.
  */
 export const agentx = async (
   args: readonly string[],
@@ -356,6 +362,7 @@ export const agentx = async (
       exitCode: result.exitCode,
       logs: result.logs,
       timedOut: result.timedOut,
+      ...(result.lost === undefined ? {} : { lost: result.lost }),
     };
   } catch (error) {
     outcome = {
@@ -367,7 +374,11 @@ export const agentx = async (
       timedOut: false,
     };
   }
-  await scanned?.();
+  if (outcome.exitCode === EXIT_CODES.locked) {
+    void scanned?.();
+  } else {
+    await scanned?.();
+  }
   withUpdate(() => {
     keepConflicts(outcome.events);
     report(

@@ -85,7 +85,7 @@ test("exit 0 with warnings shows an attention toast with the success text and th
   await expect.poll(() => cli.serveRequests.length).toBe(1);
 });
 
-test("exit 7 says another command runs, and Retry runs it again", async ({
+test("exit 7 says at once that another command runs, and Retry runs it again", async ({
   cli,
   page,
 }) => {
@@ -101,11 +101,18 @@ test("exit 7 says another command runs, and Retry runs it again", async ({
     exitCode: 7,
   });
 
+  // The scan after the command waits for the lock that kept it from running: it is asked for,
+  // and the toast does not wait for its answer.
+  cli.answersRefreshes = false;
   await run(page, ["skill", "update", "pdf"], "Updated pdf");
   await expect(
     toasts(page).getByText("Another agentx command is running")
   ).toBeVisible();
+  await expect.poll(() => cli.requestIds).toHaveLength(1);
+  const [asked] = cli.requestIds;
+  await cli.serveEmit([{ request_id: asked, type: "refresh_complete" }]);
 
+  cli.answersRefreshes = true;
   cli.register(["skill", "update", "pdf"]);
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(toasts(page).getByText("Updated pdf")).toBeVisible();
@@ -113,6 +120,26 @@ test("exit 7 says another command runs, and Retry runs it again", async ({
     ["skill", "update", "pdf", "--json"],
     ["skill", "update", "pdf", "--json"],
   ]);
+});
+
+test("a command whose connection to serve closes while it runs says the app lost its result", async ({
+  cli,
+  page,
+}) => {
+  await launch(cli, page);
+  const install = cli.register(["skill", "add", "pdf"], { holdAfter: 0 });
+
+  await run(page, ["skill", "add", "pdf"], "Added pdf");
+  await install.started;
+  await cli.serveExit();
+  cli.serveRestart(2);
+  await cli.serveEmit([firstInventory()]);
+  await expect(
+    toasts(page).getByText(
+      "The connection to agentx serve closed with code 1006, so the app lost the command's result.",
+      { exact: true }
+    )
+  ).toBeVisible();
 });
 
 test("exit 4 opens the skill with the pending merge", async ({ cli, page }) => {

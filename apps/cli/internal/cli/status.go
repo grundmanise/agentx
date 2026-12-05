@@ -31,14 +31,9 @@ var statuses = []status{
 // interruptedFailure is how a run that a stop signal ended answers. It is
 // its own code and not a refusal: the desktop app cancels the runs it
 // starts, and a cancel it asked for may not read as a collision it did not.
-// It stands in for whatever the run was about to report, which is why the
-// hint sends the reader to doctor rather than naming one thing: doctor
-// names every kind of state a stop can leave – an unfinished journal, a
-// remote no source names, the staging refs of an install – each with its
-// own repair, and a stop usually leaves none of them.
+// It stands in for whatever the run was about to report.
 func interruptedFailure() error {
-	return fail(exitInterrupted, "interrupted",
-		"run the command again; 'agentx doctor' names anything the stop left behind")
+	return fail(exitInterrupted, "interrupted", "")
 }
 
 // failure is the error a command returns to end with a non-zero exit code.
