@@ -200,10 +200,6 @@ test("control characters in a name and a description show as escapes", async ({
   machine,
   page,
 }) => {
-  test.fail(
-    true,
-    "the page shows a name's and a description's control characters raw, not as escapes"
-  );
   seed(machine);
   await page.goto("/#/skills");
   await select(page, "ring", controlName);
