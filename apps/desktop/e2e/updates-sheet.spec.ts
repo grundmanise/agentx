@@ -43,6 +43,9 @@ const sheet = (page: Page) => page.getByRole("dialog", { name: "What's new" });
 /** The row that opens or closes one file's block. */
 const block = (page: Page, path: string) =>
   sheet(page).getByRole("button", { exact: true, name: path });
+/** What the row of one file's block shows over its button: its status and its path. */
+const blockLine = (page: Page, path: string) =>
+  block(page, path).locator("xpath=ancestor::*[@data-slot='accordion-row'][1]");
 /** The patch of one file, in the Code pane. */
 const patch = (page: Page, path: string) =>
   sheet(page).getByRole("region", { exact: true, name: `Changes to ${path}` });
@@ -100,8 +103,10 @@ test.describe("the What's new sheet", () => {
         buttons.map((b) => b.getAttribute("aria-label"))
       );
     expect(rows).toEqual(["SKILL.md", "scripts/convert.py"]);
-    await expect(block(page, "SKILL.md")).toContainText("modified");
-    await expect(block(page, "scripts/convert.py")).toContainText("added");
+    // A block's button is named by its path; its row's status and path lie over it.
+    await expect(block(page, "SKILL.md")).toHaveText("");
+    await expect(blockLine(page, "SKILL.md")).toContainText("modified");
+    await expect(blockLine(page, "scripts/convert.py")).toContainText("added");
     // The patch with its tints: the removed line struck out, the added lines inserted.
     await expect(
       patch(page, "SKILL.md").locator("del", {
@@ -222,7 +227,7 @@ test.describe("the What's new sheet", () => {
   }) => {
     await open(cli, page, "pdf-letters");
     await seeChanges(page, "pdf-letters").click();
-    await expect(block(page, "examples.md")).toContainText("deleted");
+    await expect(blockLine(page, "examples.md")).toContainText("deleted");
     await expect(sheet(page)).toContainText("3f2a9c1 → 9b8c7d6");
     await expect(
       patch(page, "examples.md").locator("del", { hasText: "# Examples" })
@@ -239,7 +244,7 @@ test.describe("the What's new sheet", () => {
     await expect(sheet(page)).toBeVisible();
     await expect(sheet(page)).toContainText("release-notes");
     await expect(sheet(page)).toContainText("Oct 1");
-    await expect(block(page, "template.md")).toContainText("added");
+    await expect(blockLine(page, "template.md")).toContainText("added");
     await expect(
       patch(page, "template.md").locator("ins", { hasText: "# Release notes" })
     ).toBeVisible();
@@ -261,7 +266,7 @@ test.describe("the What's new sheet", () => {
     await seeChanges(page, "pdf-letters").click();
     // One update, under no caption: the hub's version, by its short id.
     await expect(sheet(page)).toContainText("77e1d0c");
-    await expect(block(page, "template.md")).toContainText("added");
+    await expect(blockLine(page, "template.md")).toContainText("added");
     await expect(block(page, "examples.md")).toHaveCount(0);
     await expect(sheet(page)).not.toContainText("New version from");
     await expect(sheet(page)).not.toContainText(

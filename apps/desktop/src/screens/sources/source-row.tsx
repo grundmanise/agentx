@@ -75,7 +75,6 @@ export const SourceRow = ({
           onPressedChange={() => {
             onOpen(pill.key);
           }}
-          aria-label={pill.label}
         >
           {stale !== undefined && <StaleDot title={stale} />}
           {pill.label}

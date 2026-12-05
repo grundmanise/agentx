@@ -56,7 +56,7 @@ const PluginRowView = ({
   const contents = contentsOf(row);
   return (
     <ListRow
-      label={row.name}
+      name={row.name}
       description={[row.disabled ? "Disabled" : "", row.version, contents]
         .filter((part) => part !== "")
         .join(". ")}
@@ -64,30 +64,32 @@ const PluginRowView = ({
       track="plugins.row-open"
       onSelect={onSelect}
     >
-      <PluginTile name={row.name} icon={row.icon} size="row" />
-      <span
-        className={
-          row.disabled
-            ? "gap-row-line opacity-row-off flex min-w-0 flex-1 flex-col"
-            : "gap-row-line flex min-w-0 flex-1 flex-col"
-        }
-      >
-        <span className="gap-row-inline flex h-5 items-center">
-          <span className="type-row-name text-row-name truncate">
-            {row.name}
+      {(name) => (
+        <>
+          <PluginTile name={row.name} icon={row.icon} size="row" />
+          <span
+            className={
+              row.disabled
+                ? "gap-row-line opacity-row-off flex min-w-0 flex-1 flex-col"
+                : "gap-row-line flex min-w-0 flex-1 flex-col"
+            }
+          >
+            <span className="gap-row-inline flex h-5 items-center">
+              {name}
+              {row.disabled && <Badge tone="disabled">Disabled</Badge>}
+              <span className="flex-1" />
+              <span className="type-technical-sm text-text-caption whitespace-nowrap">
+                {row.version}
+              </span>
+            </span>
+            {contents !== "" && (
+              <span className="type-row-desc text-row-desc truncate">
+                {contents}
+              </span>
+            )}
           </span>
-          {row.disabled && <Badge tone="disabled">Disabled</Badge>}
-          <span className="flex-1" />
-          <span className="type-technical-sm text-text-caption whitespace-nowrap">
-            {row.version}
-          </span>
-        </span>
-        {contents !== "" && (
-          <span className="type-row-desc text-row-desc truncate">
-            {contents}
-          </span>
-        )}
-      </span>
+        </>
+      )}
     </ListRow>
   );
 };
