@@ -374,15 +374,10 @@ interface Dialog {
   route: string;
   opener: (page: Page) => Locator;
   dialog: (page: Page) => Locator;
-  /** Why the focus stays on the page after Escape, while the app has that bug. */
-  bug?: string;
 }
-
-const leaves = "Escape leaves the focus on the page";
 
 const dialogs: Dialog[] = [
   {
-    bug: leaves,
     dialog: (page) => page.getByRole("dialog", { name: "Add source" }),
     name: "Add source",
     opener: (page) =>
@@ -399,7 +394,6 @@ const dialogs: Dialog[] = [
     route: "sources",
   },
   {
-    bug: leaves,
     dialog: (page) => page.getByRole("dialog", { name: "Command palette" }),
     name: "the command palette",
     opener: (page) =>
@@ -407,7 +401,6 @@ const dialogs: Dialog[] = [
     route: "skills",
   },
   {
-    bug: leaves,
     dialog: (page) => page.getByRole("dialog", { name: "Add skill" }),
     name: "Add skill",
     opener: (page) =>
@@ -424,7 +417,6 @@ const dialogs: Dialog[] = [
     route: "skills",
   },
   {
-    bug: leaves,
     dialog: (page) => page.getByRole("dialog", { name: "Fork pdf-forms?" }),
     name: "Fork",
     opener: (page) =>
@@ -445,7 +437,6 @@ const dialogs: Dialog[] = [
     route: "skills/pdf-forms",
   },
   {
-    bug: leaves,
     dialog: (page) => page.getByRole("dialog", { name: "Publish changes" }),
     name: "Publish changes",
     opener: (page) =>
@@ -456,7 +447,6 @@ const dialogs: Dialog[] = [
     route: "skills/standup-summary",
   },
   {
-    bug: leaves,
     dialog: (page) =>
       page.getByRole("alertdialog", {
         name: "Remove standup-summary from this machine?",
@@ -470,7 +460,6 @@ const dialogs: Dialog[] = [
     route: "skills/standup-summary",
   },
   {
-    bug: leaves,
     dialog: (page) => page.getByRole("dialog"),
     name: "Run checks",
     opener: (page) =>
@@ -478,7 +467,6 @@ const dialogs: Dialog[] = [
     route: "settings",
   },
   {
-    bug: leaves,
     dialog: (page) => page.getByRole("dialog", { name: "Activity log" }),
     name: "the activity log",
     opener: (page) =>
@@ -487,11 +475,17 @@ const dialogs: Dialog[] = [
   },
 ];
 
-for (const { bug, dialog, name, opener, route } of dialogs) {
+for (const { dialog, name, opener, route } of dialogs) {
   test(`Escape on ${name} gives the focus back to the control that opened it`, async ({
     page,
   }) => {
-    test.fail(bug !== undefined, bug);
+    // A new route only changes the hash, and WebKit's Tab stays on the page's body once the
+    // control that had the focus is gone: the route starts with the focus on no control.
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    });
     await page.goto(`/#/${route}`);
     await press(page, opener(page));
     await expect(dialog(page)).toBeVisible();
