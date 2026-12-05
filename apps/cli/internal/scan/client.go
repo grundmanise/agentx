@@ -38,6 +38,12 @@ type Client interface {
 	Plugins(d home.Dirs, warn func(string)) []InstalledPlugin
 }
 
+// builtInSkills is a client that ships skills of its own in a directory
+// beside its skills directory, and loads them with the ones there.
+type builtInSkills interface {
+	BuiltInSkillsDir(d home.Dirs) string
+}
+
 // MCPConfig is one source of MCP server declarations: a file, or, with
 // Data set, content already read from Path (a manifest that declares its
 // servers inline). Vars are expanded in the declarations as `${<name>}`.
@@ -72,6 +78,7 @@ type InstalledPlugin struct {
 	Hooks           []Hook
 	Icon            string
 	URL             string
+	BuiltIn         bool // the client installed it itself
 }
 
 // Detect returns the registered clients whose configuration directory
