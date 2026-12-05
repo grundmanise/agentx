@@ -4,7 +4,9 @@
 // child is asked to scan again: the screens redraw from the inventory that follows, never from a
 // result the app predicts. The command is over for the app when that inventory is in the store:
 // the control stops being pending, the toast shows and the caller goes on then, so that a dialog
-// that closes and a skill that opens do so in the frame the lists change in.
+// that closes and a skill that opens do so in the frame the lists change in. A command that
+// another one kept from running (exit 7) changed nothing: it is over when it ends, and its scan
+// is asked for all the same.
 import { CLI_COMMANDS } from "#/cli/commands.gen.ts";
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { CliEvent, LogEvent, ProgressEvent } from "#/cli/events.gen.ts";
@@ -334,7 +336,8 @@ const report = (
  * It resolves once the inventory of the scan that follows the command is in the store. A command
  * that only reads (`options.sideEffect` is false) asks for no scan, and resolves when it ends. So
  * does a command of an action of several (`asOneUpdate`, src/store/feed.ts): its toast waits for
- * the update that ends the action.
+ * the update that ends the action. A command that exits 7 resolves when it ends too: the scan it
+ * asks for waits for the lock that kept it from running.
  */
 export const agentx = async (
   args: readonly string[],
@@ -371,7 +374,11 @@ export const agentx = async (
       timedOut: false,
     };
   }
-  await scanned?.();
+  if (outcome.exitCode === EXIT_CODES.locked) {
+    void scanned?.();
+  } else {
+    await scanned?.();
+  }
   withUpdate(() => {
     keepConflicts(outcome.events);
     report(
