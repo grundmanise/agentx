@@ -20,6 +20,11 @@ func (cursor) ConfigDir(d home.Dirs) string { return filepath.Join(d.User, ".cur
 
 func (c cursor) SkillsDir(d home.Dirs) string { return filepath.Join(c.ConfigDir(d), "skills") }
 func (cursor) ProjectSkillsDir() string       { return ".cursor/skills" }
+
+// BuiltInSkillsDir holds the skills the app installs and updates itself.
+func (c cursor) BuiltInSkillsDir(d home.Dirs) string {
+	return filepath.Join(c.ConfigDir(d), "skills-cursor")
+}
 func (c cursor) MCPConfigs(d home.Dirs) []MCPConfig {
 	return []MCPConfig{{Path: filepath.Join(c.ConfigDir(d), "mcp.json"), Format: mcp.CursorJSON}}
 }
