@@ -102,8 +102,9 @@ for (const preset of gallery) {
     test.use({ preset });
     test.slow(preset === "heavy", "a heavy machine shows 300 skills");
     for (const state of states.filter((s) => s.presets.includes(preset))) {
-      test(state.name, async ({ machine, page }) => {
-        const bug = known[preset]?.[state.name];
+      test(state.name, async ({ machine, page }, testInfo) => {
+        const bug =
+          state.fails?.[testInfo.project.name] ?? known[preset]?.[state.name];
         test.fail(bug !== undefined, bug);
         await open(page, machine, state, preset);
         for (const colorScheme of ["light", "dark"] as const) {
@@ -121,8 +122,13 @@ for (const preset of gallery) {
         ? "typical"
         : state.presets[0];
       if (zoomOn === preset) {
-        test(`${state.name} at 200% zoom`, async ({ machine, page }) => {
-          const bug = known[preset]?.[`${state.name} at 200% zoom`];
+        test(`${state.name} at 200% zoom`, async ({
+          machine,
+          page,
+        }, testInfo) => {
+          const bug =
+            state.fails?.[testInfo.project.name] ??
+            known[preset]?.[`${state.name} at 200% zoom`];
           test.fail(bug !== undefined, bug);
           const shown = await open(page, machine, state, preset);
           // The smallest window at 200% zoom lays the page out in half its pixels.

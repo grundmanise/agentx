@@ -22,6 +22,8 @@ export interface State {
   open: (page: Page, preset: PresetName) => Promise<Locator>;
   /** What changes from run to run in the state beyond what every state hides. */
   mask?: (page: Page) => Locator[];
+  /** The product bug that keeps the state from opening, by browser project. */
+  fails?: Partial<Record<string, string>>;
 }
 
 export interface WindowSize {
@@ -97,8 +99,23 @@ const screen = (name: string, route: string, title: string): State => ({
   route,
 });
 
+/** Waits for dialog to show and for the page's animations that end, such as its fade in, to end. */
 const opened = async (dialog: Locator) => {
   await expect(dialog).toBeVisible();
+  await dialog.evaluate(async (element) => {
+    await Promise.all(
+      element.ownerDocument
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.effect?.getComputedTiming().endTime !==
+            Number.POSITIVE_INFINITY
+        )
+        .map(async (animation) => {
+          await animation.finished.catch(() => null);
+        })
+    );
+  });
   return dialog;
 };
 
@@ -273,6 +290,10 @@ export const states: State[] = [
     route: "skills",
   },
   {
+    fails: {
+      webkit:
+        "WebKit lays the toolbar's more agents button under Add, so no click reaches it",
+    },
     name: "where-to-install",
     open: async (page) => {
       // Heavy installs all but the last ten skills of lattice-ops/ops-skills.
@@ -284,7 +305,7 @@ export const states: State[] = [
       await page
         .getByRole("toolbar", { name: "Selected skills" })
         .getByRole("button", { name: /^\d+ more agents/u })
-        .click();
+        .click({ timeout: 10_000 });
       return await opened(
         page.getByRole("dialog", { name: "Where to install" })
       );

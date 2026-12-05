@@ -14,7 +14,9 @@ for (const preset of gallery) {
   test.describe(preset, () => {
     test.use({ preset });
     for (const state of states.filter((s) => s.presets.includes(preset))) {
-      test(state.name, async ({ machine, page }) => {
+      test(state.name, async ({ machine, page }, testInfo) => {
+        const bug = state.fails?.[testInfo.project.name];
+        test.fail(bug !== undefined, bug);
         await page.goto(`/#/${state.route}`);
         await launched(page, machine);
         await state.open(page, preset);
