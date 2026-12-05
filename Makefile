@@ -3,7 +3,8 @@
 #
 # Naming: `<action>-<app>`. `check-cli`, `check-desktop` and `check-docs` run every check for one
 # part, and `check` runs all three. The CLI's single steps follow the same scheme: fmt-cli,
-# fmt-check-cli, lint-cli, tidy-check-cli, build-cli and test-cli.
+# fmt-check-cli, lint-cli, tidy-check-cli, build-cli and test-cli. `test-desktop` runs the desktop
+# app's serve suite in Docker.
 
 CLI = apps/cli
 DESKTOP = apps/desktop
@@ -20,7 +21,7 @@ GO_TOOLCHAIN = go$(shell awk '$$1 == "go" { print $$2; exit }' $(CLI)/go.mod)+au
 # Static on Linux; cgo on macOS, where the serve watcher uses FSEvents.
 CGO_ENABLED ?= $(if $(filter Darwin,$(shell uname -s)),1,0)
 
-.PHONY: check check-cli check-desktop check-docs fmt-cli fmt-check-cli lint-cli tidy-check-cli build-cli test-cli
+.PHONY: check check-cli check-desktop check-docs fmt-cli fmt-check-cli lint-cli tidy-check-cli build-cli test-cli test-desktop
 
 check: check-cli check-desktop check-docs
 
@@ -51,13 +52,32 @@ test-cli:
 	cd $(CLI) && go test $(RACE) -count=1 ./...
 
 # The desktop app in apps/desktop: the pnpm install at the root, the frontend's formatting, lint
-# (which also checks the types), end-to-end tests and build, then the Tauri shell's formatting,
-# Clippy and tests. Needs Node 26.14 or later, pnpm 12, Playwright's Chromium, Rust and Go, which
-# builds the CLI one end-to-end test runs; on Linux also the WebKitGTK development packages.
+# (which also checks the types), end-to-end tests on the mocked CLI and build, then the Tauri
+# shell's formatting, Clippy and tests. Needs Node 26.14 or later, pnpm 12, Playwright's Chromium
+# and Rust; on Linux also the WebKitGTK development packages.
 check-desktop:
 	pnpm install --frozen-lockfile
 	cd $(DESKTOP) && pnpm check && pnpm test && pnpm build
 	cd $(DESKTOP)/src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
+
+# The desktop app's serve suite (apps/desktop/e2e/serve): the frontend in Chromium and WebKit against
+# the real agentx serve and git, so it checks the app and the CLI together. It builds the image of
+# apps/desktop/container from this worktree and runs the suite in it, so it needs only Docker. Then
+# it copies the results to apps/desktop/test-results and the screenshots, new ones included, to
+# apps/desktop/e2e/serve/__screenshots__. ARGS goes to Playwright, such as
+# `make test-desktop ARGS=--update-snapshots` to take the screenshots again.
+DESKTOP_CONTAINER = agentx-$(notdir $(CURDIR))-test
+DESKTOP_COMPOSE = docker compose --file $(DESKTOP)/container/compose.yaml --project-name agentx-$(notdir $(CURDIR))
+
+test-desktop:
+	$(DESKTOP_COMPOSE) build test
+	-docker rm --force $(DESKTOP_CONTAINER) > /dev/null 2>&1
+	status=0; $(DESKTOP_COMPOSE) run --name $(DESKTOP_CONTAINER) test pnpm test:serve $(ARGS) || status=$$?; \
+	rm -rf $(DESKTOP)/test-results; \
+	docker cp $(DESKTOP_CONTAINER):/src/$(DESKTOP)/test-results $(DESKTOP)/ > /dev/null 2>&1; \
+	docker cp $(DESKTOP_CONTAINER):/src/$(DESKTOP)/e2e/serve/__screenshots__ $(DESKTOP)/e2e/serve/ > /dev/null 2>&1; \
+	docker rm $(DESKTOP_CONTAINER) > /dev/null; \
+	exit $$status
 
 # The Help Center in docs/help-center: docs.json and the pages build, and every internal link and
 # anchor points to a page or heading that exists. Needs Node 20.17 or later.
