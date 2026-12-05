@@ -724,10 +724,12 @@ export const SkillList = ({
           onCloseAutoFocus={(event, removed) => {
             // The dialog has no trigger: after Cancel the focus goes back to the card's Remove, if
             // it is still drawn. After a removal that Remove is disabled, so the default applies.
-            const label = `Remove ${removing.name}`;
+            const label = `Remove ${removing.name}, `;
             const opener = [
               ...(list.current?.querySelectorAll("button") ?? []),
-            ].find((b) => b.getAttribute("aria-label") === label);
+            ].find(
+              (b) => b.getAttribute("aria-label")?.startsWith(label) === true
+            );
             if (!removed && opener !== undefined) {
               event.preventDefault();
               opener.focus();
