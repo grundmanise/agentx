@@ -127,6 +127,8 @@ export type SkillRead =
       edits: DiffEvent[];
       update: DiffEvent[];
       history: HistoryEvent[];
+      /** The files a pending merge has left to resolve, with both versions' text. */
+      conflict?: ConflictEvent;
       failed?: undefined;
     }
   | { version: string; files?: undefined; failed: true; problem: Problem };

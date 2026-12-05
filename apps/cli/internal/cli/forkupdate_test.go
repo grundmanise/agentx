@@ -191,6 +191,9 @@ func TestSkillUpdateOfAForkConflicts(t *testing.T) {
 	contains(t, "the sized markers", merged, "four\n=======\nsix\n<<<<<<<< "+tip+"\nseven, mine\n|||||||| "+base+"\nseven\n========\nseven, upstream\n>>>>>>>> "+candidate+"\n")
 	equal(t, "the clean file", fileBody(t, filepath.Join(pendingCheckout(h, "alpha"), "alpha", "SKILL.md")), skill("alpha", "The first skill, revised"))
 	equal(t, "pending_merge", h.listed("alpha")["pending_merge"], true)
+	shown := h.one(h.mustRun("--json", "skill", "show", "alpha").stdout, "conflict")
+	equal(t, "the base skill show reads", shown["base"], base)
+	equal(t, "the merged files skill show reads", len(shown["merged"].([]any)), 1)
 	text := h.run("skill", "update", "alpha")
 	equal(t, "stdout of the update run again", text.stdout, "alpha conflicts with its update from "+short(first)+" to "+short(second)+" in 1 file\nnotes.md: both modified\n")
 

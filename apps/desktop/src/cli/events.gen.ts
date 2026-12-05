@@ -196,6 +196,8 @@ export interface ConflictFile {
   base: string | null;
   mine: string | null;
   theirs: string | null;
+  mine_text?: string;
+  theirs_text?: string;
 }
 
 export interface SnapshotSkill {
@@ -558,6 +560,7 @@ export interface ConflictEvent {
   mine: string;
   theirs: string;
   files: ConflictFile[];
+  merged?: ConflictFile[];
 }
 
 export interface ExportEvent {

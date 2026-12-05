@@ -1,6 +1,6 @@
 // The one banner of the detail pane (DESIGN.md §6 "Banner" and "Banner actions and dialogs"),
 // with its button: See changes and Update on the lime banners of an update (See changes opens the
-// What's new sheet), More (Show merge folder, Apply merge), Keep my edits and Force update on the amber one of a pending merge, Add to
+// What's new sheet), More (Show merge folder, Apply merge) and Resolve, which opens the merge dialog, on the amber one of a pending merge, Add to
 // agents on the gray "Not in any agent" banner, Reconnect on the amber one of a displaced skill,
 // Adopt, Open or Add source on the others, Publish or Settings on hub skills' banners, and
 // Publish to on an edited skill of a source this machine can write to. The banner of a skill gone
@@ -19,13 +19,12 @@ import {
   AddSource,
   AddToAgents,
   Adopt,
-  KeepEdits,
   MergeMenu,
   OpenSkill,
   Reconnect,
   SeeChanges,
   UpdateButton,
-  ForceUpdate,
+  ResolveMerge,
 } from "#/screens/skills/actions.tsx";
 import type { Banner } from "#/screens/skills/banners.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
@@ -48,8 +47,7 @@ const BannerActions = ({ row, banner }: { row: SkillRow; banner: Banner }) => {
       return (
         <>
           <MergeMenu row={row} />
-          <KeepEdits row={row} />
-          <ForceUpdate row={row} />
+          <ResolveMerge row={row} />
         </>
       );
     }

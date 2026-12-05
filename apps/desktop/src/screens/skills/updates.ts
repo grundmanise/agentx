@@ -107,6 +107,7 @@ export const updateSkill = async (row: SkillRow) => {
       { kind: "warning" }
     );
   }
+  return outcome;
 };
 
 /**
@@ -116,11 +117,8 @@ export const updateSkill = async (row: SkillRow) => {
  * command pending. A file still holding a conflict marker is exit 4 with no conflict, which the
  * runner's error toast says; a merge that conflicts again, as a fork's can, says so as Update does.
  */
-export const settleMerge = async (
-  row: SkillRow,
-  how: "--continue" | "--theirs"
-) => {
-  const outcome = await agentx(["skill", "update", row.name, how], {
+export const settleMerge = async (row: SkillRow, how: readonly string[]) => {
+  const outcome = await agentx(["skill", "update", row.name, ...how], {
     label: updateLabel(row.name),
     success: (events) => updatedText(row, events),
   });
@@ -134,14 +132,7 @@ export const settleMerge = async (
       { kind: "warning" }
     );
   }
-};
-
-/** Keep my edits: `skill update <name> --abort` gives the merge up; the skill keeps its edits. */
-export const giveUpMerge = async (row: SkillRow) => {
-  await agentx(["skill", "update", row.name, "--abort"], {
-    label: updateLabel(row.name),
-    success: `Kept your edits to ${row.name} skill`,
-  });
+  return outcome;
 };
 
 /**
