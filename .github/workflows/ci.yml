@@ -194,7 +194,7 @@ jobs:
 
   # The serve suite: the frontend in Chromium and WebKit against the real agentx serve, in the
   # container whose fonts the screenshots were taken with. One job builds the image and pushes it
-  # to the GitHub Container Registry; each browser then runs a fifth of the suite per job.
+  # to the GitHub Container Registry; each browser then runs an eighth of the suite per job.
   desktop-serve-image:
     name: Desktop serve suite image
     runs-on: ubuntu-latest
@@ -237,7 +237,7 @@ jobs:
             test.cache-to=type=registry,ref=${{ env.SERVE_IMAGE }}:cache,mode=max,image-manifest=true,oci-mediatypes=true
 
   desktop-serve:
-    name: Desktop serve suite (${{ matrix.browser }}, ${{ matrix.shard }}/5)
+    name: Desktop serve suite (${{ matrix.browser }}, ${{ matrix.shard }}/8)
     needs: desktop-serve-image
     runs-on: ubuntu-latest
     permissions:
@@ -247,7 +247,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
 
@@ -268,7 +268,7 @@ jobs:
         run: docker pull --quiet "$SERVE_IMAGE:${{ github.run_id }}" && docker tag "$SERVE_IMAGE:${{ github.run_id }}" agentx-agentx-test
 
       - if: steps.changed.outputs.changed == 'true'
-        run: make test-desktop DESKTOP_BUILD= SHARD=${{ matrix.shard }}/5 ARGS=--project=${{ matrix.browser }}
+        run: make test-desktop DESKTOP_BUILD= SHARD=${{ matrix.shard }}/8 ARGS=--project=${{ matrix.browser }}
 
       - if: failure()
         uses: actions/upload-artifact@v7
