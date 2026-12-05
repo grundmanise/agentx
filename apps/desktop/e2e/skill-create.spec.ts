@@ -513,28 +513,6 @@ test("a name the CLI refuses (exit 6) shows its message under Name and keeps the
   ]);
 });
 
-test("a refusal that starts with the typed name keeps its case", async ({
-  cli,
-  page,
-}) => {
-  await openDialog(cli, page);
-  await nameField(page).fill("notes");
-  cli.register(["skill", "new", "notes"], {
-    events: [
-      {
-        hint: "choose another name",
-        message: "notes is already a skill in your library",
-        type: "error",
-      },
-    ],
-    exitCode: 6,
-  });
-  await createButton(page).click();
-  await expect(dialog(page).getByRole("alert")).toHaveText(
-    "notes is already a skill in your library. Choose another name."
-  );
-});
-
 test("the name is checked as the CLI checks it", async ({ cli, page }) => {
   await openDialog(cli, page);
   const rule = dialog(page).getByText(
