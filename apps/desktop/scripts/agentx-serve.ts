@@ -89,6 +89,8 @@ export interface Serve {
   exited: Promise<number>;
   /** Closes its standard input, on which it ends. */
   end: () => void;
+  /** Kills it, for one that did not end once asked. */
+  kill: () => void;
 }
 
 /**
@@ -131,5 +133,8 @@ export const startServe = (cli: string, env?: NodeJS.ProcessEnv): Serve => {
       child.stdin.end();
     },
     exited: exit(),
+    kill: () => {
+      child.kill("SIGKILL");
+    },
   };
 };
