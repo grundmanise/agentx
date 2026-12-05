@@ -88,8 +88,8 @@ export const configurations: Configuration[] = [
 const universal = ["codex", "gemini-cli"];
 
 /**
- * The library: pdf installed from acme (Added), my-letters forked from acme's letters (Forked), an
- * unmanaged scratch (Name taken), and an xlsx from zeta (Name taken for acme's xlsx).
+ * The library: pdf installed from acme (Added), acme's letters forked under its own name (Name taken),
+ * an unmanaged scratch (Name taken), and an xlsx from zeta (Name taken for acme's xlsx).
  */
 export const library: LibraryEntry[] = [
   {
@@ -97,7 +97,7 @@ export const library: LibraryEntry[] = [
     content_hash: "h-my-letters",
     fork_id: "f0f0f0f0f0f0",
     kind: "managed",
-    name: "my-letters",
+    name: "letters",
     placements: [],
     source: HUB,
     state: "current",
