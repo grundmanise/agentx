@@ -127,14 +127,20 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   await expect(detail.getByRole("heading", { name: first })).toBeVisible();
   await list.hover();
   const scrollTop = async () => await list.evaluate((nav) => nav.scrollTop);
-  // A wheel turn, once the turn before has moved the list: WebKit scrolls smoothly, over frames.
+  // A wheel turn, up to where the list comes to rest: WebKit scrolls smoothly, over frames.
   const turn = async (deltaY: number) => {
     const before = await scrollTop();
     await page.mouse.wheel(0, deltaY);
+    let last = before;
     await expect
-      .poll(async () => Math.sign((await scrollTop()) - before))
-      .toBe(Math.sign(deltaY));
-    return await scrollTop();
+      .poll(async () => {
+        const now = await scrollTop();
+        const rested = now !== before && now === last;
+        last = now;
+        return rested;
+      })
+      .toBe(true);
+    return last;
   };
   for (let i = 0; i < 40; i += 1) {
     // oxlint-disable-next-line no-await-in-loop -- one wheel turn after another

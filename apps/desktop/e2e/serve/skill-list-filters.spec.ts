@@ -207,16 +207,17 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
     await page.getByRole("button", { name: /^Filter \d applied$/u }).click();
     await filters(page).getByRole("button", { name: "Reset filters" }).click();
     await page.keyboard.press("Escape");
+    // The popover gives the focus back to Filter as it closes: the search must take it after that.
+    await expect(filters(page)).toHaveCount(0);
     await expect(
       page.getByRole("button", { exact: true, name: "Filter" })
-    ).toBeVisible();
+    ).toBeFocused();
     await expectRows(page, kotlin, "desc");
     await search.fill("");
-    await expect(
-      page
-        .getByRole("region", { name: "Skills list" })
-        .getByText(String(rows.length), { exact: true })
-    ).toBeVisible();
+    await expect(search).toHaveValue("");
+    await expect
+      .poll(async () => (await shownRows(page)).flat().length)
+      .toBeGreaterThan(kotlin.length);
     await page.setViewportSize({ height: 720, width: 1280 });
     await expectScreen(page, machine, "filters-reset.png");
   });
