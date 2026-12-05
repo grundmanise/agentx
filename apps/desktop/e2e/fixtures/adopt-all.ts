@@ -186,8 +186,8 @@ const progress = (
 });
 
 /**
- * `skill import --from <tool> --all`'s progress: the fetch of each source it adds, the three
- * steps of an install per skill, then the rescan.
+ * `skill import --all`'s progress: the fetch of each source it adds, the three steps of an install
+ * per skill, then the rescan.
  */
 const progressOf = (sources: string[], names: string[]): InlineEvent[] => {
   const total = sources.length + 3 * names.length + 1;
@@ -202,77 +202,19 @@ const progressOf = (sources: string[], names: string[]): InlineEvent[] => {
   ];
 };
 
-/**
- * `skill import --from skillshare --all`, which adds Skillshare's source, adopts both its skills
- * and exits 0.
- */
-export const skillshareRun: InlineEvent[] = [
-  ...progressOf([TEAM], skillshareNames),
-  ...skillshareNames.map((name): InlineEvent => ({
-    name,
-    type: "library_skill",
-  })),
-  ...skillshareNames.map((name) => record(name, "skillshare", "adopted")),
-  { ok: true, summary: "imported 2 skills", type: "result" },
-];
-
-/**
- * `skill import --from skills-cli --all`, which adds the Skills CLI's source and adopts two of
- * its three skills: the source no longer holds commit-style, so it exits 5. It covers the record it
- * cannot adopt as well.
- */
-export const skillsCliRun: InlineEvent[] = [
-  ...progressOf([VERCEL], ["deck-outline", "scratch"]),
-  { name: "deck-outline", type: "library_skill" },
-  { name: "scratch", type: "library_skill" },
-  record("commit-style", "vercel", "refused", movedReason, "removed"),
-  record("deck-outline", "vercel", "adopted"),
-  legacyRecord,
-  record("scratch", "vercel", "adopted"),
-  {
-    hint: movedHint,
-    message: `1 of 3 skills could not be imported: commit-style: ${movedReason}`,
-    type: "error",
-  },
-];
-
-/** The warnings that run logs: the skill it failed to adopt, then the one it cannot adopt. */
-export const skillsCliWarnings = [
-  `commit-style: ${movedReason}`,
-  legacyWarning,
-];
-
-/** Why a run that finds none of the Skills CLI's skills in the source fails `name`. */
-const goneReason = (name: string) => `${VERCEL} holds no skill at ${name} now`;
-
-/**
- * `skill import --from skills-cli --all` on a machine where the source holds none of the three: it
- * exits 5.
- */
-export const skillsCliNoneRun: InlineEvent[] = [
-  ...["commit-style", "deck-outline"].map((name) =>
-    record(name, "vercel", "refused", goneReason(name), "removed")
-  ),
-  legacyRecord,
-  record("scratch", "vercel", "refused", goneReason("scratch"), "removed"),
-  {
-    hint: movedHint,
-    message: `3 of 3 skills could not be imported: ${[
-      "commit-style",
-      "deck-outline",
-      "scratch",
-    ]
-      .map((name) => `${name}: ${goneReason(name)}`)
-      .join("; ")}`,
-    type: "error",
-  },
-];
-
 /** The skill no tool recorded, in Cursor's folder, which a run of every skill imports as it is. */
 export const LOOSE = "notes";
 
 /** Every skill a run of every skill imports, by origin: the Skills CLI's, Skillshare's, notes. */
 export const allNames = [...skillsCliNames, ...skillshareNames, LOOSE];
+
+const toolsImported = inventoryWith([...skillsCliNames, ...skillshareNames]);
+
+/** The machine once the tools' skills were imported and notes removed: none is left to import. */
+export const nothingToImport = {
+  ...toolsImported,
+  skills: toolsImported.skills.filter((skill) => skill.name !== LOOSE),
+} satisfies InlineEvent;
 
 /** The skills of both tools a run of every skill installs from their source. */
 const installed = ["deck-outline", "scratch", ...skillshareNames];

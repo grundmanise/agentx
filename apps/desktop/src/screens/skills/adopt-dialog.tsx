@@ -50,7 +50,6 @@ import type {
   Failed,
   ImportPlan,
   ImportRun,
-  ImportScope,
   ImportSkill,
 } from "#/screens/skills/adopt.ts";
 import { useSkillRows } from "#/screens/skills/rows.ts";
@@ -283,22 +282,20 @@ const RunStatus = ({ run }: { run: ImportRun }) => {
 };
 
 /**
- * The import dialog over `scope`: every unmanaged skill, or the ones one tool recorded. Before the
- * run it shows the inventory's skills; from Import on, the run's, as they were then.
+ * The import dialog over every unmanaged skill. Before the run it shows the inventory's skills;
+ * from Import on, the run's, as they were then.
  */
 export const AdoptDialog = ({
-  scope,
   open,
   onOpenChange,
 }: {
-  scope: ImportScope;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => {
   const inventory = useAppStore((s) => s.inventory);
   const rows = useSkillRows();
   const run = useAdoptRun((s) => s.run);
-  const plan = run?.plan ?? importPlan(rows, inventory, scope);
+  const plan = run?.plan ?? importPlan(rows, inventory);
   const running = run?.phase === "running";
   const total = plan.skills.length;
   const close = () => {
@@ -364,7 +361,7 @@ export const AdoptDialog = ({
             aria-busy={running ? true : undefined}
             onClick={() => {
               if (run === undefined) {
-                void importAll(scope, plan);
+                void importAll(plan);
               } else {
                 close();
               }
