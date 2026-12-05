@@ -159,7 +159,12 @@ export const pushToSource = (
     rmSync(path.join(work, "skills", name), { recursive: true });
   }
   commit(
-    { bare: path.join(machine.remotes, `${slug}.git`), url: "", work },
+    {
+      bare: path.join(machine.remotes, `${slug}.git`),
+      home: machine.home,
+      url: "",
+      work,
+    },
     skillTree(change.skills ?? []),
     message,
     laterDate
