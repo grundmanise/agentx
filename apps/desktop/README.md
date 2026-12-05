@@ -160,6 +160,8 @@ make test-desktop ARGS=--update-snapshots        # the same, taking the screensh
 pnpm test:serve --project=chromium --ignore-snapshots   # on this machine, quicker; builds the CLI with Go
 ```
 
+`e2e/serve/random-walk.spec.ts` is not part of the suite: a nightly workflow (`.github/workflows/random-walk.yml`) runs it with a new seed and opens an issue when a walk fails, and `WALK_SEED=<seed> pnpm test:serve --project=chromium e2e/serve/random-walk.spec.ts` replays one. With `RECORD_FIXTURES=1`, a test in Chromium writes what serve sent its page to `e2e/fixtures/recorded/<spec>.ts`, a fixture the mocked tests can load in place of hand-written events (`e2e/harness/recorder.ts`).
+
 The screenshots in `e2e/serve/__screenshots__` are taken in the container, whose fonts are pinned, so on your machine pass `--ignore-snapshots`. `make test-desktop` copies the results to `test-results` and the screenshots, new ones included, back to `e2e/serve/__screenshots__`; look at a new one before you commit it. On any machine the suite reaches no network: sources and the hub are bare repos, and the proxy agentx and git get is a closed port.
 
 ## Rules for components

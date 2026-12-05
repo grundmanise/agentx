@@ -1,0 +1,92 @@
+name: Random walk
+
+# The serve suite's random walk (apps/desktop/e2e/serve/random-walk.spec.ts), outside the suite of a
+# pull request: each night a new seed, in the container the serve suite runs in. A walk that fails
+# opens an issue, or comments on the one still open, with its seed, its steps, the command that
+# replays it, and links to its trace and its screenshot.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: The seed to walk; a new one when left empty
+        required: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  walk:
+    name: Random walk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Pick the seed
+        id: seed
+        env:
+          GIVEN: ${{ inputs.seed }}
+        run: echo "seed=${GIVEN:-$(shuf --input-range=1-2147483647 --head-count=1)}" >> "$GITHUB_OUTPUT"
+
+      - name: Walk
+        env:
+          WALK_SEED: ${{ steps.seed.outputs.seed }}
+        run: make test-desktop ARGS="--project=chromium e2e/serve/random-walk.spec.ts"
+
+      - name: Upload the trace
+        id: trace
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: random-walk-${{ steps.seed.outputs.seed }}-trace
+          path: apps/desktop/test-results/**/trace.zip
+
+      - name: Upload the screenshot
+        id: screenshot
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: random-walk-${{ steps.seed.outputs.seed }}-screenshot
+          path: apps/desktop/test-results/**/test-failed-*.png
+
+      - name: Open an issue, or comment on the open one
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SEED: ${{ steps.seed.outputs.seed }}
+          TRACE: ${{ steps.trace.outputs.artifact-url }}
+          SCREENSHOT: ${{ steps.screenshot.outputs.artifact-url }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          walk=$(find apps/desktop/test-results -name walk.md -print -quit)
+          {
+            echo "The nightly random walk failed with seed \`$SEED\` ([run]($RUN))."
+            echo
+            echo "Replay it in \`apps/desktop\`:"
+            echo
+            echo '```sh'
+            echo "WALK_SEED=$SEED pnpm test:serve --project=chromium e2e/serve/random-walk.spec.ts"
+            echo '```'
+            echo
+            echo "or in the container, from the repository root: \`WALK_SEED=$SEED make test-desktop ARGS=\"--project=chromium e2e/serve/random-walk.spec.ts\"\`."
+            echo
+            echo "Steps:"
+            echo
+            echo '```'
+            if [ -n "$walk" ]; then cat "$walk"; else echo "The walk did not start; see the run."; fi
+            echo '```'
+            echo
+            echo "Trace: ${TRACE:-none}"
+            echo
+            echo "Screenshot: ${SCREENSHOT:-none}"
+          } > issue.md
+          title="The nightly random walk fails"
+          open=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file issue.md
+          else
+            gh issue create --title "$title" --body-file issue.md
+          fi
