@@ -1016,7 +1016,7 @@ An alert banner (§6 "Alert").
 
 Resolve, the primary button of a pending merge's banner beside its More menu, opens it (`src/screens/skills/merge-dialog.tsx`). A Dialog of kind `fullscreen`, `dialog.window-inset` from every window edge. Under the title, one frame (`code.bg`, 1px `code.border`, `merge.frame-radius`):
 
-- The rail of files, `merge.rail-width`, when the update changes more than one file: the files that conflict first, then those that merged, each by path. It is an `ItemGroup` of shadcn Items of size `sm` (`src/components/ui/item.tsx`), each a button: a dot (`diff.file-pending` until a side is picked, `diff.file-merged` for a merged file, `diff.file-done` once a side is picked), the path, truncated, and the side picked, or Merged, in `type.technical-sm` `text.caption`. The open file's row is `aria-current`.
+- The rail of files, `merge.rail-width`, when the update changes more than one file: the files that conflict first, then those that merged, each by path. It is vertical Tabs, variant `side` (§6 "Tabs"), one tab per file: a dot (`diff.file-pending` until a side is picked, `diff.file-merged` for a merged file, `diff.file-done` once a side is picked), the path, truncated, and the side picked, or Merged, in `type.technical-sm` `text.caption`. The open file is the active tab, and arrow keys move between files.
 - Two columns, Local on the left and Remote on the right, each headed by its dot (`diff.yours-label`, `diff.theirs-label`), its name and a caption. The two versions' lines are aligned in one scroll with VS Code's diff (`src/screens/skills/side-by-side.ts`): a change has as many rows as its longer side, `code.filler` under the shorter one. A line that differs is tinted `diff.yours-line` or `diff.theirs-line`, its changed words `diff.yours-word` or `diff.theirs-word`. Lines wrap. A side with no file says so in `text.hint`, centred, and so does a binary file.
 - Under each column, its Keep button: secondary, primary with a check once picked. Picking a side dims the other column to 35% and opens the next file that conflicts with no side yet; pressing the picked side again takes the pick back.
 
@@ -1125,6 +1125,8 @@ One full-width card above the grid, the same surface, for every configuration wh
 ### Tabs
 
 shadcn's Tabs (`src/components/ui/tabs.tsx`) with its default look on our tokens: a `tabs.list-bg` track, `tabs.list-radius`, `tabs.list-height`, `tabs.list-padding`, as wide as its tabs; each tab `type.tab` in `tabs.text`, `tabs.trigger-radius`; the active one on `tabs.active-bg` with a 1px `tabs.active-border` edge and `tabs.active-text`. The active tab's content follows `tabs.gap` below. A tab can end with a count in `type.technical-sm` `text.caption`. With `fill` on `Tabs` and on each `TabsContent`, the tabs take the rest of the column's height and pass it to the content; what scrolls is the content's own child, such as a `Table` with `scroll`. A tall panel with no such child is clipped, not scrolled.
+
+Variant `side` is vertical tabs: a column of one-line rows beside the content, `type.technical` in `file-row.path`, `button` radius, `file-row.hover` under the pointer and on the active tab, whose text is `file-row.path-open`. The merge dialog's files use it (§6 "Merge dialog").
 
 ### Plugins screen
 

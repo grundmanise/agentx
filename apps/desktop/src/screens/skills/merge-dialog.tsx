@@ -21,8 +21,13 @@ import {
   DialogStatus,
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
-import { ItemButton, ItemGroup } from "#/components/ui/item.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "#/components/ui/tabs.tsx";
 import { cn } from "#/lib/utils.ts";
 import { readVersionOf } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
@@ -227,47 +232,40 @@ const captionOf = (entry: Entry, choice: Side | undefined) => {
 
 const FileRail = ({
   entries,
-  open,
   choices,
-  onOpen,
 }: {
   entries: Entry[];
-  open: string;
   choices: ReadonlyMap<string, Side>;
-  onOpen: (path: string) => void;
 }) => (
   <div className="border-code-border w-merge-rail flex-none overflow-auto border-r p-2">
-    <ItemGroup aria-label="Files">
+    <TabsList variant="side" aria-label="Files">
       {entries.map((entry) => {
         const f = entry.file;
         const choice = choices.get(f.path);
         const caption = captionOf(entry, choice);
         return (
-          <li key={f.path}>
-            <ItemButton
-              track="merge-dialog.open-file"
-              aria-current={f.path === open ? true : undefined}
-              onClick={() => {
-                onOpen(f.path);
-              }}
-            >
-              <span
-                className={cn(
-                  "rounded-merge-dot size-2 flex-none",
-                  dotOf(entry, choice)
-                )}
-              />
-              <span className="min-w-0 flex-1 truncate">{f.path}</span>
-              {caption !== "" && (
-                <span className="type-technical-sm text-text-caption">
-                  {caption}
-                </span>
+          <TabsTrigger
+            key={f.path}
+            value={f.path}
+            variant="side"
+            track="merge-dialog.open-file"
+          >
+            <span
+              className={cn(
+                "rounded-merge-dot size-2 flex-none",
+                dotOf(entry, choice)
               )}
-            </ItemButton>
-          </li>
+            />
+            <span className="min-w-0 flex-1 truncate">{f.path}</span>
+            {caption !== "" && (
+              <span className="type-technical-sm text-text-caption">
+                {caption}
+              </span>
+            )}
+          </TabsTrigger>
         );
       })}
-    </ItemGroup>
+    </TabsList>
   </div>
 );
 
@@ -340,64 +338,65 @@ const MergeBody = ({
   return (
     <>
       <div className="border-code-border bg-code-bg rounded-merge-frame flex min-h-0 flex-1 overflow-hidden border">
-        {entries.length > 1 && (
-          <FileRail
-            entries={entries}
-            open={file?.path ?? ""}
-            choices={choices}
-            onOpen={setCurrent}
-          />
-        )}
-        {file === undefined ? (
-          <Note>Nothing left to resolve</Note>
-        ) : (
-          <div className="flex min-w-0 flex-1 flex-col">
-            <div className="border-code-border grid grid-cols-2 border-b">
-              {SIDES.map((side) => (
-                <div
-                  key={side}
-                  className="border-code-border flex h-11 items-center gap-2.5 px-4 first:border-r"
-                >
-                  <Dot side={side} />
-                  <span className="type-body text-text-primary font-medium">
-                    {LABEL[side]}
-                  </span>
-                  <span className="type-technical-sm text-text-caption">
-                    {side === "local"
-                      ? "your edits"
-                      : `update ${commit ?? ""}`.trim()}
-                  </span>
-                </div>
-              ))}
-            </div>
-            <Versions file={file} choice={choices.get(file.path)} />
-            <div className="border-code-border grid grid-cols-2 border-t">
-              {SIDES.map((side) => {
-                const chosen = choices.get(file.path) === side;
-                return (
+        <Tabs
+          variant="side"
+          value={file?.path ?? ""}
+          onValueChange={setCurrent}
+        >
+          {entries.length > 1 && (
+            <FileRail entries={entries} choices={choices} />
+          )}
+          {file === undefined ? (
+            <Note>Nothing left to resolve</Note>
+          ) : (
+            <TabsContent value={file.path} fill>
+              <div className="border-code-border grid grid-cols-2 border-b">
+                {SIDES.map((side) => (
                   <div
                     key={side}
-                    className="border-code-border flex justify-center p-3 first:border-r"
+                    className="border-code-border flex h-11 items-center gap-2.5 px-4 first:border-r"
                   >
-                    <Button
-                      track={`merge-dialog.keep-${side}`}
-                      variant={chosen ? "primary" : "secondary"}
-                      size="sm"
-                      aria-pressed={chosen}
-                      disabled={pending}
-                      onClick={() => {
-                        choose(side);
-                      }}
-                    >
-                      {chosen && <CheckIcon size="sm" />}
-                      Keep {side}
-                    </Button>
+                    <Dot side={side} />
+                    <span className="type-body text-text-primary font-medium">
+                      {LABEL[side]}
+                    </span>
+                    <span className="type-technical-sm text-text-caption">
+                      {side === "local"
+                        ? "your edits"
+                        : `update ${commit ?? ""}`.trim()}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+                ))}
+              </div>
+              <Versions file={file} choice={choices.get(file.path)} />
+              <div className="border-code-border grid grid-cols-2 border-t">
+                {SIDES.map((side) => {
+                  const chosen = choices.get(file.path) === side;
+                  return (
+                    <div
+                      key={side}
+                      className="border-code-border flex justify-center p-3 first:border-r"
+                    >
+                      <Button
+                        track={`merge-dialog.keep-${side}`}
+                        variant={chosen ? "primary" : "secondary"}
+                        size="sm"
+                        aria-pressed={chosen}
+                        disabled={pending}
+                        onClick={() => {
+                          choose(side);
+                        }}
+                      >
+                        {chosen && <CheckIcon size="sm" />}
+                        Keep {side}
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            </TabsContent>
+          )}
+        </Tabs>
       </div>
       <DialogFooter>
         <DialogStatus>

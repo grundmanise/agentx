@@ -959,10 +959,10 @@ test.describe("a pending merge", () => {
     await button(page, "Resolve").click();
     const dialog = mergeDialog(page);
     await expect(dialog).toBeVisible();
-    const files = dialog.getByRole("list", { name: "Files" });
+    const files = dialog.getByRole("tablist", { name: "Files" });
     expect(
       await files
-        .getByRole("listitem")
+        .getByRole("tab")
         .evaluateAll((items) => items.map((i) => i.textContent))
     ).toEqual([
       "SKILL.md",
@@ -982,10 +982,10 @@ test.describe("a pending merge", () => {
     await expect(dialog.getByText("Deleted in update")).toBeVisible();
     await keep(page, "remote");
     await expect(dialog.getByText("2 of 2 files resolved")).toBeVisible();
-    await files.getByRole("button", { name: /example\.md/u }).click();
+    await files.getByRole("tab", { name: /example\.md/u }).click();
     await keep(page, "local");
     await keep(page, "local");
-    await expect(files.getByRole("listitem").nth(2)).toHaveText(
+    await expect(files.getByRole("tab").nth(2)).toHaveText(
       "references/example.mdMerged"
     );
     await keep(page, "remote");
