@@ -3,8 +3,12 @@
 package serve
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
+	"slices"
+	"sync"
 
 	"github.com/fsnotify/fsnotify"
 
@@ -14,9 +18,14 @@ import (
 // fsnotifyBackend keeps one non-recursive watch per directory, since the
 // watcher library is not recursive: on Linux one inotify watch each, on
 // macOS without cgo one kqueue descriptor per directory and per file in it.
+// A directory that does not exist is waited for in its nearest existing
+// parent, where only a change to the entry on the way to it is a signal.
 type fsnotifyBackend struct {
 	w       *fsnotify.Watcher
 	watched map[string]bool // real paths with a watch
+
+	mu      sync.Mutex
+	parents map[string]map[string]bool // real paths watched only for a missing directory, to the names of the entries in them that are signals
 }
 
 func newBackend(sig signals) (backend, error) {
@@ -24,17 +33,20 @@ func newBackend(sig signals) (backend, error) {
 	if err != nil {
 		return nil, err
 	}
+	b := &fsnotifyBackend{w: w, watched: map[string]bool{}}
 	events, errs := w.Events, w.Errors
 	go func() { // until Close closes both channels
 		defer crash.Recover(sig.crashed)
 		for events != nil || errs != nil {
 			select {
-			case _, ok := <-events:
+			case e, ok := <-events:
 				if !ok {
 					events = nil
 					continue
 				}
-				sig.changed()
+				if b.signals(e.Name) {
+					sig.changed()
+				}
 			case err, ok := <-errs:
 				if !ok {
 					errs = nil
@@ -44,12 +56,23 @@ func newBackend(sig signals) (backend, error) {
 			}
 		}
 	}()
-	return &fsnotifyBackend{w: w, watched: map[string]bool{}}, nil
+	return b, nil
+}
+
+// signals reports whether a change to the entry at path is a change signal:
+// it is, unless it is in a parent watched only for a missing directory and
+// is neither on the way to one nor a watched directory.
+func (b *fsnotifyBackend) signals(path string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	names, ok := b.parents[filepath.Dir(path)]
+	return !ok || names[filepath.Base(path)]
 }
 
 // sync adds a watch for every directory that exists now and lacks one, and
-// drops the watches of directories that disappeared. A watch fsnotify has
-// already dropped with its directory is dropped again without complaint.
+// for the nearest existing parent of every one that does not, and drops the
+// watches of directories that disappeared. A watch fsnotify has already
+// dropped with its directory is dropped again without complaint.
 func (b *fsnotifyBackend) sync(dirs, trees []string) error {
 	want, err := roots(dirs)
 	if err != nil {
@@ -66,6 +89,29 @@ func (b *fsnotifyBackend) sync(dirs, trees []string) error {
 		}
 		want = subdirs(real, want, seen)
 	}
+	parents := map[string]map[string]bool{}
+	for _, dir := range slices.Concat(dirs, trees) {
+		parent, name, ok := nearest(dir)
+		if !ok || seen[parent] {
+			continue
+		}
+		if parents[parent] == nil {
+			parents[parent] = map[string]bool{}
+			want = append(want, parent)
+		}
+		parents[parent][name] = true
+	}
+	for _, real := range want {
+		if names := parents[filepath.Dir(real)]; names != nil {
+			names[filepath.Base(real)] = true
+		}
+	}
+	for parent := range parents {
+		seen[parent] = true
+	}
+	b.mu.Lock()
+	b.parents = parents
+	b.mu.Unlock()
 	for real := range b.watched {
 		if !seen[real] {
 			_ = b.w.Remove(real) // ErrNonExistentWatch when the directory went away first
@@ -85,3 +131,25 @@ func (b *fsnotifyBackend) sync(dirs, trees []string) error {
 }
 
 func (b *fsnotifyBackend) close() { _ = b.w.Close() }
+
+// nearest finds the real path of the nearest existing parent of dir when
+// dir does not exist, and the name below it on the way to dir.
+func nearest(dir string) (parent, name string, ok bool) {
+	if _, err := filepath.EvalSymlinks(dir); !errors.Is(err, fs.ErrNotExist) {
+		return "", "", false
+	}
+	for {
+		up := filepath.Dir(dir)
+		if up == dir {
+			return "", "", false
+		}
+		real, err := filepath.EvalSymlinks(up)
+		if err == nil {
+			return real, filepath.Base(dir), true
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", "", false
+		}
+		dir = up
+	}
+}
