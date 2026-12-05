@@ -27,6 +27,7 @@ import { Input } from "#/components/ui/input.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { rewriteHint } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
+import { noResultOf } from "#/lib/problem-text.ts";
 import { AdoptSkillsRow } from "#/screens/settings/adopt-skills.tsx";
 import { IgnoreSystemFilesRow } from "#/screens/settings/comparing-edits.tsx";
 import { SettingsCard, SettingsRow } from "#/screens/settings/section.tsx";
@@ -116,7 +117,7 @@ const saveProblem = (
     outcome.exitCode === EXIT_CODES.source
       ? `Couldn't reach ${typed}`
       : (error?.message ??
-        outcome.startError ??
+        noResultOf(outcome) ??
         `agentx source add exited with code ${outcome.exitCode ?? "none"}`);
   const hint = rewriteHint(error?.hint, saveHintRules);
   return hint === undefined ? { message } : { hint, message };

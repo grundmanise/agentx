@@ -17,6 +17,7 @@ import type {
 } from "#/cli/events.gen.ts";
 import { dismissToast, notify } from "#/components/toast.tsx";
 import type { ToastAction } from "#/components/toast.tsx";
+import { noResultOf } from "#/lib/problem-text.ts";
 import { checkingText } from "#/screens/skills/checking-text.tsx";
 import { offerOf, shortSource } from "#/screens/skills/projection.ts";
 import type { SkillRow, UpdateOffer } from "#/screens/skills/projection.ts";
@@ -471,10 +472,7 @@ const stoppedProblem = (outcome: Outcome): Problem => {
       : { hint: error.hint, message: error.message };
   }
   return {
-    message:
-      outcome.startError === undefined
-        ? "agentx skill update did not finish"
-        : `agentx could not start: ${outcome.startError}`,
+    message: noResultOf(outcome) ?? "agentx skill update did not finish",
   };
 };
 

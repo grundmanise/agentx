@@ -18,6 +18,7 @@ import type {
   InventoryEvent,
 } from "#/cli/events.gen.ts";
 import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
+import { noResultOf } from "#/lib/problem-text.ts";
 import { importOf } from "#/screens/skills/placements.ts";
 import {
   occurrenceOf,
@@ -303,10 +304,7 @@ const failureOf = (outcome: Outcome): Problem => {
   const error = outcome.events.find((e) => e.type === "error");
   if (error === undefined) {
     return {
-      message:
-        outcome.startError === undefined
-          ? "The import did not finish"
-          : `agentx could not start: ${outcome.startError}`,
+      message: noResultOf(outcome) ?? "The import did not finish",
     };
   }
   const hint = rewriteHint(error.hint, [doctorRule, againRule("try again")]);
