@@ -12,9 +12,13 @@ concurrency:
 permissions:
   contents: read
 
-# Every check is a Makefile target, so CI and `make check` run the same commands. The jobs split
-# `make check-cli` and `make check-desktop` into their steps, and shard the slow ones, so that they
-# run side by side.
+# Every check is a Makefile target, so CI and `make check` run the same commands. The jobs run side
+# by side, and on a pull request each one runs its checks only when the pull request changes what
+# they check. A job that skips its checks passes.
+env:
+  CLI_PATHS: apps/cli Makefile .github
+  DESKTOP_PATHS: apps/desktop package.json pnpm-lock.yaml pnpm-workspace.yaml .node-version Makefile .github
+
 jobs:
   lint:
     name: CLI lint
@@ -22,14 +26,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v7.1.0
+      - id: changed
+        uses: ./.github/actions/changed
+        with:
+          paths: ${{ env.CLI_PATHS }}
+
+      - if: steps.changed.outputs.changed == 'true'
+        uses: actions/setup-go@v7.1.0
         with:
           go-version-file: apps/cli/go.mod
           cache-dependency-path: apps/cli/go.sum
 
-      - run: make fmt-check-cli
-      - run: make lint-cli
-      - run: make tidy-check-cli
+      - if: steps.changed.outputs.changed == 'true'
+        run: make fmt-check-cli lint-cli tidy-check-cli
 
   test-linux:
     name: CLI test (ubuntu-latest)
@@ -37,134 +46,145 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v7.1.0
+      - id: changed
+        uses: ./.github/actions/changed
+        with:
+          paths: ${{ env.CLI_PATHS }}
+
+      - if: steps.changed.outputs.changed == 'true'
+        uses: actions/setup-go@v7.1.0
         with:
           go-version-file: apps/cli/go.mod
           cache-dependency-path: apps/cli/go.sum
 
-      - run: make build-cli
-      - run: make test-cli
+      - if: steps.changed.outputs.changed == 'true'
+        run: make build-cli test-cli
 
   # The serve watcher's macOS backend (FSEvents, cgo) only compiles on macOS. The race detector runs
-  # on Linux only: it makes the macOS tests take too long, and the Linux job finds the data races.
+  # on Linux only: the Linux job finds the data races, and the macOS tests would take too long.
   test-macos:
-    name: CLI test (macos-latest, ${{ matrix.shard }}/3)
+    name: CLI test (macos-latest, ${{ matrix.shard }}/2)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2]
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-go@v7.1.0
+      - id: changed
+        uses: ./.github/actions/changed
+        with:
+          paths: ${{ env.CLI_PATHS }}
+
+      - if: steps.changed.outputs.changed == 'true'
+        uses: actions/setup-go@v7.1.0
         with:
           go-version-file: apps/cli/go.mod
           cache-dependency-path: apps/cli/go.sum
 
-      - if: matrix.shard == 1
+      - if: steps.changed.outputs.changed == 'true' && matrix.shard == 1
         run: make build-cli
-      - run: make test-cli RACE= SHARD=${{ matrix.shard }}/3
+      - if: steps.changed.outputs.changed == 'true'
+        run: make test-cli RACE= SHARD=${{ matrix.shard }}/2
 
-  # The check that branch rules require: it passes when every macOS shard passed.
-  test-macos-result:
-    name: CLI test (macos-latest)
-    needs: test-macos
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - run: test "${{ needs.test-macos.result }}" = success
-
-  desktop-lint:
-    name: Desktop lint
+  desktop:
+    name: Desktop lint and Tauri
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      # Reads the pnpm version from packageManager in the root package.json.
-      - uses: pnpm/action-setup@v6
+      - id: changed
+        uses: ./.github/actions/changed
+        with:
+          paths: ${{ env.DESKTOP_PATHS }}
 
-      - uses: actions/setup-node@v7
+      # Reads the pnpm version from packageManager in the root package.json.
+      - if: steps.changed.outputs.changed == 'true'
+        uses: pnpm/action-setup@v6
+
+      - if: steps.changed.outputs.changed == 'true'
+        uses: actions/setup-node@v7
         with:
           # The Node version in .node-version, which engines in package.json requires.
           node-version-file: .node-version
           cache: pnpm
 
-      - run: make lint-desktop
-
-  desktop-tauri:
-    name: Desktop Tauri
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: pnpm/action-setup@v6
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-
-      - name: Install WebKitGTK
+      - if: steps.changed.outputs.changed == 'true'
+        name: Install WebKitGTK
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev
 
-      - uses: Swatinem/rust-cache@v2
+      - if: steps.changed.outputs.changed == 'true'
+        uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri
 
-      - run: make check-tauri
+      - if: steps.changed.outputs.changed == 'true'
+        run: make lint-desktop check-tauri
 
   desktop-e2e:
-    name: Desktop e2e (${{ matrix.shard }}/4)
+    name: Desktop e2e (${{ matrix.shard }}/2)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: pnpm/action-setup@v6
+      # One end-to-end test runs the frontend against real `agentx serve`s, built from apps/cli.
+      - id: changed
+        uses: ./.github/actions/changed
+        with:
+          paths: ${{ env.DESKTOP_PATHS }} apps/cli
 
-      - uses: actions/setup-node@v7
+      - if: steps.changed.outputs.changed == 'true'
+        uses: pnpm/action-setup@v6
+
+      - if: steps.changed.outputs.changed == 'true'
+        uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
 
-      # One end-to-end test runs the frontend against real `agentx serve`s, built from apps/cli.
-      - uses: actions/setup-go@v7.1.0
+      - if: steps.changed.outputs.changed == 'true'
+        uses: actions/setup-go@v7.1.0
         with:
           go-version-file: apps/cli/go.mod
           cache-dependency-path: apps/cli/go.sum
 
-      - run: pnpm install --frozen-lockfile
+      - if: steps.changed.outputs.changed == 'true'
+        run: pnpm install --frozen-lockfile
 
       # The end-to-end tests run in the Chromium build the locked @playwright/test expects. The
       # browser folder is cached per runner OS and Playwright version. The system packages Chromium
       # needs live outside that folder, so a cache hit still installs them.
-      - name: Read the locked Playwright version
+      - if: steps.changed.outputs.changed == 'true'
+        name: Read the locked Playwright version
         id: playwright
         working-directory: apps/desktop
         run: |
           version=$(pnpm ls @playwright/test --lockfile-only --json | jq -er '.[0].devDependencies["@playwright/test"].version')
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v6
+      - if: steps.changed.outputs.changed == 'true'
+        uses: actions/cache@v6
         id: playwright-cache
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
       - name: Install Chromium
-        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        if: steps.changed.outputs.changed == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
         working-directory: apps/desktop
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Install Chromium's system packages
-        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        if: steps.changed.outputs.changed == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
         working-directory: apps/desktop
         run: pnpm exec playwright install-deps chromium
 
-      - run: make e2e-desktop SHARD=${{ matrix.shard }}/4
+      - if: steps.changed.outputs.changed == 'true'
+        run: make e2e-desktop SHARD=${{ matrix.shard }}/2
