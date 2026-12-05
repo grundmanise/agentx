@@ -13,6 +13,7 @@ import path from "node:path";
 import { mergeTests } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import type { Door } from "../../scripts/agentx-serve.ts";
 import { test as mockedShell } from "../harness/cli.ts";
 import {
   test as serveHarness,
@@ -69,7 +70,9 @@ const gatedSource = (machine: Machine, slug: string) => {
   const gate = path.join(machine.remotes, `${slug}.gate`);
   const bare = path.join(machine.remotes, `${slug}.git`);
   // In an ext:: URL, "% " is a space inside one argument and %S the git service to run.
-  const command = `until [ -e ${gate} ]; do sleep 0.05; done; exec %S ${bare}`;
+  // The wait ends with the test's machine too, so a test that fails before it opens the gate leaves
+  // no git behind.
+  const command = `until [ -e ${gate} ] || [ ! -d ${machine.remotes} ]; do sleep 0.05; done; exec %S ${bare}`;
   appendFileSync(
     path.join(machine.home, ".gitconfig"),
     [
@@ -91,11 +94,15 @@ const gatedSource = (machine: Machine, slug: string) => {
   };
 };
 
-/** Holds agentx's home lock from a shell, as a long command would, until the process is killed. */
+/**
+ * Holds agentx's home lock from a shell, as a long command would, until the process is killed:
+ * flock runs the shell in its own process, which holds the lock, so killing it releases the lock.
+ */
 const holdLock = async (machine: Machine): Promise<ChildProcess> => {
   const shell = spawn(
     "flock",
     [
+      "--no-fork",
       path.join(machine.home, ".agentx", "lock"),
       "-c",
       "echo held; exec sleep 600",
@@ -105,6 +112,26 @@ const holdLock = async (machine: Machine): Promise<ChildProcess> => {
   await once(shell.stdout, "data");
   return shell;
 };
+
+/**
+ * Resolves once the serve at `door` answers a run of the page with exit code 7, the home locked: what the CLI did,
+ * whatever the page shows of it. Set it up before the page loads, so that it sees the page's socket.
+ */
+const runRefused = async (page: Page, door: Door) => {
+  const socket = await page.waitForEvent("websocket", {
+    predicate: (opened) => opened.url().startsWith(door.url),
+    timeout: 0,
+  });
+  await socket.waitForEvent("framereceived", {
+    predicate: ({ payload }) => String(payload).includes('"exit_code":7'),
+    timeout: 0,
+  });
+};
+
+const junieSwitch = (page: Page) =>
+  page
+    .getByRole("article", { exact: true, name: "Junie" })
+    .getByRole("switch", { name: "Enabled" });
 
 /** Creates a skill with the Create skill dialog of the Skills header. */
 const createSkill = async (page: Page, name: string) => {
@@ -289,39 +316,62 @@ test.describe("on a typical machine", () => {
     await expectScreen(tab, machine, "long-run-beside.png");
   });
 
-  test("a mutation refused while a command holds the home lock says so at once, and Retry runs it", async ({
+  test("a mutation refused while a command holds the home lock says so at once", async ({
     cli,
     machine,
     page,
     serve,
   }) => {
-    cli.serveAt(serve);
     test.fail(
       true,
-      "the exit 7 toast waits for the rescan after the command, which waits for the same lock, so it shows only once the holder ends"
+      "the app reports a run once the refresh after it ends, and that refresh waits for the same lock, so the exit 7 toast shows only once the holder ends"
     );
+    cli.serveAt(serve);
+    const refused = runRefused(page, serve);
     await page.goto("/#/agents");
-    const junie = page
-      .getByRole("article", { exact: true, name: "Junie" })
-      .getByRole("switch", { name: "Enabled" });
-    await expect(junie).toBeChecked();
     const shell = await holdLock(machine);
     try {
-      await junie.click();
+      await junieSwitch(page).click();
+      await refused;
       await expect(
         toasts(page).getByText("Another agentx command is running")
       ).toBeVisible();
     } finally {
       shell.kill();
     }
+  });
+
+  test("a mutation refused while a command held the home lock says so once it ends, and Retry runs it", async ({
+    cli,
+    machine,
+    page,
+    serve,
+  }) => {
+    cli.serveAt(serve);
+    const refused = runRefused(page, serve);
+    await page.goto("/#/agents");
+    const junie = junieSwitch(page);
+    await expect(junie).toBeChecked();
+    const shell = await holdLock(machine);
+    await junie.click();
+    await refused;
+    shell.kill();
     await once(shell, "exit");
+    const locked = toasts(page).getByText("Another agentx command is running");
+    await expect(locked).toBeVisible();
     await toasts(page).getByRole("button", { name: "Retry" }).click();
-    await expect(
-      toasts(page).getByText(
-        "Junie disabled. New skills won't go there by default."
-      )
-    ).toBeVisible();
+    const disabled = toasts(page).getByText(
+      "Junie disabled. New skills won't go there by default."
+    );
+    await expect(disabled).toBeVisible();
+    await expect(junie).not.toBeChecked();
+    const inventory = await scan(machine);
+    expect(
+      inventory.configurations.find((c) => c.id === "junie")?.enabled
+    ).toBe(false);
+    expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
+    await expect(disabled).toBeHidden({ timeout: 10_000 });
     await expectScreen(page, machine, "locked-retry.png");
   });
 
