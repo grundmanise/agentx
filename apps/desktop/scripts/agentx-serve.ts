@@ -89,6 +89,8 @@ export interface Serve {
   exited: Promise<number>;
   /** Closes its standard input, on which it ends. */
   end: () => void;
+  /** Its process id; undefined when it could not start. */
+  pid: number | undefined;
 }
 
 /**
@@ -131,5 +133,6 @@ export const startServe = (cli: string, env?: NodeJS.ProcessEnv): Serve => {
       child.stdin.end();
     },
     exited: exit(),
+    pid: child.pid,
   };
 };

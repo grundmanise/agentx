@@ -38,6 +38,7 @@ import { buildPreset } from "../presets/index.ts";
 import type { PresetName } from "../presets/index.ts";
 import { sourceRepo as presetSourceRepo } from "../presets/kit.ts";
 import type { Skill } from "../presets/kit.ts";
+import { recordServe, writeRecording } from "./recorder.ts";
 
 export type { Skill } from "../presets/kit.ts";
 
@@ -50,6 +51,8 @@ export interface Machine {
   env: NodeJS.ProcessEnv;
   /** Starts another serve on this home, which ends with the test, and returns its door. */
   serve: () => Promise<Door>;
+  /** The process id of the serve behind a door serve() returned. */
+  pidOf: (door: Door) => number;
 }
 
 /** A port nothing listens on, as the proxy of every request agentx or git makes. */
@@ -222,11 +225,19 @@ export const test = base.extend<
     const env = minimalEnv(home);
     buildPreset(preset, { cli: agentxPath, home, remotes }, env);
     const serves: Serve[] = [];
+    const pids = new Map<string, number>();
     try {
       await provide({
         cli: agentxPath,
         env,
         home,
+        pidOf: (door) => {
+          const pid = pids.get(door.url);
+          if (pid === undefined) {
+            throw new Error(`no serve of this machine listens at ${door.url}`);
+          }
+          return pid;
+        },
         remotes,
         serve: async () => {
           const serve = startServe(agentxPath, env);
@@ -234,6 +245,9 @@ export const test = base.extend<
           const door = await serve.door;
           if (door === null) {
             throw new Error("agentx serve ended before it listened");
+          }
+          if (serve.pid !== undefined) {
+            pids.set(door.url, serve.pid);
           }
           return door;
         },
@@ -270,10 +284,17 @@ export const test = base.extend<
       })
     );
   },
-  page: async ({ page, serve }, provide) => {
+  page: async ({ machine, page, serve }, provide, testInfo) => {
     const errors = await wire(page, serve);
+    const recording = recordServe(page);
     await provide(page);
     expect(errors, "console errors").toEqual([]);
+    if (
+      (process.env.RECORD_FIXTURES ?? "") !== "" &&
+      testInfo.project.name === "chromium"
+    ) {
+      writeRecording(testInfo, recording(), machine);
+    }
   },
   preset: ["empty", { option: true }],
   serve: async ({ machine }, provide) => {
