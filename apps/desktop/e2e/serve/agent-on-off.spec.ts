@@ -55,6 +55,28 @@ const placedIn = async (machine: Machine, id: string) => {
   );
 };
 
+/** Installs `name` from the source `slug` with the Add skills bar of Sources, to its chosen agents. */
+const install = async (page: Page, slug: string, name: string) => {
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { exact: true, name: "Sources" })
+    .click();
+  await page
+    .getByRole("group", { name: "Sources" })
+    .getByRole("button", { name: slug })
+    .click();
+  await page
+    .getByRole("button", { exact: true, name: `Select ${name}` })
+    .click();
+  await page
+    .getByRole("toolbar", { name: "Selected skills" })
+    .getByRole("button", { exact: true, name: "Add 1" })
+    .click();
+  const added = toasts(page).getByText("Added 1 skill");
+  await expect(added).toBeVisible();
+  await expect(added).toBeHidden({ timeout: 10_000 });
+};
+
 test("an agent turned on gets copies, then turned off misses a new skill, then goes", async ({
   machine,
   page,
@@ -97,6 +119,14 @@ test("an agent turned on gets copies, then turned off misses a new skill, then g
     Object.fromEntries(Object.keys(before).map((name) => [name, "copy"]))
   );
 
+  // A skill installed while it is on goes to it, as a copy.
+  await install(page, "acme-labs/agent-skills", "sql-review");
+  expect(onDisk(path.join(folder, "sql-review"))).toBe("folder");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { exact: true, name: "Agents" })
+    .click();
+
   await enabled.click();
   await expect(
     toasts(page).getByText(
@@ -108,22 +138,7 @@ test("an agent turned on gets copies, then turned off misses a new skill, then g
   expect(turnedOff?.enabled).toBe(false);
 
   // A skill installed while the agent is off goes to every enabled agent, not to it.
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { exact: true, name: "Sources" })
-    .click();
-  await page
-    .getByRole("group", { name: "Sources" })
-    .getByRole("button", { name: "paperplane-dev/skills" })
-    .click();
-  await page
-    .getByRole("button", { exact: true, name: "Select docker-compose-helper" })
-    .click();
-  await page
-    .getByRole("toolbar", { name: "Selected skills" })
-    .getByRole("button", { exact: true, name: "Add 1" })
-    .click();
-  await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();
+  await install(page, "paperplane-dev/skills", "docker-compose-helper");
   expect(onDisk(path.join(folder, "docker-compose-helper"))).toBe("nothing");
   expect(
     onDisk(
@@ -270,6 +285,7 @@ test("a skill folder the agent holds by hand stays when the skill is turned off 
   await expect(toast).toContainText(
     `${own} is a directory agentx didn't place. It was left as is.`
   );
+  await holdToasts(page);
   await expect(junie).toBeChecked();
   expect(onDisk(own)).toBe("folder");
   const inventory = await scan(machine);
@@ -279,6 +295,5 @@ test("a skill folder the agent holds by hand stays when the skill is turned off 
       ?.occurrences.some((o) => o.configuration === "junie")
   ).toBe(true);
   expect(journal(machine)).toEqual([]);
-  await holdToasts(page);
   await expectScreen(page, machine, "kept-folder.png");
 });

@@ -98,6 +98,37 @@ const skillsOf = async (machine: Machine, url: string) => {
     );
 };
 
+/**
+ * Makes the first library skill whose name holds `needle` one no agent sees, and the second one Roo
+ * Code does not hold. Every universal client sees every library skill, so they go first: a skill
+ * then placed nowhere is disabled.
+ */
+const narrow = async (machine: Machine, needle: string) => {
+  const inventory = await scan(machine);
+  const universal = inventory.configurations
+    .filter((c) => c.reads_library)
+    .map((c) => c.id);
+  await agentx(machine, "config", "remove", "--yes", ...universal);
+  const [off, notInRoo] = inventory.library.filter((skill) =>
+    skill.name.includes(needle)
+  );
+  if (off === undefined || notInRoo === undefined) {
+    throw new Error(
+      `the machine has fewer than two skills named like ${needle}`
+    );
+  }
+  await agentx(
+    machine,
+    "skill",
+    "remove",
+    off.name,
+    ...off.placements.flatMap((p) =>
+      p.mode === "library" ? [] : ["--from", p.configuration]
+    )
+  );
+  await agentx(machine, "skill", "remove", notInRoo.name, "--from", "roo");
+};
+
 const nameHas = (needle: string) => (r: ScanRow) =>
   r.name.toLowerCase().includes(needle.toLowerCase());
 
@@ -108,6 +139,7 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
     machine,
     page,
   }) => {
+    await narrow(machine, "kotlin");
     // A window tall enough for the list to draw every row it keeps.
     await page.setViewportSize({ height: 2400, width: 1280 });
     await page.goto("/#/skills");
@@ -133,23 +165,22 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
 
     const state = filters(page).getByRole("group", { name: "State" });
     await state.getByRole("radio", { name: "Disabled" }).check();
-    expect(kotlin.filter((r) => !r.enabled)).toEqual([]);
-    await expect(list(page).getByText("No skills match")).toBeVisible();
+    const disabled = kotlin.filter((r) => !r.enabled);
+    expect(disabled).toHaveLength(1);
+    await expectRows(page, disabled, "asc");
     await state.getByRole("radio", { name: "Enabled" }).check();
-    await expectRows(
-      page,
-      kotlin.filter((r) => r.enabled),
-      "asc"
-    );
+    const enabled = kotlin.filter((r) => r.enabled);
+    await expectRows(page, enabled, "asc");
 
-    // Roo Code is off, and still has the skills installed into it by name.
+    // Roo Code is off, and still has the skills installed into it by name, but one.
     await filters(page)
       .getByRole("group", { name: "Agents" })
       .getByRole("checkbox", { name: "Roo Code" })
       .check();
     await page.keyboard.press("Escape");
-    const roo = kotlin.filter((r) => r.enabled && r.agents.includes("roo"));
+    const roo = enabled.filter((r) => r.agents.includes("roo"));
     expect(roo.length).toBeGreaterThan(0);
+    expect(roo.length).toBeLessThan(enabled.length);
     await expectRows(page, roo, "asc");
 
     await page.getByRole("button", { name: "Sort: A to Z" }).click();
@@ -169,6 +200,10 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
     await page.getByRole("button", { name: /^Filter \d applied$/u }).click();
     await filters(page).getByRole("button", { name: "Reset filters" }).click();
     await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("button", { exact: true, name: "Filter" })
+    ).toBeVisible();
+    await expectRows(page, kotlin, "desc");
     await search.fill("");
     await expect(
       page

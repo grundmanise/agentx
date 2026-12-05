@@ -2,7 +2,7 @@
 // real effect on the hub, the sources, the library and the screen, and GO TO and SKILLS land on
 // the screen and the skill they name.
 import { spawnSync } from "node:child_process";
-import { renameSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import type { Locator, Page } from "@playwright/test";
@@ -17,6 +17,7 @@ import {
   test,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
+import { agents } from "../presets/agents.ts";
 import { commit, skillTree } from "../presets/kit.ts";
 
 test.use({ preset: "typical" });
@@ -144,21 +145,20 @@ test("every palette action does what it says, from the keyboard alone", async ({
     )
   ).toBe("file");
 
-  // A skills folder renamed away and back is one change the watcher misses; Rescan finds it.
-  await run(page, "meeting-notes");
-  const claude = page
-    .getByRole("region", { name: "Skill details" })
-    .getByRole("article", { name: "meeting-notes" })
-    .getByRole("region", { name: "Agents" })
-    .getByRole("switch", { exact: true, name: "Claude Code" });
-  await expect(claude).toBeChecked();
-  const skills = path.join(machine.home, ".claude", "skills");
-  renameSync(skills, `${skills}-moved`);
-  await expect(claude).not.toBeChecked();
-  renameSync(`${skills}-moved`, skills);
+  // Serve does not watch ~/.config, so an agent whose folder appears there shows after Rescan.
+  await run(page, "Agents");
+  await expect(
+    page.getByRole("heading", { exact: true, level: 1, name: "Agents" })
+  ).toBeVisible();
+  const goose = page.getByRole("heading", { exact: true, name: "Goose" });
+  await expect(goose).toHaveCount(0);
+  mkdirSync(path.join(machine.home, agents.goose.config));
+  const detected = await scan(machine);
+  expect(detected.configurations.map((c) => c.id)).toContain("goose");
   await run(page, "Rescan this machine");
-  await expect(toasts(page).getByText("Rescanned")).toBeVisible();
-  await expect(claude).toBeChecked();
+  const rescanned = toasts(page).getByText("Rescanned");
+  await expect(rescanned).toBeVisible();
+  await expect(goose).toBeVisible();
 
   await run(page, "Show activity log");
   const log = page.getByRole("dialog", { name: "Activity log" });
@@ -168,10 +168,6 @@ test("every palette action does what it says, from the keyboard alone", async ({
   await page.keyboard.press("Escape");
   await expect(log).toHaveCount(0);
 
-  await run(page, "Agents");
-  await expect(
-    page.getByRole("heading", { exact: true, level: 1, name: "Agents" })
-  ).toBeVisible();
   await run(page, "lint-fix");
   await expect(
     page
@@ -189,5 +185,6 @@ test("every palette action does what it says, from the keyboard alone", async ({
     )
   ).toEqual(new Set(["lint-fix", "standup-agenda"]));
   expect(journal(machine)).toEqual([]);
+  await expect(rescanned).toBeHidden({ timeout: 10_000 });
   await expectScreen(page, machine, "palette-jump.png");
 });
