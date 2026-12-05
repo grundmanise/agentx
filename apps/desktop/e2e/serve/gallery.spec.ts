@@ -39,11 +39,7 @@ test.describe("heavy", () => {
   test("a click reaches the button that opens Where to install", async ({
     machine,
     page,
-  }, testInfo) => {
-    test.fail(
-      testInfo.project.name === "webkit",
-      "WebKit lays the Selected skills toolbar's more agents button under Add"
-    );
+  }) => {
     await page.goto("/#/sources");
     await launched(page, machine);
     await selectUninstalled(page);
