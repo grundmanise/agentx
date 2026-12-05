@@ -1,62 +1,34 @@
-# The app in a browser against the real agentx serve, built from this worktree. Run it from the
-# repository root with one project name per worktree.
-#
-#   app   the app on a home built from the machine preset PRESET names (typical when unset), with
-#         agent-browser beside it; the evidence skill shows how. The app is published on a free
-#         port of this machine's 127.0.0.1, which `docker compose port app 1431` prints, and with
-#         OrbStack at http://app.<project name>.orb.local:1431.
-#   test  the serve suite of end-to-end tests, in Chromium and WebKit; `make test-desktop` runs it.
+# The serve suite of end-to-end tests, in Chromium and WebKit, against the real agentx serve built
+# from this worktree. `make test-desktop` runs it from the repository root.
 #
 # The network is on, and nothing reaches it: sources and the hub are bare repos inside the
 # container, and the proxy is a closed port, so a fetch nothing redirected fails at once.
-x-build: &build
-  context: ../../..
-  dockerfile: apps/desktop/container/Dockerfile
-  # Behind a proxy, the build reaches it through this machine's network and trusts the CA bundle
-  # SSL_CERT_FILE names.
-  network: host
-  args:
-    HTTPS_PROXY: ${HTTPS_PROXY:-}
-    https_proxy: ${HTTPS_PROXY:-}
-    NO_PROXY: ${NO_PROXY:-}
-    no_proxy: ${NO_PROXY:-}
-  secrets: [ca]
-
-x-offline: &offline
-  DO_NOT_TRACK: "1"
-  HTTP_PROXY: http://127.0.0.1:9
-  HTTPS_PROXY: http://127.0.0.1:9
-  http_proxy: http://127.0.0.1:9
-  https_proxy: http://127.0.0.1:9
-  NO_PROXY: localhost,127.0.0.1
-  no_proxy: localhost,127.0.0.1
-
 services:
-  app:
-    build:
-      <<: *build
-      target: app
-    init: true
-    environment:
-      <<: *offline
-      PRESET: ${PRESET:-typical}
-    ports:
-      - 127.0.0.1::1431
-    healthcheck:
-      test: curl --silent --fail --output /dev/null http://localhost:1431/agentx-serve.json
-      interval: 2s
-      start_period: 4m
   test:
     build:
-      <<: *build
-      target: test
+      context: ../../..
+      dockerfile: apps/desktop/container/Dockerfile
+      # Behind a proxy, the build reaches it through this machine's network and trusts the CA
+      # bundle SSL_CERT_FILE names.
+      network: host
+      args:
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+        https_proxy: ${HTTPS_PROXY:-}
+        NO_PROXY: ${NO_PROXY:-}
+        no_proxy: ${NO_PROXY:-}
+      secrets: [ca]
     init: true
     environment:
-      <<: *offline
       CI: ${CI:-}
+      DO_NOT_TRACK: "1"
+      HTTP_PROXY: http://127.0.0.1:9
+      HTTPS_PROXY: http://127.0.0.1:9
+      http_proxy: http://127.0.0.1:9
+      https_proxy: http://127.0.0.1:9
+      NO_PROXY: localhost,127.0.0.1
+      no_proxy: localhost,127.0.0.1
     working_dir: /src/apps/desktop
     command: [pnpm, test:serve]
-    profiles: [test]
 secrets:
   ca:
     file: ${SSL_CERT_FILE:-/dev/null}

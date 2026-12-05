@@ -371,6 +371,7 @@ export const rpcCalls = ({
         result.cancelled = true;
       } else {
         going.socket = socket;
+        let sent = false;
         const answer = await socket.request(
           runId,
           "run",
@@ -390,10 +391,17 @@ export const rpcCalls = ({
                 result.invalid.push({ line: line.line, stream: line.stream });
               }
             },
+            onWritten: (failure) => {
+              sent = failure === undefined;
+            },
           }
         );
+        if ("closed" in answer && sent) {
+          result.lost = answer.closed;
+          return result;
+        }
         if ("closed" in answer) {
-          throw new Error(`${answer.closed}, which stopped the command`);
+          throw new Error(answer.closed);
         }
         if ("error" in answer) {
           throw new Error(answer.error.message);
@@ -407,7 +415,7 @@ export const rpcCalls = ({
       }
     } finally {
       runs.delete(runId);
-      // A run that failed, as on a closed connection, ends too, with no exit code.
+      // A run that failed or whose connection closed ends too, with no exit code.
       onRunEnd({ exitCode: result.exitCode, runId });
     }
     return result;

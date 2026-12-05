@@ -74,11 +74,10 @@ A failed command prints `error: ...` on stderr. If there is a fix, a `hint: ...`
 
 ## Stop a run
 
-To stop a run, press Ctrl-C or send `SIGTERM`. agentx stops the git command it is running, prints an error with a hint, and exits `9`:
+To stop a run, press Ctrl-C or send `SIGTERM`. agentx stops the git command it is running, prints an error, and exits `9`:
 
 ```text
 error: interrupted
-hint: run the command again; 'agentx doctor' names anything the stop left behind
 ```
 
 A change that had already started is finished before the run stops, and one that had not started leaves nothing behind.

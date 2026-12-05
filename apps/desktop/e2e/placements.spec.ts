@@ -640,6 +640,71 @@ test.describe("banners", () => {
   });
 });
 
+test.describe("a folder of another version in an agent", () => {
+  const folder = "/home/me/.cursor/skills/pdf";
+  /** The fixture machine where Cursor's folder of pdf, once its link, holds another version. */
+  const edited = {
+    ...inventory,
+    library: inventory.library.map((entry) =>
+      entry.name === "pdf" ? { ...entry, drift: ["displaced"] } : entry
+    ),
+    skills: [
+      ...inventory.skills,
+      {
+        content_hash: "h-pdf-edited",
+        description: "Read and convert PDF files",
+        logical_id: "skill:h-pdf-edited",
+        name: "pdf",
+        occurrences: [
+          {
+            configuration: "cursor",
+            id: `cursor:${folder}`,
+            kind: "directory",
+            path: folder,
+            resolved_path: folder,
+            scope: "user",
+          },
+        ],
+        physical_id: "skill:h-pdf-edited",
+      },
+    ],
+  } satisfies InlineEvent;
+
+  test("its chip shows displaced, and Reconnect asks before replacing the folder", async ({
+    cli,
+    page,
+  }) => {
+    await openSkill(cli, page, "pdf", "pdf", edited);
+    const article = pane(page, "pdf");
+    const cursor = chip(article, "Cursor, displaced");
+    await expect(cursor).toBeChecked();
+    await expect(cursor).toHaveAttribute("aria-disabled", "true");
+    cli.register(["skill", "place", "pdf", "--to", "cursor"], {
+      events: [
+        {
+          code: "refused",
+          hint: "to replace it with the library's version and delete what it holds, run 'agentx skill place pdf --to cursor --force'; to keep it, move it elsewhere first",
+          message: `${folder} is a directory whose content differs from the library's pdf, so nothing was placed`,
+          type: "error",
+        },
+      ],
+      exitCode: 6,
+    });
+
+    await article
+      .getByRole("note", { name: "Cursor is not managed by agentx" })
+      .getByRole("button", { name: "Reconnect" })
+      .click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Replace Cursor's copy?",
+    });
+    await expect(dialog).toContainText(folder);
+    expect(later(cli)).toEqual([
+      ["skill", "place", "pdf", "--to", "cursor", "--json"],
+    ]);
+  });
+});
+
 test.describe("Remove", () => {
   test("a hub skill: the dialog lists the agents, and --remote is a choice", async ({
     cli,
@@ -713,10 +778,11 @@ test.describe("Remove", () => {
     await expect(dialog).toBeHidden();
     await article.getByRole("button", { name: "Remove" }).click();
     await expect(remote).not.toBeChecked();
-    // Escape dismisses it the same way.
+    // Escape dismisses it the same way, and gives the focus back to Remove.
     await remote.click();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(article.getByRole("button", { name: "Remove" })).toBeFocused();
     await article.getByRole("button", { name: "Remove" }).click();
     await expect(remote).not.toBeChecked();
     await dialog.getByRole("button", { name: "Remove" }).click();

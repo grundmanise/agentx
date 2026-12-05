@@ -8,6 +8,7 @@ import { ListRow } from "#/components/list-row.tsx";
 import { SkillGlyph } from "#/components/skill-glyph.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import type { BadgeProps } from "#/components/ui/badge.tsx";
+import { escapeControls } from "#/lib/control-chars.ts";
 import { markdownText } from "#/lib/inline-markdown.ts";
 import { bannerFor } from "#/screens/skills/banners.ts";
 import type { BannerFacts } from "#/screens/skills/banners.ts";
@@ -103,7 +104,7 @@ const SkillRowView = ({
       >
         <span className="gap-row-inline flex h-5 items-center">
           <span className="type-row-name text-row-name truncate">
-            {row.name}
+            {escapeControls(row.name)}
           </span>
           {row.pills.map((pill) => (
             <Badge key={pill.kind} tone={pillTones[pill.kind]}>

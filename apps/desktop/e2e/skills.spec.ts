@@ -1041,6 +1041,40 @@ test.describe("the detail pane", () => {
     ).toHaveText("Not published");
   });
 
+  test("control characters in a name and a description show as escapes, the name kept as its accessible name", async ({
+    cli,
+    page,
+  }) => {
+    const name = "ring\u0007bell";
+    await openSkills(cli, page, "/#/skills", {
+      ...inventory,
+      skills: inventory.skills.map((node) =>
+        node.name === "notes"
+          ? {
+              ...node,
+              description:
+                "Text with \u001B[31mred\u001B[0m, a tab\there and a bell\u0007.",
+              name,
+            }
+          : node
+      ),
+    });
+    cli.register(["skill", "show", name, "--configuration", "cursor"], {
+      events: filesOf(name),
+    });
+    await expect(row(page, name)).toContainText(
+      "ring\\u0007bellText with \\u001B[31mred\\u001B[0m, a tab here and a bell\\u0007."
+    );
+    await row(page, name).click();
+    const header = pane(page, name).locator("header");
+    await expect(
+      header.getByRole("heading", { exact: true, level: 1, name })
+    ).toHaveText("ring\\u0007bell");
+    await expect(header.getByRole("paragraph")).toHaveText(
+      "Text with \\u001B[31mred\\u001B[0m, a tab here and a bell\\u0007."
+    );
+  });
+
   test("a pending merge comes first: its banner in place of any other", async ({
     cli,
     page,
