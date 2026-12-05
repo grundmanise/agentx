@@ -46,4 +46,6 @@ export default defineConfig({
     reuseExistingServer: !ci,
     url: `http://localhost:${port}`,
   },
+  // CI gives the tests every core of its runner.
+  workers: ci ? "100%" : undefined,
 });
