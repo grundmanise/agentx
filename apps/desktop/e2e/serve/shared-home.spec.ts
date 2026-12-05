@@ -360,6 +360,8 @@ test.describe("on a typical machine", () => {
     const locked = toasts(page).getByText("Another agentx command is running");
     await expect(locked).toBeVisible();
     await toasts(page).getByRole("button", { name: "Retry" }).click();
+    // Toasts stay while the pointer is over them, as it is after Retry.
+    await page.mouse.move(0, 0);
     const disabled = toasts(page).getByText(
       "Junie disabled. New skills won't go there by default."
     );
