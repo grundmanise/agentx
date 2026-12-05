@@ -248,6 +248,7 @@ export interface Ended {
   cancelled: boolean;
   timedOut: boolean;
   startError?: string;
+  lost?: string;
   events: CliEvent[];
   logs: LogEvent[];
   /** The lines that were no JSON object, of either stream. */
@@ -261,6 +262,9 @@ export interface Ended {
 const failureOf = (ended: Ended): string | undefined => {
   if (ended.startError !== undefined) {
     return "couldn't start";
+  }
+  if (ended.lost !== undefined) {
+    return "result lost";
   }
   if (ended.timedOut) {
     return "timed out";
@@ -298,8 +302,8 @@ const messageOf = (event: LogEvent) => redact(event.message);
 
 /**
  * The last lines a failed command wrote, which say why: its warnings and whatever else it wrote
- * to stderr, then its events on stdout, the error among them. For a command that could not start,
- * the reason.
+ * to stderr, then its events on stdout, the error among them, then how its connection closed when
+ * its result is lost. For a command that could not start, the reason.
  */
 const failureLines = (ended: Ended): string[] => {
   if (ended.startError !== undefined) {
@@ -312,6 +316,7 @@ const failureLines = (ended: Ended): string[] => {
     ...invalid("stderr"),
     ...ended.events.flatMap(failureEvent),
     ...invalid("stdout"),
+    ...(ended.lost === undefined ? [] : [redact(ended.lost)]),
   ].slice(-FAILURE_LINES);
 };
 

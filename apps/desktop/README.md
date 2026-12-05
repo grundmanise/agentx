@@ -97,7 +97,7 @@ Run these in `apps/desktop`:
 | --- | --- |
 | `pnpm check` | Checks without changing files (`ultracite check`): oxlint with Ultracite's rules, the type-aware rules, a type check and the design-system lint, plus the oxfmt format check. The lint covers the generated files in `src/cli`, which Ultracite skips by default, so the type check covers them too |
 | `pnpm fix` | Applies the lint's safe fixes, formats, then lists what is left (`ultracite fix`) |
-| `pnpm test` | Runs the end-to-end tests in Chromium. It starts the dev server, or reuses a running one outside CI |
+| `pnpm test` | Runs the end-to-end tests in Chromium. It starts the dev server on a port of the checkout's own, or reuses the one it started outside CI |
 | `pnpm build` | Builds the frontend into `dist` with Vite. It does not check types: `pnpm check` does, and `pnpm tauri build` runs `pnpm check` first |
 | `pnpm dev:serve` | Runs the frontend in a browser against its own `agentx serve` on this machine ([ADR 0016](../../docs/adr/0016-serve-is-the-backend-of-the-app-and-of-the-frontend-in-a-browser.md), [ADR 0022](../../docs/adr/0022-each-surface-owns-its-serve-and-many-serves-share-one-home.md)), at the first free port from http://localhost:1430. See [The frontend against serve](#the-frontend-against-serve) |
 | `pnpm preview:serve` | The same with the built bundle: builds into `dist` and serves it at the first free port from http://localhost:1431, so that a bug only the build has shows too |
