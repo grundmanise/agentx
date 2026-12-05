@@ -303,8 +303,8 @@ func TestScanHandshake(t *testing.T) {
 	equal(t, "warnings", len(inventory["warnings"].([]any)), 6)
 
 	// The handshakes file, corrupt before, now keeps the last signature per
-	// declaration and nothing for a server that failed; it is derived
-	// state, so no version bump.
+	// declaration that answered and why the handshake of each other one
+	// failed; it is derived state, so no version bump.
 	stored := map[string]map[string]any{}
 	b, err := os.ReadFile(filepath.Join(h.agentx, "handshakes.json"))
 	if err != nil {
@@ -313,7 +313,9 @@ func TestScanHandshake(t *testing.T) {
 	if err := json.Unmarshal(b, &stored); err != nil {
 		t.Fatal(err)
 	}
-	equal(t, "stored declarations", len(stored), 3)
+	equal(t, "stored declarations", len(stored), 8)
+	locked := nodes["locked"][0]["occurrences"].([]any)[0].(map[string]any)
+	equal(t, "locked stored", fmt.Sprint(stored[locked["id"].(string)]), "map[error:map[message:initialize: HTTP 401 Unauthorized reason:unauthorized] tools:[]]")
 	equal(t, "stored signature a", stored[occurrenceA]["signature"], variantA["signature"])
 	entry := stored[occurrenceB]
 	equal(t, "stored signature b", entry["signature"], variantB["signature"])
@@ -326,12 +328,13 @@ func TestScanHandshake(t *testing.T) {
 		t.Errorf("the handshake bumped the version file: %v", err)
 	}
 
-	// A plain scan reuses the stored signatures: each declaration keeps the
-	// version it answered with, the node keeps its id, and no occurrence
-	// claims a handshake.
+	// A plain scan reuses what is stored: each declaration keeps the
+	// version it answered with or why its handshake failed, the node keeps
+	// its id, and no occurrence claims a handshake.
 	after := h.inventory(t)
 	equal(t, "warnings after", len(after["warnings"].([]any)), 0)
 	plain := serverNodes(after)
+	equal(t, "locked handshake_error after", fmt.Sprint(plain["locked"][0]["occurrences"].([]any)[0].(map[string]any)["handshake_error"]), fmt.Sprint(locked["handshake_error"]))
 	equal(t, "fix nodes after", len(plain["fix"]), 1)
 	equal(t, "fix physical_id after", plain["fix"][0]["physical_id"], fix[0]["physical_id"])
 	plainFix := versions(plain["fix"][0])
@@ -398,6 +401,17 @@ func TestScanHandshake(t *testing.T) {
 		equal(t, "fix signature from an earlier file", d.occurrence["signature"], variantB["signature"])
 	}
 
+	// A handshake that fails keeps the version the declaration last answered
+	// with and says why it failed, in every scan until it answers again.
+	h.env["AGENTX_HANDSHAKE_TIMEOUT"] = "1ns"
+	equal(t, "exit of a handshake out of time", h.run("--json", "scan", "--handshake").exit, 0)
+	for _, d := range serverDeclarations(h.inventory(t))["fix"] {
+		equal(t, "fix signature after a handshake that failed", d.occurrence["signature"], variantB["signature"])
+		failure, _ := d.occurrence["handshake_error"].(map[string]any)
+		equal(t, "fix reason after a handshake that failed", failure["reason"], "timeout")
+	}
+	h.env["AGENTX_HANDSHAKE_TIMEOUT"] = "1s"
+
 	// The text output of a handshake, which prints no secret either.
 	args = []string{"scan", "--handshake"}
 	out = h.run(args...)
@@ -410,6 +424,15 @@ func TestScanHandshake(t *testing.T) {
 	contains(t, "stdout", out.stdout, "timed out\n")
 	contains(t, "stderr", out.stderr, "hint: needs sign-in: the server wants a sign-in")
 	equal(t, "timeout hints", strings.Count(out.stderr, "hint: timed out: "), 1)
+	for _, d := range serverDeclarations(h.inventory(t))["fix"] {
+		equal(t, "fix handshake_error once it answered again", d.occurrence["handshake_error"], nil)
+	}
+
+	// A plain scan says why the last handshake failed on the server's row,
+	// and prints no hint for it.
+	out = h.run("scan")
+	contains(t, "stdout of a plain scan", out.stdout, "needs sign-in\n")
+	equal(t, "hints of a plain scan", strings.Count(out.stderr, "hint: "), 0)
 
 	h.env["AGENTX_HANDSHAKE_TIMEOUT"] = "soon"
 	out = h.run("--json", "scan", "--handshake")
@@ -418,7 +441,8 @@ func TestScanHandshake(t *testing.T) {
 }
 
 // A declaration is handshaken as its client would run it: in its working
-// directory, with the bearer token Codex takes from the environment, with
+// directory, with the bearer token Codex takes from the environment and the
+// one the Grok Build CLI reads from a file, with
 // its placeholders expanded in the client's syntax, and not at all when the
 // client has it turned off.
 func TestScanHandshakeDeclarations(t *testing.T) {
@@ -429,7 +453,7 @@ func TestScanHandshakeDeclarations(t *testing.T) {
 	h := newHarness(t)
 	web := webServer(t).URL
 	h.build(t, fixture{
-		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".config/devin", ".copilot"},
+		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".config/devin", ".copilot", ".config/opencode", ".grok"},
 		files: map[string]string{
 			// Claude Code: a variable, a default, a credential variable a
 			// remote header never receives, and a local command.
@@ -462,6 +486,41 @@ func TestScanHandshakeDeclarations(t *testing.T) {
   "copilot-home": {"command": "./mcpserver", "args": ["--variant", "b"], "cwd": "~/bin"},
   "copilot-off": {"command": %q, "args": ["--hang", "--exit"]}}}`, web+"/copilot", mcpServer),
 			".copilot/settings.json": `{"disabledMcpServers": ["copilot-off"]}`,
+			// OpenCode: {env:NAME}, {file:path} relative to its configuration,
+			// ~ in cwd, and disabled.
+			".config/opencode/opencode.json": fmt.Sprintf(`{"mcp": {"servers": {
+  "opencode-env": {"type": "remote", "url": %q, "headers": {"X-Key": "{env:AGENTX_TEST_KEY}"}},
+  "opencode-file": {"type": "remote", "url": %q, "headers": {"X-Key": "{file:key.txt}"}},
+  "opencode-home": {"type": "local", "command": ["./mcpserver", "--variant", "b"], "cwd": "~/bin"},
+  "opencode-off": {"type": "local", "command": [%q, "--hang", "--exit"], "disabled": true}}}}`, web+"/opencode-env", web+"/opencode-file", mcpServer),
+			".config/opencode/key.txt": "secret-hand-header-value\n",
+			// Grok Build CLI: $VAR, ${VAR:-default}, a bearer token file under
+			// ~/, and servers turned off by enabled = false or
+			// disabled_mcp_servers.
+			".grok/config.toml": fmt.Sprintf(`disabled_mcp_servers = ["grok-listed"]
+
+[mcp_servers.grok-key]
+url = %[1]q
+headers = { "X-Key" = "$AGENTX_TEST_KEY" }
+
+[mcp_servers.grok-file]
+url = %[2]q
+bearer_token_file = "~/grok-token"
+
+[mcp_servers.grok-local]
+command = "${AGENTX_TEST_BIN}"
+args = ["--variant", "${AGENTX_TEST_NONE:-b}"]
+
+[mcp_servers.grok-off]
+command = %[3]q
+args = ["--hang", "--exit"]
+enabled = false
+
+[mcp_servers.grok-listed]
+command = %[3]q
+args = ["--hang", "--exit"]
+`, web+"/grok-key", web+"/grok-file", mcpServer),
+			"grok-token": "secret-hand-bearer-value\n",
 			".codex/config.toml": fmt.Sprintf(`[mcp_servers.bearer]
 url = %[1]q
 bearer_token_env_var = "AGENTX_TEST_BEARER"
@@ -506,6 +565,17 @@ enabled = false
 
 	inventory := h.inventory(t, "--handshake")
 	decls := serverDeclarations(inventory)
+	// The Grok Build CLI reads ~/.cursor/mcp.json too, without Cursor's
+	// placeholders.
+	for _, name := range []string{"cursor-key", "cursor-local"} {
+		var byClient []string
+		for _, d := range decls[name] {
+			byClient = append(byClient, d.occurrence["configuration"].(string))
+		}
+		slices.Sort(byClient)
+		equal(t, name+" configurations", fmt.Sprint(byClient), "[cursor grok]")
+		decls[name] = slices.DeleteFunc(decls[name], func(d declaration) bool { return d.occurrence["configuration"] == "grok" })
+	}
 	occurrence := func(name string) map[string]any {
 		t.Helper()
 		equal(t, name+" declarations", len(decls[name]), 1)
@@ -517,6 +587,8 @@ enabled = false
 		"cursor-key": "tool search", "cursor-local": "tool add",
 		"gemini-key": "tool search", "devin-env": "tool search", "devin-file": "tool search",
 		"copilot-key": "tool search", "copilot-home": "tool add",
+		"opencode-env": "tool search", "opencode-file": "tool search", "opencode-home": "tool add",
+		"grok-key": "tool search", "grok-file": "tool search", "grok-local": "tool add",
 	} {
 		equal(t, name+" handshake", occurrence(name)["handshake"], true)
 		if rows, _ := tools(decls[name][0].version()); len(rows) == 0 || !slices.Contains(rows, want) {
@@ -524,6 +596,7 @@ enabled = false
 		}
 	}
 	equal(t, "bearer header keys", fmt.Sprint(occurrence("bearer")["header_keys"]), "[Authorization]")
+	equal(t, "grok-file header keys", fmt.Sprint(occurrence("grok-file")["header_keys"]), "[Authorization]")
 	// The inventory records the declaration as written, never an expansion.
 	equal(t, "claude-key url", occurrence("claude-key")["url"], "${AGENTX_TEST_WEB}")
 	equal(t, "claude-local command", occurrence("claude-local")["command"], "${AGENTX_TEST_BIN}")
@@ -536,7 +609,7 @@ enabled = false
 
 	// Turned off, by its own declaration or with its plugin: never started,
 	// no warning, no failure.
-	for _, name := range []string{"off", "quiet", "gemini-excluded", "Gemini-Toggled", "copilot-off", "devin-off"} {
+	for _, name := range []string{"off", "quiet", "gemini-excluded", "Gemini-Toggled", "copilot-off", "devin-off", "opencode-off", "grok-off", "grok-listed"} {
 		occ := occurrence(name)
 		equal(t, name+" enabled", occ["enabled"], false)
 		equal(t, name+" handshake", occ["handshake"], false)
@@ -545,9 +618,11 @@ enabled = false
 		}
 	}
 	warnings := fmt.Sprint(inventory["warnings"])
-	equal(t, "warnings", len(inventory["warnings"].([]any)), 2)
+	equal(t, "warnings", len(inventory["warnings"].([]any)), 4)
 	contains(t, "warnings", warnings, "server unset: initialize: HTTP 401 Unauthorized")
 	contains(t, "warnings", warnings, "server claude-credential: initialize: HTTP 401 Unauthorized")
+	contains(t, "warnings", warnings, "server cursor-key: initialize: HTTP 401 Unauthorized")
+	contains(t, "warnings", warnings, "server cursor-local: fork/exec ${userHome}${/}bin${/}mcpserver")
 
 	// --verbose names what was withheld, never its value.
 	out := h.run("--verbose", "scan", "--handshake")

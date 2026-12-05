@@ -36,7 +36,7 @@ func (pathClient) at(d home.Dirs, spec string) string {
 }
 
 // pathClients is the agent list of the skills CLI (npm package skills 1.7.0)
-// minus the six clients with their own file and minus the agents that are
+// minus the seven clients with their own file and minus the agents that are
 // only detected from a project directory, which have no user-scope
 // configuration: eve, promptscript, replit and the universal pseudo-agent.
 // Zenflow is left out as well: it is Zencoder's desktop app, reads the same
@@ -46,8 +46,8 @@ var pathClients = []Client{
 	pathClient{"adal", "AdaL", ".adal", ".adal/skills", ".adal/skills"},
 	pathClient{"aider-desk", "AiderDesk", ".aider-desk", ".aider-desk/skills", ".aider-desk/skills"},
 	pathClient{"amp", "Amp", "xdg/amp", "xdg/agents/skills", ".agents/skills"},
-	pathClient{"antigravity", "Antigravity", ".gemini/antigravity", ".gemini/antigravity/skills", ".agents/skills"},
-	pathClient{"antigravity-cli", "Antigravity CLI", ".gemini/antigravity-cli", ".gemini/antigravity-cli/skills", ".agents/skills"},
+	antigravity{pathClient{"antigravity", "Antigravity", ".gemini/antigravity", ".gemini/config/skills", ".agents/skills"}},
+	antigravity{pathClient{"antigravity-cli", "Antigravity CLI", ".gemini/antigravity-cli", ".gemini/antigravity-cli/skills", ".agents/skills"}},
 	pathClient{"astrbot", "AstrBot", ".astrbot", ".astrbot/data/skills", "data/skills"},
 	pathClient{"augment", "Augment", ".augment", ".augment/skills", ".augment/skills"},
 	pathClient{"autohand-code", "Autohand Code CLI", ".autohand", ".autohand/skills", ".autohand/skills"},
@@ -68,7 +68,7 @@ var pathClients = []Client{
 	pathClient{"forgecode", "ForgeCode", ".forge", ".forge/skills", ".forge/skills"},
 	pathClient{"fx", "fx", ".fx", ".fx/skills", ".fx/skills"},
 	pathClient{"goose", "Goose", "xdg/goose", "xdg/goose/skills", ".goose/skills"},
-	pathClient{"grok", "Grok Build", ".grok", ".grok/skills", ".grok/skills"},
+	grok{pathClient{"grok", "Grok Build CLI", ".grok", ".grok/skills", ".grok/skills"}},
 	pathClient{"hermes-agent", "Hermes Agent", ".hermes", ".hermes/skills", ".hermes/skills"},
 	pathClient{"iflow-cli", "iFlow CLI", ".iflow", ".iflow/skills", ".iflow/skills"},
 	pathClient{"inference-sh", "inference.sh", ".inferencesh", ".inferencesh/skills", ".inferencesh/skills"},
@@ -89,7 +89,6 @@ var pathClients = []Client{
 	pathClient{"neovate", "Neovate", ".neovate", ".neovate/skills", ".neovate/skills"},
 	pathClient{"ona", "Ona", ".ona", ".ona/skills", ".ona/skills"},
 	pathClient{"openclaw", "OpenClaw", ".openclaw", ".openclaw/skills", "skills"},
-	pathClient{"opencode", "OpenCode", "xdg/opencode", "xdg/opencode/skills", ".agents/skills"},
 	pathClient{"openhands", "OpenHands", ".openhands", ".openhands/skills", ".openhands/skills"},
 	pathClient{"pi", "Pi", ".pi/agent", ".pi/agent/skills", ".pi/skills"},
 	pathClient{"pochi", "Pochi", ".pochi", ".pochi/skills", ".pochi/skills"},

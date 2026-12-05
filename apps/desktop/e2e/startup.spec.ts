@@ -7,10 +7,16 @@ import {
   expect,
   firstInventory,
   keptReads,
-  loadLines,
   test,
 } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
+
+declare global {
+  interface Window {
+    /** The lines the Command line row of Settings held, in order, as a test records them. */
+    commandLines?: string[];
+  }
+}
 
 const bundled = "/Applications/agentx.app/Contents/MacOS/agentx";
 const launchLines = [
@@ -35,19 +41,14 @@ const skills = (page: Page) => page.getByRole("heading", { name: "Skills" });
 
 /**
  * The command lines, but the reads of the skill the Skills screen selects, which
- * e2e/skills.spec.ts covers. `skill import` is the store's adoption preview, a read of the launch.
+ * e2e/skills.spec.ts covers.
  */
 const launchCommands = (cli: MockCli) =>
-  cli.commands.filter((l) => l[0] !== "skill" || l[1] === "import");
+  cli.commands.filter((l) => l[0] !== "skill");
 
-/**
- * Waits for the launch and the store's reads once the checks pass, so that the commands a test
- * triggers next come after them.
- */
+/** Waits for the launch, so that the commands a test triggers next come after it. */
 const launched = async (cli: MockCli) => {
-  await expect
-    .poll(() => launchCommands(cli))
-    .toEqual([...launchLines, ...loadLines]);
+  await expect.poll(() => launchCommands(cli)).toEqual(launchLines);
 };
 
 const oldGit = {
@@ -154,7 +155,7 @@ const veil = (page: Page) =>
   page.getByRole("main").locator("> [data-launch-veil]");
 
 /**
- * Launches with one hub skill, waits until its inventory and its files are kept for the next
+ * Launches with one hub skill, waits until its inventory and its read are kept for the next
  * launch, then restarts the app with `doctor` held. Returns the held doctor and the command lines of the
  * restart, the reads of the skill included.
  */
@@ -168,8 +169,7 @@ const relaunch = async (cli: MockCli, page: Page, more: string[] = []) => {
     ],
   });
   for (const n of ["notes", ...more]) {
-    cli.register(["skill", "files", n], { events: filesOf(n) });
-    cli.register(["skill", "history", n], { events: [] });
+    cli.register(["skill", "show", n], { events: filesOf(n) });
   }
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "notes" })).toBeVisible();
@@ -180,8 +180,8 @@ const relaunch = async (cli: MockCli, page: Page, more: string[] = []) => {
         await page.evaluate(() => localStorage.getItem("agentx.launch"))
     )
     .not.toBeNull();
-  // The files read is kept in IndexedDB apart from the inventory, and after it shows.
-  await expect.poll(async () => await keptReads(page)).toContain("files:notes");
+  // The skill's read is kept in IndexedDB apart from the inventory, and after it shows.
+  await expect.poll(async () => await keptReads(page)).toContain("skill:notes");
 
   const before = cli.commands.length;
   const held = cli.register(["doctor"], {
@@ -194,13 +194,17 @@ const relaunch = async (cli: MockCli, page: Page, more: string[] = []) => {
   return { commands: () => cli.commands.slice(before), doctor: held };
 };
 
-test("a later launch shows the kept inventory at once under a frosted pane, and runs its reads once the checks pass", async ({
+test("a later launch shows the kept inventory at once under a frosted pane", async ({
   cli,
   page,
 }) => {
   const { commands, doctor } = await relaunch(cli, page);
-  // The skill is there while the checks run, and none of its reads ran.
+  // The skill is there while the checks run, with its files from the read the first launch kept,
+  // and none of its reads ran.
   await expect(page.getByRole("heading", { name: "notes" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Files" })).toContainText(
+    "Use this skill to notes."
+  );
   await expect(veil(page)).toBeVisible();
   await expect(veil(page).getByRole("status")).toContainText(
     "Starting the app…"
@@ -225,13 +229,43 @@ test("a later launch shows the kept inventory at once under a frosted pane, and 
   await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
   await expect
     .poll(() => commands())
-    .toEqual(expect.arrayContaining(loadLines));
-  // The skill's files show from the read the first launch kept.
-  await expect(page.getByRole("region", { name: "Files" })).toContainText(
-    "Use this skill to notes."
-  );
-  expect(commands()).not.toContainEqual(["skill", "files", "notes", "--json"]);
+    .toContainEqual(["skill", "show", "notes", "--json"]);
   expect(cli.serveStarts).toBe(2);
+});
+
+test("a later launch shows the command line's version and git's together in Settings", async ({
+  cli,
+  page,
+}) => {
+  // Each line the Command line row held, in order, as the page changed.
+  await page.addInitScript(() => {
+    const seen: string[] = [];
+    window.commandLines = seen;
+    new MutationObserver(() => {
+      const commandLine = [
+        ...document.querySelectorAll("[data-slot='item']"),
+      ].find((item) => item.textContent.startsWith("Command line"));
+      const line =
+        commandLine?.querySelector("[data-slot='item-description']")
+          ?.textContent ?? "";
+      if (commandLine !== undefined && seen.at(-1) !== line) {
+        seen.push(line);
+      }
+    }).observe(document, { childList: true, subtree: true });
+  });
+  const { doctor } = await relaunch(cli, page);
+  await page.goto("/#/settings");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Settings" })
+  ).toBeVisible();
+  doctor.release();
+  await expect(veil(page)).toHaveCount(0);
+  const versions = `agentx ${cliVersion} · git 2.43.0`;
+  await expect(page.getByRole("main")).toContainText(versions);
+  expect(await page.evaluate(() => window.commandLines)).toEqual([
+    "",
+    versions,
+  ]);
 });
 
 test("the arrows do not move the selection under the launch pane", async ({
@@ -256,7 +290,7 @@ test("a later launch whose check fails shows the layer, and Retry brings the scr
   cli,
   page,
 }) => {
-  const { commands, doctor } = await relaunch(cli, page);
+  const { doctor } = await relaunch(cli, page);
   doctor.expire();
   await expect(title(page)).toHaveText("agentx can't check this machine");
 
@@ -264,16 +298,12 @@ test("a later launch whose check fails shows the layer, and Retry brings the scr
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("heading", { name: "notes" })).toBeVisible();
   await expect(screen(page)).toHaveCSS("opacity", "1");
-  await expect
-    .poll(() => commands())
-    .toEqual(expect.arrayContaining(loadLines));
 });
 
 test("a machine with no skills and no agents passes", async ({ cli, page }) => {
   cli.onServeStart({ events: [firstInventory([])] });
   // Skills, the first screen, reads the skill it selects.
-  cli.register(["skill", "files", "notes"], { events: filesOf("notes") });
-  cli.register(["skill", "history", "notes"], { events: [] });
+  cli.register(["skill", "show", "notes"], { events: filesOf("notes") });
   await page.goto("/");
   await expect(skills(page)).toBeVisible();
   await launched(cli);
@@ -296,6 +326,22 @@ test("a CLI that is not found stops at check 1", async ({ cli, page }) => {
   await expect(
     row(page, "Watching this machine").getByText("Waiting:", { exact: true })
   ).toBeVisible();
+});
+
+test("a serve that cannot start fails the launch with why, and Retry starts it", async ({
+  cli,
+  page,
+}) => {
+  const why = "agentx serve is not ready: it exited with code 1: boom";
+  cli.refuseDoor(why);
+  await page.goto("/");
+  await expect(layer(page)).toContainText(why);
+  expect(cli.serveStarts).toBe(0);
+
+  cli.refuseDoor();
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(skills(page)).toBeVisible();
+  expect(cli.serveStarts).toBe(1);
 });
 
 test("an old git blocks with the CLI's hint as the fix", async ({
@@ -352,39 +398,6 @@ test("a warning does not block, and Run checks shows it", async ({
   await expect(store.getByRole("paragraph")).toHaveText(`Fix: ${lock.hint}`);
 });
 
-test("serve refused fails check 5 with serve's message and hint", async ({
-  cli,
-  page,
-}) => {
-  const refused = {
-    code: "refused",
-    hint: "another agentx serve holds /home/me/.agentx/serve.lock; close it first",
-    message: "agentx serve is already running for /home/me/.agentx",
-    type: "error",
-  } as const;
-  // Serve keeps running and answering, and says why it does not watch.
-  cli.onServeStart({ events: [refused] });
-  await page.goto("/");
-  await expect(title(page)).toHaveText("agentx can't watch this machine");
-  const watching = row(page, "Watching this machine");
-  await expect(watching.getByText("Failed:", { exact: true })).toBeVisible();
-  await expect(watching).toContainText(refused.message);
-  await expect(watching.getByRole("paragraph")).toHaveText(
-    `Fix: ${refused.hint}`
-  );
-  expect(cli.commands).toEqual(launchLines);
-
-  // Retry asks the same child to scan again, and its inventory passes the check.
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect.poll(() => cli.requestIds).toHaveLength(1);
-  await cli.serveEmit([
-    firstInventory(),
-    { ok: true, request_id: cli.requestIds[0], type: "refresh_complete" },
-  ]);
-  await expect(skills(page)).toBeVisible();
-  expect(cli.serveStarts).toBe(1);
-});
-
 test("a problem serve reports again on Retry shows at once", async ({
   cli,
   page,
@@ -394,6 +407,7 @@ test("a problem serve reports again on Retry shows at once", async ({
     message: "cannot scan /home/me/.agents/skills: git failed",
     type: "error",
   } as const;
+  cli.answersRefreshes = false;
   cli.onServeStart({ events: [failed] });
   await page.goto("/");
   await expect(row(page, "Watching this machine")).toContainText(
@@ -436,7 +450,7 @@ test("Retry runs everything again", async ({ cli, page }) => {
   await expect(layer(page)).toHaveCount(0);
   await expect
     .poll(() => cli.commands)
-    .toEqual([...launchLines, ...launchLines, ...loadLines]);
+    .toEqual([...launchLines, ...launchLines]);
   expect(cli.serveStarts).toBe(1);
 });
 
@@ -449,7 +463,7 @@ test("Enter retries", async ({ cli, page }) => {
   await expect(skills(page)).toBeVisible();
   await expect
     .poll(() => cli.commands)
-    .toEqual([...launchLines, ...launchLines, ...loadLines]);
+    .toEqual([...launchLines, ...launchLines]);
 });
 
 test("Copy report copies doctor's output in the CLI's layout", async ({
@@ -498,8 +512,7 @@ test("Run checks shows every check in a dialog over the screen, until Done", asy
     ],
   });
   // Skills, the first screen, reads the skill it selects.
-  cli.register(["skill", "files", "notes"], { events: filesOf("notes") });
-  cli.register(["skill", "history", "notes"], { events: [] });
+  cli.register(["skill", "show", "notes"], { events: filesOf("notes") });
   await page.goto("/");
   await expect(skills(page)).toBeVisible();
   await launched(cli);
@@ -534,7 +547,7 @@ test("Run checks shows every check in a dialog over the screen, until Done", asy
   // The serve child already running answered check 5; none was started again.
   await expect
     .poll(() => launchCommands(cli))
-    .toEqual([...launchLines, ...loadLines, ...launchLines]);
+    .toEqual([...launchLines, ...launchLines]);
   expect(cli.serveStarts).toBe(1);
 });
 
@@ -581,78 +594,4 @@ test("a serve child that writes no inventory fails check 5 at the deadline", asy
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(skills(page)).toBeVisible();
   expect(cli.serveStarts).toBe(1);
-});
-
-test("the layer closes the palette, which stays closed after it", async ({
-  cli,
-  page,
-}) => {
-  await page.goto("/");
-  await expect(skills(page)).toBeVisible();
-  await page.keyboard.press("Control+K");
-  await expect(page.getByRole("dialog")).toBeVisible();
-
-  cli.register(["doctor"], { events: doctorWith(unusableRepo), exitCode: 8 });
-  await cli.serveExit(8, [], null);
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  cli.register(["doctor"], { events: doctorWith() });
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect(skills(page)).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-});
-
-test("a serve exit with code 8 after launch brings the checks back", async ({
-  cli,
-  page,
-}) => {
-  await page.goto("/");
-  await expect(skills(page)).toBeVisible();
-  await launched(cli);
-
-  cli.register(["doctor"], { events: doctorWith(unusableRepo), exitCode: 8 });
-  await cli.serveExit(8, [], null);
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  expect(cli.commands).toEqual([...launchLines, ...loadLines, ...launchLines]);
-});
-
-test("a store error serve reports after launch brings the checks back", async ({
-  cli,
-  page,
-}) => {
-  await page.goto("/");
-  await expect(skills(page)).toBeVisible();
-  await launched(cli);
-
-  cli.register(["doctor"], { events: doctorWith(unusableRepo), exitCode: 8 });
-  await cli.serveEmit([
-    {
-      code: "store",
-      message: "the store is not a git repository",
-      type: "error",
-    },
-  ]);
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  expect(cli.commands).toEqual([...launchLines, ...loadLines, ...launchLines]);
-});
-
-test("a run exiting with code 8 brings the checks back", async ({
-  cli,
-  page,
-}) => {
-  await page.goto("/");
-  await expect(skills(page)).toBeVisible();
-  await launched(cli);
-  await page.addScriptTag({ type: "module", url: "/e2e/harness/transport.ts" });
-  await page.waitForFunction(() => "transport" in window);
-
-  cli.register(["doctor"], { events: [unusableRepo], exitCode: 8 });
-  cli.register(["scan"], { exitCode: 8 });
-  await page.evaluate(() => window.transport.run(["scan"]));
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  expect(cli.commands).toEqual([
-    ...launchLines,
-    ...loadLines,
-    ["scan", "--json"],
-    ...launchLines,
-  ]);
 });

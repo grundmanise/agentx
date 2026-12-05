@@ -21,14 +21,15 @@ import {
   installedFrom,
   removedText,
 } from "#/screens/sources/projection.ts";
+import { asOneUpdate } from "#/store/feed.ts";
 import { agentx } from "#/store/runner.ts";
 
 /** The pending label of the removal of the source `id`, with its skills when chosen. */
 export const removeSourceLabel = (id: string) => `remove source ${id}`;
 
 /**
- * Removes `skills`, then the source; the toast names what went, `total` skills in all. When
- * another agentx command holds the lock, Retry resumes from the step that met it.
+ * Removes `skills`, then the source, as one update: the toast names what went, `total` skills in
+ * all. When another agentx command holds the lock, Retry resumes from the step that met it.
  */
 const removeSource = async (
   source: Source,
@@ -36,21 +37,23 @@ const removeSource = async (
   total = skills.length
 ) => {
   const label = removeSourceLabel(source.id);
-  for (const [i, name] of skills.entries()) {
-    // oxlint-disable-next-line no-await-in-loop -- one command at a time, in order
-    const outcome = await agentx(["skill", "remove", name], {
-      label,
-      retry: () => {
-        void removeSource(source, skills.slice(i), total);
-      },
-    });
-    if (outcome.exitCode !== 0) {
-      return;
+  await asOneUpdate(async () => {
+    for (const [i, name] of skills.entries()) {
+      // oxlint-disable-next-line no-await-in-loop -- one command at a time, in order
+      const outcome = await agentx(["skill", "remove", name], {
+        label,
+        retry: () => {
+          void removeSource(source, skills.slice(i), total);
+        },
+      });
+      if (outcome.exitCode !== 0) {
+        return;
+      }
     }
-  }
-  await agentx(["source", "remove", source.url], {
-    label,
-    success: removedText(total),
+    await agentx(["source", "remove", source.url], {
+      label,
+      success: removedText(total),
+    });
   });
 };
 

@@ -9,6 +9,7 @@ import type { PublishOutcome } from "#/cli/events.gen.ts";
 import {
   fromAnotherMachine,
   hub,
+  inventoryOf,
   launch,
   sources,
   syncedLibrary,
@@ -18,6 +19,13 @@ import { settled } from "./harness/animations.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
+declare global {
+  interface Window {
+    /** Each pair of the sync status and the popover's check time the page drew, as a test records them. */
+    syncStates?: string[];
+  }
+}
+
 const status = (page: Page) =>
   page
     .getByRole("banner")
@@ -25,8 +33,7 @@ const status = (page: Page) =>
 const popover = (page: Page) => page.getByRole("dialog", { name: "Sync" });
 const group = (page: Page, name: string) =>
   popover(page).getByRole("region", { name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })
@@ -38,18 +45,6 @@ const LONG_REMOTE =
 
 /** Every skill to publish on the fixture machine, as Publish all names them. */
 const OUTGOING = ["changelog", "draft", "notes"];
-
-/** Answers every refresh request so far, as serve does after its scan. */
-const answerRefreshes = async (cli: MockCli) => {
-  await cli.serveEmit(
-    cli.requestIds.map((id) => ({
-      ok: true,
-      request_id: id,
-      scan_counter: 1,
-      type: "refresh_complete",
-    }))
-  );
-};
 
 /** Whether the mocked CLI ran `args` (without --json). */
 const ran = (cli: MockCli, args: string[]) =>
@@ -156,9 +151,6 @@ test.describe("states", () => {
 
   test("is hidden while the startup layer shows", async ({ cli, page }) => {
     launch(cli);
-    await page.goto("/");
-    await expect(status(page)).toHaveText("3 to publish");
-    // A store error after launch runs the checks again, and a failed one shows the layer.
     cli.register(["doctor"], {
       events: [
         {
@@ -170,17 +162,15 @@ test.describe("states", () => {
       ],
       exitCode: 8,
     });
-    await cli.serveEmit([
-      {
-        code: "store",
-        message: "the store is not a git repository",
-        type: "error",
-      },
-    ]);
+    await page.goto("/");
     await expect(
       page.getByRole("region", { name: "Startup checks" })
     ).toBeVisible();
     await expect(status(page)).toHaveCount(0);
+
+    cli.register(["doctor"]);
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(status(page)).toHaveText("3 to publish");
   });
 });
 
@@ -290,6 +280,64 @@ test.describe("popover", () => {
     await expect(popover(page)).toContainText("Everything is synced");
     await expect(popover(page)).toContainText("Checked 5 minutes ago");
   });
+
+  test("what a check found comes with the time of that check, in one change", async ({
+    cli,
+    page,
+  }) => {
+    // Five and a half minutes ago: the status reads the clock once a minute.
+    launch(cli, "synced", {
+      checked: new Date(Date.now() - 330_000).toISOString(),
+    });
+    await page.goto("/");
+    await status(page).click();
+    await expect(popover(page)).toContainText("Checked 5 minutes ago");
+
+    // Each pair of the status and the popover's check time, as the page draws them from here on.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      window.syncStates = seen;
+      const record = () => {
+        const label = document.querySelector(
+          'header button[aria-expanded="true"]'
+        )?.textContent;
+        const checked = /(?:Not checked yet|Checked .*)$/u.exec(
+          document.querySelector('[role="dialog"][aria-label="Sync"]')
+            ?.textContent ?? ""
+        )?.[0];
+        const state = `${label}, ${checked}`;
+        if (seen.at(-1) !== state) {
+          seen.push(state);
+        }
+      };
+      record();
+      new MutationObserver(record).observe(document.body, {
+        attributes: true,
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+    });
+    await cli.serveEmit([
+      {
+        ...inventoryOf(
+          syncedLibrary.map((entry) =>
+            entry.name === "notes" ? { ...entry, ...fromAnotherMachine } : entry
+          ),
+          sources,
+          new Date().toISOString()
+        ),
+        scan_counter: 2,
+      },
+    ]);
+    await expect(group(page, "Incoming").getByRole("listitem")).toHaveText([
+      "notes",
+    ]);
+    expect(await page.evaluate(() => window.syncStates)).toEqual([
+      "Synced, Checked 5 minutes ago",
+      "1 incoming, Checked just now",
+    ]);
+  });
 });
 
 test.describe("publish", () => {
@@ -333,9 +381,6 @@ test.describe("publish", () => {
       "There is a newer version of notes skill on the hub. Update it first, then publish your changes."
     );
     expect(ran(cli, ["skill", "publish", ...OUTGOING])).toBe(true);
-    // Until the inventory that follows arrives, the pill keeps the last count.
-    await expect(status(page)).toHaveText("Publishing 3 of 3");
-    await answerRefreshes(cli);
     await expect(status(page)).toHaveText("3 to publish");
 
     await toast.getByRole("button", { name: "Update" }).click();

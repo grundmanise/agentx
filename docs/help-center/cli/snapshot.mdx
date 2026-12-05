@@ -1,9 +1,9 @@
 ---
 title: "agentx snapshot"
-description: "Save a snapshot of one machine, with its settings, to a file in your library or to your hub, and apply it to another."
+description: "Save a snapshot of one machine, with its settings, to a file in your library, apply it to another, and give your cloud agents your skills through your hub."
 ---
 
-`agentx snapshot save` writes a snapshot of this machine to a file in your library, or to your hub: your settings, your agent configurations, the skills in your library with where each one is placed, and the MCP servers and plugins agentx found. `agentx snapshot apply` applies a snapshot: it restores the settings, installs the skills, and places each one where the snapshot says.
+`agentx snapshot save` writes a snapshot of this machine to a file in your library: your settings, your agent configurations, the skills in your library with where each one is placed, and the MCP servers and plugins agentx found. `agentx snapshot apply` applies a snapshot: it restores the settings, installs the skills, and places each one where the snapshot says.
 
 A snapshot is the whole state of one machine, so it always holds that machine's settings. A snapshot holds no skill content. For each skill it records where the skill comes from, which version you had and which configurations you placed it in. Applying it installs the content again from each skill's source, or from your [hub](/hub) for your hub skills.
 
@@ -13,7 +13,7 @@ A snapshot is the whole state of one machine, so it always holds that machine's 
 2. Copy the file to the new machine, for example to `~/snapshot.json`.
 3. On the new machine, run `agentx snapshot apply ~/snapshot.json`, and answer `y`.
 
-Applying it installs each skill at the version you had and places it in the same configurations. Use the same steps to restore a machine from its own snapshot, for example after you removed your skills.
+Applying it installs each skill at the version you had and places it in the same configurations. Use the same steps to restore a machine from its own snapshot, for example after you removed your skills. Keep the file somewhere other than the machine, such as a backup drive, to restore it after a reinstall.
 
 ## Save a snapshot
 
@@ -117,7 +117,7 @@ Apply only moves a skill forward:
 - A skill you edited and did not publish stays as it is. Apply skips it and tells you to run [`agentx skill update <name>`](/cli/skill#a-skill-you-edited), which merges your edits with the newer version.
 - A skill whose history went another way on this machine is skipped too. Run `agentx skill update <name>` to merge it.
 
-Clients that read your library, such as Codex, Cursor and Gemini CLI, see every skill in it, whatever the snapshot says.
+Clients that read your library, such as Codex, Grok Build and Gemini CLI, see every skill in it, whatever the snapshot says.
 
 To install your hub skills, apply needs your hub. The snapshot's settings bring it along.
 
@@ -151,48 +151,42 @@ Fix the cause, such as a missing [credential](/cli/source#credentials), then run
 
 If apply stops part way, for example because the machine shut down, the next agentx command finishes the change apply was making. Apply the snapshot again to apply the rest, the sources it did not add included.
 
-## Keep a snapshot on your hub
+## Keep the cloud machine's snapshot on your hub
 
-Instead of a file, save can write the snapshot to your [hub](/hub), on the branch `machines/<machine id>`, and apply can read it from there. The branch holds one file, `snapshot.json`, the same file a save to a file writes. agentx writes to the hub only when you name a machine with `--machine`, and never on its own.
+Your cloud agents are one [cloud machine](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md). Its snapshot is on your [hub](/hub), on the branch `machines/cloud`. Save writes it with `--machine cloud`, and apply reads it from there. agentx writes to the hub only when you pass `--machine cloud`, never on its own.
 
-The snapshot on the branch keeps each MCP server's command, arguments and URL, as a snapshot file does, and these can hold a token. Anyone who can read your hub can read them, a cloud agent's read-only token included. Keep the hub private, and give read access only to people and agents you trust with those values.
+The cloud snapshot holds only what a cloud session needs: your skills with their versions and placements, your hub's URL, the pin of each source those skills come from, and which clients get a copy instead of a symlink. It holds no label, none of your other settings or sources, and no MCP servers or plugins. The branch holds one file, `snapshot.json`.
 
-### Back up this machine
+`--machine` accepts only `cloud`. Keep a computer's snapshot in a file, see [Move to a new machine](#move-to-a-new-machine).
 
-Save to this machine's id. `agentx snapshot save --help` prints it, and so does [`agentx machine`](/cli/machine):
+### Seed the cloud machine
 
-```sh
-agentx snapshot save --machine 0123456789abcdef0123456789abcdef
-```
-
-```text
-✓ saved the snapshot of the settings and 12 skills to machines/0123456789abcdef0123456789abcdef on the hub at 4c2e9a1
-```
-
-Each save writes one commit and pushes it. agentx never forces the push. If the snapshot is unchanged since the last save, agentx pushes nothing and says so.
-
-### Seed another machine
-
-Save to another machine's branch to give that machine this machine's skills. To give your cloud agents the skills of this machine, save to the [cloud machine](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md):
+Give your cloud agents the skills of this machine:
 
 ```sh
 agentx snapshot save --machine cloud
 ```
 
+```text
+✓ saved the snapshot of the settings and 12 skills to machines/cloud on the hub at 4c2e9a1
+```
+
+Each save writes one commit and pushes it. agentx never forces the push. If the snapshot is unchanged since the last save, agentx pushes nothing and says so. If another machine or the web app changed the branch since agentx read it, save stops with exit code 6 and pushes nothing: run it again.
+
 To change one skill on the cloud machine later, see [Turn skills on for your cloud agents](/cli/skill#turn-skills-on-for-your-cloud-agents).
 
-### Restore from the hub
+### Apply the cloud snapshot
 
-On the machine to restore, add your hub, then apply the branch:
+In a cloud environment's setup script, add your hub, then apply the cloud snapshot:
 
 ```sh
 agentx source add <url> --hub
-agentx snapshot apply --machine 0123456789abcdef0123456789abcdef
+agentx snapshot apply --machine cloud --yes
 ```
 
-Apply reads the snapshot from that one branch and pushes nothing, so a token that can only read your hub is enough. It then applies the snapshot as it applies a file: it asks once, restores the settings, installs each skill and places it where the snapshot says. Without a terminal, pass `--yes`, see [Confirm without a terminal](#confirm-without-a-terminal). To set up a new computer from another machine, apply that machine's branch once. After that, the two machines are independent.
+Apply reads the snapshot from that one branch and pushes nothing, so a token that can only read your hub is enough. It then applies the snapshot as it applies a file: it replaces the settings, installs each skill and places it where the snapshot says. Without a terminal, pass `--yes`, see [Confirm without a terminal](#confirm-without-a-terminal). [Cloud agents](/cloud) has a setup script that does this at every session start.
 
-If the hub has no branch for that machine, apply stops with exit code 5. If another machine or the web app changed the branch since agentx read it, a save stops with exit code 6 and pushes nothing: run it again.
+If the hub has no `machines/cloud`, apply stops with exit code 5.
 
 ## Confirm without a terminal
 
@@ -209,10 +203,11 @@ Use `--yes` in scripts, with `--json`, and wherever there is no terminal. Withou
 | Exit code | Cause |
 |---|---|
 | 3 | The hub cannot be reached. |
-| 5 | The file is not there, or the hub has no branch for the machine you named. |
+| 1 | `--machine` names anything other than `cloud`. |
+| 5 | The file is not there, or the hub has no `machines/cloud`. |
 | 6 | The file is not a valid agentx snapshot: it is damaged, larger than 8 MiB, from an agentx version this one cannot read, holds no settings, or holds a setting or skill entry agentx would not write. The message names the problem. Save the file again on the other machine, or upgrade agentx. |
 | 6 | The file was written by an earlier version of agentx. Apply no longer reads that format. Save the file again on the other machine with this version of agentx. |
-| 6 | With `--machine`: no hub is set, or the machine's branch holds no `snapshot.json`. Add the hub with `agentx source add <url> --hub`. |
+| 6 | With `--machine cloud`: no hub is set, or `machines/cloud` holds no `snapshot.json`. Add the hub with `agentx source add <url> --hub`. |
 | 6 | You answered no, or apply could not ask (no terminal, or `--json`) and you did not pass `--yes`. |
 
 A refused apply changes nothing: your settings and your skills stay exactly as they were. A skill apply skips does not make it fail: apply goes on with the others and exits with code 0.

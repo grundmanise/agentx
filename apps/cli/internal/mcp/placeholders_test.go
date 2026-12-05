@@ -50,6 +50,23 @@ func TestExpanders(t *testing.T) {
 		{"copilot tilde in cwd", copilotExpand, "~/bin", fieldCwd, "/home/me/bin"},
 		{"copilot tilde elsewhere", copilotExpand, "~/bin", fieldLocal, "~/bin"},
 		{"copilot unset", copilotExpand, "${NONE}", fieldEnv, "${NONE}"},
+		{"grok set", grokExpand, "Bearer ${KEY}", fieldHeader, "Bearer k"},
+		{"grok bare", grokExpand, "$KEY/bin", fieldLocal, "k/bin"},
+		{"grok default", grokExpand, "${NONE:-d}", fieldLocal, "d"},
+		{"grok set but empty", grokExpand, "${EMPTY}", fieldEnv, ""},
+		{"grok unset", grokExpand, "$NONE", fieldURL, "$NONE"},
+		{"grok tilde", grokExpand, "~/bin", fieldCwd, "~/bin"},
+		{"opencode env", openCodeExpand, "Bearer {env:KEY}", fieldHeader, "Bearer k"},
+		{"opencode unset", openCodeExpand, "{env:NONE}", fieldEnv, ""},
+		{"opencode shell syntax", openCodeExpand, "${KEY} $KEY", fieldLocal, "${KEY} $KEY"},
+		{"opencode unreadable file", openCodeExpand, "{file:/nonexistent/key}", fieldHeader, ""},
+		{"opencode tilde in cwd", openCodeExpand, "~", fieldCwd, "/home/me"},
+		{"grok bare", grokExpand, "Bearer $KEY", fieldHeader, "Bearer k"},
+		{"grok default", grokExpand, "${NONE:-d}", fieldURL, "d"},
+		{"grok set but empty", grokExpand, "${EMPTY:-d}", fieldEnv, ""},
+		{"grok unset", grokExpand, "${NONE} $NONE", fieldHeader, "${NONE} $NONE"},
+		{"grok file", grokExpand, "${HOME}/token", fieldFile, "/home/me/token"},
+		{"grok cursor syntax", grokExpand, "${env:KEY}", fieldLocal, "${env:KEY}"},
 	} {
 		if got := c.x(c.in, env, c.f); got != c.want {
 			t.Errorf("%s: %q = %q, want %q", c.name, c.in, got, c.want)

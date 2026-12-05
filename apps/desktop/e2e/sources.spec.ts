@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import type { Install, SourceSkillEvent } from "#/cli/events.gen.ts";
+import type { Install, SearchResult, Source } from "#/cli/events.gen.ts";
 import {
   installableCards,
   installOf,
@@ -30,21 +30,19 @@ import {
   ZETA_ID,
 } from "./fixtures/sources.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
-import { configuration, expect, loadLines, test } from "./harness/cli.ts";
+import { configuration, expect, test } from "./harness/cli.ts";
 
 const launchLines = [
   ["version", "--json"],
   ["doctor", "--json"],
 ];
 
-/** Whether a command line is one the launch or the store's reads run, whichever order they come in. */
-const isLaunchOrLoad = (line: string[]) =>
-  [...launchLines, ...loadLines].some(
-    (known) => known.join(" ") === line.join(" ")
-  );
+/** Whether a command line is one the launch runs. */
+const isLaunch = (line: string[]) =>
+  launchLines.some((known) => known.join(" ") === line.join(" "));
 
 /** The command lines the screen itself ran. */
-const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunchOrLoad(l));
+const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
 const sourcesRow = (page: Page) => page.getByRole("group", { name: "Sources" });
 const pill = (page: Page, name: string) =>
@@ -67,8 +65,7 @@ const bar = (page: Page) =>
   page.getByRole("toolbar", { name: "Selected skills" });
 const target = (page: Page, name: string) =>
   bar(page).getByRole("button", { exact: true, name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Add source" });
 const details = (page: Page) =>
   page.getByRole("region", { exact: true, name: "Source details" });
@@ -95,7 +92,7 @@ const skillNames = async (where: Locator) =>
     .getByRole("button")
     .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label")));
 
-/** The last search request written to serve's stdin: its type, request id and query. */
+/** The last search request sent to serve: its type, request id and query. */
 const lastSearch = (cli: MockCli) => {
   const line = cli.serveRequests.at(-1) ?? "";
   const request: unknown = JSON.parse(line);
@@ -117,10 +114,8 @@ const openSources = async (
   first: InlineEvent = inventory
 ) => {
   cli.onServeStart({ events: [first] });
-  cli.register(["source", "skills", ACME_ID], {
-    events: [{ ...acme, type: "source" }, ...acmeSkills],
-  });
-  cli.register(["source", "skills", ZETA_ID], { events: [] });
+  cli.serveListing(ACME, acmeSkills, acme.commit);
+  cli.serveListing(ZETA, []);
   cli.register(["skill", "list", "--remote"], { events: installable });
   await page.goto("/#/sources");
   await expect(
@@ -184,15 +179,13 @@ test("the sources row: one pill per shared source, Hub, the counts and the stale
     "zeta/tools",
     "acme/more",
   ]);
-  // Only the open source's listing is read, once for the commit the source is at.
-  expect(commandLines(cli)).toEqual([`source skills ${ACME_ID}`]);
+  // Only the open source's listing is read, once for the commit the source is at, from serve.
+  expect(cli.listingsRead).toEqual([ACME]);
   await pill(page, "zeta/tools").click();
   await pill(page, "acme/skills").click();
   await expect(row(page, "artifacts")).toBeVisible();
-  expect(commandLines(cli)).toEqual([
-    `source skills ${ACME_ID}`,
-    `source skills ${ZETA_ID}`,
-  ]);
+  expect(cli.listingsRead).toEqual([ACME, ZETA]);
+  expect(commandLines(cli)).toEqual([]);
 });
 
 test("the open source's card: its name, its full URL linking to the repository, a Read-only tag, and its facts", async ({
@@ -304,10 +297,8 @@ test("a source listing: the skills A to Z, each state with its label and, once o
   await pill(page, "zeta/tools").click();
   await expect(page.getByText("No skills in this source")).toBeVisible();
   expect(commandLines(cli)).toEqual([
-    `source skills ${ACME_ID}`,
     `source read ${ACME_ID} skills/xlsx`,
     `source read ${ACME_ID} skills/scratch`,
-    `source skills ${ZETA_ID}`,
   ]);
 });
 
@@ -320,7 +311,7 @@ test("the name of the skill that holds a Name taken card's name opens it in Skil
     events: [skillMd("xlsx", "# xlsx\n")],
   });
   await row(page, "xlsx").click();
-  cli.register(["skill", "files", "xlsx"], { events: filesOf("xlsx") });
+  cli.register(["skill", "show", "xlsx"], { events: filesOf("xlsx") });
   await opened(page, "xlsx")
     .getByRole("link", { exact: true, name: "xlsx" })
     .click();
@@ -362,18 +353,16 @@ test("a source of plugins whose skills share names: a row each, drawn once, eith
     (_, i) => `skill-${String(i).padStart(2, "0")}`
   );
   const listing = ["alpha", "beta"].flatMap((plugin) =>
-    shared.map((name): InlineEvent => ({
+    shared.map((name) => ({
       description: `${name} of ${plugin}`,
       name,
-      source: ACME_ID,
       subpath: `${plugin}/skills/${name}`,
       tree: `t-${plugin}-${name}`,
-      type: "source_skill",
     }))
   );
   cli.onServeStart({ events: [inventory] });
-  cli.register(["source", "skills", ACME_ID], { events: listing });
-  cli.register(["source", "skills", ZETA_ID], { events: [] });
+  cli.serveListing(ACME, listing, acme.commit);
+  cli.serveListing(ZETA, []);
   cli.register(["skill", "list", "--remote"], { events: installable });
   await page.goto("/#/sources");
   // A to Z, so the two skills of a name sit side by side, the first of the listing first.
@@ -439,7 +428,6 @@ test("a source of plugins whose skills share names: a row each, drawn once, eith
     page.getByRole("link", { exact: true, name: "beta/skills/skill-89" })
   ).toBeVisible();
   expect(commandLines(cli)).toEqual([
-    `source skills ${ACME_ID}`,
     `source read ${ACME_ID} beta/skills/skill-89`,
   ]);
 });
@@ -532,10 +520,7 @@ test("opening a row reads its SKILL.md once, then opens, and links to the skill"
   await expect(
     opened(page, "docx").getByRole("region", { name: "SKILL.md of docx" })
   ).toContainText("# Word documents");
-  expect(commandLines(cli)).toEqual([
-    `source skills ${ACME_ID}`,
-    `source read ${ACME_ID} skills/docx`,
-  ]);
+  expect(commandLines(cli)).toEqual([`source read ${ACME_ID} skills/docx`]);
 });
 
 test("the bar slides up from below the edge, and back down once nothing is selected", async ({
@@ -1122,7 +1107,7 @@ test("search asks serve once per settled query and shows only the latest answer"
   await expect(row(page, "artifacts")).toBeVisible();
 
   // The matching answer takes the place of the source's card and listing: the open source's
-  // matches, each source counting its own, Hub once your skills on the hub are read.
+  // matches, each source and Hub counting its own.
   await cli.serveEmit([
     {
       query: "pdf",
@@ -1171,7 +1156,7 @@ test("search asks serve once per settled query and shows only the latest answer"
 });
 
 /** A fork on the hub as a search answers it: under the hub's URL, by its branch's name. */
-const hubFork = (name: string) => ({
+const hubFork = (name: string): SearchResult => ({
   description: `The ${name} skill`,
   name,
   source: HUB,
@@ -1179,15 +1164,11 @@ const hubFork = (name: string) => ({
   tree: `t-${name}`,
 });
 
-test("a search covers your skills on the hub: Hub counts and lists the ones to install that match", async ({
+test("a search covers your skills on the hub: its answer alone gives Hub its count and the ones to install that match", async ({
   cli,
   page,
 }) => {
   await openSources(cli, page);
-  await pill(page, "Hub").click();
-  await expect(
-    details(page).getByRole("heading", { name: "me/hub" })
-  ).toBeVisible();
   const field = page.getByRole("searchbox", { name: "Search all sources" });
   await field.fill("pdf");
   await expect.poll(() => cli.serveRequests.length).toBe(1);
@@ -1195,15 +1176,31 @@ test("a search covers your skills on the hub: Hub counts and lists the ones to i
     {
       query: "pdf",
       request_id: lastSearch(cli).request_id,
-      // A fork this machine holds already is not one the hub lists to install.
-      results: [...docResults, hubFork("held-pdf"), hubFork("my-pdf")],
+      results: [
+        ...docResults,
+        // A fork this machine holds already is not one to install.
+        hubFork("held-pdf"),
+        { ...hubFork("team-pdf"), installable: { fork_id: "c3c3c3c3c3c3" } },
+      ],
       type: "search",
     },
   ]);
-  await expect(details(page)).toBeHidden();
-  await expect(pill(page, "Hub")).toHaveAttribute("aria-pressed", "true");
+  // Hub counts with the other pills, from the answer: a search runs no read of your skills on the hub.
+  await expect(pill(page, "acme/skills")).toHaveText("acme/skills1");
   await expect(pill(page, "Hub")).toHaveText("Hub1");
-  expect(await skillNames(grid(page, "Hub"))).toEqual(["my-pdf"]);
+  expect(commandLines(cli)).not.toContain("skill list --remote");
+
+  // Hub lists the match while the read that opening it starts has not ended.
+  const read = cli.register(["skill", "list", "--remote"], {
+    events: installable,
+    holdAfter: 0,
+  });
+  await pill(page, "Hub").click();
+  await read.started;
+  await expect(rowLine(page, "team-pdf")).toContainText("hub skill");
+  expect(await skillNames(grid(page, "Hub"))).toEqual(["team-pdf"]);
+  await expect(details(page)).toBeHidden();
+  read.release();
 
   await field.fill("");
   await expect(
@@ -1222,39 +1219,36 @@ test("Add source closes at once and shows the source loading, then opens it full
   await openSources(cli, page);
   const newId = "9f8e7d6c5b4a3210";
   const newUrl = "https://github.com/acme/more";
+  const added: Source = {
+    added: new Date().toISOString(),
+    commit: "5b4a3c2d1e0f9a",
+    id: newId,
+    last_fetched: new Date().toISOString(),
+    skills: 2,
+    url: newUrl,
+  };
   const adding = cli.register(["source", "add", "acme/more"], {
-    events: [
-      {
-        added: new Date().toISOString(),
-        id: newId,
-        last_fetched: new Date().toISOString(),
-        skills: 2,
-        type: "source",
-        url: newUrl,
-      },
-    ],
+    events: [{ ...added, type: "source" }],
     holdAfter: 0,
   });
-  cli.register(["source", "skills", newId], {
-    events: [
+  cli.serveListing(
+    newUrl,
+    [
       {
         description: "Review a change",
         name: "review",
-        source: newId,
         subpath: "review",
         tree: "t1",
-        type: "source_skill",
       },
       {
         description: "Triage an issue",
         name: "triage",
-        source: newId,
         subpath: "triage",
         tree: "t2",
-        type: "source_skill",
       },
     ],
-  });
+    added.commit
+  );
   // A search stays while the dialog is open, and ends once the source is added.
   const field = page.getByRole("searchbox", { name: "Search all sources" });
   await field.fill("doc");
@@ -1296,16 +1290,18 @@ test("Add source closes at once and shows the source loading, then opens it full
     "zeta/tools",
     "acme/more",
   ]);
+  // Its listing is read once the inventory lists the source.
+  expect(cli.listingsRead).toEqual([ACME]);
+  await cli.serveEmit([
+    { ...inventory, scan_counter: 2, sources: [...sources, added] },
+  ]);
   await expect(check(page, "review")).toHaveAttribute("aria-pressed", "true");
   await expect(check(page, "triage")).toHaveAttribute("aria-pressed", "true");
   await expect(
     bar(page).getByRole("button", { exact: true, name: "Add 2" })
   ).toBeVisible();
-  expect(commandLines(cli)).toEqual([
-    `source skills ${ACME_ID}`,
-    "source add acme/more",
-    `source skills ${newId}`,
-  ]);
+  expect(cli.listingsRead).toEqual([ACME, newUrl]);
+  expect(commandLines(cli)).toEqual(["source add acme/more"]);
 
   // The preselection installs with --all.
   const add = cli.register(["skill", "add", newUrl, "--all"], {
@@ -1420,7 +1416,6 @@ test("Hub lists the hub's installable skills and adds by name", async ({
   await add.started;
   await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();
   expect(commandLines(cli)).toEqual([
-    `source skills ${ACME_ID}`,
     "skill list --remote",
     "skill add --name release-notes",
   ]);
@@ -1500,6 +1495,19 @@ test("Refresh fetches the source, then reads the listing of the commit it moved 
   // The new fetch comes with the inventory that follows it: its commit and its count.
   await expect.poll(() => cli.serveRequests.length).toBe(1);
   const now = new Date().toISOString();
+  cli.serveListing(
+    ACME,
+    [
+      ...acmeSkills,
+      {
+        description: "Draw charts",
+        name: "zcharts",
+        subpath: "skills/zcharts",
+        tree: "t-zcharts",
+      },
+    ],
+    "9d8c7b6a5f4e3d"
+  );
   await cli.serveEmit([
     {
       ...inventory,
@@ -1513,13 +1521,9 @@ test("Refresh fetches the source, then reads the listing of the commit it moved 
   ]);
   await expect(fact(page, "Fetched")).toHaveText("just now");
   await expect(pill(page, "acme/skills")).toHaveText("acme/skills9");
-  await expect
-    .poll(() => commandLines(cli))
-    .toEqual([
-      `source skills ${ACME_ID}`,
-      `source fetch ${ACME_ID}`,
-      `source skills ${ACME_ID}`,
-    ]);
+  await expect(row(page, "zcharts")).toBeVisible();
+  await expect.poll(() => cli.listingsRead).toEqual([ACME, ACME]);
+  expect(commandLines(cli)).toEqual([`source fetch ${ACME_ID}`]);
 });
 
 test("Refresh all fetches every source in one run, then reads your skills, pending until it ends", async ({
@@ -1563,8 +1567,8 @@ test("Refresh all fetches every source in one run, then reads your skills, pendi
   ]);
   await expect(fact(page, "Fetched")).toHaveText("just now");
   // The fetch moved no source to another commit, so no listing is read again.
+  expect(cli.listingsRead).toEqual([ACME]);
   expect(commandLines(cli)).toEqual([
-    `source skills ${ACME_ID}`,
     "source fetch --all",
     "skill list --remote",
   ]);
@@ -1621,11 +1625,55 @@ test("Remove with its installed skills removes each skill, then the source", asy
   );
   await expect(bar(page)).toHaveCount(0);
   expect(commandLines(cli)).toEqual([
-    `source skills ${ACME_ID}`,
     "skill remove pdf",
     `source remove ${ACME}`,
-    `source skills ${ZETA_ID}`,
   ]);
+});
+
+test("Remove with its installed skills is one update: one scan asked for, and the list and the toast change with its inventory", async ({
+  cli,
+  page,
+}) => {
+  await openSources(cli, page);
+  await details(page).getByRole("button", { name: "Remove" }).click();
+  const confirm = page.getByRole("alertdialog", {
+    name: "Remove acme/skills?",
+  });
+  await confirm
+    .getByRole("checkbox", { name: "Also remove its 1 installed skill pdf" })
+    .click();
+  const skillRemove = cli.register(["skill", "remove", "pdf"], {
+    events: [{ name: "pdf", type: "library_skill" }],
+    holdAfter: 0,
+  });
+  cli.register(["source", "remove", ACME], {
+    events: [{ id: ACME_ID, type: "source", url: ACME }],
+  });
+  cli.answersRefreshes = false;
+  const asked = cli.serveRequests.length;
+  await confirm.getByRole("button", { name: "Remove" }).click();
+  await expect.poll(() => commandLines(cli)).toContain("skill remove pdf");
+  // An inventory that comes between the two commands is held.
+  const gone = sources.filter((s) => s.id !== ACME_ID);
+  await cli.serveEmit([{ ...inventory, scan_counter: 2, sources: gone }]);
+  skillRemove.release();
+  await expect.poll(() => cli.serveRequests.length).toBe(asked + 1);
+  expect(commandLines(cli)).toContain(`source remove ${ACME}`);
+  await expect(pill(page, "acme/skills")).toHaveCount(1);
+  await expect(toasts(page)).not.toContainText("removed");
+  await cli.serveEmit([
+    { ...inventory, scan_counter: 3, sources: gone },
+    {
+      ok: true,
+      request_id: cli.requestIds.at(-1) ?? "",
+      scan_counter: 3,
+      type: "refresh_complete",
+    },
+  ]);
+  await expect(pill(page, "acme/skills")).toHaveCount(0);
+  await expect(
+    toasts(page).getByText("Source and 1 skill removed")
+  ).toBeVisible();
 });
 
 test("Retry after the lock resumes the removal: the skill, then the source", async ({
@@ -1665,7 +1713,6 @@ test("Retry after the lock resumes the removal: the skill, then the source", asy
     toasts(page).getByText("Source and 1 skill removed")
   ).toBeVisible();
   expect(commandLines(cli)).toEqual([
-    `source skills ${ACME_ID}`,
     "skill remove pdf",
     "skill remove pdf",
     `source remove ${ACME}`,
@@ -1685,26 +1732,20 @@ test("Remove alone removes the source and keeps its skills", async ({
   });
   await confirm.getByRole("button", { name: "Remove" }).click();
   await expect(toasts(page).getByText("Source removed")).toBeVisible();
-  expect(commandLines(cli)).toEqual([
-    `source skills ${ACME_ID}`,
-    `source skills ${ZETA_ID}`,
-    `source remove ${ZETA}`,
-  ]);
+  expect(commandLines(cli)).toEqual([`source remove ${ZETA}`]);
 });
 
 test("a source whose skills share a name: either can be selected, the other left out by its folder", () => {
-  const listing: SourceSkillEvent[] = [
+  const listing = [
     ["alpha/pdf", "pdf"],
     ["beta/pdf", "pdf"],
     ["format", "format"],
   ].map(([subpath = "", name = ""]) => ({
     description: name,
     name,
-    schema_version: 5,
     source: ACME_ID,
     subpath,
     tree: `t-${subpath}`,
-    type: "source_skill",
   }));
   const cards = listingCards(listing, ACME, []);
   const [alpha, beta, format] = cards;
@@ -1799,7 +1840,11 @@ test("the dates of a card's skill: a source's by its source and subpath, a hub s
     { added, name: "docx", source: ACME, subpath: "docx" },
   ];
   const cards = [
-    ...listingCards(acmeSkills, ACME, library),
+    ...listingCards(
+      acmeSkills.map((s) => ({ ...s, source: ACME_ID })),
+      ACME,
+      library
+    ),
     ...installableCards(installable, library),
   ];
   // Which entry each card reads, by its index; -1 for none.

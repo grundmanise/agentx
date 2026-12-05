@@ -1,13 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import {
-  doctorWith,
-  expect,
-  firstInventory,
-  loadLines,
-  machineLabel,
-  test,
-} from "./harness/cli.ts";
+import { expect, firstInventory, machineLabel, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -15,14 +8,13 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 
-/** Launches the app, waits for the store's reads, and loads the store harness. */
+/** Launches the app, waits for its checks, and loads the store harness. */
 const launch = async (cli: MockCli, page: Page) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
-  await expect.poll(() => cli.commands).toEqual([...launchLines, ...loadLines]);
+  await expect.poll(() => cli.commands).toEqual(launchLines);
   await page.addScriptTag({ type: "module", url: "/e2e/harness/store.tsx" });
   await page.waitForFunction(() => "store" in window);
 };
@@ -39,14 +31,10 @@ const run = async (page: Page, args: string[], success?: string) => {
   );
 };
 
-/** The command lines after the launch and the store's reads. */
-const later = (cli: MockCli) =>
-  cli.commands.slice(launchLines.length + loadLines.length);
+/** The command lines after the launch. */
+const later = (cli: MockCli) => cli.commands.slice(launchLines.length);
 
-test("loads the adoption preview once the checks pass, and names this machine from the inventory", async ({
-  cli,
-  page,
-}) => {
+test("names this machine from the inventory", async ({ cli, page }) => {
   await launch(cli, page);
   await expect(page.getByRole("complementary")).toContainText(machineLabel);
 });
@@ -124,39 +112,6 @@ test("exit 7 says another command runs, and Retry runs it again", async ({
   expect(later(cli)).toEqual([
     ["skill", "update", "pdf", "--json"],
     ["skill", "update", "pdf", "--json"],
-  ]);
-});
-
-test("exit 8 brings the startup layer back", async ({ cli, page }) => {
-  await launch(cli, page);
-  const unusable = {
-    check: "store",
-    detail: "/home/me/.agentx/store.git: not a git repository",
-    hint: "move /home/me/.agentx/store.git aside, then run agentx doctor again",
-    status: "fail",
-    type: "doctor",
-  } as const;
-  cli.register(["doctor"], { events: doctorWith(unusable), exitCode: 8 });
-  cli.register(["skill", "remove", "pdf"], {
-    events: [
-      {
-        code: "store",
-        message: "store is unusable",
-        type: "error",
-      },
-    ],
-    exitCode: 8,
-  });
-
-  await run(page, ["skill", "remove", "pdf"], "Removed pdf");
-  await expect(
-    page
-      .getByRole("region", { name: "Startup checks" })
-      .getByRole("heading", { level: 1 })
-  ).toHaveText("agentx can't open its store");
-  expect(later(cli)).toEqual([
-    ["skill", "remove", "pdf", "--json"],
-    ...launchLines,
   ]);
 });
 
@@ -243,12 +198,13 @@ test("a serve restart before the refresh is answered sends it again to the new c
   cli,
   page,
 }) => {
+  cli.answersRefreshes = false;
   await launch(cli, page);
   cli.register(["skill", "remove", "pdf"]);
 
   await run(page, ["skill", "remove", "pdf"], "Removed pdf");
   await expect.poll(() => cli.serveRequests.length).toBe(1);
-  await cli.serveExit(null);
+  await cli.serveExit();
   cli.serveRestart(2);
   await cli.serveEmit([firstInventory()]);
 

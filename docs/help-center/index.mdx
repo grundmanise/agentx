@@ -4,11 +4,11 @@ sidebarTitle: "Introduction"
 description: "The inventory manager for your agents. See the skills, MCP servers and plugins of every agent client, and install, update and sync skills across machines."
 ---
 
-`agentx` is a command line tool for the AI agents on your machine. It finds every agent client, such as Claude Code or Cursor, and lists the skills, MCP servers and plugins each one sees. It also installs and updates skills in all of them at once. Run it from a terminal.
+`agentx` is a command line tool for the AI agents on your machine. It finds every agent client, such as Claude Code or Grok Build, and lists the skills, MCP servers and plugins each one sees. It also installs and updates skills in all of them at once. Run it from a terminal.
 
 ## Highlights
 
-- Supports 73 agent clients. For Claude Code, Codex, Cursor and Gemini CLI, agentx reads skills, MCP servers and plugins. For Devin and GitHub Copilot, it reads skills and MCP servers. For the others, it reads skills only.
+- Supports 73 agent clients. For Claude Code, Codex, Grok Build, Grok Build CLI and Gemini CLI, agentx reads skills, MCP servers and plugins. For Antigravity, Devin, GitHub Copilot and OpenCode, it reads skills and MCP servers. For the others, it reads skills only.
 - Installs skills from any git repository into one library, `~/.agents/skills`, and links them into each agent client, so one update reaches every client.
 - Shows what you changed in a skill, and keeps your edits when you update it.
 - Imports the skills already on this machine: the ones the Vercel skills CLI or Skillshare installed, and the ones you put there yourself.
@@ -58,7 +58,7 @@ Claude Code (claude-code)  /home/me/.claude  enabled  3 skills, 1 plugin
   plugins:
     formatter  1.2.0  1 skill
 
-Cursor (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers
+Grok Build (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers
   skills:
     commit  symlink    user  /home/me/.claude/skills/commit -> /home/me/.agents/skills/commit
     review  directory  user  /home/me/.claude/skills/review
@@ -84,7 +84,7 @@ $ agentx skill add anthropics/skills --name pdf
   always available to universal clients: codex, cursor, gemini-cli
 ```
 
-agentx adds the source, installs the skill into the library and links it into each client. Codex, Cursor and Gemini CLI read the library directly, so they need no link (see [Clients that see every skill](/cli/skill#clients-that-see-every-skill)). See [`agentx skill`](/cli/skill) to place, update and remove skills.
+agentx adds the source, installs the skill into the library and links it into each client. Codex, Grok Build and Gemini CLI read the library directly, so they need no link (see [Clients that see every skill](/cli/skill#clients-that-see-every-skill)). See [`agentx skill`](/cli/skill) to place, update and remove skills.
 
 ## Get help
 

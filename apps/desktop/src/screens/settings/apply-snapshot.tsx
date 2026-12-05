@@ -12,7 +12,7 @@ import type { ReactNode } from "react";
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { ImportSkillEvent, Source } from "#/cli/events.gen.ts";
 import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
-import { Button } from "#/components/ui/button.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { pickSnapshot } from "#/lib/file-dialog.ts";
 import { Confirm } from "#/screens/settings/confirm.tsx";
@@ -22,9 +22,9 @@ import {
   notFetched,
   sourceAddArgs,
 } from "#/screens/settings/transfer.ts";
-import { agentx } from "#/store/runner.ts";
-import { runUntilSettled, settled, useSettling } from "#/store/settle.ts";
-import { sourcesOf, useAppStore } from "#/store/store.ts";
+import { asOneUpdate, scanned } from "#/store/feed.ts";
+import { agentx, usePending } from "#/store/runner.ts";
+import { useAppStore } from "#/store/store.ts";
 
 const APPLY_LABEL = "apply snapshot";
 const ADD_SOURCES_LABEL = "add snapshot sources";
@@ -134,7 +134,7 @@ export const ApplySnapshotRow = () => {
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState<ApplyResult>();
   const [adding, setAdding] = useState(false);
-  const pending = useSettling(APPLY_LABEL) || adding;
+  const pending = usePending(APPLY_LABEL) || adding;
 
   const pick = async () => {
     const path = await pickSnapshot(library);
@@ -144,29 +144,28 @@ export const ApplySnapshotRow = () => {
     }
   };
 
-  /** The apply, then the sources it names that this machine lacks; undefined when it failed. */
-  const runApply = async (path: string): Promise<ApplyResult | undefined> => {
-    const outcome = await runUntilSettled(
-      ["snapshot", "apply", path, "--yes"],
-      {
+  /**
+   * The apply, then the sources it names that this machine lacks, as one update; undefined when
+   * the apply failed.
+   */
+  const runApply = async (path: string) =>
+    await asOneUpdate(async (): Promise<ApplyResult | undefined> => {
+      const outcome = await agentx(["snapshot", "apply", path, "--yes"], {
         label: APPLY_LABEL,
         success: `Applied snapshot ${fileName(path)}`,
+      });
+      if (outcome.exitCode !== EXIT_CODES.ok) {
+        return undefined;
       }
-    );
-    if (outcome.exitCode !== EXIT_CODES.ok) {
-      return undefined;
-    }
-    // The settings name the sources now; which of them this machine has downloaded is what the
-    // inventory after the apply lists.
-    await settled();
-    const unreachable = await addMissingSources(
-      sourcesOf(useAppStore.getState())
-    );
-    return {
-      skills: outcome.events.filter((e) => e.type === "import_skill"),
-      unreachable,
-    };
-  };
+      // The settings name the sources now; which of them this machine has downloaded is what the
+      // inventory after the apply lists.
+      const applied = await scanned();
+      const unreachable = await addMissingSources(applied?.sources ?? []);
+      return {
+        skills: outcome.events.filter((e) => e.type === "import_skill"),
+        unreachable,
+      };
+    });
 
   const applyFile = async (path: string) => {
     setConfirming(false);
@@ -182,7 +181,8 @@ export const ApplySnapshotRow = () => {
       name="Apply snapshot"
       line="Load settings and skills from a snapshot."
       control={
-        <Button
+        <MorphButton
+          morph={pending}
           variant="secondary"
           size="sm"
           track="settings.snapshot-apply"
@@ -194,7 +194,7 @@ export const ApplySnapshotRow = () => {
         >
           {pending && <Spinner />}
           Apply…
-        </Button>
+        </MorphButton>
       }
     >
       <Confirm

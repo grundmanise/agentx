@@ -9,6 +9,7 @@ import type { Configuration } from "#/cli/events.gen.ts";
 const ranked = [
   "claude-code",
   "cursor",
+  "grok",
   "codex",
   "github-copilot",
   "gemini-cli",
@@ -34,7 +35,6 @@ const ranked = [
   "pi",
   "openclaw",
   "mistral-vibe",
-  "grok",
   "qoder",
 ];
 

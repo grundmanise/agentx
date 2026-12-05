@@ -169,7 +169,7 @@ var valueLists = []valueList{
 	{name: "UpdateChannel", values: []string{channelStable, channelNightly}, fields: []fieldRef{
 		{updateEvent{}, "Channel"},
 	}},
-	{name: "LogLevel", open: true, values: []string{levelWarn, levelDebug}, fields: []fieldRef{
+	{name: "LogLevel", open: true, values: []string{levelError, levelWarn, levelDebug}, fields: []fieldRef{
 		{logEvent{}, "Level"},
 	}},
 	{name: "ErrorCode", values: errorCodes(), fields: []fieldRef{
@@ -185,6 +185,17 @@ var valueLists = []valueList{
 	}},
 	{name: "AdoptionState", values: []string{adoptCandidate, adoptAdopted, adoptManaged, adoptRefused}, fields: []fieldRef{
 		{adoptionEvent{}, "State"},
+	}},
+	{name: "AdoptionProblem", values: []string{problemRemoved, problemSource}, fields: []fieldRef{
+		{adoptionEvent{}, "Problem"},
+	}},
+	{name: "AdoptionTool", values: []string{toolVercel, toolSkillshare}, fields: []fieldRef{
+		{scan.Adoptable{}, "Tool"},
+	}},
+	{name: "AdoptionRefusal", open: true, values: []string{
+		refusedNameTaken, refusedSymlink, refusedFile, refusedNoSkillFile, refusedTracked, refusedUnplaced, refusedInvalidName, refusedRepository,
+	}, fields: []fieldRef{
+		{scan.RefusedAdoption{}, "Reason"},
 	}},
 	{name: "ImportState", values: []string{restorePresent, restoreMissing, restoreDifferent}, fields: []fieldRef{
 		{importSkillEvent{}, "State"},
@@ -222,6 +233,7 @@ var typeNames = map[reflect.Type]string{
 	reflect.TypeFor[home.Source]():   "SettingsSource",
 	reflect.TypeFor[scan.Settings](): "InventorySettings",
 	reflect.TypeFor[source.Match]():  "SearchResult",
+	reflect.TypeFor[listedSkill]():   "ListedSkill",
 }
 
 // tsGen writes TypeScript declarations for Go structs by the rules
@@ -467,6 +479,7 @@ var methodResults = []struct {
 	{"run", runResult{}},
 	{"refresh", refreshResult{}},
 	{"search", searchResult{}},
+	{"listing", listingResult{}},
 }
 
 // methodResultName is the TypeScript name of a method's result: search's

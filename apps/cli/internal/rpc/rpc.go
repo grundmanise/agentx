@@ -1,8 +1,6 @@
-// Package rpc is the JSON-RPC 2.0 server of the serve child, with its two
-// doors: the WebSocket, which takes one message per frame from the clients
-// that may connect, and the standard streams, which take one message per
-// line from the process that started serve. Both answer each request from
-// the method it names, in the same way.
+// Package rpc is the JSON-RPC 2.0 server of the serve child, its door: a
+// WebSocket that takes one message per frame from the clients that may
+// connect, and answers each request from the method it names.
 package rpc
 
 import (
@@ -50,14 +48,14 @@ type Error struct {
 type Call struct {
 	ID     json.RawMessage // the id as the client wrote it
 	Params json.RawMessage // empty when the request has none
-	conn   *conn
+	client *socket
 }
 
 // Notify sends a notification to the client that made the request, and to
-// no other. It waits while that client is behind on reading, as a pipe
-// does, and gives up when the client has gone.
+// no other. It waits while that client is behind on reading, and gives up
+// when the client has gone.
 func (c Call) Notify(method string, params any) {
-	c.conn.put(Notification(method, params))
+	c.client.send(Notification(method, params))
 }
 
 // Notification is a notification as it is sent: one JSON object, with no
@@ -75,7 +73,6 @@ type Method func(ctx context.Context, c Call) (result any, err *Error)
 type Options struct {
 	Token   string            // what a client presents, as ?token=
 	Hosts   []string          // the values of Host the server answers to, in lower case
-	Origins []string          // the web origins that may connect; a client that sends no Origin is no browser
 	Methods map[string]Method // by name
 }
 
@@ -101,20 +98,16 @@ func New(o Options) *Server {
 }
 
 // ServeHTTP refuses a request that is not for this door, in this order: a
-// path other than "/", a Host the server does not answer to, an Origin
-// that is not allowed, and a missing or wrong token. Anything else must be
-// a WebSocket handshake, and the connection is served until either side
-// ends it.
+// path other than "/", a Host the server does not answer to, and a missing
+// or wrong token. Anything else must be a WebSocket handshake, and the
+// connection is served until either side ends it.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	switch origin := r.Header.Get("Origin"); {
+	switch {
 	case r.URL.Path != "/":
 		http.NotFound(w, r)
 		return
 	case !slices.Contains(s.o.Hosts, strings.ToLower(r.Host)):
 		http.Error(w, "this host name is not served", http.StatusForbidden)
-		return
-	case origin != "" && !slices.Contains(s.o.Origins, origin):
-		http.Error(w, "this origin may not connect", http.StatusForbidden)
 		return
 	case !s.authorised(r):
 		http.Error(w, "the token is missing or wrong", http.StatusUnauthorized)
@@ -123,15 +116,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "serve is stopping", http.StatusServiceUnavailable)
 		return
 	}
-	// The origin is checked above, against whole origins rather than the
-	// host names the library compares.
+	// A page of any origin may connect: the token and the Host check above
+	// are what admit a client, so the library's check of the origin's host
+	// against Host is skipped.
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err != nil {
 		return // Accept has answered
 	}
 	ws.SetReadLimit(readLimit)
-	c := &socket{ws: ws, out: make(chan []byte, s.queue)}
-	c.conn = newConn(s.ctx, s.o.Methods, c.send)
+	ctx, cancel := context.WithCancel(s.ctx)
+	c := &socket{ws: ws, out: make(chan []byte, s.queue), ctx: ctx, cancel: cancel, methods: s.o.Methods, calls: map[string]context.CancelFunc{}}
 	if !s.add(c) { // closed since it was asked
 		c.cancel()
 		_ = ws.CloseNow()
@@ -220,40 +214,29 @@ func (s *Server) Close() {
 	s.serving.Wait()
 }
 
-// conn is one client, whichever door it came through: the requests it
-// made that are in progress, and how a message reaches it.
-type conn struct {
+// socket is one client: its connection, the requests it made that are in
+// progress, and what waits to be sent to it.
+type socket struct {
+	ws      *websocket.Conn
+	out     chan []byte     // what the writer sends, in order
 	ctx     context.Context // done when the connection ends, from either side
 	cancel  context.CancelFunc
 	methods map[string]Method
-	put     func(b []byte) // sends one message to the client
 
 	mu      sync.Mutex
 	calls   map[string]context.CancelFunc // the requests in progress, by id
 	calling sync.WaitGroup
 }
 
-func newConn(ctx context.Context, methods map[string]Method, put func([]byte)) *conn {
-	ctx, cancel := context.WithCancel(ctx)
-	return &conn{ctx: ctx, cancel: cancel, methods: methods, put: put, calls: map[string]context.CancelFunc{}}
-}
-
 // end stops what the client asked for and was not answered yet, as a
 // cancel stops it, and waits for the methods to return. It cancels under
 // mu, under which handle checks the context, so that no request is taken
 // once the wait has begun.
-func (c *conn) end() {
+func (c *socket) end() {
 	c.mu.Lock()
 	c.cancel()
 	c.mu.Unlock()
 	c.calling.Wait()
-}
-
-// socket is one client of the WebSocket door.
-type socket struct {
-	*conn
-	ws  *websocket.Conn
-	out chan []byte // what the writer sends, in order
 }
 
 // serve reads messages until the connection ends, then stops what the
@@ -325,14 +308,14 @@ type message struct {
 
 var null = json.RawMessage("null")
 
-func (c *conn) fail(id json.RawMessage, code int, text string) {
-	c.put(encode(message{JSONRPC: version, ID: id, Error: &Error{Code: code, Message: text}}))
+func (c *socket) fail(id json.RawMessage, code int, text string) {
+	c.send(encode(message{JSONRPC: version, ID: id, Error: &Error{Code: code, Message: text}}))
 }
 
 // handle takes one message: a request is answered on a goroutine of its
 // own, so that a cancel for it can be read meanwhile; a cancel stops the
 // request it names; any other notification, and a response, is ignored.
-func (c *conn) handle(data []byte) {
+func (c *socket) handle(data []byte) {
 	var m message
 	if err := json.Unmarshal(data, &m); err != nil {
 		code := CodeInvalidRequest // JSON that is no object, a batch among them
@@ -395,20 +378,20 @@ func (c *conn) handle(data []byte) {
 	}
 	go func() {
 		defer c.calling.Done()
-		result, rpcErr := method(ctx, Call{ID: m.ID, Params: m.Params, conn: c})
+		result, rpcErr := method(ctx, Call{ID: m.ID, Params: m.Params, client: c})
 		c.mu.Lock()
 		delete(c.calls, key)
 		c.mu.Unlock()
 		cancel()
 		if rpcErr != nil {
-			c.put(encode(message{JSONRPC: version, ID: m.ID, Error: rpcErr}))
+			c.send(encode(message{JSONRPC: version, ID: m.ID, Error: rpcErr}))
 			return
 		}
-		c.put(encode(message{JSONRPC: version, ID: m.ID, Result: raw(result)}))
+		c.send(encode(message{JSONRPC: version, ID: m.ID, Result: raw(result)}))
 	}()
 }
 
-func (c *conn) stop(key string) {
+func (c *socket) stop(key string) {
 	c.mu.Lock()
 	cancel := c.calls[key]
 	c.mu.Unlock()

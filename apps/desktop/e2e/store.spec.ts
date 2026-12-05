@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
 
 import { pdfUpdate } from "./fixtures/updates.ts";
-import { expect, firstInventory, loadLines, test } from "./harness/cli.ts";
+import { expect, firstInventory, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
+import { paintedFrames, recordFrames } from "./harness/frames.ts";
 
 const launchLines = [
   ["version", "--json"],
@@ -17,11 +18,16 @@ const value = (page: Page, term: string) =>
 const staleBar = (page: Page) =>
   page.getByRole("status").and(page.locator(":not(.sr-only)"));
 
-/** Launches the app, waits for the store's reads, and shows the store. */
+// Each test answers the refresh requests itself, to say when and with what.
+test.beforeEach(({ cli }) => {
+  cli.answersRefreshes = false;
+});
+
+/** Launches the app, waits for its checks, and shows the store. */
 const launch = async (cli: MockCli, page: Page) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
-  await expect.poll(() => cli.commands).toEqual([...launchLines, ...loadLines]);
+  await expect.poll(() => cli.commands).toEqual(launchLines);
   await page.addScriptTag({ type: "module", url: "/e2e/harness/store.tsx" });
   await page.waitForFunction(() => "store" in window);
   await expect(value(page, "Counter")).toHaveText("1");
@@ -30,10 +36,10 @@ const launch = async (cli: MockCli, page: Page) => {
 /** Sends one refresh request, as after a command, and gives its id. */
 const refresh = async (cli: MockCli, page: Page) => {
   const before = cli.serveRequests.length;
-  await page.evaluate(async () => {
-    await window.store.refresh();
+  await page.evaluate(() => {
+    window.store.refresh();
   });
-  expect(cli.serveRequests).toHaveLength(before + 1);
+  await expect.poll(() => cli.serveRequests).toHaveLength(before + 1);
   return cli.requestIds.at(-1) ?? "";
 };
 
@@ -65,6 +71,13 @@ test("drops an inventory whose counter is lower or equal", async ({
   await expect(value(page, "Agents")).toHaveText("2");
 });
 
+/** The activity log's lines whose text holds `text`, read through the store harness. */
+const logLines = (page: Page, text: string) =>
+  page
+    .getByRole("list", { exact: true, name: "Activity log" })
+    .getByRole("listitem")
+    .filter({ hasText: text });
+
 test("after a restart, shows the inventory as stale until the new child's first one", async ({
   cli,
   page,
@@ -73,9 +86,21 @@ test("after a restart, shows the inventory as stale until the new child's first 
   await cli.serveEmit([{ ...firstInventory(), scan_counter: 4 }]);
   await expect(value(page, "Counter")).toHaveText("4");
 
-  await cli.serveExit(null);
+  await cli.serveExit({
+    failed: true,
+    reason: "agentx serve exited with code 1: lost the store",
+  });
   await expect(staleBar(page)).toHaveText("Reconnecting to agentx…");
   await expect(value(page, "Freshness")).toHaveText("stale");
+  // The activity log says why, as a failure.
+  await expect(logLines(page, "background scan stopped")).toHaveAttribute(
+    "data-tone",
+    "failed"
+  );
+  await expect(logLines(page, "lost the store")).toHaveAttribute(
+    "data-tone",
+    "failed"
+  );
   // The inventory shown stays while the new child scans.
   await expect(value(page, "Agents")).toHaveText("2");
 
@@ -88,29 +113,11 @@ test("after a restart, shows the inventory as stale until the new child's first 
   await expect(staleBar(page)).toHaveCount(0);
 });
 
-test("a restarted child that ends for good before its first line says so", async ({
-  cli,
-  page,
-}) => {
-  await launch(cli, page);
-  await cli.serveExit(null);
-  await expect(staleBar(page)).toHaveText("Reconnecting to agentx…");
-
-  cli.serveRestart(2);
-  await cli.serveExit(6, ["another agentx serve is running"], null);
-  await expect(staleBar(page)).toContainText(
-    "Couldn't read this machine: another agentx serve is running"
-  );
-  await expect(
-    staleBar(page).getByRole("button", { name: "Retry" })
-  ).toBeVisible();
-});
-
 test("ignores an old child's events after a restart", async ({ cli, page }) => {
   await launch(cli, page);
   const sentToOld = await refresh(cli, page);
 
-  await cli.serveExit(null);
+  await cli.serveExit();
   cli.serveRestart(2);
   await cli.serveEmit([firstInventory(["codex"])]);
   // The request the old child did not answer went to the new one, with a new id.
@@ -126,10 +133,11 @@ test("ignores an old child's events after a restart", async ({ cli, page }) => {
     ],
     1
   );
-  // The old child's events are handled before serveEmit returns: none changed the store.
+  // The old child's events are handled before serveEmit returns: none changed the store. The
+  // new child's first inventory waits for the answer to the request it got.
   const after = await page.evaluate(() => window.store.state());
-  expect(after.applied).toMatchObject({ counter: 1, instanceId: "instance-2" });
-  expect(after.freshness).toEqual({ kind: "fresh" });
+  expect(after.applied).toMatchObject({ counter: 1, instanceId: "instance-1" });
+  expect(after.freshness).toEqual({ kind: "stale" });
   expect(Object.keys(after.refreshes)).toEqual([sentToNew]);
 
   await cli.serveEmit([
@@ -146,13 +154,6 @@ test("ignores an old child's events after a restart", async ({ cli, page }) => {
   await expect(value(page, "Freshness")).toHaveText("fresh");
 });
 
-/** The activity log's lines whose text holds `text`, read through the store harness. */
-const logLines = (page: Page, text: string) =>
-  page
-    .getByRole("list", { exact: true, name: "Activity log" })
-    .getByRole("listitem")
-    .filter({ hasText: text });
-
 test("logs serve's warnings in its own words, not its debug lines or an old child's", async ({
   cli,
   page,
@@ -167,7 +168,7 @@ test("logs serve's warnings in its own words, not its debug lines or an old chil
   ]);
   await expect(logLines(page, "update check:")).toHaveText([warning]);
 
-  await cli.serveExit(null);
+  await cli.serveExit();
   cli.serveRestart(2);
   await cli.serveEmit([firstInventory(["codex"])]);
   await expect(value(page, "Instance")).toHaveText("instance-2");
@@ -216,6 +217,7 @@ test("ignores the inventory a one-shot writes, and keeps its outcome", async ({
   page,
 }) => {
   await launch(cli, page);
+  cli.answersRefreshes = true;
   cli.register(["scan"], {
     events: [{ ...firstInventory(["codex"]), scan_counter: 7 }],
   });
@@ -225,14 +227,14 @@ test("ignores the inventory a one-shot writes, and keeps its outcome", async ({
   });
   await expect(
     page
-      .getByRole("region", { name: /^Notifications/u })
+      .getByRole("region", { name: /^Messages/u })
       .getByText("Scanned", { exact: true })
   ).toBeVisible();
   await expect(value(page, "Counter")).toHaveText("1");
   await expect(value(page, "Agents")).toHaveText("2");
 });
 
-test("a refresh stays pending through a scan that began before it", async ({
+test("an inventory that arrives while a refresh waits is applied with the answer", async ({
   cli,
   page,
 }) => {
@@ -240,19 +242,107 @@ test("a refresh stays pending through a scan that began before it", async ({
   const id = await refresh(cli, page);
   await expect(value(page, "Pending refreshes")).toHaveText("1");
 
-  // The scan that was running when the request came: its inventory does not answer it.
   await cli.serveEmit([{ ...firstInventory(["codex"]), scan_counter: 2 }]);
-  await expect(value(page, "Counter")).toHaveText("2");
-  expect(
-    Object.keys(await page.evaluate(() => window.store.state().refreshes))
-  ).toEqual([id]);
+  // The inventory is handled before serveEmit returns: the store did not take it.
+  const held = await page.evaluate(() => window.store.state());
+  expect(held.applied).toMatchObject({ counter: 1 });
+  expect(Object.keys(held.refreshes)).toEqual([id]);
 
   await cli.serveEmit([
-    { ...firstInventory(), scan_counter: 3 },
-    { ok: true, request_id: id, scan_counter: 3, type: "refresh_complete" },
+    { ok: true, request_id: id, scan_counter: 2, type: "refresh_complete" },
   ]);
   await expect(value(page, "Pending refreshes")).toHaveText("0");
-  await expect(value(page, "Counter")).toHaveText("3");
+  await expect(value(page, "Counter")).toHaveText("2");
+  await expect(value(page, "Agents")).toHaveText("1");
+});
+
+test("an inventory that arrives while a command that writes runs is applied with the answer to its refresh", async ({
+  cli,
+  page,
+}) => {
+  await launch(cli, page);
+  const remove = cli.register(["skill", "remove", "pdf"], { holdAfter: 0 });
+
+  await page.evaluate(() => {
+    window.store.run(["skill", "remove", "pdf"], {
+      label: "remove pdf",
+      success: "Removed pdf",
+    });
+  });
+  await remove.started;
+  await cli.serveEmit([{ ...firstInventory(["codex"]), scan_counter: 2 }]);
+  const running = await page.evaluate(() => window.store.state());
+  expect(running.applied).toMatchObject({ counter: 1 });
+
+  remove.release();
+  await expect.poll(() => cli.serveRequests).toHaveLength(1);
+  const [id] = cli.requestIds;
+  await cli.serveEmit([
+    { ok: true, request_id: id, scan_counter: 2, type: "refresh_complete" },
+  ]);
+  await expect(value(page, "Counter")).toHaveText("2");
+  await expect(value(page, "Agents")).toHaveText("1");
+});
+
+test("the answer to a command's refresh applies the held inventory while another command that writes runs", async ({
+  cli,
+  page,
+}) => {
+  await launch(cli, page);
+  const docx = cli.register(["skill", "remove", "docx"], { holdAfter: 0 });
+  cli.register(["skill", "remove", "pdf"], {});
+
+  await page.evaluate(() => {
+    window.store.run(["skill", "remove", "docx"], { label: "remove docx" });
+  });
+  await docx.started;
+  await page.evaluate(() => {
+    window.store.run(["skill", "remove", "pdf"], { label: "remove pdf" });
+  });
+  await expect.poll(() => cli.serveRequests).toHaveLength(1);
+  const [id] = cli.requestIds;
+  await cli.serveEmit([{ ...firstInventory(["codex"]), scan_counter: 2 }]);
+  await cli.serveEmit([
+    { ok: true, request_id: id, scan_counter: 2, type: "refresh_complete" },
+  ]);
+  await expect(value(page, "Counter")).toHaveText("2");
+  await expect(value(page, "Running")).toHaveText("remove docx");
+
+  docx.release();
+});
+
+test("what a command ends with shows in the frame of the inventory that follows it", async ({
+  cli,
+  page,
+}) => {
+  await launch(cli, page);
+  cli.register(["skill", "remove", "pdf"], {});
+  await recordFrames(page, [
+    '[aria-label="Counter"]',
+    '[aria-label="Running"]',
+    '[aria-label^="Messages"]',
+  ]);
+
+  await page.evaluate(() => {
+    window.store.run(["skill", "remove", "pdf"], {
+      label: "remove pdf",
+      success: "Removed pdf",
+    });
+  });
+  await expect.poll(() => cli.serveRequests).toHaveLength(1);
+  const [id] = cli.requestIds;
+  await cli.serveEmit([{ ...firstInventory(["codex"]), scan_counter: 2 }]);
+
+  await cli.serveEmit([
+    { ok: true, request_id: id, scan_counter: 2, type: "refresh_complete" },
+  ]);
+  // Sonner adds a toast on a timer, so the toast may come one frame after the inventory.
+  await expect
+    .poll(async () => {
+      const frames = await paintedFrames(page);
+      return frames.filter((f) => f !== "2||");
+    })
+    .toEqual(["1||", "1|remove pdf|", "2||Removed pdf"]);
 });
 
 test("accepts an acknowledgement for an unchanged inventory", async ({

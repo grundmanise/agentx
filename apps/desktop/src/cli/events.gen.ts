@@ -43,7 +43,11 @@ export type DiffStep = "hub" | "upstream";
 export type DoctorStatus = "ok" | "warn" | "fail" | "info";
 export type UpdateState = "current" | "available" | "updated";
 export type UpdateChannel = "stable" | "nightly";
-export type LogLevel = "warn" | "debug" | (string & Record<never, never>);
+export type LogLevel =
+  | "error"
+  | "warn"
+  | "debug"
+  | (string & Record<never, never>);
 export type ErrorCode =
   | "usage"
   | "git"
@@ -65,6 +69,18 @@ export type PublishOutcome =
   | "refused";
 export type PullOutcome = "fast-forward" | "merged" | "conflict" | "refused";
 export type AdoptionState = "candidate" | "adopted" | "managed" | "refused";
+export type AdoptionProblem = "removed" | "source";
+export type AdoptionTool = "vercel" | "skillshare";
+export type AdoptionRefusal =
+  | "name_taken"
+  | "symlink"
+  | "file"
+  | "no_skill_file"
+  | "tracked"
+  | "unplaced"
+  | "invalid_name"
+  | "repository"
+  | (string & Record<never, never>);
 export type ImportState = "present" | "missing" | "different";
 export type ImportAction =
   | "installed"
@@ -202,10 +218,12 @@ export interface Inventory {
   machine: Machine;
   settings: InventorySettings;
   sources: Source[];
+  updates_checked?: string;
   configurations: Configuration[];
   skills: SkillNode[];
   library: LibraryEntry[];
   installs: Install[];
+  adoptable: Adoptable[];
   mcp_servers: McpServer[];
   plugins: Plugin[];
   edges: Edge[];
@@ -214,6 +232,14 @@ export interface Inventory {
 
 export interface SearchResult {
   source: string;
+  subpath: string;
+  name: string;
+  description: string;
+  tree: string;
+  installable?: Installable;
+}
+
+export interface ListedSkill {
   subpath: string;
   name: string;
   description: string;
@@ -286,6 +312,14 @@ export interface Install {
   removed?: string;
 }
 
+export interface Adoptable {
+  tool: AdoptionTool;
+  source?: string;
+  skills: string[];
+  managed?: string[];
+  refused?: RefusedAdoption[];
+}
+
 export interface McpServer {
   physical_id: string;
   logical_id: string;
@@ -313,6 +347,12 @@ export interface Edge {
   to: string;
 }
 
+export interface Installable {
+  fork_id: string;
+  upstream?: string;
+  upstream_subpath?: string;
+}
+
 export interface Occurrence {
   id: string;
   configuration: string;
@@ -322,6 +362,13 @@ export interface Occurrence {
   scope: OccurrenceScope;
   plugin?: string;
   also_at?: string[];
+}
+
+export interface RefusedAdoption {
+  name: string;
+  reason: AdoptionRefusal;
+  path?: string;
+  link?: string;
 }
 
 export interface ServerVersion {
@@ -449,6 +496,7 @@ export interface DiffEvent {
   path: string;
   status: FileStatus;
   patch: string;
+  update?: boolean;
   step?: DiffStep;
 }
 
@@ -620,6 +668,7 @@ export interface AdoptionEvent {
   subpath?: string;
   state: AdoptionState;
   reason?: string;
+  problem?: AdoptionProblem;
 }
 
 export interface UpdateCheckEvent {
@@ -697,4 +746,11 @@ export interface SearchMethodResult {
   instance_id: string;
   query: string;
   results: SearchResult[];
+}
+
+export interface ListingMethodResult {
+  instance_id: string;
+  source: string;
+  commit?: string;
+  skills: ListedSkill[];
 }

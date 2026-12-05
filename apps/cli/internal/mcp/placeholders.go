@@ -19,6 +19,7 @@ const (
 	fieldEnv                 // environment value
 	fieldURL                 // URL of a remote server
 	fieldHeader              // header value
+	fieldFile                // file holding a bearer token
 )
 
 // expander replaces the placeholders of one declared value with values from
@@ -26,19 +27,23 @@ const (
 // starts or connects to the server.
 type expander func(value string, env map[string]string, f field) string
 
-// expanders are the placeholder syntaxes by format; Codex expands nothing.
+// expanders are the placeholder syntaxes by format; Codex and Antigravity
+// expand nothing.
 var expanders = map[Format]expander{
-	JSON:        claudeExpand,
-	CursorJSON:  cursorExpand,
-	GeminiJSON:  geminiExpand,
-	DevinJSON:   devinExpand,
-	CopilotJSON: copilotExpand,
+	JSON:         claudeExpand,
+	CursorJSON:   cursorExpand,
+	GeminiJSON:   geminiExpand,
+	DevinJSON:    devinExpand,
+	CopilotJSON:  copilotExpand,
+	OpenCodeJSON: openCodeExpand,
+	GrokJSON:     grokExpand,
+	GrokTOML:     grokExpand,
 }
 
 // expanded is s with its command, arguments, environment, working
-// directory, URL and headers expanded from env, and its working directory
-// located, see SetRoot. The result goes to the handshake alone: an inventory
-// records the declaration as written.
+// directory, URL, headers and bearer token file expanded from env, and its
+// working directory located, see SetRoot. The result goes to the handshake
+// alone: an inventory records the declaration as written.
 func (s Server) expanded(env map[string]string) Server {
 	if x := expanders[s.format]; x != nil {
 		s.Command = x(s.Command, env, fieldLocal)
@@ -56,6 +61,7 @@ func (s Server) expanded(env map[string]string) Server {
 		for k, v := range s.headers {
 			s.headers[k] = x(v, env, fieldHeader)
 		}
+		s.bearerFile = x(s.bearerFile, env, fieldFile)
 	}
 	switch {
 	case s.cwd == "" && s.inRoot:
@@ -124,6 +130,12 @@ func copilotExpand(value string, env map[string]string, f field) string {
 	return value
 }
 
+// grokExpand is the Grok Build CLI's `$VAR`, `${VAR}` and `${VAR:-default}`,
+// an unset variable staying as written.
+func grokExpand(value string, env map[string]string, _ field) string {
+	return shellExpand(value, env, true, false, nil)
+}
+
 // Withheld names the variables the handshake of s leaves empty though its
 // declaration refers to them: the credentials a Claude Code declaration
 // names in a remote server's URL or headers.
@@ -185,4 +197,38 @@ func devinExpand(value string, env map[string]string, _ field) string {
 		}
 		return strings.TrimSpace(string(b))
 	})
+}
+
+// openCodeVar is OpenCode's `{env:NAME}` and `{file:path}`.
+var openCodeVar = regexp.MustCompile(`\{(env|file):([^}]+)\}`)
+
+// openCodeExpand is OpenCode's expansion: an unset variable is empty, and
+// a file gives its contents trimmed, or nothing when it cannot be read. A
+// file path starting with ~/ is in the home directory, and a relative one
+// is in the directory of the global configuration, the only OpenCode file
+// agentx reads. `~` at the start of cwd is the home directory.
+func openCodeExpand(value string, env map[string]string, f field) string {
+	value = openCodeVar.ReplaceAllStringFunc(value, func(m string) string {
+		sub := openCodeVar.FindStringSubmatch(m)
+		if sub[1] == "env" {
+			return env[sub[2]]
+		}
+		path := sub[2]
+		switch {
+		case strings.HasPrefix(path, "~/"):
+			path = filepath.Join(env["HOME"], path[2:])
+		case !filepath.IsAbs(path):
+			config := env["XDG_CONFIG_HOME"]
+			if config == "" {
+				config = filepath.Join(env["HOME"], ".config")
+			}
+			path = filepath.Join(config, "opencode", path)
+		}
+		b, _ := os.ReadFile(path)
+		return strings.TrimSpace(string(b))
+	})
+	if f == fieldCwd && (value == "~" || strings.HasPrefix(value, "~/")) {
+		value = env["HOME"] + value[1:]
+	}
+	return value
 }

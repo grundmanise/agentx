@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 
 import { commitHelperForked, commitHelperRenamed } from "./fixtures/fork.ts";
-import { adoption, filesOf } from "./fixtures/skills.ts";
+import { filesOf } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
@@ -26,13 +26,10 @@ const openSkill = async (
   key = name
 ) => {
   cli.onServeStart({ events: [commitHelperForked] });
-  cli.register(["skill", "import"], { events: adoption });
   for (const n of ["commit-helper", "my-commit-helper", "release-notes"]) {
-    cli.register(["skill", "history", n], { events: [] });
-    cli.register(["skill", "files", n], { events: filesOf(n) });
-    cli.register(["skill", "diff", n], { events: [] });
+    cli.register(["skill", "show", n], { events: filesOf(n) });
   }
-  cli.register(["skill", "files", "acme-tools:commit-helper"], {
+  cli.register(["skill", "show", "acme-tools:commit-helper"], {
     events: filesOf("commit-helper"),
   });
   await page.goto(`/#/skills/${encodeURIComponent(key)}`);
@@ -65,7 +62,7 @@ test("Rename renames your skill and selects it under its new name", async ({
   await expect(dialog).toHaveCount(0);
   await expect(
     page
-      .getByRole("region", { name: /^Notifications/u })
+      .getByRole("region", { name: /^Messages/u })
       .getByText("Renamed commit-helper skill to my-commit-helper", {
         exact: true,
       })
@@ -107,17 +104,6 @@ test("Rename with a name another skill has: the dialog stays open with the CLI's
   await expect(alert).toHaveText(
     "The store already holds release-notes as a hub skill. Choose another name."
   );
-  // The field takes edits again once the inventory that follows the refusal has arrived.
-  await expect(field).toBeDisabled();
-  await cli.serveEmit([
-    {
-      ok: true,
-      request_id: cli.requestIds.at(-1) ?? "",
-      scan_counter: 2,
-      type: "refresh_complete",
-    },
-  ]);
-  await expect(field).toBeEnabled();
   await field.fill("changelog");
   await expect(alert).toHaveCount(0);
   expect(renames(cli)).toEqual([

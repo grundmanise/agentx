@@ -213,7 +213,7 @@ var fixtures = map[string]fixture{
 		project: "work/app",
 	},
 	"mcp-all-clients": {
-		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".config/devin", ".copilot"},
+		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".gemini/antigravity", ".gemini/antigravity-cli", ".config/devin", ".copilot", ".config/opencode", ".grok"},
 		files: map[string]string{
 			".claude.json": `{"numStartups": 3, "mcpServers": {
   "context7": {"type": "stdio", "command": "npx", "args": ["-y", "@upstash/context7-mcp@1.0.0"], "env": {"CONTEXT7_TOKEN": "secret-claude-env-value"}},
@@ -223,6 +223,31 @@ var fixtures = map[string]fixture{
   "context7": {"command": "npx", "args": ["-y", "@upstash/context7-mcp"]},
   "stripe": {"url": "https://mcp.stripe.com", "headers": {"X-Key": "secret-cursor-header-value"}},
   "pg": {"command": "docker", "args": ["run", "-i", "--rm", "-e", "PGURL", "ghcr.io/example/pg-mcp:1.4"], "env": {"PGURL": "secret-cursor-env-value"}}}}`,
+			// Grok Build CLI: a URL ending in /sse is an SSE endpoint, and
+			// enabled = false or disabled_mcp_servers turns a server off.
+			".grok/config.toml": `disabled_mcp_servers = ["memory"]
+
+[mcp_servers.git]
+command = "uvx"
+args = ["mcp-server-git==0.6"]
+env = { GIT_TOKEN = "secret-grok-env-value" }
+
+[mcp_servers.linear]
+url = "https://mcp.linear.app/mcp"
+headers = { "X-Team" = "secret-grok-header-value" }
+bearer_token_env_var = "LINEAR_TOKEN"
+
+[mcp_servers.events]
+url = "https://events.example.com/sse"
+
+[mcp_servers.sentry]
+url = "https://mcp.sentry.dev/mcp"
+enabled = false
+
+[mcp_servers.memory]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-memory"]
+`,
 			".codex/config.toml": "model = \"o3\"\n\n[mcp_servers.fetch]\ncommand = \"uvx\"\nargs = [\"mcp-server-fetch==0.6\"]\nenv = { FETCH_KEY = \"secret-codex-env-value\" }\n\n[mcp_servers.figma]\nurl = \"https://mcp.figma.com/mcp\"\nbearer_token_env_var = \"FIGMA_TOKEN\"\nhttp_headers = { \"X-Figma-Region\" = \"secret-codex-header-value\" }\nenv_http_headers = { \"X-Env\" = \"FIGMA_ENV\" }\n",
 			".gemini/settings.json": `{"theme": "dark", "mcpServers": {
   "events": {"url": "https://events.example.com/sse", "headers": {"Authorization": "secret-gemini-header-value"}},
@@ -236,6 +261,32 @@ var fixtures = map[string]fixture{
   "sentry": {"type": "local", "command": "npx", "args": ["@sentry/mcp-server@latest"], "env": {"SENTRY_TOKEN": "secret-copilot-env-value"}, "tools": ["*"]},
   "cloudflare": {"type": "sse", "url": "https://docs.mcp.cloudflare.com/sse", "tools": ["*"]},
   "gh": {"type": "http", "url": "https://api.githubcopilot.com/mcp/readonly", "headers": {"X-MCP-Toolsets": "secret-copilot-header-value"}, "tools": ["*"]}}}`,
+			".gemini/config/mcp_config.json": `{"mcpServers": {
+  "workspace": {"serverUrl": "https://workspace.example.com/mcp/", "headers": {"Authorization": "Bearer secret-antigravity-header-value"}},
+  "docs": {"url": "https://docs.example.com/mcp", "disabled": true},
+  "legacy": {"httpUrl": "https://legacy.example.com/mcp"},
+  "sqlite": {"command": "node", "args": ["/usr/local/bin/sqlite-mcp-server.js"], "env": {"SQLITE_DB_PATH": "secret-antigravity-env-value"}, "disabledTools": ["drop_table"]}}}`,
+			// OpenCode: JSONC, servers in both shapes it reads, the one under
+			// mcp.servers winning a name both declare.
+			".config/opencode/opencode.jsonc": `{
+  // Servers for every project.
+  "mcp": {
+    "timeout": {"catalog": 30000},
+    "servers": {
+      "context7": {"type": "remote", "url": "https://mcp.context7.com/mcp", "headers": {"CONTEXT7_API_KEY": "secret-opencode-header-value"}},
+      "everything": {"type": "local", "command": ["npx", "-y", "@modelcontextprotocol/server-everything"], "environment": {"LOG_LEVEL": "secret-opencode-env-value"}, "disabled": true},
+    },
+    "playwright": {"type": "local", "command": ["npx", "@playwright/mcp"], "enabled": false},
+    "everything": {"type": "local", "command": ["must-not-appear"]},
+  },
+}`,
+		},
+	},
+	"grok-cursor-mcps-off": {
+		dirs: []string{".cursor", ".grok"},
+		files: map[string]string{
+			".cursor/mcp.json":  `{"mcpServers": {"context7": {"command": "npx", "args": ["-y", "@upstash/context7-mcp"]}}}`,
+			".grok/config.toml": "[compat.cursor]\nmcps = false\n",
 		},
 	},
 	"mcp-malformed": {
@@ -364,6 +415,52 @@ var fixtures = map[string]fixture{
 			".cursor/plugins/local/escape":                "elsewhere/escaped",
 			".cursor/plugins/local/linked":                ".cursor/plugins/local/.store/stored",
 			".cursor/plugins/local/named/assets/logo.svg": "elsewhere/logo.svg",
+		},
+	},
+	"grok-plugins": {
+		dirs: []string{".grok/plugins/empty"},
+		files: map[string]string{
+			// config.toml turns three plugins on, its list replacing the one
+			// of managed_config.toml, whose disabled list still turns
+			// local-kit off.
+			".grok/config.toml":         "[plugins]\nenabled = [\"deploy-tools\", \"local-kit\", \"lint-pack\"]\n",
+			".grok/managed_config.toml": "[plugins]\nenabled = [\"notes\"]\ndisabled = [\"local-kit\"]\n",
+			// plugins: one without a manifest, named after its directory, with
+			// the default hooks file; one whose root manifest names its skills
+			// root and its hooks file and wraps its inline servers in
+			// mcpServers; a manifest that is not JSON, one with a name Grok
+			// refuses, a file and a directory with no plugin in it.
+			".grok/plugins/notes/skills/jot/SKILL.md":         skill("jot", "Jot a note"),
+			".grok/plugins/notes/hooks/hooks.json":            `{"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": "${GROK_PLUGIN_ROOT}/hooks/start.sh"}]}]}}`,
+			".grok/plugins/local-kit/plugin.json":             `{"name": "local-kit", "version": "0.2.0", "skills": ["tools"], "hooks": "./conf/hooks.json", "mcpServers": {"mcpServers": {"kit-srv": {"command": "node", "args": ["${CLAUDE_PLUGIN_ROOT}/srv.js"], "env": {"TOKEN": "secret-grok-inline-env-value"}}}}}`,
+			".grok/plugins/local-kit/conf/hooks.json":         `{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "./conf/stop.sh"}]}]}}`,
+			".grok/plugins/local-kit/hooks/hooks.json":        `{"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "./must-not-appear.sh"}]}]}}`,
+			".grok/plugins/local-kit/tools/plan/SKILL.md":     skill("plan", "Plan the work"),
+			".grok/plugins/local-kit/skills/ignored/SKILL.md": skill("ignored", "Must not appear"),
+			".grok/plugins/broken/.grok-plugin/plugin.json":   `{not json`,
+			".grok/plugins/bad-name/plugin.json":              `{"name": "Bad_Name"}`,
+			".grok/plugins/README.md":                         "not a plugin\n",
+			".grok/plugins/empty/README.md":                   "not a plugin\n",
+			"elsewhere/linked/.claude-plugin/plugin.json":     `{"name": "linked", "version": "3.0.0", "repository": "https://github.com/acme/linked"}`,
+			"elsewhere/linked/agents/reviewer.md":             "# reviewer\n",
+			// installed-plugins: a marketplace install, a git install of one
+			// plugin in a subdirectory with no manifest, versioned by the
+			// registry, a plugin that is gone, one whose subdirectory leaves
+			// its source and one whose name a plugin above already has.
+			".grok/installed-plugins/registry.json": `{"version": 1, "repos": {` +
+				`"deploy-tools-1a2b3c4d": {"kind": {"type": "Local", "source_path": "$HOME/.grok/marketplaces/team/plugins/deploy-tools"}, "installed_at": "2026-12-01T10:00:00Z", "updated_at": "2026-12-01T10:00:00Z", "path": "$HOME/.grok/installed-plugins/deploy-tools-1a2b3c4d", "plugins": {"deploy-tools": {"version": "1.4.0"}}, "marketplace": {"source_url_or_path": "https://github.com/acme/team-plugins.git", "source_display_name": "Team Plugins", "plugin_subdir": "plugins/deploy-tools"}}, ` +
+				`"lint-pack-5e6f7a8b": {"kind": {"type": "Git", "url": "https://github.com/acme/lint-pack.git", "commit": "0123456789abcdef0123456789abcdef01234567", "subdir": "plugins/lint-pack"}, "installed_at": "2026-12-02T10:00:00Z", "updated_at": "2026-12-02T10:00:00Z", "path": "$HOME/.grok/installed-plugins/lint-pack-5e6f7a8b", "plugins": {"lint-pack": {"subdir": "plugins/lint-pack", "version": "2.1.0"}, "escape": {"subdir": "../outside"}}}, ` +
+				`"ghost-9c0d1e2f": {"kind": {"type": "Git", "url": "https://github.com/acme/ghost.git", "commit": "0123456789abcdef0123456789abcdef01234567"}, "installed_at": "2026-12-02T10:00:00Z", "updated_at": "2026-12-02T10:00:00Z", "path": "$HOME/.grok/installed-plugins/ghost-9c0d1e2f", "plugins": {"ghost": {}}}, ` +
+				`"notes-3a4b5c6d": {"kind": {"type": "Local", "source_path": "$HOME/notes"}, "installed_at": "2026-12-03T10:00:00Z", "updated_at": "2026-12-03T10:00:00Z", "path": "$HOME/.grok/installed-plugins/notes-3a4b5c6d", "plugins": {"notes": {}}}}}`,
+			".grok/installed-plugins/deploy-tools-1a2b3c4d/.grok-plugin/plugin.json":            `{"name": "deploy-tools", "version": "1.4.0", "description": "Release helpers"}`,
+			".grok/installed-plugins/deploy-tools-1a2b3c4d/skills/release/SKILL.md":             skill("release", "Cut a release"),
+			".grok/installed-plugins/deploy-tools-1a2b3c4d/.mcp.json":                           `{"mcpServers": {"deploy-api": {"command": "${GROK_PLUGIN_ROOT}/bin/deploy-mcp", "env": {"DEPLOY_TOKEN": "secret-grok-plugin-env-value"}}, "deploy-web": {"type": "sse", "url": "https://deploy.example.com/sse", "headers": {"Authorization": "secret-grok-plugin-header-value"}}}}`,
+			".grok/installed-plugins/lint-pack-5e6f7a8b/plugins/lint-pack/skills/lint/SKILL.md": skill("lint", "Lint the code"),
+			".grok/installed-plugins/notes-3a4b5c6d/plugin.json":                                `{"name": "notes"}`,
+			".grok/installed-plugins/notes-3a4b5c6d/skills/other/SKILL.md":                      skill("other", "Must not appear"),
+		},
+		links: map[string]string{
+			".grok/plugins/linked": "elsewhere/linked",
 		},
 	},
 }
@@ -497,7 +594,7 @@ func TestScanCursorReadsOnlyItsOwnFolderAndTheLibrary(t *testing.T) {
 	equal(t, "exit", out.exit, 0)
 	equal(t, "stderr", out.stderr, "")
 	contains(t, "stdout", out.stdout, "Claude Code (claude-code)")
-	contains(t, "stdout", out.stdout, "Cursor (cursor)")
+	contains(t, "stdout", out.stdout, "Grok Build (cursor)")
 	contains(t, "stdout", out.stdout, "Claude Code (claude-code)  "+filepath.Join(h.home, ".claude")+"  enabled")
 	contains(t, "stdout", out.stdout, "commit  directory  user  "+filepath.Join(h.home, ".claude/skills/commit"))
 	equal(t, "commit rows", strings.Count(out.stdout, "commit  directory  user"), 1)
@@ -538,7 +635,7 @@ func TestScanSymlinkChainAndLibrary(t *testing.T) {
 	}
 
 	out := h.run("scan")
-	contains(t, "stdout", out.stdout, "Cursor (cursor)  "+filepath.Join(h.home, ".cursor")+"  enabled  1 skill\n")
+	contains(t, "stdout", out.stdout, "Grok Build (cursor)  "+filepath.Join(h.home, ".cursor")+"  enabled  1 skill\n")
 }
 
 // TestScanSanitisesUntrustedNames covers a skill whose frontmatter names it
@@ -810,19 +907,14 @@ func TestScanListsTheLibrary(t *testing.T) {
 	equal(t, "for-each-ref calls", refs, 2)
 	equal(t, "ls-tree calls, one per fetched shared source", trees, 1)
 
-	// Without --json nothing prints the library, so a text scan and a text
-	// serve read none of its lineage: the startup gate's --version is the
-	// one git either spawns, and neither can fail on the store.
-	for what, run := range map[string]func() outcome{
-		"scan":         func() outcome { return h.run("scan") },
-		"serve --once": func() outcome { return h.serveOnce() },
-	} {
-		before := len(calls())
-		equal(t, what+" exit", run().exit, 0)
-		for _, call := range calls()[before:] {
-			if !strings.Contains(call, "--version") {
-				t.Errorf("%s ran git %s", what, call)
-			}
+	// Without --json nothing prints the library, so a text scan reads none
+	// of its lineage: the startup gate's --version is the one git it
+	// spawns, and it cannot fail on the store.
+	before := len(calls())
+	equal(t, "scan exit", h.run("scan").exit, 0)
+	for _, call := range calls()[before:] {
+		if !strings.Contains(call, "--version") {
+			t.Errorf("scan ran git %s", call)
 		}
 	}
 }
@@ -833,9 +925,9 @@ func TestScanListsTheLibrary(t *testing.T) {
 const storeWarning = "; the library is not listed, run 'agentx doctor' and check the store it names"
 
 // TestScanListsNoLibraryWhenTheStoreCannotBeRead breaks the home
-// repo under a managed skill. Neither scan nor serve reads it for anything
-// in the inventory but the library's lineage, so each still inventories the
-// machine and exits 0: the library is listed empty, rather than with every
+// repo under a managed skill. Scan reads it for nothing in the inventory
+// but the library's lineage, so it still inventories the machine and
+// exits 0: the library is listed empty, rather than with every
 // skill in it called unmanaged, and one warning names the store and
 // the command that looks into it. skill list, which is there to report the
 // lineage, still refuses.
@@ -853,12 +945,6 @@ func TestScanListsNoLibraryWhenTheStoreCannotBeRead(t *testing.T) {
 	warnings := inventory["warnings"].([]any)
 	if len(warnings) != 1 || !strings.Contains(warnings[0].(string), store) || !strings.HasSuffix(warnings[0].(string), storeWarning) {
 		t.Errorf("warnings = %q, want one naming %s and ending %q", warnings, store, storeWarning)
-	}
-
-	served := h.serveOnce("--json")
-	equal(t, "serve exit", served.exit, 0)
-	if fromServe := h.one(served.stdout, "inventory"); !reflect.DeepEqual(fromServe, inventory) {
-		t.Errorf("serve --once and scan disagree:\nserve: %v\nscan:  %v", fromServe, inventory)
 	}
 
 	// A text scan reads no lineage, and inventories the machine all the same.
@@ -943,11 +1029,15 @@ func TestScanPrintsWhatTheInventoryHolds(t *testing.T) {
 			"~/.codex/config.toml: invalid TOML, skipped",
 			"~/.cursor/mcp.json: invalid JSON, skipped",
 		}},
-		{fixture: "mcp-all-clients", secrets: 12, stdout: func(t *testing.T, h *harness, stdout string) {
+		{fixture: "mcp-all-clients", secrets: 18, stdout: func(t *testing.T, h *harness, stdout string) {
 			contains(t, "stdout", stdout, "  servers:\n")
 			contains(t, "stdout", stdout, "npx -y @upstash/context7-mcp@1.0.0")
 			contains(t, "stdout", stdout, "streamable-http")
 			contains(t, "stdout", stdout, "https://stream.example.com/mcp")
+			contains(t, "stdout", stdout, "https://workspace.example.com/mcp/")
+			if strings.Contains(stdout, "legacy.example.com/mcp") {
+				t.Errorf("stdout lists the Antigravity server declared with httpUrl, which Antigravity does not read:\n%s", stdout)
+			}
 		}},
 		{fixture: "plugins", secrets: 1, warnings: []string{
 			"~/.claude/plugins/cache/acme-tools/gone/2.0.0: plugin gone@acme-tools is not installed there, skipped",
@@ -993,6 +1083,28 @@ func TestScanPrintsWhatTheInventoryHolds(t *testing.T) {
 			contains(t, "stdout", h.portable(stdout), "~/.cursor/plugins/local/agent-std/bin/srv --root ~/.cursor/plugins/local/agent-std  (plugin agent-std)")
 			if !regexp.MustCompile(`(?m)^ +thermos +9f86d081884c7d659a2feaa0c55ad015a3bf4f1b  1 skill, 1 server$`).MatchString(stdout) {
 				t.Errorf("stdout has no thermos plugin line with its commit as the version:\n%s", stdout)
+			}
+		}},
+		{fixture: "grok-plugins", secrets: 3, warnings: []string{
+			"~/.grok/installed-plugins/ghost-9c0d1e2f: plugin ghost is not installed there, skipped",
+			"~/.grok/installed-plugins/notes-3a4b5c6d: plugin notes is also at ~/.grok/plugins/notes, skipped",
+			"~/.grok/installed-plugins/registry.json: plugin escape has a subdir outside its source, skipped",
+			"~/.grok/plugins/bad-name/plugin.json: plugin name \"Bad_Name\" is not 1 to 64 lowercase letters, digits and hyphens, skipped",
+			"~/.grok/plugins/broken/.grok-plugin/plugin.json: invalid JSON, skipped",
+		}, stdout: func(t *testing.T, h *harness, stdout string) {
+			contains(t, "stdout", stdout, "  plugins:\n")
+			contains(t, "stdout", h.portable(stdout), "~/.grok/installed-plugins/deploy-tools-1a2b3c4d/bin/deploy-mcp  (plugin deploy-tools)")
+			contains(t, "stdout", h.portable(stdout), "node ~/.grok/plugins/local-kit/srv.js  (plugin local-kit)")
+			for _, want := range []string{
+				`(?m)^ +deploy-tools +1\.4\.0 +1 skill, 2 servers$`,
+				`(?m)^ +lint-pack +2\.1\.0 +1 skill$`,
+				`(?m)^ +local-kit +0\.2\.0 +1 skill, 1 server +\(disabled\)$`,
+				`(?m)^ +notes +1 skill +\(disabled\)$`,
+				`(?m)^ +linked +3\.0\.0 +\(disabled\)$`,
+			} {
+				if !regexp.MustCompile(want).MatchString(stdout) {
+					t.Errorf("stdout has no line matching %s:\n%s", want, stdout)
+				}
 			}
 		}},
 	}

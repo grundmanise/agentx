@@ -39,6 +39,9 @@ type invocation struct {
 	// adoptForce is agentx skill import --force: an adoption replaces an agent
 	// client's folder of the skill that holds other files, see readAdoptCopies.
 	adoptForce bool
+	// dropEdits is the skill whose edits skill update --theirs drops: its
+	// update replaces the library directory, as for a skill not edited.
+	dropEdits string
 
 	excludes     sync.Once // reads excludesPath, the user's core.excludesFile; see excludesFile
 	excludesPath string
@@ -264,8 +267,7 @@ func finish(ctx context.Context, inv *invocation, err error) int {
 		}
 		inv.reportCrash(ctx, p)
 		f := &failure{status: exitInternal, message: p.Error()}
-		out.fail(f)
-		out.result(false, f.message)
+		out.failRun(f)
 		return f.status.exit
 	}
 	// A terminal signals the whole foreground process group, so the git the
@@ -293,10 +295,7 @@ func finish(ctx context.Context, inv *invocation, err error) int {
 	default:
 		f = &failure{status: exitUsage, message: err.Error(), hint: "run 'agentx help' for usage"}
 	}
-	if !f.reported {
-		out.fail(f)
-	}
-	out.result(false, f.message)
+	out.failRun(f)
 	return f.status.exit
 }
 

@@ -5,7 +5,7 @@ description: "See every agent configuration with the skills, MCP servers and plu
 
 `agentx scan` reads your agent clients' directories, their MCP configuration files and your skill library (`~/.agents/skills`), then prints what it finds. It changes none of these files. It starts MCP servers only when you ask for a [handshake](#handshake-the-servers).
 
-A configuration is detected when its configuration directory exists, such as `~/.claude` for Claude Code or `~/.cursor` for Cursor. If agentx detects none, it prints `No agent configurations detected.`
+A configuration is detected when its configuration directory exists, such as `~/.claude` for Claude Code or `~/.cursor` for Grok Build. If agentx detects none, it prints `No agent configurations detected.`
 
 ## Scan the machine
 
@@ -32,7 +32,7 @@ Codex (codex)  /home/me/.codex  enabled  2 skills, 2 plugins
     notes  local  (disabled)
     sales  1.0.8  1 skill
 
-Cursor (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers, 1 plugin
+Grok Build (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers, 1 plugin
   skills:
     commit  symlink    user  /home/me/.claude/skills/commit -> /home/me/.agents/skills/commit
     review  directory  user  /home/me/.claude/skills/review
@@ -65,11 +65,11 @@ The first scan in a terminal then asks once whether to send anonymous usage data
 
 ## See who reads what
 
-Each client is listed with the skills in its own directory. Some clients, such as Codex, Cursor, Devin, Gemini CLI, GitHub Copilot, OpenCode and Cline, read the library at `~/.agents/skills` directly, so every library skill appears under them without any link in their own directories. GitHub Copilot stops reading the library when `COPILOT_HOME` is set, and then keeps its skills in `$COPILOT_HOME/skills`. Cline also reads its own `~/.cline/skills`. When a client reaches one skill folder through both its own directory and the library, such as a link in `~/.cursor/skills` to a library skill, agentx lists the skill once under that client. See [Where skills live](/cli/skill#where-skills-live).
+Each client is listed with the skills in its own directory. Some clients, such as Codex, Grok Build, Devin, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode and Cline, read the library at `~/.agents/skills` directly, so every library skill appears under them without any link in their own directories. GitHub Copilot stops reading the library when `COPILOT_HOME` is set, and then keeps its skills in `$COPILOT_HOME/skills`. Cline also reads its own `~/.cline/skills`. When a client reaches one skill folder through both its own directory and the library, such as a link in `~/.cursor/skills` to a library skill, agentx lists the skill once under that client. See [Where skills live](/cli/skill#where-skills-live).
 
 ## Read the servers
 
-agentx reads the user-scope MCP configuration of Claude Code (`~/.claude.json`), Codex (`~/.codex/config.toml`), Cursor (`~/.cursor/mcp.json`), Gemini CLI (`~/.gemini/settings.json`), Devin (`~/.config/devin/mcp_config.json` and `~/.codeium/windsurf/mcp_config.json`) and GitHub Copilot (`~/.copilot/mcp-config.json`). Other clients contribute skills only.
+agentx reads the user-scope MCP configuration of Claude Code (`~/.claude.json`), Codex (`~/.codex/config.toml`), Grok Build (`~/.cursor/mcp.json`), Gemini CLI (`~/.gemini/settings.json`), Devin (`~/.config/devin/mcp_config.json` and `~/.codeium/windsurf/mcp_config.json`), GitHub Copilot (`~/.copilot/mcp-config.json`), OpenCode (`~/.config/opencode/opencode.json` and `opencode.jsonc`), Antigravity, app and CLI (`~/.gemini/config/mcp_config.json`) and Grok Build CLI (`~/.grok/config.toml`). The Grok Build CLI also reads `~/.cursor/mcp.json`, unless `[compat.cursor]` sets `mcps = false`, so agentx lists those servers under both Grok Build and Grok Build CLI. Other clients contribute skills only.
 
 The inventory shows the command and arguments of a local server and the URL of a remote one. It hides the values of environment variables and headers. A secret written directly into a command argument or a URL still appears.
 
@@ -91,8 +91,8 @@ A handshake starts or connects to every MCP server and records the tools, prompt
 
 - agentx fills in placeholders such as `${API_KEY}` from your environment, the way the declaring client does. The inventory shows the declaration as written.
 - For a remote server that Claude Code declares, agentx leaves Claude Code's credential variables empty in the URL and headers, as Claude Code does. These include `AWS_SECRET_ACCESS_KEY` and every `ANTHROPIC_*` and `CLAUDE_*` variable. Run with `--verbose` to see which ones agentx left empty.
-- A remote server receives its declared headers at its declared URL. For Codex, agentx reads the values of `env_http_headers` and `bearer_token_env_var` from your environment.
-- agentx skips a server you turned off in its client, and its row shows `(disabled)`. agentx reads this setting from Codex (`enabled = false`), Gemini CLI (`mcp.excluded`, `mcp.allowed` and `gemini mcp disable`), GitHub Copilot (`/mcp disable`) and Devin (`disabled: true`). Claude Code and Cursor store it where agentx cannot read it, so agentx handshakes those servers. agentx also skips every server of a plugin you turned off in Claude Code or Codex.
+- A remote server receives its declared headers at its declared URL. For Codex, agentx reads the values of `env_http_headers` and `bearer_token_env_var` from your environment. For Grok Build CLI, it reads `bearer_token_env_var` from your environment and the token in the file `bearer_token_file` names.
+- agentx skips a server you turned off in its client, and its row shows `(disabled)`. agentx reads this setting from Codex (`enabled = false`), Gemini CLI (`mcp.excluded`, `mcp.allowed` and `gemini mcp disable`), GitHub Copilot (`/mcp disable`), Devin (`disabled: true`), OpenCode (`disabled: true`, or `enabled: false` in the older format) and Grok Build CLI (`enabled = false` and `grok mcp disable`). Claude Code and Grok Build store it where agentx cannot read it, so agentx handshakes those servers. agentx also skips every server of a plugin you turned off in Claude Code or Codex, or did not turn on in the Grok Build CLI.
 
 agentx compares what each server offers. The same server declared in two clients stays one server. When the two declarations offer different tools, the server has two versions, and each declaration shows the one it answered with.
 
@@ -101,6 +101,8 @@ agentx keeps the result of each declaration in `handshakes.json` in [agentx home
 ### Fix a failed handshake
 
 When a handshake fails, the server's row says why, a warning names its file, and a hint says what to do. The server keeps the results of its last successful handshake, if any, and the scan still succeeds.
+
+agentx keeps the reason too. A later scan without `--handshake` shows it on the server's row, without the hint, until a handshake of that server succeeds.
 
 ```text
   servers:
@@ -124,17 +126,18 @@ Plugins are listed under the configuration they are installed in, with their ver
 |---|---|
 | Claude Code | The install records in `~/.claude/plugins/installed_plugins.json`, each plugin's directory and `enabledPlugins` in `~/.claude/settings.json`. A plugin set to `false` there shows `(disabled)`, and so does each of its servers. A plugin with no entry there shows no enabled state. agentx does not read a project's settings or managed settings, which can override yours. |
 | Codex | The `[plugins."<name>@<marketplace>"]` tables in `~/.codex/config.toml` and the plugin copies under `~/.codex/plugins/cache`. A plugin, or a plugin's server, with `enabled = false` shows `(disabled)`. A plugin installed through your account has no table, so it shows no enabled state. |
-| Cursor | Your local plugins under `~/.cursor/plugins/local` and the marketplace plugins cached under `~/.cursor/plugins/cache`. Cursor stores which plugins are enabled in your account, so a listed plugin may be turned off. Claude Code plugins that Cursor also loads are listed under Claude Code only. |
+| Grok Build | Your local plugins under `~/.cursor/plugins/local` and the marketplace plugins cached under `~/.cursor/plugins/cache`. Grok Build stores which plugins are enabled in your account, so a listed plugin may be turned off. Claude Code plugins that Grok Build also loads are listed under Claude Code only. |
+| Grok Build CLI | The plugins under `~/.grok/plugins` and the plugins `grok plugin install` copied under `~/.grok/installed-plugins`, as its `registry.json` records them with their marketplace. The Grok Build CLI turns a plugin on only when `enabled` in the `[plugins]` table of `~/.grok/config.toml` or `~/.grok/managed_config.toml` names it, by its name or its ID, and `disabled` does not, so every other plugin shows `(disabled)`, and so does each of its servers. agentx does not read a project's `.grok/config.toml`, `requirements.toml` or the plugin directories of `[plugins].paths`. A plugin reports no icon. Claude Code plugins that the Grok Build CLI also loads are listed under Claude Code only. |
 | Gemini CLI | The extensions under `~/.gemini/extensions`. An extension reports no hooks and no icon. |
 
-A plugin's version is what its manifest or install record says. Without one, a Codex plugin or a Cursor marketplace plugin shows its cache directory name, such as `local` or a commit id.
+A plugin's version is what its manifest or install record says. Without one, a Codex plugin or a Grok Build marketplace plugin shows its cache directory name, such as `local` or a commit id.
 
 ### Hooks and icons
 
 With `--json`, each plugin also lists its hooks and carries its icon, so that the desktop app can show them without reading the plugin's files:
 
 - `hooks` lists one entry per hook the plugin declares, with the event it runs on and a name. agentx reads the plugin's `hooks/hooks.json` and the hooks its manifest declares, and never reports a hook's command line. A hook has no name of its own in any client, so agentx names it after its status message when it has one, else after the script or program it runs, else after what it is (`prompt`, `agent`, `http`, or the tool of an MCP tool hook).
-- `icon` is the plugin's own icon, as a data URL you can put in an `<img>`, when the manifest names an image file inside the plugin: `icon` for Claude Code, `logo` for Cursor, `interface.logo` or `interface.composerIcon` for Codex. The file must be a PNG, a JPEG or an SVG of at most 64 KiB. agentx removes scripts and event handlers from an SVG before carrying it. A plugin whose manifest names no image, an image outside the plugin, over the limit or in another format, or an image at a URL, which agentx never fetches, has no `icon`.
+- `icon` is the plugin's own icon, as a data URL you can put in an `<img>`, when the manifest names an image file inside the plugin: `icon` for Claude Code, `logo` for Grok Build, `interface.logo` or `interface.composerIcon` for Codex. The file must be a PNG, a JPEG or an SVG of at most 64 KiB. agentx removes scripts and event handlers from an SVG before carrying it. A plugin whose manifest names no image, an image outside the plugin, over the limit or in another format, or an image at a URL, which agentx never fetches, has no `icon`.
 
 ## Include a project
 
@@ -159,7 +162,8 @@ These problems do not stop the scan. agentx prints each one on stderr as `warnin
 - An MCP configuration file that cannot be parsed.
 - A server whose handshake failed. See [Fix a failed handshake](#fix-a-failed-handshake).
 - A plugin manifest that cannot be read. The warning names the file.
-- A Cursor plugin copy that Cursor did not finish writing: agentx does not list it. A Cursor plugin manifest path that leads outside the plugin: agentx skips that path.
+- A Grok Build plugin copy that Grok Build did not finish writing: agentx does not list it. A Grok Build plugin manifest path that leads outside the plugin: agentx skips that path.
+- A Grok Build CLI plugin whose manifest cannot be read or names it in a way the Grok Build CLI refuses, one that its install record places where it is not, or one with the name of a plugin listed before it: agentx does not list it, as the Grok Build CLI does not load it.
 - A plugin hooks file that cannot be read, or a plugin icon that leads outside the plugin, is over 64 KiB, is missing or is not a PNG, a JPEG or an SVG: agentx reports the plugin without it. The warning names the manifest.
 - A broken symlink in a skills directory: agentx skips it.
 - A `SKILL.md` whose frontmatter is not valid YAML or has no name: agentx names the skill after its directory.

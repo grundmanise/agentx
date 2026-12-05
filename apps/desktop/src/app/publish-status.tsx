@@ -8,6 +8,7 @@
 // the Skills screen checks by hand.
 import { useState } from "react";
 
+import { MorphButton } from "#/components/morph-button.tsx";
 import {
   StatusAnnouncement,
   StatusButton,
@@ -20,7 +21,6 @@ import {
   SyncRow,
   SyncRows,
 } from "#/components/sync-list.tsx";
-import { Button } from "#/components/ui/button.tsx";
 import {
   Popover,
   PopoverContent,
@@ -45,7 +45,7 @@ import {
 } from "#/screens/skills/publish.ts";
 import type { ToPublish } from "#/screens/skills/publish.ts";
 import { useSkillRows } from "#/screens/skills/rows.ts";
-import { useSettling } from "#/store/settle.ts";
+import { usePending } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 
 /**
@@ -142,10 +142,10 @@ const describe = (
 
 export const PublishStatus = () => {
   const state = useSyncState();
-  const publishing = useSettling(PUBLISH_ALL);
+  const publishing = usePending(PUBLISH_ALL);
   const progress = usePublishProgress();
   const rim = usePublishRim();
-  const lastChecked = useAppStore((s) => s.lastChecked);
+  const lastChecked = useAppStore((s) => s.inventory?.updates_checked);
   const now = useNow();
   const [open, setOpen] = useState(false);
   if (state === undefined) {
@@ -207,7 +207,8 @@ export const PublishStatus = () => {
               </SyncRows>
               <div className="mt-2 flex justify-end px-2">
                 <WithReason reason={readOnly}>
-                  <Button
+                  <MorphButton
+                    morph={publishing}
                     variant="primary"
                     size="sm"
                     aria-busy={publishing}
@@ -226,7 +227,7 @@ export const PublishStatus = () => {
                   >
                     {publishing && <Spinner />}
                     Publish all
-                  </Button>
+                  </MorphButton>
                 </WithReason>
               </div>
             </SyncGroup>

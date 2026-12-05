@@ -15,7 +15,7 @@ A skill is a folder with a `SKILL.md`. It lives in one of three places:
 
 A client sees every skill in every folder it reads. Clients reach your library skills in one of two ways:
 
-- A client that reads the library sees every library skill. Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode and Cline read the library. GitHub Copilot does not when `COPILOT_HOME` is set.
+- A client that reads the library sees every library skill. Codex, Grok Build, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode and Cline read the library. GitHub Copilot does not when `COPILOT_HOME` is set.
 - For every other client, agentx puts a link to the library skill in the client's own skills folder, or a copy if you chose copy for that client.
 
 See [Clients that see every skill](#clients-that-see-every-skill) and [Copy instead of link](#copy-instead-of-link).
@@ -127,7 +127,7 @@ agentx skill add owner/repo --name skills/pdf-v2
 
 ### Clients that see every skill
 
-Some clients read the library directly: Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode and Cline, among others. These are universal clients. They see every skill in the library, so they get no link of their own. GitHub Copilot reads the library only while `COPILOT_HOME` is not set; with `COPILOT_HOME` set, it gets a link in `$COPILOT_HOME/skills`. A client also becomes universal when its skills directory and the library are one directory through a symlink. For example, if `~/.claude/skills` is a symlink to the library, Claude Code reads the library.
+Some clients read the library directly: Codex, Grok Build, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode and Cline, among others. These are universal clients. They see every skill in the library, so they get no link of their own. GitHub Copilot reads the library only while `COPILOT_HOME` is not set; with `COPILOT_HOME` set, it gets a link in `$COPILOT_HOME/skills`. A client also becomes universal when its skills directory and the library are one directory through a symlink. For example, if `~/.claude/skills` is a symlink to the library, Claude Code reads the library.
 
 Every other client gets a symlink in its own skills directory, pointing at the library.
 
@@ -479,7 +479,7 @@ pdf has 5 files in /home/me/.agents/skills/pdf
   reference.pdf              310400 bytes  over 256 KiB
 ```
 
-The desktop app uses this command to show a skill's files. It reads every file and changes nothing. With `--json`, each file is one event that also carries the file's content, as text with `U+FFFD` for a byte that is not valid UTF-8. A binary file, one with a NUL byte among its first 8000, and a file over 256 KiB are described, never printed: the event says `binary` or `truncated` and carries no content.
+The command reads every file and changes nothing. With `--json`, each file is one event that also carries the file's content, as text with `U+FFFD` for a byte that is not valid UTF-8. A binary file, one with a NUL byte among its first 8000, and a file over 256 KiB are described, never printed: the event says `binary` or `truncated` and carries no content.
 
 - Name a skill of your library by its name, and a plugin's skill as for [`agentx skill fork`](/cli/fork#fork-a-plugin’s-skill): as `<plugin>:<name>`.
 - To read a skill directory that one client holds on its own, which is neither in your library nor a plugin's, name the client with `--configuration`: `agentx skill files commit --configuration claude-code`.
@@ -487,6 +487,38 @@ The desktop app uses this command to show a skill's files. It reads every file a
 - The files your operating system or editor leaves in a skill, such as `.DS_Store`, `Thumbs.db` and swap files, are left out while `ignore_system_files` is on, the default.
 - A symlink to a file is read as the file an agent reads through it. A symlink to a directory, a `.git` directory and anything that is not a file are left out with a warning.
 - A skill, a plugin's skill or a configuration you name that does not exist stops the command with exit code 5.
+
+### Read all of a skill in one run
+
+To read the files of a skill, its unpublished edits, its update and its history in one run, use `skill show`:
+
+```sh
+agentx skill show pdf
+```
+
+```text
+pdf has 2 files in /home/me/.agents/skills/pdf
+  SKILL.md  412 bytes   14 lines
+  forms.md  1270 bytes  31 lines
+pdf differs from its base version at 43900e0 in 1 file
+diff --git a/forms.md b/forms.md
+...
+the update of pdf at 4e7ae37 differs from its base version at 43900e0 in 1 file
+diff --git a/forms.md b/forms.md
+...
+```
+
+The desktop app uses this command to show a skill. The command prints these parts in this order:
+
+1. The files, as `agentx skill files` prints them.
+2. The unpublished edits, as [`agentx skill diff <name>`](#see-what-you-changed) prints them.
+3. What the update would apply, as [`agentx skill diff <name> --update`](#read-an-update) prints it.
+4. The history, as [`agentx skill history <name>`](/cli/fork#read-a-skill’s-history) prints it.
+
+- The command leaves out a part that the skill does not have. An unmanaged skill has no edits to compare. A skill with no update known has no update to show. Only a hub skill has a history.
+- Name the skill as for `skill files`, with `--configuration` for a skill directory that one client holds on its own. A plugin's skill and a skill of one client have files only.
+- With `--json`, each part sends the events of its own command. A `diff` event of the update has `update` set to `true`.
+- The command does not use the network.
 
 ## Check for updates
 
@@ -748,9 +780,7 @@ This takes every file in the folder as you left it and applies the merge. If a f
 agentx skill update docx --theirs
 ```
 
-This drops your edits and applies the update as published. Files your ignore rules name are kept.
-
-If you changed the skill's library directory while the merge was pending, the update stops with exit code 6. Give the merge up and update again.
+This gives the merge up, drops your edits and applies the update as published. Files your ignore rules name are kept.
 
 ### Give the merge up
 
@@ -793,7 +823,7 @@ agentx skill publish release-notes -m "Cover reverted pull requests"
 ```
 
 - Your edits stay on this machine until you publish them. Publishing records them as one commit on the skill's history, then pushes it. There is no separate commit step.
-- Give the commit a message with `-m`. Its first line is the subject. Without `-m`, agentx writes one that names the skill, the files you changed and this machine, such as `release-notes: edit SKILL.md (laptop)`.
+- Give the commit a message with `-m`. Its first line is the subject. Without `-m`, agentx writes one that names the skill and the files you changed, such as `release-notes: edit SKILL.md`.
 - With `-m`, agentx publishes all your unpublished changes as one commit under your message. A rename or an upstream update keeps its own commit.
 - Publish a skill the first time by name. Its push creates the skill's branch on the hub.
 - Name several skills to publish them in one run, such as `agentx skill publish release-notes changelog`. Each one you never published gets its branch. A skill installed from a shared source is published only when you name it alone.
@@ -988,7 +1018,7 @@ Removing a hub skill from the machine also deletes its local history. Add `--rem
 
 ## Turn skills on for your cloud agents
 
-Every agent you run in the cloud, such as Claude Code on the web, is one [cloud machine](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md). It has no disk that lasts, so its skills live in its snapshot on your [hub](/hub), on the branch `machines/cloud`. Each cloud session reads that snapshot when it starts. To apply it yourself, for example in a cloud environment's setup script, run `agentx snapshot apply --machine cloud --yes`, see [Restore from the hub](/cli/snapshot#restore-from-the-hub). Turn a skill on and off there with the same commands you use on this machine, adding `--machine cloud`. Nothing on this machine changes.
+Every agent you run in the cloud, such as Claude Code on the web, is one [cloud machine](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md). It has no disk that lasts, so its skills live in its snapshot on your [hub](/hub), on the branch `machines/cloud`. Each cloud session reads that snapshot when it starts. To apply it yourself, for example in a cloud environment's setup script, run `agentx snapshot apply --machine cloud --yes`, see [Apply the cloud snapshot](/cli/snapshot#apply-the-cloud-snapshot). Turn a skill on and off there with the same commands you use on this machine, adding `--machine cloud`. Nothing on this machine changes.
 
 Place a skill on the cloud machine:
 
@@ -1027,7 +1057,7 @@ Each command writes one commit to `machines/cloud` and pushes it. agentx never f
 
 - `--machine` accepts only `cloud`. A computer's skills live on its own disk, so run the command on that computer.
 - `--force` replaces a directory on this machine's disk, and `--remote` deletes a skill's branch, so agentx refuses each of them with `--machine`.
-- To copy every skill of this machine to the cloud machine at once, save a snapshot to it: see [Seed another machine](/cli/snapshot#seed-another-machine).
+- To copy every skill of this machine to the cloud machine at once, save a snapshot to it: see [Seed the cloud machine](/cli/snapshot#seed-the-cloud-machine).
 
 ## Exit codes
 

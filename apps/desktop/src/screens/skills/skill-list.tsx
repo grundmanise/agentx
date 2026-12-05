@@ -43,8 +43,7 @@ import {
 import { useOnNewKey } from "#/lib/new-key.ts";
 import { AddSkillDialog } from "#/screens/skills/add-skill-dialog.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
-import { toolsToAdopt, useAdoptRun } from "#/screens/skills/adopt.ts";
-import type { ToolArg } from "#/screens/skills/adopt.ts";
+import { importPlan, useAdoptRun } from "#/screens/skills/adopt.ts";
 import { CreateSkillDialog } from "#/screens/skills/create-dialog.tsx";
 import { FilterPopover } from "#/screens/skills/filter-popover.tsx";
 import {
@@ -61,6 +60,7 @@ import type {
   SortOrder,
   Subgroup,
 } from "#/screens/skills/projection.ts";
+import { useSkillRows } from "#/screens/skills/rows.ts";
 import {
   isRail,
   railHeight,
@@ -204,13 +204,14 @@ const CheckUpdates = () => {
 };
 
 /**
- * Adopt all, at the right end of the Unmanaged group's header while another tool installed skills
- * agentx can adopt: it opens the adopt dialog for every such tool.
+ * Import all, at the right end of the Unmanaged group's header while the group holds a skill
+ * `skill import` can take: it opens the import dialog for every such skill.
  */
 const AdoptAll = ({ onOpen }: { onOpen: () => void }) => {
-  const adoption = useAppStore((s) => s.adoption);
+  const inventory = useAppStore((s) => s.inventory);
+  const rows = useSkillRows();
   const busy = useAdoptRun((s) => s.run !== undefined);
-  if (toolsToAdopt(adoption).length === 0) {
+  if (importPlan(rows, inventory, "all").skills.length === 0) {
     return null;
   }
   return (
@@ -533,7 +534,7 @@ const SkillGroups = ({
   configurations: Configuration[];
   selectedKey: string | undefined;
   onSelect: (row: SkillRow) => void;
-  /** Opens the adopt dialog for every tool with skills to adopt. */
+  /** Opens the import dialog for every unmanaged skill. */
   onAdoptAll: () => void;
   /** The collapsed groups and the open plugin subgroups. */
   collapse: Sections;
@@ -884,9 +885,6 @@ export const SkillList = ({
   onToggleAll: (open: boolean) => void;
 }) => {
   const [adopting, setAdopting] = useState(false);
-  // The tools the open adopt dialog covers: every tool with skills to adopt when it opened.
-  const adoption = useAppStore((s) => s.adoption);
-  const [adoptTools, setAdoptTools] = useState<ToolArg[]>([]);
   // Whether any group is open; a plugin's subgroup shows only while its group is open.
   const anyOpen = groups.some((g) => !collapse.collapsed.has(g.key));
   return (
@@ -975,15 +973,10 @@ export const SkillList = ({
         onToggleGroup={onToggleGroup}
         onToggle={onToggle}
         onAdoptAll={() => {
-          setAdoptTools(toolsToAdopt(adoption).map((t) => t.arg));
           setAdopting(true);
         }}
       />
-      <AdoptDialog
-        tools={adoptTools}
-        open={adopting}
-        onOpenChange={setAdopting}
-      />
+      <AdoptDialog scope="all" open={adopting} onOpenChange={setAdopting} />
     </section>
   );
 };

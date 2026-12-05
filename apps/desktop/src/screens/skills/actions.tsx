@@ -1,12 +1,14 @@
 // The buttons of the Skills detail pane's banners. Each runs exactly one command line and redraws from the inventory that
 // follows; a Reconnect the CLI refuses because the folder holds another version opens a confirm
-// dialog, whose Replace runs the same command with --force. Discard my edits, on a pending merge,
-// asks first too. Show folder runs no command: it shows the merge folder in Finder.
+// dialog, whose Replace runs the same command with --force. Force update, on a pending merge,
+// asks first too. Show merge folder runs no command: it shows the merge folder in Finder.
 import { useRef, useState } from "react";
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { CliEvent, LibraryPlacement } from "#/cli/events.gen.ts";
+import { MoreIcon } from "#/components/icons/more.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { dismissToast } from "#/components/toast.tsx";
 import type { ErrorToast } from "#/components/toast.tsx";
 import {
@@ -19,6 +21,12 @@ import {
   AlertDialogTitle,
 } from "#/components/ui/alert-dialog.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { revealIfThere, revealInFinder } from "#/lib/reveal.ts";
 import type { Tracked } from "#/lib/track.ts";
@@ -33,12 +41,13 @@ import { shortSource, updateVersions } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { UpdateSheet } from "#/screens/skills/update-sheet.tsx";
 import {
+  giveUpMerge,
   settleMerge,
   updateLabel,
   updateSkill,
 } from "#/screens/skills/updates.ts";
 import type { Outcome } from "#/store/runner.ts";
-import { runUntilSettled, useSettling } from "#/store/settle.ts";
+import { agentx, usePending } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
 
 /** The label of the Adopt control for `row`: the runner's name for it. */
@@ -134,7 +143,7 @@ export const adopt = async (row: SkillRow, force = false) => {
   if (args === undefined) {
     return;
   }
-  const outcome = await runUntilSettled(force ? [...args, "--force"] : args, {
+  const outcome = await agentx(force ? [...args, "--force"] : args, {
     failure: (failed) => adoptRefusal(row, failed),
     label: adoptLabel(row),
     success: (events) => `Imported ${adoptedName(events) ?? row.name} skill`,
@@ -160,7 +169,8 @@ const ActionButton = ({
   pending: boolean;
   onClick: () => void;
 }) => (
-  <Button
+  <MorphButton
+    morph={pending}
     track={track}
     variant="ghost"
     size="sm"
@@ -170,20 +180,20 @@ const ActionButton = ({
   >
     {pending && <Spinner />}
     {label}
-  </Button>
+  </MorphButton>
 );
 
 /** Add to agents: `skill place <name>`, into every enabled agent. */
 export const AddToAgents = ({ row }: { row: SkillRow }) => {
   const label = `place ${row.key}`;
-  const pending = useSettling(label);
+  const pending = usePending(label);
   return (
     <ActionButton
       track="skill-banner.add-to-agents"
       label="Add to agents"
       pending={pending}
       onClick={() => {
-        void runUntilSettled(["skill", "place", row.name], {
+        void agentx(["skill", "place", row.name], {
           label,
           success: (events) =>
             `Added ${row.name} skill to ${agentsWord(placedCount(events))}`,
@@ -195,7 +205,7 @@ export const AddToAgents = ({ row }: { row: SkillRow }) => {
 
 /** Adopt, for an unmanaged skill `skill import` can take over. */
 export const Adopt = ({ row }: { row: SkillRow }) => {
-  const pending = useSettling(adoptLabel(row));
+  const pending = usePending(adoptLabel(row));
   return (
     <ActionButton
       track="skill-banner.import"
@@ -222,11 +232,11 @@ export const Reconnect = ({
   agent: string;
 }) => {
   const label = reconnectLabel(row, placement);
-  const pending = useSettling(label);
+  const pending = usePending(label);
   const [confirm, setConfirm] = useState(false);
   const putBack = async (force: boolean) => {
     const args = ["skill", "place", row.name, "--to", placement.configuration];
-    const outcome = await runUntilSettled(force ? [...args, "--force"] : args, {
+    const outcome = await agentx(force ? [...args, "--force"] : args, {
       label,
       success: `Reconnected ${row.name} skill to ${agent}`,
     });
@@ -346,14 +356,14 @@ export const AdoptReplaceConfirm = () => {
 
 /** Add source: `source add <url>`, which ends the skill's "source removed" state. */
 export const AddSource = ({ source }: { source: string }) => {
-  const pending = useSettling(addSourceLabel(source));
+  const pending = usePending(addSourceLabel(source));
   return (
     <ActionButton
       track="skill-banner.add-source"
       label="Add source"
       pending={pending}
       onClick={() => {
-        void runUntilSettled(["source", "add", source], {
+        void agentx(["source", "add", source], {
           label: addSourceLabel(source),
           success: `Added ${shortSource(source)} source`,
         });
@@ -378,9 +388,10 @@ export const OpenSkill = ({ name }: { name: string }) => (
 
 /** Update: `skill update <name>`, the primary action of an update's banner. */
 export const UpdateButton = ({ row }: { row: SkillRow }) => {
-  const pending = useSettling(updateLabel(row.name));
+  const pending = usePending(updateLabel(row.name));
   return (
-    <Button
+    <MorphButton
+      morph={pending}
       track="skill-banner.update"
       variant="primary"
       size="sm"
@@ -392,7 +403,7 @@ export const UpdateButton = ({ row }: { row: SkillRow }) => {
     >
       {pending && <Spinner />}
       Update
-    </Button>
+    </MorphButton>
   );
 };
 
@@ -443,76 +454,131 @@ const revealMergeFolder = async (checkout: string, name: string) => {
   }
 };
 
+/** Which banner action of a pending merge runs, by skill, so only that control shows it pending. */
+type MergeAction = "apply" | "force" | "keep";
+const useMergeAction = create<Partial<Record<string, MergeAction>>>(() => ({}));
+
+const runMergeAction = async (
+  name: string,
+  action: MergeAction,
+  run: () => Promise<unknown>
+) => {
+  useMergeAction.setState({ [name]: action });
+  try {
+    await run();
+  } finally {
+    useMergeAction.setState({ [name]: undefined });
+  }
+};
+
+/** Whether the update command of the skill called name runs, and whether `action` started it. */
+const useMergePending = (name: string, action: MergeAction) => {
+  const pending = usePending(updateLabel(name));
+  const running = useMergeAction((s) => s[name]) === action;
+  return { busy: pending && running, pending };
+};
+
 /**
- * Show folder: the skill's folder in the checkout of a pending merge, where the conflicts are
- * resolved, shown in Finder. The checkout is `<agentx home>/merges/<name>`, and the skill's folder
- * in it is named after its folder in the source, which is the skill's name but for a skill at a
- * repository's root or one named otherwise: then the checkout itself is shown, holding that one
- * folder. agentx home is the machine's, from `machine`; the button waits for it.
+ * More on a pending merge, for merging by hand: Show merge folder shows the skill's folder in the
+ * checkout of the merge, `<agentx home>/merges/<name>`, in Finder. That folder is named after the
+ * skill's folder in the source, which is the skill's name but for a skill at a repository's root
+ * or one named otherwise: then the checkout itself is shown. Apply merge runs
+ * `skill update <name> --continue`, which applies the merge with the files as the user left them;
+ * a file still holding a conflict marker is refused, and the runner's toast names it.
  */
-export const ShowMergeFolder = ({ name }: { name: string }) => {
+export const MergeMenu = ({ row }: { row: SkillRow }) => {
   const home = useAppStore((s) => s.inventory?.machine.home);
+  const { busy, pending } = useMergePending(row.name, "apply");
   return (
-    <Button
-      track="skill-banner.show-merge-folder"
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          track="skill-banner.merge-menu"
+          aria-label="Merge by hand"
+          disabled={pending}
+          aria-busy={busy ? true : undefined}
+        >
+          {busy ? <Spinner /> : <MoreIcon />}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem
+          track="skill-banner.show-merge-folder"
+          disabled={home === undefined}
+          onSelect={() => {
+            if (home !== undefined) {
+              void revealMergeFolder(`${home}/merges/${row.name}`, row.name);
+            }
+          }}
+        >
+          <span className="type-body text-text-primary">Show merge folder</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          track="skill-banner.apply-merge"
+          onSelect={() => {
+            void runMergeAction(row.name, "apply", async () => {
+              await settleMerge(row, "--continue");
+            });
+          }}
+        >
+          <span className="type-body text-text-primary">Apply merge</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+};
+
+/**
+ * Keep my edits: `skill update <name> --abort` gives the merge up. The skill keeps its edits and
+ * the update stays offered.
+ */
+export const KeepEdits = ({ row }: { row: SkillRow }) => {
+  const { busy, pending } = useMergePending(row.name, "keep");
+  return (
+    <MorphButton
+      morph={busy}
+      track="skill-banner.keep-edits"
       variant="ghost"
       size="sm"
-      disabled={home === undefined}
-      onClick={() => {
-        if (home !== undefined) {
-          void revealMergeFolder(`${home}/merges/${name}`, name);
-        }
-      }}
-    >
-      Show folder
-    </Button>
-  );
-};
-
-/**
- * Apply merge: `skill update <name> --continue` applies a pending merge with the files of the
- * merge folder as the user left them, saved with no Git. A file still holding a conflict marker
- * is refused, and the runner's toast names it and its line.
- */
-export const ApplyMerge = ({ row }: { row: SkillRow }) => {
-  const pending = useSettling(updateLabel(row.name));
-  return (
-    <Button
-      track="skill-banner.apply-merge"
-      variant="primary"
-      size="sm"
       disabled={pending}
-      aria-busy={pending ? true : undefined}
+      aria-busy={busy ? true : undefined}
       onClick={() => {
-        void settleMerge(row, "--continue");
+        void runMergeAction(row.name, "keep", async () => {
+          await giveUpMerge(row);
+        });
       }}
     >
-      {pending && <Spinner />}
-      Apply merge
-    </Button>
+      {busy && <Spinner />}
+      Keep my edits
+    </MorphButton>
   );
 };
 
 /**
- * Discard my edits: `skill update <name> --theirs` drops the skill's edits and applies the update
- * as published, after a confirm dialog, since the edits are lost.
+ * Force update: `skill update <name> --theirs` gives the merge up, drops the skill's edits and
+ * applies the update as published, after a confirm dialog, since the edits are lost.
  */
-export const DiscardEdits = ({ row }: { row: SkillRow }) => {
-  const pending = useSettling(updateLabel(row.name));
+export const ForceUpdate = ({ row }: { row: SkillRow }) => {
+  const { busy, pending } = useMergePending(row.name, "force");
   const [confirm, setConfirm] = useState(false);
   return (
     <>
-      <Button
-        track="skill-banner.discard-edits"
-        variant="danger"
+      <MorphButton
+        morph={busy}
+        track="skill-banner.force-update"
+        variant="primary"
         size="sm"
         disabled={pending}
+        aria-busy={busy ? true : undefined}
         onClick={() => {
           setConfirm(true);
         }}
       >
-        Discard my edits
-      </Button>
+        {busy && <Spinner />}
+        Force update
+      </MorphButton>
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -523,19 +589,21 @@ export const DiscardEdits = ({ row }: { row: SkillRow }) => {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel asChild>
-              <Button track="discard-edits-dialog.cancel" variant="ghost">
+              <Button track="force-update-dialog.cancel" variant="ghost">
                 Cancel
               </Button>
             </AlertDialogCancel>
             <Button
-              track="discard-edits-dialog.confirm"
+              track="force-update-dialog.confirm"
               variant="danger"
               onClick={() => {
                 setConfirm(false);
-                void settleMerge(row, "--theirs");
+                void runMergeAction(row.name, "force", async () => {
+                  await settleMerge(row, "--theirs");
+                });
               }}
             >
-              Discard
+              Force update
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

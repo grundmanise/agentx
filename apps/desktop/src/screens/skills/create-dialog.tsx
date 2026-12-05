@@ -4,10 +4,11 @@
 // lists it. With Open editor after creating a skill on (Settings, Editor), it then opens its
 // SKILL.md in the editor the user chose; off, the Created toast offers Open editor. A name the CLI
 // refuses (exit 6: taken, or outside the grammar) shows its message under Name.
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { CliEvent } from "#/cli/events.gen.ts";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -22,7 +23,8 @@ import {
 import { Input } from "#/components/ui/input.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { doctorRule, rewriteHint } from "#/lib/app-hint.ts";
-import { openInEditor, readOpenAfterCreate } from "#/lib/editor.ts";
+import { useAppSettings } from "#/lib/app-settings.ts";
+import { openInEditor } from "#/lib/editor.ts";
 import {
   breaksSkillNameRule,
   isSkillName,
@@ -33,7 +35,6 @@ import { skillFile } from "#/screens/skills/edit.ts";
 import { openSkill } from "#/screens/skills/open.ts";
 import type { Outcome } from "#/store/runner.ts";
 import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
-import { afterSettled } from "#/store/settle.ts";
 import type { Problem } from "#/store/store.ts";
 import { useAppStore } from "#/store/store.ts";
 
@@ -112,24 +113,8 @@ const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [refusal, setRefusal] = useState<Refusal | undefined>();
-  const [opens, setOpens] = useState(false);
-  useEffect(() => {
-    let current = true;
-    void (async () => {
-      const on = await readOpenAfterCreate();
-      if (current) {
-        setOpens(on);
-      }
-    })();
-    return () => {
-      current = false;
-    };
-  }, []);
-  // Create is pending while `skill new` runs and, once it created the skill, until the inventory
-  // that follows lists it. A refusal changed nothing, so it waits for no inventory.
-  const running = usePending(CREATE_SKILL_LABEL);
-  const [selecting, setSelecting] = useState(false);
-  const pending = running || selecting;
+  const opens = useAppSettings((s) => s.preferences.open_after_create) ?? false;
+  const pending = usePending(CREATE_SKILL_LABEL);
   const nameId = useId();
   const nameHintId = useId();
   const descriptionId = useId();
@@ -170,16 +155,11 @@ const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
       return;
     }
     const created = createdName(outcome.events, name);
-    // The skill is selected from the inventory that follows, never from the command's result, and
-    // with the setting on its SKILL.md opens then, where the library says it is.
-    setSelecting(true);
-    afterSettled(() => {
-      onClose();
-      openSkill(created);
-      if (opens) {
-        editSkill(created);
-      }
-    });
+    onClose();
+    openSkill(created);
+    if (opens) {
+      editSkill(created);
+    }
   };
 
   return (
@@ -263,7 +243,8 @@ const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
             Cancel
           </Button>
         </DialogClose>
-        <Button
+        <MorphButton
+          morph={pending}
           track="create-dialog.create"
           type="submit"
           variant="primary"
@@ -272,7 +253,7 @@ const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
         >
           {pending && <Spinner />}
           Create
-        </Button>
+        </MorphButton>
       </DialogFooter>
     </form>
   );

@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -123,6 +124,9 @@ func Reason(err error) string {
 func Hint(reason string, s Server) string {
 	switch reason {
 	case ReasonUnauthorized:
+		if s.bearerFile != "" {
+			return "the server refused the bearer token; check that the file bearer_token_file names holds a current token"
+		}
 		if s.bearerVar != "" {
 			return "the server refused the bearer token; set " + s.bearerVar + " in the environment agentx runs in, or renew the token it holds"
 		}
@@ -551,8 +555,10 @@ type httpConn struct {
 }
 
 // requestHeaders are the headers a remote server receives: the declared
-// ones, a Codex env_http_headers value from env, and, for a Codex
-// bearer_token_env_var that env sets, Authorization with that bearer token.
+// ones, a Codex env_http_headers value from env, and Authorization with a
+// bearer token: the value of a bearer_token_env_var that env sets, or the
+// trimmed contents of a Grok bearer_token_file, an absolute path or one
+// starting with ~/, which wins when it can be read and is not empty.
 func requestHeaders(s Server, env map[string]string) map[string]string {
 	headers := map[string]string{}
 	maps.Copy(headers, s.headers)
@@ -564,7 +570,26 @@ func requestHeaders(s Server, env map[string]string) map[string]string {
 	if v, ok := env[s.bearerVar]; ok && s.bearerVar != "" {
 		headers["Authorization"] = "Bearer " + v
 	}
+	if token := bearerToken(s.bearerFile, env["HOME"]); token != "" {
+		headers["Authorization"] = "Bearer " + token
+	}
 	return headers
+}
+
+// bearerToken is the trimmed contents of the file at path, "" when path is
+// empty, relative or unreadable.
+func bearerToken(path, home string) string {
+	if rest, ok := strings.CutPrefix(path, "~/"); ok && home != "" {
+		path = filepath.Join(home, rest)
+	}
+	if !filepath.IsAbs(path) {
+		return ""
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
 }
 
 // newHTTP is a streamable HTTP endpoint. The default transport takes its

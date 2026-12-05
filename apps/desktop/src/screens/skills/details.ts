@@ -6,10 +6,14 @@ import { shortId, toolName } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { skillPage } from "#/screens/sources/projection.ts";
 
-/** Where a value leads: a URL opened in the browser, or a path shown in Finder. */
+/**
+ * Where a value leads: a URL opened in the browser, a path shown in Finder, or a list of paths, each
+ * shown in Finder.
+ */
 export type DetailLink =
   | { kind: "page"; url: string }
-  | { kind: "path"; path: string };
+  | { kind: "path"; path: string }
+  | { kind: "paths"; paths: string[] };
 
 export interface Detail {
   key: string;
@@ -145,17 +149,25 @@ const diskDetails = (row: SkillRow): Detail[] => {
     row.occurrences.length > 0
       ? row.occurrences.map((o) => o.path)
       : (row.entry?.placements.map((p) => p.path) ?? []);
-  // Universal clients share the library directory: one line per place, not per client.
-  const details: Detail[] = [...new Set(paths)].map((path) =>
-    linked({ key: "Found at", value: path }, pathLink(path))
-  );
-  if (row.adoption !== undefined) {
+  // Universal clients share the library directory: one place, not one per client.
+  const places = [...new Set(paths)];
+  const details: Detail[] = [];
+  const [only] = places;
+  if (places.length === 1 && only !== undefined) {
+    details.push(linked({ key: "Found at", value: only }, pathLink(only)));
+  } else if (places.length > 1) {
+    details.push({
+      key: "Found at",
+      link: { kind: "paths", paths: places },
+      value: `${places.length} locations`,
+    });
+  }
+  if (row.recorded !== undefined) {
+    const { source, tool } = row.recorded;
     details.push({
       key: "Installed by",
       value:
-        row.adoption.source === undefined
-          ? toolName(row.adoption)
-          : `${toolName(row.adoption)} · ${row.adoption.source}`,
+        source === undefined ? toolName(tool) : `${toolName(tool)} · ${source}`,
     });
   }
   return details;

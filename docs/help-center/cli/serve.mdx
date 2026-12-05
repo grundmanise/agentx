@@ -14,20 +14,24 @@ agentx serve
 ```
 
 ```text
+listening: ws://127.0.0.1:53124/
+token: 4KQZ7MXB...
 inventory 1: 3 configurations, 5 skills
 update pdf: 3f2a9c1 -> 8b1e0f4, 2 files
 inventory 2: 3 configurations, 5 skills
 ```
 
-The first `inventory` line is the inventory when serve starts. Each later `inventory` line means the inventory changed. A change that leaves the inventory as it was prints nothing. Each `update` line is a skill with an update available. To stop serve, press Ctrl-C or close its stdin. Serve then exits with code `0`.
+The `listening` and `token` lines say where serve answers clients on a WebSocket, see [Answer a browser on this machine](#answer-a-browser-on-this-machine). The first `inventory` line is the inventory when serve starts. Each later `inventory` line means the inventory changed. A change that leaves the inventory as it was prints nothing. Each `update` line is a skill with an update available. To stop serve, press Ctrl-C or close its stdin. Serve then exits with code `0`.
 
-The desktop app runs serve with [`--json`](/cli/output#json-output) and talks to it in JSON-RPC 2.0 over its stdin and stdout: it runs its commands through serve, asks for a rescan and searches your sources. The JSON output also carries the whole inventory and a notice each time a skill changes state.
+The desktop app runs serve with [`--json`](/cli/output#json-output) and keeps its stdin open. With `--json`, serve writes one line on stdout, the `listening` event with its address and token, and nothing else. The app talks to it in JSON-RPC 2.0 on its WebSocket door: it runs its commands through serve, asks for a rescan and searches your sources. It gets the whole inventory there, and a notice each time a skill changes state.
+
+To read the inventory once, run [`agentx scan`](/cli/scan) instead.
 
 ## What counts as a change
 
-Serve watches agentx home (`~/.agentx`), the library and the skills directory of every agent client agentx knows, such as `~/.claude/skills`. It does not watch the clients' MCP configuration files: a change there shows at the next rescan.
+Serve watches agentx home (`~/.agentx`), the library and the skills directory of every agent client agentx knows, such as `~/.claude/skills`. It also watches the folders where the Vercel skills CLI and Skillshare record the skills they install. It does not watch the clients' MCP configuration files: a change there shows at the next rescan.
 
-Serve sees a skill added, removed or edited, whatever tool made the change. The next inventory shows it. The inventory also carries this machine, its settings and its sources, so a change such as `agentx config set` or `agentx source add` in a terminal reaches the desktop app too. A hub skill shows as `modified` as soon as you edit it, and as `current` again once you [publish](/cli/skill#publish-a-skill) it with `agentx skill publish`. A commit you make with Git does not publish your edits. Serve never publishes or commits for you.
+Serve sees a skill added, removed or edited, whatever tool made the change. The next inventory shows it. The inventory also carries this machine, its settings and its sources, so a change such as `agentx config set` or `agentx source add` in a terminal reaches the desktop app too. The inventory lists the skills another tool installed that agentx does not manage, so the desktop app offers to [import](/cli/skill-import) them as soon as that tool records them. A hub skill shows as `modified` as soon as you edit it, and as `current` again once you [publish](/cli/skill#publish-a-skill) it with `agentx skill publish`. A commit you make with Git does not publish your edits. Serve never publishes or commits for you.
 
 ## What serve repairs at start
 
@@ -49,7 +53,7 @@ The check also:
 - Fetches every source you added, as [`agentx source fetch --all`](/cli/source#fetch-a-source-again) does, including sources you have not installed from.
 - Fetches your hub when a hub skill is placed on this machine, and reports what your other machines published to it.
 
-The check only records what it found. Apply an update with [`agentx skill update`](/cli/skill#update-a-skill).
+The check only records what it found, and when it ended. The next inventory carries both together. Apply an update with [`agentx skill update`](/cli/skill#update-a-skill).
 
 While serve runs, it also checks your [hub](/hub) every 10 minutes for what your other machines published. This check is light: it asks the remote which versions it holds, and fetches only when they differ from what this machine last fetched. If the hub cannot be reached, serve warns once and stays quiet until a check succeeds again.
 
@@ -67,39 +71,19 @@ Serve also fetches a source that your settings name and this machine never fetch
 
 When serve starts, it tidies the store (`~/.agentx/store.git`) in the background, at most once a day. It deletes nothing.
 
-## Run one pass
-
-```sh
-agentx serve --once
-```
-
-Serve scans once, prints the inventory and exits. It repairs nothing, watches nothing and runs no update check or maintenance. To read the full inventory, run [`agentx scan`](/cli/scan).
-
 ## Answer a browser on this machine
 
-```sh
-agentx serve --listen localhost --origin http://localhost:1420
-```
+Serve answers on a WebSocket, so that a page in a browser on this machine can be its client too. A page in a browser is for developing agentx. The desktop app uses the same WebSocket. The `listening` line is its address, on a free port of `127.0.0.1`, so other machines cannot connect.
 
-```text
-listening: ws://127.0.0.1:53124/
-token: 4KQZ7MXB...
-inventory 1: 3 configurations, 5 skills
-```
-
-With `--listen`, serve also answers on a WebSocket, so that a page in a browser on this machine can be its client. It is for the development of agentx. The app does not need it.
-
-- **Address**: pass a loopback address, such as `localhost`, `127.0.0.1` or `[::1]`, with a port if you want a fixed one, such as `localhost:4319`. Without a port, serve takes a free one. Serve refuses any other address, so other machines cannot connect.
-- **Token**: serve makes a new token each time it starts and prints it once. A client must present it. Keep it secret: a client that has it can run any agentx command as you.
-- **Origin**: pass `--origin` for each web page address that may connect, such as your development server. Without `--origin`, no browser can connect.
+Serve makes a new token each time it starts and prints it once. A client must present it. Keep it secret: a client that has it can run any agentx command as you.
 
 A client speaks JSON-RPC 2.0. It can run agentx commands, ask for a rescan and search your sources, and it gets every inventory as serve reports it. The [CLI contract](https://github.com/grundmanise/agentx/blob/main/docs/spec/cli-contract.md#the-websocket-door) describes the protocol.
 
 Keep the terminal open: serve stops when you press Ctrl-C or its stdin closes, and it then stops every command a client started.
 
-## One serve per home
+## Several serves on one home
 
-Only one serve runs for each agentx home (`~/.agentx`). A second `agentx serve --once` exits with code 6 and names the lock file, `~/.agentx/serve.lock`. A second `agentx serve` prints the same error and keeps running without scanning, so that the app can still run commands through it. Each `refresh` request tries the lock again. Once the other serve stops, the next `refresh`, or Retry in the app, makes this serve start scanning. If its stdin closes before then, it exits with code 6.
+Several serves can run on the same agentx home (`~/.agentx`), such as the desktop app's and one you start in a terminal. Each one scans, watches and reports on its own, and each sees what the others and your commands change.
 
 ## When watching is not possible
 

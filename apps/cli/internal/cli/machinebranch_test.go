@@ -54,14 +54,15 @@ func machineOperation(t *testing.T, h *harness, remote, tip string) lineage.Oper
 }
 
 // TestExportToAMachineAndImportFromIt is a snapshot's round trip through
-// the hub: an export to a file pushes nothing; an export naming
-// the cloud machine writes the same bytes as the one file of a commit on
-// machines/cloud, its event naming the machine and the commit and no path;
-// a second one pushes nothing. A fresh second home whose hub
-// takes no push, as a read-only credential, imports it with --yes: the
-// import names the branch, restores the settings and installs and places
-// every skill the branch lists, in the configurations detected there. A
-// machine whose branch the remote does not hold is exit code 5.
+// the hub: an export to a file pushes nothing; an export naming the cloud
+// machine writes the one file of a commit on machines/cloud, its event
+// naming the machine and the commit and no path, and that file holds the
+// skills with their placements and of the settings the hub alone: not the
+// machine, its label, its other sources or its MCP servers, which the file
+// holds. A second one pushes nothing. A fresh second home whose hub takes
+// no push, as a read-only credential, imports it with --yes: the import
+// names the branch, writes the settings and installs and places every
+// skill the branch lists, in the configurations detected there.
 //
 // The first home reaches the hub by an SSH URL and the second, as the cloud
 // machine does, by an HTTPS URL of the same repository, and can reach no
@@ -71,7 +72,9 @@ func TestExportToAMachineAndImportFromIt(t *testing.T) {
 	t.Parallel()
 	const overSSH, overHTTPS = "git@example.com:me/agentx-hub.git", "https://example.com/me/agentx-hub"
 	a, s := installHarness(t)
+	const token = "ghp-token-in-an-argument-5d1c"
 	a.mustRun("config", "set", "label", "first-laptop")
+	testshim.Write(t, filepath.Join(a.home, ".claude.json"), `{"mcpServers": {"github": {"command": "npx", "args": ["--token", "`+token+`"]}}}`)
 	a.mustRun("skill", "add", s.url, "--all", "--to", "claude-code")
 	a.mustRun("skill", "fork", "alpha")
 	remote := newHubRemote(t, a)
@@ -81,6 +84,7 @@ func TestExportToAMachineAndImportFromIt(t *testing.T) {
 
 	file := a.exportSnapshot("export")
 	equal(t, "the remote's machine branches after an export to a file", remoteGit(t, a, remote, "for-each-ref", "refs/heads/machines/"), "")
+	contains(t, "the file", readText(t, file), token)
 
 	out := a.run("--json", "snapshot", "save", "--machine", "cloud")
 	equal(t, "export --machine: exit", out.exit, 0)
@@ -92,8 +96,15 @@ func TestExportToAMachineAndImportFromIt(t *testing.T) {
 	if _, ok := ev["path"]; ok {
 		t.Errorf("an export to a machine names a path: %v", ev)
 	}
-	equal(t, "the branch's snapshot is the file's", raw, readText(t, file))
-	equal(t, "the commit's subject", remoteGit(t, a, remote, "log", "-1", "--format=%s", tip), "Export first-laptop")
+	for _, leaked := range []string{token, "first-laptop", `"machine"`} {
+		if strings.Contains(raw, leaked) {
+			t.Errorf("the cloud snapshot carries %s:\n%s", leaked, raw)
+		}
+	}
+	cloud := doc["settings"].(map[string]any)
+	equal(t, "the cloud snapshot's sources", fmt.Sprint(cloud["sources"]), "[map[hub:true url:ssh://git@example.com/me/agentx-hub]]")
+	equal(t, "its MCP servers and plugins", fmt.Sprint(doc["mcp_servers"], doc["plugins"]), "[] []")
+	equal(t, "the commit's subject", remoteGit(t, a, remote, "log", "-1", "--format=%s", tip), "Save cloud snapshot")
 	equal(t, "the commit's trailers", fmt.Sprintf("%+v", machineOperation(t, a, remote, tip)), fmt.Sprintf("%+v", lineage.OperationTrailers{Operation: "export"}))
 	equal(t, "alpha's placements", fmt.Sprint(doc["skills"].([]any)[0].(map[string]any)["placements"]), "[claude-code codex gemini-cli]")
 
@@ -110,13 +121,12 @@ func TestExportToAMachineAndImportFromIt(t *testing.T) {
 	testshim.Write(t, filepath.Join(remote, "hooks", "pre-receive"), "#!/bin/sh\necho 'read only' >&2\nexit 1\n")
 	out = b.run("--json", "snapshot", "apply", "--machine", "cloud", "--yes")
 	equal(t, "import --machine: exit", out.exit, 0)
-	equal(t, "the label imported", b.one(out.stdout, "settings")["settings"].(map[string]any)["label"], "first-laptop")
 	var applied []string
 	for _, e := range b.eventsOfType(out.stdout, "import_skill") {
 		applied = append(applied, fmt.Sprint(e["name"], " ", e["action"], " ", e["placements"]))
 	}
 	equal(t, "the skills imported", strings.Join(applied, ", "), "alpha installed [claude-code], beta installed [claude-code]")
-	equal(t, "import's summary", b.one(out.stdout, "result")["summary"], "snapshot applied: 2 skills added, 1 source added")
+	equal(t, "import's summary", b.one(out.stdout, "result")["summary"], "snapshot applied: 2 skills added")
 	settings, err := home.LoadSettings(b.agentx)
 	if err != nil {
 		t.Fatal(err)
@@ -132,10 +142,6 @@ func TestExportToAMachineAndImportFromIt(t *testing.T) {
 		}
 	}
 	equal(t, "the tip after the import", remoteGit(t, a, remote, "rev-parse", "refs/heads/machines/cloud"), tip)
-
-	out = b.run("snapshot", "apply", "--machine", strings.Repeat("0", 32), "--yes")
-	equal(t, "import of a machine with no branch: exit", out.exit, 5)
-	contains(t, "its error", out.stderr, "the hub holds no machines/"+strings.Repeat("0", 32))
 }
 
 // reachAs makes h's git reach the bare repository remote at url, as
@@ -197,16 +203,17 @@ func TestABranchWithNoSettingsIsRefused(t *testing.T) {
 }
 
 // TestSkillPlaceAndRemoveOnTheCloudMachine turns a skill on and off on the
-// cloud machine: place without --to commits its entry, which follows, in
-// every configuration this machine enables, to machines/cloud, which it
-// creates with the settings of a fresh home and this machine's hub entry,
-// without its access; remove --from takes one out, and remove without
-// --from deletes the entry; each event names the commit pushed, and nothing
-// on this machine's disk changes. --from naming a universal client is
-// refused, and so are a computer's id, --force, a --to no client of the
-// registry has, --remote beside --machine, a file or --force beside
-// export's, and a push over a branch another writer moved since it was
-// read, with a hint to run it again.
+// cloud machine: an apply before the branch exists is exit code 5; place
+// without --to commits its entry, which follows, in every configuration
+// this machine enables, to machines/cloud, which it creates with the
+// settings of a fresh home and this machine's hub by its URL alone; remove
+// --from takes one out, and remove without --from deletes the entry; each
+// event names the commit pushed, and nothing on this machine's disk
+// changes. --from naming a universal client is refused, and so are a
+// computer's id, --force, a --to no client of the registry has, --remote
+// beside --machine, a file or --force beside export's, and a push over a
+// branch another writer moved since it was read, with a hint to run it
+// again.
 func TestSkillPlaceAndRemoveOnTheCloudMachine(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -220,7 +227,11 @@ func TestSkillPlaceAndRemoveOnTheCloudMachine(t *testing.T) {
 	}
 	before := disk()
 
-	out := h.run("--json", "skill", "place", "alpha", "--machine", "cloud")
+	out := h.run("snapshot", "apply", "--machine", "cloud", "--yes")
+	equal(t, "apply before the branch exists: exit", out.exit, 5)
+	contains(t, "its error", out.stderr, "the hub holds no machines/cloud")
+
+	out = h.run("--json", "skill", "place", "alpha", "--machine", "cloud")
 	equal(t, "place --machine: exit", out.exit, 0)
 	ev := h.one(out.stdout, "machine_skill")
 	tip, doc, _ := machineSnapshot(t, h, remote, "cloud")
@@ -243,7 +254,7 @@ func TestSkillPlaceAndRemoveOnTheCloudMachine(t *testing.T) {
 	equal(t, "the settings the branch is born with", fmt.Sprint(born["schema_version"], born["ignore_system_files"], born["copy_mode"]), "1 true map[]")
 	sources := born["sources"].([]any)
 	equal(t, "the sources it is born with", len(sources), 1)
-	equal(t, "the hub entry's fields, without the access", keysOf(sources[0].(map[string]any)), "added,hub,last_fetched,url")
+	equal(t, "the hub entry's fields", keysOf(sources[0].(map[string]any)), "hub,url")
 	equal(t, "the hub entry's URL", sources[0].(map[string]any)["url"], hub.URL)
 
 	text := h.run("skill", "remove", "alpha", "--machine", "cloud", "--from", "cortex")
@@ -264,6 +275,7 @@ func TestSkillPlaceAndRemoveOnTheCloudMachine(t *testing.T) {
 		exit int
 	}{
 		{[]string{"skill", "place", "alpha", "--machine", strings.Repeat("a", 32)}, 1},
+		{[]string{"snapshot", "save", "--machine", strings.Repeat("a", 32)}, 1},
 		{[]string{"skill", "place", "alpha", "--machine", "cloud", "--force"}, 1},
 		{[]string{"skill", "place", "alpha", "--machine", "cloud", "--to", "universal"}, 5},
 		{[]string{"skill", "remove", "alpha", "--machine", "cloud", "--remote"}, 1},
@@ -412,16 +424,13 @@ func TestPlaceAndRemoveInASnapshot(t *testing.T) {
 
 	placeInSnapshot(&snap, snapshotSkill{Name: "alpha", Kind: "managed", Source: exact.Source, Subpath: ptr("skills/alpha")}, []string{"cursor"})
 	placeInSnapshot(&snap, exact, []string{"cursor", "codex"})
-	b, err := json.Marshal(snap)
+	b, err := json.Marshal(snap.Skills)
 	if err != nil {
 		t.Fatal(err)
 	}
-	equal(t, "the snapshot", string(b), `{"schema_version":4,`+
-		`"settings":{"schema_version":1,"accept_operations":false,"ignore_system_files":true,"disabled_configurations":[],"copy_configurations":[],"sources":[],"copy_mode":{}},`+
-		`"configurations":[],"skills":[`+
+	equal(t, "the skills", string(b), `[`+
 		`{"name":"alpha","kind":"managed","source":"https://github.com/example/skills","subpath":"skills/alpha","placements":["cursor"]},`+
-		`{"name":"pdf","kind":"managed","source":"https://github.com/example/skills","subpath":"skills/pdf","placements":["codex","cursor"]}],`+
-		`"mcp_servers":[],"plugins":[]}`)
+		`{"name":"pdf","kind":"managed","source":"https://github.com/example/skills","subpath":"skills/pdf","placements":["codex","cursor"]}]`)
 
 	whole, ok := removeFromSnapshot(&snap, "pdf", []string{"codex", "claude-code"})
 	equal(t, "a removal from configurations", fmt.Sprint(whole, ok, snapshotEntry(snap, "pdf").Placements), "false true [cursor]")
@@ -431,14 +440,36 @@ func TestPlaceAndRemoveInASnapshot(t *testing.T) {
 	equal(t, "a removal of a skill not listed", ok, false)
 }
 
-// TestMachineArg: export and import take the cloud machine or a computer's
-// id, and nothing else.
-func TestMachineArg(t *testing.T) {
+// TestCloudSnapshot: the cloud form of a whole snapshot keeps its skills,
+// and of its settings the hub by its URL, copy_configurations and
+// copy_mode; everything else is a fresh home's or empty.
+func TestCloudSnapshot(t *testing.T) {
 	t.Parallel()
-	for id, ok := range map[string]bool{
-		"cloud": true, strings.Repeat("0123456789abcdef", 2): true,
-		"Cloud": false, strings.Repeat("A", 32): false, "../cloud": false, strings.Repeat("a", 31): false,
-	} {
-		equal(t, id, machineArg(id) == nil, ok)
+	settings := home.DefaultSettings()
+	settings.Label, settings.Telemetry, settings.AcceptOperations = "work-laptop", "on", true
+	settings.DisabledConfigurations = []string{"cursor"}
+	settings.CopyConfigurations = []string{"claude-code"}
+	settings.CopyMode = json.RawMessage(`{"pdf":["codex"]}`)
+	settings.SetSource(home.Source{URL: "https://github.com/example/skills", Pin: "v1", Access: home.AccessReadOnly})
+	settings.SetSource(home.Source{URL: "https://github.com/example/unused", Pin: "v2"})
+	settings.SetSource(home.Source{URL: "https://github.com/me/agentx-hub", Hub: true, Access: home.AccessWritable,
+		AccessChecked: "2026-11-01T00:00:00Z", LastFetched: "2026-11-01T00:00:00Z", Added: "2026-10-01T00:00:00Z", DefaultBranch: "main"})
+	snap := snapshot{
+		SchemaVersion:  snapshotSchemaVersion,
+		Machine:        &exportMachine{ID: strings.Repeat("a", 32), Label: "work-laptop"},
+		Settings:       settings,
+		Configurations: []snapshotConfiguration{{ID: "claude-code", Client: "claude-code", Name: "Claude Code", Enabled: true}},
+		Skills:         []snapshotSkill{{Name: "pdf", Kind: "managed", Source: "https://github.com/example/skills", Subpath: ptr("pdf"), Placements: []string{"codex"}}},
+		MCPServers:     []snapshotServer{{Name: "github", Occurrences: []snapshotServerOccurrence{{Configuration: "claude-code", Command: "npx", Args: []string{"secret"}}}}},
+		Plugins:        []snapshotPlugin{{Name: "tool", Marketplace: "market", Configuration: "claude-code"}},
 	}
+	b, err := json.Marshal(cloudSnapshot(snap))
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "the cloud snapshot", string(b), `{"schema_version":4,`+
+		`"settings":{"schema_version":1,"accept_operations":false,"ignore_system_files":true,"disabled_configurations":[],"copy_configurations":["claude-code"],`+
+		`"sources":[{"url":"https://github.com/example/skills","pin":"v1"},{"url":"https://github.com/me/agentx-hub","hub":true}],"copy_mode":{"pdf":["codex"]}},`+
+		`"configurations":[],"skills":[{"name":"pdf","kind":"managed","source":"https://github.com/example/skills","subpath":"pdf","placements":["codex"]}],`+
+		`"mcp_servers":[],"plugins":[]}`)
 }

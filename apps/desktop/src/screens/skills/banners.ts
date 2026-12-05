@@ -33,9 +33,9 @@ export type BannerAction =
    */
   | { kind: "update" }
   /**
-   * A pending merge: Show folder reveals it, Discard my edits runs `skill update <name> --theirs`
-   * after a confirm dialog, and Apply merge runs `skill update <name> --continue` to apply the
-   * merge folder's files as they were left.
+   * A pending merge: Keep my edits runs `skill update <name> --abort`, Force update runs
+   * `skill update <name> --theirs` after a confirm dialog, and the More menu shows the merge
+   * folder and applies its files as they were left, `skill update <name> --continue`.
    */
   | { kind: "conflict" }
   /** `skill place <name>`: every enabled agent, and puts back what is missing. */
@@ -79,11 +79,11 @@ type Conflicts = Record<string, ConflictEvent>;
 export interface BannerFacts {
   /** The added sources, from `source list`: the hub, and each source's access. */
   sources: Source[];
-  /** How many files `skill diff <name>` reports changed; undefined until it was read. */
+  /** How many files the skill's edits changed, from the pane's read; undefined until it was read. */
   changedFiles?: number;
   /** The store's last `conflict` event of each skill, for the files a pending merge left. */
   conflicts?: Conflicts;
-  /** The paths `skill diff <name> --update` reports for the skill's update; undefined until it was read. */
+  /** The paths the skill's update changes, from the pane's read; undefined until it was read. */
   updateFiles?: string[];
 }
 
@@ -145,12 +145,12 @@ const updateOrigin = (row: SkillRow) => {
 /** What a pending merge left to resolve, with the number of files when a `conflict` event said it. */
 const conflictText = (conflict: ConflictEvent | undefined) => {
   if (conflict === undefined || conflict.files.length === 0) {
-    return "Your edits and the update changed the same lines. Edit the files in the merge folder, then apply the merge.";
+    return "Your edits and the update changed the same lines.";
   }
   const n = conflict.files.length;
   return n === 1
-    ? `Your edits and the update changed the same lines in ${conflict.files[0]?.path ?? "1 file"}. Edit it in the merge folder, then apply the merge.`
-    : `Your edits and the update changed the same lines in ${n} files. Edit them in the merge folder, then apply the merge.`;
+    ? `Your edits and the update changed the same lines in ${conflict.files[0]?.path ?? "1 file"}.`
+    : `Your edits and the update changed the same lines in ${n} files.`;
 };
 
 const table: BannerRule[] = [
@@ -204,7 +204,8 @@ const table: BannerRule[] = [
   },
   {
     banner: (row) => {
-      const tool = row.adoption === undefined ? "" : toolName(row.adoption);
+      const tool =
+        row.recorded === undefined ? "" : toolName(row.recorded.tool);
       return {
         action: { kind: "adopt" },
         coversOrigin: true,
@@ -213,7 +214,10 @@ const table: BannerRule[] = [
         tone: "neutral",
       };
     },
-    when: (row) => row.adoption?.state === "candidate",
+    when: (row) =>
+      row.recorded !== undefined &&
+      row.recorded.managed !== true &&
+      row.recorded.refusal === undefined,
   },
   {
     // An unmanaged skill no tool recorded.
@@ -230,7 +234,7 @@ const table: BannerRule[] = [
     banner: (row) => {
       const result = importOf(row);
       const why = result !== undefined && "why" in result ? result : undefined;
-      const refused = row.adoption?.state === "refused";
+      const refused = row.recorded?.refusal !== undefined;
       return {
         action:
           why?.inTheWay === undefined
@@ -239,9 +243,9 @@ const table: BannerRule[] = [
         coversOrigin: refused,
         text: why?.why,
         title:
-          refused && row.adoption !== undefined
-            ? `Added by ${toolName(row.adoption)}`
-            : "Not managed by agentx",
+          row.recorded?.refusal === undefined
+            ? "Not managed by agentx"
+            : `Added by ${toolName(row.recorded.tool)}`,
         tone: "neutral",
       };
     },

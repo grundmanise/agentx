@@ -14,6 +14,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -51,9 +52,8 @@ import {
 import type { ForkFields } from "#/screens/skills/fork.ts";
 import { openSkill } from "#/screens/skills/open.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
-import { stopOnClose, usePending } from "#/store/runner.ts";
+import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
-import { runUntilSettled, useSettling } from "#/store/settle.ts";
 import type { Problem } from "#/store/store.ts";
 
 /** What the CLI said when it refused a fork, and the names its words may start with. */
@@ -118,10 +118,11 @@ export const FORK_WHILE_MERGING = "Can't fork while update in progress";
  * says why; it stays focusable, so the keyboard reaches the Tooltip too.
  */
 export const ForkButton = ({ row }: { row: SkillRow }) => {
-  const pending = useSettling(forkLabel(row));
+  const pending = usePending(forkLabel(row));
   const merging = row.entry?.pending_merge === true;
   const button = (
-    <Button
+    <MorphButton
+      morph={pending}
       track="skill-detail.fork"
       variant="secondary"
       size="sm"
@@ -138,7 +139,7 @@ export const ForkButton = ({ row }: { row: SkillRow }) => {
     >
       {pending && <Spinner />}
       Fork
-    </Button>
+    </MorphButton>
   );
   if (!merging) {
     return button;
@@ -175,7 +176,7 @@ const ForkForm = ({ row }: { row: SkillRow }) => {
     }
     setRefusal(undefined);
     const target = forkTarget(row);
-    const outcome = await runUntilSettled(
+    const outcome = await agentx(
       forkArgs(target, renaming ? name : undefined),
       {
         label: forkLabel(row),
@@ -277,7 +278,8 @@ const ForkForm = ({ row }: { row: SkillRow }) => {
             Cancel
           </Button>
         </DialogClose>
-        <Button
+        <MorphButton
+          morph={pending}
           track="fork-dialog.confirm"
           type="submit"
           variant="primary"
@@ -286,7 +288,7 @@ const ForkForm = ({ row }: { row: SkillRow }) => {
         >
           {pending && <Spinner />}
           Fork
-        </Button>
+        </MorphButton>
       </DialogFooter>
     </form>
   );

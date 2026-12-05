@@ -7,7 +7,7 @@ A desktop app and CLI that inventories the AI agent clients, skills, MCP servers
 ### Assets
 
 **Agent client**:
-A product that runs an AI coding agent on a machine. Examples: Claude Code, Cursor, Codex, Gemini CLI.
+A product that runs an AI coding agent on a machine. Examples: Claude Code, Grok Build, Codex, Gemini CLI.
 _Avoid_: harness, agent, client (accepted as aliases in conversation, never in code or docs)
 
 **Agent configuration**:
@@ -57,19 +57,19 @@ The complete result of one scan of one machine: its agent configurations with th
 _Avoid_: scan result, state
 
 **Kept inventory**:
-The last inventory the desktop app applied, kept in the app's own storage with the settings, machine, sources and adoption preview it loaded. A launch shows it under a frosted pane with a spinner until the startup checks pass; no command runs against it, and the serve child's first inventory replaces it.
+The last inventory the desktop app applied, kept in the app's own storage with the settings, machine and sources it loaded. A launch shows it under a frosted pane with a spinner until the startup checks pass; no command runs against it, and the serve child's first inventory replaces it.
 _Avoid_: cached snapshot, last session, offline inventory
 
 **Kept read**:
-What one of the desktop app's reads returned, kept in the app's own storage for the next launch: a skill's files, history or update diff, a source's skill list, a SKILL.md, or your skills on the hub. A read of a skill's files or update diff, or of a SKILL.md, at the version a kept read names shows it and runs no command, since that version names their content; a skill's history, a source's skill list and your skills show while their command runs again. At most about 25 MB, the least recently used dropped first; another build of the app drops them all.
+What one of the desktop app's reads returned, kept in the app's own storage for the next launch: the read of a skill (its files, edits, update diff and history), a source's skill list, a SKILL.md, or your skills on the hub. A read of a SKILL.md at the version a kept read names shows it and runs no command, since that version names its content; the read of a skill, a source's skill list and your skills show while their command runs again. At most about 25 MB, the least recently used dropped first; another build of the app drops them all.
 _Avoid_: cache entry, offline data
 
 **Snapshot**:
-An inventory saved with the machine settings, in a file or on the hub, where each machine has at most one. Leaves out what only describes the machine it was taken on: absolute paths, state and drift, scan counters and physical ids. `agentx snapshot save` saves it, and `agentx snapshot apply` applies it: it installs and places the skills it lists, each at its version or, for an entry with no version, which follows, at the latest; it skips a skill it cannot install, such as an unmanaged skill, and ignores MCP servers and plugins for now. A computer takes its own as a backup, with every entry exact; the cloud machine's is written by `skill place` and `skill remove` naming it, from the desktop app or the CLI, or by the web app, and may be partial. A scan's inventory is always complete.
+An inventory saved with the machine settings, in a file, or on the hub for the cloud machine alone. Leaves out what only describes the machine it was taken on: absolute paths, state and drift, scan counters and physical ids. `agentx snapshot save` saves it, and `agentx snapshot apply` applies it: it installs and places the skills it lists, each at its version or, for an entry with no version, which follows, at the latest; it skips a skill it cannot install, such as an unmanaged skill, and ignores MCP servers and plugins for now. A computer keeps its own in a file, as a backup, with every entry exact. The cloud machine's holds only its skills, their placements and the settings applying them needs, and is written by `snapshot save`, `skill place` and `skill remove` naming it, from the desktop app or the CLI, or by the web app, and may be partial. A scan's inventory is always complete.
 _Avoid_: machine snapshot, machine document, export file, profile, manifest, pinned (for an entry's version)
 
 **Cloud machine**:
-The one machine that stands for every agent client the user runs in the cloud, such as Claude Code on the web, Codex cloud or Cursor's cloud agents. It has no computer of its own: its snapshot is its only state. Its skills are turned on and off with the same `skill place` and `skill remove` as a computer's, naming the machine, which commit to its snapshot instead of changing a disk. Each session applies it when it starts and never writes it.
+The one machine that stands for every agent client the user runs in the cloud, such as Claude Code on the web, Codex cloud or Grok Build's cloud agents. It has no computer of its own: its snapshot is its only state. Its skills are turned on and off with the same `skill place` and `skill remove` as a computer's, naming the machine, which commit to its snapshot instead of changing a disk. Each session applies it when it starts and never writes it.
 _Avoid_: cloud, cloud environment, virtual machine, remote machine
 
 ### Skill lifecycle
@@ -144,7 +144,7 @@ Something of the user's where a fork placed on this machine belongs: a directory
 _Avoid_: orphan, stray directory
 
 **Hub**:
-The source whose settings entry carries the hub flag, added with `agentx source add <url> --hub`: the one repository of the user's own that stores push forks to and fetch them from, and the only place agentx publishes to (ADR 0020). In the MVP it is a Git repository the user's machines share, which may be read-only for one of them; later, hosted by agentx once the machine is signed in. Only hub skills' branches and snapshots travel through it. A repository other people share, such as a company's, is a shared source, never the hub.
+The source whose settings entry carries the hub flag, added with `agentx source add <url> --hub`: the one repository of the user's own that stores push forks to and fetch them from, and the only place agentx publishes to (ADR 0020). In the MVP it is a Git repository the user's machines share, which may be read-only for one of them; later, hosted by agentx once the machine is signed in. Only hub skills' branches and the cloud machine's snapshot travel through it. A repository other people share, such as a company's, is a shared source, never the hub.
 _Avoid_: account remote (old name), personal, own, cloud, server, origin, fork source
 
 **Hub skill**:
@@ -220,7 +220,7 @@ A fork placed on this machine whose worktree, the skill directory in it or its l
 _Avoid_: missing fork, broken fork
 
 **Universal client**:
-An agent client that reads the library as one of its own skills directories, such as Codex, Cursor, Gemini CLI, GitHub Copilot (while `COPILOT_HOME` is not set), OpenCode and Cline, or one of whose skills directories is the library through a symlink: Claude Code is one once its skills directory is linked to the library. It sees every library skill whether or not its agent configuration is enabled and whatever the placements, since the library entry is its placement. A skill leaves it only by leaving the library, which takes the skill from every agent client.
+An agent client that reads the library as one of its own skills directories, such as Codex, Grok Build, Gemini CLI, GitHub Copilot (while `COPILOT_HOME` is not set), Grok Build CLI, OpenCode and Cline, or one of whose skills directories is the library through a symlink: Claude Code is one once its skills directory is linked to the library. It sees every library skill whether or not its agent configuration is enabled and whatever the placements, since the library entry is its placement. A skill leaves it only by leaving the library, which takes the skill from every agent client.
 _Avoid_: library client, library reader
 
 **Base version**:
@@ -231,7 +231,7 @@ _Avoid_: original, parent, snapshot
 The ~/.agentx directory holding the store clone with its worktrees, the machine settings, local mutation journals and in-flight operation records. There is no database. Agents read forks through symlinks from the library into those worktrees; nothing else in it is read by agents.
 
 **Machine settings**:
-The one file in agentx home holding what only this machine decides: its label, enabled configurations, the placement mode of each configuration, sources and their pins, copy modes, and whether to send usage data. Leaves the machine only inside a snapshot, without the answer about usage data.
+The one file in agentx home holding what only this machine decides: its label, enabled configurations, the placement mode of each configuration, sources and their pins, copy modes, and whether to send usage data. Leaves the machine only inside a snapshot file, without the answer about usage data.
 _Avoid_: config, preferences, local state
 
 **App preference**:

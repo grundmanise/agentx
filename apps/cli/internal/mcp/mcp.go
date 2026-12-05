@@ -5,6 +5,7 @@
 package mcp
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -13,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/BurntSushi/toml"
+	"github.com/tailscale/hujson"
 )
 
 // The transports of a server: a local command, or a URL that speaks the
@@ -37,7 +39,8 @@ type Server struct {
 	env        map[string]string // the declared environment, for the handshake only
 	headers    map[string]string // the declared headers, for the handshake only
 	envHeaders map[string]string // header name to the environment variable holding its value (Codex env_http_headers)
-	bearerVar  string            // the variable holding a bearer token (Codex bearer_token_env_var)
+	bearerVar  string            // the variable holding a bearer token (Codex and Grok bearer_token_env_var)
+	bearerFile string            // the file holding a bearer token (Grok bearer_token_file)
 	cwd        string            // the working directory of a stdio server, as declared
 	root       string            // what a relative cwd resolves against, see SetRoot
 	inRoot     bool              // a server without cwd runs in root
@@ -71,6 +74,24 @@ const (
 	// CodexJSON is a Codex plugin's server file: the CodexTOML fields as JSON,
 	// under `mcpServers` or as a bare map of name to declaration.
 	CodexJSON
+	// OpenCodeJSON is OpenCode's JSON or JSONC: servers under `mcp.servers`,
+	// or directly under `mcp` in the V1 shape OpenCode still reads, the
+	// former winning a name both declare. command is the executable and its
+	// arguments in one array, environment the variables, url and headers a
+	// streamable HTTP endpoint; disabled: true or enabled: false turns a
+	// server off.
+	OpenCodeJSON
+	// AntigravityJSON is JSON where serverUrl, or url, is always a streamable
+	// HTTP endpoint, and disabled: true turns a server off.
+	AntigravityJSON
+	// GrokJSON is JSON with the Grok Build CLI's placeholders.
+	GrokJSON
+	// GrokTOML is the Grok Build CLI's `[mcp_servers.<name>]` tables:
+	// command, args, env and cwd for a local server, whose url is ignored;
+	// url, or url_template, headers, and bearer_token_env_var or
+	// bearer_token_file for a remote one, which is an SSE endpoint when type
+	// is "sse" or the URL ends in /sse; enabled = false turns one off.
+	GrokTOML
 )
 
 // Parse reads every server in data. Unknown keys are ignored; an entry that
@@ -80,7 +101,7 @@ const (
 func Parse(f Format, data []byte) ([]Server, error) {
 	var entries map[string]any
 	switch f {
-	case CodexTOML:
+	case CodexTOML, GrokTOML:
 		var doc struct {
 			Servers map[string]any `toml:"mcp_servers"`
 		}
@@ -94,6 +115,23 @@ func Parse(f Format, data []byte) ([]Server, error) {
 		}
 		if wrapped, ok := entries["mcpServers"].(map[string]any); ok {
 			entries = wrapped
+		}
+	case OpenCodeJSON:
+		var doc struct {
+			MCP map[string]any `json:"mcp"`
+		}
+		standard, err := hujson.Standardize(data)
+		if err != nil || json.Unmarshal(standard, &doc) != nil {
+			return nil, errors.New("invalid JSON")
+		}
+		entries = map[string]any{}
+		for name, e := range doc.MCP {
+			if name != "servers" {
+				entries[name] = e
+			}
+		}
+		if servers, ok := doc.MCP["servers"].(map[string]any); ok {
+			maps.Copy(entries, servers)
 		}
 	default:
 		var doc struct {
@@ -132,7 +170,8 @@ func server(f Format, name string, e map[string]any) Server {
 	}
 	sse := strings.EqualFold(kind, "sse")
 	s.cwd = str(e["cwd"])
-	if f == CodexTOML || f == CodexJSON {
+	switch f {
+	case CodexTOML, CodexJSON:
 		s.URL = str(e["url"])
 		s.HeaderKeys = append(keys(e["http_headers"]), keys(e["env_http_headers"])...)
 		s.headers = values(e["http_headers"])
@@ -143,7 +182,36 @@ func server(f Format, name string, e map[string]any) Server {
 		sort.Strings(s.HeaderKeys)
 		enabled, set := e["enabled"].(bool)
 		s.Disabled = set && !enabled
-	} else {
+	case OpenCodeJSON:
+		command := strs(e["command"])
+		if len(command) > 0 {
+			s.Command, s.Args = command[0], command[1:]
+		}
+		s.EnvKeys, s.env = keys(e["environment"]), values(e["environment"])
+		s.URL = str(e["url"])
+		s.HeaderKeys, s.headers = keys(e["headers"]), values(e["headers"])
+		disabled, _ := e["disabled"].(bool)
+		enabled, set := e["enabled"].(bool)
+		s.Disabled = disabled || set && !enabled
+	case GrokTOML:
+		if s.Command == "" {
+			s.URL = cmp.Or(str(e["url"]), str(e["url_template"]), str(e["urlTemplate"]))
+		}
+		s.HeaderKeys, s.headers = keys(e["headers"]), values(e["headers"])
+		s.bearerVar, s.bearerFile = str(e["bearer_token_env_var"]), str(e["bearer_token_file"])
+		if (s.bearerVar != "" || s.bearerFile != "") && !slices.Contains(s.HeaderKeys, "Authorization") {
+			s.HeaderKeys = append(s.HeaderKeys, "Authorization")
+			sort.Strings(s.HeaderKeys)
+		}
+		enabled, set := e["enabled"].(bool)
+		s.Disabled = set && !enabled
+		sse = strings.EqualFold(str(e["type"]), "sse") || strings.HasSuffix(s.URL, "/sse")
+	case AntigravityJSON:
+		s.URL = cmp.Or(str(e["serverUrl"]), str(e["url"]))
+		s.HeaderKeys, s.headers = keys(e["headers"]), values(e["headers"])
+		s.Disabled, _ = e["disabled"].(bool)
+		sse = false
+	default:
 		s.URL = str(e["httpUrl"])
 		if s.URL == "" {
 			s.URL = str(e["url"])

@@ -688,7 +688,7 @@ func (inv *invocation) writeCommits(ctx context.Context, w *forkWriter, gitDir s
 			f.Path = strings.TrimPrefix(f.Path, prefix)
 			files = append(files, f)
 		}
-		subject, body := commitSubject(c.site.name, w.label, files), ""
+		subject, body := commitSubject(c.site.name, files), ""
 		if text := strings.TrimSpace(message); text != "" {
 			subject, body, _ = strings.Cut(text, "\n")
 		}
@@ -764,11 +764,10 @@ var commitVerbs = map[string]string{diffAdded: "add", diffModified: "edit", diff
 // commitSubject is the subject of the commit a publish, or an update or a
 // fork that records a skill's edits first, records them as when -m gives
 // none: the skill, the first two files the commit
-// changes, by path, each with what it does to them, how many more it
-// changes, and the label of the machine it was made on, as in "notes: edit
-// SKILL.md, add examples.md and 3 more files (laptop)". Paths and the
-// label are sanitised, so the subject stays one line.
-func commitSubject(name, label string, files []changedFile) string {
+// changes, by path, each with what it does to them, and how many more it
+// changes, as in "notes: edit SKILL.md, add examples.md and 3 more files".
+// Paths are sanitised, so the subject stays one line.
+func commitSubject(name string, files []changedFile) string {
 	var said []string
 	for _, f := range files[:min(2, len(files))] {
 		said = append(said, commitVerbs[f.Status]+" "+sanitised(f.Path))
@@ -784,7 +783,25 @@ func commitSubject(name, label string, files []changedFile) string {
 	default:
 		what = said[0] + ", " + said[1] + " and " + plural(len(files)-2, "more file")
 	}
-	return name + ": " + what + " (" + sanitised(label) + ")"
+	return name + ": " + what
+}
+
+// startHub gives the hub, the git remote called remote at url, its
+// main branch before the first push to it, see gitx.StartHub: only
+// when the last fetch found no skill's branch there does it ask the hub
+// whether it holds any branch. A remote git cannot reach is exit code 3.
+func (inv *invocation) startHub(ctx context.Context, gitDir, remote, url string) error {
+	tips, err := lineage.ListRemote(ctx, inv.git, gitDir, remote)
+	if err != nil {
+		return storeFailure(err)
+	}
+	if len(tips) > 0 {
+		return nil
+	}
+	if err := inv.git.StartHub(ctx, gitDir, remote); err != nil {
+		return unreachableRemote(url, err)
+	}
+	return nil
 }
 
 // pushForks pushes branches in one push to the hub, the git
@@ -799,6 +816,9 @@ func commitSubject(name, label string, files []changedFile) string {
 // with none of every hub skill, and not each skill, so that a
 // push refused for all of them alike ends with the one hint that fits.
 func (inv *invocation) pushForks(ctx context.Context, gitDir, remote, url string, named []string, list []*publishing, branches []string) error {
+	if err := inv.startHub(ctx, gitDir, remote, url); err != nil {
+		return err
+	}
 	statuses, stderr, exit, err := inv.git.Push(ctx, gitDir, remote, branches)
 	if err != nil {
 		return unreachableRemote(url, err)

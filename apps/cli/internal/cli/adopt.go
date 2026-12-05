@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -15,6 +17,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
+	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 	"github.com/grundmanise/agentx/apps/cli/internal/skillshare"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
 	"github.com/grundmanise/agentx/apps/cli/internal/vercel"
@@ -36,6 +39,27 @@ const (
 	adoptRefused   = "refused"   // it cannot be adopted, and why
 )
 
+// The reasons a record's skill cannot be adopted for, as an inventory names
+// them, see adoptable: what asItIsRefusal found in the way of adopting a
+// skill whose record names nowhere agentx can install it from.
+const (
+	refusedNameTaken   = "name_taken"    // agentx manages a skill of its name, whose library folder is missing
+	refusedSymlink     = "symlink"       // this machine holds it as a symlink and no folder
+	refusedFile        = "file"          // the library holds a file under its name
+	refusedNoSkillFile = "no_skill_file" // its library folder holds no SKILL.md
+	refusedTracked     = "tracked"       // it is a repository Skillshare tracks as a whole
+	refusedUnplaced    = "unplaced"      // only that tool's own folder holds it, where no agent client looks
+	refusedInvalidName = "invalid_name"  // its folder has a name agentx cannot give a skill
+	refusedRepository  = "repository"    // its folder is a Git repository of its own
+)
+
+// What a run met once it ran that made it give up on a record's skill, as
+// the record's adoption event names it.
+const (
+	problemRemoved = "removed" // the source holds no skill at the record's subpath now
+	problemSource  = "source"  // the source could not be added or read
+)
+
 // adoptionEvent is one skill another tool installed, as that tool recorded
 // it: where the record says it came from, and what agentx did or would do
 // about it.
@@ -48,6 +72,7 @@ type adoptionEvent struct {
 	Subpath *string `json:"subpath,omitempty"` // the skill's directory in that source, "" for its root
 	State   string  `json:"state"`             // candidate, adopted, managed or refused
 	Reason  string  `json:"reason,omitempty"`  // why it was refused, or what an adoption would still have to do
+	Problem string  `json:"problem,omitempty"` // for a record a run gave up on once it ran: removed or source
 }
 
 // phaseFetch is the step a run reports for one source it fetches: the one
@@ -182,7 +207,7 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 		return err
 	}
 	inv.adoptForce = sel.force
-	records, err := inv.readRecords(sel.tool)
+	records, err := inv.readRecords(sel.tool, inv.out.warn)
 	if err != nil {
 		return err
 	}
@@ -190,10 +215,11 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 	if err != nil {
 		return err
 	}
-	cands, err := inv.adoptCandidates(records, lineage)
+	s, err := inv.loadSettings()
 	if err != nil {
 		return err
 	}
+	cands := inv.adoptCandidates(records, lineage, s, inv.out.warn)
 	var loose []looseSkill
 	if sel.tool == "" && (sel.all || !sel.adopting()) {
 		if loose, err = inv.looseSkills(cands, lineage); err != nil {
@@ -251,13 +277,13 @@ type record struct {
 // readRecords reads the install records of tool, or of every tool when it
 // is "", in name order. A name both tools record is one warning, and the
 // Vercel skills CLI's record is the one used: its directory is the library
-// entry itself.
-func (inv *invocation) readRecords(tool string) ([]record, error) {
+// entry itself. warn is told what the files say that a reader cannot use.
+func (inv *invocation) readRecords(tool string, warn func(string)) ([]record, error) {
 	var records []record
 	if tool != toolSkillshare {
 		entries, warnings, err := vercel.Read(vercel.LockPaths(inv.env, inv.dirs.User))
 		for _, w := range warnings {
-			inv.out.warn(w)
+			warn(w)
 		}
 		if err != nil {
 			return nil, recordFailure(err)
@@ -276,7 +302,7 @@ func (inv *invocation) readRecords(tool string) ([]record, error) {
 	skills := cfg.Skills
 	stored, warnings, err := skillshare.Read(skills)
 	for _, w := range warnings {
-		inv.out.warn(w)
+		warn(w)
 	}
 	if err != nil {
 		return nil, recordFailure(err)
@@ -288,13 +314,13 @@ func (inv *invocation) readRecords(tool string) ([]record, error) {
 	for _, e := range stored {
 		r, warning := skillshareRecord(skills, e)
 		if warning != "" {
-			inv.out.warn(warning)
+			warn(warning)
 		}
 		if r.name == "" {
 			continue
 		}
 		if have, ok := byName[r.name]; ok {
-			inv.out.warn(fmt.Sprintf("%s is recorded in %s and in %s; the record in %s is the one used", sanitised(r.name), have.file, r.file, have.file))
+			warn(fmt.Sprintf("%s is recorded in %s and in %s; the record in %s is the one used", sanitised(r.name), have.file, r.file, have.file))
 			continue
 		}
 		records = append(records, r)
@@ -378,7 +404,8 @@ type candidate struct {
 	added  bool          // the settings already hold that source
 	state  string
 	reason string
-	fail   *failure // the refusal, which is how a run asked to adopt it answers
+	listed scan.RefusedAdoption // why it is refused, as an inventory lists it, see adoptable
+	fail   *failure             // the refusal, which is how a run asked to adopt it answers
 	// asItIs says the record names nowhere agentx can install the skill
 	// from, and this machine holds a folder of it to keep: adopting it
 	// makes that folder a hub skill, see planAdoption.
@@ -392,12 +419,11 @@ func (c *candidate) refuse(f *failure) {
 
 // adoptCandidates turns the records into candidates: one per record whose
 // directory exists, in name order. A record whose directory is gone is no
-// candidate at all, since the user removed what that tool installed.
-func (inv *invocation) adoptCandidates(records []record, lineage map[string]lineage.Record) ([]*candidate, error) {
-	s, err := inv.loadSettings()
-	if err != nil {
-		return nil, err
-	}
+// candidate at all, since the user removed what that tool installed. They
+// are judged against the lineage and the settings s, and warn is told of a
+// record that is left out.
+func (inv *invocation) adoptCandidates(records []record, lineage map[string]lineage.Record, s home.Settings, warn func(string)) []*candidate {
+	sites := inv.siteFinder()
 	var cands []*candidate
 	for _, r := range records {
 		if why := nameRefusal(r.name); why != "" {
@@ -405,7 +431,7 @@ func (inv *invocation) adoptCandidates(records []record, lineage map[string]line
 			// branch, and it is refused in the words of whichever cannot
 			// hold it. Nothing is looked up under it: a name that walks out
 			// of the library may not be joined to a path.
-			inv.out.warn(fmt.Sprintf("%q in %s %s and is left out", sanitised(r.name), r.file, why))
+			warn(fmt.Sprintf("%q in %s %s and is left out", sanitised(r.name), r.file, why))
 			continue
 		}
 		if r.dir == "" {
@@ -413,17 +439,17 @@ func (inv *invocation) adoptCandidates(records []record, lineage map[string]line
 		}
 		exists, err := entryExists(r.dir)
 		if err != nil {
-			inv.out.warn(r.dir + " could not be read and is left out: " + err.Error())
+			warn(r.dir + " could not be read and is left out: " + err.Error())
 			continue
 		}
 		if !exists {
 			continue // the record names it, this machine no longer has it
 		}
 		c := &candidate{rec: r, state: adoptCandidate}
-		inv.judge(c, lineage, s)
+		inv.judge(c, lineage, s, sites, warn)
 		cands = append(cands, c)
 	}
-	return cands, nil
+	return cands
 }
 
 // judge decides what can be done with one candidate from what is on this
@@ -432,8 +458,8 @@ func (inv *invocation) adoptCandidates(records []record, lineage map[string]line
 // name that is a hub skill, or a managed skill the
 // library holds, is managed already. A record that names no source agentx
 // can install from leaves the folder this machine holds of the skill to be
-// adopted as it is, see judgeAsItIs.
-func (inv *invocation) judge(c *candidate, records map[string]lineage.Record, s home.Settings) {
+// adopted as it is, see judgeAsItIs, which sites finds the folders for.
+func (inv *invocation) judge(c *candidate, records map[string]lineage.Record, s home.Settings, sites siteFinder, warn func(string)) {
 	rec, known := records[c.rec.name]
 	if known && (rec.Kind == lineage.KindFork || isRealDirectory(inv.libraryPath(c.rec.name))) {
 		// Left alone, and still shown with the source the record names
@@ -446,21 +472,21 @@ func (inv *invocation) judge(c *candidate, records map[string]lineage.Record, s 
 		return
 	}
 	if c.rec.foreign || c.rec.tracked {
-		inv.judgeAsItIs(c, known)
+		inv.judgeAsItIs(c, known, sites)
 		return
 	}
 	src, f := adoptSource(c.rec)
 	if f != nil {
-		inv.judgeAsItIs(c, known)
+		inv.judgeAsItIs(c, known, sites)
 		return
 	}
 	if src.Stripped {
-		inv.out.warn("the user or token in the URL of " + sanitised(c.rec.name) + " was dropped: agentx never stores credentials; put them in a git credential helper (git config credential.helper) or an SSH key")
+		warn("the user or token in the URL of " + sanitised(c.rec.name) + " was dropped: agentx never stores credentials; put them in a git credential helper (git config credential.helper) or an SSH key")
 		src.Stripped = false
 	}
 	if !lineage.ValidPath(c.rec.subpath) {
 		// A directory a trailer cannot carry names nothing agentx can install.
-		inv.judgeAsItIs(c, known)
+		inv.judgeAsItIs(c, known, sites)
 		return
 	}
 	c.src = src
@@ -481,14 +507,60 @@ func (inv *invocation) judge(c *candidate, records map[string]lineage.Record, s 
 // install the skill from: one this machine holds a folder of is adopted
 // as it is, and any other is refused for what is in the way of that, see
 // asItIsRefusal. managed says an import branch holds the name.
-func (inv *invocation) judgeAsItIs(c *candidate, managed bool) {
-	reason, f := inv.asItIsRefusal(c.rec, managed)
+func (inv *invocation) judgeAsItIs(c *candidate, managed bool, sites siteFinder) {
+	listed, reason, f := inv.asItIsRefusal(c.rec, managed, sites)
 	if f == nil {
 		c.asItIs = true
 		return
 	}
 	c.refuse(f)
-	c.reason = reason
+	c.reason, c.listed = reason, listed
+}
+
+// adoptable is what an inventory says of the skills the other tools
+// installed: for each tool and each source its records name, the Vercel
+// skills CLI first and then by source, the records that name no source
+// agentx can install from before the others, the names an import can adopt,
+// the ones agentx manages already and the ones an import cannot adopt, each
+// with why. A record whose skill this machine no longer holds is in none.
+// The records are judged as
+// a preview judges them, see adoptCandidates, against the lineage and the
+// settings the scan read under its lock: the record files and the machine
+// are read, and no git runs. What a preview warns of in a record file is the
+// preview's to say. A file that is no record file is one warning of the
+// scan, and no skill of either tool is listed.
+func (inv *invocation) adoptable(lineage map[string]lineage.Record, s home.Settings, warn func(string)) []scan.Adoptable {
+	quiet := func(string) {}
+	listed := []scan.Adoptable{}
+	records, err := inv.readRecords("", quiet)
+	if err != nil {
+		warn(err.Error() + "; the skills another tool installed are not listed")
+		return listed
+	}
+	for _, c := range inv.adoptCandidates(records, lineage, s, quiet) {
+		i := slices.IndexFunc(listed, func(of scan.Adoptable) bool { return of.Tool == c.rec.tool && of.Source == c.src.URL })
+		if i < 0 {
+			i, listed = len(listed), append(listed, scan.Adoptable{Tool: c.rec.tool, Source: c.src.URL, Skills: []string{}})
+		}
+		switch of := &listed[i]; c.state {
+		case adoptManaged:
+			of.Managed = append(of.Managed, c.rec.name)
+		case adoptRefused:
+			of.Refused = append(of.Refused, c.listed)
+		default:
+			of.Skills = append(of.Skills, c.rec.name)
+		}
+	}
+	slices.SortStableFunc(listed, func(a, b scan.Adoptable) int {
+		return cmp.Or(cmp.Compare(toolOrder(a.Tool), toolOrder(b.Tool)), cmp.Compare(a.Source, b.Source))
+	})
+	return listed
+}
+
+// toolOrder is where a tool's skills come in an inventory: the Vercel
+// skills CLI first.
+func toolOrder(tool string) int {
+	return slices.Index([]string{toolVercel, toolSkillshare}, tool)
 }
 
 // reasonNotAdded is the reason of a candidate whose source the settings do
@@ -889,6 +961,7 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 			return nil, "", err
 		}
 		if f != nil {
+			f.problem = problemSource
 			dropAll(f)
 			continue
 		}
@@ -902,8 +975,10 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 		for _, c := range cands {
 			sk, ok := skillAt(listing, c.rec.subpath)
 			if !ok {
-				b.drop(c.rec.name, stepsPerSkill, refuse(exitNotFound, fmt.Sprintf("%s holds no skill at %s now", url, dirOrRoot(c.rec.subpath)),
-					"the source moved or removed it; leave the skill unmanaged, or install another with 'agentx skill add'"))
+				f := refuse(exitNotFound, fmt.Sprintf("%s holds no skill at %s now", url, dirOrRoot(c.rec.subpath)),
+					"the source moved or removed it; leave the skill unmanaged, or install another with 'agentx skill add'")
+				f.problem = problemRemoved
+				b.drop(c.rec.name, stepsPerSkill, f)
 				continue
 			}
 			// The library keeps the name the skill was installed under,
@@ -1051,6 +1126,9 @@ func (inv *invocation) reportAdopted(b *batch, covered []*candidate, kept map[st
 // eventOf is the adoption event of one candidate.
 func (c *candidate) eventOf() adoptionEvent {
 	ev := adoptionEvent{event: newEvent("adoption"), Name: c.rec.name, Tool: c.rec.tool, File: c.rec.file, State: c.state, Reason: c.reason}
+	if c.state == adoptRefused && c.fail != nil {
+		ev.Problem = c.fail.problem
+	}
 	if c.src.URL != "" {
 		subpath := c.rec.subpath
 		ev.Source, ev.Subpath = c.src.URL, &subpath

@@ -10,8 +10,8 @@ import {
   manyAgentsInventory,
   manyConfigurations,
 } from "./fixtures/agents.ts";
-import { adoption, fileReads, history } from "./fixtures/skills.ts";
-import { expect, loadLines, test } from "./harness/cli.ts";
+import { registerShowReads } from "./fixtures/skills.ts";
+import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -19,22 +19,18 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-const isLaunchOrLoad = (line: string[]) =>
-  [...launchLines, ...loadLines].some(
-    (known) => known.join(" ") === line.join(" ")
-  );
+const isLaunch = (line: string[]) =>
+  launchLines.some((known) => known.join(" ") === line.join(" "));
 
 /** The command lines the page ran. */
-const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunchOrLoad(l));
+const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const card = (page: Page, name: string) =>
   page.getByRole("article", { exact: true, name });
 
 const openAgents = async (cli: MockCli, page: Page) => {
   cli.onServeStart({ events: [inventory] });
-  cli.register(["skill", "import"], { events: adoption });
   await page.goto("/#/agents");
   await expect(page.getByRole("heading", { name: "Agents" })).toBeVisible();
   await expect(card(page, "Claude Code")).toBeVisible();
@@ -108,7 +104,6 @@ test("the Universal card wraps many agents into rows and stacks five logos", asy
     .slice(0, 24)
     .map((c, i) => ({ ...c, reads_library: i >= 4 }));
   cli.onServeStart({ events: [{ ...manyAgentsInventory(), configurations }] });
-  cli.register(["skill", "import"], { events: adoption });
   await page.goto("/#/agents");
   const universal = card(page, "Universal");
   await expect(universal.getByRole("region")).toHaveCount(20);
@@ -149,7 +144,6 @@ test("turning an agent on runs config enable, with no action on the toast", asyn
   await expect(toast).toBeVisible();
   await expect(toast.getByRole("button")).toHaveCount(0);
   await expect.poll(() => cli.serveRequests.length).toBe(1);
-  await expect(toggle).toHaveAttribute("aria-busy", "true");
   await cli.serveEmit([
     {
       ...inventory,
@@ -157,12 +151,6 @@ test("turning an agent on runs config enable, with no action on the toast", asyn
         c.id === "devin" ? { ...c, enabled: true } : c
       ),
       scan_counter: 2,
-    },
-    {
-      ok: true,
-      request_id: cli.requestIds.at(-1) ?? "",
-      scan_counter: 2,
-      type: "refresh_complete",
     },
   ]);
   await expect(toggle).toBeChecked();
@@ -218,12 +206,6 @@ test("choosing Copy on a card runs config placement, the control follows the nex
       ),
       scan_counter: 2,
     },
-    {
-      ok: true,
-      request_id: cli.requestIds.at(-1) ?? "",
-      scan_counter: 2,
-      type: "refresh_complete",
-    },
   ]);
   await expect(copy).toBeChecked();
   await expect(control).not.toHaveAttribute("aria-busy");
@@ -241,15 +223,7 @@ test("choosing Copy on a card runs config placement, the control follows the nex
   });
   await toasts(page).getByRole("button", { name: "Convert existing" }).click();
   await expect.poll(() => cli.serveRequests.length).toBe(2);
-  await cli.serveEmit([
-    { ...inventory, scan_counter: 3 },
-    {
-      ok: true,
-      request_id: cli.requestIds.at(-1) ?? "",
-      scan_counter: 3,
-      type: "refresh_complete",
-    },
-  ]);
+  await cli.serveEmit([{ ...inventory, scan_counter: 3 }]);
   await expect(
     toasts(page).getByText(
       "Converted 2 skills in Cursor to copies. Kept 1 edited copy"
@@ -261,24 +235,15 @@ test("choosing Copy on a card runs config placement, the control follows the nex
   ]);
 });
 
-/** The inventory with `configurations`, with the answer to the last refresh. */
+/** The inventory with `configurations`, as the scan after the last refresh gives it. */
 const answered = (
   cli: MockCli,
   configurations: typeof inventory.configurations
-) => {
-  const scan = cli.requestIds.length + 1;
-  return [
-    { ...inventory, configurations, scan_counter: scan },
-    {
-      ok: true,
-      request_id: cli.requestIds.at(-1) ?? "",
-      scan_counter: scan,
-      type: "refresh_complete" as const,
-    },
-  ];
-};
+) => [
+  { ...inventory, configurations, scan_counter: cli.requestIds.length + 1 },
+];
 
-/** The inventory once the configuration `id` is gone, with the answer to the last refresh. */
+/** The inventory once the configuration `id` is gone. */
 const without = (cli: MockCli, id: string) =>
   answered(
     cli,
@@ -504,12 +469,8 @@ test("a count opens its screen filtered to that agent, without selecting the car
   cli,
   page,
 }) => {
-  // The Skills screen selects its first skill and reads its files and history.
-  cli.register(["skill", "history", "pdf-letters"], { events: history });
-  cli.register(["skill", "history", "draft"], { events: [] });
-  for (const read of fileReads) {
-    cli.register(["skill", "files", ...read.args], { events: read.events });
-  }
+  // The Skills screen selects its first skill and reads it.
+  registerShowReads(cli);
   await openAgents(cli, page);
   const sidebar = page.getByRole("navigation", { name: "Main" });
   const agentsChip = page
@@ -571,7 +532,6 @@ test("an agent whose skills folder links to the library: a direct agent whose pl
       },
     ],
   });
-  cli.register(["skill", "import"], { events: adoption });
   await page.goto("/#/agents");
   const claude = page
     .getByRole("region", { name: "Direct agents" })

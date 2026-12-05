@@ -2,12 +2,7 @@ import { useInterval } from "@mantine/hooks";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 
-import type {
-  InstallableSkillEvent,
-  LibraryEntry,
-  SearchResult,
-  Source,
-} from "#/cli/events.gen.ts";
+import type { LibraryEntry, SearchResult, Source } from "#/cli/events.gen.ts";
 import { RefreshIcon } from "#/components/icons/refresh.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
 import type { RimRun } from "#/components/progress-rim/rim-progress.ts";
@@ -53,10 +48,11 @@ import type {
 import { SelectAllRow } from "#/screens/sources/select-all-row.tsx";
 import { SkillList } from "#/screens/sources/skill-list.tsx";
 import { SourceRow } from "#/screens/sources/source-row.tsx";
-import { search } from "#/store/feed.ts";
+import { asOneUpdate, search, withUpdate } from "#/store/feed.ts";
 import { loadInstallable, loadLabel, loadListing } from "#/store/loaders.ts";
 import { cancelCommand, agentx, usePending } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
+import type { Listing } from "#/store/store.ts";
 
 /** The pending label of the install the action bar runs. */
 export const ADD_LABEL = "add skills";
@@ -71,23 +67,8 @@ const noCards: SkillCard[] = [];
 type Selection = ReadonlyMap<string, SkillCard>;
 const noSelection: Selection = new Map();
 
-/** Loads what a pill shows: a source's listing, or your skills on the hub. */
-const loadPill = async (key: string) => {
-  if (key === HUB_SKILLS) {
-    await loadInstallable();
-    return;
-  }
-  const source = sourcesOf(useAppStore.getState()).find((s) => s.id === key);
-  await loadListing(key, source?.commit);
-};
-
-/** The label of the read that fills a pill, for `usePending`. */
-const loadingLabel = (key: string) =>
-  loadLabel(
-    key === HUB_SKILLS
-      ? ["skill", "list", "--remote"]
-      : ["source", "skills", key]
-  );
+/** The label of the read that fills Hub, for `usePending`. */
+const HUB_LOADING = loadLabel(["skill", "list", "--remote"]);
 
 /** Whether the pill that was open is gone, its source removed. */
 const isGone = (open: string | undefined, pills: SourcePill[]) =>
@@ -118,22 +99,22 @@ const useOpenPill = (
 };
 
 /**
- * Loads what the open pill lists: a source's listing, and again when a fetch moves the source to
- * another commit; Hub's skills when the user did not open it, as when it is the first pill.
+ * Loads what the open pill lists. A source's listing is asked for with each inventory, which
+ * reads it only when the inventory gives the source a commit the listing held is not of. Hub's
+ * skills are read when the user did not open it, as when it is the first pill.
  */
-const useOpenListing = (pill: SourcePill | undefined, opened?: string) => {
-  const key = pill?.key;
-  const commit = pill?.source.commit;
+const useOpenListing = (key: string | undefined, opened?: string) => {
+  const inventory = useAppStore((s) => s.inventory);
   useEffect(() => {
-    if (key === undefined) {
+    if (key === undefined || inventory === undefined) {
       return;
     }
     if (key !== HUB_SKILLS) {
-      void loadListing(key, commit);
+      void loadListing(key);
     } else if (key !== opened) {
-      void loadPill(key);
+      void loadInstallable();
     }
-  }, [key, opened, commit]);
+  }, [key, opened, inventory]);
 };
 
 /**
@@ -165,65 +146,42 @@ const usePills = (sources: Source[]) => {
 };
 
 /**
- * Your skills on the hub a search matched: of those the hub lists to install, the ones whose
- * name a match under the hub's URL carries.
+ * Your skills on the hub a search matched: the matches under the hub's URL that this machine can
+ * install, each with what the answer says of it.
  */
-const hubMatches = (
-  installable: InstallableSkillEvent[],
-  results: SearchResult[],
-  hub: string
-) => {
-  const names = new Set(
-    results.filter((r) => r.source === hub).map((r) => r.name)
+const hubMatches = (results: SearchResult[], hub: string) =>
+  results.flatMap((r) =>
+    r.source === hub && r.installable !== undefined
+      ? [{ ...r.installable, name: r.name }]
+      : []
   );
-  return installable.filter((s) => names.has(s.name));
-};
 
-/**
- * Each pill's count of matches, by its key, in place of its skill count: Hub's once your skills
- * on the hub are read.
- */
-const matchCounts = (
-  pills: SourcePill[],
-  results: SearchResult[],
-  installable: InstallableSkillEvent[] | undefined
-) =>
+/** Each pill's count of matches, by its key, in place of its skill count. */
+const matchCounts = (pills: SourcePill[], results: SearchResult[]) =>
   new Map(
-    pills.flatMap((p) => {
-      if (p.key !== HUB_SKILLS) {
-        return [[p.key, results.filter((r) => r.source === p.url).length]];
-      }
-      return installable === undefined
-        ? []
-        : [[p.key, hubMatches(installable, results, p.source.url).length]];
-    })
+    pills.map((p) => [
+      p.key,
+      p.key === HUB_SKILLS
+        ? hubMatches(results, p.source.url).length
+        : results.filter((r) => r.source === p.url).length,
+    ])
   );
 
 /** The cards of a search's matches in the pill's source, or of your skills on the hub, A to Z. */
 const matchedCards = (
   pill: SourcePill,
   results: SearchResult[],
-  library: LibraryEntry[],
-  installable: InstallableSkillEvent[] | undefined
-): SkillCard[] => {
-  if (pill.key === HUB_SKILLS) {
-    return installable === undefined
-      ? noCards
-      : nameOrder(
-          installableCards(
-            hubMatches(installable, results, pill.source.url),
-            library
-          )
-        );
-  }
-  return nameOrder(
-    resultCards(
-      results.filter((r) => r.source === pill.url),
-      library,
-      () => pageRef(pill.source)
-    )
+  library: LibraryEntry[]
+): SkillCard[] =>
+  nameOrder(
+    pill.key === HUB_SKILLS
+      ? installableCards(hubMatches(results, pill.source.url), library)
+      : resultCards(
+          results.filter((r) => r.source === pill.url),
+          library,
+          () => pageRef(pill.source)
+        )
   );
-};
 
 /**
  * The card of the open source, which a search's results replace: folded, it fades out while its
@@ -256,17 +214,19 @@ const FoldingCard = ({
   </div>
 );
 
-/** Reads your skills on the hub once a search shows, so that Hub can count its matches. */
-const useInstallableWhileSearching = (
-  searching: boolean,
-  hub: boolean,
-  read: boolean
+/** Whether the listing held of the source `id` is of the commit the inventory gives the source. */
+const isListed = (
+  sources: Source[],
+  listings: Record<string, Listing>,
+  id: string | undefined
 ) => {
-  useEffect(() => {
-    if (searching && hub && !read) {
-      void loadInstallable();
-    }
-  }, [searching, hub, read]);
+  const source = sources.find((s) => s.id === id);
+  const listing = id === undefined ? undefined : listings[id];
+  return (
+    source !== undefined &&
+    listing !== undefined &&
+    listing.commit === source.commit
+  );
 };
 
 const noAll: ReadonlyMap<string, SkillCard[]> = new Map();
@@ -319,6 +279,8 @@ export const SourcesScreen = () => {
   // The install the bar's rim shows; it stays until the rim has faded.
   const [rim, setRim] = useState<RimRun | undefined>();
   const [dialogOpen, setDialogOpen] = useState(false);
+  // The source Add source just added: its skills are selected once its listing is read.
+  const [preselect, setPreselect] = useState<string | undefined>();
   const [now, setNow] = useState(() => Date.now());
   // The pill opened last, "" before any, for a load that finishes after the user moved on.
   const opened = useRef("");
@@ -347,7 +309,7 @@ export const SourcesScreen = () => {
     setAllOf((prev) => only(prev, (source) => kept.has(source)));
   });
 
-  useOpenListing(activePill, active);
+  useOpenListing(activePill?.key, active);
 
   /** Sets the query; an empty one shows the listing, and the next search starts from it. */
   const changeQuery = (text: string) => {
@@ -361,26 +323,23 @@ export const SourcesScreen = () => {
   const select = (key: string) => {
     opened.current = key;
     setActive(key);
+    setPreselect(undefined);
     setNow(Date.now());
   };
   const open = (key: string) => {
     select(key);
-    void loadPill(key);
+    // Opening Hub reads your skills again; a source's listing follows the open pill.
+    if (key === HUB_SKILLS) {
+      void loadInstallable();
+    }
   };
 
   // A search answer replaces the listing. While the latest query waits for its answer, the last
   // answer stays, so the list and its Select all count change once, not back to the listing between.
   const results = query.trim() === "" ? undefined : found;
   const activeKey = activePill?.key;
-  useInstallableWhileSearching(
-    results !== undefined,
-    pills.some((p) => p.key === HUB_SKILLS),
-    installable !== undefined
-  );
   const matches =
-    results === undefined
-      ? undefined
-      : matchCounts(pills, results, installable);
+    results === undefined ? undefined : matchCounts(pills, results);
 
   const listing =
     activePill === undefined || activePill.key === HUB_SKILLS
@@ -391,7 +350,7 @@ export const SourcesScreen = () => {
       return noCards;
     }
     if (results !== undefined) {
-      return matchedCards(activePill, results, library, installable);
+      return matchedCards(activePill, results, library);
     }
     if (activePill.key === HUB_SKILLS) {
       return installable === undefined
@@ -402,7 +361,7 @@ export const SourcesScreen = () => {
       ? noCards
       : nameOrder(
           listingCards(
-            listing,
+            listing.skills,
             activePill.url,
             library,
             pageRef(sources.find((s) => s.id === activePill.key))
@@ -424,9 +383,7 @@ export const SourcesScreen = () => {
   const selectable = allCards.filter((c) => c.status === undefined);
   const selectedCount = selectable.filter((c) => selection.has(c.key)).length;
   const selectableCount = oneOfEachName(selectable).length;
-  const loading = usePending(
-    activeKey === undefined ? "" : loadingLabel(activeKey)
-  );
+  const loading = usePending(activeKey === HUB_SKILLS ? HUB_LOADING : "");
 
   // Each settled query asks serve once; the answer to the latest request replaces the listing.
   useEffect(() => {
@@ -489,6 +446,15 @@ export const SourcesScreen = () => {
       setAllOf((prev) => new Map(prev).set(source, shown));
     }
   };
+  /** Whether the list shows the listing of the source to preselect. */
+  const showsPreselect = () =>
+    preselect === activeKey &&
+    results === undefined &&
+    isListed(sources, listings, preselect);
+  if (showsPreselect()) {
+    setPreselect(undefined);
+    selectAll();
+  }
   /** Deselects the cards the list shows; the ones selected in other sources stay. */
   const clear = () => {
     const showing = new Set(shown.map((c) => c.key));
@@ -561,40 +527,48 @@ export const SourcesScreen = () => {
         (e) => e.type === "progress" && e.phase === "install"
       ).length;
       const added = so.added + steps;
-      notify(
-        `Stopped. ${count(added, "skill")} ${added === 1 ? "was" : "were"} added.`
-      );
+      withUpdate(() => {
+        notify(
+          `Stopped. ${count(added, "skill")} ${added === 1 ? "was" : "were"} added.`
+        );
+      });
       return false;
     }
     if (outcome.exitCode === 0) {
-      setSelection((prev) => without(prev, (c) => c.source === plan.source));
-      setAllOf((prev) => only(prev, (s) => s !== plan.source));
+      withUpdate(() => {
+        setSelection((prev) => without(prev, (c) => c.source === plan.source));
+        setAllOf((prev) => only(prev, (s) => s !== plan.source));
+      });
     } else {
       const error = outcome.events.find((e) => e.type === "error");
       if (installed.length > 0 && error !== undefined) {
         // Some skills were skipped: what was added, and why the rest was not.
         const words = addProblem(error);
-        notifyError({
-          details:
-            words !== undefined || error.hint === undefined ? [] : [error.hint],
-          // In the app's words, the reason and its way out read as one sentence each.
-          hint:
-            words === undefined
-              ? error.message
-              : problemSentence(words, { keep: plan.names }),
-          // A skill's name that starts the CLI's message keeps its case.
-          keep: [
-            ...plan.names,
-            ...skillNamesOf(useAppStore.getState().inventory),
-          ],
-          message: `Added ${installed.length} of ${count(plan.names.length, "skill")}`,
+        withUpdate(() => {
+          notifyError({
+            details:
+              words !== undefined || error.hint === undefined
+                ? []
+                : [error.hint],
+            // In the app's words, the reason and its way out read as one sentence each.
+            hint:
+              words === undefined
+                ? error.message
+                : problemSentence(words, { keep: plan.names }),
+            // A skill's name that starts the CLI's message keeps its case.
+            keep: [
+              ...plan.names,
+              ...skillNamesOf(useAppStore.getState().inventory),
+            ],
+            message: `Added ${installed.length} of ${count(plan.names.length, "skill")}`,
+          });
+          setSelection((prev) =>
+            without(
+              prev,
+              (c) => c.source === plan.source && installed.includes(c.name)
+            )
+          );
         });
-        setSelection((prev) =>
-          without(
-            prev,
-            (c) => c.source === plan.source && installed.includes(c.name)
-          )
-        );
       }
     }
     const ok = outcome.exitCode === 0;
@@ -619,18 +593,24 @@ export const SourcesScreen = () => {
     return ok && restOk;
   };
 
-  /** Runs the plans as one install, its progress on the bar's rim. */
+  /**
+   * Runs the plans as one install, its progress on the bar's rim: the cards, the selection and
+   * the toast change once, when the last plan has ended.
+   */
   const install = async (plans: AddPlan[]) => {
     setRim({ fraction: 0, state: "running" });
     // Retry after the lock runs the plan as an install of its own, so its rim ends too.
-    const ok = await runPlans(
-      plans,
-      { added: 0, failed: false, warnings: [] },
-      0,
-      plans.length,
-      (plan) => {
-        void install([plan]);
-      }
+    const ok = await asOneUpdate(
+      async () =>
+        await runPlans(
+          plans,
+          { added: 0, failed: false, warnings: [] },
+          0,
+          plans.length,
+          (plan) => {
+            void install([plan]);
+          }
+        )
     );
     // The rim fills and fades, or drains, before the bar may close (DESIGN.md §8 "Progress rim").
     setRim({ fraction: ok ? 1 : 0, state: ok ? "done" : "stopped" });
@@ -662,21 +642,7 @@ export const SourcesScreen = () => {
     }
     select(source.id);
     changeQuery("");
-    await loadPill(source.id);
-    if (opened.current !== source.id) {
-      return;
-    }
-    const state = useAppStore.getState();
-    const listed = listingCards(
-      state.listings[source.id] ?? [],
-      source.url,
-      state.inventory?.library ?? noEntries
-    );
-    const cards = oneOfEachName(listed.filter((c) => c.status === undefined));
-    setSelection(
-      (prev) => new Map([...prev, ...cards.map((c) => [c.key, c] as const)])
-    );
-    setAllOf((prev) => new Map(prev).set(source.url, listed));
+    setPreselect(source.id);
   };
 
   const empty = (): string | undefined => {

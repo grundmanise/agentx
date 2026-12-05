@@ -1,9 +1,12 @@
 // The mocked CLI transport. The tests run against the Vite dev server, which has no Tauri runtime,
 // so this fixture stands in for the Rust supervisor, and for the serve child behind it, under the
 // app's real transport module (src/cli/transport.ts): the page's Tauri calls come here, to the
-// test. Every command is a JSON-RPC `run` request the app writes to serve's stdin; the mock
-// answers it with the events the test registered, as `event` notifications and then the run's
-// response, and records every command line, cancel and serve request.
+// test, and so does its WebSocket to serve's door, through Playwright's routeWebSocket. The page
+// asks `serve_door` where the door is each time it connects, as in the app; the mock answers with
+// a door of its own, whose connections it serves as serve does. Every command is a JSON-RPC `run`
+// request the app sends on the door; the mock answers it with the events the test registered, as
+// `event` notifications and then the run's response, and records every command line, cancel and
+// serve request.
 //
 //   import { expect, test } from "./harness/cli.ts";
 //   test("…", async ({ cli, page }) => {
@@ -16,24 +19,28 @@
 // reply, fails the test once it ends, unless the test takes it with takeRefusals().
 //
 // The app checks the machine on launch (src/startup/startup.ts), so the mock starts out with a
-// passing launch: `version` and `doctor` replies, and a serve child that writes its first inventory
-// when it starts, which the first command does. Once the checks pass the store loads its slices
-// (src/store/loaders.ts), so the mock answers the adoption preview, `skill import`, too. This
-// machine, its settings and its sources come in the inventory: serveEmit fills in this machine,
-// the default settings and no sources unless the test's inventory says otherwise. A test replaces
-// any reply with register() and onServeStart().
+// passing launch: `version` and `doctor` replies, and a serve child that sends its first inventory
+// on the first connection to its door, which the first command opens. This machine, its settings,
+// its sources and the skills another tool installed come in the inventory: serveEmit fills in this
+// machine, the default settings, no sources and no such skills unless the test's inventory says
+// otherwise. A test replaces any reply with register() and onServeStart().
+//
+// A test can point `serve_door` at a real `agentx serve` instead, with serveAt(): the page's
+// connection then goes to that serve, and only the Rust shell's own commands come to the mock.
 //
 // The mock also answers the native open dialog of Tauri's dialog plugin with the path a test gives
 // answerOpenDialog(), or with null, a Cancel, until one does, and records every Tauri call in `calls`.
 import { once } from "node:events";
+import { setImmediate } from "node:timers/promises";
 
 import { test as base } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Page, WebSocketRoute } from "@playwright/test";
 
 import { SCHEMA_VERSION } from "#/cli/events.gen.ts";
-import type { Configuration, LogEvent } from "#/cli/events.gen.ts";
+import type { Configuration, ListedSkill, LogEvent } from "#/cli/events.gen.ts";
 import type { ServeEvent } from "#/cli/transport.ts";
 
+import type { Door } from "../../scripts/agentx-serve.ts";
 import { refusal } from "./command-line.ts";
 
 type EventType = ServeEvent["type"];
@@ -63,12 +70,13 @@ export interface Resolution {
   found: "bundled" | "path" | null;
 }
 
-/** What a serve child does when the app starts it: writes these events, then exits if asked to. */
+/** What a serve child the app starts sends on the first connection to its door. */
 export interface ServeStart {
   events?: InlineEvent[];
-  /** Ends the child after its events; the supervisor restarts it unless the code is 2, 6 or 8. */
-  exit?: { code: number; stderr?: string[] };
 }
+
+/** The door of every serve child of the mock, as `serve_door` answers. */
+const door: Door = { token: "e2e-t0ken", url: "ws://127.0.0.1:4999/" };
 
 /**
  * A configuration as an inventory lists it, with `overrides` in place of the defaults: one that
@@ -153,9 +161,6 @@ export const passingDoctor: InlineEvent[] = [
     type: "doctor",
   },
 ];
-
-/** The reads the store runs once the checks pass (src/store/loaders.ts), with --json. */
-export const loadLines = [["skill", "import", "--json"]];
 
 /** The library on the machine a passing launch reports. */
 export const libraryPath = "/home/me/.agents/skills";
@@ -250,7 +255,16 @@ const installInPage = () => {
           );
           return null;
         }
-        return await window.agentxMockCli(command, args);
+        const answer = await window.agentxMockCli(command, args);
+        // A Rust command's Err reaches the page as the bare value, as Tauri rejects with it.
+        if (
+          typeof answer === "object" &&
+          answer !== null &&
+          "tauriReject" in answer
+        ) {
+          throw answer.tauriReject;
+        }
+        return answer;
       },
       metadata: {
         currentWebview: { label: "main", windowLabel: "main" },
@@ -325,11 +339,11 @@ export class MockCli {
   readonly cancels: string[] = [];
   /** The deadline of every run, in order; null for a run with none. */
   readonly deadlines: (number | null)[] = [];
-  /** Every line written to serve's stdin: JSON-RPC messages, runs among them. */
-  readonly stdin: string[] = [];
+  /** Every JSON-RPC message the page sent on serve's door, runs among them. */
+  readonly messages: unknown[] = [];
   /**
-   * Every refresh and search request written to serve's stdin, in order, as the store made it: a
-   * JSON object with `type`, `request_id` and, for a search, `query`.
+   * Every refresh and search request the page sent serve, in order, as the store made it: a JSON
+   * object with `type`, `request_id` and, for a search, `query`.
    */
   readonly serveRequests: string[] = [];
   /** The paths of every call to the opener plugin's reveal, in order: what the app showed in Finder. */
@@ -345,6 +359,8 @@ export class MockCli {
    * the opener plugin's open, else the editor the saved preferences held when `editor_open` ran.
    */
   readonly editorOpens: { path: string; editor: unknown }[] = [];
+  /** The source URL of every listing request the page sent serve, in order. */
+  readonly listingsRead: string[] = [];
   /** The request id of every refresh and search request, in order. */
   get requestIds(): string[] {
     return this.serveRequests.map((written) => {
@@ -364,12 +380,22 @@ export class MockCli {
 
   /** How many times the app started serve. */
   serveStarts = 0;
+  /**
+   * Whether serve answers each refresh request as it reads it, ok, as after a scan that found no
+   * change. A test that answers the requests itself, to say when and with what, turns it off first.
+   */
+  answersRefreshes = true;
 
   private readonly page: Page;
   private readonly replies = new Map<string, Pending>();
   private readonly running = new Map<string, Pending>();
   /** The refresh and search requests serve has not answered, by request id. */
   private readonly asked = new Map<string, Asked>();
+  /** What serve answers a listing request with, by source URL. */
+  private readonly listed = new Map<
+    string,
+    { commit?: string; skills: ListedSkill[] }
+  >();
   private readonly problems: string[] = [];
   private resolution: Resolution = {
     found: "bundled",
@@ -377,8 +403,23 @@ export class MockCli {
   };
   private childId = 1;
   private serving = false;
-  /** The start of the serve child going on, which a start meanwhile waits for, as Rust's lock. */
-  private starting: Promise<number> | undefined;
+  /** The door of a real serve that `serve_door` answers with, in place of the mock's own. */
+  private realDoor: Door | undefined;
+  /** What `serve_door` refuses with while serve cannot start, as refuseDoor() says. */
+  private doorRefusal: string | undefined;
+  /** How the last serve child ended, as `serve_end` answers; null when the test did not say. */
+  private end: { reason: string; failed: boolean } | null = null;
+  /**
+   * What each serve child sends a later connection first, as serve does: its last inventory and
+   * the last `error` since, by child id.
+   */
+  private readonly retained = new Map<number, object[]>();
+  /** The open connection to each serve child's door, by child id. */
+  private readonly connections = new Map<number, WebSocketRoute>();
+  /** Dispatches "open <child id>" when the page opens a connection to a serve child's door. */
+  private readonly doorEvents = new EventTarget();
+  /** The events a serve child sends on the first connection to its door, until one opens. */
+  private readonly owed = new Map<number, InlineEvent[]>();
   private serveStart: ServeStart = { events: [firstInventory()] };
   private openAnswer: string | null = null;
   private editors: { id: string; name: string }[] = [];
@@ -391,8 +432,18 @@ export class MockCli {
   private appUpdate: { version: string; current_version: string } | null = null;
   /** The version the app reports for itself. */
   appVersion = "0.3.0";
-  /** The `nightlies` argument of each update check, in order. */
-  readonly appUpdateNightlies: unknown[] = [];
+  /** The `track` argument of each update check, in order. */
+  readonly appUpdateTracks: unknown[] = [];
+  /** Where the `agentx` command stands, as the Rust side's `cli_command` answers. */
+  private cliCommand: unknown = {
+    first: null,
+    linked: false,
+    supported: false,
+  };
+  /** How the next Install or Remove of the command ends: done, cancelled at the prompt, or failed. */
+  private cliCommandEnd: "done" | "canceled" | "failed" = "done";
+  /** The `cli_command_install` and `cli_command_remove` calls, in order. */
+  readonly cliCommandRuns: string[] = [];
   private holdingInstall = false;
   /** How the held install ended, once the test ended it: failed or not. */
   private installEnded: boolean | undefined;
@@ -408,7 +459,6 @@ export class MockCli {
       events: [{ cli_version: cliVersion, type: "version" }],
     });
     this.register(["doctor"], { events: passingDoctor });
-    this.register(["skill", "import"]);
     this.register(["machine"], {
       events: [{ ...thisMachine, type: "machine" }],
     });
@@ -421,6 +471,9 @@ export class MockCli {
         await this.handle(command, args)
     );
     await this.page.addInitScript(installInPage);
+    await this.page.routeWebSocket(/^ws:\/\/127\.0\.0\.1:4999\//u, (ws) => {
+      this.connect(ws);
+    });
   }
 
   /** What every later native open dialog returns: the path the user picks, or null for Cancel. */
@@ -478,6 +531,20 @@ export class MockCli {
   /** Sets the app's preferences file, as an earlier run of the app would have left it. */
   savePreferences(preferences: unknown) {
     this.preferences = preferences;
+  }
+
+  /** Where the `agentx` command stands from the next read on. */
+  answerCliCommand(state: {
+    supported: boolean;
+    first: { path: string; ours: boolean } | null;
+    linked: boolean;
+  }) {
+    this.cliCommand = state;
+  }
+
+  /** How every later Install or Remove of the command ends. */
+  endCliCommandRuns(end: "done" | "canceled" | "failed") {
+    this.cliCommandEnd = end;
   }
 
   /** The app update every later check finds, as `version` over `current`; null for none. */
@@ -553,14 +620,32 @@ export class MockCli {
   }
 
   /**
-   * Emits serve stdout events under the current child id, or `childId` for a child that ended, as
-   * `event` notifications of serve's own. An inventory gets the fields it must have and the test
+   * Sets what serve answers a listing request for the source at `url` with: its skills, at
+   * `commit` for a fetched source. Serve holds no listing of a source never set.
+   */
+  serveListing(url: string, skills: ListedSkill[], commit?: string) {
+    this.listed.set(
+      url,
+      commit === undefined ? { skills } : { commit, skills }
+    );
+  }
+
+  /**
+   * Sends serve stdout events on the door of the current child, as `event` notifications of
+   * serve's own, once the page has connected to it; to `childId`, a child that ended, they are
+   * dropped, as its connection closed. An inventory gets the fields it must have and the test
    * left out: no items, this machine, and `instance-<child id>`. A `refresh_complete` or `search`
    * event is serve's response to the request of its `request_id` instead, which only a request
-   * serve has not answered gets; the child it was sent to answers it once.
+   * serve has not answered gets; the child it was sent to answers it once. The page has handled
+   * them when it returns.
    */
   async serveEmit(events: InlineEvent[], childId = this.childId) {
-    const messages = events.flatMap((event) => {
+    await this.emitMessages(this.ownMessages(events, childId), childId);
+  }
+
+  /** The messages that carry serve events of `childId`'s, as serveEmit sends them. */
+  private ownMessages(events: InlineEvent[], childId: number): object[] {
+    return events.flatMap((event) => {
       if (event.type === "refresh_complete" || event.type === "search") {
         return this.answer(event, childId);
       }
@@ -572,6 +657,7 @@ export class MockCli {
             event: full(
               event.type === "inventory"
                 ? {
+                    adoptable: [],
                     configurations: [],
                     edges: [],
                     installs: [],
@@ -593,7 +679,6 @@ export class MockCli {
         },
       ];
     });
-    await this.emitMessages(messages, childId);
   }
 
   /** Serve's response to the refresh or search request an answer event names, if it awaits one. */
@@ -642,48 +727,64 @@ export class MockCli {
   }
 
   /**
-   * Emits serve stderr log events under the current child id, or `childId` for a child that
-   * ended, as the supervisor reports them: each a `log` line.
+   * Sends serve stderr log events on the door of the current child, or of `childId`, as serve
+   * sends them: each an `event` notification of serve's own on stream stderr.
    */
   async serveLog(
     logs: Partial<Omit<LogEvent, "type">>[],
     childId = this.childId
   ) {
-    await this.emit(
-      "serve-event",
+    await this.emitMessages(
       logs.map((log) => ({
-        child_id: childId,
-        event: full({ type: "log", ...log }),
-        kind: "log",
-      }))
+        jsonrpc: "2.0",
+        method: "event",
+        params: { event: full({ type: "log", ...log }), stream: "stderr" },
+      })),
+      childId
     );
   }
 
   /**
-   * Ends the current serve child, as the supervisor reports it: with a restart after
-   * `restartInMs`, or none when it is null.
+   * Ends the current serve child: its connection closes, and `serve_end` answers with `end`, how
+   * the supervisor saw it end, or null when the test does not say. The next child is the one
+   * serveRestart() starts, as the supervisor's restart does, or the one `serve_door` starts at
+   * once when the page asks first. The page has handled the close when it returns.
    */
-  async serveExit(
-    exitCode: number | null,
-    stderr: string[] = [],
-    restartInMs: number | null = 500
-  ) {
+  async serveExit(end?: { reason: string; failed?: boolean }) {
+    const ended = this.childId;
     this.serving = false;
+    this.end =
+      end === undefined ? null : { failed: end.failed ?? false, ...end };
     // An ended child answers nothing more.
     for (const [id, asked] of this.asked) {
-      if (asked.childId === this.childId) {
+      if (asked.childId === ended) {
         this.asked.delete(id);
       }
     }
-    await this.emit("serve-exit", [
-      {
-        child_id: this.childId,
-        exit_code: exitCode,
-        restart_in_ms: restartInMs,
-        restarting: restartInMs !== null,
-        stderr,
-      },
-    ]);
+    const ws = this.connections.get(ended);
+    this.connections.delete(ended);
+    if (ws === undefined) {
+      return;
+    }
+    const asked = nextDetail(this.doorEvents, "end");
+    await ws.close({ code: 1006 });
+    await asked;
+    // The page gets the answer to `serve_end` before the evaluation that follows it.
+    await setImmediate();
+    await this.handled();
+  }
+
+  /**
+   * Makes `serve_door` refuse with `reason`, as the Rust shell does for a serve that cannot
+   * start, until it is called with none.
+   */
+  refuseDoor(reason?: string) {
+    this.doorRefusal = reason;
+  }
+
+  /** Answers `serve_door` with the door of a real `agentx serve` from now on. */
+  serveAt(real: Door) {
+    this.realDoor = real;
   }
 
   /** What every later serve child does when the app starts it. */
@@ -691,7 +792,10 @@ export class MockCli {
     this.serveStart = start;
   }
 
-  /** Starts a new serve child, as the supervisor's restart does; its id goes on later events. */
+  /**
+   * Starts a new serve child, as the supervisor's restart does: the page's next connection is to
+   * it, and its id goes on later events.
+   */
   serveRestart(childId: number) {
     this.childId = childId;
     this.serving = true;
@@ -699,18 +803,104 @@ export class MockCli {
 
   /**
    * Forgets the serve child, as closing the app does: after a page reload, the next serve start
-   * is a first start, which writes its first inventory again.
+   * is a first start, which sends its first inventory again.
    */
   restart() {
     this.serving = false;
   }
 
-  /** Emits JSON-RPC messages the child wrote on stdout, as the supervisor reports them. */
-  private async emitMessages(messages: object[], childId = this.childId) {
-    await this.emit(
-      "serve-event",
-      messages.map((event) => ({ child_id: childId, event, kind: "event" }))
+  /** Whether `childId` is the serve child that runs. */
+  private live(childId: number) {
+    return this.serving && childId === this.childId;
+  }
+
+  /** The open connection to `childId`'s door, once the page has opened one. */
+  private async connection(childId: number): Promise<WebSocketRoute> {
+    const open = this.connections.get(childId);
+    if (open !== undefined) {
+      return open;
+    }
+    await nextDetail(this.doorEvents, `open ${childId}`);
+    return await this.connection(childId);
+  }
+
+  /**
+   * Serves a connection the page opened to the door: the current child's, which sends what it
+   * owes the first connection, then answers what the page sends on it.
+   */
+  private connect(ws: WebSocketRoute) {
+    const { childId } = this;
+    const presented = new URL(ws.url()).searchParams.get("token");
+    if (presented !== door.token || !this.serving) {
+      this.problems.push(
+        `the page connected to serve's door ${presented === door.token ? "while no serve ran" : "without its token"}`
+      );
+      void ws.close({ code: 1008 });
+      return;
+    }
+    this.connections.set(childId, ws);
+    ws.onMessage((data) => {
+      const message: unknown = JSON.parse(String(data));
+      this.messages.push(message);
+      this.read(message, childId);
+    });
+    ws.onClose(() => {
+      if (this.connections.get(childId) === ws) {
+        this.connections.delete(childId);
+      }
+    });
+    const owed = this.owed.get(childId);
+    this.owed.delete(childId);
+    this.send(
+      ws,
+      childId,
+      owed === undefined
+        ? (this.retained.get(childId) ?? [])
+        : this.ownMessages(owed, childId)
     );
+    this.doorEvents.dispatchEvent(new CustomEvent(`open ${childId}`));
+  }
+
+  /** Sends JSON-RPC messages on `childId`'s door, and waits until the page has handled them. */
+  private async emitMessages(messages: object[], childId = this.childId) {
+    if (!this.live(childId)) {
+      return;
+    }
+    this.send(await this.connection(childId), childId, messages);
+    await this.handled();
+  }
+
+  /** Sends messages on a connection to `childId`'s door, and retains what serve resends. */
+  private send(ws: WebSocketRoute, childId: number, messages: object[]) {
+    for (const message of messages) {
+      const params = field(message, "params");
+      const type =
+        field(message, "method") === "event" &&
+        field(params, "id") === undefined
+          ? field(field(params, "event"), "type")
+          : undefined;
+      if (type === "inventory") {
+        this.retained.set(childId, [message]);
+      } else if (type === "error") {
+        const inventory = (this.retained.get(childId) ?? []).find(
+          (m) =>
+            field(field(field(m, "params"), "event"), "type") === "inventory"
+        );
+        this.retained.set(
+          childId,
+          inventory === undefined ? [message] : [inventory, message]
+        );
+      }
+      ws.send(JSON.stringify(message));
+    }
+  }
+
+  /**
+   * Waits until the page has handled what was sent on the door: it is dispatched to the page in
+   * order with this evaluation.
+   */
+  private async handled() {
+    await this.page.evaluate(() => true);
   }
 
   private async emit(event: string, payloads: unknown[]) {
@@ -729,7 +919,7 @@ export class MockCli {
     throw new Error(message);
   }
 
-  private async handle(command: string, args: unknown): Promise<unknown> {
+  private handle(command: string, args: unknown): unknown {
     this.calls.push(command);
     switch (command) {
       case "cli_resolve": {
@@ -738,33 +928,21 @@ export class MockCli {
           path: this.resolution.path,
         };
       }
-      case "serve_start": {
-        if (this.starting !== undefined) {
-          return await this.starting;
+      case "serve_door": {
+        if (this.realDoor !== undefined) {
+          return this.realDoor;
         }
-        if (this.serving) {
-          return this.childId;
+        if (this.doorRefusal !== undefined) {
+          return { tauriReject: this.doorRefusal };
         }
-        this.starting = this.startServe();
-        try {
-          return await this.starting;
-        } finally {
-          this.starting = undefined;
-        }
-      }
-      case "serve_request": {
         if (!this.serving) {
-          throw new Error("serve is not running");
+          this.startServe();
         }
-        if (field(args, "child_id") !== this.childId) {
-          throw new Error(
-            `serve child ${String(field(args, "child_id"))} has ended`
-          );
-        }
-        const written = String(field(args, "line"));
-        this.stdin.push(written);
-        this.read(JSON.parse(written));
-        return null;
+        return door;
+      }
+      case "serve_end": {
+        this.doorEvents.dispatchEvent(new CustomEvent("end"));
+        return this.end;
       }
       case "plugin:opener|reveal_item_in_dir": {
         const paths = field(args, "paths");
@@ -791,22 +969,16 @@ export class MockCli {
   }
 
   /**
-   * Starts a serve child, which writes what onServeStart says. A child that ended is followed by
-   * a new one, with the next id, as the supervisor's restart is.
+   * Starts a serve child, which sends what onServeStart says on the first connection to its door.
+   * A child that ended is followed by a new one, with the next id, as the supervisor's restart is.
    */
-  private async startServe(): Promise<number> {
+  private startServe() {
     if (this.serveStarts > 0) {
       this.childId += 1;
     }
     this.serveStarts += 1;
     this.serving = true;
-    const { events = [], exit } = this.serveStart;
-    await this.serveEmit(events);
-    if (exit !== undefined) {
-      const restart = [2, 6, 8].includes(exit.code) ? null : 500;
-      await this.serveExit(exit.code, exit.stderr, restart);
-    }
-    return this.childId;
+    this.owed.set(this.childId, this.serveStart.events ?? []);
   }
 
   /** The Rust shell's own commands beside the supervisor's: the editor and the app's preferences. */
@@ -838,26 +1010,27 @@ export class MockCli {
         this.serveVerbose.push(field(args, "on") === true);
         return null;
       }
-      case "editor_detect": {
-        return this.editors;
-      }
       case "set_telemetry": {
         this.telemetryTold.push(args);
         return null;
       }
-      case "preferences_read": {
-        return this.preferences;
+      case "app_settings": {
+        return {
+          editors: this.editors,
+          preferences: this.preferences,
+          track_default: this.appVersion.includes("-nightly.")
+            ? "nightly"
+            : "stable",
+          version: this.appVersion,
+        };
       }
       case "preferences_write": {
         this.preferences = field(args, "preferences");
         return null;
       }
-      case "plugin:app|version": {
-        return this.appVersion;
-      }
       case "app_update_check": {
         this.appUpdateChecks += 1;
-        this.appUpdateNightlies.push(field(args, "nightlies"));
+        this.appUpdateTracks.push(field(args, "track"));
         return this.appUpdate;
       }
       case "app_update_install": {
@@ -867,12 +1040,39 @@ export class MockCli {
         this.restarts += 1;
         return null;
       }
+      case "cli_command": {
+        return this.cliCommand;
+      }
+      case "cli_command_install":
+      case "cli_command_remove": {
+        return this.runCliCommand(command);
+      }
       default: {
         return this.refuse(
           `the app called ${command}, which the supervisor does not have`
         );
       }
     }
+  }
+
+  /** Install or Remove of the `agentx` command, which ends as `endCliCommandRuns` said. */
+  private runCliCommand(command: string): unknown {
+    this.cliCommandRuns.push(command);
+    if (this.cliCommandEnd === "canceled") {
+      return { tauriReject: "canceled" };
+    }
+    if (this.cliCommandEnd === "failed") {
+      return {
+        tauriReject: "ln: /usr/local/bin/agentx: Operation not permitted",
+      };
+    }
+    const install = command === "cli_command_install";
+    this.cliCommand = {
+      first: install ? { ours: true, path: "/usr/local/bin/agentx" } : null,
+      linked: install,
+      supported: true,
+    };
+    return null;
   }
 
   private async installAppUpdate(version: unknown) {
@@ -893,13 +1093,13 @@ export class MockCli {
     return null;
   }
 
-  /** Reads one JSON-RPC message from serve's stdin, as serve does. */
-  private read(message: unknown) {
+  /** Reads one JSON-RPC message the page sent on `childId`'s door, as serve does. */
+  private read(message: unknown, childId: number) {
     const method = field(message, "method");
     const id = String(field(message, "id"));
     const params = field(message, "params");
     if (field(message, "jsonrpc") !== "2.0") {
-      this.refuse(`serve read a line that is no JSON-RPC 2.0 message`);
+      this.refuse(`serve read a message that is no JSON-RPC 2.0 message`);
     }
     if (method === "run") {
       const runArgs = field(params, "args");
@@ -909,7 +1109,7 @@ export class MockCli {
       void this.run(
         Array.isArray(runArgs) ? runArgs.map(String) : [],
         id,
-        this.childId
+        childId
       );
     } else if (method === "$/cancelRequest") {
       const runId = String(field(params, "id"));
@@ -922,7 +1122,7 @@ export class MockCli {
     } else if (method === "refresh" || method === "search") {
       const given = field(params, "query");
       const query = typeof given === "string" ? given : "";
-      this.asked.set(id, { childId: this.childId, method, query });
+      this.asked.set(id, { childId, method, query });
       this.serveRequests.push(
         JSON.stringify(
           method === "refresh"
@@ -930,8 +1130,51 @@ export class MockCli {
             : { query, request_id: id, type: method }
         )
       );
+      if (method === "refresh" && this.answersRefreshes) {
+        void this.answerRefresh(id, childId);
+      }
+    } else if (method === "listing") {
+      const source = String(field(params, "source"));
+      this.listingsRead.push(source);
+      void this.answerListing(id, source, childId);
     } else {
       this.refuse(`serve has no method ${String(method)}`);
+    }
+  }
+
+  /** Serve's response to a listing request: the listing serveListing() set, or an error. */
+  private async answerListing(id: string, source: string, childId: number) {
+    const held = this.listed.get(source);
+    try {
+      await this.emitMessages(
+        [
+          held === undefined
+            ? {
+                error: { code: -32_000, message: `no listing of ${source}` },
+                id,
+                jsonrpc: "2.0",
+              }
+            : {
+                id,
+                jsonrpc: "2.0",
+                result: { instance_id: `instance-${childId}`, source, ...held },
+              },
+        ],
+        childId
+      );
+    } catch {
+      // The page closed while the request waited: nothing reads its answer.
+    }
+  }
+
+  private async answerRefresh(id: string, childId: number) {
+    try {
+      await this.serveEmit(
+        [{ request_id: id, type: "refresh_complete" }],
+        childId
+      );
+    } catch {
+      // The page closed while the request waited: nothing reads its answer.
     }
   }
 

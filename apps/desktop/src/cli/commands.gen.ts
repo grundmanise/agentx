@@ -37,11 +37,7 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
     handshake: false,
     project: true,
   },
-  serve: {
-    listen: true,
-    once: false,
-    origin: true,
-  },
+  serve: {},
   "skill add": {
     all: false,
     copy: false,
@@ -88,6 +84,9 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
     remote: false,
   },
   "skill rename": {},
+  "skill show": {
+    configuration: true,
+  },
   "skill update": {
     abort: false,
     all: false,

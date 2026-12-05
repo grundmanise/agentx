@@ -13,8 +13,8 @@ import {
   refusedInPlace,
   twoPluginsInventory,
 } from "./fixtures/fork.ts";
-import { adoption, fileReads, filesOf } from "./fixtures/skills.ts";
-import { expect, loadLines, test } from "./harness/cli.ts";
+import { filesOf, registerShowReads } from "./fixtures/skills.ts";
+import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -22,20 +22,15 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-/** The reads the launch, the store and the detail pane run on their own. */
+/** The reads the launch and the detail pane run on their own. */
 const isRead = (line: string[]) =>
-  [...launchLines, ...loadLines].some(
-    (known) => known.join(" ") === line.join(" ")
-  ) ||
-  ["skill history", "skill files", "skill diff"].includes(
-    line.slice(0, 2).join(" ")
-  );
+  launchLines.some((known) => known.join(" ") === line.join(" ")) ||
+  line.slice(0, 2).join(" ") === "skill show";
 
 /** The command lines the Fork controls ran. */
 const forks = (cli: MockCli) => cli.commands.filter((l) => !isRead(l));
 
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })
@@ -65,15 +60,10 @@ const openSkill = async (
   { key = name, first = inventory } = {}
 ) => {
   cli.onServeStart({ events: [first] });
-  cli.register(["skill", "import"], { events: adoption });
   for (const n of libraryNames) {
-    cli.register(["skill", "history", n], { events: [] });
-    cli.register(["skill", "files", n], { events: filesOf(n) });
-    cli.register(["skill", "diff", n], { events: [] });
+    cli.register(["skill", "show", n], { events: filesOf(n) });
   }
-  for (const read of fileReads) {
-    cli.register(["skill", "files", ...read.args], { events: read.events });
-  }
+  registerShowReads(cli);
   await page.goto(`/#/skills/${encodeURIComponent(key)}`);
   await expect(pane(page, name)).toBeVisible();
 };
@@ -386,7 +376,7 @@ test("a plugin's skill several plugins provide is named <plugin>:<skill>", async
     first: twoPluginsInventory,
     key: "skill:h-commit",
   });
-  cli.register(["skill", "files", "team-tools:commit-helper"], {
+  cli.register(["skill", "show", "team-tools:commit-helper"], {
     events: filesOf("commit-helper"),
   });
   await actions(page, "commit-helper")

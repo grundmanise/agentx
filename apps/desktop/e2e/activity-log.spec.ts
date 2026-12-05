@@ -15,8 +15,7 @@ const lines = (page: Page, text: string) =>
     .filter({ hasText: text });
 const checkButton = (page: Page) =>
   page.getByRole("button", { exact: true, name: "Check updates" });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 
 const openFromPalette = async (page: Page) => {
   // ⌘K opens nothing until the startup checks pass.
@@ -123,8 +122,6 @@ test("Settings opens the log, and Debug output runs later commands and serve wit
   await page.keyboard.press("Escape");
   await expect(log(page)).toBeHidden();
 
-  // Check updates reads the import preview again, with the flag too.
-  cli.register(["skill", "import", "--verbose"]);
   cli.register(["skill", "check-updates", "--verbose"], {
     logs: [
       { level: "debug", message: "git fetch --quiet src-1: exit status 0" },

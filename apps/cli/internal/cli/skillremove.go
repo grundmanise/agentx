@@ -28,7 +28,7 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 		Long: "Remove a skill from the configurations --from names, or, with --from universal or\n" +
 			"without --from, take it off the machine: every placement, the library directory,\n" +
 			"the import branch and what the settings recorded about it.\n\n" +
-			"A universal client, such as Codex, Cursor or Gemini CLI, reads the library\n" +
+			"A universal client, such as Codex, Grok Build or Gemini CLI, reads the library\n" +
 			"directly and sees the skill through the library entry, so it cannot lose the\n" +
 			"skill on its own: --from naming one is refused, and --from universal removes the\n" +
 			"skill from every client.\n\n" +

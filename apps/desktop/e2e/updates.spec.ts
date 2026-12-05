@@ -1,17 +1,12 @@
 // Updates on the Skills screen: Check updates, which opens the Update skills dialog when it finds
 // an update, the banners of an update and their Update button, the banner of a pending merge with
-// Show folder, Discard my edits and Apply merge, and the Update skills dialog the sidebar's update pill opens.
+// Keep my edits, Force update and its More menu, and the Update skills dialog the sidebar's update pill opens.
 // Each button runs exactly one command line, which the mocked CLI records, and its outcome is the
 // toast of the results table; the dialog runs one for every skill selected and shows the outcome
 // itself.
 import type { Page } from "@playwright/test";
 
-import {
-  fileReads,
-  history,
-  releaseNotesDiffs,
-  reviewDiffs,
-} from "./fixtures/skills.ts";
+import { registerShowReads, showReads } from "./fixtures/skills.ts";
 import {
   lettersHubDiffs,
   lettersUpdateDiffs,
@@ -29,13 +24,15 @@ import {
   updatesLibrary,
   ZETA,
 } from "./fixtures/updates.ts";
-import { expect, loadLines, test } from "./harness/cli.ts";
+import { expect, test } from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 declare global {
   interface Window {
     /** The texts the toast showed, in order, with its width, as a test records them. */
     toastTexts?: { text: string; width: number }[];
+    /** Each pair of the dialog's skills and its check time the page drew, as a test records them. */
+    dialogStates?: string[];
   }
 }
 
@@ -44,20 +41,21 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-/**
- * The reads the detail pane runs on its own when a skill is selected, what its update changes
- * among them.
- */
-const detailReads = new Set(["skill history", "skill files", "skill diff"]);
-
-/** The command lines the buttons ran: everything but the launch, the store's and the pane's reads. */
+/** The command lines the buttons ran: everything but the launch and the pane's reads. */
 const later = (cli: MockCli) =>
   cli.commands.filter(
     (l) =>
-      ![...launchLines, ...loadLines].some(
-        (k) => k.join(" ") === l.join(" ")
-      ) && !detailReads.has(l.slice(0, 2).join(" "))
+      !launchLines.some((k) => k.join(" ") === l.join(" ")) &&
+      l.slice(0, 2).join(" ") !== "skill show"
   );
+
+/** What `skill show <name>` emits when the update of the fixture skill `name` changes `diffs`. */
+const showOf = (name: string, diffs: InlineEvent[]): InlineEvent[] => [
+  ...(showReads.find((read) => read.args[0] === name)?.events ?? []).filter(
+    (e) => !(e.type === "diff" && e.update === true)
+  ),
+  ...diffs,
+];
 
 const pane = (page: Page, name: string) =>
   page
@@ -66,8 +64,7 @@ const pane = (page: Page, name: string) =>
 /** The Update of `name`'s banner, in the detail pane while `name` is selected. */
 const update = (page: Page, name: string) =>
   pane(page, name).getByRole("button", { exact: true, name: "Update" });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const checkButton = (page: Page) =>
   page.getByRole("button", { exact: true, name: "Check updates" });
 const updateDialog = (page: Page) =>
@@ -97,34 +94,17 @@ const updateDone = (
   type: "progress",
 });
 
-/** Answers every refresh request so far, once the command asked for one, as serve does after its scan. */
-const answerRefreshes = async (cli: MockCli) => {
-  await expect.poll(() => cli.requestIds.length).toBeGreaterThan(0);
-  await cli.serveEmit(
-    cli.requestIds.map((id) => ({
-      ok: true,
-      request_id: id,
-      scan_counter: 2,
-      type: "refresh_complete",
-    }))
-  );
-};
-
-/**
- * The scan that follows a command: an inventory whose library has an update for each skill of
- * `names`, then the answer to every refresh asked for.
- */
+/** The scan that follows a command: an inventory whose library has an update for each skill of `names`. */
 const rescan = async (cli: MockCli, names: readonly string[]) => {
   await cli.serveEmit([
     { ...inventoryOf(libraryWith(names)), scan_counter: 2 },
   ]);
-  await answerRefreshes(cli);
 };
 
 /**
  * Opens the Skills screen on the fixture machine, on `name`, with serve's first inventory offering
  * an update for each skill of `names`, or the updates of `library`, and `updateDiffs` as what
- * `skill diff <skill> --update` answers, by skill.
+ * the read of a skill says its update changes, by skill.
  */
 const open = async (
   cli: MockCli,
@@ -135,20 +115,10 @@ const open = async (
   updateDiffs = updateDiffsOf
 ) => {
   cli.onServeStart({ events: [inventoryOf(library)] });
+  registerShowReads(cli);
   for (const [skill, diffs] of Object.entries(updateDiffs)) {
-    cli.register(["skill", "diff", skill, "--update"], { events: diffs });
+    cli.register(["skill", "show", skill], { events: showOf(skill, diffs) });
   }
-  cli.register(["skill", "history", "pdf-letters"], { events: history });
-  cli.register(["skill", "history", "release-notes"], { events: [] });
-  cli.register(["skill", "history", "draft"], { events: [] });
-  for (const read of fileReads) {
-    cli.register(["skill", "files", ...read.args], { events: read.events });
-  }
-  cli.register(["skill", "diff", "review"], { events: reviewDiffs });
-  cli.register(["skill", "diff", "release-notes"], {
-    events: releaseNotesDiffs,
-  });
-  cli.register(["skill", "diff", "pdf-letters"], { events: [] });
   await page.goto(`/#/skills/${encodeURIComponent(name)}`);
   await expect(pane(page, name)).toBeVisible();
 };
@@ -381,8 +351,8 @@ test.describe("banners", () => {
     cli.register(["skill", "update", "pdf-letters"], {
       events: [updated("pdf-letters", "modified")],
     });
-    cli.register(["skill", "diff", "pdf-letters", "--update"], {
-      events: lettersUpdateDiffs,
+    cli.register(["skill", "show", "pdf-letters"], {
+      events: showOf("pdf-letters", lettersUpdateDiffs),
     });
     await update(page, "pdf-letters").click();
     await expect(
@@ -390,7 +360,6 @@ test.describe("banners", () => {
     ).toBeVisible();
     // The scan that follows: the hub holds nothing new, and the candidate stays.
     await cli.serveEmit([{ ...inventoryOf(updatesLibrary), scan_counter: 2 }]);
-    await answerRefreshes(cli);
     const upstream = pane(page, "pdf-letters").getByRole("note", {
       name: "New version from acme/skills",
     });
@@ -687,8 +656,8 @@ test.describe("the Update skills dialog", () => {
 
     // See changes opens What's new above the dialog; Escape closes the sheet alone and puts the
     // focus back on See changes.
-    cli.register(["skill", "diff", "pdf", "--update"], {
-      events: pdfUpdateDiffs,
+    cli.register(["skill", "show", "pdf"], {
+      events: showOf("pdf", pdfUpdateDiffs),
     });
     const seeChanges = skillRow("pdf").getByRole("button", {
       exact: true,
@@ -833,6 +802,61 @@ test.describe("the Update skills dialog", () => {
       nav.getByRole("button", { exact: true, name: "1 update" })
     ).toBeVisible();
   });
+  test("an update a check found while it is open comes with the time of that check, in one change", async ({
+    cli,
+    page,
+  }) => {
+    await open(cli, page, "pdf", ["pdf"]);
+    // Five and a half minutes ago: the dialog reads the clock once a minute.
+    await cli.serveEmit([
+      {
+        ...inventoryOf(libraryWith(["pdf"])),
+        scan_counter: 2,
+        updates_checked: new Date(Date.now() - 330_000).toISOString(),
+      },
+    ]);
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("button", { exact: true, name: "1 update" })
+      .click();
+    const dialog = updateDialog(page);
+    await expect(dialog.getByRole("listitem")).toHaveCount(1);
+    await expect(dialog.getByRole("status")).toHaveText(
+      "Checked 5 minutes ago"
+    );
+
+    // Each pair of the skills listed and the check time, as the page draws them from here on.
+    await page.evaluate(() => {
+      const seen: string[] = [];
+      window.dialogStates = seen;
+      const record = () => {
+        const shown = document.querySelector('[role="dialog"]');
+        const state = `${shown?.querySelectorAll("li").length} listed, ${shown?.querySelector("output")?.textContent}`;
+        if (seen.at(-1) !== state) {
+          seen.push(state);
+        }
+      };
+      record();
+      new MutationObserver(record).observe(document.body, {
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+    });
+    await cli.serveEmit([
+      {
+        ...inventoryOf(libraryWith(["pdf", "review"])),
+        scan_counter: 3,
+        updates_checked: new Date().toISOString(),
+      },
+    ]);
+    await expect(dialogRow(page, "review")).toBeVisible();
+    expect(await page.evaluate(() => window.dialogStates)).toEqual([
+      "1 listed, Checked 5 minutes ago",
+      "2 listed, Checked just now",
+    ]);
+  });
+
   test("Cancel stops the update that runs and closes the dialog", async ({
     cli,
     page,
@@ -862,7 +886,7 @@ test.describe("the Update skills dialog", () => {
 /** The banner of draft's pending merge. */
 const conflictBanner = (page: Page) =>
   pane(page, "draft").getByRole("note", { name: "Update has conflicts" });
-const discardDialog = (page: Page) =>
+const forceUpdateDialog = (page: Page) =>
   page.getByRole("alertdialog", { name: "Update discarding local edits?" });
 
 /** What `skill update draft --continue` or `--theirs` emits once it applied the merge. */
@@ -886,8 +910,12 @@ test.describe("a pending merge", () => {
   const banner = conflictBanner;
   const button = (page: Page, name: string) =>
     banner(page).getByRole("button", { exact: true, name });
+  const menuItem = async (page: Page, name: string) => {
+    await button(page, "Merge by hand").click();
+    await page.getByRole("menuitem", { exact: true, name }).click();
+  };
 
-  test("says so in attention, with Show folder, Discard my edits and Apply merge in that order", async ({
+  test("says so in attention, with More, Keep my edits and Force update in that order; Keep my edits records skill update <name> --abort", async ({
     cli,
     page,
   }) => {
@@ -896,35 +924,46 @@ test.describe("a pending merge", () => {
     // No conflict event this session: the sentence without the count.
     await expect(
       banner(page).getByText(
-        "Your edits and the update changed the same lines. Edit the files in the merge folder, then apply the merge.",
+        "Your edits and the update changed the same lines.",
         { exact: true }
       )
     ).toBeVisible();
     expect(
       await banner(page)
         .getByRole("button")
-        .evaluateAll((buttons) => buttons.map((b) => b.textContent))
-    ).toEqual(["Show folder", "Discard my edits", "Apply merge"]);
+        .evaluateAll((buttons) =>
+          buttons.map((b) => b.getAttribute("aria-label") ?? b.textContent)
+        )
+    ).toEqual(["Merge by hand", "Keep my edits", "Force update"]);
+
+    cli.register(["skill", "update", "draft", "--abort"], { events: [] });
+    await button(page, "Keep my edits").click();
+    await expect(
+      toasts(page).getByText("Kept your edits to draft skill", { exact: true })
+    ).toBeVisible();
+    expect(later(cli)).toEqual([
+      ["skill", "update", "draft", "--abort", "--json"],
+    ]);
   });
 
-  test("Show folder reveals the skill's folder in the merge folder", async ({
+  test("Show merge folder reveals the skill's folder in the merge folder", async ({
     cli,
     page,
   }) => {
     await open(cli, page, "draft");
-    await button(page, "Show folder").click();
+    await menuItem(page, "Show merge folder");
     await expect
       .poll(() => cli.reveals)
       .toEqual([["/home/me/.agentx/merges/draft/draft"]]);
   });
 
-  test("Show folder reveals the merge folder when the skill's folder there is named otherwise", async ({
+  test("Show merge folder reveals the merge folder when the skill's folder there is named otherwise", async ({
     cli,
     page,
   }) => {
     await open(cli, page, "draft");
     cli.missing("/home/me/.agentx/merges/draft/draft");
-    await button(page, "Show folder").click();
+    await menuItem(page, "Show merge folder");
     await expect
       .poll(() => cli.reveals)
       .toEqual([
@@ -943,7 +982,7 @@ test.describe("a pending merge", () => {
       ["skill", "update", "draft", "--continue"],
       applied("modified")
     );
-    await button(page, "Apply merge").click();
+    await menuItem(page, "Apply merge");
     await expect(
       toasts(page).getByText("Updated draft skill. Publish when ready.", {
         exact: true,
@@ -965,36 +1004,36 @@ test.describe("a pending merge", () => {
       events: [{ code: "pending_merge", message, type: "error" }],
       exitCode: 4,
     });
-    await button(page, "Apply merge").click();
+    await menuItem(page, "Apply merge");
     await expect(toasts(page).getByText(message)).toBeVisible();
     await expect(banner(page)).toBeVisible();
   });
 
-  test("Discard my edits asks first: Cancel closes the dialog, Discard records skill update <name> --theirs", async ({
+  test("Force update asks first: Cancel closes the dialog, Force update records skill update <name> --theirs", async ({
     cli,
     page,
   }) => {
     await open(cli, page, "draft");
-    await button(page, "Discard my edits").click();
-    await expect(discardDialog(page)).toBeVisible();
+    await button(page, "Force update").click();
+    await expect(forceUpdateDialog(page)).toBeVisible();
     await expect(
-      discardDialog(page).getByText(
+      forceUpdateDialog(page).getByText(
         "Your local changes to the skill will be overwritten by the update.",
         { exact: true }
       )
     ).toBeVisible();
-    await discardDialog(page)
+    await forceUpdateDialog(page)
       .getByRole("button", { exact: true, name: "Cancel" })
       .click();
-    await expect(discardDialog(page)).toBeHidden();
+    await expect(forceUpdateDialog(page)).toBeHidden();
     expect(later(cli)).toEqual([]);
 
     cli.register(["skill", "update", "draft", "--theirs"], applied("current"));
-    await button(page, "Discard my edits").click();
-    await discardDialog(page)
-      .getByRole("button", { exact: true, name: "Discard" })
+    await button(page, "Force update").click();
+    await forceUpdateDialog(page)
+      .getByRole("button", { exact: true, name: "Force update" })
       .click();
-    await expect(discardDialog(page)).toBeHidden();
+    await expect(forceUpdateDialog(page)).toBeHidden();
     await expect(
       toasts(page).getByText("Updated draft skill. Publish when ready.", {
         exact: true,
@@ -1029,7 +1068,7 @@ test.describe("a pending merge", () => {
       ],
       exitCode: 4,
     });
-    await button(page, "Apply merge").click();
+    await menuItem(page, "Apply merge");
     await expect(
       toasts(page).getByText(
         "draft skill has conflicts. Resolve them to finish the update",
@@ -1038,7 +1077,7 @@ test.describe("a pending merge", () => {
     ).toBeVisible();
     await expect(
       banner(page).getByText(
-        "Your edits and the update changed the same lines in 2 files. Edit them in the merge folder, then apply the merge.",
+        "Your edits and the update changed the same lines in 2 files.",
         { exact: true }
       )
     ).toBeVisible();

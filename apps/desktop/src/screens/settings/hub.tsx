@@ -10,6 +10,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import {
   AlertDialog,
@@ -106,12 +107,8 @@ const saveProblem = (
   typed: string,
   outcome: Awaited<ReturnType<typeof agentx>>
 ): Problem | undefined => {
-  // Exit 7 is the runner's "Another agentx command is running" with its Retry, and exit 8 brings
-  // the startup layer back, which says why.
-  if (
-    outcome.exitCode === EXIT_CODES.locked ||
-    outcome.exitCode === EXIT_CODES.store
-  ) {
+  // Exit 7 is the runner's "Another agentx command is running" with its Retry.
+  if (outcome.exitCode === EXIT_CODES.locked) {
     return undefined;
   }
   const error = outcome.events.find((e) => e.type === "error");
@@ -204,7 +201,8 @@ const RemoteForm = ({
               Cancel
             </Button>
           )}
-          <Button
+          <MorphButton
+            morph={saving}
             type="submit"
             variant="primary"
             track="settings.hub-save"
@@ -212,7 +210,7 @@ const RemoteForm = ({
           >
             {saving && <Spinner />}
             Save
-          </Button>
+          </MorphButton>
         </div>
         {problem !== undefined && (
           <ProblemText problem={problem} keep={[refused]} />
@@ -275,7 +273,8 @@ const HubRow = ({ url, readOnly }: { url: string; readOnly: boolean }) => {
             >
               Change…
             </Button>
-            <Button
+            <MorphButton
+              morph={busy}
               variant="danger"
               size="sm"
               track="settings.hub-unlink"
@@ -286,7 +285,7 @@ const HubRow = ({ url, readOnly }: { url: string; readOnly: boolean }) => {
             >
               {busy && <Spinner />}
               Unlink
-            </Button>
+            </MorphButton>
           </>
         )
       }

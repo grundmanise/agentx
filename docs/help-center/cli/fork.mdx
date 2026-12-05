@@ -25,7 +25,7 @@ No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish r
 
 The skill starts from a template: a `SKILL.md` with the name and the description in its frontmatter and a line that asks for the instructions. Open `~/.agents/skills/release-notes/SKILL.md` in your library and write the instructions. Leave out `--description` to fill it in later.
 
-agentx links the skill into every enabled client, as [`agentx skill add`](/cli/skill#install-a-skill) does. Each link is a placement. Clients that read the library directly, such as Codex, Cursor and Gemini CLI, need no link. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill).
+agentx links the skill into every enabled client, as [`agentx skill add`](/cli/skill#install-a-skill) does. Each link is a placement. Clients that read the library directly, such as Codex, Grok Build and Gemini CLI, need no link. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill).
 
 To publish the skill:
 
@@ -181,7 +181,7 @@ agentx skill history release-notes
 
 ```text
 9b41c07  2026-10-02 14:03  Tighten the examples  1 file
-4c2e9a1  2026-10-02 11:20  release-notes: edit SKILL.md and add examples.md (laptop)  2 files
+4c2e9a1  2026-10-02 11:20  release-notes: edit SKILL.md and add examples.md  2 files
 e07d5b2  2026-10-01 09:12  Create release-notes  1 file
 ```
 
@@ -219,7 +219,7 @@ agentx skill update release-notes
 ```
 
 - agentx merges the new version into your fork. Your changes are kept, and upstream changes to lines you did not touch come in.
-- The merge is committed on the skill's branch, as `release-notes: merge upstream 5d6e7f8 (laptop)`. Nothing is pushed: the fork shows as `modified` until you [publish](/cli/skill#publish-a-skill) it.
+- The merge is committed on the skill's branch, as `release-notes: merge upstream 5d6e7f8`. Nothing is pushed: the fork shows as `modified` until you [publish](/cli/skill#publish-a-skill) it.
 - With a [hub](/hub) set, the fork takes one update at a time. If your other machines published changes to it, the update [takes in only those](/cli/skill#update-to-what-another-machine-published). Run `agentx skill update <name>` again to merge the new upstream version. If Git cannot reach the remote, agentx warns and takes the upstream version alone, unless the hub held changes for the fork when this machine last fetched it: then the update stops with exit code 3.
 - Your unpublished edits are kept. See [Unpublished edits are kept](#unpublished-edits-are-kept).
 - [Files that stay local](#files-that-stay-local) are kept. If the new version holds a file at a path your ignore rules cover, that file replaces your local one, as `git checkout` does.
@@ -376,7 +376,7 @@ agentx skill remove release-notes --remote
 ```
 
 - Run it again if the hub could not be reached. With the skill gone from this machine, it deletes the branch on the hub alone.
-- A hosting service refuses to delete a repository's default branch. If the first skill you published became the default branch, make another branch the default on the hosting service, then run the command again.
+- A hosting service refuses to delete a repository's default branch. If a skill's branch is the hub's default branch, make `main` or another branch the default on the hosting service, then run the command again.
 - If the hub's branch of that name is [another skill](/cli/skill#two-skills-with-one-name), agentx refuses to delete it.
 
 Your other machines keep the skill. The next time one of them fetches the hub, it shows the skill as `not published`, as it shows a skill you never published:

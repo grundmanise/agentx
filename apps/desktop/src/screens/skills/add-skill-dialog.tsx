@@ -20,6 +20,7 @@ import type {
 import { LogoStack } from "#/components/agent-logo.tsx";
 import { LockMark } from "#/components/check-mark.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -61,7 +62,6 @@ import { SelectAllRow } from "#/screens/sources/select-all-row.tsx";
 import { SkillRows } from "#/screens/sources/skill-rows.tsx";
 import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
-import { afterSettled } from "#/store/settle.ts";
 import type { Problem } from "#/store/store.ts";
 import { useAppStore } from "#/store/store.ts";
 
@@ -382,11 +382,7 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
   const [found, setFound] = useState<Found | undefined>();
   const [selection, setSelection] = useState<ReadonlySet<string>>(new Set());
   const finding = usePending(FIND_SKILLS_LABEL);
-  // Install is pending while `skill add` runs and, once it installed the skills, until the inventory
-  // that follows lists them. A refusal changed nothing, so it waits for no inventory.
-  const running = usePending(ADD_SKILL_LABEL);
-  const [selecting, setSelecting] = useState(false);
-  const adding = running || selecting;
+  const adding = usePending(ADD_SKILL_LABEL);
   const hintId = useId();
 
   const cards =
@@ -476,15 +472,11 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
       }
       return;
     }
-    // The skill is selected from the inventory that follows, never from the command's result.
     const [first] = installedNames(outcome.events);
-    setSelecting(true);
-    afterSettled(() => {
-      onClose();
-      if (first !== undefined) {
-        openSkill(first);
-      }
-    });
+    onClose();
+    if (first !== undefined) {
+      openSkill(first);
+    }
   };
 
   const refusal = problem !== undefined && (
@@ -513,7 +505,8 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
             }}
           />
           {found === undefined && (
-            <Button
+            <MorphButton
+              morph={finding}
               track="add-skill-dialog.find"
               type="submit"
               variant="secondary"
@@ -522,7 +515,7 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
             >
               {finding && <Spinner />}
               Find skills
-            </Button>
+            </MorphButton>
           )}
         </div>
         <p id={hintId} className="type-secondary text-text-hint m-0">
@@ -607,7 +600,8 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
             >
               Back
             </Button>
-            <Button
+            <MorphButton
+              morph={adding}
               track="add-skill-dialog.install"
               variant="primary"
               aria-busy={adding ? true : undefined}
@@ -617,7 +611,7 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
             >
               {adding && <Spinner />}
               {`Install ${selected.length}`}
-            </Button>
+            </MorphButton>
           </>
         )}
       </DialogFooter>

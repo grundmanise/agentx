@@ -1,5 +1,5 @@
 // The palette's ACTIONS and SKILLS beside GO TO: which actions show when, the command line each
-// one runs as the mocked CLI recorded it, Rescan's one refresh line on serve's stdin, and the
+// one runs as the mocked CLI recorded it, Rescan's one refresh request to serve, and the
 // skills with their origin.
 import type { Page } from "@playwright/test";
 
@@ -13,8 +13,7 @@ const group = (page: Page, name: string) =>
   palette(page).getByRole("group", { name });
 const option = (page: Page, name: string) =>
   palette(page).getByRole("option").filter({ hasText: name });
-const toasts = (page: Page) =>
-  page.getByRole("region", { name: /^Notifications/u });
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 
 /** Opens the app on the fixture machine, then the palette. */
 const openPalette = async (page: Page) => {
@@ -28,7 +27,7 @@ const openPalette = async (page: Page) => {
 const ran = (cli: MockCli, args: string[]) =>
   cli.commands.some((l) => l.join(" ") === [...args, "--json"].join(" "));
 
-/** The refresh requests written to serve's stdin so far. */
+/** The refresh requests sent to serve so far. */
 const refreshes = (cli: MockCli) =>
   cli.serveRequests.filter((line) => {
     const request: unknown = JSON.parse(line);
@@ -144,7 +143,7 @@ test.describe("ACTIONS", () => {
 });
 
 test.describe("Rescan this machine", () => {
-  test("writes one refresh line on serve's stdin and says Rescanned when it is answered", async ({
+  test("sends serve one refresh request and says Rescanned when it is answered", async ({
     cli,
     page,
   }) => {
@@ -153,14 +152,11 @@ test.describe("Rescan this machine", () => {
     const before = refreshes(cli).length;
     await option(page, "Rescan this machine").click();
     await expect.poll(() => refreshes(cli).length).toBe(before + 1);
-    const id = cli.requestIds.at(-1) ?? "";
-    await cli.serveEmit([
-      { ok: true, request_id: id, scan_counter: 1, type: "refresh_complete" },
-    ]);
     await expect(toasts(page)).toContainText("Rescanned");
   });
 
   test("a scan that failed shows its error", async ({ cli, page }) => {
+    cli.answersRefreshes = false;
     launch(cli);
     await openPalette(page);
     await option(page, "Rescan this machine").click();

@@ -1,14 +1,12 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
-	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -78,14 +76,6 @@ func skillDescriptions(e jsonEvent) []string {
 	return descriptions
 }
 
-// serveOnce runs `serve --once`. A serve of the same home that ended has
-// released its lock by then: home.Unlock lets go of the lock itself rather
-// than closing a descriptor that a git another test forks meanwhile may
-// hold a copy of, so a refusal here is a lock serve leaked.
-func (h *harness) serveOnce(args ...string) outcome {
-	return h.run(append([]string{"serve", "--once"}, args...)...)
-}
-
 func skillNames(e jsonEvent) []string {
 	var names []string
 	for _, s := range e["skills"].([]any) {
@@ -94,93 +84,53 @@ func skillNames(e jsonEvent) []string {
 	return names
 }
 
-func TestServeOnceEmitsInitialInventory(t *testing.T) {
+// Two serves of one home both serve: each opens a door of its own and
+// sends its own first inventory, under an instance id of its own, and a
+// change a command makes while both run reaches every client of both
+// doors.
+func TestTwoServesShareOneHome(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
-	h.addLibrarySkill(t, "commit")
+	serves := []*serveProc{h.serve(t, "--json"), h.serve(t, "--json")}
+	doors := make([]*doorClient, len(serves))
 	var instances []string
-	for range 2 {
-		out := h.serveOnce("--json")
-		equal(t, "exit", out.exit, 0)
-		events := h.events(out.stdout)
-		if got, want := h.types(events), []string{"inventory", "result"}; !reflect.DeepEqual(got, want) {
-			t.Fatalf("event types = %v, want %v", got, want)
-		}
-		equal(t, "scan_counter", events[0]["scan_counter"], float64(1))
-		equal(t, "skills", strings.Join(skillNames(events[0]), " "), "commit")
-		equal(t, "result.ok", events[1]["ok"], true)
-		instances = append(instances, events[0]["instance_id"].(string))
+	for i, p := range serves {
+		listening := p.listening()
+		contains(t, "listening.url", listening["url"].(string), "ws://127.0.0.1:")
+		inventory := p.next("inventory")
+		equal(t, "scan_counter", inventory["scan_counter"], float64(1))
+		instances = append(instances, inventory["instance_id"].(string))
+		doors[i] = dialDoor(t, listening, "")
 	}
 	if instances[0] == instances[1] || len(instances[0]) != 32 {
 		t.Errorf("instance ids %v: want two distinct 32-character ids", instances)
 	}
 
-	out := h.serveOnce()
-	equal(t, "exit", out.exit, 0)
-	contains(t, "stdout", out.stdout, "inventory 1: 1 configuration, 1 skill")
+	h.mustRun("skill", "new", "notes")
+	for i, p := range serves {
+		p.nextMatching("inventory with notes", func(e jsonEvent) bool {
+			return e["type"] == "inventory" && slices.Contains(libraryNames(e), "notes")
+		})
+		doors[i].send(1, "refresh", nil)
+		result, _, _, own := doors[i].answer(1)
+		equal(t, "refresh.instance_id", result["instance_id"], instances[i])
+		alike(t, "skills the door was sent last", libraryNames(own[len(own)-1]), []string{"notes"})
+	}
+	for _, p := range serves {
+		equal(t, "exit", p.close(), 0)
+	}
 }
 
-// A second serve of one home cannot serve, says so in an error event of
-// its own and stays up to run commands until its stdin ends: it refuses a
-// refresh and finds nothing on a search. Once the first has ended, a
-// refresh takes the lock and the second serves. A one-shot serve is
-// refused at once.
-func TestServeStaysUpBesideASecondChild(t *testing.T) {
-	t.Parallel()
-	h := serveHarness(t)
-	h.env[cliChildEnv] = "1"
-	p := h.serve(t, "--json")
-	p.next("inventory")
-
-	second := h.serve(t, "--json", "--listen", "127.0.0.1")
-	c := dialDoor(t, second.next("listening"), "")
-	e := second.next("error")
-	equal(t, "error.code", e["code"], "refused")
-	contains(t, "error.hint", e["hint"].(string), filepath.Join(h.agentx, "serve.lock"))
-	second.request(1, "run", map[string]any{"args": []string{"version"}})
-	result, _, run, _ := second.answer(float64(1))
-	alike(t, "run events", h.types(run), []string{"version", "result"})
-	equal(t, "exit_code", result["exit_code"], float64(0))
-	// The door is open too, and answers as stdin does.
-	c.send(1, "refresh", nil)
-	_, rpcError, _, _ := c.answer(1)
-	equal(t, "refresh error.code", rpcError["code"], float64(-32000))
-	contains(t, "refresh error.message", rpcError["message"].(string), "another agentx serve is running")
-	second.request("s1", "search", map[string]any{"query": "commit"})
-	alike(t, "search results", second.answered("s1")["results"], []any{})
-
-	out := h.run("serve", "--once")
-	equal(t, "exit", out.exit, 6)
-	contains(t, "stderr", out.stderr, "serve.lock")
-
-	equal(t, "exit", p.close(), 0)
-	p.next("result")
-
-	// The lock is released with the child, and a refresh of the second
-	// takes it: the second then serves as the first did.
-	second.refresh("r1")
-	equal(t, "scan_counter", second.next("inventory")["scan_counter"], float64(1))
-	equal(t, "scan_counter", second.answered("r1")["scan_counter"], float64(1))
-	second.request("s2", "search", map[string]any{"query": "commit"})
-	second.answered("s2")
-	equal(t, "exit", second.close(), 0)
-	equal(t, "result.ok", second.next("result")["ok"], true)
-
-	out = h.serveOnce("--json")
-	equal(t, "exit", out.exit, 0)
-}
-
-// Stdin carries JSON-RPC: a refresh is answered with the counter of the
-// inventory after its scan, a search from the index, and a line that is no
-// JSON with the error JSON-RPC gives it, after which serve goes on.
+// The door answers JSON-RPC: a refresh with the counter of the inventory
+// after its scan, a search from the index, and a message that is no JSON
+// with the error JSON-RPC gives it, after which serve goes on. A message
+// sent as soon as serve listens is answered while serve starts.
 func TestServeAnswersRequests(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
 	p := h.serve(t, "--json")
-	inventory := p.next("inventory")
-	equal(t, "scan_counter", inventory["scan_counter"], float64(1))
-
 	p.send(`not json`)
+	p.passInventories = true // the first inventory may come before or after the answer
 	_, rpcError := p.response(nil)
 	equal(t, "error.code", rpcError["code"], float64(-32700))
 	p.request("q", "search", nil)
@@ -188,68 +138,25 @@ func TestServeAnswersRequests(t *testing.T) {
 	equal(t, "error.code", rpcError["code"], float64(-32602))
 
 	e := p.refreshed("r1")
-	alike(t, "refresh", e, jsonEvent{"instance_id": inventory["instance_id"], "scan_counter": float64(1)})
+	equal(t, "refresh.scan_counter", e["scan_counter"], float64(1))
+	equal(t, "refresh.instance_id", len(e["instance_id"].(string)), 32)
 
 	equal(t, "exit", p.close(), 0)
-	r := p.next("result")
-	equal(t, "result.ok", r["ok"], true)
 }
 
-// A command runs through stdin as through the door: its events come as
-// they are written and its exit code after them. A cancel stops it, and so
-// does the end of stdin, which ends serve once the command has ended.
-func TestServeRunsCommandsFromStdin(t *testing.T) {
+// Serve's stdin carries nothing: serve reads past what is written to it
+// and ends when it closes. That its stdout carries the listening event
+// alone the harness checks of every serve.
+func TestServeEndsWhenItsStdinCloses(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
-	h.env[cliChildEnv] = "1"
-	waiting := filepath.Join(t.TempDir(), "waiting")
-	stubGit(t, h, "#!/bin/sh\n"+hostPATH()+`case "$*" in *never.invalid*) echo $$ > `+shellWord(waiting)+`; exec sleep 60 ;; esac
-exec git "$@"
-`)
-	waitingGit := func() (pid int) {
-		awaitTrue(t, "the command to wait for its git", func() bool {
-			b, _ := os.ReadFile(waiting)
-			pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
-			return pid != 0
-		})
-		return pid
-	}
 	p := h.serve(t, "--json")
-	// Serve answers a run while it reconciles, which holds the lock, and
-	// source add gives up on a held lock before it runs any git. The first
-	// inventory comes once serve has reconciled.
 	p.next("inventory")
-	p.request("v", "run", map[string]any{"args": []string{"version"}})
-	result, _, run, _ := p.answer("v")
-	alike(t, "run events", h.types(run), []string{"version", "result"})
-	alike(t, "result", result, jsonEvent{"exit_code": float64(0), "cancelled": false, "timed_out": false})
-
-	p.request(1, "run", map[string]any{"args": []string{"source", "add", "https://never.invalid/skills.git"}})
-	waitingGit()
-	p.request(nil, "$/cancelRequest", map[string]any{"id": 1})
-	result, _, _, _ = p.answer(float64(1))
-	equal(t, "cancelled", result["cancelled"], true)
-	equal(t, "exit_code", result["exit_code"], float64(exitInterrupted.exit))
-
-	if err := os.Remove(waiting); err != nil {
+	if _, err := p.stdin.Write([]byte(`{"jsonrpc":"2.0","id":1,"method":"refresh"}` + "\n")); err != nil {
 		t.Fatal(err)
 	}
-	p.request(2, "run", map[string]any{"args": []string{"source", "add", "https://never.invalid/skills.git"}})
-	git := waitingGit()
+	equal(t, "refresh", p.refreshed("r1")["scan_counter"], float64(1))
 	equal(t, "exit", p.close(), 0)
-	equal(t, "the git the command waited for", syscall.Kill(git, 0), error(syscall.ESRCH))
-	result, _, _, _ = p.answer(float64(2))
-	equal(t, "cancelled", result["cancelled"], true)
-}
-
-// Under --json every event of serve's own goes out as an event
-// notification with no id, one line each.
-func TestEventNotificationsEncloseEachEvent(t *testing.T) {
-	t.Parallel()
-	var out bytes.Buffer
-	w := &writer{stdout: eventNotifications{out: &out}, stderr: io.Discard, json: true}
-	w.result(true, "")
-	equal(t, "stdout", out.String(), `{"jsonrpc":"2.0","method":"event","params":{"stream":"stdout","event":{"type":"result","schema_version":`+strconv.Itoa(schemaVersion)+`,"ok":true}}}`+"\n")
 }
 
 func TestServeWaitsForTheMutationLockAndCoalescesRefreshes(t *testing.T) {
@@ -375,8 +282,9 @@ func TestServeWatchesInsideSkills(t *testing.T) {
 
 // TestWatchedDirsCoverEverySkillsDirectoryOnce pins what serve asks the
 // watcher for: agentx home, the store and its logs and logs/refs flat,
-// then every tree, each real path once however many clients read it. The
-// flat logs directories are where a skill's first publish shows: it creates
+// the directories of the other tools' install records flat, then every
+// tree, each real path once however many clients read it. The flat logs
+// directories are where a skill's first publish shows: it creates
 // logs/refs/remotes and everything below it at once.
 func TestWatchedDirsCoverEverySkillsDirectoryOnce(t *testing.T) {
 	t.Parallel()
@@ -391,7 +299,13 @@ func TestWatchedDirsCoverEverySkillsDirectoryOnce(t *testing.T) {
 	if got, want := dirs[:4], []string{"/u/.agentx", repo, repo + "/logs", repo + "/logs/refs"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("flat directories = %v, want %v", got, want)
 	}
-	if got, want := dirs[4:], trees; !reflect.DeepEqual(got, want) {
+	// The lock files of the Vercel skills CLI, then Skillshare's
+	// configuration and the folder its store is in.
+	records := []string{"/u/.local/state/skills", "/u/.agents", "/u/.config/skillshare", "/u/.config/skillshare/skills"}
+	if got := dirs[4 : 4+len(records)]; !reflect.DeepEqual(got, records) {
+		t.Errorf("record directories = %v, want %v", got, records)
+	}
+	if got, want := dirs[4+len(records):], trees; !reflect.DeepEqual(got, want) {
 		t.Errorf("dirs after the flat ones = %v, want the trees %v", got, want)
 	}
 	// The reflogs of the fork branches are where a commit made with git in
@@ -449,6 +363,35 @@ func TestServeWatchesAClientSkillsDirectory(t *testing.T) {
 	equal(t, "stderr", p.stderr.String(), "")
 }
 
+// TestServeWatchesAToolsInstallRecords covers a tool that writes its record
+// after the skill's folder: the record alone is a change signal, and the
+// inventory that follows names the skill as one that tool installed.
+func TestServeWatchesAToolsInstallRecords(t *testing.T) {
+	t.Parallel()
+	h := serveHarness(t)
+	h.addLibrarySkill(t, "commit")
+	if err := os.MkdirAll(filepath.Dir(h.lockPath()), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	p := h.serve(t, "--json")
+	inventory := p.next("inventory")
+	equal(t, "adoptable", len(inventory["adoptable"].([]any)), 0)
+	// Wait until serve is idle: its first scan created the lock file, a
+	// change in agentx home that schedules one more scan.
+	p.refreshed("idle")
+
+	h.writeLock(h.lockPath(), map[string]lockEntry{
+		"commit": {Source: "owner/repo", SourceType: "github", SourceURL: "https://github.com/owner/repo.git"},
+	})
+	inventory = p.next("inventory")
+	equal(t, "scan_counter", inventory["scan_counter"], float64(2))
+	if got, want := inventory["adoptable"], []any{map[string]any{"tool": toolVercel, "source": "https://github.com/owner/repo", "skills": []any{"commit"}}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("adoptable = %v, want %v", got, want)
+	}
+	equal(t, "exit", p.close(), 0)
+	equal(t, "stderr", p.stderr.String(), "")
+}
+
 // TestServeKeepsServingWhenTheStoreCannotBeRead breaks the home
 // repo under a running serve and repairs it. The scan in between still
 // succeeds, with the library listed empty and a warning saying why, so the
@@ -478,34 +421,39 @@ func TestServeKeepsServingWhenTheStoreCannotBeRead(t *testing.T) {
 	// The check at launch fetches the source, and the inventory after it
 	// lists the fetch: it is out once a refresh sent after the check is
 	// answered.
-	p.next("update_check")
+	if !waitFor(filepath.Join(h.agentx, "checks", "updates")) {
+		t.Fatal("the check at launch recorded no time")
+	}
 	p.passInventories = true
 	p.refreshed("idle")
 	p.passInventories = false
 
+	inventoryUntil := func(id string) jsonEvent {
+		t.Helper()
+		var last jsonEvent
+		for _, e := range p.until(id) {
+			if e["type"] == "inventory" {
+				last = e
+			}
+		}
+		if last == nil {
+			t.Fatalf("no inventory before the response to %s", id)
+		}
+		return last
+	}
+
 	setHead("garbage\n")
-	p.refresh("broken")
-	broken := p.next("inventory")
+	broken := inventoryUntil("broken")
 	equal(t, "library while broken", len(broken["library"].([]any)), 0)
 	equal(t, "skills while broken", strings.Join(skillNames(broken), " "), "alpha")
 	warnings := broken["warnings"].([]any)
 	if len(warnings) != 1 || !strings.Contains(warnings[0].(string), store) {
 		t.Errorf("warnings = %q, want one naming %s", warnings, store)
 	}
-	p.answered("broken")
 
 	replaceFile(t, filepath.Join(h.library, "alpha", "notes.md"), "edited while the store was broken\n")
 	setHead(string(healthy))
-	events := p.until("repaired")
-	var repaired jsonEvent
-	for _, e := range events {
-		if e["type"] == "inventory" {
-			repaired = e
-		}
-	}
-	if repaired == nil {
-		t.Fatal("no inventory after the repair")
-	}
+	repaired := inventoryUntil("repaired")
 	library := repaired["library"].([]any)
 	if len(library) != 1 {
 		t.Fatalf("library after the repair = %v, want alpha alone", library)
@@ -523,7 +471,6 @@ func TestServeEndsOnCancel(t *testing.T) {
 	p := h.serve(t, "--json")
 	p.next("inventory")
 	equal(t, "exit", p.cancelRun(), 0)
-	p.next("result")
 	equal(t, "stderr", p.stderr.String(), "")
 }
 
@@ -548,7 +495,6 @@ func TestServeGoesOnWhenWatchingFails(t *testing.T) {
 	p.next("inventory")
 	equal(t, "refresh", p.refreshed("r1")["scan_counter"], float64(1))
 	equal(t, "exit", p.close(), 0)
-	equal(t, "result.ok", p.next("result")["ok"], true)
 }
 
 // A scan that fails at start, as one does while git is broken, is
