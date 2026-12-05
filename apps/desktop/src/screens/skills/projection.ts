@@ -71,11 +71,22 @@ export interface SkillRow {
   /** The name of the skill this one was forked from, when that skill is in the library too. */
   forkedFrom?: string;
   /**
-   * For a skill a client holds in its own skills directory: whether the library holds a skill
-   * under the name of that directory, the one `occurrenceOf` chooses. That is another skill.
+   * For a skill a client holds in its own skills directory: what the library holds under the name
+   * of that directory, the one `occurrenceOf` chooses, when it holds a skill there.
    */
-  nameInLibrary?: boolean;
+  nameInLibrary?: NameInLibrary;
 }
+
+/**
+ * The library skill a client's folder of the same name meets:
+ *
+ * - `import`: one another tool installed from a source, which `skill import` installs from it.
+ *   The folder is most likely that tool's copy of an older version, and importing the skill
+ *   replaces it then; a folder with edits of the user's stays, with a warning.
+ * - `managed`: one agentx manages, so the folder, with other files, is in its way.
+ * - `unmanaged`: another unmanaged skill, imported or removed first.
+ */
+export type NameInLibrary = "import" | "managed" | "unmanaged";
 
 /** The skills of one plugin, under their own header in the PLUGINS group. */
 export interface Subgroup {
@@ -346,8 +357,8 @@ interface Context extends ProjectionInput {
   universal: Set<string>;
   /** Configuration ids in inventory order. */
   order: string[];
-  /** The names the library holds a skill under. */
-  names: Set<string>;
+  /** The library's skills by name. */
+  names: Map<string, LibraryEntry>;
   /** The unmanaged skills another tool installed, by name. */
   recorded: Map<string, Recorded>;
 }
@@ -469,6 +480,21 @@ export const occurrenceOf = (row: SkillRow): Occurrence | undefined => {
   return candidates.find((o) => o.kind === "directory") ?? candidates[0];
 };
 
+/** What a client's folder named like the library skill `entry` meets, see `NameInLibrary`. */
+const nameInLibraryOf = (
+  entry: LibraryEntry,
+  recorded: Recorded | undefined
+): NameInLibrary => {
+  if (entry.kind === "managed") {
+    return "managed";
+  }
+  return recorded?.source !== undefined &&
+    recorded.managed !== true &&
+    recorded.refusal === undefined
+    ? "import"
+    : "unmanaged";
+};
+
 /** A skill node no library entry accounts for: a plugin's skill, or one found in a client's directory. */
 const nodeRow = (node: SkillNode, c: Context): SkillRow => {
   const inPlugin = node.occurrences.every((o) => o.plugin !== undefined);
@@ -515,8 +541,10 @@ const nodeRow = (node: SkillNode, c: Context): SkillRow => {
     row.recorded = recorded;
   }
   const held = inPlugin ? undefined : occurrenceOf(row);
-  if (held !== undefined && c.names.has(directoryName(held.path))) {
-    row.nameInLibrary = true;
+  const folder = held === undefined ? undefined : directoryName(held.path);
+  const inLibrary = folder === undefined ? undefined : c.names.get(folder);
+  if (folder !== undefined && inLibrary !== undefined) {
+    row.nameInLibrary = nameInLibraryOf(inLibrary, c.recorded.get(folder));
   }
   return row;
 };
@@ -526,7 +554,7 @@ export const projectRows = (input: ProjectionInput): SkillRow[] => {
   const { inventory } = input;
   const c: Context = {
     ...input,
-    names: new Set(inventory.library.map((entry) => entry.name)),
+    names: new Map(inventory.library.map((entry) => [entry.name, entry])),
     order: inventory.configurations.map((cfg) => cfg.id),
     recorded: recordedOf(inventory),
     universal: new Set(

@@ -96,6 +96,7 @@ type placements struct {
 	placed    []placeTarget // the configurations that now see the skill
 	copies    []string      // the configurations that hold a copy
 	adoptions []string      // the placement paths that were a directory of this version
+	updated   []string      // the placement paths that were a directory of an older version, see olderCopy
 	skipped   []string      // the placement paths the run left without a placement
 	discarded []string      // with --force, the directories whose content was discarded
 }
@@ -114,6 +115,11 @@ type placeable struct {
 	// a placement that is a symlink into it is that tool's and gives way,
 	// which is what adopting a skill that tool installed asks for.
 	foreignLinks string
+	// older reports whether a directory holds an older version of the
+	// skill, nil when no older version gives way: an import replaces the
+	// folder another tool copied into a client's own skills directory at a
+	// version the source has moved on from, see olderCopy.
+	older func(dir string) bool
 }
 
 // detectedTargets is every detected configuration a placement can be made
@@ -445,16 +451,31 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		// this run adopts from that tool: it gives way to agentx's, or the
 		// client would keep reading that tool's copy.
 		displace = true
+	case home.IsDir(state) && p.older != nil && p.older(placePath):
+		// The folder another tool copied there at a version the source has
+		// moved on from: everything it holds is in the source, so replacing
+		// it with this version loses nothing of the user's.
+		displace = true
+		done.updated = append(done.updated, placePath)
 	default:
 		// A link is refused for being a link and not for where it leads: it
 		// may well resolve to this very version, and saying it is not this
 		// skill would be untrue and would send the user looking at the
 		// wrong thing. Anything else is refused for what it holds.
 		what := " is not this skill and was left as it is"
-		if home.IsLink(state) {
+		switch {
+		case home.IsLink(state):
 			what = " is a link of your own and was left as it is"
+		case p.older != nil && home.IsDir(state):
+			// An import, which replaces an older copy: this one holds files
+			// the source never had, which are the user's.
+			what = " holds files that are not in any version of " + sanitised(p.name) + " and was left as it is"
 		}
 		done.skipped = append(done.skipped, placePath)
+		if p.older != nil && home.IsDir(state) {
+			inv.out.warn(placePath + what + "; to replace it with " + sanitised(p.name) + ", run '" + skillCommand("place", p.name, "--to", t.id, "--force") + "'")
+			return
+		}
 		inv.out.warn(placePath + what + "; no placement was made for " + t.id)
 		return
 	}
@@ -880,6 +901,19 @@ func (inv *invocation) printAdoptions(adoptions []string) {
 		paths[i] = quotedPath(p)
 	}
 	inv.out.print("  ", inv.out.paint(muted, "adopted "+strings.Join(paths, ", ")))
+}
+
+// printUpdated names the folders of an older version an import replaced,
+// see olderCopy, under the placements it made of them.
+func (inv *invocation) printUpdated(updated []string) {
+	if len(updated) == 0 {
+		return
+	}
+	paths := make([]string, len(updated))
+	for i, p := range updated {
+		paths[i] = quotedPath(p)
+	}
+	inv.out.print("  ", inv.out.paint(muted, "replaced an older version at "+strings.Join(paths, ", ")))
 }
 
 // ownPlacements are the placements the text of a command that placed a

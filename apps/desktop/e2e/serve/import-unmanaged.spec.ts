@@ -21,6 +21,7 @@ import {
   expectScreen,
   journal,
   onDisk,
+  pushToSource,
   scan,
   test,
 } from "../harness/serve.ts";
@@ -83,7 +84,7 @@ test("Import all takes every skill it can, leaves the one named like a library s
     "team-conventionsClaude Code",
   ]);
   await expect(rows(dialog, "Can't be imported")).toHaveText([
-    "pdf-formsJunieYour library already has a skill named pdf-forms, this folder's name. Import or remove that skill first.",
+    "pdf-formsJunieYour library's pdf-forms has this folder's name and other files. Rename this folder to import it.",
   ]);
 
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
@@ -123,6 +124,56 @@ test("Import all takes every skill it can, leaves the one named like a library s
   });
   expect(journal(machine)).toEqual([]);
   await expectScreen(page, machine, "import-all.png");
+});
+
+test("Import all takes the older copy an agent holds of a skill the Skills CLI installed with that skill", async ({
+  machine,
+  page,
+}) => {
+  // Claude Code holds a copy of the version the Skills CLI installed, and the source and the
+  // library have moved on since, so the copy is a skill of its own, named like the library's.
+  const inLibrary = path.join(
+    machine.home,
+    ".agents",
+    "skills",
+    "readme-polish"
+  );
+  const claude = path.join(machine.home, ".claude", "skills", "readme-polish");
+  rmSync(claude);
+  cpSync(inLibrary, claude, { recursive: true });
+  pushToSource(machine, "orbit-tools/skills", {
+    skills: [
+      {
+        description:
+          "Tighten a README: install steps, usage, badges and a demo",
+        name: "readme-polish",
+      },
+    ],
+  });
+  cpSync(
+    path.join(
+      machine.remotes,
+      ".work",
+      "orbit-tools/skills",
+      "skills",
+      "readme-polish"
+    ),
+    inLibrary,
+    { force: true, recursive: true }
+  );
+  await page.goto("/#/skills");
+  const dialog = await importAll(page);
+  await expect(dialog).toHaveAccessibleName("Import 4 skills");
+  await expect(rows(dialog, "Skills CLI")).toHaveText([
+    "Custom edits to these skills will be lost.",
+    "readme-polishorbit-tools/skills",
+  ]);
+  await dialog.getByRole("button", { exact: true, name: "Import" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
+  expect(onDisk(claude)).toBe("symlink");
+  expect(await library(machine, ["readme-polish"])).toEqual({
+    "readme-polish": "managed",
+  });
 });
 
 test("Import from Skills CLI in Settings takes the skill that tool installed", async ({

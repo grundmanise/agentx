@@ -138,6 +138,27 @@ When another tool's record names a git source, agentx:
 
 The installed version replaces what the other tool left in the library: the folder the Vercel skills CLI copied, the symlink Skillshare puts in `~/.agents/skills`, and any edit you made in there.
 
+### Older copies in a client's folder
+
+A tool set to copy skills, rather than link them, also leaves a copy in each client's own skills folder, such as `~/.claude/skills/pdf`. That copy holds the version the tool installed, which is usually older than the version agentx installs.
+
+agentx replaces such a copy with the imported skill when every file in it is one the source has held in some version. Nothing of yours is lost: the files are all in the source. A file you deleted from the copy comes back. The client gets a symlink to your library, or a copy if it [gets copies](/cli/config). The output names each folder it replaced:
+
+```text
+✓ imported pdf from https://github.com/anthropics/skills under skills/pdf: 4 placements
+  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agents/skills/pdf
+  ...
+  replaced an older version at /home/me/.claude/skills/pdf
+```
+
+A copy with a file the source never had, such as an edit of yours, stays as it is, and that client gets no placement:
+
+```text
+warning: /home/me/.cursor/skills/pdf holds files that are not in any version of pdf and was left as it is; to replace it with pdf, run 'agentx skill place pdf --to cursor --force'
+```
+
+To keep your edit, rename the folder and import it under the new name. To drop it, run the command in the warning.
+
 ### Keep an edit
 
 agentx has no flag that keeps an edit. To keep one, copy the skill under a new name before you import it. This works when the library entry is a folder, as the Vercel skills CLI leaves it:

@@ -137,9 +137,11 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"Importing a skill installs it from its source, as 'agentx skill add' does, at\n" +
 			"the version the source holds now, and places it in every enabled configuration.\n" +
 			"Whatever the library holds under the skill's name gives way to that version, so\n" +
-			"an edit made to the other tool's copy is gone. A skill installed from a place\n" +
-			"agentx cannot install from, such as a local folder, is imported with its files\n" +
-			"as they are: it becomes a hub skill and gets no updates.\n\n" +
+			"an edit made to the other tool's copy is gone. An older copy of the skill in an\n" +
+			"agent client's skills directory, one holding only files the source has had,\n" +
+			"gives way too; a copy with other files stays, with a warning. A skill\n" +
+			"installed from a place agentx cannot install from, such as a local folder, is\n" +
+			"imported with its files as they are: it becomes a hub skill and gets no updates.\n\n" +
 			"An unmanaged skill no tool installed is imported too, unless --from is given:\n" +
 			"one the library holds, or a folder in an agent client's own skills directory.\n" +
 			"It is imported with its files as they are and becomes a hub skill: a\n" +
@@ -997,6 +999,7 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 		}
 		for i, v := range read {
 			v.fetched, v.replace, v.links = fetched, true, owners[i].rec.links
+			v.older = inv.olderCopyOf(ctx, gitDir, v)
 		}
 		versions = append(versions, read...)
 	}
