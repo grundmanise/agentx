@@ -78,7 +78,7 @@ const PluginRowView = ({
               {name}
               {row.disabled && <Badge tone="disabled">Disabled</Badge>}
               <span className="flex-1" />
-              <span className="type-technical-sm text-text-caption whitespace-nowrap">
+              <span className="type-technical-sm text-text-hint whitespace-nowrap">
                 {row.version}
               </span>
             </span>

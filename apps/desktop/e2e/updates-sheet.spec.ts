@@ -123,6 +123,10 @@ test.describe("the What's new sheet", () => {
         hasText: "import sys",
       })
     ).toBeVisible();
+    // An added line's number, in `code.prose`, keeps 4.5:1 on the added tint.
+    await expect(
+      patch(page, "SKILL.md").locator("div:has(> ins) > span").first()
+    ).toHaveCSS("color", "rgb(160, 160, 168)");
     // A change marks the text that differs, in its removed line and in its added one.
     await expect(patch(page, "SKILL.md").locator("del mark")).toHaveText([
       "and",
