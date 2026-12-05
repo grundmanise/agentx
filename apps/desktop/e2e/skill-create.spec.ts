@@ -401,7 +401,7 @@ test("a link git cannot reach shows the refusal under the field, and a change to
   expect(later(cli)).toEqual([["source", "skills", link, "--json"]]);
 });
 
-test("Add's three-dots button opens a menu with Create skill, from the pointer and the keyboard; Escape, the trigger and a click outside close it", async ({
+test("Add's three-dots button opens a menu with Create skill, from the pointer and the keyboard; Escape, the trigger and a click outside close it; the dialog it opens gives the focus back to the button", async ({
   cli,
   page,
 }) => {
@@ -446,6 +446,20 @@ test("Add's three-dots button opens a menu with Create skill, from the pointer a
   await expect(menu).toBeHidden();
   await expect(dialog(page)).toBeVisible();
   await expect(nameField(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  await expect(moreAddActions(page)).toBeFocused();
+
+  // The same from the keyboard.
+  await page.keyboard.press("Enter");
+  await expect(create).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(create).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(nameField(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toBeHidden();
+  await expect(moreAddActions(page)).toBeFocused();
 });
 
 test("Create skill runs skill new without --description when it is empty", async ({
