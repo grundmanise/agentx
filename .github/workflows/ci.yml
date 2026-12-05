@@ -12,8 +12,9 @@ concurrency:
 permissions:
   contents: read
 
-# Every check is a Makefile target, so CI and `make check` run the same commands.
-# `make check` runs `check-cli` and `check-desktop`; the CLI jobs split `check-cli` into its steps.
+# Every check is a Makefile target, so CI and `make check` run the same commands. The jobs split
+# `make check-cli` and `make check-desktop` into their steps, and shard the slow ones, so that they
+# run side by side.
 jobs:
   lint:
     name: CLI lint
@@ -30,15 +31,9 @@ jobs:
       - run: make lint-cli
       - run: make tidy-check-cli
 
-  test:
-    name: CLI test (${{ matrix.os }})
-    # Linux and macOS: the serve watcher has a backend per platform, and the
-    # macOS one (FSEvents, cgo) only compiles there.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+  test-linux:
+    name: CLI test (ubuntu-latest)
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
@@ -48,13 +43,40 @@ jobs:
           cache-dependency-path: apps/cli/go.sum
 
       - run: make build-cli
-      # The race detector runs on Linux only. The macOS job is there for the
-      # watcher's FSEvents backend; the Linux job finds the data races, and
-      # `make check-cli` keeps -race locally.
-      - run: make test-cli ${{ runner.os == 'macOS' && 'RACE=' || '' }}
+      - run: make test-cli
 
-  desktop:
-    name: Desktop
+  # The serve watcher's macOS backend (FSEvents, cgo) only compiles on macOS. The race detector runs
+  # on Linux only: it makes the macOS tests take too long, and the Linux job finds the data races.
+  test-macos:
+    name: CLI test (macos-latest, ${{ matrix.shard }}/3)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: apps/cli/go.mod
+          cache-dependency-path: apps/cli/go.sum
+
+      - if: matrix.shard == 1
+        run: make build-cli
+      - run: make test-cli RACE= SHARD=${{ matrix.shard }}/3
+
+  # The check that branch rules require: it passes when every macOS shard passed.
+  test-macos-result:
+    name: CLI test (macos-latest)
+    needs: test-macos
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test-macos.result }}" = success
+
+  desktop-lint:
+    name: Desktop lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -68,6 +90,21 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
 
+      - run: make lint-desktop
+
+  desktop-tauri:
+    name: Desktop Tauri
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
       - name: Install WebKitGTK
         run: |
           sudo apt-get update
@@ -76,6 +113,25 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri
+
+      - run: make check-tauri
+
+  desktop-e2e:
+    name: Desktop e2e (${{ matrix.shard }}/4)
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
 
       # One end-to-end test runs the frontend against real `agentx serve`s, built from apps/cli.
       - uses: actions/setup-go@v7.1.0
@@ -111,4 +167,4 @@ jobs:
         working-directory: apps/desktop
         run: pnpm exec playwright install-deps chromium
 
-      - run: make check-desktop
+      - run: make e2e-desktop SHARD=${{ matrix.shard }}/4
