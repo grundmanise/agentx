@@ -1,0 +1,56 @@
+name: Probe
+on:
+  push:
+    branches: [ci/timing-probe]
+permissions:
+  contents: read
+jobs:
+  mac:
+    name: mac parallel ${{ matrix.p }}
+    strategy:
+      fail-fast: false
+      matrix:
+        p: ["3", "12"]
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: apps/cli/go.mod
+          cache-dependency-path: apps/cli/go.sum
+      - run: sysctl -n hw.ncpu; go env GOMAXPROCS || true
+      - run: cd apps/cli && go test -c -o /tmp/cli.test ./internal/cli
+      - run: cd apps/cli/internal/cli && time /tmp/cli.test -test.count=1 -test.parallel ${{ matrix.p }} -test.v > /tmp/out.txt 2>&1; tail -3 /tmp/out.txt; grep -E '^\s*--- (PASS|FAIL)' /tmp/out.txt | sed -E 's/.*--- (PASS|FAIL): (\S+) \(([0-9.]+)s\)/\3 \2/' | sort -rn | head -40; grep -c -- '--- PASS' /tmp/out.txt
+  linux:
+    name: linux race parallel 4 cores
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: apps/cli/go.mod
+          cache-dependency-path: apps/cli/go.sum
+      - run: nproc
+      - run: cd apps/cli && go test -race -c -o /tmp/cli.test ./internal/cli
+      - run: cd apps/cli/internal/cli && time /tmp/cli.test -test.count=1 -test.v > /tmp/out.txt 2>&1; tail -3 /tmp/out.txt; grep -E '^\s*--- (PASS|FAIL)' /tmp/out.txt | sed -E 's/.*--- (PASS|FAIL): (\S+) \(([0-9.]+)s\)/\3 \2/' | sort -rn | head -15
+  e2e:
+    name: e2e workers ${{ matrix.w }}
+    strategy:
+      fail-fast: false
+      matrix:
+        w: ["2", "4"]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: apps/cli/go.mod
+          cache-dependency-path: apps/cli/go.sum
+      - run: pnpm install --frozen-lockfile
+      - run: cd apps/desktop && pnpm exec playwright install --with-deps chromium
+      - run: cd apps/desktop && time pnpm test --workers ${{ matrix.w }} --shard 1/4
