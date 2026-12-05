@@ -22,6 +22,7 @@ import {
   journal,
   scan,
   sourceRepo,
+  toastGone,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { openCreateSkillDialog } from "../harness/skills-header.ts";
@@ -252,7 +253,7 @@ test.describe("on a typical machine", () => {
     ).toBe(false);
     expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
-    await expect(added).toBeHidden({ timeout: 10_000 });
+    await toastGone(added);
     await expectScreen(tab, machine, "placed-from-both.png");
   });
 
@@ -312,7 +313,7 @@ test.describe("on a typical machine", () => {
     ).toBe(false);
     expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
-    await expect(disabled).toBeHidden({ timeout: 10_000 });
+    await toastGone(disabled);
     await expectScreen(tab, machine, "long-run-beside.png");
   });
 
@@ -369,7 +370,7 @@ test.describe("on a typical machine", () => {
     ).toBe(false);
     expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
-    await expect(disabled).toBeHidden({ timeout: 10_000 });
+    await toastGone(disabled);
     await expectScreen(page, machine, "locked-retry.png");
   });
 
@@ -405,7 +406,7 @@ test.describe("on a typical machine", () => {
     expect(urls).not.toContain("https://github.com/slowpoke/second");
     expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
-    await expect(added).toBeHidden({ timeout: 10_000 });
+    await toastGone(added);
     await expectScreen(app, machine, "tab-closed.png");
   });
 });

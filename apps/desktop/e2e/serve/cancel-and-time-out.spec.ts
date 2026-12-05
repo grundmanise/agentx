@@ -14,6 +14,7 @@ import {
   scan,
   sourceRepo,
   test,
+  toastGone,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { alive, slowGit } from "../harness/slow-git.ts";
@@ -200,6 +201,6 @@ test("a slow source add stops from its pill, runs past a deadline, and stops as 
   ).toBeVisible();
   expect(journal(machine)).toEqual([]);
   // The screen as it stays, once the toast has gone.
-  await expect(added).toBeHidden({ timeout: 10_000 });
+  await toastGone(added);
   await expectScreen(page, machine, "added-after-stops.png");
 });

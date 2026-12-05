@@ -15,6 +15,7 @@ import {
   scan,
   sourceRepo,
   test,
+  toastGone,
 } from "../harness/serve.ts";
 import type { Skill } from "../harness/serve.ts";
 import { agentIds, agents } from "../presets/agents.ts";
@@ -217,7 +218,7 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   expect(after.skills).toHaveLength(2001);
   expect(journal(machine)).toEqual([]);
   // The screen as it stays, once the toast has gone.
-  await expect(added).toBeHidden({ timeout: 10_000 });
+  await toastGone(added);
   await open(page, "Skills");
   await expect(
     page.getByRole("region", { name: "Skills list" }).getByLabel("2001 skills")

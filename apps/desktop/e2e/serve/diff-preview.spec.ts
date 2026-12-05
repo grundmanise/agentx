@@ -15,6 +15,7 @@ import {
   expectScreen,
   sourceRepo,
   test,
+  toastGone,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 
@@ -358,7 +359,7 @@ test("What's new shows each kind of change as git diff writes it, and a conflict
     .getByRole("region", { name: /^Messages/u })
     .getByText(`${conflicting} skill has conflicts`);
   await expect(toast).toBeVisible();
-  await expect(toast).toBeHidden({ timeout: 10_000 });
+  await toastGone(toast);
   for (const size of windowSizes) {
     // oxlint-disable-next-line no-await-in-loop -- one window size at a time
     await page.setViewportSize(size);

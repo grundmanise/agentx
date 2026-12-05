@@ -16,6 +16,7 @@ import {
   onDisk,
   sourceRepo,
   test,
+  toastGone,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { agents } from "../presets/agents.ts";
@@ -80,9 +81,7 @@ const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 
 /** Waits for the toasts to go, so that a screenshot shows the screen as it stays. */
 const toastsGone = async (page: Page) => {
-  await expect(toasts(page).getByRole("listitem")).toHaveCount(0, {
-    timeout: 10_000,
-  });
+  await toastGone(toasts(page).getByRole("listitem"));
 };
 const main = (page: Page) => page.getByRole("navigation", { name: "Main" });
 const skillPane = (page: Page, name: string) =>
