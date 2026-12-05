@@ -196,6 +196,53 @@ test.describe("chips", () => {
     ]);
   });
 
+  test("a direct agent whose folder holds another version: asks, and Replace adds --force", async ({
+    cli,
+    page,
+  }) => {
+    await openSkill(cli, page, "pdf");
+    cli.register(["skill", "place", "pdf", "--to", "cursor"], {
+      events: [
+        {
+          code: "refused",
+          hint: "to replace it with the library's version and delete what it holds, run 'agentx skill place pdf --to cursor --force'; to keep it, move it elsewhere first",
+          message:
+            "/home/me/.cursor/skills/pdf is a directory whose content differs from the library's pdf, so nothing was placed",
+          type: "error",
+        },
+      ],
+      exitCode: 6,
+    });
+    cli.register(["skill", "place", "pdf", "--to", "cursor", "--force"], {
+      events: [
+        {
+          ok: true,
+          summary:
+            "placed pdf in 1 configuration; discarded what /home/me/.cursor/skills/pdf held",
+          type: "result",
+        },
+      ],
+    });
+
+    await chip(pane(page, "pdf"), "Cursor").click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Replace Cursor's copy?",
+    });
+    await expect(dialog).toContainText(
+      "Cursor's copy of pdf is different from the one in your library. Replacing it deletes Cursor's changes."
+    );
+    await expect(toasts(page).getByText("--force")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Replace" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      toasts(page).getByText("Added pdf skill to Cursor")
+    ).toBeVisible();
+    expect(later(cli)).toEqual([
+      ["skill", "place", "pdf", "--to", "cursor", "--json"],
+      ["skill", "place", "pdf", "--to", "cursor", "--force", "--json"],
+    ]);
+  });
+
   test("locked chips toast the lock reason", async ({ cli, page }) => {
     cli.register(["skill", "show", "linked", "--configuration", "cursor"], {
       events: filesOf("linked"),
