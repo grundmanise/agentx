@@ -894,6 +894,7 @@ export const entryVersionOf = (entry: LibraryEntry) =>
     (entry.drift ?? []).join(","),
     entry.hub_ahead?.commit ?? "",
     entry.candidate?.upstream_commit ?? "",
+    entry.pending_merge === true ? "merging" : "",
   ].join(":");
 
 /** The version of a skill that `skill show` is read for: a library skill's, else its content. */
