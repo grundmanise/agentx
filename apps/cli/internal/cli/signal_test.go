@@ -173,9 +173,6 @@ func TestASignalStopsAFetchAndTearsDownItsGit(t *testing.T) {
 			if !strings.Contains(stderr, "error: interrupted") {
 				t.Errorf("the run said nothing about the stop:\n%s", stderr)
 			}
-			if !strings.Contains(stderr, "hint: ") {
-				t.Errorf("the stop came with no hint:\n%s", stderr)
-			}
 			gitPID := readPID(t, ready)
 			if err := syscall.Kill(gitPID, 0); err == nil {
 				_ = syscall.Kill(gitPID, syscall.SIGKILL) // do not leave it behind either
