@@ -21,6 +21,7 @@ import {
   DialogStatus,
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
+import { ItemButton, ItemGroup } from "#/components/ui/item.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { cn } from "#/lib/utils.ts";
 import { readVersionOf } from "#/screens/skills/projection.ts";
@@ -235,42 +236,39 @@ const FileRail = ({
   choices: ReadonlyMap<string, Side>;
   onOpen: (path: string) => void;
 }) => (
-  <ul
-    aria-label="Files"
-    className="border-code-border w-merge-rail m-0 flex flex-none list-none flex-col gap-0.5 overflow-auto border-r p-2"
-  >
-    {entries.map((entry) => {
-      const f = entry.file;
-      const choice = choices.get(f.path);
-      const caption = captionOf(entry, choice);
-      return (
-        <li key={f.path}>
-          <Button
-            track="merge-dialog.open-file"
-            variant="file-row"
-            size="file-row"
-            aria-current={f.path === open ? true : undefined}
-            onClick={() => {
-              onOpen(f.path);
-            }}
-          >
-            <span
-              className={cn(
-                "rounded-merge-dot size-2 flex-none",
-                dotOf(entry, choice)
+  <div className="border-code-border w-merge-rail flex-none overflow-auto border-r p-2">
+    <ItemGroup aria-label="Files">
+      {entries.map((entry) => {
+        const f = entry.file;
+        const choice = choices.get(f.path);
+        const caption = captionOf(entry, choice);
+        return (
+          <li key={f.path}>
+            <ItemButton
+              track="merge-dialog.open-file"
+              aria-current={f.path === open ? true : undefined}
+              onClick={() => {
+                onOpen(f.path);
+              }}
+            >
+              <span
+                className={cn(
+                  "rounded-merge-dot size-2 flex-none",
+                  dotOf(entry, choice)
+                )}
+              />
+              <span className="min-w-0 flex-1 truncate">{f.path}</span>
+              {caption !== "" && (
+                <span className="type-technical-sm text-text-caption">
+                  {caption}
+                </span>
               )}
-            />
-            <span className="min-w-0 flex-1 truncate">{f.path}</span>
-            {caption !== "" && (
-              <span className="type-technical-sm text-text-caption">
-                {caption}
-              </span>
-            )}
-          </Button>
-        </li>
-      );
-    })}
-  </ul>
+            </ItemButton>
+          </li>
+        );
+      })}
+    </ItemGroup>
+  </div>
 );
 
 /** The flags of `skill update` that give each file picked its side, in the rail's order. */
@@ -480,7 +478,7 @@ export const MergeDialog = ({
   onOpenChange: (open: boolean) => void;
 }) => (
   <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent kind="merge" aria-describedby={undefined}>
+    <DialogContent kind="fullscreen" aria-describedby={undefined}>
       <DialogHeader>
         <DialogTitle>Resolve {row.name} update</DialogTitle>
       </DialogHeader>

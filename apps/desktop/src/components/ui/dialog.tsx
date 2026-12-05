@@ -60,7 +60,7 @@ const dialogContentVariants = cva(
         dialog:
           "rounded-dialog w-dialog p-dialog gap-dialog max-h-dialog top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
         // Nearly the whole window: `dialog.window-inset` from each edge.
-        merge: "rounded-dialog p-dialog gap-dialog inset-dialog-window",
+        fullscreen: "rounded-dialog p-dialog gap-dialog inset-dialog-window",
         // The palette: `palette.top` from the window top, `palette.width`, no padding of its own.
         palette:
           "rounded-palette top-palette w-palette left-1/2 -translate-x-1/2 overflow-hidden",

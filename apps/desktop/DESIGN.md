@@ -693,7 +693,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `dialog.cta-min-width` | 120 | `min-w-dialog-cta` | A dialog's one button whose label changes with its run (Button size `dialog-cta`), such as Import, then Done: wider than each of its labels, so it keeps its width |
 | `dialog.padding` | 32 | `p-dialog` |  |
 | `dialog.gap` | 22 | `gap-dialog` | Between dialog blocks |
-| `dialog.window-inset` | 32 | `inset-dialog-window`; part of `dialog.max-height` | The least gap between a dialog and the window's top and bottom; the merge dialog's gap to every window edge |
+| `dialog.window-inset` | 32 | `inset-dialog-window`; part of `dialog.max-height` | The least gap between a dialog and the window's top and bottom; a `fullscreen` dialog's gap to every window edge, such as the merge dialog |
 | `dialog.max-height` | the window's height, less `dialog.window-inset` above and below | `max-h-dialog` | A block of the dialog that scrolls, such as the Remove dialog's agents, gives up the room; the rest stays |
 | `popover.width` | 360 | `w-popover`, `min-w-popover` | Filter popover: room for three choice pills in a row; the least width of a popover that fits its content |
 | `popover.padding` | 8–14 |  | 8 for row lists, 14 for grouped content |
@@ -1014,9 +1014,9 @@ An alert banner (§6 "Alert").
 
 ### Merge dialog (detail pane)
 
-Resolve, the primary button of a pending merge's banner beside its More menu, opens it (`src/screens/skills/merge-dialog.tsx`). A Dialog of kind `merge`, `dialog.window-inset` from every window edge. Under the title, one frame (`code.bg`, 1px `code.border`, `merge.frame-radius`):
+Resolve, the primary button of a pending merge's banner beside its More menu, opens it (`src/screens/skills/merge-dialog.tsx`). A Dialog of kind `fullscreen`, `dialog.window-inset` from every window edge. Under the title, one frame (`code.bg`, 1px `code.border`, `merge.frame-radius`):
 
-- The rail of files, `merge.rail-width`, when the update changes more than one file: the files that conflict first, then those that merged, each by path. A row is a `file-row` Button: a dot (`diff.file-pending` until a side is picked, `diff.file-merged` for a merged file, `diff.file-done` once a side is picked), the path, truncated, and the side picked, or Merged, in `type.technical-sm` `text.caption`. The open file's row is `aria-current`.
+- The rail of files, `merge.rail-width`, when the update changes more than one file: the files that conflict first, then those that merged, each by path. It is an `ItemGroup` of shadcn Items of size `sm` (`src/components/ui/item.tsx`), each a button: a dot (`diff.file-pending` until a side is picked, `diff.file-merged` for a merged file, `diff.file-done` once a side is picked), the path, truncated, and the side picked, or Merged, in `type.technical-sm` `text.caption`. The open file's row is `aria-current`.
 - Two columns, Local on the left and Remote on the right, each headed by its dot (`diff.yours-label`, `diff.theirs-label`), its name and a caption. The two versions' lines are aligned in one scroll with VS Code's diff (`src/screens/skills/side-by-side.ts`): a change has as many rows as its longer side, `code.filler` under the shorter one. A line that differs is tinted `diff.yours-line` or `diff.theirs-line`, its changed words `diff.yours-word` or `diff.theirs-word`. Lines wrap. A side with no file says so in `text.hint`, centred, and so does a binary file.
 - Under each column, its Keep button: secondary, primary with a check once picked. Picking a side dims the other column to 35% and opens the next file that conflicts with no side yet; pressing the picked side again takes the pick back.
 
