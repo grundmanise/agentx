@@ -204,7 +204,7 @@ test.describe("Update", () => {
     page,
   }) => {
     await open(cli, page, "review");
-    cli.register(["skill", "update", "review"], {
+    const run = cli.register(["skill", "update", "review"], {
       events: [
         {
           files: [],
@@ -219,15 +219,21 @@ test.describe("Update", () => {
         },
       ],
       exitCode: 4,
+      holdAfter: 0,
     });
     await update(page, "review").click();
+    await run.started;
+    await page.getByRole("link", { name: "Agents" }).click();
+    await expect(page.getByRole("heading", { name: "Agents" })).toBeVisible();
+    run.release();
     await expect(
       toasts(page).getByText(
         "review skill has conflicts. Resolve them to finish the update",
         { exact: true }
       )
     ).toBeVisible();
-    // The runner opens the skill whose merge waits.
+    // The runner opens the skill whose merge waits, from wherever the user went meanwhile.
+    await expect(page).toHaveURL(/#\/skills\/review$/u);
     await expect(pane(page, "review")).toBeVisible();
     expect(later(cli)).toEqual([["skill", "update", "review", "--json"]]);
   });

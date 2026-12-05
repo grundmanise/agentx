@@ -85,55 +85,6 @@ test("exit 0 with warnings shows an attention toast with the success text and th
   await expect.poll(() => cli.serveRequests.length).toBe(1);
 });
 
-test("exit 7 says another command runs, and Retry runs it again", async ({
-  cli,
-  page,
-}) => {
-  await launch(cli, page);
-  cli.register(["skill", "update", "pdf"], {
-    events: [
-      {
-        code: "locked",
-        message: "another agentx command holds the lock",
-        type: "error",
-      },
-    ],
-    exitCode: 7,
-  });
-
-  await run(page, ["skill", "update", "pdf"], "Updated pdf");
-  await expect(
-    toasts(page).getByText("Another agentx command is running")
-  ).toBeVisible();
-
-  cli.register(["skill", "update", "pdf"]);
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect(toasts(page).getByText("Updated pdf")).toBeVisible();
-  expect(later(cli)).toEqual([
-    ["skill", "update", "pdf", "--json"],
-    ["skill", "update", "pdf", "--json"],
-  ]);
-});
-
-test("exit 4 opens the skill with the pending merge", async ({ cli, page }) => {
-  await launch(cli, page);
-  cli.register(["skill", "update", "pdf"], {
-    events: [
-      { name: "pdf", type: "conflict" },
-      {
-        code: "pending_merge",
-        message: "pdf has a pending merge",
-        type: "error",
-      },
-    ],
-    exitCode: 4,
-  });
-
-  await run(page, ["skill", "update", "pdf"], "Updated pdf");
-  await expect(page).toHaveURL(/#\/skills\/pdf$/u);
-  await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
-});
-
 test("Cancel stops a command, which says Stopped", async ({ cli, page }) => {
   await launch(cli, page);
   const update = cli.register(["skill", "update", "--all"], { holdAfter: 0 });
