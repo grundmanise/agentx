@@ -127,6 +127,7 @@ jobs:
           targets: test
           allow: network.host
           set: |
+            test.context=.
             test.cache-from=type=gha,scope=desktop-serve
             test.cache-to=type=gha,scope=desktop-serve,mode=max
 
