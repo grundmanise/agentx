@@ -447,15 +447,15 @@ test("Escape gives the focus back to the control that opened each dialog", async
   machine,
   page,
 }) => {
-  test.fail(
-    true,
-    "Add source, the palette, Add skill, Fork, Publish, Remove skill, Run checks and the activity log leave the focus on the page"
-  );
-  test.slow(
-    true,
-    "a dialog that leaves the focus on the page fails after the expect timeout"
-  );
   for (const [route, opener, dialog] of dialogs) {
+    // A new route only changes the hash, and WebKit's Tab stays on the page's body once the
+    // control that had the focus is gone: each route starts with the focus on no control.
+    // oxlint-disable-next-line no-await-in-loop -- one dialog at a time
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    });
     // oxlint-disable-next-line no-await-in-loop -- one dialog at a time
     await page.goto(`/#/${route}`);
     // oxlint-disable-next-line no-await-in-loop -- one dialog at a time
