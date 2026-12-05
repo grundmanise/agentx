@@ -13,6 +13,7 @@ import {
   expectScreen,
   journal,
   pushToSource,
+  scan,
   test,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
@@ -28,6 +29,7 @@ const bare = (machine: Machine, slug: string) =>
 const git = (machine: Machine, slug: string, ...args: string[]) =>
   spawnSync("git", [`--git-dir=${bare(machine, slug)}`, ...args], {
     encoding: "utf-8",
+    env: machine.env,
   }).stdout.trim();
 
 /** What the repo's head holds and is: its skill folders, in git's order, A to Z, and its short commit. */
@@ -37,6 +39,14 @@ const head = (machine: Machine, slug: string) => ({
     .split("\n")
     .map((folder) => folder.replace("skills/", "")),
 });
+
+/** The short commit agentx last fetched of the source, in `agentx scan --json`. */
+const fetched = async (machine: Machine, slug: string) => {
+  const { sources } = await scan(machine);
+  return sources
+    .find((source) => source.url === `https://github.com/${slug}`)
+    ?.commit?.slice(0, 7);
+};
 
 const pills = (page: Page) => page.getByRole("group", { name: "Sources" });
 const card = (page: Page) =>
@@ -120,10 +130,16 @@ test("Refresh and Refresh all follow each source's new head, and a source that i
   };
 
   await pills(page).getByRole("button", { exact: true, name: acme }).click();
-  await card(page)
-    .getByRole("button", { exact: true, name: "Refresh" })
-    .click();
+  const refresh = card(page).getByRole("button", {
+    exact: true,
+    name: "Refresh",
+  });
+  await refresh.click();
   await shows(page, acme, after.acme);
+  // Once that refresh ended, the other source is still on its old head, in the store and on screen.
+  await expect(refresh).toHaveAttribute("aria-busy", "false");
+  expect(await fetched(machine, acme)).toBe(after.acme.commit);
+  expect(await fetched(machine, paperplane)).toBe(before.paperplane.commit);
   await shows(page, paperplane, before.paperplane);
 
   await page.getByRole("button", { exact: true, name: "Refresh all" }).click();

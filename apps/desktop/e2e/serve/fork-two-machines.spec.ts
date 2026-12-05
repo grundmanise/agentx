@@ -13,6 +13,7 @@ import {
   expect,
   expectScreen,
   journal,
+  scan,
   test,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
@@ -29,20 +30,29 @@ const append = (machine: Machine, text: string) => {
   writeFileSync(skillMd(machine), `${read(machine)}${text}`);
 };
 
-/** How many commits the hub's branch of the fork holds. */
-const hubCommits = (machine: Machine) =>
-  Number(
-    spawnSync(
-      "git",
-      [
-        `--git-dir=${path.join(machine.remotes, "example-dev", "agentx-hub.git")}`,
-        "rev-list",
-        "--count",
-        `skills/${fork}`,
-      ],
-      { encoding: "utf-8" }
-    ).stdout
-  );
+/** The subjects of the commits on the hub's branch of the fork, newest first. */
+const hubLog = (machine: Machine) =>
+  spawnSync(
+    "git",
+    [
+      `--git-dir=${path.join(machine.remotes, "example-dev", "agentx-hub.git")}`,
+      "log",
+      "--format=%s",
+      `skills/${fork}`,
+    ],
+    { encoding: "utf-8", env: machine.env }
+  )
+    .stdout.trim()
+    .split("\n");
+
+const original =
+  "https://github.com/acme-labs/agent-skills/skills/meeting-notes";
+
+/** The fork's entry in `agentx scan --json` of the machine. */
+const inLibrary = async (machine: Machine) => {
+  const { library } = await scan(machine);
+  return library.find((entry) => entry.name === fork);
+};
 
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const pane = (page: Page, name: string) =>
@@ -103,7 +113,15 @@ test("a fork published on one machine installs on another, which takes its next 
   ).toBeVisible();
   append(machine, "\n## Owners\n\nName one owner for each action item.\n");
   await publish(page, "Not published");
-  const published = hubCommits(machine);
+  // The branch starts from the original as imported, then the fork, then one commit for the edit.
+  const published = hubLog(machine);
+  expect(published).toEqual([
+    `${fork}: edit SKILL.md`,
+    expect.stringMatching(
+      new RegExp(`^Fork ${fork} from ${original} at `, "u")
+    ),
+    expect.stringMatching(new RegExp(`^import ${original} at `, "u")),
+  ]);
 
   mkdirSync(path.join(secondMachine.home, ".claude"));
   await agentx(secondMachine, "machine", "rename", "desktop");
@@ -134,7 +152,7 @@ test("a fork published on one machine installs on another, which takes its next 
 
   append(machine, "\n## Format\n\nOne line per decision.\n");
   await publish(page, "Edits not published");
-  expect(hubCommits(machine)).toBe(published + 1);
+  expect(hubLog(machine)).toEqual([`${fork}: edit SKILL.md`, ...published]);
 
   await other
     .getByRole("navigation", { name: "Main" })
@@ -152,6 +170,16 @@ test("a fork published on one machine installs on another, which takes its next 
   expect(read(secondMachine)).toBe(read(machine));
   await openSkill(other, fork);
   await expect(pane(other, fork)).toContainText("One line per decision.");
+  const laptop = await inLibrary(machine);
+  const desktop = await inLibrary(secondMachine);
+  expect(desktop?.source).toBeDefined();
+  expect(desktop).toMatchObject({
+    content_hash: laptop?.content_hash,
+    source: laptop?.source,
+    state: "current",
+  });
+  expect(desktop?.candidate).toBeUndefined();
+  expect(desktop?.hub_ahead).toBeUndefined();
 
   // The second machine holds the fork now: its name is taken there.
   const refused = await forkMeetingNotes(other);
@@ -164,6 +192,4 @@ test("a fork published on one machine installs on another, which takes its next 
   expect(journal(secondMachine)).toEqual([]);
   await expect(toasts(other).getByRole("listitem")).toHaveCount(0);
   await expectScreen(other, secondMachine, "fork-name-taken.png");
-  // Its window closes before its serve ends with the test, as a person quits the app.
-  await other.close();
 });

@@ -34,7 +34,7 @@ const git = (machine: Machine, hub: string, ...args: string[]) => {
   const ran = spawnSync(
     "git",
     [`--git-dir=${path.join(machine.remotes, `${hub}.git`)}`, ...args],
-    { encoding: "utf-8" }
+    { encoding: "utf-8", env: machine.env }
   );
   return ran.status === 0 ? ran.stdout : undefined;
 };
