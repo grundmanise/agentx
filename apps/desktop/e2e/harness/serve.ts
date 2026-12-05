@@ -193,7 +193,8 @@ export const onDisk = (
 /**
  * Compares the page with its screenshot, as each scenario ends, with the pointer out of the way and
  * what changes from run to run written the same on every run, so that it takes the same room: the
- * test's HOME in a path as ~, a date as Oct 1, and a time ago as just now.
+ * test's HOME in a path as ~, the test's folder that holds it and the bare repos as /tmp/agentx-e2e,
+ * a date as Oct 1, and a time ago as just now.
  */
 export const expectScreen = async (
   page: Page,
@@ -201,25 +202,33 @@ export const expectScreen = async (
   name: string
 ): Promise<void> => {
   await page.mouse.move(0, 0);
-  await page.evaluate((home) => {
-    const date =
-      /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, \d{4})?\b/gu;
-    const ago = /\b(?:just now|\d+ (?:minute|hour|day)s? ago)\b/gu;
-    const texts = document.createTreeWalker(
-      document.body,
-      NodeFilter.SHOW_TEXT
-    );
-    for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
-      const text = node.nodeValue ?? "";
-      const steady = text
-        .replaceAll(home, "~")
-        .replaceAll(date, "Oct 1")
-        .replaceAll(ago, "just now");
-      if (steady !== text) {
-        node.nodeValue = steady;
+  await page.evaluate(
+    ([home, root]) => {
+      const date =
+        /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, \d{4})?\b/gu;
+      const ago = /\b(?:just now|\d+ (?:minute|hour|day)s? ago)\b/gu;
+      const texts = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT
+      );
+      for (
+        let node = texts.nextNode();
+        node !== null;
+        node = texts.nextNode()
+      ) {
+        const text = node.nodeValue ?? "";
+        const steady = text
+          .replaceAll(home, "~")
+          .replaceAll(root, "/tmp/agentx-e2e")
+          .replaceAll(date, "Oct 1")
+          .replaceAll(ago, "just now");
+        if (steady !== text) {
+          node.nodeValue = steady;
+        }
       }
-    }
-  }, machine.home);
+    },
+    [machine.home, path.dirname(machine.home)]
+  );
   await expect(page).toHaveScreenshot(name);
 };
 
