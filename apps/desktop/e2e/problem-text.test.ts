@@ -1,5 +1,6 @@
 // problemSentence, as a table: the CLI's lowercase message and hint, as the app shows them.
-import { expect, test } from "@playwright/test";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 
 import { problemSentence } from "#/lib/problem-text.ts";
 import type { Problem } from "#/store/store.ts";
@@ -51,7 +52,7 @@ const table: [Problem, string][] = [
 
 for (const [problem, want] of table) {
   test(`problemSentence(${JSON.stringify(problem)})`, () => {
-    expect(problemSentence(problem)).toBe(want);
+    assert.equal(problemSentence(problem), want);
   });
 }
 
@@ -107,6 +108,6 @@ const keepTable: [Problem, readonly string[], string][] = [
 
 for (const [problem, keep, want] of keepTable) {
   test(`problemSentence(${JSON.stringify(problem)}, { keep: ${JSON.stringify(keep)} })`, () => {
-    expect(problemSentence(problem, { keep })).toBe(want);
+    assert.equal(problemSentence(problem, { keep }), want);
   });
 }

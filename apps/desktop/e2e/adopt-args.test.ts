@@ -1,6 +1,7 @@
 // importOf, as a table: the `skill import` command line that takes over each unmanaged skill, or
 // why `skill import` has no way to take it. Then what a row says of the tool that recorded it.
-import { expect, test } from "@playwright/test";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 
 import type { Adoptable, InventoryEvent, SkillNode } from "#/cli/events.gen.ts";
 import { detailsOf } from "#/screens/skills/details.ts";
@@ -156,20 +157,22 @@ for (const [what, row, want] of table) {
   test(`importOf(${what})`, () => {
     const result = importOf(row);
     if (typeof want === "string") {
-      expect(
-        result !== undefined && "why" in result ? result.why : ""
-      ).toContain(want);
+      const why = result !== undefined && "why" in result ? result.why : "";
+      assert.ok(why.includes(want));
     } else {
-      expect(adoptArgs(row)).toEqual(want);
+      assert.deepEqual(adoptArgs(row), want);
     }
   });
 }
 
 test("importOf names the library skill in the way of a folder", () => {
-  expect(importOf(rowOf("skill:h-own-pdf", [], inventory, [ownPdf]))).toEqual({
-    inTheWay: "pdf",
-    why: "Your library already has a skill named pdf, this folder's name. Import or remove that skill first",
-  });
+  assert.deepEqual(
+    importOf(rowOf("skill:h-own-pdf", [], inventory, [ownPdf])),
+    {
+      inTheWay: "pdf",
+      why: "Your library already has a skill named pdf, this folder's name. Import or remove that skill first",
+    }
+  );
 });
 
 test("a client's own folder named as a managed skill another tool recorded names that tool", () => {
@@ -180,8 +183,8 @@ test("a client's own folder named as a managed skill another tool recorded names
     inventory,
     [ownPdf]
   );
-  expect(originOf(row)).toBe("Skills CLI");
-  expect(detailsOf(row, inventory.configurations).at(-1)).toEqual({
+  assert.equal(originOf(row), "Skills CLI");
+  assert.deepEqual(detailsOf(row, inventory.configurations).at(-1), {
     key: "Installed by",
     value: `Skills CLI · ${source}`,
   });

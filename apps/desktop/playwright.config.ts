@@ -21,6 +21,8 @@ export default defineConfig({
   reporter: ci ? [["list"], ["github"]] : [["list"]],
   retries: 0,
   testDir: "e2e",
+  // The e2e/*.test.ts files test pure functions with no page, under `node --test`.
+  testMatch: "*.spec.ts",
   // One locale and time zone on every machine, so a date the app formats reads the same in a test.
   use: {
     baseURL: `http://localhost:${port}`,
