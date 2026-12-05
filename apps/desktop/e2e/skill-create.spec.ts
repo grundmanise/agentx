@@ -208,7 +208,7 @@ const openAddDialog = async (cli: MockCli, page: Page) => {
   await expect(linkField(page)).toBeFocused();
 };
 
-test("Cancel and Escape stop what the Add skill dialog runs, then close it", async ({
+test("Cancel and Escape stop what the Add skill dialog runs, then close it and focus Add", async ({
   cli,
   page,
 }) => {
@@ -233,6 +233,9 @@ test("Cancel and Escape stop what the Add skill dialog runs, then close it", asy
   await page.keyboard.press("Escape");
   await expect(addDialog(page)).toHaveCount(0);
   await expect.poll(() => cli.cancels.length).toBe(2);
+  await expect(
+    skillsHeader(page).getByRole("button", { exact: true, name: "Add" })
+  ).toBeFocused();
 });
 
 test("Add skill finds the skills under a link, and installs the two picked in the agents chosen next with one skill add", async ({

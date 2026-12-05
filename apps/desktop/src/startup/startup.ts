@@ -20,6 +20,7 @@ import type { RefreshCompleteEvent, RunResult } from "#/cli/transport.ts";
 import { notifyError } from "#/components/toast.tsx";
 import type { ToastAction } from "#/components/toast.tsx";
 import { doctorRule } from "#/lib/app-hint.ts";
+import { noResultOf } from "#/lib/problem-text.ts";
 import { readChecks } from "#/startup/checks.ts";
 import type { Findings, Problem } from "#/startup/checks.ts";
 import { connect, refresh, startServe } from "#/store/feed.ts";
@@ -183,8 +184,8 @@ const serveOutcome = async (
 };
 
 /**
- * Runs a command as part of the sequence; a CLI that could not start, or did not finish by the
- * deadline, is reported as a problem.
+ * Runs a command as part of the sequence; a CLI that could not start, a run whose result is lost,
+ * or one that did not finish by the deadline, is reported as a problem.
  */
 const oneShot = async (
   args: string[]
@@ -192,6 +193,10 @@ const oneShot = async (
   const started = run(args, { deadlineMs: CHECK_DEADLINE_MS });
   try {
     const result = await started.result;
+    const lost = noResultOf(result);
+    if (lost !== undefined) {
+      return { error: { message: lost } };
+    }
     return result.timedOut
       ? {
           error: {

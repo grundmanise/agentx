@@ -27,6 +27,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { escapeControls } from "#/lib/control-chars.ts";
 import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
 import { cn } from "#/lib/utils.ts";
 import { PluginTile } from "#/screens/plugins/plugin-tile.tsx";
@@ -74,7 +75,7 @@ const ItemName = ({ name, onOpen }: { name: string; onOpen?: () => void }) => {
         onOpen === undefined ? "type-technical" : "type-row-name"
       )}
     >
-      {name}
+      {escapeControls(name)}
     </span>
   );
   return (
@@ -99,7 +100,7 @@ const ItemName = ({ name, onOpen }: { name: string; onOpen?: () => void }) => {
           </Button>
         )}
       </TooltipTrigger>
-      <TooltipContent>{name}</TooltipContent>
+      <TooltipContent>{escapeControls(name)}</TooltipContent>
     </Tooltip>
   );
 };
