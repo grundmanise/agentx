@@ -54,8 +54,8 @@ import {
   updateSkills,
   UPDATED,
   useOfferedUpdates,
+  useRunInInventory,
   useUpdateDialog,
-  useUpdateRun,
   UPDATE_PILL_ID,
 } from "#/screens/skills/updates.ts";
 import type {
@@ -445,7 +445,7 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
   const offers = useOfferedUpdates();
   const library = useAppStore((s) => s.inventory?.library);
   const lastChecked = useAppStore((s) => s.inventory?.updates_checked);
-  const run = useUpdateRun((s) => s.run);
+  const run = useRunInInventory();
   const now = useNow();
   const confirm = useRef<HTMLButtonElement>(null);
   // The skills the user left out: a skill an update check adds while the dialog is open is selected.
