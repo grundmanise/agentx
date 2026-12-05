@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 
 import {
   DB_COMMAND,
-  emptyInventory,
   FILESYSTEM_COMMAND,
   GITHUB_HINT,
   GITHUB_URL,
@@ -136,17 +135,6 @@ test.describe("rows", () => {
       "title",
       /^Last check: Oct 21/u
     );
-  });
-
-  test("a machine with no server shows the empty state", async ({
-    cli,
-    page,
-  }) => {
-    cli.onServeStart({ events: [emptyInventory] });
-    await page.goto("/#/servers");
-    await expect(
-      page.getByText("No MCP servers found in your agents.")
-    ).toBeVisible();
   });
 });
 

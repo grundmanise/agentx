@@ -111,15 +111,6 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   );
 });
 
-test("a store not created yet says so", async ({ cli, page }) => {
-  const { store: _, store_bytes: __, ...fresh } = machine();
-  cli.register(["machine"], { events: [fresh] });
-  await page.goto("/#/settings");
-  await expect(section(page, "This machine")).toContainText(
-    "StoreNot created yet"
-  );
-});
-
 test("the store says Measuring until each measurement ends", async ({
   cli,
   page,

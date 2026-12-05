@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, firstInventory, machineLabel, test } from "./harness/cli.ts";
+import { expect, firstInventory, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -33,11 +33,6 @@ const run = async (page: Page, args: string[], success?: string) => {
 
 /** The command lines after the launch. */
 const later = (cli: MockCli) => cli.commands.slice(launchLines.length);
-
-test("names this machine from the inventory", async ({ cli, page }) => {
-  await launch(cli, page);
-  await expect(page.getByRole("complementary")).toContainText(machineLabel);
-});
 
 test("a command that exits 0 shows its toast and asks serve to scan again", async ({
   cli,

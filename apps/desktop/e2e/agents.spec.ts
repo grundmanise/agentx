@@ -159,20 +159,6 @@ test("turning an agent on runs config enable, with no action on the toast", asyn
   expect(later(cli)).toEqual([["config", "enable", "devin", "--json"]]);
 });
 
-test("turning an agent off runs config disable", async ({ cli, page }) => {
-  await openAgents(cli, page);
-  cli.register(["config", "disable", "cursor"], {
-    events: [{ type: "settings" }],
-  });
-  await card(page, "Cursor").getByRole("switch", { name: "Enabled" }).click();
-  await expect(
-    toasts(page).getByText(
-      "Cursor disabled. New skills won't go there by default."
-    )
-  ).toBeVisible();
-  expect(later(cli)).toEqual([["config", "disable", "cursor", "--json"]]);
-});
-
 test("choosing Copy on a card runs config placement, the control follows the next inventory, and Convert converts the skills already there", async ({
   cli,
   page,

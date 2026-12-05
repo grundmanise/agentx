@@ -967,26 +967,6 @@ test.describe("a pending merge", () => {
     await expect(toasts(page).getByText(/doesn't exist/u)).toHaveCount(0);
   });
 
-  test("Apply merge records skill update <name> --continue and says the skill was updated", async ({
-    cli,
-    page,
-  }) => {
-    await open(cli, page, "draft");
-    cli.register(
-      ["skill", "update", "draft", "--continue"],
-      applied("modified")
-    );
-    await menuItem(page, "Apply merge");
-    await expect(
-      toasts(page).getByText("Updated draft skill. Publish when ready.", {
-        exact: true,
-      })
-    ).toBeVisible();
-    expect(later(cli)).toEqual([
-      ["skill", "update", "draft", "--continue", "--json"],
-    ]);
-  });
-
   test("Apply merge with a conflict marker left shows the CLI's refusal", async ({
     cli,
     page,

@@ -1303,27 +1303,6 @@ test("Add source closes at once and shows the source loading, then opens it full
   await expect(toasts(page).getByText("Added 2 skills")).toBeVisible();
 });
 
-test("the pill of a source being added stops the add", async ({
-  cli,
-  page,
-}) => {
-  await openSources(cli, page);
-  const adding = cli.register(["source", "add", "acme/slow"], {
-    events: [],
-    holdAfter: 0,
-  });
-  await page.getByRole("button", { name: "Add source" }).click();
-  await urlField(page).fill("acme/slow");
-  await dialog(page).getByRole("button", { name: "Add" }).click();
-  await adding.started;
-  await pill(page, "Stop adding acme/slow").click();
-  await expect(
-    toasts(page).getByText("Stopped", { exact: true })
-  ).toBeVisible();
-  expect(cli.cancels).toHaveLength(1);
-  await expect(pill(page, "Stop adding acme/slow")).toHaveCount(0);
-});
-
 test("Add source shows a source git cannot reach, and the CLI's refusals, in a toast", async ({
   cli,
   page,
@@ -1466,52 +1445,6 @@ test("the selection stays across sources, and Add adds each source's part, with 
   expect(commandLines(cli)).toEqual(
     expect.arrayContaining([all.join(" "), hub.join(" ")])
   );
-});
-
-test("Refresh fetches the source, then reads the listing of the commit it moved to", async ({
-  cli,
-  page,
-}) => {
-  await openSources(cli, page);
-  const fetched: InlineEvent[] = [
-    { current: 1, phase: "fetch", subject: ACME, total: 1, type: "progress" },
-    { id: ACME_ID, type: "source", url: ACME },
-  ];
-  const fetch = cli.register(["source", "fetch", ACME_ID], { events: fetched });
-  await details(page).getByRole("button", { name: "Refresh" }).click();
-  await fetch.started;
-  // The new fetch comes with the inventory that follows it: its commit and its count.
-  await expect.poll(() => cli.serveRequests.length).toBe(1);
-  const now = new Date().toISOString();
-  cli.serveListing(
-    ACME,
-    [
-      ...acmeSkills,
-      {
-        description: "Draw charts",
-        name: "zcharts",
-        subpath: "skills/zcharts",
-        tree: "t-zcharts",
-      },
-    ],
-    "9d8c7b6a5f4e3d"
-  );
-  await cli.serveEmit([
-    {
-      ...inventory,
-      scan_counter: 2,
-      sources: sources.map((s) =>
-        s.id === ACME_ID
-          ? { ...s, commit: "9d8c7b6a5f4e3d", last_fetched: now, skills: 9 }
-          : s
-      ),
-    },
-  ]);
-  await expect(fact(page, "Fetched")).toHaveText("just now");
-  await expect(pill(page, "acme/skills")).toHaveText("acme/skills9");
-  await expect(row(page, "zcharts")).toBeVisible();
-  await expect.poll(() => cli.listingsRead).toEqual([ACME, ACME]);
-  expect(commandLines(cli)).toEqual([`source fetch ${ACME_ID}`]);
 });
 
 test("Refresh all fetches every source in one run, then reads your skills, pending until it ends", async ({

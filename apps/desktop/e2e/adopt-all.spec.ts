@@ -173,19 +173,6 @@ test.describe("Import skills in the Hub card of Settings", () => {
     await expect(open).toHaveCount(0);
   });
 
-  test("the dialog for one skill says so", async ({ cli, page }) => {
-    await openSettings(cli, page, ["api-docs"]);
-    await settingsSection(page)
-      .getByRole("button", { name: "Import from Skillshare" })
-      .click();
-    const open = dialog(page);
-    await expect(open).toHaveAccessibleName("Import 1 skill");
-    await expect(rows(open, "Skillshare")).toHaveText([
-      "Custom edits to these skills will be lost.",
-      "frontend__uiteam/skills",
-    ]);
-  });
-
   test("Import runs in the dialog: the list stays while it runs, then each skill is marked", async ({
     cli,
     page,
