@@ -63,11 +63,11 @@ jobs:
   # The serve watcher's macOS backend (FSEvents, cgo) only compiles on macOS. The race detector runs
   # on Linux only: the Linux job finds the data races, and the macOS tests would take too long.
   test-macos:
-    name: CLI test (macos-latest, ${{ matrix.shard }}/2)
+    name: CLI test (macos-latest, ${{ matrix.shard }}/3)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -86,9 +86,9 @@ jobs:
       - if: steps.changed.outputs.changed == 'true' && matrix.shard == 1
         run: make build-cli
       - if: steps.changed.outputs.changed == 'true'
-        run: make test-cli RACE= SHARD=${{ matrix.shard }}/2
+        run: make test-cli RACE= SHARD=${{ matrix.shard }}/3
 
-  # The check that branch rules require: it passes when both macOS shards passed.
+  # The check that branch rules require: it passes when every macOS shard passed.
   test-macos-result:
     name: CLI test (macos-latest)
     needs: test-macos
@@ -134,11 +134,11 @@ jobs:
         run: make lint-desktop check-tauri
 
   desktop-e2e:
-    name: Desktop e2e (${{ matrix.shard }}/2)
+    name: Desktop e2e (${{ matrix.shard }}/3)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -196,4 +196,4 @@ jobs:
         run: pnpm exec playwright install-deps chromium
 
       - if: steps.changed.outputs.changed == 'true'
-        run: make e2e-desktop SHARD=${{ matrix.shard }}/2
+        run: make e2e-desktop SHARD=${{ matrix.shard }}/3
