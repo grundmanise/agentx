@@ -100,7 +100,6 @@ export const statusVariants = cva("type-secondary flex-none font-medium", {
   variants: {
     status: {
       added: "text-add-card-status-added",
-      forked: "text-add-card-status-forked",
       "name-taken": "text-add-card-status-taken",
     },
   },
