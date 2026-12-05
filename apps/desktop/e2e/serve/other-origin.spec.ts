@@ -5,14 +5,13 @@
 // launcher from a client that is not a browser.
 import { once } from "node:events";
 import { createServer, request } from "node:http";
-import type { IncomingMessage, Server } from "node:http";
-import { connect } from "node:net";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import type { Socket } from "node:net";
 import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import { test } from "../harness/dev-serve.ts";
+import { connectLocal, test } from "../harness/dev-serve.ts";
 import {
   expect,
   expectScreen,
@@ -40,6 +39,28 @@ const listen = async (server: Server): Promise<number> => {
   return address.port;
 };
 
+/** Passes a request on to this machine at the port it names, on its loopback address. */
+const pass = async (req: IncomingMessage, res: ServerResponse, url: URL) => {
+  const socket = await connectLocal(Number(url.port)).catch(() => null);
+  if (socket === null) {
+    res.writeHead(502).end();
+    return;
+  }
+  const forwarded = request(
+    {
+      createConnection: () => socket,
+      headers: req.headers,
+      method: req.method,
+      path: `${url.pathname}${url.search}`,
+    },
+    (answer) => {
+      res.writeHead(answer.statusCode ?? 502, answer.headers);
+      answer.pipe(res);
+    }
+  );
+  req.pipe(forwarded);
+};
+
 /**
  * A proxy that stands for DNS rebinding: a request for the rebound host name's page is the other
  * site's, and every other request goes to this machine at the same port with the Host the browser
@@ -49,19 +70,21 @@ const listen = async (server: Server): Promise<number> => {
  */
 const rebinding = async () => {
   const reached = new Map<string, string>();
-  const relay = (to: string, client: Socket, first: Buffer | string) => {
+  const relay = async (to: string, client: Socket, first: Buffer | string) => {
     reached.set(to, "no answer");
-    const target = connect(Number(to.split(":").at(-1)), "127.0.0.1", () => {
-      target.write(first);
-      target.once("data", (chunk: Buffer) => {
-        reached.set(to, String(chunk).split(" ").at(1) ?? "");
-      });
-      target.pipe(client);
-      client.pipe(target);
-    });
-    target.on("error", () => {
+    const target = await connectLocal(Number(to.split(":").at(-1))).catch(
+      () => null
+    );
+    if (target === null) {
       client.destroy();
+      return;
+    }
+    target.write(first);
+    target.once("data", (chunk: Buffer) => {
+      reached.set(to, String(chunk).split(" ").at(1) ?? "");
     });
+    target.pipe(client);
+    client.pipe(target);
   };
   const server = createServer((req, res) => {
     const url = new URL(String(req.url));
@@ -70,24 +93,11 @@ const rebinding = async () => {
       res.end(otherSite);
       return;
     }
-    const forwarded = request(
-      {
-        headers: req.headers,
-        host: "127.0.0.1",
-        method: req.method,
-        path: `${url.pathname}${url.search}`,
-        port: url.port,
-      },
-      (answer) => {
-        res.writeHead(answer.statusCode ?? 502, answer.headers);
-        answer.pipe(res);
-      }
-    );
-    req.pipe(forwarded);
+    void pass(req, res, url);
   });
   server.on("connect", (req: IncomingMessage, client: Socket, head: Buffer) => {
     client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-    relay(String(req.url), client, head);
+    void relay(String(req.url), client, head);
   });
   server.on("upgrade", (req: IncomingMessage, client: Socket, head: Buffer) => {
     const url = new URL(String(req.url), `http://${req.headers.host ?? ""}`);
@@ -97,7 +107,7 @@ const rebinding = async () => {
     for (let i = 0; i + 1 < req.rawHeaders.length; i += 2) {
       lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
     }
-    relay(
+    void relay(
       url.host,
       client,
       Buffer.concat([Buffer.from(`${lines.join("\r\n")}\r\n\r\n`), head])

@@ -4,9 +4,8 @@
 // of another origin cannot read the token.
 import { once } from "node:events";
 import { createServer } from "node:http";
-import { connect } from "node:net";
 
-import { test } from "../harness/dev-serve.ts";
+import { connectLocal, test } from "../harness/dev-serve.ts";
 import { expect } from "../harness/serve.ts";
 
 /**
@@ -20,7 +19,7 @@ const ask = async (
   target: string,
   upgrade = false
 ) => {
-  const socket = connect(port, "127.0.0.1");
+  const socket = await connectLocal(port);
   socket.setEncoding("utf-8");
   const headers = upgrade
     ? [
