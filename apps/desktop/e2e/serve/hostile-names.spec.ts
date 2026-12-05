@@ -235,10 +235,6 @@ test("the Sources screen lists a source's long and right-to-left names inside it
 test("a long source's details stay inside the Sources screen", async ({
   page,
 }) => {
-  test.fail(
-    true,
-    "at the smallest window a long source's URL widens Source details past the screen"
-  );
   await page.setViewportSize(smallestWindow);
   await page.goto("/#/sources");
   await sourcePills(page)
