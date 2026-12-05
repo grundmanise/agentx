@@ -126,25 +126,26 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   const detail = page.getByRole("region", { name: "Skill details" });
   await expect(detail.getByRole("heading", { name: first })).toBeVisible();
   await list.hover();
+  const scrollTop = async () => await list.evaluate((nav) => nav.scrollTop);
+  // A wheel turn, once the turn before has moved the list: WebKit scrolls smoothly, over frames.
+  const turn = async (deltaY: number) => {
+    const before = await scrollTop();
+    await page.mouse.wheel(0, deltaY);
+    await expect
+      .poll(async () => Math.sign((await scrollTop()) - before))
+      .toBe(Math.sign(deltaY));
+    return await scrollTop();
+  };
   for (let i = 0; i < 40; i += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- one wheel turn after another, as a person scrolls
-    await page.mouse.wheel(0, 2000);
+    // oxlint-disable-next-line no-await-in-loop -- one wheel turn after another
+    await turn(2000);
   }
-  await expect
-    .poll(async () => await list.evaluate((nav) => nav.scrollTop))
-    .toBeGreaterThan(10_000);
   await expect(row(first)).not.toBeInViewport();
-  for (let i = 0; i < 40; i += 1) {
-    // oxlint-disable-next-line no-await-in-loop -- one wheel turn after another, as a person scrolls
-    await page.mouse.wheel(0, -2000);
+  let top = await scrollTop();
+  while (top > 0) {
+    // oxlint-disable-next-line no-await-in-loop -- one wheel turn after another
+    top = await turn(-2000);
   }
-  // The wheel turns until the list is back at its top.
-  await expect
-    .poll(async () => {
-      await page.mouse.wheel(0, -2000);
-      return await list.evaluate((nav) => nav.scrollTop);
-    })
-    .toBe(0);
   await expect(row(first)).toBeInViewport();
   await expect(row(first)).toHaveAttribute("aria-current", "true");
   await expect(detail.getByRole("heading", { name: first })).toBeVisible();
