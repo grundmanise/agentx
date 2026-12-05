@@ -1,6 +1,6 @@
 // Machine presets: named recipes that build a home folder that looks like a real user's machine,
-// for screenshots and for tests against the real `agentx serve`. Each starts from an empty HOME
-// and runs offline: sources and the hub are bare repos under `remotes`.
+// for tests against the real `agentx serve`. Each starts from an empty HOME and runs offline:
+// sources and the hub are bare repos under `remotes`.
 import { heavy } from "./heavy.ts";
 import { hostile } from "./hostile.ts";
 import { gitConfig, machine, settle } from "./kit.ts";

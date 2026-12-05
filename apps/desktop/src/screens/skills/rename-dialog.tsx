@@ -23,6 +23,7 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { noResultOf } from "#/lib/problem-text.ts";
 import {
   breaksSkillNameRule,
   isSkillName,
@@ -62,7 +63,7 @@ const refusalOf = (outcome: Outcome): Problem => {
   const error = outcome.events.find((e) => e.type === "error");
   const message =
     error?.message ??
-    outcome.startError ??
+    noResultOf(outcome) ??
     `agentx skill rename exited with code ${outcome.exitCode ?? "none"}`;
   const hint = error === undefined ? undefined : renameHint(error);
   return hint === undefined ? { message } : { hint, message };

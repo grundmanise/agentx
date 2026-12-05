@@ -1,7 +1,3 @@
-// The buttons of the Skills detail pane's banners. Each runs exactly one command line and redraws from the inventory that
-// follows; a Reconnect the CLI refuses because the folder holds another version opens a confirm
-// dialog, whose Replace runs the same command with --force. Force update, on a pending merge,
-// asks first too. Show merge folder runs no command: it shows the merge folder in Finder.
 import { useRef, useState } from "react";
 import { create } from "zustand";
 
@@ -30,6 +26,11 @@ import {
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { revealIfThere, revealInFinder } from "#/lib/reveal.ts";
 import type { Tracked } from "#/lib/track.ts";
+// The buttons of the Skills detail pane's banners. Each runs exactly one command line and redraws from the inventory that
+// follows; a Reconnect the CLI refuses because the folder holds another version opens a confirm
+// dialog, whose Replace runs the same command with --force. Force update, on a pending merge,
+// asks first too. Show merge folder runs no command: it shows the merge folder in Finder.
+import { MergeDialog } from "#/screens/skills/merge-dialog.tsx";
 import { openSkill } from "#/screens/skills/open.ts";
 import {
   adoptArgs,
@@ -41,13 +42,12 @@ import { shortSource, updateVersions } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { UpdateSheet } from "#/screens/skills/update-sheet.tsx";
 import {
-  giveUpMerge,
   settleMerge,
   updateLabel,
   updateSkill,
 } from "#/screens/skills/updates.ts";
 import type { Outcome } from "#/store/runner.ts";
-import { agentx, usePending } from "#/store/runner.ts";
+import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
 
 /** The label of the Adopt control for `row`: the runner's name for it. */
@@ -455,7 +455,7 @@ const revealMergeFolder = async (checkout: string, name: string) => {
 };
 
 /** Which banner action of a pending merge runs, by skill, so only that control shows it pending. */
-type MergeAction = "apply" | "force" | "keep";
+type MergeAction = "apply";
 const useMergeAction = create<Partial<Record<string, MergeAction>>>(() => ({}));
 
 const runMergeAction = async (
@@ -519,7 +519,7 @@ export const MergeMenu = ({ row }: { row: SkillRow }) => {
           track="skill-banner.apply-merge"
           onSelect={() => {
             void runMergeAction(row.name, "apply", async () => {
-              await settleMerge(row, "--continue");
+              await settleMerge(row, ["--continue"]);
             });
           }}
         >
@@ -531,83 +531,32 @@ export const MergeMenu = ({ row }: { row: SkillRow }) => {
 };
 
 /**
- * Keep my edits: `skill update <name> --abort` gives the merge up. The skill keeps its edits and
- * the update stays offered.
+ * Resolve: opens the merge dialog of a pending merge, which reads its files from the skill's
+ * `skill show`, the read the detail pane already holds.
  */
-export const KeepEdits = ({ row }: { row: SkillRow }) => {
-  const { busy, pending } = useMergePending(row.name, "keep");
-  return (
-    <MorphButton
-      morph={busy}
-      track="skill-banner.keep-edits"
-      variant="ghost"
-      size="sm"
-      disabled={pending}
-      aria-busy={busy ? true : undefined}
-      onClick={() => {
-        void runMergeAction(row.name, "keep", async () => {
-          await giveUpMerge(row);
-        });
-      }}
-    >
-      {busy && <Spinner />}
-      Keep my edits
-    </MorphButton>
-  );
-};
-
-/**
- * Force update: `skill update <name> --theirs` gives the merge up, drops the skill's edits and
- * applies the update as published, after a confirm dialog, since the edits are lost.
- */
-export const ForceUpdate = ({ row }: { row: SkillRow }) => {
-  const { busy, pending } = useMergePending(row.name, "force");
-  const [confirm, setConfirm] = useState(false);
+export const ResolveMerge = ({ row }: { row: SkillRow }) => {
+  const [open, setOpen] = useState(false);
+  const pending = usePending(updateLabel(row.name));
+  const read = useAppStore((s) => s.skillReads[row.key]);
   return (
     <>
-      <MorphButton
-        morph={busy}
-        track="skill-banner.force-update"
+      <Button
+        track="skill-banner.resolve"
         variant="primary"
         size="sm"
         disabled={pending}
-        aria-busy={busy ? true : undefined}
         onClick={() => {
-          setConfirm(true);
+          setOpen(true);
         }}
       >
-        {busy && <Spinner />}
-        Force update
-      </MorphButton>
-      <AlertDialog open={confirm} onOpenChange={setConfirm}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Update discarding local edits?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your local changes to the skill will be overwritten by the update.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <Button track="force-update-dialog.cancel" variant="ghost">
-                Cancel
-              </Button>
-            </AlertDialogCancel>
-            <Button
-              track="force-update-dialog.confirm"
-              variant="danger"
-              onClick={() => {
-                setConfirm(false);
-                void runMergeAction(row.name, "force", async () => {
-                  await settleMerge(row, "--theirs");
-                });
-              }}
-            >
-              Force update
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        Resolve
+      </Button>
+      <MergeDialog
+        row={row}
+        read={read}
+        open={open}
+        onOpenChange={stopOnClose([updateLabel(row.name)], setOpen)}
+      />
     </>
   );
 };

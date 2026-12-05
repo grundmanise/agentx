@@ -1,14 +1,8 @@
 # syntax=docker/dockerfile:1
 #
-# The container that runs the frontend in a browser against the real agentx serve, in two targets
-# that compose.yaml builds and runs with no host folder:
-#
-#   app   (the default) on a home built from a machine preset, which agents drive with
-#         agent-browser for screenshots and recordings
-#   test  the serve suite of end-to-end tests in Chromium and WebKit, without agent-browser and
-#         ffmpeg
-#
-# The build context is the repository root.
+# The container that runs the serve suite: the frontend in Chromium and WebKit against the real
+# agentx serve. compose.yaml builds and runs it with no host folder. The build context is the
+# repository root.
 
 # A build behind a TLS-intercepting proxy passes the proxy's CA bundle as the secret `ca`, and each
 # stage that downloads trusts it.
@@ -24,7 +18,7 @@ RUN go mod download
 COPY apps/cli ./
 RUN CGO_ENABLED=0 go build -o /agentx .
 
-FROM node:26-trixie AS browsers
+FROM node:26-trixie
 
 RUN --mount=type=secret,id=ca \
     if [ -s /run/secrets/ca ]; then \
@@ -48,8 +42,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
 
 # The app runs as a user other than root, so that a permission refusal is real.
 RUN useradd --create-home --shell /bin/bash dev \
-    && install -d -o dev -g dev /src /opt/pnpm-store /opt/ms-playwright /srv/remotes \
-    && touch /.agentx-container
+    && install -d -o dev -g dev /src /opt/pnpm-store /opt/ms-playwright /srv/remotes
 
 WORKDIR /src
 COPY package.json ./
@@ -70,23 +63,5 @@ ENV AGENTX_CLI=/usr/local/bin/agentx \
     AGENTX_REMOTES=/srv/remotes
 COPY --from=cli /agentx /usr/local/bin/agentx
 
-FROM browsers AS test
 USER dev
 COPY --chown=dev:dev . .
-
-FROM browsers AS app
-
-ARG AGENT_BROWSER_VERSION=0.44.0
-
-# ffmpeg for recordings.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg \
-    && rm -rf /var/lib/apt/lists/* \
-    && npm install --global "agent-browser@${AGENT_BROWSER_VERSION}" \
-    && rm -rf /tmp/npm-cache \
-    && ln -s "$(ls -d /opt/ms-playwright/chromium-*/chrome-linux*/chrome)" /usr/local/bin/chromium
-ENV AGENT_BROWSER_EXECUTABLE_PATH=/usr/local/bin/chromium
-
-USER dev
-COPY --chown=dev:dev . .
-CMD ["apps/desktop/container/start.sh"]

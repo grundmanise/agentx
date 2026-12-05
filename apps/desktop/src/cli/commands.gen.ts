@@ -91,6 +91,8 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
     abort: false,
     all: false,
     continue: false,
+    "keep-local": true,
+    "keep-remote": true,
     theirs: false,
   },
   "snapshot apply": {

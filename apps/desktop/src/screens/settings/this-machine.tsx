@@ -8,6 +8,7 @@ import { useId, useState } from "react";
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Input } from "#/components/ui/input.tsx";
+import { noResultOf } from "#/lib/problem-text.ts";
 import { SettingsCard, SettingsRow } from "#/screens/settings/section.tsx";
 import { StorageRows } from "#/screens/settings/storage.tsx";
 import type { Outcome } from "#/store/runner.ts";
@@ -28,7 +29,7 @@ const problemOf = (outcome: Outcome): Problem => {
   }
   return {
     message:
-      outcome.startError ??
+      noResultOf(outcome) ??
       `agentx config set exited with code ${outcome.exitCode ?? "none"}`,
   };
 };

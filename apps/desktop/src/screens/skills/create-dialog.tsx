@@ -25,6 +25,7 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import { useAppSettings } from "#/lib/app-settings.ts";
 import { openInEditor } from "#/lib/editor.ts";
+import { noResultOf } from "#/lib/problem-text.ts";
 import {
   breaksSkillNameRule,
   isSkillName,
@@ -86,7 +87,7 @@ const refusalOf = (outcome: Outcome, name: string): Refusal => {
   const error = outcome.events.find((e) => e.type === "error");
   const message =
     error?.message ??
-    outcome.startError ??
+    noResultOf(outcome) ??
     `agentx skill new exited with code ${outcome.exitCode ?? "none"}`;
   const hint = rewriteHint(error?.hint, [doctorRule]);
   return {

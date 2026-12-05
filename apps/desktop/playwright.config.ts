@@ -1,6 +1,16 @@
+import { createHash } from "node:crypto";
+
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 1420;
+// A dev server port of this checkout's own, clear of the app's 1420, so that a test never reaches
+// the dev server of another checkout.
+const port =
+  20_000 +
+  (createHash("sha256")
+    .update(import.meta.dirname)
+    .digest()
+    .readUInt16BE(0) %
+    10_000);
 // To use a Chromium already on the machine instead of Playwright's download, point this at it.
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 const ci = Boolean(process.env.CI);
@@ -31,7 +41,7 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
-    command: "pnpm dev",
+    command: `pnpm dev --port ${port}`,
     reuseExistingServer: !ci,
     url: `http://localhost:${port}`,
   },
