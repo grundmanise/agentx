@@ -51,7 +51,7 @@ const ask = async (
   target: string,
   upgrade = false
 ) => {
-  const socket = connect(port, "127.0.0.1");
+  const socket = connect(port, "localhost");
   socket.setEncoding("utf-8");
   const headers = upgrade
     ? [
