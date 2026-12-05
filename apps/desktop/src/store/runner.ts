@@ -21,7 +21,7 @@ import {
 import type { ErrorToast, ToastAction } from "#/components/toast.tsx";
 import { doctorRule } from "#/lib/app-hint.ts";
 import { navigateTo } from "#/lib/navigate.ts";
-import { skillNamesOf } from "#/lib/problem-text.ts";
+import { noResultOf, skillNamesOf } from "#/lib/problem-text.ts";
 import { runChecksAction } from "#/startup/startup.ts";
 import { holdForWrite, inAction, withUpdate } from "#/store/feed.ts";
 import { useAppStore } from "#/store/store.ts";
@@ -100,7 +100,7 @@ export interface CommandOptions {
 }
 
 export interface Outcome {
-  /** null when a signal ended the CLI or it could not start. */
+  /** null when a signal ended the CLI, it could not start, or its result is lost. */
   exitCode: number | null;
   events: CliEvent[];
   logs: LogEvent[];
@@ -109,6 +109,8 @@ export interface Outcome {
   timedOut: boolean;
   /** Why the CLI could not start; absent when it ran. */
   startError?: string;
+  /** How the connection to serve closed while the command ran, so that the app has no result of it. */
+  lost?: string;
 }
 
 const setPending = (label: string, runId: string | undefined) => {
@@ -171,8 +173,9 @@ const follow = async (
 };
 
 const problemOf = (args: readonly string[], outcome: Outcome): Problem => {
-  if (outcome.startError !== undefined) {
-    return { message: `agentx could not start: ${outcome.startError}` };
+  const noResult = noResultOf(outcome);
+  if (noResult !== undefined) {
+    return { message: noResult };
   }
   const error = outcome.events.find((e) => e.type === "error");
   if (error !== undefined) {
@@ -359,6 +362,7 @@ export const agentx = async (
       exitCode: result.exitCode,
       logs: result.logs,
       timedOut: result.timedOut,
+      ...(result.lost === undefined ? {} : { lost: result.lost }),
     };
   } catch (error) {
     outcome = {

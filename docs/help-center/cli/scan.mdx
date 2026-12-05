@@ -47,7 +47,7 @@ How to read it:
 
 - The first line counts the whole machine. A skill with the same content in several configurations counts once, and so does a server declared in several. A plugin counts once for each configuration it is installed in.
 - Each agent configuration then gets a section. Its first line shows the client name, its id, its configuration directory, `enabled` or `disabled`, and how many skills, servers and plugins it has. An enabled configuration gets new skills by default; see [Enable or disable a configuration](/cli/config#enable-or-disable-a-configuration).
-- `skills:` lists every skill the configuration can see, one per line: the skill name, its [kind](#read-the-kind), its scope (`user`, or `project` with [`--project`](#include-a-project)) and the path the client reads. A skill from a plugin ends with `(plugin <name>)`.
+- `skills:` lists every skill the configuration can see, one per line: the skill name, its [kind](#read-the-kind), its scope (`user`, or `project` with [`--project`](#include-a-project)) and the path the client reads. A skill from a plugin ends with `(plugin <name>)`, and a skill the client installed itself ends with `(built in)`; see [Skills the agents install](#skills-the-agents-install).
 - `servers:` appears when the configuration declares MCP servers, one per line: the name, the transport (`stdio`, `sse` or `streamable-http`) and the command line or URL. A server from a plugin ends with `(plugin <name>)`, and a server turned off in its client shows `(disabled)`. After a [handshake](#handshake-the-servers), the row also shows a count or why the handshake failed.
 - `plugins:` appears when the configuration has plugins, one per line: the name, the version, how many skills and servers the plugin provides here, and `(disabled)` when the client has turned it off.
 
@@ -66,6 +66,15 @@ The first scan in a terminal then asks once whether to send anonymous usage data
 ## See who reads what
 
 Each client is listed with the skills in its own directory. Some clients, such as Codex, Grok Build, Devin, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode and Cline, read the library at `~/.agents/skills` directly, so every library skill appears under them without any link in their own directories. GitHub Copilot stops reading the library when `COPILOT_HOME` is set, and then keeps its skills in `$COPILOT_HOME/skills`. Cline also reads its own `~/.cline/skills`. When a client reaches one skill folder through both its own directory and the library, such as a link in `~/.cursor/skills` to a library skill, agentx lists the skill once under that client. See [Where skills live](/cli/skill#where-skills-live).
+
+## Skills the agents install
+
+Some clients install skills of their own. agentx lists them and marks them `(built in)`:
+
+- Codex keeps its system skills in `~/.codex/skills/.system`, and installs the plugins of its `openai-bundled` and `openai-primary-runtime` marketplaces itself.
+- Grok Build keeps its own skills in `~/.cursor/skills-cursor`.
+
+The client updates these skills itself, so agentx does not import them. The desktop app lists them only when you choose **All** above the Skills list.
 
 ## Read the servers
 

@@ -34,6 +34,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { noResultOf } from "#/lib/problem-text.ts";
 import {
   breaksSkillNameRule,
   isSkillName,
@@ -76,7 +77,7 @@ const refusalOf = (
   const error = outcome.events.find((e) => e.type === "error");
   const message =
     error?.message ??
-    outcome.startError ??
+    noResultOf(outcome) ??
     `agentx skill fork exited with code ${outcome.exitCode ?? "none"}`;
   const hint =
     error === undefined
