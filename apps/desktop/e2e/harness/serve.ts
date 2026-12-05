@@ -268,6 +268,55 @@ const stopServe = async (serve: Serve): Promise<void> => {
   }
 };
 
+/** The pages openPage opened on each door, which close before that door's serve ends. */
+const pagesOn = new WeakMap<Door, Page[]>();
+
+/**
+ * A machine on `home`, built from `preset`, whose GitHub URLs reach the bare repos in `remotes`,
+ * and what ends it with the test: the pages opened on its serves close, as a person quits the app,
+ * then its serves end.
+ */
+const newMachine = (
+  cli: string,
+  preset: PresetName,
+  home: string,
+  remotes: string
+): { machine: Machine; stop: () => Promise<void> } => {
+  mkdirSync(home);
+  const env = minimalEnv(home);
+  buildPreset(preset, { cli, home, remotes }, env);
+  const serves: Serve[] = [];
+  const doors: Door[] = [];
+  return {
+    machine: {
+      cli,
+      env,
+      home,
+      remotes,
+      serve: async () => {
+        const serve = startServe(cli, env);
+        serves.push(serve);
+        const door = await serve.door;
+        if (door === null) {
+          throw new Error("agentx serve ended before it listened");
+        }
+        doors.push(door);
+        return door;
+      },
+    },
+    stop: async () => {
+      await Promise.all(
+        doors
+          .flatMap((door) => pagesOn.get(door) ?? [])
+          .map(async (page) => {
+            await page.context().close();
+          })
+      );
+      await Promise.allSettled(serves.map(stopServe));
+    },
+  };
+};
+
 export const test = base.extend<
   {
     preset: PresetName;
@@ -288,31 +337,21 @@ export const test = base.extend<
   ],
   machine: async ({ agentxPath, preset }, provide) => {
     const root = await mkdtemp(path.join(tmpdir(), "agentx-e2e-"));
-    const serves: Serve[] = [];
     try {
-      const home = path.join(root, "home");
       const remotes = path.join(root, "remotes");
-      mkdirSync(home);
       mkdirSync(remotes);
-      const env = minimalEnv(home);
-      buildPreset(preset, { cli: agentxPath, home, remotes }, env);
-      await provide({
-        cli: agentxPath,
-        env,
-        home,
-        remotes,
-        serve: async () => {
-          const serve = startServe(agentxPath, env);
-          serves.push(serve);
-          const door = await serve.door;
-          if (door === null) {
-            throw new Error("agentx serve ended before it listened");
-          }
-          return door;
-        },
-      });
+      const { machine, stop } = newMachine(
+        agentxPath,
+        preset,
+        path.join(root, "home"),
+        remotes
+      );
+      try {
+        await provide(machine);
+      } finally {
+        await stop();
+      }
     } finally {
-      await Promise.allSettled(serves.map(stopServe));
       await rm(root, { force: true, recursive: true });
     }
   },
@@ -329,6 +368,7 @@ export const test = base.extend<
       });
       const page = await context.newPage();
       opened.push({ errors: await wire(page, door), page });
+      pagesOn.set(door, [...(pagesOn.get(door) ?? []), page]);
       return page;
     });
     for (const { errors } of opened) {
@@ -349,36 +389,16 @@ export const test = base.extend<
   // Another machine of the same person: a HOME of its own beside the test's, from the empty preset,
   // whose GitHub URLs reach the same bare repos, with serves of its own.
   secondMachine: async ({ agentxPath, machine }, provide) => {
-    const home = path.join(path.dirname(machine.home), "second-home");
-    mkdirSync(home);
-    const env = minimalEnv(home);
-    buildPreset(
+    const { machine: second, stop } = newMachine(
+      agentxPath,
       "empty",
-      { cli: agentxPath, home, remotes: machine.remotes },
-      env
+      path.join(path.dirname(machine.home), "second-home"),
+      machine.remotes
     );
-    const serves: Serve[] = [];
     try {
-      await provide({
-        cli: agentxPath,
-        env,
-        home,
-        remotes: machine.remotes,
-        serve: async () => {
-          const serve = startServe(agentxPath, env);
-          serves.push(serve);
-          const door = await serve.door;
-          if (door === null) {
-            throw new Error("agentx serve ended before it listened");
-          }
-          return door;
-        },
-      });
+      await provide(second);
     } finally {
-      for (const serve of serves) {
-        serve.end();
-      }
-      await Promise.allSettled(serves.map(async (serve) => await serve.exited));
+      await stop();
     }
   },
   serve: async ({ machine }, provide) => {
