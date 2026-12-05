@@ -29,9 +29,14 @@ export const ChecksDialog = () => {
         <DialogHeader showCloseButton={false}>
           <DialogTitle>{checksTitle(read, running)}</DialogTitle>
         </DialogHeader>
-        <div className="min-h-0 overflow-auto">
+        <section
+          aria-label="Checks"
+          // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a pane that scrolls takes the focus, so that the keyboard scrolls it
+          tabIndex={0}
+          className="min-h-0 overflow-auto"
+        >
           <CheckList checks={read.checks} />
-        </div>
+        </section>
         <DialogFooter>
           <CopyButton
             label="Copy report"

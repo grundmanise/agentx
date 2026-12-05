@@ -14,6 +14,7 @@ import {
   scan,
   sourceRepo,
   test,
+  toastGone,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 
@@ -82,8 +83,7 @@ test("a skill installs from a new source as a link and as a copy, then goes, and
   await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();
   // An added skill's row offers Remove in place of its check.
   const remove = page.getByRole("button", {
-    exact: true,
-    name: "Remove pr-summary",
+    name: /^Remove pr-summary, Added/u,
   });
   await expect(remove).toBeVisible();
   expect(disk()).toEqual({
@@ -138,6 +138,6 @@ test("a skill installs from a new source as a link and as a copy, then goes, and
   expect(await sourceUrls(machine)).not.toContain(url);
   expect(journal(machine)).toEqual([]);
   // The screen as it stays, once the toast has gone.
-  await expect(removed).toBeHidden({ timeout: 10_000 });
+  await toastGone(removed);
   await expectScreen(page, machine, "sources.png");
 });

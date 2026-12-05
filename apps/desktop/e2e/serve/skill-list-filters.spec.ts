@@ -6,7 +6,14 @@ import type { Locator, Page } from "@playwright/test";
 
 import type { InventoryEvent } from "#/cli/events.gen.ts";
 
-import { agentx, expect, expectScreen, scan, test } from "../harness/serve.ts";
+import {
+  agentx,
+  expect,
+  expectScreen,
+  scan,
+  sourcePill,
+  test,
+} from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 
 const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
@@ -18,7 +25,7 @@ const filters = (page: Page) => page.getByRole("dialog", { name: "Filters" });
 const rowsOf = async (group: Locator): Promise<string[]> =>
   await group
     .getByRole("button")
-    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label")))
+    .evaluateAll((buttons) => buttons.map((b) => b.textContent))
     .then((names) => names.map(String));
 
 /** The rows of the list, a group (or a plugin's subgroup) after the other, top to bottom. */
@@ -183,9 +190,9 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
     expect(roo.length).toBeLessThan(enabled.length);
     await expectRows(page, roo, "asc");
 
-    await page.getByRole("button", { name: "Sort: A to Z" }).click();
+    await page.getByRole("button", { exact: true, name: "A-Z" }).click();
     await expect(
-      page.getByRole("button", { name: "Sort: Z to A" })
+      page.getByRole("button", { exact: true, name: "Z-A" })
     ).toBeVisible();
     await expectRows(page, roo, "desc");
     const sortedRows = await shownRows(page);
@@ -245,15 +252,12 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
       })
     );
     expect(found.filter((source) => source.names.length > 0)).toHaveLength(2);
-    const pills = page.getByRole("group", { name: "Sources" });
     for (const { names, pill } of found) {
       // oxlint-disable-next-line no-await-in-loop -- one source after the other
-      await expect(
-        pills.getByRole("button", { exact: true, name: pill })
-      ).toHaveText(`${pill}${names.length}`);
+      await expect(sourcePill(page, pill)).toHaveText(`${pill}${names.length}`);
       if (names.length > 0) {
         // oxlint-disable-next-line no-await-in-loop -- one source after the other
-        await pills.getByRole("button", { exact: true, name: pill }).click();
+        await sourcePill(page, pill).click();
         const headings = page
           .getByRole("region", { exact: true, name: pill })
           .getByRole("heading", { level: 3 });

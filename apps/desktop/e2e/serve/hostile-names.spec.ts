@@ -3,8 +3,16 @@
 // its pane, its text inside its own box, and the screenshots show no overflow or overlap.
 import type { Locator, Page } from "@playwright/test";
 
+import { escapeControls } from "#/lib/control-chars.ts";
+
 import { smallestWindow } from "../harness/gallery.ts";
-import { expect, expectScreen, scan, test } from "../harness/serve.ts";
+import {
+  expect,
+  expectScreen,
+  scan,
+  sourcePill,
+  test,
+} from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { unmanagedSkills } from "../presets/kit.ts";
 
@@ -68,13 +76,13 @@ const skillList = (page: Page) =>
   page.getByRole("navigation", { name: "Skills" });
 const skillPane = (page: Page) =>
   page.getByRole("region", { name: "Skill details" });
-const sourcePills = (page: Page) =>
-  page.getByRole("group", { name: "Sources" });
 const sourceDetails = (page: Page) =>
   page.getByRole("region", { exact: true, name: "Source details" });
 
 const skillRow = (page: Page, name: string) =>
-  skillList(page).getByRole("button", { exact: true, name }).first();
+  skillList(page)
+    .getByRole("button", { exact: true, name: escapeControls(name) })
+    .first();
 
 /**
  * Selects a skill as a person finds it: by typing part of its name in the filter. Its row holds
@@ -197,13 +205,7 @@ test("long, emoji, right-to-left and HTML names stay inside the skills, agents, 
   await expectScreen(page, machine, "command-palette.png");
 });
 
-test("a long name's row holds its agents' logos", async ({
-  page,
-}, testInfo) => {
-  test.fail(
-    testInfo.project.name === "webkit",
-    "WebKit squeezes a long name's agent logos past the right edge of its row"
-  );
+test("a long name's row holds its agents' logos", async ({ page }) => {
   await page.setViewportSize(smallestWindow);
   await page.goto("/#/skills");
   await select(page, "a-really", longName, true);
@@ -216,10 +218,7 @@ test("the Sources screen lists a source's long and right-to-left names inside it
 }) => {
   await page.setViewportSize(smallestWindow);
   await page.goto("/#/sources");
-  const pill = sourcePills(page).getByRole("button", {
-    exact: true,
-    name: "intl-team/skills",
-  });
+  const pill = sourcePill(page, "intl-team/skills");
   await pill.click();
   await inside(pill, page.getByRole("main"));
   await expect(
@@ -237,9 +236,7 @@ test("a long source's details stay inside the Sources screen", async ({
 }) => {
   await page.setViewportSize(smallestWindow);
   await page.goto("/#/sources");
-  await sourcePills(page)
-    .getByRole("button", { exact: true, name: longSource })
-    .click();
+  await sourcePill(page, longSource).click();
   await expect(
     sourceDetails(page).getByRole("heading", { exact: true, name: longSource })
   ).toBeVisible();

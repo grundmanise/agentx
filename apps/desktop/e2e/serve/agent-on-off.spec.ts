@@ -14,6 +14,7 @@ import {
   onDisk,
   scan,
   test,
+  toastGone,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 
@@ -24,8 +25,8 @@ const card = (page: Page, name: string) =>
   page.getByRole("article", { exact: true, name });
 
 /**
- * Stops the page's clock, which `page.clock.install()` started, so the toast showing stays for the
- * screenshot, with what the CLI said under it in the app's words.
+ * Stops the page's clock, so the toast showing stays for the screenshot, with what the CLI said
+ * under it in the app's words.
  */
 const holdToasts = async (page: Page) => {
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
@@ -74,7 +75,7 @@ const install = async (page: Page, slug: string, name: string) => {
     .click();
   const added = toasts(page).getByText("Added 1 skill");
   await expect(added).toBeVisible();
-  await expect(added).toBeHidden({ timeout: 10_000 });
+  await toastGone(added);
 };
 
 test("an agent turned on gets copies, then turned off misses a new skill, then goes", async ({
@@ -169,7 +170,7 @@ test("an agent turned on gets copies, then turned off misses a new skill, then g
   );
   expect(await configuration(machine, "antigravity")).toBeUndefined();
   expect(journal(machine)).toEqual([]);
-  await expect(removed).toBeHidden({ timeout: 10_000 });
+  await toastGone(removed);
   await expectScreen(page, machine, "agent-removed.png");
 });
 
@@ -253,7 +254,7 @@ test("several agents selected at once turn off, on, and go together", async ({
   expect(left).not.toContain("codex");
   expect(left).not.toContain("junie");
   expect(journal(machine)).toEqual([]);
-  await expect(removed).toBeHidden({ timeout: 10_000 });
+  await toastGone(removed);
   // A click scrolls the list as far as its card needs, which differs from run to run.
   await page
     .getByRole("heading", { exact: true, level: 1, name: "Agents" })
@@ -273,7 +274,6 @@ test("a skill folder the agent holds by hand stays when the skill is turned off 
   cpSync(path.join(machine.home, ".agents", "skills", "api-docs"), own, {
     recursive: true,
   });
-  await page.clock.install();
   await page.goto("/#/skills");
   await page
     .getByRole("navigation", { name: "Skills" })

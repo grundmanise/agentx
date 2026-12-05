@@ -17,7 +17,7 @@ import type { Page } from "@playwright/test";
 
 import type { InventoryEvent, LibraryEntry } from "#/cli/events.gen.ts";
 
-import { agentx, expect, scan, test } from "../harness/serve.ts";
+import { agentx, expect, scan, sourcePill, test } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { children } from "../harness/slow-git.ts";
 
@@ -137,10 +137,7 @@ const searchFor = async (page: Page, name: string) => {
 /** Opens the source of `url` on the Sources screen. */
 const openSource = async (page: Page, url: string) => {
   await open(page, "Sources");
-  await page
-    .getByRole("group", { name: "Sources" })
-    .getByRole("button", { exact: true, name: url.slice(github.length) })
-    .click();
+  await sourcePill(page, url.slice(github.length)).click();
 };
 
 /** The steps that can be taken now, each with what it acts on. */
@@ -198,7 +195,7 @@ const choices = (
       run: async () => {
         await openSource(page, toRemove.source);
         await page
-          .getByRole("button", { exact: true, name: `Remove ${toRemove.name}` })
+          .getByRole("button", { name: `Remove ${toRemove.name}, ` })
           .click();
         await page
           .getByRole("alertdialog", {

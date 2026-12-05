@@ -15,6 +15,7 @@ import {
   expectScreen,
   sourceRepo,
   test,
+  toastGone,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 
@@ -217,8 +218,11 @@ const sheetDiff = async (page: Page): Promise<Record<string, FileDiff>> => {
   for (const toggle of await toggles.all()) {
     // oxlint-disable-next-line no-await-in-loop -- one file at a time
     const file = (await toggle.getAttribute("aria-label")) ?? "";
-    // oxlint-disable-next-line no-await-in-loop -- one file at a time
-    const text = (await toggle.textContent()) ?? "";
+    const text =
+      // oxlint-disable-next-line no-await-in-loop -- one file at a time
+      (await toggle
+        .locator("xpath=ancestor::*[@data-slot='accordion-row'][1]")
+        .textContent()) ?? "";
     const code = sheet.getByRole("region", { name: `Changes to ${file}` });
     // oxlint-disable-next-line no-await-in-loop -- one file at a time
     const binary = await sheet
@@ -358,7 +362,7 @@ test("What's new shows each kind of change as git diff writes it, and a conflict
     .getByRole("region", { name: /^Messages/u })
     .getByText(`${conflicting} skill has conflicts`);
   await expect(toast).toBeVisible();
-  await expect(toast).toBeHidden({ timeout: 10_000 });
+  await toastGone(toast);
   for (const size of windowSizes) {
     // oxlint-disable-next-line no-await-in-loop -- one window size at a time
     await page.setViewportSize(size);

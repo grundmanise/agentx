@@ -15,6 +15,7 @@ import {
   scan,
   sourceRepo,
   test,
+  toastGone,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { agents } from "../presets/agents.ts";
@@ -185,6 +186,6 @@ test("every palette action does what it says, from the keyboard alone", async ({
     )
   ).toEqual(new Set(["lint-fix", "standup-agenda"]));
   expect(journal(machine)).toEqual([]);
-  await expect(rescanned).toBeHidden({ timeout: 10_000 });
+  await toastGone(rescanned);
   await expectScreen(page, machine, "palette-jump.png");
 });

@@ -16,6 +16,7 @@ import {
   onDisk,
   sourceRepo,
   test,
+  toastGone,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { agents } from "../presets/agents.ts";
@@ -80,9 +81,8 @@ const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 
 /** Waits for the toasts to go, so that a screenshot shows the screen as it stays. */
 const toastsGone = async (page: Page) => {
-  await expect(toasts(page).getByRole("listitem")).toHaveCount(0, {
-    timeout: 10_000,
-  });
+  await toastGone(toasts(page).getByRole("listitem").first());
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 };
 const main = (page: Page) => page.getByRole("navigation", { name: "Main" });
 const skillPane = (page: Page, name: string) =>
@@ -191,7 +191,7 @@ test("install a skill from a new source as a link and a copy, remove it, and rem
   });
   await openDialog(
     page,
-    page.getByRole("button", { exact: true, name: "Remove pr-summary" }),
+    page.getByRole("button", { name: /^Remove pr-summary, Added/u }),
     removing
   );
   await press(

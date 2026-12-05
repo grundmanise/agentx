@@ -150,7 +150,7 @@ export const moreAgents = (page: Page) =>
 export const selectUninstalled = async (page: Page) => {
   await page
     .getByRole("group", { name: "Sources" })
-    .getByRole("button", { exact: true, name: "lattice-ops/ops-skills" })
+    .getByRole("button", { name: "lattice-ops/ops-skills" })
     .click();
   await page.getByRole("checkbox", { name: /^Select all/u }).check();
   await expect(moreAgents(page)).toBeVisible();
