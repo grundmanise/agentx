@@ -73,26 +73,6 @@ export const launched = async (page: Page, machine: Machine) => {
   }
 };
 
-const screen = (
-  name: string,
-  route: string,
-  title: string,
-  presets = gallery
-): State => ({
-  name,
-  open: async (page) => {
-    const heading = page.getByRole("heading", {
-      exact: true,
-      level: 1,
-      name: title,
-    });
-    await expect(heading).toBeVisible();
-    return page.getByRole("main");
-  },
-  presets,
-  route,
-});
-
 /**
  * Waits for the page's animations that end, such as a fade in, to end, and for a frame after them
  * to start none: a list's rows can fade in a frame after the list shows.
@@ -130,6 +110,29 @@ export const animationsEnded = async (page: Page) => {
     }
   });
 };
+
+const screen = (
+  name: string,
+  route: string,
+  title: string,
+  presets = gallery
+): State => ({
+  name,
+  open: async (page) => {
+    const heading = page.getByRole("heading", {
+      exact: true,
+      level: 1,
+      name: title,
+    });
+    await expect(heading).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.locator("[aria-busy=true]")).toHaveCount(0);
+    await animationsEnded(page);
+    return main;
+  },
+  presets,
+  route,
+});
 
 const opened = async (dialog: Locator) => {
   await expect(dialog).toBeVisible();
