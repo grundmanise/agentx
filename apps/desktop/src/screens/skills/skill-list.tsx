@@ -16,6 +16,7 @@ import {
   ExpandToggle,
   FilterChip,
   FilterTagsChip,
+  Segmented,
   SortToggle,
 } from "#/components/filter-controls.tsx";
 import { RefreshIcon } from "#/components/icons/refresh.tsx";
@@ -55,6 +56,7 @@ import {
 import type {
   Filters,
   Group,
+  Scope,
   Sections,
   SkillRow,
   SortOrder,
@@ -85,6 +87,11 @@ const agentChipLabel = (agents: string[], chosen: Configuration[]): string => {
 
 /** How many logos the agent chip shows at rest: its tags name the rest. */
 const CHIP_LOGOS = 3;
+
+const scopes: { value: Scope; label: string }[] = [
+  { label: "Mine", value: "mine" },
+  { label: "All", value: "all" },
+];
 
 /**
  * The chip in the filter row that echoes the agent filter. One agent: its logo and name, with a
@@ -851,6 +858,8 @@ const AddSkills = () => {
  */
 export const SkillList = ({
   rows,
+  scope,
+  onScope,
   groups,
   configurations,
   filters,
@@ -864,8 +873,10 @@ export const SkillList = ({
   onToggle,
   onToggleAll,
 }: {
-  /** Every row, before the filters. */
+  /** Every row Mine or All holds, before the filters. */
   rows: SkillRow[];
+  scope: Scope;
+  onScope: (scope: Scope) => void;
   /** The rows that pass the filters, grouped. */
   groups: Group[];
   configurations: Configuration[];
@@ -924,6 +935,14 @@ export const SkillList = ({
           />
         </InputGroup>
         <div className="gap-split-filter flex min-w-0 items-center">
+          <Segmented
+            track="skills.scope"
+            surface="card"
+            title="All adds the skills the agents installed themselves"
+            options={scopes}
+            value={scope}
+            onChange={onScope}
+          />
           <FilterPopover
             rows={rows}
             configurations={configurations}
