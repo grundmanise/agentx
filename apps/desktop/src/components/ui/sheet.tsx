@@ -10,6 +10,7 @@ import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 
 import { CloseIcon } from "#/components/icons/close.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { useReturnFocus } from "#/components/ui/dialog.tsx";
 import { cn } from "#/lib/utils.ts";
 import type { OwnProps } from "#/lib/utils.ts";
 import { keepSheetWidth, sheetWidth } from "#/store/sheet.ts";
@@ -213,14 +214,37 @@ const ResizeHandle = ({ name }: { name: SheetName }) => {
   );
 };
 
+/** The content itself, which mounts as the sheet opens. */
+const SheetPopup = ({
+  name,
+  over,
+  onCloseAutoFocus,
+  children,
+  ...props
+}: OwnProps<typeof SheetPrimitive.Content> & {
+  name: SheetName;
+  over?: SheetLayer;
+}) => {
+  const returnFocus = useReturnFocus(onCloseAutoFocus);
+  return (
+    <SheetPrimitive.Content
+      data-slot="sheet-content"
+      className={cn(SHEET_CONTENT, layerVariants({ over }))}
+      onCloseAutoFocus={returnFocus}
+      {...props}
+    >
+      {children}
+      <ResizeHandle name={name} />
+    </SheetPrimitive.Content>
+  );
+};
+
 /**
  * A column: the header, then the content, which scrolls down only; the handle on its left edge.
  * `name` is the sheet whose width the drag keeps.
  */
 const SheetContent = ({
-  name,
   over,
-  children,
   ...props
 }: OwnProps<typeof SheetPrimitive.Content> & {
   name: SheetName;
@@ -228,14 +252,7 @@ const SheetContent = ({
 }) => (
   <SheetPortal>
     <SheetOverlay over={over} />
-    <SheetPrimitive.Content
-      data-slot="sheet-content"
-      className={cn(SHEET_CONTENT, layerVariants({ over }))}
-      {...props}
-    >
-      {children}
-      <ResizeHandle name={name} />
-    </SheetPrimitive.Content>
+    <SheetPopup over={over} {...props} />
   </SheetPortal>
 );
 

@@ -8,6 +8,7 @@ import { ListRow } from "#/components/list-row.tsx";
 import { SkillGlyph } from "#/components/skill-glyph.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import type { BadgeProps } from "#/components/ui/badge.tsx";
+import { escapeControls } from "#/lib/control-chars.ts";
 import { markdownText } from "#/lib/inline-markdown.ts";
 import { bannerFor } from "#/screens/skills/banners.ts";
 import type { BannerFacts } from "#/screens/skills/banners.ts";
@@ -74,7 +75,7 @@ const SkillRowView = ({
   return (
     <ListRow
       track="skills.row-open"
-      name={row.name}
+      name={escapeControls(row.name)}
       description={description}
       selected={selected}
       onSelect={() => {

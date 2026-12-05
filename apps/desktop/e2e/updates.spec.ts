@@ -858,6 +858,47 @@ test.describe("the Update skills dialog", () => {
     ]);
   });
 
+  test("a run whose connection to serve closed counts the skills the next serve's inventory has updated", async ({
+    cli,
+    page,
+  }) => {
+    await open(cli, page, "pdf");
+    const nav = page.getByRole("navigation", { name: "Main" });
+    await nav.getByRole("button", { exact: true, name: "4 updates" }).click();
+    const dialog = updateDialog(page);
+    await dialog.getByText("pdf", { exact: true }).click();
+    await dialog.getByText("release-notes", { exact: true }).click();
+    const run = cli.register(["skill", "update", "pdf-letters", "review"], {
+      events: [],
+      holdAfter: 0,
+    });
+    await dialog
+      .getByRole("button", { exact: true, name: "Update 2 skills" })
+      .click();
+    await run.started;
+
+    // Serve dies, and the next serve's first inventory has pdf-letters updated and review still
+    // behind.
+    cli.onServeStart({
+      events: [inventoryOf(libraryWith(["pdf", "release-notes", "review"]))],
+    });
+    await cli.serveExit();
+    await expect(dialog.getByRole("alert")).toContainText(
+      "the connection to agentx serve closed"
+    );
+    await expect(dialog.getByRole("status")).toHaveText(
+      "1 of 2 skills updated"
+    );
+    await expect(dialog.getByRole("alert")).toContainText(
+      "the connection to agentx serve closed"
+    );
+    await dialog.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(
+      nav.getByRole("button", { exact: true, name: "3 updates" })
+    ).toBeVisible();
+  });
+
   test("Cancel stops the update that runs and closes the dialog", async ({
     cli,
     page,
