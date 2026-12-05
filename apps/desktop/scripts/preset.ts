@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readdirSync } from "node:fs";
 import path from "node:path";
 
 import {
+  baseEnv,
   buildPreset,
   isPresetName,
   presetNames,
@@ -55,7 +56,7 @@ if (readdirSync(remotes).length > 0) {
 }
 
 const started = performance.now();
-const made = buildPreset(name, { cli, home, remotes });
+const made = buildPreset(name, { cli, home, remotes }, baseEnv());
 const seconds = ((performance.now() - started) / 1000).toFixed(1);
 process.stdout.write(
   [

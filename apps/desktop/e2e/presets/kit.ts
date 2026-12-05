@@ -14,8 +14,9 @@ export interface PresetPaths {
   cli: string;
 }
 
-/** A preset being built: its paths and the lines of its summary. */
+/** A preset being built: its paths, the environment agentx runs in, and the lines of its summary. */
 export interface Machine extends PresetPaths {
+  env: NodeJS.ProcessEnv;
   made: string[];
 }
 
@@ -51,8 +52,12 @@ export interface Remote {
   work: string;
 }
 
-export const machine = (paths: PresetPaths): Machine => ({
+export const machine = (
+  paths: PresetPaths,
+  env: NodeJS.ProcessEnv
+): Machine => ({
   ...paths,
+  env,
   made: [],
 });
 
@@ -120,7 +125,7 @@ const run = (
 };
 
 /** The process environment without what would point agentx or git elsewhere. */
-const baseEnv = (): NodeJS.ProcessEnv =>
+export const baseEnv = (): NodeJS.ProcessEnv =>
   Object.fromEntries(
     Object.entries(process.env).filter(
       ([key]) =>
@@ -148,9 +153,9 @@ const git = (args: string[], date = firstDate): string =>
     GIT_CONFIG_NOSYSTEM: "1",
   });
 
-/** Runs agentx on the machine's HOME, with fixed commit dates. */
+/** Runs agentx on the machine's HOME, in its environment, with fixed commit dates. */
 export const agentx = (m: Machine, ...args: string[]): string =>
-  run(m.cli, args, { ...baseEnv(), ...dates(firstDate), HOME: m.home });
+  run(m.cli, args, { ...m.env, ...dates(firstDate), HOME: m.home });
 
 /**
  * Writes ~/.gitconfig: the user's identity, and a rewrite of GitHub URLs to the bare repos, so
