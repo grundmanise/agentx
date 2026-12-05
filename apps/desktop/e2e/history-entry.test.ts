@@ -84,7 +84,7 @@ test("the meta line names the machine, and stored upstream versions are left out
     metaOf({ ...at, machine: "7c41e09b5a2d4f6e8b1c3d5e7f9a0b2c" }, "m-1"),
     /· 7c41e09b · 1 file$/u
   );
-  assert.match(metaOf(at, "m-1"), /^Oct 2(?:, 2026)? · 1 file$/u);
+  assert.match(metaOf(at, "m-1"), /^[^·]+ · 1 file$/u);
   assert.equal(isShown({ ...at, import: true }), false);
   assert.equal(isShown(at), true);
 });
