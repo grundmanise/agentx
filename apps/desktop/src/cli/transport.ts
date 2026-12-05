@@ -30,7 +30,7 @@ export type RunLine =
   | ({ kind: "invalid" } & InvalidLine);
 
 export interface RunResult {
-  /** The exit code; null when a signal ended the CLI. */
+  /** The exit code; null when a signal ended the CLI, or when the run is lost. */
   exitCode: number | null;
   /** The events on stdout, in order. */
   events: CliEvent[];
@@ -39,6 +39,11 @@ export interface RunResult {
   invalid: InvalidLine[];
   cancelled: boolean;
   timedOut: boolean;
+  /**
+   * How the connection to serve closed after the run was sent and before serve answered it: the
+   * command may have gone on to its end, and the app has no exit code of it.
+   */
+  lost?: string;
 }
 
 export interface Run {

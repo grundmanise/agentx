@@ -4,6 +4,7 @@
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { Dialog as DialogPrimitive } from "radix-ui";
+import { useRef } from "react";
 import type { ReactNode } from "react";
 
 import { CloseIcon } from "#/components/icons/close.tsx";
@@ -50,7 +51,7 @@ const DialogOverlay = ({
 // It fades and zooms in and out with shadcn's classes (DESIGN.md §8); while it closes, clicks go
 // through it.
 const dialogContentVariants = cva(
-  "border-overlay-border bg-overlay-bg shadow-overlay data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed left-1/2 z-50 flex -translate-x-1/2 flex-col border duration-200 outline-none data-[state=closed]:pointer-events-none!",
+  "border-overlay-border bg-overlay-bg shadow-overlay data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed z-50 flex flex-col border duration-200 outline-none data-[state=closed]:pointer-events-none!",
   {
     defaultVariants: { kind: "dialog" },
     variants: {
@@ -58,29 +59,67 @@ const dialogContentVariants = cva(
         // Centred, `dialog.width`, `dialog.padding` and `dialog.gap` between its blocks, at most
         // `dialog.max-height` high: a block with `min-h-0` and its own scroll gives up the room.
         dialog:
-          "rounded-dialog w-dialog p-dialog gap-dialog max-h-dialog top-1/2 -translate-y-1/2",
+          "rounded-dialog w-dialog p-dialog gap-dialog max-h-dialog top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+        // Nearly the whole window: `dialog.window-inset` from each edge.
+        fullscreen: "rounded-dialog p-dialog gap-dialog inset-dialog-window",
         // The palette: `palette.top` from the window top, `palette.width`, no padding of its own.
-        palette: "rounded-palette top-palette w-palette overflow-hidden",
+        palette:
+          "rounded-palette top-palette w-palette left-1/2 -translate-x-1/2 overflow-hidden",
       },
     },
   }
 );
 
-const DialogContent = ({
+/**
+ * The `onCloseAutoFocus` of an overlay's content, called in a component that mounts with that
+ * content: as the overlay closes, it gives the focus back to what had it as the overlay opened,
+ * which Radix does only for a Trigger. A handler that prevents the default moves the focus itself,
+ * and an overlay that opened as this one closed, such as a dialog the palette runs, keeps it.
+ */
+const useReturnFocus = (onCloseAutoFocus?: (event: Event) => void) => {
+  const opener = useRef(document.activeElement);
+  return (event: Event) => {
+    onCloseAutoFocus?.(event);
+    const { current } = opener;
+    if (
+      !event.defaultPrevented &&
+      (document.activeElement === null ||
+        document.activeElement === document.body) &&
+      current instanceof HTMLElement &&
+      current !== document.body &&
+      current.isConnected
+    ) {
+      event.preventDefault();
+      current.focus();
+    }
+  };
+};
+
+/** The content itself, which mounts as the dialog opens. */
+const DialogPopup = ({
   kind,
-  children,
+  onCloseAutoFocus,
+  ...props
+}: OwnProps<typeof DialogPrimitive.Content> &
+  VariantProps<typeof dialogContentVariants>) => {
+  const returnFocus = useReturnFocus(onCloseAutoFocus);
+  return (
+    <DialogPrimitive.Content
+      data-slot="dialog-content"
+      className={dialogContentVariants({ kind })}
+      onCloseAutoFocus={returnFocus}
+      {...props}
+    />
+  );
+};
+
+const DialogContent = ({
   ...props
 }: OwnProps<typeof DialogPrimitive.Content> &
   VariantProps<typeof dialogContentVariants>) => (
   <DialogPortal>
     <DialogOverlay />
-    <DialogPrimitive.Content
-      data-slot="dialog-content"
-      className={dialogContentVariants({ kind })}
-      {...props}
-    >
-      {children}
-    </DialogPrimitive.Content>
+    <DialogPopup {...props} />
   </DialogPortal>
 );
 
@@ -161,4 +200,5 @@ export {
   DialogTitle,
   DialogTrigger,
   dialogContentVariants,
+  useReturnFocus,
 };

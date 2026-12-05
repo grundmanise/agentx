@@ -17,6 +17,7 @@ import type {
 } from "#/cli/events.gen.ts";
 import { dismissToast, notify } from "#/components/toast.tsx";
 import type { ToastAction } from "#/components/toast.tsx";
+import { noResultOf } from "#/lib/problem-text.ts";
 import { checkingText } from "#/screens/skills/checking-text.tsx";
 import { offerOf, shortSource } from "#/screens/skills/projection.ts";
 import type { SkillRow, UpdateOffer } from "#/screens/skills/projection.ts";
@@ -106,6 +107,7 @@ export const updateSkill = async (row: SkillRow) => {
       { kind: "warning" }
     );
   }
+  return outcome;
 };
 
 /**
@@ -115,11 +117,8 @@ export const updateSkill = async (row: SkillRow) => {
  * command pending. A file still holding a conflict marker is exit 4 with no conflict, which the
  * runner's error toast says; a merge that conflicts again, as a fork's can, says so as Update does.
  */
-export const settleMerge = async (
-  row: SkillRow,
-  how: "--continue" | "--theirs"
-) => {
-  const outcome = await agentx(["skill", "update", row.name, how], {
+export const settleMerge = async (row: SkillRow, how: readonly string[]) => {
+  const outcome = await agentx(["skill", "update", row.name, ...how], {
     label: updateLabel(row.name),
     success: (events) => updatedText(row, events),
   });
@@ -133,14 +132,7 @@ export const settleMerge = async (
       { kind: "warning" }
     );
   }
-};
-
-/** Keep my edits: `skill update <name> --abort` gives the merge up; the skill keeps its edits. */
-export const giveUpMerge = async (row: SkillRow) => {
-  await agentx(["skill", "update", row.name, "--abort"], {
-    label: updateLabel(row.name),
-    success: `Kept your edits to ${row.name} skill`,
-  });
+  return outcome;
 };
 
 /**
@@ -393,6 +385,39 @@ export const runSummaryText = (run: UpdateRun) => {
   return `${updated} of ${plural(rows.length, "skill", "skills")} updated`;
 };
 
+/**
+ * The run as the inventory has it now: a skill the stopped run left waiting is updated once the
+ * library holds it with no update or merge left for it.
+ */
+const runInInventory = (
+  run: UpdateRun,
+  library: readonly LibraryEntry[]
+): UpdateRun =>
+  run.phase === "failed"
+    ? {
+        ...run,
+        rows: run.rows.map((row) => {
+          const entry = library.find((e) => e.name === row.update.name);
+          return row.status === "waiting" &&
+            entry !== undefined &&
+            entry.pending_merge !== true &&
+            offerOf(entry) === undefined
+            ? { ...row, status: "updated" }
+            : row;
+        }),
+      }
+    : run;
+
+/** The dialog's run, as the inventory has it now; undefined before Update. */
+export const useRunInInventory = () => {
+  const run = useUpdateRun((s) => s.run);
+  const library = useAppStore((s) => s.inventory?.library) ?? noLibrary;
+  return useMemo(
+    () => (run === undefined ? run : runInInventory(run, library)),
+    [run, library]
+  );
+};
+
 /** Where the run left a skill, and the CLI's reason when it did not update it. */
 interface Settled {
   status: UpdateStatus;
@@ -480,10 +505,7 @@ const stoppedProblem = (outcome: Outcome): Problem => {
       : { hint: error.hint, message: error.message };
   }
   return {
-    message:
-      outcome.startError === undefined
-        ? "agentx skill update did not finish"
-        : `agentx could not start: ${outcome.startError}`,
+    message: noResultOf(outcome) ?? "agentx skill update did not finish",
   };
 };
 

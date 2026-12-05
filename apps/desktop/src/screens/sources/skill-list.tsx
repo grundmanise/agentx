@@ -22,6 +22,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { escapeControls } from "#/lib/control-chars.ts";
 import { formatDate } from "#/lib/dates.ts";
 import { markdownText } from "#/lib/inline-markdown.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
@@ -100,7 +101,6 @@ export const statusVariants = cva("type-secondary flex-none font-medium", {
   variants: {
     status: {
       added: "text-add-card-status-added",
-      forked: "text-add-card-status-forked",
       "name-taken": "text-add-card-status-taken",
     },
   },
@@ -441,7 +441,7 @@ const SkillItemView = ({
               open && "shrink-0"
             )}
           >
-            {card.name}
+            {escapeControls(card.name)}
           </span>
           {open && card.page !== undefined && (
             <SkillPath page={card.page} path={pathOf(card)} />

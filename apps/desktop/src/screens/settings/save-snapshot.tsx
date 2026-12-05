@@ -9,6 +9,7 @@ import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { noResultOf } from "#/lib/problem-text.ts";
 import { revealInFinder } from "#/lib/reveal.ts";
 import { Confirm } from "#/screens/settings/confirm.tsx";
 import { SettingsRow } from "#/screens/settings/section.tsx";
@@ -70,7 +71,7 @@ const SaveForm = () => {
       error === undefined
         ? {
             message:
-              outcome.startError ??
+              noResultOf(outcome) ??
               `agentx snapshot save exited with code ${outcome.exitCode ?? "none"}`,
           }
         : { hint: error.hint, message: error.message }

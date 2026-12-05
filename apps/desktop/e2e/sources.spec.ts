@@ -235,6 +235,42 @@ test("the open source's card: its name, its full URL linking to the repository, 
   await expect(details(page).getByRole("button")).toHaveText(["Refresh"]);
 });
 
+test("at the smallest window a long source name and URL stay inside the card, Refresh and Remove in view", async ({
+  cli,
+  page,
+}) => {
+  const long =
+    "a-very-long-organisation-name-for-testing/an-even-longer-repository-name-holding-skills";
+  await page.setViewportSize({ height: 700, width: 1100 });
+  await openSources(cli, page, {
+    ...inventory,
+    sources: [
+      ...sources,
+      {
+        access: "writable",
+        id: "9f8e7d6c5b4a3210",
+        url: `https://github.com/${long}`,
+      },
+    ],
+  });
+  await pill(page, long).click();
+  await expect(
+    details(page).getByRole("heading", { name: long })
+  ).toHaveAttribute("title", long);
+  const main = await page.getByRole("main").boundingBox();
+  const card = await details(page).boundingBox();
+  if (main === null || card === null) {
+    throw new Error("the screen or the card has no box");
+  }
+  expect(card.x + card.width).toBeLessThanOrEqual(main.x + main.width);
+  for (const name of ["Refresh", "Remove"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one button at a time
+    await expect(
+      details(page).getByRole("button", { exact: true, name })
+    ).toBeInViewport({ ratio: 1 });
+  }
+});
+
 /** acme's skills A to Z, the order the list keeps whatever their state. */
 const acmeNames = [
   "artifacts",
@@ -261,7 +297,7 @@ test("a source listing: the skills A to Z, each state with its label and, once o
     "Build web artifacts"
   );
   const states: [string, string][] = [
-    ["letters", "Forked"],
+    ["letters", "Name taken"],
     ["pdf", "Added"],
     ["scratch", "Name taken"],
     ["xlsx", "Name taken"],
@@ -318,6 +354,29 @@ test("the name of the skill that holds a Name taken card's name opens it in Skil
     .getByRole("link", { exact: true, name: "xlsx" })
     .click();
   await expect(page).toHaveURL(/#\/skills\/xlsx$/u);
+});
+
+test("a skill the library holds a fork of under another name can be selected and added", async ({
+  cli,
+  page,
+}) => {
+  await openSources(cli, page, {
+    ...inventory,
+    library: library.map((e) =>
+      e.name === "letters" ? { ...e, name: "my-letters" } : e
+    ),
+  });
+  const add = cli.register(["skill", "add", ACME, "--name", "letters"], {
+    events: [{ name: "letters", type: "library_skill" }],
+  });
+  await expect(row(page, "letters")).toHaveAccessibleDescription(
+    "Write formal letters"
+  );
+  await check(page, "letters").click();
+  await bar(page).getByRole("button", { exact: true, name: "Add 1" }).click();
+  await add.started;
+  await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();
+  expect(commandLines(cli)).toContain(`skill add ${ACME} --name letters`);
 });
 
 /**

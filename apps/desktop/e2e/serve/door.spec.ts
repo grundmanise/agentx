@@ -1,7 +1,6 @@
 // The page's way to serve in a browser, through `pnpm dev:serve` (scripts/serve.ts): its answer at
-// /agentx-serve.json and its forward of serve's door on the page's own port. Only a client that
-// names this machine gets the token, only one with the token gets through the forward, and a page
-// of another origin cannot read the token.
+// /agentx-serve.json with serve's door and token. Only a client that names this machine gets the
+// token, and a page of another origin cannot read it.
 import { once } from "node:events";
 import { createServer } from "node:http";
 
@@ -10,36 +9,23 @@ import { expect } from "../harness/serve.ts";
 
 /**
  * Sends one request to the page's server as a client that names `host`, the way a client that is
- * not a browser can, and returns the status and body of the answer. An upgrade asks for a
- * WebSocket, and closes one it gets at once.
+ * not a browser can, and returns the status and body of the answer.
  */
-const ask = async (
-  port: number,
-  host: string,
-  target: string,
-  upgrade = false
-) => {
+const ask = async (port: number, host: string, target: string) => {
   const socket = await connectLocal(port);
   socket.setEncoding("utf-8");
-  const headers = upgrade
-    ? [
-        "Connection: Upgrade",
-        "Upgrade: websocket",
-        "Sec-WebSocket-Version: 13",
-        "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
-      ]
-    : ["Connection: close"];
   socket.write(
-    [`GET ${target} HTTP/1.1`, `Host: ${host}`, ...headers, "", ""].join("\r\n")
+    [
+      `GET ${target} HTTP/1.1`,
+      `Host: ${host}`,
+      "Connection: close",
+      "",
+      "",
+    ].join("\r\n")
   );
   let answer = "";
   for await (const chunk of socket) {
-    const head = !answer.includes("\r\n\r\n");
     answer += String(chunk);
-    if (upgrade && head && answer.startsWith("HTTP/1.1 101")) {
-      // A close frame, masked as a client's frames are.
-      socket.write(Buffer.from([0x88, 0x80, 0, 0, 0, 0]));
-    }
   }
   const split = answer.indexOf("\r\n\r\n");
   return {
@@ -48,38 +34,26 @@ const ask = async (
   };
 };
 
-test("only a client that names this machine gets serve's token, and only with it the door", async ({
+test("only a client that names this machine gets serve's door and token", async ({
   browser,
   devServe: port,
 }) => {
   const local = `localhost:${port}`;
-  const answer = await ask(port, local, "/agentx-serve.json");
-  expect(answer.status).toBe(200);
-  const door: unknown = JSON.parse(answer.body);
-  expect(door).toEqual({
-    token: expect.any(String),
-    url: `ws://${local}/agentx-serve-door`,
-  });
-  const token =
-    typeof door === "object" && door !== null
-      ? String(Reflect.get(door, "token"))
-      : "";
-
-  const forward = async (host: string, query: string) => {
-    const reply = await ask(port, host, `/agentx-serve-door${query}`, true);
-    return reply.status;
-  };
-  expect(await forward(local, `?token=${token}`)).toBe(101);
-  expect(await forward(local, "")).toBe(401);
-  expect(await forward(local, "?token=wrong")).toBe(401);
+  for (const host of [local, `127.0.0.1:${port}`]) {
+    // oxlint-disable-next-line no-await-in-loop -- one request at a time
+    const answer = await ask(port, host, "/agentx-serve.json");
+    expect(answer.status).toBe(200);
+    expect(JSON.parse(answer.body)).toEqual({
+      token: expect.any(String),
+      url: expect.stringMatching(/^ws:\/\/127\.0\.0\.1:\d+/u),
+    });
+  }
 
   // A name an attacker's DNS points at this machine, and an address of the network.
   for (const host of [`attacker.example:${port}`, `192.0.2.2:${port}`]) {
     // oxlint-disable-next-line no-await-in-loop -- one request at a time
     const refused = await ask(port, host, "/agentx-serve.json");
     expect(refused.status).toBe(403);
-    // oxlint-disable-next-line no-await-in-loop -- one request at a time
-    expect(await forward(host, `?token=${token}`)).toBe(404);
   }
 
   // A page of another origin on this machine asks for the token.

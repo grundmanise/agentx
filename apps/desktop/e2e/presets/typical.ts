@@ -1,4 +1,4 @@
-// The default machine for screenshots: the ten first-class agents, two sources, a hub, an
+// The default machine: the ten first-class agents, two sources, a hub, an
 // update waiting upstream, skills no tool manages, one the skills CLI installed, MCP servers and
 // a Claude Code plugin.
 import { firstClass } from "./agents.ts";

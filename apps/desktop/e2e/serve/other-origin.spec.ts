@@ -1,8 +1,8 @@
-// A page of another site on this machine, in a real browser, tries serve's own door with no token
-// and a wrong one, and, once its host name rebinds to this machine, the launcher's answer and
-// forward (scripts/serve.ts) and serve's door under that name with the right tokens. Every try is
-// refused and no command runs, while the app's own page opens both doors. door.spec.ts checks the
-// launcher from a client that is not a browser.
+// A page of another site on this machine, in a real browser, tries serve's door with no token and a
+// wrong one, and, once its host name rebinds to this machine, the launcher's answer
+// (scripts/serve.ts) and serve's door under that name with the right token. Every try is refused
+// and no command runs, while the app's own page opens the doors of both serves. door.spec.ts checks
+// the launcher from a client that is not a browser.
 import { once } from "node:events";
 import { IncomingMessage, createServer, request } from "node:http";
 import type { Server, ServerResponse } from "node:http";
@@ -240,10 +240,13 @@ test("a page of another site cannot open serve's door, nor reach the launcher or
     const servePort = new URL(door.url).port;
     const launcher = `localhost:${launcherPort}`;
     const answer = await readJson(launcherPort, "/agentx-serve.json");
-    const token =
+    const [launcherDoor, token] =
       typeof answer === "object" && answer !== null
-        ? String(Reflect.get(answer, "token"))
-        : "";
+        ? [
+            String(Reflect.get(answer, "url")),
+            String(Reflect.get(answer, "token")),
+          ]
+        : ["", ""];
 
     const other = await browser.newPage();
     await other.goto(`http://127.0.0.1:${sitePort}/`);
@@ -254,43 +257,33 @@ test("a page of another site cannot open serve's door, nor reach the launcher or
     await other.close();
 
     // After the other site's name rebinds to this machine, its page is same-origin with the
-    // launcher, so only the Host check stands; it knows the tokens at worst.
+    // launcher, so only the Host check stands; it knows the token at worst.
     const context = await browser.newContext({
       proxy: { server: `http://127.0.0.1:${proxy.port}` },
     });
     const rebinder = await context.newPage();
     await rebinder.goto(`http://${rebound}:${launcherPort}/`);
     expect(await tryRead(rebinder, "/agentx-serve.json")).toBe("refused 403");
-    expect([
-      await tryDoor(
-        rebinder,
-        `ws://${rebound}:${launcherPort}/agentx-serve-door?token=${token}`,
-        "pwned"
-      ),
+    expect(
       await tryDoor(
         rebinder,
         `ws://${rebound}:${servePort}/?token=${door.token}`,
         "pwned"
-      ),
-    ]).toEqual(["refused", "refused"]);
+      )
+    ).toBe("refused");
     await context.close();
-    // Each try reached its port under the rebound name and was refused there: the forward does
-    // not pass the name on, and serve refuses it.
+    // The try reached serve's port under the rebound name, and serve refused the name.
     expect(Object.fromEntries(proxy.reached)).toEqual({
-      [`${rebound}:${launcherPort}`]: "404",
       [`${rebound}:${servePort}`]: "403",
     });
 
-    // The app's own page opens both doors, and the commands it sends run. The two serves share
-    // the home, so a command that finds it locked by the other's work runs again.
+    // The app's own page opens the doors of both serves, and the commands it sends run. The two
+    // serves share the home, so a command that finds it locked by the other's work runs again.
     const app = await browser.newPage();
     await app.goto(`http://${launcher}/#/skills`);
     await expect(app.getByRole("heading", { name: "Skills" })).toBeVisible();
     for (const [url, name] of [
-      [
-        `ws://${launcher}/agentx-serve-door?token=${token}`,
-        "from-the-launcher",
-      ],
+      [`${launcherDoor}?token=${token}`, "from-the-launcher"],
       [`${door.url}?token=${door.token}`, "from-the-door"],
     ] as const) {
       // oxlint-disable-next-line no-await-in-loop -- one command at a time holds the home lock

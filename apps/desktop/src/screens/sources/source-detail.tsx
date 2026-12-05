@@ -59,7 +59,10 @@ const SourceUrl = ({ source }: { source: Source }) => {
   const text = fullSource(source);
   const page = webUrl(source.url);
   return (
-    <p className="type-technical-sm text-text-muted m-0 truncate select-text">
+    <p
+      className="type-technical-sm text-text-muted m-0 truncate select-text"
+      title={text}
+    >
       {page === undefined ? (
         text
       ) : (
@@ -116,7 +119,10 @@ export const SourceDetail = ({
       </span>
       <div className="flex min-h-9 min-w-0 flex-1 flex-col justify-center gap-0.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="type-source-name text-source-card-name m-0 min-w-0 truncate select-text">
+          <h2
+            className="type-source-name text-source-card-name m-0 min-w-0 truncate select-text"
+            title={shortSource(source.url)}
+          >
             {shortSource(source.url)}
           </h2>
           {source.access === "read-only" && (

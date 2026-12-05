@@ -56,7 +56,7 @@ export const FloatingBar = <P extends object>({
           setMounted(false);
         }
       }}
-      className="bottom-floating-bar animate-floating-bar data-leaving:animate-floating-bar-out rounded-floating-bar border-overlay-border bg-overlay-bg shadow-popover h-floating-bar absolute left-1/2 z-30 flex -translate-x-1/2 items-center gap-3 border pr-2 pl-4 data-leaving:pointer-events-none"
+      className="bottom-floating-bar animate-floating-bar data-leaving:animate-floating-bar-out rounded-floating-bar border-overlay-border bg-overlay-bg shadow-popover h-floating-bar absolute left-1/2 z-30 flex w-max -translate-x-1/2 items-center gap-3 border pr-2 pl-4 data-leaving:pointer-events-none"
     >
       {children(leaving ? last : values)}
     </div>
