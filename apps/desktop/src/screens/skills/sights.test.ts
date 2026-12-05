@@ -8,7 +8,21 @@ import type { SkillRow } from "#/screens/skills/projection.ts";
 import { clashText, sightsOf, sightsTable } from "#/screens/skills/sights.ts";
 import type { NameSights, Place, PlaceKind } from "#/screens/skills/sights.ts";
 
-import { configuration } from "./harness/cli.ts";
+/** An agent's configuration: `fields` set its name, its folder and whether it reads the library. */
+const configuration = (
+  id: string,
+  fields: Pick<Configuration, "name"> & Partial<Configuration>
+): Configuration => ({
+  client: id,
+  enabled: true,
+  id,
+  logical_id: id,
+  path: "",
+  physical_id: id,
+  placement: "symlink",
+  reads_library: false,
+  ...fields,
+});
 
 const claude = configuration("claude-code", { name: "Claude Code" });
 const cursor = configuration("cursor", { name: "Cursor" });

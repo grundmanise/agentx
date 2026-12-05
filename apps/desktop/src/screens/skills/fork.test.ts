@@ -1,12 +1,12 @@
-// A CLI hint that names a flag or an `agentx` command, in the words of the place that shows it:
-// the Fork dialog's hints by `forkHint`, and the shared rules, as tables.
+// The Fork dialog: a CLI hint in its words (`forkHint`), the form a refusal leaves (`formAfter`),
+// and the name it suggests (`firstName`).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { ErrorEvent } from "#/cli/events.gen.ts";
-import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
-import { forkHint, formAfter } from "#/screens/skills/fork.ts";
+import { firstName, forkHint, formAfter } from "#/screens/skills/fork.ts";
 import type { ForkFields } from "#/screens/skills/fork.ts";
+import type { SkillRow } from "#/screens/skills/projection.ts";
 
 const refused = (message: string, hint: string): ErrorEvent => ({
   code: "refused",
@@ -146,31 +146,26 @@ test("forkHint tells a refusal by exit 6 and the code refused, not by the messag
   assert.equal(forkHint(error, 10, "pdf", "off"), "move .git out of the skill");
 });
 
-const sharedTable: [string | undefined, string | undefined][] = [
-  [
-    "run 'agentx doctor' and check the library it names",
-    "use Run checks in Settings to check the library",
-  ],
-  [
-    "run 'agentx doctor' and check agentx home",
-    "use Run checks in Settings to check agentx home",
-  ],
-  [
-    "make SKILL.md UTF-8 text, then run the command again",
-    "make SKILL.md UTF-8 text, then publish again",
-  ],
-  [
-    "check that you can write to the library",
-    "check that you can write to the library",
-  ],
-  [undefined, undefined],
-];
+const pluginRow = (name: string): SkillRow => ({
+  agents: [],
+  description: "",
+  enabled: true,
+  group: "",
+  hasUpdate: false,
+  key: name,
+  kind: "plugin",
+  modified: false,
+  name,
+  occurrences: [],
+  pills: [],
+  published: false,
+  universal: false,
+});
 
-for (const [hint, want] of sharedTable) {
-  test(`rewriteHint(${JSON.stringify(hint)})`, () => {
-    assert.equal(
-      rewriteHint(hint, [doctorRule, againRule("publish again")]),
-      want
-    );
-  });
-}
+test("firstName: my-<name>, cut to the limit without a hyphen at its end", () => {
+  assert.equal(firstName(pluginRow("pdf")), "my-pdf");
+  const long = `${"a".repeat(60)}-bcd`;
+  const suggested = firstName(pluginRow(long));
+  assert.equal(suggested, `my-${"a".repeat(60)}`);
+  assert.ok(suggested.length <= 64);
+});
