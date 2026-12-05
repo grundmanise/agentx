@@ -5,7 +5,7 @@
 // a handle on its left edge that drags its width, which each sheet keeps.
 import { cva } from "class-variance-authority";
 import { Dialog as SheetPrimitive } from "radix-ui";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 
 import { CloseIcon } from "#/components/icons/close.tsx";
@@ -93,30 +93,53 @@ const setWidth = (sheet: HTMLElement, width: number | null) => {
   }
 };
 
+/** A computed length in pixels, such as "420px", rounded. */
+const pixels = (length: string) =>
+  Math.round(Number(length.replace(/px$/u, "")));
+
+/** The width a sheet takes as drawn, and the least and most it can take, in pixels. */
+const widthRange = (sheet: HTMLElement) => {
+  const style = getComputedStyle(sheet);
+  return {
+    max: pixels(style.maxWidth),
+    min: pixels(style.minWidth),
+    now: drawnWidth(sheet),
+  };
+};
+
 /**
  * The handle on the left edge of the sheet `name`, `sheet.handle-width` wide: dragging it moves
  * the sheet's left edge, and a double click or Home brings back the default width. It shows
  * `sheet.handle` on hover, and the focus ring colour on focus. The sheet opens at the width the
- * user left it at, which the handle keeps, clamped, when a drag ends.
+ * user left it at, which the handle keeps, clamped, when a drag ends. Its value is the sheet's
+ * width in pixels, between its least and most.
  */
 const ResizeHandle = ({ name }: { name: SheetName }) => {
   const handle = useRef<HTMLDivElement>(null);
   // Where the drag started and how wide the sheet was then; null while no drag runs.
   const drag = useRef<{ x: number; width: number } | null>(null);
   const sheet = () => handle.current?.parentElement ?? undefined;
+  const [range, setRange] = useState<ReturnType<typeof widthRange>>();
+
+  /** Sets the width the sheet asks for, as `setWidth`, and the value the handle says. */
+  const resize = (el: HTMLElement, width: number | null) => {
+    setWidth(el, width);
+    setRange(widthRange(el));
+  };
 
   // The sheet opens at the width the user left it at. Only the handle changes it after that.
   useLayoutEffect(() => {
     const el = handle.current?.parentElement;
     if (el) {
       setWidth(el, sheetWidth(name));
+      setRange(widthRange(el));
     }
   }, [name]);
 
   const reset = () => {
     const el = sheet();
     if (el !== undefined) {
-      setWidth(el, null);
+      resize(el, null);
     }
     keepSheetWidth(name, null);
   };
@@ -137,7 +160,7 @@ const ResizeHandle = ({ name }: { name: SheetName }) => {
       return;
     }
     // The sheet is at the right edge, so moving the handle left widens it.
-    setWidth(el, drag.current.width + drag.current.x - event.clientX);
+    resize(el, drag.current.width + drag.current.x - event.clientX);
   };
 
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
@@ -150,7 +173,7 @@ const ResizeHandle = ({ name }: { name: SheetName }) => {
       event.currentTarget.releasePointerCapture(event.pointerId);
     }
     const dragged = drawnWidth(el);
-    setWidth(el, dragged);
+    resize(el, dragged);
     keepSheetWidth(name, dragged);
   };
 
@@ -169,9 +192,18 @@ const ResizeHandle = ({ name }: { name: SheetName }) => {
       role="separator"
       aria-label="Resize"
       aria-orientation="vertical"
+      aria-valuenow={range?.now}
+      aria-valuemin={range?.min}
+      aria-valuemax={range?.max}
       tabIndex={0}
       className="w-sheet-handle hover:bg-sheet-handle focus-visible:bg-shell-focus-ring active:bg-sheet-handle absolute inset-y-0 left-0 cursor-col-resize touch-none outline-none"
       onDoubleClick={reset}
+      onFocus={() => {
+        const el = sheet();
+        if (el !== undefined) {
+          setRange(widthRange(el));
+        }
+      }}
       onKeyDown={onKeyDown}
       onLostPointerCapture={onPointerEnd}
       onPointerDown={onPointerDown}
