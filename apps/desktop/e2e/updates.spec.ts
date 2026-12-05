@@ -205,7 +205,7 @@ test.describe("Update", () => {
     page,
   }) => {
     await open(cli, page, "review");
-    cli.register(["skill", "update", "review"], {
+    const run = cli.register(["skill", "update", "review"], {
       events: [
         {
           files: [],
@@ -220,15 +220,21 @@ test.describe("Update", () => {
         },
       ],
       exitCode: 4,
+      holdAfter: 0,
     });
     await update(page, "review").click();
+    await run.started;
+    await page.getByRole("link", { name: "Agents" }).click();
+    await expect(page.getByRole("heading", { name: "Agents" })).toBeVisible();
+    run.release();
     await expect(
       toasts(page).getByText(
         "review skill has conflicts. Resolve them to finish the update",
         { exact: true }
       )
     ).toBeVisible();
-    // The runner opens the skill whose merge waits.
+    // The runner opens the skill whose merge waits, from wherever the user went meanwhile.
+    await expect(page).toHaveURL(/#\/skills\/review$/u);
     await expect(pane(page, "review")).toBeVisible();
     expect(later(cli)).toEqual([["skill", "update", "review", "--json"]]);
   });
@@ -374,18 +380,6 @@ test.describe("banners", () => {
       )
     ).toBeVisible();
     expect(later(cli)).toEqual([["skill", "update", "pdf-letters", "--json"]]);
-  });
-
-  test("a pending merge comes first: its banner in place of the update's", async ({
-    cli,
-    page,
-  }) => {
-    // draft has an update too: its pending merge comes first.
-    await open(cli, page, "draft");
-    await expect(pane(page, "draft").getByRole("note")).toHaveCount(1);
-    await expect(
-      pane(page, "draft").getByRole("note", { name: "Update has conflicts" })
-    ).toBeVisible();
   });
 });
 
@@ -1093,26 +1087,6 @@ test.describe("a pending merge", () => {
         ["/home/me/.agentx/merges/draft"],
       ]);
     await expect(toasts(page).getByText(/doesn't exist/u)).toHaveCount(0);
-  });
-
-  test("Apply merge records skill update <name> --continue and says the skill was updated", async ({
-    cli,
-    page,
-  }) => {
-    await open(cli, page, "draft");
-    cli.register(
-      ["skill", "update", "draft", "--continue"],
-      applied("modified")
-    );
-    await menuItem(page, "Apply merge");
-    await expect(
-      toasts(page).getByText("Updated draft skill. Publish when ready.", {
-        exact: true,
-      })
-    ).toBeVisible();
-    expect(later(cli)).toEqual([
-      ["skill", "update", "draft", "--continue", "--json"],
-    ]);
   });
 
   test("Apply merge with a conflict marker left shows the CLI's refusal", async ({

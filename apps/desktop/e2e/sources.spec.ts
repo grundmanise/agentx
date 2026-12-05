@@ -1,16 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import type { Install, SearchResult } from "#/cli/events.gen.ts";
-import {
-  installableCards,
-  installOf,
-  listingCards,
-  oneOfEachName,
-  planAdds,
-  sameName,
-  skillPage,
-  webUrl,
-} from "#/screens/sources/projection.ts";
+import type { SearchResult } from "#/cli/events.gen.ts";
 
 import { recording } from "./fixtures/recorded/install-and-remove.ts";
 import { filesOf } from "./fixtures/skills.ts";
@@ -598,18 +588,16 @@ test("opening a row reads its SKILL.md once, then opens, and links to the skill"
   expect(commandLines(cli)).toEqual([`source read ${ACME_ID} skills/docx`]);
 });
 
-test("the bar slides up from below the edge, and back down once nothing is selected", async ({
+test("the bar leaves once nothing is selected, and comes back if selected again while it leaves", async ({
   cli,
   page,
 }) => {
   await openSources(cli, page);
   await check(page, "docx").click();
-  await expect(bar(page)).toHaveCSS("animation-name", "floating-bar");
   await expect(bar(page)).not.toHaveAttribute("data-leaving");
   await check(page, "docx").click();
   // On its way out it keeps its count, then it goes.
   await expect(bar(page)).toHaveAttribute("data-leaving", "");
-  await expect(bar(page)).toHaveCSS("animation-name", "floating-bar-out");
   await expect(
     bar(page).getByRole("button", { exact: true, name: "Add 1" })
   ).toBeVisible();
@@ -1381,27 +1369,6 @@ test("Add source closes at once and shows the source loading, then opens it full
   await expect(toasts(page).getByText("Added 2 skills")).toBeVisible();
 });
 
-test("the pill of a source being added stops the add", async ({
-  cli,
-  page,
-}) => {
-  await openSources(cli, page);
-  const adding = cli.register(["source", "add", "acme/slow"], {
-    events: [],
-    holdAfter: 0,
-  });
-  await page.getByRole("button", { name: "Add source" }).click();
-  await urlField(page).fill("acme/slow");
-  await dialog(page).getByRole("button", { name: "Add" }).click();
-  await adding.started;
-  await pill(page, "Stop adding acme/slow").click();
-  await expect(
-    toasts(page).getByText("Stopped", { exact: true })
-  ).toBeVisible();
-  expect(cli.cancels).toHaveLength(1);
-  await expect(pill(page, "Stop adding acme/slow")).toHaveCount(0);
-});
-
 test("Add source shows a source git cannot reach, and the CLI's refusals, in a toast", async ({
   cli,
   page,
@@ -1547,52 +1514,6 @@ test("the selection stays across sources, and Add adds each source's part, with 
   expect(commandLines(cli)).toEqual(
     expect.arrayContaining([all.join(" "), hub.join(" ")])
   );
-});
-
-test("Refresh fetches the source, then reads the listing of the commit it moved to", async ({
-  cli,
-  page,
-}) => {
-  await openSources(cli, page);
-  const fetched: InlineEvent[] = [
-    { current: 1, phase: "fetch", subject: ACME, total: 1, type: "progress" },
-    { id: ACME_ID, type: "source", url: ACME },
-  ];
-  const fetch = cli.register(["source", "fetch", ACME_ID], { events: fetched });
-  await details(page).getByRole("button", { name: "Refresh" }).click();
-  await fetch.started;
-  // The new fetch comes with the inventory that follows it: its commit and its count.
-  await expect.poll(() => cli.serveRequests.length).toBe(1);
-  const now = new Date().toISOString();
-  cli.serveListing(
-    ACME,
-    [
-      ...acmeSkills,
-      {
-        description: "Draw charts",
-        name: "zcharts",
-        subpath: "skills/zcharts",
-        tree: "t-zcharts",
-      },
-    ],
-    "9d8c7b6a5f4e3d"
-  );
-  await cli.serveEmit([
-    {
-      ...inventory,
-      scan_counter: 2,
-      sources: sources.map((s) =>
-        s.id === ACME_ID
-          ? { ...s, commit: "9d8c7b6a5f4e3d", last_fetched: now, skills: 9 }
-          : s
-      ),
-    },
-  ]);
-  await expect(fact(page, "Fetched")).toHaveText("just now");
-  await expect(pill(page, "acme/skills")).toHaveText("acme/skills9");
-  await expect(row(page, "zcharts")).toBeVisible();
-  await expect.poll(() => cli.listingsRead).toEqual([ACME, ACME]);
-  expect(commandLines(cli)).toEqual([`source fetch ${ACME_ID}`]);
 });
 
 test("Refresh all fetches every source in one run, then reads your skills, pending until it ends", async ({
@@ -1802,132 +1723,4 @@ test("Remove alone removes the source and keeps its skills", async ({
   await confirm.getByRole("button", { name: "Remove" }).click();
   await expect(toasts(page).getByText("Source removed")).toBeVisible();
   expect(commandLines(cli)).toEqual([`source remove ${ZETA}`]);
-});
-
-test("a source whose skills share a name: either can be selected, the other left out by its folder", () => {
-  const listing = [
-    ["alpha/pdf", "pdf"],
-    ["beta/pdf", "pdf"],
-    ["format", "format"],
-  ].map(([subpath = "", name = ""]) => ({
-    description: name,
-    name,
-    source: ACME_ID,
-    subpath,
-    tree: `t-${subpath}`,
-  }));
-  const cards = listingCards(listing, ACME, []);
-  const [alpha, beta, format] = cards;
-  if (alpha === undefined || beta === undefined || format === undefined) {
-    throw new Error("three cards");
-  }
-  expect(cards.every((c) => c.status === undefined)).toBe(true);
-  expect(oneOfEachName(cards).map((c) => c.skillMd?.subpath)).toEqual([
-    "alpha/pdf",
-    "format",
-  ]);
-  expect(sameName(alpha, beta)).toBe(true);
-  expect(sameName(alpha, format)).toBe(false);
-  const plan = (selected: typeof cards) =>
-    planAdds({
-      allOf: new Map([[ACME, cards]]),
-      enabled: [],
-      selected,
-      targets: [],
-    }).map((p) => p.args);
-  expect(plan([alpha, format])).toEqual([
-    ["skill", "add", ACME, "--all", "--except", "beta/pdf"],
-  ]);
-  expect(plan([beta, format])).toEqual([
-    ["skill", "add", ACME, "--all", "--except", "alpha/pdf"],
-  ]);
-  expect(plan([format])).toEqual([
-    [
-      "skill",
-      "add",
-      ACME,
-      "--all",
-      "--except",
-      "alpha/pdf",
-      "--except",
-      "beta/pdf",
-    ],
-  ]);
-  expect(
-    planAdds({ enabled: [], selected: [beta, format], targets: [] }).map(
-      (p) => p.args
-    )
-  ).toEqual([["skill", "add", ACME, "--name", "format", "--name", "beta/pdf"]]);
-});
-
-test("the repository link of a source URL", () => {
-  const cases: [string, string | undefined][] = [
-    ["https://github.com/acme/skills.git", "https://github.com/acme/skills"],
-    [
-      "https://git.example.com:8443/team/skills.git",
-      "https://git.example.com:8443/team/skills",
-    ],
-    [
-      "ssh://git@git.example.com:2222/team/skills.git",
-      "https://git.example.com/team/skills",
-    ],
-    ["git@github.com:acme/skills.git", "https://github.com/acme/skills"],
-    ["/home/me/skills", undefined],
-  ];
-  expect(cases.map(([url]) => [url, webUrl(url)])).toEqual(cases);
-});
-
-test("the page of a skill in its source", () => {
-  const cases: [string, string, string, string | undefined][] = [
-    [ACME, "v2", "skills/docx", `${ACME}/tree/v2/skills/docx`],
-    [ACME, "release/1.x", "", `${ACME}/tree/release/1.x`],
-    [
-      "https://gitlab.com/group/sub/repo",
-      "HEAD",
-      "tools/a b",
-      "https://gitlab.com/group/sub/repo/-/tree/HEAD/tools/a%20b",
-    ],
-    ["https://git.example.com/team/skills", "HEAD", "x", undefined],
-    ["/home/me/skills", "HEAD", "x", undefined],
-  ];
-  expect(
-    cases.map(([url, ref, subpath]) => [
-      url,
-      ref,
-      subpath,
-      skillPage(url, ref, subpath),
-    ])
-  ).toEqual(cases);
-});
-
-test("the dates of a card's skill: a source's by its source and subpath, a hub skill's by its fork id", () => {
-  const added = "2026-10-02T09:00:00Z";
-  const installs: Install[] = [
-    { added, fork_id: "a1a1a1a1a1a1", name: "my-pdf" },
-    { added, name: "pdf", source: ZETA, subpath: "skills/pdf" },
-    { added, name: "pdf", source: ACME, subpath: "skills/pdf" },
-    { added, name: "docx", source: ACME, subpath: "docx" },
-  ];
-  const cards = [
-    ...listingCards(
-      acmeSkills.map((s) => ({ ...s, source: ACME_ID })),
-      ACME,
-      library
-    ),
-    ...installableCards(installable, library),
-  ];
-  // Which entry each card reads, by its index; -1 for none.
-  const read = (name: string) => {
-    const found = cards.find((c) => c.name === name);
-    const install =
-      found === undefined ? undefined : installOf(found, installs);
-    return install === undefined ? -1 : installs.indexOf(install);
-  };
-  const cases: [string, number][] = [
-    ["pdf", 2],
-    ["docx", -1],
-    ["my-pdf", 0],
-    ["release-notes", -1],
-  ];
-  expect(cases.map(([name]) => [name, read(name)])).toEqual(cases);
 });

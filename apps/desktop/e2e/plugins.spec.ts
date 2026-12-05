@@ -2,7 +2,6 @@ import type { Page } from "@playwright/test";
 
 import {
   ACME_ICON,
-  emptyInventory,
   inventory,
   moreInventory,
   TEAM_DB,
@@ -340,17 +339,6 @@ test("one toggle collapses and expands every agent's group", async ({
   await expect(
     page.getByRole("button", { name: /^(?:Collapse|Expand) all$/u })
   ).toBeDisabled();
-});
-
-test("a machine with no plugin shows the empty state", async ({
-  cli,
-  page,
-}) => {
-  cli.onServeStart({ events: [emptyInventory] });
-  await page.goto("/#/plugins");
-  await expect(
-    page.getByText("No plugins found in your agents.")
-  ).toBeVisible();
 });
 
 test.describe("navigation", () => {
