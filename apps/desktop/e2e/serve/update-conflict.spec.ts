@@ -1,6 +1,7 @@
-// An update that conflicts with local edits, and the three ways out of its banner: Keep my edits,
-// Force update after its confirm, and Apply merge once the merge folder holds the merged text.
-// Each lands on disk and in `agentx scan --json`, and the conflict banner goes with no reload.
+// An update that conflicts with local edits, and the ways out of its banner: Resolve, whose merge
+// dialog takes Keep local or Keep remote for each file before Apply update, and Apply merge in its
+// More menu once the merge folder holds the merged text. Each lands on disk and in
+// `agentx scan --json`, and the conflict banner goes with no reload.
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -25,9 +26,10 @@ const name = "tone-guide";
 const description = "Keep the voice of release notes consistent";
 
 /** The skill, whose second line of guidance is `tone`. */
-const toneGuide = (tone: string): Skill => ({
+const toneGuide = (tone: string, files?: Record<string, string>): Skill => ({
   body: `# Tone guide\n\nWrite in the present tense.\n${tone}\n`,
   description,
+  files,
   name,
 });
 
@@ -38,6 +40,8 @@ const skillMd = (tone: string) =>
 const friendly = "Keep it friendly.";
 const formal = "Keep it formal.";
 const both = "Keep it friendly but formal.";
+const localNote = "Avoid jargon, explain each term.";
+const upstreamNote = "Avoid jargon and acronyms.";
 
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 /** Waits for the toasts to go, so that the screenshot does not depend on how fast the run was. */
@@ -53,24 +57,32 @@ const conflict = (page: Page) =>
 const newVersion = (page: Page) =>
   pane(page).getByRole("note", { name: "New version from acme-design/skills" });
 
-const libraryFile = (machine: Machine) =>
-  path.join(machine.home, ".agents", "skills", name, "SKILL.md");
+const libraryFile = (machine: Machine, file = "SKILL.md") =>
+  path.join(machine.home, ".agents", "skills", name, file);
 const mergeFolder = (machine: Machine) =>
   path.join(machine.home, ".agentx", "merges", name);
-const library = (machine: Machine) =>
-  readFileSync(libraryFile(machine), "utf-8");
+const library = (machine: Machine, file = "SKILL.md") =>
+  readFileSync(libraryFile(machine, file), "utf-8");
 
 const libraryEntry = async (machine: Machine) => {
   const inventory = await scan(machine);
   return inventory.library.find((skill) => skill.name === name);
 };
 
+/** The skill's notes.md, whose one line is `note`. */
+const notesMd = (note: string) => `# Notes\n\n${note}\n`;
+
 /**
  * Installs the skill from a new source, edits it locally and pushes an upstream version that
  * changes the same line, then runs its Update from the banner, which leaves a merge pending.
+ * With `notes`, the skill has a notes.md too, edited on both sides the same way.
  */
-const conflicted = async (machine: Machine, page: Page) => {
-  sourceRepo(machine, "acme-design/skills", [toneGuide("Keep it short.")]);
+const conflicted = async (machine: Machine, page: Page, notes = false) => {
+  const notesFile = (note: string) =>
+    notes ? { "notes.md": notesMd(note) } : undefined;
+  sourceRepo(machine, "acme-design/skills", [
+    toneGuide("Keep it short.", notesFile("Avoid jargon.")),
+  ]);
   await agentx(
     machine,
     "skill",
@@ -80,7 +92,12 @@ const conflicted = async (machine: Machine, page: Page) => {
     name
   );
   writeFileSync(libraryFile(machine), skillMd(friendly));
-  pushToSource(machine, "acme-design/skills", { skills: [toneGuide(formal)] });
+  if (notes) {
+    writeFileSync(libraryFile(machine, "notes.md"), notesMd(localNote));
+  }
+  pushToSource(machine, "acme-design/skills", {
+    skills: [toneGuide(formal, notesFile(upstreamNote))],
+  });
 
   await page.goto("/#/skills");
   await page
@@ -105,12 +122,25 @@ const conflicted = async (machine: Machine, page: Page) => {
   ).toBeVisible();
   await expect(
     conflict(page).getByText(
-      "Your edits and the update changed the same lines in SKILL.md."
+      notes
+        ? "Your edits and the update changed the same lines in 2 files."
+        : "Your edits and the update changed the same lines in SKILL.md."
     )
   ).toBeVisible();
   expect(library(machine)).toBe(skillMd(friendly));
   const after = await libraryEntry(machine);
   expect(after?.pending_merge).toBe(true);
+};
+
+/** The merge dialog that Resolve on the conflict banner opens, once the toasts went. */
+const resolve = async (page: Page) => {
+  await quiet(page);
+  await conflict(page)
+    .getByRole("button", { exact: true, name: "Resolve" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: `Resolve ${name} update` });
+  await expect(dialog).toBeVisible();
+  return dialog;
 };
 
 /** The merge is over: no checkout of it is left, so no index holds its unmerged files. */
@@ -121,48 +151,125 @@ const settled = async (machine: Machine) => {
   expect(journal(machine)).toEqual([]);
 };
 
-test("Keep my edits gives the merge up: the edits stay and the update is still offered", async ({
+test("Keep local applies the update with the edits as they were", async ({
   machine,
   page,
 }) => {
   await conflicted(machine, page);
-  await conflict(page)
-    .getByRole("button", { exact: true, name: "Keep my edits" })
-    .click();
+  const dialog = await resolve(page);
+  const apply = dialog.getByRole("button", {
+    exact: true,
+    name: "Apply update",
+  });
+  await expect(apply).toBeDisabled();
+  await expect(dialog.getByText(friendly)).toBeVisible();
+  await expect(dialog.getByText(formal)).toBeVisible();
+  const keepLocal = dialog.getByRole("button", {
+    exact: true,
+    name: "Keep local",
+  });
+  await keepLocal.click();
+  await expect(keepLocal).toHaveAttribute("aria-pressed", "true");
+  await apply.click();
   await expect(
-    toasts(page).getByText(`Kept your edits to ${name} skill`)
+    toasts(page).getByText(
+      `Updated ${name} skill. Merged with your local edits`
+    )
   ).toBeVisible();
+  await expect(dialog).toHaveCount(0);
   await expect(conflict(page)).toHaveCount(0);
-  await expect(newVersion(page)).toBeVisible();
+  await expect(newVersion(page)).toHaveCount(0);
+  await expect(
+    pane(page).getByRole("note", { name: "Edits not published" })
+  ).toBeVisible();
   expect(library(machine)).toBe(skillMd(friendly));
   const after = await libraryEntry(machine);
-  expect(after?.candidate).toBeDefined();
+  expect(after?.candidate).toBeUndefined();
+  expect(after?.state).toBe("modified");
   await settled(machine);
   await quiet(page);
-  await expectScreen(page, machine, "keep-my-edits.png");
+  await expectScreen(page, machine, "keep-local.png");
 });
 
-test("Force update, once confirmed, drops the edits for the upstream version", async ({
+test("Keep remote drops the edits for the upstream version", async ({
   machine,
   page,
 }) => {
   await conflicted(machine, page);
-  await conflict(page)
-    .getByRole("button", { exact: true, name: "Force update" })
+  const dialog = await resolve(page);
+  await dialog
+    .getByRole("button", { exact: true, name: "Keep remote" })
     .click();
-  await page
-    .getByRole("alertdialog", { name: "Update discarding local edits?" })
-    .getByRole("button", { exact: true, name: "Force update" })
+  await dialog
+    .getByRole("button", { exact: true, name: "Apply update" })
     .click();
   await expect(toasts(page).getByText(`Updated ${name} skill`)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
   await expect(conflict(page)).toHaveCount(0);
   await expect(pane(page).getByRole("note")).toHaveCount(0);
   expect(library(machine)).toBe(skillMd(formal));
   const after = await libraryEntry(machine);
   expect(after?.candidate).toBeUndefined();
+  expect(after?.state).toBe("current");
   await settled(machine);
   await quiet(page);
-  await expectScreen(page, machine, "force-update.png");
+  await expectScreen(page, machine, "keep-remote.png");
+});
+
+test("The merge dialog takes Keep local for one file and Keep remote for another", async ({
+  machine,
+  page,
+}) => {
+  await conflicted(machine, page, true);
+  const dialog = await resolve(page);
+  const files = dialog.getByRole("tablist", { name: "Files" });
+  await expect(files.getByRole("tab")).toHaveText(["SKILL.md", "notes.md"]);
+  await expect(files.getByRole("tab", { name: "SKILL.md" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  await expect(dialog.getByText("0 of 2 files resolved")).toBeVisible();
+  const apply = dialog.getByRole("button", {
+    exact: true,
+    name: "Apply update",
+  });
+  await dialog.getByRole("button", { exact: true, name: "Keep local" }).click();
+  await expect(files.getByRole("tab", { name: "notes.md" })).toHaveAttribute(
+    "aria-selected",
+    "true"
+  );
+  await expect(dialog.getByText(localNote)).toBeVisible();
+  await expect(dialog.getByText(upstreamNote)).toBeVisible();
+  await expect(dialog.getByText("1 of 2 files resolved")).toBeVisible();
+  await expect(apply).toBeDisabled();
+  await dialog
+    .getByRole("button", { exact: true, name: "Keep remote" })
+    .click();
+  await expect(dialog.getByText("2 of 2 files resolved")).toBeVisible();
+  await expect(files.getByRole("tab", { name: "SKILL.md" })).toContainText(
+    "Local"
+  );
+  await expect(files.getByRole("tab", { name: "notes.md" })).toContainText(
+    "Remote"
+  );
+  await expectScreen(page, machine, "resolve-each-file.png");
+  await apply.click();
+  await expect(
+    toasts(page).getByText(
+      `Updated ${name} skill. Merged with your local edits`
+    )
+  ).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(conflict(page)).toHaveCount(0);
+  await expect(newVersion(page)).toHaveCount(0);
+  expect(library(machine)).toBe(skillMd(friendly));
+  expect(library(machine, "notes.md")).toBe(notesMd(upstreamNote));
+  const after = await libraryEntry(machine);
+  expect(after?.candidate).toBeUndefined();
+  expect(after?.state).toBe("modified");
+  await settled(machine);
+  await quiet(page);
+  await expectScreen(page, machine, "keep-each-side.png");
 });
 
 test("Apply merge takes the merge folder's files as the user left them", async ({
