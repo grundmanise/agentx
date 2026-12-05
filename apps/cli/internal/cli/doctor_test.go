@@ -60,69 +60,66 @@ func doctorRows(t *testing.T, events []jsonEvent) (map[string]jsonEvent, []strin
 	return rows, order
 }
 
-func TestDoctorNoGitExits2(t *testing.T) {
-	t.Parallel()
-	h := newHarness(t)
-	h.env["PATH"] = t.TempDir()
-
-	out := h.run("--json", "doctor")
-	equal(t, "exit", out.exit, 2)
-	events := h.events(out.stdout)
-	if got, want := h.types(events), []string{"doctor", "error", "result"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("event types = %v, want %v", got, want)
-	}
-	equal(t, "doctor.check", events[0]["check"], "git")
-	equal(t, "doctor.status", events[0]["status"], "fail")
-	equal(t, "doctor.detail", events[0]["detail"], "git not found in PATH")
-	equal(t, "error.code", events[1]["code"], "git")
-	contains(t, "error.hint", events[1]["hint"].(string), "install git 2.40 or newer")
-	equal(t, "result.ok", events[2]["ok"], false)
-
-	out = h.run("doctor")
-	equal(t, "exit", out.exit, 2)
-	contains(t, "stdout", out.stdout, "git  fail  git not found in PATH")
-	contains(t, "stderr", out.stderr, "error: git not found in PATH")
-	contains(t, "stderr", out.stderr, "hint: install git 2.40 or newer")
-}
-
-// TestDoctorChecksGitAgainstTheFloor runs doctor on the last git before
-// the floor and on the floor itself. How versions compare, gitx.TestVersion
-// pins, and the hint for the git Ubuntu 22.04 ships,
+// TestDoctorChecksGit runs doctor with no git on the PATH, on the last git
+// before the floor and on the floor itself. How versions compare,
+// gitx.TestVersion pins, and the hint for the git Ubuntu 22.04 ships,
 // TestStartupRejectsMissingOrOldGit, since doctor and every other command
-// check the version through the same function.
-func TestDoctorChecksGitAgainstTheFloor(t *testing.T) {
+// check the version through the same function. Doctor fails a missing or
+// old git with exit code 2 and the hint that installs a newer one, and
+// passes the floor. The text of a failure is read once, with no git.
+func TestDoctorChecksGit(t *testing.T) {
 	t.Parallel()
-	t.Run("2.39.5", func(t *testing.T) {
-		t.Parallel()
-		h := newHarness(t)
-		stubGit(t, h, versionStub("2.39.5"))
+	for _, c := range []struct {
+		name    string
+		setup   func(t *testing.T, h *harness)
+		detail  string // the git row's detail
+		message string // the error's message, where doctor fails
+		text    bool   // whether the text is read too
+	}{
+		{"no git", func(t *testing.T, h *harness) { h.env["PATH"] = t.TempDir() }, "git not found in PATH", "git not found in PATH", true},
+		{"2.39.5", func(t *testing.T, h *harness) { stubGit(t, h, versionStub("2.39.5")) }, "", "git 2.39.5 is older than 2.40", false},
+		{"2.40.0", func(t *testing.T, h *harness) { stubGit(t, h, delegatingStub(t, "2.40.0")) }, "git 2.40.0", "", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h := newHarness(t)
+			c.setup(t, h)
 
-		out := h.run("--json", "doctor")
-		equal(t, "exit", out.exit, 2)
-		events := h.events(out.stdout)
-		if got, want := h.types(events), []string{"doctor", "error", "result"}; !reflect.DeepEqual(got, want) {
-			t.Fatalf("event types = %v, want %v", got, want)
-		}
-		equal(t, "doctor.status", events[0]["status"], "fail")
-		equal(t, "error.code", events[1]["code"], "git")
-		equal(t, "error.message", events[1]["message"], "git 2.39.5 is older than 2.40")
-		contains(t, "error.hint", events[1]["hint"].(string), "install git 2.40 or newer")
-	})
-	t.Run("2.40.0", func(t *testing.T) {
-		t.Parallel()
-		h := newHarness(t)
-		stubGit(t, h, delegatingStub(t, "2.40.0"))
+			out := h.run("--json", "doctor")
+			events := h.events(out.stdout)
+			rows, _ := doctorRows(t, events)
+			if c.detail != "" {
+				equal(t, "git.detail", rows["git"]["detail"], c.detail)
+			}
+			if c.message == "" {
+				equal(t, "exit", out.exit, 0)
+				equal(t, "git.status", rows["git"]["status"], "ok")
+				equal(t, "fork_merges.status", rows["fork_merges"]["status"], "ok")
+				equal(t, "store.status", rows["store"]["status"], "ok")
+				equal(t, "result.ok", events[len(events)-1]["ok"], true)
+				return
+			}
+			equal(t, "exit", out.exit, 2)
+			if got, want := h.types(events), []string{"doctor", "error", "result"}; !reflect.DeepEqual(got, want) {
+				t.Fatalf("event types = %v, want %v", got, want)
+			}
+			equal(t, "doctor.check", events[0]["check"], "git")
+			equal(t, "doctor.status", events[0]["status"], "fail")
+			equal(t, "error.code", events[1]["code"], "git")
+			equal(t, "error.message", events[1]["message"], c.message)
+			contains(t, "error.hint", events[1]["hint"].(string), "install git 2.40 or newer")
+			equal(t, "result.ok", events[2]["ok"], false)
+			if !c.text {
+				return
+			}
 
-		out := h.run("--json", "doctor")
-		equal(t, "exit", out.exit, 0)
-		events := h.events(out.stdout)
-		rows, _ := doctorRows(t, events)
-		equal(t, "git.status", rows["git"]["status"], "ok")
-		equal(t, "git.detail", rows["git"]["detail"], "git 2.40.0")
-		equal(t, "fork_merges.status", rows["fork_merges"]["status"], "ok")
-		equal(t, "store.status", rows["store"]["status"], "ok")
-		equal(t, "result.ok", events[len(events)-1]["ok"], true)
-	})
+			out = h.run("doctor")
+			equal(t, "exit", out.exit, 2)
+			contains(t, "stdout", out.stdout, "git  fail  "+c.detail)
+			contains(t, "stderr", out.stderr, "error: "+c.message)
+			contains(t, "stderr", out.stderr, "hint: install git 2.40 or newer")
+		})
+	}
 }
 
 func TestDoctorPassesAndChangesNothing(t *testing.T) {

@@ -1486,34 +1486,47 @@ func applyUpdateSteps(t *testing.T, h *harness, steps []journalStep, n int) {
 // ref or path changed, and for real right after its last live write, the
 // deletion of the candidate, with the journal not yet told. Every boundary
 // in between is one of the journal's, which
-// home.TestUpdateRecoversFromEveryBoundary replays without git. The
-// journal holds the update's steps in the order it applies them, and the
-// next command recovers either one, and the update is then whole: the
-// branch at the candidate, the candidate gone, the library and the
-// unedited copy holding the new version, the library with the .DS_Store
-// git ignores in it, the edited copy kept, and nothing staged or retained
+// home.TestUpdateRecoversFromEveryBoundary replays without git. A clean
+// merge journals the steps a replacement does, in the same order, with the
+// merged version staged in place of the candidate's, so it is killed once
+// its journal is on disk only. The journal holds the update's steps in the
+// order it applies them, and the next command recovers each one, and the
+// update is then whole: the branch at the candidate, the candidate gone,
+// the library and the unedited copy holding the new version, with a
+// merge's edits on it, the library with the .DS_Store git ignores in it,
+// the edited copy kept, no merge pending and nothing staged or retained
 // left behind.
 func TestSkillUpdateRecoversAtEveryBoundary(t *testing.T) {
 	t.Parallel()
-	for _, last := range []bool{false, true} {
-		name := "killed once its journal is on disk"
-		if last {
-			name = "killed after its last live write"
-		}
-		t.Run(name, func(t *testing.T) {
+	for _, c := range []struct {
+		name        string
+		merge, last bool
+	}{
+		{name: "killed once its journal is on disk"},
+		{name: "killed after its last live write", last: true},
+		{name: "a merge killed once its journal is on disk", merge: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			h, s, _ := updateHarness(t)
 			claude := filepath.Join(h.home, ".claude", "skills", "alpha")
 			cortex := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
 			editCopy(t, cortex)
 			edited := libraryTree(t, cortex)
+			if c.merge {
+				editLibrary(t, h, "alpha", "mine.md", "a file of my own\n")
+			}
 			writeFile(t, filepath.Join(h.library, "alpha", ".DS_Store"), "finder data\n")
 			checked(t, h, s)
-			want := secondTree(t, s)
+			want, state := secondTree(t, s), stateCurrent
+			if c.merge {
+				want["mine.md"] = "a file of my own\n"
+				state = stateModified
+			}
 			refs := h.refMap()
 			tip, candidate := refs[lineage.ManagedRef("alpha")], refs[lineage.CandidateRef("alpha")]
 
-			if last {
+			if c.last {
 				out := killedChild(t, h, "TestUpdateChildProcess", updateChildEnv, "alpha", lastWriteScript)
 				if h.ref(lineage.CandidateRef("alpha")) != "" {
 					t.Fatalf("the update was not killed after it deleted the candidate:\n%s", out)
@@ -1525,6 +1538,7 @@ func TestSkillUpdateRecoversAtEveryBoundary(t *testing.T) {
 				equal(t, "the journal's steps", kinds, "ref, remove, publish, remove, publish, ref")
 				equal(t, "the import branch when the update was killed", h.ref(lineage.ManagedRef("alpha")), tip)
 				equal(t, "alpha's notes when the update was killed", fileBody(t, filepath.Join(h.library, "alpha", "notes.md")), "alpha notes\n")
+				nothingAt(t, "new.md when the update was killed", filepath.Join(h.library, "alpha", "new.md"))
 			}
 
 			if got := h.run("config", "set", "label", "recovered"); got.exit != 0 {
@@ -1534,6 +1548,9 @@ func TestSkillUpdateRecoversAtEveryBoundary(t *testing.T) {
 			refs = h.refMap()
 			equal(t, "the import branch", refs[lineage.ManagedRef("alpha")], candidate)
 			equal(t, "the candidate ref", refs[lineage.CandidateRef("alpha")], "")
+			if c.merge {
+				noCheckout(t, h, "alpha")
+			}
 			sameTree(t, "the library directory", libraryTree(t, filepath.Join(h.library, "alpha")), withFile(want, ".DS_Store", "finder data\n"))
 			if !executable(t, filepath.Join(h.library, "alpha", "scripts", "run.sh")) {
 				t.Error("scripts/run.sh is not executable after recovery")
@@ -1543,7 +1560,7 @@ func TestSkillUpdateRecoversAtEveryBoundary(t *testing.T) {
 			for _, dir := range []string{h.library, filepath.Dir(claude), filepath.Dir(cortex)} {
 				equal(t, "what is left beside "+dir, strings.Join(hiddenEntries(t, dir), " "), "")
 			}
-			equal(t, "state", h.listed("alpha")["state"], stateCurrent)
+			equal(t, "state", h.listed("alpha")["state"], state)
 		})
 	}
 }

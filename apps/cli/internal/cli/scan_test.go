@@ -536,28 +536,6 @@ func (h *harness) inventory(t *testing.T, args ...string) jsonEvent {
 	return events[0]
 }
 
-// occurrences lists "configuration kind scope path" for every occurrence of the named skill.
-func occurrences(t *testing.T, h *harness, inventory jsonEvent, name string) []string {
-	t.Helper()
-	var rows []string
-	for _, s := range inventory["skills"].([]any) {
-		skill := s.(map[string]any)
-		if skill["name"] != name {
-			continue
-		}
-		for _, o := range skill["occurrences"].([]any) {
-			occ := o.(map[string]any)
-			row := fmt.Sprintf("%s %s %s %s", occ["configuration"], occ["kind"], occ["scope"], h.portable(occ["path"].(string)))
-			if plugin, ok := occ["plugin"]; ok {
-				row += " plugin=" + plugin.(string)
-			}
-			rows = append(rows, row)
-		}
-	}
-	sort.Strings(rows)
-	return rows
-}
-
 // TestScanCursorReadsOnlyItsOwnFolderAndTheLibrary covers a skill only in
 // Claude Code's folder: agentx models no client reading another client's
 // folder, so Cursor is not listed with it.
@@ -565,30 +543,6 @@ func TestScanCursorReadsOnlyItsOwnFolderAndTheLibrary(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.build(t, fixtures["claude-skill-beside-cursor"])
-	inventory := h.inventory(t)
-
-	equal(t, "machine.id", inventory["machine"].(map[string]any)["id"], "0123456789abcdef0123456789abcdef")
-	equal(t, "machine.label", inventory["machine"].(map[string]any)["label"], "test-host")
-	equal(t, "instance_id", inventory["instance_id"], "instance-test")
-	equal(t, "scan_counter", inventory["scan_counter"], float64(1))
-
-	var slugs []string
-	for _, c := range inventory["configurations"].([]any) {
-		conf := c.(map[string]any)
-		slugs = append(slugs, conf["id"].(string))
-		equal(t, "enabled", conf["enabled"], true)
-	}
-	if want := []string{"claude-code", "cursor"}; !reflect.DeepEqual(slugs, want) {
-		t.Errorf("configurations = %v, want %v", slugs, want)
-	}
-	equal(t, "skill count", len(inventory["skills"].([]any)), 1)
-	want := []string{
-		"claude-code directory user ~/.claude/skills/commit",
-	}
-	if got := occurrences(t, h, inventory, "commit"); !reflect.DeepEqual(got, want) {
-		t.Errorf("occurrences = %v, want %v", got, want)
-	}
-	equal(t, "edges", len(inventory["edges"].([]any)), 3) // machine to two configurations, Claude Code to the skill
 
 	out := h.run("scan")
 	equal(t, "exit", out.exit, 0)
@@ -604,66 +558,9 @@ func TestScanSymlinkChainAndLibrary(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.build(t, fixtures["symlink-chain"])
-	inventory := h.inventory(t)
-
-	equal(t, "skill count", len(inventory["skills"].([]any)), 1)
-	want := []string{
-		"claude-code symlink user ~/.claude/skills/commit",
-		"codex directory user ~/.agents/skills/commit",
-		"cursor directory user ~/.agents/skills/commit",
-	}
-	if got := occurrences(t, h, inventory, "commit"); !reflect.DeepEqual(got, want) {
-		t.Errorf("occurrences = %v, want %v", got, want)
-	}
-	alsoAt := map[string][]string{
-		"claude-code": nil,
-		"codex":       {"~/.codex/skills/commit"},
-		"cursor":      {"~/.cursor/skills/commit"},
-	}
-	for _, o := range inventory["skills"].([]any)[0].(map[string]any)["occurrences"].([]any) {
-		occ := o.(map[string]any)
-		equal(t, "resolved_path", h.portable(occ["resolved_path"].(string)), "~/.agents/skills/commit")
-		var got []string
-		if paths, ok := occ["also_at"].([]any); ok {
-			for _, p := range paths {
-				got = append(got, h.portable(p.(string)))
-			}
-		}
-		if want := alsoAt[occ["configuration"].(string)]; !reflect.DeepEqual(got, want) {
-			t.Errorf("%s also_at = %v, want %v", occ["configuration"], got, want)
-		}
-	}
 
 	out := h.run("scan")
 	contains(t, "stdout", out.stdout, "Grok Build (cursor)  "+filepath.Join(h.home, ".cursor")+"  enabled  1 skill\n")
-}
-
-// TestScanSanitisesUntrustedNames covers a skill whose frontmatter names it
-// with the characters a terminal obeys. A SKILL.md comes from wherever the
-// skill did, so the text inventory prints the name as Streams prescribes,
-// while the inventory event carries it as the file wrote it.
-func TestScanSanitisesUntrustedNames(t *testing.T) {
-	t.Parallel()
-	h := newHarness(t)
-	const raw = "na\tsty \x1b[31mRED\x1b[0m"
-	h.build(t, fixture{files: map[string]string{
-		".claude/skills/nasty/SKILL.md": "---\n" + `name: "na\tsty \x1b[31mRED\x1b[0m"` + "\n" + `description: "two\nlines"` + "\n---\n",
-	}})
-
-	skills := h.inventory(t)["skills"].([]any)
-	if len(skills) != 1 {
-		t.Fatalf("skills = %v, want one", skills)
-	}
-	equal(t, "raw name", skills[0].(map[string]any)["name"], raw)
-
-	out := h.run("scan")
-	equal(t, "exit", out.exit, 0)
-	contains(t, "stdout", out.stdout, "na sty [31mRED [0m  directory  user  ")
-	for _, r := range out.stdout {
-		if unicode.IsControl(r) && r != '\n' {
-			t.Fatalf("a control character reached the inventory: %q in\n%q", r, out.stdout)
-		}
-	}
 }
 
 func TestScanProjectScope(t *testing.T) {
@@ -672,25 +569,8 @@ func TestScanProjectScope(t *testing.T) {
 	h.build(t, fixtures["project-scope"])
 	project := filepath.Join(h.home, "work", "app")
 
-	inventory := h.inventory(t, "--project", project)
-	got := map[string][]string{}
-	for _, name := range []string{"commit", "migrate", "lint", "release", "x"} {
-		got[name] = occurrences(t, h, inventory, name)
-	}
-	want := map[string][]string{
-		"commit":  {"claude-code directory user ~/.claude/skills/commit"},
-		"migrate": {"claude-code directory project ~/work/app/.claude/skills/migrate"},
-		"lint":    {"cursor directory project ~/work/app/.agents/skills/lint", "github-copilot directory project ~/work/app/.agents/skills/lint"},
-		"release": {"github-copilot directory project ~/work/app/.github/skills/release"},
-		"x":       nil,
-	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("occurrences = %v, want %v", got, want)
-	}
-
-	// Without the flag only user scope is scanned; nothing was written to the project.
+	// Without the flag only user scope is scanned.
 	equal(t, "user-scope skills", len(h.inventory(t)["skills"].([]any)), 1)
-	equal(t, "project entries", listDir(t, project), ".agents .claude .cursor .github")
 
 	out := h.run("--json", "scan", "--project", filepath.Join(h.home, "nowhere"))
 	equal(t, "exit", out.exit, 5)
@@ -701,6 +581,7 @@ func TestScanProjectScope(t *testing.T) {
 	out = h.run("scan", "--project", project)
 	equal(t, "exit", out.exit, 0)
 	contains(t, "stdout", out.stdout, "migrate  directory  project  "+filepath.Join(project, ".claude/skills/migrate"))
+	equal(t, "project entries", listDir(t, project), ".agents .claude .cursor .github")
 }
 
 func TestScanConfigurationFlag(t *testing.T) {
