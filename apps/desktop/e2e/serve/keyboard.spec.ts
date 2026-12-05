@@ -479,13 +479,6 @@ for (const { dialog, name, opener, route } of dialogs) {
   test(`Escape on ${name} gives the focus back to the control that opened it`, async ({
     page,
   }) => {
-    // A new route only changes the hash, and WebKit's Tab stays on the page's body once the
-    // control that had the focus is gone: the route starts with the focus on no control.
-    await page.evaluate(() => {
-      if (document.activeElement instanceof HTMLElement) {
-        document.activeElement.blur();
-      }
-    });
     await page.goto(`/#/${route}`);
     await press(page, opener(page));
     await expect(dialog(page)).toBeVisible();
