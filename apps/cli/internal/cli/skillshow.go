@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+
+	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 )
 
 func newSkillShowCommand(inv *invocation) *cobra.Command {
@@ -65,6 +67,7 @@ func (inv *invocation) skillShow(ctx context.Context, arg, configuration string)
 		func() error { return inv.diffOf(ctx, gitDir, rec, held, arg, "") },
 		func() error { return inv.diffUpdateOf(ctx, gitDir, rec, held, arg) },
 		func() error { return inv.historyOf(ctx, gitDir, rec, held, arg) },
+		func() error { return inv.pendingConflictOf(ctx, gitDir, rec, arg) },
 	} {
 		err := part()
 		var f *failure
@@ -78,5 +81,54 @@ func (inv *invocation) skillShow(ctx context.Context, arg, configuration string)
 		summary = append(summary, inv.summary)
 	}
 	inv.summary = strings.Join(summary, "; ")
+	return nil
+}
+
+// pendingConflictOf emits the conflict event of the merge pending for the
+// skill called name, with the files the update changes that merged with no
+// conflict, see mergedFiles, and the content of both versions of every
+// file, see withTexts. A skill with no merge pending, or none
+// left to resolve, has none, and is refused with exit code 6, as is a
+// checkout git cannot read, which skill update reports.
+func (inv *invocation) pendingConflictOf(ctx context.Context, gitDir string, rec lineage.Record, name string) error {
+	if !inv.mergePending(name) {
+		return refuse(exitRefused, name+" has no merge pending", "")
+	}
+	dir := rec.Import.Dir()
+	if rec.Kind == lineage.KindFork {
+		var err error
+		if dir, err = inv.forkDir(ctx, gitDir, rec); err != nil {
+			return refuse(exitRefused, "the fork "+name+" cannot be read: "+err.Error(), "")
+		}
+	}
+	path := inv.checkoutPath(name)
+	s, err := inv.readPending(ctx, rec, path)
+	if err != nil {
+		return refuse(exitRefused, "the merge of "+name+" cannot be read: "+err.Error(), "")
+	}
+	if len(s.unmerged) == 0 {
+		return refuse(exitRefused, name+" has no file left to resolve", "")
+	}
+	files, err := conflictFiles(s.unmerged, dir)
+	if err != nil {
+		return storeFailure(err)
+	}
+	m, err := pendingMergeOf(ctx, inv.git, gitDir, rec, s)
+	if err != nil {
+		return storeFailure(err)
+	}
+	merged, err := mergedFiles(ctx, inv.git, gitDir, dir, m, files)
+	all := append(append([]conflictFile{}, files...), merged...)
+	if err == nil {
+		err = withTexts(ctx, inv.git, gitDir, all)
+	}
+	if err != nil {
+		return storeFailure(err)
+	}
+	files, merged = all[:len(files)], all[len(files):]
+	ev := conflictOfSkill(name, m, files)
+	ev.Merged = merged
+	inv.out.emit(ev)
+	inv.summary = name + " has " + plural(len(files), "file") + " to resolve"
 	return nil
 }

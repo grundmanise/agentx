@@ -53,3 +53,22 @@ export const skillNamesOf = (inventory: InventoryEvent | undefined) => [
     ...(inventory?.skills ?? []).map((skill) => skill.name),
   ]),
 ];
+
+/**
+ * Why the app has no result of a command, in words: the CLI could not start, or the connection to
+ * serve closed while the command ran. Undefined when the app has its result.
+ */
+export const noResultOf = ({
+  lost,
+  startError,
+}: {
+  lost?: string | undefined;
+  startError?: string | undefined;
+}): string | undefined => {
+  if (lost !== undefined) {
+    return `${lost}, so the app lost the command's result`;
+  }
+  return startError === undefined
+    ? undefined
+    : `agentx could not start: ${startError}`;
+};
