@@ -152,10 +152,6 @@ test("a long source name stays inside the Sources screen", async ({
   machine,
   page,
 }) => {
-  test.fail(
-    true,
-    "at the smallest window a long source's URL widens Source details past the screen"
-  );
   await page.setViewportSize(smallestWindow);
   await page.goto("/#/sources");
   const pills = page.getByRole("group", { name: "Sources" });
