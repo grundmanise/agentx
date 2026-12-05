@@ -143,14 +143,9 @@ const moreAgents = (bar: Locator) =>
   bar.getByRole("button", { name: /^\d+ more agents/u });
 
 test("the +N agents button of the Add skills bar lies clear of its Add button", async ({
-  browserName,
   machine,
   page,
 }) => {
-  test.fail(
-    browserName === "webkit",
-    "WebKit draws the bar's +N agents button under its Add button, so no click reaches the picker"
-  );
   everyAgent(machine);
   const bar = await selectInSources(machine, page, ["lint-fix", "pr-summary"]);
   await leftOf(
