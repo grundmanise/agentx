@@ -101,7 +101,7 @@ export const refusalText = ({
 };
 
 export const importOf = (row: SkillRow): Importability | undefined => {
-  if (row.kind !== "disk") {
+  if (row.kind !== "disk" || row.builtIn !== undefined) {
     return undefined;
   }
   const { recorded } = row;
@@ -145,8 +145,8 @@ export const importOf = (row: SkillRow): Importability | undefined => {
  *   name.
  *
  * A skill whose record the CLI refuses is one no form of `skill import` takes. A skill of a
- * project, a symlink in a client's skills directory and a plugin's skill are not its to take
- * either.
+ * project, a symlink in a client's skills directory, a plugin's skill and a skill an agent
+ * client installed itself are not its to take either.
  */
 export const adoptArgs = (row: SkillRow): string[] | undefined => {
   const result = importOf(row);
@@ -173,6 +173,9 @@ export const lockOf = (row: SkillRow): Lock | undefined => {
       return { reason: `Comes with the ${plugin} plugin. Fork to edit` };
     }
     case "disk": {
+      if (row.builtIn !== undefined) {
+        return { reason: `Comes with ${row.builtIn}` };
+      }
       return adoptArgs(row) === undefined
         ? { reason: UNMANAGED }
         : { action: "adopt", reason: `${UNMANAGED}. Import it to manage` };
@@ -223,13 +226,18 @@ export const displacedPlacement = (
 /**
  * The name `skill remove` takes a skill by: a library skill's, or, for a skill only agents' own
  * skills folders hold, the name of its folder, unless the library holds another skill under it.
- * Undefined for a skill no removal takes: a plugin's, a project's, or a link in an agent's folder.
+ * Undefined for a skill no removal takes: a plugin's, a project's, a link in an agent's folder, or
+ * one an agent installed itself.
  */
 export const removeName = (row: SkillRow): string | undefined => {
   if (row.entry !== undefined) {
     return row.name;
   }
-  if (row.kind !== "disk" || row.nameInLibrary === true) {
+  if (
+    row.kind !== "disk" ||
+    row.builtIn !== undefined ||
+    row.nameInLibrary === true
+  ) {
     return undefined;
   }
   const occurrence = occurrenceOf(row);
