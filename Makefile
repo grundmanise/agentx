@@ -66,6 +66,7 @@ check-desktop:
 # it copies the results to apps/desktop/test-results and the screenshots, new ones included, to
 # apps/desktop/e2e/serve/__screenshots__. ARGS goes to Playwright, such as
 # `make test-desktop ARGS=--update-snapshots` to take the screenshots again.
+# `make test-desktop SHARD=2/3` runs every third test, from the second (scripts/serve-shard.ts).
 DESKTOP_CONTAINER = agentx-$(notdir $(CURDIR))-test
 # The network the run makes, removed after it.
 DESKTOP_NETWORK = agentx-$(notdir $(CURDIR))_default
@@ -77,7 +78,7 @@ DESKTOP_BUILD = $(DESKTOP_COMPOSE) build test
 test-desktop:
 	$(DESKTOP_BUILD)
 	-docker rm --force $(DESKTOP_CONTAINER) > /dev/null 2>&1
-	status=0; $(DESKTOP_COMPOSE) run --name $(DESKTOP_CONTAINER) test pnpm test:serve $(ARGS) || status=$$?; \
+	status=0; $(DESKTOP_COMPOSE) run --name $(DESKTOP_CONTAINER) test $(if $(SHARD),node scripts/serve-shard.ts $(SHARD),pnpm test:serve) $(ARGS) || status=$$?; \
 	rm -rf $(DESKTOP)/test-results; \
 	docker cp $(DESKTOP_CONTAINER):/src/$(DESKTOP)/test-results $(DESKTOP)/ > /dev/null 2>&1; \
 	docker cp $(DESKTOP_CONTAINER):/src/$(DESKTOP)/e2e/serve/__screenshots__ $(DESKTOP)/e2e/serve/ > /dev/null 2>&1; \
