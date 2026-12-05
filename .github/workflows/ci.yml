@@ -134,11 +134,11 @@ jobs:
         run: make lint-desktop check-tauri
 
   desktop-e2e:
-    name: Desktop e2e (${{ matrix.shard }}/3)
+    name: Desktop e2e (${{ matrix.shard }}/4)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -196,4 +196,4 @@ jobs:
         run: pnpm exec playwright install-deps chromium
 
       - if: steps.changed.outputs.changed == 'true'
-        run: make e2e-desktop SHARD=${{ matrix.shard }}/3
+        run: make e2e-desktop SHARD=${{ matrix.shard }}/4

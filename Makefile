@@ -73,11 +73,9 @@ install-desktop:
 lint-desktop: install-desktop
 	cd $(DESKTOP) && pnpm check
 
-# `make e2e-desktop SHARD=2/4` runs one quarter of the end-to-end tests. Playwright splits the tests
-# in order, and the slow files sit together, so a fixed shuffle seed mixes them first; each shard
-# gets the same tests on every run.
+# `make e2e-desktop SHARD=2/4` runs the second quarter of the end-to-end tests.
 e2e-desktop: install-desktop
-	cd $(DESKTOP) && pnpm test $(if $(SHARD),--shard $(SHARD) --shuffle 1)
+	cd $(DESKTOP) && pnpm test $(if $(SHARD),--shard $(SHARD))
 
 build-desktop: install-desktop
 	cd $(DESKTOP) && pnpm build
