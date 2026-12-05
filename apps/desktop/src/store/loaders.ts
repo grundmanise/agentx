@@ -202,6 +202,7 @@ const skillVersions = new Map<string, string>();
 const skillReadOf = (events: CliEvent[], version: string): SkillRead => {
   const diffs = events.filter((e) => e.type === "diff");
   return {
+    conflict: events.find((e) => e.type === "conflict"),
     edits: diffs.filter((d) => d.update !== true),
     files: events.filter((e) => e.type === "skill_file"),
     history: events.filter((e) => e.type === "history"),
