@@ -191,10 +191,13 @@ test("a slow source add stops from its pill, runs past a deadline, and stops as 
     expect(storeSources(machine)).toEqual(before);
     await addSource(page, "northwind/skills");
   }
-  await expect(toasts(page).getByText(`Added ${url}: 1 skill`)).toBeVisible();
+  const added = toasts(page).getByText(`Added ${url}: 1 skill`);
+  await expect(added).toBeVisible();
   await expect(
     pills(page).getByRole("button", { exact: true, name: "northwind/skills" })
   ).toBeVisible();
   expect(journal(machine)).toEqual([]);
+  // The screen as it stays, once the toast has gone.
+  await expect(added).toBeHidden({ timeout: 10_000 });
   await expectScreen(page, machine, "added-after-stops.png");
 });

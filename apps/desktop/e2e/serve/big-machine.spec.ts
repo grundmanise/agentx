@@ -168,9 +168,10 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
     .getByRole("toolbar", { name: "Selected skills" })
     .getByRole("button", { exact: true, name: "Add 1" })
     .click();
-  await expect(
-    page.getByRole("region", { name: /^Messages/u }).getByText("Added 1 skill")
-  ).toBeVisible({ timeout: 60_000 });
+  const added = page
+    .getByRole("region", { name: /^Messages/u })
+    .getByText("Added 1 skill");
+  await expect(added).toBeVisible({ timeout: 60_000 });
   expect(onDisk(path.join(machine.home, ".agents", "skills", extra.name))).toBe(
     "folder"
   );
@@ -180,5 +181,7 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   const after = await scan(machine);
   expect(after.skills).toHaveLength(2001);
   expect(journal(machine)).toEqual([]);
+  // The screen as it stays, once the toast has gone.
+  await expect(added).toBeHidden({ timeout: 10_000 });
   await expectScreen(page, machine, "sources.png");
 });
