@@ -383,7 +383,7 @@ test.describe("what the app sends", () => {
 
     expect(allText(sent)).not.toContain("secret-skill");
     expect(allText(sent)).not.toContain("What is sent");
-    expect(allText(sent)).not.toContain("localhost:1420");
+    expect(allText(sent)).not.toContain("localhost:");
     expect(new Set(sent.paths)).toEqual(new Set(["/e/"]));
     // The SDK keeps nothing on the machine: the only stored keys are the app's own.
     const stored = await page.evaluate(() => Object.keys(localStorage));
