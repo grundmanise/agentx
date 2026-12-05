@@ -68,6 +68,7 @@ Go module in `apps/cli`:
 | `make test-cli` | Runs every test with the race detector, never from cache | `go test -race -count=1 ./...` |
 | `make check-cli` | Runs all the CLI checks CI runs, in the same order | `fmt-check-cli lint-cli tidy-check-cli build-cli test-cli` |
 | `make check-desktop` | Runs all the desktop app checks CI runs: the frontend, then the Tauri shell | `pnpm install --frozen-lockfile`, `pnpm check`, `pnpm test`, `pnpm build`, then `cargo fmt --check` and `cargo clippy --locked -- -D warnings` |
+| `make test-desktop` | Runs the desktop app's serve suite in Chromium and WebKit against the real `agentx serve`, in Docker, and copies the results and screenshots back | `docker compose build test`, then `pnpm test:serve` in the container |
 | `make check-docs` | Checks the Help Center: `docs.json` and every page build, and every internal link and anchor points to a page or heading that exists | `mint validate`, then `mint broken-links --check-anchors`, in `docs/help-center` |
 | `make check` | Runs every check CI runs | `check-cli check-desktop check-docs` |
 
@@ -80,6 +81,8 @@ CI alike. The build uses the Go version `apps/cli/go.mod` specifies.
 `make check-desktop` needs the desktop tools listed in [Set up your machine](#set-up-your-machine),
 including Playwright's Chromium. The desktop app's own commands, such as `pnpm fix`, are in its
 [README](apps/desktop/README.md).
+
+`make test-desktop` needs only Docker; CI runs it in a job of its own.
 
 `make check-docs` needs only Node. It runs the Mintlify CLI through `npx`, at the version pinned in the
 `Makefile`. CI runs it on pull requests that change `docs/help-center`.
