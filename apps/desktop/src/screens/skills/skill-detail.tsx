@@ -9,6 +9,7 @@ import { SkillGlyph } from "#/components/skill-glyph.tsx";
 import { BadgeButton } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { escapeControls } from "#/lib/control-chars.ts";
 import { openInEditor } from "#/lib/editor.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
@@ -226,8 +227,11 @@ export const SkillDetail = ({
             title={glyphTitle(row)}
             size={18}
           />
-          <h1 className="type-skill-name text-text-primary m-0 break-all select-text">
-            {row.name}
+          <h1
+            aria-label={row.name}
+            className="type-skill-name text-text-primary m-0 break-all select-text"
+          >
+            {escapeControls(row.name)}
           </h1>
           {/* Left out when the banner says where the skill came from. */}
           {banner?.coversOrigin !== true && (
