@@ -13,6 +13,7 @@ import {
   journal,
   onDisk,
   scan,
+  sourcePill,
   sourceRepo,
   test,
   toastGone,
@@ -173,10 +174,7 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   for (const { url } of inventory.sources) {
     // oxlint-disable-next-line no-await-in-loop -- one pill after another
     await expect(
-      pills.getByRole("button", {
-        exact: true,
-        name: url.slice("https://github.com/".length),
-      })
+      sourcePill(page, url.slice("https://github.com/".length))
     ).toHaveCount(1);
   }
   await open(page, "Agents");
@@ -194,9 +192,7 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   }
 
   await open(page, "Sources");
-  await pills
-    .getByRole("button", { exact: true, name: "team-50/skills" })
-    .click();
+  await sourcePill(page, "team-50/skills").click();
   await page
     .getByRole("button", { exact: true, name: `Select ${extra.name}` })
     .click();

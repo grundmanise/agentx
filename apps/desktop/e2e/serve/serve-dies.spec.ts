@@ -22,6 +22,7 @@ import {
   expectScreen,
   journal,
   scan,
+  sourcePill,
   sourceRepo,
   test,
 } from "../harness/serve.ts";
@@ -127,10 +128,7 @@ test("the page's serve dies mid-install, and the page reconnects to the next one
   const tab = await openPage(tabDoor);
   await Promise.all([page.goto("/#/sources"), tab.goto("/#/skills")]);
 
-  await page
-    .getByRole("group", { name: "Sources" })
-    .getByRole("button", { exact: true, name: "northwind/skills" })
-    .click();
+  await sourcePill(page, "northwind/skills").click();
   await page
     .getByRole("button", { exact: true, name: "Select pr-summary" })
     .click();

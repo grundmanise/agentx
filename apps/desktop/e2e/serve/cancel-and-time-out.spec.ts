@@ -12,6 +12,7 @@ import {
   expectScreen,
   journal,
   scan,
+  sourcePill,
   sourceRepo,
   test,
   toastGone,
@@ -131,9 +132,7 @@ test("a slow source add stops from its pill, runs past a deadline, and stops as 
   const page = await openPage(door);
   const deadline = await shortDeadline(page, door, 1000);
   await page.goto("/#/sources");
-  await expect(
-    pills(page).getByRole("button", { exact: true, name: "Hub" })
-  ).toBeVisible();
+  await expect(sourcePill(page, "Hub")).toBeVisible();
 
   git.hold("source add", "fetch");
   await addSource(page, "northwind/skills");
@@ -196,9 +195,7 @@ test("a slow source add stops from its pill, runs past a deadline, and stops as 
   }
   const added = toasts(page).getByText(`Added ${url}: 1 skill`);
   await expect(added).toBeVisible();
-  await expect(
-    pills(page).getByRole("button", { exact: true, name: "northwind/skills" })
-  ).toBeVisible();
+  await expect(sourcePill(page, "northwind/skills")).toBeVisible();
   expect(journal(machine)).toEqual([]);
   // The screen as it stays, once the toast has gone.
   await toastGone(added);

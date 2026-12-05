@@ -193,12 +193,31 @@ export const onDisk = (
   }
 };
 
+/** A source's pill on the Sources screen, by its label: its name is the label, then its count. */
+export const sourcePill = (page: Page, label: string) =>
+  page.getByRole("group", { name: "Sources" }).getByRole("button", {
+    name: new RegExp(
+      `^${label.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?: \\d+)?$`,
+      "u"
+    ),
+  });
+
 /** The longest a toast that goes by itself stays, in ms: one with an action. */
 const toastStays = 5000;
 
-/** Moves the page's clock past the time a toast stays, and waits for `toast` to go. */
+/**
+ * Moves the page's clock on a tenth of a second at a time until `toast` goes, so that the page's
+ * other timers fire as they would while a person waits for it.
+ */
 export const toastGone = async (toast: Locator) => {
-  await toast.page().clock.fastForward(toastStays);
+  for (let moved = 0; moved < toastStays; moved += 100) {
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves one step at a time
+    if (await toast.isHidden()) {
+      return;
+    }
+    // oxlint-disable-next-line no-await-in-loop -- the clock moves one step at a time
+    await toast.page().clock.fastForward(100);
+  }
   await expect(toast).toBeHidden();
 };
 

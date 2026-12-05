@@ -179,7 +179,7 @@ test("the picker of the Add skills bar adds two skills to the two agents ticked 
   const added = toasts(page).getByText("Added 2 skills");
   await expect(added).toBeVisible();
   await expect(
-    page.getByRole("button", { exact: true, name: "Remove pr-summary" })
+    page.getByRole("button", { name: /^Remove pr-summary, /u })
   ).toBeVisible();
   expect(
     found(

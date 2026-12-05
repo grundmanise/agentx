@@ -14,6 +14,7 @@ import {
   expectScreen,
   journal,
   scan,
+  sourcePill,
   test,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
@@ -136,10 +137,7 @@ test("a fork published on one machine installs on another, which takes its next 
   );
   const other = await openPage(await secondMachine.serve());
   await other.goto("/#/sources");
-  await other
-    .getByRole("group", { name: "Sources" })
-    .getByRole("button", { exact: true, name: "Hub" })
-    .click();
+  await sourcePill(other, "Hub").click();
   await other
     .getByRole("button", { exact: true, name: `Select ${fork}` })
     .click();

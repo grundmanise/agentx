@@ -81,7 +81,8 @@ const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 
 /** Waits for the toasts to go, so that a screenshot shows the screen as it stays. */
 const toastsGone = async (page: Page) => {
-  await toastGone(toasts(page).getByRole("listitem"));
+  await toastGone(toasts(page).getByRole("listitem").first());
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 };
 const main = (page: Page) => page.getByRole("navigation", { name: "Main" });
 const skillPane = (page: Page, name: string) =>

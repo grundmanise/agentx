@@ -14,6 +14,7 @@ import {
   journal,
   pushToSource,
   scan,
+  sourcePill,
   test,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
@@ -48,7 +49,6 @@ const fetched = async (machine: Machine, slug: string) => {
     ?.commit?.slice(0, 7);
 };
 
-const pills = (page: Page) => page.getByRole("group", { name: "Sources" });
 const card = (page: Page) =>
   page.getByRole("region", { exact: true, name: "Source details" });
 const updates = (page: Page) =>
@@ -62,7 +62,7 @@ const shows = async (
   slug: string,
   want: { commit: string; skills: string[] }
 ) => {
-  await pills(page).getByRole("button", { exact: true, name: slug }).click();
+  await sourcePill(page, slug).click();
   await expect(
     card(page).getByRole("definition").filter({ hasText: want.commit })
   ).toBeVisible();
@@ -129,7 +129,7 @@ test("Refresh and Refresh all follow each source's new head, and a source that i
     paperplane: head(machine, paperplane),
   };
 
-  await pills(page).getByRole("button", { exact: true, name: acme }).click();
+  await sourcePill(page, acme).click();
   const refresh = card(page).getByRole("button", {
     exact: true,
     name: "Refresh",
