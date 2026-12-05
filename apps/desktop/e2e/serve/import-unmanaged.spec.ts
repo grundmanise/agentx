@@ -195,29 +195,41 @@ test("Import all says which skills it could not read or move, and imports the re
   }
 });
 
-test("turning an agent on for a skill whose copy there differs asks before replacing it", async ({
+test("a copy in an agent that differs from the library shows displaced, and Reconnect replaces it", async ({
   machine,
   page,
 }) => {
   test.fail(
     true,
-    "the agent chip shows the CLI's 'content differs from the library' refusal and its --force command; only Reconnect asks to replace the copy"
+    "agentx scan reports the edited copy as drift with no Junie placement, so Junie's chip is a plain switch whose click shows the CLI's 'content differs from the library' refusal, and no Reconnect banner shows"
   );
-  editedCopyInJunie(machine);
-  await page.goto("/#/skills");
-  await page
-    .getByRole("navigation", { name: "Skills" })
-    .getByRole("button", { exact: true, name: "pdf-forms" })
-    .click();
-  await page
+  const copy = editedCopyInJunie(machine);
+  await page.goto("/#/skills/pdf-forms");
+  const skill = page
     .getByRole("region", { name: "Skill details" })
-    .getByRole("region", { name: "Agents" })
-    .getByRole("switch", { exact: true, name: "Junie" })
-    .click();
+    .getByRole("article", { name: "pdf-forms" });
   await expect(
-    page.getByRole("alertdialog", { name: "Replace Junie's copy?" })
-  ).toContainText(
+    skill
+      .getByRole("region", { name: "Agents" })
+      .getByRole("switch", { exact: true, name: "Junie, displaced" })
+  ).toBeDisabled();
+  await skill
+    .getByRole("note", { name: "Junie is not managed by agentx" })
+    .getByRole("button", { exact: true, name: "Reconnect" })
+    .click();
+  const replace = page.getByRole("alertdialog", {
+    name: "Replace Junie's copy?",
+  });
+  await expect(replace).toContainText(
     "Junie's copy of pdf-forms is different from the one in your library."
   );
-  await expectScreen(page, machine, "replace-copy.png");
+  await replace.getByRole("button", { exact: true, name: "Replace" }).click();
+  await expect(
+    page
+      .getByRole("region", { name: /^Messages/u })
+      .getByText("Reconnected pdf-forms skill to Junie")
+  ).toBeVisible();
+  await expect(page.getByText(/agentx skill place|--force/u)).toHaveCount(0);
+  expect(onDisk(copy)).toBe("symlink");
+  expect(journal(machine)).toEqual([]);
 });

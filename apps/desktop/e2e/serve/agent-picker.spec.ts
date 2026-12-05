@@ -117,19 +117,14 @@ const expected = (names: string[]) =>
     ])
   );
 
-test("the picker of the Add skills bar adds two skills to the two agents ticked in it", async ({
-  browserName,
-  machine,
-  page,
-}) => {
-  test.fail(
-    browserName === "webkit",
-    "WebKit draws the bar's +N agents button under its Add button, so no click reaches the picker"
-  );
-  everyAgent(machine);
+/** Adds northwind/skills as a source and selects `names` in Sources; returns the Add skills bar. */
+const selectInSources = async (
+  machine: Machine,
+  page: Page,
+  names: string[]
+) => {
   const url = sourceRepo(machine, "northwind/skills", skills);
   await agentx(machine, "source", "add", url);
-  const names = ["lint-fix", "pr-summary"];
   await page.goto("/#/sources");
   await page
     .getByRole("group", { name: "Sources" })
@@ -141,10 +136,39 @@ test("the picker of the Add skills bar adds two skills to the two agents ticked 
       .getByRole("button", { exact: true, name: `Select ${name}` })
       .click();
   }
-  const bar = page.getByRole("toolbar", { name: "Selected skills" });
-  const more = bar.getByRole("button", { name: /^\d+ more agents/u });
-  await leftOf(more, bar.getByRole("button", { exact: true, name: "Add 2" }));
-  await more.click();
+  return page.getByRole("toolbar", { name: "Selected skills" });
+};
+
+const moreAgents = (bar: Locator) =>
+  bar.getByRole("button", { name: /^\d+ more agents/u });
+
+test("the +N agents button of the Add skills bar lies clear of its Add button", async ({
+  browserName,
+  machine,
+  page,
+}) => {
+  test.fail(
+    browserName === "webkit",
+    "WebKit draws the bar's +N agents button under its Add button, so no click reaches the picker"
+  );
+  everyAgent(machine);
+  const bar = await selectInSources(machine, page, ["lint-fix", "pr-summary"]);
+  await leftOf(
+    moreAgents(bar),
+    bar.getByRole("button", { exact: true, name: "Add 2" })
+  );
+});
+
+test("the picker of the Add skills bar adds two skills to the two agents ticked in it", async ({
+  machine,
+  page,
+}) => {
+  everyAgent(machine);
+  const names = ["lint-fix", "pr-summary"];
+  const bar = await selectInSources(machine, page, names);
+  // From the keyboard, which reaches the button in WebKit too, where a click does not (above).
+  await moreAgents(bar).focus();
+  await page.keyboard.press("Enter");
 
   const picker = page.getByRole("dialog", { name: "Where to install" });
   await expect(picker.getByRole("listitem")).toHaveCount(40);

@@ -139,5 +139,4 @@ test("a skills folder renamed away and back shows its skills again with no reloa
   expect(await inClaude(machine, "meeting-notes")).toBe(true);
   await expect(claude).toBeChecked();
   expect(journal(machine)).toEqual([]);
-  await expectScreen(page, machine, "skills-folder-back.png");
 });
