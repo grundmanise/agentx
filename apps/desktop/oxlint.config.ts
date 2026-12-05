@@ -38,6 +38,11 @@ export default defineConfig({
       files: ["src/components/**"],
       rules: { "react/forbid-elements": "off" },
     },
+    {
+      // `node --test` awaits every test() these files register.
+      files: ["src/**/*.test.ts"],
+      rules: { "typescript/no-floating-promises": "off" },
+    },
   ],
   rules: {
     // @shadcn/lint flags arbitrary values in brackets but not the (--x) shorthand, which reads a

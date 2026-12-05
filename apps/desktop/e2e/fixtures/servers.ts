@@ -238,14 +238,6 @@ export const inventory = {
   type: "inventory",
 } satisfies InlineEvent;
 
-/** The same machine with no server declared. */
-export const emptyInventory = {
-  configurations,
-  mcp_servers: [],
-  scan_counter: 1,
-  type: "inventory",
-} satisfies InlineEvent;
-
 export const GITHUB_HINT =
   "Sign in to github in Claude Code: agentx sends only the declared headers";
 export const LINEAR_HINT = "Check that https://mcp.linear.app/sse answers";
