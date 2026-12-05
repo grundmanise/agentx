@@ -192,6 +192,14 @@ jobs:
       - if: steps.changed.outputs.changed == 'true'
         run: make e2e-desktop SHARD=${{ matrix.shard }}/4
 
+  desktop-e2e-result:
+    name: Desktop e2e
+    needs: desktop-e2e
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.desktop-e2e.result }}" = success
+
   # The serve suite: the frontend in Chromium and WebKit against the real agentx serve, in the
   # container whose fonts the screenshots were taken with. One job builds the image and pushes it
   # to the GitHub Container Registry; each browser then runs an eighth of the suite per job.
