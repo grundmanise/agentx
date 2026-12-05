@@ -123,6 +123,9 @@ test.describe("the What's new sheet", () => {
         hasText: "import sys",
       })
     ).toBeVisible();
+    // A patch scrolls from the keyboard: it takes the focus.
+    await patch(page, "SKILL.md").focus();
+    await expect(patch(page, "SKILL.md")).toBeFocused();
     // An added line's number, in `code.prose`, keeps 4.5:1 on the added tint.
     await expect(
       patch(page, "SKILL.md").locator("div:has(> ins) > span").first()

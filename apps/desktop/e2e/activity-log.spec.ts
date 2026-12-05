@@ -96,6 +96,10 @@ test("a check that succeeds is one line, and one that fails keeps its last lines
   ).toHaveCount(1);
   // The check that passed keeps no output.
   await expect(lines(page, "progress")).toHaveCount(0);
+  // The lines scroll from the keyboard: they take the focus.
+  const stream = log(page).getByRole("list", { name: "Activity log lines" });
+  await stream.focus();
+  await expect(stream).toBeFocused();
 
   await log(page).getByRole("button", { exact: true, name: "Copy" }).click();
   const copied = await page.evaluate(
