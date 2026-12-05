@@ -32,4 +32,5 @@ export default defineConfig({
   // Each test builds a home and starts serve before the page loads.
   timeout: 60_000,
   use: { ...mocked.use, trace: "retain-on-failure" },
+  workers: process.env.CI ? "100%" : undefined,
 });
