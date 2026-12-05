@@ -55,6 +55,15 @@ export const KeptScreens = ({
     if (current !== undefined) {
       useLastLocations.setState({ [current.path]: location });
     }
+    // A control on a screen that just hid gives up the focus, so Tab starts again from the top
+    // of the window, as it does after the focused control is removed.
+    const focused = document.activeElement;
+    if (
+      focused instanceof HTMLElement &&
+      focused.getClientRects().length === 0
+    ) {
+      focused.blur();
+    }
   }, [current, location]);
 
   if (current === undefined) {
