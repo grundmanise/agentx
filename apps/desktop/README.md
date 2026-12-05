@@ -26,8 +26,8 @@ The desktop app: a Tauri 2 window with a React and TypeScript frontend. Today it
 | `src/screens/agents` | The Agents page: `agents-screen.tsx` is the cards and their Enabled switch, `counts.ts` the counts read from the inventory's edges and the library's path |
 | `src/screens/settings` | The Settings page. `settings-screen.tsx` is the title and the ordered list of sections, with a slot for each section still to come; `section.tsx` is the section frame (label, the line under it, content) every section renders. One file per section: `this-machine.tsx` (the label, `config set label`, and the machine id), `hub.tsx` (set, change or detach the hub with `source add <url> --hub` and `source remove <url>`, each change after its warning), `comparing-edits.tsx` (Ignore system files), `storage.tsx` (the paths and the store's size from `machine`), `app.tsx` (the version with Release notes and All releases and one button that checks and then installs an update, the update track as a segmented control, Automatic update checks, and on macOS the `agentx` command, which `src/app/cli-command.ts` installs and removes through `src-tauri/src/cli_command.rs`) and `command-line.tsx` (the versions and Run checks); `source-rows.ts` is what the hub shows from the Sources slice |
 | `src/assets/logos` | The agent client logos, one SVG per client slug, shown by `src/components/agent-logo.tsx`; a client with none gets a monogram. The app never loads a logo from the network |
-| `container`, `e2e/presets`, `scripts/preset.ts` | The app in a browser against the real serve inside a container, for screenshots and recordings and for the serve suite: the image, the compose file that runs it, and the machine presets a home is built from. See [Screenshots and recordings in a container](#screenshots-and-recordings-in-a-container) |
-| `e2e/serve`, `e2e/harness/serve.ts`, `playwright.serve.config.ts` | The serve suite: end-to-end tests of the frontend against the real `agentx serve`. See [The serve suite](#the-serve-suite) |
+| `e2e/presets` | The machine presets a test's home is built from: `empty`, `typical`, `heavy` and `hostile`, each made of plain files and git, then real `agentx` commands |
+| `e2e/serve`, `e2e/harness/serve.ts`, `playwright.serve.config.ts`, `container` | The serve suite: end-to-end tests of the frontend against the real `agentx serve`, and the container it runs in. See [The serve suite](#the-serve-suite) |
 | `e2e/fixtures` | Inline inventories and events shared by several tests, typed by the generated event types |
 | `oxlint.config.ts`, `oxfmt.config.ts` | The lint and the formatter: [Ultracite](https://www.ultracite.ai)'s presets for oxlint and oxfmt, plus the design-system lint built on [`@shadcn/lint`](https://github.com/shadcn-ui/lint) and one rule of [`eslint-plugin-better-tailwindcss`](https://github.com/schoero/eslint-plugin-better-tailwindcss) |
 | `src/screens/skills/fork.ts`, `src/screens/skills/fork-dialog.tsx` | Fork on the Skills screen. `fork.ts` says which skills offer Fork, how `skill fork` names one and how the dialog differs per kind of skill; `fork-dialog.tsx` is the Fork button of the action row (`ForkButton`) and the Fork dialog, which `ForkDialogs` in `skills-screen.tsx` shows so that it outlives the pane of the skill forked |
@@ -57,7 +57,7 @@ You need:
 - pnpm 12. The root `package.json` pins the exact version in `packageManager`.
 - Rust, and on Linux the WebKitGTK development packages ([Tauri prerequisites](https://v2.tauri.app/start/prerequisites/)).
 - Go, which builds the CLI that `pnpm dev:serve` and the serve suite run, unless `AGENTX_CLI` names one.
-- Docker, for `make test-desktop` and the container.
+- Docker, for `make test-desktop`.
 
 ```sh
 pnpm install                            # from the repository root
@@ -109,30 +109,9 @@ From the repository root, `make check-desktop` runs what CI runs for the desktop
 
 ### The frontend against serve
 
-`pnpm dev:serve` and `pnpm preview:serve` (`scripts/serve.ts`) build the CLI from `apps/cli` into `node_modules/.cache/agentx`, so you need Go too; set `AGENTX_CLI` to an `agentx` to use that one instead. `scripts/agentx-serve.ts` builds it and starts serve, for them and for the end-to-end test against real serves. They start `agentx serve --json`, whose WebSocket door is on a free port, read the address and token from its `listening` event, then start Vite on the first free port from 1430 or 1431. Vite forwards the door at `/agentx-serve-door` on its own port, and answers `GET /agentx-serve.json` with `{"url", "token"}`: that forward on the page's own host and port, and serve's token. So the bundle holds no token, one build works with any serve, and a browser needs only the page's port, such as one a container publishes. The page asks for it each time it connects to serve. Vite listens on `localhost`, and both answer only a page that names `localhost` or `127.0.0.1`. Ctrl-C stops both.
+`pnpm dev:serve` and `pnpm preview:serve` (`scripts/serve.ts`) build the CLI from `apps/cli` into `node_modules/.cache/agentx`, so you need Go too; set `AGENTX_CLI` to an `agentx` to use that one instead. `scripts/agentx-serve.ts` builds it and starts serve, for them and for the end-to-end test against real serves. They start `agentx serve --json`, whose WebSocket door is on a free port, read the address and token from its `listening` event, then start Vite on the first free port from 1430 or 1431. Vite forwards the door at `/agentx-serve-door` on its own port, and answers `GET /agentx-serve.json` with `{"url", "token"}`: that forward on the page's own host and port, and serve's token. So the bundle holds no token, one build works with any serve, and a browser needs only the page's port. The page asks for it each time it connects to serve. Vite listens on `localhost`, and both answer only a page that names `localhost` or `127.0.0.1`. Ctrl-C stops both.
 
 Serve uses your shell's environment, so it serves the agentx home of `HOME`, or `AGENTX_HOME` when set. It runs beside the desktop app's serve and any other `dev:serve` on the same home, and each sees what the others change. To keep a worktree's changes apart, give it its own home, such as `AGENTX_HOME=/tmp/wt2/.agentx pnpm dev:serve`; set `HOME` to a temporary folder too to keep it off your agent folders.
-
-### Screenshots and recordings in a container
-
-`container/compose.yaml` runs the app in a browser against the real `agentx serve` inside a Docker container, on a home built from a machine preset, with [agent-browser](https://agent-browser.dev) beside it. It needs only Docker (Docker Desktop, OrbStack or colima on a Mac), and touches nothing on your machine: the container mounts no host folder, runs as a user other than root, and gets its own home. Its network is on, but agentx reaches nothing: the sources and the hub are bare repos inside the container, and `HTTPS_PROXY` is a closed port, so a fetch fails at once. The app is published on a free port of your machine's `127.0.0.1`, so worktrees run side by side; `docker compose port app 1431` prints it, and the page reaches serve through that port alone, since `scripts/serve.ts` forwards serve's door on the page's port. With OrbStack, the app is also at `http://app.<project name>.orb.local:1431`. Give each worktree its own project name.
-
-From the repository root:
-
-```sh
-export COMPOSE_FILE=apps/desktop/container/compose.yaml COMPOSE_PROJECT_NAME=agentx-$(basename "$PWD")
-PRESET=typical docker compose up --build --force-recreate --wait   # build the image from this worktree, build the home, start the app
-docker compose exec app agent-browser skills get core              # agent-browser's own guide, for its installed version
-docker compose exec app agent-browser open http://localhost:1431
-docker compose exec app agent-browser screenshot /tmp/out/skills.png
-docker compose port app 1431                                       # where to open the app in your own browser
-docker compose cp app:/tmp/out .browser                            # copy the shots to .browser/ in the worktree
-docker compose down
-```
-
-`up --build --force-recreate` builds the image from the worktree as it is, edits included, and starts a fresh home, so run it again after a change or to switch presets. `PRESET` names the preset, `typical` when unset. The presets are in `e2e/presets`: `empty`, `typical`, `heavy` and `hostile`. `scripts/preset.ts` builds one, and refuses to run outside the container. Behind a TLS-intercepting proxy, the build goes through `HTTPS_PROXY` and trusts the CA bundle `SSL_CERT_FILE` names.
-
-Use the mocked e2e tests only for a state the real serve cannot reach.
 
 ### The pnpm workspace
 

@@ -67,7 +67,7 @@ check-desktop:
 # apps/desktop/e2e/serve/__screenshots__. ARGS goes to Playwright, such as
 # `make test-desktop ARGS=--update-snapshots` to take the screenshots again.
 DESKTOP_CONTAINER = agentx-$(notdir $(CURDIR))-test
-# The network the run makes, removed after it unless the project's app still runs on it.
+# The network the run makes, removed after it.
 DESKTOP_NETWORK = agentx-$(notdir $(CURDIR))_default
 DESKTOP_COMPOSE = docker compose --file $(DESKTOP)/container/compose.yaml --project-name agentx-$(notdir $(CURDIR))
 
