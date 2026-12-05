@@ -2,6 +2,7 @@
 // descriptions, Markdown and HTML in descriptions, and spaces in paths where agentx takes them.
 import {
   addAgents,
+  addedMinutesApart,
   agentx,
   claudePlugins,
   claudeServers,
@@ -110,6 +111,7 @@ export const hostile = (m: Machine): void => {
 
   agentx(m, "skill", "add", names.url, "--all");
   agentx(m, "skill", "add", longRepo.url, "--all");
+  addedMinutesApart(m, [names.url, longRepo.url]);
   hub(m, "intl-team/agentx-hub");
   for (const skill of hubSkills) {
     newHubSkill(m, skill);

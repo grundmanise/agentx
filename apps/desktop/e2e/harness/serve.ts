@@ -197,7 +197,9 @@ export const onDisk = (
  * Compares the page with its screenshot, as each scenario ends, with the pointer out of the way and
  * what changes from run to run written the same on every run, so that it takes the same room: the
  * test's HOME in a path as ~, the test's folder that holds it and the bare repos as /tmp/agentx-e2e,
- * a date as Oct 1, and a time ago as just now.
+ * a date as Oct 1, a time ago as just now, a time of day as 12:00:00, a command's duration as
+ * 10 ms, serve's port as 1431, git's version as 2.x, the machine's id as zeros and a store's size as
+ * 64 KiB.
  */
 export const expectScreen = async (
   page: Page,
@@ -210,6 +212,12 @@ export const expectScreen = async (
       const date =
         /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, \d{4})?\b/gu;
       const ago = /\b(?:just now|\d+ (?:minute|hour|day)s? ago)\b/gu;
+      const clock = /\b\d{2}:\d{2}:\d{2}\b/gu;
+      const duration = /\b\d+(?:\.\d+)? (?:ms|s)\b/gu;
+      const port = /\b127\.0\.0\.1:\d+/gu;
+      const git = /\bgit \d+\.\d+\.\d+\b/gu;
+      const id = /\b[\da-f]{32}\b/gu;
+      const size = /\b\d+(?:\.\d+)? (?:B|KiB|MiB|GiB)\b/gu;
       const texts = document.createTreeWalker(
         document.body,
         NodeFilter.SHOW_TEXT
@@ -224,7 +232,13 @@ export const expectScreen = async (
           .replaceAll(home, "~")
           .replaceAll(root, "/tmp/agentx-e2e")
           .replaceAll(date, "Oct 1")
-          .replaceAll(ago, "just now");
+          .replaceAll(ago, "just now")
+          .replaceAll(clock, "12:00:00")
+          .replaceAll(duration, "10 ms")
+          .replaceAll(port, "127.0.0.1:1431")
+          .replaceAll(git, "git 2.x")
+          .replaceAll(id, "0".repeat(32))
+          .replaceAll(size, "64 KiB");
         if (steady !== text) {
           node.nodeValue = steady;
         }

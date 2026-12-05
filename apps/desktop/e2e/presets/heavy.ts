@@ -3,6 +3,7 @@
 import { agentIds } from "./agents.ts";
 import {
   addAgents,
+  addedMinutesApart,
   agentx,
   claudeServers,
   codexConfig,
@@ -139,6 +140,7 @@ export const heavy = (m: Machine): void => {
     ...catalog.slice(270, 290).flatMap((skill) => ["--name", skill.name])
   );
   m.made.push("installed 290 skills from them; the last 10 agents disabled");
+  addedMinutesApart(m, [big.url, dev.url, data.url, ops.url]);
 
   hub(m, "example-dev/agentx-hub");
   const own = topics.slice(0, 12).map((topic) => ({

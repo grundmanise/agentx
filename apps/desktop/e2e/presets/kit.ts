@@ -1,7 +1,13 @@
 // The building blocks of the presets. Files other tools own are written here as plain files and
 // git; agentx's own state is made only by running agentx.
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  readFileSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 
 import { agents } from "./agents.ts";
@@ -432,4 +438,39 @@ export const hub = (m: Machine, slug: string): Remote => {
 export const newHubSkill = (m: Machine, skill: Skill): void => {
   agentx(m, "skill", "new", skill.name);
   editSkill(m, skill);
+};
+
+/**
+ * Sets when each source of urls was added, a minute apart in their order, in agentx's settings.
+ * Adds a second apart or less share a time, and the Sources screen orders those by URL, so the
+ * pills' order would change from run to run.
+ */
+export const addedMinutesApart = (m: Machine, urls: string[]): void => {
+  const file = path.join(m.home, ".agentx", "settings.json");
+  const found = new Set<string>();
+  const settings: unknown = JSON.parse(
+    readFileSync(file, "utf-8"),
+    (_key, value: unknown) => {
+      if (
+        typeof value !== "object" ||
+        value === null ||
+        !("url" in value) ||
+        typeof value.url !== "string" ||
+        !urls.includes(value.url)
+      ) {
+        return value;
+      }
+      found.add(value.url);
+      return {
+        ...value,
+        added: `2026-10-01T09:0${urls.indexOf(value.url)}:00Z`,
+      };
+    }
+  );
+  if (found.size !== urls.length) {
+    throw new Error(
+      `settings.json lists ${found.size} of ${urls.length} sources`
+    );
+  }
+  writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`);
 };
