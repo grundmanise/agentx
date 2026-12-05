@@ -18,7 +18,7 @@ docker compose cp app:/tmp/out .browser                            # copies the 
 docker compose down
 ```
 
-- Read agent-browser's own guide first (`skills get core`) and drive the app with its commands. The app is at http://localhost:1431 inside the container.
+- Read agent-browser's own guide first (`skills get core`) and drive the app with its commands. The app is at http://localhost:1431 inside the container. It is also published on this machine, at the address `docker compose port app 1431` prints, for a person to look at in their own browser.
 - Pick the preset that shows the change: `typical` for most screens, `empty` for a first launch, `heavy` for long lists, `hostile` for unusual names. Each `up --force-recreate` starts from a fresh home.
 - Change the state with the app itself, or with `docker compose exec app agentx ...`. Never write agentx's own files by hand.
 - Write screenshots and recordings under `/tmp/out`.

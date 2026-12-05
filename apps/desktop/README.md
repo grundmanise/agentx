@@ -122,6 +122,7 @@ PRESET=typical docker compose up --build --force-recreate --wait   # build the i
 docker compose exec app agent-browser skills get core              # agent-browser's own guide, for its installed version
 docker compose exec app agent-browser open http://localhost:1431
 docker compose exec app agent-browser screenshot /tmp/out/skills.png
+docker compose port app 1431                                       # where to open the app in your own browser
 docker compose cp app:/tmp/out .browser                            # copy the shots to .browser/ in the worktree
 docker compose down
 ```

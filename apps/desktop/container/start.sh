@@ -4,4 +4,4 @@ set -eu
 mkdir -p /tmp/out
 node apps/desktop/scripts/preset.ts "${PRESET:-typical}"
 cd apps/desktop
-exec node scripts/serve.ts preview
+exec node scripts/serve.ts preview --host

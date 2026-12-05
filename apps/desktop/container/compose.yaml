@@ -1,6 +1,10 @@
 # The app in a browser against the real agentx serve, on a home built from the machine preset
 # PRESET names (typical when unset), with agent-browser beside it. Run it from the repository root
-# with one project name per worktree; the evidence skill shows how.
+# with one project name per worktree; the evidence skill shows how. The app is published on a free
+# port of this machine's 127.0.0.1, which `docker compose port app 1431` prints.
+#
+# The network is on, and nothing reaches it: sources and the hub are bare repos inside the
+# container, and the proxy is a closed port, so a fetch nothing redirected fails at once.
 services:
   app:
     build:
@@ -16,8 +20,16 @@ services:
         no_proxy: ${NO_PROXY:-}
       secrets: [ca]
     environment:
+      DO_NOT_TRACK: "1"
+      HTTP_PROXY: http://127.0.0.1:9
+      HTTPS_PROXY: http://127.0.0.1:9
+      http_proxy: http://127.0.0.1:9
+      https_proxy: http://127.0.0.1:9
+      NO_PROXY: localhost,127.0.0.1
+      no_proxy: localhost,127.0.0.1
       PRESET: ${PRESET:-typical}
-    network_mode: none
+    ports:
+      - 127.0.0.1::1431
     init: true
     healthcheck:
       test: curl --silent --fail --output /dev/null http://localhost:1431/agentx-serve.json

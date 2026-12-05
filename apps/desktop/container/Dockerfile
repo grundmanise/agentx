@@ -1,9 +1,9 @@
 # syntax=docker/dockerfile:1
 #
-# The container that runs the frontend in a browser against the real agentx serve, on a home built
-# from a machine preset. Agents drive it with agent-browser for screenshots and recordings.
-# compose.yaml builds and runs it with no network, no host folder and no published port. The build
-# context is the repository root.
+# The container that runs the frontend in a browser against the real agentx serve: on a home built
+# from a machine preset, which agents drive with agent-browser for screenshots and recordings, and
+# for the serve suite of end-to-end tests in Chromium and WebKit. compose.yaml builds and runs it
+# with no host folder. The build context is the repository root.
 
 FROM golang:1.27-trixie AS go
 
@@ -20,9 +20,13 @@ RUN --mount=type=secret,id=ca \
     && sed -i 's|http://|https://|g' /etc/apt/sources.list.d/debian.sources
 ENV NODE_USE_SYSTEM_CA=1
 
-# Fonts for the scripts and emoji the app's own fonts lack, and ffmpeg for recordings.
+# Fonts for the scripts and emoji the app's own fonts lack, at fixed versions so that screenshots
+# stay the same from one build to the next, and ffmpeg for recordings.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg fonts-noto-cjk fonts-noto-color-emoji fonts-noto-core \
+    && apt-get install -y --no-install-recommends ffmpeg \
+      fonts-noto-cjk=1:20240730+repack1-1 \
+      fonts-noto-color-emoji=2.051-0+deb13u1 \
+      fonts-noto-core=20201225-2 \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=go /usr/local/go /usr/local/go
@@ -47,7 +51,7 @@ COPY --chown=dev:dev apps/desktop/package.json apps/desktop/
 RUN pnpm install --frozen-lockfile --store-dir /opt/pnpm-store
 
 USER root
-RUN apps/desktop/node_modules/.bin/playwright install --with-deps chromium \
+RUN apps/desktop/node_modules/.bin/playwright install --with-deps chromium webkit \
     && rm -rf /var/lib/apt/lists/* \
     && ln -s "$(ls -d /opt/ms-playwright/chromium-*/chrome-linux*/chrome)" /usr/local/bin/chromium
 
