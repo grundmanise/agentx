@@ -15,11 +15,16 @@ const appDir = path.join(import.meta.dirname, "..", "..");
 
 /** The port of a `pnpm dev:serve` on the test's machine, ended with the test. */
 const test = harness.extend<{ devServe: number }>({
-  devServe: async ({ machine }, provide) => {
+  devServe: async ({ machine }, provide, testInfo) => {
     const child = spawn(process.execPath, ["scripts/serve.ts", "dev"], {
       cwd: appDir,
       env: { ...machine.env, AGENTX_CLI: machine.cli, NO_COLOR: "1" },
-      stdio: ["ignore", "pipe", "inherit"],
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stderr = "";
+    child.stderr.setEncoding("utf-8");
+    child.stderr.on("data", (chunk: string) => {
+      stderr += chunk;
     });
     const exited = once(child, "close");
     try {
@@ -33,9 +38,11 @@ const test = harness.extend<{ devServe: number }>({
       }
       expect(port, "the port pnpm dev:serve names").toBeGreaterThan(0);
       await provide(port);
+      expect(child.exitCode, `pnpm dev:serve ended early:\n${stderr}`).toBeNull();
     } finally {
       child.kill("SIGTERM");
       await exited;
+      await testInfo.attach("dev-serve-stderr", { body: stderr });
     }
   },
 });
