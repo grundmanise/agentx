@@ -158,19 +158,9 @@ const choices = (
       ? [{ name, source }]
       : []
   );
-  // Sources shows a skill the library holds a fork of as Forked, with nothing to select.
-  const forked = new Set(
-    inventory.library.flatMap(({ upstream, upstream_subpath: subpath }) =>
-      upstream === undefined || subpath === undefined
-        ? []
-        : [`${upstream} ${path.posix.basename(subpath)}`]
-    )
-  );
   const toInstall = pick(
     [...listed].flatMap(([url, skills]) =>
-      skills
-        .filter((name) => !names.has(name) && !forked.has(`${url} ${name}`))
-        .map((name) => ({ name, url }))
+      skills.filter((name) => !names.has(name)).map((name) => ({ name, url }))
     )
   );
   const toRemove = pick(fromSources);
