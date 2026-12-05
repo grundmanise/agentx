@@ -150,7 +150,9 @@ test("a slow source add stops from its pill, runs past a deadline, and stops as 
   await addSource(page, "northwind/skills");
   const second = await waiting(git, 2);
   // The CLI's own words for a stop it did not ask for; the activity log says the deadline passed.
-  await expect(toasts(page).getByText(/^Interrupted/u)).toBeVisible();
+  await expect(
+    toasts(page).getByText("Interrupted.", { exact: true })
+  ).toBeVisible();
   await gone(second);
   deadline(false);
   expect(storeSources(machine)).toEqual(before);
