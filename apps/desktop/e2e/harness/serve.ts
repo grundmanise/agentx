@@ -21,7 +21,7 @@
 // nothing redirected fails at once instead of reaching the network. A console error on a page
 // fails the test.
 import { spawnSync } from "node:child_process";
-import { lstatSync, mkdirSync, readdirSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -36,7 +36,12 @@ import { cliPath, startServe } from "../../scripts/agentx-serve.ts";
 import type { Door, Serve } from "../../scripts/agentx-serve.ts";
 import { buildPreset } from "../presets/index.ts";
 import type { PresetName } from "../presets/index.ts";
-import { sourceRepo as presetSourceRepo } from "../presets/kit.ts";
+import {
+  commit,
+  laterDate,
+  sourceRepo as presetSourceRepo,
+  skillTree,
+} from "../presets/kit.ts";
 import type { Skill } from "../presets/kit.ts";
 
 export type { Skill } from "../presets/kit.ts";
@@ -139,6 +144,33 @@ export const sourceRepo = (
   skills: Skill[]
 ): string => presetSourceRepo({ ...machine, made: [] }, slug, skills).url;
 
+/**
+ * Commits a later version to the bare repo sourceRepo made for github.com/<slug>: `skills` written
+ * over what it holds, and the folders of the skills `removed` names deleted.
+ */
+export const pushToSource = (
+  machine: Machine,
+  slug: string,
+  change: { skills?: Skill[]; removed?: string[] },
+  message = "Update skills"
+): void => {
+  const work = path.join(machine.remotes, ".work", slug);
+  for (const name of change.removed ?? []) {
+    rmSync(path.join(work, "skills", name), { recursive: true });
+  }
+  commit(
+    {
+      bare: path.join(machine.remotes, `${slug}.git`),
+      home: machine.home,
+      url: "",
+      work,
+    },
+    skillTree(change.skills ?? []),
+    message,
+    laterDate
+  );
+};
+
 /** The mutations agentx journaled and has not finished: none once every command ended. */
 export const journal = (machine: Machine): string[] =>
   readdirSync(path.join(machine.home, ".agentx", "mutations"));
@@ -161,7 +193,8 @@ export const onDisk = (
 /**
  * Compares the page with its screenshot, as each scenario ends, with the pointer out of the way and
  * what changes from run to run written the same on every run, so that it takes the same room: the
- * test's HOME in a path as ~, a date as Oct 1, and a time ago as just now.
+ * test's HOME in a path as ~, the test's folder that holds it and the bare repos as /tmp/agentx-e2e,
+ * a date as Oct 1, and a time ago as just now.
  */
 export const expectScreen = async (
   page: Page,
@@ -169,25 +202,33 @@ export const expectScreen = async (
   name: string
 ): Promise<void> => {
   await page.mouse.move(0, 0);
-  await page.evaluate((home) => {
-    const date =
-      /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, \d{4})?\b/gu;
-    const ago = /\b(?:just now|\d+ (?:minute|hour|day)s? ago)\b/gu;
-    const texts = document.createTreeWalker(
-      document.body,
-      NodeFilter.SHOW_TEXT
-    );
-    for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
-      const text = node.nodeValue ?? "";
-      const steady = text
-        .replaceAll(home, "~")
-        .replaceAll(date, "Oct 1")
-        .replaceAll(ago, "just now");
-      if (steady !== text) {
-        node.nodeValue = steady;
+  await page.evaluate(
+    ([home, root]) => {
+      const date =
+        /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, \d{4})?\b/gu;
+      const ago = /\b(?:just now|\d+ (?:minute|hour|day)s? ago)\b/gu;
+      const texts = document.createTreeWalker(
+        document.body,
+        NodeFilter.SHOW_TEXT
+      );
+      for (
+        let node = texts.nextNode();
+        node !== null;
+        node = texts.nextNode()
+      ) {
+        const text = node.nodeValue ?? "";
+        const steady = text
+          .replaceAll(home, "~")
+          .replaceAll(root, "/tmp/agentx-e2e")
+          .replaceAll(date, "Oct 1")
+          .replaceAll(ago, "just now");
+        if (steady !== text) {
+          node.nodeValue = steady;
+        }
       }
-    }
-  }, machine.home);
+    },
+    [machine.home, path.dirname(machine.home)]
+  );
   await expect(page).toHaveScreenshot(name);
 };
 
@@ -227,12 +268,62 @@ const stopServe = async (serve: Serve): Promise<void> => {
   }
 };
 
+/** The pages openPage opened on each door, which close before that door's serve ends. */
+const pagesOn = new WeakMap<Door, Page[]>();
+
+/**
+ * A machine on `home`, built from `preset`, whose GitHub URLs reach the bare repos in `remotes`,
+ * and what ends it with the test: the pages opened on its serves close, as a person quits the app,
+ * then its serves end.
+ */
+const newMachine = (
+  cli: string,
+  preset: PresetName,
+  home: string,
+  remotes: string
+): { machine: Machine; stop: () => Promise<void> } => {
+  mkdirSync(home);
+  const env = minimalEnv(home);
+  buildPreset(preset, { cli, home, remotes }, env);
+  const serves: Serve[] = [];
+  const doors: Door[] = [];
+  return {
+    machine: {
+      cli,
+      env,
+      home,
+      remotes,
+      serve: async () => {
+        const serve = startServe(cli, env);
+        serves.push(serve);
+        const door = await serve.door;
+        if (door === null) {
+          throw new Error("agentx serve ended before it listened");
+        }
+        doors.push(door);
+        return door;
+      },
+    },
+    stop: async () => {
+      await Promise.all(
+        doors
+          .flatMap((door) => pagesOn.get(door) ?? [])
+          .map(async (page) => {
+            await page.context().close();
+          })
+      );
+      await Promise.allSettled(serves.map(stopServe));
+    },
+  };
+};
+
 export const test = base.extend<
   {
     preset: PresetName;
     machine: Machine;
     serve: Door;
     openPage: (door: Door) => Promise<Page>;
+    secondMachine: Machine;
   },
   { agentxPath: string }
 >({
@@ -246,31 +337,21 @@ export const test = base.extend<
   ],
   machine: async ({ agentxPath, preset }, provide) => {
     const root = await mkdtemp(path.join(tmpdir(), "agentx-e2e-"));
-    const serves: Serve[] = [];
     try {
-      const home = path.join(root, "home");
       const remotes = path.join(root, "remotes");
-      mkdirSync(home);
       mkdirSync(remotes);
-      const env = minimalEnv(home);
-      buildPreset(preset, { cli: agentxPath, home, remotes }, env);
-      await provide({
-        cli: agentxPath,
-        env,
-        home,
-        remotes,
-        serve: async () => {
-          const serve = startServe(agentxPath, env);
-          serves.push(serve);
-          const door = await serve.door;
-          if (door === null) {
-            throw new Error("agentx serve ended before it listened");
-          }
-          return door;
-        },
-      });
+      const { machine, stop } = newMachine(
+        agentxPath,
+        preset,
+        path.join(root, "home"),
+        remotes
+      );
+      try {
+        await provide(machine);
+      } finally {
+        await stop();
+      }
     } finally {
-      await Promise.allSettled(serves.map(stopServe));
       await rm(root, { force: true, recursive: true });
     }
   },
@@ -287,6 +368,7 @@ export const test = base.extend<
       });
       const page = await context.newPage();
       opened.push({ errors: await wire(page, door), page });
+      pagesOn.set(door, [...(pagesOn.get(door) ?? []), page]);
       return page;
     });
     for (const { errors } of opened) {
@@ -304,6 +386,21 @@ export const test = base.extend<
     expect(errors, "console errors").toEqual([]);
   },
   preset: ["empty", { option: true }],
+  // Another machine of the same person: a HOME of its own beside the test's, from the empty preset,
+  // whose GitHub URLs reach the same bare repos, with serves of its own.
+  secondMachine: async ({ agentxPath, machine }, provide) => {
+    const { machine: second, stop } = newMachine(
+      agentxPath,
+      "empty",
+      path.join(path.dirname(machine.home), "second-home"),
+      machine.remotes
+    );
+    try {
+      await provide(second);
+    } finally {
+      await stop();
+    }
+  },
   serve: async ({ machine }, provide) => {
     await provide(await machine.serve());
   },
