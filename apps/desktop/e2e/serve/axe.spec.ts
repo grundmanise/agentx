@@ -13,11 +13,8 @@ import {
 import { expect, test } from "../harness/serve.ts";
 import type { PresetName } from "../presets/index.ts";
 
-/**
- * The serious and critical findings on the page, as how many elements each rule found, once its
- * fades end: a half faded text fails contrast.
- */
-const findings = async (page: Page): Promise<Record<string, number>> => {
+/** The serious and critical findings of one axe scan, as how many elements each rule found. */
+const scan = async (page: Page): Promise<Record<string, number>> => {
   await animationsEnded(page);
   const { violations } = await new AxeBuilder({ page }).analyze();
   return Object.fromEntries(
@@ -25,6 +22,23 @@ const findings = async (page: Page): Promise<Record<string, number>> => {
       .filter(({ impact }) => impact === "serious" || impact === "critical")
       .map(({ id, nodes }) => [id, nodes.length])
   );
+};
+
+/**
+ * The page's findings once two scans in a row agree: a text half faded in, as a toast or a banner
+ * that shows after a background check, fails contrast in one scan and not the next.
+ */
+const findings = async (page: Page): Promise<Record<string, number>> => {
+  let last = await scan(page);
+  for (let scans = 0; scans < 3; scans += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- one scan at a time
+    const next = await scan(page);
+    if (JSON.stringify(next) === JSON.stringify(last)) {
+      return next;
+    }
+    last = next;
+  }
+  return last;
 };
 
 /**
