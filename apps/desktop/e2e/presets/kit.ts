@@ -44,11 +44,15 @@ export interface Skill {
   folder?: string;
 }
 
-/** A bare repo standing in for a repository on GitHub, and the folder its commits are made in. */
+/**
+ * A bare repo standing in for a repository on GitHub, the folder its commits are made in, and the
+ * HOME of the machine its git runs for.
+ */
 export interface Remote {
   url: string;
   bare: string;
   work: string;
+  home: string;
 }
 
 export const machine = (paths: PresetPaths): Machine => ({
@@ -135,8 +139,12 @@ const dates = (date: string) => ({
   GIT_COMMITTER_DATE: date,
 });
 
-/** Runs git with no user or system configuration, as the author of the bare repos. */
-const git = (args: string[], date = firstDate): string =>
+/**
+ * Runs git with no user or system configuration, as the author of the bare repos. HOME and
+ * XDG_CONFIG_HOME are the machine's, so no global ignore or attributes file of the machine the
+ * preset is built on applies.
+ */
+const git = (home: string, args: string[], date = firstDate): string =>
   run("git", args, {
     ...baseEnv(),
     ...dates(date),
@@ -146,6 +154,8 @@ const git = (args: string[], date = firstDate): string =>
     GIT_COMMITTER_NAME: author.name,
     GIT_CONFIG_GLOBAL: "/dev/null",
     GIT_CONFIG_NOSYSTEM: "1",
+    HOME: home,
+    XDG_CONFIG_HOME: path.join(home, ".config"),
   });
 
 /** Runs agentx on the machine's HOME, with fixed commit dates. */
@@ -203,10 +213,11 @@ export const unmanagedSkills = (
 const remote = (m: Machine, slug: string): Remote => {
   const r = {
     bare: path.join(m.remotes, `${slug}.git`),
+    home: m.home,
     url: `${githubBase}${slug}`,
     work: path.join(m.remotes, ".work", slug),
   };
-  git(["init", "--quiet", "--bare", "--initial-branch=main", r.bare]);
+  git(m.home, ["init", "--quiet", "--bare", "--initial-branch=main", r.bare]);
   mkdirSync(r.work, { recursive: true });
   return r;
 };
@@ -220,8 +231,8 @@ export const commit = (
 ): void => {
   writeFiles(r.work, files);
   const repo = [`--git-dir=${r.bare}`, `--work-tree=${r.work}`];
-  git([...repo, "add", "--all"]);
-  git([...repo, "commit", "--quiet", "--message", message], date);
+  git(r.home, [...repo, "add", "--all"]);
+  git(r.home, [...repo, "commit", "--quiet", "--message", message], date);
 };
 
 /** The files of skills laid out in their folders of a repo. */
@@ -281,7 +292,7 @@ export const skillsCliInstall = (
     }
     entries[skill.name] = {
       installedAt: firstDate,
-      skillFolderHash: git([
+      skillFolderHash: git(m.home, [
         `--git-dir=${r.bare}`,
         "rev-parse",
         `HEAD:${folder}`,
