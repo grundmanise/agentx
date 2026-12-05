@@ -11,10 +11,13 @@
 // token. The page asks for them each time it connects to serve, so the bundle holds no token and
 // one build works with any serve.
 //
-// Vite listens on localhost, or with --host on every interface, as inside the container
-// (container/compose.yaml).
+// Vite listens on localhost. Inside the container (container/compose.yaml), --host makes it listen
+// on every interface, for the port the container publishes, and lets OrbStack's names for the
+// container (*.orb.local) in; it refuses to run anywhere else, where it would hand serve's token to
+// the network.
 // The CLI is built from apps/cli, or AGENTX_CLI names it (agentx-serve.ts). Serve uses this
 // shell's environment, so AGENTX_HOME and HOME decide which home it serves.
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
@@ -42,22 +45,31 @@ const fail = (message: string): never => {
   process.exit(1);
 };
 
-/** The host names serve answers to, which the forward passes on alone. */
+/** The names of this machine, the only ones serve answers to. */
 const localNames = new Set(["127.0.0.1", "localhost"]);
+/** OrbStack's names for a container, which the page may use inside the container. */
+const orbStack = ".orb.local";
 
-const hostName = (host: string | undefined): string =>
-  host !== undefined && URL.canParse(`http://${host}`)
-    ? new URL(`http://${host}`).hostname
-    : "";
+/**
+ * Whether a request's Host names this machine, or, with orb, the container by its OrbStack name.
+ * A page reached through another name, such as one an attacker's DNS points here, gets neither
+ * the token nor the door.
+ */
+const named = (host: string | undefined, orb: boolean): boolean => {
+  if (host === undefined || !URL.canParse(`http://${host}`)) {
+    return false;
+  }
+  const name = new URL(`http://${host}`).hostname;
+  return localNames.has(name) || (orb && name.endsWith(orbStack));
+};
 
 /**
  * Forwards serve's door at forwardPath. Serve answers only a Host that names it, so the forward
  * names serve instead, after its own check of the page's Host.
  */
-const forward = (door: Door): Record<string, ProxyOptions> => ({
+const forward = (door: Door, orb: boolean): Record<string, ProxyOptions> => ({
   [forwardPath]: {
-    bypass: (req) =>
-      localNames.has(hostName(req.headers.host)) ? null : false,
+    bypass: (req) => (named(req.headers.host, orb) ? null : false),
     changeOrigin: true,
     rewrite: (url) => `/${url.slice(forwardPath.length)}`,
     target: door.url,
@@ -69,13 +81,18 @@ const forward = (door: Door): Record<string, ProxyOptions> => ({
  * Answers the page's request for the door with the forward on the page's own host and port, and
  * serve's token, before Vite's fallback answers it with index.html.
  */
-const doorPlugin = (door: Door): Plugin => {
+const doorPlugin = (door: Door, orb: boolean): Plugin => {
   const answer: Connect.NextHandleFunction = (req, res, next) => {
     if (req.method !== "GET" || req.url?.split("?")[0] !== doorPath) {
       next();
       return;
     }
     res.setHeader("Cache-Control", "no-store");
+    if (!named(req.headers.host, orb)) {
+      res.statusCode = 403;
+      res.end();
+      return;
+    }
     res.setHeader("Content-Type", "application/json");
     res.end(
       JSON.stringify({
@@ -110,6 +127,12 @@ if (!isMode(mode) || positionals.length > 1) {
   process.stderr.write("usage: node scripts/serve.ts dev|preview [--host]\n");
   process.exit(2);
 }
+const everyInterface = values.host === true;
+if (everyInterface && !existsSync("/.agentx-container")) {
+  fail(
+    "--host runs only in the agentx container (/.agentx-container is missing): on every interface, the page would give serve's token to the network"
+  );
+}
 const cli = (() => {
   try {
     return cliPath();
@@ -137,12 +160,13 @@ if (listening === null) {
 // Vite sends CORS headers to a localhost origin by default, which would let a page of another
 // site on this machine read the token from the door's answer, so they are turned off.
 const startServer = async (door: Door) => {
-  const options = { plugins: [doorPlugin(door)], root: appDir };
+  const options = { plugins: [doorPlugin(door, everyInterface)], root: appDir };
   const common = {
+    allowedHosts: everyInterface ? [orbStack] : undefined,
     cors: false,
-    host: values.host === true ? true : undefined,
+    host: everyInterface ? true : undefined,
     port: ports[mode],
-    proxy: forward(door),
+    proxy: forward(door, everyInterface),
     strictPort: false,
   };
   if (mode === "preview") {
