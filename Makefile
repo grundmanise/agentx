@@ -71,8 +71,11 @@ DESKTOP_CONTAINER = agentx-$(notdir $(CURDIR))-test
 DESKTOP_NETWORK = agentx-$(notdir $(CURDIR))_default
 DESKTOP_COMPOSE = docker compose --file $(DESKTOP)/container/compose.yaml --project-name agentx-$(notdir $(CURDIR))
 
+# CI builds the image beforehand with its layer cache, and passes an empty DESKTOP_BUILD.
+DESKTOP_BUILD = $(DESKTOP_COMPOSE) build test
+
 test-desktop:
-	$(DESKTOP_COMPOSE) build test
+	$(DESKTOP_BUILD)
 	-docker rm --force $(DESKTOP_CONTAINER) > /dev/null 2>&1
 	status=0; $(DESKTOP_COMPOSE) run --name $(DESKTOP_CONTAINER) test pnpm test:serve $(ARGS) || status=$$?; \
 	rm -rf $(DESKTOP)/test-results; \
