@@ -33,6 +33,7 @@ export default defineConfig({
   retries: 0,
   testDir: "e2e",
   testIgnore: "serve/**",
+  testMatch: "*.spec.ts",
   // One locale and time zone on every machine, so a date the app formats reads the same in a test.
   use: {
     baseURL: `http://localhost:${port}`,
@@ -45,4 +46,6 @@ export default defineConfig({
     reuseExistingServer: !ci,
     url: `http://localhost:${port}`,
   },
+  // CI gives the tests every core of its runner.
+  workers: ci ? "100%" : undefined,
 });

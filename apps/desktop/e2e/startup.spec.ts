@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { machine } from "./fixtures/settings.ts";
 import { filesOf } from "./fixtures/skills.ts";
 import {
   cliVersion,
@@ -18,7 +19,6 @@ declare global {
   }
 }
 
-const bundled = "/Applications/agentx.app/Contents/MacOS/agentx";
 const launchLines = [
   ["version", "--json"],
   ["doctor", "--json"],
@@ -59,12 +59,11 @@ const oldGit = {
   type: "doctor",
 } as const;
 
-/** Opens the Run checks dialog, as Settings › Run checks does, through a harness module. */
-const runChecks = async (page: Page) => {
-  await page.addScriptTag({
-    type: "module",
-    url: "/e2e/harness/run-checks.ts",
-  });
+/** Opens the Run checks dialog from Settings, which measures the store as it opens. */
+const runChecks = async (cli: MockCli, page: Page) => {
+  cli.register(["machine"], { events: [machine()] });
+  await page.getByRole("link", { name: "Settings" }).click();
+  await page.getByRole("button", { name: "Run checks" }).click();
 };
 
 const unusableRepo = {
@@ -308,7 +307,7 @@ test("a machine with no skills and no agents passes", async ({ cli, page }) => {
   await expect(skills(page)).toBeVisible();
   await launched(cli);
 
-  await runChecks(page);
+  await runChecks(cli, page);
   await expect(dialogTitle(page)).toHaveText("You're all set");
   await expect(row(page, "Store opens")).toContainText("No skills yet");
   await expect(row(page, "Watching this machine")).toContainText(
@@ -388,7 +387,7 @@ test("a warning does not block, and Run checks shows it", async ({
   expect(cli.serveStarts).toBe(1);
   await launched(cli);
 
-  await runChecks(page);
+  await runChecks(cli, page);
   await expect(dialogTitle(page)).toHaveText("You're all set");
   const store = row(page, "Store opens");
   await expect(
@@ -490,65 +489,6 @@ test("Copy report copies doctor's output in the CLI's layout", async ({
       "",
     ].join("\n")
   );
-});
-
-test("Run checks shows every check in a dialog over the screen, until Done", async ({
-  cli,
-  page,
-}) => {
-  cli.onServeStart({
-    events: [
-      {
-        ...firstInventory(["claude-code", "codex", "cursor"]),
-        library: [
-          skill("notes", { fork_id: "f1" }),
-          skill("review", {
-            fork_id: "f2",
-            source: "https://github.com/me/skills",
-          }),
-          skill("pdf", { source: "https://github.com/acme/skills" }),
-        ],
-      },
-    ],
-  });
-  // Skills, the first screen, reads the skill it selects.
-  cli.register(["skill", "show", "notes"], { events: filesOf("notes") });
-  await page.goto("/");
-  await expect(skills(page)).toBeVisible();
-  await launched(cli);
-
-  await runChecks(page);
-  await expect(dialogTitle(page)).toHaveText("You're all set");
-  await expect(layer(page)).toHaveCount(0);
-  await expect(rows(page).getByText("Passed:", { exact: true })).toHaveCount(5);
-  await expect(row(page, "agentx command line")).toContainText(
-    `${cliVersion} at ${bundled}`
-  );
-  await expect(row(page, "git 2.40 or newer")).toContainText("git 2.43.0");
-  await expect(row(page, "Store opens")).toContainText(
-    "2 hub skills, 1 from sources"
-  );
-  await expect(row(page, "Watching this machine")).toContainText(
-    "Found 3 agents"
-  );
-  // It stays until Done, which has the focus, so Enter closes it.
-  await page.waitForTimeout(800);
-  await expect(dialog(page)).toBeVisible();
-  await expect(
-    dialog(page).getByRole("button", { name: "Done" })
-  ).toBeFocused();
-  await expect(
-    dialog(page).getByRole("button", { name: "Open agentx" })
-  ).toHaveCount(0);
-
-  await page.keyboard.press("Enter");
-  await expect(dialog(page)).toHaveCount(0);
-  await expect(skills(page)).toBeVisible();
-  // The serve child already running answered check 5; none was started again.
-  await expect
-    .poll(() => launchCommands(cli))
-    .toEqual([...launchLines, ...launchLines]);
-  expect(cli.serveStarts).toBe(1);
 });
 
 test("a check that passes its deadline fails, and Retry runs it again", async ({

@@ -208,14 +208,6 @@ export const inventory = {
   type: "inventory",
 } satisfies InlineEvent;
 
-/** The same machine with no plugin installed. */
-export const emptyInventory = {
-  configurations,
-  plugins: [],
-  scan_counter: 1,
-  type: "inventory",
-} satisfies InlineEvent;
-
 /** More plugins: acme-tools in Cursor too, at an older version, and one Claude Code turned off. */
 const more: Plugin[] = [
   {

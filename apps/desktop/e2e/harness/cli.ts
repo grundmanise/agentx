@@ -166,7 +166,7 @@ export const passingDoctor: InlineEvent[] = [
 export const libraryPath = "/home/me/.agents/skills";
 
 /** This machine, as the inventory of a passing launch lists it. */
-export const thisMachine = {
+const thisMachine = {
   derivation: "random",
   home: "/home/me/.agentx",
   id: "machine-1",
@@ -339,8 +339,6 @@ export class MockCli {
   readonly cancels: string[] = [];
   /** The deadline of every run, in order; null for a run with none. */
   readonly deadlines: (number | null)[] = [];
-  /** Every JSON-RPC message the page sent on serve's door, runs among them. */
-  readonly messages: unknown[] = [];
   /**
    * Every refresh and search request the page sent serve, in order, as the store made it: a JSON
    * object with `type`, `request_id` and, for a search, `query`.
@@ -841,7 +839,6 @@ export class MockCli {
     this.connections.set(childId, ws);
     ws.onMessage((data) => {
       const message: unknown = JSON.parse(String(data));
-      this.messages.push(message);
       this.read(message, childId);
     });
     ws.onClose(() => {

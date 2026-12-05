@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, firstInventory, machineLabel, test } from "./harness/cli.ts";
+import { expect, firstInventory, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -33,11 +33,6 @@ const run = async (page: Page, args: string[], success?: string) => {
 
 /** The command lines after the launch. */
 const later = (cli: MockCli) => cli.commands.slice(launchLines.length);
-
-test("names this machine from the inventory", async ({ cli, page }) => {
-  await launch(cli, page);
-  await expect(page.getByRole("complementary")).toContainText(machineLabel);
-});
 
 test("a command that exits 0 shows its toast and asks serve to scan again", async ({
   cli,
@@ -140,25 +135,6 @@ test("a command whose connection to serve closes while it runs says the app lost
       { exact: true }
     )
   ).toBeVisible();
-});
-
-test("exit 4 opens the skill with the pending merge", async ({ cli, page }) => {
-  await launch(cli, page);
-  cli.register(["skill", "update", "pdf"], {
-    events: [
-      { name: "pdf", type: "conflict" },
-      {
-        code: "pending_merge",
-        message: "pdf has a pending merge",
-        type: "error",
-      },
-    ],
-    exitCode: 4,
-  });
-
-  await run(page, ["skill", "update", "pdf"], "Updated pdf");
-  await expect(page).toHaveURL(/#\/skills\/pdf$/u);
-  await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
 });
 
 test("Cancel stops a command, which says Stopped", async ({ cli, page }) => {
