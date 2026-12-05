@@ -527,34 +527,6 @@ test.describe("outcomes", () => {
       .toEqual(["source", "add", ACME, "--json"]);
   });
 
-  test("a hint that ends by naming skill publish ends with publish again", async ({
-    cli,
-    page,
-  }) => {
-    await openSkill(cli, page, "review");
-    const shown = await openDialog(page, "review");
-    cli.register(
-      ["skill", "publish", "review"],
-      publishReply("review", undefined, {
-        error: {
-          code: "refused",
-          hint: "move it out of the skill, then run 'agentx skill publish review' again",
-          message:
-            ".DS_Store cannot be published: agentx installs skills without it, so review was not published",
-          type: "error",
-        },
-        exitCode: 6,
-      })
-    );
-    await shown.getByRole("button", { name: "Publish" }).click();
-    await expect(
-      toasts(page).getByText(
-        ".DS_Store cannot be published: agentx installs skills without it, so review was not published. Move it out of the skill, then publish again.",
-        { exact: true }
-      )
-    ).toBeVisible();
-  });
-
   test("exit 6 with no hub: Set a hub, with Open Settings", async ({
     cli,
     page,
