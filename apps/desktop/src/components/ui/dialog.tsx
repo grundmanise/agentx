@@ -71,13 +71,26 @@ const dialogContentVariants = cva(
 );
 
 /**
+ * What gets the focus back when an overlay that `focused` opened closes: `focused` itself, or, for
+ * an item of a menu, which is gone by then, the control that opened the menu.
+ */
+const openerOf = (focused: Element | null) => {
+  const trigger = focused
+    ?.closest("[role=menu]")
+    ?.getAttribute("aria-labelledby");
+  return trigger === null || trigger === undefined
+    ? focused
+    : document.querySelector(`#${CSS.escape(trigger)}`);
+};
+
+/**
  * The `onCloseAutoFocus` of an overlay's content, called in a component that mounts with that
- * content: as the overlay closes, it gives the focus back to what had it as the overlay opened,
- * which Radix does only for a Trigger. A handler that prevents the default moves the focus itself,
- * and an overlay that opened as this one closed, such as a dialog the palette runs, keeps it.
+ * content: as the overlay closes, it gives the focus back to what opened it (`openerOf`), which
+ * Radix does only for a Trigger. A handler that prevents the default moves the focus itself, and an
+ * overlay that opened as this one closed, such as a dialog the palette runs, keeps it.
  */
 const useReturnFocus = (onCloseAutoFocus?: (event: Event) => void) => {
-  const opener = useRef(document.activeElement);
+  const opener = useRef(openerOf(document.activeElement));
   return (event: Event) => {
     onCloseAutoFocus?.(event);
     const { current } = opener;
