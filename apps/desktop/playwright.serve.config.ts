@@ -32,6 +32,4 @@ export default defineConfig({
   // Each test builds a home and starts serve before the page loads.
   timeout: 60_000,
   use: { ...mocked.use, trace: "retain-on-failure" },
-  // A test runs a browser, serve and git at once: one per two cores keeps each within its waits.
-  workers: "50%",
 });
