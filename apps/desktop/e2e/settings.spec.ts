@@ -13,12 +13,13 @@ import {
 } from "./fixtures/settings.ts";
 import {
   cliVersion,
+  configuration,
   expect,
   libraryPath,
   machineLabel,
   test,
 } from "./harness/cli.ts";
-import type { MockCli } from "./harness/cli.ts";
+import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 declare global {
   interface Window {
@@ -55,8 +56,12 @@ const labelField = (page: Page) =>
 const ignoreSwitch = (page: Page) =>
   page.getByRole("switch", { name: "Ignore system files" });
 
-const openSettings = async (cli: MockCli, page: Page, ignore = true) => {
-  cli.onServeStart({ events: [inventoryWith({ ignore })] });
+const openSettings = async (
+  cli: MockCli,
+  page: Page,
+  first: InlineEvent = inventoryWith()
+) => {
+  cli.onServeStart({ events: [first] });
   cli.register(["machine"], { events: [machine()] });
   await page.goto("/#/settings");
   await expect(
@@ -286,7 +291,7 @@ test("the switch runs config set ignore_system_files true, then false, each with
   cli,
   page,
 }) => {
-  await openSettings(cli, page, false);
+  await openSettings(cli, page, inventoryWith({ ignore: false }));
   await expect(ignoreSwitch(page)).not.toBeChecked();
 
   const on = cli.register(["config", "set", "ignore_system_files", "true"], {
@@ -324,12 +329,38 @@ test("the switch runs config set ignore_system_files true, then false, each with
   ]);
 });
 
-test("Run checks shows the checks in a dialog over Settings, with Copy report and Done", async ({
+/** A library skill as an inventory lists it. */
+const librarySkill = (
+  name: string,
+  more: { fork_id?: string; source?: string }
+) => ({
+  content_hash: "sha256:0",
+  kind: "managed" as const,
+  name,
+  placements: [],
+  universal: [],
+  ...more,
+});
+
+test("Run checks shows every check in a dialog over Settings, until Done, with Copy report", async ({
   cli,
   page,
 }) => {
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await openSettings(cli, page);
+  await openSettings(cli, page, {
+    ...inventoryWith(),
+    configurations: ["claude-code", "codex", "cursor"].map((id) =>
+      configuration(id)
+    ),
+    library: [
+      librarySkill("notes", { fork_id: "f1" }),
+      librarySkill("review", {
+        fork_id: "f2",
+        source: "https://github.com/me/skills",
+      }),
+      librarySkill("pdf", { source: "https://github.com/acme/skills" }),
+    ],
+  });
   await section(page, "Troubleshooting")
     .getByRole("button", { name: "Run checks" })
     .click();
@@ -338,9 +369,28 @@ test("Run checks shows the checks in a dialog over Settings, with Copy report an
   await expect(
     page.getByRole("region", { name: "Startup checks" })
   ).toHaveCount(0);
-  await expect(
-    dialog.getByRole("list", { name: "Checks" }).getByRole("listitem")
-  ).toHaveCount(5);
+  const rows = dialog
+    .getByRole("list", { name: "Checks" })
+    .getByRole("listitem");
+  const row = (label: string) => rows.filter({ hasText: label });
+  await expect(rows.getByText("Passed:", { exact: true })).toHaveCount(5);
+  await expect(row("agentx command line")).toContainText(
+    `${cliVersion} at /Applications/agentx.app/Contents/MacOS/agentx`
+  );
+  await expect(row("git 2.40 or newer")).toContainText("git 2.43.0");
+  await expect(row("Store opens")).toContainText(
+    "2 hub skills, 1 from sources"
+  );
+  await expect(row("Watching this machine")).toContainText("Found 3 agents");
+  // It stays until Done, which has the focus.
+  await page.waitForTimeout(800);
+  await expect(dialog).toBeVisible();
+  const done = dialog.getByRole("button", { name: "Done" });
+  await expect(done).toBeFocused();
+  await expect(dialog.getByRole("button", { name: "Open agentx" })).toHaveCount(
+    0
+  );
+
   await dialog.getByRole("button", { name: "Copy report" }).click();
   await expect
     .poll(
@@ -348,13 +398,15 @@ test("Run checks shows the checks in a dialog over Settings, with Copy report an
         await page.evaluate(async () => await navigator.clipboard.readText())
     )
     .toContain("✓ git");
-  await dialog.getByRole("button", { name: "Done" }).click();
+  await done.click();
   await expect(dialog).toHaveCount(0);
   await expect(
     page.getByRole("heading", { level: 1, name: "Settings" })
   ).toBeVisible();
   await expect(page).toHaveURL(/#\/settings$/u);
-  // The checks ran again: `version` and `doctor`.
+  // The checks ran again, `version` and `doctor`, and the serve child already running answered
+  // the last one: none was started again.
   expect(runs(cli, ["version"])).toBe(2);
   expect(runs(cli, ["doctor"])).toBe(2);
+  expect(cli.serveStarts).toBe(1);
 });
