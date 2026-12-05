@@ -11,6 +11,7 @@ import {
   expect,
   expectScreen,
   journal,
+  launchPassed,
   onDisk,
   scan,
   sourceRepo,
@@ -29,6 +30,7 @@ const palette = (page: Page) =>
 
 /** Opens the palette with its shortcut, types `text` and presses Enter on the first option. */
 const run = async (page: Page, text: string) => {
+  await launchPassed(page);
   await page.keyboard.press("ControlOrMeta+K");
   await expect(palette(page)).toBeVisible();
   await page.keyboard.type(text);

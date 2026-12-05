@@ -193,6 +193,11 @@ export const onDisk = (
   }
 };
 
+/** Waits for the launch checks to pass: until they do, the window takes no keys. */
+export const launchPassed = async (page: Page) => {
+  await expect(page.getByRole("main")).toHaveAttribute("aria-busy", "false");
+};
+
 /** A source's pill on the Sources screen, by its label: its name is the label, then its count. */
 export const sourcePill = (page: Page, label: string) =>
   page.getByRole("group", { name: "Sources" }).getByRole("button", {
