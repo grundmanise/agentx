@@ -126,12 +126,14 @@ jobs:
           files: apps/desktop/container/compose.yaml
           targets: test
           allow: network.host
+          load: true
           set: |
             test.context=.
+            test.tags=agentx-agentx-test
             test.cache-from=type=gha,scope=desktop-serve
             test.cache-to=type=gha,scope=desktop-serve,mode=max
 
-      - run: make test-desktop
+      - run: make test-desktop DESKTOP_BUILD=
 
       - if: failure()
         uses: actions/upload-artifact@v7
