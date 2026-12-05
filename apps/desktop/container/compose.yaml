@@ -3,7 +3,8 @@
 #
 #   app   the app on a home built from the machine preset PRESET names (typical when unset), with
 #         agent-browser beside it; the evidence skill shows how. The app is published on a free
-#         port of this machine's 127.0.0.1, which `docker compose port app 1431` prints.
+#         port of this machine's 127.0.0.1, which `docker compose port app 1431` prints, and with
+#         OrbStack at http://app.<project name>.orb.local:1431.
 #   test  the serve suite of end-to-end tests, in Chromium and WebKit; `make test-desktop` runs it.
 #
 # The network is on, and nothing reaches it: sources and the hub are bare repos inside the
