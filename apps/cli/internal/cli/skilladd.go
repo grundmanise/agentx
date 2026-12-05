@@ -340,12 +340,13 @@ type imported struct {
 	dir     string       // the upstream's own directory name, the one entry of the import tree
 	entries []source.TreeEntry
 	files   []treeFile
-	hash    string   // the content hash of this version
-	dropped []string // entries left out of the import: symlinks and submodules
-	when    string   // the upstream committer time as "<epoch> +0000"
-	fetched string   // when the source was last fetched, as the settings record it
-	replace bool     // another tool installed this skill: whatever the library holds under its name gives way to the version, and so does a branch at another version
-	links   string   // with replace, the folder that tool keeps skills in: a placement linking into it is that tool's and gives way
+	hash    string     // the content hash of this version
+	dropped []string   // entries left out of the import: symlinks and submodules
+	when    string     // the upstream committer time as "<epoch> +0000"
+	fetched string     // when the source was last fetched, as the settings record it
+	replace bool       // another tool installed this skill: whatever the library holds under its name gives way to the version, and so does a branch at another version
+	links   string     // with replace, the folder that tool keeps skills in: a placement linking into it is that tool's and gives way
+	older   *olderCopy // with replace, what tells a folder of an older version in a client's own skills directory, which gives way too
 	imp     lineage.Import
 	commit  string // the import commit, once written
 	tree    string // the tree of that commit, the upstream directory alone
@@ -1303,7 +1304,11 @@ func (inv *invocation) stageCopyMode(m *home.Mutation, edit *settingsEdit, dones
 // run is laid out from. The library directory is published by the same
 // mutation, so it is not there to copy from yet.
 func (v *imported) placeable() placeable {
-	return placeable{name: v.name, hash: v.hash, stage: v.writeFiles, foreignLinks: v.links}
+	p := placeable{name: v.name, hash: v.hash, stage: v.writeFiles, foreignLinks: v.links}
+	if v.older != nil {
+		p.older = v.older.holds
+	}
+	return p
 }
 
 // contentHashOf is the content hash of a version's files. The name and
@@ -1495,7 +1500,7 @@ func (inv *invocation) reportInstalled(ctx context.Context, b *batch, dones []*i
 // the whole run.
 func installSummary(dones []*installed, skippedSkills int) string {
 	first := dones[0].v
-	copies, adoptions, skipped, adopted := 0, 0, 0, 0
+	copies, adoptions, updated, skipped, adopted := 0, 0, 0, 0, 0
 	names := make([]string, 0, len(dones))
 	covered := map[string]bool{} // the configurations that see any of them
 	for _, done := range dones {
@@ -1505,6 +1510,7 @@ func installSummary(dones []*installed, skippedSkills int) string {
 		}
 		copies += len(done.copies)
 		adoptions += len(done.adoptions)
+		updated += len(done.updated)
 		skipped += len(done.skipped)
 		if done.adopted {
 			adopted++
@@ -1525,7 +1531,7 @@ func installSummary(dones []*installed, skippedSkills int) string {
 	for _, what := range []struct {
 		n    int
 		text string
-	}{{copies, "as " + modeCopy}, {adoptions, "adopted"}, {skipped, "skipped"}} {
+	}{{copies, "as " + modeCopy}, {adoptions, "adopted"}, {updated, "updated from an older version"}, {skipped, "skipped"}} {
 		if what.n > 0 {
 			summary += fmt.Sprintf(", %s %s", plural(what.n, "placement"), what.text)
 		}
@@ -1580,5 +1586,6 @@ func (inv *invocation) printInstalled(done *installed, ev librarySkillEvent) {
 	out.done(line)
 	inv.printPlacementRows(v.name, rows)
 	inv.printAdoptions(done.adoptions)
+	inv.printUpdated(done.updated)
 	inv.printUniversal(ev.Universal)
 }

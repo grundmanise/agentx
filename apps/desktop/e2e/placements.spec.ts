@@ -518,7 +518,7 @@ test.describe("banners", () => {
       name: "Not managed by agentx",
     });
     await expect(banner).toContainText(
-      "Your library already has a skill named pdf, this folder's name."
+      "Your library's pdf has this folder's name and other files."
     );
     await banner.getByRole("button", { name: "Open pdf" }).click();
     await expect(page).toHaveURL(/#\/skills\/pdf$/u);

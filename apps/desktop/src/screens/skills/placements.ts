@@ -124,13 +124,29 @@ export const importOf = (row: SkillRow): Importability | undefined => {
     return { why: "It's a link, so it can't be imported" };
   }
   const folder = directoryName(occurrence.path);
-  if (row.nameInLibrary === true) {
-    return {
-      inTheWay: folder,
-      why: `Your library already has a skill named ${folder}, this folder's name. Import or remove that skill first`,
-    };
+  switch (row.nameInLibrary) {
+    case undefined:
+    case "import": {
+      // Importing the library skill of this name takes this folder too: an older copy of it gives
+      // way to the version imported.
+      return { args: adoptLine(folder) };
+    }
+    case "managed": {
+      return {
+        inTheWay: folder,
+        why: `Your library's ${folder} has this folder's name and other files. Rename this folder to import it`,
+      };
+    }
+    case "unmanaged": {
+      return {
+        inTheWay: folder,
+        why: `Your library already has a skill named ${folder}, this folder's name. Import or remove that skill first`,
+      };
+    }
+    default: {
+      return undefined;
+    }
   }
-  return { args: adoptLine(folder) };
 };
 
 /**
@@ -236,7 +252,7 @@ export const removeName = (row: SkillRow): string | undefined => {
   if (
     row.kind !== "disk" ||
     row.builtIn !== undefined ||
-    row.nameInLibrary === true
+    row.nameInLibrary !== undefined
   ) {
     return undefined;
   }
