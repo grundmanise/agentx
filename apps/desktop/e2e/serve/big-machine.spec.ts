@@ -1,6 +1,6 @@
 // A big machine: 2,000 skills from 50 sources, and 40 agents. Every list holds the rows `agentx
 // scan --json` reports, the selected skill stays selected while the list scrolls, search finds a
-// skill near the end, and an install lands on disk. Speed is not checked here.
+// skill near the end, and an install lands on disk and in the list. Speed is not checked here.
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
@@ -136,26 +136,61 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
     // oxlint-disable-next-line no-await-in-loop -- one wheel turn after another, as a person scrolls
     await page.mouse.wheel(0, -2000);
   }
+  // The wheel turns until the list is back at its top.
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, -2000);
+      return await list.evaluate((nav) => nav.scrollTop);
+    })
+    .toBe(0);
   await expect(row(first)).toBeInViewport();
   await expect(row(first)).toHaveAttribute("aria-current", "true");
   await expect(detail.getByRole("heading", { name: first })).toBeVisible();
 
-  // Search finds the last skill of the last source.
+  // Search finds a skill of the first source, one of the middle and the last of the last, each
+  // alone, with its description.
+  const search = page.getByRole("searchbox", { name: "Filter skills by name" });
+  for (const n of [0, 1013, sources * perSource - 1]) {
+    const { description, name } = skill(n);
+    // oxlint-disable-next-line no-await-in-loop -- one search after another
+    await search.fill(name);
+    // oxlint-disable-next-line no-await-in-loop -- one search after another
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    // oxlint-disable-next-line no-await-in-loop -- one search after another
+    await expect(row(name)).toHaveAccessibleDescription(
+      new RegExp(`${description}$`, "u")
+    );
+  }
   const last = skill(sources * perSource - 1).name;
-  await page
-    .getByRole("searchbox", { name: "Filter skills by name" })
-    .fill(last);
-  await expect(list.getByRole("listitem")).toHaveCount(1);
   await row(last).click();
   await expect(detail.getByRole("heading", { name: last })).toBeVisible();
+  await search.fill("");
 
   await open(page, "Sources");
   const pills = page.getByRole("group", { name: "Sources" });
   await expect(pills.getByRole("button")).toHaveCount(sources);
+  for (const { url } of inventory.sources) {
+    // oxlint-disable-next-line no-await-in-loop -- one pill after another
+    await expect(
+      pills.getByRole("button", {
+        exact: true,
+        name: url.slice("https://github.com/".length),
+      })
+    ).toHaveCount(1);
+  }
   await open(page, "Agents");
   await expect(
     page.getByRole("button", { name: /^More actions for /u })
   ).toHaveCount(40);
+  for (const { name } of inventory.configurations) {
+    // oxlint-disable-next-line no-await-in-loop -- one agent after another
+    await expect(
+      page.getByRole("button", {
+        exact: true,
+        name: `More actions for ${name}`,
+      })
+    ).toHaveCount(1);
+  }
 
   await open(page, "Sources");
   await pills
@@ -183,5 +218,19 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   expect(journal(machine)).toEqual([]);
   // The screen as it stays, once the toast has gone.
   await expect(added).toBeHidden({ timeout: 10_000 });
-  await expectScreen(page, machine, "sources.png");
+  await open(page, "Skills");
+  await expect(
+    page.getByRole("region", { name: "Skills list" }).getByLabel("2001 skills")
+  ).toBeVisible();
+  await search.fill(extra.name);
+  await expect(list.getByRole("listitem")).toHaveCount(1);
+  await expect(row(extra.name)).toHaveAccessibleDescription(
+    new RegExp(`${extra.description}$`, "u")
+  );
+  await row(extra.name).click();
+  await expect(detail.getByRole("heading", { name: extra.name })).toBeVisible();
+  await expect(
+    detail.getByText(`# ${extra.name}`, { exact: true })
+  ).toBeVisible();
+  await expectScreen(page, machine, "installed.png");
 });

@@ -1,33 +1,28 @@
-// A page of another site on this machine tries to reach serve: through the launcher
-// (scripts/serve.ts), which forwards serve's door at /agentx-serve-door, and at serve's own door.
-// It cannot read the token from /agentx-serve.json, and every connection it opens with no token, a
-// wrong token, or the right token under a host name that rebinds to this machine is refused. No
-// command runs. The app's own page goes on through the launcher.
-import { spawn } from "node:child_process";
+// A page of another site on this machine, in a real browser, tries serve's own door with no token
+// and a wrong one, and, once its host name rebinds to this machine, the launcher's answer and
+// forward (scripts/serve.ts) and serve's door under that name with the right tokens. Every try is
+// refused and no command runs, while the app's own page opens both doors. door.spec.ts checks the
+// launcher from a client that is not a browser.
 import { once } from "node:events";
 import { createServer, request } from "node:http";
 import type { IncomingMessage, Server } from "node:http";
 import { connect } from "node:net";
 import type { Socket } from "node:net";
 import path from "node:path";
-import { createInterface } from "node:readline";
-import { stripVTControlCharacters } from "node:util";
 
 import type { Page } from "@playwright/test";
 
+import { test } from "../harness/dev-serve.ts";
 import {
   expect,
   expectScreen,
   journal,
   onDisk,
   scan,
-  test,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 
 test.use({ preset: "typical" });
-
-const appDir = path.join(import.meta.dirname, "..", "..");
 
 /** The other site's page: whatever it runs is what the test evaluates in it. */
 const otherSite = "<!doctype html><title>Elsewhere</title><h1>Elsewhere</h1>";
@@ -45,37 +40,29 @@ const listen = async (server: Server): Promise<number> => {
   return address.port;
 };
 
-/** Starts `pnpm dev:serve` on the machine's home and gives its origin, once Vite listens. */
-const startLauncher = async (machine: Machine) => {
-  const child = spawn(
-    process.execPath,
-    [path.join(appDir, "scripts", "serve.ts"), "dev"],
-    {
-      cwd: appDir,
-      env: { ...machine.env, AGENTX_CLI: machine.cli },
-      stdio: ["ignore", "pipe", "inherit"],
-    }
-  );
-  for await (const line of createInterface({ input: child.stdout })) {
-    // Vite colours its URLs.
-    const local = /Local:\s+(?<origin>http:\/\/localhost:\d+)/u.exec(
-      stripVTControlCharacters(line)
-    );
-    const origin = local?.groups?.origin;
-    if (origin !== undefined) {
-      child.stdout.resume();
-      return { child, origin };
-    }
-  }
-  throw new Error("pnpm dev:serve ended before Vite listened");
-};
-
 /**
  * A proxy that stands for DNS rebinding: a request for the rebound host name's page is the other
- * site's, and every other request, and every tunnel, goes to this machine at the same port with
- * the Host the browser sent.
+ * site's, and every other request goes to this machine at the same port with the Host the browser
+ * sent. A WebSocket goes the same way, whether the browser tunnels it (Chromium) or sends its
+ * upgrade to the proxy (WebKit), and the proxy notes the host and port it was for and the status
+ * of the first answer to it.
  */
 const rebinding = async () => {
+  const reached = new Map<string, string>();
+  const relay = (to: string, client: Socket, first: Buffer | string) => {
+    reached.set(to, "no answer");
+    const target = connect(Number(to.split(":").at(-1)), "127.0.0.1", () => {
+      target.write(first);
+      target.once("data", (chunk: Buffer) => {
+        reached.set(to, String(chunk).split(" ").at(1) ?? "");
+      });
+      target.pipe(client);
+      client.pipe(target);
+    });
+    target.on("error", () => {
+      client.destroy();
+    });
+  };
   const server = createServer((req, res) => {
     const url = new URL(String(req.url));
     if (url.pathname === "/") {
@@ -99,27 +86,33 @@ const rebinding = async () => {
     req.pipe(forwarded);
   });
   server.on("connect", (req: IncomingMessage, client: Socket, head: Buffer) => {
-    const port = Number(String(req.url).split(":").at(-1));
-    const target = connect(port, "127.0.0.1", () => {
-      client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-      target.write(head);
-      target.pipe(client);
-      client.pipe(target);
-    });
-    target.on("error", () => {
-      client.destroy();
-    });
+    client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+    relay(String(req.url), client, head);
   });
-  return { port: await listen(server), server };
+  server.on("upgrade", (req: IncomingMessage, client: Socket, head: Buffer) => {
+    const url = new URL(String(req.url), `http://${req.headers.host ?? ""}`);
+    const lines = [
+      `${req.method ?? "GET"} ${url.pathname}${url.search} HTTP/1.1`,
+    ];
+    for (let i = 0; i + 1 < req.rawHeaders.length; i += 2) {
+      lines.push(`${req.rawHeaders[i]}: ${req.rawHeaders[i + 1]}`);
+    }
+    relay(
+      url.host,
+      client,
+      Buffer.concat([Buffer.from(`${lines.join("\r\n")}\r\n\r\n`), head])
+    );
+  });
+  return { port: await listen(server), reached, server };
 };
 
 /**
- * Opens a WebSocket from the page, and on open sends serve a command that would create a skill.
- * Says whether it opened.
+ * Opens a WebSocket from the page, and on open sends serve a command that creates the skill
+ * `name`. Says whether it opened.
  */
-const tryDoor = async (page: Page, url: string): Promise<string> =>
+const tryDoor = async (page: Page, url: string, name: string) =>
   await page.evaluate(
-    async (door) =>
+    async ([door, skill]) =>
       // oxlint-disable-next-line promise/avoid-new -- a WebSocket says how it ended in its events alone
       await new Promise<string>((resolve) => {
         const ws = new WebSocket(door);
@@ -129,7 +122,7 @@ const tryDoor = async (page: Page, url: string): Promise<string> =>
               id: 1,
               jsonrpc: "2.0",
               method: "run",
-              params: { args: ["skill", "new", "pwned"] },
+              params: { args: ["skill", "new", skill] },
             })
           );
           resolve("opened");
@@ -138,7 +131,7 @@ const tryDoor = async (page: Page, url: string): Promise<string> =>
           resolve("refused");
         });
       }),
-    url
+    [url, name]
   );
 
 /** Reads a URL from the page with fetch, as its script would; "refused" when it cannot. */
@@ -152,11 +145,16 @@ const tryRead = async (page: Page, url: string): Promise<string> =>
     }
   }, url);
 
-test("a page of another site cannot read serve's token or open its door, through the launcher or directly", async ({
+const libraryNames = async (machine: Machine) => {
+  const { library } = await scan(machine);
+  return library.map((skill) => skill.name);
+};
+
+test("a page of another site cannot open serve's door, nor reach the launcher or serve under a name that rebinds to this machine", async ({
   browser,
+  devServe: launcherPort,
   machine,
 }) => {
-  const launcher = await startLauncher(machine);
   const site = createServer((_req, res) => {
     res.setHeader("Content-Type", "text/html");
     res.end(otherSite);
@@ -165,73 +163,84 @@ test("a page of another site cannot read serve's token or open its door, through
   try {
     const sitePort = await listen(site);
     const door = await machine.serve();
-    const forward = `${launcher.origin.replace("http:", "ws:")}/agentx-serve-door`;
-    const response = await fetch(`${launcher.origin}/agentx-serve.json`);
+    const servePort = new URL(door.url).port;
+    const launcher = `localhost:${launcherPort}`;
+    const response = await fetch(`http://${launcher}/agentx-serve.json`);
     const answer: unknown = await response.json();
     const token =
       typeof answer === "object" && answer !== null
         ? String(Reflect.get(answer, "token"))
         : "";
-    const launcherPort = new URL(launcher.origin).port;
-    const servePort = new URL(door.url).port;
 
     const other = await browser.newPage();
     await other.goto(`http://127.0.0.1:${sitePort}/`);
-    expect(await tryRead(other, `${launcher.origin}/agentx-serve.json`)).toBe(
-      "refused"
-    );
-    expect(
-      await Promise.all(
-        [
-          forward,
-          `${forward}?token=wrong`,
-          door.url,
-          `${door.url}?token=wrong`,
-        ].map(async (url) => await tryDoor(other, url))
-      )
-    ).toEqual(["refused", "refused", "refused", "refused"]);
+    expect([
+      await tryDoor(other, door.url, "pwned"),
+      await tryDoor(other, `${door.url}?token=wrong`, "pwned"),
+    ]).toEqual(["refused", "refused"]);
+    await other.close();
 
     // After the other site's name rebinds to this machine, its page is same-origin with the
-    // launcher, so only the Host check stands; it knows the token at worst.
+    // launcher, so only the Host check stands; it knows the tokens at worst.
     const context = await browser.newContext({
       proxy: { server: `http://127.0.0.1:${proxy.port}` },
     });
     const rebinder = await context.newPage();
     await rebinder.goto(`http://${rebound}:${launcherPort}/`);
     expect(await tryRead(rebinder, "/agentx-serve.json")).toBe("refused 403");
-    expect(
-      await Promise.all(
-        [
-          `ws://${rebound}:${launcherPort}/agentx-serve-door?token=${token}`,
-          `ws://${rebound}:${servePort}/?token=${door.token}`,
-        ].map(async (url) => await tryDoor(rebinder, url))
-      )
-    ).toEqual(["refused", "refused"]);
+    expect([
+      await tryDoor(
+        rebinder,
+        `ws://${rebound}:${launcherPort}/agentx-serve-door?token=${token}`,
+        "pwned"
+      ),
+      await tryDoor(
+        rebinder,
+        `ws://${rebound}:${servePort}/?token=${door.token}`,
+        "pwned"
+      ),
+    ]).toEqual(["refused", "refused"]);
     await context.close();
-    await other.close();
+    // Each try reached its port under the rebound name and was refused there: the forward does
+    // not pass the name on, and serve refuses it.
+    expect(Object.fromEntries(proxy.reached)).toEqual({
+      [`${rebound}:${launcherPort}`]: "404",
+      [`${rebound}:${servePort}`]: "403",
+    });
 
-    const { library } = await scan(machine);
-    expect(library.map((skill) => skill.name)).not.toContain("pwned");
+    // The app's own page opens both doors, and the commands it sends run.
+    const app = await browser.newPage();
+    await app.goto(`http://${launcher}/#/skills`);
+    await expect(app.getByRole("heading", { name: "Skills" })).toBeVisible();
+    expect([
+      await tryDoor(
+        app,
+        `ws://${launcher}/agentx-serve-door?token=${token}`,
+        "from-the-launcher"
+      ),
+      await tryDoor(app, `${door.url}?token=${door.token}`, "from-the-door"),
+    ]).toEqual(["opened", "opened"]);
+    await expect
+      .poll(async () => await libraryNames(machine), { timeout: 15_000 })
+      .toEqual(expect.arrayContaining(["from-the-launcher", "from-the-door"]));
+
+    expect(await libraryNames(machine)).not.toContain("pwned");
     expect(onDisk(path.join(machine.home, ".agents", "skills", "pwned"))).toBe(
       "nothing"
     );
     expect(journal(machine)).toEqual([]);
-
-    // The app's own page reaches serve through the launcher's forward.
-    const app = await browser.newPage();
-    await app.goto(`${launcher.origin}/#/skills`);
-    await expect(app.getByRole("heading", { name: "Skills" })).toBeVisible();
-    await expect(
-      app
-        .getByRole("navigation", { name: "Skills" })
-        .getByRole("button", { exact: true, name: "pdf-forms" })
-    ).toBeVisible();
+    for (const name of ["from-the-launcher", "from-the-door"]) {
+      // oxlint-disable-next-line no-await-in-loop -- the rows come one after another
+      await expect(
+        app
+          .getByRole("navigation", { name: "Skills" })
+          .getByRole("button", { exact: true, name })
+      ).toBeVisible();
+    }
     await expectScreen(app, machine, "launcher.png");
     await app.close();
   } finally {
     proxy.server.close();
     site.close();
-    launcher.child.kill("SIGTERM");
-    await once(launcher.child, "exit");
   }
 });

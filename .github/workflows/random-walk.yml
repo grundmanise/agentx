@@ -21,23 +21,33 @@ jobs:
   walk:
     name: Random walk
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Pick the seed
         id: seed
         env:
           GIVEN: ${{ inputs.seed }}
-        run: echo "seed=${GIVEN:-$(shuf --input-range=1-2147483647 --head-count=1)}" >> "$GITHUB_OUTPUT"
+        run: |
+          case "$GIVEN" in
+            "") seed=$(shuf --input-range=1-2147483647 --head-count=1) ;;
+            *[!0-9]*) echo "::error::A seed is digits only." && exit 1 ;;
+            *) seed=$GIVEN ;;
+          esac
+          echo "seed=$seed" >> "$GITHUB_OUTPUT"
 
       - name: Walk
+        id: walk
         env:
           WALK_SEED: ${{ steps.seed.outputs.seed }}
         run: make test-desktop ARGS="--project=chromium e2e/serve/random-walk.spec.ts"
 
       - name: Upload the trace
         id: trace
-        if: failure()
+        if: failure() && steps.walk.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
           name: random-walk-${{ steps.seed.outputs.seed }}-trace
@@ -45,14 +55,14 @@ jobs:
 
       - name: Upload the screenshot
         id: screenshot
-        if: failure()
+        if: failure() && steps.walk.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
           name: random-walk-${{ steps.seed.outputs.seed }}-screenshot
           path: apps/desktop/test-results/**/test-failed-*.png
 
       - name: Open an issue, or comment on the open one
-        if: failure()
+        if: failure() && steps.walk.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
           SEED: ${{ steps.seed.outputs.seed }}

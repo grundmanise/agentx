@@ -2,11 +2,19 @@
 // The install's agentx outlives its serve and finishes the journal itself, leaving the home lock
 // free and nothing running. The launcher starts a new serve, and the page asks for its door and
 // reconnects with no reload. A tab on a second serve of the same home works the whole time.
+//
+// Then serve and the agentx of an update of two skills die together, the journal part way: it
+// stays, the next command finishes or undoes it, and each skill is whole, old or new, or absent.
+import { spawnSync } from "node:child_process";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+
 import type { Page } from "@playwright/test";
 
 import { slot } from "#/lib/slot.ts";
 
 import type { Door } from "../../scripts/agentx-serve.ts";
+import type { Machine } from "../harness/serve.ts";
 import {
   agentx,
   expect,
@@ -48,6 +56,45 @@ const launcher = async (page: Page, first: Door) => {
       next.put(started);
     },
   };
+};
+
+/** The files of a skill folder, by their paths in it; none when there is no folder. */
+const filesIn = (dir: string): Record<string, string> => {
+  try {
+    return Object.fromEntries(
+      readdirSync(dir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => {
+          const file = path.join(entry.parentPath, entry.name);
+          return [path.relative(dir, file), readFileSync(file, "utf-8")];
+        })
+    );
+  } catch {
+    return {};
+  }
+};
+
+/** The files of the skill `name` in a commit of the store, by their paths in the skill. */
+const filesAt = (
+  machine: Machine,
+  ref: string,
+  name: string
+): Record<string, string> => {
+  const git = (...args: string[]) =>
+    spawnSync(
+      "git",
+      ["--git-dir", path.join(machine.home, ".agentx", "store.git"), ...args],
+      { encoding: "utf-8" }
+    ).stdout;
+  return Object.fromEntries(
+    git("ls-tree", "-r", "--name-only", ref, `${name}/`)
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((file) => [
+        file.slice(name.length + 1),
+        git("show", `${ref}:${file}`),
+      ])
+  );
 };
 
 /** Creates a skill with the Create skill dialog of the Skills header. */
@@ -97,13 +144,13 @@ test("the page's serve dies mid-install, and the page reconnects to the next one
 
   serves.between();
   const pid = machine.pidOf(door);
+  const orphans = children(pid);
+  expect(orphans).toContain(install?.agentx);
   process.kill(pid, "SIGKILL");
   await expect.poll(() => alive(pid)).toBe(false);
   // The install's agentx outlives its serve, and ends once its git goes on.
   git.letGo();
-  await expect
-    .poll(() => install !== undefined && alive(install.agentx))
-    .toBe(false);
+  await expect.poll(() => orphans.filter(alive)).toEqual([]);
   expect(journal(machine)).toEqual([]);
 
   // The page has no serve now; the tab's serve works on.
@@ -156,4 +203,88 @@ test("the page's serve dies mid-install, and the page reconnects to the next one
     ...children(machine.pidOf(tabDoor)),
   ]).toEqual([]);
   await expectScreen(page, machine, "reconnected.png");
+});
+
+test("serve and its agentx die together mid-update, the journal stays, and the next command leaves each skill whole", async ({
+  machine,
+  openPage,
+}) => {
+  const git = slowGit(machine);
+  const door = await machine.serve();
+  const page = await openPage(door);
+  const serves = await launcher(page, door);
+  await page.goto("/#/skills");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("button", { exact: true, name: "3 updates" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Updates available" });
+  // Its update conflicts with its edits and stops at a pending merge: it is left out.
+  await dialog.getByText("changelog-house-style", { exact: true }).click();
+  const names = ["changelog-writer", "pdf-forms"];
+  const before = await scan(machine);
+  const { library } = before.machine;
+  const old = names.map((name) => filesIn(path.join(library, name)));
+  const updated = names.map((name) =>
+    filesAt(machine, `refs/agentx/candidate/${name}`, name)
+  );
+  expect(updated).not.toEqual(old);
+
+  git.hold("skill update", "update-ref");
+  await dialog
+    .getByRole("button", { exact: true, name: "Update 2 skills" })
+    .click();
+  await expect.poll(() => git.held().length).toBe(1);
+  const [update] = git.held();
+  if (update === undefined) {
+    throw new Error("no git of the update waited");
+  }
+  expect(journal(machine)).toHaveLength(1);
+
+  serves.between();
+  const pid = machine.pidOf(door);
+  const orphans = children(pid);
+  expect(orphans).toContain(update.agentx);
+  for (const killed of [pid, update.agentx, update.git]) {
+    process.kill(killed, "SIGKILL");
+  }
+  git.letGo();
+  await expect.poll(() => [pid, ...orphans].filter(alive)).toEqual([]);
+  expect(journal(machine)).toHaveLength(1);
+
+  // The next command, a scan, takes the lock and settles the journal first.
+  const inventory = await scan(machine);
+  expect(journal(machine)).toEqual([]);
+  for (const [i, name] of names.entries()) {
+    const files = filesIn(path.join(library, name));
+    expect([old[i], updated[i], {}]).toContainEqual(files);
+    expect(inventory.library.some((skill) => skill.name === name)).toBe(
+      Object.keys(files).length > 0
+    );
+  }
+
+  const next = await machine.serve();
+  serves.serves(next);
+  // The run ended with its connection, and the dialog says so once the page holds the next
+  // serve's inventory.
+  await expect(dialog.getByRole("alert")).toContainText(
+    "the connection to agentx serve closed"
+  );
+  await expect(dialog.getByRole("status")).toHaveText("0 of 2 skills updated");
+  await dialog.getByRole("button", { exact: true, name: "Done" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page
+      .getByRole("region", { name: "Skills list" })
+      .getByText(String(inventory.skills.length), { exact: true })
+  ).toBeVisible();
+  for (const name of names) {
+    // oxlint-disable-next-line no-await-in-loop -- the rows come one after another
+    await expect(skillRow(page, name)).toHaveCount(
+      inventory.library.some((skill) => skill.name === name) ? 1 : 0
+    );
+  }
+  expect(journal(machine)).toEqual([]);
+  expect(children(machine.pidOf(next))).toEqual([]);
+  await expectScreen(page, machine, "update-settled.png");
 });

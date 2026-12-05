@@ -17,7 +17,7 @@ import {
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 
-test.use({ preset: "typical" });
+test.use({ preset: "typical", recordAs: "install-and-remove" });
 
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const bar = (page: Page) =>

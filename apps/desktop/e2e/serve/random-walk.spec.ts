@@ -1,7 +1,9 @@
 // A random walk through the app, for the nightly suite: 30 steps a person could take, picked from
-// what `agentx scan --json` says the machine holds, in an order a seed decides. After each step the
-// screen shows what scan reports, and serve has no command left running. Each night runs a new
-// seed; the suite of a pull request runs none (playwright.serve.config.ts).
+// what `agentx scan --json` says the machine holds, in an order a seed decides. Each step waits
+// for what it changed to reach scan; then the screen shows what scan reports, the skill a step
+// changed with its state, its kind and whether an agent sees it, and serve has no command left
+// running. Each night runs a new seed; the suite of a pull request runs none
+// (playwright.serve.config.ts).
 //
 //   WALK_SEED=1234 pnpm test:serve --project=chromium e2e/serve/random-walk.spec.ts
 //
@@ -13,7 +15,7 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
-import type { InventoryEvent } from "#/cli/events.gen.ts";
+import type { InventoryEvent, LibraryEntry } from "#/cli/events.gen.ts";
 
 import { agentx, expect, scan, test } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
@@ -38,8 +40,14 @@ const random = (from: number) => {
 
 const github = "https://github.com/";
 
-/** What a step changed, so the screen can be checked against scan for it. */
-type Subject = { skill: string } | { agent: string } | Record<string, never>;
+/**
+ * What a step changed, so the screen can be checked against scan for it: a skill, and the agent
+ * whose chip on it the step toggled; an agent; or nothing in particular.
+ */
+type Subject =
+  | { skill: string; chip?: string }
+  | { agent: string }
+  | Record<string, never>;
 
 interface Step {
   /** What the step does, in a person's words. */
@@ -84,6 +92,48 @@ const listings = async (machine: Machine, inventory: InventoryEvent) => {
   return listed;
 };
 
+/** The library entry of `name` as scan has it now. */
+const entryOf = async (machine: Machine, name: string) => {
+  const { library } = await scan(machine);
+  return library.find((skill) => skill.name === name);
+};
+
+/** Whether `entry` is placed in the agent `configuration`. */
+const placedIn = (entry: LibraryEntry | undefined, configuration: string) =>
+  entry?.placements.some((p) => p.configuration === configuration) === true;
+
+/**
+ * How a skill's row starts its description, from scan's entry: its state (Edited), else its kind,
+ * a fork (Hub skill) by its fork_id; then whether an agent sees it.
+ */
+const rowSays = (entry: LibraryEntry) => {
+  let what = "Skill";
+  if (entry.state === "modified") {
+    what = "Edited";
+  } else if (entry.kind === "unmanaged") {
+    what = "Unmanaged";
+  } else if (entry.fork_id !== undefined) {
+    what = "Hub skill";
+  }
+  const seen = entry.placements.length > 0 || entry.universal.length > 0;
+  return `${what} · ${seen ? "Enabled" : "Not in any agent"}`;
+};
+
+const startingWith = (text: string) =>
+  new RegExp(`^${text.replaceAll(/[$()*+.?[\\\]^{|}]/gu, "\\$&")}`, "u");
+
+const skillRow = (page: Page, name: string) =>
+  page
+    .getByRole("navigation", { name: "Skills" })
+    .getByRole("button", { exact: true, name });
+
+/** Brings the row of the skill `name` to the top of the Skills list, where it is drawn. */
+const searchFor = async (page: Page, name: string) => {
+  await page
+    .getByRole("searchbox", { name: "Filter skills by name" })
+    .fill(name);
+};
+
 /** Opens the source of `url` on the Sources screen. */
 const openSource = async (page: Page, url: string) => {
   await open(page, "Sources");
@@ -108,16 +158,33 @@ const choices = (
       ? [{ name, source }]
       : []
   );
+  // Sources shows a skill the library holds a fork of as Forked, with nothing to select.
+  const forked = new Set(
+    inventory.library.flatMap(({ upstream, upstream_subpath: subpath }) =>
+      upstream === undefined || subpath === undefined
+        ? []
+        : [`${upstream} ${path.posix.basename(subpath)}`]
+    )
+  );
   const toInstall = pick(
     [...listed].flatMap(([url, skills]) =>
-      skills.filter((name) => !names.has(name)).map((name) => ({ name, url }))
+      skills
+        .filter((name) => !names.has(name) && !forked.has(`${url} ${name}`))
+        .map((name) => ({ name, url }))
     )
   );
   const toRemove = pick(fromSources);
   const toFork = pick(fromSources);
   // A universal agent reads the library, and has no switch of its own.
-  const agent = pick(inventory.configurations.filter((c) => !c.reads_library));
+  const own = inventory.configurations.filter((c) => !c.reads_library);
+  const agent = pick(own);
   const toEdit = pick(inventory.library);
+  // An unmanaged skill's chips are locked until it is imported.
+  const toPlace = pick(
+    inventory.library.filter((skill) => skill.kind === "managed")
+  );
+  const placeIn = pick(own.filter((c) => c.enabled));
+  const toRefresh = pick(inventory.sources.filter((s) => s.hub !== true));
   return [
     toInstall && {
       run: async () => {
@@ -159,15 +226,8 @@ const choices = (
     toFork && {
       run: async () => {
         await open(page, "Skills");
-        // Only the rows near the list's top are drawn: the search brings it there.
-        const search = page.getByRole("searchbox", {
-          name: "Filter skills by name",
-        });
-        await search.fill(toFork.name);
-        await page
-          .getByRole("navigation", { name: "Skills" })
-          .getByRole("button", { exact: true, name: toFork.name })
-          .click();
+        await searchFor(page, toFork.name);
+        await skillRow(page, toFork.name).click();
         await page
           .getByRole("region", { name: "Skill details" })
           .getByRole("button", { exact: true, name: "Fork" })
@@ -177,7 +237,15 @@ const choices = (
         });
         await dialog.getByRole("button", { exact: true, name: "Fork" }).click();
         await expect(dialog).toBeHidden();
-        await search.fill("");
+        await expect
+          .poll(
+            async () => {
+              const entry = await entryOf(machine, toFork.name);
+              return entry?.fork_id;
+            },
+            { timeout: 30_000 }
+          )
+          .toBeDefined();
         return { skill: toFork.name };
       },
       says: `fork ${toFork.name}`,
@@ -192,6 +260,51 @@ const choices = (
         return { agent: agent.name };
       },
       says: `turn ${agent.name} ${agent.enabled ? "off" : "on"}`,
+    },
+    toPlace &&
+      placeIn && {
+        run: async () => {
+          await open(page, "Skills");
+          await searchFor(page, toPlace.name);
+          await skillRow(page, toPlace.name).click();
+          await page
+            .getByRole("region", { name: "Skill details" })
+            .getByRole("switch", { exact: true, name: placeIn.name })
+            .click();
+          await expect
+            .poll(
+              async () => {
+                const entry = await entryOf(machine, toPlace.name);
+                return placedIn(entry, placeIn.id);
+              },
+              { timeout: 30_000 }
+            )
+            .toBe(!placedIn(toPlace, placeIn.id));
+          return { chip: placeIn.name, skill: toPlace.name };
+        },
+        says: placedIn(toPlace, placeIn.id)
+          ? `take ${toPlace.name} out of ${placeIn.name}`
+          : `place ${toPlace.name} in ${placeIn.name}`,
+      },
+    toRefresh && {
+      run: async () => {
+        await openSource(page, toRefresh.url);
+        await page
+          .getByRole("region", { name: "Source details" })
+          .getByRole("button", { exact: true, name: "Refresh" })
+          .click();
+        await expect
+          .poll(
+            async () => {
+              const { sources } = await scan(machine);
+              return sources.find((s) => s.url === toRefresh.url)?.last_fetched;
+            },
+            { timeout: 30_000 }
+          )
+          .not.toBe(toRefresh.last_fetched);
+        return {};
+      },
+      says: `refresh ${toRefresh.url}`,
     },
     {
       run: async () => {
@@ -211,6 +324,12 @@ const choices = (
           path.join(inventory.machine.library, toEdit.name, "SKILL.md"),
           `\nEdited outside the app in step ${n}.\n`
         );
+        await expect
+          .poll(async () => {
+            const entry = await entryOf(machine, toEdit.name);
+            return entry?.content_hash;
+          })
+          .not.toBe(toEdit.content_hash);
         return { skill: toEdit.name };
       },
       says: `edit ${toEdit.name}'s SKILL.md outside the app`,
@@ -225,7 +344,11 @@ const choices = (
   ];
 };
 
-/** The screen shows what scan reports: the skills, and the step's skill or agent as scan has it. */
+/**
+ * The screen shows what scan reports: the skills, the step's agent as scan has it, and the step's
+ * skill, its row there or gone as scan has it, saying its state, its kind and whether an agent
+ * sees it, and the chip the step toggled on or off as scan places it.
+ */
 const matchesScan = async (page: Page, machine: Machine, subject: Subject) => {
   await expect(async () => {
     const inventory = await scan(machine);
@@ -247,19 +370,35 @@ const matchesScan = async (page: Page, machine: Machine, subject: Subject) => {
         .getByLabel(`${inventory.skills.length} skills`, { exact: true })
     ).toBeVisible({ timeout: 1000 });
     if ("skill" in subject) {
-      const search = page.getByRole("searchbox", {
-        name: "Filter skills by name",
+      const entry = inventory.library.find((s) => s.name === subject.skill);
+      await searchFor(page, subject.skill);
+      const row = skillRow(page, subject.skill);
+      await expect(row).toHaveCount(entry === undefined ? 0 : 1, {
+        timeout: 1000,
       });
-      await search.fill(subject.skill);
-      await expect(
-        page
-          .getByRole("navigation", { name: "Skills" })
-          .getByRole("button", { exact: true, name: subject.skill })
-      ).toHaveCount(
-        inventory.library.some((skill) => skill.name === subject.skill) ? 1 : 0,
-        { timeout: 1000 }
+      if (entry !== undefined) {
+        await expect(row).toHaveAccessibleDescription(
+          startingWith(rowSays(entry)),
+          { timeout: 1000 }
+        );
+      }
+      const configuration = inventory.configurations.find(
+        (c) => c.name === subject.chip
       );
-      await search.fill("");
+      if (entry !== undefined && configuration !== undefined) {
+        await row.click({ timeout: 1000 });
+        await expect(
+          page
+            .getByRole("region", { name: "Skill details" })
+            .getByRole("switch", { exact: true, name: configuration.name })
+        ).toBeChecked({
+          checked: placedIn(entry, configuration.id),
+          timeout: 1000,
+        });
+      }
+      await page
+        .getByRole("searchbox", { name: "Filter skills by name" })
+        .fill("");
     }
   }).toPass({ timeout: 30_000 });
 };

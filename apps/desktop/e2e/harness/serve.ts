@@ -233,6 +233,11 @@ const stopServe = async (serve: Serve): Promise<void> => {
 export const test = base.extend<
   {
     preset: PresetName;
+    /**
+     * The fixture e2e/fixtures/recorded/<recordAs>.ts that a run with RECORD_FIXTURES set writes
+     * from what serve sent the test's page; "" records nothing.
+     */
+    recordAs: string;
     machine: Machine;
     serve: Door;
     openPage: (door: Door) => Promise<Page>;
@@ -312,19 +317,22 @@ export const test = base.extend<
       })
     );
   },
-  page: async ({ machine, page, serve }, provide, testInfo) => {
+  page: async ({ machine, page, recordAs, serve }, provide, testInfo) => {
     const errors = await wire(page, serve);
-    const recording = recordServe(page);
-    await provide(page);
-    expect(errors, "console errors").toEqual([]);
-    if (
+    const recording =
+      recordAs !== "" &&
       (process.env.RECORD_FIXTURES ?? "") !== "" &&
       testInfo.project.name === "chromium"
-    ) {
-      writeRecording(testInfo, recording(), machine);
+        ? recordServe(page)
+        : undefined;
+    await provide(page);
+    expect(errors, "console errors").toEqual([]);
+    if (recording !== undefined) {
+      writeRecording(testInfo, recordAs, recording(), machine);
     }
   },
   preset: ["empty", { option: true }],
+  recordAs: ["", { option: true }],
   serve: async ({ machine }, provide) => {
     await provide(await machine.serve());
   },

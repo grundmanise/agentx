@@ -1,8 +1,9 @@
 // What a real serve sent a page of the serve suite, recorded as a fixture the mocked suite loads in
-// place of hand-written events. With RECORD_FIXTURES set, each test of the serve suite in Chromium
-// writes e2e/fixtures/recorded/<spec>.ts: every run the page asked for with its events, logs and
-// exit code, serve's own events (the last inventory of them), and serve's answers to
-// listing requests. The home's path is /home/me there, as in the mocked suite.
+// place of hand-written events. A test opts in with `test.use({ recordAs: "<name>" })`; with
+// RECORD_FIXTURES set, it writes e2e/fixtures/recorded/<name>.ts in Chromium: every run the page
+// asked for with its events, logs and exit code, serve's own events (the last inventory of them),
+// and serve's answers to listing requests. The home's path is /home/me there, as in the mocked
+// suite.
 //
 //   RECORD_FIXTURES=1 pnpm test:serve --project=chromium e2e/serve/install-and-remove.spec.ts
 //
@@ -143,14 +144,15 @@ const kept = (events: CliEvent[]): CliEvent[] => {
 
 const appDir = path.join(import.meta.dirname, "..", "..");
 
-/** Writes the recording of a test as e2e/fixtures/recorded/<spec>.ts, with `home` as /home/me. */
+/** Writes the recording of a test as e2e/fixtures/recorded/<name>.ts, with `home` as /home/me. */
 export const writeRecording = (
   testInfo: TestInfo,
+  name: string,
   recording: Recording,
   { home, remotes }: { home: string; remotes: string }
 ) => {
   const spec = path.basename(testInfo.file, ".spec.ts");
-  const file = path.join(appDir, "e2e", "fixtures", "recorded", `${spec}.ts`);
+  const file = path.join(appDir, "e2e", "fixtures", "recorded", `${name}.ts`);
   const json = JSON.stringify(
     sorted({ ...recording, serve: kept(recording.serve) }),
     null,
