@@ -4,6 +4,7 @@
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { Dialog as DialogPrimitive } from "radix-ui";
+import { useRef } from "react";
 import type { ReactNode } from "react";
 
 import { CloseIcon } from "#/components/icons/close.tsx";
@@ -66,21 +67,56 @@ const dialogContentVariants = cva(
   }
 );
 
-const DialogContent = ({
+/**
+ * The `onCloseAutoFocus` of an overlay's content, called in a component that mounts with that
+ * content: as the overlay closes, it gives the focus back to what had it as the overlay opened,
+ * which Radix does only for a Trigger. A handler that prevents the default moves the focus itself,
+ * and an overlay that opened as this one closed, such as a dialog the palette runs, keeps it.
+ */
+const useReturnFocus = (onCloseAutoFocus?: (event: Event) => void) => {
+  const opener = useRef(document.activeElement);
+  return (event: Event) => {
+    onCloseAutoFocus?.(event);
+    const { current } = opener;
+    if (
+      !event.defaultPrevented &&
+      (document.activeElement === null ||
+        document.activeElement === document.body) &&
+      current instanceof HTMLElement &&
+      current !== document.body &&
+      current.isConnected
+    ) {
+      event.preventDefault();
+      current.focus();
+    }
+  };
+};
+
+/** The content itself, which mounts as the dialog opens. */
+const DialogPopup = ({
   kind,
-  children,
+  onCloseAutoFocus,
+  ...props
+}: OwnProps<typeof DialogPrimitive.Content> &
+  VariantProps<typeof dialogContentVariants>) => {
+  const returnFocus = useReturnFocus(onCloseAutoFocus);
+  return (
+    <DialogPrimitive.Content
+      data-slot="dialog-content"
+      className={dialogContentVariants({ kind })}
+      onCloseAutoFocus={returnFocus}
+      {...props}
+    />
+  );
+};
+
+const DialogContent = ({
   ...props
 }: OwnProps<typeof DialogPrimitive.Content> &
   VariantProps<typeof dialogContentVariants>) => (
   <DialogPortal>
     <DialogOverlay />
-    <DialogPrimitive.Content
-      data-slot="dialog-content"
-      className={dialogContentVariants({ kind })}
-      {...props}
-    >
-      {children}
-    </DialogPrimitive.Content>
+    <DialogPopup {...props} />
   </DialogPortal>
 );
 
@@ -161,4 +197,5 @@ export {
   DialogTitle,
   DialogTrigger,
   dialogContentVariants,
+  useReturnFocus,
 };
