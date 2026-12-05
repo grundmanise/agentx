@@ -166,7 +166,7 @@ export const passingDoctor: InlineEvent[] = [
 export const libraryPath = "/home/me/.agents/skills";
 
 /** This machine, as the inventory of a passing launch lists it. */
-export const thisMachine = {
+const thisMachine = {
   derivation: "random",
   home: "/home/me/.agentx",
   id: "machine-1",

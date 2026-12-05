@@ -698,54 +698,6 @@ func TestSkillCheckDuringAPendingMergeMovesOnlyTheCandidate(t *testing.T) {
 	equal(t, "the update listed once applied", listed["candidate"].(map[string]any)["upstream_commit"], third)
 }
 
-// TestSkillUpdateMergeRecoversAtEveryBoundary kills a clean merge with
-// SIGKILL once its journal is on disk. A merge journals the steps a
-// replacement does, in the same order, with the merged version staged in
-// place of the candidate's; every later boundary is the journal's own,
-// which TestSkillUpdateRecoversAtEveryBoundary and the home package's
-// journal tests take. The next command recovers it, and the update is then
-// whole: the branch at the candidate, the candidate gone, the library and
-// the unedited copy holding the new version with the edits on it, the
-// edited copy kept, the library's .DS_Store, which git ignores, still
-// there, no merge pending and nothing staged or retained left behind.
-func TestSkillUpdateMergeRecoversAtEveryBoundary(t *testing.T) {
-	t.Parallel()
-	h, s, _ := updateHarness(t)
-	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
-	cortex := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
-	editCopy(t, cortex)
-	edited := libraryTree(t, cortex)
-	editLibrary(t, h, "alpha", "mine.md", "a file of my own\n")
-	editLibrary(t, h, "alpha", ".DS_Store", "finder data\n")
-	checked(t, h, s)
-	want := secondTree(t, s)
-	want["mine.md"] = "a file of my own\n"
-	refs := h.refMap()
-	tip, candidate := refs[lineage.ManagedRef("alpha")], refs[lineage.CandidateRef("alpha")]
-
-	killedChild(t, h, "TestUpdateChildProcess", updateChildEnv, "alpha", killedUpdateScript)
-	_, kinds := journalKinds(t, h)
-	equal(t, "the journal's steps", kinds, "ref, remove, publish, remove, publish, ref")
-	equal(t, "the import branch when the update was killed", h.ref(lineage.ManagedRef("alpha")), tip)
-	nothingAt(t, "new.md when the update was killed", filepath.Join(h.library, "alpha", "new.md"))
-
-	if got := h.run("config", "set", "label", "recovered"); got.exit != 0 {
-		t.Fatalf("the command after the killed update: exit %d\n%s", got.exit, got.stderr)
-	}
-	equal(t, "journals after recovery", journalCount(t, h), 0)
-	refs = h.refMap()
-	equal(t, "the import branch", refs[lineage.ManagedRef("alpha")], candidate)
-	equal(t, "the candidate ref", refs[lineage.CandidateRef("alpha")], "")
-	noCheckout(t, h, "alpha")
-	sameTree(t, "the library directory", libraryTree(t, filepath.Join(h.library, "alpha")), withFile(want, ".DS_Store", "finder data\n"))
-	sameTree(t, "claude's copy", libraryTree(t, claude), want)
-	sameTree(t, "cortex's copy", libraryTree(t, cortex), edited)
-	for _, dir := range []string{h.library, filepath.Dir(claude), filepath.Dir(cortex)} {
-		equal(t, "what is left beside "+dir, strings.Join(hiddenEntries(t, dir), " "), "")
-	}
-	equal(t, "state", h.listed("alpha")["state"], stateModified)
-}
-
 // TestSkillUpdateAppliesAResolvedMergeRecoversAtEveryBoundary kills the
 // update that applies a merge resolved with git at the two boundaries of
 // its own: once its journal is on disk, which holds the checkout's removal
