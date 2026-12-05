@@ -2,8 +2,7 @@
 // directory, then Universal for the clients that read the library. A chip runs one command and
 // shows pending until the command ends and the next inventory arrives; the inventory then says
 // what the chip shows. A locked chip runs nothing and toasts why; the toast of an unmanaged
-// skill offers Adopt when the CLI can adopt it. A chip turned on where the agent's folder of the
-// skill holds another version asks before running its command again with --force.
+// skill offers Adopt when the CLI can adopt it.
 //
 // The chips that are on come first, then the rest by the popularity of the agent client. The
 // order is fixed when the pane opens, so a chip stays where it is when it is toggled. Collapsed,
@@ -15,16 +14,15 @@ import type { ReactNode } from "react";
 import type { Configuration, LogEvent } from "#/cli/events.gen.ts";
 import { AgentChip } from "#/components/agent-chip.tsx";
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
-import { dismissToast, notify } from "#/components/toast.tsx";
+import { notify } from "#/components/toast.tsx";
 import type { ToastAction } from "#/components/toast.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { popularityOf } from "#/lib/agent-popularity.ts";
-import { adopt, ReplaceCopyDialog } from "#/screens/skills/actions.tsx";
+import { adopt } from "#/screens/skills/actions.tsx";
 import {
   chipLabel,
   chipStateOf,
   chipTitle,
-  holdsOtherContent,
   inertReason,
   lockOf,
   placedNowhere,
@@ -33,7 +31,6 @@ import {
 import type { Lock } from "#/screens/skills/placements.ts";
 import { UNIVERSAL } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
-import type { Outcome } from "#/store/runner.ts";
 import { agentx, usePending } from "#/store/runner.ts";
 
 /**
@@ -71,33 +68,21 @@ const shortWarning = (message: string, id: string): string => {
 
 /**
  * Adds or removes the skill's placement in `c`, with an Undo that does the opposite. Off: `skill
- * place <name> --to <id>`, with --force when `force` says so; on: `skill remove <name> --from
- * <id>`. A placement that was skipped, or a removal that left `c` seeing the skill, says so, with
- * the CLI's warning under it, and has no Undo: there is nothing to undo.
+ * place <name> --to <id>`; on: `skill remove <name> --from <id>`. A placement that was skipped,
+ * or a removal that left `c` seeing the skill, says so, with the CLI's warning under it, and has no
+ * Undo: there is nothing to undo.
  */
-const toggle = async (
-  row: SkillRow,
-  c: Configuration,
-  add: boolean,
-  force = false
-): Promise<Outcome> => {
+const toggle = (row: SkillRow, c: Configuration, add: boolean) => {
   const undo: ToastAction = {
     label: "Undo",
     onClick: () => {
-      void toggle(row, c, !add);
+      toggle(row, c, !add);
     },
     track: "skill-agents.undo",
   };
-  return await agentx(
+  void agentx(
     add
-      ? [
-          "skill",
-          "place",
-          row.name,
-          "--to",
-          c.id,
-          ...(force ? ["--force"] : []),
-        ]
+      ? ["skill", "place", row.name, "--to", c.id]
       : ["skill", "remove", row.name, "--from", c.id],
     {
       action: (events, logs) =>
@@ -137,52 +122,28 @@ const notifyLocked = (row: SkillRow, lock: Lock) => {
   notify(lock.reason, unlockAction(row, lock));
 };
 
-/**
- * The chip of a configuration that places skills in its own directory. Turning it on where the
- * agent's folder of the skill holds another version asks before replacing that folder.
- */
 const DirectChip = ({ row, c }: { row: SkillRow; c: Configuration }) => {
   const state = chipStateOf(row, c);
   const locked = lockOf(row);
   const pending = usePending(chipLabel(row, c));
-  const [replacing, setReplacing] = useState(false);
-  const add = async () => {
-    if (holdsOtherContent(await toggle(row, c, true))) {
-      // The dialog answers this refusal: the error toast would only repeat it.
-      dismissToast();
-      setReplacing(true);
-    }
-  };
   return (
-    <>
-      <AgentChip
-        track="skill-agents.toggle-agent"
-        logo={<AgentLogo client={c} size={28} tooltip={false} />}
-        name={c.name}
-        state={state}
-        title={chipTitle(row, c, state)}
-        inert={inertReason(row, c, state)}
-        locked={locked !== undefined}
-        pending={pending}
-        onClick={() => {
-          if (locked !== undefined) {
-            notifyLocked(row, locked);
-          } else if (!pending) {
-            void (state === "off" ? add() : toggle(row, c, false));
-          }
-        }}
-      />
-      <ReplaceCopyDialog
-        track="skill-agents.replace-dialog"
-        open={replacing}
-        onOpenChange={setReplacing}
-        agent={c.name}
-        name={row.name}
-        onReplace={() => {
-          void toggle(row, c, true, true);
-        }}
-      />
-    </>
+    <AgentChip
+      track="skill-agents.toggle-agent"
+      logo={<AgentLogo client={c} size={28} tooltip={false} />}
+      name={c.name}
+      state={state}
+      title={chipTitle(row, c, state)}
+      inert={inertReason(row, c, state)}
+      locked={locked !== undefined}
+      pending={pending}
+      onClick={() => {
+        if (locked !== undefined) {
+          notifyLocked(row, locked);
+        } else if (!pending) {
+          toggle(row, c, state === "off");
+        }
+      }}
+    />
   );
 };
 

@@ -219,61 +219,6 @@ export const Adopt = ({ row }: { row: SkillRow }) => {
 };
 
 /**
- * The confirm before `skill place <name> --to <configuration> --force`, which the CLI asks for
- * when the agent's folder of the skill holds another version: Replace deletes that copy's changes.
- * `track` names the control that opened it; its buttons are sent as `<track>.cancel` and
- * `<track>.replace`.
- */
-export const ReplaceCopyDialog = ({
-  track,
-  open,
-  onOpenChange,
-  agent,
-  name,
-  path,
-  onReplace,
-}: Tracked & {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  agent: string;
-  name: string;
-  /** The agent's folder of the skill, when the control knows it. */
-  path?: string;
-  onReplace: () => void;
-}) => (
-  <AlertDialog open={open} onOpenChange={onOpenChange}>
-    <AlertDialogContent>
-      <AlertDialogHeader>
-        <AlertDialogTitle>{`Replace ${agent}'s copy?`}</AlertDialogTitle>
-        <AlertDialogDescription>
-          {`${agent}'s copy of ${name} is different from the one in your library. Replacing it deletes ${agent}'s changes.`}
-        </AlertDialogDescription>
-      </AlertDialogHeader>
-      {path !== undefined && (
-        <p className="type-technical text-text-caption m-0 break-all">{path}</p>
-      )}
-      <AlertDialogFooter>
-        <AlertDialogCancel asChild>
-          <Button track={`${track}.cancel`} variant="ghost">
-            Cancel
-          </Button>
-        </AlertDialogCancel>
-        <Button
-          track={`${track}.replace`}
-          variant="danger"
-          onClick={() => {
-            onOpenChange(false);
-            onReplace();
-          }}
-        >
-          Replace
-        </Button>
-      </AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>
-);
-
-/**
  * Reconnect: `skill place <name> --to <configuration>`. When the CLI refuses because the folder
  * holds another version, the dialog asks before running it again with --force.
  */
@@ -295,7 +240,11 @@ export const Reconnect = ({
       label,
       success: `Reconnected ${row.name} skill to ${agent}`,
     });
-    if (!force && holdsOtherContent(outcome)) {
+    if (
+      !force &&
+      outcome.exitCode === EXIT_CODES.refused &&
+      holdsOtherContent(outcome.events)
+    ) {
       // The dialog answers this refusal: the error toast would only repeat it.
       dismissToast();
       setConfirm(true);
@@ -311,17 +260,36 @@ export const Reconnect = ({
           void putBack(false);
         }}
       />
-      <ReplaceCopyDialog
-        track="reconnect-dialog"
-        open={confirm}
-        onOpenChange={setConfirm}
-        agent={agent}
-        name={row.name}
-        path={placement.path}
-        onReplace={() => {
-          void putBack(true);
-        }}
-      />
+      <AlertDialog open={confirm} onOpenChange={setConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{`Replace ${agent}'s copy?`}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {`${agent}'s copy of ${row.name} is different from the one in your library. Replacing it deletes ${agent}'s changes.`}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <p className="type-technical text-text-caption m-0 break-all">
+            {placement.path}
+          </p>
+          <AlertDialogFooter>
+            <AlertDialogCancel asChild>
+              <Button track="reconnect-dialog.cancel" variant="ghost">
+                Cancel
+              </Button>
+            </AlertDialogCancel>
+            <Button
+              track="reconnect-dialog.replace"
+              variant="danger"
+              onClick={() => {
+                setConfirm(false);
+                void putBack(true);
+              }}
+            >
+              Replace
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 };
