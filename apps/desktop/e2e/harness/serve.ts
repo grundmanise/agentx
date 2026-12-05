@@ -284,8 +284,7 @@ export const expectScreen = async (
 
 /**
  * Answers the page's /agentx-serve.json with door, and collects its console errors. A browser asks
- * for /favicon.ico, which the app has none of. Every animation and transition ends in a
- * millisecond, and still sends its end event.
+ * for /favicon.ico, which the app has none of.
  */
 const wire = async (page: Page, door: Door): Promise<string[]> => {
   const errors: string[] = [];
@@ -302,18 +301,6 @@ const wire = async (page: Page, door: Door): Promise<string[]> => {
   });
   await page.route("/favicon.ico", async (route) => {
     await route.fulfill({ status: 204 });
-  });
-  await page.addInitScript(() => {
-    document.addEventListener("DOMContentLoaded", () => {
-      const style = document.createElement("style");
-      style.textContent = `*, ::before, ::after {
-        animation-delay: 0s !important;
-        animation-duration: 1ms !important;
-        transition-delay: 0s !important;
-        transition-duration: 1ms !important;
-      }`;
-      document.head.append(style);
-    });
   });
   await page.clock.install();
   return errors;
