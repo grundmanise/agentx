@@ -322,10 +322,6 @@ test.describe("on a typical machine", () => {
     page,
     serve,
   }) => {
-    test.fail(
-      true,
-      "the app reports a run once the refresh after it ends, and that refresh waits for the same lock, so the exit 7 toast shows only once the holder ends"
-    );
     cli.serveAt(serve);
     const refused = runRefused(page, serve);
     await page.goto("/#/agents");
