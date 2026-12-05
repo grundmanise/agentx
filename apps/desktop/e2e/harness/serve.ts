@@ -28,7 +28,7 @@ import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 
 import { test as base, expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import type { InventoryEvent } from "#/cli/events.gen.ts";
 
@@ -156,12 +156,13 @@ export const onDisk = (
 /**
  * Compares the page with its screenshot, as each scenario ends, with the pointer out of the way and
  * what changes from run to run hidden: the test's HOME in a path, and the dates and times the CLI
- * stamps with the run's clock.
+ * stamps with the run's clock. mask hides what else a test knows to change.
  */
 export const expectScreen = async (
   page: Page,
   machine: Machine,
-  name: string
+  name: string,
+  mask: Locator[] = []
 ): Promise<void> => {
   await page.mouse.move(0, 0);
   await expect(page).toHaveScreenshot(name, {
@@ -169,6 +170,7 @@ export const expectScreen = async (
       page.getByText(machine.home),
       page.getByText(/ on [A-Z][a-z]{2} \d{1,2}(?:, \d{4})?$/u),
       page.getByText(/^(?:just now|\d+ (?:minute|hour|day)s? ago)$/u),
+      ...mask,
     ],
   });
 };
