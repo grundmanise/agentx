@@ -3,7 +3,8 @@
 #
 # Naming: `<action>-<app>`. `check-cli`, `check-desktop` and `check-docs` run every check for one
 # part, and `check` runs all three. The CLI's single steps follow the same scheme: fmt-cli,
-# fmt-check-cli, lint-cli, tidy-check-cli, build-cli and test-cli.
+# fmt-check-cli, lint-cli, tidy-check-cli, build-cli and test-cli. The desktop app's are lint-desktop,
+# e2e-desktop, build-desktop and check-tauri.
 
 CLI = apps/cli
 DESKTOP = apps/desktop
@@ -20,7 +21,7 @@ GO_TOOLCHAIN = go$(shell awk '$$1 == "go" { print $$2; exit }' $(CLI)/go.mod)+au
 # Static on Linux; cgo on macOS, where the serve watcher uses FSEvents.
 CGO_ENABLED ?= $(if $(filter Darwin,$(shell uname -s)),1,0)
 
-.PHONY: check check-cli check-desktop check-docs fmt-cli fmt-check-cli lint-cli tidy-check-cli build-cli test-cli
+.PHONY: check check-cli check-desktop check-docs fmt-cli fmt-check-cli lint-cli tidy-check-cli build-cli test-cli install-desktop lint-desktop e2e-desktop build-desktop check-tauri
 
 check: check-cli check-desktop check-docs
 
@@ -47,16 +48,40 @@ build-cli:
 # still finds data races.
 RACE ?= -race
 
+# `make test-cli SHARD=2/3` runs one third of the tests of internal/cli, which take most of the
+# time: every third test by name, from the second. Shard 1 also runs the other packages.
+SHARD ?=
+CLI_SHARD_TESTS = printf '%s\n' "$$tests" | grep -v '^ok' | awk -v shard=$(SHARD) 'BEGIN { split(shard, s, "/") } NR % s[2] == s[1] % s[2]' | paste -sd '|' -
+
 test-cli:
+ifeq ($(SHARD),)
 	cd $(CLI) && go test $(RACE) -count=1 ./...
+else
+	cd $(CLI) && tests=$$(go test $(RACE) -list . ./internal/cli) && go test $(RACE) -count=1 -run "^($$($(CLI_SHARD_TESTS)))$$" ./internal/cli
+	$(if $(filter 1/%,$(SHARD)),cd $(CLI) && go test $(RACE) -count=1 $$(go list ./... | grep -v '/internal/cli$$'))
+endif
 
 # The desktop app in apps/desktop: the pnpm install at the root, the frontend's formatting, lint
 # (which also checks the types), end-to-end tests and build, then the Tauri shell's formatting,
 # Clippy and tests. Needs Node 26.14 or later, pnpm 12, Playwright's Chromium, Rust and Go, which
 # builds the CLI one end-to-end test runs; on Linux also the WebKitGTK development packages.
-check-desktop:
+check-desktop: lint-desktop e2e-desktop build-desktop check-tauri
+
+install-desktop:
 	pnpm install --frozen-lockfile
-	cd $(DESKTOP) && pnpm check && pnpm test && pnpm build
+
+lint-desktop: install-desktop
+	cd $(DESKTOP) && pnpm check
+
+# `make e2e-desktop SHARD=2/4` runs the second quarter of the end-to-end tests.
+e2e-desktop: install-desktop
+	cd $(DESKTOP) && pnpm test $(if $(SHARD),--shard $(SHARD))
+
+build-desktop: install-desktop
+	cd $(DESKTOP) && pnpm build
+
+# The Tauri shell embeds the frontend build.
+check-tauri: build-desktop
 	cd $(DESKTOP)/src-tauri && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked
 
 # The Help Center in docs/help-center: docs.json and the pages build, and every internal link and
