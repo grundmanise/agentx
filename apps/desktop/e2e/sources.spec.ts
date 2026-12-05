@@ -259,7 +259,7 @@ test("a source listing: the skills A to Z, each state with its label and, once o
     "Build web artifacts"
   );
   const states: [string, string][] = [
-    ["letters", "Forked"],
+    ["letters", "Name taken"],
     ["pdf", "Added"],
     ["scratch", "Name taken"],
     ["xlsx", "Name taken"],

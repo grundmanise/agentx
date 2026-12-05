@@ -88,7 +88,7 @@ export const configurations: Configuration[] = [
 const universal = ["codex", "gemini-cli"];
 
 /**
- * The library: pdf installed from acme (Added), acme's letters forked under its own name (Forked),
+ * The library: pdf installed from acme (Added), acme's letters forked under its own name (Name taken),
  * an unmanaged scratch (Name taken), and an xlsx from zeta (Name taken for acme's xlsx).
  */
 export const library: LibraryEntry[] = [
