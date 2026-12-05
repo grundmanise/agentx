@@ -67,6 +67,8 @@ check-desktop:
 # apps/desktop/e2e/serve/__screenshots__. ARGS goes to Playwright, such as
 # `make test-desktop ARGS=--update-snapshots` to take the screenshots again.
 DESKTOP_CONTAINER = agentx-$(notdir $(CURDIR))-test
+# The network the run makes, removed after it unless the project's app still runs on it.
+DESKTOP_NETWORK = agentx-$(notdir $(CURDIR))_default
 DESKTOP_COMPOSE = docker compose --file $(DESKTOP)/container/compose.yaml --project-name agentx-$(notdir $(CURDIR))
 
 test-desktop:
@@ -77,6 +79,7 @@ test-desktop:
 	docker cp $(DESKTOP_CONTAINER):/src/$(DESKTOP)/test-results $(DESKTOP)/ > /dev/null 2>&1; \
 	docker cp $(DESKTOP_CONTAINER):/src/$(DESKTOP)/e2e/serve/__screenshots__ $(DESKTOP)/e2e/serve/ > /dev/null 2>&1; \
 	docker rm $(DESKTOP_CONTAINER) > /dev/null; \
+	docker network rm $(DESKTOP_NETWORK) > /dev/null 2>&1; \
 	exit $$status
 
 # The Help Center in docs/help-center: docs.json and the pages build, and every internal link and
