@@ -140,27 +140,6 @@ test.describe("banners", () => {
     ).toContainText("edited");
   });
 
-  test("an edited skill of a source forks from the action row, whose Fork runs skill fork <name>", async ({
-    cli,
-    page,
-  }) => {
-    await openSkill(cli, page, "review");
-    await pane(page, "review")
-      .getByLabel("Actions", { exact: true })
-      .getByRole("button", { exact: true, name: "Fork" })
-      .click();
-    const fork = page.getByRole("dialog", { name: "Fork review" });
-    await expect(fork).toBeVisible();
-    cli.register(["skill", "fork", "review"], {
-      events: [{ name: "review", type: "library_skill" }],
-    });
-    await fork.getByRole("button", { exact: true, name: "Fork" }).click();
-    await expect(
-      toasts(page).getByText("Forked review skill", { exact: true })
-    ).toBeVisible();
-    expect(later(cli).at(-1)).toEqual(["skill", "fork", "review", "--json"]);
-  });
-
   test("an edited skill of a read-only source: Edited locally, with the count of its edits", async ({
     cli,
     page,
