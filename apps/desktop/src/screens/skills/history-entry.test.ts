@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import type { HistoryEvent } from "#/cli/events.gen.ts";
 import {
   isShown,
   metaOf,
@@ -10,10 +11,21 @@ import {
   subjectSegments,
 } from "#/screens/skills/history-entry.ts";
 
-import { history } from "./fixtures/skills.ts";
+/** An entry of a skill's history, made with Git: no machine, no origin. */
+const first: HistoryEvent = {
+  author: "Me <me@example.com>",
+  commit: "9b41c07aaaa",
+  files: [{ path: "examples.md", status: "modified" }],
+  message: "Tighten the examples",
+  name: "pdf-letters",
+  parents: [],
+  schema_version: 5,
+  subject: "Tighten the examples",
+  time: "2026-10-02T14:03:00Z",
+  type: "history",
+};
 
 test("a fork's origin links its name, and only to an https page", () => {
-  const [first] = history;
   const origin = {
     kind: "plugin" as const,
     plugin: "chrome-devtools-mcp",
@@ -72,7 +84,7 @@ test("a fork's origin links its name, and only to an https page", () => {
 
 test("the meta line names the machine, and stored upstream versions are left out", () => {
   const at = {
-    ...history[0],
+    ...first,
     files: [{ path: "SKILL.md", status: "modified" as const }],
     time: "2026-10-02T14:03:00Z",
   };

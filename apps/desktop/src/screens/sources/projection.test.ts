@@ -15,14 +15,18 @@ import {
   webUrl,
 } from "#/screens/sources/projection.ts";
 
-import {
-  ACME,
-  ACME_ID,
-  acmeSkills,
-  installable,
-  library,
-  ZETA,
-} from "./fixtures/sources.ts";
+const ACME = "https://github.com/acme/skills";
+const ACME_ID = "1c9d0b7e4a2f6d38";
+const ZETA = "https://gitlab.com/zeta/tools";
+
+/** A skill of acme's listing at `subpath`. */
+const listed = (subpath: string, name: string) => ({
+  description: name,
+  name,
+  source: ACME_ID,
+  subpath,
+  tree: `t-${name}`,
+});
 
 test("a source whose skills share a name: either can be selected, the other left out by its folder", () => {
   const listing = [
@@ -138,11 +142,22 @@ test("the dates of a card's skill: a source's by its source and subpath, a hub s
   ];
   const cards = [
     ...listingCards(
-      acmeSkills.map((s) => ({ ...s, source: ACME_ID })),
+      [listed("skills/docx", "docx"), listed("skills/pdf", "pdf")],
       ACME,
-      library
+      []
     ),
-    ...installableCards(installable, library),
+    ...installableCards(
+      [
+        {
+          fork_id: "a1a1a1a1a1a1",
+          name: "my-pdf",
+          upstream: ACME,
+          upstream_subpath: "skills/pdf",
+        },
+        { fork_id: "b2b2b2b2b2b2", name: "release-notes" },
+      ],
+      []
+    ),
   ];
   // Which entry each card reads, by its index; -1 for none.
   const read = (name: string) => {

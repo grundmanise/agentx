@@ -40,7 +40,7 @@ export default defineConfig({
     },
     {
       // `node --test` awaits every test() these files register.
-      files: ["e2e/*.test.ts"],
+      files: ["src/**/*.test.ts"],
       rules: { "typescript/no-floating-promises": "off" },
     },
   ],
