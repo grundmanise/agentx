@@ -128,7 +128,8 @@ test("a skill installs from a new source as a link and as a copy, then goes, and
     .getByRole("alertdialog", { name: "Remove northwind/skills?" })
     .getByRole("button", { exact: true, name: "Remove" })
     .click();
-  await expect(toasts(page).getByText("Source removed")).toBeVisible();
+  const removed = toasts(page).getByText("Source removed");
+  await expect(removed).toBeVisible();
   await expect(
     page
       .getByRole("group", { name: "Sources" })
@@ -136,5 +137,7 @@ test("a skill installs from a new source as a link and as a copy, then goes, and
   ).toHaveCount(0);
   expect(await sourceUrls(machine)).not.toContain(url);
   expect(journal(machine)).toEqual([]);
+  // The screen as it stays, once the toast has gone.
+  await expect(removed).toBeHidden({ timeout: 10_000 });
   await expectScreen(page, machine, "sources.png");
 });

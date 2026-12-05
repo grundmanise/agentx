@@ -163,7 +163,7 @@ test("a fork published on one machine installs on another, which takes its next 
   expect(journal(machine)).toEqual([]);
   expect(journal(secondMachine)).toEqual([]);
   await expect(toasts(other).getByRole("listitem")).toHaveCount(0);
-  await expectScreen(other, machine, "fork-name-taken.png");
+  await expectScreen(other, secondMachine, "fork-name-taken.png");
   // Its window closes before its serve ends with the test, as a person quits the app.
   await other.close();
 });

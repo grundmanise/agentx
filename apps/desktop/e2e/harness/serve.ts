@@ -64,6 +64,8 @@ const closedProxy = "http://127.0.0.1:9";
 const minimalEnv = (home: string): NodeJS.ProcessEnv => ({
   DO_NOT_TRACK: "1",
   GIT_CONFIG_NOSYSTEM: "1",
+  // A remote over SSH fails at once too.
+  GIT_SSH_COMMAND: "false",
   HOME: home,
   HTTPS_PROXY: closedProxy,
   HTTP_PROXY: closedProxy,
@@ -75,6 +77,8 @@ const minimalEnv = (home: string): NodeJS.ProcessEnv => ({
 
 /** Exit code 7: another command holds the home lock, such as one the page's serve runs. */
 const locked = 7;
+/** How often, 100 ms apart, a command runs again while the home is locked: 3 s in all. */
+const lockedTries = 30;
 
 const attempt = async (
   machine: Machine,
@@ -94,8 +98,9 @@ const attempt = async (
     return await attempt(machine, args, triesLeft - 1);
   }
   if (ran.status !== 0) {
+    const still = ran.status === locked ? ", the home locked for 3 s" : "";
     throw new Error(
-      `agentx ${args.join(" ")} exited ${ran.status}\n${ran.stdout}${ran.stderr}`
+      `agentx ${args.join(" ")} exited ${ran.status}${still}\n${ran.stdout}${ran.stderr}`
     );
   }
   return ran.stdout;
@@ -103,12 +108,12 @@ const attempt = async (
 
 /**
  * Runs agentx on the machine and returns its standard output. Like a person, it runs the command
- * again while another holds the home lock; it throws when agentx fails.
+ * again while another holds the home lock, for a few seconds; it throws when agentx fails.
  */
 export const agentx = async (
   machine: Machine,
   ...args: string[]
-): Promise<string> => await attempt(machine, args, 100);
+): Promise<string> => await attempt(machine, args, lockedTries);
 
 const isInventory = (event: unknown): event is InventoryEvent =>
   typeof event === "object" &&
@@ -182,8 +187,8 @@ export const onDisk = (
 
 /**
  * Compares the page with its screenshot, as each scenario ends, with the pointer out of the way and
- * what changes from run to run hidden: the test's folder in a path, its HOME's or its bare repos',
- * and the dates and times the CLI stamps with the run's clock.
+ * what changes from run to run written the same on every run, so that it takes the same room: the
+ * test's HOME in a path as ~, a date as Oct 1, and a time ago as just now.
  */
 export const expectScreen = async (
   page: Page,
@@ -191,13 +196,26 @@ export const expectScreen = async (
   name: string
 ): Promise<void> => {
   await page.mouse.move(0, 0);
-  await expect(page).toHaveScreenshot(name, {
-    mask: [
-      page.getByText(path.dirname(machine.home)),
-      page.getByText(/ on [A-Z][a-z]{2} \d{1,2}(?:, \d{4})?$/u),
-      page.getByText(/^(?:just now|\d+ (?:minute|hour|day)s? ago)$/u),
-    ],
-  });
+  await page.evaluate((home) => {
+    const date =
+      /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, \d{4})?\b/gu;
+    const ago = /\b(?:just now|\d+ (?:minute|hour|day)s? ago)\b/gu;
+    const texts = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT
+    );
+    for (let node = texts.nextNode(); node !== null; node = texts.nextNode()) {
+      const text = node.nodeValue ?? "";
+      const steady = text
+        .replaceAll(home, "~")
+        .replaceAll(date, "Oct 1")
+        .replaceAll(ago, "just now");
+      if (steady !== text) {
+        node.nodeValue = steady;
+      }
+    }
+  }, machine.home);
+  await expect(page).toHaveScreenshot(name);
 };
 
 /**
@@ -223,6 +241,19 @@ const wire = async (page: Page, door: Door): Promise<string[]> => {
   return errors;
 };
 
+/** Ends a serve, and kills it when it has not ended a few seconds later. */
+const stopServe = async (serve: Serve): Promise<void> => {
+  serve.end();
+  const ended = await Promise.race([
+    serve.exited.then(() => true),
+    setTimeout(3000, false),
+  ]);
+  if (!ended) {
+    serve.kill();
+    await serve.exited;
+  }
+};
+
 export const test = base.extend<
   {
     preset: PresetName;
@@ -243,14 +274,14 @@ export const test = base.extend<
   ],
   machine: async ({ agentxPath, preset }, provide) => {
     const root = await mkdtemp(path.join(tmpdir(), "agentx-e2e-"));
-    const home = path.join(root, "home");
-    const remotes = path.join(root, "remotes");
-    mkdirSync(home);
-    mkdirSync(remotes);
-    const env = minimalEnv(home);
-    buildPreset(preset, { cli: agentxPath, home, remotes }, env);
     const serves: Serve[] = [];
     try {
+      const home = path.join(root, "home");
+      const remotes = path.join(root, "remotes");
+      mkdirSync(home);
+      mkdirSync(remotes);
+      const env = minimalEnv(home);
+      buildPreset(preset, { cli: agentxPath, home, remotes }, env);
       await provide({
         cli: agentxPath,
         env,
@@ -267,10 +298,7 @@ export const test = base.extend<
         },
       });
     } finally {
-      for (const serve of serves) {
-        serve.end();
-      }
-      await Promise.allSettled(serves.map(async (serve) => await serve.exited));
+      await Promise.allSettled(serves.map(stopServe));
       await rm(root, { force: true, recursive: true });
     }
   },
