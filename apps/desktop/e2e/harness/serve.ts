@@ -28,7 +28,7 @@ import path from "node:path";
 import { setTimeout } from "node:timers/promises";
 
 import { test as base, expect } from "@playwright/test";
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import type { InventoryEvent } from "#/cli/events.gen.ts";
 
@@ -161,20 +161,26 @@ export const onDisk = (
 /**
  * Compares the page with its screenshot, as each scenario ends, with the pointer out of the way and
  * what changes from run to run written the same on every run, so that it takes the same room: the
- * test's HOME in a path as ~, a date as Oct 1, and a time ago as just now. mask hides what else a
- * test knows to change.
+ * test's HOME in a path as ~, a date as Oct 1, a time ago as just now, a time of day as 12:00:00, a
+ * command's duration as 10 ms, serve's port as 1431, git's version as 2.x, the machine's id as
+ * zeros and a store's size as 64 KiB.
  */
 export const expectScreen = async (
   page: Page,
   machine: Machine,
-  name: string,
-  mask: Locator[] = []
+  name: string
 ): Promise<void> => {
   await page.mouse.move(0, 0);
   await page.evaluate((home) => {
     const date =
       /\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}(?:, \d{4})?\b/gu;
     const ago = /\b(?:just now|\d+ (?:minute|hour|day)s? ago)\b/gu;
+    const clock = /\b\d{2}:\d{2}:\d{2}\b/gu;
+    const duration = /\b\d+(?:\.\d+)? (?:ms|s)\b/gu;
+    const port = /\b127\.0\.0\.1:\d+/gu;
+    const git = /\bgit \d+\.\d+\.\d+\b/gu;
+    const id = /\b[\da-f]{32}\b/gu;
+    const size = /\b\d+(?:\.\d+)? (?:B|KiB|MiB|GiB)\b/gu;
     const texts = document.createTreeWalker(
       document.body,
       NodeFilter.SHOW_TEXT
@@ -184,13 +190,19 @@ export const expectScreen = async (
       const steady = text
         .replaceAll(home, "~")
         .replaceAll(date, "Oct 1")
-        .replaceAll(ago, "just now");
+        .replaceAll(ago, "just now")
+        .replaceAll(clock, "12:00:00")
+        .replaceAll(duration, "10 ms")
+        .replaceAll(port, "127.0.0.1:1431")
+        .replaceAll(git, "git 2.x")
+        .replaceAll(id, "0".repeat(32))
+        .replaceAll(size, "64 KiB");
       if (steady !== text) {
         node.nodeValue = steady;
       }
     }
   }, machine.home);
-  await expect(page).toHaveScreenshot(name, { mask });
+  await expect(page).toHaveScreenshot(name);
 };
 
 /**

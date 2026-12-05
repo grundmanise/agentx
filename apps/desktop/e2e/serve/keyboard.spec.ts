@@ -77,6 +77,13 @@ const openDialog = async (page: Page, opener: Locator, dialog: Locator) => {
 };
 
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
+
+/** Waits for the toasts to go, so that a screenshot shows the screen as it stays. */
+const toastsGone = async (page: Page) => {
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0, {
+    timeout: 10_000,
+  });
+};
 const main = (page: Page) => page.getByRole("navigation", { name: "Main" });
 const skillPane = (page: Page, name: string) =>
   page
@@ -218,6 +225,7 @@ test("install a skill from a new source as a link and a copy, remove it, and rem
   );
   await expect(toasts(page).getByText("Source removed")).toBeVisible();
   expect(journal(machine)).toEqual([]);
+  await toastsGone(page);
   await expectScreen(page, machine, "install.png");
 });
 
@@ -264,6 +272,7 @@ test("fork a skill from a source and publish the fork", async ({
     librarySkillMd(machine, "pdf-forms-house")
   );
   expect(journal(machine)).toEqual([]);
+  await toastsGone(page);
   await expectScreen(page, machine, "fork.png");
 });
 
@@ -306,6 +315,7 @@ test("create a skill from the command palette and publish it", async ({
     librarySkillMd(machine, "triage-notes")
   );
   expect(journal(machine)).toEqual([]);
+  await toastsGone(page);
   await expectScreen(page, machine, "publish.png");
 });
 
@@ -354,120 +364,139 @@ test("import the skills no tool manages", async ({ machine, page }) => {
     ["nothing", "symlink"],
   ]);
   expect(journal(machine)).toEqual([]);
+  await toastsGone(page);
   await expectScreen(page, machine, "import.png");
 });
 
-/** Each main dialog, the route its opener is on, and its opener. */
-const dialogs: [string, (page: Page) => Locator, (page: Page) => Locator][] = [
-  [
-    "sources",
-    (page) => page.getByRole("button", { exact: true, name: "Add source" }),
-    (page) => page.getByRole("dialog", { name: "Add source" }),
-  ],
-  [
-    "sources",
-    (page) =>
+interface Dialog {
+  name: string;
+  /** The route of the screen its opener is on. */
+  route: string;
+  opener: (page: Page) => Locator;
+  dialog: (page: Page) => Locator;
+  /** Why the focus stays on the page after Escape, while the app has that bug. */
+  bug?: string;
+}
+
+const leaves = "Escape leaves the focus on the page";
+
+const dialogs: Dialog[] = [
+  {
+    bug: leaves,
+    dialog: (page) => page.getByRole("dialog", { name: "Add source" }),
+    name: "Add source",
+    opener: (page) =>
+      page.getByRole("button", { exact: true, name: "Add source" }),
+    route: "sources",
+  },
+  {
+    dialog: (page) => page.getByRole("alertdialog", { name: /^Remove .*\?$/u }),
+    name: "Remove source",
+    opener: (page) =>
       page
         .getByRole("region", { exact: true, name: "Source details" })
         .getByRole("button", { exact: true, name: "Remove" }),
-    (page) => page.getByRole("alertdialog", { name: /^Remove .*\?$/u }),
-  ],
-  [
-    "skills",
-    (page) =>
+    route: "sources",
+  },
+  {
+    bug: leaves,
+    dialog: (page) => page.getByRole("dialog", { name: "Command palette" }),
+    name: "the command palette",
+    opener: (page) =>
       page.getByRole("button", { name: /^Search skills or run a command/u }),
-    (page) => page.getByRole("dialog", { name: "Command palette" }),
-  ],
-  [
-    "skills",
-    (page) =>
+    route: "skills",
+  },
+  {
+    bug: leaves,
+    dialog: (page) => page.getByRole("dialog", { name: "Add skill" }),
+    name: "Add skill",
+    opener: (page) =>
       page
         .getByRole("region", { name: "Skills list" })
         .getByRole("button", { exact: true, name: "Add" }),
-    (page) => page.getByRole("dialog", { name: "Add skill" }),
-  ],
-  [
-    "skills",
-    (page) => main(page).getByRole("button", { name: /^\d+ updates?$/u }),
-    (page) => page.getByRole("dialog", { name: "Updates available" }),
-  ],
-  [
-    "skills/pdf-forms",
-    (page) =>
+    route: "skills",
+  },
+  {
+    dialog: (page) => page.getByRole("dialog", { name: "Updates available" }),
+    name: "Updates available",
+    opener: (page) =>
+      main(page).getByRole("button", { name: /^\d+ updates?$/u }),
+    route: "skills",
+  },
+  {
+    bug: leaves,
+    dialog: (page) => page.getByRole("dialog", { name: "Fork pdf-forms?" }),
+    name: "Fork",
+    opener: (page) =>
       skillPane(page, "pdf-forms").getByRole("button", {
         exact: true,
         name: "Fork",
       }),
-    (page) => page.getByRole("dialog", { name: "Fork pdf-forms?" }),
-  ],
-  [
-    "skills/pdf-forms",
-    (page) =>
+    route: "skills/pdf-forms",
+  },
+  {
+    dialog: (page) => page.getByRole("dialog", { name: "What's new" }),
+    name: "What's new",
+    opener: (page) =>
       skillPane(page, "pdf-forms").getByRole("button", {
         exact: true,
         name: "See changes",
       }),
-    (page) => page.getByRole("dialog", { name: "What's new" }),
-  ],
-  [
-    "skills/standup-summary",
-    (page) =>
+    route: "skills/pdf-forms",
+  },
+  {
+    bug: leaves,
+    dialog: (page) => page.getByRole("dialog", { name: "Publish changes" }),
+    name: "Publish changes",
+    opener: (page) =>
       skillPane(page, "standup-summary").getByRole("button", {
         exact: true,
         name: "Publish",
       }),
-    (page) => page.getByRole("dialog", { name: "Publish changes" }),
-  ],
-  [
-    "skills/standup-summary",
-    (page) =>
+    route: "skills/standup-summary",
+  },
+  {
+    bug: leaves,
+    dialog: (page) =>
+      page.getByRole("alertdialog", {
+        name: "Remove standup-summary from this machine?",
+      }),
+    name: "Remove skill",
+    opener: (page) =>
       skillPane(page, "standup-summary").getByRole("button", {
         exact: true,
         name: "Remove",
       }),
-    (page) =>
-      page.getByRole("alertdialog", {
-        name: "Remove standup-summary from this machine?",
-      }),
-  ],
-  [
-    "settings",
-    (page) => page.getByRole("button", { exact: true, name: "Run checks" }),
-    (page) => page.getByRole("dialog"),
-  ],
-  [
-    "settings",
-    (page) =>
+    route: "skills/standup-summary",
+  },
+  {
+    bug: leaves,
+    dialog: (page) => page.getByRole("dialog"),
+    name: "Run checks",
+    opener: (page) =>
+      page.getByRole("button", { exact: true, name: "Run checks" }),
+    route: "settings",
+  },
+  {
+    bug: leaves,
+    dialog: (page) => page.getByRole("dialog", { name: "Activity log" }),
+    name: "the activity log",
+    opener: (page) =>
       page.getByRole("button", { exact: true, name: "Show activity log" }),
-    (page) => page.getByRole("dialog", { name: "Activity log" }),
-  ],
+    route: "settings",
+  },
 ];
 
-test("Escape gives the focus back to the control that opened each dialog", async ({
-  machine,
-  page,
-}) => {
-  test.fail(
-    true,
-    "Add source, the palette, Add skill, Fork, Publish, Remove skill, Run checks and the activity log leave the focus on the page"
-  );
-  test.slow(
-    true,
-    "a dialog that leaves the focus on the page fails after the expect timeout"
-  );
-  for (const [route, opener, dialog] of dialogs) {
-    // oxlint-disable-next-line no-await-in-loop -- one dialog at a time
+for (const { bug, dialog, name, opener, route } of dialogs) {
+  test(`Escape on ${name} gives the focus back to the control that opened it`, async ({
+    page,
+  }) => {
+    test.fail(bug !== undefined, bug);
     await page.goto(`/#/${route}`);
-    // oxlint-disable-next-line no-await-in-loop -- one dialog at a time
     await press(page, opener(page));
-    // oxlint-disable-next-line no-await-in-loop -- one dialog at a time
     await expect(dialog(page)).toBeVisible();
-    // oxlint-disable-next-line no-await-in-loop -- one dialog at a time
     await page.keyboard.press("Escape");
-    // oxlint-disable-next-line no-await-in-loop -- one dialog at a time
     await expect(dialog(page)).toBeHidden();
-    // oxlint-disable-next-line no-await-in-loop -- one dialog at a time
-    await expect.soft(opener(page), route).toBeFocused();
-  }
-  await expectScreen(page, machine, "focus-back.png");
-});
+    await expect(opener(page)).toBeFocused();
+  });
+}

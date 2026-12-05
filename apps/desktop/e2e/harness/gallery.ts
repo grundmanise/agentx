@@ -20,10 +20,6 @@ export interface State {
   route: string;
   /** Opens the state from its screen and returns its screen or dialog once its content shows. */
   open: (page: Page, preset: PresetName) => Promise<Locator>;
-  /** What changes from run to run in the state beyond what every state hides. */
-  mask?: (page: Page) => Locator[];
-  /** The product bug that keeps the state from opening, by browser project. */
-  fails?: Partial<Record<string, string>>;
 }
 
 export interface WindowSize {
@@ -77,14 +73,12 @@ export const launched = async (page: Page, machine: Machine) => {
   }
 };
 
-/** What changes from run to run on any state beyond what expectScreen hides: the machine's id, a store's size and serve's port. */
-export const unstable = (page: Page): Locator[] => [
-  page.getByText(/^[\da-f]{32}$/u),
-  page.getByText(/^\d+(?:\.\d+)? (?:B|KiB|MiB|GiB)$/u),
-  page.getByText(/ws:\/\/127\.0\.0\.1:\d+/u),
-];
-
-const screen = (name: string, route: string, title: string): State => ({
+const screen = (
+  name: string,
+  route: string,
+  title: string,
+  presets = gallery
+): State => ({
   name,
   open: async (page) => {
     const heading = page.getByRole("heading", {
@@ -95,25 +89,45 @@ const screen = (name: string, route: string, title: string): State => ({
     await expect(heading).toBeVisible();
     return page.getByRole("main");
   },
-  presets: gallery,
+  presets,
   route,
 });
 
-/** Waits for the page's animations that end, such as a fade in, to end. */
+/**
+ * Waits for the page's animations that end, such as a fade in, to end, and for a frame after them
+ * to start none: a list's rows can fade in a frame after the list shows.
+ */
 export const animationsEnded = async (page: Page) => {
   await page.evaluate(async () => {
-    await Promise.all(
-      document
+    // oxlint-disable-next-line unicorn/consistent-function-scoping -- runs in the page
+    const frame = async () =>
+      // oxlint-disable-next-line promise/avoid-new -- a frame comes as a callback
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+    for (let rounds = 0; rounds < 20; rounds += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- one frame at a time
+      await frame();
+      // oxlint-disable-next-line no-await-in-loop -- one frame at a time
+      await frame();
+      const running = document
         .getAnimations()
         .filter(
           (animation) =>
+            animation.playState !== "finished" &&
             animation.effect?.getComputedTiming().endTime !==
-            Number.POSITIVE_INFINITY
-        )
-        .map(async (animation) => {
+              Number.POSITIVE_INFINITY
+        );
+      if (running.length === 0) {
+        return;
+      }
+      // oxlint-disable-next-line no-await-in-loop -- one round at a time
+      await Promise.all(
+        running.map(async (animation) => {
           await animation.finished.catch(() => null);
         })
-    );
+      );
+    }
   });
 };
 
@@ -121,6 +135,26 @@ const opened = async (dialog: Locator) => {
   await expect(dialog).toBeVisible();
   await animationsEnded(dialog.page());
   return dialog;
+};
+
+/** The Selected skills toolbar's button that opens Where to install. */
+export const moreAgents = (page: Page) =>
+  page
+    .getByRole("toolbar", { name: "Selected skills" })
+    .getByRole("button", { name: /^\d+ more agents/u });
+
+/**
+ * On heavy's Sources screen, selects the ten skills of lattice-ops/ops-skills it has not installed,
+ * and waits for the toolbar to slide in: a click while it moves scrolls the list a few pixels.
+ */
+export const selectUninstalled = async (page: Page) => {
+  await page
+    .getByRole("group", { name: "Sources" })
+    .getByRole("button", { exact: true, name: "lattice-ops/ops-skills" })
+    .click();
+  await page.getByRole("checkbox", { name: /^Select all/u }).check();
+  await expect(moreAgents(page)).toBeVisible();
+  await animationsEnded(page);
 };
 
 /** The detail pane of the skill a state's route selects. */
@@ -140,7 +174,8 @@ export const states: State[] = [
   screen("sources", "sources", "Sources"),
   screen("agents", "agents", "Agents"),
   screen("mcp-servers", "servers", "MCP servers"),
-  screen("plugins", "plugins", "Plugins"),
+  // Heavy's plugins are typical's.
+  screen("plugins", "plugins", "Plugins", ["empty", "typical"]),
   screen("settings", "settings", "Settings"),
   {
     name: "command-palette",
@@ -169,14 +204,10 @@ export const states: State[] = [
       ).toHaveCount(0);
       return dialog;
     },
-    presets: gallery,
+    presets: ["typical"],
     route: "settings",
   },
   {
-    mask: (page) => [
-      page.getByRole("list", { name: "Activity log lines" }),
-      page.getByText(/ of 500 lines kept/u),
-    ],
     name: "activity-log",
     open: async (page) => {
       await page
@@ -298,24 +329,12 @@ export const states: State[] = [
     route: "skills",
   },
   {
-    fails: {
-      webkit:
-        "WebKit lays the toolbar's more agents button under Add, so no click reaches it",
-    },
     name: "where-to-install",
     open: async (page) => {
-      // Heavy installs all but the last ten skills of lattice-ops/ops-skills.
-      await page
-        .getByRole("group", { name: "Sources" })
-        .getByRole("button", { exact: true, name: "lattice-ops/ops-skills" })
-        .click();
-      await page.getByRole("checkbox", { name: /^Select all/u }).check();
-      // A click while the toolbar slides in scrolls the list by a few pixels.
-      await animationsEnded(page);
-      await page
-        .getByRole("toolbar", { name: "Selected skills" })
-        .getByRole("button", { name: /^\d+ more agents/u })
-        .click({ timeout: 10_000 });
+      await selectUninstalled(page);
+      // In WebKit the button lies under Add, so it opens with the keyboard (gallery.spec.ts).
+      await moreAgents(page).focus();
+      await page.keyboard.press("Enter");
       return await opened(
         page.getByRole("dialog", { name: "Where to install" })
       );
