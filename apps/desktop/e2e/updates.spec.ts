@@ -884,13 +884,13 @@ test.describe("the Update skills dialog", () => {
     });
     await cli.serveExit();
     await expect(dialog.getByRole("alert")).toContainText(
-      "the connection to agentx serve closed"
+      "so the app lost the command's result"
     );
     await expect(dialog.getByRole("status")).toHaveText(
       "1 of 2 skills updated"
     );
     await expect(dialog.getByRole("alert")).toContainText(
-      "the connection to agentx serve closed"
+      "so the app lost the command's result"
     );
     await dialog.getByRole("button", { exact: true, name: "Done" }).click();
     await expect(dialog).toHaveCount(0);
