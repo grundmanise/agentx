@@ -1,6 +1,7 @@
 // parseInlineMarkdown and markdownText, as a table: a skill's description as its SKILL.md holds
 // it, and the pieces the app renders.
-import { expect, test } from "@playwright/test";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 
 import { markdownText, parseInlineMarkdown } from "#/lib/inline-markdown.ts";
 import type { InlineNode } from "#/lib/inline-markdown.ts";
@@ -48,12 +49,13 @@ const table: [string, InlineNode[]][] = [
 
 for (const [text, nodes] of table) {
   test(`parseInlineMarkdown: ${text}`, () => {
-    expect(parseInlineMarkdown(text)).toEqual(nodes);
+    assert.deepEqual(parseInlineMarkdown(text), nodes);
   });
 }
 
 test("markdownText drops the Markdown", () => {
-  expect(
-    markdownText("Run `git status` **before** a [commit](https://x.dev)")
-  ).toBe("Run git status before a commit");
+  assert.equal(
+    markdownText("Run `git status` **before** a [commit](https://x.dev)"),
+    "Run git status before a commit"
+  );
 });
