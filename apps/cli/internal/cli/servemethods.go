@@ -4,22 +4,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
-	"io"
 	"math"
 	"os"
 	"slices"
 	"time"
 
-	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/proc"
 	"github.com/grundmanise/agentx/apps/cli/internal/rpc"
 	"github.com/grundmanise/agentx/apps/cli/internal/serve"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
 
-// serveMethods are the JSON-RPC methods of one serve process, the same on
-// its stdin and through its WebSocket door, and what they need.
+// serveMethods are the JSON-RPC methods of one serve process, which its
+// WebSocket door answers, and what they need.
 type serveMethods struct {
 	inv      *invocation
 	requests *serve.Requests // what refresh and search ask of the serve loop
@@ -52,34 +49,6 @@ type eventParams struct {
 	Stream string          `json:"stream"`
 	Event  any             `json:"event,omitempty"`
 	Line   *string         `json:"line,omitempty"`
-}
-
-// eventNotifications is serve's stdout under --json: every event line the
-// writer writes to it goes out as an event notification with no id, so that
-// everything on stdout is a JSON-RPC message, the result serve ends with
-// included. The writer writes each line in one Write, under its lock, so
-// one Write is one event.
-type eventNotifications struct{ out io.Writer }
-
-func (n eventNotifications) Write(p []byte) (int, error) {
-	line := rpc.Notification("event", eventParams{Stream: proc.Stdout, Event: json.RawMessage(bytes.TrimSuffix(p, []byte("\n")))})
-	if _, err := n.out.Write(append(line, '\n')); err != nil {
-		return 0, err
-	}
-	return len(p), nil
-}
-
-// lockedWriter writes to out under the lock of w, as w writes every line,
-// so that a message of the stdin door never lands inside a line of serve's
-// own, nor one of those inside a message.
-type lockedWriter struct {
-	w   *writer
-	out io.Writer
-}
-
-func (l lockedWriter) Write(p []byte) (int, error) {
-	l.w.write(l.out, string(p))
-	return len(p), nil
 }
 
 // runLine is the event notification for one line a run wrote on stream:
@@ -162,15 +131,12 @@ type refreshResult struct {
 }
 
 // refresh is the method refresh, answered with its result once a scan that
-// began after the request has ended. A serve that found another serve
-// holding its lock runs no scan, and answers with what keeps it from it.
+// began after the request has ended.
 func (m *serveMethods) refresh(ctx context.Context, _ rpc.Call) (any, *rpc.Error) {
 	counter, err := m.requests.Refresh(ctx)
 	switch {
 	case ctx.Err() != nil:
 		return nil, &rpc.Error{Code: rpc.CodeCancelled, Message: "the request was cancelled"}
-	case errors.Is(err, home.ErrServing):
-		return nil, &rpc.Error{Code: rpc.CodeFailed, Message: err.Error()}
 	case err != nil:
 		return nil, &rpc.Error{Code: rpc.CodeFailed, Message: "the scan failed: " + err.Error()}
 	}

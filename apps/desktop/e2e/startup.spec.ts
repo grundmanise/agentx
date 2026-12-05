@@ -328,6 +328,22 @@ test("a CLI that is not found stops at check 1", async ({ cli, page }) => {
   ).toBeVisible();
 });
 
+test("a serve that cannot start fails the launch with why, and Retry starts it", async ({
+  cli,
+  page,
+}) => {
+  const why = "agentx serve is not ready: it exited with code 1: boom";
+  cli.refuseDoor(why);
+  await page.goto("/");
+  await expect(layer(page)).toContainText(why);
+  expect(cli.serveStarts).toBe(0);
+
+  cli.refuseDoor();
+  await page.getByRole("button", { name: "Retry" }).click();
+  await expect(skills(page)).toBeVisible();
+  expect(cli.serveStarts).toBe(1);
+});
+
 test("an old git blocks with the CLI's hint as the fix", async ({
   cli,
   page,
@@ -380,40 +396,6 @@ test("a warning does not block, and Run checks shows it", async ({
   ).toBeVisible();
   await expect(store).toContainText(lock.detail);
   await expect(store.getByRole("paragraph")).toHaveText(`Fix: ${lock.hint}`);
-});
-
-test("serve refused fails check 5 with serve's message and hint", async ({
-  cli,
-  page,
-}) => {
-  const refused = {
-    code: "refused",
-    hint: "another agentx serve holds /home/me/.agentx/serve.lock; close it first",
-    message: "agentx serve is already running for /home/me/.agentx",
-    type: "error",
-  } as const;
-  // Serve keeps running and answering, and says why it does not watch.
-  cli.answersRefreshes = false;
-  cli.onServeStart({ events: [refused] });
-  await page.goto("/");
-  await expect(title(page)).toHaveText("agentx can't watch this machine");
-  const watching = row(page, "Watching this machine");
-  await expect(watching.getByText("Failed:", { exact: true })).toBeVisible();
-  await expect(watching).toContainText(refused.message);
-  await expect(watching.getByRole("paragraph")).toHaveText(
-    `Fix: ${refused.hint}`
-  );
-  expect(cli.commands).toEqual(launchLines);
-
-  // Retry asks the same child to scan again, and its inventory passes the check.
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect.poll(() => cli.requestIds).toHaveLength(1);
-  await cli.serveEmit([
-    firstInventory(),
-    { ok: true, request_id: cli.requestIds[0], type: "refresh_complete" },
-  ]);
-  await expect(skills(page)).toBeVisible();
-  expect(cli.serveStarts).toBe(1);
 });
 
 test("a problem serve reports again on Retry shows at once", async ({
@@ -612,77 +594,4 @@ test("a serve child that writes no inventory fails check 5 at the deadline", asy
   await page.getByRole("button", { name: "Retry" }).click();
   await expect(skills(page)).toBeVisible();
   expect(cli.serveStarts).toBe(1);
-});
-
-test("the layer closes the palette, which stays closed after it", async ({
-  cli,
-  page,
-}) => {
-  await page.goto("/");
-  await expect(skills(page)).toBeVisible();
-  await page.keyboard.press("Control+K");
-  await expect(page.getByRole("dialog")).toBeVisible();
-
-  cli.register(["doctor"], { events: doctorWith(unusableRepo), exitCode: 8 });
-  await cli.serveExit(8, [], null);
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  cli.register(["doctor"], { events: doctorWith() });
-  await page.getByRole("button", { name: "Retry" }).click();
-  await expect(skills(page)).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-});
-
-test("a serve exit with code 8 after launch brings the checks back", async ({
-  cli,
-  page,
-}) => {
-  await page.goto("/");
-  await expect(skills(page)).toBeVisible();
-  await launched(cli);
-
-  cli.register(["doctor"], { events: doctorWith(unusableRepo), exitCode: 8 });
-  await cli.serveExit(8, [], null);
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  expect(cli.commands).toEqual([...launchLines, ...launchLines]);
-});
-
-test("a store error serve reports after launch brings the checks back", async ({
-  cli,
-  page,
-}) => {
-  await page.goto("/");
-  await expect(skills(page)).toBeVisible();
-  await launched(cli);
-
-  cli.register(["doctor"], { events: doctorWith(unusableRepo), exitCode: 8 });
-  await cli.serveEmit([
-    {
-      code: "store",
-      message: "the store is not a git repository",
-      type: "error",
-    },
-  ]);
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  expect(cli.commands).toEqual([...launchLines, ...launchLines]);
-});
-
-test("a run exiting with code 8 brings the checks back", async ({
-  cli,
-  page,
-}) => {
-  await page.goto("/");
-  await expect(skills(page)).toBeVisible();
-  await launched(cli);
-  await page.addScriptTag({ type: "module", url: "/e2e/harness/transport.ts" });
-  await page.waitForFunction(() => "transport" in window);
-
-  cli.register(["doctor"], { events: [unusableRepo], exitCode: 8 });
-  cli.register(["scan"], { exitCode: 8 });
-  await page.evaluate(() => window.transport.run(["scan"]));
-  await expect(title(page)).toHaveText("agentx can't open its store");
-  expect(cli.commands).toEqual([
-    ...launchLines,
-    ["scan", "--json"],
-    ...launchLines,
-  ]);
 });

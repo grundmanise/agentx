@@ -786,6 +786,24 @@ func commitSubject(name string, files []changedFile) string {
 	return name + ": " + what
 }
 
+// startHub gives the hub, the git remote called remote at url, its
+// main branch before the first push to it, see gitx.StartHub: only
+// when the last fetch found no skill's branch there does it ask the hub
+// whether it holds any branch. A remote git cannot reach is exit code 3.
+func (inv *invocation) startHub(ctx context.Context, gitDir, remote, url string) error {
+	tips, err := lineage.ListRemote(ctx, inv.git, gitDir, remote)
+	if err != nil {
+		return storeFailure(err)
+	}
+	if len(tips) > 0 {
+		return nil
+	}
+	if err := inv.git.StartHub(ctx, gitDir, remote); err != nil {
+		return unreachableRemote(url, err)
+	}
+	return nil
+}
+
 // pushForks pushes branches in one push to the hub, the git
 // remote called remote at url, and reads what it answered for each, see
 // gitx.ClassifyPush, then what its branches hold now. A push git could not
@@ -798,6 +816,9 @@ func commitSubject(name string, files []changedFile) string {
 // with none of every hub skill, and not each skill, so that a
 // push refused for all of them alike ends with the one hint that fits.
 func (inv *invocation) pushForks(ctx context.Context, gitDir, remote, url string, named []string, list []*publishing, branches []string) error {
+	if err := inv.startHub(ctx, gitDir, remote, url); err != nil {
+		return err
+	}
 	statuses, stderr, exit, err := inv.git.Push(ctx, gitDir, remote, branches)
 	if err != nil {
 		return unreachableRemote(url, err)

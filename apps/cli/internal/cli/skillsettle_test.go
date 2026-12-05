@@ -71,6 +71,24 @@ func TestSkillUpdateTheirsDropsTheEdits(t *testing.T) {
 	equal(t, "state", h.listed("alpha")["state"], stateCurrent)
 }
 
+// TestSkillUpdateTheirsGivesUpAMergeGitCannotRead: --theirs gives the
+// merge up without reading its checkout, so a checkout git cannot read
+// blocks nothing: the update replaces the skill and the checkout goes.
+func TestSkillUpdateTheirsGivesUpAMergeGitCannotRead(t *testing.T) {
+	t.Parallel()
+	h, s, _ := updateHarness(t)
+	pendingMerge(t, h, s)
+	candidate := h.ref(lineage.CandidateRef("alpha"))
+	gitDir := strings.TrimSpace(checkoutGit(t, h, "alpha", "rev-parse", "--absolute-git-dir"))
+	writeFile(t, filepath.Join(gitDir, "index"), "not an index\n")
+
+	h.mustRun("skill", "update", "alpha", "--theirs")
+	equal(t, "the import branch", h.ref(lineage.ManagedRef("alpha")), candidate)
+	sameTree(t, "the library directory", libraryTree(t, filepath.Join(h.library, "alpha")), secondTree(t, s))
+	noCheckout(t, h, "alpha")
+	equal(t, "state", h.listed("alpha")["state"], stateCurrent)
+}
+
 // TestSkillUpdateContinueAndTheirsNeedAPendingMerge: with no merge
 // pending, --continue and --theirs are refused, exit 6, and nothing is
 // updated.

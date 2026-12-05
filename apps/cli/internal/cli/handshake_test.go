@@ -441,7 +441,8 @@ func TestScanHandshake(t *testing.T) {
 }
 
 // A declaration is handshaken as its client would run it: in its working
-// directory, with the bearer token Codex takes from the environment, with
+// directory, with the bearer token Codex takes from the environment and the
+// one the Grok Build CLI reads from a file, with
 // its placeholders expanded in the client's syntax, and not at all when the
 // client has it turned off.
 func TestScanHandshakeDeclarations(t *testing.T) {
@@ -452,7 +453,7 @@ func TestScanHandshakeDeclarations(t *testing.T) {
 	h := newHarness(t)
 	web := webServer(t).URL
 	h.build(t, fixture{
-		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".config/devin", ".copilot", ".config/opencode"},
+		dirs: []string{".claude", ".codex", ".cursor", ".gemini", ".config/devin", ".copilot", ".config/opencode", ".grok"},
 		files: map[string]string{
 			// Claude Code: a variable, a default, a credential variable a
 			// remote header never receives, and a local command.
@@ -493,6 +494,33 @@ func TestScanHandshakeDeclarations(t *testing.T) {
   "opencode-home": {"type": "local", "command": ["./mcpserver", "--variant", "b"], "cwd": "~/bin"},
   "opencode-off": {"type": "local", "command": [%q, "--hang", "--exit"], "disabled": true}}}}`, web+"/opencode-env", web+"/opencode-file", mcpServer),
 			".config/opencode/key.txt": "secret-hand-header-value\n",
+			// Grok Build CLI: $VAR, ${VAR:-default}, a bearer token file under
+			// ~/, and servers turned off by enabled = false or
+			// disabled_mcp_servers.
+			".grok/config.toml": fmt.Sprintf(`disabled_mcp_servers = ["grok-listed"]
+
+[mcp_servers.grok-key]
+url = %[1]q
+headers = { "X-Key" = "$AGENTX_TEST_KEY" }
+
+[mcp_servers.grok-file]
+url = %[2]q
+bearer_token_file = "~/grok-token"
+
+[mcp_servers.grok-local]
+command = "${AGENTX_TEST_BIN}"
+args = ["--variant", "${AGENTX_TEST_NONE:-b}"]
+
+[mcp_servers.grok-off]
+command = %[3]q
+args = ["--hang", "--exit"]
+enabled = false
+
+[mcp_servers.grok-listed]
+command = %[3]q
+args = ["--hang", "--exit"]
+`, web+"/grok-key", web+"/grok-file", mcpServer),
+			"grok-token": "secret-hand-bearer-value\n",
 			".codex/config.toml": fmt.Sprintf(`[mcp_servers.bearer]
 url = %[1]q
 bearer_token_env_var = "AGENTX_TEST_BEARER"
@@ -537,6 +565,17 @@ enabled = false
 
 	inventory := h.inventory(t, "--handshake")
 	decls := serverDeclarations(inventory)
+	// The Grok Build CLI reads ~/.cursor/mcp.json too, without Cursor's
+	// placeholders.
+	for _, name := range []string{"cursor-key", "cursor-local"} {
+		var byClient []string
+		for _, d := range decls[name] {
+			byClient = append(byClient, d.occurrence["configuration"].(string))
+		}
+		slices.Sort(byClient)
+		equal(t, name+" configurations", fmt.Sprint(byClient), "[cursor grok]")
+		decls[name] = slices.DeleteFunc(decls[name], func(d declaration) bool { return d.occurrence["configuration"] == "grok" })
+	}
 	occurrence := func(name string) map[string]any {
 		t.Helper()
 		equal(t, name+" declarations", len(decls[name]), 1)
@@ -549,6 +588,7 @@ enabled = false
 		"gemini-key": "tool search", "devin-env": "tool search", "devin-file": "tool search",
 		"copilot-key": "tool search", "copilot-home": "tool add",
 		"opencode-env": "tool search", "opencode-file": "tool search", "opencode-home": "tool add",
+		"grok-key": "tool search", "grok-file": "tool search", "grok-local": "tool add",
 	} {
 		equal(t, name+" handshake", occurrence(name)["handshake"], true)
 		if rows, _ := tools(decls[name][0].version()); len(rows) == 0 || !slices.Contains(rows, want) {
@@ -556,6 +596,7 @@ enabled = false
 		}
 	}
 	equal(t, "bearer header keys", fmt.Sprint(occurrence("bearer")["header_keys"]), "[Authorization]")
+	equal(t, "grok-file header keys", fmt.Sprint(occurrence("grok-file")["header_keys"]), "[Authorization]")
 	// The inventory records the declaration as written, never an expansion.
 	equal(t, "claude-key url", occurrence("claude-key")["url"], "${AGENTX_TEST_WEB}")
 	equal(t, "claude-local command", occurrence("claude-local")["command"], "${AGENTX_TEST_BIN}")
@@ -568,7 +609,7 @@ enabled = false
 
 	// Turned off, by its own declaration or with its plugin: never started,
 	// no warning, no failure.
-	for _, name := range []string{"off", "quiet", "gemini-excluded", "Gemini-Toggled", "copilot-off", "devin-off", "opencode-off"} {
+	for _, name := range []string{"off", "quiet", "gemini-excluded", "Gemini-Toggled", "copilot-off", "devin-off", "opencode-off", "grok-off", "grok-listed"} {
 		occ := occurrence(name)
 		equal(t, name+" enabled", occ["enabled"], false)
 		equal(t, name+" handshake", occ["handshake"], false)
@@ -577,9 +618,11 @@ enabled = false
 		}
 	}
 	warnings := fmt.Sprint(inventory["warnings"])
-	equal(t, "warnings", len(inventory["warnings"].([]any)), 2)
+	equal(t, "warnings", len(inventory["warnings"].([]any)), 4)
 	contains(t, "warnings", warnings, "server unset: initialize: HTTP 401 Unauthorized")
 	contains(t, "warnings", warnings, "server claude-credential: initialize: HTTP 401 Unauthorized")
+	contains(t, "warnings", warnings, "server cursor-key: initialize: HTTP 401 Unauthorized")
+	contains(t, "warnings", warnings, "server cursor-local: fork/exec ${userHome}${/}bin${/}mcpserver")
 
 	// --verbose names what was withheld, never its value.
 	out := h.run("--verbose", "scan", "--handshake")

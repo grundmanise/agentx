@@ -1,265 +1,305 @@
-// The adopt dialog: what adopting the skills of one tool, or of both, would do, the skills it
-// covers by name, the ones `skill import` refuses folded under the list with the reason, then
-// Cancel · Import. Import runs in the dialog (`adopt.ts`): each row shows its state, then its result,
-// with the reason of a skill the CLI did not adopt; one line counts the skills started, then says
-// how many were adopted. While the run goes, only Cancel closes the dialog, and it stops the run;
-// Done closes it after.
+// The import dialog: the unmanaged skills one run imports, then how the run went (`adopt.ts`). It
+// changes only between three phases, over one list: the skills grouped by where they come from,
+// open, then the ones `skill import` cannot take. While the run goes, the list stays as it is and
+// the footer's left side counts the skills over a bar. Once it ended, each group counts what it
+// imported and its mark says whether all, none or some of its skills were imported; each skill
+// is marked imported or not, with why under the ones that failed. A group keeps the open state it
+// had. The dialog keeps its size through the three phases, and its one button its width. Nothing
+// closes it while the run goes; Done closes it after.
 import { useState } from "react";
+import type { ReactNode } from "react";
 
+import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
 import { CheckIcon } from "#/components/icons/check.tsx";
-import { ChevronIcon } from "#/components/icons/chevron.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
-import { MorphButton } from "#/components/morph-button.tsx";
+import { InfoIcon } from "#/components/icons/info.tsx";
+import { LIST_GUIDE } from "#/components/list-guide.ts";
 import { ProblemText } from "#/components/problem-text.tsx";
+import { SectionToggle } from "#/components/section-toggle.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Collapsible,
   CollapsibleContent,
-  CollapsibleTrigger,
 } from "#/components/ui/collapsible.tsx";
 import {
   Dialog,
-  DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogStatus,
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
+import { Progress } from "#/components/ui/progress.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { plural } from "#/lib/plural.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import {
-  adoptAll,
+  ORIGINS,
   dismissAdoptRun,
-  stopAdoptRun,
+  doneShare,
+  importAll,
+  importPlan,
+  originName,
   progressText,
-  rowsOf,
-  summariesOf,
+  stopAdoptRun,
   summaryText,
-  toolsToAdopt,
   useAdoptRun,
 } from "#/screens/skills/adopt.ts";
 import type {
-  AdoptRow,
-  RowStatus,
-  ToolArg,
-  ToolSummary,
+  Failed,
+  ImportPlan,
+  ImportRun,
+  ImportScope,
+  ImportSkill,
 } from "#/screens/skills/adopt.ts";
+import { useSkillRows } from "#/screens/skills/rows.ts";
 import { useAppStore } from "#/store/store.ts";
 
-/** What a screen reader hears for each state, before the name. */
-const statusNames: Record<RowStatus, string> = {
-  adopted: "Imported",
-  failed: "Not imported",
-  installed: "Installed",
-  "left-out": "Can't be imported",
-  running: "Importing",
-  waiting: "Waiting",
-};
+const ROW = `pl-subgroup-indent relative flex min-w-0 py-1.5 pr-2 ${LIST_GUIDE}`;
 
-const StatusMark = ({ status }: { status: RowStatus }) => {
-  switch (status) {
-    case "running": {
-      return (
-        <span className="text-text-muted flex">
-          <Spinner />
-        </span>
-      );
-    }
-    case "installed": {
-      return (
-        <span className="text-text-hint flex">
-          <CheckIcon />
-        </span>
-      );
-    }
-    case "adopted": {
-      return (
-        <span className="text-tone-primary-fg flex">
-          <CheckIcon />
-        </span>
-      );
-    }
-    case "failed":
-    case "left-out": {
-      return (
-        <span className="text-tone-danger-fg flex">
-          <CloseIcon />
-        </span>
-      );
-    }
-    case "waiting": {
-      return <span className="size-4 flex-none" />;
-    }
-    default: {
-      return null;
-    }
+const Imported = ({ label = "Imported" }: { label?: string }) => (
+  <span aria-label={label} title={label} className="text-tone-primary-fg flex">
+    <CheckIcon size="sm" />
+  </span>
+);
+
+const NotImported = ({ label = "Not imported" }: { label?: string }) => (
+  <span aria-label={label} title={label} className="text-tone-danger-fg flex">
+    <CloseIcon size="sm" />
+  </span>
+);
+
+const SomeImported = () => (
+  <span
+    aria-label="Some not imported"
+    title="Some not imported"
+    className="text-tone-attention-fg flex"
+  >
+    <AlertTriangleIcon size="sm" />
+  </span>
+);
+
+/** Why a skill was not imported. The row shows its source, so the words leave it out. */
+const whyOf = (failed: Failed) => {
+  if (failed.kind === "removed") {
+    return "No longer in source";
   }
+  if (failed.kind === "source") {
+    return "Couldn't reach source";
+  }
+  return failed.reason;
 };
 
-/** One skill: its state, its name, and why the CLI did not adopt it. */
-const Row = ({ row }: { row: AdoptRow }) => (
-  <li className="flex items-start gap-2.5">
-    <span className="flex h-5 items-center">
-      <StatusMark status={row.status} />
-    </span>
-    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span
-        className={
-          row.status === "waiting" || row.status === "left-out"
-            ? "type-body text-text-secondary truncate"
-            : "type-body text-text-primary truncate"
-        }
-      >
-        <span className="sr-only">{`${statusNames[row.status]}: `}</span>
-        {row.name}
-      </span>
-      {row.reason !== undefined &&
-        (row.status === "failed" || row.status === "left-out") && (
-          <p className="type-notice text-tone-danger-fg m-0">
-            {problemSentence(
-              { message: row.reason },
-              // Only a run's refusal may start with the skill's name, which keeps its case.
-              { keep: row.status === "failed" ? [row.name] : [] }
-            )}
-          </p>
+/**
+ * One skill: its mark once the run ended, its name, where it is from at the right end, and why
+ * under them when it failed.
+ */
+const Row = ({
+  skill,
+  mark,
+  why,
+}: {
+  skill: ImportSkill;
+  mark?: ReactNode;
+  why?: string;
+}) => (
+  <li className={ROW}>
+    <span className="pl-row-left flex min-w-0 flex-1 items-start gap-2">
+      {mark !== undefined && (
+        <span className="flex h-6 flex-none items-center">{mark}</span>
+      )}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-3">
+          <span className="type-body text-text-primary min-w-0 flex-1 truncate">
+            {skill.name}
+          </span>
+          <span className="type-technical-sm text-text-caption flex-none truncate">
+            {skill.from}
+          </span>
+        </span>
+        {why !== undefined && (
+          <span className="type-secondary text-text-hint">
+            {problemSentence({ message: why }, { keep: [skill.name] })}
+          </span>
         )}
-    </div>
+      </span>
+    </span>
   </li>
 );
 
-/**
- * The skills the dialog adopts, by tool when it covers two, in a list that scrolls past its height
- * and gives up room when the window is short.
- */
-const Rows = ({
-  rows,
-  tools,
+/** A group of the list, open as it starts, with a mark before its caption. */
+const Group = ({
+  label,
+  count,
+  icon,
+  children,
 }: {
-  rows: AdoptRow[];
-  tools: readonly ToolSummary[];
-}) => (
-  <section
-    aria-label="Skills"
-    className="max-h-adopt-list flex min-h-0 flex-col gap-4 overflow-auto"
-  >
-    {tools
-      .filter((tool) => rows.some((r) => r.tool === tool.arg))
-      .map((tool) => (
-        <section
-          key={tool.arg}
-          aria-label={tool.name}
-          className="flex flex-col gap-2"
-        >
-          {tools.length > 1 && (
-            <h3 className="type-caption text-text-caption m-0">{tool.name}</h3>
-          )}
-          <ul className="m-0 flex list-none flex-col gap-2 p-0">
-            {rows
-              .filter((r) => r.tool === tool.arg)
-              .map((row) => (
-                <Row key={row.name} row={row} />
-              ))}
-          </ul>
-        </section>
-      ))}
-  </section>
-);
-
-/**
- * The skills `skill import` refuses, folded under the list behind one line that counts them;
- * opened, each shows the reason, in a list that scrolls past its height.
- */
-const Refused = ({ rows }: { rows: AdoptRow[] }) => {
-  const [open, setOpen] = useState(false);
-  if (rows.length === 0) {
-    return null;
-  }
+  label: string;
+  count: number | string;
+  icon?: ReactNode;
+  children: ReactNode;
+}) => {
+  const [open, setOpen] = useState(true);
   return (
     <Collapsible asChild open={open} onOpenChange={setOpen}>
-      <section
-        aria-label="Can't be imported"
-        className="border-overlay-border flex min-h-0 flex-col gap-2 border-t pt-3"
-      >
-        <div>
-          <CollapsibleTrigger
-            track="adopt-dialog.toggle-not-importable"
-            asChild
-          >
-            <Button
-              track="adopt-dialog.toggle-not-importable"
-              variant="plain"
-              size="inline"
-            >
-              <span
-                className={
-                  open
-                    ? "text-text-caption flex h-5 rotate-90 items-center"
-                    : "text-text-caption flex h-5 items-center"
-                }
-              >
-                <ChevronIcon size="xs" />
-              </span>
-              {`${plural(rows.length, "skill")} can't be imported`}
-            </Button>
-          </CollapsibleTrigger>
-        </div>
+      <section aria-label={label} className="flex flex-col">
+        <SectionToggle
+          track="adopt-dialog.toggle-group"
+          label={label}
+          count={count}
+          icon={icon}
+        />
         <CollapsibleContent asChild>
-          <ul className="max-h-adopt-list m-0 flex min-h-0 list-none flex-col gap-2 overflow-auto p-0">
-            {rows.map((row) => (
-              <Row key={`${row.tool}:${row.name}`} row={row} />
-            ))}
-          </ul>
+          <ul className="m-0 flex list-none flex-col p-0">{children}</ul>
         </CollapsibleContent>
       </section>
     </Collapsible>
   );
 };
 
-/** "Skills CLI", "Skills CLI and Skillshare". */
-const namesOf = (tools: readonly { name: string }[]) =>
-  tools.map((t) => t.name).join(" and ");
-
-/** What adopting does, and to the other tool's own files: what the CLI contract says it does. */
-const Description = ({ tools }: { tools: readonly ToolSummary[] }) => {
-  const offered = tools.reduce((n, t) => n + t.offered, 0);
-  const one = offered === 1;
-  const what = one ? "the skill" : `the ${plural(offered, "skill")}`;
-  return (
-    <DialogDescription>
-      {`Manage ${what} you added with ${namesOf(tools)} in agentx. ${namesOf(tools)} ${tools.length > 1 ? "aren't" : "isn't"} affected, but any custom edits to ${one ? "this skill" : "these skills"} in your library will be lost.`}
-    </DialogDescription>
+/** The mark of a group once the run ended: all of its skills imported, none, or some. */
+const groupMark = (imported: number, total: number) => {
+  if (imported === total) {
+    return <Imported label="All imported" />;
+  }
+  return imported === 0 ? (
+    <NotImported label="None imported" />
+  ) : (
+    <SomeImported />
   );
 };
 
-/** The dialog's title: the tool it adopts the skills of, or both. */
-const titleOf = (tools: readonly { name: string }[]) =>
-  `Import skills from ${namesOf(tools)}`;
+/**
+ * The skills by where they come from, then the ones `skill import` cannot take, each with why.
+ * Once the run ended, each skill and group is marked, and every skill left out failed.
+ */
+const Skills = ({ plan, run }: { plan: ImportPlan; run?: ImportRun }) => {
+  const results = run?.phase === "ended" ? run.results : undefined;
+  return (
+    <>
+      {ORIGINS.map((origin) => {
+        const skills = plan.skills.filter((s) => s.origin === origin);
+        if (skills.length === 0) {
+          return null;
+        }
+        if (results === undefined) {
+          return (
+            <Group
+              key={origin}
+              label={originName(origin)}
+              count={skills.length}
+            >
+              {origin !== "other" && (
+                <li className={ROW}>
+                  <span className="type-secondary text-text-hint pl-row-left flex items-center gap-2">
+                    <InfoIcon size="sm" />
+                    Custom edits to these skills will be lost.
+                  </span>
+                </li>
+              )}
+              {skills.map((skill) => (
+                <Row key={skill.name} skill={skill} />
+              ))}
+            </Group>
+          );
+        }
+        const imported = new Set(results.imported.map((s) => s.name));
+        const failed = new Map(results.failed.map((f) => [f.name, f]));
+        const done = skills.filter((s) => imported.has(s.name)).length;
+        return (
+          <Group
+            key={origin}
+            label={originName(origin)}
+            count={`${done} of ${skills.length}`}
+            icon={groupMark(done, skills.length)}
+          >
+            {skills.map((skill) => {
+              const failure = failed.get(skill.name);
+              if (failure !== undefined) {
+                return (
+                  <Row
+                    key={skill.name}
+                    skill={skill}
+                    mark={<NotImported />}
+                    why={whyOf(failure)}
+                  />
+                );
+              }
+              return (
+                <Row
+                  key={skill.name}
+                  skill={skill}
+                  mark={imported.has(skill.name) ? <Imported /> : undefined}
+                />
+              );
+            })}
+          </Group>
+        );
+      })}
+      {plan.leftOut.length > 0 && (
+        <Group
+          label="Can't be imported"
+          count={plan.leftOut.length}
+          icon={
+            results === undefined ? undefined : (
+              <NotImported label="None imported" />
+            )
+          }
+        >
+          {plan.leftOut.map((skill) => (
+            <Row
+              key={skill.name}
+              skill={skill}
+              mark={results === undefined ? undefined : <NotImported />}
+              why={skill.why}
+            />
+          ))}
+        </Group>
+      )}
+    </>
+  );
+};
+
+/** The footer's left side once Import is pressed: the count, over the bar. */
+const RunStatus = ({ run }: { run: ImportRun }) => {
+  const ended = run.phase === "ended";
+  const total = run.plan.skills.length;
+  const text = ended ? summaryText(run) : progressText(run);
+  return (
+    <DialogStatus>
+      <span className="flex min-w-0 flex-1 flex-col gap-2 pr-2">
+        <span className="tabular-nums">{text}</span>
+        <Progress
+          label={text}
+          value={doneShare(run)}
+          {...(ended
+            ? { succeeded: (run.results?.imported.length ?? 0) / total }
+            : {})}
+        />
+      </span>
+    </DialogStatus>
+  );
+};
 
 /**
- * The adopt dialog for `tools`, the `--from` values of `skill import` it covers, in the app's
- * order. Before the run it shows the inventory's skills; from Adopt on, the run's own rows.
+ * The import dialog over `scope`: every unmanaged skill, or the ones one tool recorded. Before the
+ * run it shows the inventory's skills; from Import on, the run's, as they were then.
  */
 export const AdoptDialog = ({
-  tools: wanted,
+  scope,
   open,
   onOpenChange,
 }: {
-  tools: readonly ToolArg[];
+  scope: ImportScope;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => {
   const inventory = useAppStore((s) => s.inventory);
+  const rows = useSkillRows();
   const run = useAdoptRun((s) => s.run);
-  const records = toolsToAdopt(inventory).filter((t) => wanted.includes(t.arg));
-  // Once Adopt is pressed, the dialog shows the run: its tools and rows as they were then.
-  const tools = run?.tools ?? summariesOf(records);
-  const rows = run?.rows ?? rowsOf(records);
+  const plan = run?.plan ?? importPlan(rows, inventory, scope);
   const running = run?.phase === "running";
-  const offered = rows.filter((r) => r.status !== "left-out");
-  const refused = rows.filter((r) => r.status === "left-out");
+  const total = plan.skills.length;
   const close = () => {
     if (running) {
       return;
@@ -279,6 +319,7 @@ export const AdoptDialog = ({
       }}
     >
       <DialogContent
+        aria-describedby={undefined}
         onEscapeKeyDown={(e) => {
           if (running) {
             e.preventDefault();
@@ -291,51 +332,46 @@ export const AdoptDialog = ({
         }}
       >
         <DialogHeader showCloseButton={false}>
-          <DialogTitle>{titleOf(tools)}</DialogTitle>
-          <Description tools={tools} />
+          <DialogTitle>{`Import ${plural(total, "skill")}`}</DialogTitle>
         </DialogHeader>
-        <Rows rows={offered} tools={tools} />
-        <Refused rows={refused} />
+        <section
+          aria-label="Skills"
+          className="h-adopt-list -mx-3 flex min-h-0 flex-col gap-2 overflow-auto"
+        >
+          <Skills plan={plan} run={run} />
+        </section>
         {run?.failure !== undefined && <ProblemText problem={run.failure} />}
-        {run !== undefined &&
-          run.phase !== "running" &&
+        {run?.phase === "ended" &&
           run.warnings.map((warning) => (
             <p key={warning} className="type-notice text-tone-attention-fg m-0">
               {warning}
             </p>
           ))}
         <DialogFooter>
-          {run !== undefined && (
-            <DialogStatus>
-              {run.phase === "running" ? progressText(run) : summaryText(run)}
-            </DialogStatus>
+          {run !== undefined && run.phase !== "failed" && (
+            <RunStatus run={run} />
           )}
-          {run === undefined || running ? (
-            <>
-              <DialogClose asChild>
-                <Button track="adopt-dialog.cancel" variant="ghost">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <MorphButton
-                morph={running}
-                track="adopt-dialog.import"
-                variant="primary"
-                disabled={running || offered.length === 0}
-                aria-busy={running ? true : undefined}
-                onClick={() => {
-                  void adoptAll(tools, rows);
-                }}
-              >
-                {running && <Spinner />}
-                Import
-              </MorphButton>
-            </>
-          ) : (
-            <Button track="adopt-dialog.done" variant="primary" onClick={close}>
-              Done
-            </Button>
-          )}
+          <Button
+            track={
+              run === undefined || running
+                ? "adopt-dialog.import"
+                : "adopt-dialog.done"
+            }
+            variant="primary"
+            size="dialog-cta"
+            disabled={running || total === 0}
+            aria-busy={running ? true : undefined}
+            onClick={() => {
+              if (run === undefined) {
+                void importAll(scope, plan);
+              } else {
+                close();
+              }
+            }}
+          >
+            {running && <Spinner />}
+            {run === undefined || running ? "Import" : "Done"}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

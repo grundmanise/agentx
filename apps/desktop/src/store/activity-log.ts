@@ -187,18 +187,6 @@ const logEventOf = (
 export const serveLogLine = (line: string) =>
   clip(redact(logEventOf(line)?.message ?? line));
 
-/**
- * Why serve stopped, from its last stderr lines: the last one that is no debug line, a log
- * event's message or the line as it was written, credentials replaced. Undefined when there is none.
- */
-export const lastStderr = (lines: readonly string[]): string | undefined => {
-  const read = lines.map((line) => ({ event: logEventOf(line), line }));
-  const [last] = read.filter(({ event }) => event?.level !== "debug").slice(-1);
-  return last === undefined
-    ? undefined
-    : clip(redact(last.event?.message ?? last.line));
-};
-
 /** How long a command ran: "412 ms", "1.8 s", "2 min 5 s". */
 export const formatDuration = (ms: number) => {
   if (ms < 1000) {

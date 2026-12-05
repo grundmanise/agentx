@@ -1,12 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import {
-  doctorWith,
-  expect,
-  firstInventory,
-  machineLabel,
-  test,
-} from "./harness/cli.ts";
+import { expect, firstInventory, machineLabel, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -121,39 +115,6 @@ test("exit 7 says another command runs, and Retry runs it again", async ({
   ]);
 });
 
-test("exit 8 brings the startup layer back", async ({ cli, page }) => {
-  await launch(cli, page);
-  const unusable = {
-    check: "store",
-    detail: "/home/me/.agentx/store.git: not a git repository",
-    hint: "move /home/me/.agentx/store.git aside, then run agentx doctor again",
-    status: "fail",
-    type: "doctor",
-  } as const;
-  cli.register(["doctor"], { events: doctorWith(unusable), exitCode: 8 });
-  cli.register(["skill", "remove", "pdf"], {
-    events: [
-      {
-        code: "store",
-        message: "store is unusable",
-        type: "error",
-      },
-    ],
-    exitCode: 8,
-  });
-
-  await run(page, ["skill", "remove", "pdf"], "Removed pdf");
-  await expect(
-    page
-      .getByRole("region", { name: "Startup checks" })
-      .getByRole("heading", { level: 1 })
-  ).toHaveText("agentx can't open its store");
-  expect(later(cli)).toEqual([
-    ["skill", "remove", "pdf", "--json"],
-    ...launchLines,
-  ]);
-});
-
 test("exit 4 opens the skill with the pending merge", async ({ cli, page }) => {
   await launch(cli, page);
   cli.register(["skill", "update", "pdf"], {
@@ -243,7 +204,7 @@ test("a serve restart before the refresh is answered sends it again to the new c
 
   await run(page, ["skill", "remove", "pdf"], "Removed pdf");
   await expect.poll(() => cli.serveRequests.length).toBe(1);
-  await cli.serveExit(null);
+  await cli.serveExit();
   cli.serveRestart(2);
   await cli.serveEmit([firstInventory()]);
 

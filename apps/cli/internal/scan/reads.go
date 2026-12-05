@@ -24,6 +24,7 @@ var readsTheLibrary = map[string]func(home.Dirs) bool{
 	"devin":          always,
 	"gemini-cli":     always,
 	"github-copilot": func(d home.Dirs) bool { return d.CopilotHome == "" },
+	"grok":           always,
 	"opencode":       always,
 }
 

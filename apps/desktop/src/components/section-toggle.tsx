@@ -79,8 +79,8 @@ export const SectionToggle = ({
   icon?: ReactNode;
   /** The caption's tooltip, such as a source's full URL. */
   title?: string;
-  /** How many rows the section holds; left out, the header shows no count. */
-  count?: number;
+  /** How many rows the section holds, or a share such as "2 of 3"; left out, the header shows no count. */
+  count?: number | string;
   /**
    * A dim note at the row's right end, such as a plugin's marketplace. It takes only the space
    * the caption and count leave, so it truncates first and disappears when none is left; its

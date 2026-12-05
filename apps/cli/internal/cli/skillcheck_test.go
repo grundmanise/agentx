@@ -1429,17 +1429,12 @@ exec `+real+` "$@"
 // TestServeChecksForUpdates runs serve: the check starts once the initial
 // inventory is out, and the inventory its write sets off carries the
 // candidate of the update the source holds together with the time the
-// check ended, so no update_check ends it. A single pass checks nothing.
+// check ended, so no update_check ends it.
 func TestServeChecksForUpdates(t *testing.T) {
 	t.Parallel()
 	h, s, _ := checkHarness(t)
 	s.skill("skills/alpha", "alpha", "The first skill, revised", nil)
 	second := s.commit("second version")
-
-	once := h.serveOnce("--json", "--verbose")
-	equal(t, "serve --once", once.exit, 0)
-	equal(t, "fetches of serve --once", fetches(once.stderr), 0)
-	equal(t, "the candidate after serve --once", h.ref(lineage.CandidateRef("alpha")), "")
 
 	p := h.serve(t, "--json")
 	equal(t, "updates_checked at start", p.next("inventory")["updates_checked"], nil)
@@ -1466,15 +1461,18 @@ func checkedAt(t *testing.T, inventory jsonEvent) time.Time {
 	return checked
 }
 
-// TestServeChecksInTextMode runs serve without --json, whose inventory lists
-// no library: it checks all the same, since the settings hold a source, pins
-// the candidate, and records when the check ended.
+// TestServeChecksInTextMode runs serve without --json, which prints where
+// its door is and an inventory that lists no library: it checks all the
+// same, since the settings hold a source, pins the candidate, and records
+// when the check ended.
 func TestServeChecksInTextMode(t *testing.T) {
 	t.Parallel()
 	h, s, _ := checkHarness(t)
 	s.skill("skills/alpha", "alpha", "The first skill, revised", nil)
 	s.commit("second version")
 	p := h.serve(t)
+	p.lineStarting("listening: ws://127.0.0.1:")
+	p.lineStarting("token: ")
 	p.line("inventory 1: 1 configuration, 2 skills")
 	if !waitFor(filepath.Join(h.agentx, "checks", "updates")) {
 		t.Fatal("the check at launch recorded no time")

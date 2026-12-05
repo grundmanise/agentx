@@ -25,7 +25,7 @@ No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish r
 
 The skill starts from a template: a `SKILL.md` with the name and the description in its frontmatter and a line that asks for the instructions. Open `~/.agents/skills/release-notes/SKILL.md` in your library and write the instructions. Leave out `--description` to fill it in later.
 
-agentx links the skill into every enabled client, as [`agentx skill add`](/cli/skill#install-a-skill) does. Each link is a placement. Clients that read the library directly, such as Codex, Cursor and Gemini CLI, need no link. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill).
+agentx links the skill into every enabled client, as [`agentx skill add`](/cli/skill#install-a-skill) does. Each link is a placement. Clients that read the library directly, such as Codex, Grok Build and Gemini CLI, need no link. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill).
 
 To publish the skill:
 
@@ -376,7 +376,7 @@ agentx skill remove release-notes --remote
 ```
 
 - Run it again if the hub could not be reached. With the skill gone from this machine, it deletes the branch on the hub alone.
-- A hosting service refuses to delete a repository's default branch. If the first skill you published became the default branch, make another branch the default on the hosting service, then run the command again.
+- A hosting service refuses to delete a repository's default branch. If a skill's branch is the hub's default branch, make `main` or another branch the default on the hosting service, then run the command again.
 - If the hub's branch of that name is [another skill](/cli/skill#two-skills-with-one-name), agentx refuses to delete it.
 
 Your other machines keep the skill. The next time one of them fetches the hub, it shows the skill as `not published`, as it shows a skill you never published:

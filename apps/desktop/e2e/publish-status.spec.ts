@@ -151,9 +151,6 @@ test.describe("states", () => {
 
   test("is hidden while the startup layer shows", async ({ cli, page }) => {
     launch(cli);
-    await page.goto("/");
-    await expect(status(page)).toHaveText("3 to publish");
-    // A store error after launch runs the checks again, and a failed one shows the layer.
     cli.register(["doctor"], {
       events: [
         {
@@ -165,17 +162,15 @@ test.describe("states", () => {
       ],
       exitCode: 8,
     });
-    await cli.serveEmit([
-      {
-        code: "store",
-        message: "the store is not a git repository",
-        type: "error",
-      },
-    ]);
+    await page.goto("/");
     await expect(
       page.getByRole("region", { name: "Startup checks" })
     ).toBeVisible();
     await expect(status(page)).toHaveCount(0);
+
+    cli.register(["doctor"]);
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(status(page)).toHaveText("3 to publish");
   });
 });
 

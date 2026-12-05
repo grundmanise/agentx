@@ -1,10 +1,11 @@
 // The Skills fixture's machine with more skills other tools installed: three the Skills CLI added
 // (the Skills fixture's scratch among them), two Skillshare added, and one the CLI refuses to
-// adopt. The `skill import --from <tool> --all` runs the adopt dialog is tested against, and the
-// machine as each run leaves it.
+// adopt; the Skills fixture's notes, in Cursor's folder, no tool recorded. The `skill import` runs
+// the import dialog is tested against, and the machine as each run leaves it.
 import type {
   Adoptable,
   AdoptionEvent,
+  AdoptionProblem,
   LibraryEntry,
   ProgressPhase,
   SkillNode,
@@ -132,7 +133,8 @@ const record = (
   name: string,
   tool: AdoptionEvent["tool"],
   state: AdoptionEvent["state"],
-  reason?: string
+  reason?: string,
+  problem?: AdoptionProblem
 ): AdoptionEvent => ({
   file: tool === "vercel" ? LOCK : STORE,
   name,
@@ -143,6 +145,7 @@ const record = (
   tool,
   type: "adoption",
   ...(reason === undefined ? {} : { reason }),
+  ...(problem === undefined ? {} : { problem }),
 });
 
 /**
@@ -222,7 +225,7 @@ export const skillsCliRun: InlineEvent[] = [
   ...progressOf([VERCEL], ["deck-outline", "scratch"]),
   { name: "deck-outline", type: "library_skill" },
   { name: "scratch", type: "library_skill" },
-  record("commit-style", "vercel", "refused", movedReason),
+  record("commit-style", "vercel", "refused", movedReason, "removed"),
   record("deck-outline", "vercel", "adopted"),
   legacyRecord,
   record("scratch", "vercel", "adopted"),
@@ -239,30 +242,6 @@ export const skillsCliWarnings = [
   legacyWarning,
 ];
 
-/**
- * `skill import --from skills-cli --all`, which adopts all three of the Skills CLI's skills and
- * exits 0: the record of legacy is a skill it cannot adopt, which it logs as a warning.
- */
-export const skillsCliAllRun: InlineEvent[] = [
-  ...progressOf([VERCEL], skillsCliNames),
-  ...skillsCliNames.map((name): InlineEvent => ({
-    name,
-    type: "library_skill",
-  })),
-  record(MOVED, "vercel", "adopted"),
-  record("deck-outline", "vercel", "adopted"),
-  legacyRecord,
-  record("scratch", "vercel", "adopted"),
-  {
-    ok: true,
-    summary: "imported 3 skills; 1 could not be imported",
-    type: "result",
-  },
-];
-
-/** The warning that run logs. */
-export const skillsCliAllWarnings = [legacyWarning];
-
 /** Why a run that finds none of the Skills CLI's skills in the source fails `name`. */
 const goneReason = (name: string) => `${VERCEL} holds no skill at ${name} now`;
 
@@ -271,10 +250,11 @@ const goneReason = (name: string) => `${VERCEL} holds no skill at ${name} now`;
  * exits 5.
  */
 export const skillsCliNoneRun: InlineEvent[] = [
-  record("commit-style", "vercel", "refused", goneReason("commit-style")),
-  record("deck-outline", "vercel", "refused", goneReason("deck-outline")),
+  ...["commit-style", "deck-outline"].map((name) =>
+    record(name, "vercel", "refused", goneReason(name), "removed")
+  ),
   legacyRecord,
-  record("scratch", "vercel", "refused", goneReason("scratch")),
+  record("scratch", "vercel", "refused", goneReason("scratch"), "removed"),
   {
     hint: movedHint,
     message: `3 of 3 skills could not be imported: ${[
@@ -286,4 +266,71 @@ export const skillsCliNoneRun: InlineEvent[] = [
       .join("; ")}`,
     type: "error",
   },
+];
+
+/** The skill no tool recorded, in Cursor's folder, which a run of every skill imports as it is. */
+export const LOOSE = "notes";
+
+/** Every skill a run of every skill imports, by origin: the Skills CLI's, Skillshare's, notes. */
+export const allNames = [...skillsCliNames, ...skillshareNames, LOOSE];
+
+/** The skills of both tools a run of every skill installs from their source. */
+const installed = ["deck-outline", "scratch", ...skillshareNames];
+
+/**
+ * `skill import --all`, which imports notes as it is, then adds both sources and installs every
+ * skill of both tools but commit-style, which the source no longer holds: it exits 5.
+ */
+export const allRun: InlineEvent[] = [
+  { name: LOOSE, type: "library_skill" },
+  ...progressOf([VERCEL, TEAM], installed),
+  ...installed.map((name): InlineEvent => ({ name, type: "library_skill" })),
+  record("commit-style", "vercel", "refused", movedReason, "removed"),
+  record("deck-outline", "vercel", "adopted"),
+  legacyRecord,
+  record("scratch", "vercel", "adopted"),
+  ...skillshareNames.map((name) => record(name, "skillshare", "adopted")),
+  {
+    hint: movedHint,
+    message: `1 of 6 skills could not be imported: commit-style: ${movedReason}`,
+    type: "error",
+  },
+];
+
+/** The warnings that run logs. */
+export const allWarnings = [`commit-style: ${movedReason}`, legacyWarning];
+
+/** Why a run fails Skillshare's skills when its source cannot be read. */
+const unreachable = `could not fetch ${TEAM}: repository not found`;
+
+/** Why a run fails notes. */
+export const looseReason = "its folder changed while it was read";
+
+/**
+ * `skill import --all` on a machine where Skillshare's source cannot be read and notes changes
+ * while it is read: it installs the Skills CLI's skills but commit-style, and exits 5.
+ */
+export const allUnreachableRun: InlineEvent[] = [
+  ...progressOf([VERCEL], ["deck-outline", "scratch"]),
+  { name: "deck-outline", type: "library_skill" },
+  { name: "scratch", type: "library_skill" },
+  record("commit-style", "vercel", "refused", movedReason, "removed"),
+  record("deck-outline", "vercel", "adopted"),
+  legacyRecord,
+  record("scratch", "vercel", "adopted"),
+  ...skillshareNames.map((name) =>
+    record(name, "skillshare", "refused", unreachable, "source")
+  ),
+  {
+    message: `4 of 6 skills could not be imported`,
+    type: "error",
+  },
+];
+
+/** The warnings that run logs. */
+export const allUnreachableWarnings = [
+  `${LOOSE}: ${looseReason}`,
+  ...skillshareNames.map((name) => `${name}: ${unreachable}`),
+  `commit-style: ${movedReason}`,
+  legacyWarning,
 ];

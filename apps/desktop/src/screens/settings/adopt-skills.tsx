@@ -1,22 +1,35 @@
-// Import skills, in the Hub card of Settings: one button per tool that installed skills agentx can
-// adopt (the inventory's `adoptable`), each opening the adopt dialog for that tool's skills. With
-// none to adopt, a line under the row says so, and the row stays.
+// Import skills, in the Hub card of Settings: one button per tool that recorded skills agentx can
+// import, each opening the import dialog for that tool's skills. With none to import, a line under
+// the row says so, and the row stays.
 import { useState } from "react";
 
 import { Button } from "#/components/ui/button.tsx";
 import { SettingsRow } from "#/screens/settings/section.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
-import { toolsToAdopt, useAdoptRun } from "#/screens/skills/adopt.ts";
+import {
+  ORIGINS,
+  TOOL_ARGS,
+  importPlan,
+  originName,
+  useAdoptRun,
+} from "#/screens/skills/adopt.ts";
 import type { ToolArg } from "#/screens/skills/adopt.ts";
+import { useSkillRows } from "#/screens/skills/rows.ts";
 import { useAppStore } from "#/store/store.ts";
 
 export const AdoptSkillsRow = () => {
   const inventory = useAppStore((s) => s.inventory);
+  const rows = useSkillRows();
   const busy = useAdoptRun((s) => s.run !== undefined);
-  // The tool whose skills the dialog adopts. It stays while the dialog closes.
-  const [adopting, setAdopting] = useState<ToolArg>();
+  // The tool whose skills the dialog imports. It stays while the dialog closes.
+  const [adopting, setAdopting] = useState<ToolArg>("skills-cli");
   const [open, setOpen] = useState(false);
-  const tools = toolsToAdopt(inventory);
+  const tools = ORIGINS.flatMap((origin) =>
+    origin === "other" ||
+    importPlan(rows, inventory, TOOL_ARGS[origin]).skills.length === 0
+      ? []
+      : [{ arg: TOOL_ARGS[origin], name: originName(origin) }]
+  );
   return (
     <SettingsRow
       name="Import skills"
@@ -24,19 +37,19 @@ export const AdoptSkillsRow = () => {
       control={
         tools.length === 0
           ? undefined
-          : tools.map((tool) => (
+          : tools.map(({ arg, name }) => (
               <Button
-                key={tool.arg}
+                key={arg}
                 variant="secondary"
                 size="sm"
                 track="settings.adopt-import"
                 disabled={busy}
                 onClick={() => {
-                  setAdopting(tool.arg);
+                  setAdopting(arg);
                   setOpen(true);
                 }}
               >
-                {`Import from ${tool.name}`}
+                {`Import from ${name}`}
               </Button>
             ))
       }
@@ -47,7 +60,7 @@ export const AdoptSkillsRow = () => {
         </p>
       )}
       <AdoptDialog
-        tools={adopting === undefined ? [] : [adopting]}
+        scope={adopting}
         open={open}
         onOpenChange={(next) => {
           if (!next) {
