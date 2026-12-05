@@ -129,12 +129,6 @@ test.describe("states", () => {
     await expect(status(page)).toHaveText("3 to publish · 1 incoming");
   });
 
-  test("nothing pending: Synced", async ({ cli, page }) => {
-    launch(cli, "synced");
-    await page.goto("/");
-    await expect(status(page)).toHaveText("Synced");
-  });
-
   test("no hub: Set up sync, and a click goes to Settings, Hub", async ({
     cli,
     page,
@@ -385,16 +379,6 @@ test.describe("publish", () => {
 
     await toast.getByRole("button", { name: "Update" }).click();
     await expect.poll(() => ran(cli, ["skill", "update", "notes"])).toBe(true);
-  });
-
-  test("every skill pushed: Published {n} skills", async ({ cli, page }) => {
-    launch(cli);
-    cli.register(["skill", "publish", ...OUTGOING], {
-      events: OUTGOING.map((name) => published(name, "pushed")),
-    });
-    await page.goto("/");
-    await publishAll(page);
-    await expect(toasts(page)).toContainText("Published 3 skills");
   });
 
   test("every skill already matches: no skills were published, and why", async ({

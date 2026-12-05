@@ -1,6 +1,7 @@
 // A CLI hint that names a flag or an `agentx` command, in the words of the place that shows it:
 // the Fork dialog's hints by `forkHint`, and the shared rules, as tables.
-import { expect, test } from "@playwright/test";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 
 import type { ErrorEvent } from "#/cli/events.gen.ts";
 import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
@@ -115,7 +116,7 @@ const forkTable: [ErrorEvent, ForkFields, string | undefined][] = [
 
 for (const [error, form, want] of forkTable) {
   test(`forkHint(${JSON.stringify(error.hint)}, form ${form})`, () => {
-    expect(forkHint(error, 6, "pdf", form)).toBe(want);
+    assert.equal(forkHint(error, 6, "pdf", form), want);
   });
 }
 
@@ -130,7 +131,7 @@ const formTable: [number | null, boolean, string, ForkFields][] = [
 
 for (const [exitCode, renaming, name, want] of formTable) {
   test(`formAfter(${exitCode}, ${renaming}, ${JSON.stringify(name)})`, () => {
-    expect(formAfter(exitCode, renaming, name)).toBe(want);
+    assert.equal(formAfter(exitCode, renaming, name), want);
   });
 }
 
@@ -142,7 +143,7 @@ test("forkHint tells a refusal by exit 6 and the code refused, not by the messag
     ),
     code: "internal",
   } as const;
-  expect(forkHint(error, 10, "pdf", "off")).toBe("move .git out of the skill");
+  assert.equal(forkHint(error, 10, "pdf", "off"), "move .git out of the skill");
 });
 
 const sharedTable: [string | undefined, string | undefined][] = [
@@ -167,7 +168,8 @@ const sharedTable: [string | undefined, string | undefined][] = [
 
 for (const [hint, want] of sharedTable) {
   test(`rewriteHint(${JSON.stringify(hint)})`, () => {
-    expect(rewriteHint(hint, [doctorRule, againRule("publish again")])).toBe(
+    assert.equal(
+      rewriteHint(hint, [doctorRule, againRule("publish again")]),
       want
     );
   });

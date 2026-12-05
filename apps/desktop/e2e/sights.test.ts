@@ -1,6 +1,7 @@
 // What each agent sees, as tables over the pure functions: the hover card's table (`sightsTable`) and
 // the notice under AGENTS (`clashText`, its title and line joined here), for the places that hold a skill of one name.
-import { expect, test } from "@playwright/test";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 
 import type { Configuration, Occurrence } from "#/cli/events.gen.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
@@ -151,17 +152,17 @@ const cases: {
 
 for (const c of cases) {
   test(`what each agent sees: ${c.name}`, () => {
-    expect(asText(c.sights)).toEqual(c.table);
+    assert.deepEqual(asText(c.sights), c.table);
     const { footer } = sightsTable(c.sights);
     const clash = clashText(c.sights);
     const notice =
       clash === undefined ? undefined : `${clash.title}. ${clash.text}`;
     if (c.exact === true || c.footer === undefined) {
-      expect(footer).toBe(c.footer);
-      expect(notice).toBe(c.notice);
+      assert.equal(footer, c.footer);
+      assert.equal(notice, c.notice);
     } else {
-      expect(footer).toContain(c.footer);
-      expect(notice).toContain(c.notice);
+      assert.equal(footer?.includes(c.footer), true);
+      assert.equal(notice?.includes(c.notice ?? ""), true);
     }
   });
 }
@@ -223,8 +224,11 @@ test("sightsOf: a fork with the plugin's content still shows the plugin's copy",
     }
   );
   const s = sightsOf(fork, [], [claudeAt]);
-  expect(s.places.map((p) => p.key)).toEqual(["library", "plugin:acme"]);
-  expect(clashText(s)).toEqual({
+  assert.deepEqual(
+    s.places.map((p) => p.key),
+    ["library", "plugin:acme"]
+  );
+  assert.deepEqual(clashText(s), {
     text: "Agents that see more than one may pick the wrong skill.",
     title: "Found 2 skills named review",
   });
@@ -248,10 +252,11 @@ test("sightsOf: an agent with only the plugin's copy does not see the library's"
     kind: "hub",
   });
   const s = sightsOf(fork, [], [claudeAt, codexReads]);
-  expect(
-    s.places.map((p) => `${p.key}: ${p.agents.map((a) => a.id).join(",")}`)
-  ).toEqual(["library: codex", "plugin:acme: claude-code"]);
-  expect(clashText(s)).toBeUndefined();
+  assert.deepEqual(
+    s.places.map((p) => `${p.key}: ${p.agents.map((a) => a.id).join(",")}`),
+    ["library: codex", "plugin:acme: claude-code"]
+  );
+  assert.equal(clashText(s), undefined);
 });
 
 test("sightsOf: copies with the same content in several folders are one skill", () => {
@@ -277,14 +282,14 @@ test("sightsOf: copies with the same content in several folders are one skill", 
     }
   );
   const s = sightsOf(copies, [], [claudeAt, cursorAt]);
-  expect(s.places).toHaveLength(2);
-  expect(clashText(s)).toBeUndefined();
+  assert.equal(s.places.length, 2);
+  assert.equal(clashText(s), undefined);
 });
 
 test("sightsOf: two directories in one agent's folder are two skills", () => {
   const a = row([at("claude-code", "/home/me/.claude/skills/a")]);
   const b = row([at("claude-code", "/home/me/.claude/skills/b")]);
   const s = sightsOf(a, [b], [claudeAt]);
-  expect(s.places).toHaveLength(2);
-  expect(clashText(s)?.title).toBe("Found 2 skills named review");
+  assert.equal(s.places.length, 2);
+  assert.equal(clashText(s)?.title, "Found 2 skills named review");
 });

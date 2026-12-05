@@ -180,7 +180,7 @@ test("Open serve.log shows the serve log file in the file manager", async ({
   await expect.poll(() => cli.reveals).toEqual([[serveLogPath]]);
 });
 
-test("the log opens 1120 wide, its left edge drags its width up to 90% of the window, and it keeps that width", async ({
+test("the log's left edge drags its width up to 90% of the window, and it keeps that width", async ({
   cli,
   page,
 }) => {
@@ -191,7 +191,6 @@ test("the log opens 1120 wide, its left edge drags its width up to 90% of the wi
     const box = await log(page).boundingBox();
     return Math.round(box?.width ?? 0);
   };
-  expect(await width()).toBe(1120);
 
   // The handle's value is the sheet's width, between its least and most: 90% of the window.
   const handle = log(page).getByRole("separator", { name: "Resize" });

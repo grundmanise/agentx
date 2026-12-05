@@ -13,7 +13,7 @@
     "preview:serve": "node scripts/serve.ts preview",
     "check": "ultracite check && tsc --noEmit -p .",
     "fix": "ultracite fix",
-    "test": "playwright test",
+    "test": "node --test \"e2e/*.test.ts\" && playwright test",
     "test:serve": "playwright test --config playwright.serve.config.ts",
     "tauri": "tauri"
   },
