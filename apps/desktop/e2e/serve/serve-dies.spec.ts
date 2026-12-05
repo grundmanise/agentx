@@ -114,7 +114,9 @@ test("the page's serve dies mid-install, and the page reconnects to the next one
   // The install's run ended with its connection, and says so once the page holds the next
   // serve's inventory.
   await expect(
-    toasts(page).getByText(/the connection to agentx serve closed/u)
+    toasts(page).getByText(
+      /^The connection to agentx serve closed with code \d+, so the app lost the command's result\.$/u
+    )
   ).toBeVisible();
   await toasts(page).getByRole("button", { name: "Dismiss" }).click();
   await page
