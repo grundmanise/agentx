@@ -13,6 +13,7 @@ import {
   expect,
   expectScreen,
   journal,
+  launchPassed,
   onDisk,
   sourceRepo,
   test,
@@ -28,6 +29,7 @@ const isFocused = async (target: Locator) =>
 
 /** Presses key, Tab unless named, until target has the focus, as a person tabs to a control. */
 const focus = async (page: Page, target: Locator, key = "Tab") => {
+  await launchPassed(page);
   await expect(target).toBeVisible();
   for (let presses = 0; presses < 150; presses += 1) {
     // oxlint-disable-next-line no-await-in-loop -- one key at a time
@@ -90,18 +92,27 @@ const skillPane = (page: Page, name: string) =>
     .getByRole("region", { name: "Skill details" })
     .getByRole("article", { name });
 
-/** Moves the Skills list's selection down with j until name is selected. */
+/**
+ * Moves the Skills list's selection down with j until name is selected, one key at a time, each
+ * after the pane shows the skill the key before selected.
+ */
 const selectSkill = async (page: Page, name: string) => {
-  const pane = skillPane(page, name);
+  await launchPassed(page);
+  const shown = page
+    .getByRole("region", { name: "Skill details" })
+    .getByRole("article");
   for (let presses = 0; presses < 40; presses += 1) {
     // oxlint-disable-next-line no-await-in-loop -- one key at a time
-    if ((await pane.count()) > 0) {
+    const selected = await shown.getAttribute("aria-label");
+    if (selected === name) {
       break;
     }
     // oxlint-disable-next-line no-await-in-loop -- one key at a time
     await page.keyboard.press("j");
+    // oxlint-disable-next-line no-await-in-loop -- one key at a time
+    await expect(shown).not.toHaveAttribute("aria-label", selected ?? "");
   }
-  await expect(pane).toBeVisible();
+  await expect(skillPane(page, name)).toBeVisible();
 };
 
 /** The hub's SKILL.md of a skill published as name, which publish keeps on the branch skills/<name>. */
