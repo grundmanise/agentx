@@ -72,6 +72,22 @@ const occurrenceAt = (configurationId: string, path: string) => ({
   scope: "user" as const,
 });
 
+/** A skill node an agent client installed itself, seen by Codex at `path`. */
+const builtIn = (name: string, path: string, plugin?: string) => ({
+  content_hash: `h-${name}`,
+  description: `The ${name} skill`,
+  logical_id: `skill:h-${name}`,
+  name,
+  occurrences: [
+    {
+      ...occurrenceAt("codex", path),
+      built_in: true,
+      ...(plugin === undefined ? {} : { plugin }),
+    },
+  ],
+  physical_id: `skill:h-${name}`,
+});
+
 /** Opens the Skills screen on the fixture machine and waits for its rows. */
 const openSkills = async (
   cli: MockCli,
@@ -389,6 +405,55 @@ test.describe("filters", () => {
     expect(await rowNames(list(page))).toEqual(["pdf-letters"]);
     await page.getByRole("searchbox").fill("zzz");
     await expect(list(page).getByText("No skills match")).toBeVisible();
+  });
+
+  test("Mine leaves out the skills the agents installed themselves, All lists them under BUILT IN, and the choice stays after a restart", async ({
+    cli,
+    page,
+  }) => {
+    const machine = {
+      ...inventory,
+      skills: [
+        ...inventory.skills,
+        builtIn(
+          "skill-creator",
+          "/home/me/.codex/skills/.system/skill-creator"
+        ),
+        builtIn(
+          "visualize",
+          "/home/me/.codex/plugins/cache/openai-bundled/visualize/1.0.0/skills/visualize",
+          "visualize"
+        ),
+      ],
+    } satisfies InlineEvent;
+    await openSkills(cli, page, "/#/skills", machine);
+    const mine = page.getByRole("radio", { name: "Mine" });
+    const all = page.getByRole("radio", { name: "All" });
+    await expect(mine).toBeChecked();
+    await expect(page.getByLabel("9 skills")).toBeVisible();
+    await expect(row(page, "skill-creator")).toHaveCount(0);
+
+    await all.click();
+    await expect(page.getByLabel("11 skills")).toBeVisible();
+    await page.getByRole("button", { name: "Collapse all" }).click();
+    expect(await names(list(page).getByRole("region"))).toEqual([
+      "HUB (3)",
+      "ACME/SKILLS (2)",
+      "ZETA/TOOLS (1)",
+      "PLUGINS (1)",
+      "UNMANAGED (2)",
+      "BUILT IN (2)",
+    ]);
+    await group(page, "BUILT IN (2)").getByText("BUILT IN").click();
+    expect(await rowNames(group(page, "BUILT IN (2)"))).toEqual([
+      "skill-creator",
+      "visualize",
+    ]);
+
+    cli.restart();
+    await page.reload();
+    await expect(page.getByLabel("11 skills")).toBeVisible();
+    await expect(all).toBeChecked();
   });
 
   test("SHOW keeps one group or the skills with an update, and Reset filters clears it", async ({

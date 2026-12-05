@@ -50,6 +50,8 @@ export interface SkillRow {
   agents: string[];
   /** Whether a universal client sees it: it is in the library. */
   universal: boolean;
+  /** The name of the agent client that installed it itself, for a skill no one else placed. */
+  builtIn?: string;
   /** An update is known for it. */
   hasUpdate: boolean;
   /**
@@ -261,12 +263,14 @@ const recordedOf = ({ adoptable, machine }: InventoryEvent) => {
 export const GROUP_HUB = "hub";
 export const GROUP_PLUGINS = "plugins";
 export const GROUP_DISK = "disk";
+export const GROUP_BUILT_IN = "built-in";
 const SOURCE_PREFIX = "source:";
 
 const groupNames: Record<string, string> = {
   [GROUP_DISK]: "Unmanaged",
   [GROUP_PLUGINS]: "Plugins",
   [GROUP_HUB]: "Hub",
+  [GROUP_BUILT_IN]: "Built in",
 };
 
 /** The name of a group: a source's short form, or the fixed ones, which SHOW offers as choices. */
@@ -445,6 +449,15 @@ const nodeRow = (node: SkillNode, c: Context): SkillRow => {
   if (plugin !== undefined) {
     row.plugin = plugin;
   }
+  if (
+    first !== undefined &&
+    node.occurrences.every((o) => o.built_in === true)
+  ) {
+    row.builtIn =
+      c.inventory.configurations.find((cfg) => cfg.id === first.configuration)
+        ?.name ?? first.configuration;
+    row.group = GROUP_BUILT_IN;
+  }
   const recorded = inPlugin ? undefined : c.recorded.get(node.name);
   if (recorded !== undefined) {
     row.recorded = recorded;
@@ -545,8 +558,9 @@ const pluginSubgroups = (rows: SkillRow[]): Subgroup[] => {
 };
 
 /**
- * The rows in groups: HUB, each source A to Z by its short form, PLUGINS, then UNMANAGED,
- * each sorted in `order`. PLUGINS holds one subgroup per plugin. A group with no row is left out.
+ * The rows in groups: HUB, each source A to Z by its short form, PLUGINS, UNMANAGED, then BUILT
+ * IN, each sorted in `order`. PLUGINS holds one subgroup per plugin. A group with no row is left
+ * out.
  */
 export const groupRows = (rows: SkillRow[], order: SortOrder): Group[] => {
   const keys = [...new Set(rows.map((r) => r.group))];
@@ -554,9 +568,13 @@ export const groupRows = (rows: SkillRow[], order: SortOrder): Group[] => {
     keys.filter((k) => k.startsWith(SOURCE_PREFIX)),
     (a, b) => groupLabel(a).localeCompare(groupLabel(b))
   );
-  const ordered = [GROUP_HUB, ...sources, GROUP_PLUGINS, GROUP_DISK].filter(
-    (k) => keys.includes(k)
-  );
+  const ordered = [
+    GROUP_HUB,
+    ...sources,
+    GROUP_PLUGINS,
+    GROUP_DISK,
+    GROUP_BUILT_IN,
+  ].filter((k) => keys.includes(k));
   return ordered.map((key) => {
     const inGroup = sorted(
       rows.filter((r) => r.group === key),
@@ -580,6 +598,13 @@ export const forksOf = (row: Pick<SkillRow, "name">, rows: SkillRow[]) =>
     rows.filter((r) => r.forkedFrom === row.name),
     compareNames
   );
+
+/** Which skills the list holds: the ones installed by hand or with agentx, or every one. */
+export type Scope = "mine" | "all";
+
+/** The rows `scope` holds: without the skills the agent clients installed themselves, or all. */
+export const scopeRows = (rows: SkillRow[], scope: Scope) =>
+  scope === "all" ? rows : rows.filter((row) => row.builtIn === undefined);
 
 export type Show = "all" | "hub" | "plugins" | "unmanaged" | "updates";
 export type State = "all" | "enabled" | "disabled";
@@ -691,6 +716,9 @@ export const originOf = (row: SkillRow): string => {
       return `${row.plugin?.name ?? row.occurrences[0]?.plugin ?? ""} plugin`;
     }
     case "disk": {
+      if (row.builtIn !== undefined) {
+        return `comes with ${row.builtIn}`;
+      }
       return row.recorded === undefined
         ? "found on disk"
         : toolName(row.recorded.tool);
@@ -710,7 +738,8 @@ const kindWords: Record<SkillKindName, string> = {
 
 /** What the glyph's title says: the skill's kind and whether an agent client sees it. */
 export const glyphTitle = (row: SkillRow): string => {
-  const what = row.modified ? "Edited" : kindWords[row.kind];
+  const kind = row.builtIn === undefined ? kindWords[row.kind] : "Built in";
+  const what = row.modified ? "Edited" : kind;
   const where = row.enabled ? "Enabled" : "Not in any agent";
   return `${what} · ${where}`;
 };
