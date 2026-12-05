@@ -8,6 +8,8 @@ import { decodeHTML } from "entities";
 import { Lexer } from "marked";
 import type { MarkedToken, Token } from "marked";
 
+import { escapeControls } from "#/lib/control-chars.ts";
+
 /** A piece of inline Markdown: plain text, a code span, or a span of formatted pieces. */
 export type InlineNode =
   | string
@@ -64,9 +66,14 @@ const nodesOf = (tokens: Token[]): InlineNode[] => {
   return nodes;
 };
 
-/** The inline Markdown of `text` as pieces to render. */
-export const parseInlineMarkdown = (text: string): InlineNode[] =>
-  nodesOf(Lexer.lexInline(text, { gfm: true }));
+/**
+ * The inline Markdown of `text` as pieces to render. A tab or line break reads as a space, as in
+ * a paragraph, and any other control character as its escape.
+ */
+export const parseInlineMarkdown = (text: string): InlineNode[] => {
+  const shown = escapeControls(text.replaceAll(/\r\n|[\t\n\v\f\r]/gu, " "));
+  return nodesOf(Lexer.lexInline(shown, { gfm: true }));
+};
 
 const plain = (nodes: InlineNode[]): string =>
   nodes
