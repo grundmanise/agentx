@@ -1,0 +1,280 @@
+// Turn an agent on and off on the Agents screen, against the real serve: the switch, the
+// placement and its conversion, Remove, and the same for several agents at once. Each step lands
+// in the agent's skills folder and in `agentx scan --json`, and shows with no reload.
+import { cpSync, readdirSync } from "node:fs";
+import path from "node:path";
+
+import type { Page } from "@playwright/test";
+
+import {
+  agentx,
+  expect,
+  expectScreen,
+  journal,
+  onDisk,
+  scan,
+  test,
+} from "../harness/serve.ts";
+import type { Machine } from "../harness/serve.ts";
+
+test.use({ preset: "typical" });
+
+const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
+const card = (page: Page, name: string) =>
+  page.getByRole("article", { exact: true, name });
+
+/**
+ * Stops the page's clock, which `page.clock.install()` started, so the toast showing stays for the
+ * screenshot, with what the CLI said under it in the app's words.
+ */
+const holdToasts = async (page: Page) => {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 100));
+};
+
+/** The agent's configuration, as `agentx scan --json` reports it, when it has one. */
+const configuration = async (machine: Machine, id: string) => {
+  const inventory = await scan(machine);
+  return inventory.configurations.find((c) => c.id === id);
+};
+
+/** What each entry of an agent's skills folder is, by name. */
+const skillsFolder = (folder: string) =>
+  Object.fromEntries(
+    readdirSync(folder).map((name) => [name, onDisk(path.join(folder, name))])
+  );
+
+/** The skills the library places in the agent, by name, as `agentx scan --json` says. */
+const placedIn = async (machine: Machine, id: string) => {
+  const inventory = await scan(machine);
+  return Object.fromEntries(
+    inventory.library.flatMap((skill) =>
+      skill.placements
+        .filter((p) => p.configuration === id)
+        .map((p) => [skill.name, p.mode])
+    )
+  );
+};
+
+test("an agent turned on gets copies, then turned off misses a new skill, then goes", async ({
+  machine,
+  page,
+}) => {
+  await agentx(machine, "config", "disable", "antigravity");
+  const folder = path.join(machine.home, ".gemini", "config", "skills");
+  const before = await placedIn(machine, "antigravity");
+  await page.goto("/#/agents");
+  const antigravity = card(page, "Antigravity");
+  const enabled = antigravity.getByRole("switch", { name: "Enabled" });
+  await expect(enabled).not.toBeChecked();
+
+  await enabled.click();
+  await expect(toasts(page).getByText("Antigravity enabled")).toBeVisible();
+  await expect(enabled).toBeChecked();
+  const turnedOn = await configuration(machine, "antigravity");
+  expect(turnedOn?.enabled).toBe(true);
+
+  const placement = antigravity.getByRole("radiogroup", { name: "Placement" });
+  await placement.getByRole("radio", { name: "Copy" }).click();
+  await expect(
+    toasts(page).getByText("Antigravity now gets copies of new skills")
+  ).toBeVisible();
+  await expect(placement.getByRole("radio", { name: "Copy" })).toBeChecked();
+  const copying = await configuration(machine, "antigravity");
+  expect(copying?.placement).toBe("copy");
+  // The skills already there stay links until the toast converts them.
+  expect(new Set(Object.values(skillsFolder(folder)))).toEqual(
+    new Set(["symlink"])
+  );
+  await toasts(page).getByRole("button", { name: "Convert existing" }).click();
+  const count = Object.keys(before).length;
+  await expect(
+    toasts(page).getByText(`Converted ${count} skills in Antigravity to copies`)
+  ).toBeVisible();
+  expect(skillsFolder(folder)).toEqual(
+    Object.fromEntries(Object.keys(before).map((name) => [name, "folder"]))
+  );
+  expect(await placedIn(machine, "antigravity")).toEqual(
+    Object.fromEntries(Object.keys(before).map((name) => [name, "copy"]))
+  );
+
+  await enabled.click();
+  await expect(
+    toasts(page).getByText(
+      "Antigravity disabled. New skills won't go there by default."
+    )
+  ).toBeVisible();
+  await expect(enabled).not.toBeChecked();
+  const turnedOff = await configuration(machine, "antigravity");
+  expect(turnedOff?.enabled).toBe(false);
+
+  // A skill installed while the agent is off goes to every enabled agent, not to it.
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { exact: true, name: "Sources" })
+    .click();
+  await page
+    .getByRole("group", { name: "Sources" })
+    .getByRole("button", { name: "paperplane-dev/skills" })
+    .click();
+  await page
+    .getByRole("button", { exact: true, name: "Select docker-compose-helper" })
+    .click();
+  await page
+    .getByRole("toolbar", { name: "Selected skills" })
+    .getByRole("button", { exact: true, name: "Add 1" })
+    .click();
+  await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();
+  expect(onDisk(path.join(folder, "docker-compose-helper"))).toBe("nothing");
+  expect(
+    onDisk(
+      path.join(machine.home, ".claude", "skills", "docker-compose-helper")
+    )
+  ).toBe("symlink");
+  expect(await placedIn(machine, "antigravity")).not.toHaveProperty(
+    "docker-compose-helper"
+  );
+
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { exact: true, name: "Agents" })
+    .click();
+  await antigravity
+    .getByRole("button", { name: "More actions for Antigravity" })
+    .click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Remove Antigravity?" })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(toasts(page).getByText("Removed Antigravity")).toBeVisible();
+  await expect(antigravity).toHaveCount(0);
+  expect(onDisk(path.join(machine.home, ".gemini", "antigravity"))).toBe(
+    "nothing"
+  );
+  expect(await configuration(machine, "antigravity")).toBeUndefined();
+  expect(journal(machine)).toEqual([]);
+  await expectScreen(page, machine, "agent-removed.png");
+});
+
+test("several agents selected at once turn off, on, and go together", async ({
+  machine,
+  page,
+}) => {
+  await page.goto("/#/agents");
+  const bar = page.getByRole("toolbar", { name: "Selected agents" });
+  const universal = card(page, "Universal");
+  // A click on a card, or on a column of the Universal card, away from its links, selects it.
+  const select = async (name: string) => {
+    await page
+      .getByRole("main")
+      .getByRole(name === "Codex" ? "region" : "article", {
+        exact: true,
+        name,
+      })
+      .click({ position: { x: 100, y: 10 } });
+  };
+  const enabled = async () => {
+    const inventory = await scan(machine);
+    return Object.fromEntries(
+      inventory.configurations
+        .filter((c) => ["claude-code", "junie"].includes(c.id))
+        .map((c) => [c.id, c.enabled])
+    );
+  };
+
+  await select("Claude Code");
+  await select("Junie");
+  await expect(bar).toContainText("2 selected");
+  await bar.getByRole("button", { exact: true, name: "Disable" }).click();
+  await expect(
+    toasts(page).getByText(
+      "Claude Code and Junie disabled. New skills won't go there by default."
+    )
+  ).toBeVisible();
+  await expect(bar).toBeHidden();
+  await Promise.all(
+    ["Claude Code", "Junie"].map(async (name) => {
+      await expect(
+        card(page, name).getByRole("switch", { name: "Enabled" })
+      ).not.toBeChecked();
+    })
+  );
+  expect(await enabled()).toEqual({ "claude-code": false, junie: false });
+
+  await select("Claude Code");
+  await select("Junie");
+  await bar.getByRole("button", { exact: true, name: "Enable" }).click();
+  await expect(
+    toasts(page).getByText("Claude Code and Junie enabled")
+  ).toBeVisible();
+  await Promise.all(
+    ["Claude Code", "Junie"].map(async (name) => {
+      await expect(
+        card(page, name).getByRole("switch", { name: "Enabled" })
+      ).toBeChecked();
+    })
+  );
+  expect(await enabled()).toEqual({ "claude-code": true, junie: true });
+
+  await select("Codex");
+  await select("Junie");
+  await bar.getByRole("button", { exact: true, name: "Remove" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Remove 2 agents?" });
+  await expect(dialog.getByRole("listitem")).toHaveText([
+    path.join(machine.home, ".codex"),
+    path.join(machine.home, ".junie"),
+  ]);
+  await dialog.getByRole("button", { exact: true, name: "Remove" }).click();
+  await expect(toasts(page).getByText("Removed Codex and Junie")).toBeVisible();
+  await expect(universal.getByRole("region", { name: "Codex" })).toHaveCount(0);
+  await expect(card(page, "Junie")).toHaveCount(0);
+  expect(onDisk(path.join(machine.home, ".codex"))).toBe("nothing");
+  expect(onDisk(path.join(machine.home, ".junie"))).toBe("nothing");
+  const inventory = await scan(machine);
+  const left = inventory.configurations.map((c) => c.id);
+  expect(left).not.toContain("codex");
+  expect(left).not.toContain("junie");
+  expect(journal(machine)).toEqual([]);
+  await expectScreen(page, machine, "agents-removed.png");
+});
+
+test("a skill folder the agent holds by hand stays when the skill is turned off there", async ({
+  machine,
+  page,
+}) => {
+  const own = path.join(machine.home, ".junie", "skills", "api-docs");
+  cpSync(path.join(machine.home, ".agents", "skills", "api-docs"), own, {
+    recursive: true,
+  });
+  await page.clock.install();
+  await page.goto("/#/skills");
+  await page
+    .getByRole("navigation", { name: "Skills" })
+    .getByRole("button", { exact: true, name: "api-docs" })
+    .click();
+  const junie = page
+    .getByRole("region", { name: "Skill details" })
+    .getByRole("article", { name: "api-docs" })
+    .getByRole("region", { name: "Agents" })
+    .getByRole("switch", { exact: true, name: "Junie" });
+  await expect(junie).toBeChecked();
+
+  await junie.click();
+  const toast = toasts(page)
+    .getByRole("listitem")
+    .filter({ hasText: "api-docs skill wasn't removed from Junie" });
+  await expect(toast).toContainText(
+    `${own} is a directory agentx didn't place. It was left as is.`
+  );
+  await expect(junie).toBeChecked();
+  expect(onDisk(own)).toBe("folder");
+  const inventory = await scan(machine);
+  expect(
+    inventory.skills
+      .find((skill) => skill.name === "api-docs")
+      ?.occurrences.some((o) => o.configuration === "junie")
+  ).toBe(true);
+  expect(journal(machine)).toEqual([]);
+  await holdToasts(page);
+  await expectScreen(page, machine, "kept-folder.png");
+});
