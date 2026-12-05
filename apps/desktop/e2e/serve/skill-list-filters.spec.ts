@@ -216,7 +216,10 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
     await search.fill("");
     await expect(search).toHaveValue("");
     await expect
-      .poll(async () => (await shownRows(page)).flat().length)
+      .poll(async () => {
+        const shown = await shownRows(page);
+        return shown.flat().length;
+      })
       .toBeGreaterThan(kotlin.length);
     await page.setViewportSize({ height: 720, width: 1280 });
     await expectScreen(page, machine, "filters-reset.png");
