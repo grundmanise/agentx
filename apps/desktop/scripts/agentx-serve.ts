@@ -91,6 +91,8 @@ export interface Serve {
   end: () => void;
   /** Kills it, for one that did not end once asked. */
   kill: () => void;
+  /** Its process id; undefined when it could not start. */
+  pid: number | undefined;
 }
 
 /**
@@ -136,5 +138,6 @@ export const startServe = (cli: string, env?: NodeJS.ProcessEnv): Serve => {
     kill: () => {
       child.kill("SIGKILL");
     },
+    pid: child.pid,
   };
 };

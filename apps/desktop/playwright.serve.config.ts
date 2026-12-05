@@ -26,7 +26,9 @@ export default defineConfig({
   snapshotPathTemplate:
     "{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}{ext}",
   testDir: "e2e/serve",
-  testIgnore: undefined,
+  // The random walk runs nightly, each night with a new seed, and when WALK_SEED replays one.
+  testIgnore:
+    (process.env.WALK_SEED ?? "") === "" ? "random-walk.spec.ts" : undefined,
   // Each test builds a home and starts serve before the page loads.
   timeout: 60_000,
   use: { ...mocked.use, trace: "retain-on-failure" },
