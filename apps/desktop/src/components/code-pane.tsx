@@ -490,6 +490,8 @@ export const CodePane = (props: CodePaneProps) => {
   return (
     <section
       aria-label={props.label}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a pane that scrolls takes the focus, so that the keyboard scrolls it
+      tabIndex={0}
       className={paneVariants({ height: props.height })}
     >
       {lines.length === 0 ? (

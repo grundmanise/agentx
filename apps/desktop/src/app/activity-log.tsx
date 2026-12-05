@@ -111,6 +111,8 @@ const Stream = ({ lines }: { lines: LogLine[] }) => {
     <ol
       ref={list}
       aria-label="Activity log lines"
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a list that scrolls takes the focus, so that the keyboard scrolls it
+      tabIndex={0}
       className="rounded-log-output border-code-border bg-code-bg m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-auto border px-3 py-2.5 select-text"
       onScroll={({ currentTarget: el }) => {
         atEnd.current =
