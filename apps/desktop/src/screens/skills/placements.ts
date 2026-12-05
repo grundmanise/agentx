@@ -3,6 +3,7 @@
 // commands say: pure functions over a row, the configurations and a command's events, so that
 // every control reads a placement the same way. Nothing here predicts: a chip's state comes from
 // the inventory, and a count from the CLI's result.
+import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type {
   CliEvent,
   Configuration,
@@ -13,6 +14,7 @@ import type { AgentChipState } from "#/components/agent-chip.tsx";
 import { plural } from "#/lib/plural.ts";
 import { directoryName, occurrenceOf } from "#/screens/skills/projection.ts";
 import type { Refusal, SkillRow } from "#/screens/skills/projection.ts";
+import type { Outcome } from "#/store/runner.ts";
 
 /**
  * Whether a configuration sees the skill: through its placement, displaced when the placement's
@@ -341,9 +343,13 @@ export const convertedText = (
     : text;
 };
 
-/** The error that refuses a Reconnect because the directory holds another version (exit code 6). */
-export const holdsOtherContent = (events: CliEvent[]) =>
-  events.some(
+/**
+ * Whether `skill place` refused because an agent's folder of the skill holds another version (exit
+ * code 6): the run that adds --force replaces that folder.
+ */
+export const holdsOtherContent = (outcome: Outcome) =>
+  outcome.exitCode === EXIT_CODES.refused &&
+  outcome.events.some(
     (e) =>
       e.type === "error" &&
       e.message.includes("content differs from the library")
