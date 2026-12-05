@@ -8,6 +8,7 @@
 import { spawnSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import type { Page } from "@playwright/test";
 
@@ -255,9 +256,13 @@ test("serve and its agentx die together mid-update, the journal stays, and the n
   // The next command, a scan, takes the lock and settles the journal first.
   const inventory = await scan(machine);
   expect(journal(machine)).toEqual([]);
+  let landed = 0;
   for (const [i, name] of names.entries()) {
     const files = filesIn(path.join(library, name));
     expect([old[i], updated[i], {}]).toContainEqual(files);
+    if (isDeepStrictEqual(files, updated[i])) {
+      landed += 1;
+    }
     expect(inventory.library.some((skill) => skill.name === name)).toBe(
       Object.keys(files).length > 0
     );
@@ -265,12 +270,14 @@ test("serve and its agentx die together mid-update, the journal stays, and the n
 
   const next = await machine.serve();
   serves.serves(next);
-  // The run ended with its connection, and the dialog says so once the page holds the next
-  // serve's inventory.
+  // The run ended with its connection, and the dialog says so; once the page holds the next
+  // serve's inventory, it counts each skill whose update landed.
   await expect(dialog.getByRole("alert")).toContainText(
     "the connection to agentx serve closed"
   );
-  await expect(dialog.getByRole("status")).toHaveText("0 of 2 skills updated");
+  await expect(dialog.getByRole("status")).toHaveText(
+    `${landed} of 2 skills updated`
+  );
   await dialog.getByRole("button", { exact: true, name: "Done" }).click();
   await expect(dialog).toBeHidden();
   await expect(
