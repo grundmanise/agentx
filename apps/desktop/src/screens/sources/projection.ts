@@ -232,8 +232,8 @@ export const removedText = (skills: number): string =>
     : `Source and ${count(skills, "skill")} removed`;
 
 /**
- * Why a card cannot be selected, from the inventory's library: this skill is Added or Forked, or
- * another skill holds its name.
+ * Why a card cannot be selected, from the inventory's library: this skill is Added, a fork of it
+ * holds its name (Forked), or another skill holds its name.
  */
 export type CardStatus = "added" | "forked" | "name-taken";
 
@@ -373,16 +373,12 @@ const sourceSkillStatus = (
   ) {
     return { status: "added" };
   }
-  if (
-    library.some(
-      (e) => e.upstream === url && (e.upstream_subpath ?? "") === subpath
-    )
-  ) {
-    return { status: "forked" };
-  }
   const named = library.find((e) => e.name === name);
-  return named === undefined
-    ? undefined
+  if (named === undefined) {
+    return undefined;
+  }
+  return named.upstream === url && (named.upstream_subpath ?? "") === subpath
+    ? { status: "forked" }
     : { holder: named, status: "name-taken" };
 };
 

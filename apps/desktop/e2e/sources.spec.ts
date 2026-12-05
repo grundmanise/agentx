@@ -320,6 +320,29 @@ test("the name of the skill that holds a Name taken card's name opens it in Skil
   await expect(page).toHaveURL(/#\/skills\/xlsx$/u);
 });
 
+test("a skill the library holds a fork of under another name can be selected and added", async ({
+  cli,
+  page,
+}) => {
+  await openSources(cli, page, {
+    ...inventory,
+    library: library.map((e) =>
+      e.name === "letters" ? { ...e, name: "my-letters" } : e
+    ),
+  });
+  const add = cli.register(["skill", "add", ACME, "--name", "letters"], {
+    events: [{ name: "letters", type: "library_skill" }],
+  });
+  await expect(row(page, "letters")).toHaveAccessibleDescription(
+    "Write formal letters"
+  );
+  await check(page, "letters").click();
+  await bar(page).getByRole("button", { exact: true, name: "Add 1" }).click();
+  await add.started;
+  await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();
+  expect(commandLines(cli)).toContain(`skill add ${ACME} --name letters`);
+});
+
 /**
  * The drawn rows of the list, in its order: the name of each and where it shows, in px. One read
  * in the page, so that no row the list takes out meanwhile is among them.
