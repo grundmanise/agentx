@@ -838,12 +838,21 @@ test.describe("the detail pane", () => {
         return box === null ? -1 : box.scrollWidth - box.clientWidth;
       });
     expect(await sideways()).toBe(0);
+    // An entry expands to the files its commit changed, and collapses again.
+    const files = sheet.getByRole("list", {
+      name: "Files of pdf-letters: edit SKILL.md and add examples.md (studio-mac)",
+    });
+    await expect(long).toHaveAttribute("aria-expanded", "false");
     await long.click();
-    await expect(
-      sheet.getByRole("list", { name: /^Files of pdf-letters: edit/u })
-    ).toBeVisible();
+    await expect(long).toHaveAttribute("aria-expanded", "true");
+    await expect(files.getByRole("listitem")).toHaveText([
+      "modifiedSKILL.md",
+      "addedexamples.md",
+    ]);
     expect(await sideways()).toBe(0);
     await long.click();
+    await expect(long).toHaveAttribute("aria-expanded", "false");
+    await expect(files).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
     // The skill was read once: selecting it again does not read it again.

@@ -1,5 +1,5 @@
-// The History sheet of a hub skill: each entry expands to the files its commit changed
-// and collapses again, and the subject of the commit that created a fork links to its origin's page.
+// The History sheet of a hub skill: the subject of the commit that created a fork links to its
+// origin's page.
 import type { Page } from "@playwright/test";
 
 import {
@@ -19,13 +19,7 @@ import {
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
-const SUBJECT = "pdf-letters: edit SKILL.md and add examples.md (studio-mac)";
-
 const sheet = (page: Page) => page.getByRole("dialog", { name: "History" });
-const entryButton = (page: Page) =>
-  sheet(page).getByRole("button", { exact: true, name: SUBJECT });
-const filesOf = (page: Page) =>
-  sheet(page).getByRole("list", { name: `Files of ${SUBJECT}` });
 const details = (page: Page) =>
   page.getByRole("region", { name: "Skill details" });
 
@@ -42,26 +36,6 @@ const openSheet = async (cli: MockCli, page: Page) => {
   await details(page).getByRole("button", { name: "Show all 4" }).click();
   await expect(sheet(page)).toBeVisible();
 };
-
-test("an entry expands to its files and collapses again", async ({
-  cli,
-  page,
-}) => {
-  await openSheet(cli, page);
-  const button = entryButton(page);
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-
-  await button.click();
-  await expect(button).toHaveAttribute("aria-expanded", "true");
-  await expect(filesOf(page).getByRole("listitem")).toHaveText([
-    "modifiedSKILL.md",
-    "addedexamples.md",
-  ]);
-
-  await button.click();
-  await expect(button).toHaveAttribute("aria-expanded", "false");
-  await expect(filesOf(page)).toHaveCount(0);
-});
 
 test("the subject of a fork's first commit links to the skill and the page it came from", async ({
   cli,
