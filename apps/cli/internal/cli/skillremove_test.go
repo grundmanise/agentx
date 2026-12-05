@@ -427,32 +427,6 @@ func TestSkillRemoveHandlesAPlacementThatIsNotThere(t *testing.T) {
 	equal(t, "journals left behind", journalCount(t, h), 0)
 }
 
-// TestSkillRemoveSanitisesTheNameAndQuotesThePaths removes a library
-// directory whoever made it named across two lines and with an escape
-// sequence in it. The name on the line that confirms the removal is
-// sanitised; the paths of the rows and of the line naming what was deleted
-// carry it too, so they are quoted as skill place quotes its rows: every
-// line stays one line, and each path still names what was on disk. The two
-// rules are TestSanitisedText and TestQuotedPath; this is the removal
-// using them.
-func TestSkillRemoveSanitisesTheNameAndQuotesThePaths(t *testing.T) {
-	t.Parallel()
-	h := newHarness(t)
-	h.build(t, fixture{dirs: []string{".snowflake/cortex"}})
-	const name = "two\nrows \x1b[31mRED\x1b[0m"
-	writeFile(t, mkdirs(t, filepath.Join(h.library, name), "SKILL.md"), skill("mine", "made here"))
-	h.mustRun("skill", "place", name, "--to", "cortex")
-
-	out := h.run("skill", "remove", name)
-	equal(t, "exit", out.exit, 0)
-	quoted := string(filepath.Separator) + `two\nrows \033[31mRED\033[0m"`
-	lines := strings.Split(strings.TrimSuffix(out.stdout, "\n"), "\n")
-	equal(t, "the first line", lines[0], "✓ removed two rows [31mRED [0m from the library: 1 placement")
-	contains(t, "the row", out.stdout, "  cortex  symlink  \""+filepath.Join(h.home, ".snowflake/cortex", "skills")+quoted+"\n")
-	contains(t, "what was deleted", out.stdout, "  deleted \""+h.library+quoted+"\n")
-	equal(t, "lines", len(lines), 3)
-}
-
 // TestSkillRemoveDeletesTheCopiesItCanTrace takes an unmanaged library
 // skill off the machine with the folders of it the clients' own skills
 // directories hold with the same files, a client that reads the library

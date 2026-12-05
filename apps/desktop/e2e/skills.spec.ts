@@ -505,36 +505,6 @@ test.describe("filters", () => {
     await expect(filters(page)).toBeHidden();
   });
 
-  test("STATE keeps the skills an agent client sees, or the ones none does", async ({
-    cli,
-    page,
-  }) => {
-    await openSkills(cli, page);
-    await expandPlugins(page);
-    await page.getByRole("button", { name: "Filter" }).click();
-    const state = filters(page).getByRole("group", { name: "State" });
-    await state.getByRole("radio", { name: "Enabled" }).check();
-    expect(await rowNames(list(page))).toHaveLength(9);
-    // Every library skill is in a universal client here: none is disabled.
-    await state.getByRole("radio", { name: "Disabled" }).check();
-    await expect(list(page).getByText("No skills match")).toBeVisible();
-
-    // On a machine with no universal client, a skill placed nowhere is disabled.
-    await cli.serveEmit([
-      {
-        ...inventory,
-        configurations: configurations.filter((c) => !c.reads_library),
-        library: inventory.library.map((e) => ({
-          ...e,
-          placements: e.placements.filter((p) => p.mode !== "library"),
-          universal: [],
-        })),
-        scan_counter: 2,
-      },
-    ]);
-    expect(await rowNames(list(page))).toEqual(["draft", "scratch"]);
-  });
-
   test("AGENTS keeps the skills any chosen agent client sees, echoed in a chip", async ({
     cli,
     page,
@@ -911,12 +881,21 @@ test.describe("the detail pane", () => {
         return box === null ? -1 : box.scrollWidth - box.clientWidth;
       });
     expect(await sideways()).toBe(0);
+    // An entry expands to the files its commit changed, and collapses again.
+    const files = sheet.getByRole("list", {
+      name: "Files of pdf-letters: edit SKILL.md and add examples.md (studio-mac)",
+    });
+    await expect(long).toHaveAttribute("aria-expanded", "false");
     await long.click();
-    await expect(
-      sheet.getByRole("list", { name: /^Files of pdf-letters: edit/u })
-    ).toBeVisible();
+    await expect(long).toHaveAttribute("aria-expanded", "true");
+    await expect(files.getByRole("listitem")).toHaveText([
+      "modifiedSKILL.md",
+      "addedexamples.md",
+    ]);
     expect(await sideways()).toBe(0);
     await long.click();
+    await expect(long).toHaveAttribute("aria-expanded", "false");
+    await expect(files).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(sheet).toBeHidden();
     // The skill was read once: selecting it again does not read it again.

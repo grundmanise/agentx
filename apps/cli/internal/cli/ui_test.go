@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"reflect"
 	"regexp"
 	"strings"
@@ -398,6 +399,188 @@ func TestQuotedPath(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := quotedPath(tt.path); got != tt.want {
 				t.Errorf("quotedPath(%q) = %q, want %q", tt.path, got, tt.want)
+			}
+		})
+	}
+}
+
+// hostileDir is the name of a library directory whoever made it named
+// across two lines and with an escape sequence in it, and hostileQuoted
+// the end of a path that carries it, quoted as quotedPath quotes it.
+const (
+	hostileDir    = "two\nrows \x1b[31mRED\x1b[0m"
+	hostileQuoted = `two\nrows \033[31mRED\033[0m"`
+)
+
+// hostileLibrarySkill writes a skill of the user's into h's library under
+// hostileDir.
+func hostileLibrarySkill(t *testing.T, h *harness) {
+	t.Helper()
+	writeFile(t, mkdirs(t, filepath.Join(h.library, hostileDir), "SKILL.md"), skill("mine", "made here"))
+}
+
+// TestHostileNamesAtEveryCallSite runs each command that prints a name or
+// a path whoever made a directory or wrote a SKILL.md chose: a library
+// directory named across two lines and with an escape sequence in it, and
+// a source's or a client's skill whose frontmatter names it with what a
+// terminal obeys. A name on a line is sanitised and a path that carries it
+// is quoted, so every row stays one row, each path still names what is on
+// disk, and no control character reaches the terminal; the event carries
+// the name as it was read, the way JSON carries every value agentx did not
+// write. The two rules are TestSanitisedText and TestQuotedPath; these are
+// the commands using them.
+func TestHostileNamesAtEveryCallSite(t *testing.T) {
+	t.Parallel()
+	cortexSkills := func(h *harness) string {
+		return `"` + filepath.Join(h.home, ".snowflake/cortex", "skills") + string(filepath.Separator) + hostileQuoted
+	}
+	library := func(h *harness) string { return `"` + h.library + string(filepath.Separator) + hostileQuoted }
+	for _, c := range []struct {
+		name  string
+		setup func(t *testing.T) (h *harness, args, want []string) // want is what stdout holds
+		lines int                                                  // the lines of stdout, where they are counted
+		event func(t *testing.T, h *harness, args []string)        // checks the event of the JSON run
+		paint bool                                                 // whether painting the text is checked
+	}{
+		{
+			name: "config enable --place-all",
+			setup: func(t *testing.T) (*harness, []string, []string) {
+				h := placeHome(t)
+				equal(t, "disable", h.run("config", "disable", "cortex").exit, 0)
+				hostileLibrarySkill(t, h)
+				return h, []string{"config", "enable", "cortex", "--place-all"},
+					[]string{"\n  two rows [31mRED [0m  symlink  " + cortexSkills(h) + " -> " + library(h) + "\n"}
+			},
+			lines: 3,
+		},
+		{
+			// Cortex Code already holds a copy of the skill, so the
+			// placement adopts it and names it on a line of its own.
+			name: "skill place",
+			setup: func(t *testing.T) (*harness, []string, []string) {
+				h := placeHome(t)
+				hostileLibrarySkill(t, h)
+				copyTree(t, filepath.Join(h.library, hostileDir), filepath.Join(h.home, ".snowflake/cortex", "skills", hostileDir))
+				return h, []string{"skill", "place", hostileDir, "--to", "cortex"}, []string{"✓ placed two rows [31mRED [0m in 1 configuration\n" +
+					"  cortex  symlink  " + cortexSkills(h) + " -> " + library(h) + "\n" +
+					"  adopted " + cortexSkills(h) + "\n" +
+					"  always available to universal clients: codex, gemini-cli\n"}
+			},
+			lines: 4,
+		},
+		{
+			name: "skill remove",
+			setup: func(t *testing.T) (*harness, []string, []string) {
+				h := newHarness(t)
+				h.build(t, fixture{dirs: []string{".snowflake/cortex"}})
+				hostileLibrarySkill(t, h)
+				h.mustRun("skill", "place", hostileDir, "--to", "cortex")
+				return h, []string{"skill", "remove", hostileDir}, []string{
+					"✓ removed two rows [31mRED [0m from the library: 1 placement\n",
+					"\n  cortex  symlink  " + cortexSkills(h) + "\n",
+					"\n  deleted " + library(h) + "\n",
+				}
+			},
+			lines: 3,
+		},
+		{
+			// The name of an unmanaged skill is its library directory's own.
+			name: "skill list",
+			setup: func(t *testing.T) (*harness, []string, []string) {
+				h := newHarness(t)
+				hostileLibrarySkill(t, h)
+				return h, []string{"skill", "list"}, []string{"1 skill\n  two rows [31mRED [0m  unmanaged  -  (none)  0 placements\n"}
+			},
+			lines: 2,
+			event: func(t *testing.T, h *harness, _ []string) {
+				out := h.run("--json", "skill", "list")
+				equal(t, "exit of the JSON run", out.exit, 0)
+				equal(t, "name", h.eventsOfType(out.stdout, "library_skill")[0]["name"], hostileDir)
+			},
+		},
+		{
+			name: "scan",
+			setup: func(t *testing.T) (*harness, []string, []string) {
+				h := newHarness(t)
+				h.build(t, fixture{files: map[string]string{
+					".claude/skills/nasty/SKILL.md": "---\n" + `name: "na\tsty \x1b[31mRED\x1b[0m"` + "\n" + `description: "two\nlines"` + "\n---\n",
+				}})
+				return h, []string{"scan"}, []string{"na sty [31mRED [0m  directory  user  "}
+			},
+			event: func(t *testing.T, h *harness, _ []string) {
+				skills := h.inventory(t)["skills"].([]any)
+				if len(skills) != 1 {
+					t.Fatalf("skills = %v, want one", skills)
+				}
+				equal(t, "raw name", skills[0].(map[string]any)["name"], "na\tsty \x1b[31mRED\x1b[0m")
+			},
+		},
+		{
+			name: "source skills",
+			setup: func(t *testing.T) (*harness, []string, []string) {
+				// The fixture is worth exactly what it carries, so it is
+				// checked first: an escape, a carriage return, a newline
+				// and a bell.
+				for _, char := range []struct {
+					name string
+					r    rune
+				}{{"ESC", 0x1b}, {"CR", '\r'}, {"LF", '\n'}, {"BEL", 0x07}} {
+					if !strings.ContainsRune(nastyName+nastyDescription, char.r) {
+						t.Fatalf("the frontmatter fixture carries no %s", char.name)
+					}
+				}
+				h := newHarness(t)
+				s := h.newSourceRepo("evil", true)
+				s.nastySkill("nasty")
+				s.skill("plain", "plain", "A plain skill", nil)
+				head := s.commit("skills")
+				equal(t, "source add", h.run("source", "add", s.url).exit, 0)
+				return h, []string{"source", "skills", s.url}, []string{"2 skills in " + s.url + " at " + head[:7] + "\n" +
+					"  na sty [31mRED [0m  nasty  first line second line ]0;pwned and tab\n" +
+					"  plain               plain  A plain skill\n"}
+			},
+			lines: 3,
+			// The event is the frontmatter byte for byte: the UI learns
+			// what the files on disk say from the events alone, so a value
+			// sanitised on its way into one would show what no file says.
+			event: func(t *testing.T, h *harness, args []string) {
+				out := h.run(append([]string{"--json"}, args...)...)
+				equal(t, "exit of the JSON run", out.exit, 0)
+				_, skills := sourceEvents(t, h.events(out.stdout))
+				equal(t, "skills", len(skills), 2)
+				equal(t, "raw name", skills[0]["name"], nastyName)
+				equal(t, "raw description", skills[0]["description"], nastyDescription)
+			},
+			paint: true,
+		},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h, args, want := c.setup(t)
+			out := h.run(args...)
+			equal(t, "exit", out.exit, 0)
+			for _, want := range want {
+				contains(t, "stdout", out.stdout, want)
+			}
+			if c.lines != 0 {
+				equal(t, "lines", strings.Count(out.stdout, "\n"), c.lines)
+			}
+			for _, r := range out.stdout {
+				if unicode.IsControl(r) && r != '\n' {
+					t.Fatalf("a control character reached the output: %q in\n%q", r, out.stdout)
+				}
+			}
+			if c.event != nil {
+				c.event(t, h, args)
+			}
+			// The injected sequences are gone before anything is painted,
+			// so stripping what agentx paints gives the text a pipe
+			// receives, which is what Streams promises.
+			if c.paint {
+				painted := h.run(append([]string{"--color=on"}, args...)...)
+				if got := escapes.ReplaceAllString(painted.stdout, ""); got != out.stdout {
+					t.Errorf("painted output, escapes stripped, differs from plain:\n%q\n%q", got, out.stdout)
+				}
 			}
 		})
 	}

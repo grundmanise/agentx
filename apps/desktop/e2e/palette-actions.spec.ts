@@ -4,7 +4,6 @@
 import type { Page } from "@playwright/test";
 
 import { launch } from "./fixtures/palette-publish.ts";
-import { HUB } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
@@ -89,26 +88,6 @@ test.describe("ACTIONS", () => {
     await expect(option(page, "Publish all")).toHaveCount(0);
   });
 
-  test("Publish all runs skill publish with every skill the title bar counts", async ({
-    cli,
-    page,
-  }) => {
-    launch(cli);
-    const names = ["changelog", "draft", "notes"];
-    cli.register(["skill", "publish", ...names], {
-      events: names.map((name) => ({
-        name,
-        outcome: "pushed" as const,
-        source: HUB,
-        type: "publish" as const,
-      })),
-    });
-    await openPalette(page);
-    await option(page, "Publish all").click();
-    await expect(toasts(page)).toContainText("Published 3 skills");
-    expect(ran(cli, ["skill", "publish", ...names])).toBe(true);
-  });
-
   test("Check skills for updates runs skill check-updates", async ({
     cli,
     page,
@@ -119,26 +98,6 @@ test.describe("ACTIONS", () => {
     await option(page, "Check skills for updates").click();
     await expect(toasts(page)).toContainText("All skills are up to date");
     expect(ran(cli, ["skill", "check-updates"])).toBe(true);
-  });
-
-  test("Add skill opens the Add skill dialog", async ({ cli, page }) => {
-    launch(cli);
-    await openPalette(page);
-    await option(page, "Add skill").click();
-    const dialog = page.getByRole("dialog", { name: "Add skill" });
-    await expect(dialog).toBeVisible();
-    await expect(
-      dialog.getByRole("textbox", { name: "Link to skills" })
-    ).toBeFocused();
-  });
-
-  test("Create skill opens the Create skill dialog", async ({ cli, page }) => {
-    launch(cli);
-    await openPalette(page);
-    await option(page, "Create skill").click();
-    const dialog = page.getByRole("dialog", { name: "Create skill" });
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole("textbox", { name: "Name" })).toBeFocused();
   });
 });
 

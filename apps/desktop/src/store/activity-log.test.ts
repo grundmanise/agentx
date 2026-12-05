@@ -2,7 +2,8 @@
 // functions: the credentials it replaces, the fields it leaves out, how it quotes a command line,
 // what it keeps of a failed command, and how many lines it holds. No page: the module runs here,
 // as the app runs it.
-import { expect, test } from "@playwright/test";
+import assert from "node:assert/strict";
+import { test } from "node:test";
 
 import type { CliEvent, LogEvent } from "#/cli/events.gen.ts";
 import {
@@ -46,7 +47,7 @@ test("a URL's credentials are replaced: its user and password, and its query par
     ],
   ];
   for (const [text, safe] of cases) {
-    expect(redact(text)).toBe(safe);
+    assert.equal(redact(text), safe);
   }
 });
 
@@ -73,7 +74,7 @@ test("a command line is quoted for a shell, with its credentials replaced", () =
     ],
   ];
   for (const [args, line] of cases) {
-    expect(commandLine(args)).toBe(line);
+    assert.equal(commandLine(args), line);
   }
 });
 
@@ -87,7 +88,8 @@ test("an event keeps no file content and no patch, only their length", () => {
     size: 24,
     type: "skill_file",
   } satisfies CliEvent;
-  expect(eventLine(file)).toBe(
+  assert.equal(
+    eventLine(file),
     'skill_file {"binary":false,"content":"24 characters left out","name":"pdf","path":".env","size":24}'
   );
   const diff = {
@@ -98,7 +100,8 @@ test("an event keeps no file content and no patch, only their length", () => {
     status: "modified",
     type: "diff",
   } satisfies CliEvent;
-  expect(eventLine(diff)).toBe(
+  assert.equal(
+    eventLine(diff),
     'diff {"name":"pdf","patch":"36 characters left out","path":"SKILL.md","status":"modified"}'
   );
 });
@@ -152,33 +155,36 @@ test("a command that failed keeps its last 5 lines, which say how the run ended"
     type: "error",
   } satisfies CliEvent;
   const failed = record(3, [...progress, error], []);
-  expect(failed.line?.tone).toBe("failed");
-  expect(failed.line?.note).toMatch(/^FAILED exit 3 · /u);
-  expect(failed.output).toHaveLength(5);
-  expect(failed.output[0]).toContain('"current":257,');
-  expect(failed.output.at(-1)).toContain("cannot fetch acme/skills");
+  assert.equal(failed.line?.tone, "failed");
+  assert.match(failed.line?.note, /^FAILED exit 3 · /u);
+  assert.equal(failed.output.length, 5);
+  assert.equal(failed.output[0]?.includes('"current":257,'), true);
+  assert.equal(
+    failed.output.at(-1)?.includes("cannot fetch acme/skills"),
+    true
+  );
 });
 
 test("a command that succeeded keeps its line only, and its debug lines when it wrote any", () => {
   const passed = record(0, [], [log("warn", "a placement was skipped")]);
-  expect(passed.line?.tone).toBe("plain");
-  expect(passed.output).toEqual([]);
+  assert.equal(passed.line?.tone, "plain");
+  assert.deepEqual(passed.output, []);
 
   const debug = Array.from({ length: 60 }, (_, i) => log("debug", `git ${i}`));
   const verbose = record(0, [], debug);
   // Its last 50.
-  expect(verbose.output).toHaveLength(50);
+  assert.equal(verbose.output.length, 50);
   // Each as the CLI wrote it: its message, with no level before it.
-  expect(verbose.output[0]).toBe("git 10");
-  expect(verbose.output.at(-1)).toBe("git 59");
+  assert.equal(verbose.output[0], "git 10");
+  assert.equal(verbose.output.at(-1), "git 59");
 });
 
 test("a line is cut after its credentials are replaced", () => {
   const long = `${"x".repeat(290)} https://me:s3cret-token@host.example/acme`;
   const { output } = record(3, [], [log("warn", long)]);
   const [line] = output;
-  expect(line).toContain("more characters)");
-  expect(line).not.toContain("s3cret");
+  assert.ok(line.includes("more characters)"));
+  assert.ok(!line.includes("s3cret"));
 });
 
 test("the log keeps its last lines: a line beyond the limit removes the oldest one", () => {
@@ -187,8 +193,8 @@ test("the log keeps its last lines: a line beyond the limit removes the oldest o
     logCommandStart(["version"])
   );
   const { lines, dropped } = useActivityLog.getState();
-  expect(lines).toHaveLength(LINE_LIMIT);
-  expect(dropped).toBe(before.dropped + before.lines.length + 100);
-  expect(lines[0]?.id).toBe(ids[100]);
-  expect(lines.at(-1)?.id).toBe(ids.at(-1));
+  assert.equal(lines.length, LINE_LIMIT);
+  assert.equal(dropped, before.dropped + before.lines.length + 100);
+  assert.equal(lines[0]?.id, ids[100]);
+  assert.equal(lines.at(-1)?.id, ids.at(-1));
 });
