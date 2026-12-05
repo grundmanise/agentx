@@ -27,16 +27,21 @@ type conflictEvent struct {
 	Mine   string         `json:"mine"`   // the library directory as git records it, committed on base; a fork's tip
 	Theirs string         `json:"theirs"` // the update candidate
 	Files  []conflictFile `json:"files"`
+	// Merged are the files the update changes that merged with no conflict,
+	// whose two versions differ, as skill show reads them; absent elsewhere.
+	Merged []conflictFile `json:"merged,omitempty"`
 }
 
 // conflictFile is one file of a merge that conflicts, an unmerged path at
 // its path relative to the skill's directory: the blob each of the three
 // versions holds for it, null for a version that has no file there.
 type conflictFile struct {
-	Path   string  `json:"path"`
-	Base   *string `json:"base"`
-	Mine   *string `json:"mine"`
-	Theirs *string `json:"theirs"`
+	Path       string  `json:"path"`
+	Base       *string `json:"base"`
+	Mine       *string `json:"mine"`
+	Theirs     *string `json:"theirs"`
+	MineText   *string `json:"mine_text,omitempty"`   // the content of mine, read by skill show, absent for a binary file or one over skillFileLimit
+	TheirsText *string `json:"theirs_text,omitempty"` // the content of theirs, as MineText
 }
 
 // status is what conflicts in the file, in git status's own words for the
@@ -212,6 +217,115 @@ func conflictFiles(stages []string, dir string) ([]conflictFile, error) {
 		}
 	}
 	return files, nil
+}
+
+// mergedFiles are the files under the upstream directory dir that the
+// update theirs changes since base and that
+// merged with no conflict, the paths of unmerged left out, each with the
+// blob of every version, as conflictFiles gives them, sorted by path. A
+// file mine holds exactly as theirs does has nothing to choose, and is
+// left out. Two git processes.
+func mergedFiles(ctx context.Context, r *gitx.Runner, gitDir, dir string, m lineage.Merge, unmerged []conflictFile) ([]conflictFile, error) {
+	base, mine, theirs := m.Base, m.Mine, m.Theirs
+	out, err := r.Isolated(ctx, gitDir, "diff-tree", "-r", "-z", "--no-renames", base, theirs, "--", dir)
+	if err != nil {
+		return nil, err
+	}
+	listed, err := r.Isolated(ctx, gitDir, "ls-tree", "-r", "-z", mine, "--", dir)
+	if err != nil {
+		return nil, err
+	}
+	mineBlobs := map[string]string{}
+	for _, entry := range strings.Split(listed, "\x00") {
+		meta, path, ok := strings.Cut(entry, "\t")
+		if parts := strings.Fields(meta); ok && len(parts) == 3 {
+			mineBlobs[path] = parts[2]
+		}
+	}
+	skip := map[string]bool{}
+	for _, f := range unmerged {
+		skip[f.Path] = true
+	}
+	blob := func(id string) *string {
+		if strings.Trim(id, "0") == "" {
+			return nil
+		}
+		return &id
+	}
+	files := []conflictFile{}
+	fields := strings.Split(out, "\x00")
+	for i := 0; i+1 < len(fields); i += 2 {
+		parts := strings.Fields(strings.TrimPrefix(fields[i], ":"))
+		if len(parts) != 5 {
+			continue
+		}
+		full := fields[i+1]
+		path := strings.TrimPrefix(full, dir+"/")
+		f := conflictFile{Path: path, Base: blob(parts[2]), Theirs: blob(parts[3])}
+		if id, ok := mineBlobs[full]; ok {
+			f.Mine = &id
+		}
+		same := f.Mine == nil && f.Theirs == nil || f.Mine != nil && f.Theirs != nil && *f.Mine == *f.Theirs
+		if !skip[path] && !same {
+			files = append(files, f)
+		}
+	}
+	return files, nil
+}
+
+// pendingMergeOf is the merge pending in a checkout, as readMerge read it
+// into s, for the skill whose branch is rec: a managed skill's mine is
+// committed on its base, mine's parent; a fork's base is the import its
+// tip records, or, for a merge of two of its histories, as the hub step
+// starts, the base git finds in them, as its update merged them.
+func pendingMergeOf(ctx context.Context, r *gitx.Runner, gitDir string, rec lineage.Record, s pendingState) (lineage.Merge, error) {
+	m := lineage.Merge{Base: s.base, Mine: s.mine, Theirs: s.theirs}
+	if rec.Kind != lineage.KindFork {
+		return m, nil
+	}
+	walked, err := lineage.Walk(ctx, r, gitDir, []string{s.mine, s.theirs})
+	if err != nil {
+		return m, err
+	}
+	if m.Base = walked[s.mine].Base; walked[s.theirs].Base != s.theirs {
+		m.Base, err = r.Isolated(ctx, gitDir, "merge-base", s.mine, s.theirs)
+	}
+	return m, err
+}
+
+// withTexts fills in the content of mine and theirs of every file, read
+// in one cat-file, but for a version that is binary or over
+// skillFileLimit, see fileFacts.
+func withTexts(ctx context.Context, r *gitx.Runner, gitDir string, files []conflictFile) error {
+	var ids []string
+	for _, f := range files {
+		for _, id := range []*string{f.Mine, f.Theirs} {
+			if id != nil {
+				ids = append(ids, *id)
+			}
+		}
+	}
+	bodies, err := source.ReadBlobs(ctx, r, gitDir, ids)
+	if err != nil {
+		return err
+	}
+	text := func(id *string) *string {
+		if id == nil {
+			return nil
+		}
+		body, ok := bodies[*id]
+		if !ok {
+			return nil
+		}
+		if binary, truncated, _ := fileFacts([]byte(body), int64(len(body))); binary || truncated {
+			return nil
+		}
+		return &body
+	}
+	for i := range files {
+		files[i].MineText, files[i].TheirsText = text(files[i].Mine), text(files[i].Theirs)
+	}
+	return nil
 }
 
 // conflictOfSkill is the conflict event of the skill called name, whose

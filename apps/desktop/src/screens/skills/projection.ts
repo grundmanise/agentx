@@ -9,6 +9,7 @@ import type {
   LibraryCandidate,
   LibraryEntry,
   LibraryHubAhead,
+  LibraryPlacement,
   Occurrence,
   Plugin,
   RefusedAdoption,
@@ -35,6 +36,10 @@ export interface SkillRow {
   kind: SkillKindName;
   /** The group the row is in; the key of a Group. */
   group: string;
+  /**
+   * The library entry, with a placement for each folder of another version that drift
+   * `displaced` stands for, see `displacedFolders`.
+   */
   entry?: LibraryEntry;
   node?: SkillNode;
   /** Every occurrence of the skill on the machine, from its node. */
@@ -347,9 +352,61 @@ interface Context extends ProjectionInput {
   recorded: Map<string, Recorded>;
 }
 
-const entryRow = (entry: LibraryEntry, c: Context): SkillRow => {
-  const kind = kindOf(entry);
-  const node = nodeOf(entry, c.inventory.skills);
+/** The last segment of an occurrence's path: the skill directory's own name. */
+const LAST_SEGMENT = /(?<name>[^/]+)\/*$/u;
+export const directoryName = (path: string) =>
+  LAST_SEGMENT.exec(path)?.groups?.name ?? "";
+
+/**
+ * The folders drift `displaced` stands for that the entry lists no placement for: a real folder
+ * under the skill's name, holding another version, in the skills folder of an enabled agent that
+ * agentx places links in. Each is a placement whose kind on disk is a directory, so the agent's
+ * chip shows displaced and Reconnect puts the link back.
+ */
+const displacedFolders = (
+  entry: LibraryEntry,
+  c: Context
+): LibraryPlacement[] => {
+  if (!(entry.drift ?? []).includes("displaced")) {
+    return [];
+  }
+  const placed = new Set(entry.placements.map((p) => p.configuration));
+  const linked = new Set(
+    c.inventory.configurations
+      .filter(
+        (cfg) =>
+          cfg.enabled && cfg.placement === "symlink" && !placed.has(cfg.id)
+      )
+      .map((cfg) => cfg.id)
+  );
+  const folders: LibraryPlacement[] = [];
+  for (const o of c.inventory.skills.flatMap((n) => n.occurrences)) {
+    if (
+      linked.has(o.configuration) &&
+      o.scope === "user" &&
+      o.plugin === undefined &&
+      o.kind === "directory" &&
+      directoryName(o.path) === entry.name
+    ) {
+      linked.delete(o.configuration);
+      folders.push({
+        configuration: o.configuration,
+        kind: "directory",
+        mode: "symlink",
+        path: o.path,
+      });
+    }
+  }
+  return folders;
+};
+
+const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
+  const kind = kindOf(scanned);
+  const node = nodeOf(scanned, c.inventory.skills);
+  const entry = {
+    ...scanned,
+    placements: [...scanned.placements, ...displacedFolders(scanned, c)],
+  };
   const direct = entry.placements
     .filter((p) => !c.universal.has(p.configuration))
     .map((p) => p.configuration);
@@ -392,11 +449,6 @@ const entryRow = (entry: LibraryEntry, c: Context): SkillRow => {
   }
   return row;
 };
-
-/** The last segment of an occurrence's path: the skill directory's own name. */
-const LAST_SEGMENT = /(?<name>[^/]+)\/*$/u;
-export const directoryName = (path: string) =>
-  LAST_SEGMENT.exec(path)?.groups?.name ?? "";
 
 /**
  * The one occurrence a plugin's skill or a skill a client holds on its own is read and shown
@@ -923,6 +975,7 @@ export const entryVersionOf = (entry: LibraryEntry) =>
     (entry.drift ?? []).join(","),
     entry.hub_ahead?.commit ?? "",
     entry.candidate?.upstream_commit ?? "",
+    entry.pending_merge === true ? "merging" : "",
   ].join(":");
 
 /** The version of a skill that `skill show` is read for: a library skill's, else its content. */

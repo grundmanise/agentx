@@ -50,13 +50,15 @@ const offers: Record<string, Partial<LibraryEntry>> = {
 
 /**
  * The Skills library with an update for each skill of `names`, and none for the others:
- * pdf-letters, a hub skill, holds edits not published, and draft has a pending merge.
+ * pdf-letters, a hub skill, holds edits not published, and draft has a pending merge. No
+ * placement is displaced, so each update's banner shows.
  */
 export const libraryWith = (names: readonly string[]): LibraryEntry[] =>
   library.map((entry) => {
     const { candidate: _, hub_ahead: __, ...current } = entry;
     return {
       ...current,
+      placements: entry.placements.filter((p) => p.kind === p.mode),
       ...(entry.name === "pdf-letters" ? { state: "modified" as const } : {}),
       ...(entry.name === "draft" ? { pending_merge: true } : {}),
       ...(names.includes(entry.name) ? offers[entry.name] : {}),

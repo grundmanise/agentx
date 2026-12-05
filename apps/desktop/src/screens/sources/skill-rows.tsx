@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
+import { escapeControls } from "#/lib/control-chars.ts";
 import { statusLabels } from "#/screens/sources/projection.ts";
 import type { SkillCard } from "#/screens/sources/projection.ts";
 import { statusVariants } from "#/screens/sources/skill-list.tsx";
@@ -32,7 +33,7 @@ const SkillRow = ({
       <span className="flex min-w-0 items-center gap-2">
         {lead}
         <span className="type-body text-text-primary truncate">
-          {card.name}
+          {escapeControls(card.name)}
         </span>
       </span>
       {card.description !== "" && (
