@@ -259,7 +259,7 @@ test("a source listing: the skills A to Z, each state with its label and, once o
     "Build web artifacts"
   );
   const states: [string, string][] = [
-    ["letters", "Forked"],
+    ["letters", "Name taken"],
     ["pdf", "Added"],
     ["scratch", "Name taken"],
     ["xlsx", "Name taken"],
@@ -316,6 +316,29 @@ test("the name of the skill that holds a Name taken card's name opens it in Skil
     .getByRole("link", { exact: true, name: "xlsx" })
     .click();
   await expect(page).toHaveURL(/#\/skills\/xlsx$/u);
+});
+
+test("a skill the library holds a fork of under another name can be selected and added", async ({
+  cli,
+  page,
+}) => {
+  await openSources(cli, page, {
+    ...inventory,
+    library: library.map((e) =>
+      e.name === "letters" ? { ...e, name: "my-letters" } : e
+    ),
+  });
+  const add = cli.register(["skill", "add", ACME, "--name", "letters"], {
+    events: [{ name: "letters", type: "library_skill" }],
+  });
+  await expect(row(page, "letters")).toHaveAccessibleDescription(
+    "Write formal letters"
+  );
+  await check(page, "letters").click();
+  await bar(page).getByRole("button", { exact: true, name: "Add 1" }).click();
+  await add.started;
+  await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();
+  expect(commandLines(cli)).toContain(`skill add ${ACME} --name letters`);
 });
 
 /**
