@@ -275,7 +275,7 @@ test("serve and its agentx die together mid-update, the journal stays, and the n
   // The run ended with its connection, and the dialog says so; once the page holds the next
   // serve's inventory, it counts each skill whose update landed.
   await expect(dialog.getByRole("alert")).toContainText(
-    "the connection to agentx serve closed"
+    "so the app lost the command's result"
   );
   await expect(dialog.getByRole("status")).toHaveText(
     `${landed} of 2 skills updated`
