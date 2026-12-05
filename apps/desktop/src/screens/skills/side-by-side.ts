@@ -46,14 +46,23 @@ export const alone = (text: string): Cell[] =>
 export const sideBySide = (local: string, remote: string): SideRow[] => {
   const left = linesOf(local);
   const right = linesOf(remote);
-  const { changes } =
-    left.length === 0 || right.length === 0
-      ? { changes: [] }
-      : differ.computeDiff(left, right, {
-          computeMoves: false,
-          ignoreTrimWhitespace: false,
-          maxComputationTimeMs: MAX_COMPUTATION_MS,
-        });
+  if (left.length === 0 || right.length === 0) {
+    return left.length === right.length
+      ? []
+      : Array.from({ length: Math.max(left.length, right.length) }, (_, i) => ({
+          local:
+            left.length > 0 ? { ...plain(left, i), changed: true } : undefined,
+          remote:
+            right.length > 0
+              ? { ...plain(right, i), changed: true }
+              : undefined,
+        }));
+  }
+  const { changes } = differ.computeDiff(left, right, {
+    computeMoves: false,
+    ignoreTrimWhitespace: false,
+    maxComputationTimeMs: MAX_COMPUTATION_MS,
+  });
   const rows: SideRow[] = [];
   let l = 0;
   let r = 0;

@@ -47,7 +47,7 @@ import {
   updateSkill,
 } from "#/screens/skills/updates.ts";
 import type { Outcome } from "#/store/runner.ts";
-import { agentx, usePending } from "#/store/runner.ts";
+import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
 
 /** The label of the Adopt control for `row`: the runner's name for it. */
@@ -553,9 +553,9 @@ export const ResolveMerge = ({ row }: { row: SkillRow }) => {
       </Button>
       <MergeDialog
         row={row}
-        conflict={read?.failed === true ? undefined : read?.conflict}
+        read={read}
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={stopOnClose([updateLabel(row.name)], setOpen)}
       />
     </>
   );

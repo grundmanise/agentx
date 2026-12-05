@@ -11,10 +11,10 @@ import (
 // with the content of both versions of every file left to resolve, none
 // for a side that deleted it, and the files the update changes that merged
 // on their own. --keep-local and --keep-remote set each file to one side,
-// a deletion and a merged file included, and apply the merge: a change of
-// the update not named comes in as merged, the checkout goes and the
-// update is no longer offered. A path the update does not change is
-// refused before anything is written.
+// a deletion and a merged file included, and apply the merge: a file not
+// named comes in as the checkout holds it, an edit made there included,
+// the checkout goes and the update is no longer offered. A path the update
+// does not change is refused before anything is written.
 func TestSkillUpdateKeepsOneSidePerFile(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -60,12 +60,14 @@ func TestSkillUpdateKeepsOneSidePerFile(t *testing.T) {
 	equal(t, "exit of a path the update does not change", refused.exit, 6)
 	equal(t, "message", h.one(refused.stdout, "error")["message"], "same.md is not a file the update of keep changes")
 
+	more := strings.TrimSpace(checkoutGit(t, h, "keep", "ls-files", "*more.md"))
+	writeFile(t, filepath.Join(pendingCheckout(h, "keep"), filepath.FromSlash(more)), "more, edited in the merge\n")
 	out := h.run("--json", "skill", "update", "keep", "--keep-local", "notes.md", "--keep-local", "other.md", "--keep-remote", "gone.md")
 	equal(t, "exit", out.exit, 0)
 	lib := filepath.Join(h.library, "keep")
 	equal(t, "notes.md", string(readFile(t, filepath.Join(lib, "notes.md"))), "one\ntwo, mine\nthree\n")
 	equal(t, "other.md", string(readFile(t, filepath.Join(lib, "other.md"))), "other\n")
-	equal(t, "more.md", string(readFile(t, filepath.Join(lib, "more.md"))), "more, upstream\n")
+	equal(t, "more.md", string(readFile(t, filepath.Join(lib, "more.md"))), "more, edited in the merge\n")
 	if _, err := os.Lstat(filepath.Join(lib, "gone.md")); !os.IsNotExist(err) {
 		t.Errorf("gone.md is still there: %v", err)
 	}

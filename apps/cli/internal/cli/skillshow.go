@@ -102,7 +102,7 @@ func (inv *invocation) pendingConflictOf(ctx context.Context, gitDir string, rec
 		}
 	}
 	path := inv.checkoutPath(name)
-	s, err := inv.readMerge(ctx, path)
+	s, err := inv.readPending(ctx, rec, path)
 	if err != nil {
 		return refuse(exitRefused, "the merge of "+name+" cannot be read: "+err.Error(), "")
 	}

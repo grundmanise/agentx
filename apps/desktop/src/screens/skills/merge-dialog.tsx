@@ -23,11 +23,13 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { cn } from "#/lib/utils.ts";
+import { readVersionOf } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { alone, sideBySide } from "#/screens/skills/side-by-side.ts";
 import type { Cell } from "#/screens/skills/side-by-side.ts";
 import { settleMerge, updateLabel } from "#/screens/skills/updates.ts";
 import { usePending } from "#/store/runner.ts";
+import type { SkillRead } from "#/store/store.ts";
 
 export type Side = "local" | "remote";
 
@@ -38,17 +40,17 @@ const DELETED: Record<Side, string> = {
   remote: "Deleted in update",
 };
 
-/** A side of a file: its text, nothing where that side deleted it, or no text for a binary file. */
+/** A side of a file: its text, nothing where that side deleted it, or no text the CLI reports. */
 type Version =
   | { kind: "text"; text: string }
   | { kind: "gone" }
-  | { kind: "binary" };
+  | { kind: "unread" };
 
 const versionOf = (blob: string | null, text: string | undefined): Version => {
   if (blob === null) {
     return { kind: "gone" };
   }
-  return text === undefined ? { kind: "binary" } : { kind: "text", text };
+  return text === undefined ? { kind: "unread" } : { kind: "text", text };
 };
 
 const sidesOf = (file: ConflictFile): Record<Side, Version> => ({
@@ -122,6 +124,12 @@ const CellView = ({
   );
 };
 
+const Note = ({ children }: { children: string }) => (
+  <div className="flex flex-1 items-center justify-center">
+    <p className="type-secondary text-text-hint m-0">{children}</p>
+  </div>
+);
+
 /** One side on its own, when the other side has no text to line it up with. */
 const Alone = ({
   version,
@@ -141,7 +149,7 @@ const Alone = ({
         )}
       >
         <p className="type-secondary text-text-hint m-0">
-          {version.kind === "gone" ? DELETED[side] : "Binary file"}
+          {version.kind === "gone" ? DELETED[side] : "No preview"}
         </p>
       </div>
     );
@@ -224,7 +232,7 @@ const FileRail = ({
 }: {
   entries: Entry[];
   open: string;
-  choices: Partial<Record<string, Side>>;
+  choices: ReadonlyMap<string, Side>;
   onOpen: (path: string) => void;
 }) => (
   <ul
@@ -233,7 +241,7 @@ const FileRail = ({
   >
     {entries.map((entry) => {
       const f = entry.file;
-      const choice = choices[f.path];
+      const choice = choices.get(f.path);
       const caption = captionOf(entry, choice);
       return (
         <li key={f.path}>
@@ -268,17 +276,20 @@ const FileRail = ({
 /** The flags of `skill update` that give each file picked its side, in the rail's order. */
 export const keepFlags = (
   entries: readonly Entry[],
-  choices: Partial<Record<string, Side>>
+  choices: ReadonlyMap<string, Side>
 ) =>
   entries.flatMap(({ file }) => {
-    const side = choices[file.path];
+    const side = choices.get(file.path);
     return side === undefined ? [] : [`--keep-${side}`, file.path];
   });
 
-/** The rail's files: those left to resolve, then those that merged, each by path as the CLI sorts them. */
-const entriesOf = (conflict: ConflictEvent): Entry[] => [
-  ...conflict.files.map((file) => ({ file, merged: false })),
-  ...(conflict.merged ?? []).map((file) => ({ file, merged: true })),
+/**
+ * The rail's files: those left to resolve, then those that merged, each by path as the CLI sorts
+ * them; none when the read reports no conflict, every file resolved in the merge folder.
+ */
+const entriesOf = (conflict: ConflictEvent | undefined): Entry[] => [
+  ...(conflict?.files ?? []).map((file) => ({ file, merged: false })),
+  ...(conflict?.merged ?? []).map((file) => ({ file, merged: true })),
 ];
 
 const MergeBody = ({
@@ -287,34 +298,43 @@ const MergeBody = ({
   onDone,
 }: {
   row: SkillRow;
-  conflict: ConflictEvent;
+  conflict: ConflictEvent | undefined;
   onDone: () => void;
 }) => {
   const entries = entriesOf(conflict);
   const toResolve = entries.filter((e) => !e.merged);
   const [current, setCurrent] = useState(entries[0]?.file.path ?? "");
-  const [choices, setChoices] = useState<Partial<Record<string, Side>>>({});
+  const [choices, setChoices] = useState<ReadonlyMap<string, Side>>(
+    () => new Map()
+  );
   const pending = usePending(updateLabel(row.name));
   const file = (entries.find((e) => e.file.path === current) ?? entries[0])
     ?.file;
-  const decided = toResolve.filter(
-    (e) => choices[e.file.path] !== undefined
-  ).length;
+  const decided = toResolve.filter((e) => choices.has(e.file.path)).length;
   const choose = (side: Side) => {
     if (file === undefined) {
       return;
     }
-    const again = choices[file.path] === side;
-    const next = { ...choices, [file.path]: again ? undefined : side };
+    const again = choices.get(file.path) === side;
+    const next = new Map(choices);
+    if (again) {
+      next.delete(file.path);
+    } else {
+      next.set(file.path, side);
+    }
     setChoices(next);
-    const left = toResolve.find((e) => next[e.file.path] === undefined);
+    const left = toResolve.find((e) => !next.has(e.file.path));
     if (!again && left !== undefined) {
       setCurrent(left.file.path);
     }
   };
   const commit = row.entry?.candidate?.upstream_commit.slice(0, 7);
   const apply = async () => {
-    const outcome = await settleMerge(row, keepFlags(entries, choices));
+    const flags = keepFlags(entries, choices);
+    const outcome = await settleMerge(
+      row,
+      flags.length > 0 ? flags : ["--continue"]
+    );
     if (outcome.exitCode === 0) {
       onDone();
     }
@@ -330,7 +350,9 @@ const MergeBody = ({
             onOpen={setCurrent}
           />
         )}
-        {file !== undefined && (
+        {file === undefined ? (
+          <Note>Nothing left to resolve</Note>
+        ) : (
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="border-code-border grid grid-cols-2 border-b">
               {SIDES.map((side) => (
@@ -350,10 +372,10 @@ const MergeBody = ({
                 </div>
               ))}
             </div>
-            <Versions file={file} choice={choices[file.path]} />
+            <Versions file={file} choice={choices.get(file.path)} />
             <div className="border-code-border grid grid-cols-2 border-t">
               {SIDES.map((side) => {
-                const chosen = choices[file.path] === side;
+                const chosen = choices.get(file.path) === side;
                 return (
                   <div
                     key={side}
@@ -407,14 +429,53 @@ const MergeBody = ({
   );
 };
 
+/** The dialog's body for `read`, the detail pane's `skill show` of the skill. */
+const Body = ({
+  row,
+  read,
+  onDone,
+}: {
+  row: SkillRow;
+  read: SkillRead | undefined;
+  onDone: () => void;
+}) => {
+  if (read === undefined || read.version !== readVersionOf(row)) {
+    return (
+      <div className="flex flex-1 items-center justify-center">
+        <Spinner />
+      </div>
+    );
+  }
+  if (read.failed === true) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-1">
+        <p className="type-secondary text-text-hint m-0">
+          The merge could not be read
+        </p>
+        <p className="type-technical-sm text-text-caption m-0 break-all">
+          {read.problem.message}
+        </p>
+      </div>
+    );
+  }
+  return (
+    <MergeBody
+      key={read.conflict?.theirs ?? ""}
+      row={row}
+      conflict={read.conflict}
+      onDone={onDone}
+    />
+  );
+};
+
 export const MergeDialog = ({
   row,
-  conflict,
+  read,
   open,
   onOpenChange,
 }: {
   row: SkillRow;
-  conflict: ConflictEvent | undefined;
+  read: SkillRead | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => (
@@ -423,20 +484,13 @@ export const MergeDialog = ({
       <DialogHeader>
         <DialogTitle>Resolve {row.name} update</DialogTitle>
       </DialogHeader>
-      {conflict === undefined ? (
-        <div className="flex flex-1 items-center justify-center">
-          <Spinner />
-        </div>
-      ) : (
-        <MergeBody
-          key={conflict.theirs}
-          row={row}
-          conflict={conflict}
-          onDone={() => {
-            onOpenChange(false);
-          }}
-        />
-      )}
+      <Body
+        row={row}
+        read={read}
+        onDone={() => {
+          onOpenChange(false);
+        }}
+      />
     </DialogContent>
   </Dialog>
 );
