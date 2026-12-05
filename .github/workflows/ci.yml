@@ -170,7 +170,7 @@ jobs:
       - name: Pull the test image
         run: docker pull --quiet "$SERVE_IMAGE:${{ github.run_id }}" && docker tag "$SERVE_IMAGE:${{ github.run_id }}" agentx-agentx-test
 
-      - run: make test-desktop DESKTOP_BUILD= ARGS="--project=${{ matrix.browser }} --shard=${{ matrix.shard }}/3"
+      - run: make test-desktop DESKTOP_BUILD= SHARD=${{ matrix.shard }}/3 ARGS=--project=${{ matrix.browser }}
 
       - if: failure()
         uses: actions/upload-artifact@v7
