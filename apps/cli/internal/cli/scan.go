@@ -341,6 +341,9 @@ func (inv *invocation) printInventory(inventory scan.Inventory) {
 			if o.Plugin != "" {
 				path += "  " + out.paint(tagStyle, "(plugin "+sanitised(o.Plugin)+")")
 			}
+			if o.BuiltIn {
+				path += "  " + out.paint(tagStyle, "(built in)")
+			}
 			// A skill's name is its SKILL.md frontmatter, which whoever
 			// wrote the skill controls, so it is sanitised like every other
 			// text agentx did not write.
