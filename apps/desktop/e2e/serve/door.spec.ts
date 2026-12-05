@@ -38,6 +38,18 @@ const test = harness.extend<{ devServe: number }>({
       }
       expect(port, "the port pnpm dev:serve names").toBeGreaterThan(0);
       await provide(port);
+      const { readFileSync } = await import("node:fs");
+      await testInfo.attach("diag", {
+        body: ["/etc/hosts", "/proc/net/tcp", "/proc/net/tcp6"]
+          .map((f) => {
+            try {
+              return `${f}\n${readFileSync(f, "utf-8")}`;
+            } catch (error) {
+              return `${f}: ${String(error)}`;
+            }
+          })
+          .join("\n"),
+      });
       expect(
         child.exitCode,
         `pnpm dev:serve ended early:\n${stderr}`
