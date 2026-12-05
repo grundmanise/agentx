@@ -50,7 +50,7 @@ const DialogOverlay = ({
 // It fades and zooms in and out with shadcn's classes (DESIGN.md §8); while it closes, clicks go
 // through it.
 const dialogContentVariants = cva(
-  "border-overlay-border bg-overlay-bg shadow-overlay data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed left-1/2 z-50 flex -translate-x-1/2 flex-col border duration-200 outline-none data-[state=closed]:pointer-events-none!",
+  "border-overlay-border bg-overlay-bg shadow-overlay data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed z-50 flex flex-col border duration-200 outline-none data-[state=closed]:pointer-events-none!",
   {
     defaultVariants: { kind: "dialog" },
     variants: {
@@ -58,9 +58,12 @@ const dialogContentVariants = cva(
         // Centred, `dialog.width`, `dialog.padding` and `dialog.gap` between its blocks, at most
         // `dialog.max-height` high: a block with `min-h-0` and its own scroll gives up the room.
         dialog:
-          "rounded-dialog w-dialog p-dialog gap-dialog max-h-dialog top-1/2 -translate-y-1/2",
+          "rounded-dialog w-dialog p-dialog gap-dialog max-h-dialog top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
+        // Nearly the whole window: `dialog.window-inset` from each edge.
+        merge: "rounded-dialog p-dialog gap-dialog inset-dialog-window",
         // The palette: `palette.top` from the window top, `palette.width`, no padding of its own.
-        palette: "rounded-palette top-palette w-palette overflow-hidden",
+        palette:
+          "rounded-palette top-palette w-palette left-1/2 -translate-x-1/2 overflow-hidden",
       },
     },
   }

@@ -21,6 +21,7 @@ import (
 
 func newSkillUpdateCommand(inv *invocation) *cobra.Command {
 	var all, abort, resume, theirs bool
+	var keepLocal, keepRemote []string
 	cmd := &cobra.Command{
 		Use:         "update [<name>...] [--continue | --theirs | --abort]",
 		Short:       "Apply the update the last check found",
@@ -60,10 +61,12 @@ func newSkillUpdateCommand(inv *invocation) *cobra.Command {
 			"agentx skill update pdf docx", "apply the updates found for two skills in one run",
 			"agentx skill update --all", "apply every update the last check found",
 			"agentx skill update docx --continue", "apply a merge that conflicted, with its files as you left them",
+			"agentx skill update docx --keep-local SKILL.md --keep-remote notes.md", "apply a merge that conflicted, each file as one side holds it",
 			"agentx skill update docx --theirs", "drop your edits and apply the update instead",
 			"agentx skill update docx --abort", "give up a merge that conflicted",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			resume = resume || len(keepLocal) > 0 || len(keepRemote) > 0
 			names, f := updateNames(args, all, pendingFlag(abort, resume, theirs))
 			switch {
 			case f != nil:
@@ -71,7 +74,7 @@ func newSkillUpdateCommand(inv *invocation) *cobra.Command {
 			case abort:
 				return inv.abortMerge(cmd.Context(), names[0])
 			case resume || theirs:
-				if err := inv.settleMerge(cmd.Context(), names[0], theirs); err != nil {
+				if err := inv.settleMerge(cmd.Context(), names[0], theirs, keeps(keepLocal, keepRemote)); err != nil {
 					return err
 				}
 			}
@@ -82,7 +85,11 @@ func newSkillUpdateCommand(inv *invocation) *cobra.Command {
 	cmd.Flags().BoolVar(&resume, "continue", false, "apply the merge pending for the skill with the files of its worktree as you left them, once no conflict marker is left")
 	cmd.Flags().BoolVar(&theirs, "theirs", false, "give the merge pending for the skill up, drop your edits and apply the update as published")
 	cmd.Flags().BoolVar(&abort, "abort", false, "give up the merge pending for the skill; the library directory, or the worktree and branch of a hub skill, stay as they are")
+	cmd.Flags().StringArrayVar(&keepLocal, "keep-local", nil, "apply the merge pending for the skill with this file as your edits left it, or deleted if you deleted it; repeat it for each file")
+	cmd.Flags().StringArrayVar(&keepRemote, "keep-remote", nil, "apply the merge pending for the skill with this file as the update holds it, or deleted if the update deleted it; repeat it for each file")
 	cmd.MarkFlagsMutuallyExclusive("continue", "theirs", "abort")
+	cmd.MarkFlagsMutuallyExclusive("keep-local", "theirs", "abort")
+	cmd.MarkFlagsMutuallyExclusive("keep-remote", "theirs", "abort")
 	return cmd
 }
 

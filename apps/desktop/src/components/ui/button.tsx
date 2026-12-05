@@ -23,6 +23,7 @@ const buttonVariants = cva(
         variant: [
           "accent",
           "danger",
+          "file-row",
           "filter",
           "filter-active",
           "filter-chip",
@@ -46,6 +47,9 @@ const buttonVariants = cva(
         // at least `dialog.cta-min-width` wide, so it keeps its width.
         "dialog-cta":
           "type-button min-w-dialog-cta h-9.5 items-center justify-center gap-2 px-4 whitespace-nowrap",
+        // A row of a list of files, such as the merge dialog's: as wide as the list.
+        "file-row":
+          "type-technical h-9 w-full items-center justify-start gap-2.5 px-3 text-left whitespace-nowrap",
         // The Filter button, `filter.height` tall.
         filter:
           "type-button-sm h-filter items-center justify-center px-3 whitespace-nowrap",
@@ -72,6 +76,10 @@ const buttonVariants = cva(
           "text-accent-primary hover:text-accent-primary-hover font-medium",
         danger:
           "text-button-danger-text bg-button-danger-bg hover:bg-button-danger-hover font-medium",
+        // A file in a list of files: `file-row.path`, `file-row.hover` under the pointer and on the
+        // open file (`aria-current`), whose path is `file-row.path-open`.
+        "file-row":
+          "text-file-row-path hover:bg-file-row-hover aria-current:bg-file-row-hover aria-current:text-file-row-path-open",
         // The Filter button (DESIGN.md §2.2 "Filter row"): `filter.bg` at rest, `filter.active-bg`
         // in `filter.active-text` while any filter is applied.
         filter:

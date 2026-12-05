@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
@@ -25,7 +26,7 @@ import (
 // is set to MERGE_HEAD's tree, so its merge resolves to the update. The
 // library directory, every placement and every branch stay as they are
 // until the update.
-func (inv *invocation) settleMerge(ctx context.Context, name string, theirs bool) error {
+func (inv *invocation) settleMerge(ctx context.Context, name string, theirs bool, keep map[string]side) error {
 	gitDir, _, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
 	if err != nil {
 		return storeFailure(err)
@@ -37,6 +38,9 @@ func (inv *invocation) settleMerge(ctx context.Context, name string, theirs bool
 		}
 		path := inv.checkoutPath(name)
 		if !theirs {
+			if err := inv.keepSides(ctx, gitDir, name, path, keep); err != nil {
+				return err
+			}
 			return inv.takeResolved(ctx, gitDir, name, path)
 		}
 		values, err := inv.git.Refs(ctx).RefValues(gitDir, []string{lineage.ForkRef(name)})
@@ -55,6 +59,96 @@ func (inv *invocation) settleMerge(ctx context.Context, name string, theirs bool
 	})
 	if err != nil {
 		return mutationFailure(err)
+	}
+	return nil
+}
+
+// side is which version of a file --keep-local and --keep-remote take:
+// the library directory's or the update's.
+type side int
+
+const (
+	sideMine side = iota
+	sideTheirs
+)
+
+// keeps is the side each file named takes: mine for the paths of
+// --keep-local, theirs for those of --keep-remote, the last one given
+// winning for a path given to both. Pure.
+func keeps(local, remote []string) map[string]side {
+	keep := map[string]side{}
+	for _, p := range local {
+		keep[p] = sideMine
+	}
+	for _, p := range remote {
+		keep[p] = sideTheirs
+	}
+	return keep
+}
+
+// keepSides sets each file of keep, by its path relative to the skill's
+// directory, in the checkout at path of the merge pending for the skill
+// called name, to the version of the side it is given: the file as that
+// side has it, or deleted when that side has none, staged. A file may be
+// one left to resolve or one the update changes that merged on its own,
+// see mergedFiles; any other path is refused before anything is written.
+func (inv *invocation) keepSides(ctx context.Context, gitDir, name, path string, keep map[string]side) error {
+	if len(keep) == 0 {
+		return nil
+	}
+	_, rec, _, err := inv.hubRecord(ctx, name)
+	if err != nil {
+		return err
+	}
+	dir := rec.Import.Dir()
+	if rec.Kind == lineage.KindFork {
+		if dir, err = inv.forkDir(ctx, gitDir, rec); err != nil {
+			return storeFailure(err)
+		}
+	}
+	s, err := inv.readMerge(ctx, path)
+	if err != nil {
+		return mergeFolderFailure(name, path, err)
+	}
+	files, err := conflictFiles(s.unmerged, dir)
+	if err != nil {
+		return storeFailure(err)
+	}
+	m, err := pendingMergeOf(ctx, inv.git, gitDir, rec, s)
+	if err != nil {
+		return storeFailure(err)
+	}
+	merged, err := mergedFiles(ctx, inv.git, gitDir, dir, m, files)
+	if err != nil {
+		return storeFailure(err)
+	}
+	byPath := map[string]conflictFile{}
+	for _, f := range append(files, merged...) {
+		byPath[f.Path] = f
+	}
+	paths := make([]string, 0, len(keep))
+	for p := range keep {
+		if _, ok := byPath[p]; !ok {
+			return refuse(exitRefused, p+" is not a file the update of "+sanitised(name)+" changes",
+				"run 'agentx skill show "+name+"' to list the files of the merge")
+		}
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	for _, p := range paths {
+		full := dir + "/" + p
+		f, commit := byPath[p], s.mine
+		blob := f.Mine
+		if keep[p] == sideTheirs {
+			commit, blob = s.theirs, f.Theirs
+		}
+		args := []string{"rm", "--quiet", "--force", "--ignore-unmatch", "--", full}
+		if blob != nil {
+			args = []string{"checkout", commit, "--", full}
+		}
+		if _, err := inv.git.InCheckout(ctx, path, args...); err != nil {
+			return mergeFolderFailure(name, path, err)
+		}
 	}
 	return nil
 }

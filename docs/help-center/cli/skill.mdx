@@ -774,6 +774,23 @@ agentx skill update docx --continue
 
 This takes every file in the folder as you left it and applies the merge. If a file that conflicted still holds a conflict marker, it stops with exit code 4, names the file, and changes nothing.
 
+### Keep one side per file
+
+Pick your version or the update's for each file, with no Git and no editing:
+
+```sh
+agentx skill update docx --keep-local SKILL.md --keep-remote logo.png
+```
+
+- `--keep-local` takes your version of the file, and `--keep-remote` the update's. If that side deleted the file, the file is deleted.
+- Repeat a flag for each file. Name every file that conflicts, or the run stops with exit code 4 as `--continue` does.
+- You can also name a file the update changes that merged without a conflict. A file you do not name keeps the merge.
+- The update is then applied, so it is not offered again. The next update merges with the files as you kept them.
+
+`agentx skill show docx --json` lists the files of a pending merge with both versions: the files that conflict in `files` and the files that merged in `merged`.
+
+In the app, select **Resolve** on the skill's banner. The dialog shows both versions of each file side by side. Select **Keep local** or **Keep remote** for each file that conflicts, and for any file that merged if you want one side whole, then select **Apply update**.
+
 ### Take the update instead
 
 ```sh
