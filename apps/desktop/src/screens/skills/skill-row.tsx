@@ -74,75 +74,80 @@ const SkillRowView = ({
   return (
     <ListRow
       track="skills.row-open"
-      label={row.name}
+      name={row.name}
       description={description}
       selected={selected}
       onSelect={() => {
         onSelect(row);
       }}
     >
-      <span
-        className={
-          row.enabled
-            ? "w-row-glyph flex h-5 flex-none items-center justify-center"
-            : "w-row-glyph opacity-row-off flex h-5 flex-none items-center justify-center"
-        }
-      >
-        <SkillGlyph
-          shape={glyphOf(row)}
-          update={row.hasUpdate}
-          title={glyphTitle(row)}
-        />
-      </span>
-      <span
-        className={
-          row.enabled
-            ? "gap-row-line flex min-w-0 flex-1 flex-col"
-            : "gap-row-line opacity-row-off flex min-w-0 flex-1 flex-col"
-        }
-      >
-        <span className="gap-row-inline flex h-5 items-center">
-          <span className="type-row-name text-row-name truncate">
-            {row.name}
-          </span>
-          {row.pills.map((pill) => (
-            <Badge key={pill.kind} tone={pillTones[pill.kind]}>
-              {pill.label}
-            </Badge>
-          ))}
-          {alert !== undefined && (
-            <span
-              aria-label={alert}
-              title={alert}
-              className="text-tone-attention-fg flex flex-none"
-            >
-              <AlertTriangleIcon size="xs" />
-            </span>
-          )}
-          {forks.map((fork) => (
+      {(name) => (
+        <>
+          <span
+            className={
+              row.enabled
+                ? "w-row-glyph relative z-10 flex h-5 flex-none items-center justify-center"
+                : "w-row-glyph opacity-row-off relative z-10 flex h-5 flex-none items-center justify-center"
+            }
+          >
             <SkillGlyph
-              key={fork.key}
-              shape="fork"
-              size={12}
-              tone="caption"
-              title={`Forked as ${fork.name}`}
+              shape={glyphOf(row)}
+              update={row.hasUpdate}
+              title={glyphTitle(row)}
             />
-          ))}
-          <span className="flex-1" />
-          {shown.length > 0 && (
-            <LogoStack
-              clients={shown}
-              size={20}
-              hidden={clients.slice(MAX_LOGOS)}
-            />
-          )}
-        </span>
-        {row.description !== "" && (
-          <span className="type-row-desc text-row-desc truncate">
-            <InlineMarkdown text={row.description} />
           </span>
-        )}
-      </span>
+          <span
+            className={
+              row.enabled
+                ? "gap-row-line flex min-w-0 flex-1 flex-col"
+                : "gap-row-line opacity-row-off flex min-w-0 flex-1 flex-col"
+            }
+          >
+            <span className="gap-row-inline flex h-5 items-center">
+              {name}
+              {row.pills.map((pill) => (
+                <Badge key={pill.kind} tone={pillTones[pill.kind]}>
+                  {pill.label}
+                </Badge>
+              ))}
+              {alert !== undefined && (
+                <span
+                  aria-label={alert}
+                  title={alert}
+                  className="text-tone-attention-fg relative flex flex-none"
+                >
+                  <AlertTriangleIcon size="xs" />
+                </span>
+              )}
+              {forks.map((fork) => (
+                <span key={fork.key} className="relative flex">
+                  <SkillGlyph
+                    shape="fork"
+                    size={12}
+                    tone="caption"
+                    title={`Forked as ${fork.name}`}
+                  />
+                </span>
+              ))}
+              <span className="flex-1" />
+              {shown.length > 0 && (
+                <span className="relative flex">
+                  <LogoStack
+                    clients={shown}
+                    size={20}
+                    hidden={clients.slice(MAX_LOGOS)}
+                  />
+                </span>
+              )}
+            </span>
+            {row.description !== "" && (
+              <span className="type-row-desc text-row-desc truncate">
+                <InlineMarkdown text={row.description} />
+              </span>
+            )}
+          </span>
+        </>
+      )}
     </ListRow>
   );
 };

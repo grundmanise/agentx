@@ -23,9 +23,7 @@ const rowNames = async (page: Page) =>
   await list(page)
     .getByRole("listitem")
     .getByRole("button")
-    .evaluateAll((buttons) =>
-      buttons.map((b) => b.getAttribute("aria-label") ?? "")
-    );
+    .evaluateAll((buttons) => buttons.map((b) => b.textContent));
 
 /** Opens the Plugins screen on `machine` and waits for its list. */
 const openPlugins = async (
@@ -229,7 +227,7 @@ test("Search, the agent filter and the sort toggle", async ({ cli, page }) => {
     "notes-local",
   ];
   expect(await rowNames(page)).toEqual(az);
-  const sort = list(page).getByRole("button", { name: /^Sort/u });
+  const sort = list(page).getByRole("button", { name: /^(?:A-Z|Z-A)$/u });
   await expect(sort).toHaveText("A-Z");
   await sort.click();
   await expect(sort).toHaveText("Z-A");
