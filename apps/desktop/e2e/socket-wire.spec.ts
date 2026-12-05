@@ -420,16 +420,23 @@ test("a closed connection is a serve exit, and the next connection is a new chil
 
   await serve.connections[0]?.close({ code: 1011 });
 
-  // The run's connection closed, so serve stopped the command: the run did not end on its own.
+  // The run's connection closed after the run was sent: the app has no result of it.
   await expect(received(page)).toHaveCount(4);
   const [first, ...rest] = await items(page);
   expect(first).toMatchObject({ value: { childId: 1 }, what: "serve" });
   expect(rest).toEqual(
     expect.arrayContaining([
       {
-        value:
-          "Error: the connection to agentx serve closed with code 1011, which stopped the command",
-        what: "error",
+        value: {
+          cancelled: false,
+          events: [],
+          exitCode: null,
+          invalid: [],
+          logs: [],
+          lost: "the connection to agentx serve closed with code 1011",
+          timedOut: false,
+        },
+        what: "result",
       },
       {
         value: {

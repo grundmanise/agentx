@@ -115,6 +115,26 @@ test("exit 7 says another command runs, and Retry runs it again", async ({
   ]);
 });
 
+test("a command whose connection to serve closes while it runs says the app lost its result", async ({
+  cli,
+  page,
+}) => {
+  await launch(cli, page);
+  const install = cli.register(["skill", "add", "pdf"], { holdAfter: 0 });
+
+  await run(page, ["skill", "add", "pdf"], "Added pdf");
+  await install.started;
+  await cli.serveExit();
+  cli.serveRestart(2);
+  await cli.serveEmit([firstInventory()]);
+  await expect(
+    toasts(page).getByText(
+      "The connection to agentx serve closed with code 1006, so the app lost the command's result.",
+      { exact: true }
+    )
+  ).toBeVisible();
+});
+
 test("exit 4 opens the skill with the pending merge", async ({ cli, page }) => {
   await launch(cli, page);
   cli.register(["skill", "update", "pdf"], {
