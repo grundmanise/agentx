@@ -146,13 +146,15 @@ test("an agent turned on gets copies, then turned off misses a new skill, then g
     .getByRole("alertdialog", { name: "Remove Antigravity?" })
     .getByRole("button", { name: "Remove" })
     .click();
-  await expect(toasts(page).getByText("Removed Antigravity")).toBeVisible();
+  const removed = toasts(page).getByText("Removed Antigravity");
+  await expect(removed).toBeVisible();
   await expect(antigravity).toHaveCount(0);
   expect(onDisk(path.join(machine.home, ".gemini", "antigravity"))).toBe(
     "nothing"
   );
   expect(await configuration(machine, "antigravity")).toBeUndefined();
   expect(journal(machine)).toEqual([]);
+  await expect(removed).toBeHidden({ timeout: 10_000 });
   await expectScreen(page, machine, "agent-removed.png");
 });
 
@@ -225,7 +227,8 @@ test("several agents selected at once turn off, on, and go together", async ({
     path.join(machine.home, ".junie"),
   ]);
   await dialog.getByRole("button", { exact: true, name: "Remove" }).click();
-  await expect(toasts(page).getByText("Removed Codex and Junie")).toBeVisible();
+  const removed = toasts(page).getByText("Removed Codex and Junie");
+  await expect(removed).toBeVisible();
   await expect(universal.getByRole("region", { name: "Codex" })).toHaveCount(0);
   await expect(card(page, "Junie")).toHaveCount(0);
   expect(onDisk(path.join(machine.home, ".codex"))).toBe("nothing");
@@ -235,6 +238,7 @@ test("several agents selected at once turn off, on, and go together", async ({
   expect(left).not.toContain("codex");
   expect(left).not.toContain("junie");
   expect(journal(machine)).toEqual([]);
+  await expect(removed).toBeHidden({ timeout: 10_000 });
   await expectScreen(page, machine, "agents-removed.png");
 });
 

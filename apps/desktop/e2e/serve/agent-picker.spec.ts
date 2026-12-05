@@ -156,7 +156,8 @@ test("the picker of the Add skills bar adds two skills to the two agents ticked 
   await expect(picker).toHaveCount(0);
 
   await bar.getByRole("button", { exact: true, name: "Add 2" }).click();
-  await expect(toasts(page).getByText("Added 2 skills")).toBeVisible();
+  const added = toasts(page).getByText("Added 2 skills");
+  await expect(added).toBeVisible();
   await expect(
     page.getByRole("button", { exact: true, name: "Remove pr-summary" })
   ).toBeVisible();
@@ -173,6 +174,7 @@ test("the picker of the Add skills bar adds two skills to the two agents ticked 
     "pr-summary roo symlink",
   ]);
   expect(journal(machine)).toEqual([]);
+  await expect(added).toBeHidden({ timeout: 10_000 });
   await expectScreen(page, machine, "sources-added.png");
 });
 
@@ -214,9 +216,10 @@ test("the Add skill dialog picks skills, then the two agents ticked, and install
   await tick(dialog, "claude", "Claude Code");
   await dialog.getByRole("button", { exact: true, name: "Install 2" }).click();
   await expect(dialog).toBeHidden();
-  await expect(
-    toasts(page).getByText("Installed 2 skills from northwind/skills")
-  ).toBeVisible();
+  const installed = toasts(page).getByText(
+    "Installed 2 skills from northwind/skills"
+  );
+  await expect(installed).toBeVisible();
   expect(
     found(
       machine,
@@ -230,5 +233,6 @@ test("the Add skill dialog picks skills, then the two agents ticked, and install
     "release-check roo symlink",
   ]);
   expect(journal(machine)).toEqual([]);
+  await expect(installed).toBeHidden({ timeout: 10_000 });
   await expectScreen(page, machine, "skill-added.png");
 });

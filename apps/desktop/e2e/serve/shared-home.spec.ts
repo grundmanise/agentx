@@ -205,9 +205,8 @@ test.describe("on a typical machine", () => {
       toasts(app).getByText("Added api-docs skill to Junie")
     ).toBeVisible();
     await chip(tab, "api-docs", "Antigravity").click();
-    await expect(
-      toasts(tab).getByText("Added api-docs skill to Antigravity")
-    ).toBeVisible();
+    const added = toasts(tab).getByText("Added api-docs skill to Antigravity");
+    await expect(added).toBeVisible();
     await Promise.all(
       [app, tab].flatMap((p) =>
         ["Junie", "Antigravity"].map(async (agent) => {
@@ -226,6 +225,7 @@ test.describe("on a typical machine", () => {
     ).toBe(false);
     expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
+    await expect(added).toBeHidden({ timeout: 10_000 });
     await expectScreen(tab, machine, "placed-from-both.png");
   });
 
@@ -247,11 +247,10 @@ test.describe("on a typical machine", () => {
       .getByRole("article", { exact: true, name: "Junie" })
       .getByRole("switch", { name: "Enabled" });
     await junie.click();
-    await expect(
-      toasts(tab).getByText(
-        "Junie disabled. New skills won't go there by default."
-      )
-    ).toBeVisible();
+    const disabled = toasts(tab).getByText(
+      "Junie disabled. New skills won't go there by default."
+    );
+    await expect(disabled).toBeVisible();
     await expect(junie).not.toBeChecked();
     expect(slow.waiting()).toBe(true);
 
@@ -286,6 +285,7 @@ test.describe("on a typical machine", () => {
     ).toBe(false);
     expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
+    await expect(disabled).toBeHidden({ timeout: 10_000 });
     await expectScreen(tab, machine, "long-run-beside.png");
   });
 
@@ -347,15 +347,17 @@ test.describe("on a typical machine", () => {
     expect(first.waiting()).toBe(true);
     first.open();
     second.open();
-    await expect(
-      toasts(app).getByText("Added https://github.com/slowpoke/first: 1 skill")
-    ).toBeVisible();
+    const added = toasts(app).getByText(
+      "Added https://github.com/slowpoke/first: 1 skill"
+    );
+    await expect(added).toBeVisible();
     const inventory = await scan(machine);
     const urls = inventory.sources.map((source) => source.url);
     expect(urls).toContain("https://github.com/slowpoke/first");
     expect(urls).not.toContain("https://github.com/slowpoke/second");
     expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
+    await expect(added).toBeHidden({ timeout: 10_000 });
     await expectScreen(app, machine, "tab-closed.png");
   });
 });

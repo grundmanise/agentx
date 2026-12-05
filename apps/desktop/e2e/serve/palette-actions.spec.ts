@@ -60,6 +60,7 @@ const shown = (bare: string, branch: string, file: string) =>
 /** The bare repo and work folder the typical preset made for owner/repo on GitHub. */
 const remote = (machine: Machine, slug: string) => ({
   bare: path.join(machine.remotes, `${slug}.git`),
+  home: machine.home,
   url: `https://github.com/${slug}`,
   work: path.join(machine.remotes, ".work", slug),
 });
