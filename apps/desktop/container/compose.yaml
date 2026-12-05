@@ -27,6 +27,8 @@ services:
       https_proxy: http://127.0.0.1:9
       NO_PROXY: localhost,127.0.0.1
       no_proxy: localhost,127.0.0.1
+      # The seed of the random walk, which runs only when it is set.
+      WALK_SEED: ${WALK_SEED:-}
     working_dir: /src/apps/desktop
     command: [pnpm, test:serve]
 secrets:

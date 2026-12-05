@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import type { Install, SearchResult, Source } from "#/cli/events.gen.ts";
+import type { Install, SearchResult } from "#/cli/events.gen.ts";
 import {
   installableCards,
   installOf,
@@ -12,6 +12,7 @@ import {
   webUrl,
 } from "#/screens/sources/projection.ts";
 
+import { recording } from "./fixtures/recorded/install-and-remove.ts";
 import { filesOf } from "./fixtures/skills.ts";
 import {
   ACME,
@@ -31,6 +32,7 @@ import {
 } from "./fixtures/sources.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 import { configuration, expect, test } from "./harness/cli.ts";
+import { recordedRun } from "./harness/recorder.ts";
 
 const launchLines = [
   ["version", "--json"],
@@ -1276,38 +1278,23 @@ test("Add source closes at once and shows the source loading, then opens it full
   page,
 }) => {
   await openSources(cli, page);
-  const newId = "9f8e7d6c5b4a3210";
-  const newUrl = "https://github.com/acme/more";
-  const added: Source = {
-    added: new Date().toISOString(),
-    commit: "5b4a3c2d1e0f9a",
-    id: newId,
-    last_fetched: new Date().toISOString(),
-    skills: 2,
-    url: newUrl,
-  };
-  const adding = cli.register(["source", "add", "acme/more"], {
-    events: [{ ...added, type: "source" }],
+  // What a real serve sent for this add, recorded in the serve suite.
+  const { events } = recordedRun(recording, "source", "add");
+  const added = events.find((e) => e.type === "source");
+  if (added === undefined) {
+    throw new Error("the recorded add emitted no source");
+  }
+  const newUrl = added.url;
+  const listing = recording.listings.find((l) => l.source === newUrl);
+  const [first, second] = listing?.skills ?? [];
+  if (listing === undefined || first === undefined || second === undefined) {
+    throw new Error("the recording has no listing of the source's two skills");
+  }
+  const adding = cli.register(["source", "add", "northwind/skills"], {
+    events,
     holdAfter: 0,
   });
-  cli.serveListing(
-    newUrl,
-    [
-      {
-        description: "Review a change",
-        name: "review",
-        subpath: "review",
-        tree: "t1",
-      },
-      {
-        description: "Triage an issue",
-        name: "triage",
-        subpath: "triage",
-        tree: "t2",
-      },
-    ],
-    added.commit
-  );
+  cli.serveListing(newUrl, listing.skills, listing.commit);
   // A search stays while the dialog is open, and ends once the source is added.
   const field = page.getByRole("searchbox", { name: "Search all sources" });
   await field.fill("doc");
@@ -1322,51 +1309,57 @@ test("Add source closes at once and shows the source loading, then opens it full
       name: "Search all sources",
     })
   ).toHaveValue("doc");
-  await urlField(page).fill("acme/more");
+  await urlField(page).fill("northwind/skills");
   await dialog(page).getByRole("button", { name: "Add" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await adding.started;
-  const loading = pill(page, "Stop adding acme/more");
+  const loading = pill(page, "Stop adding northwind/skills");
   await expect(loading).toHaveAttribute("aria-busy", "true");
-  await expect(loading).toHaveText("acme/more");
+  await expect(loading).toHaveText("northwind/skills");
   // It takes the place the source's own pill will take, so nothing moves once it is added.
   expect(await names(sourcesRow(page))).toEqual([
     "Hub",
     "acme/skills",
     "zeta/tools",
-    "Stop adding acme/more",
+    "Stop adding northwind/skills",
   ]);
   adding.release();
   await expect(
     toasts(page).getByText(`Added ${newUrl}: 2 skills`)
   ).toBeVisible();
   await expect(loading).toHaveCount(0);
-  await expect(pill(page, "acme/more")).toHaveAttribute("aria-pressed", "true");
+  await expect(pill(page, "northwind/skills")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
   await expect(field).toHaveValue("");
   expect(await names(sourcesRow(page))).toEqual([
     "Hub",
     "acme/skills",
     "zeta/tools",
-    "acme/more",
+    "northwind/skills",
   ]);
   // Its listing is read once the inventory lists the source.
   expect(cli.listingsRead).toEqual([ACME]);
   await cli.serveEmit([
     { ...inventory, scan_counter: 2, sources: [...sources, added] },
   ]);
-  await expect(check(page, "review")).toHaveAttribute("aria-pressed", "true");
-  await expect(check(page, "triage")).toHaveAttribute("aria-pressed", "true");
+  await expect(check(page, first.name)).toHaveAttribute("aria-pressed", "true");
+  await expect(check(page, second.name)).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
   await expect(
     bar(page).getByRole("button", { exact: true, name: "Add 2" })
   ).toBeVisible();
   expect(cli.listingsRead).toEqual([ACME, newUrl]);
-  expect(commandLines(cli)).toEqual(["source add acme/more"]);
+  expect(commandLines(cli)).toEqual(["source add northwind/skills"]);
 
   // The preselection installs with --all.
   const add = cli.register(["skill", "add", newUrl, "--all"], {
     events: [
-      { name: "review", type: "library_skill" },
-      { name: "triage", type: "library_skill" },
+      { name: first.name, type: "library_skill" },
+      { name: second.name, type: "library_skill" },
     ],
   });
   await bar(page).getByRole("button", { name: "Add 2" }).click();
