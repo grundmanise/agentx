@@ -254,6 +254,12 @@ test("several agents selected at once turn off, on, and go together", async ({
   expect(left).not.toContain("junie");
   expect(journal(machine)).toEqual([]);
   await expect(removed).toBeHidden({ timeout: 10_000 });
+  // A click scrolls the list as far as its card needs, which differs from run to run.
+  await page
+    .getByRole("heading", { exact: true, level: 1, name: "Agents" })
+    .evaluate((title) => {
+      title.parentElement?.scrollTo(0, 0);
+    });
   await expectScreen(page, machine, "agents-removed.png");
 });
 
