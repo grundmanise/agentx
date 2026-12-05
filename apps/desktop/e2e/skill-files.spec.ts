@@ -42,6 +42,11 @@ const files = (page: Page, name: string) =>
 /** The row of one file in the FILES list. */
 const fileRow = (where: Locator, path: string) =>
   where.getByRole("button", { exact: true, name: path });
+/** What the row of one file shows over its button: its path, its status and its line count. */
+const fileLine = (where: Locator, path: string) =>
+  fileRow(where, path).locator(
+    "xpath=ancestor::*[@data-slot='accordion-row'][1]"
+  );
 /** The open pane of one file. */
 const content = (where: Locator, path: string) =>
   where.getByRole("region", { exact: true, name: path });
@@ -91,18 +96,20 @@ test("an unmodified skill: every file, SKILL.md first and open, the rest by path
     .poll(() => later(cli))
     .toEqual([["skill", "show", "pdf", "--json"]]);
   // The meta comes with the files: the SKILL.md row is there while they are read.
-  await expect(fileRow(section, "SKILL.md")).toContainText("6 lines");
+  await expect(fileLine(section, "SKILL.md")).toContainText("6 lines");
   expect(await rowNames(section)).toEqual([
     "SKILL.md",
     "assets/logo.png",
     "reference.pdf",
     "reference/forms.md",
   ]);
-  await expect(fileRow(section, "assets/logo.png")).toContainText("binary");
-  await expect(fileRow(section, "reference.pdf")).toContainText(
+  await expect(fileLine(section, "assets/logo.png")).toContainText("binary");
+  await expect(fileLine(section, "reference.pdf")).toContainText(
     "Too large to show (303 KiB)"
   );
-  await expect(fileRow(section, "reference/forms.md")).toContainText("4 lines");
+  await expect(fileLine(section, "reference/forms.md")).toContainText(
+    "4 lines"
+  );
   await expect(fileRow(section, "reference/forms.md")).toHaveAttribute(
     "aria-expanded",
     "false"
@@ -204,12 +211,12 @@ test("the files, the history and the banner's text of a selected skill show in o
     content(files(page, "pdf-letters"), "SKILL.md").getByRole("status")
   ).toHaveText("Reading the files…");
   await recordFrames(page, [
-    'section[aria-label="Files"] button[aria-label="SKILL.md"]',
+    'section[aria-label="Files"] [data-slot="accordion-row"]:has(button[aria-label="SKILL.md"])',
     'section[aria-label="History"]',
     '[role="note"][aria-label^="New version"]',
   ]);
   read.release();
-  await expect(fileRow(files(page, "pdf-letters"), "SKILL.md")).toContainText(
+  await expect(fileLine(files(page, "pdf-letters"), "SKILL.md")).toContainText(
     "6 lines"
   );
   const frames = await paintedFrames(page);
@@ -267,10 +274,10 @@ test("a modified skill of a source: its edits labelled and tinted, against the v
     "reference.pdf",
     "reference/forms.md",
   ]);
-  await expect(fileRow(section, "SKILL.md")).toContainText("edited");
-  await expect(fileRow(section, "notes.md")).toContainText("added");
-  await expect(fileRow(section, "old.md")).toContainText("removed");
-  await expect(fileRow(section, "old.md")).toContainText("2 lines");
+  await expect(fileLine(section, "SKILL.md")).toContainText("edited");
+  await expect(fileLine(section, "notes.md")).toContainText("added");
+  await expect(fileLine(section, "old.md")).toContainText("removed");
+  await expect(fileLine(section, "old.md")).toContainText("2 lines");
 
   // The edited file: the whole file, with the line it replaced put back as removed.
   const skillMd = content(section, "SKILL.md");
@@ -300,7 +307,7 @@ test("a modified hub skill compares with what was last published", async ({
 }) => {
   await openSkills(cli, page, "/#/skills/release-notes");
   const section = files(page, "release-notes");
-  await expect(fileRow(section, "SKILL.md")).toContainText("edited");
+  await expect(fileLine(section, "SKILL.md")).toContainText("edited");
   await expect(content(section, "SKILL.md").getByRole("insertion")).toHaveText([
     "Use this skill to write release notes from merged changes.",
   ]);
@@ -461,8 +468,8 @@ test("a removed file's line count is the count of the lines its pane shows", asy
   await row(page, "review").click();
   const section = files(page, "review");
   const removed = fileRow(section, "archive/OLD.md");
-  await expect(removed).toContainText("removed");
-  await expect(removed).toContainText("6 lines");
+  await expect(fileLine(section, "archive/OLD.md")).toContainText("removed");
+  await expect(fileLine(section, "archive/OLD.md")).toContainText("6 lines");
   await removed.click();
   const deletions = content(section, "archive/OLD.md").getByRole("deletion");
   await expect(deletions).toHaveCount(6);

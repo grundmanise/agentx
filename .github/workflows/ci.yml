@@ -77,12 +77,6 @@ jobs:
         with:
           workspaces: apps/desktop/src-tauri
 
-      # One end-to-end test runs the frontend against real `agentx serve`s, built from apps/cli.
-      - uses: actions/setup-go@v7.1.0
-        with:
-          go-version-file: apps/cli/go.mod
-          cache-dependency-path: apps/cli/go.sum
-
       - run: pnpm install --frozen-lockfile
 
       # The end-to-end tests run in the Chromium build the locked @playwright/test expects. The
@@ -112,3 +106,37 @@ jobs:
         run: pnpm exec playwright install-deps chromium
 
       - run: make check-desktop
+
+  # The serve suite: the frontend in Chromium and WebKit against the real agentx serve, in the
+  # container whose fonts the screenshots were taken with.
+  desktop-serve:
+    name: Desktop serve suite
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+        with:
+          buildkitd-flags: --allow-insecure-entitlement network.host
+
+      - name: Build the test image, its layers cached between runs
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          files: apps/desktop/container/compose.yaml
+          targets: test
+          allow: network.host
+          load: true
+          set: |
+            test.context=.
+            test.tags=agentx-agentx-test
+            test.cache-from=type=gha,scope=desktop-serve
+            test.cache-to=type=gha,scope=desktop-serve,mode=max
+
+      - run: make test-desktop DESKTOP_BUILD=
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: serve-suite-results
+          path: apps/desktop/test-results

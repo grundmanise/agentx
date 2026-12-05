@@ -7,6 +7,7 @@ import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { SourceEvent } from "#/cli/events.gen.ts";
 import { rewriteHint } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
+import { noResultOf } from "#/lib/problem-text.ts";
 import { count, HUB_LABEL } from "#/screens/sources/projection.ts";
 import { agentx, cancelCommand } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
@@ -41,7 +42,7 @@ export const linkProblem = (
     outcome.exitCode === EXIT_CODES.source
       ? `Couldn't reach ${typed}`
       : (error?.message ??
-        outcome.startError ??
+        noResultOf(outcome) ??
         `agentx ${command} exited with code ${outcome.exitCode ?? "none"}`);
   const hint = rewriteHint(error?.hint, rules);
   return hint === undefined ? { message } : { hint, message };

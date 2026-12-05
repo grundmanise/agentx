@@ -22,6 +22,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { escapeControls } from "#/lib/control-chars.ts";
 import { formatDate } from "#/lib/dates.ts";
 import { markdownText } from "#/lib/inline-markdown.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
@@ -100,7 +101,6 @@ export const statusVariants = cva("type-secondary flex-none font-medium", {
   variants: {
     status: {
       added: "text-add-card-status-added",
-      forked: "text-add-card-status-forked",
       "name-taken": "text-add-card-status-taken",
     },
   },
@@ -441,7 +441,7 @@ const SkillItemView = ({
               open && "shrink-0"
             )}
           >
-            {card.name}
+            {escapeControls(card.name)}
           </span>
           {open && card.page !== undefined && (
             <SkillPath page={card.page} path={pathOf(card)} />
@@ -724,10 +724,12 @@ export const SkillList = ({
           onCloseAutoFocus={(event, removed) => {
             // The dialog has no trigger: after Cancel the focus goes back to the card's Remove, if
             // it is still drawn. After a removal that Remove is disabled, so the default applies.
-            const label = `Remove ${removing.name}`;
+            const label = `Remove ${removing.name}, `;
             const opener = [
               ...(list.current?.querySelectorAll("button") ?? []),
-            ].find((b) => b.getAttribute("aria-label") === label);
+            ].find(
+              (b) => b.getAttribute("aria-label")?.startsWith(label) === true
+            );
             if (!removed && opener !== undefined) {
               event.preventDefault();
               opener.focus();

@@ -6,7 +6,7 @@
 // It starts Vite on the first free port from 1430 (dev) or 1431 (preview), so that several
 // worktrees can run at once, then starts serve with its WebSocket door on a free port, and reads
 // the address and token from serve's `listening` event. A plugin answers
-// GET /agentx-serve.json with them.
+// GET /agentx-serve.json with them, only to a page that names this machine.
 // The page asks for them each time it connects to serve, so the bundle holds no token and one
 // build works with any serve.
 // The CLI is built from apps/cli, or AGENTX_CLI names it (agentx-serve.ts). Serve uses this
@@ -35,6 +35,18 @@ const fail = (message: string): never => {
   process.exit(1);
 };
 
+/** The names of this machine, the only ones the door's answer goes to. */
+const localNames = new Set(["127.0.0.1", "localhost"]);
+
+/**
+ * Whether a request's Host names this machine. A page reached through another name, such as one an
+ * attacker's DNS points here, does not get the token.
+ */
+const named = (host: string | undefined): boolean =>
+  host !== undefined &&
+  URL.canParse(`http://${host}`) &&
+  localNames.has(new URL(`http://${host}`).hostname);
+
 /**
  * Answers the page's request for the door, before Vite's fallback answers it with index.html.
  * Vite starts before serve, so the door is set once serve listens.
@@ -47,6 +59,11 @@ const doorPlugin = (): { plugin: Plugin; open: (door: Door) => void } => {
       return;
     }
     res.setHeader("Cache-Control", "no-store");
+    if (!named(req.headers.host)) {
+      res.statusCode = 403;
+      res.end();
+      return;
+    }
     if (body === "") {
       res.statusCode = 503;
       res.end();

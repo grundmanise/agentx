@@ -381,6 +381,10 @@ test("Run checks shows every check in a dialog over Settings, until Done, with C
   await expect(dialog.getByRole("button", { name: "Open agentx" })).toHaveCount(
     0
   );
+  // The checks scroll from the keyboard: their pane takes the focus.
+  const pane = dialog.getByRole("region", { name: "Checks" });
+  await pane.focus();
+  await expect(pane).toBeFocused();
 
   await dialog.getByRole("button", { name: "Copy report" }).click();
   await expect

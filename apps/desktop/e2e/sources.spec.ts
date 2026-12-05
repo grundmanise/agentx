@@ -1,7 +1,8 @@
 import type { Locator, Page } from "@playwright/test";
 
-import type { SearchResult, Source } from "#/cli/events.gen.ts";
+import type { SearchResult } from "#/cli/events.gen.ts";
 
+import { recording } from "./fixtures/recorded/install-and-remove.ts";
 import { filesOf } from "./fixtures/skills.ts";
 import {
   ACME,
@@ -21,6 +22,7 @@ import {
 } from "./fixtures/sources.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 import { configuration, expect, test } from "./harness/cli.ts";
+import { recordedRun } from "./harness/recorder.ts";
 
 const launchLines = [
   ["version", "--json"],
@@ -35,8 +37,14 @@ const isLaunch = (line: string[]) =>
 const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
 const sourcesRow = (page: Page) => page.getByRole("group", { name: "Sources" });
-const pill = (page: Page, name: string) =>
-  sourcesRow(page).getByRole("button", { exact: true, name });
+/** A source's pill, by its label: its name is the label, then its count once known. */
+const pill = (page: Page, label: string) =>
+  sourcesRow(page).getByRole("button", {
+    name: new RegExp(
+      `^${label.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?: \\d+)?$`,
+      "u"
+    ),
+  });
 const grid = (page: Page, name: string) =>
   page.getByRole("region", { exact: true, name });
 /** The row of a skill, which opens and closes it. */
@@ -69,11 +77,18 @@ const fact = (page: Page, label: string) =>
 const urlField = (page: Page) =>
   dialog(page).getByRole("textbox", { name: "Git URL or owner/name" });
 
-/** The accessible names of `where`'s buttons. */
+/** The names of `where`'s buttons: an aria-label, or else their own text, without a pill's count. */
 const names = async (where: Locator) =>
-  await where
-    .getByRole("button")
-    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label")));
+  await where.getByRole("button").evaluateAll((buttons) =>
+    buttons.map(
+      (b) =>
+        b.getAttribute("aria-label") ??
+        [...b.childNodes]
+          .filter((node) => node.nodeType === Node.TEXT_NODE)
+          .map((node) => node.textContent)
+          .join("")
+    )
+  );
 
 /** The skills of `where`, by the accessible names of their rows. */
 const skillNames = async (where: Locator) =>
@@ -135,6 +150,7 @@ test("the sources row: one pill per shared source, Hub, the counts and the stale
   );
   // The counts come with the inventory.
   await expect(pill(page, "acme/skills")).toHaveText("acme/skills8");
+  await expect(pill(page, "acme/skills")).toHaveAccessibleName("acme/skills 8");
   await expect(pill(page, "zeta/tools")).toHaveText("zeta/tools");
   await expect(pill(page, "Hub")).toHaveText("Hub2");
   await expect(
@@ -223,6 +239,42 @@ test("the open source's card: its name, its full URL linking to the repository, 
   await expect(details(page).getByRole("button")).toHaveText(["Refresh"]);
 });
 
+test("at the smallest window a long source name and URL stay inside the card, Refresh and Remove in view", async ({
+  cli,
+  page,
+}) => {
+  const long =
+    "a-very-long-organisation-name-for-testing/an-even-longer-repository-name-holding-skills";
+  await page.setViewportSize({ height: 700, width: 1100 });
+  await openSources(cli, page, {
+    ...inventory,
+    sources: [
+      ...sources,
+      {
+        access: "writable",
+        id: "9f8e7d6c5b4a3210",
+        url: `https://github.com/${long}`,
+      },
+    ],
+  });
+  await pill(page, long).click();
+  await expect(
+    details(page).getByRole("heading", { name: long })
+  ).toHaveAttribute("title", long);
+  const main = await page.getByRole("main").boundingBox();
+  const card = await details(page).boundingBox();
+  if (main === null || card === null) {
+    throw new Error("the screen or the card has no box");
+  }
+  expect(card.x + card.width).toBeLessThanOrEqual(main.x + main.width);
+  for (const name of ["Refresh", "Remove"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one button at a time
+    await expect(
+      details(page).getByRole("button", { exact: true, name })
+    ).toBeInViewport({ ratio: 1 });
+  }
+});
+
 /** acme's skills A to Z, the order the list keeps whatever their state. */
 const acmeNames = [
   "artifacts",
@@ -249,7 +301,7 @@ test("a source listing: the skills A to Z, each state with its label and, once o
     "Build web artifacts"
   );
   const states: [string, string][] = [
-    ["letters", "Forked"],
+    ["letters", "Name taken"],
     ["pdf", "Added"],
     ["scratch", "Name taken"],
     ["xlsx", "Name taken"],
@@ -306,6 +358,29 @@ test("the name of the skill that holds a Name taken card's name opens it in Skil
     .getByRole("link", { exact: true, name: "xlsx" })
     .click();
   await expect(page).toHaveURL(/#\/skills\/xlsx$/u);
+});
+
+test("a skill the library holds a fork of under another name can be selected and added", async ({
+  cli,
+  page,
+}) => {
+  await openSources(cli, page, {
+    ...inventory,
+    library: library.map((e) =>
+      e.name === "letters" ? { ...e, name: "my-letters" } : e
+    ),
+  });
+  const add = cli.register(["skill", "add", ACME, "--name", "letters"], {
+    events: [{ name: "letters", type: "library_skill" }],
+  });
+  await expect(row(page, "letters")).toHaveAccessibleDescription(
+    "Write formal letters"
+  );
+  await check(page, "letters").click();
+  await bar(page).getByRole("button", { exact: true, name: "Add 1" }).click();
+  await add.started;
+  await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();
+  expect(commandLines(cli)).toContain(`skill add ${ACME} --name letters`);
 });
 
 /**
@@ -631,7 +706,7 @@ test("Remove on an Added skill confirms, then runs skill remove for every agent"
   await openSources(cli, page);
   const remove = rowLine(page, "pdf").getByRole("button", {
     exact: true,
-    name: "Remove pdf",
+    name: "Remove pdf, Added",
   });
   const word = (text: string) =>
     rowLine(page, "pdf").getByText(text, { exact: true });
@@ -1205,38 +1280,23 @@ test("Add source closes at once and shows the source loading, then opens it full
   page,
 }) => {
   await openSources(cli, page);
-  const newId = "9f8e7d6c5b4a3210";
-  const newUrl = "https://github.com/acme/more";
-  const added: Source = {
-    added: new Date().toISOString(),
-    commit: "5b4a3c2d1e0f9a",
-    id: newId,
-    last_fetched: new Date().toISOString(),
-    skills: 2,
-    url: newUrl,
-  };
-  const adding = cli.register(["source", "add", "acme/more"], {
-    events: [{ ...added, type: "source" }],
+  // What a real serve sent for this add, recorded in the serve suite.
+  const { events } = recordedRun(recording, "source", "add");
+  const added = events.find((e) => e.type === "source");
+  if (added === undefined) {
+    throw new Error("the recorded add emitted no source");
+  }
+  const newUrl = added.url;
+  const listing = recording.listings.find((l) => l.source === newUrl);
+  const [first, second] = listing?.skills ?? [];
+  if (listing === undefined || first === undefined || second === undefined) {
+    throw new Error("the recording has no listing of the source's two skills");
+  }
+  const adding = cli.register(["source", "add", "northwind/skills"], {
+    events,
     holdAfter: 0,
   });
-  cli.serveListing(
-    newUrl,
-    [
-      {
-        description: "Review a change",
-        name: "review",
-        subpath: "review",
-        tree: "t1",
-      },
-      {
-        description: "Triage an issue",
-        name: "triage",
-        subpath: "triage",
-        tree: "t2",
-      },
-    ],
-    added.commit
-  );
+  cli.serveListing(newUrl, listing.skills, listing.commit);
   // A search stays while the dialog is open, and ends once the source is added.
   const field = page.getByRole("searchbox", { name: "Search all sources" });
   await field.fill("doc");
@@ -1251,51 +1311,57 @@ test("Add source closes at once and shows the source loading, then opens it full
       name: "Search all sources",
     })
   ).toHaveValue("doc");
-  await urlField(page).fill("acme/more");
+  await urlField(page).fill("northwind/skills");
   await dialog(page).getByRole("button", { name: "Add" }).click();
   await expect(dialog(page)).toHaveCount(0);
   await adding.started;
-  const loading = pill(page, "Stop adding acme/more");
+  const loading = pill(page, "Stop adding northwind/skills");
   await expect(loading).toHaveAttribute("aria-busy", "true");
-  await expect(loading).toHaveText("acme/more");
+  await expect(loading).toHaveText("northwind/skills");
   // It takes the place the source's own pill will take, so nothing moves once it is added.
   expect(await names(sourcesRow(page))).toEqual([
     "Hub",
     "acme/skills",
     "zeta/tools",
-    "Stop adding acme/more",
+    "Stop adding northwind/skills",
   ]);
   adding.release();
   await expect(
     toasts(page).getByText(`Added ${newUrl}: 2 skills`)
   ).toBeVisible();
   await expect(loading).toHaveCount(0);
-  await expect(pill(page, "acme/more")).toHaveAttribute("aria-pressed", "true");
+  await expect(pill(page, "northwind/skills")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
   await expect(field).toHaveValue("");
   expect(await names(sourcesRow(page))).toEqual([
     "Hub",
     "acme/skills",
     "zeta/tools",
-    "acme/more",
+    "northwind/skills",
   ]);
   // Its listing is read once the inventory lists the source.
   expect(cli.listingsRead).toEqual([ACME]);
   await cli.serveEmit([
     { ...inventory, scan_counter: 2, sources: [...sources, added] },
   ]);
-  await expect(check(page, "review")).toHaveAttribute("aria-pressed", "true");
-  await expect(check(page, "triage")).toHaveAttribute("aria-pressed", "true");
+  await expect(check(page, first.name)).toHaveAttribute("aria-pressed", "true");
+  await expect(check(page, second.name)).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
   await expect(
     bar(page).getByRole("button", { exact: true, name: "Add 2" })
   ).toBeVisible();
   expect(cli.listingsRead).toEqual([ACME, newUrl]);
-  expect(commandLines(cli)).toEqual(["source add acme/more"]);
+  expect(commandLines(cli)).toEqual(["source add northwind/skills"]);
 
   // The preselection installs with --all.
   const add = cli.register(["skill", "add", newUrl, "--all"], {
     events: [
-      { name: "review", type: "library_skill" },
-      { name: "triage", type: "library_skill" },
+      { name: first.name, type: "library_skill" },
+      { name: second.name, type: "library_skill" },
     ],
   });
   await bar(page).getByRole("button", { name: "Add 2" }).click();
@@ -1342,6 +1408,9 @@ test("Add source shows a source git cannot reach, and the CLI's refusals, in a t
       { exact: true }
     )
   ).toBeVisible();
+  // The toast covers Add source until it is dismissed.
+  await toasts(page).getByRole("button", { name: "Dismiss" }).click();
+  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Add source" }).click();
   await urlField(page).fill("me/hub");

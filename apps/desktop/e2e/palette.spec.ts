@@ -26,6 +26,18 @@ for (const shortcut of ["Meta+K", "Control+K"]) {
   });
 }
 
+test("opens from the command field and closes with Escape, which focuses the field again", async ({
+  page,
+}) => {
+  const field = page.getByRole("button", { name: placeholder });
+  await field.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(field).toBeFocused();
+});
+
 test("filters by substring and runs the active row with Enter", async ({
   page,
 }) => {

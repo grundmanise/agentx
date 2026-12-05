@@ -42,6 +42,9 @@ const table: [string, InlineNode[]][] = [
   ["`a &amp; b`", [code("a &amp; b")]],
   ["See ![the logo](logo.png) here", ["See the logo here"]],
   ["Docs at https://x.dev now", ["Docs at https://x.dev now"]],
+  ["A bell\u0007 and \u001B[31mred", ["A bell\\u0007 and \\u001B[31mred"]],
+  ["`\u0000` and \u0085", [code("\\u0000"), " and \\u0085"]],
+  ["One\tline\nand\r\nthe next", ["One line and the next"]],
 ];
 
 for (const [text, nodes] of table) {

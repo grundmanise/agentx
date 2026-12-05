@@ -312,7 +312,6 @@
   --color-add-card-selected-bg: rgb(212 255 79 / 0.06);
   --color-add-card-selected-border: rgb(212 255 79 / 0.5);
   --color-add-card-status-added: var(--color-accent-primary);
-  --color-add-card-status-forked: var(--color-accent-yours);
   --color-add-card-status-taken: var(--gray-400);
   --color-add-card-status-remove: var(--color-accent-danger);
   --color-agent-card-hover-border: var(--gray-700);
@@ -367,6 +366,7 @@
 
   /* Code, file tree and diffs */
   --color-code-bg: var(--gray-980);
+  --color-code-filler: var(--gray-940);
   --color-code-border: var(--gray-890);
   --color-code-line-number: var(--gray-400);
   --color-code-frontmatter: var(--gray-400);
@@ -392,8 +392,13 @@
   --color-diff-yours-bg: rgb(182 156 255 / 0.06);
   --color-diff-theirs-label: var(--color-accent-theirs);
   --color-diff-theirs-bg: rgb(124 183 255 / 0.06);
+  --color-diff-yours-line: rgb(182 156 255 / 0.12);
+  --color-diff-yours-word: rgb(182 156 255 / 0.3);
+  --color-diff-theirs-line: rgb(124 183 255 / 0.12);
+  --color-diff-theirs-word: rgb(124 183 255 / 0.3);
   --color-diff-file-pending: var(--color-accent-attention);
   --color-diff-file-done: var(--color-accent-primary);
+  --color-diff-file-merged: var(--gray-500);
   --color-diff-progress-done: var(--color-accent-primary);
   --color-diff-progress-pending: var(--gray-850);
 
@@ -510,6 +515,8 @@
   --radius-tabs-trigger: 8px;
   --radius-add-card: 16px;
   --radius-round-check: 50%;
+  --radius-merge-dot: 50%;
+  --radius-merge-frame: 12px;
   --radius-source-card: 18px;
   --radius-source-card-tile: 10px;
   --radius-hunk: 14px;
@@ -725,6 +732,7 @@
   --gap-dialog: 22px;
   /* The window's height less dialog.window-inset, 32, above and below. */
   --max-height-dialog: calc(100vh - 64px);
+  --inset-dialog-window: 32px;
   --gap-popover: 16px;
   --width-popover: 360px;
   --min-width-popover: var(--width-popover);
@@ -771,6 +779,9 @@
   /* Code, diff, timeline, startup */
   --padding-code: 14px;
   --grid-template-columns-code: 48px 12px 1fr;
+  --grid-template-columns-merge: 48px 1fr 48px 1fr;
+  --grid-template-columns-merge-side: 48px 1fr;
+  --width-merge-rail: 240px;
   --padding-file-row: 16px;
   --inset-file-row: 16px;
   --height-file-row: 44px;

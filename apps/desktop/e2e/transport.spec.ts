@@ -89,14 +89,16 @@ test.describe("in the app", () => {
     await expect(received(page)).toHaveCount(4);
     const all = await items(page);
     const [first] = all;
-    const [exit, next] = all.filter((item) => item.what !== "error").slice(1);
+    const [exit, next] = all.filter((item) => item.what !== "result").slice(1);
     expect(first).toMatchObject({ value: { childId: 1 }, what: "serve" });
-    // The run the child had not answered fails with how the child ended, as the Rust shell saw it.
-    expect(all.filter((item) => item.what === "error")).toEqual([
+    // The run the child had not answered is lost, with how the child ended, as the Rust shell saw it.
+    expect(all.filter((item) => item.what === "result")).toEqual([
       {
-        value:
-          "Error: agentx serve exited with code 1: boom, which stopped the command",
-        what: "error",
+        value: expect.objectContaining({
+          exitCode: null,
+          lost: "agentx serve exited with code 1: boom",
+        }),
+        what: "result",
       },
     ]);
     expect(exit).toEqual({

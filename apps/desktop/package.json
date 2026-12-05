@@ -14,6 +14,7 @@
     "check": "ultracite check && tsc --noEmit -p .",
     "fix": "ultracite fix",
     "test": "node --test \"e2e/*.test.ts\" && playwright test",
+    "test:serve": "playwright test --config playwright.serve.config.ts",
     "tauri": "tauri"
   },
   "dependencies": {
@@ -42,6 +43,7 @@
     "zustand": "5.0.15"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@playwright/test": "1.64.0",
     "@shadcn/lint": "0.2.0",
     "@tailwindcss/vite": "4.3.3",

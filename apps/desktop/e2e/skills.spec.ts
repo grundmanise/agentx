@@ -29,12 +29,15 @@ const group = (page: Page, name: string) =>
   list(page).getByRole("region", { name });
 const row = (page: Page, name: string) =>
   list(page).getByRole("button", { exact: true, name });
+/** What a row shows around its name: its glyph, pill, markers, agent clients and description. */
+const rowItem = (page: Page, name: string) =>
+  row(page, name).locator("xpath=ancestor::li[1]");
 /** The rows' names, in order: the buttons of the group's list, not a control in its header. */
 const rowNames = async (where: Locator) =>
   await where
     .getByRole("list")
     .getByRole("button")
-    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label")));
+    .evaluateAll((buttons) => buttons.map((b) => b.textContent));
 /** The accessible names of `where`'s elements: an aria-label, an image's alt, or a label's text. */
 const names = async (where: Locator) =>
   await where.evaluateAll((elements) =>
@@ -70,6 +73,22 @@ const occurrenceAt = (configurationId: string, path: string) => ({
   path,
   resolved_path: path,
   scope: "user" as const,
+});
+
+/** A skill node an agent client installed itself, seen by Codex at `path`. */
+const builtIn = (name: string, path: string, plugin?: string) => ({
+  content_hash: `h-${name}`,
+  description: `The ${name} skill`,
+  logical_id: `skill:h-${name}`,
+  name,
+  occurrences: [
+    {
+      ...occurrenceAt("codex", path),
+      built_in: true,
+      ...(plugin === undefined ? {} : { plugin }),
+    },
+  ],
+  physical_id: `skill:h-${name}`,
 });
 
 /** Opens the Skills screen on the fixture machine and waits for its rows. */
@@ -126,7 +145,7 @@ test.describe("the list", () => {
       "review",
     ]);
     await expect(
-      row(page, "pdf").getByTitle("Forked as pdf-letters")
+      rowItem(page, "pdf").getByTitle("Forked as pdf-letters")
     ).toBeAttached();
     await expect(row(page, "pdf")).toHaveAccessibleDescription(
       "Skill · Enabled. Forked as pdf-letters. Read and convert PDF files"
@@ -209,9 +228,13 @@ test.describe("the list", () => {
     await openSkills(cli, page);
     await expandPlugins(page);
     const pdf = row(page, "pdf");
-    await expect(pdf).toContainText("Read and convert PDF files");
+    // The row's button shows its name alone, which names it.
+    await expect(pdf).toHaveText("pdf");
+    await expect(rowItem(page, "pdf")).toContainText(
+      "Read and convert PDF files"
+    );
     await expect(pdf).toHaveAccessibleDescription(/^Skill · Enabled\./u);
-    expect(await names(pdf.getByRole("img"))).toEqual([
+    expect(await names(rowItem(page, "pdf").getByRole("img"))).toEqual([
       "Claude Code",
       "Codex",
       "Gemini CLI",
@@ -219,12 +242,12 @@ test.describe("the list", () => {
 
     const draft = row(page, "draft");
     await expect(
-      draft.getByText("Not published", { exact: true })
+      rowItem(page, "draft").getByText("Not published", { exact: true })
     ).toBeVisible();
     await expect(draft).toHaveAccessibleDescription(
       "Hub skill · Enabled. Not published. Turn a design doc into a task list"
     );
-    expect(await names(draft.getByRole("img"))).toEqual([
+    expect(await names(rowItem(page, "draft").getByRole("img"))).toEqual([
       "Codex",
       "Gemini CLI",
     ]);
@@ -232,7 +255,7 @@ test.describe("the list", () => {
     // A skill whose banner warns: an alert triangle after its name carries the banner's title,
     // and the row's description says it.
     const gone = row(page, "gone");
-    const goneAlert = alertTriangles(gone);
+    const goneAlert = alertTriangles(rowItem(page, "gone"));
     await expect(goneAlert).toBeVisible();
     await expect(goneAlert).toHaveAttribute(
       "aria-label",
@@ -246,23 +269,24 @@ test.describe("the list", () => {
       /^Edited · Enabled\./u
     );
     const releaseNotes = row(page, "release-notes");
-    await expect(alertTriangles(releaseNotes)).toHaveAttribute(
+    const releaseNotesItem = rowItem(page, "release-notes");
+    await expect(alertTriangles(releaseNotesItem)).toHaveAttribute(
       "title",
       "Cursor is not managed by agentx"
     );
     await expect(
-      releaseNotes.getByLabel("Cursor is not managed by agentx", {
+      releaseNotesItem.getByLabel("Cursor is not managed by agentx", {
         exact: true,
       })
     ).toBeVisible();
-    await expect(releaseNotes.getByRole("img")).toHaveCount(4);
+    await expect(releaseNotesItem.getByRole("img")).toHaveCount(4);
     await expect(releaseNotes).toHaveAccessibleDescription(
       /^Edited · Enabled\. Cursor is not managed by agentx\./u
     );
     await expect(row(page, "commit-helper")).toHaveAccessibleDescription(
       /^Plugin skill · Enabled\./u
     );
-    expect(await names(row(page, "notes").getByRole("img"))).toEqual([
+    expect(await names(rowItem(page, "notes").getByRole("img"))).toEqual([
       "Cursor",
     ]);
   });
@@ -285,7 +309,7 @@ test.describe("the list", () => {
         ),
       })),
     });
-    expect(await names(row(page, "pdf").getByRole("img"))).toEqual([
+    expect(await names(rowItem(page, "pdf").getByRole("img"))).toEqual([
       "Claude Code",
       "Codex",
       "Gemini CLI",
@@ -333,7 +357,7 @@ test.describe("the list", () => {
     cli.register(["skill", "show", "scratch"], { events: filesOf("scratch") });
     await page.goto("/#/skills");
     await expect(row(page, "scratch")).toBeVisible();
-    const logos = row(page, "scratch").getByRole("img");
+    const logos = rowItem(page, "scratch").getByRole("img");
     expect(await names(logos)).toEqual(["Zed"]);
     await expect(logos.first()).toHaveAttribute("src", /^data:image\/svg/u);
     // A logo names its client in the Tooltip, which opens at once.
@@ -351,7 +375,7 @@ test("a row with more agents than it draws lists them all, a logo beside each na
 }) => {
   const ids = manyConfigurations.slice(0, 12).map((c) => c.id);
   await openSkills(cli, page, "/#/skills", manyAgentsInventory(ids));
-  const stack = row(page, "pdf").getByText(/^\+\d+$/u);
+  const stack = rowItem(page, "pdf").getByText(/^\+\d+$/u);
   await expect(stack).toBeVisible();
   await stack.hover();
   const listed = page.getByRole("list", { name: "Agents" });
@@ -389,6 +413,55 @@ test.describe("filters", () => {
     expect(await rowNames(list(page))).toEqual(["pdf-letters"]);
     await page.getByRole("searchbox").fill("zzz");
     await expect(list(page).getByText("No skills match")).toBeVisible();
+  });
+
+  test("Mine leaves out the skills the agents installed themselves, All lists them under BUILT IN, and the choice stays after a restart", async ({
+    cli,
+    page,
+  }) => {
+    const machine = {
+      ...inventory,
+      skills: [
+        ...inventory.skills,
+        builtIn(
+          "skill-creator",
+          "/home/me/.codex/skills/.system/skill-creator"
+        ),
+        builtIn(
+          "visualize",
+          "/home/me/.codex/plugins/cache/openai-bundled/visualize/1.0.0/skills/visualize",
+          "visualize"
+        ),
+      ],
+    } satisfies InlineEvent;
+    await openSkills(cli, page, "/#/skills", machine);
+    const mine = page.getByRole("radio", { name: "Mine" });
+    const all = page.getByRole("radio", { name: "All" });
+    await expect(mine).toBeChecked();
+    await expect(page.getByLabel("9 skills")).toBeVisible();
+    await expect(row(page, "skill-creator")).toHaveCount(0);
+
+    await all.click();
+    await expect(page.getByLabel("11 skills")).toBeVisible();
+    await page.getByRole("button", { name: "Collapse all" }).click();
+    expect(await names(list(page).getByRole("region"))).toEqual([
+      "HUB (3)",
+      "ACME/SKILLS (2)",
+      "ZETA/TOOLS (1)",
+      "PLUGINS (1)",
+      "UNMANAGED (2)",
+      "BUILT IN (2)",
+    ]);
+    await group(page, "BUILT IN (2)").getByText("BUILT IN").click();
+    expect(await rowNames(group(page, "BUILT IN (2)"))).toEqual([
+      "skill-creator",
+      "visualize",
+    ]);
+
+    cli.restart();
+    await page.reload();
+    await expect(page.getByLabel("11 skills")).toBeVisible();
+    await expect(all).toBeChecked();
   });
 
   test("SHOW keeps one group or the skills with an update, and Reset filters clears it", async ({
@@ -567,9 +640,9 @@ test.describe("filters", () => {
     });
     const personal = group(page, "HUB (3)");
     // A-Z at first: by name alone, whatever the state.
-    const toggle = page.getByRole("button", { name: /^Sort: /u });
-    await expect(toggle).toHaveAccessibleName("Sort: A to Z");
-    await expect(toggle).toHaveText("A-Z");
+    const toggle = page.getByRole("button", { name: /^(?:A-Z|Z-A)$/u });
+    await expect(toggle).toHaveAccessibleName("A-Z");
+    await expect(toggle).toHaveAccessibleDescription("Sort: A to Z");
     expect(await rowNames(personal)).toEqual([
       "draft",
       "pdf-letters",
@@ -577,8 +650,8 @@ test.describe("filters", () => {
     ]);
     // Z-A.
     await toggle.click();
-    await expect(toggle).toHaveAccessibleName("Sort: Z to A");
-    await expect(toggle).toHaveText("Z-A");
+    await expect(toggle).toHaveAccessibleName("Z-A");
+    await expect(toggle).toHaveAccessibleDescription("Sort: Z to A");
     expect(await rowNames(personal)).toEqual([
       "release-notes",
       "pdf-letters",
@@ -590,7 +663,7 @@ test.describe("filters", () => {
     );
     // A-Z again.
     await toggle.click();
-    await expect(toggle).toHaveAccessibleName("Sort: A to Z");
+    await expect(toggle).toHaveAccessibleName("A-Z");
     expect(await rowNames(personal)).toEqual([
       "draft",
       "pdf-letters",
@@ -988,7 +1061,7 @@ test.describe("the detail pane", () => {
     await expect(
       pane(page, "gone").getByRole("note", { name: "No longer in zeta/tools" })
     ).toBeVisible();
-    await expect(alertTriangles(row(page, "gone"))).toHaveAttribute(
+    await expect(alertTriangles(rowItem(page, "gone"))).toHaveAttribute(
       "title",
       "No longer in zeta/tools"
     );
@@ -1009,7 +1082,7 @@ test.describe("the detail pane", () => {
       pane(page, "draft").getByRole("note", { name: "Not published" })
     ).toBeVisible();
     await expect(
-      row(page, "draft").getByText("Not published", { exact: true })
+      rowItem(page, "draft").getByText("Not published", { exact: true })
     ).toBeVisible();
     // Details says so too, in place of a remote.
     await expect(
@@ -1018,6 +1091,40 @@ test.describe("the detail pane", () => {
         .getByRole("definition")
         .first()
     ).toHaveText("Not published");
+  });
+
+  test("control characters in a name and a description show as escapes, the details heading keeping the name as its accessible name", async ({
+    cli,
+    page,
+  }) => {
+    const name = "ring\u0007bell";
+    await openSkills(cli, page, "/#/skills", {
+      ...inventory,
+      skills: inventory.skills.map((node) =>
+        node.name === "notes"
+          ? {
+              ...node,
+              description:
+                "Text with \u001B[31mred\u001B[0m, a tab\there and a bell\u0007.",
+              name,
+            }
+          : node
+      ),
+    });
+    cli.register(["skill", "show", name, "--configuration", "cursor"], {
+      events: filesOf(name),
+    });
+    await expect(rowItem(page, "ring\\u0007bell")).toContainText(
+      "ring\\u0007bellText with \\u001B[31mred\\u001B[0m, a tab here and a bell\\u0007."
+    );
+    await row(page, "ring\\u0007bell").click();
+    const header = pane(page, name).locator("header");
+    await expect(
+      header.getByRole("heading", { exact: true, level: 1, name })
+    ).toHaveText("ring\\u0007bell");
+    await expect(header.getByRole("paragraph")).toHaveText(
+      "Text with \\u001B[31mred\\u001B[0m, a tab here and a bell\\u0007."
+    );
   });
 
   test("a pending merge comes first: its banner in place of any other", async ({
@@ -1040,7 +1147,7 @@ test.describe("the detail pane", () => {
     await expect(
       pane(page, "gone").getByRole("note", { name: "Update has conflicts" })
     ).toBeVisible();
-    await expect(alertTriangles(row(page, "gone"))).toHaveAttribute(
+    await expect(alertTriangles(rowItem(page, "gone"))).toHaveAttribute(
       "title",
       "Update has conflicts"
     );
@@ -1089,7 +1196,7 @@ test.describe("settling a skill", () => {
     });
     await openStates(cli, page, "scratch");
     // A banner that warns puts a triangle on its row.
-    await expect(alertTriangles(row(page, "lint"))).toHaveAttribute(
+    await expect(alertTriangles(rowItem(page, "lint"))).toHaveAttribute(
       "title",
       "old/skills was removed"
     );

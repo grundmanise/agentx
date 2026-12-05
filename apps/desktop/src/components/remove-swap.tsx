@@ -5,8 +5,8 @@ import { cn } from "#/lib/utils.ts";
 /**
  * The status of a skill a Sources card holds already, Added, that turns into a red Remove while
  * hovered or focused (DESIGN.md §6 "Sources screen"): Added hides at once and Remove fades in, in
- * the same place. `label` is its accessible name; `busy` keeps Remove shown and the button
- * disabled while the removal runs.
+ * the same place. `label` names it, such as "Remove pdf", and its name ends with the status it
+ * shows; `busy` keeps Remove shown and the button disabled while the removal runs.
  */
 export const RemoveSwap = ({
   status,
@@ -23,7 +23,7 @@ export const RemoveSwap = ({
   <button
     type="button"
     {...trackAttribute(track)}
-    aria-label={label}
+    aria-label={`${label}, ${status}`}
     aria-busy={busy ? true : undefined}
     disabled={busy}
     onClick={onClick}
