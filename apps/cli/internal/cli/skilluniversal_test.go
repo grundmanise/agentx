@@ -143,8 +143,7 @@ func TestSkillPlaceNamesTheUniversalClients(t *testing.T) {
 // every placement, the library directory, the import branch, its candidate
 // ref and its copy-mode entries go, in one mutation, and the result is the
 // result of that removal. --from universal given twice is one request. The
-// text of the whole removal, with a row for each universal client, is pinned in
-// TestSkillRemoveSanitisesTheNameAndQuotesThePaths.
+// text of the whole removal is pinned in TestHostileNamesAtEveryCallSite.
 func TestSkillRemoveFromUniversalIsTheWholeRemoval(t *testing.T) {
 	t.Parallel()
 	h, s := universalHarness(t)
