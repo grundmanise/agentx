@@ -38,7 +38,10 @@ const test = harness.extend<{ devServe: number }>({
       }
       expect(port, "the port pnpm dev:serve names").toBeGreaterThan(0);
       await provide(port);
-      expect(child.exitCode, `pnpm dev:serve ended early:\n${stderr}`).toBeNull();
+      expect(
+        child.exitCode,
+        `pnpm dev:serve ended early:\n${stderr}`
+      ).toBeNull();
     } finally {
       child.kill("SIGTERM");
       await exited;
