@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 import mocked from "./playwright.config.ts";
 
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
+const ci = Boolean(process.env.CI);
 
 // The serve suite: Chromium and WebKit drive the frontend on the Vite dev server against a real
 // `agentx serve` per test (e2e/harness/serve.ts). Its screenshots are taken in the container
@@ -32,4 +33,5 @@ export default defineConfig({
   // Each test builds a home and starts serve before the page loads.
   timeout: 60_000,
   use: { ...mocked.use, trace: "retain-on-failure" },
+  workers: ci ? "100%" : undefined,
 });
