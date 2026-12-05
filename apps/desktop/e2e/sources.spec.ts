@@ -45,8 +45,14 @@ const isLaunch = (line: string[]) =>
 const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
 const sourcesRow = (page: Page) => page.getByRole("group", { name: "Sources" });
-const pill = (page: Page, name: string) =>
-  sourcesRow(page).getByRole("button", { exact: true, name });
+/** A source's pill, by its label: its name is the label, then its count once known. */
+const pill = (page: Page, label: string) =>
+  sourcesRow(page).getByRole("button", {
+    name: new RegExp(
+      `^${label.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?: \\d+)?$`,
+      "u"
+    ),
+  });
 const grid = (page: Page, name: string) =>
   page.getByRole("region", { exact: true, name });
 /** The row of a skill, which opens and closes it. */
@@ -79,11 +85,18 @@ const fact = (page: Page, label: string) =>
 const urlField = (page: Page) =>
   dialog(page).getByRole("textbox", { name: "Git URL or owner/name" });
 
-/** The accessible names of `where`'s buttons. */
+/** The names of `where`'s buttons: an aria-label, or else their own text, without a pill's count. */
 const names = async (where: Locator) =>
-  await where
-    .getByRole("button")
-    .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-label")));
+  await where.getByRole("button").evaluateAll((buttons) =>
+    buttons.map(
+      (b) =>
+        b.getAttribute("aria-label") ??
+        [...b.childNodes]
+          .filter((node) => node.nodeType === Node.TEXT_NODE)
+          .map((node) => node.textContent)
+          .join("")
+    )
+  );
 
 /** The skills of `where`, by the accessible names of their rows. */
 const skillNames = async (where: Locator) =>
@@ -145,6 +158,7 @@ test("the sources row: one pill per shared source, Hub, the counts and the stale
   );
   // The counts come with the inventory.
   await expect(pill(page, "acme/skills")).toHaveText("acme/skills8");
+  await expect(pill(page, "acme/skills")).toHaveAccessibleName("acme/skills 8");
   await expect(pill(page, "zeta/tools")).toHaveText("zeta/tools");
   await expect(pill(page, "Hub")).toHaveText("Hub2");
   await expect(
@@ -702,7 +716,7 @@ test("Remove on an Added skill confirms, then runs skill remove for every agent"
   await openSources(cli, page);
   const remove = rowLine(page, "pdf").getByRole("button", {
     exact: true,
-    name: "Remove pdf",
+    name: "Remove pdf, Added",
   });
   const word = (text: string) =>
     rowLine(page, "pdf").getByText(text, { exact: true });

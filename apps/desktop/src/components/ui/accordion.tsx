@@ -105,31 +105,23 @@ const rowVariants = cva("group relative m-0 flex items-center", {
   },
 });
 
-// A `card` heading holds the trigger and its content. A `list` heading lies under the whole row
-// and its trigger fills it, so that a link in the row's content can take its own clicks.
-const headingVariants = cva("m-0 flex", {
+// The heading lies under the whole row and its trigger fills it, named by the row's label alone,
+// so that what the row shows can say more than its name, and a link in it can take its own clicks.
+const HEADING = "absolute inset-0 m-0 flex";
+
+const triggerVariants = cva("flex-1", {
   defaultVariants: { variant: "card" },
   variants: {
     variant: {
-      card: "min-w-0 flex-1",
-      list: "absolute inset-0",
+      card: "outline-none",
+      list: "rounded-add-card focus-visible:-outline-offset-2",
     },
   },
 });
 
-const triggerVariants = cva("", {
-  defaultVariants: { variant: "card" },
-  variants: {
-    variant: {
-      card: "h-file-row px-file-row flex min-w-0 flex-1 items-center gap-3 text-left outline-none",
-      list: "rounded-add-card flex-1 focus-visible:-outline-offset-2",
-    },
-  },
-});
-
-// What a `list` row shows, over its trigger: clicks pass through to the trigger, except on a
-// control that takes them with `pointer-events-auto`.
-const LIST_CONTENT =
+// What a row shows, over its trigger: clicks pass through to the trigger, except on a control
+// that takes them with `pointer-events-auto`.
+const ROW_CONTENT =
   "h-file-row px-file-row pointer-events-none relative flex min-w-0 flex-1 items-center gap-3";
 
 // The row's own control. On a `card` row it sits over the meta text at the row's end and fades in
@@ -266,7 +258,7 @@ const AccordionTrigger = ({
     <div data-slot="accordion-row" className={rowVariants({ variant })}>
       <AccordionPrimitive.Header
         data-slot="accordion-header"
-        className={headingVariants({ variant })}
+        className={HEADING}
       >
         <AccordionPrimitive.Trigger
           {...trackAttribute(track)}
@@ -275,23 +267,13 @@ const AccordionTrigger = ({
           aria-busy={busy}
           data-slot="accordion-trigger"
           className={triggerVariants({ variant })}
-        >
-          {!list && (
-            <>
-              {chevron}
-              {children}
-              {metaText}
-            </>
-          )}
-        </AccordionPrimitive.Trigger>
+        />
       </AccordionPrimitive.Header>
-      {list && (
-        <div data-slot="accordion-content-row" className={LIST_CONTENT}>
-          {chevron}
-          {children}
-          {metaText}
-        </div>
-      )}
+      <div data-slot="accordion-content-row" className={ROW_CONTENT}>
+        {chevron}
+        {children}
+        {metaText}
+      </div>
       {action !== undefined && (
         <span className={actionVariants({ shown: actionShown, variant })}>
           {action}

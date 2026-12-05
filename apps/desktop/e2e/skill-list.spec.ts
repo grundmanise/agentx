@@ -224,7 +224,9 @@ test("while the list scrolls, the header of its group and of its plugin stay pin
   expect(await below(header(start.plugin))).toBeGreaterThan(20);
   expect(await below(header(start.plugin))).toBeLessThan(40);
   // The selected row comes into view at the top, right below them.
-  const opened = await row(page, start.name).boundingBox();
+  const opened = await row(page, start.name)
+    .locator("xpath=ancestor::li[1]/div[1]")
+    .boundingBox();
   const pinned = await header(start.plugin).boundingBox();
   const under = (pinned?.y ?? 0) + (pinned?.height ?? 0);
   expect(opened?.y ?? 0).toBeGreaterThanOrEqual(under - 1);
