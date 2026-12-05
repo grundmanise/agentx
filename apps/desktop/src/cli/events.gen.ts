@@ -361,6 +361,7 @@ export interface Occurrence {
   kind: OccurrenceKind;
   scope: OccurrenceScope;
   plugin?: string;
+  built_in?: boolean;
   also_at?: string[];
 }
 
