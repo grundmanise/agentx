@@ -20,6 +20,7 @@
     "e2e",
     "scripts",
     "playwright.config.ts",
+    "playwright.serve.config.ts",
     "vite.config.ts",
     "oxlint.config.ts",
     "oxfmt.config.ts"

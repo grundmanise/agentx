@@ -15,7 +15,8 @@ const port =
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 const ci = Boolean(process.env.CI);
 
-// End-to-end tests: Chromium drives the frontend on the Vite dev server.
+// End-to-end tests: Chromium drives the frontend on the Vite dev server, against the mocked CLI.
+// The serve suite in e2e/serve has a config of its own (playwright.serve.config.ts).
 export default defineConfig({
   forbidOnly: ci,
   fullyParallel: true,
@@ -31,6 +32,7 @@ export default defineConfig({
   reporter: ci ? [["list"], ["github"]] : [["list"]],
   retries: 0,
   testDir: "e2e",
+  testIgnore: "serve/**",
   // One locale and time zone on every machine, so a date the app formats reads the same in a test.
   use: {
     baseURL: `http://localhost:${port}`,

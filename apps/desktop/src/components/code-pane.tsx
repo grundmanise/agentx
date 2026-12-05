@@ -312,6 +312,18 @@ const lineVariants = cva("grid-cols-code gap-x-code grid", {
   },
 });
 
+// On the added tint, the line number takes `code.prose`: `code.line-number` falls under 4.5:1
+// there (DESIGN.md §6 "Code pane").
+const numberVariants = cva("text-right", {
+  variants: {
+    kind: {
+      added: "text-code-prose",
+      plain: "text-code-line-number",
+      removed: "text-code-line-number",
+    },
+  },
+});
+
 const markerVariants = cva("text-center", {
   variants: {
     kind: {
@@ -393,7 +405,7 @@ const Line = ({ line, tone }: { line: CodeLine; tone: Tone }) => {
   const text = line.text === "" ? " " : line.text;
   return (
     <div className={lineVariants({ kind: line.kind })}>
-      <span aria-hidden className="text-code-line-number text-right">
+      <span aria-hidden className={numberVariants({ kind: line.kind })}>
         {line.number}
       </span>
       <span aria-hidden className={markerVariants({ kind: line.kind })}>
@@ -478,6 +490,8 @@ export const CodePane = (props: CodePaneProps) => {
   return (
     <section
       aria-label={props.label}
+      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a pane that scrolls takes the focus, so that the keyboard scrolls it
+      tabIndex={0}
       className={paneVariants({ height: props.height })}
     >
       {lines.length === 0 ? (

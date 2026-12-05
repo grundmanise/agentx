@@ -155,10 +155,10 @@ export const FilterTagsChip = ({
   </div>
 );
 
-/** What the sort toggle shows and says for each order. */
+/** For each order, what the sort toggle shows, which names it, and its tooltip, which describes it. */
 const sortLabels = {
-  asc: { name: "A to Z", shown: "A-Z" },
-  desc: { name: "Z to A", shown: "Z-A" },
+  asc: { shown: "A-Z", tip: "A to Z" },
+  desc: { shown: "Z-A", tip: "Z to A" },
 } as const;
 
 /**
@@ -176,8 +176,7 @@ export const SortToggle = ({
   <Button
     variant="filter-toggle"
     size="filter-toggle"
-    aria-label={`Sort: ${sortLabels[order].name}`}
-    title={`Sort: ${sortLabels[order].name}`}
+    title={`Sort: ${sortLabels[order].tip}`}
     track={track}
     onClick={onToggle}
   >
@@ -187,7 +186,7 @@ export const SortToggle = ({
         order === "desc" && "[&>svg]:rotate-180"
       )}
     >
-      <span aria-hidden>{sortLabels[order].shown}</span>
+      <span>{sortLabels[order].shown}</span>
       <ArrowDownIcon size="xs" />
     </span>
   </Button>

@@ -96,6 +96,10 @@ test("a check that succeeds is one line, and one that fails keeps its last lines
   ).toHaveCount(1);
   // The check that passed keeps no output.
   await expect(lines(page, "progress")).toHaveCount(0);
+  // The lines scroll from the keyboard: they take the focus.
+  const stream = log(page).getByRole("list", { name: "Activity log lines" });
+  await stream.focus();
+  await expect(stream).toBeFocused();
 
   await log(page).getByRole("button", { exact: true, name: "Copy" }).click();
   const copied = await page.evaluate(
@@ -189,8 +193,13 @@ test("the log opens 1120 wide, its left edge drags its width up to 90% of the wi
   };
   expect(await width()).toBe(1120);
 
-  // Dragged far to the left, the sheet stops at 90% of the 1280-wide window.
+  // The handle's value is the sheet's width, between its least and most: 90% of the window.
   const handle = log(page).getByRole("separator", { name: "Resize" });
+  await expect(handle).toHaveAttribute("aria-valuenow", "1120");
+  await expect(handle).toHaveAttribute("aria-valuemin", "420");
+  await expect(handle).toHaveAttribute("aria-valuemax", "1152");
+
+  // Dragged far to the left, the sheet stops at 90% of the 1280-wide window.
   const box = await handle.boundingBox();
   const y = (box?.y ?? 0) + (box?.height ?? 0) / 2;
   await page.mouse.move(box?.x ?? 0, y);
@@ -198,6 +207,7 @@ test("the log opens 1120 wide, its left edge drags its width up to 90% of the wi
   await page.mouse.move(0, y, { steps: 5 });
   await page.mouse.up();
   expect(await width()).toBe(1152);
+  await expect(handle).toHaveAttribute("aria-valuenow", "1152");
 
   // The sheet keeps its own width, apart from the other sheets', and opens again at it, also after
   // the app restarts.

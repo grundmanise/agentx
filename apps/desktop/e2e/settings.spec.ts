@@ -341,6 +341,10 @@ test("Run checks shows the checks in a dialog over Settings, with Copy report an
   await expect(
     dialog.getByRole("list", { name: "Checks" }).getByRole("listitem")
   ).toHaveCount(5);
+  // The checks scroll from the keyboard: their pane takes the focus.
+  const pane = dialog.getByRole("region", { name: "Checks" });
+  await pane.focus();
+  await expect(pane).toBeFocused();
   await dialog.getByRole("button", { name: "Copy report" }).click();
   await expect
     .poll(
