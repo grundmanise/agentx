@@ -1,8 +1,7 @@
-// Importing unmanaged skills all at once: the Import skills row of Settings, one button per tool,
-// and the Unmanaged group's Import all, both opening the import dialog. Before the run the dialog
-// lists the skills by origin, open, with the ones `skill import` cannot take under them; while
-// `skill import --all` (or `--from <tool> --all`) runs, the list stays and the footer counts over a
-// bar; once it ended, the same groups count what they imported and mark each skill, with why under
+// Importing unmanaged skills all at once: Import in the Import skills row of Settings and Import all
+// in the Unmanaged group's header, both opening the import dialog. Before the run the dialog lists the
+// skills by origin, open, with the ones `skill import` cannot take under them; while
+// `skill import --all` runs, the list stays and the footer counts over a bar; once it ended, the same groups count what they imported and mark each skill, with why under
 // the ones that failed. A run that fails as a whole says why in the dialog.
 import type { Locator, Page } from "@playwright/test";
 
@@ -15,12 +14,9 @@ import {
   inventoryWith,
   LOOSE,
   MOVED,
+  nothingToImport,
   skillsCliNames,
-  skillsCliNoneRun,
-  skillsCliRun,
-  skillsCliWarnings,
   skillshareNames,
-  skillshareRun,
 } from "./fixtures/adopt-all.ts";
 import { filesOf, registerShowReads } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
@@ -34,7 +30,7 @@ const pane = (page: Page, name: string) =>
     .getByRole("region", { name: "Skill details" })
     .getByRole("article", { name });
 const settingsSection = (page: Page) =>
-  page.getByRole("region", { exact: true, name: "Hub" });
+  page.getByRole("region", { exact: true, name: "Skills" });
 const dialog = (page: Page) => page.getByRole("dialog");
 /** The headers of the dialog's groups, each read as its caption, then its count. */
 const headers = (where: Locator) =>
@@ -110,53 +106,21 @@ const logsOf = (messages: string[]) =>
 const legacyRow =
   "legacyLibraryA symlink to /home/me/work/legacy. To import it, move that folder to /home/me/.agents/skills/legacy.";
 
-test.describe("Import skills in the Hub card of Settings", () => {
-  test("has a button for each tool that has skills to adopt", async ({
-    cli,
-    page,
-  }) => {
-    await openSettings(cli, page);
-    await expect(
-      settingsSection(page).getByRole("button", { name: /^Import from/u })
-    ).toHaveText(["Import from Skills CLI", "Import from Skillshare"]);
-  });
-
-  test("shows only the tool that has skills to adopt", async ({
-    cli,
-    page,
-  }) => {
-    await openSettings(cli, page, skillshareNames);
-    await expect(
-      settingsSection(page).getByRole("button", { name: /^Import from/u })
-    ).toHaveText(["Import from Skills CLI"]);
-  });
-
-  test("keeps its line when no tool has skills to adopt", async ({
-    cli,
-    page,
-  }) => {
-    await openSettings(cli, page, [...skillsCliNames, ...skillshareNames]);
-    const section = settingsSection(page);
-    await expect(section).toContainText(
-      "Let agentx manage the skills another tool installed."
-    );
-    await expect(section).toContainText(
-      "No skills from the Skills CLI or Skillshare to import"
-    );
-  });
-
-  test("the dialog lists the tool's skills open, the one it can't take with why, and Escape closes it", async ({
+test.describe("Import in the Skills card of Settings", () => {
+  test("lists every unmanaged skill by origin, open, the one it can't take with why, and Escape closes it", async ({
     cli,
     page,
   }) => {
     await openSettings(cli, page);
     await settingsSection(page)
-      .getByRole("button", { name: "Import from Skills CLI" })
+      .getByRole("button", { exact: true, name: "Import" })
       .click();
     const open = dialog(page);
-    await expect(open).toHaveAccessibleName("Import 3 skills");
+    await expect(open).toHaveAccessibleName(`Import ${allNames.length} skills`);
     await expect(headers(open)).toHaveText([
       "Skills CLI3",
+      "Skillshare2",
+      "Other1",
       "Can't be imported1",
     ]);
     // Every group starts open; the warning on edits shows in a tool's group.
@@ -166,6 +130,7 @@ test.describe("Import skills in the Hub card of Settings", () => {
       "deck-outlinevercel/skills",
       "scratchvercel/skills",
     ]);
+    await expect(rows(open, "Other")).toHaveText([`${LOOSE}Cursor`]);
     await expect(rows(open, "Can't be imported")).toHaveText([legacyRow]);
     // One button, Import: no Cancel.
     await expect(open.getByRole("button", { name: "Cancel" })).toHaveCount(0);
@@ -173,23 +138,46 @@ test.describe("Import skills in the Hub card of Settings", () => {
     await expect(open).toHaveCount(0);
   });
 
+  test("keeps Import while only skills no tool recorded are left", async ({
+    cli,
+    page,
+  }) => {
+    await openSettings(cli, page, [...skillsCliNames, ...skillshareNames]);
+    await settingsSection(page)
+      .getByRole("button", { exact: true, name: "Import" })
+      .click();
+    const open = dialog(page);
+    await expect(open).toHaveAccessibleName("Import 1 skill");
+    await expect(headers(open)).toHaveText(["Other1", "Can't be imported1"]);
+  });
+
+  test("keeps its line when no skill can be imported", async ({
+    cli,
+    page,
+  }) => {
+    cli.onServeStart({ events: [nothingToImport] });
+    await page.goto("/#/settings");
+    const section = settingsSection(page);
+    await expect(section).toContainText(
+      "Let agentx manage skills other tools installed."
+    );
+    await expect(section).toContainText("No skills to import");
+  });
+
   test("Import runs in the dialog: the list stays while it runs, then each skill is marked", async ({
     cli,
     page,
   }) => {
     await openSettings(cli, page);
-    const run = cli.register(
-      ["skill", "import", "--from", "skills-cli", "--all"],
-      {
-        events: skillsCliRun,
-        exitCode: 5,
-        // The fetch of the source, then deck-outline's first two steps.
-        holdAfter: 3,
-        logs: logsOf(skillsCliWarnings),
-      }
-    );
+    const run = cli.register(["skill", "import", "--all"], {
+      events: allRun,
+      exitCode: 5,
+      // notes, imported as it is; the fetch of both sources; deck-outline's first step.
+      holdAfter: 4,
+      logs: logsOf(allWarnings),
+    });
     await settingsSection(page)
-      .getByRole("button", { name: "Import from Skills CLI" })
+      .getByRole("button", { exact: true, name: "Import" })
       .click();
     const open = dialog(page);
     // A group folded before the run stays folded after it.
@@ -206,11 +194,13 @@ test.describe("Import skills in the Hub card of Settings", () => {
     const before = await sizes();
     await adopt.click();
     await run.started;
-    await expect(status(open)).toHaveText("Importing 1 of 3");
+    await expect(status(open)).toHaveText("Importing 2 of 6");
     await expect(bar(open)).toBeVisible();
     // The list is as it was before the run.
     await expect(headers(open)).toHaveText([
       "Skills CLI3",
+      "Skillshare2",
+      "Other1",
       "Can't be imported1",
     ]);
     await expect(rows(open, "Skills CLI")).toHaveCount(4);
@@ -226,28 +216,33 @@ test.describe("Import skills in the Hub card of Settings", () => {
         .getByRole("region", {
           exact: true,
           includeHidden: true,
-          name: "Hub",
+          name: "Skills",
         })
         .getByRole("button", {
+          exact: true,
           includeHidden: true,
-          name: "Import from Skillshare",
+          name: "Import",
         })
     ).toBeDisabled();
 
     run.release();
-    await expect(status(open)).toHaveText("Imported 2 of 3");
-    await expect(bar(open)).toHaveAttribute("aria-valuenow", "67");
+    await expect(status(open)).toHaveText("Imported 5 of 6");
+    await expect(bar(open)).toHaveAttribute("aria-valuenow", "83");
     // The same groups, each counting what it imported, and each skill marked.
     await expect(headers(open)).toHaveText([
       "Skills CLI2 of 3",
+      "Skillshare2 of 2",
+      "Other1 of 1",
       "Can't be imported1",
     ]);
     await expect(
       groupMark(open, "Skills CLI", "Some not imported")
     ).toBeVisible();
+    await expect(groupMark(open, "Skillshare", "All imported")).toBeVisible();
+    await expect(groupMark(open, "Other", "All imported")).toBeVisible();
     // The row shows the source, so the reason does not repeat it.
     await expect(rows(open, "Skills CLI")).toHaveText([
-      "commit-stylevercel/skillsNo longer in source.",
+      `${MOVED}vercel/skillsNo longer in source.`,
       "deck-outlinevercel/skills",
       "scratchvercel/skills",
     ]);
@@ -262,55 +257,19 @@ test.describe("Import skills in the Hub card of Settings", () => {
     await expect(open.getByRole("paragraph")).toHaveCount(0);
     await open.getByRole("button", { name: "Done" }).click();
     await expect(open).toHaveCount(0);
-    expect(ran(cli)).toEqual([
-      ["skill", "import", "--from", "skills-cli", "--all", "--json"],
-    ]);
+    expect(ran(cli)).toEqual([["skill", "import", "--all", "--json"]]);
   });
 
-  test("a tool's button goes once its skills are imported", async ({
-    cli,
-    page,
-  }) => {
+  test("Import goes once no skill is left to import", async ({ cli, page }) => {
     await openSettings(cli, page);
-    cli.register(["skill", "import", "--from", "skillshare", "--all"], {
-      events: skillshareRun,
-    });
-    await settingsSection(page)
-      .getByRole("button", { name: "Import from Skillshare" })
-      .click();
-    const open = dialog(page);
-    await open.getByRole("button", { exact: true, name: "Import" }).click();
-    await expect(status(open)).toHaveText("Imported 2 of 2");
-    await expect(headers(open)).toHaveText(["Skillshare2 of 2"]);
-    await expect(groupMark(open, "Skillshare", "All imported")).toBeVisible();
-    await open.getByRole("button", { name: "Done" }).click();
-    await afterRun(cli, skillshareNames);
     await expect(
-      settingsSection(page).getByRole("button", { name: /^Import from/u })
-    ).toHaveText(["Import from Skills CLI"]);
-  });
-
-  test("a run that imports none says so in the dialog", async ({
-    cli,
-    page,
-  }) => {
-    await openSettings(cli, page);
-    cli.register(["skill", "import", "--from", "skills-cli", "--all"], {
-      events: skillsCliNoneRun,
-      exitCode: 5,
-    });
-    await settingsSection(page)
-      .getByRole("button", { name: "Import from Skills CLI" })
-      .click();
-    const open = dialog(page);
-    await open.getByRole("button", { exact: true, name: "Import" }).click();
-    await expect(status(open)).toHaveText("Imported 0 of 3");
-    await expect(groupMark(open, "Skills CLI", "None imported")).toBeVisible();
-    await expect(rows(open, "Skills CLI")).toHaveText([
-      "commit-stylevercel/skillsNo longer in source.",
-      "deck-outlinevercel/skillsNo longer in source.",
-      "scratchvercel/skillsNo longer in source.",
-    ]);
+      settingsSection(page).getByRole("button", { exact: true, name: "Import" })
+    ).toBeVisible();
+    await cli.serveEmit([nothingToImport]);
+    await expect(
+      settingsSection(page).getByRole("button", { exact: true, name: "Import" })
+    ).toHaveCount(0);
+    await expect(settingsSection(page)).toContainText("No skills to import");
   });
 
   test("a run that fails before any skill says why in the dialog and keeps the list", async ({
@@ -318,7 +277,7 @@ test.describe("Import skills in the Hub card of Settings", () => {
     page,
   }) => {
     await openSettings(cli, page);
-    cli.register(["skill", "import", "--from", "skillshare", "--all"], {
+    cli.register(["skill", "import", "--all"], {
       events: [
         {
           hint: "fix the file, or move it aside",
@@ -329,14 +288,19 @@ test.describe("Import skills in the Hub card of Settings", () => {
       exitCode: 10,
     });
     await settingsSection(page)
-      .getByRole("button", { name: "Import from Skillshare" })
+      .getByRole("button", { exact: true, name: "Import" })
       .click();
     const open = dialog(page);
     await open.getByRole("button", { exact: true, name: "Import" }).click();
     await expect(open.getByRole("alert")).toHaveText(
       "The store of Skillshare is not JSON. Fix the file, or move it aside."
     );
-    await expect(headers(open)).toHaveText(["Skillshare2"]);
+    await expect(headers(open)).toHaveText([
+      "Skills CLI3",
+      "Skillshare2",
+      "Other1",
+      "Can't be imported1",
+    ]);
     await expect(status(open)).toHaveCount(0);
     await open.getByRole("button", { name: "Done" }).click();
     await expect(open).toHaveCount(0);

@@ -77,6 +77,7 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   await expect(cards).toHaveText([
     /^This machine/u,
     /^Hub/u,
+    /^Skills/u,
     /^Editor/u,
     /^App/u,
     /^Analytics and crash reporting/u,
@@ -92,7 +93,7 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   await expect(thisMachine).toContainText(`Library${libraryPath}`);
   await expect(thisMachine).toContainText("Store1.5 MiB");
 
-  await expect(section(page, "Hub")).toContainText(
+  await expect(section(page, "Skills")).toContainText(
     ".DS_Store, Thumbs.db and editor backups never count as edits. A skill's own .gitignore always applies."
   );
   await expect(ignoreSwitch(page)).toBeChecked();
@@ -306,7 +307,7 @@ test("the switch runs config set ignore_system_files true, then false, each with
     events: [{ type: "settings" }],
   });
   // The whole row is the hit target.
-  await section(page, "Hub")
+  await section(page, "Skills")
     .getByText("Ignore system files", { exact: true })
     .click();
   await expect(

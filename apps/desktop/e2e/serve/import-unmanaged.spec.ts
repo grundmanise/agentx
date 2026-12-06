@@ -1,5 +1,5 @@
 // Import the skills no tool manages, against the real serve: Import all of the Unmanaged group,
-// and Import from Skills CLI in Settings. An imported skill moves into the library and its agent's
+// and Import in Settings. An imported skill moves into the library and its agent's
 // folder links to it; the dialog lists each skill under how it ended, with the refusals the CLI
 // really makes: a folder named like a library skill, a file agentx cannot read, a skills folder
 // it cannot write to. The permission refusals need a user that permissions bind, so they run only
@@ -125,33 +125,51 @@ test("Import all takes every skill it can, leaves the one named like a library s
   await expectScreen(page, machine, "import-all.png");
 });
 
-test("Import from Skills CLI in Settings takes the skill that tool installed", async ({
+test("Import in Settings takes every skill it can, from its source or as it is", async ({
   machine,
   page,
 }) => {
   await page.goto("/#/settings");
   await page
-    .getByRole("region", { exact: true, name: "Hub" })
-    .getByRole("button", { name: "Import from Skills CLI" })
+    .getByRole("region", { exact: true, name: "Skills" })
+    .getByRole("button", { exact: true, name: "Import" })
     .click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toHaveAccessibleName("Import 1 skill");
+  await expect(dialog).toHaveAccessibleName("Import 4 skills");
   await expect(rows(dialog, "Skills CLI")).toHaveText([
     "Custom edits to these skills will be lost.",
     "readme-polishorbit-tools/skills",
   ]);
+  await expect(rows(dialog, "Other")).toHaveText([
+    "git-bisect-helperClaude Code",
+    "tailwind-tokensGrok Build",
+    "team-conventionsClaude Code",
+  ]);
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Imported 1 of 1");
+  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
   const inventory = await scan(machine);
   expect(
     inventory.library.find((skill) => skill.name === "readme-polish")?.source
   ).toBe("https://github.com/orbit-tools/skills");
   expect(inventory.adoptable.flatMap((tool) => tool.skills)).toEqual([]);
   expect(
+    await library(machine, [
+      "git-bisect-helper",
+      "readme-polish",
+      "tailwind-tokens",
+      "team-conventions",
+    ])
+  ).toEqual({
+    "git-bisect-helper": "managed",
+    "readme-polish": "managed",
+    "tailwind-tokens": "managed",
+    "team-conventions": "managed",
+  });
+  expect(
     onDisk(path.join(machine.home, ".claude", "skills", "readme-polish"))
   ).toBe("symlink");
   expect(journal(machine)).toEqual([]);
-  await expectScreen(page, machine, "import-skills-cli.png");
+  await expectScreen(page, machine, "import-settings.png");
 });
 
 test("Import all says which skills it could not read or move, and imports the rest", async ({
