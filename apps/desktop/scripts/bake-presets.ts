@@ -1,7 +1,7 @@
 // Builds presets ahead into AGENTX_PRESETS, as the serve suite's image does, so that a test on one
 // copies it instead of building it (e2e/presets/index.ts).
 //
-//   AGENTX_PRESETS=/srv/presets AGENTX_CLI=/usr/local/bin/agentx node scripts/bake-presets.ts big
+//   AGENTX_PRESETS=/srv/presets AGENTX_CLI=/usr/local/bin/agentx node scripts/bake-presets.ts big heavy
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -25,6 +25,6 @@ for (const name of names) {
   mkdirSync(home, { recursive: true });
   mkdirSync(remotes, { recursive: true });
   const made = buildPreset(name, { cli, home, remotes }, machineEnv(home));
-  const kept: Baked = { home, made };
+  const kept: Baked = { home, made, remotes };
   writeFileSync(path.join(dir, name, "made.json"), JSON.stringify(kept));
 }

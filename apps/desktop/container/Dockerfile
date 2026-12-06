@@ -63,11 +63,14 @@ ENV AGENTX_CLI=/usr/local/bin/agentx \
     AGENTX_REMOTES=/srv/remotes
 COPY --from=cli /agentx /usr/local/bin/agentx
 
-# The big machine, built once here with this agentx: each test on it copies it.
+# The machine presets, built once here with this agentx: each test copies its preset. The empty one
+# takes no time to build. agentx stamps when it last fetched each source, and the app marks a source
+# not fetched for two days, so the presets are built again each day.
 USER dev
 ENV AGENTX_PRESETS=/srv/presets
 COPY --chown=dev:dev apps/desktop/e2e/presets apps/desktop/e2e/presets
 COPY --chown=dev:dev apps/desktop/scripts/bake-presets.ts apps/desktop/scripts/
-RUN cd apps/desktop && node scripts/bake-presets.ts big
+ARG PRESETS_DAY
+RUN cd apps/desktop && node scripts/bake-presets.ts big heavy hostile typical
 
 COPY --chown=dev:dev . .

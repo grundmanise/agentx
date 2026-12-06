@@ -9,6 +9,7 @@ import {
   readlinkSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import path from "node:path";
 
@@ -40,9 +41,10 @@ export const presetNames: PresetName[] =
 /** The folder of presets built ahead by scripts/bake-presets.ts; "" for none. */
 const baked = process.env.AGENTX_PRESETS ?? "";
 
-/** What scripts/bake-presets.ts keeps beside a preset: the HOME it was built in and its summary. */
+/** What scripts/bake-presets.ts keeps beside a preset: the folders it was built in and its summary. */
 export interface Baked {
   home: string;
+  remotes: string;
   made: string[];
 }
 
@@ -50,28 +52,45 @@ const isBaked = (value: unknown): value is Baked =>
   typeof value === "object" &&
   value !== null &&
   typeof Reflect.get(value, "home") === "string" &&
+  typeof Reflect.get(value, "remotes") === "string" &&
   Array.isArray(Reflect.get(value, "made"));
 
-/** Points each symlink under `dir` that leads into `from` into `to` instead. */
-const relink = (dir: string, from: string, to: string): void => {
+/**
+ * Rewrites each symlink and text file under `dir` that names a folder in `moves` to name the
+ * folder it moved to. Git's objects hold no paths and are left as they are.
+ */
+const repoint = (dir: string, moves: [string, string][]): void => {
+  const moved = (text: string): string => {
+    let out = text;
+    for (const [from, to] of moves) {
+      out = out.replaceAll(from, to);
+    }
+    return out;
+  };
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const file = path.join(dir, entry.name);
     if (entry.isSymbolicLink()) {
       const target = readlinkSync(file);
-      if (target === from || target.startsWith(`${from}/`)) {
+      if (moved(target) !== target) {
         rmSync(file);
-        symlinkSync(to + target.slice(from.length), file);
+        symlinkSync(moved(target), file);
       }
-    } else if (entry.isDirectory() && entry.name !== ".agentx") {
-      relink(file, from, to);
+    } else if (entry.isDirectory()) {
+      if (entry.name !== "objects") {
+        repoint(file, moves);
+      }
+    } else {
+      const bytes = readFileSync(file);
+      if (!bytes.includes(0) && moves.some(([from]) => bytes.includes(from))) {
+        writeFileSync(file, moved(bytes.toString("utf-8")));
+      }
     }
   }
 };
 
 /**
  * Builds the preset into paths.home, running agentx in env, and returns the lines of its summary.
- * A preset built ahead into AGENTX_PRESETS is copied instead, its git URL rewrite and symlinks
- * moved to paths.
+ * A preset built ahead into AGENTX_PRESETS is copied instead, with the paths in it moved to paths.
  */
 export const buildPreset = (
   name: PresetName,
@@ -86,13 +105,16 @@ export const buildPreset = (
     if (!isBaked(kept)) {
       throw new Error(`${ahead}/made.json is not a preset built ahead`);
     }
-    const { home, made } = kept;
     const copy = { recursive: true, verbatimSymlinks: true };
     cpSync(path.join(ahead, "home"), paths.home, copy);
     cpSync(path.join(ahead, "remotes"), paths.remotes, copy);
-    gitConfig(machine(paths, env));
-    relink(paths.home, home, paths.home);
-    return made;
+    const moves: [string, string][] = [
+      [kept.home, paths.home],
+      [kept.remotes, paths.remotes],
+    ];
+    repoint(paths.home, moves);
+    repoint(paths.remotes, moves);
+    return kept.made;
   }
   const m = machine(paths, env);
   gitConfig(m);
