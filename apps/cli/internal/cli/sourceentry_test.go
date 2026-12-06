@@ -39,6 +39,9 @@ func TestSourcesRefusal(t *testing.T) {
 		{"an access agentx does not write", with(tree, func(s *home.Source) { s.Access = home.AccessUnknown }), "the access unknown"},
 		{"an access check at no time", with(tree, func(s *home.Source) { s.AccessChecked = "yesterday" }), "access checked at yesterday"},
 		{"an add at no time", with(tree, func(s *home.Source) { s.Added = "2026-10-01T09:00:00.12+02:00" }), "was added at 2026-10-01T09:00:00.12+02:00"},
+		{"an add spelled with a comma", with(tree, func(s *home.Source) { s.Added = "2026-10-01T09:00:00,120000000Z" }), "was added at 2026-10-01T09:00:00,120000000Z"},
+		{"an add at a one-digit hour", with(tree, func(s *home.Source) { s.Added = "2026-10-01T9:00:00Z" }), "was added at 2026-10-01T9:00:00Z"},
+		{"an add to the second", with(tree, func(s *home.Source) { s.Added = "2026-10-01T09:00:00Z" }), ""},
 		{"a default branch git refuses", with(tree, func(s *home.Source) { s.DefaultBranch = "-main" }), "default branch -main, which is not a ref"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

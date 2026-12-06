@@ -387,10 +387,10 @@ func fetchTime(v string) bool {
 }
 
 // addedTime reports whether v is when a source was added: RFC 3339 in UTC,
-// to the second or finer.
+// spelled as home.AddedLayout or to the second.
 func addedTime(v string) bool {
-	_, err := time.Parse(time.RFC3339, v)
-	return err == nil && strings.HasSuffix(v, "Z")
+	t, err := time.Parse(time.RFC3339, v)
+	return err == nil && (t.UTC().Format(home.AddedLayout) == v || t.UTC().Format(time.RFC3339) == v)
 }
 
 // badCopyMode checks what copy_mode says and how it is spelled. agentx
