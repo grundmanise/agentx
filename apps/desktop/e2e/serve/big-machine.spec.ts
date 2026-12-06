@@ -203,7 +203,8 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
     ).toHaveCount(1);
   }
 
-  // Serve's update check at start fetches all 50 sources under the home lock, which an add needs.
+  // Serve's update check at start takes the home lock to save what it found, and an add that
+  // meets a held lock stops with exit 7.
   await expect
     .poll(
       async () => {
