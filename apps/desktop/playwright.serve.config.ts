@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import mocked from "./playwright.config.ts";
+import mocked, { reporter } from "./playwright.config.ts";
 
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 
@@ -23,6 +23,7 @@ export default defineConfig({
       use: { ...devices["Desktop Safari"], deviceScaleFactor: 1 },
     },
   ],
+  reporter: [...reporter, ["./scripts/serve-durations.ts"]],
   snapshotPathTemplate:
     "{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}{ext}",
   testDir: "e2e/serve",

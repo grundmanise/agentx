@@ -1,10 +1,11 @@
-// Runs one shard of the serve suite: every n-th test of its list, so that the slow tests of one
-// file spread over the shards. Playwright's own --shard gives each shard a block of tests in file
-// order.
+// Runs one shard of the serve suite. The shards share the tests by the time each took in an earlier
+// run (serve-durations.json, written by scripts/serve-durations.ts): the slowest first, each to the
+// shard with the least time so far. A test with no time counts the median, so without the file each
+// shard gets every n-th test.
 //
-//   node scripts/serve-shard.ts 2/3 [playwright test options]   every third test, from the second
+//   node scripts/serve-shard.ts 2/3 [playwright test options]
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -31,11 +32,40 @@ const tests = execFileSync("pnpm", [...playwright, "--list"], {
   .split("\n")
   .map((line) => line.trim())
   .filter((line) => line.startsWith("["));
+
+const read: unknown = existsSync("serve-durations.json")
+  ? JSON.parse(readFileSync("serve-durations.json", "utf-8"))
+  : {};
+const durations = new Map(
+  Object.entries(typeof read === "object" && read !== null ? read : {}).filter(
+    (entry): entry is [string, number] => typeof entry[1] === "number"
+  )
+);
+const timed = tests.map((test) =>
+  durations.get(test.replace(/^(?<head>\[[^\]]+\] › \S+):\d+:\d+/u, "$<head>"))
+);
+const known = timed.filter((duration) => duration !== undefined);
+known.sort((a, b) => a - b);
+const median = known[Math.floor(known.length / 2)] ?? 1;
+const weight = (i: number) => timed[i] ?? median;
+
+const order = tests.map((_, i) => i);
+order.sort((a, b) => weight(b) - weight(a) || a - b);
+const loads = Array.from({ length: total }, () => 0);
+const mine: string[] = [];
+for (const i of order) {
+  const least = loads.indexOf(Math.min(...loads));
+  loads[least] = (loads[least] ?? 0) + weight(i);
+  if (least === index - 1) {
+    mine.push(tests[i] ?? "");
+  }
+}
+
 const list = path.join(
   mkdtempSync(path.join(tmpdir(), "serve-shard-")),
   "tests.txt"
 );
-writeFileSync(list, tests.filter((_, i) => i % total === index - 1).join("\n"));
+writeFileSync(list, mine.join("\n"));
 
 const run = spawnSync("pnpm", [...playwright, "--test-list", list], {
   stdio: "inherit",

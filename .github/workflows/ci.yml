@@ -209,6 +209,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      durations: ${{ steps.durations.outputs.cache-matched-key }}
     steps:
       - uses: actions/checkout@v7
 
@@ -244,6 +246,16 @@ jobs:
             test.cache-from=type=registry,ref=${{ env.SERVE_IMAGE }}:cache
             test.cache-to=type=registry,ref=${{ env.SERVE_IMAGE }}:cache,mode=max,image-manifest=true,oci-mediatypes=true
 
+      # The test times of the last run on main, which every shard of this run shares the tests by.
+      - if: steps.changed.outputs.changed == 'true'
+        id: durations
+        uses: actions/cache/restore@v6
+        with:
+          path: apps/desktop/serve-durations.json
+          key: serve-durations-${{ github.run_id }}
+          restore-keys: serve-durations-
+          lookup-only: true
+
   desktop-serve:
     name: Desktop serve suite (${{ matrix.browser }}, ${{ matrix.shard }}/5)
     needs: desktop-serve-image
@@ -275,6 +287,13 @@ jobs:
         name: Pull the test image
         run: docker pull --quiet "$SERVE_IMAGE:${{ github.run_id }}" && docker tag "$SERVE_IMAGE:${{ github.run_id }}" agentx-agentx-test
 
+      - if: steps.changed.outputs.changed == 'true' && needs.desktop-serve-image.outputs.durations != ''
+        uses: actions/cache/restore@v6
+        with:
+          path: apps/desktop/serve-durations.json
+          key: ${{ needs.desktop-serve-image.outputs.durations }}
+          fail-on-cache-miss: true
+
       - if: steps.changed.outputs.changed == 'true'
         run: make test-desktop DESKTOP_BUILD= SHARD=${{ matrix.shard }}/5 ARGS=--project=${{ matrix.browser }}
 
@@ -283,6 +302,31 @@ jobs:
         with:
           name: serve-suite-results-${{ matrix.browser }}-${{ matrix.shard }}
           path: apps/desktop/test-results
+
+      - if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: serve-durations-${{ matrix.browser }}-${{ matrix.shard }}
+          path: apps/desktop/test-results/serve-durations.json
+          retention-days: 1
+
+  desktop-serve-durations:
+    name: Desktop serve suite durations
+    needs: desktop-serve
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: serve-durations-*
+          path: durations
+
+      - run: mkdir -p apps/desktop && jq --slurp add durations/*/serve-durations.json > apps/desktop/serve-durations.json
+
+      - uses: actions/cache/save@v6
+        with:
+          path: apps/desktop/serve-durations.json
+          key: serve-durations-${{ github.run_id }}
 
   desktop-serve-result:
     name: Desktop serve suite
