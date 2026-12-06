@@ -42,8 +42,13 @@ type Source struct {
 	AccessChecked string `json:"access_checked,omitempty"` // RFC 3339, when access was last checked, whatever the answer
 	DefaultBranch string `json:"default_branch,omitempty"` // the branch the remote's HEAD named at the last look; shown, never followed
 	LastFetched   string `json:"last_fetched,omitempty"`   // RFC 3339
-	Added         string `json:"added,omitempty"`          // RFC 3339, when the source was first added; a repeat add keeps it
+	Added         string `json:"added,omitempty"`          // AddedLayout, when the source was first added; a repeat add keeps it
 }
+
+// AddedLayout spells when a source was added: RFC 3339 in UTC to the
+// nanosecond, every digit written, so that the spellings sort as the times
+// do and two sources added in one second keep the order they were added in.
+const AddedLayout = "2006-01-02T15:04:05.000000000Z07:00"
 
 // The access of a source: what git lets this machine do there. Writable
 // means a push was accepted, or would have been; read-only means git

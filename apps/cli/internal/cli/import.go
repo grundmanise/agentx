@@ -386,6 +386,13 @@ func fetchTime(v string) bool {
 	return err == nil && t.UTC().Format(time.RFC3339) == v
 }
 
+// addedTime reports whether v is when a source was added: RFC 3339 in UTC,
+// spelled as home.AddedLayout or to the second.
+func addedTime(v string) bool {
+	t, err := time.Parse(time.RFC3339, v)
+	return err == nil && (t.UTC().Format(home.AddedLayout) == v || t.UTC().Format(time.RFC3339) == v)
+}
+
 // badCopyMode checks what copy_mode says and how it is spelled. agentx
 // writes it by marshalling the map it holds, so the object is sorted by
 // key, holds no key twice and holds no skill whose list of configurations

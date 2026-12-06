@@ -218,7 +218,7 @@ const AdoptAll = ({ onOpen }: { onOpen: () => void }) => {
   const inventory = useAppStore((s) => s.inventory);
   const rows = useSkillRows();
   const busy = useAdoptRun((s) => s.run !== undefined);
-  if (importPlan(rows, inventory, "all").skills.length === 0) {
+  if (importPlan(rows, inventory).skills.length === 0) {
     return null;
   }
   return (
@@ -995,7 +995,7 @@ export const SkillList = ({
           setAdopting(true);
         }}
       />
-      <AdoptDialog scope="all" open={adopting} onOpenChange={setAdopting} />
+      <AdoptDialog open={adopting} onOpenChange={setAdopting} />
     </section>
   );
 };

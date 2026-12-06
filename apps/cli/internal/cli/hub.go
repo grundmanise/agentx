@@ -321,8 +321,9 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 		return takeBack(storeFailure(err))
 	}
 	entry := want
-	entry.LastFetched = time.Now().UTC().Format(time.RFC3339)
-	entry.Added = entry.LastFetched
+	now := time.Now().UTC()
+	entry.LastFetched = now.Format(time.RFC3339)
+	entry.Added = now.Format(home.AddedLayout)
 	check.apply(&entry)
 	var replaced home.Source
 	settled := false

@@ -197,7 +197,7 @@ const FoldingCard = ({
 }) => (
   <div
     className={cn(
-      "grid transition-all duration-300 ease-in-out motion-reduce:transition-none",
+      "grid transition-all duration-300 ease-in-out",
       folded
         ? "grid-rows-source-card-folded -mt-page-title invisible"
         : "grid-rows-source-card"
@@ -205,7 +205,7 @@ const FoldingCard = ({
   >
     <div
       className={cn(
-        "min-h-0 min-w-0 transition-opacity motion-reduce:transition-none",
+        "min-h-0 min-w-0 transition-opacity",
         folded ? "opacity-0 duration-150" : "duration-300"
       )}
     >
