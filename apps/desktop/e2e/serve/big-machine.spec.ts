@@ -1,64 +1,25 @@
 // A big machine: 2,000 skills from 50 sources, and 40 agents. Every list holds the rows `agentx
 // scan --json` reports, the selected skill stays selected while the list scrolls, search finds a
 // skill near the end, and an install lands on disk and in the list. Speed is not checked here.
-import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
 import {
-  agentx,
   expect,
   expectScreen,
   journal,
   onDisk,
   scan,
   sourcePill,
-  sourceRepo,
   test,
   toastGone,
 } from "../harness/serve.ts";
-import type { Skill } from "../harness/serve.ts";
-import { agentIds, agents } from "../presets/agents.ts";
+import { extra, perSource, skill, sources } from "../presets/big.ts";
 
-const sources = 50;
-const perSource = 40;
-
-const topics = [
-  "api",
-  "css",
-  "csv",
-  "docker",
-  "git",
-  "go",
-  "graphql",
-  "html",
-  "json",
-  "kotlin",
-];
-const tasks = [
-  "convert",
-  "debug",
-  "document",
-  "explain",
-  "format",
-  "lint",
-  "migrate",
-  "review",
-];
-
-/** The n-th skill of the machine, such as css-debug-0011. */
-const skill = (n: number): Skill => {
-  const topic = topics[n % topics.length] ?? "";
-  const task = tasks[Math.floor(n / topics.length) % tasks.length] ?? "";
-  return {
-    description: `${task[0]?.toUpperCase()}${task.slice(1)} ${topic}, case ${n}`,
-    name: `${topic}-${task}-${String(n).padStart(4, "0")}`,
-  };
-};
-
-/** The last skill of the last source, which nothing installed. */
-const extra = skill(sources * perSource);
+test.use({ preset: "big" });
+// Built here rather than ahead in the image, the machine takes over a minute.
+test.describe.configure({ timeout: 300_000 });
 
 const open = async (page: Page, screen: string) => {
   await page
@@ -74,36 +35,6 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   machine,
   openPage,
 }) => {
-  test.setTimeout(300_000);
-  for (const id of agentIds) {
-    mkdirSync(path.join(machine.home, agents[id].config), { recursive: true });
-  }
-  // 2,000 skills placed in one agent are enough; the others are disabled.
-  await agentx(
-    machine,
-    "config",
-    "disable",
-    ...agentIds.filter((id) => id !== "claude-code")
-  );
-  for (let i = 0; i < sources; i += 1) {
-    const skills = Array.from({ length: perSource }, (_, j) =>
-      skill(i * perSource + j)
-    );
-    const last = i === sources - 1;
-    const url = sourceRepo(
-      machine,
-      `team-${String(i + 1).padStart(2, "0")}/skills`,
-      last ? [...skills, extra] : skills
-    );
-    // oxlint-disable-next-line no-await-in-loop -- one command at a time holds the home lock
-    await agentx(
-      machine,
-      "skill",
-      "add",
-      url,
-      ...(last ? skills.flatMap(({ name }) => ["--name", name]) : ["--all"])
-    );
-  }
   const inventory = await scan(machine);
   expect([
     inventory.skills.length,
