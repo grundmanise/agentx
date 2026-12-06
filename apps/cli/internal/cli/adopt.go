@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -140,7 +141,10 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"an edit made to the other tool's copy is gone, and so does the copy that tool\n" +
 			"made in an agent client's skills directory. A skill installed from a place\n" +
 			"agentx cannot install from, such as a local folder, is imported with its files\n" +
-			"as they are: it becomes a hub skill and gets no updates.\n\n" +
+			"as they are: it becomes a hub skill and gets no updates. A folder an agent\n" +
+			"client's skills directory still holds under the name of a skill agentx\n" +
+			"installed from a source, as an earlier import left it, gets that skill placed\n" +
+			"over it.\n\n" +
 			"An unmanaged skill no tool installed is imported too, unless --from is given:\n" +
 			"one the library holds, or a folder in an agent client's own skills directory.\n" +
 			"It is imported with its files as they are and becomes a hub skill: a\n" +
@@ -227,13 +231,41 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 			return err
 		}
 	}
-	if !sel.adopting() {
-		inv.previewAdoption(cands, loose, len(records), sel.tool)
-		return nil
+	chosen, own := cands, []string(nil)
+	if sel.adopting() {
+		if chosen, own, err = inv.chooseAdoptions(cands, records, sel); err != nil {
+			return err
+		}
 	}
-	chosen, own, err := inv.chooseAdoptions(cands, records, sel)
+	// The skills agentx installed from a source that the run covers: it
+	// places each over the folders an earlier import left, see leftovers.
+	var managed []string
+	for _, c := range chosen {
+		if c.state == adoptManaged {
+			managed = append(managed, c.rec.name)
+		}
+	}
+	loose = slices.DeleteFunc(loose, func(l looseSkill) bool {
+		if l.leftover {
+			managed = append(managed, l.name)
+		}
+		return l.leftover
+	})
+	for _, name := range own {
+		if fromSource(lineage[name]) {
+			managed = append(managed, name)
+		}
+	}
+	left, err := inv.leftovers(managed, lineage, s)
 	if err != nil {
 		return err
+	}
+	// A name of a skill agentx manages with no folder left over is refused
+	// as one that is imported already.
+	own = slices.DeleteFunc(own, func(name string) bool { return len(left[name]) > 0 })
+	if !sel.adopting() {
+		inv.previewAdoption(cands, loose, left, len(records), sel.tool)
+		return nil
 	}
 	var plans []*forking
 	for _, name := range own {
@@ -250,14 +282,58 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 		}
 		summaries = append(summaries, inv.summary)
 	}
-	if len(chosen) > 0 || len(plans) == 0 {
-		if err := inv.adoptChosen(ctx, chosen, loose, sel.all); err != nil {
+	if len(chosen) > 0 || len(loose) > 0 || len(plans) == 0 && len(left) == 0 {
+		if err := inv.adoptChosen(ctx, chosen, loose, sel.all, len(left) > 0); err != nil {
 			return err
 		}
 		summaries = append(summaries, inv.summary)
 	}
-	inv.summary = strings.Join(summaries, "; ")
+	for _, name := range slices.Sorted(maps.Keys(left)) {
+		err := inv.skillPlace(ctx, name, left[name], false, true)
+		switch {
+		case err == nil:
+			summaries = append(summaries, inv.summary)
+		case sel.all:
+			inv.out.warn(sanitised(name) + " could not be imported: " + err.Error())
+		default:
+			return err
+		}
+	}
+	inv.summary = strings.Join(slices.DeleteFunc(summaries, func(s string) bool { return s == "" }), "; ")
 	return nil
+}
+
+// fromSource reports whether rec is a skill agentx installed from a source.
+func fromSource(rec lineage.Record) bool { return rec.Kind == lineage.KindManaged }
+
+// leftovers are the folders in agent clients' own skills directories under
+// the names of skills agentx installed from a source, among names, that are
+// no placement of them, by skill name, as the enabled configurations whose
+// directories hold them. They are the copies another tool made, which an
+// import that did not replace them yet left behind, or a folder of the
+// user's under the name: either way the client reads that folder and not
+// the skill, so the import places the skill over it, as 'skill place
+// --force' does. A folder copy_mode records is agentx's own copy.
+func (inv *invocation) leftovers(names []string, records map[string]lineage.Record, s home.Settings) (map[string][]string, error) {
+	modes, err := inv.copyModes(s)
+	if err != nil {
+		return nil, err
+	}
+	left := map[string][]string{}
+	for _, name := range names {
+		if !fromSource(records[name]) || !isRealDirectory(inv.libraryPath(name)) {
+			continue
+		}
+		dirs, _ := inv.adoptSites(name)
+		for _, d := range dirs {
+			for _, id := range d.ids() {
+				if !slices.Contains(modes[name], id) && !slices.Contains(s.DisabledConfigurations, id) && !slices.Contains(left[name], id) {
+					left[name] = append(left[name], id)
+				}
+			}
+		}
+	}
+	return left, nil
 }
 
 // record is one skill another tool installed, as that tool recorded it:
@@ -718,7 +794,7 @@ type unadopted struct {
 // or as a refusal found out while it was adopted, fails nothing: it is
 // listed once the run ends, see reportUnadopted. Any other failure, a
 // source that cannot be fetched among them, is the run's either way.
-func (inv *invocation) adoptChosen(ctx context.Context, covered []*candidate, loose []looseSkill, all bool) error {
+func (inv *invocation) adoptChosen(ctx context.Context, covered []*candidate, loose []looseSkill, all, placing bool) error {
 	var ready []*candidate
 	var asItIs []string
 	var judged []*candidate // the ones judged not adoptable, which a run by name answers for
@@ -751,6 +827,11 @@ func (inv *invocation) adoptChosen(ctx context.Context, covered []*candidate, lo
 	if selected == 0 {
 		inv.reportAdopted(nil, covered, nil)
 		if len(left) == 0 {
+			if placing {
+				// The placements over the folders an import left say what it does.
+				inv.summary = ""
+				return nil
+			}
 			inv.out.print("Already imported.")
 			inv.summary = "already imported"
 			return nil
@@ -1145,7 +1226,7 @@ func (c *candidate) eventOf() adoptionEvent {
 // them. loose are the unmanaged skills no tool recorded, which are listed
 // with the recorded ones and have no adoption event. The first line counts
 // the unmanaged skills, the ones of the first two groups.
-func (inv *invocation) previewAdoption(cands []*candidate, loose []looseSkill, records int, tool string) {
+func (inv *invocation) previewAdoption(cands []*candidate, loose []looseSkill, left map[string][]string, records int, tool string) {
 	out := inv.out
 	var ready, managed []string
 	var refused [][]cell
@@ -1160,8 +1241,13 @@ func (inv *invocation) previewAdoption(cands []*candidate, loose []looseSkill, r
 		case adoptRefused:
 			refused = append(refused, refusedRow(c.rec.name, c.rec.tool, c.reason, mixed))
 		case adoptManaged:
-			managed = append(managed, c.rec.name)
+			if _, placing := left[c.rec.name]; !placing {
+				managed = append(managed, c.rec.name)
+			}
 		}
+	}
+	for name := range left {
+		ready = append(ready, name)
 	}
 	for _, l := range loose {
 		if reason := l.reason(); reason != "" {

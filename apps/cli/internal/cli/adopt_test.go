@@ -259,6 +259,31 @@ func TestAdoptReplacesTheToolsCopiesInClientsFolders(t *testing.T) {
 	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "2 placements replaced")
 }
 
+// TestAdoptPlacesASkillOverTheFolderAnEarlierImportLeft: an import from
+// before agentx replaced the other tool's copies left Claude Code's copy
+// in place of a placement. Importing again places the skill over it.
+func TestAdoptPlacesASkillOverTheFolderAnEarlierImportLeft(t *testing.T) {
+	t.Parallel()
+	h, s, _, _ := adoptHarness(t)
+	h.writeLock(h.lockPath(), map[string]lockEntry{"alpha": {
+		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha/SKILL.md",
+	}})
+	equal(t, "the first import: exit", h.run("--json", "skill", "import", "alpha").exit, 0)
+	library := filepath.Join(h.library, "alpha")
+	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
+	if err := os.Remove(claude); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, mkdirs(t, claude, "SKILL.md"), skill("alpha", "An older alpha"))
+
+	out := h.run("--json", "skill", "import", "--all")
+	equal(t, "exit", out.exit, 0)
+	if target, err := os.Readlink(claude); err != nil || target != library {
+		t.Errorf("the folder left at %s became %q (%v), want a link to %s", claude, target, err, library)
+	}
+	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha")
+}
+
 // TestAdoptPreviewWritesNothing: with no flag the command only looks, an
 // entry whose directory is gone is no candidate at all, and nor is an
 // unmanaged skill no tool recorded.
@@ -391,14 +416,14 @@ func TestAdoptRefusesAName(t *testing.T) {
 	// Branches for the names the store and the hub hold.
 	tip := h.ref(lineage.ForkRef("mine"))
 	for _, ref := range []string{
-		lineage.ManagedRef("shared"), lineage.ManagedRef("dup"), lineage.ManagedRef("lost"),
+		lineage.ManagedRef("shared"), lineage.ManagedRef("lost"),
 		lineage.RemoteForkPrefix(hubRemoteName(t, h)) + "published",
 	} {
 		h.storeGit("update-ref", ref, tip)
 	}
 	claude, cortex := filepath.Join(h.home, ".claude", "skills"), filepath.Join(h.home, ".snowflake/cortex", "skills")
 	for _, dir := range []string{
-		filepath.Join(h.library, "shared"), filepath.Join(h.library, "dup"), filepath.Join(claude, "dup"),
+		filepath.Join(h.library, "shared"),
 		filepath.Join(claude, "lost"), filepath.Join(claude, "published"), filepath.Join(claude, "differs"),
 		filepath.Join(h.home, "elsewhere"), filepath.Join(h.library, "cloned"), filepath.Join(h.library, "held"),
 		filepath.Join(h.library, "My_Skill"), filepath.Join(claude, "occupied"),
@@ -443,7 +468,6 @@ func TestAdoptRefusesAName(t *testing.T) {
 		{"gone", exitNotFound, "this machine no longer holds it"},
 		{"shared", exitRefused, "shared is already managed by agentx"},
 		{"mine", exitRefused, "mine is already a hub skill"},
-		{"dup", exitRefused, "the library already holds a skill called dup, a skill of a shared source, so " + filepath.Join(claude, "dup") + " cannot be imported under that name"},
 		{"lost", exitRefused, "agentx already manages a skill called lost, so " + filepath.Join(claude, "lost") + " cannot be imported under that name"},
 		{"published", exitRefused, "you already published a skill called published, so " + filepath.Join(claude, "published") + " cannot be imported under that name"},
 		{"differs", exitRefused, "differs is in several agents' skills folders, with different files: " + filepath.Join(claude, "differs") + " (claude-code), " + filepath.Join(cortex, "differs") + " (cortex)"},
@@ -463,9 +487,6 @@ func TestAdoptRefusesAName(t *testing.T) {
 		equal(t, c.name+": exit", out.exit, c.exit.exit)
 		e := lastError(t, h.events(out.stdout))
 		contains(t, c.name+": the error", e["message"].(string), c.want)
-		if c.name == "dup" {
-			equal(t, "dup: the hint", e["hint"], "rename the folder and import it under the new name, or replace it with 'agentx skill place dup --to claude-code --force', which discards what it holds")
-		}
 	}
 	equal(t, "the refs", h.storeGit("for-each-ref"), refs)
 	equal(t, "the worktrees", names(t, filepath.Join(h.agentx, "worktrees")), worktrees)

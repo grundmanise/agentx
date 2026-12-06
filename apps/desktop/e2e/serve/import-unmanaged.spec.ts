@@ -1,8 +1,8 @@
 // Import the skills no tool manages, against the real serve: Import all of the Unmanaged group,
 // and Import from Skills CLI in Settings. An imported skill moves into the library and its agent's
-// folder links to it; the dialog lists each skill under how it ended, with the refusals the CLI
-// really makes: a folder named like a library skill, a file agentx cannot read, a skills folder
-// it cannot write to. The permission refusals need a user that permissions bind, so they run only
+// folder links to it, and a folder an agent holds under the name of a library skill gives way to
+// that skill; the dialog lists each skill under how it ended, with the refusals the CLI really
+// makes: a file agentx cannot read, a skills folder it cannot write to. The permission refusals need a user that permissions bind, so they run only
 // when the tests do not run as root, as in the container.
 import {
   appendFileSync,
@@ -69,7 +69,7 @@ const library = async (machine: Machine, names: string[]) => {
   );
 };
 
-test("Import all takes every skill it can, leaves the one named like a library skill, and says why", async ({
+test("Import all takes every skill, and places a library skill over the folder an agent holds under its name", async ({
   machine,
   page,
 }) => {
@@ -77,25 +77,18 @@ test("Import all takes every skill it can, leaves the one named like a library s
   const at = (...parts: string[]) => onDisk(path.join(machine.home, ...parts));
   await page.goto("/#/skills");
   const dialog = await importAll(page);
-  await expect(dialog).toHaveAccessibleName("Import 4 skills");
+  await expect(dialog).toHaveAccessibleName("Import 5 skills");
   await expect(rows(dialog, "Other")).toHaveText([
     "git-bisect-helperClaude Code",
+    "pdf-formsJunie",
     "tailwind-tokensGrok Build",
     "team-conventionsClaude Code",
   ]);
-  await expect(rows(dialog, "Can't be imported")).toHaveText([
-    "pdf-formsJunieYour library already has pdf-forms. To use it here, open it and choose Reconnect. To keep this folder as its own skill, rename it.",
-  ]);
 
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
+  await expect(dialog.getByRole("status")).toHaveText("Imported 5 of 5");
   await expect(
-    dialog.getByRole("button", { name: "All imported Other 3 of 3" })
-  ).toBeVisible();
-  await expect(
-    dialog.getByRole("button", {
-      name: "None imported Can't be imported 1",
-    })
+    dialog.getByRole("button", { name: "All imported Other 4 of 4" })
   ).toBeVisible();
   expect({
     cursor: at(".cursor", "skills", "tailwind-tokens"),
@@ -106,7 +99,7 @@ test("Import all takes every skill it can, leaves the one named like a library s
     // Grok Build reads the library, so its own folder no longer holds the skill.
     cursor: "nothing",
     gitBisect: "symlink",
-    junie: "folder",
+    junie: "symlink",
     teamConventions: "symlink",
   });
   expect(

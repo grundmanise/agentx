@@ -149,6 +149,14 @@ A tool set to copy skills, rather than link them, also leaves a copy in each cli
   replaced the copy at /home/me/.claude/skills/pdf
 ```
 
+A folder that is still in a client's own skills folder under the name of a skill agentx installed from a source, such as a copy an earlier import left there, gets the same treatment. `agentx skill import` lists it as ready, and `agentx skill import --all` places the skill over it:
+
+```text
+✓ placed pdf in 1 configuration
+  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agents/skills/pdf
+  discarded what /home/me/.claude/skills/pdf held
+```
+
 ### Keep an edit
 
 agentx has no flag that keeps an edit. To keep one, copy the skill under a new name before you import it. This works when the library entry is a folder, as the Vercel skills CLI leaves it:

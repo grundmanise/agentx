@@ -80,13 +80,12 @@ export interface SkillRow {
 /**
  * The library skill a client's folder of the same name meets:
  *
- * - `import`: one another tool installed from a source, which `skill import` installs from it.
- *   The folder is that tool's copy, and importing the skill replaces it.
- * - `managed`: one agentx manages, so the folder, with other files, is in its way: Reconnect on
- *   the library skill replaces it, and renaming it keeps it as a skill of its own.
+ * - `import`: one installed from a source, by agentx or by another tool, which `skill import`
+ *   places over the folder: the copy that tool made, or one an earlier import left.
+ * - `hub`: a hub skill, which the folder is in the way of.
  * - `unmanaged`: another unmanaged skill, imported or removed first.
  */
-export type NameInLibrary = "import" | "managed" | "unmanaged";
+export type NameInLibrary = "import" | "hub" | "unmanaged";
 
 /** The skills of one plugin, under their own header in the PLUGINS group. */
 export interface Subgroup {
@@ -486,7 +485,7 @@ const nameInLibraryOf = (
   recorded: Recorded | undefined
 ): NameInLibrary => {
   if (entry.kind === "managed") {
-    return "managed";
+    return entry.fork_id === undefined ? "import" : "hub";
   }
   return recorded?.source !== undefined &&
     recorded.managed !== true &&

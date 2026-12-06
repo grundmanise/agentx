@@ -115,11 +115,14 @@ type looseSkill struct {
 	path string // its folder: the library entry, or the folder in the client's skills directory
 	link string // for a library entry that is a symlink, the folder it leads to
 	// For a folder in a client's skills directory: managed says a skill
-	// agentx manages has its name, and blocked is what is at the library
-	// path, where its symlink would go, and is no skill.
-	managed bool
-	blocked string
-	repo    string // its .git, when the folder is a Git repository of its own
+	// agentx manages has its name, leftover that it is a skill installed
+	// from a source, which the import places over the folder, see
+	// leftovers, and blocked is what is at the library path, where its
+	// symlink would go, and is no skill.
+	managed  bool
+	leftover bool
+	blocked  string
+	repo     string // its .git, when the folder is a Git repository of its own
 }
 
 // reason is why the skill cannot be adopted, as a row of a preview says
@@ -130,7 +133,7 @@ func (l looseSkill) reason() string {
 	switch {
 	case l.link != "":
 		return "a symlink to " + quotedPath(l.link) + ". To import it, move that folder to " + quotedPath(l.path)
-	case l.managed:
+	case l.managed && !l.leftover:
 		return managedNameRow(l.path)
 	case l.blocked != "":
 		return quotedPath(l.blocked) + " is in the way and is not a skill. To import it, move " + quotedPath(l.blocked) + " somewhere else"
@@ -295,6 +298,7 @@ func (inv *invocation) looseSkills(cands []*candidate, records map[string]lineag
 			if _, l.managed = nameTaken(records, name, ""); !l.managed && lexists(inv.libraryPath(name)) {
 				l.blocked = inv.libraryPath(name)
 			}
+			l.leftover = fromSource(records[name])
 			loose = append(loose, l)
 		}
 	}
