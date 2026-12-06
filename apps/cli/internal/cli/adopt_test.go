@@ -221,13 +221,12 @@ func TestAdoptInstallsTheVersionTheSourceHoldsNow(t *testing.T) {
 	contains(t, "stdout", again.stdout, "Already imported.")
 }
 
-// TestAdoptReplacesAnOlderCopyInAClientsFolder: the other tool copied the
-// version it installed into a client's own skills folder, and the source
-// has moved on since, which is the usual case. Claude Code's copy holds
-// only files the source has had, less one the tool left out, so the import
-// replaces it with the version it installs. Cortex's copy holds an edit of
-// the user's, so it stays, and the warning says how to replace it.
-func TestAdoptReplacesAnOlderCopyInAClientsFolder(t *testing.T) {
+// TestAdoptReplacesTheToolsCopiesInClientsFolders: the other tool copied
+// the version it installed into each client's own skills folder, and the
+// source has moved on since, which is the usual case. Whatever those copies
+// hold, an older version or an edit, each gives way to a link to the
+// library's version.
+func TestAdoptReplacesTheToolsCopiesInClientsFolders(t *testing.T) {
 	t.Parallel()
 	h, s, _, _ := adoptHarness(t)
 	library := filepath.Join(h.library, "alpha")
@@ -241,7 +240,6 @@ func TestAdoptReplacesAnOlderCopyInAClientsFolder(t *testing.T) {
 	if err := os.Remove(filepath.Join(claude, "_template.md")); err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(claude, ".DS_Store"), "finder\n")
 	cortex := filepath.Join(h.home, ".snowflake", "cortex", "skills", "alpha")
 	if err := copyTreeTo(library, cortex); err != nil {
 		t.Fatal(err)
@@ -253,14 +251,12 @@ func TestAdoptReplacesAnOlderCopyInAClientsFolder(t *testing.T) {
 
 	out := h.run("--json", "skill", "import", "alpha")
 	equal(t, "exit", out.exit, 0)
-	if target, err := os.Readlink(claude); err != nil || target != library {
-		t.Errorf("claude-code's older copy became %q (%v), want a link to %s", target, err, library)
+	for _, dir := range []string{claude, cortex} {
+		if target, err := os.Readlink(dir); err != nil || target != library {
+			t.Errorf("the copy at %s became %q (%v), want a link to %s", dir, target, err, library)
+		}
 	}
-	equal(t, "the edited copy", fileBody(t, filepath.Join(cortex, "notes.md")), "an edit of mine\n")
-	contains(t, "the warning", out.stderr, cortex+" holds files that are not in any version of alpha and was left as it is; "+
-		"to replace it with alpha, run 'agentx skill place alpha --to cortex --force'")
-	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string),
-		"1 placement updated from an older version, 1 placement skipped")
+	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "2 placements replaced")
 }
 
 // TestAdoptPreviewWritesNothing: with no flag the command only looks, an

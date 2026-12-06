@@ -84,7 +84,7 @@ test("Import all takes every skill it can, leaves the one named like a library s
     "team-conventionsClaude Code",
   ]);
   await expect(rows(dialog, "Can't be imported")).toHaveText([
-    "pdf-formsJunieYour library's pdf-forms has this folder's name and other files. Rename this folder to import it.",
+    "pdf-formsJunieYour library already has pdf-forms. To use it here, open it and choose Reconnect. To keep this folder as its own skill, rename it.",
   ]);
 
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
@@ -126,7 +126,7 @@ test("Import all takes every skill it can, leaves the one named like a library s
   await expectScreen(page, machine, "import-all.png");
 });
 
-test("Import all takes the older copy an agent holds of a skill the Skills CLI installed with that skill", async ({
+test("Import all replaces the copy an agent holds of a skill the Skills CLI installed", async ({
   machine,
   page,
 }) => {

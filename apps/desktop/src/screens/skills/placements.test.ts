@@ -213,7 +213,7 @@ const table: [
   [
     "a directory under the name of a skill agentx manages",
     rowOf("skill:h-own-pdf", [], [ownPdf]),
-    "Rename this folder to import it",
+    "open it and choose Reconnect",
   ],
   [
     "a directory under the name of another unmanaged library skill",
@@ -261,7 +261,7 @@ for (const [what, row, want] of table) {
 test("importOf names the library skill in the way of a folder", () => {
   assert.deepEqual(importOf(rowOf("skill:h-own-pdf", [], [ownPdf])), {
     inTheWay: "pdf",
-    why: "Your library's pdf has this folder's name and other files. Rename this folder to import it",
+    why: "Your library already has pdf. To use it here, open it and choose Reconnect. To keep this folder as its own skill, rename it",
   });
 });
 

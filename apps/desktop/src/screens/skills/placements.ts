@@ -127,14 +127,14 @@ export const importOf = (row: SkillRow): Importability | undefined => {
   switch (row.nameInLibrary) {
     case undefined:
     case "import": {
-      // Importing the library skill of this name takes this folder too: an older copy of it gives
-      // way to the version imported.
+      // Importing the library skill of this name takes this folder too: the copy the tool that
+      // installed it made here gives way to the version imported.
       return { args: adoptLine(folder) };
     }
     case "managed": {
       return {
         inTheWay: folder,
-        why: `Your library's ${folder} has this folder's name and other files. Rename this folder to import it`,
+        why: `Your library already has ${folder}. To use it here, open it and choose Reconnect. To keep this folder as its own skill, rename it`,
       };
     }
     case "unmanaged": {

@@ -81,9 +81,9 @@ export interface SkillRow {
  * The library skill a client's folder of the same name meets:
  *
  * - `import`: one another tool installed from a source, which `skill import` installs from it.
- *   The folder is most likely that tool's copy of an older version, and importing the skill
- *   replaces it then; a folder with edits of the user's stays, with a warning.
- * - `managed`: one agentx manages, so the folder, with other files, is in its way.
+ *   The folder is that tool's copy, and importing the skill replaces it.
+ * - `managed`: one agentx manages, so the folder, with other files, is in its way: Reconnect on
+ *   the library skill replaces it, and renaming it keeps it as a skill of its own.
  * - `unmanaged`: another unmanaged skill, imported or removed first.
  */
 export type NameInLibrary = "import" | "managed" | "unmanaged";
