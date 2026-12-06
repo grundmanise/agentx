@@ -110,7 +110,8 @@ const Row = ({
         <span className="flex h-6 flex-none items-center">{mark}</span>
       )}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex min-w-0 items-center gap-3">
+        {/* As tall as the mark, so a row keeps its height when the run marks it. */}
+        <span className="flex min-h-6 min-w-0 items-center gap-3">
           <span className="type-body text-text-primary min-w-0 flex-1 truncate">
             {escapeControls(skill.name)}
           </span>
@@ -337,7 +338,7 @@ export const AdoptDialog = ({
         </DialogHeader>
         <section
           aria-label="Skills"
-          className="h-adopt-list -mx-3 flex min-h-0 flex-col gap-2 overflow-auto"
+          className="max-h-adopt-list -mx-3 flex min-h-0 flex-col gap-2 overflow-auto"
         >
           <Skills plan={plan} run={run} />
         </section>

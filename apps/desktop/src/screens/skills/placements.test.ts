@@ -226,7 +226,7 @@ const table: [
   [
     "a directory under the name of a hub skill",
     rowOf("skill:h-own-journal", [], [ownJournal]),
-    "Rename this folder to import it",
+    "Rename this skill to import it",
   ],
   [
     "a directory under the name of another unmanaged library skill",
@@ -274,7 +274,7 @@ for (const [what, row, want] of table) {
 test("importOf names the library skill in the way of a folder", () => {
   assert.deepEqual(importOf(rowOf("skill:h-own-journal", [], [ownJournal])), {
     inTheWay: "journal",
-    why: "Your library already has a skill named journal. Rename this folder to import it",
+    why: "Your library already has a skill named journal. Rename this skill to import it",
   });
 });
 

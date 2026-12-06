@@ -566,8 +566,8 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `split.list-padding` | 0 28 24 14 | `pt-0 pr-split-list-right pb-split-list-bottom pl-split-list-left` | Scrolling list |
 | `detail.padding` | 34 40 48 | `pt-detail-top px-detail pb-detail-bottom` | Detail pane content |
 | `detail.max-width` | 900 | `max-w-detail` |  |
-| `detail.section-gap` | 28 | `gap-detail-section` | Header → banner → agents → files → details/history |
-| `detail.header-gap` | 12 | `gap-detail-header` | Name row (with the action row at its right end) → description |
+| `detail.section-gap` | 28 | `gap-detail-section` | Header → agents → files → details/history |
+| `detail.header-gap` | 12 | `gap-detail-header` | Name row (with the action row at its right end) → notices → description: the warning of skills that share a name, then the banner |
 | `detail.columns-gap` | 40 | `gap-detail-columns` | Details ↔ History |
 | `detail.kv-gap` | 12 12 | `gap-detail-kv` | Details key/value grid (row, column) |
 | `detail.kv-key-width` | 96 | `w-detail-key` |  |
@@ -722,7 +722,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `palette.input-height` | 60 | `h-palette-input` |  |
 | `palette.top` | 112 | `top-palette` | From the window top |
 | `palette.list-max-height` | 420 | `max-h-palette-list` | Palette result list |
-| `adopt.list-height` | 320 | `h-adopt-list` | The adopt dialog's list of skills, the same in every phase so the dialog keeps its size; it scrolls past it |
+| `adopt.list-max-height` | 420 | `max-h-adopt-list` | The adopt dialog's list of skills: it grows with its rows, so a reason under a skill shows whole, and scrolls past this |
 | `progress.height` | 6 | `h-progress` | The progress bar (§6 "Progress bar") |
 | `progress.value` | how far the bar is, 0 to 1, which it sets on itself | `w-progress-value` | The bar's fill. It moves every frame, so it is a utility in `tokens.css` with no theme value |
 | `confirm.list-max-height` | 200 | `max-h-confirm-list` | The paths a confirm dialog lists, such as removing several agents; it scrolls past it |
@@ -982,7 +982,7 @@ A banner's role is `note`, named by its title, not shadcn's `alert`: a screen re
 
 An alert banner (§6 "Alert").
 
-- The detail pane shows one banner, the first that applies in the ordered table in `src/screens/skills/banners.ts`. The header shows no status pills: the banner is the status.
+- The detail pane shows one banner, the first that applies in the ordered table in `src/screens/skills/banners.ts`, under the name row and above the description, after the warning of skills that share a name. The header shows no status pills: the banner is the status.
 - A banner that says where the skill came from sets `coversOrigin`, and the header then leaves out the origin text beside the name. Today only the banner of a skill another tool added does.
 - The origin text beside the name of a source's skill, or of a fork of one, is a link when its source has an https page, the page Source or Forked from in Details opens: `text.caption`, `text.secondary` and underlined on hover, the URL as its tooltip.
 
@@ -1046,7 +1046,7 @@ Under the subtitle, an optional message field, then FILES (`type.caption` `text.
 
 ### Adopt dialog
 
-A bulk adopt, Import in the app's words, confirms in a dialog titled "Import N skills", with no subtitle (`src/screens/skills/adopt-dialog.tsx`). Import all covers every unmanaged skill `skill import` can take and runs `skill import --all`; a button of Settings covers the skills one tool recorded and runs `skill import --from <tool> --all`. The list is `adopt.list-height` tall in every phase, so the dialog keeps its size; it scrolls past it, and gives up room when the window is short, so the dialog stays inside the window. Its groups are 8 apart and its rows have 6 above and below. Its groups follow the grouped list pattern (§6 "Group header (lists)"): a section toggle with its caption and count, its rows inset under it with the guide line, each row's content a further 14 in (`pl-row-left`, the left of `row.padding`), as in the Skills list. Each row is the skill's name in `type.body` `text.primary`, and where it is from at its right end in `type.technical-sm` `text.caption`: its record's source in short form, the agent whose folder holds it, or Library. Every group starts open, and keeps the open state it has through the three phases.
+A bulk adopt, Import in the app's words, confirms in a dialog titled "Import N skills", with no subtitle (`src/screens/skills/adopt-dialog.tsx`). Import all covers every unmanaged skill `skill import` can take and runs `skill import --all`; a button of Settings covers the skills one tool recorded and runs `skill import --from <tool> --all`. The list grows with its rows, so a reason under a skill shows whole, up to `adopt.list-max-height`; it scrolls past that, and gives up room when the window is short, so the dialog stays inside the window. The rows are as tall as a mark, so the dialog keeps its size while the run goes; once it ends, the list fits the reasons it shows. Its groups are 8 apart and its rows have 6 above and below. Its groups follow the grouped list pattern (§6 "Group header (lists)"): a section toggle with its caption and count, its rows inset under it with the guide line, each row's content a further 14 in (`pl-row-left`, the left of `row.padding`), as in the Skills list. Each row is the skill's name in `type.body` `text.primary`, and where it is from at its right end in `type.technical-sm` `text.caption`: its record's source in short form, the agent whose folder holds it, or Library. Every group starts open, and keeps the open state it has through the three phases.
 
 The dialog changes only between three phases, since the run reports steps, not skills, and says how each skill ended only once it ends:
 

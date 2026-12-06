@@ -133,7 +133,7 @@ export const importOf = (row: SkillRow): Importability | undefined => {
     case "hub": {
       return {
         inTheWay: folder,
-        why: `Your library already has a skill named ${folder}. Rename this folder to import it`,
+        why: `Your library already has a skill named ${folder}. Rename this skill to import it`,
       };
     }
     case "unmanaged": {

@@ -518,7 +518,7 @@ test.describe("banners", () => {
       name: "Not managed by agentx",
     });
     await expect(banner).toContainText(
-      "Your library already has a skill named draft. Rename this folder to import it"
+      "Your library already has a skill named draft. Rename this skill to import it"
     );
     await banner.getByRole("button", { name: "Open draft" }).click();
     await expect(page).toHaveURL(/#\/skills\/draft$/u);
