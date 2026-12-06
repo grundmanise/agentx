@@ -31,5 +31,6 @@ export default defineConfig({
     (process.env.WALK_SEED ?? "") === "" ? "random-walk.spec.ts" : undefined,
   // Each test builds a home and starts serve before the page loads.
   timeout: 60_000,
-  use: { ...mocked.use, trace: "retain-on-failure" },
+  // Reduced motion, so that no screen is acted on or photographed mid-animation.
+  use: { ...mocked.use, reducedMotion: "reduce", trace: "retain-on-failure" },
 });
