@@ -1,5 +1,5 @@
 // Import the skills no tool manages, against the real serve: Import all of the Unmanaged group,
-// and Import all in Settings. An imported skill moves into the library and its agent's
+// and Import in Settings. An imported skill moves into the library and its agent's
 // folder links to it; the dialog lists each skill under how it ended, with the refusals the CLI
 // really makes: a folder named like a library skill, a file agentx cannot read, a skills folder
 // it cannot write to. The permission refusals need a user that permissions bind, so they run only
@@ -125,14 +125,14 @@ test("Import all takes every skill it can, leaves the one named like a library s
   await expectScreen(page, machine, "import-all.png");
 });
 
-test("Import all in Settings takes every skill it can, from its source or as it is", async ({
+test("Import in Settings takes every skill it can, from its source or as it is", async ({
   machine,
   page,
 }) => {
   await page.goto("/#/settings");
   await page
     .getByRole("region", { exact: true, name: "Skills" })
-    .getByRole("button", { name: "Import all" })
+    .getByRole("button", { exact: true, name: "Import" })
     .click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toHaveAccessibleName("Import 4 skills");

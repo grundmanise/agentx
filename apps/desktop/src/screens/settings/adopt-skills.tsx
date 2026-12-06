@@ -1,4 +1,4 @@
-// Import skills, in the Skills card of Settings: Import all opens the import dialog for every
+// Import skills, in the Skills card of Settings: Import opens the import dialog for every
 // unmanaged skill, as the Unmanaged group's Import all does. With none to import, a line under the
 // row says so, and the row stays.
 import { useState } from "react";
@@ -19,7 +19,7 @@ export const AdoptSkillsRow = () => {
   return (
     <SettingsRow
       name="Import skills"
-      line="Let agentx manage every unmanaged skill."
+      line="Let agentx manage skills other tools installed."
       control={
         none ? undefined : (
           <Button
@@ -31,7 +31,7 @@ export const AdoptSkillsRow = () => {
               setOpen(true);
             }}
           >
-            Import all
+            Import
           </Button>
         )
       }

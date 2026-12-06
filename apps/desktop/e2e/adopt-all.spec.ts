@@ -1,5 +1,5 @@
-// Importing unmanaged skills all at once: Import all in the Import skills row of Settings and in
-// the Unmanaged group's header, both opening the import dialog. Before the run the dialog lists the
+// Importing unmanaged skills all at once: Import in the Import skills row of Settings and Import all
+// in the Unmanaged group's header, both opening the import dialog. Before the run the dialog lists the
 // skills by origin, open, with the ones `skill import` cannot take under them; while
 // `skill import --all` runs, the list stays and the footer counts over a bar; once it ended, the same groups count what they imported and mark each skill, with why under
 // the ones that failed. A run that fails as a whole says why in the dialog.
@@ -106,14 +106,14 @@ const logsOf = (messages: string[]) =>
 const legacyRow =
   "legacyLibraryA symlink to /home/me/work/legacy. To import it, move that folder to /home/me/.agents/skills/legacy.";
 
-test.describe("Import all in the Skills card of Settings", () => {
+test.describe("Import in the Skills card of Settings", () => {
   test("lists every unmanaged skill by origin, open, the one it can't take with why, and Escape closes it", async ({
     cli,
     page,
   }) => {
     await openSettings(cli, page);
     await settingsSection(page)
-      .getByRole("button", { name: "Import all" })
+      .getByRole("button", { exact: true, name: "Import" })
       .click();
     const open = dialog(page);
     await expect(open).toHaveAccessibleName(`Import ${allNames.length} skills`);
@@ -138,13 +138,13 @@ test.describe("Import all in the Skills card of Settings", () => {
     await expect(open).toHaveCount(0);
   });
 
-  test("keeps Import all while only skills no tool recorded are left", async ({
+  test("keeps Import while only skills no tool recorded are left", async ({
     cli,
     page,
   }) => {
     await openSettings(cli, page, [...skillsCliNames, ...skillshareNames]);
     await settingsSection(page)
-      .getByRole("button", { name: "Import all" })
+      .getByRole("button", { exact: true, name: "Import" })
       .click();
     const open = dialog(page);
     await expect(open).toHaveAccessibleName("Import 1 skill");
@@ -159,7 +159,7 @@ test.describe("Import all in the Skills card of Settings", () => {
     await page.goto("/#/settings");
     const section = settingsSection(page);
     await expect(section).toContainText(
-      "Let agentx manage every unmanaged skill."
+      "Let agentx manage skills other tools installed."
     );
     await expect(section).toContainText("No skills to import");
   });
@@ -177,7 +177,7 @@ test.describe("Import all in the Skills card of Settings", () => {
       logs: logsOf(allWarnings),
     });
     await settingsSection(page)
-      .getByRole("button", { name: "Import all" })
+      .getByRole("button", { exact: true, name: "Import" })
       .click();
     const open = dialog(page);
     // A group folded before the run stays folded after it.
@@ -218,7 +218,11 @@ test.describe("Import all in the Skills card of Settings", () => {
           includeHidden: true,
           name: "Skills",
         })
-        .getByRole("button", { includeHidden: true, name: "Import all" })
+        .getByRole("button", {
+          exact: true,
+          includeHidden: true,
+          name: "Import",
+        })
     ).toBeDisabled();
 
     run.release();
@@ -256,17 +260,14 @@ test.describe("Import all in the Skills card of Settings", () => {
     expect(ran(cli)).toEqual([["skill", "import", "--all", "--json"]]);
   });
 
-  test("Import all goes once no skill is left to import", async ({
-    cli,
-    page,
-  }) => {
+  test("Import goes once no skill is left to import", async ({ cli, page }) => {
     await openSettings(cli, page);
     await expect(
-      settingsSection(page).getByRole("button", { name: "Import all" })
+      settingsSection(page).getByRole("button", { exact: true, name: "Import" })
     ).toBeVisible();
     await cli.serveEmit([nothingToImport]);
     await expect(
-      settingsSection(page).getByRole("button", { name: "Import all" })
+      settingsSection(page).getByRole("button", { exact: true, name: "Import" })
     ).toHaveCount(0);
     await expect(settingsSection(page)).toContainText("No skills to import");
   });
@@ -287,7 +288,7 @@ test.describe("Import all in the Skills card of Settings", () => {
       exitCode: 10,
     });
     await settingsSection(page)
-      .getByRole("button", { name: "Import all" })
+      .getByRole("button", { exact: true, name: "Import" })
       .click();
     const open = dialog(page);
     await open.getByRole("button", { exact: true, name: "Import" }).click();
