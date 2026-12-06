@@ -1087,8 +1087,8 @@ func TestSkillCheckRecordsNothingForWhatChangedMidRun(t *testing.T) {
 	})
 }
 
-// TestSkillCheckRefusesAHeldLock: skill check-updates does not wait for the
-// lock, at the hold before its network or at its one write. Held before the
+// TestSkillCheckRefusesAHeldLock: skill check-updates waits for the lock only
+// up to its bound, at the hold before its network or at its one write. Held before the
 // check starts, it refuses before it fetches anything; lost at the write,
 // after it wrote the import commit of the newer version, it refuses and
 // drops the staging ref that held that commit, so nothing is left for
@@ -1535,9 +1535,8 @@ func TestServeCheckWaitsForTheLock(t *testing.T) {
 			reached()
 			unlock := tc.hold(t, h)
 			proceed()
-			// A check that does not wait gives up on a held lock within 50
-			// ms; one that waits is still waiting well after that, and this
-			// is how long it is kept waiting, not a wait for anything.
+			// How long the check is kept waiting for the lock, not a wait
+			// for anything.
 			time.Sleep(500 * time.Millisecond)
 			unlock()
 			p.nextEntry("alpha", candidateAt(second))

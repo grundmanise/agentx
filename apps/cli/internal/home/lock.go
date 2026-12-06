@@ -52,8 +52,8 @@ func MutateQuietWaiting(ctx context.Context, dir string, u RefUpdater, fn func()
 // runs in the background once at start: it waits for a held lock until ctx is
 // done rather than giving up, since a command that happens to hold the lock
 // at that moment is no reason to drop what the check fetched, and nobody is
-// there to run it again. Waiting blocks nobody else: every other command
-// still gives up on a lock it finds held rather than queueing behind this.
+// there to run it again. Every other command waits for a held lock only up
+// to holderWait, see takeLock.
 // A publish to a shared source finishes this way too, bounded: the source
 // took its commit already, so a held lock is no reason to drop recording it.
 func MutateWaiting(ctx context.Context, dir string, u RefUpdater, fn func() error) error {
@@ -113,16 +113,10 @@ func ReadLocked(ctx context.Context, dir string, fn func() error) error {
 	return fn()
 }
 
-// takeLock takes the exclusive advisory lock of agentx home; a lock another
-// mutation holds is ErrLocked after a few quick retries, and one that only
-// readers hold is waited for up to readerWait. A holder that finishes frees
-// the lock at once through Unlock; the retries cover one killed while a
-// child process it had forked was not yet exec'd, which keeps the lock
-// until its exec. It creates agentx home, mutations and ops directories
-// included, on first use, since the lock file lives there.
-func takeLock(dir string) (*os.File, error) { return takeLockWithin(dir, readerWait) }
-
-// takeLockWithin is takeLock waiting for readers no longer than readers.
+// takeLock takes the exclusive advisory lock of agentx home, waiting for
+// whoever holds it, readers or another mutation, up to holderWait; a lock
+// still held then is ErrLocked. It creates agentx home, mutations and ops
+// directories included, on first use, since the lock file lives there.
 //
 // Readers are waited for because a scan only reads and lets go on its own,
 // and the serve child scans on every change it sees, a mutation's own git
@@ -131,45 +125,30 @@ func takeLock(dir string) (*os.File, error) { return takeLockWithin(dir, readerW
 // holds the shared lock about when the command comes to record the fetch.
 // A command that gave up on readers would be run again, write again and
 // set off the same rescan, so a machine slow enough to lose that race once
-// lost it every time.
-func takeLockWithin(dir string, readers time.Duration) (*os.File, error) {
-	if err := createHome(dir); err != nil {
-		return nil, err
+// lost it every time. Another mutation is waited for because the serve
+// child takes the lock too, for its update check at start among others,
+// and a command the user started at that moment has done nothing wrong.
+func takeLock(dir string) (*os.File, error) { return takeLockWithin(dir, holderWait) }
+
+// takeLockWithin is takeLock waiting no longer than wait.
+func takeLockWithin(dir string, wait time.Duration) (*os.File, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	defer cancel()
+	f, err := waitLock(ctx, dir, syscall.LOCK_EX)
+	if errors.Is(err, ErrLocked) {
+		return nil, ErrLocked
 	}
-	deadline := time.Now().Add(readers)
-	for attempt := 1; ; attempt++ {
-		f, err := flock(LockPath(dir), syscall.LOCK_EX)
-		if !errors.Is(err, ErrLocked) {
-			return f, err
-		}
-		if attempt >= lockAttempts && (time.Now().After(deadline) || !readersOnly(dir)) {
-			return nil, err
-		}
-		time.Sleep(lockRetry)
-	}
+	return f, err
 }
 
-// readersOnly reports whether the lock of agentx home dir is held by readers
-// alone: the shared lock can be taken while no mutation holds the exclusive
-// one. The shared lock is let go at once, so a command waiting for readers
-// never holds the lock while it waits.
-func readersOnly(dir string) bool {
-	f, err := flock(LockPath(dir), syscall.LOCK_SH)
-	if err != nil {
-		return false
-	}
-	Unlock(f)
-	return true
-}
-
-// A lock another mutation holds is reported after lockAttempts tries
-// lockRetry apart; one only readers hold is waited for up to readerWait,
-// generous for a scan, which only reads, and still an end to a reader that
-// hangs.
+// A held lock is waited for up to holderWait: generous for a scan or for a
+// mutation, each of which lets go on its own, and still an end to one that
+// hangs. Doctor confirms a held lock after lockAttempts tries lockRetry
+// apart, see LockHeld.
 const (
+	holderWait   = 5 * time.Second
 	lockAttempts = 5
 	lockRetry    = 10 * time.Millisecond
-	readerWait   = 5 * time.Second
 )
 
 // waitLock takes the advisory lock how (shared for a scan's reads,
@@ -258,9 +237,9 @@ func bumpVersion(dir string) error {
 
 // LockHeld reports whether another command holds the lock, and the pid that
 // command wrote into the lock file. It creates nothing: a lock file that does
-// not exist is free. A held lock is confirmed after the same few quick
-// retries as takeLock, so the instant a killed holder's child keeps the lock
-// is not mistaken for a holder.
+// not exist is free. A held lock is confirmed after a few quick retries, so
+// the instant a killed holder's child keeps the lock is not mistaken for a
+// holder.
 func LockHeld(dir string) (held bool, pid string, err error) {
 	path := LockPath(dir)
 	f, err := os.Open(path)

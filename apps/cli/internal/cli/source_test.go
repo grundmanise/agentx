@@ -1102,11 +1102,8 @@ func TestSourceAddTakesBackItsRemoteWhenTheLockIsHeld(t *testing.T) {
 			unlock := holdLock(t, h)
 			release() // the run runs on into the hold it will lose
 			p.await() // it lost it and has started taking the remote back
-			// The one duration here: a take-back that gives up does so after
-			// the lock's 50 ms, so only a lock held longer tells it from one
-			// that waits. A tenth of takeBackWait is ten times that budget
-			// and leaves a take-back that waits nine tenths of its bound. Do
-			// not shorten it to make the test quicker.
+			// The one duration here: a tenth of takeBackWait leaves a
+			// take-back that waits nine tenths of its bound.
 			time.Sleep(takeBackWait / 10)
 			unlock()
 
@@ -1167,8 +1164,8 @@ func (h *harness) runTakingBackWithin(wait time.Duration, args ...string) outcom
 // may wait, and the remote is left behind. The run keeps the exit code of
 // what stopped it, a lost lock is still 7, names the remote and the repair,
 // and the repair works: adding the source again writes the entry this run
-// failed to write. The run waits a tenth of takeBackWait, which is still
-// ten times the lock's 50 ms, so it gives up after a wait and not at once.
+// failed to write. The take-back waits a tenth of takeBackWait and gives up
+// after that.
 func TestSourceAddReportsTheRemoteItCouldNotTakeBack(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)

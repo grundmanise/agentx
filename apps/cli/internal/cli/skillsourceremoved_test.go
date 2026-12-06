@@ -449,11 +449,10 @@ func TestPlacementEventsCarryTheDrift(t *testing.T) {
 }
 
 // besideServe runs a mutation while a serve of the same home is running.
-// A mutation waits for serve's scans, but serve also takes the exclusive
-// lock, for its update check, its maintenance and its reconciliation, and a
-// mutation that finds a writer holding the lock gives up after 50 ms, as
-// the contract has it. A mutation that lands on one is refused with exit 7
-// and run again, as its user would run it again. It fails nothing itself,
+// A mutation waits for a held lock up to five seconds, serve's scans and
+// its update check, maintenance and reconciliation alike, as the contract
+// has it. A mutation that still finds it held is refused with exit 7 and
+// run again, as its user would run it again. It fails nothing itself,
 // so a test can run it off its own goroutine.
 func (h *harness) besideServe(args ...string) outcome {
 	out := h.run(args...)
