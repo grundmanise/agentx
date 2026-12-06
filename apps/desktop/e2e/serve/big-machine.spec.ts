@@ -238,6 +238,16 @@ test("a skill added on a machine with 2,000 skills lands on disk and in the list
 }) => {
   await build(machine);
   const page = await skillsScreen(machine, openPage);
+  // Serve's update check at start fetches all 50 sources under the home lock, which an add needs.
+  await expect
+    .poll(
+      async () => {
+        const inventory = await scan(machine);
+        return inventory.updates_checked;
+      },
+      { timeout: 120_000 }
+    )
+    .toBeDefined();
 
   await open(page, "Sources");
   await sourcePill(page, "team-50/skills").click();
