@@ -1,9 +1,8 @@
 // Importing unmanaged skills in bulk: the skills one run covers, by where they come from, and the
-// run, which the Unmanaged group's Import all and the Import skills row of Settings both start
-// through the import dialog (`adopt-dialog.tsx`). Import all runs `skill import --all`, which
-// takes every unmanaged skill the CLI can: the ones the Skills CLI and Skillshare recorded, from
-// their source, and every other one with its files as they are. Settings runs
-// `skill import --from <tool> --all` for the skills one tool recorded. The run reports steps, not
+// run, which the Unmanaged group's Import all and the Import all of Settings both start through the
+// import dialog (`adopt-dialog.tsx`). It runs `skill import --all`, which takes every unmanaged
+// skill the CLI can: the ones the Skills CLI and Skillshare recorded, from their source, and every
+// other one with its files as they are. The run reports steps, not
 // skills, and says how each skill ended only once it ends, so the dialog changes only between
 // three phases: before the run, while it runs, and once every skill has an outcome. The dialog
 // shows the result, so no toast does; the Activity log has the command line and how it ended.
@@ -31,18 +30,6 @@ import { asOneUpdate } from "#/store/feed.ts";
 import { agentx, cancelCommand } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
 import type { Problem } from "#/store/store.ts";
-
-/** The value of `skill import --from` that names a tool. */
-export type ToolArg = "skills-cli" | "skillshare";
-
-/** The `--from` value of each tool, in the order the app lists them. */
-export const TOOL_ARGS: Record<AdoptionTool, ToolArg> = {
-  skillshare: "skillshare",
-  vercel: "skills-cli",
-};
-
-/** What a run covers: every unmanaged skill, or the skills one tool recorded. */
-export type ImportScope = "all" | ToolArg;
 
 /** Where an unmanaged skill comes from: the tool that recorded it, or none. */
 export type Origin = AdoptionTool | "other";
@@ -90,11 +77,10 @@ const fromOf = (row: SkillRow, inventory: InventoryEvent) => {
   return inventory.configurations.find((c) => c.id === id)?.name ?? "";
 };
 
-/** The unmanaged skills `scope` covers, in name order: the ones `skill import` takes, and not. */
+/** The unmanaged skills, in name order: the ones `skill import` takes, and not. */
 export const importPlan = (
   rows: readonly SkillRow[],
-  inventory: InventoryEvent | undefined,
-  scope: ImportScope
+  inventory: InventoryEvent | undefined
 ): ImportPlan => {
   const skills: ImportSkill[] = [];
   const leftOut: LeftOut[] = [];
@@ -104,10 +90,7 @@ export const importPlan = (
   for (const row of rows) {
     const origin = row.recorded?.tool ?? "other";
     const result = importOf(row);
-    if (
-      result !== undefined &&
-      (scope === "all" || (origin !== "other" && TOOL_ARGS[origin] === scope))
-    ) {
+    if (result !== undefined) {
       const from = fromOf(row, inventory);
       if ("args" in result) {
         const name = result.args.at(-1) ?? row.name;
@@ -139,7 +122,6 @@ export interface Results {
 
 /** The run of the dialog. */
 export interface ImportRun {
-  scope: ImportScope;
   /** The skills, as the dialog listed them when Import was pressed. */
   plan: ImportPlan;
   /** `running` until the run ends; `ended` with every skill's outcome; `failed` with none. */
@@ -166,19 +148,13 @@ const update = (change: (run: ImportRun) => ImportRun) => {
 };
 
 /** The label of the run's command. */
-const labelOf = (scope: ImportScope) => `import ${scope}`;
-
-/** The command line of a run over `scope`. */
-const argsOf = (scope: ImportScope) =>
-  scope === "all"
-    ? ["skill", "import", "--all"]
-    : ["skill", "import", "--from", scope, "--all"];
+const LABEL = "import all";
 
 /** Stops the run of the dialog, if one runs. */
 export const stopAdoptRun = () => {
   const { run } = useAdoptRun.getState();
   if (run?.phase === "running") {
-    void cancelCommand(labelOf(run.scope));
+    void cancelCommand(LABEL);
   }
 };
 
@@ -324,11 +300,11 @@ const reported = (outcome: Outcome) =>
   );
 
 /**
- * Imports every skill of `plan` in one run over `scope`. The inventory follows the run. A run
+ * Imports every skill of `plan` in one run. The inventory follows the run. A run
  * stopped, which closed the dialog, is forgotten; one the runner answered before it reported a
  * skill leaves the dialog as it was before, so Import can run again.
  */
-export const importAll = async (scope: ImportScope, plan: ImportPlan) => {
+export const importAll = async (plan: ImportPlan) => {
   if (useAdoptRun.getState().run !== undefined) {
     return;
   }
@@ -338,14 +314,13 @@ export const importAll = async (scope: ImportScope, plan: ImportPlan) => {
       finished: new Set(),
       phase: "running",
       plan,
-      scope,
       warnings: [],
     },
   });
   const outcome = await asOneUpdate(
     async () =>
-      await agentx(argsOf(scope), {
-        label: labelOf(scope),
+      await agentx(["skill", "import", "--all"], {
+        label: LABEL,
         onEvent: (event) => {
           update((run) => followed(run, event));
         },
