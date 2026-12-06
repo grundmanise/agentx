@@ -124,6 +124,9 @@ func TestSourceAddNormalisesEveryURLForm(t *testing.T) {
 	if _, ok := sources[1].(map[string]any)["alias"]; ok {
 		t.Errorf("alias written although unused: %v", sources[1])
 	}
+	if first, last := sources[1].(map[string]any)["added"].(string), sources[0].(map[string]any)["added"].(string); first >= last {
+		t.Errorf("added %s for the source added first, %s for the one added last", first, last)
+	}
 
 	// source skills takes a link at the default branch whatever the pin,
 	// and lists what its path scopes.

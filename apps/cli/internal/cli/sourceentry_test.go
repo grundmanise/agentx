@@ -17,7 +17,7 @@ func TestSourcesRefusal(t *testing.T) {
 		forks   = "https://github.com/me/forks"
 		checked = "2026-10-02T10:00:00Z"
 	)
-	tree := home.Source{URL: repo, Access: home.AccessWritable, AccessChecked: checked, DefaultBranch: "main", LastFetched: checked}
+	tree := home.Source{URL: repo, Access: home.AccessWritable, AccessChecked: checked, DefaultBranch: "main", LastFetched: checked, Added: "2026-10-01T09:00:00.120000000Z"}
 	hub := home.Source{URL: forks, Hub: true, AccessChecked: checked}
 	with := func(base home.Source, change func(*home.Source)) []home.Source {
 		change(&base)
@@ -38,6 +38,7 @@ func TestSourcesRefusal(t *testing.T) {
 			"ssh://git@github.com/me/forks and the hub " + forks + " name one repository"},
 		{"an access agentx does not write", with(tree, func(s *home.Source) { s.Access = home.AccessUnknown }), "the access unknown"},
 		{"an access check at no time", with(tree, func(s *home.Source) { s.AccessChecked = "yesterday" }), "access checked at yesterday"},
+		{"an add at no time", with(tree, func(s *home.Source) { s.Added = "2026-10-01T09:00:00.12+02:00" }), "was added at 2026-10-01T09:00:00.12+02:00"},
 		{"a default branch git refuses", with(tree, func(s *home.Source) { s.DefaultBranch = "-main" }), "default branch -main, which is not a ref"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

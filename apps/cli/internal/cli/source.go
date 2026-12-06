@@ -251,7 +251,7 @@ func (inv *invocation) sshHosts(ctx context.Context) func(host string) string {
 // install reads the listing that fetch built. The hub naming the
 // source's repository refuses it, exit 6, before anything is written.
 func (inv *invocation) addSource(ctx context.Context, src source.Source) (listing source.Listing, entry home.Source, err error) {
-	started := time.Now().UTC().Format(time.RFC3339) // a source is added when its add starts, so that adds run together keep the order they were started in
+	started := time.Now().UTC().Format(home.AddedLayout) // a source is added when its add starts, so that adds run together keep the order they were started in
 	before, err := inv.loadSettings()
 	if err != nil {
 		return listing, entry, err
