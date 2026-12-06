@@ -1375,6 +1375,7 @@ The product mark is `shell.logo-mark` on `shell.logo-bg` with a 1px `shell.logo-
 
 Nothing loops forever, and nothing waits on purpose. Two things loop, each only while something runs. The `Spinner` of a pending control (§6), of a running check, or of a read the screen waits on, such as a skill's files, turns only while its command runs and stops when the command ends. A progress rim (below), on the Add skills bar or the sync pill, draws only while its command runs, and stops once it has faded.
 
+- Reduced motion: when the system asks for reduced motion, every CSS animation and transition ends at once (in 1ms, so its end still lands), in `src/styles/index.css`. The `Spinner` still turns. The morph button and the progress rim, which animate from script, check it themselves (below).
 - Hover and background changes: no transition, or at most `.2s`.
 - Switches: the track changes colour in `.2s`; the knob moves with no transition.
 - File list chevron: `rotate(90deg)` in `.15s`. The History sheet's chevron turns with no transition.
