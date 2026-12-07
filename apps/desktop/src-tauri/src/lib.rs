@@ -68,11 +68,10 @@ fn home(env: &HashMap<String, String>) -> Result<PathBuf, String> {
 }
 
 /// Links the app's CLI as the `agentx` command and puts its folder on the login shell's `PATH`.
-/// Answers whether it put the folder on `PATH`, which only a new terminal window sees. The login
-/// shell's environment is read again after that, so the app finds the command where a new
-/// terminal does.
+/// When it put the folder there, the login shell's environment is read again, so the app finds
+/// the command where a new terminal does.
 #[tauri::command(rename_all = "snake_case")]
-async fn cli_command_install(sup: Sup<'_>) -> Result<bool, String> {
+async fn cli_command_install(sup: Sup<'_>) -> Result<(), String> {
     let cli = app_cli(&sup).await.ok_or("the app found no CLI")?;
     let env = sup.login_env().await;
     let added = tauri::async_runtime::spawn_blocking(move || {
@@ -92,7 +91,7 @@ async fn cli_command_install(sup: Sup<'_>) -> Result<bool, String> {
     if added {
         sup.refresh_login_env().await;
     }
-    Ok(added)
+    Ok(())
 }
 
 /// Removes the app's link to its CLI.

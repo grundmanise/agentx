@@ -32,23 +32,15 @@ interface CliCommandState {
   command?: CliCommand;
   /** Install or Remove runs. */
   busy: boolean;
-  /** Install put the link's folder on `PATH`, which only a new terminal window sees. */
-  pathAdded: boolean;
 }
 
-const useStore = create<CliCommandState>()(() => ({
-  busy: false,
-  pathAdded: false,
-}));
+const useStore = create<CliCommandState>()(() => ({ busy: false }));
 
 /** Where the command stands; undefined until read, and in a browser. */
 export const useCliCommand = () => useStore((s) => s.command);
 
 /** Whether Install or Remove runs. */
 export const useCliCommandBusy = () => useStore((s) => s.busy);
-
-/** Whether Install put the link's folder on `PATH`. */
-export const useCliCommandPathAdded = () => useStore((s) => s.pathAdded);
 
 // How many reads started, so an answer that arrives after a later read's keeps the later one.
 let reads = 0;
@@ -74,8 +66,7 @@ const run = async (command: string, failure: string) => {
   }
   useStore.setState({ busy: true });
   try {
-    const pathAdded = await invoke<boolean | null>(command);
-    useStore.setState({ pathAdded: pathAdded === true });
+    await invoke(command);
   } catch {
     notifyFailure(failure);
   }

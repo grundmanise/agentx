@@ -500,7 +500,7 @@ test("Install links the agentx command and Remove takes it away", async ({
   );
   await section(page).getByRole("button", { name: "Install" }).click();
   await expect(section(page)).toContainText(
-    "Installed at ~/.local/bin/agentx. Open a new terminal window to use it."
+    "Installed at ~/.local/bin/agentx."
   );
   await section(page).getByRole("button", { name: "Remove" }).click();
   await expect(section(page)).toContainText(

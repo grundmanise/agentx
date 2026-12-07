@@ -1066,7 +1066,7 @@ export class MockCli {
       linked: install,
       supported: true,
     };
-    return install ? true : null;
+    return null;
   }
 
   private async installAppUpdate(version: unknown) {
