@@ -1,5 +1,5 @@
-// Troubleshooting: Command line, the CLI's version and git's as the startup checks found them
-// (`version` and doctor's `git` row), with Run checks, which runs the startup checks again in a
+// Troubleshooting: Command line, the CLI's version and git's as the last startup checks found them
+// (`version` and doctor's `git` row), kept while the checks run again, with Run checks, which runs the startup checks again in a
 // dialog (src/app/checks-dialog.tsx); and Activity log, which opens the log of the last commands
 // the app ran (src/app/activity-log.tsx).
 import { Button } from "#/components/ui/button.tsx";
@@ -9,12 +9,12 @@ import { openActivityLog } from "#/store/activity-log.ts";
 
 const CommandLineRow = () => {
   const version = useStartup((s) =>
-    s.findings.version !== undefined && "cliVersion" in s.findings.version
-      ? s.findings.version.cliVersion
+    s.settled.version !== undefined && "cliVersion" in s.settled.version
+      ? s.settled.version.cliVersion
       : undefined
   );
   const git = useStartup(
-    (s) => s.findings.doctor?.rows.find((r) => r.check === "git")?.detail
+    (s) => s.settled.doctor?.rows.find((r) => r.check === "git")?.detail
   );
   let line: string | undefined;
   if (version !== undefined) {
