@@ -124,9 +124,15 @@ test.describe("the What's new sheet", () => {
     await patch(page, "SKILL.md").focus();
     await expect(patch(page, "SKILL.md")).toBeFocused();
     // An added line's number, in `code.prose`, keeps 4.5:1 on the added tint.
-    await expect(
-      patch(page, "SKILL.md").locator("div:has(> ins) > span").first()
-    ).toHaveCSS("color", "rgb(160, 160, 168)");
+    await expect
+      .poll(
+        async () =>
+          await patch(page, "SKILL.md")
+            .locator("div:has(> ins)")
+            .first()
+            .evaluate((row) => getComputedStyle(row, "::before").color)
+      )
+      .toBe("rgb(160, 160, 168)");
     // A change marks the text that differs, in its removed line and in its added one.
     await expect(patch(page, "SKILL.md").locator("del mark")).toHaveText([
       "and",
@@ -185,6 +191,23 @@ test.describe("the What's new sheet", () => {
       patch(page, "examples.md").locator("del", { hasText: "# Examples" })
     ).toBeVisible();
     expect(shows(cli)).toEqual([["skill", "show", "pdf-letters", "--json"]]);
+  });
+
+  test("numbers a hunk's lines from where the hunk starts in the file", async ({
+    cli,
+    page,
+  }) => {
+    await open(cli, page, "pdf-letters");
+    await seeChanges(page, "pdf-letters").click();
+    // The hunk starts at line 3: its added line is line 3, which the line counter is set to.
+    await expect
+      .poll(
+        async () =>
+          await patch(page, "SKILL.md")
+            .locator("div:has(> ins)")
+            .evaluate((row) => getComputedStyle(row).counterSet)
+      )
+      .toBe("line 3");
   });
 
   test("shows what another machine published to the hub, with its patch", async ({

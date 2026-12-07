@@ -35,6 +35,13 @@ export interface CodeLine {
   segments?: Segment[];
 }
 
+declare module "react" {
+  interface CSSProperties {
+    /** A Code pane row's number, where it does not follow on from the row above. */
+    "--code-line-from"?: number;
+  }
+}
+
 /** VS Code's own diff, as its diff editor runs it. */
 const differ = new DefaultLinesDiffComputer();
 /** How long one change may take to compare before it keeps its line tints alone. */
@@ -302,42 +309,34 @@ const tonesOf = (lines: readonly CodeLine[], path: string): Tone[] => {
   });
 };
 
-const lineVariants = cva("grid-cols-code gap-x-code grid", {
-  variants: {
-    kind: {
-      added: "bg-diff-added-bg",
-      plain: "",
-      removed: "bg-diff-removed-bg",
-    },
-  },
-});
-
+// The line number and the marker are the row's `::before` and `::after`, not elements: the number
+// is the `line` counter, which a removed line does not count, and neither is read out or copied.
 // On the added tint, the line number takes `code.prose`: `code.line-number` falls under 4.5:1
 // there (DESIGN.md §6 "Code pane").
-const numberVariants = cva("text-right", {
-  variants: {
-    kind: {
-      added: "text-code-prose",
-      plain: "text-code-line-number",
-      removed: "text-code-line-number",
+const lineVariants = cva(
+  "grid-cols-code gap-x-code grid before:text-right after:col-start-2 after:row-start-1 after:text-center",
+  {
+    variants: {
+      kind: {
+        added:
+          "bg-diff-added-bg before:text-code-prose after:text-accent-primary counter-code-line before:content-code-line-number after:content-code-added",
+        plain:
+          "before:text-code-line-number counter-code-line before:content-code-line-number",
+        removed:
+          "bg-diff-removed-bg after:text-accent-danger after:content-code-removed",
+      },
+      restart: {
+        false: "",
+        true: "counter-code-line-from",
+      },
     },
-  },
-});
-
-const markerVariants = cva("text-center", {
-  variants: {
-    kind: {
-      added: "text-accent-primary",
-      plain: "",
-      removed: "text-accent-danger",
-    },
-  },
-});
+  }
+);
 
 // On a tinted line, front matter takes `code.prose`: `code.frontmatter` on the added tint falls
 // under the 4.5:1 contrast text needs (DESIGN.md §6 "Code pane").
 const textVariants = cva(
-  "break-all whitespace-pre-wrap no-underline select-text",
+  "col-start-3 break-all whitespace-pre-wrap no-underline select-text",
   {
     compoundVariants: [
       {
@@ -367,12 +366,6 @@ const textVariants = cva(
   }
 );
 
-const markers: Record<LineKind, string> = {
-  added: "+",
-  plain: "",
-  removed: "−",
-};
-
 // A changed word's text is `code.strong`: the line's own tone falls under 4.5:1 on the word tints
 // (DESIGN.md §6 "Code pane").
 const wordVariants = cva("text-code-strong", {
@@ -401,16 +394,28 @@ const LineText = ({ line, text }: { line: CodeLine; text: string }) => {
   );
 };
 
-const Line = ({ line, tone }: { line: CodeLine; tone: Tone }) => {
+/**
+ * One line of the pane. `from`, its number where the numbers do not follow on, as at a hunk of a
+ * patch shown on its own, sets the `line` counter to it.
+ */
+const Line = ({
+  line,
+  tone,
+  from,
+}: {
+  line: CodeLine;
+  tone: Tone;
+  from?: number;
+}) => {
   const text = line.text === "" ? " " : line.text;
   return (
-    <div className={lineVariants({ kind: line.kind })}>
-      <span aria-hidden className={numberVariants({ kind: line.kind })}>
-        {line.number}
-      </span>
-      <span aria-hidden className={markerVariants({ kind: line.kind })}>
-        {markers[line.kind]}
-      </span>
+    <div
+      className={lineVariants({
+        kind: line.kind,
+        restart: from !== undefined,
+      })}
+      style={from === undefined ? undefined : { "--code-line-from": from }}
+    >
       {line.kind === "added" && (
         <ins className={textVariants({ kind: "added", tone })}>
           <LineText line={line} text={text} />
@@ -452,15 +457,18 @@ export interface CodePaneProps {
   height?: "capped" | "fill";
 }
 
-const paneVariants = cva("bg-code-bg py-code type-code overflow-auto", {
-  defaultVariants: { height: "capped" },
-  variants: {
-    height: {
-      capped: "max-h-code",
-      fill: "min-h-0",
+const paneVariants = cva(
+  "bg-code-bg py-code type-code counter-code-lines overflow-auto",
+  {
+    defaultVariants: { height: "capped" },
+    variants: {
+      height: {
+        capped: "max-h-code",
+        fill: "min-h-0",
+      },
     },
-  },
-});
+  }
+);
 
 /** The lines the pane shows for `props`. */
 export const codeLines = ({
@@ -484,9 +492,25 @@ export const codeLines = ({
     : withInlineChanges(editedLines(content, patch));
 };
 
+/** For each line whose number does not follow on from the last one, that number. */
+const restartsOf = (lines: readonly CodeLine[]) => {
+  let last = 0;
+  return lines.map((line) => {
+    let from: number | undefined;
+    if (line.number !== undefined) {
+      if (line.number !== last + 1) {
+        from = line.number;
+      }
+      last = line.number;
+    }
+    return from;
+  });
+};
+
 export const CodePane = (props: CodePaneProps) => {
   const lines = codeLines(props);
   const tones = tonesOf(lines, props.path);
+  const restarts = restartsOf(lines);
   return (
     <section
       aria-label={props.label}
@@ -504,6 +528,7 @@ export const CodePane = (props: CodePaneProps) => {
             key={`${line.number ?? "r"}-${i}`}
             line={line}
             tone={tones[i] ?? "prose"}
+            from={restarts[i]}
           />
         ))
       )}
