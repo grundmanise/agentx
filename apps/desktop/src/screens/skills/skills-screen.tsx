@@ -1,5 +1,5 @@
 import { useWindowEvent } from "@mantine/hooks";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { useRouteAgent } from "#/lib/agent-route.ts";
@@ -28,6 +28,13 @@ import { useAppStore } from "#/store/store.ts";
 
 const none: SkillRow[] = [];
 
+/** The keys of the shown rows on each side of the skill the route names. */
+interface Around {
+  key: string;
+  after: string | undefined;
+  before: string | undefined;
+}
+
 /** How far each key moves the selection. */
 const steps: Record<string, number> = {
   ArrowDown: 1,
@@ -54,6 +61,47 @@ const nextShown = (
     { length: Math.max(0, count) },
     (_, n) => flat[from + n * by]
   ).find((row) => row !== undefined && !inCollapsed(row, sections));
+};
+
+/**
+ * The selected row: the skill the route names. When that skill goes, as after Remove, the shown
+ * row after it takes its place, or the row before it when none follows. Otherwise the first row,
+ * whatever is collapsed, so collapsing a section never changes the selection.
+ */
+const useSelected = (
+  routeKey: string | undefined,
+  rows: SkillRow[],
+  flat: SkillRow[],
+  sections: Sections
+) => {
+  const routed =
+    routeKey === undefined
+      ? undefined
+      : (rows.find((r) => r.key === routeKey) ??
+        rows.find((r) => r.name === routeKey));
+  const [around, setAround] = useState<Around>();
+  if (routed !== undefined && routeKey !== undefined) {
+    const at = flat.findIndex((r) => r.key === routed.key);
+    const now = {
+      after: at === -1 ? undefined : nextShown(flat, at, 1, sections)?.key,
+      before: at === -1 ? undefined : nextShown(flat, at, -1, sections)?.key,
+      key: routeKey,
+    };
+    if (
+      around?.key !== now.key ||
+      around.after !== now.after ||
+      around.before !== now.before
+    ) {
+      setAround(now);
+    }
+  }
+  const shown = (key: string | undefined) =>
+    key === undefined ? undefined : flat.find((r) => r.key === key);
+  const neighbor =
+    routed === undefined && around !== undefined && around.key === routeKey
+      ? (shown(around.after) ?? shown(around.before))
+      : undefined;
+  return routed ?? neighbor ?? flat[0];
 };
 
 /** Whether a key press belongs to a field or an overlay, which the list then leaves alone. */
@@ -112,13 +160,7 @@ export const SkillsScreen = () => {
       );
     }
   };
-  const selected =
-    (routeKey === undefined
-      ? undefined
-      : (rows.find((r) => r.key === routeKey) ??
-        rows.find((r) => r.name === routeKey))) ??
-    // The first row whatever is collapsed, so collapsing a section never changes the selection.
-    flat[0];
+  const selected = useSelected(routeKey, rows, flat, sections);
   // A newly selected row in a collapsed group or subgroup, such as a plugin's skill another screen
   // opens, opens its sections so the list shows it. Collapsing one later keeps it collapsed, and so
   // does coming back to the screen, when the effect runs again for the same row.

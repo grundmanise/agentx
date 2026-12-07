@@ -10,6 +10,7 @@ import {
   SKILL_COUNT,
   showReads,
   SKILLS_PER_PLUGIN,
+  unmanagedSkillName,
 } from "./fixtures/many-skills.ts";
 import { registerShowReads } from "./fixtures/skills.ts";
 import type { MockCli } from "./harness/cli.ts";
@@ -112,6 +113,84 @@ test("the list is as the user left it after another screen: its selection and wh
   await expect(row(page, start.name)).toHaveAttribute("aria-current", "true");
   await expect(pane(page, start.name)).toBeVisible();
   expect(await list(page).evaluate((nav) => nav.scrollTop)).toBe(scrolled);
+});
+
+/**
+ * Removes the selected skill `name` from its pane, then plays scan number `scan` that follows,
+ * without it and the skills `gone` before.
+ */
+const remove = async (
+  cli: MockCli,
+  page: Page,
+  name: string,
+  scan: number,
+  gone: string[] = []
+) => {
+  cli.register(["skill", "remove", name]);
+  cli.answersRefreshes = false;
+  const sent = cli.serveRequests.length;
+  await pane(page, name).getByRole("button", { name: "Remove" }).click();
+  await page
+    .getByRole("alertdialog", { name: `Remove ${name} from this machine?` })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect.poll(() => cli.serveRequests.length).toBeGreaterThan(sent);
+  await cli.serveEmit([
+    {
+      ...inventory,
+      scan_counter: scan,
+      skills: inventory.skills.filter(
+        (n) => n.name !== name && !gone.includes(n.name)
+      ),
+    },
+    {
+      ok: true,
+      request_id: cli.requestIds.at(-1) ?? "",
+      scan_counter: scan,
+      type: "refresh_complete",
+    },
+  ]);
+  await expect(row(page, name)).toHaveCount(0);
+};
+
+test("Remove selects the skill after the removed one, or the one before the last, and the list stays where it is", async ({
+  cli,
+  page,
+}) => {
+  const removed = unmanagedSkillName(20);
+  await openAt(cli, page, removed);
+  await expect(row(page, removed)).toBeInViewport({ ratio: 1 });
+  // The removed row sits in the middle of the list's view, not at its edge.
+  await page.waitForTimeout(200);
+  await list(page).evaluate((nav) => {
+    nav.scrollTop += 150;
+  });
+  await expect(row(page, removed)).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(200);
+  const scrolled = await list(page).evaluate((nav) => nav.scrollTop);
+
+  await remove(cli, page, removed, 2);
+  const next = unmanagedSkillName(21);
+  await expect(row(page, next)).toHaveAttribute("aria-current", "true");
+  await expect(pane(page, next)).toBeVisible();
+  expect(await list(page).evaluate((nav) => nav.scrollTop)).toBe(scrolled);
+
+  // The last skill of the list has none after it: the one before it takes the selection.
+  const last = unmanagedSkillName(51);
+  await list(page).evaluate((nav) => {
+    nav.scrollTop = nav.scrollHeight;
+  });
+  await row(page, last).click();
+  await expect(pane(page, last)).toBeVisible();
+  await page.waitForTimeout(200);
+  const bottom = await list(page).evaluate((nav) => nav.scrollTop);
+  await remove(cli, page, last, 3, [removed]);
+  const before = unmanagedSkillName(50);
+  await expect(row(page, before)).toHaveAttribute("aria-current", "true");
+  await expect(pane(page, before)).toBeVisible();
+  expect(await list(page).evaluate((nav) => nav.scrollTop)).toBeLessThanOrEqual(
+    bottom
+  );
 });
 
 test("a subgroup the user collapsed stays collapsed after another screen, the selected skill's too", async ({
