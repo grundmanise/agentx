@@ -124,9 +124,15 @@ test.describe("the What's new sheet", () => {
     await patch(page, "SKILL.md").focus();
     await expect(patch(page, "SKILL.md")).toBeFocused();
     // An added line's number, in `code.prose`, keeps 4.5:1 on the added tint.
-    await expect(
-      patch(page, "SKILL.md").locator("div:has(> ins) > span").first()
-    ).toHaveCSS("color", "rgb(160, 160, 168)");
+    await expect
+      .poll(
+        async () =>
+          await patch(page, "SKILL.md")
+            .locator("div:has(> ins)")
+            .first()
+            .evaluate((row) => getComputedStyle(row, "::before").color)
+      )
+      .toBe("rgb(160, 160, 168)");
     // A change marks the text that differs, in its removed line and in its added one.
     await expect(patch(page, "SKILL.md").locator("del mark")).toHaveText([
       "and",
