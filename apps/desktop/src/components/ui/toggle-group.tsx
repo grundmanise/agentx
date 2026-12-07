@@ -52,9 +52,10 @@ const toggleGroupItemVariants = cva(
         // A pill with its label and count: `text.muted` until pointed at, the chosen one on
         // `button.secondary-bg` in `text.primary`.
         pill: "rounded-pill type-secondary data-[state=off]:text-text-muted data-[state=off]:hover:bg-popover-row-hover data-[state=off]:hover:text-text-primary data-[state=on]:bg-button-secondary-bg data-[state=on]:text-text-primary h-7.5 gap-2 px-3",
-        // A segment: transparent in `segmented.text`, the chosen one `segmented.neutral-selected`.
+        // A segment: transparent in `segmented.text`, the chosen one `segmented.neutral-selected`; its
+        // label is trimmed to its letters (`text-box-cap`), so they sit in the middle.
         segmented:
-          "rounded-segmented type-segment data-[state=off]:text-segmented-text data-[state=off]:enabled:hover:text-text-primary data-[state=on]:bg-segmented-neutral-selected data-[state=on]:text-text-primary h-6 flex-1 justify-center px-2.5 pt-1 disabled:cursor-default",
+          "rounded-segmented type-segment data-[state=off]:text-segmented-text data-[state=off]:enabled:hover:text-text-primary data-[state=on]:bg-segmented-neutral-selected data-[state=on]:text-text-primary h-6 flex-1 justify-center px-2.5 disabled:cursor-default",
       },
     },
   }
@@ -115,7 +116,11 @@ export type ToggleGroupItemProps = OwnProps<typeof ToggleGroupPrimitive.Item> &
   Tracked;
 
 /** One choice of the group, drawn as the group's `kind`. */
-const ToggleGroupItem = ({ track, ...props }: ToggleGroupItemProps) => {
+const ToggleGroupItem = ({
+  track,
+  children,
+  ...props
+}: ToggleGroupItemProps) => {
   const kind = useContext(ToggleGroupContext);
   return (
     <ToggleGroupPrimitive.Item
@@ -123,7 +128,13 @@ const ToggleGroupItem = ({ track, ...props }: ToggleGroupItemProps) => {
       data-slot="toggle-group-item"
       className={toggleGroupItemVariants({ kind })}
       {...props}
-    />
+    >
+      {kind === "segmented" ? (
+        <span className="text-box-cap">{children}</span>
+      ) : (
+        children
+      )}
+    </ToggleGroupPrimitive.Item>
   );
 };
 
