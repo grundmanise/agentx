@@ -1,6 +1,7 @@
 // What `skill show <name>` emits of the updates of e2e/fixtures/updates.ts: one `diff` event that
 // says `update` per file the update changes, sorted by path, each with the patch git wrote.
 import type { InlineEvent } from "../harness/cli.ts";
+import { draftConflict } from "./merge.ts";
 
 /** The newer version of pdf from its source: SKILL.md edited, a script added. */
 export const pdfUpdateDiffs: InlineEvent[] = [
@@ -143,9 +144,12 @@ export const lettersHubDiffs: InlineEvent[] = releaseNotesUpdateDiffs.map(
   (d) => ({ ...d, name: "pdf-letters" })
 );
 
-/** What every update of e2e/fixtures/updates.ts changes, by name. */
+/**
+ * What the read of each skill of e2e/fixtures/updates.ts says of its update, by name: the diffs, or
+ * for draft, whose merge is pending, its conflict.
+ */
 export const updateDiffsOf: Record<string, InlineEvent[]> = {
-  draft: [],
+  draft: [draftConflict],
   pdf: pdfUpdateDiffs,
   "pdf-letters": lettersUpdateDiffs,
   "release-notes": releaseNotesUpdateDiffs,

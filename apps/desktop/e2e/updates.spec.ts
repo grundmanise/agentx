@@ -6,7 +6,6 @@
 // itself.
 import type { Page } from "@playwright/test";
 
-import { draftConflict } from "./fixtures/merge.ts";
 import { registerShowReads, showReads } from "./fixtures/skills.ts";
 import {
   lettersHubDiffs,
@@ -983,10 +982,7 @@ test.describe("a pending merge", () => {
     cli,
     page,
   }) => {
-    await open(cli, page, "draft", withUpdates, libraryWith(withUpdates), {
-      ...updateDiffsOf,
-      draft: [draftConflict],
-    });
+    await open(cli, page, "draft");
     await button(page, "Resolve").click();
     const dialog = mergeDialog(page);
     await expect(dialog).toBeVisible();
