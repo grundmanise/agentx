@@ -182,8 +182,11 @@ test.describe("Import in the Skills card of Settings", () => {
     const open = dialog(page);
     // A group folded before the run stays folded after it.
     await toggle(open, "Can't be imported").click();
+    // The list fits its rows, so the dialog has its size once the group has folded.
+    await expect(rows(open, "Can't be imported")).toHaveCount(0);
     const adopt = open.getByRole("button", { exact: true, name: "Import" });
-    // The dialog keeps its size, and its button its width, through the three phases.
+    // The dialog keeps its size while the run goes, and its width and its button's through the
+    // three phases: once the run ends, the list fits the reasons it shows.
     const sizes = async () => {
       const box = await open.boundingBox();
       const button = await open
@@ -252,7 +255,8 @@ test.describe("Import in the Skills card of Settings", () => {
     await expect(
       groupMark(open, "Can't be imported", "None imported")
     ).toBeVisible();
-    expect(await sizes()).toEqual(before);
+    const [width, , button] = await sizes();
+    expect([width, button]).toEqual([before[0], before[2]]);
     // The warnings about skills the groups say already; none is repeated.
     await expect(open.getByRole("paragraph")).toHaveCount(0);
     await open.getByRole("button", { name: "Done" }).click();
