@@ -145,6 +145,24 @@ export const baseEnv = (): NodeJS.ProcessEnv =>
     )
   );
 
+/** A port nothing listens on, as the proxy of every request agentx or git makes. */
+const closedProxy = "http://127.0.0.1:9";
+
+/** Only what agentx and git need, in HOME. */
+export const machineEnv = (home: string): NodeJS.ProcessEnv => ({
+  DO_NOT_TRACK: "1",
+  GIT_CONFIG_NOSYSTEM: "1",
+  // A remote over SSH fails at once too.
+  GIT_SSH_COMMAND: "false",
+  HOME: home,
+  HTTPS_PROXY: closedProxy,
+  HTTP_PROXY: closedProxy,
+  NO_PROXY: "localhost,127.0.0.1",
+  PATH: process.env.PATH,
+  XDG_CONFIG_HOME: path.join(home, ".config"),
+  XDG_STATE_HOME: path.join(home, ".local", "state"),
+});
+
 const dates = (date: string) => ({
   GIT_AUTHOR_DATE: date,
   GIT_COMMITTER_DATE: date,

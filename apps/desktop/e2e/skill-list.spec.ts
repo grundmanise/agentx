@@ -10,10 +10,18 @@ import {
   SKILL_COUNT,
   showReads,
   SKILLS_PER_PLUGIN,
+  unmanagedSkillName,
 } from "./fixtures/many-skills.ts";
 import { registerShowReads } from "./fixtures/skills.ts";
 import type { MockCli } from "./harness/cli.ts";
 import { expect, test } from "./harness/cli.ts";
+
+declare global {
+  interface Window {
+    /** The selected row and the list's scroll offset at each frame a test records. */
+    seen?: [string, number][];
+  }
+}
 
 const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
 const row = (page: Page, name: string) =>
@@ -112,6 +120,155 @@ test("the list is as the user left it after another screen: its selection and wh
   await expect(row(page, start.name)).toHaveAttribute("aria-current", "true");
   await expect(pane(page, start.name)).toBeVisible();
   expect(await list(page).evaluate((nav) => nav.scrollTop)).toBe(scrolled);
+});
+
+/**
+ * Removes the selected skill `name` from its pane, does `meanwhile` while the command waits for
+ * its scan, then plays scan number `scan`, without it and the skills `gone` before.
+ */
+const remove = async (
+  cli: MockCli,
+  page: Page,
+  name: string,
+  scan: number,
+  gone: string[] = [],
+  meanwhile: () => Promise<void> = async () => {}
+) => {
+  cli.register(["skill", "remove", name]);
+  cli.answersRefreshes = false;
+  const sent = cli.serveRequests.length;
+  await pane(page, name).getByRole("button", { name: "Remove" }).click();
+  await page
+    .getByRole("alertdialog", { name: `Remove ${name} from this machine?` })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect.poll(() => cli.serveRequests.length).toBeGreaterThan(sent);
+  await meanwhile();
+  await cli.serveEmit([
+    {
+      ...inventory,
+      scan_counter: scan,
+      skills: inventory.skills.filter(
+        (n) => n.name !== name && !gone.includes(n.name)
+      ),
+    },
+    {
+      ok: true,
+      request_id: cli.requestIds.at(-1) ?? "",
+      scan_counter: scan,
+      type: "refresh_complete",
+    },
+  ]);
+  await expect(row(page, name)).toHaveCount(0);
+};
+
+test("Remove selects the skill after the removed one, or the one before the last, and the list stays where it is", async ({
+  cli,
+  page,
+}) => {
+  const removed = unmanagedSkillName(20);
+  await openAt(cli, page, removed);
+  await expect(row(page, removed)).toBeInViewport({ ratio: 1 });
+  // The removed row sits in the middle of the list's view, not at its edge.
+  await page.waitForTimeout(200);
+  await list(page).evaluate((nav) => {
+    nav.scrollTop += 150;
+  });
+  await expect(row(page, removed)).toBeInViewport({ ratio: 1 });
+  await page.waitForTimeout(200);
+  const scrolled = await list(page).evaluate((nav) => nav.scrollTop);
+
+  // Every frame from here on: the selected row and where the list is scrolled.
+  await list(page).evaluate((nav) => {
+    const seen: [string, number][] = [];
+    window.seen = seen;
+    const record = () => {
+      seen.push([
+        nav.querySelector('[aria-current="true"]')?.textContent ?? "",
+        nav.scrollTop,
+      ]);
+      requestAnimationFrame(record);
+    };
+    record();
+  });
+  await remove(cli, page, removed, 2);
+  const next = unmanagedSkillName(21);
+  await expect(row(page, next)).toHaveAttribute("aria-current", "true");
+  await expect(pane(page, next)).toBeVisible();
+  const frames = await page.evaluate(() => window.seen ?? []);
+  expect(new Set(frames.map(([selected]) => selected))).toEqual(
+    new Set([removed, next])
+  );
+  expect(new Set(frames.map(([, top]) => top))).toEqual(new Set([scrolled]));
+
+  // The last skill of the list has none after it: the one before it takes the selection.
+  const last = unmanagedSkillName(51);
+  await list(page).evaluate((nav) => {
+    nav.scrollTop = nav.scrollHeight;
+  });
+  await row(page, last).click();
+  await expect(pane(page, last)).toBeVisible();
+  await page.waitForTimeout(200);
+  const bottom = await list(page).evaluate((nav) => nav.scrollTop);
+  await remove(cli, page, last, 3, [removed]);
+  const before = unmanagedSkillName(50);
+  await expect(row(page, before)).toHaveAttribute("aria-current", "true");
+  await expect(pane(page, before)).toBeVisible();
+  expect(await list(page).evaluate((nav) => nav.scrollTop)).toBeLessThanOrEqual(
+    bottom
+  );
+});
+
+test("a Remove that fails keeps the skill selected", async ({ cli, page }) => {
+  const kept = unmanagedSkillName(20);
+  await openAt(cli, page, kept);
+  cli.register(["skill", "remove", kept], {
+    events: [
+      { code: "refused", message: "the folder is read-only", type: "error" },
+    ],
+    exitCode: 6,
+  });
+  await pane(page, kept).getByRole("button", { name: "Remove" }).click();
+  await page
+    .getByRole("alertdialog", { name: `Remove ${kept} from this machine?` })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: /^Messages/u })
+      .getByText("the folder is read-only")
+  ).toBeVisible();
+  await expect(row(page, kept)).toHaveAttribute("aria-current", "true");
+  await expect(pane(page, kept)).toBeVisible();
+});
+
+test("a skill or screen the user opens while Remove runs stays", async ({
+  cli,
+  page,
+}) => {
+  const removed = unmanagedSkillName(20);
+  await openAt(cli, page, removed);
+  await remove(cli, page, removed, 2, [], async () => {
+    await row(page, unmanagedSkillName(19)).click();
+  });
+  await expect(row(page, unmanagedSkillName(19))).toHaveAttribute(
+    "aria-current",
+    "true"
+  );
+  await expect(pane(page, unmanagedSkillName(19))).toBeVisible();
+
+  const other = unmanagedSkillName(21);
+  await row(page, other).click();
+  await remove(cli, page, other, 3, [removed], async () => {
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Agents" })
+      .click();
+  });
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Agents" })
+  ).toBeVisible();
+  await expect(page).toHaveURL(/#\/agents/u);
 });
 
 test("a subgroup the user collapsed stays collapsed after another screen, the selected skill's too", async ({

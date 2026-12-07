@@ -1329,7 +1329,7 @@ func (inv *invocation) stageCopyMode(m *home.Mutation, edit *settingsEdit, dones
 // run is laid out from. The library directory is published by the same
 // mutation, so it is not there to copy from yet.
 func (v *imported) placeable() placeable {
-	return placeable{name: v.name, hash: v.hash, stage: v.writeFiles, foreignLinks: v.links}
+	return placeable{name: v.name, hash: v.hash, stage: v.writeFiles, foreignLinks: v.links, foreignCopies: v.replace}
 }
 
 // contentHashOf is the content hash of a version's files. The name and
@@ -1521,7 +1521,7 @@ func (inv *invocation) reportInstalled(ctx context.Context, b *batch, dones []*i
 // the whole run.
 func installSummary(dones []*installed, skippedSkills int) string {
 	first := dones[0].v
-	copies, adoptions, skipped, adopted := 0, 0, 0, 0
+	copies, adoptions, replaced, skipped, adopted := 0, 0, 0, 0, 0
 	names := make([]string, 0, len(dones))
 	covered := map[string]bool{} // the configurations that see any of them
 	for _, done := range dones {
@@ -1531,6 +1531,7 @@ func installSummary(dones []*installed, skippedSkills int) string {
 		}
 		copies += len(done.copies)
 		adoptions += len(done.adoptions)
+		replaced += len(done.replaced)
 		skipped += len(done.skipped)
 		if done.adopted {
 			adopted++
@@ -1551,7 +1552,7 @@ func installSummary(dones []*installed, skippedSkills int) string {
 	for _, what := range []struct {
 		n    int
 		text string
-	}{{copies, "as " + modeCopy}, {adoptions, "adopted"}, {skipped, "skipped"}} {
+	}{{copies, "as " + modeCopy}, {adoptions, "adopted"}, {replaced, "replaced"}, {skipped, "skipped"}} {
 		if what.n > 0 {
 			summary += fmt.Sprintf(", %s %s", plural(what.n, "placement"), what.text)
 		}
@@ -1606,5 +1607,6 @@ func (inv *invocation) printInstalled(done *installed, ev librarySkillEvent) {
 	out.done(line)
 	inv.printPlacementRows(v.name, rows)
 	inv.printAdoptions(done.adoptions)
+	inv.printReplaced(done.replaced)
 	inv.printUniversal(ev.Universal)
 }

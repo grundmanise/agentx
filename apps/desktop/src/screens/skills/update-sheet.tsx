@@ -7,7 +7,7 @@ import { cva } from "class-variance-authority";
 import { useEffect, useState } from "react";
 
 import type { FileStatus } from "#/cli/events.gen.ts";
-import { CodePane, codeLines, parsePatch } from "#/components/code-pane.tsx";
+import { CodePane, parsePatch } from "#/components/code-pane.tsx";
 import {
   Accordion,
   AccordionContent,
@@ -66,7 +66,10 @@ const SHORT_PATCH_LINES = 7;
 
 /** Whether the block of `patch` gives up height, down to its minimum, when the blocks overflow. */
 const fillOf = (patch: string) =>
-  codeLines({ patch }).length > SHORT_PATCH_LINES ? "scroll" : "content";
+  parsePatch(patch).reduce((count, hunk) => count + hunk.lines.length, 0) >
+  SHORT_PATCH_LINES
+    ? "scroll"
+    : "content";
 
 /** One file's patch: its hunks in the Code pane, or what the patch says when it has none. */
 const Patch = ({ path, patch }: { path: string; patch: string }) => {

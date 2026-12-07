@@ -173,6 +173,7 @@ export const SkillDetail = ({
   forks,
   sameName,
   configurations,
+  onRemoved,
 }: {
   row: SkillRow;
   /** The forks made from this skill under a new name. */
@@ -180,6 +181,8 @@ export const SkillDetail = ({
   /** The other skills on the machine with this skill's name. */
   sameName: SkillRow[];
   configurations: Configuration[];
+  /** Runs once Remove removed the skill, in the same update as the list without it. */
+  onRemoved?: () => void;
 }) => {
   // Which control opened the Remove dialog: the Universal chip says why the skill leaves every agent.
   // What opened the Remove dialog. It stays while the dialog closes, so its text does not change.
@@ -280,14 +283,15 @@ export const SkillDetail = ({
             )}
           </div>
         </div>
+        {/* Every notice sits under the name, above the description: the warning first. */}
         <SightsNotice sights={sights} />
+        {banner !== undefined && <BannerView row={row} banner={banner} />}
         {row.description !== "" && (
           <p className="type-detail-desc text-text-muted m-0 text-pretty select-text">
             <InlineMarkdown text={row.description} />
           </p>
         )}
       </header>
-      {banner !== undefined && <BannerView row={row} banner={banner} />}
       <section aria-label="Agents" className="flex flex-col gap-3">
         <Caption>Agents</Caption>
         <AgentsSection
@@ -308,6 +312,7 @@ export const SkillDetail = ({
           onClose={() => {
             setRemoveOpen(false);
           }}
+          onRemoved={onRemoved}
         />
       )}
       <FilesSection

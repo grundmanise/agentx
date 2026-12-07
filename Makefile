@@ -96,6 +96,9 @@ DESKTOP_CONTAINER = agentx-$(notdir $(CURDIR))-test
 DESKTOP_NETWORK = agentx-$(notdir $(CURDIR))_default
 DESKTOP_COMPOSE = docker compose --file $(DESKTOP)/container/compose.yaml --project-name agentx-$(notdir $(CURDIR))
 
+# The day the image builds its machine presets, see its Dockerfile.
+export PRESETS_DAY := $(shell date -u +%F)
+
 # CI builds the image beforehand with its layer cache, and passes an empty DESKTOP_BUILD.
 DESKTOP_BUILD = $(DESKTOP_COMPOSE) build test
 

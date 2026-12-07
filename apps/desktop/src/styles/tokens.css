@@ -752,7 +752,7 @@
   --height-palette-input: 60px;
   --inset-palette: 112px;
   --max-height-palette-list: 420px;
-  --height-adopt-list: 320px;
+  --max-height-adopt-list: 420px;
   --height-progress: 6px;
   --max-height-confirm-list: 200px;
   --max-height-agent-picker-list: 320px;
@@ -997,6 +997,10 @@
   font-size: 12.5px;
   font-weight: 500;
 }
+/* A label's box from its cap height to its baseline, so a box that centres it centres its letters. */
+@utility text-box-cap {
+  text-box: trim-both cap alphabetic;
+}
 @utility type-detail-desc {
   font-family: var(--font-sans);
   font-size: 14.5px;
@@ -1112,4 +1116,30 @@
 /* sheet.width: the width the user dragged a sheet to, else its default. */
 @utility w-sheet-dragged {
   width: var(--sheet-dragged-width, var(--width-sheet));
+}
+
+/* 7. The Code pane's line numbers and change markers (DESIGN.md §6 "Code pane"): a row's
+   `::before` and `::after`, so they are neither read out nor copied. Each numbered row counts
+   `line` one up; a row whose number does not follow on then sets it to `--code-line-from`.
+   A browser that cannot read the alternative text, after the slash, keeps the first `content`. */
+@utility counter-code-lines {
+  counter-reset: line;
+}
+@utility counter-code-line {
+  counter-increment: line;
+}
+@utility counter-code-line-from {
+  counter-set: line var(--code-line-from);
+}
+@utility content-code-line-number {
+  content: counter(line);
+  content: counter(line) / "";
+}
+@utility content-code-added {
+  content: "+";
+  content: "+" / "";
+}
+@utility content-code-removed {
+  content: "−";
+  content: "−" / "";
 }
