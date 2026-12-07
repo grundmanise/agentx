@@ -322,9 +322,16 @@ test("What's new shows each kind of change as git diff writes it, and a conflict
   for (const change of changes) {
     // oxlint-disable-next-line no-await-in-loop -- one skill at a time
     await list.getByRole("button", { exact: true, name: change.name }).click();
+    const skill = pane.getByRole("article", { name: change.name });
+    const files = skill.getByRole("region", { name: "Files" });
+    // The sheet shows the pane's read of the skill: wait for it, so that the sheet draws even the
+    // long patch as it opens.
     // oxlint-disable-next-line no-await-in-loop -- one skill at a time
-    await pane
-      .getByRole("article", { name: change.name })
+    await expect(files).toBeVisible();
+    // oxlint-disable-next-line no-await-in-loop -- one skill at a time
+    await expect(files.locator("[aria-busy=true]")).toHaveCount(0);
+    // oxlint-disable-next-line no-await-in-loop -- one skill at a time
+    await skill
       .getByRole("button", { exact: true, name: "See changes" })
       .click();
     // oxlint-disable-next-line no-await-in-loop -- one skill at a time
