@@ -18,9 +18,9 @@ import (
 
 // TestWriteAllMatchesCommitTree is the guarantee the batch rests on: the
 // commit fast-import writes for a version is byte for byte the commit
-// git commit-tree writes for it, so a skill installed on its own, a skill
-// installed in a batch of one and the same skill installed among thirty all
-// end at the same id. commit-tree is the oracle here and nothing else: it
+// git commit-tree writes for it, ImportDate included, so a skill installed
+// on its own, a skill installed in a batch of one and the same skill
+// installed among thirty all end at the same id. commit-tree is the oracle here and nothing else: it
 // is the one writer whose output this project never chose.
 //
 // The versions cover what could tell the two apart: a plain skill, a skill
@@ -37,27 +37,24 @@ func TestWriteAllMatchesCommitTree(t *testing.T) {
 	linked := skillTree(t, ctx, r, gitDir, map[string]string{"SKILL.md": "---\nname: gamma\n---\n", "sub/keep.md": "keep\n"}, "sub/away")
 	versions := []Version{
 		{
-			Import:  Import{Source: "https://github.com/example/skills", Path: "skills/alpha", Commit: commitID, Hash: hashID},
+			Import:  Import{Source: "https://github.com/example/skills", Path: "skills/alpha", Hash: hashID},
 			Dir:     "alpha",
 			Tree:    plain.tree,
 			Entries: plain.entries,
-			When:    "1700000000 +0000",
 		},
 		{
 			// A source whose URL and path hold multi-byte characters: the
 			// message is counted in bytes, not in characters.
-			Import:  Import{Source: "https://github.com/exämple/skïlls", Path: "skills/bëta", Commit: commitID, Hash: hashID},
+			Import:  Import{Source: "https://github.com/exämple/skïlls", Path: "skills/bëta", Hash: hashID},
 			Dir:     "bëta",
 			Tree:    plain.tree,
 			Entries: plain.entries,
-			When:    "1700000001 +0000",
 		},
 		{
-			Import:  Import{Source: "https://github.com/example/skills", Path: "skills/gamma", Commit: commitID, Hash: hashID},
+			Import:  Import{Source: "https://github.com/example/skills", Path: "skills/gamma", Hash: hashID},
 			Dir:     "gamma",
 			Tree:    linked.tree,
 			Entries: linked.entries,
-			When:    "1700000002 +0000",
 		},
 	}
 
@@ -79,6 +76,10 @@ func TestWriteAllMatchesCommitTree(t *testing.T) {
 		// from rather than one fast-import assembled.
 		if parents, err := r.Isolated(ctx, gitDir, "rev-list", "--count", got[i]); err != nil || parents != "1" {
 			t.Errorf("%s has %s commits behind it, want it parentless: %v", v.Dir, parents, err)
+		}
+		raw, err := r.Isolated(ctx, gitDir, "cat-file", "commit", got[i])
+		if want := "\ncommitter " + gitx.Identity + " " + ImportDate + "\n"; err != nil || !strings.Contains(raw, want) {
+			t.Errorf("the import commit of %s is dated otherwise than %q:\n%s", v.Dir, ImportDate, raw)
 		}
 	}
 
@@ -118,10 +119,10 @@ func TestWriteAllOfOneIsTheSameAsOfMany(t *testing.T) {
 		one := skillTree(t, ctx, r, gitDir, map[string]string{"SKILL.md": "---\nname: alpha\n---\n"}, "")
 		two := skillTree(t, ctx, r, gitDir, map[string]string{"SKILL.md": "---\nname: beta\n---\n", "notes.md": "b\n"}, "")
 		return []Version{
-			{Import: Import{Source: "https://github.com/example/skills", Path: "skills/alpha", Commit: commitID, Hash: hashID},
-				Dir: "alpha", Tree: one.tree, Entries: one.entries, When: "1700000000 +0000"},
-			{Import: Import{Source: "https://github.com/example/skills", Path: "skills/beta", Commit: commitID, Hash: hashID},
-				Dir: "beta", Tree: two.tree, Entries: two.entries, When: "1700000000 +0000"},
+			{Import: Import{Source: "https://github.com/example/skills", Path: "skills/alpha", Hash: hashID},
+				Dir: "alpha", Tree: one.tree, Entries: one.entries},
+			{Import: Import{Source: "https://github.com/example/skills", Path: "skills/beta", Hash: hashID},
+				Dir: "beta", Tree: two.tree, Entries: two.entries},
 		}
 	}
 	single, _, err := WriteAll(ctx, alone, aloneDir, aloneDir, NewRun(), 0, build(alone, aloneDir)[:1])
@@ -139,14 +140,14 @@ func TestWriteAllOfOneIsTheSameAsOfMany(t *testing.T) {
 
 // commitTree writes the import commit of v the way a command that installs
 // one skill at a time would: one mktree for the root and one commit-tree
-// over it, with the dates of this one call fixed to the upstream's.
+// over it, dated ImportDate.
 func commitTree(t *testing.T, ctx context.Context, r *gitx.Runner, gitDir string, v Version) string {
 	t.Helper()
 	root, err := writeTrees(ctx, r, gitDir, []Version{v})
 	if err != nil {
 		t.Fatalf("writing the tree: %v", err)
 	}
-	id, err := r.IsolatedAt(ctx, gitDir, v.When, "commit-tree", root[0], "-m", v.Import.Message())
+	id, err := r.IsolatedAt(ctx, gitDir, ImportDate, "commit-tree", root[0], "-m", v.Import.Message())
 	if err != nil {
 		t.Fatalf("commit-tree: %v", err)
 	}
@@ -269,8 +270,8 @@ func TestWriteTreesWritesCanonicalModes(t *testing.T) {
 	}
 
 	v := Version{
-		Import: Import{Source: "https://github.com/example/skills", Path: "skills/alpha", Commit: commitID, Hash: hashID},
-		Dir:    "alpha", Tree: legacy, Entries: entries, When: "1700000000 +0000",
+		Import: Import{Source: "https://github.com/example/skills", Path: "skills/alpha", Hash: hashID},
+		Dir:    "alpha", Tree: legacy, Entries: entries,
 	}
 	roots, err := writeTrees(ctx, r, gitDir, []Version{v})
 	if err != nil {

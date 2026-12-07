@@ -162,7 +162,6 @@ export interface LibraryEntry {
   subpath?: string;
   upstream?: string;
   upstream_subpath?: string;
-  upstream_commit?: string;
   upstream_time?: string;
   base_hash?: string;
   content_hash: string;
@@ -209,7 +208,6 @@ export interface SnapshotSkill {
   subpath?: string;
   upstream?: string;
   upstream_subpath?: string;
-  upstream_commit?: string;
   base_hash?: string;
   placements: string[];
 }
@@ -261,7 +259,6 @@ export interface SettingsSource {
 }
 
 export interface LibraryCandidate {
-  upstream_commit: string;
   upstream_time?: string;
   content_hash: string;
 }
@@ -524,7 +521,7 @@ export interface HistoryEvent {
   name: string;
   commit: string;
   parents: string[];
-  time: string;
+  time?: string;
   author: string;
   subject: string;
   message: string;
@@ -544,11 +541,9 @@ export interface UpdateAvailableEvent {
   upstream?: string;
   upstream_subpath?: string;
   base_hash: string;
-  upstream_commit: string;
   upstream_time?: string;
   candidate: string;
   candidate_hash: string;
-  candidate_upstream_commit: string;
   candidate_upstream_time?: string;
   files: ChangedFile[];
   upstream_name?: string;
@@ -622,7 +617,6 @@ export interface InstallableSkillEvent {
   source: string;
   upstream?: string;
   upstream_subpath?: string;
-  upstream_commit?: string;
   base_hash?: string;
 }
 

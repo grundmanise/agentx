@@ -147,7 +147,7 @@ func crlf(text string) string { return strings.ReplaceAll(text, "\n", "\r\n") }
 // left pending.
 func TestSkillUpdateMergesANonOverlappingEdit(t *testing.T) {
 	t.Parallel()
-	h, s, first := updateHarness(t)
+	h, s, _ := updateHarness(t)
 	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
 	cortex := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
 	editCopy(t, cortex)
@@ -160,18 +160,19 @@ func TestSkillUpdateMergesANonOverlappingEdit(t *testing.T) {
 	writeFile(t, mkdirs(t, private, ".gitignore"), "*\n")
 	writeFile(t, filepath.Join(private, "notes.md"), "notes git would ignore\n")
 	writeFile(t, filepath.Join(lib, ".DS_Store"), "finder data\n")
-	second := newVersion(t, s)
+	newVersion(t, s)
 	merged := secondTree(t, s)
 	merged["SKILL.md"], merged["mine.md"] = skillMD, "a file of my own\n"
 	want := withFile(withFile(withFile(merged, ".DS_Store", "finder data\n"),
 		filepath.Join("private", ".gitignore"), "*\n"), filepath.Join("private", "notes.md"), "notes git would ignore\n")
 	h.mustRun("skill", "check-updates")
+	from, to := h.versions("alpha")
 	refs := h.refMap()
 	tip, candidate := refs[lineage.ManagedRef("alpha")], refs[lineage.CandidateRef("alpha")]
 
 	out := h.mustRun("--json", "skill", "update", "alpha")
 	equal(t, "summary", h.one(out.stdout, "result")["summary"],
-		"updated alpha from "+first[:7]+" to "+second[:7]+" and merged its edits cleanly, 1 copy placement refreshed, 1 placement skipped")
+		"updated alpha from "+short(from)+" to "+short(to)+" and merged its edits cleanly, 1 copy placement refreshed, 1 placement skipped")
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), editedCopyWarning(cortex))
 	refs = h.refMap()
 	equal(t, "the import branch", refs[lineage.ManagedRef("alpha")], candidate)
@@ -187,7 +188,7 @@ func TestSkillUpdateMergesANonOverlappingEdit(t *testing.T) {
 	sameTree(t, "cortex's copy", libraryTree(t, cortex), edited)
 	ev := h.one(out.stdout, "library_skill")
 	equal(t, "state", ev["state"], stateModified)
-	equal(t, "upstream_commit", ev["upstream_commit"], second)
+	equal(t, "base_hash", ev["base_hash"], h.trailer(candidate, lineage.TrailerHash))
 	for _, field := range []string{"candidate", "pending_merge"} {
 		if _, ok := ev[field]; ok {
 			t.Errorf("the merged skill carries %s: %v", field, ev[field])
@@ -228,9 +229,10 @@ func TestSkillUpdateMergesANonOverlappingEdit(t *testing.T) {
 // its parents and what MERGE_MSG holds its message.
 func TestSkillUpdateLeavesAConflictPending(t *testing.T) {
 	t.Parallel()
-	h, s, first := updateHarness(t)
-	second := newVersion(t, s)
+	h, s, _ := updateHarness(t)
+	newVersion(t, s)
 	h.mustRun("skill", "check-updates")
+	from, to := h.versions("alpha")
 	editLibrary(t, h, "alpha", "notes.md", editedNotes)
 	refs := h.refMap()
 	tip, candidate := refs[lineage.ManagedRef("alpha")], refs[lineage.CandidateRef("alpha")]
@@ -263,7 +265,7 @@ func TestSkillUpdateLeavesAConflictPending(t *testing.T) {
 	equal(t, "the checkout's HEAD", head, mine)
 	equal(t, "the checkout's MERGE_HEAD", mergeHead, candidate)
 	equal(t, "the checkout's MERGE_MSG", msg,
-		"update alpha from "+first[:7]+" to "+second[:7]+", keeping its edits\n")
+		"update alpha from "+short(from)+" to "+short(to)+", keeping its edits\n")
 	equal(t, "mine's parent", h.storeGit("rev-parse", mine+"^@"), tip)
 	equal(t, "mine's notes.md", h.storeGit("cat-file", "blob", mine+":alpha-dir/notes.md"), strings.TrimSuffix(editedNotes, "\n"))
 	contains(t, "the checkout's lock", h.storeGit("worktree", "list", "--porcelain"), "locked "+pendingReason)
@@ -288,7 +290,7 @@ func TestSkillUpdateLeavesAConflictPending(t *testing.T) {
 	sameEvent(t, "the conflict of the update run again", h.one(again.stdout, "conflict"), ev)
 	text := h.run("skill", "update", "alpha")
 	equal(t, "exit of the update run again in text", text.exit, 4)
-	equal(t, "stdout of the update run again", text.stdout, "alpha conflicts with its update from "+first[:7]+" to "+second[:7]+" in 1 file\nnotes.md: both modified\n")
+	equal(t, "stdout of the update run again", text.stdout, "alpha conflicts with its update from "+short(from)+" to "+short(to)+" in 1 file\nnotes.md: both modified\n")
 	equal(t, "stderr of the update run again", text.stderr, "error: "+e["message"].(string)+"\nhint: "+e["hint"].(string)+"\n")
 	was.check(t, h, "the update run again", 0)
 	equal(t, "the unmerged paths once run again", unmerged(t, h, "alpha"), "1 alpha-dir/notes.md\n2 alpha-dir/notes.md\n3 alpha-dir/notes.md")
@@ -315,13 +317,14 @@ func TestSkillUpdateAppliesAMergeResolvedWithGit(t *testing.T) {
 	for _, commit := range []bool{false, true} {
 		t.Run(fmt.Sprintf("committed %v", commit), func(t *testing.T) {
 			t.Parallel()
-			h, s, first := updateHarness(t)
+			h, s, _ := updateHarness(t)
 			claude := filepath.Join(h.home, ".claude", "skills", "alpha")
 			cortex := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
 			editCopy(t, cortex)
 			edited := libraryTree(t, cortex)
 			editLibrary(t, h, "alpha", ".DS_Store", "finder data\n")
 			pendingMerge(t, h, s)
+			from, to := h.versions("alpha")
 			candidate := h.ref(lineage.CandidateRef("alpha"))
 			skillDir := filepath.Join(pendingCheckout(h, "alpha"), "alpha-dir")
 			writeFile(t, filepath.Join(skillDir, "notes.md"), "alpha notes, merged by hand\n")
@@ -332,7 +335,7 @@ func TestSkillUpdateAppliesAMergeResolvedWithGit(t *testing.T) {
 
 			out := h.mustRun("--json", "skill", "update", "alpha")
 			equal(t, "summary", h.one(out.stdout, "result")["summary"],
-				"updated alpha from "+first[:7]+" to "+short(s.run("rev-parse", "HEAD"))+" with the merge you resolved, 1 copy placement refreshed, 1 placement skipped")
+				"updated alpha from "+short(from)+" to "+short(to)+" with the merge you resolved, 1 copy placement refreshed, 1 placement skipped")
 			equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), editedCopyWarning(cortex))
 			refs := h.refMap()
 			equal(t, "the import branch", refs[lineage.ManagedRef("alpha")], candidate)
@@ -529,15 +532,16 @@ func TestSkillUpdateConflictsOfEveryKind(t *testing.T) {
 		"kept.md":  "kept\n",
 		"moved.md": "1\n2\n3\n4\n5\n6\n7\n8\n",
 	})
-	first := s.commit("first version")
+	s.commit("first version")
 	h.mustRun("skill", "add", s.url)
 	s.write("skills/kinds-dir/notes.md", "one\ntwo, upstream\nthree\n")
 	s.write("skills/kinds-dir/both.md", "added upstream\n")
 	s.run("rm", "--quiet", "skills/kinds-dir/gone.md")
 	s.write("skills/kinds-dir/kept.md", "kept, upstream\n")
 	s.run("mv", "skills/kinds-dir/moved.md", "skills/kinds-dir/moved-upstream.md")
-	second := s.commit("second version")
+	s.commit("second version")
 	h.mustRun("skill", "check-updates")
+	from, to := h.versions("kinds")
 	lib := filepath.Join(h.library, "kinds")
 	editLibrary(t, h, "kinds", "notes.md", "one\ntwo, mine\nthree\n")
 	editLibrary(t, h, "kinds", "both.md", "added here\n")
@@ -581,7 +585,7 @@ func TestSkillUpdateConflictsOfEveryKind(t *testing.T) {
 	h.storeGit("worktree", "remove", "-f", "-f", pendingCheckout(h, "kinds"))
 	text := h.run("skill", "update", "kinds")
 	equal(t, "exit in text", text.exit, 4)
-	equal(t, "the text", text.stdout, "kinds conflicts with its update from "+first[:7]+" to "+second[:7]+" in 7 files\n"+
+	equal(t, "the text", text.stdout, "kinds conflicts with its update from "+short(from)+" to "+short(to)+" in 7 files\n"+
 		"both.md: both added\n"+
 		"gone.md: deleted by them\n"+
 		"kept.md: deleted by us\n"+
@@ -673,10 +677,11 @@ func TestSkillCheckDuringAPendingMergeMovesOnlyTheCandidate(t *testing.T) {
 	candidate := h.ref(lineage.CandidateRef("alpha"))
 	library := onDisk(t, h.library)
 	s.write("skills/alpha-dir/notes.md", "alpha notes, revised again upstream\n")
-	third := s.commit("third version")
+	s.commit("third version")
 
 	h.mustRun("skill", "check-updates")
 	moved := h.ref(lineage.CandidateRef("alpha"))
+	third := h.trailer(moved, lineage.TrailerHash)
 	if moved == "" || moved == candidate {
 		t.Fatalf("the check left the candidate at %q, from %q", moved, candidate)
 	}
@@ -685,7 +690,7 @@ func TestSkillCheckDuringAPendingMergeMovesOnlyTheCandidate(t *testing.T) {
 	equal(t, "the version the merge merges", mergeHead, candidate)
 	equal(t, "the library", onDisk(t, h.library), library)
 	listed := h.listed("alpha")
-	equal(t, "the update listed", listed["candidate"].(map[string]any)["upstream_commit"], third)
+	equal(t, "the update listed", listed["candidate"].(map[string]any)["content_hash"], third)
 	equal(t, "pending_merge", listed["pending_merge"], true)
 
 	resolvedWithGit(t, h, false)
@@ -695,7 +700,7 @@ func TestSkillCheckDuringAPendingMergeMovesOnlyTheCandidate(t *testing.T) {
 	equal(t, "the candidate once applied", refs[lineage.CandidateRef("alpha")], moved)
 	noCheckout(t, h, "alpha")
 	listed = h.listed("alpha")
-	equal(t, "the update listed once applied", listed["candidate"].(map[string]any)["upstream_commit"], third)
+	equal(t, "the update listed once applied", listed["candidate"].(map[string]any)["content_hash"], third)
 }
 
 // TestSkillUpdateAppliesAResolvedMergeRecoversAtEveryBoundary kills the

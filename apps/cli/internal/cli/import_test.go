@@ -245,21 +245,22 @@ func TestImportSkipsASkillTheLibraryLost(t *testing.T) {
 	}
 }
 
-// TestImportMovesSkillsForwardOnly: a skill the machine holds moves to the
-// version the snapshot names, or the latest for an entry that follows, only
-// when that is newer; one ahead of it is kept, and one that holds edits is
-// left as it is and skipped with the reason. An exact entry the machine
-// lacks is installed at its version, however far its source moved since.
-func TestImportMovesSkillsForwardOnly(t *testing.T) {
+// TestImportAppliesTheVersionTheSourceHolds: a skill of a shared source is
+// read at the commit of its source the import fetched. A skill the machine
+// holds is kept when it is that version already, and moves to it when the
+// entry follows; one that holds edits is left as it is and skipped with the
+// reason. An exact entry the machine lacks is installed when the source
+// still holds the version it names, by its content hash, and skipped when
+// the source moved on from it.
+func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
 	h.mustRun("skill", "add", s.url, "--all")
 	old := h.exportSnapshot("old")
-	oldAlpha := h.storeGit("rev-parse", "refs/heads/managed/alpha")
 
 	s.skill("skills/alpha", "alpha", "The first skill, once more", nil)
 	s.skill("skills/beta", "beta", "The second skill, revised", nil)
-	head := strings.TrimSpace(s.commit("third version"))
+	s.commit("third version")
 	writeFile(t, filepath.Join(h.library, "beta", "draft.md"), "an edit\n")
 	follow := h.exportPath("follow.json")
 	writeFile(t, follow, `{"schema_version": 2, "settings": {"schema_version": 1}, "skills": [
@@ -272,19 +273,29 @@ func TestImportMovesSkillsForwardOnly(t *testing.T) {
 		did[e["name"].(string)] = e
 	}
 	equal(t, "alpha", did["alpha"]["action"], importUpdated)
-	equal(t, "alpha's version", h.librarySkill(h.mustRun("--json", "skill", "list").stdout, "alpha")["upstream_commit"], head)
+	contains(t, "alpha's version", readText(t, filepath.Join(h.library, "alpha", "SKILL.md")), "The first skill, once more")
 	equal(t, "beta", did["beta"]["action"], importSkipped)
 	contains(t, "beta's reason", did["beta"]["reason"].(string), "beta holds edits not yet published, which an import never merges")
 	equal(t, "beta's edit", readText(t, filepath.Join(h.library, "beta", "draft.md")), "an edit\n")
 
-	// alpha is ahead of the version the old snapshot names, and beta is at it.
+	// alpha is at the version its source holds, and beta at the one the old
+	// snapshot names.
 	out = h.mustRun("--json", "snapshot", "apply", old, "--yes")
 	equal(t, "the old snapshot", h.one(out.stdout, "result")["summary"], "snapshot applied: 2 skills already up to date")
 
+	current := h.exportSnapshot("current")
+	currentAlpha := h.storeGit("rev-parse", "refs/heads/managed/alpha")
 	h.mustRun("skill", "remove", "alpha")
 	out = h.mustRun("--json", "snapshot", "apply", old, "--yes")
-	equal(t, "the old snapshot without alpha", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill added, 1 skill already up to date")
-	equal(t, "alpha's branch", h.storeGit("rev-parse", "refs/heads/managed/alpha"), oldAlpha)
+	equal(t, "the old snapshot without alpha", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill skipped, 1 skill already up to date")
+	for _, e := range h.eventsOfType(out.stdout, "import_skill") {
+		if e["name"] == "alpha" {
+			contains(t, "alpha's reason", e["reason"].(string), "does not hold the version of alpha the snapshot names")
+		}
+	}
+	out = h.mustRun("--json", "snapshot", "apply", current, "--yes")
+	equal(t, "the current snapshot without alpha", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill added, 1 skill already up to date")
+	equal(t, "alpha's branch", h.storeGit("rev-parse", "refs/heads/managed/alpha"), currentAlpha)
 }
 
 // importChildEnv marks the process TestImportIsFinishedAfterAKill starts
@@ -427,8 +438,6 @@ func TestImportOfAPartialSnapshot(t *testing.T) {
 
 	out := to.mustRun("snapshot", "apply", file, "--yes")
 	contains(t, "stdout", out.stdout, "Skills added (1)\n  alpha  Claude Code, Codex, Gemini CLI\n")
-	alpha := to.librarySkill(to.mustRun("--json", "skill", "list").stdout, "alpha")
-	equal(t, "the version installed", alpha["upstream_commit"], strings.TrimSpace(s.query("rev-parse", "HEAD")))
 	equal(t, "the label", strings.TrimSpace(to.mustRun("config", "get", "label").stdout), "new-label")
 }
 
@@ -441,7 +450,6 @@ const soundSnapshot = `{"schema_version": 2,
  "configurations": [{"id": "claude-code", "client": "claude-code", "name": "Claude Code", "enabled": true, "reads_library": false}],
  "skills": [{"name": "alpha", "kind": "managed", "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "source": "https://github.com/example/skills", "subpath": "skills/alpha",
-  "upstream_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
   "base_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "placements": ["claude-code"]}],
  "mcp_servers": [], "plugins": []}
 `
@@ -554,13 +562,13 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 		}), "follows the latest version"},
 		{"an entry that follows with no folder", edited(func(doc map[string]any) {
 			e := doc["skills"].([]any)[0].(map[string]any)
-			for _, key := range []string{"commit", "upstream_commit", "base_hash", "subpath"} {
+			for _, key := range []string{"commit", "base_hash", "subpath"} {
 				delete(e, key)
 			}
 		}), "not its folder in it"},
 		{"an entry that follows from a URL that is no source", edited(func(doc map[string]any) {
 			e := doc["skills"].([]any)[0].(map[string]any)
-			for _, key := range []string{"commit", "upstream_commit", "base_hash"} {
+			for _, key := range []string{"commit", "base_hash"} {
 				delete(e, key)
 			}
 			e["source"] = credentialed

@@ -35,16 +35,16 @@ Every merge commit agentx writes on a fork's branch carries `Agentx-Base`, namin
 For a merge of two histories of one fork:
 
 - When both sides name the same import, that is the base.
-- When they name two versions of the same source and subpath, the newer one is the base when the source history the store has fetched proves it: `merge-base --is-ancestor` over the two `Agentx-Upstream-Commit` values, after confirming both commits are present without reaching any remote.
-- Otherwise the local side's base stays: a version whose history was never fetched, a force-pushed source, versions on diverged branches, or bases of different sources or subpaths.
+- When they name two versions of the same source and subpath, the remote side's is the base only when it is this machine's update candidate for the skill, `refs/agentx/candidate/<name>`: the version the last check here found in the source, which this machine would take next anyway.
+- Otherwise the local side's base stays: a version the last check here did not find, which may be older, or bases of different sources or subpaths. No time, order of import or source history is read.
 
 A wrong base costs at most a conflict on the next upstream update. No content is lost over it, since the merge itself is Git's.
 
-A hub step that moves the fork's base to another import also drops the update candidate this machine's last check pinned, unless the same proof shows the candidate newer than the new base. A candidate pinned against the old base can be older than the version the other machine took, and merging it over the new base would take the fork back to that older version. The next check pins an update against the new base.
+A hub step that moves the fork's base to another import also drops the update candidate this machine's last check pinned, unless the candidate is the new base, which the update deletes anyway. A candidate pinned against the old base can be older than the version the other machine took, and merging it over the new base would take the fork back to that older version. The next check pins an update against the new base.
 
 ## Deterministic parentless imports
 
-Every upstream version becomes a commit with no parent whose id is a pure function of the version and its coordinates, identical on every machine. So two machines that took the same upstream version merge clean when neither has edited since, and two that took different versions merge clean where the versions changed different lines and conflict where both changed the same lines, as Git merges any two histories. Two machines that each took the same version share its import commit as a merge base beside the last commit they shared. The two bases have no common ancestor, so Git merges over a virtual base of its own, in which every line where the two bases differ conflicts: each line the version changed, and each line the fork had changed from upstream before it took the version. Until the two machines have synced once since taking the version, a commit on either one that edits such a line, or a line next to one, conflicts on the other's update, even when the other edited nothing: a line put back to the older upstream text conflicts rather than being taken back without a word, and any other edit there conflicts too. Once either machine has merged the other's commits, that merge is their one base, and later edits merge as any others do.
+Every upstream version becomes a commit with no parent whose id is a pure function of its source, its subpath and its content, identical on every machine whatever commit of the source it was read at. So two machines that took the same upstream version merge clean when neither has edited since, and two that took different versions merge clean where the versions changed different lines and conflict where both changed the same lines, as Git merges any two histories. Two machines that each took the same version share its import commit as a merge base beside the last commit they shared. The two bases have no common ancestor, so Git merges over a virtual base of its own, in which every line where the two bases differ conflicts: each line the version changed, and each line the fork had changed from upstream before it took the version. Until the two machines have synced once since taking the version, a commit on either one that edits such a line, or a line next to one, conflicts on the other's update, even when the other edited nothing: a line put back to the older upstream text conflicts rather than being taken back without a word, and any other edit there conflicts too. Once either machine has merged the other's commits, that merge is their one base, and later edits merge as any others do.
 
 ## No inferred ancestry
 
@@ -58,5 +58,5 @@ Ancestry is never inferred: no grafts, no replacement refs, no ordering by impor
 - A rollback of an upstream line on one machine survives an update on the other, or surfaces as a conflict; it is never silently undone.
 - An update never takes a fork back to an upstream version older than the one the hub step brought it.
 - Custom content is never silently lost.
-- Source aliases, a cross-subpath candidate, unavailable or force-pushed source history, file modes, binary files and symlinks behave as specified.
+- Source aliases, a cross-subpath candidate, a force-pushed source, file modes, binary files and symlinks behave as specified.
 - A different fork of the same name on the remote is refused, by its fork id.

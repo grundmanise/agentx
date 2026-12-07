@@ -126,10 +126,8 @@ func (r *Runner) Isolated(ctx context.Context, gitDir string, args ...string) (s
 }
 
 // IsolatedAt is Isolated with the author and committer dates of this one
-// call set to when, an epoch with an offset such as "1700000000 +0000".
-// An import commit takes the upstream committer's time this way, so that
-// the commit is a pure function of the version it holds; everything else
-// the isolated environment fixes still holds.
+// call set to when, an epoch with an offset such as "1700000000 +0000";
+// everything else the isolated environment fixes still holds.
 func (r *Runner) IsolatedAt(ctx context.Context, gitDir, when string, args ...string) (string, error) {
 	out, err := r.run(ctx, call{isolated: true, dates: when}, isolatedArgs(gitDir, args)...)
 	return strings.TrimRight(out, "\n"), err

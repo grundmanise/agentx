@@ -56,7 +56,6 @@ const ofSource = (name: string): LibraryEntry => ({
   state: "current",
   subpath: name,
   universal,
-  upstream_commit: "1a2b3c4d5e6f7",
 });
 
 /** changelog and notes hold edits not published; draft was never published. */
@@ -92,7 +91,7 @@ export const inventoryOf = (
 
 /** A newer version of pdf from its source, as pdf's library entry carries it. */
 const pdfUpdate: Partial<LibraryEntry> = {
-  candidate: { content_hash: "h-pdf-next", upstream_commit: "9b8c7d6e5f4a3" },
+  candidate: { content_hash: "h-pdf-next" },
 };
 
 /** What another of your machines published to a hub skill, as its library entry carries it. */

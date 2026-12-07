@@ -419,7 +419,7 @@ func TestCloudRemoval(t *testing.T) {
 func TestPlaceAndRemoveInASnapshot(t *testing.T) {
 	t.Parallel()
 	exact := snapshotSkill{Name: "pdf", Kind: "managed", Commit: strings.Repeat("a", 40), Source: "https://github.com/example/skills",
-		Subpath: ptr("skills/pdf"), UpstreamCommit: strings.Repeat("b", 40), BaseHash: strings.Repeat("c", 64), Placements: []string{"codex"}}
+		Subpath: ptr("skills/pdf"), BaseHash: strings.Repeat("c", 64), Placements: []string{"codex"}}
 	snap := snapshot{Settings: home.DefaultSettings(), Skills: []snapshotSkill{exact}}
 
 	placeInSnapshot(&snap, snapshotSkill{Name: "alpha", Kind: "managed", Source: exact.Source, Subpath: ptr("skills/alpha")}, []string{"cursor"})
