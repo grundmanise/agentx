@@ -1116,7 +1116,7 @@
 
 /* 7. The Code pane's line numbers and change markers (DESIGN.md §6 "Code pane"): a row's
    `::before` and `::after`, so they are neither read out nor copied. Each numbered row counts
-   `line` one up; a row whose number does not follow on sets it first, from `--code-line-from`.
+   `line` one up; a row whose number does not follow on then sets it to `--code-line-from`.
    A browser that cannot read the alternative text, after the slash, keeps the first `content`. */
 @utility counter-code-lines {
   counter-reset: line;

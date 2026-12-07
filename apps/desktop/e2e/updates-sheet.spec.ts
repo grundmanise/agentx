@@ -193,6 +193,23 @@ test.describe("the What's new sheet", () => {
     expect(shows(cli)).toEqual([["skill", "show", "pdf-letters", "--json"]]);
   });
 
+  test("numbers a hunk's lines from where the hunk starts in the file", async ({
+    cli,
+    page,
+  }) => {
+    await open(cli, page, "pdf-letters");
+    await seeChanges(page, "pdf-letters").click();
+    // The hunk starts at line 3: its added line is line 3, which the line counter is set to.
+    await expect
+      .poll(
+        async () =>
+          await patch(page, "SKILL.md")
+            .locator("div:has(> ins)")
+            .evaluate((row) => getComputedStyle(row).counterSet)
+      )
+      .toBe("line 3");
+  });
+
   test("shows what another machine published to the hub, with its patch", async ({
     cli,
     page,

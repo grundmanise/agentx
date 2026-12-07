@@ -37,7 +37,7 @@ export interface CodeLine {
 
 declare module "react" {
   interface CSSProperties {
-    /** The number before a Code pane row's, where it does not follow on from the row above. */
+    /** A Code pane row's number, where it does not follow on from the row above. */
     "--code-line-from"?: number;
   }
 }
@@ -395,8 +395,8 @@ const LineText = ({ line, text }: { line: CodeLine; text: string }) => {
 };
 
 /**
- * One line of the pane. `from`, the number the line before it would have, sets the `line` counter
- * where the numbers do not follow on, as at a hunk of a patch shown on its own.
+ * One line of the pane. `from`, its number where the numbers do not follow on, as at a hunk of a
+ * patch shown on its own, sets the `line` counter to it.
  */
 const Line = ({
   line,
@@ -492,14 +492,14 @@ export const codeLines = ({
     : withInlineChanges(editedLines(content, patch));
 };
 
-/** For each line, where its number does not follow on from the last one, the number before it. */
+/** For each line whose number does not follow on from the last one, that number. */
 const restartsOf = (lines: readonly CodeLine[]) => {
   let last = 0;
   return lines.map((line) => {
     let from: number | undefined;
     if (line.number !== undefined) {
       if (line.number !== last + 1) {
-        from = line.number - 1;
+        from = line.number;
       }
       last = line.number;
     }
