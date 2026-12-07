@@ -374,6 +374,12 @@ test("a warning does not block, and Run checks shows it", async ({
   cli,
   page,
 }) => {
+  // A terminal runs another agentx than the app's, which the app's updates leave behind.
+  cli.answerCliCommand({
+    first: { ours: false, path: "~/.local/bin/agentx" },
+    linked: false,
+    supported: true,
+  });
   const lock = {
     check: "lock",
     detail: "held by agentx (pid 4242)",
@@ -395,6 +401,13 @@ test("a warning does not block, and Run checks shows it", async ({
   ).toBeVisible();
   await expect(store).toContainText(lock.detail);
   await expect(store.getByRole("paragraph")).toHaveText(`Fix: ${lock.hint}`);
+  const command = row(page, "agentx command line");
+  await expect(
+    command.getByText("Passed with a warning:", { exact: true })
+  ).toBeVisible();
+  await expect(command).toContainText(
+    "Your terminal runs another agentx, at ~/.local/bin/agentx"
+  );
 });
 
 test("a problem serve reports again on Retry shows at once", async ({

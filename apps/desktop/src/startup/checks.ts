@@ -1,6 +1,9 @@
 // The five startup checks, read from what the launch sequence found: the CLI's resolution, its
-// `version` and `doctor` output, and the serve child's first inventory. Nothing here looks at the
-// machine; every detail and hint is the CLI's own text.
+// `version` and `doctor` output, where the terminal's `agentx` comes from, and the serve child's
+// first inventory. Nothing here looks at the machine; every detail and hint but the terminal's
+// warning is the CLI's own text.
+import { otherAgentx } from "#/app/cli-command.ts";
+import type { CliCommand } from "#/app/cli-command.ts";
 import type {
   DoctorEvent,
   DoctorStatus,
@@ -18,6 +21,8 @@ export interface Findings {
   /** The CLI's path, null when none was found. */
   cli?: { path: string | null };
   version?: { cliVersion: string } | { error: Problem };
+  /** Where the terminal's `agentx` comes from; undefined when the app could not tell. */
+  terminal?: CliCommand;
   doctor?: { rows: DoctorEvent[]; exitCode: number | null; error?: Problem };
   serve?: { inventory: InventoryEvent } | { error: Problem };
 }
@@ -131,6 +136,12 @@ const doctorCheck = (
   };
 };
 
+/** The warning about another agentx that a terminal runs instead of the app's. */
+const otherAgentxWarning = (path: string): CheckLine => ({
+  hint: "remove it, then select Install next to Terminal command in Settings › App",
+  text: `Your terminal runs another agentx, at ${path}`,
+});
+
 /** A check not settled yet: its label alone. */
 const pending = (index: number): Check => ({
   label: labels[index] ?? "",
@@ -138,8 +149,11 @@ const pending = (index: number): Check => ({
   status: "waiting",
 });
 
-/** Check 1: the CLI this app runs, and its version. */
-const cliCheck = ({ cli, version }: Findings): Check => {
+/**
+ * Check 1: the CLI this app runs, and its version. Another agentx that comes first on `PATH` is a
+ * warning: a terminal runs that one, which the app's updates leave behind.
+ */
+const cliCheck = ({ cli, terminal, version }: Findings): Check => {
   const [label] = labels;
   if (cli?.path === null) {
     const text = import.meta.env.DEV
@@ -153,11 +167,11 @@ const cliCheck = ({ cli, version }: Findings): Check => {
   if ("error" in version) {
     return { label, lines: [problemLine(version.error)], status: "fail" };
   }
-  return {
-    label,
-    lines: [{ text: `${version.cliVersion} at ${cli.path}` }],
-    status: "pass",
-  };
+  const lines = [{ text: `${version.cliVersion} at ${cli.path}` }];
+  const other = otherAgentx(terminal);
+  return other === undefined
+    ? { label, lines, status: "pass" }
+    : { label, lines: [...lines, otherAgentxWarning(other)], status: "warn" };
 };
 
 /** Doctor failed with no failed row of checks 2 to 4: it could not check at all. */
@@ -294,6 +308,16 @@ export const report = (found: Findings): string => {
       check: "agentx",
       status: "fail",
       ...problemRow(found.version.error),
+    });
+  }
+  const other = otherAgentx(found.terminal);
+  if (other !== undefined) {
+    const warning = otherAgentxWarning(other);
+    rows.push({
+      check: "terminal",
+      detail: warning.text,
+      hint: warning.hint,
+      status: "warn",
     });
   }
   rows.push(...(found.doctor?.rows ?? []));
