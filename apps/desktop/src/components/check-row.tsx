@@ -1,5 +1,11 @@
 import { cva } from "class-variance-authority";
 
+import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "#/components/ui/tooltip.tsx";
 import { reservedLines } from "#/startup/checks.ts";
 import type { Check, CheckStatus } from "#/startup/checks.ts";
 
@@ -109,9 +115,25 @@ const Hint = ({ hint, status }: { hint: string; status: "fail" | "warn" }) => (
   </p>
 );
 
+/** A warning icon beside a check's label, its notice in a Tooltip on hover and on focus. */
+const Notice = ({ notice }: { notice: string }) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <button
+        type="button"
+        aria-label={notice}
+        className="text-tone-attention-fg flex flex-none cursor-help"
+      >
+        <AlertTriangleIcon size="xs" />
+      </button>
+    </TooltipTrigger>
+    <TooltipContent>{notice}</TooltipContent>
+  </Tooltip>
+);
+
 /**
- * One startup check: its status circle, label, detail lines and the CLI's fix for each, with room
- * for `reserved` detail lines however many it has yet.
+ * One startup check: its status circle, label with its notice, detail lines and the CLI's fix for
+ * each, with room for `reserved` detail lines however many it has yet.
  */
 export const CheckRow = ({
   check,
@@ -125,15 +147,18 @@ export const CheckRow = ({
     <li className="gap-check-mark flex">
       <StatusMark status={check.status} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <span
-          className={
-            settled
-              ? "type-row-name text-check-label"
-              : "type-row-name text-check-label-pending"
-          }
-        >
-          <span className="sr-only">{statusNames[check.status]}: </span>
-          {check.label}
+        <span className="gap-row-inline flex items-center">
+          <span
+            className={
+              settled
+                ? "type-row-name text-check-label"
+                : "type-row-name text-check-label-pending"
+            }
+          >
+            <span className="sr-only">{statusNames[check.status]}: </span>
+            {check.label}
+          </span>
+          {check.notice !== undefined && <Notice notice={check.notice} />}
         </span>
         <div className={detailsVariants({ reserved })}>
           {check.lines.map((line) => (

@@ -1,7 +1,6 @@
 // The five startup checks, read from what the launch sequence found: the CLI's resolution, its
 // `version` and `doctor` output, where the terminal's `agentx` comes from, and the serve child's
-// first inventory. Nothing here looks at the machine; every detail and hint but the terminal's
-// warning is the CLI's own text.
+// first inventory. Nothing here looks at the machine; every detail and hint is the CLI's own text.
 import { otherAgentx } from "#/app/cli-command.ts";
 import type { CliCommand } from "#/app/cli-command.ts";
 import type {
@@ -39,6 +38,8 @@ export interface Check {
   label: string;
   status: CheckStatus;
   lines: CheckLine[];
+  /** A short warning beside the label, which shows on hover. */
+  notice?: string;
 }
 
 export interface Checks {
@@ -137,10 +138,7 @@ const doctorCheck = (
 };
 
 /** The warning about another agentx that a terminal runs instead of the app's. */
-const otherAgentxWarning = (path: string): CheckLine => ({
-  hint: "remove it, then select Install next to Terminal command in Settings › App",
-  text: `Your terminal runs another agentx, at ${path}`,
-});
+const cliDiffers = "The CLI on this machine differs from the app's";
 
 /** A check not settled yet: its label alone. */
 const pending = (index: number): Check => ({
@@ -168,10 +166,9 @@ const cliCheck = ({ cli, terminal, version }: Findings): Check => {
     return { label, lines: [problemLine(version.error)], status: "fail" };
   }
   const lines = [{ text: `${version.cliVersion} at ${cli.path}` }];
-  const other = otherAgentx(terminal);
-  return other === undefined
+  return otherAgentx(terminal) === undefined
     ? { label, lines, status: "pass" }
-    : { label, lines: [...lines, otherAgentxWarning(other)], status: "warn" };
+    : { label, lines, notice: cliDiffers, status: "pass" };
 };
 
 /** Doctor failed with no failed row of checks 2 to 4: it could not check at all. */
@@ -312,11 +309,9 @@ export const report = (found: Findings): string => {
   }
   const other = otherAgentx(found.terminal);
   if (other !== undefined) {
-    const warning = otherAgentxWarning(other);
     rows.push({
       check: "terminal",
-      detail: warning.text,
-      hint: warning.hint,
+      detail: `${cliDiffers}: ${other}`,
       status: "warn",
     });
   }

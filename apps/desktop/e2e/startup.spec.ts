@@ -401,12 +401,13 @@ test("a warning does not block, and Run checks shows it", async ({
   ).toBeVisible();
   await expect(store).toContainText(lock.detail);
   await expect(store.getByRole("paragraph")).toHaveText(`Fix: ${lock.hint}`);
-  const command = row(page, "agentx command line");
-  await expect(
-    command.getByText("Passed with a warning:", { exact: true })
-  ).toBeVisible();
-  await expect(command).toContainText(
-    "Your terminal runs another agentx, at ~/.local/bin/agentx"
+  const notice = row(page, "agentx command line").getByRole("button", {
+    name: "The CLI on this machine differs from the app's",
+  });
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await notice.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "The CLI on this machine differs from the app's"
   );
 });
 
