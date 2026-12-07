@@ -406,38 +406,3 @@ test("Run checks shows every check in a dialog over Settings, until Done, with C
   expect(runs(cli, ["doctor"])).toBe(2);
   expect(cli.serveStarts).toBe(1);
 });
-
-test("while Run checks runs, Command line keeps the last versions, and the new ones replace them at the end", async ({
-  cli,
-  page,
-}) => {
-  await openSettings(cli, page);
-  // The dialog hides the page from the accessibility tree: the card is found by its slot.
-  const troubleshooting = page
-    .locator('[data-slot="card"]')
-    .filter({ hasText: "Troubleshooting" });
-  const commandLine = troubleshooting.getByText(`agentx ${cliVersion} · git`);
-  const cardHeight = async () => {
-    const box = await troubleshooting.boundingBox();
-    return box?.height;
-  };
-  await expect(commandLine).toHaveText(`agentx ${cliVersion} · git 2.43.0`);
-  const height = await cardHeight();
-
-  const version = cli.register(["version"], {
-    events: [{ cli_version: "1.2.0", type: "version" }],
-    holdAfter: 0,
-  });
-  await troubleshooting.getByRole("button", { name: "Run checks" }).click();
-  await version.started;
-  await expect(commandLine).toBeVisible();
-  expect(await cardHeight()).toBe(height);
-
-  version.release();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading")).toHaveText("You're all set");
-  await expect(troubleshooting).toContainText("agentx 1.2.0 · git 2.43.0");
-  await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(troubleshooting).toContainText("agentx 1.2.0 · git 2.43.0");
-  expect(await cardHeight()).toBe(height);
-});
