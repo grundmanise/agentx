@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import {
   Tooltip,
@@ -18,11 +18,14 @@ import type { Tracked } from "#/lib/track.ts";
 export const HelpTerm = ({
   tip,
   trailing,
+  placement,
   children,
   track,
 }: Tracked & {
   tip: ReactNode;
   trailing?: string;
+  /** Where the tooltip opens, centred above the term unless given. */
+  placement?: ComponentProps<typeof TooltipContent>["placement"];
   children: string;
 }) => (
   <Tooltip>
@@ -34,6 +37,8 @@ export const HelpTerm = ({
         {trailing}
       </button>
     </TooltipTrigger>
-    <TooltipContent size="text">{tip}</TooltipContent>
+    <TooltipContent placement={placement} size="text">
+      {tip}
+    </TooltipContent>
   </Tooltip>
 );

@@ -154,6 +154,40 @@ test("the store and the sources say Measuring until each measurement ends", asyn
   await expect(thisMachine).toContainText("Sources48.0 MiB");
 });
 
+test("Library, Store and Sources each say what they hold, from the keyboard too", async ({
+  cli,
+  page,
+}) => {
+  cli.onServeStart({
+    events: [
+      {
+        ...inventoryWith(),
+        sources: [
+          { id: "1111111111111111", url: "https://github.com/acme/skills" },
+        ],
+      },
+    ],
+  });
+  cli.register(["machine"], { events: [machine(1_572_864, 44_040_192)] });
+  await page.goto("/#/settings");
+  const thisMachine = section(page, "This machine");
+  const tips = {
+    Library:
+      "The folder your agents read skills from. Each skill here is a link into the store.",
+    Sources:
+      "A copy of each source you added, so agentx can list its skills and check them for updates.",
+    Store:
+      "Every skill in your library, with its versions and your edits, and the hub's skills.",
+  };
+  const shown = async (name: keyof typeof tips) => {
+    await thisMachine.getByRole("button", { exact: true, name }).focus();
+    await expect(page.getByRole("tooltip")).toHaveText(tips[name]);
+  };
+  await shown("Library");
+  await shown("Store");
+  await shown("Sources");
+});
+
 test("the Editor and App rows show together with the inventory's, from one read each time Settings shows", async ({
   cli,
   page,
