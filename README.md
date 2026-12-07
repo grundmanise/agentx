@@ -2,9 +2,9 @@
 
 # AgentX
 
-**Control panel for your agent inventory**
+**One skill library for every agent, on every machine and in the cloud**
 
-`agentx` discovers skills, MCPs, and plugins from installed agents, allowing you to view, manage, distribute, and sync them across machines.
+`agentx` discovers skills, MCPs, and plugins from installed agents, allowing you to view, manage, and sync them across machines.
 
 [![CI](https://img.shields.io/github/actions/workflow/status/grundmanise/agentx/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/grundmanise/agentx/actions/workflows/ci.yml)
 [![Go](https://img.shields.io/github/go-mod/go-version/grundmanise/agentx?filename=apps%2Fcli%2Fgo.mod&style=flat-square)](apps/cli/go.mod)
