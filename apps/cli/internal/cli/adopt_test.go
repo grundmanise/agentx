@@ -221,6 +221,124 @@ func TestAdoptInstallsTheVersionTheSourceHoldsNow(t *testing.T) {
 	contains(t, "stdout", again.stdout, "Already imported.")
 }
 
+// TestAdoptReplacesTheToolsCopiesInClientsFolders: the other tool copied
+// the version it installed into each client's own skills folder, and the
+// source has moved on since, which is the usual case. Whatever those copies
+// hold, an older version or an edit, each gives way to a link to the
+// library's version. Junie's skills folder is Claude Code's, so the copy
+// both read is replaced once.
+func TestAdoptReplacesTheToolsCopiesInClientsFolders(t *testing.T) {
+	t.Parallel()
+	h, s, _, _ := adoptHarness(t)
+	library := filepath.Join(h.library, "alpha")
+	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
+	if err := os.Remove(claude); err != nil {
+		t.Fatal(err)
+	}
+	if err := copyTreeTo(library, claude); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(claude, "_template.md")); err != nil {
+		t.Fatal(err)
+	}
+	cortex := filepath.Join(h.home, ".snowflake", "cortex", "skills", "alpha")
+	if err := copyTreeTo(library, cortex); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(cortex, "notes.md"), "an edit of mine\n")
+	if err := os.MkdirAll(filepath.Join(h.home, ".junie"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Dir(claude), filepath.Join(h.home, ".junie", "skills")); err != nil {
+		t.Fatal(err)
+	}
+	h.writeLock(h.lockPath(), map[string]lockEntry{"alpha": {
+		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha/SKILL.md",
+	}})
+
+	out := h.run("--json", "skill", "import", "alpha")
+	equal(t, "exit", out.exit, 0)
+	for _, dir := range []string{claude, cortex} {
+		if target, err := os.Readlink(dir); err != nil || target != library {
+			t.Errorf("the copy at %s became %q (%v), want a link to %s", dir, target, err, library)
+		}
+	}
+	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "2 placements replaced")
+}
+
+// TestAdoptKeepsACopyThatHoldsALibrarySkill: the library entry beta leads
+// into the copy the other tool made of alpha in Claude Code's folder, so
+// replacing that copy would delete beta's files. The import leaves it.
+func TestAdoptKeepsACopyThatHoldsALibrarySkill(t *testing.T) {
+	t.Parallel()
+	h, s, _, _ := adoptHarness(t)
+	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
+	if err := os.Remove(claude); err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(claude, "nested-beta")
+	writeFile(t, mkdirs(t, nested, "SKILL.md"), skill("beta", "A skill inside alpha"))
+	writeFile(t, filepath.Join(claude, "SKILL.md"), skill("alpha", "An older alpha"))
+	if err := os.Symlink(nested, filepath.Join(h.library, "beta")); err != nil {
+		t.Fatal(err)
+	}
+	h.writeLock(h.lockPath(), map[string]lockEntry{"alpha": {
+		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha/SKILL.md",
+	}})
+
+	out := h.run("--json", "skill", "import", "alpha")
+	equal(t, "exit", out.exit, 0)
+	equal(t, "the warning", h.one(out.stderr, "log")["message"],
+		claude+" holds what the library entry "+filepath.Join(h.library, "beta")+" leads to and was left as it is; no placement was made for claude-code")
+	if _, err := os.Stat(filepath.Join(nested, "SKILL.md")); err != nil {
+		t.Errorf("beta's files: %v", err)
+	}
+}
+
+// TestAdoptPlacesASkillOverTheFolderAnEarlierImportLeft: an import from
+// before agentx replaced the other tool's copies left Claude Code's copy
+// in place of a placement. Importing again places the skill over it.
+func TestAdoptPlacesASkillOverTheFolderAnEarlierImportLeft(t *testing.T) {
+	t.Parallel()
+	h, s, _, _ := adoptHarness(t)
+	h.writeLock(h.lockPath(), map[string]lockEntry{"alpha": {
+		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha/SKILL.md",
+	}})
+	equal(t, "the first import: exit", h.run("--json", "skill", "import", "alpha").exit, 0)
+	library := filepath.Join(h.library, "alpha")
+	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
+	if err := os.Remove(claude); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, mkdirs(t, claude, "SKILL.md"), skill("alpha", "An older alpha"))
+
+	out := h.run("--json", "skill", "import", "--all")
+	equal(t, "exit", out.exit, 0)
+	if target, err := os.Readlink(claude); err != nil || target != library {
+		t.Errorf("the folder left at %s became %q (%v), want a link to %s", claude, target, err, library)
+	}
+	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha")
+
+	// A skill whose source cannot be reached fails the run, after the
+	// folder left in alpha's place is placed over all the same.
+	if err := os.Remove(claude); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, mkdirs(t, claude, "SKILL.md"), skill("alpha", "An older alpha"))
+	writeFile(t, mkdirs(t, filepath.Join(h.library, "beta"), "SKILL.md"), skill("beta", "From nowhere"))
+	h.writeLock(h.lockPath(), map[string]lockEntry{
+		"alpha": {Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha/SKILL.md"},
+		"beta":  {Source: "owner/gone", SourceType: "github", SourceURL: s.url + "-gone", SkillPath: "skills/beta/SKILL.md"},
+	})
+	failed := h.run("--json", "skill", "import", "--all")
+	if failed.exit == 0 {
+		t.Errorf("a run whose source failed: exit 0, want a failure")
+	}
+	if target, err := os.Readlink(claude); err != nil || target != library {
+		t.Errorf("after a source failed, the folder left at %s became %q (%v), want a link to %s", claude, target, err, library)
+	}
+}
+
 // TestAdoptPreviewWritesNothing: with no flag the command only looks, an
 // entry whose directory is gone is no candidate at all, and nor is an
 // unmanaged skill no tool recorded.
@@ -353,14 +471,14 @@ func TestAdoptRefusesAName(t *testing.T) {
 	// Branches for the names the store and the hub hold.
 	tip := h.ref(lineage.ForkRef("mine"))
 	for _, ref := range []string{
-		lineage.ManagedRef("shared"), lineage.ManagedRef("dup"), lineage.ManagedRef("lost"),
+		lineage.ManagedRef("shared"), lineage.ManagedRef("lost"),
 		lineage.RemoteForkPrefix(hubRemoteName(t, h)) + "published",
 	} {
 		h.storeGit("update-ref", ref, tip)
 	}
 	claude, cortex := filepath.Join(h.home, ".claude", "skills"), filepath.Join(h.home, ".snowflake/cortex", "skills")
 	for _, dir := range []string{
-		filepath.Join(h.library, "shared"), filepath.Join(h.library, "dup"), filepath.Join(claude, "dup"),
+		filepath.Join(h.library, "shared"),
 		filepath.Join(claude, "lost"), filepath.Join(claude, "published"), filepath.Join(claude, "differs"),
 		filepath.Join(h.home, "elsewhere"), filepath.Join(h.library, "cloned"), filepath.Join(h.library, "held"),
 		filepath.Join(h.library, "My_Skill"), filepath.Join(claude, "occupied"),
@@ -405,7 +523,6 @@ func TestAdoptRefusesAName(t *testing.T) {
 		{"gone", exitNotFound, "this machine no longer holds it"},
 		{"shared", exitRefused, "shared is already managed by agentx"},
 		{"mine", exitRefused, "mine is already a hub skill"},
-		{"dup", exitRefused, "the library already holds a skill called dup, a skill of a shared source, so " + filepath.Join(claude, "dup") + " cannot be imported under that name"},
 		{"lost", exitRefused, "agentx already manages a skill called lost, so " + filepath.Join(claude, "lost") + " cannot be imported under that name"},
 		{"published", exitRefused, "you already published a skill called published, so " + filepath.Join(claude, "published") + " cannot be imported under that name"},
 		{"differs", exitRefused, "differs is in several agents' skills folders, with different files: " + filepath.Join(claude, "differs") + " (claude-code), " + filepath.Join(cortex, "differs") + " (cortex)"},
@@ -425,9 +542,6 @@ func TestAdoptRefusesAName(t *testing.T) {
 		equal(t, c.name+": exit", out.exit, c.exit.exit)
 		e := lastError(t, h.events(out.stdout))
 		contains(t, c.name+": the error", e["message"].(string), c.want)
-		if c.name == "dup" {
-			equal(t, "dup: the hint", e["hint"], "rename the folder and import it under the new name, or replace it with 'agentx skill place dup --to claude-code --force', which discards what it holds")
-		}
 	}
 	equal(t, "the refs", h.storeGit("for-each-ref"), refs)
 	equal(t, "the worktrees", names(t, filepath.Join(h.agentx, "worktrees")), worktrees)

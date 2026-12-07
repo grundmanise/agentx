@@ -43,10 +43,15 @@ const inCursor = (
   physical_id: `skill:${hash}`,
 });
 
-/** A library skill: unmanaged, or of a source when it names one. */
-const libraryEntry = (name: string, source?: string): LibraryEntry => ({
+/** A library skill: unmanaged, of a source when it names one, or a hub skill. */
+const libraryEntry = (
+  name: string,
+  source?: string,
+  hub = false
+): LibraryEntry => ({
   content_hash: `h-${name}`,
-  kind: source === undefined ? "unmanaged" : "managed",
+  kind: source === undefined && !hub ? "unmanaged" : "managed",
+  ...(hub ? { fork_id: `${name}-fork-id` } : {}),
   name,
   placements: [],
   universal: [],
@@ -78,6 +83,7 @@ const inventory = {
     libraryEntry("scratch"),
     libraryEntry("legacy"),
     libraryEntry("pdf", "https://github.com/acme/skills"),
+    libraryEntry("journal", undefined, true),
   ],
   plugins: [],
   skills: [
@@ -118,6 +124,10 @@ const linked = inCursor(
 
 /** Cursor's own directory called pdf, with other content than the library's skill of that name. */
 const ownPdf = inCursor("pdf", {});
+/** Cursor's own directory called journal, with other content than the library's hub skill. */
+const ownJournal = inCursor("journal", {});
+/** Cursor's own directory called scratch, with other content than the library's skill of that name. */
+const ownScratch = inCursor("scratch", {});
 /** A skill of a project Cursor is opened in. */
 const inProject = inCursor("project-notes", {
   path: "/home/me/work/app/.cursor/skills/project-notes",
@@ -209,9 +219,31 @@ const table: [
     ["skill", "import", "--", "--all"],
   ],
   [
-    "a directory under a name the library holds another skill by",
+    "a directory under the name of a skill agentx installed from a source",
     rowOf("skill:h-own-pdf", [], [ownPdf]),
-    "Your library already has a skill named pdf",
+    ["skill", "import", "pdf"],
+  ],
+  [
+    "a directory under the name of a hub skill",
+    rowOf("skill:h-own-journal", [], [ownJournal]),
+    "Rename this skill to import it",
+  ],
+  [
+    "a directory under the name of another unmanaged library skill",
+    rowOf("skill:h-own-scratch", [], [ownScratch]),
+    "Your library already has a skill named scratch",
+  ],
+  [
+    "a directory under the name of a library skill another tool installed from a source",
+    rowOf(
+      "skill:h-own-scratch",
+      recorded({
+        skills: ["scratch"],
+        source: "https://github.com/acme/skills",
+      }),
+      [ownScratch]
+    ),
+    ["skill", "import", "scratch"],
   ],
   [
     "a symlink in a client's own skills directory",
@@ -240,9 +272,9 @@ for (const [what, row, want] of table) {
 }
 
 test("importOf names the library skill in the way of a folder", () => {
-  assert.deepEqual(importOf(rowOf("skill:h-own-pdf", [], [ownPdf])), {
-    inTheWay: "pdf",
-    why: "Your library already has a skill named pdf, this folder's name. Import or remove that skill first",
+  assert.deepEqual(importOf(rowOf("skill:h-own-journal", [], [ownJournal])), {
+    inTheWay: "journal",
+    why: "Your library already has a skill named journal. Rename this skill to import it",
   });
 });
 
