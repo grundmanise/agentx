@@ -262,15 +262,10 @@ func (inv *invocation) addSource(ctx context.Context, src source.Source) (listin
 	if f := forkSourceRefusal(before, want, inv.sshHosts(ctx)); f != nil {
 		return listing, entry, f
 	}
-	// The store is opened first: the source's repository reads it through
-	// its alternates.
 	if _, _, err := gitx.OpenStore(ctx, inv.git, inv.dirs.Home); err != nil {
 		return listing, entry, storeFailure(err)
 	}
-	gitDir, err := source.OpenRepo(ctx, inv.git, inv.dirs.Home, src.ID())
-	if err != nil {
-		return listing, entry, storeFailure(err)
-	}
+	gitDir := source.RepoDir(inv.dirs.Home, src.ID())
 	remote := source.RemoteName(src.ID())
 	// revert takes back the remote this add is about to write, for a run
 	// that gets no further: a source that was not there before goes
@@ -331,12 +326,16 @@ func (inv *invocation) addSource(ctx context.Context, src source.Source) (listin
 		defer cancel()
 		return left(cause, home.MutateQuietWaiting(waiting, inv.dirs.Home, inv.refs(ctx), revert))
 	}
-	// The remote is written under the lock: git config does not wait for its
-	// own lock file, it fails, so two adds at once would otherwise leave a
-	// remote half written. The fetch that follows runs outside the lock, so
-	// that the network never blocks a scan. This hold may give up: a run
-	// that loses it has written nothing and has nothing to take back.
+	// The repository and its remote are written under the lock: git config
+	// does not wait for its own lock file, it fails, so two adds at once
+	// would otherwise leave a remote half written. The fetch that follows
+	// runs outside the lock, so that the network never blocks a scan. This
+	// hold may give up: a run that loses it has written nothing and has
+	// nothing to take back.
 	if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error {
+		if _, err := source.OpenRepo(ctx, inv.git, inv.dirs.Home, src.ID()); err != nil {
+			return err
+		}
 		return source.Configure(ctx, inv.git, gitDir, want)
 	}); err != nil {
 		return listing, entry, storeFailure(err)

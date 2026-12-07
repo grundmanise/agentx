@@ -610,6 +610,7 @@ func TestSourceListAndRemove(t *testing.T) {
 	equal(t, "exit", out.exit, 0)
 	equal(t, "stdout", out.stdout, "✓ removed "+b.url+"\n")
 	equal(t, "repositories", len(source.RepoIDs(h.agentx)), 0)
+	equal(t, "sources folder", lexists(source.ReposDir(h.agentx)), false)
 	equal(t, "config", strings.Contains(h.storeGit("config", "--list", "--local"), "remote.src-"), false)
 	equal(t, "sources", len(readSettingsFile(t, h)["sources"].([]any)), 0)
 
@@ -685,6 +686,7 @@ func TestSourceAddErrors(t *testing.T) {
 	}
 	equal(t, "refs", h.storeGit("for-each-ref", "refs/agentx/"), "")
 	equal(t, "repositories", len(source.RepoIDs(h.agentx)), 0)
+	equal(t, "sources folder", lexists(source.ReposDir(h.agentx)), false)
 
 	// A failed re-fetch of a known source keeps what it had.
 	equal(t, "exit", h.run("source", "add", s.url).exit, 0)

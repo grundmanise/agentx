@@ -9,7 +9,7 @@ Every source was a remote `src-<id>` of the store, its last fetched state the re
 
 ## Decision
 
-Each shared source gets a bare repository of its own, `sources/<id>.git` in agentx home. It holds the source's remote, its source ref, its staging refs and every object its fetches bring. Its `objects/info/alternates` names the store's objects, so one git process in it reads both, as a publish to a shared source needs.
+Each shared source gets a bare repository of its own, `sources/<id>.git` in agentx home. It holds the source's remote, its source ref, its staging refs and every object its fetches bring. It borrows no object from the store, so no cleanup of the store can take one from it: a publish to a shared source first copies the few store objects its commit is made of into the source's repository.
 
 The store keeps the user's own skills, the hub and the import commits of the versions installed from sources. An install writes the import commits in the source's repository, then sends them into the store with one `git send-pack` to the run's staging refs `refs/agentx/importing/<run>/<n>`. The store gets those commits with their trees and blobs, and nothing of the source's history. The upstream-removed marker names the skill's import commit, which the store holds, not the fetched source commit.
 
@@ -31,4 +31,4 @@ Tip-only fetches with dates kept by agentx: they lose the history that tells whe
 
 ## Consequences
 
-A machine that ran an earlier agentx keeps the old source remotes and refs in its store. No code removes them; the store is rebuilt once by hand. Sources are fetched again into their own repositories on first use.
+A machine that ran an earlier agentx keeps the old source remotes and refs in its store. No code removes them; the store is rebuilt once by hand. Until a source is fetched again, it lists as not fetched: the update check that serve runs at start fetches every source, and so does `agentx source fetch --all`. Pins are kept.

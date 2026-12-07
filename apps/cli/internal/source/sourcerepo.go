@@ -19,18 +19,13 @@ func ReposDir(homeDir string) string { return filepath.Join(homeDir, "sources") 
 // RepoDir is the repository of the shared source with id: its remote, its
 // fetched ref and the objects a fetch brought. A source lives here and not
 // in the store, so that the store holds only the user's own skills and the
-// hub, and removing a source removes everything it brought.
-//
-// Its objects/info/alternates names the store's objects, so that one git
-// process in it reads a source's objects and the store's together, as a
-// publish to a shared source does: the store is never written from here,
-// and what an install writes here is sent into the store by
-// lineage.WriteAll.
+// hub, and removing a source removes everything it brought. It holds every
+// object it reads, so that no cleanup of the store can take one from it.
 func RepoDir(homeDir, id string) string { return filepath.Join(ReposDir(homeDir), id+".git") }
 
 // OpenRepo returns the repository of the source with id, creating it when
 // it is not there yet: a bare repository with no automatic maintenance,
-// reading the store's objects through its alternates, built in a temporary
+// built in a temporary
 // directory and renamed into place, so that a failure leaves nothing half
 // made and two commands creating it at once both end with one. It writes no
 // remote, see Configure.
@@ -63,12 +58,6 @@ func OpenRepo(ctx context.Context, r *gitx.Runner, homeDir, id string) (string, 
 			return "", err
 		}
 	}
-	// Relative, so that the repository keeps reading the store when agentx
-	// home is moved as a whole.
-	alternates := filepath.Join("..", "..", "..", filepath.Base(gitx.StorePath(homeDir)), "objects")
-	if err := os.WriteFile(filepath.Join(tmp, "objects", "info", "alternates"), []byte(alternates+"\n"), 0o644); err != nil {
-		return "", err
-	}
 	if err := os.Rename(tmp, dir); err != nil {
 		if _, statErr := os.Stat(dir); statErr == nil {
 			return dir, nil // created meanwhile by another command
@@ -79,10 +68,17 @@ func OpenRepo(ctx context.Context, r *gitx.Runner, homeDir, id string) (string, 
 }
 
 // RemoveRepo removes the repository of the source with id, and with it
-// every object the source brought. A repository that is not there is
-// removed already.
+// every object the source brought, then the folder of the repositories
+// when it holds no other. A repository that is not there is removed
+// already.
 func RemoveRepo(homeDir, id string) error {
-	return os.RemoveAll(RepoDir(homeDir, id))
+	if err := os.RemoveAll(RepoDir(homeDir, id)); err != nil {
+		return err
+	}
+	if entries, err := os.ReadDir(ReposDir(homeDir)); err == nil && len(entries) == 0 {
+		_ = os.Remove(ReposDir(homeDir))
+	}
+	return nil
 }
 
 // RepoIDs are the ids of the sources whose repository is in agentx home at

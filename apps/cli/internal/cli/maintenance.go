@@ -75,7 +75,10 @@ func (inv *invocation) serveMaintenance(ctx context.Context) error {
 		if err != nil {
 			break
 		}
-		err = inv.git.PackObjects(ctx, source.RepoDir(inv.dirs.Home, id))
+		repo := source.RepoDir(inv.dirs.Home, id)
+		if err = inv.clearLeftLocks(ctx, repo); err == nil {
+			err = inv.git.PackObjects(ctx, repo)
+		}
 	}
 	if err == nil {
 		err = home.MutateQuietWaiting(ctx, inv.dirs.Home, inv.refs(ctx), func() error {

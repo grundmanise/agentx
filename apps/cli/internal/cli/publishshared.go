@@ -316,8 +316,9 @@ func (inv *invocation) subtree(ctx context.Context, gitDir, commit, subpath stri
 	return "", nil
 }
 
-// writeShared writes, before the lock, the commit a publish pushes: the
-// source's tip with what changed in the skill since it was installed, its
+// writeShared writes, before the lock, the commit a publish pushes, in the
+// source's repository, which first gets a copy of the store objects the
+// commit is made of, see gitx.CopyObjects: the with what changed in the skill since it was installed, its
 // base version against the tree git wrote of its directory, applied to the
 // skill's folder alone, see gitx.ApplyChanges, with the tip as its one
 // parent, the user's identity as author and committer, the message -m
@@ -329,6 +330,9 @@ func (inv *invocation) subtree(ctx context.Context, gitDir, commit, subpath stri
 func (inv *invocation) writeShared(ctx context.Context, p *sharedPublish, src source.Source) *failure {
 	subpath, dir := p.rec.Import.Path, p.rec.Import.Dir()
 	base := p.rec.Commit + ":" + dir
+	if err := inv.git.CopyObjects(ctx, p.gitDir, p.repo, p.rec.Commit, p.written); err != nil {
+		return inv.sharedFailure(storeFailure(err))
+	}
 	root, err := inv.git.ApplyChanges(ctx, p.repo, p.tip, subpath, base, p.written)
 	switch {
 	case errors.Is(err, gitx.ErrUnpublishable):
