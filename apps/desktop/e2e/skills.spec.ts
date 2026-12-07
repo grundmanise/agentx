@@ -960,8 +960,8 @@ test.describe("the detail pane", () => {
       - article "scratch":
         - text: Unmanaged · Enabled
         - heading "scratch" [level=1]
-        - paragraph: Summarise a long thread into notes
         - note "Added by Skills CLI"
+        - paragraph: Summarise a long thread into notes
         - region "Agents":
           - heading "Agents" [level=2]
           - switch "Universal" [checked]
@@ -1048,7 +1048,7 @@ test.describe("the detail pane", () => {
     );
   });
 
-  test("the title row holds the name, the origin, the action row and the description; the banner is the status", async ({
+  test("the header holds the name, the origin, the action row, the banner and the description; the banner is the status", async ({
     cli,
     page,
   }) => {
@@ -1065,9 +1065,9 @@ test.describe("the detail pane", () => {
       "title",
       "No longer in zeta/tools"
     );
-    // The title row: name, origin, the action row (Fork, Remove) and the description.
+    // The header: name, origin, the action row (Fork, Remove), the banner, then the description.
     await expect(titleRow).toHaveText(
-      /^Skill · Enabledgonezeta\/toolsForkRemoveLint SQL migrations before they run$/u
+      /^Skill · Enabledgonezeta\/toolsForkRemoveNo longer in zeta\/tools.*Lint SQL migrations before they run$/u
     );
 
     // The adoption banner says where the skill came from.
