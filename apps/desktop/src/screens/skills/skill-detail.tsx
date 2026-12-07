@@ -283,14 +283,15 @@ export const SkillDetail = ({
             )}
           </div>
         </div>
+        {/* Every notice sits under the name, above the description: the warning first. */}
         <SightsNotice sights={sights} />
+        {banner !== undefined && <BannerView row={row} banner={banner} />}
         {row.description !== "" && (
           <p className="type-detail-desc text-text-muted m-0 text-pretty select-text">
             <InlineMarkdown text={row.description} />
           </p>
         )}
       </header>
-      {banner !== undefined && <BannerView row={row} banner={banner} />}
       <section aria-label="Agents" className="flex flex-col gap-3">
         <Caption>Agents</Caption>
         <AgentsSection

@@ -1,9 +1,9 @@
 // Import the skills no tool manages, against the real serve: Import all of the Unmanaged group,
-// and Import in Settings. An imported skill moves into the library and its agent's
-// folder links to it; the dialog lists each skill under how it ended, with the refusals the CLI
-// really makes: a folder named like a library skill, a file agentx cannot read, a skills folder
-// it cannot write to. The permission refusals need a user that permissions bind, so they run only
-// when the tests do not run as root, as in the container.
+// and Import in Settings. An imported skill moves into the library and its agent's folder links
+// to it, and a folder an agent holds under the name of a library skill gives way to that skill;
+// the dialog lists each skill under how it ended, with the refusals the CLI really makes: a file
+// agentx cannot read, a skills folder it cannot write to. The permission refusals need a user that
+// permissions bind, so they run only when the tests do not run as root, as in the container.
 import {
   appendFileSync,
   chmodSync,
@@ -21,6 +21,7 @@ import {
   expectScreen,
   journal,
   onDisk,
+  pushToSource,
   scan,
   test,
 } from "../harness/serve.ts";
@@ -68,7 +69,7 @@ const library = async (machine: Machine, names: string[]) => {
   );
 };
 
-test("Import all takes every skill it can, leaves the one named like a library skill, and says why", async ({
+test("Import all takes every skill, and places a library skill over the folder an agent holds under its name", async ({
   machine,
   page,
 }) => {
@@ -76,25 +77,18 @@ test("Import all takes every skill it can, leaves the one named like a library s
   const at = (...parts: string[]) => onDisk(path.join(machine.home, ...parts));
   await page.goto("/#/skills");
   const dialog = await importAll(page);
-  await expect(dialog).toHaveAccessibleName("Import 4 skills");
+  await expect(dialog).toHaveAccessibleName("Import 5 skills");
   await expect(rows(dialog, "Other")).toHaveText([
     "git-bisect-helperClaude Code",
+    "pdf-formsJunie",
     "tailwind-tokensGrok Build",
     "team-conventionsClaude Code",
   ]);
-  await expect(rows(dialog, "Can't be imported")).toHaveText([
-    "pdf-formsJunieYour library already has a skill named pdf-forms, this folder's name. Import or remove that skill first.",
-  ]);
 
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
+  await expect(dialog.getByRole("status")).toHaveText("Imported 5 of 5");
   await expect(
-    dialog.getByRole("button", { name: "All imported Other 3 of 3" })
-  ).toBeVisible();
-  await expect(
-    dialog.getByRole("button", {
-      name: "None imported Can't be imported 1",
-    })
+    dialog.getByRole("button", { name: "All imported Other 4 of 4" })
   ).toBeVisible();
   expect({
     cursor: at(".cursor", "skills", "tailwind-tokens"),
@@ -105,7 +99,7 @@ test("Import all takes every skill it can, leaves the one named like a library s
     // Grok Build reads the library, so its own folder no longer holds the skill.
     cursor: "nothing",
     gitBisect: "symlink",
-    junie: "folder",
+    junie: "symlink",
     teamConventions: "symlink",
   });
   expect(
@@ -123,6 +117,56 @@ test("Import all takes every skill it can, leaves the one named like a library s
   });
   expect(journal(machine)).toEqual([]);
   await expectScreen(page, machine, "import-all.png");
+});
+
+test("Import all replaces the copy an agent holds of a skill the Skills CLI installed", async ({
+  machine,
+  page,
+}) => {
+  // Claude Code holds a copy of the version the Skills CLI installed, and the source and the
+  // library have moved on since, so the copy is a skill of its own, named like the library's.
+  const inLibrary = path.join(
+    machine.home,
+    ".agents",
+    "skills",
+    "readme-polish"
+  );
+  const claude = path.join(machine.home, ".claude", "skills", "readme-polish");
+  rmSync(claude);
+  cpSync(inLibrary, claude, { recursive: true });
+  pushToSource(machine, "orbit-tools/skills", {
+    skills: [
+      {
+        description:
+          "Tighten a README: install steps, usage, badges and a demo",
+        name: "readme-polish",
+      },
+    ],
+  });
+  cpSync(
+    path.join(
+      machine.remotes,
+      ".work",
+      "orbit-tools/skills",
+      "skills",
+      "readme-polish"
+    ),
+    inLibrary,
+    { force: true, recursive: true }
+  );
+  await page.goto("/#/skills");
+  const dialog = await importAll(page);
+  await expect(dialog).toHaveAccessibleName("Import 4 skills");
+  await expect(rows(dialog, "Skills CLI")).toHaveText([
+    "Custom edits to these skills will be lost.",
+    "readme-polishorbit-tools/skills",
+  ]);
+  await dialog.getByRole("button", { exact: true, name: "Import" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
+  expect(onDisk(claude)).toBe("symlink");
+  expect(await library(machine, ["readme-polish"])).toEqual({
+    "readme-polish": "managed",
+  });
 });
 
 test("Import in Settings takes every skill it can, from its source or as it is", async ({

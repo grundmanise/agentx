@@ -485,16 +485,16 @@ test.describe("many agents", () => {
 });
 
 test.describe("banners", () => {
-  test("a folder named as a library skill: the banner says why it can't be imported, and Open selects that skill", async ({
+  test("a folder named as a hub skill: the banner says why it can't be imported, and Open selects that skill", async ({
     cli,
     page,
   }) => {
-    const folder = "/home/me/.cursor/skills/pdf";
-    const ownPdf = {
-      content_hash: "h-own-pdf",
+    const folder = "/home/me/.cursor/skills/draft";
+    const ownDraft = {
+      content_hash: "h-own-draft",
       description: "",
-      logical_id: "skill:h-own-pdf",
-      name: "pdf",
+      logical_id: "skill:h-own-draft",
+      name: "draft",
       occurrences: [
         {
           configuration: "cursor",
@@ -505,23 +505,23 @@ test.describe("banners", () => {
           scope: "user" as const,
         },
       ],
-      physical_id: "skill:h-own-pdf",
+      physical_id: "skill:h-own-draft",
     };
-    cli.register(["skill", "show", "pdf", "--configuration", "cursor"], {
-      events: filesOf("pdf"),
+    cli.register(["skill", "show", "draft", "--configuration", "cursor"], {
+      events: filesOf("draft"),
     });
-    await openSkill(cli, page, "pdf", "skill:h-own-pdf", {
+    await openSkill(cli, page, "draft", "skill:h-own-draft", {
       ...inventory,
-      skills: [...inventory.skills, ownPdf],
+      skills: [...inventory.skills, ownDraft],
     });
-    const banner = pane(page, "pdf").getByRole("note", {
+    const banner = pane(page, "draft").getByRole("note", {
       name: "Not managed by agentx",
     });
     await expect(banner).toContainText(
-      "Your library already has a skill named pdf, this folder's name."
+      "Your library already has a skill named draft. Rename this skill to import it"
     );
-    await banner.getByRole("button", { name: "Open pdf" }).click();
-    await expect(page).toHaveURL(/#\/skills\/pdf$/u);
+    await banner.getByRole("button", { name: "Open draft" }).click();
+    await expect(page).toHaveURL(/#\/skills\/draft$/u);
   });
 
   test("Import of a skill its source no longer holds: says so in the app's words, with no command", async ({
