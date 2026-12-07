@@ -487,7 +487,7 @@ test("a nightly build follows the nightly track unless the preference says other
   await expect.poll(() => cli.appUpdateTracks).toEqual(["nightly"]);
 });
 
-test("Install links the agentx command and Remove takes it away; a cancelled prompt says nothing", async ({
+test("Install links the agentx command and Remove takes it away", async ({
   cli,
   page,
 }) => {
@@ -498,25 +498,15 @@ test("Install links the agentx command and Remove takes it away; a cancelled pro
   await expect(section(page)).toContainText(
     "Use agentx CLI from your terminal."
   );
-  cli.endCliCommandRuns("canceled");
-  await section(page).getByRole("button", { name: "Install" }).click();
-  await expect.poll(() => cli.cliCommandRuns).toEqual(["cli_command_install"]);
-  await expect(section(page)).toContainText(
-    "Use agentx CLI from your terminal."
-  );
-  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
-
-  cli.endCliCommandRuns("done");
   await section(page).getByRole("button", { name: "Install" }).click();
   await expect(section(page)).toContainText(
-    "Installed at /usr/local/bin/agentx."
+    "Installed at ~/.local/bin/agentx."
   );
   await section(page).getByRole("button", { name: "Remove" }).click();
   await expect(section(page)).toContainText(
     "Use agentx CLI from your terminal."
   );
   expect(cli.cliCommandRuns).toEqual([
-    "cli_command_install",
     "cli_command_install",
     "cli_command_remove",
   ]);
