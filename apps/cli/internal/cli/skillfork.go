@@ -81,6 +81,10 @@ type forking struct {
 	copies   []adoptPlace
 	copiesOf string // what the library entry held when its copies were compared with it
 	left     []adoptPlace
+	// leftover says from is the folder in a fork's worktree that the
+	// library entry leads to, which no branch records, see leftFork: the
+	// worktree is put back around it.
+	leftover bool
 	// renamed reports a rename once its source is removed, in one line
 	// that names both names; reportForked sets it for a rename, in place
 	// of its own line.
@@ -493,7 +497,7 @@ func (inv *invocation) inPlaceRoom(fk *forking) error {
 		return fail(exitRefused, sanitised(name)+" has a Git repository at "+quotedPath(own),
 			"move .git out of the skill, then "+fk.again()+beside)
 	}
-	if root := inv.worktreeRoot(name); lexists(root) {
+	if root := inv.worktreeRoot(name); lexists(root) && !fk.leftover {
 		return fk.rootTaken(root)
 	}
 	same, err := home.SameDevice(filepath.Dir(from), existingAncestor(inv.worktreesDir()))
@@ -786,7 +790,10 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 	if !isDir || live != fk.captured {
 		return changed
 	}
-	if lexists(root) {
+	switch {
+	case fk.leftover && inv.leftFork(name) != fk.from:
+		return changed
+	case lexists(root) && !fk.leftover:
 		return fk.rootTaken(root)
 	}
 	if len(fk.places) > 0 && !inv.adoptPlacesHold(fk) || !adoptCopiesHold(fk) {
@@ -810,15 +817,45 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 			m.Ref(fk.gitDir, lineage.UpstreamRemovedRef(name), rec.UpstreamRemoved, "")
 		}
 	}
+	from := fk.from
+	if fk.leftover {
+		// The folder steps out of its worktree, so that the worktree is
+		// added again, or its index aligned, with nothing in it yet.
+		held := m.Sibling(root, "moved")
+		m.Move(from, held, fp)
+		from = held
+	}
 	m.Worktree(fk.gitDir, root, strings.TrimPrefix(lineage.ForkRef(name), "refs/heads/"))
-	m.Move(fk.from, skillDir, fp)
-	m.Link(libPath, link)
+	m.Move(from, skillDir, fp)
+	if err := inv.stageInPlaceLink(m, libPath, link); err != nil {
+		m.Discard()
+		return err
+	}
 	stageAdoptPlaces(m, fk, libPath, done)
 	if err := inv.stageAdoptCopies(m, fk, libPath, done); err != nil {
 		m.Discard()
 		return err
 	}
 	return m.Apply(inv.refs(ctx))
+}
+
+// stageInPlaceLink plans, into m, the library symlink of a fork in its
+// source's place: written where the folder moved out of the library, kept
+// where the entry leads there already, and replaced where it leads into a
+// leftover worktree under another folder name.
+func (inv *invocation) stageInPlaceLink(m *home.Mutation, libPath, link string) error {
+	state, err := home.State(libPath)
+	if err != nil {
+		return libraryFailure(filepath.Dir(libPath), err)
+	}
+	if target, isLink := home.LinkTarget(state); isLink {
+		if target == link {
+			return nil
+		}
+		m.Remove(libPath, state)
+	}
+	m.Link(libPath, link)
+	return nil
 }
 
 // reportForked reads the machine again and reports the fork: its
