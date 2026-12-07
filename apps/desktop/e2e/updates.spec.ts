@@ -983,23 +983,15 @@ test.describe("a pending merge", () => {
     cli,
     page,
   }) => {
-    await open(cli, page, "draft");
-    cli.register(["skill", "show", "draft"], {
-      events: [
-        ...(showReads.find((read) => read.args[0] === "draft")?.events ?? []),
-        draftConflict,
-      ],
+    await open(cli, page, "draft", withUpdates, libraryWith(withUpdates), {
+      ...updateDiffsOf,
+      draft: [draftConflict],
     });
-    await page.goto("/#/skills/draft");
     await button(page, "Resolve").click();
     const dialog = mergeDialog(page);
     await expect(dialog).toBeVisible();
     const files = dialog.getByRole("tablist", { name: "Files" });
-    expect(
-      await files
-        .getByRole("tab")
-        .evaluateAll((items) => items.map((i) => i.textContent))
-    ).toEqual([
+    await expect(files.getByRole("tab")).toHaveText([
       "SKILL.md",
       "references/tone.md",
       "references/example.mdMerged",
