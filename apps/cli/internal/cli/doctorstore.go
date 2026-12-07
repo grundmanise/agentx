@@ -64,8 +64,11 @@ func (d *doctor) sourceRemotes(ctx context.Context, gitDir string) {
 	}
 	remotes := source.Remotes(ctx, d.inv.git, gitDir)
 	for _, id := range source.RepoIDs(d.inv.dirs.Home) {
-		remotes[id] = source.Remote{}
-		if !named[id] {
+		switch _, inStore := remotes[id]; {
+		case inStore:
+		case named[id]:
+			remotes[id] = source.Remote{}
+		default:
 			remotes[id] = source.Remotes(ctx, d.inv.git, source.RepoDir(d.inv.dirs.Home, id))[id]
 		}
 	}

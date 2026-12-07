@@ -287,17 +287,33 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 		if err != nil {
 			return err
 		}
-		kept := failed[:0]
+		var kept, gone []source.Result
 		for _, res := range failed {
 			if s.FindSource(res.Source.URL) >= 0 {
 				kept = append(kept, res)
-				continue
-			}
-			if err := source.RemoveRepo(inv.dirs.Home, res.Source.ID()); err != nil {
-				return err
+			} else {
+				gone = append(gone, res)
 			}
 		}
 		failed = kept
+		if len(gone) > 0 {
+			if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error {
+				s, err := inv.loadSettings()
+				if err != nil {
+					return err
+				}
+				for _, res := range gone {
+					if s.FindSource(res.Source.URL) < 0 {
+						if err := source.RemoveRepo(inv.dirs.Home, res.Source.ID()); err != nil {
+							return err
+						}
+					}
+				}
+				return nil
+			}); err != nil {
+				inv.out.debugf("the repositories of sources removed during the fetch stay behind: %v", err)
+			}
+		}
 	}
 	for i, res := range results {
 		if res.Err != nil {

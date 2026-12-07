@@ -691,6 +691,7 @@ func (inv *invocation) writeVersions(ctx context.Context, gitDir, run string, ve
 		}
 		commits, trees, err := lineage.WriteAll(ctx, inv.git, gitDir, repo, run, first, list)
 		if err != nil {
+			inv.dropImporting(ctx, gitDir, run, len(versions))
 			return storeFailure(err)
 		}
 		for i, v := range group {

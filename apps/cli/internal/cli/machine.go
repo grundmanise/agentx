@@ -20,7 +20,7 @@ import (
 // write changes the size, and a scan reports no change of it. The store
 // and its size are absent until the repo is created. Sources is the folder
 // of the repositories of the shared sources, see source.ReposDir, with
-// their size, absent until a source is added.
+// their size, absent while the machine has no shared source.
 type machineEvent struct {
 	event
 	scan.Machine
