@@ -173,6 +173,7 @@ export const SkillDetail = ({
   forks,
   sameName,
   configurations,
+  onRemoved,
 }: {
   row: SkillRow;
   /** The forks made from this skill under a new name. */
@@ -180,6 +181,8 @@ export const SkillDetail = ({
   /** The other skills on the machine with this skill's name. */
   sameName: SkillRow[];
   configurations: Configuration[];
+  /** Runs once Remove removed the skill, in the same update as the list without it. */
+  onRemoved?: () => void;
 }) => {
   // Which control opened the Remove dialog: the Universal chip says why the skill leaves every agent.
   // What opened the Remove dialog. It stays while the dialog closes, so its text does not change.
@@ -309,6 +312,7 @@ export const SkillDetail = ({
           onClose={() => {
             setRemoveOpen(false);
           }}
+          onRemoved={onRemoved}
         />
       )}
       <FilesSection

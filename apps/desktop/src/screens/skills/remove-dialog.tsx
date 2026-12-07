@@ -7,6 +7,7 @@
 // name, every folder of it at once.
 import { useId, useRef, useState } from "react";
 
+import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { Configuration } from "#/cli/events.gen.ts";
 import { AgentLogo } from "#/components/agent-logo.tsx";
 import {
@@ -27,7 +28,6 @@ import {
   removeName,
 } from "#/screens/skills/placements.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
-import type { CommandOptions } from "#/store/runner.ts";
 import { agentx } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 
@@ -76,6 +76,7 @@ export const RemoveDialog = ({
   fromUniversal,
   onClose,
   onCloseAutoFocus,
+  onRemoved,
 }: {
   row: SkillRow;
   configurations: Configuration[];
@@ -85,6 +86,11 @@ export const RemoveDialog = ({
   onClose: () => void;
   /** Moves focus when the dialog closes, when it has no trigger to return to; `removed` is true after Remove. */
   onCloseAutoFocus?: (event: Event, removed: boolean) => void;
+  /**
+   * Runs once the skill is removed, in the same update as the list without it, when the app still
+   * shows the place Remove was confirmed in.
+   */
+  onRemoved?: () => void;
 }) => {
   const [remote, setRemote] = useState(false);
   const checkboxId = useId();
@@ -107,14 +113,23 @@ export const RemoveDialog = ({
     const args = offersRemote && remote ? [...base, "--remote"] : base;
     // Retry, after another command held the lock, also keeps Remove pending until the inventory
     // after it arrives.
-    const options: CommandOptions = {
-      label: removeLabel(row),
-      retry: () => {
-        void agentx(args, options);
-      },
-      success: `Removed ${row.name} skill`,
+    const place = window.location.hash;
+    const run = async () => {
+      const outcome = await agentx(args, {
+        label: removeLabel(row),
+        retry: () => {
+          void run();
+        },
+        success: `Removed ${row.name} skill`,
+      });
+      if (
+        outcome.exitCode === EXIT_CODES.ok &&
+        window.location.hash === place
+      ) {
+        onRemoved?.();
+      }
     };
-    void agentx(args, options);
+    void run();
     removed.current = true;
     close();
   };

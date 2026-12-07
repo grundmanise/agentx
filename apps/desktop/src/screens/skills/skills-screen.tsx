@@ -228,6 +228,17 @@ export const SkillsScreen = () => {
               (r) => r.name === selected.name && r.key !== selected.key
             )}
             configurations={configurations}
+            onRemoved={() => {
+              const at = flat.findIndex((r) => r.key === selected.key);
+              const next =
+                at === -1
+                  ? undefined
+                  : (nextShown(flat, at, 1, sections) ??
+                    nextShown(flat, at, -1, sections));
+              if (next !== undefined) {
+                select(next);
+              }
+            }}
           />
         )}
       </section>
