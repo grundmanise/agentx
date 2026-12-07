@@ -251,10 +251,16 @@ const resultsOf = (plan: ImportPlan, outcome: Outcome): Results => {
   for (const skill of plan.skills) {
     const event =
       skill.origin === "other" ? undefined : adoption.get(skill.name);
+    // A skill agentx already manages is placed over the folder an earlier
+    // import left after its event: a placement that fails says so in a warning.
+    const unplaced = warnings.some((m) =>
+      m.startsWith(`${skill.name} could not be imported: `)
+    );
     if (
-      event?.state === "adopted" ||
-      event?.state === "managed" ||
-      (event === undefined && landed.has(skill.name))
+      !unplaced &&
+      (event?.state === "adopted" ||
+        event?.state === "managed" ||
+        (event === undefined && landed.has(skill.name)))
     ) {
       imported.push(skill);
     } else {

@@ -16,6 +16,8 @@ services:
         https_proxy: ${HTTPS_PROXY:-}
         NO_PROXY: ${NO_PROXY:-}
         no_proxy: ${NO_PROXY:-}
+        # The day the machine presets are built, see the Dockerfile.
+        PRESETS_DAY: ${PRESETS_DAY:-}
       secrets: [ca]
     init: true
     environment:
