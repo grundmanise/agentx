@@ -190,6 +190,7 @@ agentx imports a skill in your library in its place:
 
 - The folder moves to `~/.agentx/worktrees/<name>`, and your library holds a symlink to it. See [Where your skills live](/cli/fork#where-your-skills-live).
 - Every client that saw the skill still sees it.
+- A library symlink into `~/.agentx/worktrees/<name>` that no skill of yours records any more, as a skill of yours leaves when its history is gone, imports the folder it leads to. Its files stay as they are, and its history starts again.
 - A client's own skills folder that holds a copy of the skill, such as `~/.claude/skills/<name>`, follows the imported skill. For a client that gets symlinks, a symlink to your library takes the copy's place. For a client that gets copies (see [`agentx config placement`](/cli/config)), the copy stays and becomes agentx's copy, which updates refresh. A copy counts when it holds the same files, a system file such as `.DS_Store` aside. A folder that agentx cannot replace stops the import, and nothing changes. Fix it, then import again:
   - it contains files that differ from the skill: remove or rename it, or run `agentx skill import <name> --force` to replace it with the imported skill. The folder's own files are lost;
   - clients that get copies and clients that get symlinks share it: give them the same placement with [`agentx config placement`](/cli/config);
