@@ -30,6 +30,7 @@ import {
   removeCliCommand,
   useCliCommand,
   useCliCommandBusy,
+  useCliCommandPathAdded,
 } from "#/app/cli-command.ts";
 import type { CliCommand } from "#/app/cli-command.ts";
 import { MorphButton } from "#/components/morph-button.tsx";
@@ -283,9 +284,15 @@ const AutomaticChecks = ({ checked }: { checked: boolean }) => {
 };
 
 /** What the command row says: where `agentx` runs from, or what Install does. */
-const commandLine = ({ first, linked }: CliCommand): string => {
+const commandLine = (
+  { first, linked }: CliCommand,
+  pathAdded: boolean
+): string => {
   if (first !== null && !first.ours) {
     return `Another agentx is already at ${first.path}. Remove it to use the CLI bundled with this app.`;
+  }
+  if (first !== null && pathAdded) {
+    return `Installed at ${first.path}. Open a new terminal window to use it.`;
   }
   if (first !== null) {
     return `Installed at ${first.path}.`;
@@ -299,6 +306,7 @@ const commandLine = ({ first, linked }: CliCommand): string => {
 const TerminalCommandRow = () => {
   const command = useCliCommand();
   const busy = useCliCommandBusy();
+  const pathAdded = useCliCommandPathAdded();
   useEffect(() => {
     void readCliCommand();
   }, []);
@@ -345,7 +353,7 @@ const TerminalCommandRow = () => {
   return (
     <SettingsRow
       name="Terminal command"
-      line={commandLine(command)}
+      line={commandLine(command, pathAdded)}
       control={control}
     />
   );
