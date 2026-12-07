@@ -16,6 +16,13 @@ import { registerShowReads } from "./fixtures/skills.ts";
 import type { MockCli } from "./harness/cli.ts";
 import { expect, test } from "./harness/cli.ts";
 
+declare global {
+  interface Window {
+    /** The selected row and the list's scroll offset at each frame a test records. */
+    seen?: [string, number][];
+  }
+}
+
 const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
 const row = (page: Page, name: string) =>
   list(page).getByRole("button", { exact: true, name });
@@ -169,11 +176,28 @@ test("Remove selects the skill after the removed one, or the one before the last
   await page.waitForTimeout(200);
   const scrolled = await list(page).evaluate((nav) => nav.scrollTop);
 
+  // Every frame from here on: the selected row and where the list is scrolled.
+  await list(page).evaluate((nav) => {
+    const seen: [string, number][] = [];
+    window.seen = seen;
+    const record = () => {
+      seen.push([
+        nav.querySelector('[aria-current="true"]')?.textContent ?? "",
+        nav.scrollTop,
+      ]);
+      requestAnimationFrame(record);
+    };
+    record();
+  });
   await remove(cli, page, removed, 2);
   const next = unmanagedSkillName(21);
   await expect(row(page, next)).toHaveAttribute("aria-current", "true");
   await expect(pane(page, next)).toBeVisible();
-  expect(await list(page).evaluate((nav) => nav.scrollTop)).toBe(scrolled);
+  const frames = await page.evaluate(() => window.seen ?? []);
+  expect(new Set(frames.map(([selected]) => selected))).toEqual(
+    new Set([removed, next])
+  );
+  expect(new Set(frames.map(([, top]) => top))).toEqual(new Set([scrolled]));
 
   // The last skill of the list has none after it: the one before it takes the selection.
   const last = unmanagedSkillName(51);
@@ -191,6 +215,29 @@ test("Remove selects the skill after the removed one, or the one before the last
   expect(await list(page).evaluate((nav) => nav.scrollTop)).toBeLessThanOrEqual(
     bottom
   );
+});
+
+test("a Remove that fails keeps the skill selected", async ({ cli, page }) => {
+  const kept = unmanagedSkillName(20);
+  await openAt(cli, page, kept);
+  cli.register(["skill", "remove", kept], {
+    events: [
+      { code: "refused", message: "the folder is read-only", type: "error" },
+    ],
+    exitCode: 6,
+  });
+  await pane(page, kept).getByRole("button", { name: "Remove" }).click();
+  await page
+    .getByRole("alertdialog", { name: `Remove ${kept} from this machine?` })
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(
+    page
+      .getByRole("region", { name: /^Messages/u })
+      .getByText("the folder is read-only")
+  ).toBeVisible();
+  await expect(row(page, kept)).toHaveAttribute("aria-current", "true");
+  await expect(pane(page, kept)).toBeVisible();
 });
 
 test("a subgroup the user collapsed stays collapsed after another screen, the selected skill's too", async ({
