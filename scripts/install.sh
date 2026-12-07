@@ -127,27 +127,54 @@ detect_platform() {
 	echo "${os}_$arch"
 }
 
-# GitHub redirects /releases/latest to the newest release that is not a prerelease.
+# GitHub redirects /releases/latest/download/<file> to the newest release that is
+# not a prerelease. The download path, unlike the /releases/latest page and the API,
+# also passes the GitHub proxies of cloud agent sessions.
 latest_release() {
-	url=$(curl -fsSLI --proto '=https' --tlsv1.2 -o /dev/null -w '%{url_effective}' "https://github.com/$repo/releases/latest") ||
+	out=$(curl -sS --proto '=https' --tlsv1.2 -o /dev/null -w '%{http_code} %{redirect_url}' "https://github.com/$repo/releases/latest/download/checksums.txt") ||
 		die "cannot reach github.com"
-	case $url in
-	*/releases/tag/*) echo "${url##*/}" ;;
-	*) die "agentx has no release yet, install the newest nightly with: curl -fsSL https://agentx.wtf/install | sh -s -- --nightly" ;;
+	case $out in
+	3??\ */releases/download/*/checksums.txt)
+		url=${out#* }
+		url=${url%/checksums.txt}
+		echo "${url##*/}"
+		;;
+	404\ *) die "agentx has no release yet, install the newest nightly with: curl -fsSL https://agentx.wtf/install | sh -s -- --nightly" ;;
+	*) die "cannot find the latest release: github.com answered ${out%% *}" ;;
 	esac
 }
 
 # Releases come newest first; nightlies are the prereleases tagged vX.Y.Z-nightly.YYYYMMDD.N.
+# Where the API is out of reach, such as behind the GitHub proxy of a cloud agent
+# session, the tags come from git instead.
 newest_nightly() {
 	api="https://api.github.com/repos/$repo/releases?per_page=50"
 	if [ -n "${GITHUB_TOKEN:-}" ]; then
-		json=$(curl -fsSL --proto '=https' --tlsv1.2 -H "Authorization: Bearer $GITHUB_TOKEN" "$api")
+		json=$(curl -fsSL --proto '=https' --tlsv1.2 -H "Authorization: Bearer $GITHUB_TOKEN" "$api" 2> /dev/null)
 	else
-		json=$(curl -fsSL --proto '=https' --tlsv1.2 "$api")
-	fi || die "cannot list the releases; GitHub allows 60 requests an hour without GITHUB_TOKEN"
+		json=$(curl -fsSL --proto '=https' --tlsv1.2 "$api" 2> /dev/null)
+	fi || {
+		newest_nightly_tag || die "cannot list the releases; GitHub allows 60 requests an hour without GITHUB_TOKEN"
+		return
+	}
 	tag=$(printf '%s\n' "$json" | grep -o '"tag_name": *"v[^"]*-nightly\.[^"]*"' | sed -n 's/.*"\(v[^"]*\)"$/\1/p' | sed -n 1p)
 	[ -n "$tag" ] || die "there is no nightly release yet"
 	echo "$tag"
+}
+
+# The newest of the last five nightly tags whose release has a checksums.txt.
+newest_nightly_tag() {
+	command -v git > /dev/null 2>&1 || return 1
+	tags=$(git ls-remote --tags --refs "https://github.com/$repo" 'v*-nightly.*' 2> /dev/null | sed 's|.*refs/tags/||' | sort -rV | sed 5q)
+	for tag in $tags; do
+		case $(curl -sS --proto '=https' --tlsv1.2 -o /dev/null -w '%{http_code}' "https://github.com/$repo/releases/download/$tag/checksums.txt" 2> /dev/null) in
+		3??)
+			echo "$tag"
+			return 0
+			;;
+		esac
+	done
+	return 1
 }
 
 verify() {
