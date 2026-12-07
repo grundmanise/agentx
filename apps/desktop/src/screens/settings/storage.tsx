@@ -1,6 +1,6 @@
 // Storage, in the This machine card: where the library is, as the inventory's machine says, and
-// how much disk the store takes, as the `machine` event reports it. The store is measured each
-// time Settings shows, and the row says so until the measurement ends. The app computes nothing
+// how much disk the store and the sources take, as the `machine` event reports it. They are
+// measured each time Settings shows, and the row says so until the measurement ends. The app computes nothing
 // about the machine.
 import { useEffect } from "react";
 
@@ -52,6 +52,16 @@ const storeText = (store: AppState["store"]): string => {
     : sizeText(store.store_bytes);
 };
 
+/** What the Sources row says, once a source is added: its size. */
+const sourcesText = (store: AppState["store"]): string | undefined => {
+  if (typeof store !== "object" || store.sources === undefined) {
+    return undefined;
+  }
+  return store.sources_bytes === undefined
+    ? "Size unknown"
+    : sizeText(store.sources_bytes);
+};
+
 export const StorageRows = () => {
   const library = useAppStore((s) => s.inventory?.machine.library);
   const store = useAppStore((s) => s.store);
@@ -61,10 +71,12 @@ export const StorageRows = () => {
   if (library === undefined) {
     return null;
   }
+  const sources = sourcesText(store);
   return (
     <>
       <Place name="Library" value={library} />
       <Place name="Store" value={storeText(store)} />
+      {sources !== undefined && <Place name="Sources" value={sources} />}
     </>
   );
 };

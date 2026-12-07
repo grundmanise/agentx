@@ -991,7 +991,7 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 			continue
 		}
 		src := source.Source{URL: url}
-		read, err := inv.readVersions(ctx, b, gitDir, src, listing.Commit, skills)
+		read, err := inv.readVersions(ctx, b, inv.sourceRepo(url), src, listing.Commit, skills)
 		if err != nil {
 			return nil, "", err
 		}
@@ -1005,7 +1005,7 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 
 // adoptListing is what one source holds at its pin: the listing of the
 // fetch that adds it when the settings do not hold it, else the listing of
-// the store as it was last fetched. A source the run cannot read is
+// source's repository as it was last fetched. A source the run cannot read is
 // the failure returned, which costs its skills; an error is the run's.
 func (inv *invocation) adoptListing(ctx context.Context, b *batch, url string, cands []*candidate) (listing source.Listing, fetched string, f *failure, err error) {
 	if !cands[0].added {
@@ -1028,14 +1028,7 @@ func (inv *invocation) adoptListing(ctx context.Context, b *batch, url string, c
 	}
 	entry := cands[0].entry
 	pinned := source.Source{URL: url, Ref: entry.Pin}
-	gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
-	if err != nil {
-		return listing, "", nil, storeFailure(err)
-	}
-	if !exists {
-		return listing, "", failureOf(sourceFailure(source.NotFetched(url), pinned)), nil
-	}
-	if listing, err = source.List(ctx, inv.git, gitDir, source.Source{URL: url}); err != nil {
+	if listing, err = source.List(ctx, inv.git, inv.sourceRepo(url), source.Source{URL: url}); err != nil {
 		return listing, "", failureOf(sourceFailure(err, pinned)), nil
 	}
 	return listing, entry.LastFetched, nil, nil

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -159,7 +160,7 @@ func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets 
 		sharedThen = func(j int) { then(shared[j]) }
 	}
 	results := make([]source.Result, len(targets))
-	for j, res := range source.FetchAll(ctx, inv.git, gitDir, srcs, sharedThen, done) {
+	for j, res := range source.FetchAll(ctx, inv.git, inv.dirs.Home, srcs, sharedThen, done) {
 		results[shared[j]] = res
 	}
 	if beforeHub != nil {
@@ -207,19 +208,28 @@ func (inv *invocation) holdLock(ctx context.Context, wait, signal bool, fn func(
 // and reads every remote in one git process, so a run whose remotes are
 // right costs one.
 //
-// A source the settings name and the store has no remote for, as settings
-// written on another machine or by hand leave it, gets its remote here, so
-// the fetch that follows brings it onto this machine. The hub's forks are
-// fetched whole from the repository; one written over a remote never
-// fetched whole is fetched with --refetch the first time, see
-// awaitWholeFetch.
+// A shared source keeps its remote in a repository of its own, see
+// source.RepoDir, and the hub in the store. A source the settings name and
+// this machine has no remote for, as settings written on another machine or
+// by hand leave it, gets its repository and its remote here, so the fetch
+// that follows brings it onto this machine. The hub's forks are fetched
+// whole from the repository; one written over a remote never fetched whole
+// is fetched with --refetch the first time, see awaitWholeFetch.
 func (inv *invocation) alignRemotes(ctx context.Context, gitDir string, targets []fetchTarget) error {
 	remotes := source.Remotes(ctx, inv.git, gitDir)
 	for _, t := range targets {
-		if remote := remotes[t.src.ID()]; remote == source.RemoteOf(t.entry) {
+		dir, held := gitDir, remotes
+		if !t.entry.Hub {
+			var err error
+			if dir, err = source.OpenRepo(ctx, inv.git, inv.dirs.Home, t.src.ID()); err != nil {
+				return err
+			}
+			held = source.Remotes(ctx, inv.git, dir)
+		}
+		if remote := held[t.src.ID()]; remote == source.RemoteOf(t.entry) {
 			continue
 		}
-		if err := source.Configure(ctx, inv.git, gitDir, t.entry); err != nil {
+		if err := source.Configure(ctx, inv.git, dir, t.entry); err != nil {
 			return err
 		}
 		if t.entry.Hub {
@@ -269,10 +279,32 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 			return err
 		}
 	}
+	if len(failed) > 0 {
+		// A source removed while the run fetched took its repository with
+		// it, which is what failed its fetch: it is gone, not failing, and
+		// what the fetch wrote into the repository on its way out goes too.
+		s, err := inv.loadSettings()
+		if err != nil {
+			return err
+		}
+		kept := failed[:0]
+		for _, res := range failed {
+			if s.FindSource(res.Source.URL) >= 0 {
+				kept = append(kept, res)
+				continue
+			}
+			if err := source.RemoveRepo(inv.dirs.Home, res.Source.ID()); err != nil {
+				return err
+			}
+		}
+		failed = kept
+	}
 	for i, res := range results {
 		if res.Err != nil {
-			message, _ := fetchFailure(res)
-			inv.out.warn(message)
+			if slices.ContainsFunc(failed, func(f source.Result) bool { return f.Source.URL == res.Source.URL }) {
+				message, _ := fetchFailure(res)
+				inv.out.warn(message)
+			}
 			continue
 		}
 		if !fetched[res.Source.URL] {
@@ -323,11 +355,14 @@ func (inv *invocation) stampFetched(ctx context.Context, m *home.Mutation, gitDi
 			removed = append(removed, url)
 		}
 	}
-	// A fetch that finished after the removal put the source ref back,
-	// since publishing a whole fetch is the last thing it does. Take it
+	// A fetch that finished after the removal put the source back, its
+	// repository or, for the hub, its remote-tracking branches. Take it
 	// away again under this same lock, so that a removal a fetch raced
 	// still leaves nothing of the source.
 	for _, url := range removed {
+		if err := source.RemoveRepo(inv.dirs.Home, source.ID(url)); err != nil {
+			return err
+		}
 		if err := source.Remove(ctx, inv.git, gitDir, source.ID(url)); err != nil {
 			return err
 		}

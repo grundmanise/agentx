@@ -126,10 +126,11 @@ test("the store says Measuring until each measurement ends", async ({
   await expect(thisMachine).toContainText("StoreMeasuring…");
   first.release();
   await expect(thisMachine).toContainText("Store1.5 MiB");
+  await expect(thisMachine).not.toContainText("Sources");
 
   // Shown again, Settings measures again and shows no size from the time before.
   const second = cli.register(["machine"], {
-    events: [machine(3 * 1024 * 1024)],
+    events: [machine(3 * 1024 * 1024, 42 * 1024 * 1024)],
     holdAfter: 0,
   });
   await page.getByRole("link", { name: "Skills" }).click();
@@ -138,6 +139,7 @@ test("the store says Measuring until each measurement ends", async ({
   await expect(thisMachine).toContainText("StoreMeasuring…");
   second.release();
   await expect(thisMachine).toContainText("Store3.0 MiB");
+  await expect(thisMachine).toContainText("Sources42.0 MiB");
 });
 
 test("the Editor and App rows show together with the inventory's, from one read each time Settings shows", async ({

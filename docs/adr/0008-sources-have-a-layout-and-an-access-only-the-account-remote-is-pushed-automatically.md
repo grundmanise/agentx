@@ -47,3 +47,7 @@ The settings entry of a source gains `layout`, `account`, `push_url`, `access`, 
 ## Amendment (2026-10-04, MVP scope)
 
 - Branching is out of scope and is never built: no branch of a skill of one's own beside its one branch, no command that contributes a skill to a source other than a publish of a skill installed from it, and no listing of a source's branches. A skill of a shared source publishes to the one branch it is installed from, and one of the user's own skills to its one branch on the account remote.
+
+## Amendment (2026-12-07)
+
+- A shared source's remote `src-<id>` and its refs live in a repository of its own, `sources/<id>.git` in agentx home, not in the account repo, see [ADR 0023](0023-each-shared-source-has-its-own-repository-beside-the-store.md). The hub's remote stays in the store.

@@ -182,7 +182,7 @@ func takeBackBound(ctx context.Context) time.Duration {
 // it: adding the source again rewrites the remote and records it, which is
 // the state this run failed to reach, and removing it by id takes it away.
 // add is the command that adds it again.
-func leftBehind(cause error, id, add string) error {
+func leftBehind(cause error, id, add, left string) error {
 	f := &failure{status: exitInternal, cause: cause}
 	var already *failure
 	switch {
@@ -193,8 +193,8 @@ func leftBehind(cause error, id, add string) error {
 	case errors.Is(cause, home.ErrRecovery):
 		f.status = exitRefused
 	}
-	f.message = cause.Error() + "; the remote " + source.RemoteName(id) + " was left in the store and no source names it"
-	f.hint = "run '" + add + "' to add the source and take the remote with it, or 'agentx source remove " + id + "' to clear it"
+	f.message = cause.Error() + "; " + left + " was left behind and no source names it"
+	f.hint = "run '" + add + "' to add the source and take it with it, or 'agentx source remove " + id + "' to clear it"
 	return f
 }
 
@@ -262,14 +262,19 @@ func (inv *invocation) addSource(ctx context.Context, src source.Source) (listin
 	if f := forkSourceRefusal(before, want, inv.sshHosts(ctx)); f != nil {
 		return listing, entry, f
 	}
-	gitDir, _, err := gitx.OpenStore(ctx, inv.git, inv.dirs.Home)
+	// The store is opened first: the source's repository reads it through
+	// its alternates.
+	if _, _, err := gitx.OpenStore(ctx, inv.git, inv.dirs.Home); err != nil {
+		return listing, entry, storeFailure(err)
+	}
+	gitDir, err := source.OpenRepo(ctx, inv.git, inv.dirs.Home, src.ID())
 	if err != nil {
 		return listing, entry, storeFailure(err)
 	}
 	remote := source.RemoteName(src.ID())
 	// revert takes back the remote this add is about to write, for a run
 	// that gets no further: a source that was not there before goes
-	// altogether, ref and all, and one that was goes back to the pin the
+	// altogether, repository and all, and one that was goes back to the pin the
 	// settings still hold, which is what they will still say when the next
 	// command reads them. An add at another pin also puts the source ref
 	// back on the commit it held before this add's fetch, so that what
@@ -280,8 +285,8 @@ func (inv *invocation) addSource(ctx context.Context, src source.Source) (listin
 	// ref again, and serve, seeing it move, would list the source again
 	// under the shared lock just as that run wants the lock for its
 	// settings write: on a slow machine every run again lost it the same
-	// way. It writes the git config of the store, so every caller
-	// holds the lock while it runs.
+	// way. It writes the git config of the source's repository, so every
+	// caller holds the lock while it runs.
 	//
 	// undo is the command's context with the stop signals taken off it. A
 	// take-back is work the run has already committed to, so a Ctrl-C may
@@ -292,7 +297,7 @@ func (inv *invocation) addSource(ctx context.Context, src source.Source) (listin
 	undo := interrupt.Uninterruptible(ctx)
 	revert := func() error {
 		if existing < 0 { // nothing of a source that was never added is kept
-			return source.Remove(undo, inv.git, gitDir, src.ID())
+			return source.RemoveRepo(inv.dirs.Home, src.ID())
 		} // else the remote goes back to the pin the settings still hold
 		if err := source.Configure(undo, inv.git, gitDir, before.Sources[existing]); err != nil {
 			return err
@@ -310,7 +315,7 @@ func (inv *invocation) addSource(ctx context.Context, src source.Source) (listin
 			return cause
 		}
 		inv.out.debugf("the remote %s could not be taken back: %v", remote, err)
-		return leftBehind(cause, src.ID(), "agentx source add "+src.URL)
+		return leftBehind(cause, src.ID(), "agentx source add "+src.URL, "the repository of the source in agentx home")
 	}
 	// takeBack reverts under a lock this run is not holding, for a failure
 	// that leaves the remote written and nothing naming it. It waits for
@@ -484,53 +489,50 @@ func (inv *invocation) sourceList(ctx context.Context) error {
 }
 
 // sourcesOf is every source of the settings s, as the inventory and source
-// list report them: what each entry records, with the commit the store
-// holds for a shared source and how many skills it holds there, and, for
-// the hub, the skill branches its last fetch found. It reads the store in
-// one for-each-ref, whatever the number of sources, and one ls-tree per
-// shared source whose commit it has not counted, and runs no git when there
-// is no store or no source.
+// list report them: what each entry records, with the commit a shared
+// source's repository holds and how many skills it holds there, and, for
+// the hub, the skill branches its last fetch found. It reads each shared
+// source's repository in one for-each-ref, in parallel, see
+// source.Commits, the store in one more for the hub, and one ls-tree per
+// shared source whose commit it has not counted, and runs no git for a
+// repository that is not there.
 func (inv *invocation) sourcesOf(ctx context.Context, s home.Settings) ([]scan.Source, error) {
 	sources := make([]scan.Source, 0, len(s.Sources))
 	hub := -1
-	patterns := []string{source.RefPrefix}
+	var ids []string
 	for i, entry := range s.Sources {
 		sources = append(sources, entrySource(entry))
 		if entry.Hub {
 			hub = i
-			patterns = append(patterns, lineage.RemoteForkPrefix(source.RemoteName(sources[i].ID)))
-		}
-	}
-	gitDir := gitx.StorePath(inv.dirs.Home)
-	if _, err := os.Stat(gitDir); errors.Is(err, fs.ErrNotExist) || len(sources) == 0 {
-		return sources, nil
-	} else if err != nil {
-		return sources, fmt.Errorf("store %s: %w", gitDir, err)
-	}
-	out, err := inv.git.Isolated(ctx, gitDir, append([]string{"for-each-ref", "--format=%(refname)%00%(*objectname)%00%(objectname)"}, patterns...)...)
-	if err != nil {
-		return sources, fmt.Errorf("store %s: %w", gitDir, err)
-	}
-	commits, forks := map[string]string{}, 0
-	for _, line := range strings.Split(out, "\n") {
-		fields := strings.Split(line, "\x00")
-		if len(fields) != 3 {
-			continue
-		}
-		commit := fields[2]
-		if fields[1] != "" { // an annotated tag: the peeled id is the commit
-			commit = fields[1]
-		}
-		if id, ok := strings.CutPrefix(fields[0], source.RefPrefix); ok {
-			commits[id] = commit
 		} else {
-			forks++
+			ids = append(ids, sources[i].ID)
+		}
+	}
+	commits, err := source.Commits(ctx, inv.git, inv.dirs.Home, ids)
+	if err != nil {
+		return sources, err
+	}
+	forks := 0
+	if hub >= 0 {
+		gitDir := gitx.StorePath(inv.dirs.Home)
+		if _, err := os.Stat(gitDir); err == nil {
+			out, err := inv.git.Isolated(ctx, gitDir, "for-each-ref", "--format=%(refname)", lineage.RemoteForkPrefix(source.RemoteName(sources[hub].ID)))
+			if err != nil {
+				return sources, fmt.Errorf("store %s: %w", gitDir, err)
+			}
+			for _, line := range strings.Split(out, "\n") {
+				if line != "" {
+					forks++
+				}
+			}
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return sources, fmt.Errorf("store %s: %w", gitDir, err)
 		}
 	}
 	for i := range sources {
 		if i != hub {
 			sources[i].Commit = commits[sources[i].ID]
-			sources[i].Skills = inv.skillCount(ctx, gitDir, sources[i].Commit)
+			sources[i].Skills = inv.skillCount(ctx, inv.sourceRepo(sources[i].URL), sources[i].Commit)
 		} else if forks > 0 || sources[i].LastFetched != "" {
 			sources[i].Skills = &forks
 		}
@@ -538,9 +540,10 @@ func (inv *invocation) sourcesOf(ctx context.Context, s home.Settings) ([]scan.S
 	return sources, nil
 }
 
-// skillCount is how many skills a shared source holds at commit, nil for a
-// source not fetched or one the store cannot list. A commit's count never
-// changes, so serve counts each commit once.
+// skillCount is how many skills a shared source holds at commit, read in
+// its repository at gitDir, nil for a source not fetched or one that cannot
+// be listed. A commit's count never changes, so serve counts each commit
+// once.
 func (inv *invocation) skillCount(ctx context.Context, gitDir, commit string) *int {
 	if commit == "" {
 		return nil
@@ -575,18 +578,11 @@ func (inv *invocation) sourceSkills(ctx context.Context, arg string) error {
 	if src.Ref != "" && src.Ref != entry.Pin {
 		return pinMismatch(src, entry)
 	}
-	gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
-	if err != nil {
-		return storeFailure(err)
-	}
 	// Refused as not fetched, the source is named with the pin the settings
 	// hold, which a bare URL argument leaves out.
 	pinned := src
 	pinned.Ref = entry.Pin
-	if !exists {
-		return sourceFailure(source.NotFetched(src.URL), pinned)
-	}
-	listing, err := source.List(ctx, inv.git, gitDir, src)
+	listing, err := source.List(ctx, inv.git, inv.sourceRepo(src.URL), src)
 	if err != nil {
 		return sourceFailure(err, pinned)
 	}
@@ -669,20 +665,13 @@ func (inv *invocation) sourceRead(ctx context.Context, arg, subpath string) erro
 	if src.Ref != "" && src.Ref != entry.Pin {
 		return pinMismatch(src, entry)
 	}
-	gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
-	if err != nil {
-		return storeFailure(err)
-	}
 	pinned := src
 	pinned.Ref = entry.Pin
-	if !exists {
-		return sourceFailure(source.NotFetched(src.URL), pinned)
-	}
 	dir := subpath
 	if dir == "." {
 		dir = ""
 	}
-	read, err := source.ReadSkill(ctx, inv.git, gitDir, src, dir)
+	read, err := source.ReadSkill(ctx, inv.git, inv.sourceRepo(src.URL), src, dir)
 	if errors.Is(err, source.ErrNoSkill) {
 		return fail(exitNotFound, src.URL+" holds no skill at "+quotedPath(subpath), "run 'agentx source skills "+src.URL+"' to see its skills")
 	} else if err != nil {
@@ -707,9 +696,10 @@ func (inv *invocation) sourceRead(ctx context.Context, arg, subpath string) erro
 	return nil
 }
 
-// sourceRemove deletes the remote, the ref and the settings entry. The git
-// state goes first: if it failed after the entry was gone, nothing would
-// name the source any more and its remote would be unreachable for good.
+// sourceRemove deletes the source's repository, and with it everything the
+// source brought onto this machine, then the settings entry. The
+// repository goes first: if it stayed after the entry was gone, nothing
+// would name the source any more and it would be unreachable for good.
 //
 // The hub's remote goes with its remote-tracking branches and
 // the tracking configuration of every fork branch that names it, see
@@ -725,6 +715,10 @@ func (inv *invocation) sourceRemove(ctx context.Context, arg string) error {
 		return inv.removeHub(ctx, s.Sources[i])
 	}
 	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+		if err := source.RemoveRepo(inv.dirs.Home, id); err != nil {
+			return storeFailure(err)
+		}
+		// A hub add of the URL cut short leaves its remote in the store.
 		gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
 		if err != nil {
 			return storeFailure(err)
@@ -754,9 +748,10 @@ func (inv *invocation) sourceRemove(ctx context.Context, arg string) error {
 }
 
 // sourceToRemove resolves what remove was asked to delete: the settings
-// entry when there is one, else whatever the store still holds under
-// that id, since an add cut short before its settings write leaves a remote
-// and a ref that only remove can clean up.
+// entry when there is one, else what this machine still holds under that
+// id, since an add cut short before its settings write leaves the source's
+// repository, or for the hub its remote in the store, that only remove can
+// clean up.
 func (inv *invocation) sourceToRemove(ctx context.Context, arg string) (id, url string, err error) {
 	src, entry, findErr := inv.findSource(ctx, arg)
 	if findErr == nil {
@@ -770,6 +765,9 @@ func (inv *invocation) sourceToRemove(ctx context.Context, arg string) (id, url 
 	} else {
 		id, url = src.ID(), src.URL
 	}
+	if source.HasRepo(inv.dirs.Home, id) {
+		return id, url, nil
+	}
 	gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
 	if err != nil {
 		return "", "", storeFailure(err)
@@ -778,6 +776,12 @@ func (inv *invocation) sourceToRemove(ctx context.Context, arg string) (id, url 
 		return id, url, nil
 	}
 	return "", "", findErr
+}
+
+// sourceRepo is the repository of the shared source at url, see
+// source.RepoDir: what it last fetched, and everything read of it.
+func (inv *invocation) sourceRepo(url string) string {
+	return source.RepoDir(inv.dirs.Home, source.ID(url))
 }
 
 // findSource resolves a source id or URL to its settings entry. An id must

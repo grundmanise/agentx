@@ -269,7 +269,7 @@ func TestSourceRefNeverShowsAnIncompleteFetch(t *testing.T) {
 	s.commit("first")
 	equal(t, "add", h.run("source", "add", s.url).exit, 0)
 	id := source.ID(s.url)
-	first := h.storeGit("rev-parse", source.Ref(id))
+	first := h.sourceGit(s.url, "rev-parse", source.Ref(id))
 
 	before := mutationVersion(t, h)
 	p := h.serve(t, "--json")
@@ -293,7 +293,7 @@ func TestSourceRefNeverShowsAnIncompleteFetch(t *testing.T) {
 
 	// Mid-fetch. The source ref still names the commit whose blobs are all
 	// here, so a rebuild of the index now lists that commit's skills whole.
-	equal(t, "ref during the fetch", h.storeGit("rev-parse", source.Ref(id)), first)
+	equal(t, "ref during the fetch", h.sourceGit(s.url, "rev-parse", source.Ref(id)), first)
 	p.refreshed("mid")
 	if got := p.search("s1", "commit"); !reflect.DeepEqual(got, whole) {
 		t.Errorf("results during the fetch = %q, want %q", got, whole)
@@ -307,7 +307,7 @@ func TestSourceRefNeverShowsAnIncompleteFetch(t *testing.T) {
 	// The fetch finishes, and only then does the ref move.
 	release()
 	equal(t, "exit", (<-done).exit, 0)
-	equal(t, "ref after the fetch", h.storeGit("rev-parse", source.Ref(id)), second)
+	equal(t, "ref after the fetch", h.sourceGit(s.url, "rev-parse", source.Ref(id)), second)
 	p.refreshed("after")
 	want := []string{s.url + " commit commit", s.url + " release release"}
 	if got := p.search("s2", "commit"); !reflect.DeepEqual(got, want) {

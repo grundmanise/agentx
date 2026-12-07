@@ -133,7 +133,7 @@ func TestServeRefreshesEverySource(t *testing.T) {
 
 // TestServeFetchesASourceTheStoreLostWhileAnotherMoves runs serve on a
 // machine with two sources, the second left as a removal cut short leaves
-// it, its remote and ref gone, while a commit lands in the first and source
+// it, its repository gone, while a commit lands in the first and source
 // fetch takes it in. The check at launch writes the second's remote again
 // and fetches it, so its skills can be searched, and nothing is warned
 // about. The hub, which is never fetched as a shared source, is warned
@@ -143,8 +143,9 @@ func TestServeFetchesASourceTheStoreLostWhileAnotherMoves(t *testing.T) {
 	h := newHarness(t)
 	h.build(t, fixture{dirs: []string{".claude"}})
 	one, two := h.fetchSources(t)
-	h.storeGit("remote", "remove", source.RemoteName(source.ID(two.url)))
-	h.storeGit("update-ref", "-d", source.Ref(source.ID(two.url)))
+	if err := source.RemoveRepo(h.agentx, source.ID(two.url)); err != nil {
+		t.Fatal(err)
+	}
 	err := home.Mutate(h.agentx, nil, func() error {
 		settings, err := home.LoadSettings(h.agentx)
 		if err != nil {

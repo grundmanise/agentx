@@ -8,6 +8,7 @@ import (
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
+	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
 
 // maintenanceEvery is how often the store is maintained: at most
@@ -34,21 +35,24 @@ func (inv *invocation) maintenanceJob(ctx context.Context) func() {
 	}
 }
 
-// serveMaintenance maintains the store when the last maintenance is
-// a day old or more, or never ran: git maintenance run with the
-// loose-objects and incremental-repack tasks, which pack what commands
-// wrote loose and gather small packs, then the pack-refs task, which packs
-// the branches and refs. None of them drops an object, reachable or not.
-// git maintenance start is never run: it would install a job of its own
-// with the system's scheduler, and fetch on a timer of its own.
+// serveMaintenance maintains the store when the last maintenance is a day
+// old or more, or never ran: one repack and prune that drop what nothing
+// has referred to for a while, see gitx.PruneObjects, then the pack-refs
+// task, which packs the branches and refs. The repository of each shared
+// source gets the loose-objects and incremental-repack tasks of git
+// maintenance, which pack what its fetches wrote and gather small packs:
+// removing the source removes it whole. git maintenance start is never
+// run: it would install a job of its own with the system's scheduler, and
+// fetch on a timer of its own.
 //
-// The object tasks run without agentx's lock: git writes a pack whole
-// before it drops what the pack holds, and a command reading or writing
-// objects meanwhile finds every object in one place or the other. pack-refs
-// takes the repository's packed-refs lock, which a ref write of a command
-// would fail on, so it runs under agentx's lock, waiting for it as the
-// update check does and without the change signal, since packed refs hold
-// what loose ones held. A machine with no store has nothing to
+// The object work runs without agentx's lock: git writes a pack whole
+// before it drops what the pack holds, a command reading or writing objects
+// meanwhile finds every object in one place or the other, and an object
+// written by a command still running is newer than what a prune drops.
+// pack-refs takes the repository's packed-refs lock, which a ref write of a
+// command would fail on, so it runs under agentx's lock, waiting for it as
+// the update check does and without the change signal, since packed refs
+// hold what loose ones held. A machine with no store has nothing to
 // maintain and runs no git.
 //
 // Serve stopping stops a run part way with SIGTERM, on which git removes
@@ -66,7 +70,13 @@ func (inv *invocation) serveMaintenance(ctx context.Context) error {
 	if err := inv.clearLeftLocks(ctx, gitDir); err != nil {
 		return err
 	}
-	err = inv.git.PackObjects(ctx, gitDir)
+	err = inv.git.PruneObjects(ctx, gitDir)
+	for _, id := range source.RepoIDs(inv.dirs.Home) {
+		if err != nil {
+			break
+		}
+		err = inv.git.PackObjects(ctx, source.RepoDir(inv.dirs.Home, id))
+	}
 	if err == nil {
 		err = home.MutateQuietWaiting(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 			if err := inv.git.PackRefs(ctx, gitDir); err != nil {

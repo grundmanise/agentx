@@ -198,8 +198,8 @@ func TestSourceRemovedIsReadFromTheSettings(t *testing.T) {
 	}
 
 	editSettings(func(st *home.Settings) { st.RemoveSource(s.url) })
-	refs := h.storeGit("for-each-ref")
-	contains(t, "store refs", refs, source.Ref(source.ID(s.url)))
+	refs := h.storeGit("for-each-ref") + h.sourceRefs()
+	contains(t, "source refs", refs, source.Ref(source.ID(s.url)))
 	entries := entriesOf(t, h.agentx)
 
 	after := h.librarySkill(h.mustRun("--json", "skill", "list").stdout, "alpha")
@@ -213,7 +213,7 @@ func TestSourceRemovedIsReadFromTheSettings(t *testing.T) {
 	equal(t, "refused hint", h.one(refused.stdout, "error")["hint"], removedHint(s.url))
 
 	// Reading the state wrote nothing for it, anywhere.
-	equal(t, "store refs after the reads", h.storeGit("for-each-ref"), refs)
+	equal(t, "refs after the reads", h.storeGit("for-each-ref")+h.sourceRefs(), refs)
 	if got := entriesOf(t, h.agentx); !reflect.DeepEqual(got, entries) {
 		t.Errorf("agentx home after the reads = %v, want %v", got, entries)
 	}
@@ -244,11 +244,11 @@ func TestImportedSettingsDecideSourceRemoved(t *testing.T) {
 	equal(t, "drift under settings without the source", drift(h.librarySkill(h.mustRun("--json", "skill", "list").stdout, "alpha")), "source removed")
 	equal(t, "inventory drift", drift(h.inventoryLibrary("alpha")), "source removed")
 
-	h.mustRun("source", "remove", s.url) // takes the ref the import left behind, and no entry
+	h.mustRun("source", "remove", s.url) // takes the repository the import left behind, and no entry
 	h.offline()
 	h.mustRun("snapshot", "apply", here, "--yes")
-	if _, err := h.storeGitErr("rev-parse", "--verify", source.Ref(source.ID(s.url))); err == nil {
-		t.Fatal("the store holds the source ref; the test proves nothing")
+	if _, err := h.sourceGitErr(s.url, "rev-parse", "--verify", source.Ref(source.ID(s.url))); err == nil {
+		t.Fatal("the source's repository holds the source ref; the test proves nothing")
 	}
 	if got := h.mustRun("--json", "skill", "list").stdout; got != beforeJSON {
 		t.Errorf("the JSON listing differs once the settings hold the source again:\nbefore:\n%safter:\n%s", beforeJSON, got)

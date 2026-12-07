@@ -7,8 +7,6 @@ import (
 	"strconv"
 	"strings"
 	"testing"
-
-	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
 
 // placementHarness is a machine with six configurations, one source added
@@ -180,7 +178,7 @@ func TestSkillRemoveTakesTheSkillOffTheMachine(t *testing.T) {
 	if _, err := h.storeGitErr("rev-parse", "--verify", "refs/heads/managed/alpha"); err == nil {
 		t.Error("the import branch is still there")
 	}
-	equal(t, "refs under refs/agentx", h.agentxRefs(), source.Ref(source.ID(s.url)))
+	equal(t, "refs under refs/agentx", h.agentxRefs(), "")
 	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "")
 	equal(t, "mutations", mutationVersion(t, h), before+1)
 	equal(t, "journals left behind", journalCount(t, h), 0)

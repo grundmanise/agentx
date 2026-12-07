@@ -23,8 +23,9 @@ import (
 // wrong guess takes the objects a live install is about to publish out from
 // under it. Naming the state costs nothing and is always true.
 
-// sourceRemotes reports the source remotes of the store that no
-// settings entry names. A remote no entry names is not a source: `source
+// sourceRemotes reports the source remotes no settings entry names: a
+// shared source's repository in agentx home, see source.RepoDir, and a
+// remote of the store. A remote no entry names is not a source: `source
 // fetch` and `source skills` both answer from the settings, so nothing
 // names it again or cleans it up.
 //
@@ -62,6 +63,12 @@ func (d *doctor) sourceRemotes(ctx context.Context, gitDir string) {
 		}
 	}
 	remotes := source.Remotes(ctx, d.inv.git, gitDir)
+	for _, id := range source.RepoIDs(d.inv.dirs.Home) {
+		remotes[id] = source.Remote{}
+		if !named[id] {
+			remotes[id] = source.Remotes(ctx, d.inv.git, source.RepoDir(d.inv.dirs.Home, id))[id]
+		}
+	}
 	var orphans, forks []string
 	for id, remote := range remotes {
 		switch {

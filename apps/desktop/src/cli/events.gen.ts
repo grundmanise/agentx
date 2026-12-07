@@ -458,6 +458,8 @@ export interface MachineEvent extends Machine {
   schema_version: number;
   store?: string;
   store_bytes?: number;
+  sources?: string;
+  sources_bytes?: number;
 }
 
 export interface SourceEvent extends Source {

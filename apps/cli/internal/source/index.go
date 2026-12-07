@@ -3,10 +3,7 @@ package source
 import (
 	"context"
 	"encoding/hex"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"reflect"
 	"sort"
 	"strings"
@@ -149,19 +146,21 @@ func (h Hub) key() string {
 }
 
 // BuildIndex lists the skills of every source in urls, the canonical URLs
-// the machine settings hold, from the store alone: no network, and
+// the machine settings hold, from the repositories of agentx home at homeDir
+// alone, each source's own and the store for the hub: no network, and
 // the whole of each source rather than a subpath, since a subpath scopes one
 // listing and is never stored. It lists the hub's forks too, one skill per
 // branch, named after it, as `skill add --name` takes it, with the
 // description of the SKILL.md in its tip's skill directory, and the ones
 // hub.Installable names carry what it holds of them in a search.
 //
-// prev is the index of the previous build. The sources and their commits are
-// read in one for-each-ref, and a source still at the commit prev read it at
-// keeps prev's skills rather than being listed again; when every source is,
-// and the hub's installable forks are prev's, prev itself is returned and
-// nothing else runs, so a rescan that follows a change elsewhere on the
-// machine costs one git process, and a machine with no source costs none.
+// prev is the index of the previous build. The commits of the sources are
+// read one for-each-ref per source, in parallel, see Commits, and a source
+// still at the commit prev read it at keeps prev's skills rather than being
+// listed again; when every source is, and the hub's installable forks are
+// prev's, prev itself is returned and nothing else runs, so a rescan that
+// follows a change elsewhere on the machine costs those reads alone, and a
+// machine with no source fetched costs none.
 // A source prev could not list is listed again whatever its commit, so an
 // index built while the store could not answer for one source recovers on
 // the next build rather than holding that source empty until its ref
@@ -169,14 +168,18 @@ func (h Hub) key() string {
 // every build, since each lists them again. A source never fetched is no
 // warning: it is in the index with no skills, and the update check that
 // fetches it says when it cannot.
-func BuildIndex(ctx context.Context, r *gitx.Runner, gitDir string, urls []string, hub Hub, prev *Index) (idx *Index, warnings []string, err error) {
+func BuildIndex(ctx context.Context, r *gitx.Runner, homeDir string, urls []string, hub Hub, prev *Index) (idx *Index, warnings []string, err error) {
 	idx = &Index{Sources: []Indexed{}, read: map[string]reading{}, hub: hub}
 	if len(urls) == 0 && hub.URL == "" {
 		return idx, nil, nil
 	}
 	var commits map[string]string
 	if len(urls) > 0 {
-		if commits, err = commitsOf(ctx, r, gitDir); err != nil {
+		ids := make([]string, len(urls))
+		for i, url := range urls {
+			ids[i] = ID(url)
+		}
+		if commits, err = Commits(ctx, r, homeDir, ids); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -199,10 +202,12 @@ func BuildIndex(ctx context.Context, r *gitx.Runner, gitDir string, urls []strin
 	for i := range idx.Sources {
 		src := &idx.Sources[i]
 		key := src.URL + "\x00" + src.Commit
-		read := func() (reading, string) { return readSource(ctx, r, gitDir, src.URL, src.Commit) }
+		read := func() (reading, string) {
+			return readSource(ctx, r, RepoDir(homeDir, ID(src.URL)), src.URL, src.Commit)
+		}
 		if src.URL == hub.URL {
 			key = hub.key()
-			read = func() (reading, string) { return readHub(ctx, r, gitDir, hub) }
+			read = func() (reading, string) { return readHub(ctx, r, gitx.StorePath(homeDir), hub) }
 		}
 		got, ok := prev.readingAt(key)
 		if !ok {
@@ -396,15 +401,4 @@ func nonEmpty(ids []string) []string {
 		}
 	}
 	return kept
-}
-
-// commitsOf is Commits over a store that may not exist yet, which
-// on a machine whose sources were recorded but never fetched is the same as
-// one holding no source ref. The directory is checked without running git,
-// so a rebuild that finds nothing to do spawns nothing.
-func commitsOf(ctx context.Context, r *gitx.Runner, gitDir string) (map[string]string, error) {
-	if _, err := os.Stat(gitDir); errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	return Commits(ctx, r, gitDir)
 }

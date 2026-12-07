@@ -170,7 +170,7 @@ func (inv *invocation) skillAdd(ctx context.Context, arg string, sel selection, 
 		// network to find out what to install, and never reads a working
 		// copy. The event says when that clone was fetched, as the one of a
 		// fetch does.
-		if listing, err = source.List(ctx, inv.git, gitDir, src); err != nil {
+		if listing, err = source.List(ctx, inv.git, inv.sourceRepo(src.URL), src); err != nil {
 			return sourceFailure(err, pinned)
 		}
 		n := len(listing.Skills)
@@ -187,8 +187,8 @@ func (inv *invocation) skillAdd(ctx context.Context, arg string, sel selection, 
 
 // installSkills is the install of skill add once the source is fetched and
 // the skills are chosen: it reads their versions at tip, a commit of the
-// source the store holds, out of the store, writes their
-// import commits through one fast-import, then publishes the library
+// source its repository holds, out of that repository, writes their
+// import commits into the store, see writeVersions, then publishes the library
 // directories, the import branches and the placements in targets as one
 // journaled mutation, and reads the affected configurations again. fetched
 // is when the source was last fetched, as its settings entry records it.
@@ -203,7 +203,7 @@ func (inv *invocation) installSkills(ctx context.Context, gitDir string, src sou
 		return err
 	}
 	b := newBatch(inv, len(skills))
-	versions, err := inv.readVersions(ctx, b, gitDir, src, tip, skills)
+	versions, err := inv.readVersions(ctx, b, inv.sourceRepo(src.URL), src, tip, skills)
 	if err != nil {
 		return err
 	}
@@ -347,6 +347,7 @@ type imported struct {
 	replace bool     // another tool installed this skill: whatever the library holds under its name gives way to the version, and so does a branch at another version
 	links   string   // with replace, the folder that tool keeps skills in: a placement linking into it is that tool's and gives way
 	imp     lineage.Import
+	repo    string // the repository of the source it was read from, see source.RepoDir
 	commit  string // the import commit, once written
 	tree    string // the tree of that commit, the upstream directory alone
 }
@@ -455,7 +456,7 @@ func (inv *invocation) listVersions(ctx context.Context, gitDir string, src sour
 		// the coordinates come off the listing and the history walk, and are
 		// what usable holds to the reader's rule, and the content hash
 		// arrives with the files.
-		versions = append(versions, &imported{skill: sk, name: sk.Name, dir: upstreamDir(src, sk), entries: entries, when: ups[sk.Subpath].when, dropped: lineage.Dropped(entries),
+		versions = append(versions, &imported{skill: sk, name: sk.Name, dir: upstreamDir(src, sk), entries: entries, when: ups[sk.Subpath].when, dropped: lineage.Dropped(entries), repo: gitDir,
 			imp: lineage.Import{Source: src.URL, Path: sk.Subpath, Commit: ups[sk.Subpath].commit}})
 	}
 	return versions, source.ParseMissing(out[1]), nil
@@ -824,21 +825,46 @@ func (inv *invocation) present(ctx context.Context, gitDir string, versions []*i
 	return kept
 }
 
-// writeImports writes the import commit of every version, all of them
-// through one fast-import onto this run's staging refs, and reports the
+// writeImports writes the import commit of every version onto this run's
+// staging refs in the store at gitDir, see writeVersions, and reports the
 // import step of each skill.
 func (inv *invocation) writeImports(ctx context.Context, b *batch, gitDir, run string, versions []*imported) error {
-	list := make([]lineage.Version, len(versions))
-	for i, v := range versions {
-		list[i] = v.version()
+	if err := inv.writeVersions(ctx, gitDir, run, versions); err != nil {
+		return err
 	}
-	commits, trees, err := lineage.WriteAll(ctx, inv.git, gitDir, run, list)
-	if err != nil {
-		return storeFailure(err)
-	}
-	for i, v := range versions {
-		v.commit, v.tree = commits[i], trees[i]
+	for _, v := range versions {
 		b.step(phaseImport, v.name)
+	}
+	return nil
+}
+
+// writeVersions writes the import commit of every version onto the staging
+// refs of run in the store at gitDir, in the order given, and fills in each
+// one's commit and tree. The versions read from one source repository,
+// which is every run of them that names it, are written there through one
+// fast-import, where the trees and blobs they hold already are, and the
+// store takes in the commits alone with what they hold, see
+// lineage.WriteAll.
+func (inv *invocation) writeVersions(ctx context.Context, gitDir, run string, versions []*imported) error {
+	for first := 0; first < len(versions); {
+		repo := versions[first].repo
+		n := 1
+		for first+n < len(versions) && versions[first+n].repo == repo {
+			n++
+		}
+		group := versions[first : first+n]
+		list := make([]lineage.Version, n)
+		for i, v := range group {
+			list[i] = v.version()
+		}
+		commits, trees, err := lineage.WriteAll(ctx, inv.git, gitDir, repo, run, first, list)
+		if err != nil {
+			return storeFailure(err)
+		}
+		for i, v := range group {
+			v.commit, v.tree = commits[i], trees[i]
+		}
+		first += n
 	}
 	return nil
 }
