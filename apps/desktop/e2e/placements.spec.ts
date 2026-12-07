@@ -524,6 +524,42 @@ test.describe("banners", () => {
     await expect(page).toHaveURL(/#\/skills\/draft$/u);
   });
 
+  test("Import of a skill its source no longer holds: says so in the app's words, with no command", async ({
+    cli,
+    page,
+  }) => {
+    await openSkill(cli, page, "scratch");
+    const banner = pane(page, "scratch").getByRole("note", {
+      name: "Added by Skills CLI",
+    });
+    const source = "https://github.com/vercel/skills";
+    cli.register(["skill", "import", "scratch"], {
+      events: [
+        {
+          file: "/home/me/.agents/.skill-lock.json",
+          name: "scratch",
+          problem: "removed",
+          reason: `${source} holds no skill at skills/scratch now`,
+          schema_version: 5,
+          state: "refused",
+          tool: "vercel",
+          type: "adoption",
+        },
+        {
+          code: "not_found",
+          hint: "the source moved or removed it; leave the skill unmanaged, or install another with 'agentx skill add'",
+          message: `${source} holds no skill at skills/scratch now`,
+          type: "error",
+        },
+      ],
+      exitCode: 5,
+    });
+    await banner.getByRole("button", { exact: true, name: "Import" }).click();
+    await expect(liveToast(page)).toHaveText(
+      "scratch skill wasn't imported. The source moved or removed the skill. You can keep it unmanaged or reinstall it."
+    );
+  });
+
   test("Not in any agent: Add to agents places the skill in every enabled agent", async ({
     cli,
     page,

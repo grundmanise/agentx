@@ -97,14 +97,24 @@ export const useAdoptReplace = create<{
 }>(() => ({}));
 
 /**
- * The error toast of an adoption a folder of the skill in an agent's skills folder stopped: each
- * folder and why, as the CLI says it, and Replace, which asks, then adopts with --force, for
- * folders whose files differ. undefined for any other failure.
+ * The error toast of an adoption the source no longer holds the skill for, or of one a folder of
+ * the skill in an agent's skills folder stopped: each folder and why, as the CLI says it, and
+ * Replace, which asks, then adopts with --force, for folders whose files differ. undefined for any
+ * other failure.
  */
 const adoptRefusal = (
   row: SkillRow,
   outcome: Outcome
 ): ErrorToast | undefined => {
+  if (
+    outcome.events.some((e) => e.type === "adoption" && e.problem === "removed")
+  ) {
+    return {
+      hint: "The source moved or removed the skill. You can keep it unmanaged or reinstall it",
+      keep: [row.name],
+      message: `${row.name} skill wasn't imported`,
+    };
+  }
   const error = outcome.events.find((e) => e.type === "error");
   if (error?.type !== "error") {
     return undefined;
