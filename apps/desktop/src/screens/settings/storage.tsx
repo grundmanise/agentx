@@ -4,6 +4,7 @@
 // about the machine.
 import { useEffect } from "react";
 
+import { HelpTerm } from "#/components/help-term.tsx";
 import { SettingsRow } from "#/screens/settings/section.tsx";
 import { measureStore } from "#/store/loaders.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
@@ -25,9 +26,25 @@ export const sizeText = (bytes: number): string => {
   return `${value.toFixed(1)} ${UNITS[unit]}`;
 };
 
-const Place = ({ name, value }: { name: string; value: string }) => (
+const Place = ({
+  name,
+  tip,
+  value,
+}: {
+  name: string;
+  tip: string;
+  value: string;
+}) => (
   <SettingsRow
-    name={name}
+    name={
+      <HelpTerm
+        placement="above-start"
+        tip={tip}
+        track={`settings.${name.toLowerCase()}-help`}
+      >
+        {name}
+      </HelpTerm>
+    }
     control={
       <span className="type-technical text-text-secondary text-right break-all select-text">
         {value}
@@ -85,9 +102,23 @@ export const StorageRows = () => {
   }
   return (
     <>
-      <Place name="Library" value={library} />
-      <Place name="Store" value={storeText(store)} />
-      {shared && <Place name="Sources" value={sourcesText(store)} />}
+      <Place
+        name="Library"
+        tip="The folder your agents read skills from. Each skill here is a link into the store."
+        value={library}
+      />
+      <Place
+        name="Store"
+        tip="Every skill in your library, with its versions and your edits, and the hub's skills."
+        value={storeText(store)}
+      />
+      {shared && (
+        <Place
+          name="Sources"
+          tip="A copy of each source you added, so agentx can list its skills and check them for updates."
+          value={sourcesText(store)}
+        />
+      )}
     </>
   );
 };
