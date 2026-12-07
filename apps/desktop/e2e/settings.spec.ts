@@ -112,34 +112,46 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   );
 });
 
-test("the store says Measuring until each measurement ends", async ({
+test("the store and the sources say Measuring until each measurement ends", async ({
   cli,
   page,
 }) => {
+  cli.onServeStart({
+    events: [
+      {
+        ...inventoryWith(),
+        sources: [
+          { id: "1111111111111111", url: "https://github.com/acme/skills" },
+        ],
+      },
+    ],
+  });
   const first = cli.register(["machine"], {
-    events: [machine()],
+    events: [machine(1_572_864, 44_040_192)],
     holdAfter: 0,
   });
   await page.goto("/#/settings");
   await first.started;
   const thisMachine = section(page, "This machine");
   await expect(thisMachine).toContainText("StoreMeasuring…");
+  await expect(thisMachine).toContainText("SourcesMeasuring…");
   first.release();
   await expect(thisMachine).toContainText("Store1.5 MiB");
-  await expect(thisMachine).not.toContainText("Sources");
+  await expect(thisMachine).toContainText("Sources42.0 MiB");
 
   // Shown again, Settings measures again and shows no size from the time before.
   const second = cli.register(["machine"], {
-    events: [machine(3 * 1024 * 1024, 42 * 1024 * 1024)],
+    events: [machine(3 * 1024 * 1024, 48 * 1024 * 1024)],
     holdAfter: 0,
   });
   await page.getByRole("link", { name: "Skills" }).click();
   await page.getByRole("link", { name: "Settings" }).click();
   await second.started;
   await expect(thisMachine).toContainText("StoreMeasuring…");
+  await expect(thisMachine).toContainText("SourcesMeasuring…");
   second.release();
   await expect(thisMachine).toContainText("Store3.0 MiB");
-  await expect(thisMachine).toContainText("Sources42.0 MiB");
+  await expect(thisMachine).toContainText("Sources48.0 MiB");
 });
 
 test("the Editor and App rows show together with the inventory's, from one read each time Settings shows", async ({

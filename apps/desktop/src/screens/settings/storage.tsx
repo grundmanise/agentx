@@ -6,7 +6,7 @@ import { useEffect } from "react";
 
 import { SettingsRow } from "#/screens/settings/section.tsx";
 import { measureStore } from "#/store/loaders.ts";
-import { useAppStore } from "#/store/store.ts";
+import { sourcesOf, useAppStore } from "#/store/store.ts";
 import type { AppState } from "#/store/store.ts";
 
 const UNITS = ["KiB", "MiB", "GiB", "TiB"] as const;
@@ -52,10 +52,19 @@ const storeText = (store: AppState["store"]): string => {
     : sizeText(store.store_bytes);
 };
 
-/** What the Sources row says, once a source is added: its size. */
-const sourcesText = (store: AppState["store"]): string | undefined => {
-  if (typeof store !== "object" || store.sources === undefined) {
-    return undefined;
+/**
+ * What the Sources row says, shown from the first frame on a machine whose settings hold a shared
+ * source, so that no row moves when the measurement ends: that it is measured, then its size.
+ */
+const sourcesText = (store: AppState["store"]): string => {
+  if (store === undefined) {
+    return "Measuring…";
+  }
+  if (store === "unknown") {
+    return "Size unknown";
+  }
+  if (store.sources === undefined) {
+    return "Not fetched yet";
   }
   return store.sources_bytes === undefined
     ? "Size unknown"
@@ -65,18 +74,20 @@ const sourcesText = (store: AppState["store"]): string | undefined => {
 export const StorageRows = () => {
   const library = useAppStore((s) => s.inventory?.machine.library);
   const store = useAppStore((s) => s.store);
+  const shared = useAppStore((s) =>
+    sourcesOf(s).some((source) => source.hub !== true)
+  );
   // Measured each time Settings shows: an effect runs again when a kept screen shows again. What
   // was measured is forgotten as Settings hides, so the next time the row measures from the start.
   useEffect(() => measureStore(), []);
   if (library === undefined) {
     return null;
   }
-  const sources = sourcesText(store);
   return (
     <>
       <Place name="Library" value={library} />
       <Place name="Store" value={storeText(store)} />
-      {sources !== undefined && <Place name="Sources" value={sources} />}
+      {shared && <Place name="Sources" value={sourcesText(store)} />}
     </>
   );
 };
