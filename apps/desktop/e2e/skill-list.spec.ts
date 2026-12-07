@@ -123,15 +123,16 @@ test("the list is as the user left it after another screen: its selection and wh
 });
 
 /**
- * Removes the selected skill `name` from its pane, then plays scan number `scan` that follows,
- * without it and the skills `gone` before.
+ * Removes the selected skill `name` from its pane, does `meanwhile` while the command waits for
+ * its scan, then plays scan number `scan`, without it and the skills `gone` before.
  */
 const remove = async (
   cli: MockCli,
   page: Page,
   name: string,
   scan: number,
-  gone: string[] = []
+  gone: string[] = [],
+  meanwhile: () => Promise<void> = async () => {}
 ) => {
   cli.register(["skill", "remove", name]);
   cli.answersRefreshes = false;
@@ -142,6 +143,7 @@ const remove = async (
     .getByRole("button", { name: "Remove" })
     .click();
   await expect.poll(() => cli.serveRequests.length).toBeGreaterThan(sent);
+  await meanwhile();
   await cli.serveEmit([
     {
       ...inventory,
@@ -238,6 +240,35 @@ test("a Remove that fails keeps the skill selected", async ({ cli, page }) => {
   ).toBeVisible();
   await expect(row(page, kept)).toHaveAttribute("aria-current", "true");
   await expect(pane(page, kept)).toBeVisible();
+});
+
+test("a skill or screen the user opens while Remove runs stays", async ({
+  cli,
+  page,
+}) => {
+  const removed = unmanagedSkillName(20);
+  await openAt(cli, page, removed);
+  await remove(cli, page, removed, 2, [], async () => {
+    await row(page, unmanagedSkillName(19)).click();
+  });
+  await expect(row(page, unmanagedSkillName(19))).toHaveAttribute(
+    "aria-current",
+    "true"
+  );
+  await expect(pane(page, unmanagedSkillName(19))).toBeVisible();
+
+  const other = unmanagedSkillName(21);
+  await row(page, other).click();
+  await remove(cli, page, other, 3, [removed], async () => {
+    await page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { name: "Agents" })
+      .click();
+  });
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Agents" })
+  ).toBeVisible();
+  await expect(page).toHaveURL(/#\/agents/u);
 });
 
 test("a subgroup the user collapsed stays collapsed after another screen, the selected skill's too", async ({

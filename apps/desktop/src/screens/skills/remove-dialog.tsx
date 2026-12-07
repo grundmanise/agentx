@@ -86,7 +86,10 @@ export const RemoveDialog = ({
   onClose: () => void;
   /** Moves focus when the dialog closes, when it has no trigger to return to; `removed` is true after Remove. */
   onCloseAutoFocus?: (event: Event, removed: boolean) => void;
-  /** Runs once the skill is removed, in the same update as the list without it. */
+  /**
+   * Runs once the skill is removed, in the same update as the list without it, when the app still
+   * shows the place Remove was confirmed in.
+   */
   onRemoved?: () => void;
 }) => {
   const [remote, setRemote] = useState(false);
@@ -110,6 +113,7 @@ export const RemoveDialog = ({
     const args = offersRemote && remote ? [...base, "--remote"] : base;
     // Retry, after another command held the lock, also keeps Remove pending until the inventory
     // after it arrives.
+    const place = window.location.hash;
     const run = async () => {
       const outcome = await agentx(args, {
         label: removeLabel(row),
@@ -118,7 +122,10 @@ export const RemoveDialog = ({
         },
         success: `Removed ${row.name} skill`,
       });
-      if (outcome.exitCode === EXIT_CODES.ok) {
+      if (
+        outcome.exitCode === EXIT_CODES.ok &&
+        window.location.hash === place
+      ) {
         onRemoved?.();
       }
     };
