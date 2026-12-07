@@ -39,6 +39,7 @@ import type { PresetName } from "../presets/index.ts";
 import {
   commit,
   laterDate,
+  machineEnv,
   sourceRepo as presetSourceRepo,
   skillTree,
 } from "../presets/kit.ts";
@@ -59,24 +60,6 @@ export interface Machine {
   /** The process id of the serve behind a door serve() returned. */
   pidOf: (door: Door) => number;
 }
-
-/** A port nothing listens on, as the proxy of every request agentx or git makes. */
-const closedProxy = "http://127.0.0.1:9";
-
-/** Only what agentx and git need, in HOME. */
-const minimalEnv = (home: string): NodeJS.ProcessEnv => ({
-  DO_NOT_TRACK: "1",
-  GIT_CONFIG_NOSYSTEM: "1",
-  // A remote over SSH fails at once too.
-  GIT_SSH_COMMAND: "false",
-  HOME: home,
-  HTTPS_PROXY: closedProxy,
-  HTTP_PROXY: closedProxy,
-  NO_PROXY: "localhost,127.0.0.1",
-  PATH: process.env.PATH,
-  XDG_CONFIG_HOME: path.join(home, ".config"),
-  XDG_STATE_HOME: path.join(home, ".local", "state"),
-});
 
 /** Exit code 7: another command holds the home lock, such as one the page's serve runs. */
 const locked = 7;
@@ -334,7 +317,7 @@ const newMachine = (
   remotes: string
 ): { machine: Machine; stop: () => Promise<void> } => {
   mkdirSync(home);
-  const env = minimalEnv(home);
+  const env = machineEnv(home);
   buildPreset(preset, { cli, home, remotes }, env);
   const serves: Serve[] = [];
   const doors: Door[] = [];

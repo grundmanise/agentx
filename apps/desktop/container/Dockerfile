@@ -42,7 +42,7 @@ ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright \
 
 # The app runs as a user other than root, so that a permission refusal is real.
 RUN useradd --create-home --shell /bin/bash dev \
-    && install -d -o dev -g dev /src /opt/pnpm-store /opt/ms-playwright /srv/remotes
+    && install -d -o dev -g dev /src /opt/pnpm-store /opt/ms-playwright /srv/remotes /srv/presets
 
 WORKDIR /src
 COPY package.json ./
@@ -63,5 +63,14 @@ ENV AGENTX_CLI=/usr/local/bin/agentx \
     AGENTX_REMOTES=/srv/remotes
 COPY --from=cli /agentx /usr/local/bin/agentx
 
+# The machine presets, built once here with this agentx: each test copies its preset. The empty one
+# takes no time to build. agentx stamps when it last fetched each source, and the app marks a source
+# not fetched for two days, so the presets are built again each day.
 USER dev
+ENV AGENTX_PRESETS=/srv/presets
+COPY --chown=dev:dev apps/desktop/e2e/presets apps/desktop/e2e/presets
+COPY --chown=dev:dev apps/desktop/scripts/bake-presets.ts apps/desktop/scripts/
+ARG PRESETS_DAY
+RUN cd apps/desktop && node scripts/bake-presets.ts big heavy hostile typical
+
 COPY --chown=dev:dev . .
