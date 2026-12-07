@@ -6,8 +6,8 @@
 // the user asks (cli_command.rs), the updater plugin, which checks for and installs the app's own
 // updates (ADR 0019), and the PostHog SDK, which reports a panic of its own while the app's usage
 // data setting is on (panic_reports.rs). It starts no program but the login shell, agentx and, when
-// the user asks, the editor of their choice (ADR 0001, ADR 0013) and macOS's administrator prompt
-// for the command's link. Its calls to the operating system beside that are the opener plugin,
+// the user asks, the editor of their choice (ADR 0001, ADR 0013). Beside the command's link, Install
+// may add one line to the login shell's startup file, so that its folder is on `PATH`. Its calls to the operating system beside that are the opener plugin,
 // which shows a path selected in Finder (the file manager elsewhere) and opens a skill's file in
 // the system's default application when the user asks, and the dialog plugin's open dialog, in
 // which the user picks a snapshot to apply: it returns the path, and the app passes it to the CLI
@@ -50,28 +50,56 @@ async fn app_cli(sup: &Supervisor) -> Option<PathBuf> {
 #[tauri::command(rename_all = "snake_case")]
 async fn cli_command(sup: Sup<'_>) -> Result<cli_command::CliCommand, String> {
     let env = sup.login_env().await;
+    let home = home(&env)?;
     Ok(cli_command::state(
         app_cli(&sup).await.as_deref(),
         env.get("PATH").map(String::as_str),
-        env.get("HOME").map(std::path::Path::new),
-        std::path::Path::new(cli_command::LINK),
+        Some(&home),
+        &home.join(cli_command::LINK),
     ))
 }
 
-/// Links the app's CLI as the `agentx` command, asking for an administrator's password when needed.
+/// The home folder, from the login shell's environment.
+fn home(env: &HashMap<String, String>) -> Result<PathBuf, String> {
+    env.get("HOME")
+        .filter(|home| !home.is_empty())
+        .map(PathBuf::from)
+        .ok_or_else(|| "HOME is not set".to_owned())
+}
+
+/// Links the app's CLI as the `agentx` command and puts its folder on the login shell's `PATH`.
+/// When it put the folder there, the login shell's environment is read again, so the app finds
+/// the command where a new terminal does.
 #[tauri::command(rename_all = "snake_case")]
 async fn cli_command_install(sup: Sup<'_>) -> Result<(), String> {
     let cli = app_cli(&sup).await.ok_or("the app found no CLI")?;
-    tauri::async_runtime::spawn_blocking(move || cli_command::install(&cli))
-        .await
-        .map_err(|err| err.to_string())?
+    let env = sup.login_env().await;
+    let added = tauri::async_runtime::spawn_blocking(move || {
+        let home = home(&env)?;
+        cli_command::install(
+            &cli,
+            &cli_command::Login {
+                home: &home,
+                shell: env.get("SHELL").map(String::as_str),
+                path: env.get("PATH").map(String::as_str),
+                zdotdir: env.get("ZDOTDIR").map(std::path::Path::new),
+            },
+        )
+    })
+    .await
+    .map_err(|err| err.to_string())??;
+    if added {
+        sup.refresh_login_env().await;
+    }
+    Ok(())
 }
 
 /// Removes the app's link to its CLI.
 #[tauri::command(rename_all = "snake_case")]
 async fn cli_command_remove(sup: Sup<'_>) -> Result<(), String> {
     let cli = app_cli(&sup).await.ok_or("the app found no CLI")?;
-    tauri::async_runtime::spawn_blocking(move || cli_command::remove(&cli))
+    let home = home(&sup.login_env().await)?;
+    tauri::async_runtime::spawn_blocking(move || cli_command::remove(&cli, &home))
         .await
         .map_err(|err| err.to_string())?
 }
