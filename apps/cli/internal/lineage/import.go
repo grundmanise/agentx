@@ -32,6 +32,11 @@ const (
 	TrailerPath     = "Agentx-Path"
 	TrailerHash     = "Agentx-Content-Hash"
 	trailerRootPath = "." // the subpath of a skill at the repository root
+	// trailerUpstreamCommit is the fourth trailer of the import commits
+	// agentx wrote before versions were named by their content. Forks made
+	// then name such a commit as their base, so it is read, and its value
+	// is not.
+	trailerUpstreamCommit = "Agentx-Upstream-Commit"
 )
 
 // ImportDate is the author and committer date of every import commit:
@@ -98,7 +103,7 @@ func abbrev(id string) string {
 // name@marketplace, a path that leaves the repository, and a content hash
 // that is not one.
 //
-// A fourth Agentx- trailer is refused rather than ignored. The contract says
+// Any other Agentx- trailer is refused rather than ignored. The contract says
 // there are three and no more, and it means it: an import commit is a pure
 // function of the version it holds and the coordinates it came from, so a
 // message carrying anything else about a machine, a fork or an account was
@@ -124,6 +129,10 @@ func Parse(message string) (Import, error) {
 			i.Path = value
 		case TrailerHash:
 			i.Hash = value
+		case trailerUpstreamCommit:
+			if !objectID.MatchString(value) {
+				return Import{}, fmt.Errorf("%w: %s %q is not a commit id", ErrTrailer, key, value)
+			}
 		default:
 			return Import{}, fmt.Errorf("%w: %s is not one of the three trailers", ErrTrailer, key)
 		}

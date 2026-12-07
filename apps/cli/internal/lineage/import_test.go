@@ -157,7 +157,7 @@ func TestParseRefusesAFourthTrailer(t *testing.T) {
 	t.Parallel()
 	three := message("https://github.com/example/skills", "skills/pdf", hashID)
 	for _, extra := range []string{
-		"Agentx-Upstream-Commit: " + commitID,
+		"Agentx-Upstream-Commit: not-a-commit",
 		"Agentx-Machine: 0123456789abcdef0123456789abcdef",
 		"Agentx-Fork: mine",
 		"Agentx-Account: someone",
@@ -170,6 +170,22 @@ func TestParseRefusesAFourthTrailer(t *testing.T) {
 	// refuse: the three are all there and they decide the commit.
 	if _, err := Parse(three + "Signed-off-by: Someone <someone@example.com>\n"); err != nil {
 		t.Errorf("parse refused a message carrying a trailer that is not agentx's: %v", err)
+	}
+}
+
+// TestParseReadsAnImportCommitOfTheFormerFormat: an import commit written
+// with the upstream commit as a fourth trailer still reads as the version
+// it holds, so a fork whose base is one keeps its upstream.
+func TestParseReadsAnImportCommitOfTheFormerFormat(t *testing.T) {
+	t.Parallel()
+	three := message("https://github.com/example/skills", "skills/pdf", hashID)
+	got, err := Parse(three + "Agentx-Upstream-Commit: " + commitID + "\n")
+	if err != nil {
+		t.Fatalf("parse refused an import commit of the former format: %v", err)
+	}
+	want := Import{Source: "https://github.com/example/skills", Path: "skills/pdf", Hash: hashID}
+	if got != want {
+		t.Errorf("parse = %+v, want %+v", got, want)
 	}
 }
 
