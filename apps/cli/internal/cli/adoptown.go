@@ -271,7 +271,7 @@ func (inv *invocation) looseSkills(cands []*candidate, records map[string]lineag
 		}
 		seen[name] = true
 		l := looseSkill{name: name, path: inv.libraryPath(name)}
-		if info, err := os.Lstat(l.path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		if info, err := os.Lstat(l.path); err == nil && info.Mode()&os.ModeSymlink != 0 && inv.leftFork(name) == "" {
 			l.link = linkedFolder(l.path)
 		} else {
 			l.repo = ownRepo(l.path)
@@ -323,6 +323,37 @@ func linkedFolder(link string) string {
 		target = filepath.Join(filepath.Dir(link), target)
 	}
 	return filepath.Clean(target)
+}
+
+// leftFork is the folder the library entry called name leads to when the
+// entry is a symlink into the worktree of a fork of that name, which holds
+// that folder and at most its .git file besides: what a fork leaves once
+// no branch records it. agentx made both, so an adoption takes the folder
+// as it is and puts the worktree back around it. "" for any other entry.
+func (inv *invocation) leftFork(name string) string {
+	libPath := inv.libraryPath(name)
+	if info, err := os.Lstat(libPath); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		return ""
+	}
+	real, err := filepath.EvalSymlinks(libPath)
+	if err != nil {
+		return ""
+	}
+	dir, ok := inv.placedForkDir(name, real)
+	if !ok {
+		return ""
+	}
+	entries, err := os.ReadDir(filepath.Dir(real))
+	if err != nil {
+		return ""
+	}
+	for _, e := range entries {
+		folder, gitFile := e.Name() == dir && e.IsDir(), e.Name() == ".git" && e.Type().IsRegular()
+		if !folder && !gitFile {
+			return ""
+		}
+	}
+	return real
 }
 
 // symlinkRefusal refuses to adopt the skill called name, which this
@@ -426,6 +457,9 @@ func (inv *invocation) adoptSourceOf(fk *forking, name string, records map[strin
 	if lib, held := librarySkill(inv.dirs.Library, name); held {
 		rec, known := records[name]
 		if !known {
+			if left := inv.leftFork(name); left != "" {
+				fk.from, fk.leftover = left, true
+			}
 			if err := inv.findAdoptCopies(fk, name); err != nil {
 				return forkSource{}, err
 			}

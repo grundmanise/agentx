@@ -583,6 +583,56 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 	equal(t, "adopted already: the adoption", h.one(again.stdout, "adoption")["state"], adoptManaged)
 }
 
+// TestAdoptTakesAFolderItsForkLeft imports a skill whose library symlink
+// leads into the worktree of a fork no branch records any more: once with
+// the worktree still registered, and once with its registration gone and
+// its folder under another name than the skill's. Each run takes the folder
+// as it is, edits included, puts the worktree back around it on a new
+// branch, and leaves nothing else in the worktree.
+func TestAdoptTakesAFolderItsForkLeft(t *testing.T) {
+	t.Parallel()
+	h, _ := installHarness(t)
+	writeFile(t, mkdirs(t, filepath.Join(h.library, "notes"), "SKILL.md"), skill("notes", "Take notes"))
+	h.mustRun("skill", "import", "notes")
+	root := filepath.Join(h.agentx, "worktrees", "notes")
+	lib := filepath.Join(h.library, "notes")
+
+	h.storeGit("update-ref", "-d", lineage.ForkRef("notes"))
+	equal(t, "branch gone: kind", h.listed("notes")["kind"], lineage.KindUnmanaged)
+	editLibrary(t, h, "notes", "pad.md", "a pad\n")
+	out := h.run("skill", "import", "--all")
+	equal(t, "branch gone: exit", out.exit, 0)
+	equal(t, "branch gone: stdout", out.stdout, "✓ imported notes\n"+
+		"Imported skills stay on this machine until you publish them: run 'agentx source add <url> --hub', then 'agentx skill publish <name>'.\n")
+	equal(t, "branch gone: the tree", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("notes"))), "notes/SKILL.md\nnotes/pad.md")
+	equal(t, "branch gone: kind after", h.listed("notes")["kind"], lineage.KindManaged)
+	equal(t, "branch gone: the worktree", names(t, root), ".git notes")
+
+	h.storeGit("update-ref", "-d", lineage.ForkRef("notes"))
+	h.storeGit("worktree", "remove", "--force", "--force", root)
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, mkdirs(t, filepath.Join(root, "jot"), "SKILL.md"), skill("notes", "Take notes, renamed"))
+	writeFile(t, filepath.Join(root, ".git"), "gitdir: "+filepath.Join(h.agentx, "store.git", "worktrees", "gone")+"\n")
+	if err := os.Remove(lib); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("../../../agentx/worktrees/notes/jot", lib); err != nil {
+		t.Fatal(err)
+	}
+	out = h.run("skill", "import", "notes")
+	equal(t, "registration gone: exit", out.exit, 0)
+	equal(t, "registration gone: the tree", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("notes"))), "notes/SKILL.md")
+	equal(t, "registration gone: the skill", fileBody(t, filepath.Join(root, "notes", "SKILL.md")), skill("notes", "Take notes, renamed"))
+	if link, _ := os.Readlink(lib); link != "../../../agentx/worktrees/notes/notes" {
+		t.Errorf("registration gone: the library symlink is %q", link)
+	}
+	equal(t, "registration gone: the worktree", names(t, root), ".git notes")
+	equal(t, "registration gone: what is left in the worktrees", names(t, filepath.Dir(root)), "notes")
+	equal(t, "registration gone: git status", strings.TrimSpace(gitIn(t, h, root, "status", "--porcelain")), "")
+}
+
 // TestAdoptReplacesAClientsCopyOfALibrarySkill adopts a skill the library
 // holds, which an agent client's own skills directory holds too, as a
 // tool that installs into both leaves it. The client's directory that holds
