@@ -65,7 +65,7 @@ const groups: Record<2 | 3 | 4, readonly string[]> = {
 };
 
 const labels = [
-  "agentx command line",
+  "Embedded command line",
   "git 2.40 or newer",
   "Home folder is writable",
   "Store opens",

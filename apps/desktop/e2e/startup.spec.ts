@@ -320,7 +320,7 @@ test("a CLI that is not found stops at check 1", async ({ cli, page }) => {
   await page.goto("/");
   await expect(title(page)).toHaveText("Reinstall agentx");
   await expect(
-    row(page, "agentx command line").getByText("Failed:", { exact: true })
+    row(page, "Embedded command line").getByText("Failed:", { exact: true })
   ).toBeVisible();
   await expect(
     row(page, "Watching this machine").getByText("Waiting:", { exact: true })
@@ -401,7 +401,7 @@ test("a warning does not block, and Run checks shows it", async ({
   ).toBeVisible();
   await expect(store).toContainText(lock.detail);
   await expect(store.getByRole("paragraph")).toHaveText(`Fix: ${lock.hint}`);
-  const notice = row(page, "agentx command line").getByRole("button", {
+  const notice = row(page, "Embedded command line").getByRole("button", {
     name: "The CLI on this machine differs from the app's",
   });
   await expect(page.getByRole("tooltip")).toHaveCount(0);
