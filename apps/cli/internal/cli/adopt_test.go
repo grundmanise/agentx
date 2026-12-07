@@ -225,7 +225,8 @@ func TestAdoptInstallsTheVersionTheSourceHoldsNow(t *testing.T) {
 // the version it installed into each client's own skills folder, and the
 // source has moved on since, which is the usual case. Whatever those copies
 // hold, an older version or an edit, each gives way to a link to the
-// library's version.
+// library's version. Junie's skills folder is Claude Code's, so the copy
+// both read is replaced once.
 func TestAdoptReplacesTheToolsCopiesInClientsFolders(t *testing.T) {
 	t.Parallel()
 	h, s, _, _ := adoptHarness(t)
@@ -245,6 +246,12 @@ func TestAdoptReplacesTheToolsCopiesInClientsFolders(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(cortex, "notes.md"), "an edit of mine\n")
+	if err := os.MkdirAll(filepath.Join(h.home, ".junie"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Dir(claude), filepath.Join(h.home, ".junie", "skills")); err != nil {
+		t.Fatal(err)
+	}
 	h.writeLock(h.lockPath(), map[string]lockEntry{"alpha": {
 		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha/SKILL.md",
 	}})
@@ -257,6 +264,35 @@ func TestAdoptReplacesTheToolsCopiesInClientsFolders(t *testing.T) {
 		}
 	}
 	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "2 placements replaced")
+}
+
+// TestAdoptKeepsACopyThatHoldsALibrarySkill: the library entry beta leads
+// into the copy the other tool made of alpha in Claude Code's folder, so
+// replacing that copy would delete beta's files. The import leaves it.
+func TestAdoptKeepsACopyThatHoldsALibrarySkill(t *testing.T) {
+	t.Parallel()
+	h, s, _, _ := adoptHarness(t)
+	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
+	if err := os.Remove(claude); err != nil {
+		t.Fatal(err)
+	}
+	nested := filepath.Join(claude, "nested-beta")
+	writeFile(t, mkdirs(t, nested, "SKILL.md"), skill("beta", "A skill inside alpha"))
+	writeFile(t, filepath.Join(claude, "SKILL.md"), skill("alpha", "An older alpha"))
+	if err := os.Symlink(nested, filepath.Join(h.library, "beta")); err != nil {
+		t.Fatal(err)
+	}
+	h.writeLock(h.lockPath(), map[string]lockEntry{"alpha": {
+		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha/SKILL.md",
+	}})
+
+	out := h.run("--json", "skill", "import", "alpha")
+	equal(t, "exit", out.exit, 0)
+	equal(t, "the warning", h.one(out.stderr, "log")["message"],
+		claude+" holds what the library entry "+filepath.Join(h.library, "beta")+" leads to and was left as it is; no placement was made for claude-code")
+	if _, err := os.Stat(filepath.Join(nested, "SKILL.md")); err != nil {
+		t.Errorf("beta's files: %v", err)
+	}
 }
 
 // TestAdoptPlacesASkillOverTheFolderAnEarlierImportLeft: an import from
@@ -282,6 +318,25 @@ func TestAdoptPlacesASkillOverTheFolderAnEarlierImportLeft(t *testing.T) {
 		t.Errorf("the folder left at %s became %q (%v), want a link to %s", claude, target, err, library)
 	}
 	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha")
+
+	// A skill whose source cannot be reached fails the run, after the
+	// folder left in alpha's place is placed over all the same.
+	if err := os.Remove(claude); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, mkdirs(t, claude, "SKILL.md"), skill("alpha", "An older alpha"))
+	writeFile(t, mkdirs(t, filepath.Join(h.library, "beta"), "SKILL.md"), skill("beta", "From nowhere"))
+	h.writeLock(h.lockPath(), map[string]lockEntry{
+		"alpha": {Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha/SKILL.md"},
+		"beta":  {Source: "owner/gone", SourceType: "github", SourceURL: s.url + "-gone", SkillPath: "skills/beta/SKILL.md"},
+	})
+	failed := h.run("--json", "skill", "import", "--all")
+	if failed.exit == 0 {
+		t.Errorf("a run whose source failed: exit 0, want a failure")
+	}
+	if target, err := os.Readlink(claude); err != nil || target != library {
+		t.Errorf("after a source failed, the folder left at %s became %q (%v), want a link to %s", claude, target, err, library)
+	}
 }
 
 // TestAdoptPreviewWritesNothing: with no flag the command only looks, an

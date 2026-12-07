@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -93,12 +94,13 @@ func (t placeTarget) ownPlace(library, name string) string {
 // placements is what a command did about one skill's placements, for the
 // report that follows the mutation.
 type placements struct {
-	placed    []placeTarget // the configurations that now see the skill
-	copies    []string      // the configurations that hold a copy
-	adoptions []string      // the placement paths that were a directory of this version
-	replaced  []string      // the placement paths that were another tool's copy of the skill
-	skipped   []string      // the placement paths the run left without a placement
-	discarded []string      // with --force, the directories whose content was discarded
+	placed     []placeTarget // the configurations that now see the skill
+	copies     []string      // the configurations that hold a copy
+	adoptions  []string      // the placement paths that were a directory of this version
+	replaced   []string      // the placement paths that were another tool's copy of the skill
+	replacedAt []string      // where each of replaced really is, so a folder two configurations share is replaced once
+	skipped    []string      // the placement paths the run left without a placement
+	discarded  []string      // with --force, the directories whose content was discarded
 }
 
 // placeable is what a placement is made of: the name the skill is placed
@@ -400,6 +402,7 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		return
 	}
 	var displace, adopt bool
+	var replacing string // the real path of another tool's copy this placement replaces
 	switch {
 	case home.IsAbsent(state):
 	case sameTarget(placePath, libPath):
@@ -454,9 +457,30 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		displace = true
 	case home.IsDir(state) && p.foreignCopies:
 		// The copy the tool this run imports from made there: it gives way
-		// to agentx's, as the library's copy does.
-		displace = true
-		done.replaced = append(done.replaced, placePath)
+		// to agentx's, as the library's copy does. A folder another
+		// configuration reaches too is replaced once, and one that holds
+		// what a library entry leads to is left alone, or removing it would
+		// take that skill's files with it.
+		real, err := filepath.EvalSymlinks(placePath)
+		if err != nil {
+			inv.skipPlacement(done, t, placePath, err)
+			return
+		}
+		if slices.ContainsFunc(done.replacedAt, func(r string) bool { return samePath(r, real) }) {
+			done.placed = append(done.placed, t)
+			return
+		}
+		entry, err := inv.libraryEntryAt(real)
+		if err != nil {
+			inv.skipPlacement(done, t, placePath, err)
+			return
+		}
+		if entry != "" {
+			done.skipped = append(done.skipped, placePath)
+			inv.out.warn(placePath + " holds what the library entry " + entry + " leads to and was left as it is; no placement was made for " + t.id)
+			return
+		}
+		displace, replacing = true, real
 	default:
 		// A link is refused for being a link and not for where it leads: it
 		// may well resolve to this very version, and saying it is not this
@@ -483,6 +507,10 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		if adopt {
 			done.adoptions = append(done.adoptions, placePath)
 		}
+		if replacing != "" {
+			done.replaced = append(done.replaced, placePath)
+			done.replacedAt = append(done.replacedAt, replacing)
+		}
 	}
 	if asCopy {
 		m.Publish(placePath, staged, fingerprint)
@@ -491,6 +519,29 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		m.Link(placePath, libPath)
 	}
 	done.placed = append(done.placed, t)
+}
+
+// libraryEntryAt is the library entry, or the library itself, whose files
+// the directory whose real path is real holds, lies inside or is; "" for
+// none.
+func (inv *invocation) libraryEntryAt(real string) (string, error) {
+	root, err := filepath.EvalSymlinks(inv.dirs.Library)
+	if err != nil {
+		return "", libraryFailure(inv.dirs.Library, err)
+	}
+	if relation(real, root) != "" {
+		return inv.dirs.Library, nil
+	}
+	entries, err := linkedEntries(root, inv.dirs.Library)
+	if err != nil {
+		return "", libraryFailure(inv.dirs.Library, err)
+	}
+	for _, e := range entries {
+		if relation(real, e.real) != "" {
+			return e.path, nil
+		}
+	}
+	return "", nil
 }
 
 // placementContent prepares on disk what one placement needs: a directory

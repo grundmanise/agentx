@@ -282,11 +282,18 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 		}
 		summaries = append(summaries, inv.summary)
 	}
+	// With --all, a skill that fails leaves the folders of the others to
+	// place, and the run still ends in its failure.
+	var failed error
 	if len(chosen) > 0 || len(loose) > 0 || len(plans) == 0 && len(left) == 0 {
-		if err := inv.adoptChosen(ctx, chosen, loose, sel.all, len(left) > 0); err != nil {
+		switch err := inv.adoptChosen(ctx, chosen, loose, sel.all, len(left) > 0); {
+		case err == nil:
+			summaries = append(summaries, inv.summary)
+		case sel.all && len(left) > 0:
+			failed = err
+		default:
 			return err
 		}
-		summaries = append(summaries, inv.summary)
 	}
 	for _, name := range slices.Sorted(maps.Keys(left)) {
 		err := inv.skillPlace(ctx, name, left[name], false, true)
@@ -300,7 +307,7 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 		}
 	}
 	inv.summary = strings.Join(slices.DeleteFunc(summaries, func(s string) bool { return s == "" }), "; ")
-	return nil
+	return failed
 }
 
 // fromSource reports whether rec is a skill agentx installed from a source.
