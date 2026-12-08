@@ -231,6 +231,24 @@ func TestSourceAddFetchesBloblessAndSkillFilesInOneBatch(t *testing.T) {
 	equal(t, "version", readVersion(t, h), 3)
 }
 
+// TestSourceFetchKeepsTheTipAlone: a source's repository holds the commit
+// its ref names and none of its history, after the add and after a fetch
+// that moved it, so that its size follows the source's tip alone.
+func TestSourceFetchKeepsTheTipAlone(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	s, _, head := h.standardSource(true)
+	id := source.ID(s.url)
+	equal(t, "add exit", h.run("source", "add", s.url+"/skills").exit, 0)
+	equal(t, "commits after the add", h.sourceGit(s.url, "rev-list", "refs/agentx/sources/"+id), head)
+	equal(t, "shallow", h.sourceGit(s.url, "rev-parse", "--is-shallow-repository"), "true")
+
+	s.skill("skills/beta", "beta", "The second skill, revised", nil)
+	next := s.commit("third version")
+	equal(t, "fetch exit", h.run("source", "fetch", id).exit, 0)
+	equal(t, "commits after the fetch", h.sourceGit(s.url, "rev-list", "refs/agentx/sources/"+id), next)
+}
+
 func TestSourceAddFallsBackToFullFetch(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -275,7 +293,7 @@ func TestSourceAddRefetchesWhenTheServerRefusesSingleObjects(t *testing.T) {
 	equal(t, "fetches", fetches(out.stderr), 3)
 	// The full re-fetch lands on the staging ref like the blobless one: the
 	// source ref moves only once every blob is here.
-	refetch := regexp.MustCompile(`--no-show-forced-updates --refmap= --refetch --no-filter src-` + id + ` \+HEAD:` + source.StagingRefPrefix + `[0-9a-f]{16}/` + id + `\n`)
+	refetch := regexp.MustCompile(`--no-show-forced-updates --refmap= --refetch --depth=1 --no-filter src-` + id + ` \+HEAD:` + source.StagingRefPrefix + `[0-9a-f]{16}/` + id + `\n`)
 	if !refetch.MatchString(out.stderr) {
 		t.Errorf("stderr has no full re-fetch onto a staging ref of the fetch's own:\n%s", out.stderr)
 	}

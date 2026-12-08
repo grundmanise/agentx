@@ -574,6 +574,46 @@ test.describe("banners", () => {
     );
   });
 
+  test("Import of a skill whose folder name agentx can't store: says so in the app's words, with no command", async ({
+    cli,
+    page,
+  }) => {
+    // The fixture's scratch, in a folder whose name has a space and a "?", which no branch can hold.
+    const name = "my notes?";
+    const renamed = <T extends { name: string }>(entry: T): T =>
+      entry.name === "scratch" ? { ...entry, name } : entry;
+    const machine = {
+      ...inventory,
+      adoptable: inventory.adoptable.map((a) => ({
+        ...a,
+        skills: a.skills.map((s) => (s === "scratch" ? name : s)),
+      })),
+      library: inventory.library.map(renamed),
+      skills: inventory.skills.map(renamed),
+    } satisfies InlineEvent;
+    cli.register(["skill", "show", name], { events: filesOf(name) });
+    await openSkill(cli, page, name, name, machine);
+    const banner = pane(page, name).getByRole("note", {
+      name: "Added by Skills CLI",
+    });
+    const folder = `/home/me/.agents/skills/${name}`;
+    cli.register(["skill", "import", name], {
+      events: [
+        {
+          code: "refused",
+          hint: `rename ${folder}, then run 'agentx skill import <new name>'`,
+          message: `${name} is not a name the store can hold as a branch`,
+          type: "error",
+        },
+      ],
+      exitCode: 6,
+    });
+    await banner.getByRole("button", { exact: true, name: "Import" }).click();
+    await expect(liveToast(page)).toHaveText(
+      `My notes? skill wasn't imported. agentx can't store a skill under this name. Rename ${folder}, then import it again.`
+    );
+  });
+
   test("Not in any agent: Add to agents places the skill in every enabled agent", async ({
     cli,
     page,

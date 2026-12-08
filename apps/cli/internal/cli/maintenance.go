@@ -17,7 +17,8 @@ import (
 // falls due on the first start after the day has passed.
 //
 // maintenanceLeft is how old a lock file of git maintenance is when no git
-// still holds it, see clearLeftLocks.
+// still holds it, see clearLeftLocks, and how old an object of a source's
+// repository is when no command running still needs it.
 const (
 	maintenanceEvery = 24 * time.Hour
 	maintenanceLeft  = time.Hour
@@ -40,9 +41,10 @@ func (inv *invocation) maintenanceJob(ctx context.Context) func() {
 // old or more, or never ran: one repack and prune that drop what nothing
 // has referred to for a while, see gitx.PruneObjects, then the pack-refs
 // task, which packs the branches and refs. The repository of each shared
-// source gets the loose-objects and incremental-repack tasks of git
-// maintenance, which pack what its fetches wrote and gather small packs:
-// removing the source removes it whole. git maintenance start is never
+// source is repacked to what its refs reach, see gitx.CompactSource, so
+// that it holds about what the source's tip does; an object written in
+// the last maintenanceLeft stays, as one a command running now wrote, which
+// no ref holds yet. git maintenance start is never
 // run: it would install a job of its own with the system's scheduler, and
 // fetch on a timer of its own.
 //
@@ -78,7 +80,7 @@ func (inv *invocation) serveMaintenance(ctx context.Context) error {
 		}
 		repo := source.RepoDir(inv.dirs.Home, id)
 		if err = inv.clearLeftLocks(ctx, repo); err == nil {
-			err = inv.git.PackObjects(ctx, repo)
+			err = inv.git.CompactSource(ctx, repo, time.Now().Add(-maintenanceLeft))
 		}
 	}
 	if err == nil {

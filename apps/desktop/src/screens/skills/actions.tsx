@@ -76,6 +76,10 @@ const LEFT_FOLDER =
 
 const DIFFERS = "contains files that differ from the skill version";
 
+/** The CLI's hint for a folder whose name agentx cannot store a skill under (docs/spec/cli-contract.md, Unmanaged skills). */
+const RENAME_FOLDER =
+  /^rename (?<path>.+), then run 'agentx skill import <new name>'$/u;
+
 /** The folders `<name> cannot be imported: "<path>" <why>, and …` names, or none for another refusal. */
 const leftFolders = (name: string, message: string): LeftFolder[] => {
   const prefix = `${name} cannot be imported: `;
@@ -97,8 +101,9 @@ export const useAdoptReplace = create<{
 }>(() => ({}));
 
 /**
- * The error toast of an adoption the source no longer holds the skill for, or of one a folder of
- * the skill in an agent's skills folder stopped: each folder and why, as the CLI says it, and
+ * The error toast of an adoption the source no longer holds the skill for, of one whose folder has
+ * a name agentx cannot store a skill under, or of one a folder of the skill in an agent's skills
+ * folder stopped: each folder and why, as the CLI says it, and
  * Replace, which asks, then adopts with --force, for folders whose files differ. undefined for any
  * other failure.
  */
@@ -118,6 +123,14 @@ const adoptRefusal = (
   const error = outcome.events.find((e) => e.type === "error");
   if (error?.type !== "error") {
     return undefined;
+  }
+  const rename = RENAME_FOLDER.exec(error.hint ?? "")?.groups?.path;
+  if (rename !== undefined) {
+    return {
+      hint: `agentx can't store a skill under this name. Rename ${rename}, then import it again`,
+      keep: [row.name],
+      message: `${row.name} skill wasn't imported`,
+    };
   }
   const folders = leftFolders(row.name, error.message);
   if (folders.length === 0) {

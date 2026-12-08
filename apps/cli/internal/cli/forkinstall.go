@@ -65,7 +65,7 @@ func (inv *invocation) installableSkills(ctx context.Context, gitDir string, hub
 // the tip of each of its branches by name, and records, the store's
 // branches, hold no branch of, sorted by name, with the provenance of each
 // read by one walk of their remote tips, which serve walks once per tip. A
-// branch whose name agentx would never give a fork, or whose history
+// branch whose name agentx cannot hold a skill under, or whose history
 // records no fork id, is left out, with a warning each: installing the one
 // could not create the local branch, and the other could never be updated
 // or published, since nothing would tell that the two branches are one
@@ -78,8 +78,8 @@ func (inv *invocation) installableAmong(ctx context.Context, gitDir, url string,
 	for name, tip := range tips {
 		switch {
 		case records[name].Kind == lineage.KindFork:
-		case forkNameRefusal(name) != "":
-			warnings = append(warnings, "the hub's branch skills/"+sanitised(name)+" is left out, since it cannot be installed: "+forkNameRefusal(name))
+		case heldNameRefusal(name) != "":
+			warnings = append(warnings, "the hub's branch skills/"+sanitised(name)+" is left out, since it cannot be installed: "+heldNameRefusal(name))
 		default:
 			candidates = append(candidates, name)
 			walk = append(walk, tip)
@@ -237,7 +237,7 @@ func (inv *invocation) addFromHub(ctx context.Context, sel selection, to []strin
 		if containsString(names, name) {
 			continue
 		}
-		if refusal := forkNameRefusal(name); refusal != "" {
+		if refusal := heldNameRefusal(name); refusal != "" {
 			return fail(exitRefused, refusal, listRemoteHint)
 		}
 		names = append(names, name)

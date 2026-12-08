@@ -89,7 +89,7 @@ export const refusalText = ({
       return `Only in ${path}, where no agent looks for skills. To import it, move that folder to ${libraryPath}`;
     }
     case "invalid_name": {
-      return `Not a valid skill name. To import it, rename ${path}`;
+      return `A name agentx can't store a skill under. To import it, rename ${path}`;
     }
     case "repository": {
       return `A Git repository of its own. To import it, move ${path} out of the folder`;
