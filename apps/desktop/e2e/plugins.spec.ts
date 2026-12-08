@@ -213,7 +213,7 @@ test("a commit id as the version shows its first seven characters, with the whol
   await expect(row(page, "acme-tools")).toHaveAccessibleDescription(
     "305bdd2. 2 skills · 1 server · 2 hooks"
   );
-  await detail(page).getByText("305bdd2", { exact: true }).hover();
+  await detail(page).getByRole("button", { name: "305bdd2" }).focus();
   await expect(page.getByRole("tooltip")).toHaveText(commit);
 });
 
