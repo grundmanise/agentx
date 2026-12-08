@@ -110,9 +110,9 @@ func (inv *invocation) readForkMerge(ctx context.Context, dir string) (forkPendi
 // base being the tip the merge started from, so that only where the new
 // commits and the completed merge overlap can conflict. That merge records
 // the base the completed one records, unless the commits made meanwhile
-// brought the fork a base of its own: then it records the newer of the two
-// where the source history proves it, and the fork's own otherwise, as a
-// merge of two histories does, see lineage.PickBase. A clean result is
+// brought the fork a base of its own: then it records the completed
+// merge's when that is this machine's update candidate, and the fork's own
+// otherwise, as a merge of two histories does, see lineage.PickBase. A clean result is
 // committed and applied; one that conflicts is set up again in the same
 // checkout under the lock, showing only the overlap, and is completed in
 // turn. A branch that no longer holds the tip the merge started from at
@@ -165,7 +165,7 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	if rewrite {
 		recorded, next = walked[p.theirs].Base, walked[p.theirs]
 		if recorded != p.theirs {
-			if base := lineage.PickBase(ctx, inv.git, gitDir, mine, next); base != recorded {
+			if base := lineage.PickBase(mine, next, rec.CandidateCommit()); base != recorded {
 				recorded, next = base, mine
 			}
 		}
@@ -252,12 +252,12 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	}
 	u.fork.base = recorded
 	if rec.Commit == p.mine {
-		u.fork.stale = inv.staleCandidate(ctx, gitDir, rec, u.fork.base, u.next.Import)
+		u.fork.stale = staleCandidate(rec, u.fork.base)
 		return u, inv.layFork(ctx, u, merged)
 	}
 	if rec.Fork != nil && rec.Fork.Base != mine.Base {
 		completed := lineage.ForkLineage{Base: u.fork.base, Import: u.next.Import}
-		if base := lineage.PickBase(ctx, inv.git, gitDir, *rec.Fork, completed); base != u.fork.base {
+		if base := lineage.PickBase(*rec.Fork, completed, rec.CandidateCommit()); base != u.fork.base {
 			u.fork.base = base
 			u.next = lineage.Record{Name: name, Kind: lineage.KindFork, Commit: base, Import: rec.Fork.Import}
 		}
@@ -279,7 +279,7 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 		u.fork.start, u.fork.remerge = true, true
 		return u, nil
 	}
-	u.fork.stale = inv.staleCandidate(ctx, gitDir, rec, u.fork.base, u.next.Import)
+	u.fork.stale = staleCandidate(rec, u.fork.base)
 	commit, err := w.commit(ctx, u.merged.tree, []string{rec.Commit, merged}, forkMessage{subject: subject, trailers: lineage.ForkTrailers{Base: u.fork.base}})
 	if err != nil {
 		return nil, failureOf(storeFailure(err))

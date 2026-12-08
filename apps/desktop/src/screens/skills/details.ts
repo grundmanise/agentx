@@ -70,13 +70,13 @@ const sourceDetails = (entry: LibraryEntry): Detail[] => {
       pageLink(entry.source)
     ),
   ];
-  if (entry.upstream_commit !== undefined) {
-    details.push({ key: "Version", value: shortId(entry.upstream_commit) });
+  if (entry.base_hash !== undefined) {
+    details.push({ key: "Version", value: shortId(entry.base_hash) });
   }
   if (entry.candidate !== undefined) {
     details.push({
       key: "Update",
-      value: shortId(entry.candidate.upstream_commit),
+      value: shortId(entry.candidate.content_hash),
     });
   }
   if (entry.state !== undefined) {
@@ -88,16 +88,13 @@ const sourceDetails = (entry: LibraryEntry): Detail[] => {
 const hubDetails = (row: SkillRow, entry: LibraryEntry): Detail[] => {
   const details: Detail[] = [];
   if (entry.upstream !== undefined) {
-    // The skill's directory at the commit it was forked from, as the fork's name in HISTORY opens;
-    // the repository when the host's pages are unknown.
-    const forkedAt =
-      entry.upstream_commit === undefined
-        ? undefined
-        : skillPage(
-            entry.upstream,
-            entry.upstream_commit,
-            entry.upstream_subpath ?? ""
-          );
+    // The skill's folder in the repository it was forked from, as the fork's name in HISTORY
+    // opens; the repository when the host's pages are unknown.
+    const forkedAt = skillPage(
+      entry.upstream,
+      "HEAD",
+      entry.upstream_subpath ?? ""
+    );
     details.push(
       linked(
         {

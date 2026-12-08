@@ -170,7 +170,7 @@ func (inv *invocation) skillAdd(ctx context.Context, arg string, sel selection, 
 		// network to find out what to install, and never reads a working
 		// copy. The event says when that clone was fetched, as the one of a
 		// fetch does.
-		if listing, err = source.List(ctx, inv.git, gitDir, src); err != nil {
+		if listing, err = source.List(ctx, inv.git, inv.sourceRepo(src.URL), src); err != nil {
 			return sourceFailure(err, pinned)
 		}
 		n := len(listing.Skills)
@@ -187,8 +187,8 @@ func (inv *invocation) skillAdd(ctx context.Context, arg string, sel selection, 
 
 // installSkills is the install of skill add once the source is fetched and
 // the skills are chosen: it reads their versions at tip, a commit of the
-// source the store holds, out of the store, writes their
-// import commits through one fast-import, then publishes the library
+// source its repository holds, out of that repository, writes their
+// import commits into the store, see writeVersions, then publishes the library
 // directories, the import branches and the placements in targets as one
 // journaled mutation, and reads the affected configurations again. fetched
 // is when the source was last fetched, as its settings entry records it.
@@ -203,7 +203,7 @@ func (inv *invocation) installSkills(ctx context.Context, gitDir string, src sou
 		return err
 	}
 	b := newBatch(inv, len(skills))
-	versions, err := inv.readVersions(ctx, b, gitDir, src, tip, skills)
+	versions, err := inv.readVersions(ctx, b, inv.sourceRepo(src.URL), src, tip, skills)
 	if err != nil {
 		return err
 	}
@@ -342,11 +342,11 @@ type imported struct {
 	files   []treeFile
 	hash    string   // the content hash of this version
 	dropped []string // entries left out of the import: symlinks and submodules
-	when    string   // the upstream committer time as "<epoch> +0000"
 	fetched string   // when the source was last fetched, as the settings record it
 	replace bool     // another tool installed this skill: whatever the library holds under its name gives way to the version, and so does a branch at another version
 	links   string   // with replace, the folder that tool keeps skills in: a placement linking into it is that tool's and gives way
 	imp     lineage.Import
+	repo    string // the repository of the source it was read from, see source.RepoDir
 	commit  string // the import commit, once written
 	tree    string // the tree of that commit, the upstream directory alone
 }
@@ -360,17 +360,16 @@ type treeFile struct {
 }
 
 func (v *imported) version() lineage.Version {
-	return lineage.Version{Import: v.imp, Dir: v.dir, Tree: v.skill.Tree, Entries: v.entries, When: v.when}
+	return lineage.Version{Import: v.imp, Dir: v.dir, Tree: v.skill.Tree, Entries: v.entries}
 }
 
-// readVersions reads every selected skill's tree, each one's upstream
-// commit and the objects this machine is missing in one round of
-// independent reads, fetches the blobs it does not hold yet in one batch,
-// reads them in one cat-file and computes the content hashes in process,
-// never laying a version out on disk to do it. Nothing here costs a git
-// process per skill: the whole commit is listed once and sliced, and one
-// history walk finds the upstream commit of every selected skill, so a
-// batch of thirty skills reads what one skill reads.
+// readVersions reads every selected skill's tree and the objects this
+// machine is missing in one round of independent reads, fetches the blobs
+// it does not hold yet in one batch, reads them in one cat-file and
+// computes the content hashes in process, never laying a version out on
+// disk to do it. Nothing here costs a git process per skill, and nothing
+// reads the source's history: the whole commit is listed once and sliced,
+// so a batch of thirty skills reads what one skill reads.
 //
 // It is the import of skill add. skill check-updates reads the versions it
 // writes candidates for through the same two halves, listVersions and
@@ -417,26 +416,22 @@ func (inv *invocation) readVersions(ctx context.Context, b *batch, gitDir string
 
 // listVersions reads what the version of every skill of skills is made of
 // at tip, in one round of reads that do not depend on each other: what the
-// commit holds, which objects of the skills' trees this machine does not
-// hold yet, and the upstream commit of each skill with its committer time.
-// It returns one version per skill, in the order given, with its entries,
-// the entries an import leaves out, and the lineage the import commit will
-// carry but for the content hash, which arrives with the files; and the ids
-// of the objects that are missing. Nothing is refused here, which is the
-// caller's to decide, and nothing is fetched.
+// commit holds, and which objects of the skills' trees this machine does
+// not hold yet. It returns one version per skill, in the order given, with
+// its entries, the entries an import leaves out, and the lineage the import
+// commit will carry but for the content hash, which arrives with the files;
+// and the ids of the objects that are missing. Nothing is refused here,
+// which is the caller's to decide, and nothing is fetched.
 func (inv *invocation) listVersions(ctx context.Context, gitDir string, src source.Source, tip string, skills []source.Skill) ([]*imported, []string, error) {
 	trees := make([]string, 0, len(skills))
 	seen := map[string]bool{}
-	subpaths := make([]string, 0, len(skills))
 	for _, sk := range skills {
 		if !seen[sk.Tree] {
 			seen[sk.Tree] = true
 			trees = append(trees, sk.Tree)
 		}
-		subpaths = append(subpaths, sk.Subpath)
 	}
-	reads := append([][]string{source.TreeArgs(tip), source.MissingArgs(trees...)}, upstreamReads(tip, subpaths)...)
-	out, err := inv.git.IsolatedAll(ctx, gitDir, reads)
+	out, err := inv.git.IsolatedAll(ctx, gitDir, [][]string{source.TreeArgs(tip), source.MissingArgs(trees...)})
 	if err != nil {
 		return nil, nil, storeFailure(err)
 	}
@@ -444,19 +439,14 @@ func (inv *invocation) listVersions(ctx context.Context, gitDir string, src sour
 	if err != nil {
 		return nil, nil, storeFailure(err)
 	}
-	ups, err := upstreams(tip, subpaths, out[2:])
-	if err != nil {
-		return nil, nil, storeFailure(err)
-	}
 	versions := make([]*imported, 0, len(skills))
 	for _, sk := range skills {
 		entries := entriesUnder(listed, sk.Subpath)
 		// The lineage is put together in two steps, as it is known in two:
-		// the coordinates come off the listing and the history walk, and are
-		// what usable holds to the reader's rule, and the content hash
-		// arrives with the files.
-		versions = append(versions, &imported{skill: sk, name: sk.Name, dir: upstreamDir(src, sk), entries: entries, when: ups[sk.Subpath].when, dropped: lineage.Dropped(entries),
-			imp: lineage.Import{Source: src.URL, Path: sk.Subpath, Commit: ups[sk.Subpath].commit}})
+		// the coordinates come off the listing, and are what usable holds to
+		// the reader's rule, and the content hash arrives with the files.
+		versions = append(versions, &imported{skill: sk, name: sk.Name, dir: upstreamDir(src, sk), entries: entries, dropped: lineage.Dropped(entries), repo: gitDir,
+			imp: lineage.Import{Source: src.URL, Path: sk.Subpath}})
 	}
 	return versions, source.ParseMissing(out[1]), nil
 }
@@ -498,163 +488,6 @@ func entriesUnder(listed []source.TreeEntry, subpath string) []source.TreeEntry 
 		}
 	}
 	return entries
-}
-
-// upstream is the commit a skill's version is recorded at, with its
-// committer time as the import commit's dates take it.
-type upstream struct {
-	commit string
-	when   string
-}
-
-// upstreamReads are the reads that find the upstream commit of every
-// selected skill: the last commit reachable from tip that touched the
-// skill's directory, and tip itself for a skill at the repository root.
-// That commit, not the tip, is what the import commit records and takes
-// its dates from, so that a commit elsewhere in the source, or a fetch at
-// another time, leaves the import commit of an unchanged skill as it was.
-func upstreamReads(tip string, subpaths []string) [][]string {
-	return upstreamReadsAt(tip, atTip(tip, subpaths))
-}
-
-// treeRequest is one <commit>:<subpath> a batch of tree lookups asks about.
-type treeRequest struct {
-	commit  string
-	subpath string
-}
-
-// upstreamReadsAt are the reads that find the upstream commit of each
-// subpath as seen from the commit named with it, which is tip or a commit
-// reachable from it: the last commit reachable from that commit that
-// touched the subpath, and that commit itself for the root.
-//
-// The subpaths below the root cost one walk of the source's history from
-// tip together, however many they are and whichever commits they are seen
-// from, and each gets the commit
-// "git log -1 --no-renames <commit> -- :(literal)<subpath>" names for it
-// alone, under git's default history simplification: a merge that took the
-// skill's directory from one of its parents is not a change, and the walk
-// follows that parent to the commit that changed it. So which skills a run
-// selected never changes the commit of one of them. The root costs one read
-// of the commits it is seen from.
-func upstreamReadsAt(tip string, at []treeRequest) [][]string {
-	var below, roots []string
-	seen := map[treeRequest]bool{}
-	for _, r := range at {
-		// A subpath is walked once whichever commits it is seen from, and
-		// the root is read once at each of its commits.
-		key := treeRequest{subpath: r.subpath}
-		if r.subpath == "" {
-			key = treeRequest{commit: r.commit}
-		}
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
-		if r.subpath == "" {
-			roots = append(roots, r.commit)
-		} else {
-			below = append(below, r.subpath)
-		}
-	}
-	var reads [][]string
-	if len(below) > 0 {
-		reads = append(reads, historyRead(tip, below))
-	}
-	if len(roots) > 0 {
-		reads = append(reads, append([]string{"log", "--no-walk", "--format=%x00%H %ct"}, roots...))
-	}
-	return reads
-}
-
-// atTip asks for the upstream of every subpath as seen from tip itself.
-func atTip(tip string, subpaths []string) []treeRequest {
-	at := make([]treeRequest, len(subpaths))
-	for i, p := range subpaths {
-		at[i] = treeRequest{commit: tip, subpath: p}
-	}
-	return at
-}
-
-// upstreams reads what upstreamReads printed into the upstream of every
-// subpath, and fails for a subpath no commit of the walk touched.
-func upstreams(tip string, subpaths []string, out []string) (map[string]upstream, error) {
-	found, err := foundUpstreams(tip, atTip(tip, subpaths), out)
-	if err != nil {
-		return nil, err
-	}
-	ups := make(map[string]upstream, len(subpaths))
-	for _, p := range subpaths {
-		up, ok := found[treeRequest{commit: tip, subpath: p}]
-		if !ok {
-			return nil, fmt.Errorf("no commit of %s touches %s", short(tip), p)
-		}
-		ups[p] = up
-	}
-	return ups, nil
-}
-
-// foundUpstreams reads what upstreamReadsAt printed into the upstream of
-// every request it can: git's last change of the subpath replayed on the
-// walk from the request's commit, and that commit for the root. A subpath
-// whose tree holds no entry at all, which no commit ever lists, is left out.
-func foundUpstreams(tip string, at []treeRequest, out []string) (map[treeRequest]upstream, error) {
-	found := make(map[treeRequest]upstream, len(at))
-	add := func(r treeRequest, commit, epoch string) error {
-		when, err := lineage.UpstreamDate(epoch)
-		if err != nil {
-			return err
-		}
-		found[r] = upstream{commit: commit, when: when}
-		return nil
-	}
-	var below []string
-	root := false
-	for _, r := range at {
-		if r.subpath == "" {
-			root = true
-		} else {
-			below = append(below, r.subpath)
-		}
-	}
-	if len(below) > 0 {
-		h, err := parseHistory(out[0], below)
-		if err != nil {
-			return nil, err
-		}
-		for _, r := range at {
-			if r.subpath == "" {
-				continue
-			}
-			if commit, ok := h.lastChange(r.commit, r.subpath); ok {
-				if err := add(r, commit, h.commits[commit].epoch); err != nil {
-					return nil, err
-				}
-			}
-		}
-		out = out[1:]
-	}
-	if root {
-		epochs := map[string]string{}
-		for _, record := range strings.Split(out[0], "\x00") {
-			if commit, epoch, ok := strings.Cut(strings.TrimSpace(record), " "); ok {
-				epochs[commit] = epoch
-			}
-		}
-		for _, r := range at {
-			if r.subpath != "" {
-				continue
-			}
-			epoch, ok := epochs[r.commit]
-			if !ok {
-				return nil, fmt.Errorf("the store does not date the commit %s", r.commit)
-			}
-			if err := add(r, r.commit, epoch); err != nil {
-				return nil, err
-			}
-		}
-	}
-	return found, nil
 }
 
 // usable refuses a skill the machine cannot hold before anything is read
@@ -824,21 +657,47 @@ func (inv *invocation) present(ctx context.Context, gitDir string, versions []*i
 	return kept
 }
 
-// writeImports writes the import commit of every version, all of them
-// through one fast-import onto this run's staging refs, and reports the
+// writeImports writes the import commit of every version onto this run's
+// staging refs in the store at gitDir, see writeVersions, and reports the
 // import step of each skill.
 func (inv *invocation) writeImports(ctx context.Context, b *batch, gitDir, run string, versions []*imported) error {
-	list := make([]lineage.Version, len(versions))
-	for i, v := range versions {
-		list[i] = v.version()
+	if err := inv.writeVersions(ctx, gitDir, run, versions); err != nil {
+		return err
 	}
-	commits, trees, err := lineage.WriteAll(ctx, inv.git, gitDir, run, list)
-	if err != nil {
-		return storeFailure(err)
-	}
-	for i, v := range versions {
-		v.commit, v.tree = commits[i], trees[i]
+	for _, v := range versions {
 		b.step(phaseImport, v.name)
+	}
+	return nil
+}
+
+// writeVersions writes the import commit of every version onto the staging
+// refs of run in the store at gitDir, in the order given, and fills in each
+// one's commit and tree. The versions read from one source repository,
+// which is every run of them that names it, are written there through one
+// fast-import, where the trees and blobs they hold already are, and the
+// store takes in the commits alone with what they hold, see
+// lineage.WriteAll.
+func (inv *invocation) writeVersions(ctx context.Context, gitDir, run string, versions []*imported) error {
+	for first := 0; first < len(versions); {
+		repo := versions[first].repo
+		n := 1
+		for first+n < len(versions) && versions[first+n].repo == repo {
+			n++
+		}
+		group := versions[first : first+n]
+		list := make([]lineage.Version, n)
+		for i, v := range group {
+			list[i] = v.version()
+		}
+		commits, trees, err := lineage.WriteAll(ctx, inv.git, gitDir, repo, run, first, list)
+		if err != nil {
+			inv.dropImporting(ctx, gitDir, run, len(versions))
+			return storeFailure(err)
+		}
+		for i, v := range group {
+			v.commit, v.tree = commits[i], trees[i]
+		}
+		first += n
 	}
 	return nil
 }
@@ -1479,7 +1338,7 @@ func (inv *invocation) reportInstalled(ctx context.Context, b *batch, dones []*i
 			return fail(exitInternal, "the library holds no "+done.v.name+" after installing it", "run 'agentx doctor' and check the library it names")
 		}
 		sc.records[done.v.name] = lineage.Record{Name: done.v.name, Kind: lineage.KindManaged, Ref: lineage.ManagedRef(done.v.name),
-			Commit: done.v.commit, Tree: done.v.tree, Time: lineage.UpstreamTime(done.v.when), Import: done.v.imp, HasImport: true}
+			Commit: done.v.commit, Tree: done.v.tree, Import: done.v.imp, HasImport: true}
 		ev := sc.librarySkillEventFor(ctx, inv, inventory, lib, targetIDs(done.placed))
 		inv.out.emit(ev)
 		inv.printInstalled(done, ev)

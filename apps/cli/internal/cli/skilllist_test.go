@@ -11,7 +11,6 @@ import (
 
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
-	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
 
 // TestSkillListReportsManagedAndUnmanaged lists every directory of the
@@ -39,7 +38,7 @@ func TestSkillListReportsManagedAndUnmanaged(t *testing.T) {
 	equal(t, "the first base hash", managed["base_hash"], managed["content_hash"])
 	equal(t, "the second name", unmanaged["name"], "mine")
 	equal(t, "the second kind", unmanaged["kind"], "unmanaged")
-	for _, field := range []string{"source", "subpath", "upstream_commit", "upstream_time", "base_hash", "state"} {
+	for _, field := range []string{"source", "subpath", "upstream_time", "base_hash", "state"} {
 		if _, ok := unmanaged[field]; ok {
 			t.Errorf("an unmanaged skill carries %s: %v", field, unmanaged[field])
 		}
@@ -90,12 +89,12 @@ func TestSkillListReadsLineageFromTheBranchesAlone(t *testing.T) {
 	beforeText := h.mustRun("skill", "list")
 
 	// Every source ref goes, with plain git, behind agentx's back.
-	for _, ref := range strings.Split(h.storeGit("for-each-ref", "--format=%(refname)", "refs/agentx/sources/"), "\n") {
+	for _, ref := range strings.Split(h.sourceGit(s.url, "for-each-ref", "--format=%(refname)", "refs/agentx/sources/"), "\n") {
 		if ref != "" {
-			h.storeGit("update-ref", "-d", ref)
+			h.sourceGit(s.url, "update-ref", "-d", ref)
 		}
 	}
-	if refs := h.storeGit("for-each-ref", "refs/agentx/sources/"); refs != "" {
+	if refs := h.sourceGit(s.url, "for-each-ref", "refs/agentx/sources/"); refs != "" {
 		t.Fatalf("source refs are still there:\n%s", refs)
 	}
 	for _, c := range []struct{ what, before, after string }{
@@ -178,7 +177,7 @@ func TestSkillListSpawnsOneGitProcessWhateverTheDrift(t *testing.T) {
 	message := h.storeGit("log", "-1", "--format=%B", "refs/heads/managed/alpha")
 	candidate := strings.TrimSpace(h.storeGit("commit-tree", "refs/heads/managed/alpha^{tree}", "-p", "refs/heads/managed/alpha", "-m", message))
 	h.storeGit("update-ref", "refs/agentx/candidate/alpha", candidate)
-	h.storeGit("update-ref", "refs/agentx/upstream-removed/beta", "refs/agentx/sources/"+source.ID(s.url))
+	h.storeGit("update-ref", "refs/agentx/upstream-removed/beta", "refs/heads/managed/beta")
 	// A pending merge is a checkout of the store, as an update adds
 	// one.
 	h.storeGit("worktree", "add", "--quiet", "--detach", "--lock", "--reason", pendingReason,

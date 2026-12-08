@@ -494,11 +494,11 @@ func recordedImport(e snapshotSkill, hubSkill bool) (lineage.Import, bool) {
 	if hubSkill {
 		source, subpath = e.Upstream, e.UpstreamSubpath
 	}
-	i := lineage.Import{Source: source, Commit: e.UpstreamCommit, Hash: e.BaseHash}
+	i := lineage.Import{Source: source, Hash: e.BaseHash}
 	if subpath != nil {
 		i.Path = *subpath
 	}
-	return i, source != "" || subpath != nil || e.UpstreamCommit != "" || e.BaseHash != ""
+	return i, source != "" || subpath != nil || e.BaseHash != ""
 }
 
 // validEntries refuses skill entries that are not ones agentx could act
@@ -542,7 +542,7 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 		}
 		if e.Kind == lineage.KindUnmanaged {
 			if e.ForkID != "" || e.Commit != "" || e.Source != "" || e.Subpath != nil || e.Upstream != "" ||
-				e.UpstreamSubpath != nil || e.UpstreamCommit != "" || e.BaseHash != "" {
+				e.UpstreamSubpath != nil || e.BaseHash != "" {
 				return refuse(e.Name + " is unmanaged, which has no source and no version")
 			}
 			continue
@@ -562,13 +562,13 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 		}
 		imported, named := recordedImport(e, hubSkill)
 		if e.Commit == "" {
-			if e.UpstreamCommit != "" || e.BaseHash != "" || e.Upstream != "" || e.UpstreamSubpath != nil {
+			if e.BaseHash != "" || e.Upstream != "" || e.UpstreamSubpath != nil {
 				return refuse(e.Name + " names no commit, so it follows the latest version, and names part of a version all the same")
 			}
 			// A source and a folder of it, held to the same reader as an
 			// exact entry's, with a version that is only there to make
 			// the message whole.
-			imported.Commit, imported.Hash = strings.Repeat("0", 40), strings.Repeat("0", 64)
+			imported.Hash = strings.Repeat("0", 64)
 			if !hubSkill && lineage.Unrecordable(imported) != "" {
 				return refuse(e.Name + " does not name the canonical URL of a source and a folder of it")
 			}
@@ -834,8 +834,9 @@ func printSkillSection(out *writer, title string, states []importSkillEvent, nam
 }
 
 // unadded is the sources of settings, the settings an import just wrote,
-// that this machine has not added: those the store holds no remote
-// of, or a remote that is not the one the entry wants, as an import of
+// that this machine has not added: those it holds no remote of, in the
+// source's repository or, for the hub, in the store, or a remote that is
+// not the one the entry wants, as an import of
 // settings naming another pin leaves it, and those it never fetched, whose
 // source ref it does not hold or, for the hub, of which it holds
 // no remote-tracking branch and no record of a fetch, see forkCount. An
@@ -850,17 +851,26 @@ func (inv *invocation) unadded(ctx context.Context, settings home.Settings) ([]h
 		return nil, storeFailure(err)
 	}
 	var remotes map[string]source.Remote
-	var commits map[string]string
 	if exists {
 		remotes = source.Remotes(ctx, inv.git, gitDir)
-		if commits, err = source.Commits(ctx, inv.git, gitDir); err != nil {
-			return nil, storeFailure(err)
+	}
+	var ids []string
+	for _, src := range settings.Sources {
+		if !src.Hub {
+			ids = append(ids, source.ID(src.URL))
 		}
+	}
+	commits, err := source.Commits(ctx, inv.git, inv.dirs.Home, ids)
+	if err != nil {
+		return nil, storeFailure(err)
 	}
 	var missing []home.Source
 	for _, src := range settings.Sources {
 		id := source.ID(src.URL)
 		r, ok := remotes[id]
+		if !src.Hub && commits[id] != "" {
+			r, ok = source.Remotes(ctx, inv.git, source.RepoDir(inv.dirs.Home, id))[id]
+		}
 		inLine, fetched := ok && r == source.RemoteOf(src), commits[id] != ""
 		if inLine && src.Hub {
 			if _, fetched, err = inv.forkCount(ctx, gitDir, src, source.RemoteName(id)); err != nil {

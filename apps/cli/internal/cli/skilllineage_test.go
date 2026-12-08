@@ -25,7 +25,7 @@ var nastySubpaths = []struct {
 
 // TestInstallRefusesASubpathItCannotRecord is the install side of the rule
 // the trailer reader keeps. Installing such a skill used to succeed and
-// then list as managed with no source, no subpath, no upstream commit and
+// then list as managed with no source, no subpath, no base hash and
 // no state, or with a subpath naming another directory of the same source,
 // and nothing said so: the import commit exists to be the base version
 // every later update and fork merge works from, and one no reader accepts
@@ -80,7 +80,7 @@ func TestInstallRefusesASubpathItCannotRecord(t *testing.T) {
 	equal(t, "source", ev["source"], s.url)
 	equal(t, "subpath", ev["subpath"], "plain")
 	equal(t, "state", ev["state"], stateCurrent)
-	if ev["upstream_commit"] == nil || ev["base_hash"] == nil {
+	if ev["base_hash"] == nil {
 		t.Errorf("the skill lists without its lineage: %v", ev)
 	}
 }

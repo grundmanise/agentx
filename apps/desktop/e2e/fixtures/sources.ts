@@ -156,7 +156,6 @@ export const installable: InstallableSkillEvent[] = [
     source: HUB,
     type: "installable_skill",
     upstream: ACME,
-    upstream_commit: "3f2a9c1e8d7b6a",
     upstream_subpath: "skills/pdf",
   },
   {

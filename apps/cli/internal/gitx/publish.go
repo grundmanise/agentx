@@ -310,3 +310,20 @@ func namesBranch(line, branch string) bool {
 		from = start + 1
 	}
 }
+
+// CopyObjects copies into the repository at to every object the revisions
+// revs reach in the repository at from, commits and trees included: one
+// rev-list names them, one pack-objects packs them and one unpack-objects
+// writes them, each in the isolated environment.
+func (r *Runner) CopyObjects(ctx context.Context, from, to string, revs ...string) error {
+	names, err := r.Isolated(ctx, from, append([]string{"rev-list", "--objects", "--end-of-options"}, revs...)...)
+	if err != nil {
+		return err
+	}
+	pack, err := r.IsolatedInput(ctx, from, strings.NewReader(names+"\n"), "pack-objects", "--stdout", "-q")
+	if err != nil {
+		return err
+	}
+	_, err = r.IsolatedInput(ctx, to, strings.NewReader(pack), "unpack-objects", "-q")
+	return err
+}

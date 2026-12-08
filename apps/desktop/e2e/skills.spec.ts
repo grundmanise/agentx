@@ -739,7 +739,7 @@ test.describe("the detail pane", () => {
           - definition:
             - link "https://github.com/acme/skills/pdf"
           - term: Version
-          - definition: 3f2a9c1
+          - definition: h-pdf
           - term: State
           - definition: current
     `);
@@ -824,10 +824,10 @@ test.describe("the detail pane", () => {
       await page.evaluate(() => window.getSelection()?.toString() ?? "")
     ).toContain("acme/skills/pdf");
     expect(cli.openedUrls).toEqual([]);
-    // It opens the skill's directory at the commit it was forked from, as its name in History does.
+    // It opens the skill's folder in the repository it was forked from.
     await forkedFrom.click();
     expect(cli.openedUrls).toEqual([
-      "https://github.com/acme/skills/tree/3f2a9c1e8d7b6a/pdf",
+      "https://github.com/acme/skills/tree/HEAD/pdf",
     ]);
     await details
       .getByRole("link", {

@@ -113,7 +113,7 @@ func (h *harness) refMap() map[string]string {
 // the check ended. The library is not touched.
 func TestSkillCheckReportsAnUpdateAndPinsIt(t *testing.T) {
 	t.Parallel()
-	h, s, first := checkHarness(t)
+	h, s, _ := checkHarness(t)
 	other := h.newSourceRepo("other", true)
 	other.skill("gamma", "gamma", "A skill of the other source", nil)
 	other.commit("gamma")
@@ -121,10 +121,7 @@ func TestSkillCheckReportsAnUpdateAndPinsIt(t *testing.T) {
 	base := h.listed("alpha")
 
 	s.skill("skills/alpha", "alpha", "The first skill", map[string]string{"notes.md": "alpha notes, revised\n", "extra.md": "new\n"})
-	// At a time of its own, with an offset, so that the date the check
-	// reports for the newer version is told from the fixture's fixed date
-	// and shown to be the instant in UTC.
-	second := s.commitAt("second version", secondEpoch+" +0545")
+	second := s.commit("second version")
 	if err := os.Rename(other.gitDir, other.gitDir+".gone"); err != nil {
 		t.Fatal(err)
 	}
@@ -150,12 +147,6 @@ func TestSkillCheckReportsAnUpdateAndPinsIt(t *testing.T) {
 	equal(t, "source", up["source"], s.url)
 	equal(t, "subpath", up["subpath"], "skills/alpha")
 	equal(t, "base_hash", up["base_hash"], base["base_hash"])
-	equal(t, "upstream_commit", up["upstream_commit"], first)
-	equal(t, "candidate_upstream_commit", up["candidate_upstream_commit"], second)
-	// Each version is dated with its upstream commit's committer time, which
-	// its import commit carries, in UTC.
-	equal(t, "upstream_time", up["upstream_time"], fixedTime)
-	equal(t, "candidate_upstream_time", up["candidate_upstream_time"], secondTime)
 	equal(t, "files", files(up), "added extra.md, modified notes.md")
 	if got := h.eventsOfType(out.stdout, "update_available"); len(got) != 1 {
 		t.Errorf("%d update_available events, want alpha's alone:\n%s", len(got), out.stdout)
@@ -171,7 +162,7 @@ func TestSkillCheckReportsAnUpdateAndPinsIt(t *testing.T) {
 	contains(t, "the warning", warned, "not checked: gamma")
 
 	// Read back by a second invocation, with plain git: the candidate is the
-	// import commit of the newer version, parentless and with its four
+	// import commit of the newer version, parentless and with its three
 	// trailers, and beta has none.
 	candidate := h.ref(lineage.CandidateRef("alpha"))
 	equal(t, "the candidate ref", candidate, up["candidate"])
@@ -179,11 +170,11 @@ func TestSkillCheckReportsAnUpdateAndPinsIt(t *testing.T) {
 	if strings.Contains(body, "\nparent ") {
 		t.Errorf("the candidate has a parent:\n%s", body)
 	}
-	for _, trailer := range []string{"Agentx-Source: " + s.url, "Agentx-Path: skills/alpha", "Agentx-Upstream-Commit: " + second, "Agentx-Content-Hash: " + up["candidate_hash"].(string)} {
+	for _, trailer := range []string{"Agentx-Source: " + s.url, "Agentx-Path: skills/alpha", "Agentx-Content-Hash: " + up["candidate_hash"].(string)} {
 		contains(t, "the candidate", body, trailer)
 	}
 	equal(t, "beta's candidate", h.ref(lineage.CandidateRef("beta")), "")
-	equal(t, "the source ref", h.storeGit("rev-parse", "refs/agentx/sources/"+source.ID(s.url)), second)
+	equal(t, "the source ref", h.sourceGit(s.url, "rev-parse", "refs/agentx/sources/"+source.ID(s.url)), second)
 
 	// The check applied nothing: the library holds the version it did, and
 	// skill list shows the update beside it.
@@ -194,28 +185,15 @@ func TestSkillCheckReportsAnUpdateAndPinsIt(t *testing.T) {
 	if !ok {
 		t.Fatalf("skill list carries no candidate: %v", listed)
 	}
-	equal(t, "candidate.upstream_commit", cand["upstream_commit"], second)
-	equal(t, "candidate.upstream_time", cand["upstream_time"], secondTime)
 	equal(t, "candidate.content_hash", cand["content_hash"], up["candidate_hash"])
-	equal(t, "upstream_time", listed["upstream_time"], fixedTime)
 	contains(t, "skill list", h.mustRun("skill", "list").stdout, "  alpha  managed  current, update available  ")
 	if entry := h.inventoryLibrary("alpha"); entry["candidate"] == nil {
 		t.Errorf("the inventory's entry carries no candidate: %v", entry)
 	} else {
-		equal(t, "the inventory's candidate.upstream_time", entry["candidate"].(map[string]any)["upstream_time"], secondTime)
+		equal(t, "the inventory's candidate.content_hash", entry["candidate"].(map[string]any)["content_hash"], up["candidate_hash"])
 	}
 	checkedAt(t, h.inventory(t))
 }
-
-// The dates the events report versions by, as the fixtures make them:
-// fixedTime is gitx.FixedDate, the date of every commit the isolated
-// environment writes, and secondTime is secondEpoch, the committer time a
-// test gives a version of its own, both RFC 3339 in UTC.
-const (
-	fixedTime   = "2000-01-01T00:00:00Z"
-	secondEpoch = "1710000000"
-	secondTime  = "2024-03-09T16:00:00Z"
-)
 
 // TestSkillCheckLeavesAnUnreachableSourcesSkillsAsTheyAre: a source that
 // cannot be fetched says nothing about what it holds now, so the candidate
@@ -227,7 +205,7 @@ func TestSkillCheckLeavesAnUnreachableSourcesSkillsAsTheyAre(t *testing.T) {
 	h, s, _ := checkHarness(t)
 	s.skill("skills/alpha", "alpha", "The first skill, revised", nil)
 	s.run("rm", "-r", "--quiet", "skills/beta")
-	second := s.commit("alpha revised, beta removed")
+	s.commit("alpha revised, beta removed")
 	h.mustRun("skill", "check-updates")
 	refs := h.refMap()
 	candidate, marker := refs[lineage.CandidateRef("alpha")], refs[lineage.UpstreamRemovedRef("beta")]
@@ -255,11 +233,9 @@ func TestSkillCheckLeavesAnUnreachableSourcesSkillsAsTheyAre(t *testing.T) {
 	equal(t, "the settings", string(readFile(t, filepath.Join(h.agentx, "settings.json"))), settings)
 	equal(t, "mutations", mutationVersion(t, h), before)
 	equal(t, "beta's drift", drift(h.listed("beta")), "upstream removed")
-	cand, ok := h.listed("alpha")["candidate"].(map[string]any)
-	if !ok {
-		t.Fatal("alpha lost its candidate")
+	if _, ok := h.listed("alpha")["candidate"].(map[string]any); !ok {
+		t.Error("alpha lost its candidate")
 	}
-	equal(t, "alpha's candidate upstream commit", cand["upstream_commit"], second)
 }
 
 // TestSkillCheckWithSeveralFailures ends a check that could not check
@@ -473,11 +449,10 @@ func TestSkillCheckReadsAHiddenSkillDirectory(t *testing.T) {
 	}
 
 	s.write(".hidden/secret/notes.md", "n2\n")
-	second := s.commit("second")
+	s.commit("second")
 	out = h.mustRun("--json", "skill", "check-updates")
 	up := h.updateOf(out.stdout, "secret")
 	equal(t, "subpath", up["subpath"], ".hidden/secret")
-	equal(t, "upstream commit", up["candidate_upstream_commit"], second)
 	equal(t, "files", files(up), "modified notes.md")
 	if got := h.eventsOfType(out.stdout, "update_available"); len(got) != 1 {
 		t.Errorf("update_available events = %v, want secret's alone", got)
@@ -492,15 +467,17 @@ func TestSkillCheckReadsAHiddenSkillDirectory(t *testing.T) {
 // update with the files it changes under it, and how to read one.
 func TestSkillCheckTextOutput(t *testing.T) {
 	t.Parallel()
-	h, s, first := checkHarness(t)
+	h, s, _ := checkHarness(t)
 	out := h.mustRun("skill", "check-updates")
 	equal(t, "nothing new", out.stdout, "✓ checked 2 skills from 1 source: no update available\n")
 
 	s.skill("skills/beta", "beta", "The second skill, revised", map[string]string{"docs/usage.md": "use it\n"})
-	second := s.commit("second version")
+	s.commit("second version")
 	out = h.mustRun("skill", "check-updates")
+	listed := h.listed("beta")
+	from, to := listed["base_hash"].(string), listed["candidate"].(map[string]any)["content_hash"].(string)
 	equal(t, "stdout", out.stdout, "✓ checked 2 skills from 1 source: 1 update available\n"+
-		"  beta  update available  "+short(first)+" -> "+short(second)+"  2 files\n"+
+		"  beta  update available  "+short(from)+" -> "+short(to)+"  2 files\n"+
 		"    modified  SKILL.md\n"+
 		"    added     docs/usage.md\n"+
 		"Apply an update with agentx skill update <name>, or read it first with agentx skill diff <name> --update.\n")
@@ -544,13 +521,12 @@ func TestSkillCheckMovesTheCandidate(t *testing.T) {
 	equal(t, "the warnings of a check that moved nothing", again.stderr, "")
 
 	s.skill("skills/alpha", "alpha", "The first skill, revised again", nil)
-	third := s.commit("third version")
+	s.commit("third version")
 	out = h.mustRun("--json", "skill", "check-updates")
 	up := h.updateOf(out.stdout, "alpha")
 	if up["candidate"] == c1 {
 		t.Fatalf("the candidate stayed at %v after a newer version", c1)
 	}
-	equal(t, "the candidate's upstream commit", up["candidate_upstream_commit"], third)
 	equal(t, "the moved candidate", h.ref(lineage.CandidateRef("alpha")), up["candidate"])
 }
 
@@ -580,7 +556,7 @@ func TestSkillCheckMarksAndClearsUpstreamRemoved(t *testing.T) {
 	contains(t, "stdout", out.stdout, "  beta  upstream removed  "+s.url+"/skills/beta at "+short(gone)+"\n")
 	refs := h.refMap()
 	for _, name := range []string{"beta", "gamma"} {
-		equal(t, name+"'s marker", refs[lineage.UpstreamRemovedRef(name)], gone)
+		equal(t, name+"'s marker", refs[lineage.UpstreamRemovedRef(name)], refs[lineage.ManagedRef(name)])
 		listed := h.listed(name)
 		equal(t, name+"'s drift", drift(listed), "upstream removed")
 		equal(t, name+"'s state", listed["state"], stateCurrent)
@@ -637,7 +613,7 @@ func TestSkillRemoveOfAnAbsentSkillDropsWhatTheCheckLeft(t *testing.T) {
 	}
 	equal(t, "alpha's candidate", refs[lineage.CandidateRef("alpha")], "")
 	equal(t, "beta's marker", refs[lineage.UpstreamRemovedRef("beta")], "")
-	equal(t, "refs under refs/agentx", h.agentxRefs(), source.Ref(source.ID(s.url)))
+	equal(t, "refs under refs/agentx", h.agentxRefs(), "")
 }
 
 // TestSkillCheckClearsUpstreamRemovedForAVersionItCannotTake: a skill that
@@ -733,7 +709,7 @@ func TestSkillCheckSkipsARemovedSource(t *testing.T) {
 // counted.
 func TestSkillCheckFindsAForkUpdate(t *testing.T) {
 	t.Parallel()
-	h, s, first := checkHarness(t)
+	h, s, _ := checkHarness(t)
 	h.mustRun("skill", "fork", "alpha")
 	h.mustRun("skill", "fork", "alpha", "--name", "other")
 	writeFile(t, filepath.Join(h.library, "alpha", "notes.md"), "alpha notes, forked\n")
@@ -743,7 +719,7 @@ func TestSkillCheckFindsAForkUpdate(t *testing.T) {
 	equal(t, "summary of a fork with a commit of its own", h.one(out.stdout, "result")["summary"], "checked 3 skills from 1 source: no update available")
 
 	s.skill("skills/alpha", "alpha", "The first skill, revised", nil)
-	second := s.commit("alpha revised")
+	s.commit("alpha revised")
 	out = h.mustRun("--json", "skill", "check-updates")
 	up := h.updateOf(out.stdout, "alpha")
 	equal(t, "kind", up["kind"], lineage.KindManaged)
@@ -754,16 +730,14 @@ func TestSkillCheckFindsAForkUpdate(t *testing.T) {
 			t.Errorf("an update of a skill with no hub to publish to carries a %s: %v", key, up[key])
 		}
 	}
-	equal(t, "upstream_commit", up["upstream_commit"], first)
-	equal(t, "candidate_upstream_commit", up["candidate_upstream_commit"], second)
 	equal(t, "files", files(up), "modified SKILL.md")
 	equal(t, "the renamed fork's upstream_name", h.updateOf(out.stdout, "other")["upstream_name"], nil)
 	equal(t, "the candidate ref", h.ref(lineage.CandidateRef("alpha")), up["candidate"])
 	candidate, _ := h.listed("alpha")["candidate"].(map[string]any)
-	equal(t, "the listed candidate", candidate["upstream_commit"], second)
+	equal(t, "the listed candidate", candidate["content_hash"], up["candidate_hash"])
 	diff := h.mustRun("--json", "skill", "diff", "alpha", "--update")
 	equal(t, "the diff of the update", h.one(diff.stdout, "result")["summary"],
-		"the update of alpha at "+short(second)+" differs from its base version at "+short(first)+" in 1 file")
+		"the update of alpha at "+short(up["candidate_hash"].(string))+" differs from its base version at "+short(up["base_hash"].(string))+" in 1 file")
 	refused := h.run("--json", "skill", "diff", "mine", "--update")
 	equal(t, "exit of an own skill's update diff", refused.exit, 6)
 	equal(t, "message", h.one(refused.stdout, "error")["message"], "mine has no upstream to update from")
@@ -868,8 +842,8 @@ done`)
 	equal(t, "the fetch's warnings", strings.Join(warnings(h, fetch.stderr), "\n"), "")
 	refs := h.refMap()
 	equal(t, "alpha's candidate", refs[lineage.CandidateRef("alpha")], h.updateOf(check.stdout, "alpha")["candidate"])
-	equal(t, "the source ref", refs[source.Ref(source.ID(s.url))], second)
-	equal(t, "staging refs", h.storeGit("for-each-ref", "--format=%(refname)", source.StagingRefPrefix), "")
+	equal(t, "the source ref", h.sourceGit(s.url, "rev-parse", source.Ref(source.ID(s.url))), second)
+	equal(t, "staging refs", h.sourceGit(s.url, "for-each-ref", "--format=%(refname)", source.StagingRefPrefix), "")
 }
 
 // TestSkillCheckBesideASourceRemoval removes a source while a check is
@@ -899,7 +873,7 @@ func TestSkillCheckBesideASourceRemoval(t *testing.T) {
 	s.skill("skills/alpha", "alpha", "The first skill, revised again", nil)
 	s.commit("alpha revised again")
 	other.skill("gamma", "gamma", "A skill of the other source, revised", nil)
-	revised := other.commit("gamma revised")
+	other.commit("gamma revised")
 
 	arm := gateGit(t, h, `sub=
 for arg in "$@"; do
@@ -923,7 +897,6 @@ done`)
 		t.Errorf("%d update_available events, want gamma's alone:\n%s", got, out.stdout)
 	}
 	up := h.updateOf(out.stdout, "gamma")
-	equal(t, "gamma's upstream", up["candidate_upstream_commit"], revised)
 	refs = h.refMap()
 	equal(t, "gamma's candidate", refs[lineage.CandidateRef("gamma")], up["candidate"])
 	equal(t, "alpha's candidate", refs[lineage.CandidateRef("alpha")], candidate)
@@ -951,7 +924,7 @@ func TestSkillCheckBesideTheRemovalOfAnotherSource(t *testing.T) {
 	other.commit("gamma")
 	h.mustRun("skill", "add", other.url)
 	other.skill("gamma", "gamma", "A skill of the other source, revised", nil)
-	revised := other.commit("gamma revised")
+	other.commit("gamma revised")
 
 	arm := gateGit(t, h, `sub=
 for arg in "$@"; do
@@ -972,9 +945,8 @@ done`)
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), "")
 	equal(t, "summary", h.one(out.stdout, "result")["summary"], "checked 1 skill from 1 source: 1 update available")
 	up := h.updateOf(out.stdout, "gamma")
-	equal(t, "gamma's upstream", up["candidate_upstream_commit"], revised)
 	equal(t, "gamma's candidate", h.ref(lineage.CandidateRef("gamma")), up["candidate"])
-	equal(t, "refs under refs/agentx", h.agentxRefs(), lineage.CandidateRef("gamma")+"\n"+source.Ref(source.ID(other.url)))
+	equal(t, "refs under refs/agentx", h.agentxRefs(), lineage.CandidateRef("gamma"))
 }
 
 // TestSkillCheckRecordsNothingForWhatChangedMidRun holds a check that found
@@ -1080,7 +1052,7 @@ func TestSkillCheckRecordsNothingForWhatChangedMidRun(t *testing.T) {
 		equal(t, "summary", h.one(out.stdout, "result")["summary"], "checked 1 skill from 1 source: 1 update available")
 		// Nothing of the removed source is left: the write took its ref away
 		// again, and last_fetched did not bring its entry back.
-		equal(t, "refs under refs/agentx", h.agentxRefs(), lineage.CandidateRef("gamma")+"\n"+source.Ref(source.ID(other.url)))
+		equal(t, "refs under refs/agentx", h.agentxRefs(), lineage.CandidateRef("gamma"))
 		sources := readSettingsFile(t, h)["sources"].([]any)
 		equal(t, "sources", len(sources), 1)
 		equal(t, "the source left", sources[0].(map[string]any)["url"], other.url)
@@ -1221,10 +1193,12 @@ func TestSkillCheckNamesAnUpstreamRename(t *testing.T) {
 // skill with no update known, saying how to look for one.
 func TestSkillDiffUpdate(t *testing.T) {
 	t.Parallel()
-	h, s, first := checkHarness(t)
+	h, s, _ := checkHarness(t)
 	s.skill("skills/alpha", "alpha", "The first skill", map[string]string{"notes.md": "alpha notes, revised\n", "extra.md": "new\n"})
-	second := s.commit("second version")
+	s.commit("second version")
 	h.mustRun("skill", "check-updates")
+	listed := h.listed("alpha")
+	from, to := listed["base_hash"].(string), listed["candidate"].(map[string]any)["content_hash"].(string)
 
 	out := h.mustRun("--json", "skill", "diff", "alpha", "--update")
 	var got []string
@@ -1233,7 +1207,7 @@ func TestSkillDiffUpdate(t *testing.T) {
 		got = append(got, e["status"].(string)+" "+e["path"].(string))
 	}
 	equal(t, "diffs", strings.Join(got, ", "), "added extra.md, modified notes.md")
-	summary := "the update of alpha at " + short(second) + " differs from its base version at " + short(first) + " in 2 files"
+	summary := "the update of alpha at " + short(to) + " differs from its base version at " + short(from) + " in 2 files"
 	equal(t, "summary", h.one(out.stdout, "result")["summary"], summary)
 	text := h.mustRun("skill", "diff", "alpha", "--update")
 	if !strings.HasPrefix(text.stdout, summary+"\ndiff --git a/extra.md b/extra.md\n") {
@@ -1423,7 +1397,9 @@ exec `+real+` "$@"
 		t.Error("recovery did not write the last_fetched the check recorded")
 	}
 	equal(t, "the candidate after recovery", h.ref(lineage.CandidateRef("alpha")), candidate)
-	equal(t, "skill list", h.listed("alpha")["candidate"].(map[string]any)["upstream_commit"], h.storeGit("rev-parse", "refs/agentx/sources/"+source.ID(s.url)))
+	if _, ok := h.listed("alpha")["candidate"].(map[string]any); !ok {
+		t.Error("skill list shows no candidate after recovery")
+	}
 }
 
 // TestServeChecksForUpdates runs serve: the check starts once the initial
@@ -1434,12 +1410,12 @@ func TestServeChecksForUpdates(t *testing.T) {
 	t.Parallel()
 	h, s, _ := checkHarness(t)
 	s.skill("skills/alpha", "alpha", "The first skill, revised", nil)
-	second := s.commit("second version")
+	s.commit("second version")
 
 	p := h.serve(t, "--json")
 	equal(t, "updates_checked at start", p.next("inventory")["updates_checked"], nil)
 	found, _ := p.nextMatching("inventory with alpha's candidate", func(e jsonEvent) bool {
-		return e["type"] == "inventory" && candidateAt(second)(libraryEntry(t, e, "alpha"))
+		return e["type"] == "inventory" && hasCandidate(libraryEntry(t, e, "alpha"))
 	})
 	checkedAt(t, found)
 	if h.ref(lineage.CandidateRef("alpha")) == "" {
@@ -1528,7 +1504,7 @@ func TestServeCheckWaitsForTheLock(t *testing.T) {
 			t.Parallel()
 			h, s, _ := checkHarness(t)
 			s.skill("skills/alpha", "alpha", "The first skill, revised", nil)
-			second := s.commit("second version")
+			s.commit("second version")
 			reached, proceed := tc.gate(t, h)()
 			p := h.serve(t, "--json")
 			p.next("inventory")
@@ -1540,7 +1516,7 @@ func TestServeCheckWaitsForTheLock(t *testing.T) {
 			// is how long it is kept waiting, not a wait for anything.
 			time.Sleep(500 * time.Millisecond)
 			unlock()
-			p.nextEntry("alpha", candidateAt(second))
+			p.nextEntry("alpha", hasCandidate)
 			equal(t, "exit", p.close(), 0)
 			for _, w := range warnings(h, p.stderr.String()) {
 				if strings.HasPrefix(w, "update check:") {
@@ -1563,14 +1539,14 @@ func TestServeWarnsAboutASourceItCannotCheck(t *testing.T) {
 	other.commit("gamma")
 	h.mustRun("skill", "add", other.url)
 	s.skill("skills/alpha", "alpha", "The first skill, revised", nil)
-	second := s.commit("second version")
+	s.commit("second version")
 	if err := os.Rename(other.gitDir, other.gitDir+".gone"); err != nil {
 		t.Fatal(err)
 	}
 
 	p := h.serve(t, "--json")
 	p.next("inventory")
-	p.nextEntry("alpha", candidateAt(second))
+	p.nextEntry("alpha", hasCandidate)
 	p.warned(h, "update check: ")
 	p.until("alive")
 	equal(t, "exit", p.close(), 0)
@@ -1623,13 +1599,10 @@ func (p *serveProc) nextEntry(name string, match func(jsonEvent) bool) (jsonEven
 	return entry, passed
 }
 
-// candidateAt matches a library entry whose candidate is the upstream
-// commit commit.
-func candidateAt(commit string) func(jsonEvent) bool {
-	return func(e jsonEvent) bool {
-		c, ok := e["candidate"].(map[string]any)
-		return ok && c["upstream_commit"] == commit
-	}
+// hasCandidate matches a library entry that carries a candidate.
+func hasCandidate(e jsonEvent) bool {
+	_, ok := e["candidate"].(map[string]any)
+	return ok
 }
 
 // nextMatching reads the child's events up to the first that match

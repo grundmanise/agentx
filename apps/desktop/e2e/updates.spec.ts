@@ -6,7 +6,6 @@
 // itself.
 import type { Page } from "@playwright/test";
 
-import { draftConflict } from "./fixtures/merge.ts";
 import { registerShowReads, showReads } from "./fixtures/skills.ts";
 import {
   lettersHubDiffs,
@@ -25,6 +24,7 @@ import {
   updatesLibrary,
   ZETA,
 } from "./fixtures/updates.ts";
+import { settled } from "./harness/animations.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
@@ -649,8 +649,8 @@ test.describe("the Update skills dialog", () => {
       "Skill has local changes; update merges with edits."
     );
 
-    // See changes opens What's new above the dialog; Escape closes the sheet alone and puts the
-    // focus back on See changes.
+    // See changes opens What's new above the dialog; once it is open, Escape closes the sheet
+    // alone and puts the focus back on See changes.
     cli.register(["skill", "show", "pdf"], {
       events: showOf("pdf", pdfUpdateDiffs),
     });
@@ -661,6 +661,7 @@ test.describe("the Update skills dialog", () => {
     await seeChanges.click();
     const sheet = page.getByRole("dialog", { name: "What's new" });
     await expect(sheet).toBeVisible();
+    await settled(sheet);
     await page.keyboard.press("Escape");
     await expect(sheet).toHaveCount(0);
     await expect(dialog).toBeVisible();
@@ -992,22 +993,11 @@ test.describe("a pending merge", () => {
     page,
   }) => {
     await open(cli, page, "draft");
-    cli.register(["skill", "show", "draft"], {
-      events: [
-        ...(showReads.find((read) => read.args[0] === "draft")?.events ?? []),
-        draftConflict,
-      ],
-    });
-    await page.goto("/#/skills/draft");
     await button(page, "Resolve").click();
     const dialog = mergeDialog(page);
     await expect(dialog).toBeVisible();
     const files = dialog.getByRole("tablist", { name: "Files" });
-    expect(
-      await files
-        .getByRole("tab")
-        .evaluateAll((items) => items.map((i) => i.textContent))
-    ).toEqual([
+    await expect(files.getByRole("tab")).toHaveText([
       "SKILL.md",
       "references/tone.md",
       "references/example.mdMerged",

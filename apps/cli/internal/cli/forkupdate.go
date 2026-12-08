@@ -66,31 +66,24 @@ type forkUpdate struct {
 	// upstream leaves it unset.
 	pull bool
 	// stale is the update candidate the fork's new base passed: when the
-	// commit moves the base to another import than the candidate, a
-	// candidate the source history does not prove newer than that import
-	// would take the fork back to an older version, so it is deleted with
-	// the rest, see staleCandidate. "" when the candidate stays.
+	// commit moves the base to another import than the candidate, nothing
+	// says the candidate is still newer than that import, so it is deleted
+	// with the rest, see staleCandidate. "" when the candidate stays.
 	stale string
 }
 
 // staleCandidate is the update candidate of the fork rec that a commit
-// recording base, the import commit imp names, as the fork's new base
-// leaves behind, see forkUpdate.stale: "" when the base stays as it is,
-// when the fork has no candidate agentx can read, when the candidate is
-// the new base, which the update deletes anyway, and when the source
-// history proves the candidate newer, see lineage.Newer, which is then
-// still an update. Anything else, an older version, one on another branch
-// of the source or one whose order nothing proves, is the candidate's
-// commit: the next update check pins the update again against the new
-// base.
-func (inv *invocation) staleCandidate(ctx context.Context, gitDir string, rec lineage.Record, base string, imp lineage.Import) string {
+// recording base as the fork's new base leaves behind, see
+// forkUpdate.stale: "" when the base stays as it is, when the fork has no
+// candidate agentx can read, and when the candidate is the new base, which
+// the update deletes anyway. Any other candidate is the candidate's commit:
+// the next update check pins the update again against the new base.
+func staleCandidate(rec lineage.Record, base string) string {
 	c := rec.Candidate
 	switch {
 	case base == "" || c == nil || !c.HasImport || c.Commit == base:
 		return ""
 	case rec.Fork != nil && rec.Fork.Base == base:
-		return ""
-	case lineage.Newer(ctx, inv.git, gitDir, imp, c.Import):
 		return ""
 	}
 	return c.Commit
@@ -188,7 +181,7 @@ func (inv *invocation) judgeForkUpdate(ctx context.Context, gitDir string, rec l
 	if u.merged, err = mergeVersions(ctx, inv.git, gitDir, u.merge); err != nil {
 		return nil, failureOf(storeFailure(err))
 	}
-	subject := upstreamMergeSubject(name, next.Import.Commit)
+	subject := upstreamMergeSubject(name, next.Import.Hash)
 	if u.merged.conflicted {
 		files, err := conflictFiles(u.merged.stages, site.dir)
 		if err == nil {

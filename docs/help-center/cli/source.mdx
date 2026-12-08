@@ -112,8 +112,8 @@ If a fetch fails or you stop it, the source stays at the last version that arriv
 If an add cannot finish, agentx undoes it. If the add fails while another agentx command runs for too long, agentx cannot undo it. It then names what it left and how to clear it:
 
 ```text
-error: another agentx command holds the lock; the remote src-1c9d0b7e4a2f6d38 was left in the store and no source names it
-hint: run 'agentx source add https://github.com/anthropics/skills' to add the source and take the remote with it, or 'agentx source remove 1c9d0b7e4a2f6d38' to clear it
+error: another agentx command holds the lock; the repository of the source in agentx home was left behind and no source names it
+hint: run 'agentx source add https://github.com/anthropics/skills' to add the source and take it with it, or 'agentx source remove 1c9d0b7e4a2f6d38' to clear it
 ```
 
 Run either command in the hint. Adding the source again finishes the add. Removing it by id clears the leftover.

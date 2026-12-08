@@ -536,7 +536,7 @@ agentx skill check-updates
 Apply an update with agentx skill update <name>, or read it first with agentx skill diff <name> --update.
 ```
 
-agentx fetches the source of each managed skill and the upstream of each skill you forked. It uses your git setup, so your credentials work. It then lists each skill that has a newer version, with the files that version changes. For a forked skill, see [Take a new upstream version](/cli/fork#take-a-new-upstream-version).
+agentx fetches the source of each managed skill and the upstream of each skill you forked. It uses your git setup, so your credentials work. It then lists each skill that has a newer version, with the files that version changes. A version is named by the first 7 characters of its content hash, so the same files are the same version whatever commit of the source they were read at. For a forked skill, see [Take a new upstream version](/cli/fork#take-a-new-upstream-version).
 
 Nothing is applied. Your library, your clients and your edits stay exactly as they were. agentx records the newer upstream version it found so that you can read it, apply it with [`agentx skill update`](#update-a-skill), and so that `agentx skill list` shows `update available` for the skill:
 

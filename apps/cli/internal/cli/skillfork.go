@@ -671,7 +671,7 @@ func forkSubject(src forkSource, target string, mode forkMode) string {
 		if src.rec.Import.Path != "" {
 			at += "/" + src.rec.Import.Path
 		}
-		from = sanitised(at) + " at " + short(src.rec.Import.Commit)
+		from = sanitised(at) + " at " + short(src.rec.Import.Hash)
 	case kindPlugin:
 		from = "plugin " + sanitised(src.plugin)
 	}

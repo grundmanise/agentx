@@ -10,8 +10,8 @@ import "testing"
 // commit, tree and lineage, with nothing a check found left over.
 func TestAtCandidateIsAnUpdateOnlyWhenItCanBeRead(t *testing.T) {
 	t.Parallel()
-	base := Import{Source: "https://github.com/example/skills", Path: "skills/pdf", Commit: commitID, Hash: hashID}
-	next := Import{Source: base.Source, Path: base.Path, Commit: "fedcba9876543210fedcba9876543210fedcba98", Hash: hashID}
+	base := Import{Source: "https://github.com/example/skills", Path: "skills/pdf", Hash: hashID}
+	next := Import{Source: base.Source, Path: base.Path, Hash: otherHash}
 	rec := func(c *Candidate) Record {
 		return Record{Name: "pdf", Kind: KindManaged, Ref: ManagedRef("pdf"), Commit: "c0ffee", Tree: "base-tree",
 			Import: base, HasImport: true, Candidate: c, UpstreamRemoved: "marker"}
@@ -24,7 +24,7 @@ func TestAtCandidateIsAnUpdateOnlyWhenItCanBeRead(t *testing.T) {
 		{name: "no candidate"},
 		{name: "a candidate whose lineage agentx cannot read", candidate: &Candidate{Commit: "cand", Tree: "next-tree"}},
 		{name: "a candidate the branch already holds", candidate: &Candidate{Commit: "c0ffee", Tree: "base-tree", Import: base, HasImport: true}},
-		{name: "a candidate", candidate: &Candidate{Commit: "cand", Tree: "next-tree", Time: "2024-03-09T16:00:00Z", Import: next, HasImport: true}, update: true},
+		{name: "a candidate", candidate: &Candidate{Commit: "cand", Tree: "next-tree", Import: next, HasImport: true}, update: true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -34,7 +34,7 @@ func TestAtCandidateIsAnUpdateOnlyWhenItCanBeRead(t *testing.T) {
 			}
 			want := Record{}
 			if c.update {
-				want = Record{Name: "pdf", Kind: KindManaged, Ref: ManagedRef("pdf"), Commit: "cand", Tree: "next-tree", Time: "2024-03-09T16:00:00Z", Import: next, HasImport: true}
+				want = Record{Name: "pdf", Kind: KindManaged, Ref: ManagedRef("pdf"), Commit: "cand", Tree: "next-tree", Import: next, HasImport: true}
 			}
 			if got != want {
 				t.Errorf("AtCandidate() = %+v, want %+v", got, want)
@@ -50,8 +50,8 @@ func TestAtCandidateIsAnUpdateOnlyWhenItCanBeRead(t *testing.T) {
 // and so no update.
 func TestForkCandidateIsJudgedAgainstTheBase(t *testing.T) {
 	t.Parallel()
-	base := Import{Source: "https://github.com/example/skills", Path: "skills/pdf", Commit: commitID, Hash: hashID}
-	next := Import{Source: base.Source, Path: base.Path, Commit: "fedcba9876543210fedcba9876543210fedcba98", Hash: hashID}
+	base := Import{Source: "https://github.com/example/skills", Path: "skills/pdf", Hash: hashID}
+	next := Import{Source: base.Source, Path: base.Path, Hash: otherHash}
 	update := &Candidate{Commit: "cand", Tree: "next-tree", Import: next, HasImport: true}
 	fork := func(l *ForkLineage, c *Candidate) Record {
 		return Record{Name: "pdf", Kind: KindFork, Ref: ForkRef("pdf"), Commit: "tip", Tree: "tip-tree", Candidate: c, Fork: l}

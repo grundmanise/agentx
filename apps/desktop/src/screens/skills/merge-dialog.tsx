@@ -324,7 +324,7 @@ const MergeBody = ({
       setCurrent(left.file.path);
     }
   };
-  const commit = row.entry?.candidate?.upstream_commit.slice(0, 7);
+  const version = row.entry?.candidate?.content_hash.slice(0, 7);
   const apply = async () => {
     const flags = keepFlags(entries, choices);
     const outcome = await settleMerge(
@@ -363,7 +363,7 @@ const MergeBody = ({
                     <span className="type-technical-sm text-text-caption">
                       {side === "local"
                         ? "your edits"
-                        : `update ${commit ?? ""}`.trim()}
+                        : `update ${version ?? ""}`.trim()}
                     </span>
                   </div>
                 ))}

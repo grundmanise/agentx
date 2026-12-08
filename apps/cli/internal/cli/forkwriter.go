@@ -140,8 +140,8 @@ func (w *forkWriter) keptMessage(message, base string) (string, error) {
 }
 
 // upstreamMergeSubject is the subject of the commit that merges an update
-// into a fork: the skill and the upstream commit of the version merged, as
-// in "pdf: merge upstream 1a2b3c4".
-func upstreamMergeSubject(name, upstream string) string {
-	return name + ": merge upstream " + short(upstream)
+// into a fork: the skill and the content hash of the version merged, as in
+// "pdf: merge upstream 1a2b3c4".
+func upstreamMergeSubject(name, hash string) string {
+	return name + ": merge upstream " + short(hash)
 }

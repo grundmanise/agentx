@@ -23,7 +23,8 @@ type Result struct {
 	Err     error
 }
 
-// FetchAll fetches every source of srcs into the store, at most
+// FetchAll fetches every source of srcs into its own repository in agentx
+// home at homeDir, see RepoDir, whose remote is configured already, at most
 // Fetchers at a time, and returns one Result per source in the order they
 // were given: the work is parallel, what a caller reports from it is not.
 // A source that fails carries its error and stops no other.
@@ -39,7 +40,7 @@ type Result struct {
 // report progress while the rest is still running. It is called in
 // completion order, which the network decides, under the lock that counts,
 // so it need not be safe to call from several goroutines itself.
-func FetchAll(ctx context.Context, r *gitx.Runner, gitDir string, srcs []Source, then func(i int), done func(s Source, finished int)) []Result {
+func FetchAll(ctx context.Context, r *gitx.Runner, homeDir string, srcs []Source, then func(i int), done func(s Source, finished int)) []Result {
 	results := make([]Result, len(srcs))
 	slots := make(chan struct{}, Fetchers)
 	var mu sync.Mutex
@@ -51,7 +52,7 @@ func FetchAll(ctx context.Context, r *gitx.Runner, gitDir string, srcs []Source,
 			defer wg.Done()
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			listing, err := Fetch(ctx, r, gitDir, s)
+			listing, err := Fetch(ctx, r, RepoDir(homeDir, s.ID()), s)
 			if err == nil && then != nil {
 				then(i)
 			}

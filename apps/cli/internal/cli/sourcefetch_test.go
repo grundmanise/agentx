@@ -91,10 +91,10 @@ func (h *harness) fetchSources(t *testing.T) (one, two *sourceRepo) {
 	return one, two
 }
 
-// sourceRef is the commit the store holds for a source.
+// sourceRef is the commit the repository of a source holds for it.
 func (h *harness) sourceRef(url string) string {
 	h.t.Helper()
-	return h.storeGit("rev-parse", source.Ref(source.ID(url))+"^{commit}")
+	return h.sourceGit(url, "rev-parse", source.Ref(source.ID(url))+"^{commit}")
 }
 
 // TestSourceFetchByURLByIDAndAll walks the three ways to ask for a fetch
@@ -517,7 +517,7 @@ func TestSourceFetchAllKeepsTheRefsOfTheSourcesThatFailed(t *testing.T) {
 		s.commit("first version")
 		equal(t, "add", h.run("source", "add", s.url).exit, 0)
 		repos = append(repos, s)
-		before = append(before, h.storeGit("rev-parse", source.Ref(source.ID(s.url))))
+		before = append(before, h.sourceGit(s.url, "rev-parse", source.Ref(source.ID(s.url))))
 	}
 	for _, s := range repos {
 		s.skill("beta", "beta", "The second skill", nil)
@@ -535,21 +535,18 @@ func TestSourceFetchAllKeepsTheRefsOfTheSourcesThatFailed(t *testing.T) {
 	}
 
 	// The source that fetched moved; the two that failed are where they were.
-	if got := h.storeGit("rev-parse", source.Ref(source.ID(repos[0].url))); got == before[0] {
+	if got := h.sourceGit(repos[0].url, "rev-parse", source.Ref(source.ID(repos[0].url))); got == before[0] {
 		t.Errorf("the source that fetched is still at %s", got[:7])
 	}
 	for i, s := range repos[1:] {
-		equal(t, "ref of "+s.url, h.storeGit("rev-parse", source.Ref(source.ID(s.url))), before[i+1])
+		equal(t, "ref of "+s.url, h.sourceGit(s.url, "rev-parse", source.Ref(source.ID(s.url))), before[i+1])
 	}
 
 	// Nothing staged is left over, and every source still lists whole: the
 	// one that fetched at its new commit, the others at their old one.
-	var want []string
 	for _, s := range repos {
-		want = append(want, source.Ref(source.ID(s.url)))
+		equal(t, "refs under refs/agentx of "+s.url, h.sourceGit(s.url, "for-each-ref", "--format=%(refname)", "refs/agentx/"), source.Ref(source.ID(s.url)))
 	}
-	sort.Strings(want)
-	equal(t, "refs under refs/agentx", h.agentxRefs(), strings.Join(want, "\n"))
 	for i, s := range repos {
 		out := h.run("--json", "source", "skills", s.url)
 		equal(t, "source skills "+s.url, out.exit, 0)
@@ -618,9 +615,9 @@ func TestSourceFetchAnswersWithTheCauseItFound(t *testing.T) {
 
 // TestSourceFetchBringsBackASourceItHasNothingOf covers the state an
 // interrupted removal leaves, and settings written on another machine: the
-// settings entry stays, the remote and the ref are gone. The settings are
-// what this machine holds, so the fetch writes the remote again and
-// fetches the source.
+// settings entry stays, the source's repository is gone. The settings are
+// what this machine holds, so the fetch makes the repository and its remote
+// again and fetches the source.
 func TestSourceFetchBringsBackASourceItHasNothingOf(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -630,8 +627,9 @@ func TestSourceFetchBringsBackASourceItHasNothingOf(t *testing.T) {
 	head := s.commit("first version")
 	equal(t, "add", h.run("source", "add", s.url).exit, 0)
 	id := source.ID(s.url)
-	h.storeGit("remote", "remove", source.RemoteName(id))
-	h.storeGit("update-ref", "-d", source.Ref(id))
+	if err := source.RemoveRepo(h.agentx, id); err != nil {
+		t.Fatal(err)
+	}
 
 	out := h.run("--json", "source", "fetch", s.url)
 	equal(t, "exit", out.exit, 0)
@@ -644,7 +642,8 @@ func TestSourceFetchBringsBackASourceItHasNothingOf(t *testing.T) {
 // source removed while the run fetched, so the report must skip it too –
 // a source event and a re-fetched line would tell a script the source is
 // present and fresh when it is gone. The fetch publishes its ref last of
-// all, after the removal has deleted it, so that ref is taken away again.
+// all, after the removal has deleted the source's repository, so it fails
+// there, and what it wrote is taken away again.
 func TestSourceFetchDropsASourceRemovedMidRun(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -671,8 +670,9 @@ func TestSourceFetchDropsASourceRemovedMidRun(t *testing.T) {
 			t.Errorf("a removed source was reported as fetched: %v", e)
 		}
 	}
-	// Nothing of the source is left in the store either.
+	// Nothing of the source is left either.
 	equal(t, "refs under refs/agentx", h.agentxRefs(), "")
+	equal(t, "repository", source.HasRepo(h.agentx, source.ID(s.url)), false)
 	equal(t, "sources", len(readSettingsFile(t, h)["sources"].([]any)), 0)
 }
 
@@ -697,14 +697,14 @@ func TestSourceRemoteFollowsThePin(t *testing.T) {
 	equal(t, "add", h.run("source", "add", s.url+"#v1").exit, 0)
 	id := source.ID(s.url)
 	remote := "remote." + source.RemoteName(id) + "."
-	v1 := h.storeGit("rev-parse", source.Ref(id))
+	v1 := h.sourceGit(s.url, "rev-parse", source.Ref(id))
 
-	h.storeGit("config", remote+"fetch", "+main:"+source.StagingRef(id))
+	h.sourceGit(s.url, "config", remote+"fetch", "+main:"+source.StagingRef(id))
 	equal(t, "fetch", h.run("source", "fetch", "--all").exit, 0)
 
 	// The pin decided, not the remote, and the remote records it again.
-	equal(t, "ref", h.storeGit("rev-parse", source.Ref(id)), v1)
-	equal(t, "refspec", h.storeGit("config", "--get", remote+"fetch"), "+v1:"+source.StagingRef(id))
+	equal(t, "ref", h.sourceGit(s.url, "rev-parse", source.Ref(id)), v1)
+	equal(t, "refspec", h.sourceGit(s.url, "config", "--get", remote+"fetch"), "+v1:"+source.StagingRef(id))
 	out := h.run("--json", "source", "skills", s.url)
 	equal(t, "source skills", out.exit, 0)
 	_, skills := sourceEvents(t, h.events(out.stdout))

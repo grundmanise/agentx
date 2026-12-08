@@ -28,7 +28,7 @@ func TestParseForkAndForkMessage(t *testing.T) {
 			ForkTrailers{Base: commitID, ForkID: aForkID, Machine: aMachine}, false},
 		{"one paragraph has no trailers", "Agentx-Machine: " + aMachine + "\n", ForkTrailers{}, false},
 		{"quoted in the body, not the last paragraph", "s\n\nAgentx-Fork-ID: " + aForkID + "\n\nSigned-off-by: me\n", ForkTrailers{}, false},
-		{"an import's trailers and unknown ones are ignored", message("https://github.com/example/skills", ".", commitID, hashID) + "Agentx-Later: x\n", ForkTrailers{}, false},
+		{"an import's trailers and unknown ones are ignored", message("https://github.com/example/skills", ".", hashID) + "Agentx-Later: x\n", ForkTrailers{}, false},
 		{"given twice", "s\n\nAgentx-Machine: " + aMachine + "\nAgentx-Machine: " + aMachine + "\n", ForkTrailers{}, true},
 		{"a fork id that is no UUID", "s\n\nAgentx-Fork-ID: 1234\n", ForkTrailers{}, true},
 		{"an uppercase fork id", "s\n\nAgentx-Fork-ID: " + strings.ToUpper(aForkID) + "\n", ForkTrailers{}, true},
@@ -119,9 +119,9 @@ func oid(name string) string { return fmt.Sprintf("%x", sha1.Sum([]byte(name))) 
 
 func TestResolveWalksFirstParents(t *testing.T) {
 	t.Parallel()
-	imp := Import{Source: "https://github.com/example/skills", Path: "pdf", Commit: commitID, Hash: hashID}
+	imp := Import{Source: "https://github.com/example/skills", Path: "pdf", Hash: hashID}
 	other := imp
-	other.Commit = strings.Repeat("9", 40)
+	other.Hash = otherHash
 	importMsg, otherMsg := imp.Message(), other.Message()
 	idA, idB := aForkID, "fedcba98-7654-4321-8fed-cba987654321"
 	own := func(trailers ...string) string {
@@ -212,7 +212,7 @@ func TestReadForksWalksOnceForEveryFork(t *testing.T) {
 		}
 		return strings.TrimSpace(out)
 	}
-	imp := Import{Source: "https://github.com/example/skills", Path: "pdf", Commit: commitID, Hash: hashID}
+	imp := Import{Source: "https://github.com/example/skills", Path: "pdf", Hash: hashID}
 	base := commitOf(imp.Message())
 	first := commitOf("Fork pdf\n\nAgentx-Fork-ID: "+aForkID+"\n", base)
 	second := commitOf("Fork pdf2\n\nAgentx-Fork-ID: fedcba98-7654-4321-8fed-cba987654321\n", first)

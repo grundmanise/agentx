@@ -1250,7 +1250,7 @@ func (r *updateRun) report(ctx context.Context) error {
 
 // conflictsWith is what the merge left pending for u's skill merged the
 // skill with, as the line that reports it names it: its update, from the
-// upstream commit of its base to the candidate's; for a fork's merge with
+// content hash of its base to the candidate's; for a fork's merge with
 // the hub, what forkUpdate.with names it; or, for a fork whose
 // completed merge was merged again with commits made while it was pending,
 // those commits.
@@ -1261,7 +1261,7 @@ func (u *updating) conflictsWith() string {
 	case u.fork != nil && u.fork.remerge:
 		return "the commits made while its merge was pending"
 	}
-	return "its update from " + short(u.rec.Import.Commit) + " to " + short(u.next.Import.Commit)
+	return "its update from " + short(u.rec.Import.Hash) + " to " + short(u.next.Import.Hash)
 }
 
 // conflictFailure is how an update answers for a skill whose merge it left
@@ -1317,9 +1317,9 @@ func (r *updateRun) reportApplied(ctx context.Context) error {
 	out := inv.out
 	if !r.batch() {
 		u := r.applied[0]
-		moved := " from " + short(u.rec.Import.Commit) + " to " + short(u.next.Import.Commit)
+		moved := " from " + short(u.rec.Import.Hash) + " to " + short(u.next.Import.Hash)
 		switch {
-		case u.checkout != "" && u.fork != nil && u.rec.Import.Commit == u.next.Import.Commit:
+		case u.checkout != "" && u.fork != nil && u.rec.Import.Hash == u.next.Import.Hash:
 			// A merge the hub step left pending moves no upstream version.
 			moved = " with the merge you resolved"
 		case u.checkout != "":
@@ -1364,7 +1364,7 @@ func (r *updateRun) reportApplied(ctx context.Context) error {
 		case u.edited:
 			notes = ", edits merged cleanly" + notes
 		}
-		t.add(c(sanitised(u.name), heading), c(short(u.rec.Import.Commit)+" -> "+short(u.next.Import.Commit), plain), c(strings.TrimPrefix(notes, ", "), noteStyle))
+		t.add(c(sanitised(u.name), heading), c(short(u.rec.Import.Hash)+" -> "+short(u.next.Import.Hash), plain), c(strings.TrimPrefix(notes, ", "), noteStyle))
 	}
 	out.render(t, "  ")
 	return nil
