@@ -105,7 +105,7 @@ func TestSourceAddKeepsItsRemoteOnceTheEntryIsWritten(t *testing.T) {
 	if !found {
 		t.Fatalf("the settings hold no entry for the source, so this is not the case under test:\n%v", entries)
 	}
-	config := h.storeGit("config", "--list", "--local")
+	config := h.sourceGit(s.url, "config", "--list", "--local")
 	if !strings.Contains(config, "remote.src-"+id+".url") {
 		t.Errorf("the settings name the source but its remote was taken back:\n%s", config)
 	}

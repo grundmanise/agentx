@@ -62,7 +62,7 @@ func TestWriteAllMatchesCommitTree(t *testing.T) {
 	}
 
 	run := NewRun()
-	got, _, err := WriteAll(ctx, r, gitDir, run, versions)
+	got, _, err := WriteAll(ctx, r, gitDir, gitDir, run, 0, versions)
 	if err != nil {
 		t.Fatalf("write all: %v", err)
 	}
@@ -124,11 +124,11 @@ func TestWriteAllOfOneIsTheSameAsOfMany(t *testing.T) {
 				Dir: "beta", Tree: two.tree, Entries: two.entries, When: "1700000000 +0000"},
 		}
 	}
-	single, _, err := WriteAll(ctx, alone, aloneDir, NewRun(), build(alone, aloneDir)[:1])
+	single, _, err := WriteAll(ctx, alone, aloneDir, aloneDir, NewRun(), 0, build(alone, aloneDir)[:1])
 	if err != nil {
 		t.Fatalf("writing one: %v", err)
 	}
-	batch, _, err := WriteAll(ctx, together, togetherDir, NewRun(), build(together, togetherDir))
+	batch, _, err := WriteAll(ctx, together, togetherDir, togetherDir, NewRun(), 0, build(together, togetherDir))
 	if err != nil {
 		t.Fatalf("writing a batch: %v", err)
 	}

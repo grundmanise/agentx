@@ -19,11 +19,18 @@ const thisMachine = (label = machineLabel): Machine => ({
   settings_file: `${HOME}/settings.json`,
 });
 
-/** `machine`: this machine with the store and its size, 1.5 MiB unless `bytes` says. */
+/**
+ * `machine`: this machine with the store and its size, 1.5 MiB unless `bytes` says, and the
+ * sources and their size when `sourcesBytes` is given.
+ */
 export const machine = (
-  bytes = 1_572_864
+  bytes = 1_572_864,
+  sourcesBytes?: number
 ): Omit<MachineEvent, "schema_version"> => ({
   ...thisMachine(),
+  ...(sourcesBytes === undefined
+    ? {}
+    : { sources: `${HOME}/sources`, sources_bytes: sourcesBytes }),
   store: STORE,
   store_bytes: bytes,
   type: "machine",

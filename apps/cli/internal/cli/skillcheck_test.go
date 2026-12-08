@@ -183,7 +183,7 @@ func TestSkillCheckReportsAnUpdateAndPinsIt(t *testing.T) {
 		contains(t, "the candidate", body, trailer)
 	}
 	equal(t, "beta's candidate", h.ref(lineage.CandidateRef("beta")), "")
-	equal(t, "the source ref", h.storeGit("rev-parse", "refs/agentx/sources/"+source.ID(s.url)), second)
+	equal(t, "the source ref", h.sourceGit(s.url, "rev-parse", "refs/agentx/sources/"+source.ID(s.url)), second)
 
 	// The check applied nothing: the library holds the version it did, and
 	// skill list shows the update beside it.
@@ -580,7 +580,7 @@ func TestSkillCheckMarksAndClearsUpstreamRemoved(t *testing.T) {
 	contains(t, "stdout", out.stdout, "  beta  upstream removed  "+s.url+"/skills/beta at "+short(gone)+"\n")
 	refs := h.refMap()
 	for _, name := range []string{"beta", "gamma"} {
-		equal(t, name+"'s marker", refs[lineage.UpstreamRemovedRef(name)], gone)
+		equal(t, name+"'s marker", refs[lineage.UpstreamRemovedRef(name)], refs[lineage.ManagedRef(name)])
 		listed := h.listed(name)
 		equal(t, name+"'s drift", drift(listed), "upstream removed")
 		equal(t, name+"'s state", listed["state"], stateCurrent)
@@ -637,7 +637,7 @@ func TestSkillRemoveOfAnAbsentSkillDropsWhatTheCheckLeft(t *testing.T) {
 	}
 	equal(t, "alpha's candidate", refs[lineage.CandidateRef("alpha")], "")
 	equal(t, "beta's marker", refs[lineage.UpstreamRemovedRef("beta")], "")
-	equal(t, "refs under refs/agentx", h.agentxRefs(), source.Ref(source.ID(s.url)))
+	equal(t, "refs under refs/agentx", h.agentxRefs(), "")
 }
 
 // TestSkillCheckClearsUpstreamRemovedForAVersionItCannotTake: a skill that
@@ -868,8 +868,8 @@ done`)
 	equal(t, "the fetch's warnings", strings.Join(warnings(h, fetch.stderr), "\n"), "")
 	refs := h.refMap()
 	equal(t, "alpha's candidate", refs[lineage.CandidateRef("alpha")], h.updateOf(check.stdout, "alpha")["candidate"])
-	equal(t, "the source ref", refs[source.Ref(source.ID(s.url))], second)
-	equal(t, "staging refs", h.storeGit("for-each-ref", "--format=%(refname)", source.StagingRefPrefix), "")
+	equal(t, "the source ref", h.sourceGit(s.url, "rev-parse", source.Ref(source.ID(s.url))), second)
+	equal(t, "staging refs", h.sourceGit(s.url, "for-each-ref", "--format=%(refname)", source.StagingRefPrefix), "")
 }
 
 // TestSkillCheckBesideASourceRemoval removes a source while a check is
@@ -974,7 +974,7 @@ done`)
 	up := h.updateOf(out.stdout, "gamma")
 	equal(t, "gamma's upstream", up["candidate_upstream_commit"], revised)
 	equal(t, "gamma's candidate", h.ref(lineage.CandidateRef("gamma")), up["candidate"])
-	equal(t, "refs under refs/agentx", h.agentxRefs(), lineage.CandidateRef("gamma")+"\n"+source.Ref(source.ID(other.url)))
+	equal(t, "refs under refs/agentx", h.agentxRefs(), lineage.CandidateRef("gamma"))
 }
 
 // TestSkillCheckRecordsNothingForWhatChangedMidRun holds a check that found
@@ -1080,7 +1080,7 @@ func TestSkillCheckRecordsNothingForWhatChangedMidRun(t *testing.T) {
 		equal(t, "summary", h.one(out.stdout, "result")["summary"], "checked 1 skill from 1 source: 1 update available")
 		// Nothing of the removed source is left: the write took its ref away
 		// again, and last_fetched did not bring its entry back.
-		equal(t, "refs under refs/agentx", h.agentxRefs(), lineage.CandidateRef("gamma")+"\n"+source.Ref(source.ID(other.url)))
+		equal(t, "refs under refs/agentx", h.agentxRefs(), lineage.CandidateRef("gamma"))
 		sources := readSettingsFile(t, h)["sources"].([]any)
 		equal(t, "sources", len(sources), 1)
 		equal(t, "the source left", sources[0].(map[string]any)["url"], other.url)
@@ -1423,7 +1423,7 @@ exec `+real+` "$@"
 		t.Error("recovery did not write the last_fetched the check recorded")
 	}
 	equal(t, "the candidate after recovery", h.ref(lineage.CandidateRef("alpha")), candidate)
-	equal(t, "skill list", h.listed("alpha")["candidate"].(map[string]any)["upstream_commit"], h.storeGit("rev-parse", "refs/agentx/sources/"+source.ID(s.url)))
+	equal(t, "skill list", h.listed("alpha")["candidate"].(map[string]any)["upstream_commit"], h.sourceGit(s.url, "rev-parse", "refs/agentx/sources/"+source.ID(s.url)))
 }
 
 // TestServeChecksForUpdates runs serve: the check starts once the initial

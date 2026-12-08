@@ -12,17 +12,22 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
+	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
 
 // machineEvent is the machine as the inventory's machine field has it,
 // with the store and its size, which the inventory leaves out: every git
 // write changes the size, and a scan reports no change of it. The store
-// and its size are absent until the repo is created.
+// and its size are absent until the repo is created. Sources is the folder
+// of the repositories of the shared sources, see source.ReposDir, with
+// their size, absent while the machine has no shared source.
 type machineEvent struct {
 	event
 	scan.Machine
-	Store      string `json:"store,omitempty"`
-	StoreBytes int64  `json:"store_bytes,omitempty"`
+	Store        string `json:"store,omitempty"`
+	StoreBytes   int64  `json:"store_bytes,omitempty"`
+	Sources      string `json:"sources,omitempty"`
+	SourcesBytes int64  `json:"sources_bytes,omitempty"`
 }
 
 func newMachineCommand(inv *invocation) *cobra.Command {
@@ -117,6 +122,9 @@ func (inv *invocation) printMachine(m machineEvent) {
 	} else {
 		t.add(c("Store", label), c(m.Store+" ("+formatBytes(m.StoreBytes)+")", plain))
 	}
+	if m.Sources != "" {
+		t.add(c("Sources", label), c(m.Sources+" ("+formatBytes(m.SourcesBytes)+")", plain))
+	}
 	inv.out.render(t, "")
 }
 
@@ -130,9 +138,10 @@ func (inv *invocation) machine(ctx context.Context) (machineEvent, error) {
 		return machineEvent{}, err
 	}
 	m := machineEvent{event: newEvent("machine"), Machine: inv.machineOf(id, derivation, s)}
-	// The store is reported from files alone, without a git process: a
-	// present directory is the repo whether or not git can read it, which
-	// is doctor's question, and its size is the one the user asks about.
+	// The store and the sources are reported from files alone, without a
+	// git process: a present directory is the repo whether or not git can
+	// read it, which is doctor's question, and its size is the one the user
+	// asks about.
 	repo := gitx.StorePath(inv.dirs.Home)
 	size, err := dirSize(repo)
 	switch {
@@ -141,6 +150,15 @@ func (inv *invocation) machine(ctx context.Context) (machineEvent, error) {
 		return machineEvent{}, err
 	default:
 		m.Store, m.StoreBytes = repo, size
+	}
+	repos := source.ReposDir(inv.dirs.Home)
+	size, err = dirSize(repos)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return machineEvent{}, err
+	default:
+		m.Sources, m.SourcesBytes = repos, size
 	}
 	return m, nil
 }

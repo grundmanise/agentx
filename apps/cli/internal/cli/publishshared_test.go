@@ -84,7 +84,7 @@ func TestPublishToASharedSource(t *testing.T) {
 		"Ada Lovelace <ada@example.com>|Ada Lovelace <ada@example.com>|Tighten the notes")
 	equal(t, "the symlink the source holds", strings.Fields(s.query("ls-tree", tip, "skills/alpha/link"))[0], "120000")
 	equal(t, "the source's refs", s.query("for-each-ref", "--format=%(refname)"), "refs/heads/main")
-	equal(t, "the store's fetch of the source, blobless", h.storeGit("config", "remote."+source.RemoteName(source.ID(s.url))+".partialclonefilter"), "blob:none")
+	equal(t, "the source's fetch, blobless", h.sourceGit(s.url, "config", "remote."+source.RemoteName(source.ID(s.url))+".partialclonefilter"), "blob:none")
 	lib0 := h.librarySkill(out.stdout, "alpha")
 	equal(t, "alpha's kind", lib0["kind"], "managed")
 	equal(t, "alpha's state", lib0["state"], stateCurrent)
