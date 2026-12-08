@@ -137,7 +137,7 @@ func (l looseSkill) reason() string {
 		return managedNameRow(l.path)
 	case l.blocked != "":
 		return quotedPath(l.blocked) + " is in the way and is not a skill. To import it, move " + quotedPath(l.blocked) + " somewhere else"
-	case forkNameRefusal(l.name) != "":
+	case heldNameRefusal(l.name) != "":
 		return invalidNameRow(l.path)
 	case l.repo != "":
 		return ownRepoRow(l.repo)
@@ -152,9 +152,9 @@ func managedNameRow(dir string) string {
 }
 
 // invalidNameRow is the row of a skill whose folder, dir, has a name agentx
-// cannot give a skill. Pure.
+// cannot hold a skill under, see heldNameRefusal. Pure.
 func invalidNameRow(dir string) string {
-	return "not a valid skill name. To import it, rename " + quotedPath(dir)
+	return "a name agentx cannot store a skill under. To import it, rename " + quotedPath(dir)
 }
 
 // ownRepoRow is the row of a skill whose folder is a Git repository of its
@@ -172,10 +172,10 @@ func ownRepoRefusal(name, repo string) *failure {
 }
 
 // invalidNameRefusal refuses to adopt the skill whose folder, dir, has the
-// name name, which agentx cannot give a skill.
+// name name, which agentx cannot hold a skill under, see heldNameRefusal.
 func invalidNameRefusal(name, dir string) *failure {
-	return refuse(exitRefused, forkNameRefusal(name),
-		"rename "+quotedPath(dir)+" to a valid name, then run 'agentx skill import <new name>'").listed(invalidNameRow(dir))
+	return refuse(exitRefused, heldNameRefusal(name),
+		"rename "+quotedPath(dir)+", then run 'agentx skill import <new name>'").listed(invalidNameRow(dir))
 }
 
 // adoptChanged refuses an adoption of the skill called name that found it
@@ -431,7 +431,7 @@ func (inv *invocation) asItIsRefusal(rec record, managed bool, sites siteFinder)
 				"move "+quotedPath(rec.dir)+" to "+quotedPath(libPath)+", then "+again).listed(reason)
 		}
 	}
-	if forkNameRefusal(name) != "" {
+	if heldNameRefusal(name) != "" {
 		return listed(refusedInvalidName, dir), invalidNameRow(dir), invalidNameRefusal(name, dir)
 	}
 	if own := ownRepo(dir); own != "" {
