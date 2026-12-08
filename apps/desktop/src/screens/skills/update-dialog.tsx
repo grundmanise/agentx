@@ -546,7 +546,11 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
           )?.focus();
         }}
         onEscapeKeyDown={(e) => {
-          if (running) {
+          // Right after the sheet opens, Escape can still come to the dialog: it closes the sheet then.
+          if (seeing !== undefined) {
+            e.preventDefault();
+            setSeeing(undefined);
+          } else if (running) {
             e.preventDefault();
           }
         }}
