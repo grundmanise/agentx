@@ -40,7 +40,7 @@ type historyEvent struct {
 	Name    string        `json:"name"`
 	Commit  string        `json:"commit"`
 	Parents []string      `json:"parents"`
-	Time    string        `json:"time"`
+	Time    string        `json:"time,omitempty"` // absent on an import commit, whose date is lineage.ImportDate
 	Author  string        `json:"author"`
 	Subject string        `json:"subject"`
 	Message string        `json:"message"`
@@ -60,8 +60,7 @@ type historyEvent struct {
 // directory of a source's skill, Path "" for the root. URL is where the
 // origin can be seen on the web, an http or https URL, when it is known,
 // and SkillURL, for a source's skill on a host whose web pages agentx
-// knows, the page of the skill's directory at the upstream commit the fork
-// was made from.
+// knows, the page of the skill's directory on the source's default branch.
 type forkOrigin struct {
 	Kind        string `json:"kind"`
 	Skill       string `json:"skill"`
@@ -104,7 +103,7 @@ func historyOrigin(t lineage.ForkTrailers, parent *lineage.Commit) *forkOrigin {
 	}
 	web := weburl.Of(imp.Source)
 	return &forkOrigin{Kind: originSource, Skill: imp.Dir(), Source: imp.Source, Path: imp.Path, URL: web,
-		SkillURL: weburl.Tree(web, imp.Commit, imp.Path)}
+		SkillURL: weburl.Tree(web, "HEAD", imp.Path)}
 }
 
 // forkLogCommit is one commit of a fork's branch as git log wrote it.
@@ -223,11 +222,14 @@ func (inv *invocation) reportHistory(name, dir string, commits []forkLogCommit) 
 		byID[c.id] = lineage.Commit{ID: c.id, Parents: c.parents, Message: c.message}
 	}
 	for _, c := range commits {
-		ev := historyEvent{event: newEvent("history"), Name: name, Commit: c.id, Parents: c.parents, Time: c.time, Author: c.author,
+		ev := historyEvent{event: newEvent("history"), Name: name, Commit: c.id, Parents: c.parents, Author: c.author,
 			Message: strings.TrimRight(c.message, "\n"), Files: []changedFile{}}
 		ev.Subject, _, _ = strings.Cut(ev.Message, "\n")
 		imported := lineage.IsImport(lineage.Commit{ID: c.id, Parents: c.parents, Message: c.message})
 		ev.Import = imported
+		if !imported {
+			ev.Time = c.time
+		}
 		if t, err := lineage.ParseFork(c.message); err == nil && !imported {
 			ev.Machine = t.Machine
 			var parent *lineage.Commit
@@ -243,7 +245,11 @@ func (inv *invocation) reportHistory(name, dir string, commits []forkLogCommit) 
 			ev.Files = append(ev.Files, f)
 		}
 		out.emit(ev)
-		out.print(out.paint(noteStyle, short(c.id)), "  ", historyDate(c.time), "  ", sanitised(ev.Subject),
+		date := ""
+		if ev.Time != "" {
+			date = historyDate(ev.Time) + "  "
+		}
+		out.print(out.paint(noteStyle, short(c.id)), "  ", date, sanitised(ev.Subject),
 			"  ", out.paint(muted, plural(len(ev.Files), "file")))
 	}
 	inv.summary = sanitised(name) + " has " + plural(len(commits), "commit")

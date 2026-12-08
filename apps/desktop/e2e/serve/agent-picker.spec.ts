@@ -140,6 +140,18 @@ const selectInSources = async (
   return page.getByRole("toolbar", { name: "Selected skills" });
 };
 
+/**
+ * Waits for serve's update check at start to end: the count of the preset's updates beside Skills
+ * shows once it does.
+ */
+const updatesChecked = async (page: Page) => {
+  await expect(
+    page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("button", { exact: true, name: "3 updates" })
+  ).toBeVisible({ timeout: 30_000 });
+};
+
 const moreAgents = (bar: Locator) =>
   bar.getByRole("button", { name: /^\d+ more agents/u });
 
@@ -195,6 +207,7 @@ test("the picker of the Add skills bar adds two skills to the two agents ticked 
   ]);
   expect(journal(machine)).toEqual([]);
   await toastGone(added);
+  await updatesChecked(page);
   await expectScreen(page, machine, "sources-added.png");
 });
 
@@ -254,5 +267,6 @@ test("the Add skill dialog picks skills, then the two agents ticked, and install
   ]);
   expect(journal(machine)).toEqual([]);
   await toastGone(installed);
+  await updatesChecked(page);
   await expectScreen(page, machine, "skill-added.png");
 });

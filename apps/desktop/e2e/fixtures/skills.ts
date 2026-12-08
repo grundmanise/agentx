@@ -77,7 +77,6 @@ export const library: LibraryEntry[] = [
     state: "current",
     subpath: "gone",
     universal,
-    upstream_commit: "77aa66bb55cc",
   },
   {
     base_hash: "h-pdf",
@@ -89,7 +88,6 @@ export const library: LibraryEntry[] = [
     state: "current",
     subpath: "pdf",
     universal,
-    upstream_commit: "3f2a9c1e8d7b6a",
   },
   {
     base_hash: "h-pdf",
@@ -105,7 +103,6 @@ export const library: LibraryEntry[] = [
     state: "current",
     universal,
     upstream: ACME,
-    upstream_commit: "3f2a9c1e8d7b6a",
     upstream_subpath: "pdf",
   },
   {
@@ -126,7 +123,6 @@ export const library: LibraryEntry[] = [
     base_hash: "h-review-base",
     candidate: {
       content_hash: "h-review-next",
-      upstream_commit: "9b8c7d6e5f4a3",
     },
     content_hash: "h-review",
     kind: "managed",
@@ -136,7 +132,6 @@ export const library: LibraryEntry[] = [
     state: "modified",
     subpath: "review",
     universal,
-    upstream_commit: "1a2b3c4d5e6f7",
   },
   {
     content_hash: "h-scratch",
@@ -333,7 +328,7 @@ export const history: HistoryEvent[] = [
   historyEvent(
     "51f3a8edddd",
     "2026-09-30T12:00:00Z",
-    "Fork pdf-letters from https://github.com/acme/skills/pdf at 3f2a9c1",
+    "Fork pdf-letters from https://github.com/acme/skills/pdf at h-pdf",
     [{ path: "SKILL.md", status: "modified" }],
     {
       machine: "machine-1",
@@ -341,7 +336,7 @@ export const history: HistoryEvent[] = [
         kind: "source",
         path: "pdf",
         skill: "pdf",
-        skill_url: `${ACME}/tree/3f2a9c1e8d7/pdf`,
+        skill_url: `${ACME}/tree/HEAD/pdf`,
         source: ACME,
         url: ACME,
       },

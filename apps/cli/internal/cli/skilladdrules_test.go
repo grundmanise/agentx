@@ -195,10 +195,10 @@ func TestThePlaceHintRunsAsItIsPrinted(t *testing.T) {
 // TestRefPlan decides whether an install writes the import branch of a
 // version: only when the skill has no branch yet. A branch at the version's
 // own import commit is left as it is, and a branch at another commit is
-// never moved, even when that commit carries the same four trailers.
+// never moved, even when that commit carries the same three trailers.
 func TestRefPlan(t *testing.T) {
 	t.Parallel()
-	imp := lineage.Import{Source: "https://example.com/s.git", Path: "skills/nc", Commit: "upstream1", Hash: "hash1"}
+	imp := lineage.Import{Source: "https://example.com/s.git", Path: "skills/nc", Hash: "hash1"}
 	v := &imported{name: "nc", imp: imp, commit: "commit1"}
 	for _, c := range []struct {
 		what      string

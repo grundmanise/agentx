@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"syscall"
 	"testing"
@@ -267,6 +268,58 @@ func (h *harness) storeGit(args ...string) string {
 	return out
 }
 
+// sourceGit runs git in the repository of the shared source at url, see
+// source.RepoDir, as storeGit runs it in the store.
+func (h *harness) sourceGit(url string, args ...string) string {
+	h.t.Helper()
+	out, err := h.sourceGitErr(url, args...)
+	if err != nil {
+		h.t.Fatalf("git %s: %v", strings.Join(args, " "), err)
+	}
+	return out
+}
+
+// sourceGitErr is sourceGit for a command expected to fail.
+func (h *harness) sourceGitErr(url string, args ...string) (string, error) {
+	h.t.Helper()
+	r := gitx.New(h.env, false, func(string, ...any) {})
+	return r.Isolated(context.Background(), source.RepoDir(h.agentx, source.ID(url)), args...)
+}
+
+// sourceConfigs is the local configuration of every source repository in
+// agentx home, one after another.
+func (h *harness) sourceConfigs() string {
+	h.t.Helper()
+	var all []string
+	for _, id := range source.RepoIDs(h.agentx) {
+		r := gitx.New(h.env, false, func(string, ...any) {})
+		out, err := r.Isolated(context.Background(), source.RepoDir(h.agentx, id), "config", "--list", "--local")
+		if err != nil {
+			h.t.Fatalf("git config of %s: %v", id, err)
+		}
+		all = append(all, out)
+	}
+	return strings.Join(all, "\n")
+}
+
+// sourceRefs is every ref of every source repository in agentx home, one
+// "<ref> <object>" line each, after the repository's id.
+func (h *harness) sourceRefs() string {
+	h.t.Helper()
+	ids := source.RepoIDs(h.agentx)
+	sort.Strings(ids)
+	var all []string
+	for _, id := range ids {
+		r := gitx.New(h.env, false, func(string, ...any) {})
+		out, err := r.Isolated(context.Background(), source.RepoDir(h.agentx, id), "for-each-ref", "--format=%(refname) %(objectname)")
+		if err != nil {
+			h.t.Fatalf("git for-each-ref of %s: %v", id, err)
+		}
+		all = append(all, id+":\n"+out)
+	}
+	return strings.Join(all, "\n")
+}
+
 // storeGitErr is storeGit for a command expected to fail.
 func (h *harness) storeGitErr(args ...string) (string, error) {
 	h.t.Helper()
@@ -382,12 +435,13 @@ exec `+real+` "$@"
 `)
 }
 
-// missingObjects counts the objects of ref that the store does not
-// hold, which rev-list prints with a leading question mark.
-func (h *harness) missingObjects(ref string) int {
+// missingObjects counts the objects of ref that the repository of the
+// source at url does not hold, which rev-list prints with a leading
+// question mark.
+func (h *harness) missingObjects(url, ref string) int {
 	h.t.Helper()
 	n := 0
-	for _, line := range strings.Split(h.storeGit("rev-list", "--objects", "--missing=print", ref), "\n") {
+	for _, line := range strings.Split(h.sourceGit(url, "rev-list", "--objects", "--missing=print", ref), "\n") {
 		if strings.HasPrefix(line, "?") {
 			n++
 		}

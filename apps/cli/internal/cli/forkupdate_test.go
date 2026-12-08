@@ -97,7 +97,7 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream"))
 	s.write("skills/beta/notes.md", forkNotes("seven", "seven, upstream"))
 	s.write("skills/beta/build/x", "upstream build\n")
-	second := s.commit("second version")
+	s.commit("second version")
 	h.mustRun("skill", "check-updates")
 	tips := map[string]string{"alpha": h.ref(lineage.ForkRef("alpha")), "beta": h.ref(lineage.ForkRef("beta"))}
 	candidates := map[string]string{"alpha": h.ref(lineage.CandidateRef("alpha")), "beta": h.ref(lineage.CandidateRef("beta"))}
@@ -107,8 +107,7 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 	equal(t, "beta's copy", fileBody(t, filepath.Join(h.home, ".claude", "skills", "beta", "notes.md")), forkNotes("two", "two, mine", "seven", "seven, upstream"))
 	for _, name := range []string{"alpha", "beta"} {
 		ev := h.librarySkill(out.stdout, name)
-		equal(t, name+": upstream_commit", ev["upstream_commit"], second)
-		equal(t, name+": upstream_time, the new base's, read by the walk", ev["upstream_time"], fixedTime)
+		equal(t, name+": base_hash", ev["base_hash"], h.trailer(candidates[name], lineage.TrailerHash))
 		equal(t, name+": state", ev["state"], stateModified)
 		if ev["candidate"] != nil {
 			t.Errorf("%s still lists an update: %v", name, ev["candidate"])
@@ -121,7 +120,7 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 		}
 		equal(t, name+": the merge's parents", h.parents(tip), mine+"\n"+candidates[name])
 		equal(t, name+": its base", h.trailer(tip, lineage.TrailerBase), candidates[name])
-		equal(t, name+": its subject", h.storeGit("log", "-1", "--format=%s", tip), name+": merge upstream "+short(second)+"")
+		equal(t, name+": its subject", h.storeGit("log", "-1", "--format=%s", tip), name+": merge upstream "+short(h.trailer(candidates[name], lineage.TrailerHash)))
 		equal(t, name+": its author", h.storeGit("log", "-1", "--format=%an <%ae>", tip), "Fork Writer <writer@example.com>")
 		equal(t, name+": the candidate", h.ref(lineage.CandidateRef(name)), "")
 		equal(t, name+": git status", gitIn(t, h, filepath.Join(h.agentx, "worktrees", name), "status", "--porcelain"), "")
@@ -155,17 +154,18 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 // committed with git in its checkout, is applied as committed.
 func TestSkillUpdateOfAForkConflicts(t *testing.T) {
 	t.Parallel()
-	h, s, first := forkUpdateHarness(t)
+	h, s, _ := forkUpdateHarness(t)
 	h.mustRun("skill", "fork", "alpha")
 	h.mustRun("skill", "fork", "alpha", "--name", "other")
 	alpha := h.forkDir("alpha", "alpha")
 	writeFile(t, filepath.Join(alpha, "notes.md"), forkNotes("seven", "seven, mine"))
 	h.record("alpha")
 	s.skill("skills/alpha", "alpha", "The first skill, revised", map[string]string{"notes.md": forkNotes("seven", "seven, upstream")})
-	second := s.commit("second version")
+	s.commit("second version")
 	h.mustRun("skill", "check-updates")
 	tip, candidate := h.ref(lineage.ForkRef("alpha")), h.ref(lineage.CandidateRef("alpha"))
 	base := h.storeGit("rev-parse", tip+"~2") // the commit, then the fork's creation, then the import
+	first, second := h.trailer(base, lineage.TrailerHash), h.trailer(candidate, lineage.TrailerHash)
 
 	worktree := onDisk(t, filepath.Join(h.agentx, "worktrees", "alpha"))
 

@@ -515,9 +515,9 @@ test.describe("filters", () => {
     const agents = filters(page).getByRole("group", { name: "Agents" });
     await expect(agents).toMatchAriaSnapshot(`
       - group "Agents":
+        - checkbox "Universal Codex, Gemini CLI"
         - checkbox "Claude Code"
         - checkbox "Cursor"
-        - checkbox "Universal Codex, Gemini CLI"
     `);
     await agents.getByRole("checkbox", { name: "Cursor" }).check();
     expect(await rowNames(list(page))).toEqual([
@@ -584,15 +584,15 @@ test.describe("filters", () => {
     });
     await page.getByRole("button", { name: "Filter" }).click();
     const agents = filters(page).getByRole("group", { name: "Agents" });
-    // The most used clients, whatever the inventory's order.
+    // Universal, then the rest by name.
     await expect(agents).toMatchAriaSnapshot(`
       - group "Agents":
-        - checkbox "Claude Code"
-        - checkbox "Cursor"
         - checkbox /^Universal Cline, Codex/
-        - checkbox "GitHub Copilot"
-        - checkbox "Devin"
-        - checkbox "OpenCode"
+        - checkbox "AdaL"
+        - checkbox "Augment"
+        - checkbox "Claude Code"
+        - checkbox "CodeBuddy"
+        - checkbox "Command Code"
         - button "Show 20 more"
     `);
     // Universal draws a few logos and a count, which opens the list of every client it stands for.
@@ -609,7 +609,7 @@ test.describe("filters", () => {
     await expect(reset).toBeInViewport({ ratio: 1 });
     await expect(filters(page)).toBeInViewport({ ratio: 1 });
 
-    // A checked agent stays in view when the rest is hidden, and comes first the next time.
+    // A checked agent stays in view when the rest is hidden, in its place by name.
     await agents.getByRole("button", { name: "Show fewer" }).click();
     await expect(agents.getByRole("checkbox")).toHaveCount(7);
     await expect(
@@ -619,7 +619,7 @@ test.describe("filters", () => {
     // Gone once it has faded out, so its Reset filters is no Filter button.
     await expect(filters(page)).toBeHidden();
     await page.getByRole("button", { name: "Filter" }).click();
-    expect(await names(agents.getByRole("checkbox").first())).toEqual([
+    expect(await names(agents.getByRole("checkbox").last())).toEqual([
       "Zencoder",
     ]);
   });
@@ -740,7 +740,8 @@ test.describe("the detail pane", () => {
           - term: Last updated
           - definition: /Oct 2(, 2026)?/
           - term:
-            - button "Version"
+            - text: Version
+            - button "About Version"
           - definition: h-pdf
           - term: State
           - definition: current
@@ -751,7 +752,7 @@ test.describe("the detail pane", () => {
             - listitem: /Added\\s+Sep 14(, 2026)?\\s+· h-pdf-f/
     `);
     // Version explains itself on hover.
-    await article.getByRole("button", { name: "Version" }).hover();
+    await article.getByRole("button", { name: "About Version" }).hover();
     await expect(page.getByRole("tooltip")).toHaveText(
       "The id of the version installed from the source. The same version has the same id on every machine."
     );
@@ -836,10 +837,10 @@ test.describe("the detail pane", () => {
       await page.evaluate(() => window.getSelection()?.toString() ?? "")
     ).toContain("acme/skills/pdf");
     expect(cli.openedUrls).toEqual([]);
-    // It opens the skill's directory at the commit it was forked from, as its name in History does.
+    // It opens the skill's folder in the repository it was forked from.
     await forkedFrom.click();
     expect(cli.openedUrls).toEqual([
-      "https://github.com/acme/skills/tree/3f2a9c1e8d7b6a/pdf",
+      "https://github.com/acme/skills/tree/HEAD/pdf",
     ]);
     await details
       .getByRole("link", {

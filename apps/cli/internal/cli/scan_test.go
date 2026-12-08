@@ -758,7 +758,7 @@ func TestScanListsTheLibrary(t *testing.T) {
 		sources = append(sources, map[string]any(e))
 	}
 	machine := h.eventsOfType(h.mustRun("--json", "machine").stdout, "machine")[0]
-	for _, field := range []string{"type", "schema_version", "store", "store_bytes"} {
+	for _, field := range []string{"type", "schema_version", "store", "store_bytes", "sources", "sources_bytes"} {
 		delete(machine, field)
 	}
 

@@ -63,7 +63,6 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	equal(t, "alpha's source", alpha["source"], "file://"+remote)
 	equal(t, "alpha's upstream", alpha["upstream"], s.url)
 	equal(t, "alpha's upstream subpath", alpha["upstream_subpath"], "skills/alpha")
-	equal(t, "alpha's upstream commit", alpha["upstream_commit"], a.listed("alpha")["upstream_commit"])
 	equal(t, "alpha's base hash", alpha["base_hash"], a.listed("alpha")["base_hash"])
 	equal(t, "notes' source", listed["notes"]["source"], "file://"+remote)
 	if _, ok := listed["notes"]["upstream"]; ok {

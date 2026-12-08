@@ -125,16 +125,13 @@ const sourceDetails = (
 const hubDetails = (row: SkillRow, entry: LibraryEntry): Detail[] => {
   const details: Detail[] = [];
   if (entry.upstream !== undefined) {
-    // The skill's directory at the commit it was forked from, as the fork's name in HISTORY opens;
-    // the repository when the host's pages are unknown.
-    const forkedAt =
-      entry.upstream_commit === undefined
-        ? undefined
-        : skillPage(
-            entry.upstream,
-            entry.upstream_commit,
-            entry.upstream_subpath ?? ""
-          );
+    // The skill's folder in the repository it was forked from, as the fork's name in HISTORY
+    // opens; the repository when the host's pages are unknown.
+    const forkedAt = skillPage(
+      entry.upstream,
+      "HEAD",
+      entry.upstream_subpath ?? ""
+    );
     details.push(
       linked(
         {

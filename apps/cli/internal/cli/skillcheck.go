@@ -57,21 +57,19 @@ func newSkillCheckUpdatesCommand(inv *invocation) *cobra.Command {
 // path relative to the skill's directory.
 type updateAvailableEvent struct {
 	event
-	Name                    string        `json:"name"`
-	Kind                    string        `json:"kind"`
-	Source                  string        `json:"source,omitempty"`           // where the skill is published to
-	Subpath                 *string       `json:"subpath,omitempty"`          // the directory there, for a skill of a shared source
-	Upstream                string        `json:"upstream,omitempty"`         // where a forked skill came from, which the update comes from
-	UpstreamSubpath         *string       `json:"upstream_subpath,omitempty"` // the directory there
-	BaseHash                string        `json:"base_hash"`
-	UpstreamCommit          string        `json:"upstream_commit"`
-	UpstreamTime            string        `json:"upstream_time,omitempty"` // when the base version's upstream commit was made, RFC 3339 in UTC; absent for an update another machine published
-	Candidate               string        `json:"candidate"`
-	CandidateHash           string        `json:"candidate_hash"`
-	CandidateUpstreamCommit string        `json:"candidate_upstream_commit"`
-	CandidateUpstreamTime   string        `json:"candidate_upstream_time,omitempty"` // when the newer version was made, RFC 3339 in UTC: its upstream commit's time, or the hub tip's
-	Files                   []changedFile `json:"files"`
-	UpstreamName            string        `json:"upstream_name,omitempty"` // present when the upstream names the skill otherwise
+	Name                  string        `json:"name"`
+	Kind                  string        `json:"kind"`
+	Source                string        `json:"source,omitempty"`           // where the skill is published to
+	Subpath               *string       `json:"subpath,omitempty"`          // the directory there, for a skill of a shared source
+	Upstream              string        `json:"upstream,omitempty"`         // where a forked skill came from, which the update comes from
+	UpstreamSubpath       *string       `json:"upstream_subpath,omitempty"` // the directory there
+	BaseHash              string        `json:"base_hash"`
+	UpstreamTime          string        `json:"upstream_time,omitempty"` // when the base version was made upstream, RFC 3339 in UTC; absent while agentx does not know
+	Candidate             string        `json:"candidate"`
+	CandidateHash         string        `json:"candidate_hash"`
+	CandidateUpstreamTime string        `json:"candidate_upstream_time,omitempty"` // when the newer version was made, RFC 3339 in UTC: the hub tip's for an update another machine published; absent while agentx does not know
+	Files                 []changedFile `json:"files"`
+	UpstreamName          string        `json:"upstream_name,omitempty"` // present when the upstream names the skill otherwise
 
 	local string // a hub update's: the commit the skill's branch holds here
 }
@@ -81,15 +79,14 @@ type updateAvailableEvent struct {
 // names the hub as its source and carries none of the upstream fields.
 func (ev updateAvailableEvent) fromHub() bool { return ev.local != "" }
 
-// versions are the two commits an update goes from and to, as a line of
-// text names them: the upstream's for an upstream update, the skill's own
-// branch here and the hub's for one published from another
-// machine.
+// versions are the two versions an update goes from and to, as a line of
+// text names them: the content hashes for an upstream update, the skill's
+// own branch here and the hub's for one published from another machine.
 func (ev updateAvailableEvent) versions() (from, to string) {
 	if ev.fromHub() {
 		return ev.local, ev.Candidate
 	}
-	return ev.UpstreamCommit, ev.CandidateUpstreamCommit
+	return ev.BaseHash, ev.CandidateHash
 }
 
 // changedFile is one file a change of a skill touches, an update or a
@@ -434,7 +431,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 		return run.writeCandidates(ctx, importing)
 	}
-	results, err := inv.fetchSources(ctx, gitDir, targets, serving, !serving, nil, compared)
+	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, serving, !serving, nil, compared)
 	if err != nil {
 		return rep, err
 	}
@@ -449,7 +446,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 	}
 	timed := only == "" || hubOnly // a check of one shared source, which a publish to it runs, records no time
-	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, serving, timed, unreached, run.findings, fetched, records)
+	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, serving, timed, unreached, run.findings, fetched, stamps, records)
 	if !journaled || err == nil {
 		// Recovery of a journal that could not be finished needs the
 		// commits the staging refs hold; otherwise they are what the
@@ -807,7 +804,7 @@ type checkRun struct {
 // however many skills the source has.
 //
 // The others are read the way an install reads them, the whole commit
-// listed once and one history walk for all of them, and the import tree
+// listed once for all of them, and the import tree
 // each would get is computed in process: a directory whose only difference
 // is what an import leaves out, a symlink or a submodule, has the base
 // version's import tree, and is current too. What is left differs in what
@@ -854,7 +851,7 @@ func (c *checkRun) compare(ctx context.Context, res source.Result, recs []lineag
 		sort.Strings(left)
 		c.failures = append(c.failures, checkFailure{source: src.URL, skills: left, f: f})
 	}
-	versions, missing, err := c.inv.listVersions(ctx, c.gitDir, src, listing.Commit, differing)
+	versions, missing, err := c.inv.listVersions(ctx, c.inv.sourceRepo(src.URL), src, listing.Commit, differing)
 	if err != nil {
 		var subpaths []string
 		for _, sk := range differing {
@@ -887,7 +884,7 @@ func (c *checkRun) compare(ctx context.Context, res source.Result, recs []lineag
 	if len(wanted) == 0 {
 		return
 	}
-	ready, err := c.inv.fillVersions(ctx, c.gitDir, src, wanted, missing, func(v *imported, f *failure) {
+	ready, err := c.inv.fillVersions(ctx, c.inv.sourceRepo(src.URL), src, wanted, missing, func(v *imported, f *failure) {
 		if f != nil {
 			c.refused(c.owners[v], f)
 		}
@@ -933,16 +930,10 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 	if len(c.versions) == 0 {
 		return nil
 	}
-	list := make([]lineage.Version, len(c.versions))
-	for i, v := range c.versions {
-		list[i] = v.version()
+	if err := c.inv.writeVersions(ctx, c.gitDir, run, c.versions); err != nil {
+		return err
 	}
-	commits, trees, err := lineage.WriteAll(ctx, c.inv.git, c.gitDir, run, list)
-	if err != nil {
-		return storeFailure(err)
-	}
-	for i, v := range c.versions {
-		v.commit, v.tree = commits[i], trees[i]
+	for _, v := range c.versions {
 		for _, rec := range c.owners[v] {
 			c.found(rec, verdictUpdate, func(fd *finding) { fd.v, fd.candidate = v, v.commit })
 		}
@@ -975,7 +966,7 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 // as recorded: unreached is the hub's URL when its fetch failed, and ""
 // otherwise.
 func (inv *invocation) recordCheck(
-	ctx context.Context, gitDir string, wait, timed bool, unreached string, findings []finding, fetched map[string]bool, records map[string]lineage.Record,
+	ctx context.Context, gitDir string, wait, timed bool, unreached string, findings []finding, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
 ) (
 	live, hubSkills map[string]lineage.Record, added, moved map[string]bool, recorded time.Time, journaled bool, err error,
 ) {
@@ -1006,7 +997,7 @@ func (inv *invocation) recordCheck(
 		for url := range fetched {
 			stamped[url] = true
 		}
-		if err := inv.stampFetched(ctx, m, gitDir, s, stamped, nil, at.UTC().Format(time.RFC3339)); err != nil {
+		if err := inv.stampFetched(ctx, m, gitDir, s, stamped, stamps, nil, at.UTC().Format(time.RFC3339)); err != nil {
 			m.Discard()
 			return err
 		}
@@ -1023,7 +1014,7 @@ func (inv *invocation) recordCheck(
 			case verdictUpdate:
 				setCandidate = fd.candidate
 			case verdictRemoved:
-				setMarker = fd.marker
+				setMarker = fd.tip
 			case verdictPresent: // the candidate stays as it is, whatever else was found for the skill
 				setCandidate = candidate
 			}
@@ -1038,7 +1029,7 @@ func (inv *invocation) recordCheck(
 				m.Ref(gitDir, lineage.CandidateRef(fd.name), candidate, setCandidate)
 				rec.Candidate = nil
 				if setCandidate != "" {
-					rec.Candidate = &lineage.Candidate{Commit: setCandidate, Tree: fd.v.tree, Time: lineage.UpstreamTime(fd.v.when), Import: fd.v.imp, HasImport: true}
+					rec.Candidate = &lineage.Candidate{Commit: setCandidate, Tree: fd.v.tree, Import: fd.v.imp, HasImport: true}
 					moved[fd.name] = true
 				}
 			}
@@ -1118,8 +1109,8 @@ func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub strin
 	for i, rec := range recs {
 		c := rec.Candidate
 		ev := updateAvailableEvent{
-			event: newEvent("update_available"), Name: rec.Name, BaseHash: rec.Import.Hash, UpstreamCommit: rec.Import.Commit, UpstreamTime: rec.Time,
-			Candidate: c.Commit, CandidateHash: c.Import.Hash, CandidateUpstreamCommit: c.Import.Commit, CandidateUpstreamTime: c.Time, Files: []changedFile{},
+			event: newEvent("update_available"), Name: rec.Name, BaseHash: rec.Import.Hash,
+			Candidate: c.Commit, CandidateHash: c.Import.Hash, Files: []changedFile{},
 		}
 		ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec, hub)
 		prefix := rec.Import.Dir() + "/"

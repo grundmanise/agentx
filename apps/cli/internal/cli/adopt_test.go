@@ -177,7 +177,7 @@ const adoptPhases = "fetch,blobs,import,install,rescan"
 // again changes nothing.
 func TestAdoptInstallsTheVersionTheSourceHoldsNow(t *testing.T) {
 	t.Parallel()
-	h, s, _, revised := adoptHarness(t)
+	h, s, _, _ := adoptHarness(t)
 	editLibrary(t, h, "alpha", "notes.md", "an edit of mine\n")
 	lock := h.writeLock(h.lockPath(), map[string]lockEntry{"alpha": {
 		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha/SKILL.md",
@@ -198,7 +198,6 @@ func TestAdoptInstallsTheVersionTheSourceHoldsNow(t *testing.T) {
 	installed := h.one(out.stdout, "library_skill")
 	equal(t, "kind", installed["kind"], "managed")
 	equal(t, "state", installed["state"], stateCurrent)
-	equal(t, "upstream_commit", installed["upstream_commit"], revised)
 	if phases := progressPhases(h.eventsOfType(out.stdout, "progress")); strings.Join(phases, ",") != adoptPhases {
 		t.Errorf("progress phases = %v, want %s", phases, adoptPhases)
 	}

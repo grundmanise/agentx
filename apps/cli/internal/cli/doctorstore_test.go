@@ -211,3 +211,29 @@ func TestDoctorNamesStagingRefsOfAnInterruptedInstall(t *testing.T) {
 	equal(t, "the staging refs after doctor", left,
 		lineage.ImportingRef(run, 0)+"\n"+lineage.ImportingRef(run, 1))
 }
+
+// TestDoctorNamesASourceRepositoryTheSettingsDoNotName: a source's
+// repository that outlived its settings entry, as a run killed between the
+// two leaves it, is named by the canonical URL its remote records, and
+// removing the source by id clears it.
+func TestDoctorNamesASourceRepositoryTheSettingsDoNotName(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	s, _, _ := h.standardSource(true)
+	h.mustRun("source", "add", s.url)
+	id := source.ID(s.url)
+	editSettings(t, h, func(st *home.Settings) { st.RemoveSource(s.url) })
+
+	rows, _ := doctorRows(t, h.events(h.mustRun("--json", "doctor").stdout))
+	equal(t, "source_remotes.status", rows["source_remotes"]["status"], "warn")
+	equal(t, "source_remotes.detail", rows["source_remotes"]["detail"],
+		"1 source remote the settings do not name: "+s.url)
+	contains(t, "source_remotes.hint", rows["source_remotes"]["hint"].(string), "'agentx source remove <id>'")
+
+	h.mustRun("source", "remove", id)
+	if source.HasRepo(h.agentx, id) {
+		t.Error("removing the source by id left its repository")
+	}
+	rows, _ = doctorRows(t, h.events(h.mustRun("--json", "doctor").stdout))
+	equal(t, "source_remotes.status after removing by id", rows["source_remotes"]["status"], "ok")
+}

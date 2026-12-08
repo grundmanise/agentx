@@ -37,7 +37,7 @@ func TestSkillDiffShowsEachFileAgainstTheBase(t *testing.T) {
 	t.Parallel()
 	h, _ := driftHarness(t)
 	lib := filepath.Join(h.library, "pdf")
-	short := h.storeGit("log", "-1", "--format=%(trailers:key=Agentx-Upstream-Commit,valueonly)", "refs/heads/managed/pdf")[:7]
+	short := h.storeGit("log", "-1", "--format=%(trailers:key=Agentx-Content-Hash,valueonly)", "refs/heads/managed/pdf")[:7]
 
 	out := h.mustRun("--json", "skill", "diff", "pdf")
 	if diffs := h.eventsOfType(out.stdout, "diff"); len(diffs) != 0 {
@@ -141,7 +141,7 @@ func TestSkillDiffNamesWhatGitCannotRecord(t *testing.T) {
 	t.Parallel()
 	h, _ := driftHarness(t)
 	lib := filepath.Join(h.library, "pdf")
-	short := h.storeGit("log", "-1", "--format=%(trailers:key=Agentx-Upstream-Commit,valueonly)", "refs/heads/managed/pdf")[:7]
+	short := h.storeGit("log", "-1", "--format=%(trailers:key=Agentx-Content-Hash,valueonly)", "refs/heads/managed/pdf")[:7]
 	nested := filepath.Join(lib, "vendored", ".git")
 	writeFile(t, mkdirs(t, nested, "HEAD"), "ref: refs/heads/main\n")
 	out := h.mustRun("--json", "skill", "diff", "pdf")

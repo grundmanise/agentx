@@ -121,7 +121,9 @@ test("a fork published on one machine installs on another, which takes its next 
     expect.stringMatching(
       new RegExp(`^Fork ${fork} from ${original} at `, "u")
     ),
-    expect.stringMatching(new RegExp(`^import ${original} at `, "u")),
+    expect.stringMatching(
+      new RegExp(`^import ${original} content [0-9a-f]{12}$`, "u")
+    ),
   ]);
 
   mkdirSync(path.join(secondMachine.home, ".claude"));
@@ -163,8 +165,9 @@ test("a fork published on one machine installs on another, which takes its next 
   await offered
     .getByRole("button", { exact: true, name: "Update 1 skill" })
     .click();
-  await expect(offered.getByRole("status")).toHaveText("1 of 1 skill updated");
-  await offered.getByRole("button", { exact: true, name: "Done" }).click();
+  const updated = other.getByRole("dialog", { name: "Skills updated" });
+  await expect(updated.getByRole("status")).toHaveText("1 of 1 skill updated");
+  await updated.getByRole("button", { exact: true, name: "Done" }).click();
   expect(read(secondMachine)).toBe(read(machine));
   await openSkill(other, fork);
   await expect(pane(other, fork)).toContainText("One line per decision.");

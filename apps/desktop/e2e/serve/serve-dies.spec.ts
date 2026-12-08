@@ -272,14 +272,17 @@ test("serve and its agentx die together mid-update, the journal stays, and the n
   serves.serves(next);
   // The run ended with its connection, and the dialog says so; once the page holds the next
   // serve's inventory, it counts each skill whose update landed.
-  await expect(dialog.getByRole("alert")).toContainText(
+  const ended = page.getByRole("dialog", {
+    name: landed === 2 ? "Skills updated" : "Some skills not updated",
+  });
+  await expect(ended.getByRole("alert")).toContainText(
     "so the app lost the command's result"
   );
-  await expect(dialog.getByRole("status")).toHaveText(
+  await expect(ended.getByRole("status")).toHaveText(
     `${landed} of 2 skills updated`
   );
-  await dialog.getByRole("button", { exact: true, name: "Done" }).click();
-  await expect(dialog).toBeHidden();
+  await ended.getByRole("button", { exact: true, name: "Done" }).click();
+  await expect(ended).toBeHidden();
   await expect(
     page
       .getByRole("region", { name: "Skills list" })

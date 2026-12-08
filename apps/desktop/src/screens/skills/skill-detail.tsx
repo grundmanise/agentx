@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
-import { HelpTerm } from "#/components/help-term.tsx";
+import { InfoTip } from "#/components/info-tip.tsx";
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { PathsPopover } from "#/components/paths-popover.tsx";
@@ -118,9 +118,14 @@ const DetailKey = ({ detail }: { detail: Detail }) =>
   detail.tip === undefined ? (
     detail.key
   ) : (
-    <HelpTerm track="skill-detail.detail-tip" tip={detail.tip}>
+    <span className="flex items-center gap-1.5">
       {detail.key}
-    </HelpTerm>
+      <InfoTip
+        name={detail.key}
+        tip={detail.tip}
+        track="skill-detail.detail-tip"
+      />
+    </span>
   );
 
 /** Where the skill came from, beside its name: a link to its source's page when it has one. */
@@ -365,7 +370,10 @@ export const SkillDetail = ({
           <Caption>Details</Caption>
           <dl className="gap-detail-kv m-0 flex flex-col">
             {details.map((d, i) => (
-              <div key={`${d.key}-${i}`} className="gap-detail-kv flex">
+              <div
+                key={`${d.key}-${i}`}
+                className="gap-detail-kv group/info-row flex"
+              >
                 <dt className="type-secondary text-text-hint w-detail-key flex-none">
                   <DetailKey detail={d} />
                 </dt>

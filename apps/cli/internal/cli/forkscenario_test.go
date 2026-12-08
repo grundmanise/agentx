@@ -295,10 +295,10 @@ func TestScenarioARevertIsNeverUndone(t *testing.T) {
 // version into both forks and b its third, which keeps the second's change
 // and changes other lines too. b publishes first and a updates: each merge
 // is clean and holds the third version, and records as its base the
-// version the source history proves the newer one. For alpha, a's home
-// repo has never fetched the third version, so nothing proves its order
-// and a's own base, the second version, stays; for beta, a fetched the
-// source first, and the merge records the third. a's next check then
+// remote's version only when it is a's update candidate. For alpha, a has
+// not checked for updates since it took the second version, so a's own
+// base, the second version, stays; for beta, a checked first and found the
+// third version, and the merge records the third. a's next check then
 // finds the third version as alpha's update, whose merge changes no line:
 // nothing was lost over the older base.
 //
@@ -324,12 +324,12 @@ func TestScenarioDifferentVersionsOtherLines(t *testing.T) {
 	out := a.mustRun("--json", "skill", "update", "alpha")
 	ev := a.one(out.stdout, "pull")
 	equal(t, "alpha's pull", ev["outcome"], pullMerged)
-	equal(t, "alpha's base, unproved", a.trailer(a.ref(lineage.ForkRef("alpha")), lineage.TrailerBase), alphaTwo)
+	equal(t, "alpha's base, no candidate here", a.trailer(a.ref(lineage.ForkRef("alpha")), lineage.TrailerBase), alphaTwo)
 	equal(t, "the base event", ev["base"], alphaTwo)
-	a.mustRun("source", "fetch", s.url)
+	a.mustRun("skill", "check-updates")
 	out = a.mustRun("--json", "skill", "update", "beta")
 	equal(t, "beta's pull", a.one(out.stdout, "pull")["outcome"], pullMerged)
-	equal(t, "beta's base, proved newer", a.trailer(a.ref(lineage.ForkRef("beta")), lineage.TrailerBase), betaThree)
+	equal(t, "beta's base, the candidate here", a.trailer(a.ref(lineage.ForkRef("beta")), lineage.TrailerBase), betaThree)
 	if betaTwo == betaThree {
 		t.Fatal("the two versions of beta have one import")
 	}
@@ -367,10 +367,8 @@ func TestScenarioDifferentVersionsOtherLines(t *testing.T) {
 	for name, tip := range tips {
 		l := walked[tip]
 		equal(t, name+": the fork id", l.ID, listed[name]["fork_id"])
-		equal(t, name+": the upstream commit", l.Import.Commit, listed[name]["upstream_commit"])
 		equal(t, name+": the base hash", l.Import.Hash, listed[name]["base_hash"])
 		base := remoteGit(t, b, clone, "log", "-1", "--format=%(trailers:key="+lineage.TrailerBase+",valueonly)", tip)
-		equal(t, name+": the base's upstream commit, read by git", remoteGit(t, b, clone, "log", "-1", "--format=%(trailers:key="+lineage.TrailerCommit+",valueonly)", base), listed[name]["upstream_commit"])
 		equal(t, name+": the base's hash, read by git", remoteGit(t, b, clone, "log", "-1", "--format=%(trailers:key="+lineage.TrailerHash+",valueonly)", base), listed[name]["base_hash"])
 	}
 	equal(t, "beta's state", listed["beta"]["state"], stateModified)
@@ -403,13 +401,12 @@ func pendingBase(t *testing.T, h *harness, name string) string {
 // pending in a checkout under the merges directory, each side's blob whole
 // in it, and neither machine's worktree holds a conflict marker. On a, the
 // machine with the second version, the update of alpha first records a's
-// own base, since a has not fetched the third version and nothing proves
-// it the newer; giving the merge up leaves both machines' branches and
-// worktrees as they were. Once a fetched the source, the same update records
-// the third version, and resolved in the checkout, the next update completes
-// the merge with that base. On b, the machine with the third version, the
-// update of a's beta records b's own base, the third version, which is also
-// the newer.
+// own base, since a has not found the third version as its update; giving
+// the merge up leaves both machines' branches and worktrees as they were.
+// Once a's check found it, the same update records the third version, and
+// resolved in the checkout, the next update completes the merge with that
+// base. On b, the machine with the third version, the update of a's beta
+// records b's own base, the third version.
 func TestScenarioDifferentVersionsSameLines(t *testing.T) {
 	t.Parallel()
 	a, b, s, _ := scenarioHomes(t, "alpha", "beta")
@@ -431,7 +428,7 @@ func TestScenarioDifferentVersionsSameLines(t *testing.T) {
 	equal(t, "alpha's update: exit", out.exit, 4)
 	equal(t, "the conflicted file", conflictPaths(a.one(out.stdout, "conflict")), "notes.md")
 	keptInConflict(t, a, "alpha", "alpha", "notes.md", mine, theirs)
-	equal(t, "the base it is to record, unproved", pendingBase(t, a, "alpha"), alphaTwo)
+	equal(t, "the base it is to record, no candidate here", pendingBase(t, a, "alpha"), alphaTwo)
 	noMarkers(t, "a's worktree", notesA)
 	noMarkers(t, "b's worktree", notesB)
 	a.mustRun("skill", "update", "alpha", "--abort")
@@ -442,9 +439,9 @@ func TestScenarioDifferentVersionsSameLines(t *testing.T) {
 	equal(t, "b's notes", fileBody(t, notesB), forkNotes("two", "two, v3"))
 	equal(t, "a's status", worktreeStatus(a, "alpha"), "")
 
-	a.mustRun("source", "fetch", s.url)
+	a.mustRun("skill", "check-updates")
 	equal(t, "the update again: exit", a.run("skill", "update", "alpha").exit, 4)
-	equal(t, "the base it is to record, proved newer", pendingBase(t, a, "alpha"), alphaThree)
+	equal(t, "the base it is to record, the candidate here", pendingBase(t, a, "alpha"), alphaThree)
 	writeFile(t, filepath.Join(pendingCheckout(a, "alpha"), "alpha", "notes.md"), forkNotes("two", "two, v2 and v3"))
 	checkoutGit(t, a, "alpha", "add", "alpha/notes.md")
 	checkoutGit(t, a, "alpha", "commit", "--quiet", "-m", "resolve")
