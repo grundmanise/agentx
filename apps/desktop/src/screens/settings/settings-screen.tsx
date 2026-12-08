@@ -7,7 +7,7 @@
 // `SettingsCard` (`section.tsx`) with its title and its rows, or nothing when it has nothing to
 // show. To add a card, write it in its own file in this folder and add it to `cards` at its slot
 // below, in this order: This machine, Hub, Skills, Editor, App, Analytics and crash reporting,
-// Troubleshooting, Snapshot. A new row goes into the card it belongs to.
+// Snapshot, Troubleshooting. A new row goes into the card it belongs to.
 import { useEffect } from "react";
 import type { ComponentType } from "react";
 
@@ -35,8 +35,8 @@ const cards: Card[] = [
   { Card: EditorCard, id: "editor" },
   { Card: AppCard, id: "app" },
   { Card: UsageDataCard, id: "usage-data" },
-  { Card: TroubleshootingCard, id: "troubleshooting" },
   { Card: SnapshotCard, id: "snapshot" },
+  { Card: TroubleshootingCard, id: "troubleshooting" },
 ];
 
 export const SettingsScreen = () => {

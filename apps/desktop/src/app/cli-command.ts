@@ -45,29 +45,16 @@ export const useCliCommandBusy = () => useStore((s) => s.busy);
 // How many reads started, so an answer that arrives after a later read's keeps the later one.
 let reads = 0;
 
-/** Where the command stands; undefined when the app could not tell, and in a browser. */
-export const cliCommand = async (): Promise<CliCommand | undefined> => {
-  try {
-    return await invoke<CliCommand>("cli_command");
-  } catch {
-    return undefined;
-  }
-};
-
-/**
- * The path of another agentx that comes first on `PATH`, where the app can install its own: a
- * terminal runs that one, which the app's updates leave as it is.
- */
-export const otherAgentx = (command: CliCommand | undefined) =>
-  command?.supported === true && command.first !== null && !command.first.ours
-    ? command.first.path
-    : undefined;
-
 /** Reads where the command stands into the store. */
 export const readCliCommand = async () => {
   reads += 1;
   const read = reads;
-  const command = await cliCommand();
+  let command: CliCommand | undefined;
+  try {
+    command = await invoke<CliCommand>("cli_command");
+  } catch {
+    command = undefined;
+  }
   if (read === reads) {
     useStore.setState({ command });
   }

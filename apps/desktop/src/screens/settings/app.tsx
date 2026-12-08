@@ -37,6 +37,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group.tsx";
+import { WarningTip } from "#/components/warning-tip.tsx";
 import { useAppSettings } from "#/lib/app-settings.ts";
 import type { UpdateTrack } from "#/lib/app-settings.ts";
 import { formatDate } from "#/lib/dates.ts";
@@ -344,7 +345,16 @@ const TerminalCommandRow = () => {
   }
   return (
     <SettingsRow
-      name="Terminal command"
+      name={
+        shadowed ? (
+          <span className="gap-row-inline flex items-center">
+            Terminal command
+            <WarningTip notice="The CLI on this machine differs from the app's" />
+          </span>
+        ) : (
+          "Terminal command"
+        )
+      }
       line={commandLine(command)}
       control={control}
     />

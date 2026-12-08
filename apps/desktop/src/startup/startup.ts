@@ -5,11 +5,10 @@
 // check of the launch fails; manual mode, Run checks, shows them in a dialog instead
 // (src/app/checks-dialog.tsx). After the launch, the checks run only when the user asks: a store
 // problem shows a toast with Run checks. Until the checks pass, the panel shows the kept inventory
-// under a frosted pane (src/store/launch-cache.ts), or, on a launch with none, that it loads. The only commands it runs are `version`, `doctor` and `serve`, and
-// it asks the app where the terminal's `agentx` comes from: it changes nothing on disk.
+// under a frosted pane (src/store/launch-cache.ts), or, on a launch with none, that it loads. The only commands it runs are `version`, `doctor` and `serve`: it
+// changes nothing on disk.
 import { create } from "zustand";
 
-import { cliCommand } from "#/app/cli-command.ts";
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type {
   CliEvent,
@@ -61,8 +60,6 @@ export interface StartupState {
   /** The sequence runs again after a failure. */
   retrying: boolean;
   findings: Findings;
-  /** What the last sequence found once it ended: a sequence that runs keeps it until its end. */
-  settled: Findings;
 }
 
 /** The startup state. Outside React, getState() reads it and setState() changes it. */
@@ -75,7 +72,6 @@ export const useStartup = create<StartupState>()(() => ({
   retrying: false,
   // The launch sequence starts with the app.
   running: true,
-  settled: {},
   step: undefined,
 }));
 
@@ -242,13 +238,11 @@ const sequence = async () => {
       return;
     }
 
-    // They read the machine and none waits for another. A version that is known shows with
-    // doctor's rows and the terminal's agentx, in one update: Settings shows the CLI's version and
-    // git's as one line.
+    // Both read the machine and neither waits for the other. A version that is known shows with
+    // doctor's rows, in one update: Settings shows the CLI's version and git's as one line.
     nextStep();
     const versioning = oneShot(["version"]);
     const checking = oneShot(["doctor"]);
-    const locating = cliCommand();
     const version = await versioning;
     if ("error" in version) {
       found({ version });
@@ -267,13 +261,11 @@ const sequence = async () => {
       return;
     }
     const known = { cliVersion: cliVersion.cli_version };
-    const terminal = await locating;
 
     const doctor = await checking;
     if ("error" in doctor) {
       found({
         doctor: { error: doctor.error, exitCode: null, rows: [] },
-        terminal,
         version: known,
       });
       return;
@@ -296,7 +288,6 @@ const sequence = async () => {
               ),
             }),
       },
-      terminal,
       version: known,
     });
     if (readChecks(findings, false).failure !== undefined) {
@@ -337,7 +328,6 @@ const sequence = async () => {
         ready: useStartup.getState().ready || passed,
         retrying: false,
         running: false,
-        settled: findings,
         step: undefined,
       });
       if (passed) {

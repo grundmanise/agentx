@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 import { machine } from "./fixtures/settings.ts";
 import { filesOf } from "./fixtures/skills.ts";
 import {
-  cliVersion,
   doctorWith,
   expect,
   firstInventory,
@@ -11,13 +10,6 @@ import {
   test,
 } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
-
-declare global {
-  interface Window {
-    /** The lines the Command line row of Settings held, in order, as a test records them. */
-    commandLines?: string[];
-  }
-}
 
 const launchLines = [
   ["version", "--json"],
@@ -232,41 +224,6 @@ test("a later launch shows the kept inventory at once under a frosted pane", asy
   expect(cli.serveStarts).toBe(2);
 });
 
-test("a later launch shows the command line's version and git's together in Settings", async ({
-  cli,
-  page,
-}) => {
-  // Each line the Command line row held, in order, as the page changed.
-  await page.addInitScript(() => {
-    const seen: string[] = [];
-    window.commandLines = seen;
-    new MutationObserver(() => {
-      const commandLine = [
-        ...document.querySelectorAll("[data-slot='item']"),
-      ].find((item) => item.textContent.startsWith("Command line"));
-      const line =
-        commandLine?.querySelector("[data-slot='item-description']")
-          ?.textContent ?? "";
-      if (commandLine !== undefined && seen.at(-1) !== line) {
-        seen.push(line);
-      }
-    }).observe(document, { childList: true, subtree: true });
-  });
-  const { doctor } = await relaunch(cli, page);
-  await page.goto("/#/settings");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Settings" })
-  ).toBeVisible();
-  doctor.release();
-  await expect(veil(page)).toHaveCount(0);
-  const versions = `agentx ${cliVersion} · git 2.43.0`;
-  await expect(page.getByRole("main")).toContainText(versions);
-  expect(await page.evaluate(() => window.commandLines)).toEqual([
-    "",
-    versions,
-  ]);
-});
-
 test("the arrows do not move the selection under the launch pane", async ({
   cli,
   page,
@@ -370,16 +327,10 @@ test("an unusable store blocks at check 4", async ({ cli, page }) => {
   expect(cli.commands).toEqual(launchLines);
 });
 
-test("a warning does not block, Run checks shows it, and Settings flags another agentx", async ({
+test("a warning does not block, and Run checks shows it", async ({
   cli,
   page,
 }) => {
-  // A terminal runs another agentx than the app's, which the app's updates leave behind.
-  cli.answerCliCommand({
-    first: { ours: false, path: "~/.local/bin/agentx" },
-    linked: false,
-    supported: true,
-  });
   const lock = {
     check: "lock",
     detail: "held by agentx (pid 4242)",
@@ -401,17 +352,6 @@ test("a warning does not block, Run checks shows it, and Settings flags another 
   ).toBeVisible();
   await expect(store).toContainText(lock.detail);
   await expect(store.getByRole("paragraph")).toHaveText(`Fix: ${lock.hint}`);
-  await expect(rows(page)).toHaveCount(4);
-  await dialog(page).getByRole("button", { name: "Done" }).click();
-
-  const notice = page.getByRole("button", {
-    name: "The CLI on this machine differs from the app's",
-  });
-  await expect(page.getByRole("tooltip")).toHaveCount(0);
-  await notice.hover();
-  await expect(page.getByRole("tooltip")).toHaveText(
-    "The CLI on this machine differs from the app's"
-  );
 });
 
 test("a problem serve reports again on Retry shows at once", async ({

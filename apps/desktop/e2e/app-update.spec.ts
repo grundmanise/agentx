@@ -549,6 +549,10 @@ test("the agentx command row says when Homebrew or another agentx comes first, a
   await expect(
     section(page).getByRole("button", { name: "Install" })
   ).toHaveCount(0);
+  const differs = "The CLI on this machine differs from the app's";
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await section(page).getByRole("button", { name: differs }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText(differs);
 
   cli.answerCliCommand({ first: null, linked: false, supported: false });
   await page.getByRole("link", { name: "Skills" }).click();
