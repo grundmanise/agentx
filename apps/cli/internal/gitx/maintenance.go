@@ -17,7 +17,8 @@ import (
 // what the last tip held there for good. pack-objects writes the new pack
 // with what the refs reach, blobs the fetches left out allowed to be
 // missing, and it is marked as a promisor pack, as a filtered fetch marks
-// its own. Every pack last written before before then goes, its index
+// its own, and as written now: a pack of the same objects already there
+// keeps its name and, without that, its old time. Every pack last written before before then goes, its index
 // first so that no git starting meanwhile sees it, and a prune drops the
 // loose objects a pack holds now, the ones nothing reaches that are older
 // than before, and the shallow entries of commits no ref reaches any more.
@@ -40,6 +41,10 @@ func (r *Runner) CompactSource(ctx context.Context, gitDir string, before time.T
 	}
 	kept := filepath.Join(packDir, "pack-"+strings.TrimSpace(out))
 	if err := os.WriteFile(kept+".promisor", nil, 0o644); err != nil {
+		return err
+	}
+	now := time.Now()
+	if err := os.Chtimes(kept+".pack", now, now); err != nil {
 		return err
 	}
 	midx, _ := filepath.Glob(filepath.Join(packDir, "multi-pack-index*"))

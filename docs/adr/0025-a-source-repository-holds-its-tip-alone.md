@@ -17,7 +17,7 @@ A repository fetched whole by an earlier agentx becomes shallow at its next fetc
 
 ## Why
 
-A source's repository then holds about what its tip holds, whatever the age of the source and however often it moves. Each fetch brings only the trees the tip changed since the one before, so the network cost falls with the disk.
+A source's repository then holds about what its tip holds, whatever the age of the source and however often it moves. A fetch brings at most the tip's commit and trees, never the commits in between, so the network cost falls with the disk.
 
 ## Considered and rejected
 

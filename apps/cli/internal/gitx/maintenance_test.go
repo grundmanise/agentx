@@ -152,6 +152,21 @@ func TestCompactSourceKeepsWhatTheTipReaches(t *testing.T) {
 	}
 	host(repo, "fsck", "--connectivity-only", "--no-dangling")
 
+	// A compaction that finds a pack of exactly what the refs reach writes
+	// one of the same name, which git leaves as it was: the pack it keeps
+	// is still as written now.
+	if err := os.Chtimes(packs[0], hourAgo, hourAgo); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.CompactSource(ctx, repo, time.Now().Add(-time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := filepath.Glob(filepath.Join(repo, "objects", "pack", "*.pack")); !slices.Equal(again, packs) {
+		t.Fatalf("packs = %v after compacting a compacted repository, want %v", again, packs)
+	} else if info, err := os.Stat(again[0]); err != nil || info.ModTime().Before(time.Now().Add(-time.Minute)) {
+		t.Errorf("the pack kept is not marked as written now: %v", err)
+	}
+
 	commit(3)
 	fetch()
 	packs, _ = filepath.Glob(filepath.Join(repo, "objects", "pack", "*.pack"))
