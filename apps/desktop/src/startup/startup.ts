@@ -61,6 +61,8 @@ export interface StartupState {
   /** The sequence runs again after a failure. */
   retrying: boolean;
   findings: Findings;
+  /** What the last sequence found once it ended: a sequence that runs keeps it until its end. */
+  settled: Findings;
 }
 
 /** The startup state. Outside React, getState() reads it and setState() changes it. */
@@ -73,6 +75,7 @@ export const useStartup = create<StartupState>()(() => ({
   retrying: false,
   // The launch sequence starts with the app.
   running: true,
+  settled: {},
   step: undefined,
 }));
 
@@ -334,6 +337,7 @@ const sequence = async () => {
         ready: useStartup.getState().ready || passed,
         retrying: false,
         running: false,
+        settled: findings,
         step: undefined,
       });
       if (passed) {

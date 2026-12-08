@@ -6,12 +6,14 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
@@ -475,12 +477,9 @@ func List(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (Listing
 	// first would send the reader to a command that fails differently again.
 	// for-each-ref prints nothing and succeeds for an absent ref, and fails
 	// only when git could not read the refs at all.
-	_, commit, err := staged(ctx, r, gitDir, Ref(s.ID()))
+	commit, err := fetched(ctx, r, gitDir, s)
 	if err != nil {
-		return Listing{}, err // the store itself, not a source that was never fetched
-	}
-	if commit == "" {
-		return Listing{}, NotFetched(s.URL)
+		return Listing{}, err
 	}
 	entries, err := skillEntries(ctx, r, gitDir, commit, s.Subpath, true)
 	if err != nil {
@@ -491,6 +490,23 @@ func List(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (Listing
 		return Listing{}, err
 	}
 	return Listing{Commit: commit, Skills: skills}, nil
+}
+
+// fetched is the commit the source ref of s holds in its repository at
+// gitDir. A repository that is not there, and a ref that is not, is
+// ErrNotFetched; a repository git cannot read is that failure.
+func fetched(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (string, error) {
+	if _, err := os.Stat(gitDir); errors.Is(err, fs.ErrNotExist) {
+		return "", NotFetched(s.URL)
+	}
+	_, commit, err := staged(ctx, r, gitDir, Ref(s.ID()))
+	if err != nil {
+		return "", err
+	}
+	if commit == "" {
+		return "", NotFetched(s.URL)
+	}
+	return commit, nil
 }
 
 // SkillFile is the SKILL.md of one skill of a fetched source: the commit it
@@ -511,12 +527,9 @@ func ReadSkill(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 	if dir != "" && CheckPath(dir) != nil {
 		return SkillFile{}, fmt.Errorf("%w: %q", ErrNoSkill, dir)
 	}
-	_, commit, err := staged(ctx, r, gitDir, Ref(s.ID()))
+	commit, err := fetched(ctx, r, gitDir, s)
 	if err != nil {
-		return SkillFile{}, err // the store itself, as for a listing
-	}
-	if commit == "" {
-		return SkillFile{}, NotFetched(s.URL)
+		return SkillFile{}, err
 	}
 	tree, err := subtree(ctx, r, gitDir, commit, dir)
 	if errors.Is(err, ErrNoSubpath) {
@@ -752,24 +765,38 @@ func Remove(ctx context.Context, r *gitx.Runner, gitDir, id string) error {
 	return err
 }
 
-// Commits maps the id of every fetched source to its commit, read in one
-// for-each-ref.
-func Commits(ctx context.Context, r *gitx.Runner, gitDir string) (map[string]string, error) {
-	out, err := r.Isolated(ctx, gitDir, "for-each-ref", "--format=%(refname:strip=3) %(*objectname) %(objectname)", RefPrefix)
-	if err != nil {
-		return nil, err
+// Commits maps the id of every source of ids whose repository holds a
+// fetched commit to that commit, see RepoDir. Each repository is read in
+// one for-each-ref, at most gitx.Workers at a time, and one that is not
+// there yet runs no git: its source was never fetched on this machine.
+func Commits(ctx context.Context, r *gitx.Runner, homeDir string, ids []string) (map[string]string, error) {
+	commits := make([]string, len(ids))
+	errs := make([]error, len(ids))
+	slots := make(chan struct{}, gitx.Workers)
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		if !HasRepo(homeDir, id) {
+			continue
+		}
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			_, commits[i], errs[i] = staged(ctx, r, RepoDir(homeDir, id), Ref(id))
+		}()
 	}
-	commits := map[string]string{}
-	for _, line := range strings.Split(out, "\n") {
-		fields := strings.Fields(line)
-		switch len(fields) {
-		case 3: // an annotated tag: the peeled id comes first
-			commits[fields[0]] = fields[1]
-		case 2:
-			commits[fields[0]] = fields[1]
+	wg.Wait()
+	held := map[string]string{}
+	for i, id := range ids {
+		if errs[i] != nil {
+			return nil, fmt.Errorf("source repository %s: %w", RepoDir(homeDir, id), errs[i])
+		}
+		if commits[i] != "" {
+			held[id] = commits[i]
 		}
 	}
-	return commits, nil
+	return held, nil
 }
 
 // TreeEntry is one entry of a tree in the store: its path below the

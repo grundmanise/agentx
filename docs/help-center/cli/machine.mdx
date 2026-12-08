@@ -18,7 +18,8 @@ Derivation  platform
 Home        /home/me/.agentx
 Settings    /home/me/.agentx/settings.json
 Library     /home/me/.agents/skills
-Store   /home/me/.agentx/store.git (2.3 MiB)
+Store       /home/me/.agentx/store.git (2.3 MiB)
+Sources     /home/me/.agentx/sources (41.7 MiB)
 ```
 
 `Derivation` tells you where the id comes from:
@@ -30,7 +31,7 @@ Store   /home/me/.agentx/store.git (2.3 MiB)
 
 ## See where agentx keeps its files
 
-The last four rows say where agentx keeps its files on this machine:
+The last five rows say where agentx keeps its files on this machine:
 
 | Row | What it is |
 |---|---|
@@ -38,10 +39,11 @@ The last four rows say where agentx keeps its files on this machine:
 | `Settings` | the [machine settings](/cli/config) file, `settings.json` in agentx home. |
 | `Library` | the [library](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md), `~/.agents/skills` unless `AGENTX_LIBRARY` says otherwise, where agentx installs skills. |
 | `Store` | the [store](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md), `store.git` in agentx home, and its size on disk. It shows `not created yet` until the first command that needs it, such as `agentx source add` or `agentx skill new`, creates it. |
+| `Sources` | the folder that holds one git repository for each shared source you added, `sources` in agentx home, and its size on disk. It shows only while you have a shared source. |
 
-The size counts the files in `store.git` alone. The worktrees of your hub skills, under `worktrees` in agentx home, are not part of it. There is no cache to clear: what agentx fetched from your sources lives in the store.
+The store holds your own skills, your hub skills and the versions you installed from sources. What agentx fetched from a source lives in that source's repository under `sources`, and removing the source with `agentx source remove` deletes it. The store size does not count the worktrees of your hub skills, under `worktrees` in agentx home. While the app runs, agentx deletes data that no skill uses any more once that data is two weeks old. Age counts from when agentx stored the data, so old data can go soon after you remove its skill.
 
-With `--json`, the `machine` event carries the same as `home`, `settings_file`, `library`, `store` and `store_bytes`. The last two are absent until the store exists. See [Environment variables](/cli/output#environment-variables) for `AGENTX_HOME` and `AGENTX_LIBRARY`.
+With `--json`, the `machine` event carries the same as `home`, `settings_file`, `library`, `store`, `store_bytes`, `sources` and `sources_bytes`. `store` and `store_bytes` are absent until the store exists, and `sources` and `sources_bytes` while you have no shared source. See [Environment variables](/cli/output#environment-variables) for `AGENTX_HOME` and `AGENTX_LIBRARY`.
 
 ## Rename the machine
 

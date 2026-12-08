@@ -94,13 +94,18 @@ const measure = async () => {
   useAppStore.setState({
     store:
       outcome.exitCode === 0 && event !== undefined
-        ? { store: event.store, store_bytes: event.store_bytes }
+        ? {
+            sources: event.sources,
+            sources_bytes: event.sources_bytes,
+            store: event.store,
+            store_bytes: event.store_bytes,
+          }
         : "unknown",
   });
 };
 
 /**
- * Measures the store: `machine`, whose `store` and `store_bytes` the inventory leaves out.
+ * Measures the store and the sources: `machine`, whose sizes the inventory leaves out.
  * Storage calls it each time it shows. Returns what forgets the measurement, for when Storage
  * hides: the next time it shows, the store is measured again.
  */

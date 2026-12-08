@@ -1,10 +1,8 @@
 // The `agentx` command in a terminal, which Settings installs on demand on macOS: the Rust side
-// links the CLI inside the app as `/usr/local/bin/agentx`, after macOS's administrator prompt when
-// that folder needs it, and removes the link again (`src-tauri/src/cli_command.rs`). Settings
-// reads where the command stands each time it shows, and again after Install or Remove; the
-// startup checks read it too, to warn about another agentx that comes first on `PATH`. A
-// cancelled prompt changes nothing and says nothing. A browser has no app, so none of this runs
-// there.
+// links the CLI inside the app as `~/.local/bin/agentx`, puts that folder on the login shell's
+// `PATH` when it is not there, and removes the link again (`src-tauri/src/cli_command.rs`).
+// Settings reads where the command stands each time it shows, and again after Install or Remove.
+// A browser has no app, so none of this runs there.
 import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 
@@ -28,7 +26,7 @@ export interface CliCommand {
 }
 
 /** Where Install puts the link. */
-export const LINK = "/usr/local/bin/agentx";
+export const LINK = "~/.local/bin/agentx";
 
 interface CliCommandState {
   command?: CliCommand;
@@ -82,10 +80,8 @@ const run = async (command: string, failure: string) => {
   useStore.setState({ busy: true });
   try {
     await invoke(command);
-  } catch (error) {
-    if (error !== "canceled") {
-      notifyFailure(failure);
-    }
+  } catch {
+    notifyFailure(failure);
   }
   await readCliCommand();
   useStore.setState({ busy: false });

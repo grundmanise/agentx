@@ -80,7 +80,10 @@ export interface AppState {
    * the inventory leaves them out, since every git write changes the size. Undefined while it is
    * measured, "unknown" when it could not be.
    */
-  store: Pick<MachineEvent, "store" | "store_bytes"> | "unknown" | undefined;
+  store:
+    | Pick<MachineEvent, "store" | "store_bytes" | "sources" | "sources_bytes">
+    | "unknown"
+    | undefined;
   /** Whether the telemetry question was answered this session: it is not asked again. */
   telemetryAnswered: boolean;
   /** The controls whose command runs: label → run id. */

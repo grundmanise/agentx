@@ -194,6 +194,11 @@ impl Supervisor {
         self.shell().await.env.clone()
     }
 
+    /// Reads the login shell's environment again, after a change to the user's shell profile.
+    pub async fn refresh_login_env(&self) {
+        self.refresh_shell().await;
+    }
+
     /// Where the CLI is, and how it was found.
     pub async fn resolution(&self) -> Resolution {
         let shell = self.shell().await;

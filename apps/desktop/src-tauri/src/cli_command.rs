@@ -1,19 +1,19 @@
 // The `agentx` command in a terminal. The app runs the CLI inside its bundle (ADR 0007), which a
-// disk image install leaves off `PATH`. On demand, Settings links it as `/usr/local/bin/agentx`,
-// which macOS puts on every shell's `PATH`, and removes that link again. A folder the user cannot
-// write asks for an administrator's password through macOS's own prompt. The link points into the
-// app, so it follows the app's updates. Only macOS offers it: a `.deb` puts the command on `PATH`
-// itself, and an AppImage's CLI lives in a folder that goes when the app quits.
+// disk image install leaves off `PATH`. On demand, Settings links it as `~/.local/bin/agentx`, the
+// user's own folder for commands, so no administrator is needed, and removes that link again.
+// macOS leaves that folder off `PATH`, so Install adds it to the login shell's startup file when the
+// shell does not have it yet. The link points into the app, so it follows the app's updates. Only
+// macOS offers it: a `.deb` puts the command on `PATH` itself, and an AppImage's CLI lives in a
+// folder that goes when the app quits.
 
-use std::io;
+use std::io::{self, Write};
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
-use std::process::Command;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 
-/// Where Install puts the link.
-pub const LINK: &str = "/usr/local/bin/agentx";
+/// Where Install puts the link, in the home folder.
+pub const LINK: &str = ".local/bin/agentx";
 
 /// The first `agentx` on `PATH`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -80,37 +80,6 @@ pub fn state(
     }
 }
 
-/// Puts `script` in an AppleScript string literal.
-fn applescript_string(script: &str) -> String {
-    format!("\"{}\"", script.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
-/// Puts `arg` in single quotes for `sh`.
-fn shell_quote(arg: &Path) -> String {
-    format!("'{}'", arg.to_string_lossy().replace('\'', r"'\''"))
-}
-
-/// Runs `script` in `sh` as an administrator, after macOS's password prompt. A cancelled prompt
-/// fails with "canceled", which the app does not report.
-fn as_admin(script: &str) -> Result<(), String> {
-    let out = Command::new("/usr/bin/osascript")
-        .arg("-e")
-        .arg(format!(
-            "do shell script {} with administrator privileges",
-            applescript_string(script)
-        ))
-        .output()
-        .map_err(|err| err.to_string())?;
-    if out.status.success() {
-        return Ok(());
-    }
-    let err = String::from_utf8_lossy(&out.stderr);
-    if err.contains("-128") {
-        return Err("canceled".into());
-    }
-    Err(err.trim().to_owned())
-}
-
 /// Whether `link` runs something other than `cli`: a file, or a link to one. The app's own link
 /// and a link to nothing, such as one into an app that moved, are not.
 fn foreign(link: &Path, cli: &Path) -> bool {
@@ -135,35 +104,95 @@ fn link_to(cli: &Path, link: &Path) -> io::Result<()> {
     std::os::unix::fs::symlink(cli, link)
 }
 
-/// Links `LINK` to the app's CLI `cli`, as an administrator when the user cannot write its folder.
-/// `link_to` refuses another agentx before it writes anything, so the administrator's `ln` only
-/// ever replaces what `link_to` would.
-pub fn install(cli: &Path) -> Result<(), String> {
-    let link = Path::new(LINK);
-    match link_to(cli, link) {
-        Ok(()) => Ok(()),
-        Err(err) if err.kind() == io::ErrorKind::PermissionDenied => as_admin(&format!(
-            "mkdir -p /usr/local/bin && ln -sfn {} {LINK}",
-            shell_quote(cli)
-        )),
-        Err(err) => Err(err.to_string()),
+/// Whether `dir` is a folder on `path`.
+fn on_path(dir: &Path, path: Option<&str>) -> bool {
+    path.unwrap_or_default()
+        .split(':')
+        .any(|entry| Path::new(entry) == dir)
+}
+
+/// The startup file of the login shell `shell` that puts `~/.local/bin` on `PATH`, and the line
+/// that does it. zsh reads `.zshenv` in every shell, login or not;
+/// bash reads the first of its login files; fish reads every file in `conf.d`.
+fn startup_file(
+    home: &Path,
+    shell: Option<&str>,
+    zdotdir: Option<&Path>,
+) -> (PathBuf, &'static str) {
+    const POSIX: &str = r#"export PATH="$HOME/.local/bin:$PATH""#;
+    match shell.and_then(|sh| Path::new(sh).file_name()?.to_str()) {
+        Some("zsh") => (zdotdir.unwrap_or(home).join(".zshenv"), POSIX),
+        Some("bash") => (
+            [".bash_profile", ".bash_login", ".profile"]
+                .iter()
+                .map(|name| home.join(name))
+                .find(|file| file.exists())
+                .unwrap_or_else(|| home.join(".bash_profile")),
+            POSIX,
+        ),
+        Some("fish") => (
+            home.join(".config/fish/conf.d/agentx.fish"),
+            "contains $HOME/.local/bin $PATH; or set -gx PATH $HOME/.local/bin $PATH",
+        ),
+        _ => (home.join(".profile"), POSIX),
     }
 }
 
-/// Removes `LINK` when it is the app's link, as an administrator when the user cannot write its
-/// folder.
-pub fn remove(cli: &Path) -> Result<(), String> {
-    let link = Path::new(LINK);
-    if !state(Some(cli), None, None, link).linked {
-        return Err(format!("{LINK} is not the app's link"));
+/// Appends `line` to `file`, unless it has the line already.
+fn add_line(file: &Path, line: &str) -> io::Result<()> {
+    let text = match std::fs::read_to_string(file) {
+        Ok(text) => text,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => String::new(),
+        Err(err) => return Err(err),
+    };
+    if text.lines().any(|have| have.trim() == line) {
+        return Ok(());
     }
-    match std::fs::remove_file(link) {
-        Ok(()) => Ok(()),
-        Err(err) if err.kind() == io::ErrorKind::PermissionDenied => {
-            as_admin(&format!("rm -f {LINK}"))
-        }
-        Err(err) => Err(err.to_string()),
+    if let Some(dir) = file.parent() {
+        std::fs::create_dir_all(dir)?;
     }
+    let gap = match text.chars().last() {
+        None => "",
+        Some('\n') => "\n",
+        Some(_) => "\n\n",
+    };
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)?
+        .write_all(format!("{gap}# Added by agentx\n{line}\n").as_bytes())
+}
+
+/// The login shell's variables that Install reads.
+pub struct Login<'a> {
+    pub home: &'a Path,
+    pub shell: Option<&'a str>,
+    pub path: Option<&'a str>,
+    pub zdotdir: Option<&'a Path>,
+}
+
+/// Links `LINK` in the home folder to the app's CLI `cli`, and puts its folder on the login
+/// shell's `PATH` when it is not there. Answers whether it put the folder on `PATH`, which only a
+/// new terminal window sees.
+pub fn install(cli: &Path, login: &Login) -> Result<bool, String> {
+    let link = login.home.join(LINK);
+    link_to(cli, &link).map_err(|err| err.to_string())?;
+    let dir = link.parent().unwrap_or(login.home);
+    if on_path(dir, login.path) {
+        return Ok(false);
+    }
+    let (file, line) = startup_file(login.home, login.shell, login.zdotdir);
+    add_line(&file, line).map_err(|err| format!("{}: {err}", file.display()))?;
+    Ok(true)
+}
+
+/// Removes `LINK` in `home` when it is the app's link.
+pub fn remove(cli: &Path, home: &Path) -> Result<(), String> {
+    let link = home.join(LINK);
+    if !state(Some(cli), None, None, &link).linked {
+        return Err(format!("{} is not the app's link", link.display()));
+    }
+    std::fs::remove_file(&link).map_err(|err| err.to_string())
 }
 
 #[cfg(test)]
@@ -249,11 +278,71 @@ mod tests {
     }
 
     #[test]
-    fn scripts_quote_the_path() {
+    fn install_puts_the_folder_on_path_once() {
+        let home = std::env::temp_dir().join(format!("agentx-cli-path-{}", std::process::id()));
+        let cli = home.join("agentx.app/Contents/MacOS/agentx");
+        executable(&cli);
+        let bin = home.join(".local/bin");
+        let line = r#"export PATH="$HOME/.local/bin:$PATH""#;
+        let zsh = |path: Option<&str>| {
+            install(
+                &cli,
+                &Login {
+                    home: &home,
+                    shell: Some("/bin/zsh"),
+                    path,
+                    zdotdir: None,
+                },
+            )
+        };
+
+        std::fs::write(home.join(".zshenv"), "export EDITOR=vi").unwrap();
+        assert!(zsh(Some("/usr/bin:/bin")).unwrap());
+        assert!(zsh(Some("/usr/bin:/bin")).unwrap());
         assert_eq!(
-            shell_quote(Path::new("/Apps/it's.app/agentx")),
-            r"'/Apps/it'\''s.app/agentx'"
+            std::fs::read_to_string(home.join(".zshenv")).unwrap(),
+            format!("export EDITOR=vi\n\n# Added by agentx\n{line}\n")
         );
-        assert_eq!(applescript_string(r#"ln "a\b""#), r#""ln \"a\\b\"""#);
+        assert_eq!(std::fs::read_link(bin.join("agentx")).unwrap(), cli);
+
+        let on = format!("{}/:/usr/bin", bin.display());
+        std::fs::remove_file(home.join(".zshenv")).unwrap();
+        assert!(!zsh(Some(&on)).unwrap());
+        assert!(!home.join(".zshenv").exists());
+
+        remove(&cli, &home).unwrap();
+        assert!(!bin.join("agentx").is_symlink());
+        assert!(remove(&cli, &home).is_err());
+        std::fs::remove_dir_all(&home).unwrap();
+    }
+
+    #[test]
+    fn each_shell_gets_its_own_startup_file() {
+        let home = std::env::temp_dir().join(format!("agentx-cli-shells-{}", std::process::id()));
+        std::fs::create_dir_all(&home).unwrap();
+        let zdot = home.join("zdot");
+        assert_eq!(
+            startup_file(&home, Some("/bin/zsh"), None).0,
+            home.join(".zshenv")
+        );
+        assert_eq!(
+            startup_file(&home, Some("/bin/zsh"), Some(&zdot)).0,
+            zdot.join(".zshenv")
+        );
+        assert_eq!(
+            startup_file(&home, Some("/bin/bash"), None).0,
+            home.join(".bash_profile")
+        );
+        std::fs::write(home.join(".profile"), "").unwrap();
+        assert_eq!(
+            startup_file(&home, Some("/bin/bash"), None).0,
+            home.join(".profile")
+        );
+        assert_eq!(
+            startup_file(&home, Some("/opt/homebrew/bin/fish"), None).0,
+            home.join(".config/fish/conf.d/agentx.fish")
+        );
+        assert_eq!(startup_file(&home, None, None).0, home.join(".profile"));
+        std::fs::remove_dir_all(&home).unwrap();
     }
 }

@@ -101,6 +101,7 @@ type sharedPublish struct {
 	entry         home.Source // the settings entry of the source
 	ident         gitx.Ident
 	written       string // the tree git wrote of the skill directory, its edits included
+	repo          string // the repository of the source, see source.RepoDir
 	tip           string // the commit the source's branch was fetched at
 	branch        string // the branch the skill is published to
 	commit        string // the commit the branch holds once published
@@ -235,13 +236,14 @@ func (inv *invocation) judgeShared(ctx context.Context, p *sharedPublish) *failu
 			"run '"+checkUpdatesCommand+"' once the source holds it again, then publish again")
 	}
 	src := source.Source{URL: url, Ref: p.entry.Pin}
-	out, err := inv.git.Isolated(ctx, p.gitDir, "rev-parse", "--verify", "--end-of-options", source.Ref(src.ID())+"^{commit}")
+	p.repo = inv.sourceRepo(url)
+	out, err := inv.git.Isolated(ctx, p.repo, "rev-parse", "--verify", "--end-of-options", source.Ref(src.ID())+"^{commit}")
 	if err != nil {
 		return inv.sharedFailure(storeFailure(err))
 	}
 	p.tip = strings.TrimSpace(out)
 	subpath := p.rec.Import.Path
-	theirs, err := inv.subtree(ctx, p.gitDir, p.tip, subpath)
+	theirs, err := inv.subtree(ctx, p.repo, p.tip, subpath)
 	if err != nil {
 		return inv.sharedFailure(storeFailure(err))
 	}
@@ -249,7 +251,7 @@ func (inv *invocation) judgeShared(ctx context.Context, p *sharedPublish) *failu
 		return refuse(exitRefused, shownURL(url)+" no longer holds "+p.name+", so it cannot be published",
 			"run '"+checkUpdatesCommand+"' to record that, or '"+skillCommand("remove", p.name)+"' to remove it")
 	}
-	versions, _, err := inv.listVersions(ctx, p.gitDir, src, p.tip, []source.Skill{{Subpath: subpath, Name: p.name, Tree: theirs}})
+	versions, _, err := inv.listVersions(ctx, p.repo, src, p.tip, []source.Skill{{Subpath: subpath, Name: p.name, Tree: theirs}})
 	if err != nil {
 		return inv.sharedFailure(err)
 	}
@@ -263,7 +265,7 @@ func (inv *invocation) judgeShared(ctx context.Context, p *sharedPublish) *failu
 		return refuse(exitRefused, shownURL(url)+" changed "+p.name+" since it was installed, so it was not published",
 			"run '"+skillCommand("update", p.name)+"' to take the change in, then publish again").wrap(errSourceMoved)
 	}
-	branch, err := source.PushBranch(ctx, inv.git, p.gitDir, src)
+	branch, err := source.PushBranch(ctx, inv.git, p.repo, src)
 	switch {
 	case errors.Is(err, source.ErrNotABranch):
 		return refuse(exitRefused, p.name+" has no branch of "+shownURL(url)+" to publish to: "+trimGit(err.Error()),
@@ -314,8 +316,9 @@ func (inv *invocation) subtree(ctx context.Context, gitDir, commit, subpath stri
 	return "", nil
 }
 
-// writeShared writes, before the lock, the commit a publish pushes: the
-// source's tip with what changed in the skill since it was installed, its
+// writeShared writes, before the lock, the commit a publish pushes, in the
+// source's repository, which first gets a copy of the store objects the
+// commit is made of, see gitx.CopyObjects: the with what changed in the skill since it was installed, its
 // base version against the tree git wrote of its directory, applied to the
 // skill's folder alone, see gitx.ApplyChanges, with the tip as its one
 // parent, the user's identity as author and committer, the message -m
@@ -327,7 +330,10 @@ func (inv *invocation) subtree(ctx context.Context, gitDir, commit, subpath stri
 func (inv *invocation) writeShared(ctx context.Context, p *sharedPublish, src source.Source) *failure {
 	subpath, dir := p.rec.Import.Path, p.rec.Import.Dir()
 	base := p.rec.Commit + ":" + dir
-	root, err := inv.git.ApplyChanges(ctx, p.gitDir, p.tip, subpath, base, p.written)
+	if err := inv.git.CopyObjects(ctx, p.gitDir, p.repo, p.rec.Commit, p.written); err != nil {
+		return inv.sharedFailure(storeFailure(err))
+	}
+	root, err := inv.git.ApplyChanges(ctx, p.repo, p.tip, subpath, base, p.written)
 	switch {
 	case errors.Is(err, gitx.ErrUnpublishable):
 		what := strings.TrimPrefix(err.Error(), gitx.ErrUnpublishable.Error()+": ")
@@ -344,11 +350,11 @@ func (inv *invocation) writeShared(ctx context.Context, p *sharedPublish, src so
 		}
 		message = "Update " + folder
 	}
-	p.commit, err = inv.git.CommitTreeAs(ctx, p.gitDir, p.ident, gitDate(time.Now(), inv.env["TZ"]), root, []string{p.tip}, message+"\n")
+	p.commit, err = inv.git.CommitTreeAs(ctx, p.repo, p.ident, gitDate(time.Now(), inv.env["TZ"]), root, []string{p.tip}, message+"\n")
 	if err != nil {
 		return inv.sharedFailure(storeFailure(err))
 	}
-	out, err := inv.git.Isolated(ctx, p.gitDir, "diff-tree", "-r", "-z", "--no-renames", "--name-only", p.tip, p.commit)
+	out, err := inv.git.Isolated(ctx, p.repo, "diff-tree", "-r", "-z", "--no-renames", "--name-only", p.tip, p.commit)
 	if err != nil {
 		return inv.sharedFailure(storeFailure(err))
 	}
@@ -379,11 +385,11 @@ func outside(diffNamesZ, subpath string) string {
 // directory's, see writeShared.
 func (inv *invocation) importShared(ctx context.Context, p *sharedPublish, src source.Source, commit string) *failure {
 	subpath, dir := p.rec.Import.Path, p.rec.Import.Dir()
-	tree, err := inv.subtree(ctx, p.gitDir, commit, subpath)
+	tree, err := inv.subtree(ctx, p.repo, commit, subpath)
 	if err != nil {
 		return inv.sharedFailure(storeFailure(err))
 	}
-	versions, missing, err := inv.listVersions(ctx, p.gitDir, src, commit, []source.Skill{{Subpath: subpath, Name: p.name, Tree: tree}})
+	versions, missing, err := inv.listVersions(ctx, p.repo, src, commit, []source.Skill{{Subpath: subpath, Name: p.name, Tree: tree}})
 	if err != nil {
 		return inv.sharedFailure(err)
 	}
@@ -392,7 +398,7 @@ func (inv *invocation) importShared(ctx context.Context, p *sharedPublish, src s
 		return f
 	}
 	var refused *failure
-	ready, err := inv.fillVersions(ctx, p.gitDir, src, versions, missing, func(_ *imported, f *failure) { refused = f })
+	ready, err := inv.fillVersions(ctx, p.repo, src, versions, missing, func(_ *imported, f *failure) { refused = f })
 	switch {
 	case err != nil:
 		return inv.sharedFailure(err)
@@ -402,18 +408,17 @@ func (inv *invocation) importShared(ctx context.Context, p *sharedPublish, src s
 		return refuse(exitInternal, "the version of "+p.name+" a publish would record cannot be read", "report this as a bug of agentx")
 	}
 	p.run = lineage.NewRun()
-	commits, trees, err := lineage.WriteAll(ctx, inv.git, p.gitDir, p.run, []lineage.Version{v.version()})
-	if err != nil {
-		return inv.sharedFailure(storeFailure(err))
+	if err := inv.writeVersions(ctx, p.gitDir, p.run, ready); err != nil {
+		return inv.sharedFailure(err)
 	}
-	p.imp = commits[0]
-	if trees[0] == treeid.Wrap(dir, p.written) {
+	p.imp = v.commit
+	if v.tree == treeid.Wrap(dir, p.written) {
 		return nil
 	}
 	inv.dropImporting(ctx, p.gitDir, p.run, 1)
 	p.run = ""
 	path := "a file"
-	if out, err := inv.git.Isolated(ctx, p.gitDir, "diff-tree", "-r", "-z", "--no-renames", "--name-only", p.written, commits[0]+":"+dir); err == nil {
+	if out, err := inv.git.Isolated(ctx, p.gitDir, "diff-tree", "-r", "-z", "--no-renames", "--name-only", p.written, v.commit+":"+dir); err == nil {
 		if first, _, _ := strings.Cut(out, "\x00"); first != "" {
 			path = quotedPath(first)
 		}
@@ -438,7 +443,7 @@ func (inv *invocation) pushShared(ctx context.Context, p *sharedPublish) error {
 		return inv.finishShared(ctx, p, publishUpToDate)
 	}
 	url := p.rec.Import.Source
-	s, found, stderr, exit, err := inv.git.PushBranch(ctx, p.gitDir, source.RemoteName(source.ID(url)), p.commit, p.branch, p.tip)
+	s, found, stderr, exit, err := inv.git.PushBranch(ctx, p.repo, source.RemoteName(source.ID(url)), p.commit, p.branch, p.tip)
 	if err != nil {
 		inv.dropImporting(ctx, p.gitDir, p.run, 1)
 		return inv.reportShared(ctx, p, publishRefused, unreachableSource(url, err))

@@ -1226,8 +1226,9 @@ func TestImportGoesOnWhenASourceCannotBeAdded(t *testing.T) {
 	if r, ok := remotes[source.ID(hub)]; ok {
 		t.Errorf("the hub that could not be added left a remote: %+v", r)
 	}
-	equal(t, "the remote of the shared source not added", remotes[source.ID(shared)], source.RemoteOf(home.Source{URL: shared, Pin: "v1"}))
-	if refs := to.agentxRefs(); strings.Contains(refs, source.ID(shared)) {
+	held := source.Remotes(context.Background(), gitx.New(to.env, false, func(string, ...any) {}), source.RepoDir(to.agentx, source.ID(shared)))
+	equal(t, "the remote of the shared source not added", held[source.ID(shared)], source.RemoteOf(home.Source{URL: shared, Pin: "v1"}))
+	if refs := to.agentxRefs() + to.sourceRefs(); strings.Contains(refs, source.Ref(source.ID(shared))) {
 		t.Errorf("the shared source not added left refs:\n%s", refs)
 	}
 	restored, err := home.LoadSettings(to.agentx)

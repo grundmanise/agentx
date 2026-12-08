@@ -27,6 +27,27 @@ func (r *Runner) PackObjects(ctx context.Context, gitDir string) error {
 	return r.maintain(ctx, gitDir, "maintenance", "run", "--task=incremental-repack")
 }
 
+// PruneExpiry is how old an object nothing refers to has to be before
+// PruneObjects drops it: git's own default. A command writes objects
+// before it takes agentx's lock and the ref that holds them, so an object
+// no ref holds yet may be one a command running now still needs; none runs
+// for anything near this long.
+const PruneExpiry = "2.weeks.ago"
+
+// PruneObjects repacks the repository at gitDir whole, in the isolated
+// environment, and drops every object nothing has referred to for
+// PruneExpiry: one repack that keeps what is reachable in one pack and
+// what is not, and newer, in a cruft pack, then one prune of the loose
+// objects nothing refers to, as git gc does both. It is the cleanup of the
+// store, which holds the user's own skills alone, so that what a removed
+// skill or a replaced version held leaves the disk.
+func (r *Runner) PruneObjects(ctx context.Context, gitDir string) error {
+	if err := r.maintain(ctx, gitDir, "repack", "-d", "-l", "--cruft", "--cruft-expiration="+PruneExpiry); err != nil {
+		return err
+	}
+	return r.maintain(ctx, gitDir, "prune", "--expire="+PruneExpiry)
+}
+
 // PackRefs gathers the loose refs of the repository at gitDir into its
 // packed-refs file, as the pack-refs task of git maintenance does. A git
 // older than that task, which answers that it is not a valid task, runs
