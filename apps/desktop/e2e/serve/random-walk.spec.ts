@@ -13,13 +13,21 @@ import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { appendFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import type { InventoryEvent, LibraryEntry } from "#/cli/events.gen.ts";
 
 import { agentx, expect, scan, sourcePill, test } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { children } from "../harness/slow-git.ts";
+
+/** Opens the AGENTS list of the skill in `details`, which starts collapsed; an open one stays open. */
+const openAgents = async (details: Locator, timeout?: number) => {
+  const toggle = details.getByRole("button", { name: /^Agents \d+ of \d+$/u });
+  if ((await toggle.getAttribute("aria-expanded", { timeout })) !== "true") {
+    await toggle.click({ timeout });
+  }
+};
 
 test.use({ preset: "typical" });
 
@@ -254,8 +262,9 @@ const choices = (
           await open(page, "Skills");
           await searchFor(page, toPlace.name);
           await skillRow(page, toPlace.name).click();
-          await page
-            .getByRole("region", { name: "Skill details" })
+          const details = page.getByRole("region", { name: "Skill details" });
+          await openAgents(details);
+          await details
             .getByRole("switch", { exact: true, name: placeIn.name })
             .click();
           await expect
@@ -374,10 +383,10 @@ const matchesScan = async (page: Page, machine: Machine, subject: Subject) => {
       );
       if (entry !== undefined && configuration !== undefined) {
         await row.click({ timeout: 1000 });
+        const details = page.getByRole("region", { name: "Skill details" });
+        await openAgents(details, 1000);
         await expect(
-          page
-            .getByRole("region", { name: "Skill details" })
-            .getByRole("switch", { exact: true, name: configuration.name })
+          details.getByRole("switch", { exact: true, name: configuration.name })
         ).toBeChecked({
           checked: placedIn(entry, configuration.id),
           timeout: 1000,

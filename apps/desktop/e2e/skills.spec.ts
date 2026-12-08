@@ -291,7 +291,7 @@ test.describe("the list", () => {
     ]);
   });
 
-  test("an agent whose skills folder links to the library: the row and the chip show it with the universal agents", async ({
+  test("an agent whose skills folder links to the library: the row and the AGENTS list show it with the universal agents", async ({
     cli,
     page,
   }) => {
@@ -315,6 +315,7 @@ test.describe("the list", () => {
       "Gemini CLI",
     ]);
     const agents = page.getByRole("region", { name: "Skill details" });
+    await agents.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
     await expect(
       agents.getByRole("switch", { exact: true, name: "Claude Code" })
     ).toBeChecked();
@@ -365,7 +366,7 @@ test.describe("the list", () => {
     await expect(page.getByRole("tooltip")).toHaveText("Zed", { timeout: 300 });
     expect(
       await names(page.getByRole("region", { name: "Agents" }).getByRole("img"))
-    ).toEqual(["Zed", "Claude Code"]);
+    ).toEqual(["Zed"]);
   });
 });
 
@@ -726,10 +727,10 @@ test.describe("the detail pane", () => {
         - button "Forked as pdf-letters"
         - paragraph: Read and convert PDF files
         - region "Agents":
-          - heading "Agents" [level=2]
-          - switch "Claude Code" [checked]
-          - switch "Universal" [checked]
-          - switch "Cursor"
+          - heading "Agents 3 of 4" [level=2]
+          - img "Codex"
+          - img "Gemini CLI"
+          - img "Claude Code"
         - region "Files":
           - heading "Files" [level=2]
         - region "Details":
@@ -785,10 +786,10 @@ test.describe("the detail pane", () => {
         - link "from acme/skills"
         - paragraph: Read PDFs and write letters from them
         - region "Agents":
-          - heading "Agents" [level=2]
-          - switch "Claude Code" [checked]
-          - switch "Universal" [checked]
-          - switch "Cursor"
+          - heading "Agents 3 of 4" [level=2]
+          - img "Codex"
+          - img "Gemini CLI"
+          - img "Claude Code"
         - region "Files":
           - heading "Files" [level=2]
         - region "Details":
@@ -953,10 +954,8 @@ test.describe("the detail pane", () => {
         - text: acme-tools plugin
         - paragraph: Write commit messages the way the team does
         - region "Agents":
-          - heading "Agents" [level=2]
-          - switch "Claude Code" [checked]
-          - switch "Cursor"
-          - switch "Universal"
+          - heading "Agents 1 of 4" [level=2]
+          - img "Claude Code"
         - region "Files":
           - heading "Files" [level=2]
         - region "Details":
@@ -977,10 +976,9 @@ test.describe("the detail pane", () => {
         - note "Added by Skills CLI"
         - paragraph: Summarise a long thread into notes
         - region "Agents":
-          - heading "Agents" [level=2]
-          - switch "Universal" [checked]
-          - switch "Claude Code"
-          - switch "Cursor"
+          - heading "Agents 2 of 4" [level=2]
+          - img "Codex"
+          - img "Gemini CLI"
         - region "Files":
           - heading "Files" [level=2]
         - region "Details":
@@ -1035,7 +1033,7 @@ test.describe("the detail pane", () => {
     await expect.poll(() => cli.reveals).toEqual([[library]]);
   });
 
-  test("an upstream-removed skill shows the banner, and a displaced placement its chip", async ({
+  test("an upstream-removed skill shows the banner, and a displaced placement its row", async ({
     cli,
     page,
   }) => {
@@ -1047,6 +1045,9 @@ test.describe("the detail pane", () => {
     await expect(banner).toContainText("The source no longer has this skill.");
 
     await row(page, "release-notes").click();
+    await pane(page, "release-notes")
+      .getByRole("button", { name: /^Agents \d+ of \d+$/u })
+      .click();
     const cursor = pane(page, "release-notes").getByRole("switch", {
       exact: true,
       name: "Cursor, displaced",

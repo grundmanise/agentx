@@ -1,7 +1,7 @@
 // The Remove dialog (DESIGN.md §6 "Banner actions and dialogs"): what leaves the machine with the
 // skill, the agents that still see it somewhere Remove leaves, and for a hub skill,
 // whether its branch leaves the hub too. Opened from the
-// Universal chip, it says why the skill leaves every agent: those agents read the library. Remove runs
+// Universal row, it says why the skill leaves every agent: those agents read the library. Remove runs
 // `skill remove <name>`, with --remote when that is checked, and never offers an Undo: unpublished
 // edits of a hub skill are gone. A skill only agents' own folders hold is removed by its folder's
 // name, every folder of it at once.
@@ -59,7 +59,7 @@ const Consequence = ({ row }: { row: SkillRow }) => {
   return null;
 };
 
-/** The line under the title: why every agent loses the skill when the Universal chip opened the dialog, and what comes next. */
+/** The line under the title: why every agent loses the skill when the Universal row opened the dialog, and what comes next. */
 const descriptionOf = (fromUniversal: boolean, losing: boolean) => {
   if (!losing) {
     return "Removes it from your library.";
@@ -81,7 +81,7 @@ export const RemoveDialog = ({
   row: SkillRow;
   configurations: Configuration[];
   open: boolean;
-  /** Whether the Universal chip opened it: the dialog then says why every agent loses the skill. */
+  /** Whether the Universal row opened it: the dialog then says why every agent loses the skill. */
   fromUniversal: boolean;
   onClose: () => void;
   /** Moves focus when the dialog closes, when it has no trigger to return to; `removed` is true after Remove. */

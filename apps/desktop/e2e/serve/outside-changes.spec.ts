@@ -66,9 +66,12 @@ test("edits, new folders, shell commands and a moved link show with no reload", 
   const original = readFileSync(skillMd, "utf-8");
   await page.goto("/#/skills/meeting-notes");
   const notes = pane(page, "meeting-notes");
-  const claude = notes
-    .getByRole("region", { name: "Agents" })
-    .getByRole("switch", { exact: true, name: "Claude Code" });
+  const agents = notes.getByRole("region", { name: "Agents" });
+  await agents.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
+  const claude = agents.getByRole("switch", {
+    exact: true,
+    name: "Claude Code",
+  });
   await expect(claude).toBeChecked();
   const edited = notes.getByRole("note", { name: "Edits not published" });
 
@@ -122,9 +125,14 @@ test("a skills folder renamed away and back shows its skills again with no reloa
   page,
 }) => {
   await page.goto("/#/skills/meeting-notes");
-  const claude = pane(page, "meeting-notes")
-    .getByRole("region", { name: "Agents" })
-    .getByRole("switch", { exact: true, name: "Claude Code" });
+  const agents = pane(page, "meeting-notes").getByRole("region", {
+    name: "Agents",
+  });
+  await agents.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
+  const claude = agents.getByRole("switch", {
+    exact: true,
+    name: "Claude Code",
+  });
   await expect(claude).toBeChecked();
 
   const skills = path.join(machine.home, ".claude", "skills");

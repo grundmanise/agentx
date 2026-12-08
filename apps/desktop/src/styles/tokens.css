@@ -268,14 +268,8 @@
   --color-glyph-update: var(--color-accent-primary);
   --color-glyph-edited: var(--color-accent-attention);
 
-  /* Agent logos and toggle chips */
+  /* Agent logos and toggle rows */
   --color-logo-bg: var(--white);
-  --color-agent-chip-off-bg: var(--gray-950);
-  --color-agent-chip-off-border: var(--gray-870);
-  --color-agent-chip-on-bg: rgb(212 255 79 / 0.06);
-  --color-agent-chip-on-border: rgb(212 255 79 / 0.35);
-  --color-agent-chip-hover-border: var(--gray-700);
-  --color-agent-chip-text: var(--gray-50);
   /* Monogram hues, picked by a hash of the client's name */
   --color-monogram-0-bg: var(--red-900);
   --color-monogram-0-text: var(--red-200);
@@ -491,7 +485,6 @@
   --radius-switch: 9999px;
   --radius-checkbox: 50%;
   --radius-segmented: 9999px;
-  --radius-agent-chip: 9999px;
   --radius-logo: 50%;
   --radius-agent-picker-row: 10px;
   --radius-add-skill-row: 10px;
@@ -679,11 +672,11 @@
   --height-filter: 30px;
   --size-filter-badge: 16px;
   --size-agent-picker-badge: 16px;
-  --height-agent-chip: 44px;
-  --padding-agent-chip-right: 8px;
-  --padding-agent-chip-left: 7px;
-  --gap-agent-chip: 10px;
-  --gap-agent-chip-wrap: 8px;
+  --height-agent-toggle: 30px;
+  --padding-agent-toggle: 8px;
+  --gap-agent-toggle: 8px;
+  --padding-caption-toggle-hang: 36px;
+  --margin-caption-toggle-hang: var(--padding-caption-toggle-hang);
   --ring-width-logo: 2px;
   --padding-logo-sm: 3px;
   --padding-logo-lg: 5px;
@@ -1020,11 +1013,6 @@
 @utility type-banner-title {
   font-family: var(--font-sans);
   font-size: 14px;
-  font-weight: 500;
-}
-@utility type-agent-chip {
-  font-family: var(--font-sans);
-  font-size: 13px;
   font-weight: 500;
 }
 @utility type-timeline-entry {

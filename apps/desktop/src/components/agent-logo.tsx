@@ -35,6 +35,10 @@ const logos: Record<string, string> = {
   opencode,
 };
 
+/** Whether the app bundles a logo for `client`, rather than drawing its monogram. */
+export const hasLogo = (client: Configuration) =>
+  logos[client.client] !== undefined;
+
 /**
  * The two letters of a monogram: the initials of the first two words of the name ("Kilo Code" is
  * "KC", "roo-code" is "RC"), or, for a one-word name, its first letter and the next ("Aider" is

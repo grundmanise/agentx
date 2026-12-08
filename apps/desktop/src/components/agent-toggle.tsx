@@ -11,10 +11,10 @@ import type { Tracked } from "#/lib/track.ts";
 import { cn } from "#/lib/utils.ts";
 
 /** Whether an agent client sees the skill: on, off, or on through a placement that was displaced. */
-export type AgentChipState = "on" | "off" | "displaced";
+export type AgentToggleState = "on" | "off" | "displaced";
 
-/** The chip's compact switch, drawn only: the chip is the control. */
-const ChipSwitch = ({ on, inert }: { on: boolean; inert: boolean }) => (
+/** The row's compact switch, drawn only: the row is the control. */
+const RowSwitch = ({ on, inert }: { on: boolean; inert: boolean }) => (
   <span
     aria-hidden
     className={cn(
@@ -35,15 +35,15 @@ const ChipSwitch = ({ on, inert }: { on: boolean; inert: boolean }) => (
 );
 
 /**
- * An agent client toggle chip of the detail pane (DESIGN.md §6): logo, name and a compact switch,
- * one button. It shows the state the inventory reports, and nothing else: while its command runs
- * and until the next inventory arrives it is pending, with a spinner in place of the switch. A
- * locked chip is dimmed and its `title` says why; it stays a button, since a click toasts the reason,
- * which is the caller's to answer. An inert chip, a displaced one, keeps its on look with a
+ * An agent client row of the detail pane's AGENTS list (DESIGN.md §6): logo, name and a compact
+ * switch, one button. It shows the state the inventory reports, and nothing else: while its command
+ * runs and until the next inventory arrives it is pending, with a spinner in place of the switch. A
+ * locked row is dimmed and its `title` says why; it stays a button, since a click toasts the reason,
+ * which is the caller's to answer. An inert row, a displaced one, keeps its on look with a
  * disabled switch: a click changes nothing, and the Tooltip says why. It stays focusable, so the
  * keyboard reaches the Tooltip too.
  */
-export const AgentChip = ({
+export const AgentToggle = ({
   logo,
   name,
   state,
@@ -54,13 +54,13 @@ export const AgentChip = ({
   onClick,
   track,
 }: Tracked & {
-  /** The 28px logo, or stacked logos for Universal. */
+  /** The 16px logo, or stacked logos for Universal. */
   logo: ReactNode;
   name: string;
-  state: AgentChipState;
+  state: AgentToggleState;
   /** What a click does, or why it does nothing. */
   title: string;
-  /** Why a click changes nothing: the chip's Tooltip, with its switch disabled. */
+  /** Why a click changes nothing: the row's Tooltip, with its switch disabled. */
   inert?: string;
   locked?: boolean;
   pending?: boolean;
@@ -68,7 +68,7 @@ export const AgentChip = ({
 }) => {
   const on = state !== "off";
   const disabled = inert !== undefined && !locked;
-  const chip = (
+  const row = (
     <button
       type="button"
       role="switch"
@@ -80,21 +80,23 @@ export const AgentChip = ({
       title={disabled ? undefined : title}
       onClick={disabled ? undefined : onClick}
       className={cn(
-        "rounded-agent-chip h-agent-chip pr-agent-chip-right pl-agent-chip-left gap-agent-chip inline-flex items-center border py-0 text-left",
-        on
-          ? "border-agent-chip-on-border bg-agent-chip-on-bg"
-          : "border-agent-chip-off-border bg-agent-chip-off-bg",
+        "rounded-row h-agent-toggle px-agent-toggle gap-agent-toggle flex w-full min-w-0 items-center text-left",
         disabled && "cursor-default",
         locked && "cursor-not-allowed opacity-45",
         pending && "cursor-wait",
-        !(disabled || locked) && "hover:border-agent-chip-hover-border"
+        !(disabled || locked) && "hover:bg-subgroup-hover"
       )}
     >
-      {logo}
-      <span className="type-agent-chip text-agent-chip-text flex min-w-0 flex-col">
-        <span className="truncate">{name}</span>
+      <span className="flex flex-none">{logo}</span>
+      <span
+        className={cn(
+          "type-secondary min-w-0 flex-1 truncate",
+          on ? "text-text-primary" : "text-text-muted"
+        )}
+      >
+        {name}
         {state === "displaced" && (
-          <span className="type-technical-sm text-tone-attention-fg">
+          <span className="type-technical-sm text-tone-attention-fg ml-2">
             displaced
           </span>
         )}
@@ -107,16 +109,16 @@ export const AgentChip = ({
           <Spinner />
         </span>
       ) : (
-        <ChipSwitch on={on} inert={disabled} />
+        <RowSwitch on={on} inert={disabled} />
       )}
     </button>
   );
   if (!disabled) {
-    return chip;
+    return row;
   }
   return (
     <Tooltip>
-      <TooltipTrigger asChild>{chip}</TooltipTrigger>
+      <TooltipTrigger asChild>{row}</TooltipTrigger>
       <TooltipContent>{inert}</TooltipContent>
     </Tooltip>
   );

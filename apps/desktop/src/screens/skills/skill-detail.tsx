@@ -207,9 +207,9 @@ const EditButton = ({ row }: { row: SkillRow }) => {
  * name, which opens that fork, and at its right end the action row (Edit for a skill the user may
  * write to, Fork for a skill of a source or a plugin's, Rename for a hub skill, Remove for a
  * skill `skill remove` takes; the other actions come with the changes that add them); then the description. No
- * status pill: the banner is the status. One banner, with its button; AGENTS, whose chips add and
- * remove placements, and, when some agent sees more than one skill of this name, a notice under the
- * chips whose Details shows what each agent sees; FILES; then DETAILS and HISTORY side by side. Every control runs one
+ * status pill: the banner is the status. One banner, with its button; AGENTS, whose rows add and
+ * remove placements, and, when some agent sees more than one skill of this name, a notice whose
+ * Details shows what each agent sees; FILES; then DETAILS and HISTORY side by side. Every control runs one
  * command and redraws from the inventory that follows.
  */
 export const SkillDetail = ({
@@ -228,7 +228,7 @@ export const SkillDetail = ({
   /** Runs once Remove removed the skill, in the same update as the list without it. */
   onRemoved?: () => void;
 }) => {
-  // Which control opened the Remove dialog: the Universal chip says why the skill leaves every agent.
+  // Which control opened the Remove dialog: the Universal row says why the skill leaves every agent.
   // What opened the Remove dialog. It stays while the dialog closes, so its text does not change.
   const [removing, setRemoving] = useState<"button" | "universal">("button");
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -336,8 +336,7 @@ export const SkillDetail = ({
           </p>
         )}
       </header>
-      <section aria-label="Agents" className="flex flex-col gap-3">
-        <Caption>Agents</Caption>
+      <section aria-label="Agents">
         <AgentsSection
           row={row}
           configurations={configurations}
