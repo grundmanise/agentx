@@ -199,6 +199,24 @@ test("the name column is 200px: a name past two lines ends in an ellipsis, with 
   await expect(page.getByRole("tooltip")).toHaveText(long);
 });
 
+test("a commit id as the version shows its first seven characters, with the whole id in the open plugin's tooltip", async ({
+  cli,
+  page,
+}) => {
+  const commit = "305bdd24b3e770484cf4c1c5b6a72334c68ba598";
+  await openPlugins(cli, page, {
+    ...inventory,
+    plugins: inventory.plugins.map((p) =>
+      p.name === "acme-tools" ? { ...p, version: commit } : p
+    ),
+  });
+  await expect(row(page, "acme-tools")).toHaveAccessibleDescription(
+    "305bdd2. 2 skills · 1 server · 2 hooks"
+  );
+  await detail(page).getByRole("button", { name: "305bdd2" }).focus();
+  await expect(page.getByRole("tooltip")).toHaveText(commit);
+});
+
 test("a skill's description renders its inline Markdown", async ({
   cli,
   page,
