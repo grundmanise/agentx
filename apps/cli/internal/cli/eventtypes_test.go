@@ -45,6 +45,7 @@ var eventTypes = []struct {
 	{"diff", diffEvent{}},
 	{"skill_file", skillFileEvent{}},
 	{"history", historyEvent{}},
+	{"skill_version", skillVersionEvent{}},
 	{"update_available", updateAvailableEvent{}},
 	{"conflict", conflictEvent{}},
 	{"export", exportEvent{}},

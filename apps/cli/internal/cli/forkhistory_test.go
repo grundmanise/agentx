@@ -20,8 +20,8 @@ import (
 // machine, and the import at the root, with every file it holds added.
 // Paths are relative to the skill's directory, a file beside it starting
 // with ../. The creation commit alone names where the fork came from, the
-// source of the import it was made from. A managed skill, an unmanaged one
-// and a name the library does not hold are refused, each in its own words.
+// source of the import it was made from. An unmanaged skill and a name the
+// library does not hold are refused, each in its own words.
 func TestSkillHistoryListsEveryCommit(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -117,7 +117,6 @@ func TestSkillHistoryListsEveryCommit(t *testing.T) {
 		name, message string
 		exit          int
 	}{
-		{"beta", "beta is not a skill of the hub, so it has no history of its own", 6},
 		{"mine", "mine is not a skill of the hub, so it has no history", 6},
 		{"nowhere", `the library holds no skill called "nowhere"`, 5},
 	} {

@@ -191,20 +191,17 @@ func yamlQuoted(value string) string {
 	return b.String()
 }
 
-// commit commits the work tree and returns the commit id.
+// commit commits the work tree at gitx.FixedDate and returns the commit id.
 func (s *sourceRepo) commit(message string) string {
 	s.t.Helper()
-	s.run("add", "--all")
-	s.run("commit", "--quiet", "--allow-empty", "--message", message)
-	return s.run("rev-parse", "HEAD")
+	return s.commitAt(message, gitx.FixedDate)
 }
 
 func (s *sourceRepo) tag(name string) { s.t.Helper(); s.run("tag", name) }
 
 // commitAt commits the work tree with an author and committer time of its
-// own. Every other fixture commit is made through the isolated environment,
-// which fixes the same date agentx falls back to, so a test that wants to
-// tell the upstream's committer time from that fallback has to set one.
+// own. commit uses gitx.FixedDate, so a test that wants to tell the
+// upstream's committer time from it has to set another.
 func (s *sourceRepo) commitAt(message, when string) string {
 	s.t.Helper()
 	s.run("add", "--all")
