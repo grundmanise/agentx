@@ -422,3 +422,47 @@ test("while the list scrolls, the header of its group and of its plugin stay pin
   await expect(header(next)).toBeInViewport();
   expect(await below(header(next))).toBeLessThan(40);
 });
+
+test("a group's pinned header draws over the rows that scroll under it", async ({
+  cli,
+  page,
+}) => {
+  await openAt(cli, page, unmanagedSkillName(25));
+  const caption = list(page).getByText("UNMANAGED", { exact: true });
+  const glyph = list(page)
+    .getByRole("listitem")
+    .filter({
+      has: page.getByRole("button", {
+        exact: true,
+        name: unmanagedSkillName(21),
+      }),
+    })
+    .locator("[title]")
+    .first();
+  // Scrolled so the row's glyph sits behind the group's pinned header.
+  const from = await glyph.boundingBox();
+  const to = await caption.boundingBox();
+  await list(page).evaluate(
+    (nav, by) => {
+      nav.scrollBy(0, by);
+    },
+    (from?.y ?? 0) +
+      (from?.height ?? 0) / 2 -
+      (to?.y ?? 0) -
+      (to?.height ?? 0) / 2
+  );
+  // What shows at the glyph's place is the header, not the glyph.
+  await expect
+    .poll(async () => {
+      const box = await glyph.boundingBox();
+      return await page.evaluate(
+        ([x, y]) =>
+          document.elementFromPoint(x, y)?.closest("[data-rail]") !== null,
+        [
+          (box?.x ?? 0) + (box?.width ?? 0) / 2,
+          (box?.y ?? 0) + (box?.height ?? 0) / 2,
+        ]
+      );
+    })
+    .toBe(true);
+});

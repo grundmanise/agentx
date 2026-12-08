@@ -432,12 +432,12 @@ const PINNED_GROUP = "bg-shell-content-bg pointer-events-auto sticky top-0";
 /** A plugin's header, inset under its group's caption, beside its group's guide line. */
 const PINNED_SUBGROUP = `bg-shell-content-bg top-group-header pl-subgroup-indent pointer-events-auto sticky flex ${LIST_GUIDE}`;
 /** A row of a group, inset so its glyph sits under the group's caption. */
-const PLACED_ROW = `pl-subgroup-indent absolute top-0 left-0 flex w-full ${LIST_GUIDE}`;
+const PLACED_ROW = `pl-subgroup-indent absolute top-0 left-0 isolate flex w-full ${LIST_GUIDE}`;
 /** A row after the first of its group, `row.spacing` below the row before it. */
-const PLACED_ROW_AFTER = `pt-rows pl-subgroup-indent absolute top-0 left-0 flex w-full ${LIST_GUIDE}`;
+const PLACED_ROW_AFTER = `pt-rows pl-subgroup-indent absolute top-0 left-0 isolate flex w-full ${LIST_GUIDE}`;
 /** A row of a plugin's subgroup, inset so its glyph sits under the plugin's name. */
-const PLACED_SUBROW = `pl-subgroup-nested absolute top-0 left-0 flex w-full ${LIST_GUIDE_NESTED}`;
-const PLACED_SUBROW_AFTER = `pt-rows pl-subgroup-nested absolute top-0 left-0 flex w-full ${LIST_GUIDE_NESTED}`;
+const PLACED_SUBROW = `pl-subgroup-nested absolute top-0 left-0 isolate flex w-full ${LIST_GUIDE_NESTED}`;
+const PLACED_SUBROW_AFTER = `pt-rows pl-subgroup-nested absolute top-0 left-0 isolate flex w-full ${LIST_GUIDE_NESTED}`;
 
 /** Where a row is placed: after the first of its block, `row.spacing` lower; in a subgroup, further in. */
 const placedRow = (item: { at: number; subgroup?: Subgroup }) => {

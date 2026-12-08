@@ -107,14 +107,15 @@ test("Update with one skill unticked: the clean ones update, the edited one wait
     .getByRole("button", { exact: true, name: "Update 4 skills" })
     .click();
 
-  await expect(dialog.getByRole("status")).toHaveText("3 of 4 skills updated");
-  // Once the run ended, only a row with something to say is left.
-  await expect(dialog.getByRole("listitem")).toHaveText([
-    /^Needs a merge: test-style/u,
-  ]);
-  await expect(dialog.getByRole("listitem")).toContainText(
-    "Merge conflict. Open the skill to resolve it."
-  );
+  const ended = page.getByRole("dialog", { name: "Some skills not updated" });
+  await expect(ended.getByRole("status")).toHaveText("3 of 4 skills updated");
+  // Once the run ended, every skill of the run is left, marked; the conflict says why.
+  await expect(ended.getByRole("listitem")).toHaveCount(4);
+  await expect(
+    ended
+      .getByRole("listitem")
+      .filter({ hasText: /^Needs a merge: test-style/u })
+  ).toContainText("Merge conflict. Open the skill to resolve it.");
 
   for (const name of clean) {
     expect(library(machine, name)).toBe(skillMd(name, upstream));
