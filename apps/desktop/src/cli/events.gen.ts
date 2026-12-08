@@ -532,6 +532,16 @@ export interface HistoryEvent {
   import?: boolean;
 }
 
+export interface SkillVersionEvent {
+  type: "skill_version";
+  schema_version: number;
+  name: string;
+  commit: string;
+  content_hash?: string;
+  time: string;
+  first?: boolean;
+}
+
 export interface UpdateAvailableEvent {
   type: "update_available";
   schema_version: number;
@@ -713,6 +723,7 @@ export type CliEvent =
   | DiffEvent
   | SkillFileEvent
   | HistoryEvent
+  | SkillVersionEvent
   | UpdateAvailableEvent
   | ConflictEvent
   | ExportEvent

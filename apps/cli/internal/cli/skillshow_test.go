@@ -10,9 +10,10 @@ import (
 // TestSkillShowReadsWhatTheSeparateReadsRead holds skill show to the reads
 // it stands for, event for event: for a managed skill with edits and an
 // update, the files of skill files, the edits of skill diff and the update
-// of skill diff --update, whose events alone say update, and no history;
-// for a fork with a recorded edit, its files, its edits and the history of
-// skill history, and no update; for an unmanaged skill, its files alone.
+// of skill diff --update, whose events alone say update, and the versions
+// of skill history; for a fork with a recorded edit, its files, its edits
+// and the history of skill history, and no update; for an unmanaged skill,
+// its files alone.
 func TestSkillShowReadsWhatTheSeparateReadsRead(t *testing.T) {
 	t.Parallel()
 	h, s, _ := checkHarness(t)
@@ -31,9 +32,9 @@ func TestSkillShowReadsWhatTheSeparateReadsRead(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name                   string
-		edits, update, history bool
+		edits, update, history, versions bool
 	}{
-		{name: "alpha", edits: true, update: true},
+		{name: "alpha", edits: true, update: true, versions: true},
 		{name: "beta", edits: true, history: true},
 		{name: "mine"},
 	} {
@@ -72,13 +73,20 @@ func TestSkillShowReadsWhatTheSeparateReadsRead(t *testing.T) {
 		} else {
 			equal(t, tc.name+": history events", len(history), 0)
 		}
+		versions := h.eventsOfType(out.stdout, "skill_version")
+		if tc.versions {
+			same("the versions", versions, read("skill_version", "history", tc.name))
+		} else {
+			equal(t, tc.name+": version events", len(versions), 0)
+		}
 		if tc.name == "alpha" {
 			summary := h.one(out.stdout, "result")["summary"].(string)
 			parts := strings.Split(summary, "; ")
-			equal(t, "the parts of the summary", len(parts), 3)
+			equal(t, "the parts of the summary", len(parts), 4)
 			equal(t, "its files", parts[0], "alpha has 2 files")
 			contains(t, "its edits", parts[1], "alpha differs from its base version at ")
 			contains(t, "its update", parts[2], "the update of alpha at ")
+			equal(t, "its versions", parts[3], "alpha has 1 version")
 		}
 	}
 	equal(t, "journals", journalCount(t, h), 0)

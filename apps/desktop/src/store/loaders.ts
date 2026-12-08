@@ -208,6 +208,7 @@ const skillReadOf = (events: CliEvent[], version: string): SkillRead => {
     history: events.filter((e) => e.type === "history"),
     update: diffs.filter((d) => d.update === true),
     version,
+    versions: events.filter((e) => e.type === "skill_version"),
   };
 };
 

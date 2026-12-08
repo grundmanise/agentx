@@ -13,6 +13,7 @@ import type {
   ListedSkill,
   MachineEvent,
   SkillFileEvent,
+  SkillVersionEvent,
   Source,
 } from "#/cli/events.gen.ts";
 
@@ -127,6 +128,8 @@ export type SkillRead =
       edits: DiffEvent[];
       update: DiffEvent[];
       history: HistoryEvent[];
+      /** The versions of a skill of a source that this machine held, newest first. */
+      versions: SkillVersionEvent[];
       /** The files a pending merge has left to resolve, with both versions' text. */
       conflict?: ConflictEvent;
       failed?: undefined;

@@ -737,11 +737,24 @@ test.describe("the detail pane", () => {
           - term: Source
           - definition:
             - link "https://github.com/acme/skills/pdf"
-          - term: Version
-          - definition: 3f2a9c1
+          - term: Last updated
+          - definition: /Oct 2(, 2026)?/
+          - term:
+            - button "Version"
+          - definition: h-pdf
           - term: State
           - definition: current
+        - region "History":
+          - heading "History" [level=2]
+          - list "History":
+            - listitem: /Updated\\s+Oct 2(, 2026)?\\s+· h-pdf/
+            - listitem: /Added\\s+Sep 14(, 2026)?\\s+· h-pdf-f/
     `);
+    // Version explains itself on hover.
+    await article.getByRole("button", { name: "Version" }).hover();
+    await expect(page.getByRole("tooltip")).toHaveText(
+      "The id of this version of the skill. Machines that show the same id have the same files."
+    );
     // The origin opens its source's page, as Source in Details does.
     await article
       .getByRole("link", { exact: true, name: "acme/skills" })
