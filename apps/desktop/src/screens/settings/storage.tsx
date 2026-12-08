@@ -4,7 +4,7 @@
 // about the machine.
 import { useEffect } from "react";
 
-import { HelpTerm } from "#/components/help-term.tsx";
+import { InfoTip } from "#/components/info-tip.tsx";
 import { SettingsRow } from "#/screens/settings/section.tsx";
 import { measureStore } from "#/store/loaders.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
@@ -37,13 +37,14 @@ const Place = ({
 }) => (
   <SettingsRow
     name={
-      <HelpTerm
-        placement="above-start"
-        tip={tip}
-        track={`settings.${name.toLowerCase()}-help`}
-      >
+      <span className="flex items-center gap-1.5">
         {name}
-      </HelpTerm>
+        <InfoTip
+          name={name}
+          tip={tip}
+          track={`settings.${name.toLowerCase()}-help`}
+        />
+      </span>
     }
     control={
       <span className="type-technical text-text-secondary text-right break-all select-text">
@@ -104,12 +105,12 @@ export const StorageRows = () => {
     <>
       <Place
         name="Library"
-        tip="The folder your agents read skills from. Each skill here is a link into the store."
+        tip="The folder your agents read skills from."
         value={library}
       />
       <Place
         name="Store"
-        tip="Every skill in your library, with its versions and your edits, and the hub's skills."
+        tip="The history of every skill in your library, and the hub's skills."
         value={storeText(store)}
       />
       {shared && (

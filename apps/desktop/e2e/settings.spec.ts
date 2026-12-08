@@ -172,15 +172,15 @@ test("Library, Store and Sources each say what they hold, from the keyboard too"
   await page.goto("/#/settings");
   const thisMachine = section(page, "This machine");
   const tips = {
-    Library:
-      "The folder your agents read skills from. Each skill here is a link into the store.",
+    Library: "The folder your agents read skills from.",
     Sources:
       "A copy of each source you added, so agentx can list its skills and check them for updates.",
-    Store:
-      "Every skill in your library, with its versions and your edits, and the hub's skills.",
+    Store: "The history of every skill in your library, and the hub's skills.",
   };
   const shown = async (name: keyof typeof tips) => {
-    await thisMachine.getByRole("button", { exact: true, name }).focus();
+    await thisMachine
+      .getByRole("button", { exact: true, name: `About ${name}` })
+      .focus();
     await expect(page.getByRole("tooltip")).toHaveText(tips[name]);
   };
   await shown("Library");
