@@ -136,7 +136,7 @@ export const ThisMachineCard = () => {
       <StorageRows />
       <SettingsRow
         name="Diagnostics"
-        line="Check the app and this machine's setup."
+        line="Check the app and machine setup."
         control={
           <Button
             variant="secondary"
