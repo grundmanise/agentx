@@ -203,7 +203,7 @@ Install one with agentx skill add --name <name>, or all of them with agentx skil
 
 - `--remote` fetches the remote first. A remote Git cannot reach stops with exit code 3.
 - Each `installable` row shows the skill's source column as `agentx skill list` does. See [List your skills](#list-your-skills).
-- A branch on the remote that agentx cannot install is left out with a warning: one whose name is not a valid skill name, or whose history records no fork id.
+- A branch on the remote that agentx cannot install is left out with a warning: one whose name agentx can't store a skill under, or whose history records no fork id.
 
 Run `agentx skill add` with no source to install from the hub. Name a skill with `--name`, once for each:
 

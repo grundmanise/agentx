@@ -280,7 +280,7 @@ func TestSkillAddDropsASkillTheLibraryCannotName(t *testing.T) {
 	for _, want := range []string{
 		"2 of 3 skills could not be installed",
 		`"feature/login" is not a name the library can hold as a directory`,
-		`"who?" is not a name the store can hold as an import branch`,
+		`"who?" is not a name the store can hold as a branch`,
 	} {
 		contains(t, "the result", summary, want)
 	}

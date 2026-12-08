@@ -40,6 +40,25 @@ func TestForkNameRefusal(t *testing.T) {
 	}
 }
 
+func TestHeldNameRefusal(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		ok   bool
+	}{
+		{"mattpocock__resolving-merge-conflicts", true},
+		{"My_Skill", true},
+		{"café", true},
+		{"who?", false},
+		{"nested/pdf", false},
+		{".hidden", false},
+	} {
+		if got := heldNameRefusal(tc.name); (got == "") != tc.ok {
+			t.Errorf("heldNameRefusal(%q) = %q, want ok %v", tc.name, got, tc.ok)
+		}
+	}
+}
+
 func TestNameTaken(t *testing.T) {
 	t.Parallel()
 	records := map[string]lineage.Record{

@@ -51,7 +51,7 @@ const (
 	refusedNoSkillFile = "no_skill_file" // its library folder holds no SKILL.md
 	refusedTracked     = "tracked"       // it is a repository Skillshare tracks as a whole
 	refusedUnplaced    = "unplaced"      // only that tool's own folder holds it, where no agent client looks
-	refusedInvalidName = "invalid_name"  // its folder has a name agentx cannot give a skill
+	refusedInvalidName = "invalid_name"  // its folder has a name agentx cannot store a skill under
 	refusedRepository  = "repository"    // its folder is a Git repository of its own
 )
 
