@@ -4,13 +4,15 @@
 // select-all row above the list every skill, and See changes opens the What's new sheet of its
 // update above the dialog. A row is two lines at most: the name, then one note.
 // Update runs in the dialog (`updates.ts`): the selected rows alone stay, the state of each in
-// place of its checkbox before its name, and once the run ended only the rows with something to say are left: a conflict, an error or a
-// warning. The footer counts the run, then sums it up. The dialog cannot be dismissed while the
-// run goes, and Done closes it.
+// place of its checkbox before its name. Once the run ended, the title says whether every skill
+// updated, each source counts its skills updated beside a mark (all, none or some), and a row that
+// did not update, or updated with a warning, says why under its name. The footer counts the run,
+// then sums it up. The dialog cannot be dismissed while the run goes, and Done closes it.
 import { cva } from "class-variance-authority";
 import { useId, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 
+import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
 import { AlertIcon } from "#/components/icons/alert.tsx";
 import { CheckIcon } from "#/components/icons/check.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
@@ -138,22 +140,46 @@ const groupsOf = (rows: readonly UpdateRunRow[]): SourceGroup[] => {
   return sorted;
 };
 
+/** Whether `run` ended: the dialog shows what it did. */
+const hasEnded = (run: UpdateRun | undefined) =>
+  run !== undefined && run.phase !== "running";
+
+/** Whether the dialog lists `row`: before the run, every skill; once it started, the selected ones. */
+const listed = (row: UpdateRunRow, run: UpdateRun | undefined) =>
+  run === undefined || row.status !== "skipped";
+
 /**
- * Whether the dialog lists `row`: before the run, every skill; during it, the selected ones; once
- * it ended, those with something to say, a conflict, an error or a warning.
+ * The mark of a source once the run ended, before its name: all of its skills updated, none, or
+ * some.
  */
-const listed = (row: UpdateRunRow, run: UpdateRun | undefined) => {
-  if (run === undefined) {
-    return true;
+const GroupMark = ({ updated, total }: { updated: number; total: number }) => {
+  if (updated === total) {
+    return (
+      <span
+        aria-label="All updated"
+        title="All updated"
+        className="text-tone-primary-fg flex"
+      >
+        <CheckIcon size="sm" />
+      </span>
+    );
   }
-  if (row.status === "skipped") {
-    return false;
-  }
-  return (
-    run.phase === "running" ||
-    row.status === "conflict" ||
-    row.status === "failed" ||
-    (row.warnings ?? []).length > 0
+  return updated === 0 ? (
+    <span
+      aria-label="None updated"
+      title="None updated"
+      className="text-tone-danger-fg flex"
+    >
+      <CloseIcon size="sm" />
+    </span>
+  ) : (
+    <span
+      aria-label="Some not updated"
+      title="Some not updated"
+      className="text-tone-attention-fg flex"
+    >
+      <AlertTriangleIcon size="sm" />
+    </span>
   );
 };
 
@@ -253,9 +279,13 @@ interface Note {
 /**
  * The note under a row, one at most so that a row keeps to two lines: once its run ended, a
  * conflict or the CLI's reason, then the first warning the CLI logged for it, all of them in the
- * tooltip; else, before, during and after the run, that a skill with local edits merges with them.
+ * tooltip; else, before and during the run, that a skill with local edits merges with them.
  */
-const noteOf = (row: UpdateRunRow, idle: boolean): Note | undefined => {
+const noteOf = (
+  row: UpdateRunRow,
+  idle: boolean,
+  ended: boolean
+): Note | undefined => {
   if (!idle && row.status === "conflict") {
     const text = "Merge conflict. Open the skill to resolve it.";
     return { text, title: text, tone: "attention" };
@@ -275,7 +305,7 @@ const noteOf = (row: UpdateRunRow, idle: boolean): Note | undefined => {
       tone: "attention",
     };
   }
-  if (row.edited) {
+  if (row.edited && !ended) {
     const text = "Skill has local changes; update merges with edits.";
     return { text, title: text, tone: "attention" };
   }
@@ -328,12 +358,14 @@ const Dot = () => (
 const Row = ({
   row,
   idle,
+  ended,
   now,
   onToggle,
   onSeeChanges,
 }: {
   row: UpdateRunRow;
   idle: boolean;
+  ended: boolean;
   now: number;
   onToggle: () => void;
   /** Opens the What's new sheet; `opener` is See changes, which gets the focus back. */
@@ -342,7 +374,7 @@ const Row = ({
   const id = useId();
   const { update } = row;
   const published = publishedText(update, now);
-  const note = noteOf(row, idle);
+  const note = noteOf(row, idle, ended);
   const selected = row.status !== "skipped";
   return (
     <li
@@ -422,6 +454,49 @@ const Row = ({
   );
 };
 
+/** A source's count and mark once the run ended, its skills updated of those it lists; none before. */
+const groupResult = (group: SourceGroup, ended: boolean) => {
+  if (!ended) {
+    return {};
+  }
+  const updated = group.rows.filter((r) => UPDATED.has(r.status)).length;
+  return {
+    count: `${updated} of ${group.rows.length}`,
+    icon: <GroupMark updated={updated} total={group.rows.length} />,
+  };
+};
+
+/**
+ * The dialog's title and description: what it offers until the run ended, then whether every
+ * selected skill updated.
+ */
+const Heading = ({
+  rows,
+  ended,
+}: {
+  rows: readonly UpdateRunRow[];
+  ended: boolean;
+}) => {
+  if (!ended) {
+    return (
+      <>
+        <DialogTitle>Updates available</DialogTitle>
+        <DialogDescription>
+          Update the selected skills to their latest version.
+        </DialogDescription>
+      </>
+    );
+  }
+  const allUpdated = rows.every(
+    (r) => r.status === "skipped" || UPDATED.has(r.status)
+  );
+  return (
+    <DialogTitle>
+      {allUpdated ? "Skills updated" : "Some skills not updated"}
+    </DialogTitle>
+  );
+};
+
 /** The confirm's label for `selected` of `total` skills. */
 const confirmLabel = (selected: number, total: number) => {
   if (selected === 0) {
@@ -472,6 +547,7 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
   const rows = groups.flatMap((g) => g.rows);
   const idle = run === undefined;
   const running = run?.phase === "running";
+  const ended = hasEnded(run);
   const total = rows.length;
   const selected = rows.filter((r) => r.status !== "skipped").length;
   // The groups as the dialog lists them: a group with no row left to list goes.
@@ -568,10 +644,7 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
         }}
       >
         <DialogHeader showCloseButton={false}>
-          <DialogTitle>Updates available</DialogTitle>
-          <DialogDescription>
-            Update the selected skills to their latest version.
-          </DialogDescription>
+          <Heading rows={rows} ended={ended} />
         </DialogHeader>
         {idle && total > 1 && (
           <SelectAllRow
@@ -591,7 +664,6 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
             All skills are up to date
           </p>
         )}
-        {/* Once the run ended with nothing to say about any skill, the footer says it all. */}
         {shown.length > 0 && (
           <div className="max-h-update-skills-list -mx-3 flex flex-col gap-3 overflow-auto">
             {shown.map((group) => (
@@ -611,6 +683,7 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
                     track="update-dialog.toggle-group"
                     label={group.label}
                     title={group.url}
+                    {...groupResult(group, ended)}
                   />
                   <CollapsibleContent asChild>
                     <ul className="pl-subgroup-indent m-0 flex list-none flex-col gap-0.5 py-0 pr-0">
@@ -619,6 +692,7 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
                           key={row.update.name}
                           row={row}
                           idle={idle}
+                          ended={ended}
                           now={now}
                           onToggle={() => {
                             toggle(row.update.name);

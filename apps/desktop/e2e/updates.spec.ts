@@ -749,25 +749,34 @@ test.describe("the Update skills dialog", () => {
     ]);
     run.release();
 
-    await expect(dialog.getByRole("status")).toHaveText(
-      "2 of 3 skills updated"
-    );
-    // Once it ended, only the skills with something to say are left, under their source: the
-    // warning on pdf-letters and review's conflict. release-notes updated with no warning, and its
-    // source goes with it.
-    await expect(dialog.getByRole("region")).toHaveCount(1);
-    await expect(acme.getByRole("listitem")).toHaveText([
+    // Once it ended, the title says a skill did not update, and the footer counts the run.
+    const ended = page.getByRole("dialog", { name: "Some skills not updated" });
+    const endedAcme = ended.getByRole("region", { name: "acme/skills" });
+    await expect(ended.getByRole("status")).toHaveText("2 of 3 skills updated");
+    // Every skill of the run stays under its source, which counts the skills updated beside its
+    // mark: some for acme/skills, where review conflicts, all for me/hub.
+    await expect(ended.getByRole("button", { expanded: true })).toHaveText([
+      "acme/skills1 of 2",
+      "me/hub1 of 1",
+    ]);
+    await expect(endedAcme.getByLabel("Some not updated")).toBeVisible();
+    await expect(
+      ended.getByRole("region", { name: "me/hub" }).getByLabel("All updated")
+    ).toBeVisible();
+    await expect(endedAcme.getByRole("listitem")).toHaveText([
       new RegExp(`pdf-letters.*${warning}`, "u"),
       /review/u,
     ]);
+    // release-notes updated with no warning: its row says nothing more.
+    await expect(
+      ended.getByRole("region", { name: "me/hub" }).getByRole("listitem")
+    ).toHaveText(["Updated: release-notes·Oct 1"]);
     // pdf-letters updated with a warning: it takes the attention mark, not the updated one.
     await expect(
-      dialog.getByRole("listitem").filter({ hasText: "pdf-letters" })
+      ended.getByRole("listitem").filter({ hasText: "pdf-letters" })
     ).toContainText("Updated with a warning: pdf-letters");
     // A conflict says where to resolve it, in place of the note on local changes.
-    const reviewRow = dialog
-      .getByRole("listitem")
-      .filter({ hasText: "review" });
+    const reviewRow = ended.getByRole("listitem").filter({ hasText: "review" });
     await expect(reviewRow).toContainText(
       "Merge conflict. Open the skill to resolve it."
     );
@@ -780,8 +789,8 @@ test.describe("the Update skills dialog", () => {
       ["skill", "update", "pdf-letters", "review", "release-notes", "--json"],
     ]);
 
-    await dialog.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(dialog).toHaveCount(0);
+    await ended.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(ended).toHaveCount(0);
     // The inventory that follows has review's merge pending: pdf, left out, is left.
     await cli.serveEmit([
       {
@@ -877,17 +886,16 @@ test.describe("the Update skills dialog", () => {
       events: [inventoryOf(libraryWith(["pdf", "release-notes", "review"]))],
     });
     await cli.serveExit();
-    await expect(dialog.getByRole("alert")).toContainText(
+    const ended = page.getByRole("dialog", { name: "Some skills not updated" });
+    await expect(ended.getByRole("alert")).toContainText(
       "so the app lost the command's result"
     );
-    await expect(dialog.getByRole("status")).toHaveText(
-      "1 of 2 skills updated"
-    );
-    await expect(dialog.getByRole("alert")).toContainText(
+    await expect(ended.getByRole("status")).toHaveText("1 of 2 skills updated");
+    await expect(ended.getByRole("alert")).toContainText(
       "so the app lost the command's result"
     );
-    await dialog.getByRole("button", { exact: true, name: "Done" }).click();
-    await expect(dialog).toHaveCount(0);
+    await ended.getByRole("button", { exact: true, name: "Done" }).click();
+    await expect(ended).toHaveCount(0);
     await expect(
       nav.getByRole("button", { exact: true, name: "3 updates" })
     ).toBeVisible();
