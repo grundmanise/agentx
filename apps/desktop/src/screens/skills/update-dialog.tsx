@@ -626,10 +626,7 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
           )?.focus();
         }}
         onEscapeKeyDown={(e) => {
-          if (seeing !== undefined) {
-            e.preventDefault();
-            setSeeing(undefined);
-          } else if (running) {
+          if (running) {
             e.preventDefault();
           }
         }}
