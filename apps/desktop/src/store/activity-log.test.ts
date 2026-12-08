@@ -166,7 +166,7 @@ test("a command that failed keeps its last 5 lines, which say how the run ended"
 });
 
 test("a command that succeeded keeps its line only, and its debug lines when it wrote any", () => {
-  const passed = record(0, [], [log("warn", "a placement was skipped")]);
+  const passed = record(0, [], []);
   assert.equal(passed.line?.tone, "plain");
   assert.deepEqual(passed.output, []);
 
@@ -177,6 +177,23 @@ test("a command that succeeded keeps its line only, and its debug lines when it 
   // Each as the CLI wrote it: its message, with no level before it.
   assert.equal(verbose.output[0], "git 10");
   assert.equal(verbose.output.at(-1), "git 59");
+});
+
+test("a command that succeeded with warnings says how many, with them under it", () => {
+  const warnings = Array.from({ length: 60 }, (_, i) =>
+    log("warn", `skill-${i} could not be imported: gone`)
+  );
+  const warned = record(0, [], [log("debug", "git fetch"), ...warnings]);
+  assert.equal(warned.line?.tone, "warned");
+  assert.match(warned.line?.note, /^60 warnings · /u);
+  // Its debug lines, then its last 50 warnings.
+  assert.equal(warned.output.length, 51);
+  assert.equal(warned.output[1], "skill-10 could not be imported: gone");
+  assert.equal(warned.output.at(-1), "skill-59 could not be imported: gone");
+
+  const one = record(0, [], [log("warn", "a placement was skipped")]);
+  assert.match(one.line?.note, /^1 warning · /u);
+  assert.deepEqual(one.output, ["a placement was skipped"]);
 });
 
 test("a line is cut after its credentials are replaced", () => {

@@ -36,6 +36,7 @@ const lineVariants = cva("type-technical-sm flex gap-3", {
       failed: "text-tone-danger-fg",
       plain: "text-text-secondary",
       quiet: "text-text-caption",
+      warned: "text-tone-attention-fg",
     },
   },
 });
@@ -52,6 +53,7 @@ const asideVariants = cva("flex-none", {
       failed: "",
       plain: "text-text-caption",
       quiet: "",
+      warned: "",
     },
   },
 });
