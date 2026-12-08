@@ -25,7 +25,7 @@ import (
 const (
 	phaseBlobs    = "blobs"   // the version's files came out of the source
 	phaseImport   = "import"  // the import commit is written
-	phaseInstall  = "install" // the library, the branch and the placements are in place
+	phaseInstall  = "install" // the library, the branch and the placements are staged, which the run applies at once
 	phaseRescan   = "rescan"  // the affected configurations were read again
 	phaseUpdate   = "update"  // one skill of a run of skill update over several names is done with
 	stepsPerSkill = 3
@@ -275,8 +275,8 @@ type batch struct {
 	total    int
 	done     []*installed // the skills that landed, in the order they were installed
 	skipped  int          // the skills passed over, see skip
-	// listsRefused says the run lists the skills it refused once it ends,
-	// as agentx skill import --all does, so drop warns of no refusal as it happens.
+	// listsRefused says the run lists the skills it could not install once
+	// it ends, as agentx skill import --all does, so drop warns of none as it happens.
 	listsRefused bool
 }
 
@@ -301,7 +301,7 @@ func (b *batch) step(phase, subject string) {
 func (b *batch) drop(subject string, remaining int, f *failure) {
 	b.total -= remaining
 	b.add(subject, f)
-	if b.selected > 1 && (!b.listsRefused || f.status != exitRefused) {
+	if b.selected > 1 && !b.listsRefused {
 		b.inv.out.warn(namedReason(subject, f.message))
 	}
 }
@@ -950,6 +950,7 @@ func (inv *invocation) install(ctx context.Context, b *batch, gitDir string, ver
 				continue
 			}
 			dones = append(dones, done)
+			b.step(phaseInstall, v.name)
 		}
 		if len(dones) == 0 {
 			m.Discard()                // nothing live changed and no journal exists
@@ -1306,9 +1307,6 @@ func (inv *invocation) progress(phase, subject string, current, total int) {
 // events are read from, so the report says what is there rather than what
 // the install meant to do. One rescan covers the whole batch.
 func (inv *invocation) reportInstalled(ctx context.Context, b *batch, dones []*installed) error {
-	for _, done := range dones {
-		b.step(phaseInstall, done.v.name)
-	}
 	inventory, err := inv.scan(ctx, lockWait, "", false)
 	if err != nil {
 		return err

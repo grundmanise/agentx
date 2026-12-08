@@ -874,16 +874,24 @@ func (inv *invocation) adoptChosen(ctx context.Context, covered []*candidate, lo
 	inv.reportAdopted(b, covered, kept)
 	adopted := len(b.done) + len(kept)
 	if all {
-		// A refusal is a skill that cannot be adopted, which is listed; what
-		// is left is what went wrong.
+		// Every skill the run gave up on is listed. A refusal is a skill that
+		// cannot be adopted, which fails nothing; nor does any other failure
+		// once a skill landed, since the run imported what it could. A run
+		// that landed none fails for what went wrong.
 		var failed []brokenSkill
 		for _, broken := range b.broken {
-			if broken.fail.status != exitRefused {
+			row := adoptRow(broken.fail)
+			switch {
+			case broken.fail.status == exitRefused:
+				selected--
+			case adopted == 0:
+				row = broken.fail.message
 				failed = append(failed, broken)
-				continue
+			default:
+				row = broken.fail.message
+				selected--
 			}
-			left = append(left, unadopted{broken.subject, tools[broken.subject], adoptRow(broken.fail)})
-			selected--
+			left = append(left, unadopted{broken.subject, tools[broken.subject], row})
 		}
 		b.broken = failed
 		if len(left) > 0 {

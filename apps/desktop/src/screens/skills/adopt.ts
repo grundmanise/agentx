@@ -126,14 +126,11 @@ export interface ImportRun {
   plan: ImportPlan;
   /** `running` until the run ends; `ended` with every skill's outcome; `failed` with none. */
   phase: "running" | "ended" | "failed";
-  /** The skills whose install began, and the ones it finished: the share of the run done. */
-  begun: ReadonlySet<string>;
-  finished: ReadonlySet<string>;
+  /** The skills the run is done with: installed, or imported as they are. */
+  done: ReadonlySet<string>;
   results?: Results;
   /** Why the run failed as a whole. */
   failure?: Problem;
-  /** The warnings the run logged that no skill's outcome says. */
-  warnings: string[];
 }
 
 /** The one import run, from Import until the dialog is closed after it: one at a time. */
@@ -165,17 +162,13 @@ export const dismissAdoptRun = () => {
   }
 };
 
-/** The share of the run done: each skill's install begins, then ends. */
-export const doneShare = ({ begun, finished, plan }: ImportRun) =>
-  plan.skills.length === 0
-    ? 0
-    : (begun.size + finished.size) / (2 * plan.skills.length);
+/** The share of the skills the run is done with, which the bar shows as the count says it. */
+export const doneShare = ({ done, plan }: ImportRun) =>
+  plan.skills.length === 0 ? 0 : done.size / plan.skills.length;
 
-/** "Importing 2 of 38": the skill the run is on, from the first. */
-export const progressText = ({ begun, plan }: ImportRun) => {
-  const total = plan.skills.length;
-  return `Importing ${Math.min(Math.max(begun.size, 1), total)} of ${total}`;
-};
+/** "Importing 2 of 38": the skills the run is done with. */
+export const progressText = ({ done, plan }: ImportRun) =>
+  `Importing ${done.size} of ${plan.skills.length}`;
 
 /** "Imported 35 of 38". */
 export const summaryText = ({ plan, results }: ImportRun) =>
@@ -183,27 +176,24 @@ export const summaryText = ({ plan, results }: ImportRun) =>
 
 const add = (set: ReadonlySet<string>, name: string) => new Set([...set, name]);
 
-/** What the run says of a skill as it goes: its install begins, ends, or it lands at once. */
+/** The skill an event says the run is done with: its install step, or it landed as it is. */
+const doneWith = (event: CliEvent) => {
+  if (event.type === "library_skill") {
+    return event.name;
+  }
+  return event.type === "progress" && event.phase === "install"
+    ? event.subject
+    : undefined;
+};
+
+/** What the run says of a skill as it goes: once it is done with one, it counts. */
 const followed = (run: ImportRun, event: CliEvent): ImportRun => {
-  const named = (name: string | undefined) =>
-    name !== undefined && run.plan.skills.some((s) => s.name === name);
-  if (event.type === "library_skill" && named(event.name)) {
-    return {
-      ...run,
-      begun: add(run.begun, event.name),
-      finished: add(run.finished, event.name),
-    };
-  }
-  if (event.type === "progress" && named(event.subject)) {
-    const subject = event.subject ?? "";
-    if (event.phase === "blobs") {
-      return { ...run, begun: add(run.begun, subject) };
-    }
-    if (event.phase === "install") {
-      return { ...run, finished: add(run.finished, subject) };
-    }
-  }
-  return run;
+  const name = doneWith(event);
+  return name === undefined ||
+    run.done.has(name) ||
+    !run.plan.skills.some((s) => s.name === name)
+    ? run
+    : { ...run, done: add(run.done, name) };
 };
 
 /** The warnings of a run, in the order it logged them. */
@@ -275,12 +265,6 @@ const resultsOf = (plan: ImportPlan, outcome: Outcome): Results => {
   return { failed, imported };
 };
 
-/** The warnings of a run that name no skill of the dialog, whose outcome says them. */
-const otherWarnings = (plan: ImportPlan, outcome: Outcome) =>
-  warningsOf(outcome).filter(
-    (m) => ![...plan.skills, ...plan.leftOut].some((s) => about(m, s.name))
-  );
-
 /** A run that failed as a whole: the CLI's problem, its hint in the app's words. */
 const failureOf = (outcome: Outcome): Problem => {
   const error = outcome.events.find((e) => e.type === "error");
@@ -316,11 +300,9 @@ export const importAll = async (plan: ImportPlan) => {
   }
   useAdoptRun.setState({
     run: {
-      begun: new Set(),
-      finished: new Set(),
+      done: new Set(),
       phase: "running",
       plan,
-      warnings: [],
     },
   });
   const outcome = await asOneUpdate(
@@ -350,7 +332,6 @@ export const importAll = async (plan: ImportPlan) => {
     ...run,
     phase: "ended",
     results,
-    warnings: otherWarnings(plan, outcome),
     ...(outcome.exitCode !== EXIT_CODES.ok &&
     results.failed.some((f) => f.reason === undefined)
       ? { failure: failureOf(outcome) }

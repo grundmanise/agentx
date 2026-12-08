@@ -273,6 +273,7 @@ const RunStatus = ({ run }: { run: ImportRun }) => {
         <Progress
           label={text}
           value={doneShare(run)}
+          step={total === 0 ? 0 : 1 / total}
           {...(ended
             ? { succeeded: (run.results?.imported.length ?? 0) / total }
             : {})}
@@ -340,12 +341,6 @@ export const AdoptDialog = ({
           <Skills plan={plan} run={run} />
         </section>
         {run?.failure !== undefined && <ProblemText problem={run.failure} />}
-        {run?.phase === "ended" &&
-          run.warnings.map((warning) => (
-            <p key={warning} className="type-notice text-tone-attention-fg m-0">
-              {warning}
-            </p>
-          ))}
         <DialogFooter>
           {run !== undefined && run.phase !== "failed" && (
             <RunStatus run={run} />

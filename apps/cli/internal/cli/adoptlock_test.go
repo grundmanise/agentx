@@ -333,3 +333,35 @@ func TestAdoptOneSkillOfSeveral(t *testing.T) {
 	// the skill, which is a failure and no skill that cannot be adopted.
 	equal(t, "every skill: exit", h.run("skill", "import", "--all").exit, exitNotFound.exit)
 }
+
+// TestAdoptAllListsWhatItCouldNotImport covers a run over every skill that
+// imports some and not others: it imported what it could, so it exits 0,
+// lists the rest with why, and warns once of each in JSON. Each skill's
+// install step comes as it is staged, before the rescan that ends the run.
+func TestAdoptAllListsWhatItCouldNotImport(t *testing.T) {
+	t.Parallel()
+	h, s, _, _ := adoptHarness(t)
+	s.skill("skills/beta", "beta", "The second skill", nil)
+	s.commit("a second skill")
+	vercelInstall(t, h, s, "skills/beta", "beta")
+	h.writeLock(h.lockPath(), map[string]lockEntry{
+		"alpha": {Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha"},
+		"beta":  {Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/moved/beta"},
+	})
+
+	out := h.run("--json", "skill", "import", "--all")
+	equal(t, "exit", out.exit, 0)
+	equal(t, "the summary", h.one(out.stdout, "result")["summary"], "imported 1 skill; 1 could not be imported")
+	equal(t, "the warnings", strings.Count(out.stderr, "holds no skill at skills/moved/beta now"), 1)
+	contains(t, "stderr", out.stderr, "beta could not be imported: "+s.url+" holds no skill at skills/moved/beta now")
+	var phases []string
+	for _, ev := range h.eventsOfType(out.stdout, "progress") {
+		if ev["phase"] == phaseInstall || ev["phase"] == phaseRescan {
+			phases = append(phases, ev["phase"].(string))
+		}
+	}
+	equal(t, "the last steps", strings.Join(phases, ", "), phaseInstall+", "+phaseRescan)
+
+	human := h.run("skill", "import", "beta")
+	equal(t, "beta alone: exit", human.exit, exitNotFound.exit)
+}

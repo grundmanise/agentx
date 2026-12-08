@@ -278,7 +278,7 @@ A skill under `Cannot import` stays where it is and keeps working in every clien
 
 ### When a run stops
 
-Some causes show only when agentx imports the skill. For one of these, `agentx skill import <name>` stops with exit code 6, and `agentx skill import --all` lists the skill under `Could not import` and still exits with code 0. A skill no tool installed that you name is checked first: if agentx cannot import it, the run stops and changes nothing.
+Some causes show only when agentx imports the skill. For one of these, `agentx skill import <name>` stops with exit code 6, and `agentx skill import --all` lists the skill under `Could not import` and still exits with code 0. Once `--all` imported any skill, it does the same for a source it cannot fetch or that no longer holds the skill. A skill no tool installed that you name is checked first: if agentx cannot import it, the run stops and changes nothing.
 
 | Cause | What to do |
 |---|---|
