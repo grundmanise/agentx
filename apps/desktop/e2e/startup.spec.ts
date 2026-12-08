@@ -318,10 +318,10 @@ test("a machine with no skills and no agents passes", async ({ cli, page }) => {
 test("a CLI that is not found stops at check 1", async ({ cli, page }) => {
   cli.resolveTo({ found: null, path: null });
   await page.goto("/");
-  await expect(title(page)).toHaveText("Reinstall agentx");
-  await expect(
-    row(page, "Embedded command line").getByText("Failed:", { exact: true })
-  ).toBeVisible();
+  await expect(title(page)).toHaveText("agentx can't check this machine");
+  const git = row(page, "git 2.40 or newer");
+  await expect(git.getByText("Failed:", { exact: true })).toBeVisible();
+  await expect(git).toContainText("Put agentx on your PATH");
   await expect(
     row(page, "Watching this machine").getByText("Waiting:", { exact: true })
   ).toBeVisible();
@@ -370,7 +370,7 @@ test("an unusable store blocks at check 4", async ({ cli, page }) => {
   expect(cli.commands).toEqual(launchLines);
 });
 
-test("a warning does not block, and Run checks shows it", async ({
+test("a warning does not block, Run checks shows it, and Settings flags another agentx", async ({
   cli,
   page,
 }) => {
@@ -401,7 +401,10 @@ test("a warning does not block, and Run checks shows it", async ({
   ).toBeVisible();
   await expect(store).toContainText(lock.detail);
   await expect(store.getByRole("paragraph")).toHaveText(`Fix: ${lock.hint}`);
-  const notice = row(page, "Embedded command line").getByRole("button", {
+  await expect(rows(page)).toHaveCount(4);
+  await dialog(page).getByRole("button", { name: "Done" }).click();
+
+  const notice = page.getByRole("button", {
     name: "The CLI on this machine differs from the app's",
   });
   await expect(page.getByRole("tooltip")).toHaveCount(0);

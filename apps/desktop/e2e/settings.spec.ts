@@ -422,10 +422,7 @@ test("Run checks shows every check in a dialog over Settings, until Done, with C
     .getByRole("list", { name: "Checks" })
     .getByRole("listitem");
   const row = (label: string) => rows.filter({ hasText: label });
-  await expect(rows.getByText("Passed:", { exact: true })).toHaveCount(5);
-  await expect(row("Embedded command line")).toContainText(
-    `${cliVersion} at /Applications/agentx.app/Contents/MacOS/agentx`
-  );
+  await expect(rows.getByText("Passed:", { exact: true })).toHaveCount(4);
   await expect(row("git 2.40 or newer")).toContainText("git 2.43.0");
   await expect(row("Store opens")).toContainText(
     "2 hub skills, 1 from sources"

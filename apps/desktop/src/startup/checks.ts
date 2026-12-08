@@ -1,6 +1,6 @@
-// The five startup checks, read from what the launch sequence found: the CLI's resolution, its
-// `version` and `doctor` output, where the terminal's `agentx` comes from, and the serve child's
-// first inventory. Nothing here looks at the machine; every detail and hint is the CLI's own text.
+// The four startup checks, read from what the launch sequence found: the CLI's resolution, its
+// `version` and `doctor` output, and the serve child's first inventory. Nothing here looks at the
+// machine; every detail and hint is the CLI's own text.
 import { otherAgentx } from "#/app/cli-command.ts";
 import type { CliCommand } from "#/app/cli-command.ts";
 import type {
@@ -38,23 +38,21 @@ export interface Check {
   label: string;
   status: CheckStatus;
   lines: CheckLine[];
-  /** A short warning beside the label, which shows on hover. */
-  notice?: string;
 }
 
 export interface Checks {
   checks: Check[];
   /** The title of the first failure; undefined when nothing failed. */
   failure?: string;
-  /** All five checks passed. */
+  /** All four checks passed. */
   passed: boolean;
 }
 
 // The doctor rows each check reads, the row its pass detail comes from first.
-const groups: Record<2 | 3 | 4, readonly string[]> = {
-  2: ["git", "fork_merges", "commit_identity"],
-  3: ["home", "library"],
-  4: [
+const groups: readonly (readonly string[])[] = [
+  ["git", "fork_merges", "commit_identity"],
+  ["home", "library"],
+  [
     "store",
     "settings",
     "lock",
@@ -62,10 +60,9 @@ const groups: Record<2 | 3 | 4, readonly string[]> = {
     "source_remotes",
     "staged_imports",
   ],
-};
+];
 
 const labels = [
-  "Embedded command line",
   "git 2.40 or newer",
   "Home folder is writable",
   "Store opens",
@@ -74,12 +71,11 @@ const labels = [
 
 /**
  * How many detail lines each check keeps room for, whatever its state, so the list keeps its height
- * while the checks run: the CLI's version and path wrap to two lines.
+ * while the checks run.
  */
-export const reservedLines = [2, 1, 1, 1, 1] as const;
+export const reservedLines = [1, 1, 1, 1] as const;
 
 const titles = [
-  "Reinstall agentx",
   "Update git to continue",
   "agentx can't write to your home folder",
   "agentx can't open its store",
@@ -138,7 +134,7 @@ const doctorCheck = (
 };
 
 /** The warning about another agentx that a terminal runs instead of the app's. */
-const cliDiffers = "The CLI on this machine differs from the app's";
+export const cliDiffers = "The CLI on this machine differs from the app's";
 
 /** A check not settled yet: its label alone. */
 const pending = (index: number): Check => ({
@@ -147,54 +143,45 @@ const pending = (index: number): Check => ({
   status: "waiting",
 });
 
-/**
- * Check 1: the CLI this app runs, and its version. Another agentx that comes first on `PATH` is a
- * warning: a terminal runs that one, which the app's updates leave behind.
- */
-const cliCheck = ({ cli, terminal, version }: Findings): Check => {
-  const [label] = labels;
+/** Why the CLI could not run, when it could not: then doctor could not check either. */
+const cliProblem = ({ cli, version }: Findings): Problem | undefined => {
   if (cli?.path === null) {
-    const text = import.meta.env.DEV
-      ? "Put agentx on your PATH"
-      : "This app's agentx command line is missing";
-    return { label, lines: [{ text }], status: "fail" };
+    return {
+      message: import.meta.env.DEV
+        ? "Put agentx on your PATH"
+        : "This app's agentx command line is missing",
+    };
   }
-  if (version === undefined || typeof cli?.path !== "string") {
-    return pending(0);
-  }
-  if ("error" in version) {
-    return { label, lines: [problemLine(version.error)], status: "fail" };
-  }
-  const lines = [{ text: `${version.cliVersion} at ${cli.path}` }];
-  return otherAgentx(terminal) === undefined
-    ? { label, lines, status: "pass" }
-    : { label, lines, notice: cliDiffers, status: "pass" };
+  return version !== undefined && "error" in version
+    ? version.error
+    : undefined;
 };
 
-/** Doctor failed with no failed row of checks 2 to 4: it could not check at all. */
+/** Doctor failed with no failed row of checks 1 to 3: it could not check at all. */
 const couldNotCheck = (doctor: Findings["doctor"]) =>
   doctor?.error !== undefined &&
   !doctor.rows.some(
-    (r) =>
-      r.status === "fail" &&
-      [...groups[2], ...groups[3], ...groups[4]].includes(r.check)
+    (r) => r.status === "fail" && groups.flat().includes(r.check)
   );
 
-/** Checks 2 to 4, from doctor's rows; check 4 counts skills once the first inventory is in. */
-const doctorChecks = ({ doctor, serve }: Findings): Check[] => {
+/** Checks 1 to 3, from doctor's rows; check 3 counts skills once the first inventory is in. */
+const doctorChecks = (found: Findings): Check[] => {
+  const { doctor, serve } = found;
+  const problem =
+    cliProblem(found) ?? (couldNotCheck(doctor) ? doctor?.error : undefined);
+  if (problem !== undefined) {
+    return [
+      { label: labels[0], lines: [problemLine(problem)], status: "fail" },
+      pending(1),
+      pending(2),
+    ];
+  }
   if (doctor === undefined) {
-    return [pending(1), pending(2), pending(3)];
+    return [pending(0), pending(1), pending(2)];
   }
-  const checks = ([2, 3, 4] as const).map((n) =>
-    doctorCheck(labels[n - 1], groups[n], doctor.rows)
+  const checks = groups.map((names, i) =>
+    doctorCheck(labels[i] ?? "", names, doctor.rows)
   );
-  if (couldNotCheck(doctor) && doctor.error !== undefined) {
-    checks[0] = {
-      label: labels[1],
-      lines: [problemLine(doctor.error)],
-      status: "fail",
-    };
-  }
   const store = checks.at(2);
   if (store?.status === "pass" && serve !== undefined && "inventory" in serve) {
     checks[2] = { ...store, lines: [{ text: counts(serve.inventory) }] };
@@ -202,21 +189,21 @@ const doctorChecks = ({ doctor, serve }: Findings): Check[] => {
   return checks;
 };
 
-/** Check 5: the serve child's first inventory. */
+/** Check 4: the serve child's first inventory. */
 const watchingCheck = ({ serve }: Findings): Check => {
   if (serve === undefined) {
-    return pending(4);
+    return pending(3);
   }
   if ("error" in serve) {
     return {
-      label: labels[4],
+      label: labels[3],
       lines: [problemLine(serve.error)],
       status: "fail",
     };
   }
   const found = serve.inventory.configurations.length;
   return {
-    label: labels[4],
+    label: labels[3],
     lines: [
       {
         text:
@@ -229,9 +216,9 @@ const watchingCheck = ({ serve }: Findings): Check => {
   };
 };
 
-/** The five checks, in order. While `running`, the first check not settled yet runs. */
+/** The four checks, in order. While `running`, the first check not settled yet runs. */
 export const readChecks = (found: Findings, running: boolean): Checks => {
-  const all = [cliCheck(found), ...doctorChecks(found), watchingCheck(found)];
+  const all = [...doctorChecks(found), watchingCheck(found)];
   // Checks settle in order: after the first failure the rest wait.
   const firstFailed = all.findIndex((c) => c.status === "fail");
   const checks = all.map((c, i) =>
@@ -249,7 +236,8 @@ export const readChecks = (found: Findings, running: boolean): Checks => {
   let failure: string | undefined;
   if (firstFailed !== -1) {
     failure =
-      firstFailed === 1 && couldNotCheck(found.doctor)
+      firstFailed === 0 &&
+      (cliProblem(found) !== undefined || couldNotCheck(found.doctor))
         ? doctorFailed
         : titles[firstFailed];
   }
