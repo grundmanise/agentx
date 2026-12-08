@@ -273,6 +273,7 @@ const RunStatus = ({ run }: { run: ImportRun }) => {
         <Progress
           label={text}
           value={doneShare(run)}
+          step={total === 0 ? 0 : 1 / total}
           {...(ended
             ? { succeeded: (run.results?.imported.length ?? 0) / total }
             : {})}
