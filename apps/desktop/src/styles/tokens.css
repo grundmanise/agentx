@@ -1097,7 +1097,7 @@
 @utility max-w-menu {
   max-width: var(--radix-dropdown-menu-content-available-width);
 }
-/* progress.value: how far a progress bar is, which the bar sets on itself as it moves. */
+/* progress.value: how far a progress bar is, which the bar sets on itself. */
 @utility w-progress-value {
   width: calc(var(--progress-value, 0) * 100%);
 }
