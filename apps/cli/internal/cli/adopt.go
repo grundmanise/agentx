@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/spf13/cobra"
 
@@ -1036,6 +1037,16 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 		}
 		bySource[c.src.URL] = append(bySource[c.src.URL], c)
 	}
+	adds := inv.adoptPrefetch(ctx, b, urls, bySource)
+	defer func() {
+		// An add this run began and did not finish, the run having
+		// stopped first, takes its remote back.
+		for _, add := range adds {
+			if add.a != nil && !add.finished {
+				add.a.abandon(ctx)
+			}
+		}
+	}()
 	var versions []*imported
 	var gitDir string
 	for _, url := range urls {
@@ -1045,7 +1056,7 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 				b.drop(c.rec.name, stepsPerSkill, f)
 			}
 		}
-		listing, fetched, f, err := inv.adoptListing(ctx, b, url, cands)
+		listing, fetched, f, err := inv.adoptListing(ctx, url, cands, adds[url])
 		if err != nil {
 			return nil, "", err
 		}
@@ -1093,26 +1104,20 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 }
 
 // adoptListing is what one source holds at its pin: the listing of the
-// fetch that adds it when the settings do not hold it, else the listing of
-// source's repository as it was last fetched. A source the run cannot read is
-// the failure returned, which costs its skills; an error is the run's.
-func (inv *invocation) adoptListing(ctx context.Context, b *batch, url string, cands []*candidate) (listing source.Listing, fetched string, f *failure, err error) {
+// fetch that adds it when the settings do not hold it, which adoptPrefetch
+// began and this finishes, else the listing of source's repository as it
+// was last fetched. A source the run cannot read is the failure returned,
+// which costs its skills; an error is the run's.
+func (inv *invocation) adoptListing(ctx context.Context, url string, cands []*candidate, add *adoptAdd) (listing source.Listing, fetched string, f *failure, err error) {
 	if !cands[0].added {
-		pin, recorded := adoptPin(cands)
-		if len(recorded) > 1 {
-			// One source has one pin on a machine, and it governs every
-			// later install from it, so records of two refs of it cannot
-			// be answered in silence.
-			inv.out.warn(fmt.Sprintf("%s was installed at more than one ref (%s); it is added pinned to %s. To change the pin, run 'agentx source add %s#<ref>' and import again",
-				url, strings.Join(pinNames(recorded), ", "), pinName(pin), url))
+		if add.err != nil {
+			return listing, "", failureOf(add.err), nil
 		}
-		b.total++ // the fetch step of the source
-		listing, entry, err := inv.addSource(ctx, source.Source{URL: url, Ref: pin})
+		add.finished = true
+		listing, entry, err := add.a.finish(ctx)
 		if err != nil {
-			b.total--
 			return listing, "", failureOf(err), nil
 		}
-		b.step(phaseFetch, url)
 		return listing, entry.LastFetched, nil, nil
 	}
 	entry := cands[0].entry
@@ -1121,6 +1126,119 @@ func (inv *invocation) adoptListing(ctx context.Context, b *batch, url string, c
 		return listing, "", failureOf(sourceFailure(err, pinned)), nil
 	}
 	return listing, entry.LastFetched, nil, nil
+}
+
+// adoptAdd is the add of one source an import began ahead of its turn, see
+// adoptPrefetch.
+type adoptAdd struct {
+	a        *adding
+	err      error // what stopped the add before its fetch
+	finished bool
+}
+
+// adoptPrefetch does the network of every source of an import before the
+// run turns to the sources one at a time: it begins the add of each source
+// the settings do not hold, in order, then fetches those, with the files of
+// the skills the run reads from them, and checks them, source.Fetchers at a
+// time. A source the settings hold has those files fetched too. Nothing is refused here: the
+// run goes on source by source, finishing each add, and finds the files in
+// the source's repository. Whatever failed here fails there, in its turn.
+func (inv *invocation) adoptPrefetch(ctx context.Context, b *batch, urls []string, bySource map[string][]*candidate) map[string]*adoptAdd {
+	adds := map[string]*adoptAdd{}
+	var mu sync.Mutex // b, while the fetches run
+	var work []func()
+	for _, url := range urls {
+		cands := bySource[url]
+		if cands[0].added {
+			work = append(work, func() {
+				gitDir := inv.sourceRepo(url)
+				if listing, err := source.List(ctx, inv.git, gitDir, source.Source{URL: url}); err == nil {
+					inv.prefetchFiles(ctx, gitDir, url, listing, cands)
+				}
+			})
+			continue
+		}
+		pin, recorded := adoptPin(cands)
+		if len(recorded) > 1 {
+			// One source has one pin on a machine, and it governs every
+			// later install from it, so records of two refs of it cannot
+			// be answered in silence.
+			inv.out.warn(fmt.Sprintf("%s was installed at more than one ref (%s); it is added pinned to %s. To change the pin, run 'agentx source add %s#<ref>' and import again",
+				url, strings.Join(pinNames(recorded), ", "), pinName(pin), url))
+		}
+		a, err := inv.beginAdd(ctx, source.Source{URL: url, Ref: pin})
+		adds[url] = &adoptAdd{a: a, err: err}
+		if err != nil {
+			continue
+		}
+		for _, c := range cands {
+			a.dirs = append(a.dirs, c.rec.subpath)
+		}
+		b.total++ // the fetch step of the source
+		work = append(work, func() {
+			a.fetch(ctx)
+			mu.Lock()
+			defer mu.Unlock()
+			if a.fetchErr != nil {
+				b.total--
+				return
+			}
+			b.step(phaseFetch, url)
+		})
+	}
+	slots := make(chan struct{}, source.Fetchers)
+	var wg sync.WaitGroup
+	for _, w := range work {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			slots <- struct{}{}
+			defer func() { <-slots }()
+			w()
+		}()
+	}
+	wg.Wait()
+	return adds
+}
+
+// prefetchFiles fetches in one batch the files of the skills cands name in
+// listing that gitDir does not hold yet, as readVersions would in its turn.
+// A failure is left for readVersions to meet.
+func (inv *invocation) prefetchFiles(ctx context.Context, gitDir, url string, listing source.Listing, cands []*candidate) {
+	var skills []source.Skill
+	for _, c := range cands {
+		if sk, ok := skillAt(listing, c.rec.subpath); ok {
+			sk.Name = c.rec.name
+			skills = append(skills, sk)
+		}
+	}
+	if len(skills) == 0 {
+		return
+	}
+	src := source.Source{URL: url}
+	versions, missing, err := inv.listVersions(ctx, gitDir, src, listing.Commit, skills)
+	if err != nil || len(missing) == 0 {
+		return
+	}
+	absent := map[string]bool{}
+	for _, id := range missing {
+		absent[id] = true
+	}
+	var ids []string
+	for _, v := range versions {
+		if inv.usable(v, src) != nil {
+			continue
+		}
+		for _, e := range v.entries {
+			if source.IsFileMode(e.Mode) && absent[e.OID] {
+				delete(absent, e.OID)
+				ids = append(ids, e.OID)
+			}
+		}
+	}
+	if len(ids) > 0 {
+		_ = source.FetchObjects(ctx, inv.git, gitDir, src, ids)
+	}
 }
 
 // skillAt is the skill the listing holds at subpath.

@@ -40,16 +40,44 @@ func renameSynced(from, to string) error {
 	return syncDir(filepath.Dir(to))
 }
 
-// SyncTree flushes every directory of a staged tree, so that the names it
-// holds are as durable as the bytes in its files before the rename that
+// SyncTree flushes every directory of a staged tree whose files were
+// written with Writeout, then makes the whole tree durable at once, so that
+// the names and bytes it holds survive a crash before the rename that
 // publishes it.
 func SyncTree(root string) error {
-	return filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || !d.IsDir() {
 			return err
 		}
-		return syncDir(path)
+		return writeoutDir(path)
 	})
+	if err != nil {
+		return err
+	}
+	return barrier([]string{root})
+}
+
+// Writeout hands f's writes to the disk, for a file of a staged tree: the
+// SyncTree that follows makes them durable.
+func Writeout(f *os.File) error { return writeout(f) }
+
+// renameWrittenOut is renameSynced for a step of a journal, whose
+// directories apply and recovery make durable at once, see barrier.
+func renameWrittenOut(from, to string) error {
+	if err := os.Rename(from, to); err != nil {
+		return err
+	}
+	return writeoutDir(filepath.Dir(to))
+}
+
+// writeoutDir is syncDir handing the directory to the disk, see writeout.
+func writeoutDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return err
+	}
+	defer d.Close()
+	return writeout(d)
 }
 
 // RemoveTree removes path and everything under it, as os.RemoveAll does,
