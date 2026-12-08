@@ -251,6 +251,13 @@ func Remotes(ctx context.Context, r *gitx.Runner, gitDir string) map[string]Remo
 // rebuilding its index, a concurrent listing, the next command after a
 // crash – ever sees a commit whose skills cannot be listed.
 func Fetch(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (Listing, error) {
+	return FetchWith(ctx, r, gitDir, s, nil)
+}
+
+// FetchWith is Fetch that also fetches, in the batch of the SKILL.md blobs,
+// the files of the skill directories dirs of the fetched commit, for a
+// caller that reads them next, so that reading them needs no network.
+func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dirs []string) (Listing, error) {
 	id := s.ID()
 	name := RemoteName(id)
 	staging := stagingRunRef(newFetchRun(), id)
@@ -292,12 +299,17 @@ func Fetch(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (Listin
 	// stored, so a later listing of another part of the source, or of the
 	// whole of it, must find every blob it needs already here: nothing after
 	// an add reads the network.
-	all, err := skillEntries(ctx, r, gitDir, commit, "", false)
+	root, err := subtree(ctx, r, gitDir, commit, "")
 	if err != nil {
 		return Listing{}, err
 	}
+	listed, err := ReadTree(ctx, r, gitDir, root)
+	if err != nil {
+		return Listing{}, err
+	}
+	all := entriesOf(listed, root, "", false)
 	if len(all) > 0 {
-		if err := fetchBlobs(ctx, r, gitDir, name, all); err != nil {
+		if err := fetchIDs(ctx, r, gitDir, name, blobsOf(all, listed, dirs)); err != nil {
 			// Filtered, but single objects are refused: take everything
 			// once. No stock git server does this, since
 			// uploadpack.allowFilter implies allow-any-sha1-in-want and
@@ -1089,14 +1101,26 @@ func baseFetchArgs() []string {
 // with "--refmap option is only meaningful with command-line refspec(s)".
 const noRefmap = "--refmap="
 
-// fetchBlobs fetches the SKILL.md blobs of entries from the remote in one
-// batch, by object id, the way git itself fills a partial clone.
-func fetchBlobs(ctx context.Context, r *gitx.Runner, gitDir, remote string, entries []skillEntry) error {
-	ids := make([]string, len(entries))
-	for i, e := range entries {
-		ids[i] = e.blob
+// blobsOf is what a fetch asks for by id: the SKILL.md blob of every entry
+// and every file of listed under one of the directories dirs.
+func blobsOf(entries []skillEntry, listed []TreeEntry, dirs []string) []string {
+	seen := map[string]bool{}
+	var ids []string
+	add := func(id string) {
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
 	}
-	return fetchIDs(ctx, r, gitDir, remote, ids)
+	for _, e := range entries {
+		add(e.blob)
+	}
+	for _, e := range listed {
+		if IsFileMode(e.Mode) && slices.ContainsFunc(dirs, func(dir string) bool { return dir == "" || strings.HasPrefix(e.Path, dir+"/") }) {
+			add(e.OID)
+		}
+	}
+	return ids
 }
 
 // fetchIDs asks the remote for the objects with ids in one batch.

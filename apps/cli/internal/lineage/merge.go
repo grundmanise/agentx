@@ -37,7 +37,7 @@ func CommitDir(ctx context.Context, r *gitx.Runner, gitDir, dir, tree, parent, m
 	if want := treeid.Wrap(dir, tree); wrapped[0] != want {
 		return "", fmt.Errorf("git wrote the tree around %s as %s, not %s", dir, wrapped[0], want)
 	}
-	out, err := r.IsolatedInput(ctx, gitDir, strings.NewReader(message), "commit-tree", wrapped[0], "-p", parent)
+	out, err := r.IsolatedInputAt(ctx, gitDir, gitx.FixedDate, strings.NewReader(message), "commit-tree", wrapped[0], "-p", parent)
 	return strings.TrimSpace(out), err
 }
 

@@ -251,23 +251,100 @@ func (inv *invocation) sshHosts(ctx context.Context) func(host string) string {
 // install reads the listing that fetch built. The hub naming the
 // source's repository refuses it, exit 6, before anything is written.
 func (inv *invocation) addSource(ctx context.Context, src source.Source) (listing source.Listing, entry home.Source, err error) {
-	started := time.Now().UTC().Format(home.AddedLayout) // a source is added when its add starts, so that adds run together keep the order they were started in
-	before, err := inv.loadSettings()
+	a, err := inv.beginAdd(ctx, src)
 	if err != nil {
 		return listing, entry, err
 	}
-	existing := before.FindSource(src.URL)
-	// want is the entry the remote is written for.
-	want := home.Source{URL: src.URL, Pin: src.Ref}
-	if f := forkSourceRefusal(before, want, inv.sshHosts(ctx)); f != nil {
-		return listing, entry, f
+	a.fetch(ctx)
+	return a.finish(ctx)
+}
+
+// adding is one source add split where the network starts, so that the
+// network of several adds can run at once: beginAdd writes the source's
+// repository and remote under the lock, fetch reads the network and takes
+// neither the lock nor a line of the output, and finish records the source
+// under the lock and confirms it, or takes the remote back. addSource runs
+// the three one after the other.
+type adding struct {
+	inv      *invocation
+	src      source.Source
+	started  string
+	before   home.Settings
+	existing int
+	want     home.Source // the entry the remote is written for
+	gitDir   string
+	listing  source.Listing
+	fetchErr error
+	check    sourceCheck
+	// dirs are the skill directories whose files fetch brings with the
+	// listing, for a caller that installs them next.
+	dirs []string
+}
+
+// beginAdd writes the repository and the remote of src under the lock,
+// ready for the fetch.
+func (inv *invocation) beginAdd(ctx context.Context, src source.Source) (*adding, error) {
+	a := &adding{inv: inv, src: src, want: home.Source{URL: src.URL, Pin: src.Ref}}
+	a.started = time.Now().UTC().Format(home.AddedLayout) // a source is added when its add starts, so that adds run together keep the order they were started in
+	before, err := inv.loadSettings()
+	if err != nil {
+		return nil, err
+	}
+	a.before, a.existing = before, before.FindSource(src.URL)
+	if f := forkSourceRefusal(before, a.want, inv.sshHosts(ctx)); f != nil {
+		return nil, f
 	}
 	if _, _, err := gitx.OpenStore(ctx, inv.git, inv.dirs.Home); err != nil {
-		return listing, entry, storeFailure(err)
+		return nil, storeFailure(err)
 	}
-	gitDir := source.RepoDir(inv.dirs.Home, src.ID())
+	a.gitDir = source.RepoDir(inv.dirs.Home, src.ID())
+	// The repository and its remote are written under the lock: git config
+	// does not wait for its own lock file, it fails, so two adds at once
+	// would otherwise leave a remote half written. The fetch that follows
+	// runs outside the lock, so that the network never blocks a scan. This
+	// hold may give up: a run that loses it has written nothing and has
+	// nothing to take back.
+	if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error {
+		if _, err := source.OpenRepo(ctx, inv.git, inv.dirs.Home, src.ID()); err != nil {
+			return err
+		}
+		return source.Configure(ctx, inv.git, a.gitDir, a.want)
+	}); err != nil {
+		return nil, storeFailure(err)
+	}
+	return a, nil
+}
+
+// fetch fetches the source and asks what this machine may do there, both
+// while the other's network runs. A fetch that fails drops the answer, so
+// that a URL that cannot be read is refused for that alone. The answer goes
+// into the one settings write of finish.
+func (a *adding) fetch(ctx context.Context) {
+	checking, stop := context.WithCancel(ctx)
+	defer stop()
+	checked := make(chan sourceCheck, 1)
+	go func() { checked <- a.inv.checkSource(checking, a.want) }()
+	if a.listing, a.fetchErr = source.FetchWith(ctx, a.inv.git, a.gitDir, a.src, a.dirs); a.fetchErr != nil {
+		stop()
+	}
+	a.check = <-checked
+}
+
+// abandon takes back the remote of an add that will not be finished.
+func (a *adding) abandon(ctx context.Context) {
+	if a.fetchErr == nil {
+		a.fetchErr = errors.New("the run stopped before the source was recorded")
+	}
+	_, _, _ = a.finish(ctx)
+}
+
+// finish records the fetched source in the settings and confirms it, or
+// takes its remote back when the fetch or the record failed.
+func (a *adding) finish(ctx context.Context) (listing source.Listing, entry home.Source, err error) {
+	inv, src, want, gitDir, before, existing := a.inv, a.src, a.want, a.gitDir, a.before, a.existing
 	remote := source.RemoteName(src.ID())
-	// revert takes back the remote this add is about to write, for a run
+	listing = a.listing
+	// revert takes back the remote this add wrote, for a run
 	// that gets no further: a source that was not there before goes
 	// altogether, repository and all, and one that was goes back to the pin the
 	// settings still hold, which is what they will still say when the next
@@ -326,35 +403,16 @@ func (inv *invocation) addSource(ctx context.Context, src source.Source) (listin
 		defer cancel()
 		return left(cause, home.MutateQuietWaiting(waiting, inv.dirs.Home, inv.refs(ctx), revert))
 	}
-	// The repository and its remote are written under the lock: git config
-	// does not wait for its own lock file, it fails, so two adds at once
-	// would otherwise leave a remote half written. The fetch that follows
-	// runs outside the lock, so that the network never blocks a scan. This
-	// hold may give up: a run that loses it has written nothing and has
-	// nothing to take back.
-	if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error {
-		if _, err := source.OpenRepo(ctx, inv.git, inv.dirs.Home, src.ID()); err != nil {
-			return err
-		}
-		return source.Configure(ctx, inv.git, gitDir, want)
-	}); err != nil {
-		return listing, entry, storeFailure(err)
+	if a.fetchErr != nil {
+		return listing, entry, takeBack(sourceFailure(a.fetchErr, src))
 	}
-	listing, err = source.Fetch(ctx, inv.git, gitDir, src)
-	if err != nil {
-		return listing, entry, takeBack(sourceFailure(err, src))
-	}
-	// What this machine may do at the source is asked once it is fetched,
-	// so that a URL that cannot be read is refused for that first, and
-	// outside the lock, since it is network. Its answer goes into the one
-	// settings write below. A stop during the check stops the add, and
-	// the take-back of an add at another pin puts the source ref back
-	// where this fetch found it.
-	check := inv.checkSource(ctx, want)
+	// A stop during the check stops the add, and the take-back of an add
+	// at another pin puts the source ref back where this fetch found it.
+	check := a.check
 	if err := ctx.Err(); err != nil {
 		return listing, entry, takeBack(err)
 	}
-	entry = home.Source{URL: src.URL, Pin: src.Ref, LastFetched: time.Now().UTC().Format(time.RFC3339), Added: started}
+	entry = home.Source{URL: src.URL, Pin: src.Ref, LastFetched: time.Now().UTC().Format(time.RFC3339), Added: a.started}
 	check.apply(&entry)
 	// The remote went in under an earlier hold of the lock. Left behind by
 	// a run that gets no further, it is a remote for a source the machine
