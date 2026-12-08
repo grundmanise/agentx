@@ -6,8 +6,7 @@
 // The page is the title and the cards below it. A card is a component that renders
 // `SettingsCard` (`section.tsx`) with its title and its rows, or nothing when it has nothing to
 // show. To add a card, write it in its own file in this folder and add it to `cards` at its slot
-// below, in this order: This machine, Hub, Skills, Editor, App, Analytics and crash reporting,
-// Snapshot, Troubleshooting. A new row goes into the card it belongs to.
+// below, in this order: This machine, Hub, Skills, Editor, App, Snapshot. A new row goes into the card it belongs to.
 import { useEffect } from "react";
 import type { ComponentType } from "react";
 
@@ -18,8 +17,6 @@ import { HubCard } from "#/screens/settings/hub.tsx";
 import { SkillsCard } from "#/screens/settings/skills.tsx";
 import { SnapshotCard } from "#/screens/settings/snapshot.tsx";
 import { ThisMachineCard } from "#/screens/settings/this-machine.tsx";
-import { TroubleshootingCard } from "#/screens/settings/troubleshooting.tsx";
-import { UsageDataCard } from "#/screens/settings/usage-data.tsx";
 
 interface Card {
   /** Names the card, as React's key. */
@@ -34,9 +31,7 @@ const cards: Card[] = [
   { Card: SkillsCard, id: "skills" },
   { Card: EditorCard, id: "editor" },
   { Card: AppCard, id: "app" },
-  { Card: UsageDataCard, id: "usage-data" },
   { Card: SnapshotCard, id: "snapshot" },
-  { Card: TroubleshootingCard, id: "troubleshooting" },
 ];
 
 export const SettingsScreen = () => {

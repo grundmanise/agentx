@@ -79,9 +79,7 @@ test("each card shows what the store holds", async ({ cli, page }) => {
     /^Skills/u,
     /^Editor/u,
     /^App/u,
-    /^Analytics and crash reporting/u,
     /^Snapshot/u,
-    /^Troubleshooting/u,
   ]);
 
   const thisMachine = section(page, "This machine");
@@ -98,12 +96,12 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   await expect(ignoreSwitch(page)).toBeChecked();
 
   // The inventory carries no `telemetry` value: nothing is sent, so the switch is off.
-  const analytics = section(page, "Analytics and crash reporting");
-  await expect(analytics).toContainText(
+  const app = section(page, "App");
+  await expect(app).toContainText(
     "Help improve agentx with anonymous usage data. What is sent"
   );
   await expect(
-    analytics.getByRole("switch", { name: "Allow anonymous usage data" })
+    app.getByRole("switch", { name: "Anonymous analytics and crash reporting" })
   ).not.toBeChecked();
 });
 

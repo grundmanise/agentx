@@ -1,4 +1,4 @@
-// Analytics and crash reporting: the Allow anonymous usage data switch, bound to the `telemetry` setting
+// Anonymous analytics and crash reporting, a row of the App card: a switch bound to the `telemetry` setting
 // (src/store/telemetry.ts). It runs `config set telemetry on|off` and shows the setting as the
 // inventory carries it, off while the setting has no value: pending while the command runs and
 // until the inventory that follows it arrives.
@@ -8,7 +8,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import { openInBrowser } from "#/lib/open-url.ts";
-import { SettingsCard, SettingsRow } from "#/screens/settings/section.tsx";
+import { SettingsRow } from "#/screens/settings/section.tsx";
 import { usePending } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
 import {
@@ -22,7 +22,7 @@ const SendUsageData = ({ checked }: { checked: boolean }) => {
   const pending = usePending(TELEMETRY_LABEL);
   return (
     <SettingsRow
-      name={<label htmlFor={id}>Allow anonymous usage data</label>}
+      name={<label htmlFor={id}>Anonymous analytics and crash reporting</label>}
       line={
         <>
           Help improve agentx with anonymous usage data.{" "}
@@ -64,13 +64,9 @@ const SendUsageData = ({ checked }: { checked: boolean }) => {
   );
 };
 
-export const UsageDataCard = () => {
+export const UsageDataRow = () => {
   const settings = useAppStore((s) => s.inventory?.settings);
-  return (
-    <SettingsCard title="Analytics and crash reporting">
-      {settings !== undefined && (
-        <SendUsageData checked={settings.telemetry === "on"} />
-      )}
-    </SettingsCard>
+  return settings === undefined ? null : (
+    <SendUsageData checked={settings.telemetry === "on"} />
   );
 };

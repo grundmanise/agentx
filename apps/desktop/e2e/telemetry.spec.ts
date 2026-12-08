@@ -56,7 +56,9 @@ const prompt = (page: Page) =>
   page.getByRole("note", { name: "Help improve agentx?" });
 
 const usageSwitch = (page: Page) =>
-  page.getByRole("switch", { name: "Allow anonymous usage data" });
+  page.getByRole("switch", {
+    name: "Anonymous analytics and crash reporting",
+  });
 
 /** Registers `config set telemetry <value>`. */
 const answers = (cli: MockCli, value: "on" | "off") =>
@@ -279,7 +281,7 @@ test.describe("the question", () => {
     await page.goto("/#/settings");
     const region = page.getByRole("region", {
       exact: true,
-      name: "Analytics and crash reporting",
+      name: "App",
     });
     await expect(region).toBeVisible();
     // No value yet: nothing is sent, so the switch is off.
@@ -373,7 +375,7 @@ test.describe("what the app sends", () => {
     await page
       .getByRole("region", {
         exact: true,
-        name: "Analytics and crash reporting",
+        name: "App",
       })
       .getByRole("button", { name: "What is sent" })
       .click();
