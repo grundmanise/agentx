@@ -107,7 +107,7 @@ func TestSourceAddNormalisesEveryURLForm(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	config := h.storeGit("config", "--list", "--local")
+	config := h.storeGit("config", "--list", "--local") + h.sourceConfigs()
 	list := h.run("source", "list")
 	for what, text := range map[string]string{"settings.json": string(settings), "store config": config, "source list": list.stdout + list.stderr} {
 		if strings.Contains(text, "s3cret") || strings.Contains(text, "someone") {
@@ -166,14 +166,14 @@ func TestSourceAddFetchesBloblessAndSkillFilesInOneBatch(t *testing.T) {
 		"promisor":           "true",
 		"partialclonefilter": "blob:none",
 	} {
-		equal(t, "remote.src-"+id+"."+key, h.storeGit("config", "--get", "remote.src-"+id+"."+key), want)
+		equal(t, "remote.src-"+id+"."+key, h.sourceGit(s.url, "config", "--get", "remote.src-"+id+"."+key), want)
 	}
-	equal(t, "ref", h.storeGit("rev-parse", "refs/agentx/sources/"+id), head)
-	equal(t, "tags", h.storeGit("for-each-ref", "refs/tags"), "")
+	equal(t, "ref", h.sourceGit(s.url, "rev-parse", "refs/agentx/sources/"+id), head)
+	equal(t, "tags", h.sourceGit(s.url, "for-each-ref", "refs/tags"), "")
 
 	// Every SKILL.md blob is present; every other blob is absent.
 	present, missing := map[string]bool{}, map[string]bool{}
-	for _, line := range strings.Split(h.storeGit("rev-list", "--objects", "--missing=print", "refs/agentx/sources/"+id), "\n") {
+	for _, line := range strings.Split(h.sourceGit(s.url, "rev-list", "--objects", "--missing=print", "refs/agentx/sources/"+id), "\n") {
 		oid, path, _ := strings.Cut(line, " ")
 		if strings.HasPrefix(oid, "?") {
 			missing[oid[1:]] = true
@@ -181,7 +181,7 @@ func TestSourceAddFetchesBloblessAndSkillFilesInOneBatch(t *testing.T) {
 			present[path] = true
 		}
 	}
-	for _, line := range strings.Split(h.storeGit("ls-tree", "-r", head), "\n") {
+	for _, line := range strings.Split(h.sourceGit(s.url, "ls-tree", "-r", head), "\n") {
 		meta, path, _ := strings.Cut(line, "\t")
 		oid := strings.Fields(meta)[2]
 		if strings.HasSuffix(path, "SKILL.md") {
@@ -221,7 +221,7 @@ func TestSourceAddFetchesBloblessAndSkillFilesInOneBatch(t *testing.T) {
 	equal(t, "exit", out.exit, 0)
 	contains(t, "stdout", out.stdout, "✓ re-fetched "+s.url+" pinned to v1, now at "+v1[:7]+", was "+head[:7])
 	equal(t, "fetches", fetches(out.stderr), 2)
-	equal(t, "refspec", h.storeGit("config", "--get", "remote.src-"+id+".fetch"), "+v1:"+source.StagingRef(id))
+	equal(t, "refspec", h.sourceGit(s.url, "config", "--get", "remote.src-"+id+".fetch"), "+v1:"+source.StagingRef(id))
 	file = readSettingsFile(t, h)
 	sources = file["sources"].([]any)
 	if len(sources) != 1 {
@@ -242,8 +242,8 @@ func TestSourceAddFallsBackToFullFetch(t *testing.T) {
 	src, _ := sourceEvents(t, h.events(out.stdout))
 	equal(t, "commit", src["commit"], head)
 	equal(t, "skills", src["skills"], float64(2))
-	equal(t, "ref", h.storeGit("rev-parse", "refs/agentx/sources/"+id), head)
-	if missing := strings.Count(h.storeGit("rev-list", "--objects", "--missing=print", "refs/agentx/sources/"+id), "\n?"); missing != 0 {
+	equal(t, "ref", h.sourceGit(s.url, "rev-parse", "refs/agentx/sources/"+id), head)
+	if missing := strings.Count(h.sourceGit(s.url, "rev-list", "--objects", "--missing=print", "refs/agentx/sources/"+id), "\n?"); missing != 0 {
 		t.Errorf("%d objects missing after a full fetch", missing)
 	}
 	// The listing is complete afterwards, offline.
@@ -282,8 +282,8 @@ func TestSourceAddRefetchesWhenTheServerRefusesSingleObjects(t *testing.T) {
 
 	// The re-fetch took everything, although the remote is still a promisor
 	// with a blob:none filter, so the store is whole.
-	equal(t, "ref", h.storeGit("rev-parse", "refs/agentx/sources/"+id), head)
-	equal(t, "missing objects", h.missingObjects("refs/agentx/sources/"+id), 0)
+	equal(t, "ref", h.sourceGit(s.url, "rev-parse", "refs/agentx/sources/"+id), head)
+	equal(t, "missing objects", h.missingObjects(s.url, "refs/agentx/sources/"+id), 0)
 
 	// The listing the add printed is the real one, and every later listing
 	// is answered from the store alone.
@@ -318,8 +318,8 @@ func TestSourceAddPeelsAnAnnotatedTagPin(t *testing.T) {
 	equal(t, "skills", src["skills"], float64(1))
 
 	// The ref holds the tag object, so the peel is the code's own doing.
-	ref := h.storeGit("rev-parse", "refs/agentx/sources/"+id)
-	equal(t, "ref type", h.storeGit("cat-file", "-t", ref), "tag")
+	ref := h.sourceGit(s.url, "rev-parse", "refs/agentx/sources/"+id)
+	equal(t, "ref type", h.sourceGit(s.url, "cat-file", "-t", ref), "tag")
 	if ref == head {
 		t.Fatalf("the source ref is the commit itself; the test no longer covers peeling")
 	}
@@ -511,8 +511,8 @@ func TestSourceSkillsListsAURLNotAdded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	remotes := h.storeGit("remote")
-	refs := h.storeGit("for-each-ref", "refs/agentx")
+	remotes := h.storeGit("remote") + h.sourceConfigs()
+	refs := h.storeGit("for-each-ref", "refs/agentx") + h.sourceRefs()
 
 	out = h.run("source", "skills", s.url+"/skills")
 	equal(t, "exit", out.exit, 0)
@@ -524,8 +524,8 @@ func TestSourceSkillsListsAURLNotAdded(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, "settings", string(after), string(settings))
-	equal(t, "remotes", h.storeGit("remote"), remotes)
-	equal(t, "refs", h.storeGit("for-each-ref", "refs/agentx"), refs)
+	equal(t, "remotes", h.storeGit("remote")+h.sourceConfigs(), remotes)
+	equal(t, "refs", h.storeGit("for-each-ref", "refs/agentx")+h.sourceRefs(), refs)
 }
 
 func TestSourceListAndRemove(t *testing.T) {
@@ -586,7 +586,8 @@ func TestSourceListAndRemove(t *testing.T) {
 	}
 	contains(t, "stdout", out.stdout, "  "+b.url+"  ")
 
-	// Remove by id: the entry, the remote and the ref go; the other source stays.
+	// Remove by id: the entry and the source's repository go; the other
+	// source stays.
 	out = h.run("--json", "source", "remove", aID)
 	equal(t, "exit", out.exit, 0)
 	events = h.events(out.stdout)
@@ -594,10 +595,10 @@ func TestSourceListAndRemove(t *testing.T) {
 		t.Fatalf("event types = %v, want %v", got, want)
 	}
 	equal(t, "removed.url", events[0]["url"], a.url)
-	if _, err := h.storeGitErr("config", "--get", "remote.src-"+aID+".url"); err == nil {
-		t.Error("the remote of the removed source is still configured")
+	if source.HasRepo(h.agentx, aID) {
+		t.Error("the repository of the removed source is still there")
 	}
-	equal(t, "refs", h.storeGit("for-each-ref", "--format=%(refname)", "refs/agentx/sources/"), "refs/agentx/sources/"+bID)
+	equal(t, "repositories", strings.Join(source.RepoIDs(h.agentx), " "), bID)
 	sources := readSettingsFile(t, h)["sources"].([]any)
 	if len(sources) != 1 || sources[0].(map[string]any)["url"] != b.url {
 		t.Errorf("sources after remove = %v", sources)
@@ -608,7 +609,8 @@ func TestSourceListAndRemove(t *testing.T) {
 	out = h.run("source", "remove", b.url)
 	equal(t, "exit", out.exit, 0)
 	equal(t, "stdout", out.stdout, "✓ removed "+b.url+"\n")
-	equal(t, "refs", h.storeGit("for-each-ref", "refs/agentx/sources/"), "")
+	equal(t, "repositories", len(source.RepoIDs(h.agentx)), 0)
+	equal(t, "sources folder", lexists(source.ReposDir(h.agentx)), false)
 	equal(t, "config", strings.Contains(h.storeGit("config", "--list", "--local"), "remote.src-"), false)
 	equal(t, "sources", len(readSettingsFile(t, h)["sources"].([]any)), 0)
 
@@ -624,7 +626,7 @@ func TestSourceListAndRemove(t *testing.T) {
 	out = h.run("--verbose", "source", "add", a.url)
 	equal(t, "exit", out.exit, 0)
 	equal(t, "fetches", fetches(out.stderr), 2)
-	if h.storeGit("rev-parse", "refs/agentx/sources/"+aID) != a.run("rev-parse", "HEAD") {
+	if h.sourceGit(a.url, "rev-parse", "refs/agentx/sources/"+aID) != a.run("rev-parse", "HEAD") {
 		t.Error("the re-added source is not at the source's head")
 	}
 	out = h.run("--json", "source", "skills", aID)
@@ -683,12 +685,14 @@ func TestSourceAddErrors(t *testing.T) {
 		t.Errorf("a failed add left a remote behind:\n%s", config)
 	}
 	equal(t, "refs", h.storeGit("for-each-ref", "refs/agentx/"), "")
+	equal(t, "repositories", len(source.RepoIDs(h.agentx)), 0)
+	equal(t, "sources folder", lexists(source.ReposDir(h.agentx)), false)
 
 	// A failed re-fetch of a known source keeps what it had.
 	equal(t, "exit", h.run("source", "add", s.url).exit, 0)
 	equal(t, "exit", h.run("--json", "source", "add", s.url+"#nope").exit, 5)
-	equal(t, "ref kept", h.storeGit("rev-parse", "refs/agentx/sources/"+source.ID(s.url)), s.run("rev-parse", "HEAD"))
-	equal(t, "refspec kept", h.storeGit("config", "--get", "remote.src-"+source.ID(s.url)+".fetch"), "+HEAD:"+source.StagingRef(source.ID(s.url)))
+	equal(t, "ref kept", h.sourceGit(s.url, "rev-parse", "refs/agentx/sources/"+source.ID(s.url)), s.run("rev-parse", "HEAD"))
+	equal(t, "refspec kept", h.sourceGit(s.url, "config", "--get", "remote.src-"+source.ID(s.url)+".fetch"), "+HEAD:"+source.StagingRef(source.ID(s.url)))
 	equal(t, "sources", len(readSettingsFile(t, h)["sources"].([]any)), 1)
 	equal(t, "exit", h.run("--json", "source", "skills", s.url).exit, 0)
 	out := h.run("source", "add", missing.url)
@@ -850,13 +854,15 @@ func TestSourceHelpAndUsage(t *testing.T) {
 
 // TestSourceRemoveKeepsTheEntryWhenGitFails and the orphan it can clean up:
 // the settings entry is the only thing that names a source, so it may not be
-// dropped while the remote is still there.
+// dropped while a remote of it is still there. The store holds one of its
+// URL here, as a hub add of that URL cut short leaves it.
 func TestSourceRemoveKeepsTheEntryWhenGitFails(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	s, _, _ := h.standardSource(true)
 	equal(t, "add", h.run("source", "add", s.url).exit, 0)
 	id := source.ID(s.url)
+	h.storeGit("config", "remote."+source.RemoteName(id)+".url", s.url)
 
 	// git cannot write the store's config while this lock file exists.
 	lock := filepath.Join(h.agentx, "store.git", "config.lock")
@@ -878,7 +884,10 @@ func TestSourceRemoveKeepsTheEntryWhenGitFails(t *testing.T) {
 	}
 	equal(t, "remove", h.run("source", "remove", s.url).exit, 0)
 	equal(t, "sources", len(readSettingsFile(t, h)["sources"].([]any)), 0)
-	equal(t, "refs", h.storeGit("for-each-ref", "refs/agentx/sources/"), "")
+	equal(t, "repository", source.HasRepo(h.agentx, id), false)
+	if config := h.storeGit("config", "--list", "--local"); strings.Contains(config, "src-"+id) {
+		t.Errorf("the remote is still configured:\n%s", config)
+	}
 
 	// An orphan the other way round: git state with no entry, which only
 	// remove can reach.
@@ -896,10 +905,7 @@ func TestSourceRemoveKeepsTheEntryWhenGitFails(t *testing.T) {
 	}
 	out = h.run("source", "remove", id)
 	equal(t, "orphan remove exit", out.exit, 0)
-	equal(t, "refs", h.storeGit("for-each-ref", "refs/agentx/sources/"), "")
-	if config := h.storeGit("config", "--list", "--local"); strings.Contains(config, "src-"+id) {
-		t.Errorf("the orphaned remote is still configured:\n%s", config)
-	}
+	equal(t, "orphan repository", source.HasRepo(h.agentx, id), false)
 }
 
 // TestSourceTellsALocalGitFailureFromAnUnfetchedSource covers the two ways
@@ -915,7 +921,7 @@ func TestSourceTellsALocalGitFailureFromAnUnfetchedSource(t *testing.T) {
 	id := source.ID(s.url)
 
 	// The ref alone is gone: the source was never fetched on this machine.
-	h.storeGit("update-ref", "-d", source.Ref(id))
+	h.sourceGit(s.url, "update-ref", "-d", source.Ref(id))
 	out := h.run("--json", "source", "skills", s.url)
 	equal(t, "exit", out.exit, 5)
 	events := h.events(out.stdout)
@@ -923,15 +929,14 @@ func TestSourceTellsALocalGitFailureFromAnUnfetchedSource(t *testing.T) {
 	contains(t, "error.message", events[0]["message"].(string), "source not fetched")
 	equal(t, "list exit", h.run("source", "list").exit, 0) // the settings entry is still there
 
-	// A packed-refs file git refuses to parse. rev-parse
-	// --is-bare-repository still succeeds, so the store check passes
-	// and each command meets the failure where it reads the refs.
-	packed := filepath.Join(gitx.StorePath(h.agentx), "packed-refs")
+	// A packed-refs file git refuses to parse, in the source's repository,
+	// so that each command meets the failure where it reads the refs.
+	packed := filepath.Join(source.RepoDir(h.agentx, id), "packed-refs")
 	if err := os.WriteFile(packed, []byte("this is not a packed-refs line\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.storeGitErr("for-each-ref", "refs/agentx/sources/"); err == nil {
-		t.Fatal("the store is still readable; the test proves nothing")
+	if _, err := h.sourceGitErr(s.url, "for-each-ref", "refs/agentx/sources/"); err == nil {
+		t.Fatal("the source's repository is still readable; the test proves nothing")
 	}
 	for _, args := range [][]string{{"source", "list"}, {"source", "skills", s.url}} {
 		what := strings.Join(args, " ")
@@ -1014,7 +1019,7 @@ func TestConcurrentSourceAdds(t *testing.T) {
 		t.Fatal("no add succeeded")
 	}
 	// Every remote that exists is complete, and every one has its entry.
-	config := h.storeGit("config", "--list", "--local")
+	config := h.sourceConfigs()
 	entries := map[string]bool{}
 	for _, raw := range readSettingsFile(t, h)["sources"].([]any) {
 		entries[source.ID(raw.(map[string]any)["url"].(string))] = true
@@ -1149,7 +1154,7 @@ func TestAReAddAtTheSamePinThatLosesTheLockKeepsItsFetch(t *testing.T) {
 	unlock()
 
 	equal(t, "exit", p.wait().exit, 7)
-	equal(t, "the source ref after the refused re-add", h.storeGit("rev-parse", source.Ref(id)), second)
+	equal(t, "the source ref after the refused re-add", h.sourceGit(s.url, "rev-parse", source.Ref(id)), second)
 }
 
 // runTakingBackWithin is h.run for a source add whose take-back waits for
@@ -1165,7 +1170,7 @@ func (h *harness) runTakingBackWithin(wait time.Duration, args ...string) outcom
 // TestSourceAddReportsTheRemoteItCouldNotTakeBack covers the one case the
 // bounded wait cannot answer: the lock stays held for longer than the run
 // may wait, and the remote is left behind. The run keeps the exit code of
-// what stopped it, a lost lock is still 7, names the remote and the repair,
+// what stopped it, a lost lock is still 7, names what was left and the repair,
 // and the repair works: adding the source again writes the entry this run
 // failed to write. The run waits a tenth of takeBackWait, which is still
 // ten times the lock's 50 ms, so it gives up after a wait and not at once.
@@ -1188,15 +1193,15 @@ func TestSourceAddReportsTheRemoteItCouldNotTakeBack(t *testing.T) {
 	equal(t, "exit", out.exit, 7)
 	e := lastError(t, h.events(out.stdout))
 	equal(t, "error.code", e["code"], "locked")
-	contains(t, "error.message", e["message"].(string), source.RemoteName(id)+" was left in the store")
+	contains(t, "error.message", e["message"].(string), "the repository of the source in agentx home was left behind")
 	contains(t, "error.hint", e["hint"].(string), "agentx source add "+s.url)
 	contains(t, "error.hint", e["hint"].(string), "agentx source remove "+id)
-	contains(t, "the remote is still configured", h.storeGit("config", "--list", "--local"), "remote."+source.RemoteName(id)+".url")
+	contains(t, "the remote is still configured", h.sourceGit(s.url, "config", "--list", "--local"), "remote."+source.RemoteName(id)+".url")
 
 	// The hint is true: adding the source again finishes the job.
 	unlock()
 	equal(t, "add again", h.run("source", "add", s.url).exit, 0)
-	equal(t, "ref", h.storeGit("rev-parse", source.Ref(id)), head)
+	equal(t, "ref", h.sourceGit(s.url, "rev-parse", source.Ref(id)), head)
 	settings, err := home.LoadSettings(h.agentx)
 	if err != nil {
 		t.Fatal(err)
@@ -1207,10 +1212,13 @@ func TestSourceAddReportsTheRemoteItCouldNotTakeBack(t *testing.T) {
 }
 
 // assertNoSource checks that nothing of a source is left on the machine:
-// no remote, no ref and no settings entry. A remote without an entry is
-// what `source add` may never leave behind.
+// no repository, no remote, no ref and no settings entry. A remote without
+// an entry is what `source add` may never leave behind.
 func assertNoSource(t *testing.T, h *harness, id string, out outcome) {
 	t.Helper()
+	if source.HasRepo(h.agentx, id) {
+		t.Errorf("the repository of the failed add is still there\nrun stderr:\n%s", out.stderr)
+	}
 	if config := h.storeGit("config", "--list", "--local"); strings.Contains(config, source.RemoteName(id)) {
 		t.Errorf("the remote of the failed add is still configured:\n%s\nrun stderr:\n%s", config, out.stderr)
 	}
@@ -1257,8 +1265,9 @@ func TestSourceAddKeepsTheRefWhenTheBlobsDoNotArrive(t *testing.T) {
 
 			// Nothing of the failed fetch is published, and nothing of it is
 			// left behind either.
-			equal(t, "ref", h.storeGit("rev-parse", source.Ref(id)), first)
-			equal(t, "refs under refs/agentx", h.agentxRefs(), source.Ref(id))
+			equal(t, "ref", h.sourceGit(s.url, "rev-parse", source.Ref(id)), first)
+			equal(t, "refs under refs/agentx", h.sourceGit(s.url, "for-each-ref", "--format=%(refname)", "refs/agentx/"), source.Ref(id))
+			equal(t, "refs under refs/agentx in the store", h.agentxRefs(), "")
 
 			// Every reader still reads the source whole, at that commit.
 			out := h.run("--json", "source", "skills", s.url)
@@ -1277,9 +1286,10 @@ func TestSourceAddKeepsTheRefWhenTheBlobsDoNotArrive(t *testing.T) {
 // own, which no later fetch can tell from the ref of one still running, so
 // a killed fetch's ref stays until the source goes; the ref the configured
 // refspec names, which the full-fetch fallback of FetchObjects writes, goes
-// with the next fetch. A removal takes both with the source ref,
-// so nothing of a killed fetch outlives the source, and nothing of another
-// source's: the staging refs of its fetches, which may be running, stay.
+// with the next fetch. A removal takes the source's repository and both
+// with it, so nothing of a killed fetch outlives the source, and nothing of
+// another source's: the staging refs of its fetches, which may be running,
+// stay.
 func TestSourceFetchReclaimsAStaleStagingRef(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -1293,14 +1303,14 @@ func TestSourceFetchReclaimsAStaleStagingRef(t *testing.T) {
 
 	// What a fetch killed after its first step leaves: a ref on a commit
 	// whose blobs may not be here.
-	h.storeGit("update-ref", configured, head)
-	h.storeGit("update-ref", killed, head)
+	h.sourceGit(s.url, "update-ref", configured, head)
+	h.sourceGit(s.url, "update-ref", killed, head)
 	out := h.run("--json", "source", "list")
 	equal(t, "exit", out.exit, 0)
 	contains(t, "source list", out.stdout, head)
 
 	equal(t, "fetch", h.run("source", "fetch", s.url).exit, 0)
-	equal(t, "refs after the fetch", h.agentxRefs(), killed+"\n"+source.Ref(id))
+	equal(t, "refs after the fetch", h.sourceGit(s.url, "for-each-ref", "--format=%(refname)", "refs/agentx/"), killed+"\n"+source.Ref(id))
 
 	// Another source's fetches, one of them in flight on the same run as
 	// the killed one, are that source's: the removal leaves every one of
@@ -1316,12 +1326,13 @@ func TestSourceFetchReclaimsAStaleStagingRef(t *testing.T) {
 		source.StagingRefPrefix + "0123456789abcdef/" + otherID,
 	}
 	for _, ref := range kept {
-		h.storeGit("update-ref", ref, otherHead)
+		h.sourceGit(other.url, "update-ref", ref, otherHead)
 	}
 
-	h.storeGit("update-ref", configured, head)
+	h.sourceGit(s.url, "update-ref", configured, head)
 	equal(t, "remove", h.run("source", "remove", s.url).exit, 0)
+	equal(t, "repository after the removal", source.HasRepo(h.agentx, id), false)
 	kept = append(kept, source.Ref(otherID))
 	sort.Strings(kept)
-	equal(t, "refs after the removal", h.agentxRefs(), strings.Join(kept, "\n"))
+	equal(t, "refs of the other source after the removal", h.sourceGit(other.url, "for-each-ref", "--format=%(refname)", "refs/agentx/"), strings.Join(kept, "\n"))
 }

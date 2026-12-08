@@ -480,7 +480,7 @@ func (inv *invocation) sourceIndex(ctx context.Context, prev *source.Index) (idx
 		if err != nil {
 			return err
 		}
-		idx, warnings, err = source.BuildIndex(ctx, inv.git, gitDir, urls, hub, prev)
+		idx, warnings, err = source.BuildIndex(ctx, inv.git, inv.dirs.Home, urls, hub, prev)
 		return err
 	})
 	return idx, warnings, err

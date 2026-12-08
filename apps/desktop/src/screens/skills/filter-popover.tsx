@@ -16,7 +16,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "#/components/ui/popover.tsx";
-import { popularityOf } from "#/lib/agent-popularity.ts";
 import {
   filterCount,
   GROUP_DISK,
@@ -59,12 +58,10 @@ const AGENTS_SHOWN = 6;
 const UNIVERSAL_LOGOS = 3;
 
 /**
- * The choices of AGENTS: the checked ones, then the rest by the popularity of the agent client,
- * Universal where its most used client would stand. The order is fixed when the popover opens,
- * so a row stays in place when it is checked. A machine can have dozens of configurations, so
- * the list shows the first few and every choice that is checked, or was since the popover
- * opened, and a button shows the rest. With `universal` off, as on the Plugins screen, every
- * configuration is a choice of its own and there is no Universal.
+ * The choices of AGENTS: Universal, then every other agent by name. A machine can have dozens of
+ * configurations, so the list shows the first few and every choice that is checked, or was since
+ * the popover opened, and a button shows the rest. With `universal` off, as on the Plugins
+ * screen, every configuration is a choice of its own and there is no Universal.
  */
 export const AgentChoices = ({
   configurations,
@@ -85,7 +82,6 @@ export const AgentChoices = ({
   const choices: {
     id: string;
     name: string;
-    rank: number;
     label: ReactNode;
   }[] = configurations
     .filter((c) => !universal.includes(c))
@@ -100,10 +96,10 @@ export const AgentChoices = ({
         </>
       ),
       name: c.name,
-      rank: popularityOf(c.id),
     }));
+  choices.sort((a, b) => a.name.localeCompare(b.name));
   if (universal.length > 0) {
-    choices.push({
+    choices.unshift({
       id: UNIVERSAL,
       label: (
         <>
@@ -124,23 +120,8 @@ export const AgentChoices = ({
         </>
       ),
       name: "Universal",
-      rank: Math.min(...universal.map((c) => popularityOf(c.id))),
     });
   }
-  choices.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
-
-  // The order of the popover as it opened: checked first. A configuration found since goes last.
-  const [opened, setOpened] = useState(() =>
-    [
-      ...choices.filter((c) => checked.includes(c.id)),
-      ...choices.filter((c) => !checked.includes(c.id)),
-    ].map((c) => c.id)
-  );
-  const found = choices.filter((c) => !opened.includes(c.id));
-  if (found.length > 0) {
-    setOpened([...opened, ...found.map((c) => c.id)]);
-  }
-  choices.sort((a, b) => opened.indexOf(a.id) - opened.indexOf(b.id));
 
   // A choice checked since the popover opened stays in view, so unchecking it does not hide it.
   const [kept, setKept] = useState(() => new Set(checked));

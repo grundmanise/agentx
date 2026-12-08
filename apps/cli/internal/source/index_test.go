@@ -115,17 +115,30 @@ func (r *repo) commit() string {
 
 func (r *repo) tree(path string) string { r.t.Helper(); return r.run("rev-parse", "HEAD:"+path) }
 
-// fetch puts the repository's HEAD under its source ref in gitDir, which is
-// the state source add leaves behind.
+// fetch puts the repository's HEAD under its source ref in its source
+// repository beside the store at gitDir, which is the state source add
+// leaves behind.
 func (r *repo) fetch(gitDir string) {
 	r.t.Helper()
 	src := source.Source{URL: r.url}
-	if err := source.Configure(context.Background(), r.git, gitDir, home.Source{URL: src.URL, Pin: src.Ref}); err != nil {
+	dir := sourceRepo(r.t, r.git, gitDir, src)
+	if err := source.Configure(context.Background(), r.git, dir, home.Source{URL: src.URL, Pin: src.Ref}); err != nil {
 		r.t.Fatal(err)
 	}
-	if _, err := source.Fetch(context.Background(), r.git, gitDir, src); err != nil {
+	if _, err := source.Fetch(context.Background(), r.git, dir, src); err != nil {
 		r.t.Fatal(err)
 	}
+}
+
+// sourceRepo opens the repository of src in the agentx home of the store
+// at gitDir.
+func sourceRepo(t *testing.T, git *gitx.Runner, gitDir string, src source.Source) string {
+	t.Helper()
+	dir, err := source.OpenRepo(context.Background(), git, filepath.Dir(gitDir), src.ID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dir
 }
 
 // store is a store in a temporary agentx home.
@@ -197,13 +210,14 @@ func TestBuildIndexListsASourceItCouldNotListAgain(t *testing.T) {
 	// no git old enough to ignore GIT_NO_LAZY_FETCH can fill the blobs in
 	// behind the test's back.
 	src := source.Source{URL: r.url}
-	if err := source.Configure(ctx, git, gitDir, home.Source{URL: src.URL, Pin: src.Ref}); err != nil {
+	dir := sourceRepo(t, git, gitDir, src)
+	if err := source.Configure(ctx, git, dir, home.Source{URL: src.URL, Pin: src.Ref}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := git.User(ctx, gitDir, "fetch", "--quiet", "--no-tags", "--filter=blob:none", source.RemoteName(src.ID())); err != nil {
+	if _, err := git.User(ctx, dir, "fetch", "--quiet", "--no-tags", "--filter=blob:none", source.RemoteName(src.ID())); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := git.Isolated(ctx, gitDir, "update-ref", source.Ref(src.ID()), commit); err != nil {
+	if _, err := git.Isolated(ctx, dir, "update-ref", source.Ref(src.ID()), commit); err != nil {
 		t.Fatal(err)
 	}
 	aside := r.gitDir + ".aside"
@@ -211,7 +225,7 @@ func TestBuildIndexListsASourceItCouldNotListAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	idx, warnings, err := source.BuildIndex(ctx, git, gitDir, urls, source.Hub{}, nil)
+	idx, warnings, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), urls, source.Hub{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,13 +241,13 @@ func TestBuildIndexListsASourceItCouldNotListAgain(t *testing.T) {
 	if err := os.Rename(aside, r.gitDir); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := source.Fetch(ctx, git, gitDir, src); err != nil {
+	if _, err := source.Fetch(ctx, git, dir, src); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := git.Isolated(ctx, gitDir, "rev-parse", source.Ref(src.ID())); err != nil || got != commit {
+	if got, err := git.Isolated(ctx, dir, "rev-parse", source.Ref(src.ID())); err != nil || got != commit {
 		t.Fatalf("the source ref = %q, %v; want the commit %q it already held", got, err, commit)
 	}
-	next, warnings, err := source.BuildIndex(ctx, git, gitDir, urls, source.Hub{}, idx)
+	next, warnings, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), urls, source.Hub{}, idx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +262,7 @@ func TestBuildIndexListsASourceItCouldNotListAgain(t *testing.T) {
 	// Everything listed, so the build is remembered whole: the rebuild that
 	// follows reads the refs and stops there.
 	before := started()
-	again, warnings, err := source.BuildIndex(ctx, git, gitDir, urls, source.Hub{}, next)
+	again, warnings, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), urls, source.Hub{}, next)
 	if err != nil || again != next || warnings != nil {
 		t.Errorf("BuildIndex with an unchanged prev = %p, %v, %v; want prev %p and no warnings", again, warnings, err, next)
 	}
@@ -280,7 +294,7 @@ func TestBuildIndexListsEverySkillOfEverySource(t *testing.T) {
 	// The URLs arrive as the settings hold them, in any order and with a
 	// repeat; the index is by canonical URL, once each.
 	urls := []string{never, beta.url, alpha.url, alpha.url}
-	idx, warnings, err := source.BuildIndex(ctx, git, gitDir, urls, source.Hub{}, nil)
+	idx, warnings, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), urls, source.Hub{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +319,7 @@ func TestBuildIndexListsEverySkillOfEverySource(t *testing.T) {
 	}
 
 	// Nothing changed: the index that was built stands, and no listing runs.
-	again, warnings, err := source.BuildIndex(ctx, git, gitDir, urls, source.Hub{}, idx)
+	again, warnings, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), urls, source.Hub{}, idx)
 	if err != nil || again != idx || warnings != nil {
 		t.Errorf("BuildIndex with an unchanged prev = %p, %v, %v; want prev %p and no warnings", again, warnings, err, idx)
 	}
@@ -315,7 +329,7 @@ func TestBuildIndexListsEverySkillOfEverySource(t *testing.T) {
 	alpha.skill("commit", "commit", "Write a better commit message")
 	alpha.commit()
 	alpha.fetch(gitDir)
-	idx2, _, err := source.BuildIndex(ctx, git, gitDir, []string{alpha.url}, source.Hub{}, idx)
+	idx2, _, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), []string{alpha.url}, source.Hub{}, idx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,7 +359,7 @@ func TestBuildIndexNeverWarnsAboutAnUnfetchedSource(t *testing.T) {
 	never := "file://" + filepath.Join(root, "never-fetched")
 	urls := []string{alpha.url, never}
 
-	idx, warnings, err := source.BuildIndex(ctx, git, gitDir, urls, source.Hub{}, nil)
+	idx, warnings, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), urls, source.Hub{}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,7 +372,7 @@ func TestBuildIndexNeverWarnsAboutAnUnfetchedSource(t *testing.T) {
 		alpha.skill(name, name, "Added upstream")
 		alpha.commit()
 		alpha.fetch(gitDir)
-		next, warnings, err := source.BuildIndex(ctx, git, gitDir, urls, source.Hub{}, idx)
+		next, warnings, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), urls, source.Hub{}, idx)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -375,11 +389,11 @@ func TestBuildIndexNeverWarnsAboutAnUnfetchedSource(t *testing.T) {
 	}
 
 	// Gone from the settings and back, unfetched still: no warning either.
-	idx, warnings, err = source.BuildIndex(ctx, git, gitDir, []string{alpha.url}, source.Hub{}, idx)
+	idx, warnings, err = source.BuildIndex(ctx, git, filepath.Dir(gitDir), []string{alpha.url}, source.Hub{}, idx)
 	if err != nil || len(warnings) != 0 {
 		t.Fatalf("the build without the unfetched source = %v, %q; want no warnings", err, warnings)
 	}
-	_, warnings, err = source.BuildIndex(ctx, git, gitDir, urls, source.Hub{}, idx)
+	_, warnings, err = source.BuildIndex(ctx, git, filepath.Dir(gitDir), urls, source.Hub{}, idx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -393,13 +407,13 @@ func TestBuildIndexWithoutSourcesRunsNoGit(t *testing.T) {
 	// No git on PATH at all: a machine with no source never reaches one.
 	git := gitx.New(map[string]string{"PATH": t.TempDir()}, false, func(string, ...any) {})
 	gitDir := filepath.Join(t.TempDir(), "store.git")
-	idx, warnings, err := source.BuildIndex(context.Background(), git, gitDir, nil, source.Hub{}, nil)
+	idx, warnings, err := source.BuildIndex(context.Background(), git, filepath.Dir(gitDir), nil, source.Hub{}, nil)
 	if err != nil || len(warnings) != 0 || len(idx.Sources) != 0 || len(idx.Search("anything")) != 0 {
 		t.Errorf("BuildIndex() = %#v, %v, %v; want an empty index", idx, warnings, err)
 	}
 
 	// A source recorded before the store exists is one not fetched.
-	idx, warnings, err = source.BuildIndex(context.Background(), git, gitDir, []string{"https://example.com/a"}, source.Hub{}, nil)
+	idx, warnings, err = source.BuildIndex(context.Background(), git, filepath.Dir(gitDir), []string{"https://example.com/a"}, source.Hub{}, nil)
 	if err != nil || len(warnings) != 0 || len(idx.Sources) != 1 || len(idx.Search("a")) != 0 {
 		t.Errorf("BuildIndex() = %#v, %v, %v; want one unfetched source", idx, warnings, err)
 	}
@@ -434,7 +448,7 @@ func TestBuildIndexListsTheHubsForksByBranch(t *testing.T) {
 	tree := func(tip, dir string) string { return hub.run("rev-parse", tip+":"+dir) }
 	h := source.Hub{URL: hub.url, Tips: map[string]string{"pdf-tools": pdf, "notes": notes}}
 
-	idx, warnings, err := source.BuildIndex(ctx, git, gitDir, nil, h, nil)
+	idx, warnings, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), nil, h, nil)
 	if err != nil || len(warnings) != 0 {
 		t.Fatalf("BuildIndex() = %v, %q", err, warnings)
 	}
@@ -454,7 +468,7 @@ func TestBuildIndexListsTheHubsForksByBranch(t *testing.T) {
 
 	// The same tips: the index stands, and no git runs.
 	before := started()
-	again, _, err := source.BuildIndex(ctx, git, gitDir, nil, source.Hub{URL: hub.url, Tips: map[string]string{"notes": notes, "pdf-tools": pdf}}, idx)
+	again, _, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), nil, source.Hub{URL: hub.url, Tips: map[string]string{"notes": notes, "pdf-tools": pdf}}, idx)
 	if err != nil || again != idx {
 		t.Errorf("BuildIndex with the same tips = %p, %v; want prev %p", again, err, idx)
 	}
@@ -467,7 +481,7 @@ func TestBuildIndexListsTheHubsForksByBranch(t *testing.T) {
 	if _, err := git.Isolated(ctx, gitDir, "fetch", "--quiet", hub.url, "+refs/heads/skills/*:refs/remotes/hub/skills/*"); err != nil {
 		t.Fatal(err)
 	}
-	next, _, err := source.BuildIndex(ctx, git, gitDir, nil, source.Hub{URL: hub.url, Tips: map[string]string{"notes": newer, "pdf-tools": pdf}}, idx)
+	next, _, err := source.BuildIndex(ctx, git, filepath.Dir(gitDir), nil, source.Hub{URL: hub.url, Tips: map[string]string{"notes": newer, "pdf-tools": pdf}}, idx)
 	if err != nil {
 		t.Fatal(err)
 	}

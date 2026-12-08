@@ -90,7 +90,7 @@ func (inv *invocation) staleCandidate(ctx context.Context, gitDir string, rec li
 		return ""
 	case rec.Fork != nil && rec.Fork.Base == base:
 		return ""
-	case lineage.Newer(ctx, inv.git, gitDir, imp, c.Import):
+	case lineage.Newer(ctx, inv.git, inv.dirs.Home, imp, c.Import):
 		return ""
 	}
 	return c.Commit

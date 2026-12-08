@@ -578,7 +578,7 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 			return inv.installSkills(ctx, r.gitDir, fx.src, fx.entry.LastFetched, tip, []source.Skill{sk}, targets, false)
 		})
 	}
-	versions, _, err := inv.listVersions(ctx, r.gitDir, fx.src, tip, []source.Skill{sk})
+	versions, _, err := inv.listVersions(ctx, inv.sourceRepo(fx.src.URL), fx.src, tip, []source.Skill{sk})
 	if err != nil {
 		return "", err
 	}
@@ -586,9 +586,9 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 	switch {
 	case next.Commit == rec.Import.Commit:
 		return r.place(ctx, e, importKept)
-	case lineage.Newer(ctx, inv.git, r.gitDir, next, rec.Import):
+	case lineage.Newer(ctx, inv.git, inv.dirs.Home, next, rec.Import):
 		return r.place(ctx, e, importKept) // ahead of the version the snapshot names
-	case !lineage.Newer(ctx, inv.git, r.gitDir, rec.Import, next):
+	case !lineage.Newer(ctx, inv.git, inv.dirs.Home, rec.Import, next):
 		return "", skip(e.Name + " on this machine and the version the snapshot names have diverged, so neither is newer")
 	}
 	if f := r.movable(e.Name, rec); f != nil {
@@ -609,7 +609,7 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 
 // version is the skill an entry of a shared source names in fx and the
 // commit of the source to read it at: for an exact entry the upstream
-// commit it records, which the store holds once the source's history
+// commit it records, which the source's repository holds once its history
 // is fetched; for one that follows the commit the run fetched. found is
 // false when the source holds no skill there at that commit.
 func (r *applyRun) version(ctx context.Context, fx *sharedFetch, e snapshotSkill) (sk source.Skill, tip string, found bool, err error) {
@@ -626,7 +626,7 @@ func (r *applyRun) version(ctx context.Context, fx *sharedFetch, e snapshotSkill
 	tip = e.UpstreamCommit
 	// tip is an object id, which validEntries checked, so nothing here can
 	// be read as an option.
-	out, status, err := r.inv.git.IsolatedStatus(ctx, r.gitDir, 128, "rev-parse",
+	out, status, err := r.inv.git.IsolatedStatus(ctx, r.inv.sourceRepo(e.Source), 128, "rev-parse",
 		tip+":"+subpath, tip+":"+path.Join(subpath, "SKILL.md"))
 	if err != nil {
 		return source.Skill{}, "", false, storeFailure(err)
@@ -674,7 +674,7 @@ func (r *applyRun) pinCandidate(ctx context.Context, src source.Source, rec line
 	commit := ""
 	err := inv.quietly(func() error {
 		b := newBatch(inv, 1)
-		versions, err := inv.readVersions(ctx, b, r.gitDir, src, tip, []source.Skill{sk})
+		versions, err := inv.readVersions(ctx, b, inv.sourceRepo(src.URL), src, tip, []source.Skill{sk})
 		if err != nil {
 			return err
 		}

@@ -434,7 +434,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 		return run.writeCandidates(ctx, importing)
 	}
-	results, err := inv.fetchSources(ctx, gitDir, targets, serving, !serving, nil, compared)
+	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, serving, !serving, nil, compared)
 	if err != nil {
 		return rep, err
 	}
@@ -449,7 +449,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 	}
 	timed := only == "" || hubOnly // a check of one shared source, which a publish to it runs, records no time
-	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, serving, timed, unreached, run.findings, fetched, records)
+	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, serving, timed, unreached, run.findings, fetched, stamps, records)
 	if !journaled || err == nil {
 		// Recovery of a journal that could not be finished needs the
 		// commits the staging refs hold; otherwise they are what the
@@ -854,7 +854,7 @@ func (c *checkRun) compare(ctx context.Context, res source.Result, recs []lineag
 		sort.Strings(left)
 		c.failures = append(c.failures, checkFailure{source: src.URL, skills: left, f: f})
 	}
-	versions, missing, err := c.inv.listVersions(ctx, c.gitDir, src, listing.Commit, differing)
+	versions, missing, err := c.inv.listVersions(ctx, c.inv.sourceRepo(src.URL), src, listing.Commit, differing)
 	if err != nil {
 		var subpaths []string
 		for _, sk := range differing {
@@ -887,7 +887,7 @@ func (c *checkRun) compare(ctx context.Context, res source.Result, recs []lineag
 	if len(wanted) == 0 {
 		return
 	}
-	ready, err := c.inv.fillVersions(ctx, c.gitDir, src, wanted, missing, func(v *imported, f *failure) {
+	ready, err := c.inv.fillVersions(ctx, c.inv.sourceRepo(src.URL), src, wanted, missing, func(v *imported, f *failure) {
 		if f != nil {
 			c.refused(c.owners[v], f)
 		}
@@ -933,16 +933,10 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 	if len(c.versions) == 0 {
 		return nil
 	}
-	list := make([]lineage.Version, len(c.versions))
-	for i, v := range c.versions {
-		list[i] = v.version()
+	if err := c.inv.writeVersions(ctx, c.gitDir, run, c.versions); err != nil {
+		return err
 	}
-	commits, trees, err := lineage.WriteAll(ctx, c.inv.git, c.gitDir, run, list)
-	if err != nil {
-		return storeFailure(err)
-	}
-	for i, v := range c.versions {
-		v.commit, v.tree = commits[i], trees[i]
+	for _, v := range c.versions {
 		for _, rec := range c.owners[v] {
 			c.found(rec, verdictUpdate, func(fd *finding) { fd.v, fd.candidate = v, v.commit })
 		}
@@ -975,7 +969,7 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 // as recorded: unreached is the hub's URL when its fetch failed, and ""
 // otherwise.
 func (inv *invocation) recordCheck(
-	ctx context.Context, gitDir string, wait, timed bool, unreached string, findings []finding, fetched map[string]bool, records map[string]lineage.Record,
+	ctx context.Context, gitDir string, wait, timed bool, unreached string, findings []finding, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
 ) (
 	live, hubSkills map[string]lineage.Record, added, moved map[string]bool, recorded time.Time, journaled bool, err error,
 ) {
@@ -1006,7 +1000,7 @@ func (inv *invocation) recordCheck(
 		for url := range fetched {
 			stamped[url] = true
 		}
-		if err := inv.stampFetched(ctx, m, gitDir, s, stamped, nil, at.UTC().Format(time.RFC3339)); err != nil {
+		if err := inv.stampFetched(ctx, m, gitDir, s, stamped, stamps, nil, at.UTC().Format(time.RFC3339)); err != nil {
 			m.Discard()
 			return err
 		}
@@ -1023,7 +1017,7 @@ func (inv *invocation) recordCheck(
 			case verdictUpdate:
 				setCandidate = fd.candidate
 			case verdictRemoved:
-				setMarker = fd.marker
+				setMarker = fd.tip
 			case verdictPresent: // the candidate stays as it is, whatever else was found for the skill
 				setCandidate = candidate
 			}

@@ -302,18 +302,35 @@ func NewRun() string {
 // so that nothing about how a batch is streamed can reach the commit id.
 // The ids come back through get-mark rather than a marks file, which costs
 // no temporary file and keeps the whole import to one git process.
-func WriteAll(ctx context.Context, r *gitx.Runner, gitDir, run string, versions []Version) (commits, trees []string, err error) {
+//
+// The trees and the commits are written in the repository at from, a
+// source's, where the trees and blobs of the versions already are, and the
+// commits land on the staging refs of run in the store at gitDir, from
+// first on, so that the versions of one run read from several sources keep
+// one numbering. The repository at from keeps no ref of them: fast-import
+// writes each commit on a ref it then resets, which leaves the ref
+// unwritten, and one send-pack by id, the push of git's plumbing, takes the
+// commits into the store with their trees and blobs, and nothing else of
+// the source. The store then
+// holds each version exactly as it was written. from the store itself
+// writes the staging refs there directly.
+func WriteAll(ctx context.Context, r *gitx.Runner, gitDir, from, run string, first int, versions []Version) (commits, trees []string, err error) {
 	if len(versions) == 0 {
 		return nil, nil, nil
 	}
-	trees, err = writeTrees(ctx, r, gitDir, versions)
+	trees, err = writeTrees(ctx, r, from, versions)
 	if err != nil {
 		return nil, nil, err
 	}
+	direct := from == gitDir
 	var b strings.Builder
 	for i, v := range versions {
+		ref := ImportingRef(run, first+i)
+		if !direct {
+			fmt.Fprintf(&b, "reset %s\n", ref)
+		}
 		msg := v.Import.Message()
-		fmt.Fprintf(&b, "commit %s\nmark :%d\n", ImportingRef(run, i), i+1)
+		fmt.Fprintf(&b, "commit %s\nmark :%d\n", ref, i+1)
 		fmt.Fprintf(&b, "author %s %s\ncommitter %s %s\n", gitx.Identity, v.When, gitx.Identity, v.When)
 		// The count is bytes and not characters, and the message is written
 		// as it stands: a commit-tree of the same message ends in the same
@@ -322,18 +339,33 @@ func WriteAll(ctx context.Context, r *gitx.Runner, gitDir, run string, versions 
 		// An empty path is fast-import's way of replacing the tree root, so
 		// the commit takes the tree whole instead of having it assembled.
 		fmt.Fprintf(&b, "M %s %s \n\n", source.DirMode, trees[i])
+		if !direct {
+			// A reset with no commit after it is a ref fast-import never
+			// writes.
+			fmt.Fprintf(&b, "reset %s\n", ref)
+		}
 	}
 	for i := range versions {
 		fmt.Fprintf(&b, "get-mark :%d\n", i+1)
 	}
 	b.WriteString("done\n")
-	out, err := r.IsolatedInput(ctx, gitDir, strings.NewReader(b.String()), "fast-import", "--quiet", "--done")
+	out, err := r.IsolatedInput(ctx, from, strings.NewReader(b.String()), "fast-import", "--quiet", "--done")
 	if err != nil {
 		return nil, nil, err
 	}
 	ids := strings.Fields(out)
 	if len(ids) != len(versions) {
 		return nil, nil, fmt.Errorf("git fast-import wrote %d commits for %d versions", len(ids), len(versions))
+	}
+	if direct {
+		return ids, trees, nil
+	}
+	args := []string{"send-pack", "--quiet", "--force", gitDir}
+	for i, id := range ids {
+		args = append(args, id+":"+ImportingRef(run, first+i))
+	}
+	if _, err := r.Isolated(ctx, from, args...); err != nil {
+		return nil, nil, err
 	}
 	return ids, trees, nil
 }
