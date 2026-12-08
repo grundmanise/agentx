@@ -12,7 +12,8 @@ import type { Tracked } from "#/lib/track.ts";
 /**
  * An info icon after a name that explains it (DESIGN.md §6 "Tooltip"): `tip` opens above it,
  * aligned to its start, on hover and on focus, so the icon is a button the keyboard reaches,
- * named "About <name>". It does nothing on a click.
+ * named "About <name>". It does nothing on a click. Inside a row (an Item), it shows only while
+ * the row is pointed at or holds the focus.
  */
 export const InfoTip = ({
   name,
@@ -25,7 +26,7 @@ export const InfoTip = ({
         type="button"
         aria-label={`About ${name}`}
         {...trackAttribute(track)}
-        className="text-text-hint hover:text-text-secondary cursor-help"
+        className="text-text-hint hover:text-text-secondary cursor-help opacity-0 focus-visible:opacity-100 [[data-slot=item]:focus-within_&]:opacity-100 [[data-slot=item]:hover_&]:opacity-100"
       >
         <InfoIcon size="sm" />
       </button>
