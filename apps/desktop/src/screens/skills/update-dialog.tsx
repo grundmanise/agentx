@@ -454,16 +454,20 @@ const Row = ({
   );
 };
 
-/** A source's count and mark once the run ended, its skills updated of those it lists; none before. */
-const groupResult = (group: SourceGroup, ended: boolean) => {
+/**
+ * A source's header: its short form, then, once the run ended, its mark and, when a skill of it did
+ * not update, "acme/skills, 2 skipped".
+ */
+const groupHeader = (group: SourceGroup, ended: boolean) => {
   if (!ended) {
-    return {};
+    return { label: group.label };
   }
+  const total = group.rows.length;
   const updated = group.rows.filter((r) => UPDATED.has(r.status)).length;
-  return {
-    count: `${updated} of ${group.rows.length}`,
-    icon: <GroupMark updated={updated} total={group.rows.length} />,
-  };
+  const icon = <GroupMark updated={updated} total={total} />;
+  return updated === total
+    ? { icon, label: group.label }
+    : { count: `${total - updated} skipped`, icon, label: `${group.label},` };
 };
 
 /**
@@ -681,9 +685,8 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
                 >
                   <SectionToggle
                     track="update-dialog.toggle-group"
-                    label={group.label}
                     title={group.url}
-                    {...groupResult(group, ended)}
+                    {...groupHeader(group, ended)}
                   />
                   <CollapsibleContent asChild>
                     <ul className="pl-subgroup-indent m-0 flex list-none flex-col gap-0.5 py-0 pr-0">

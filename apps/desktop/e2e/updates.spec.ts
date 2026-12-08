@@ -756,8 +756,8 @@ test.describe("the Update skills dialog", () => {
     // Every skill of the run stays under its source, which counts the skills updated beside its
     // mark: some for acme/skills, where review conflicts, all for me/hub.
     await expect(ended.getByRole("button", { expanded: true })).toHaveText([
-      "acme/skills1 of 2",
-      "me/hub1 of 1",
+      "acme/skills,1 skipped",
+      "me/hub",
     ]);
     await expect(endedAcme.getByLabel("Some not updated")).toBeVisible();
     await expect(
