@@ -24,8 +24,9 @@ const (
 )
 
 // maintenanceJob is the serve child's maintenance of the store, run
-// once at start; it maintains the repo when that is due, see
-// serveMaintenance. What it could not do is a warning.
+// once, after the update check at start, see serve.Options.Jobs; it
+// maintains the repo when that is due, see serveMaintenance. What it
+// could not do is a warning.
 func (inv *invocation) maintenanceJob(ctx context.Context) func() {
 	err := inv.serveMaintenance(ctx)
 	return func() {
