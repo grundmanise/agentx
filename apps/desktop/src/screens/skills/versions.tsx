@@ -31,9 +31,11 @@ const Version = ({
     </span>
     <span className="type-timeline-meta text-timeline-meta">
       {[
-        formatDate(version.time),
+        version.time === undefined ? undefined : formatDate(version.time),
         shortId(version.content_hash ?? version.commit),
-      ].join(" · ")}
+      ]
+        .filter((part) => part !== undefined)
+        .join(" · ")}
     </span>
   </li>
 );
@@ -48,7 +50,7 @@ const VersionList = ({
   <ol aria-label={label} className="m-0 flex list-none flex-col p-0">
     {versions.map((v, i) => (
       <Version
-        key={`${v.commit}-${v.time}`}
+        key={`${v.commit}-${i}`}
         version={v}
         last={i === versions.length - 1}
       />

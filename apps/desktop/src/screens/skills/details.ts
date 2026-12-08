@@ -28,9 +28,9 @@ export interface Detail {
   tip?: string;
 }
 
-/** What a Version means: the id of the skill's files, the same on every machine. */
+/** What a Version means: the id of the version installed from the source, the same on every machine. */
 export const VERSION_TIP =
-  "The id of this version of the skill. Machines that show the same id have the same files.";
+  "The id of the version installed from the source. The same version has the same id on every machine.";
 
 /** `url` opened in the browser, when it is an https URL; an SSH remote stays text. */
 const pageLink = (url: string | undefined): DetailLink | undefined =>
@@ -80,7 +80,7 @@ const worktreeOf = (row: SkillRow): string | undefined => {
  */
 const lastChange = (versions: SkillVersionEvent[]): Detail | undefined => {
   const [newest] = versions;
-  if (newest === undefined) {
+  if (newest?.time === undefined) {
     return undefined;
   }
   return {

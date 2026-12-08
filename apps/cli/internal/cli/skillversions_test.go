@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"reflect"
 	"strconv"
 	"strings"
@@ -17,6 +18,7 @@ import (
 // first. skill show lists them too.
 func TestSkillHistoryListsTheVersionsOfASkillOfASource(t *testing.T) {
 	t.Parallel()
+	start := time.Now().Add(-time.Second).Truncate(time.Second)
 	h, s, _ := updateHarness(t)
 	first := h.ref(lineage.ManagedRef("alpha"))
 	newVersion(t, s)
@@ -40,8 +42,11 @@ func TestSkillHistoryListsTheVersionsOfASkillOfASource(t *testing.T) {
 		equal(t, "the commit", ev["commit"], want.commit)
 		equal(t, "first", ev["first"] == true, want.first)
 		equal(t, "the content hash", ev["content_hash"], h.trailer(want.commit, lineage.TrailerHash))
-		if _, err := time.Parse(time.RFC3339, ev["time"].(string)); err != nil || !strings.HasSuffix(ev["time"].(string), "Z") {
+		at, err := time.Parse(time.RFC3339, fmt.Sprint(ev["time"]))
+		if err != nil || !strings.HasSuffix(fmt.Sprint(ev["time"]), "Z") {
 			t.Errorf("event %d: time %v, want RFC 3339 in UTC", i, ev["time"])
+		} else if at.After(time.Now()) || (!want.first && at.Before(start)) || (want.first && at.Year() < 2026) {
+			t.Errorf("event %d: time %v, want the time of the move", i, ev["time"])
 		}
 	}
 	equal(t, "the result", h.one(out.stdout, "result")["summary"], "alpha has 2 versions")

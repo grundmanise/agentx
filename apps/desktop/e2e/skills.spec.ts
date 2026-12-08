@@ -753,7 +753,7 @@ test.describe("the detail pane", () => {
     // Version explains itself on hover.
     await article.getByRole("button", { name: "Version" }).hover();
     await expect(page.getByRole("tooltip")).toHaveText(
-      "The id of this version of the skill. Machines that show the same id have the same files."
+      "The id of the version installed from the source. The same version has the same id on every machine."
     );
     // The origin opens its source's page, as Source in Details does.
     await article

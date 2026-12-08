@@ -538,7 +538,7 @@ export interface SkillVersionEvent {
   name: string;
   commit: string;
   content_hash?: string;
-  time: string;
+  time?: string;
   first?: boolean;
 }
 

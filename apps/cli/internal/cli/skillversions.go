@@ -20,7 +20,7 @@ type skillVersionEvent struct {
 	Name        string `json:"name"`
 	Commit      string `json:"commit"`
 	ContentHash string `json:"content_hash,omitempty"`
-	Time        string `json:"time"`            // when the branch moved to this version on this machine, RFC 3339 in UTC
+	Time        string `json:"time,omitempty"`  // when the branch moved to this version on this machine, RFC 3339 in UTC; absent when git recorded the fixed date
 	First       bool   `json:"first,omitempty"` // the version the branch was created at, the oldest the reflog holds
 }
 
@@ -29,6 +29,11 @@ type skillVersionEvent struct {
 // reflog selector with its time in epoch seconds and the raw message,
 // each ending in a NUL.
 const versionLogFormat = "--format=%x01%H%x00%gd%x00%B%x00"
+
+// fixedEpoch is gitx.FixedDate in epoch seconds: the date of the moves an
+// agentx that wrote every ref update with that date recorded, which says
+// nothing about when they happened.
+const fixedEpoch = 946684800
 
 // versionLogEntry is one entry of a branch's reflog, as git log -g wrote it.
 type versionLogEntry struct {
@@ -51,13 +56,17 @@ func (inv *invocation) versionsOf(ctx context.Context, gitDir string, rec lineag
 	}
 	entries = distinctVersions(entries)
 	for i, e := range entries {
-		ev := skillVersionEvent{event: newEvent("skill_version"), Name: name, Commit: e.commit,
-			Time: e.at.UTC().Format(time.RFC3339), First: i == len(entries)-1}
+		ev := skillVersionEvent{event: newEvent("skill_version"), Name: name, Commit: e.commit, First: i == len(entries)-1}
+		when := "unknown"
+		if e.at.Unix() != fixedEpoch {
+			ev.Time = e.at.UTC().Format(time.RFC3339)
+			when = e.at.Local().Format("2006-01-02 15:04")
+		}
 		if imp, err := lineage.Parse(e.message); err == nil {
 			ev.ContentHash = imp.Hash
 		}
 		inv.out.emit(ev)
-		inv.out.print(inv.out.paint(noteStyle, short(e.commit)), "  ", e.at.Local().Format("2006-01-02 15:04"))
+		inv.out.print(inv.out.paint(noteStyle, short(e.commit)), "  ", when)
 	}
 	inv.summary = sanitised(name) + " has " + plural(len(entries), "version")
 	return nil

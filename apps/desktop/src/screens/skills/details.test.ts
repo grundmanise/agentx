@@ -37,12 +37,12 @@ const row: SkillRow = {
   universal: false,
 };
 
-const version = (time: string, first?: boolean): SkillVersionEvent => ({
+const version = (time?: string, first?: boolean): SkillVersionEvent => ({
   commit: "9d8e7f6a5b4c",
   name: "pdf",
   schema_version: 5,
-  time,
   type: "skill_version",
+  ...(time === undefined ? {} : { time }),
   ...(first === undefined ? {} : { first }),
 });
 
@@ -64,6 +64,11 @@ test("a skill of a source: Added, then Last updated, from the newest version", (
     ]),
     ["Source", "Last updated", "Version", "State"]
   );
+  assert.deepEqual(keys([version(undefined, true)]), [
+    "Source",
+    "Version",
+    "State",
+  ]);
   assert.deepEqual(
     detailsOf(row, []).find((d) => d.key === "Version"),
     { key: "Version", tip: VERSION_TIP, value: "7c0cb44" }

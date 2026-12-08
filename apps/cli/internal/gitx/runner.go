@@ -142,6 +142,12 @@ func (r *Runner) IsolatedInput(ctx context.Context, gitDir string, stdin io.Read
 	return r.run(ctx, call{isolated: true, stdin: stdin}, isolatedArgs(gitDir, args)...)
 }
 
+// IsolatedInputAt is IsolatedInput with the author and committer dates of
+// this one call set to when, as IsolatedAt sets them.
+func (r *Runner) IsolatedInputAt(ctx context.Context, gitDir, when string, stdin io.Reader, args ...string) (string, error) {
+	return r.run(ctx, call{isolated: true, dates: when, stdin: stdin}, isolatedArgs(gitDir, args)...)
+}
+
 // IsolatedStatus is Isolated for a git whose exit status is part of its
 // answer: merge-tree exits 1 for a merge that conflicts, having written the
 // whole of its result to stdout first. An exit status from 1 to upTo is
