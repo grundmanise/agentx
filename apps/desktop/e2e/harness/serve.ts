@@ -20,7 +20,8 @@
 // ~/.gitconfig rewrites GitHub URLs to the bare repos, and the proxy is a closed port, so a fetch
 // nothing redirected fails at once instead of reaching the network. A console error on a page
 // fails the test.
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -66,30 +67,51 @@ const locked = 7;
 /** How often, 100 ms apart, a command runs again while the home is locked: 3 s in all. */
 const lockedTries = 30;
 
+/** How agentx ended: its exit code, null when a signal ended it, and its output. */
+interface Ran {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+/**
+ * Runs agentx without blocking the worker, so that the page's requests the test answers, such as
+ * /agentx-serve.json, are answered while it runs.
+ */
+const ran = async (machine: Machine, args: string[]): Promise<Ran> => {
+  const child = spawn(machine.cli, args, {
+    env: machine.env,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.setEncoding("utf-8").on("data", (chunk: string) => {
+    stdout += chunk;
+  });
+  child.stderr.setEncoding("utf-8").on("data", (chunk: string) => {
+    stderr += chunk;
+  });
+  await once(child, "close");
+  return { status: child.exitCode, stderr, stdout };
+};
+
 const attempt = async (
   machine: Machine,
   args: string[],
   triesLeft: number
 ): Promise<string> => {
-  const ran = spawnSync(machine.cli, args, {
-    encoding: "utf-8",
-    env: machine.env,
-    maxBuffer: 64 * 1024 * 1024,
-  });
-  if (ran.error !== undefined) {
-    throw ran.error;
-  }
-  if (ran.status === locked && triesLeft > 0) {
+  const { status, stdout, stderr } = await ran(machine, args);
+  if (status === locked && triesLeft > 0) {
     await setTimeout(100);
     return await attempt(machine, args, triesLeft - 1);
   }
-  if (ran.status !== 0) {
-    const still = ran.status === locked ? ", the home locked for 3 s" : "";
+  if (status !== 0) {
+    const still = status === locked ? ", the home locked for 3 s" : "";
     throw new Error(
-      `agentx ${args.join(" ")} exited ${ran.status}${still}\n${ran.stdout}${ran.stderr}`
+      `agentx ${args.join(" ")} exited ${status}${still}\n${stdout}${stderr}`
     );
   }
-  return ran.stdout;
+  return stdout;
 };
 
 /**
