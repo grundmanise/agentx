@@ -21,6 +21,7 @@ import { useOnNewKey } from "#/lib/new-key.ts";
 import { plural } from "#/lib/plural.ts";
 import { AgentFilterPopover } from "#/screens/plugins/filter-popover.tsx";
 import { PluginTile } from "#/screens/plugins/plugin-tile.tsx";
+import { shortVersion } from "#/screens/plugins/projection.ts";
 import type {
   PluginFilters,
   PluginGroup,
@@ -54,10 +55,11 @@ const PluginRowView = ({
   onSelect: () => void;
 }) => {
   const contents = contentsOf(row);
+  const version = shortVersion(row.version);
   return (
     <ListRow
       name={row.name}
-      description={[row.disabled ? "Disabled" : "", row.version, contents]
+      description={[row.disabled ? "Disabled" : "", version, contents]
         .filter((part) => part !== "")
         .join(". ")}
       selected={selected}
@@ -79,7 +81,7 @@ const PluginRowView = ({
               {row.disabled && <Badge tone="disabled">Disabled</Badge>}
               <span className="flex-1" />
               <span className="type-technical-sm text-text-hint whitespace-nowrap">
-                {row.version}
+                {version}
               </span>
             </span>
             {contents !== "" && (

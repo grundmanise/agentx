@@ -31,6 +31,8 @@ import { escapeControls } from "#/lib/control-chars.ts";
 import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
 import { cn } from "#/lib/utils.ts";
 import { PluginTile } from "#/screens/plugins/plugin-tile.tsx";
+import { VersionTooltip } from "#/screens/plugins/plugin-version.tsx";
+import { shortVersion } from "#/screens/plugins/projection.ts";
 import type { PluginItem, PluginRow } from "#/screens/plugins/projection.ts";
 import { openServer } from "#/screens/servers/open.ts";
 import { openSkill } from "#/screens/skills/open.ts";
@@ -221,9 +223,11 @@ export const PluginDetail = ({
           <h1 className="type-plugin-name text-text-primary m-0 break-all select-text">
             {row.name}
           </h1>
-          <Badge tone="version" face="mono" size="detail">
-            {row.version === "" ? "no version" : row.version}
-          </Badge>
+          <VersionTooltip version={row.version}>
+            <Badge tone="version" face="mono" size="detail">
+              {row.version === "" ? "no version" : shortVersion(row.version)}
+            </Badge>
+          </VersionTooltip>
           {row.disabled && (
             <Badge tone="disabled" size="detail">
               Disabled
@@ -277,7 +281,7 @@ export const PluginDetail = ({
                     ) : (
                       <Agent configuration={twinConfiguration} />
                     )}
-                    {twin.version !== "" && ` ${twin.version}`}
+                    {twin.version !== "" && ` ${shortVersion(twin.version)}`}
                   </Button>
                 );
               })}
