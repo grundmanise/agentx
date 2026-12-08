@@ -395,7 +395,7 @@ test.describe("many agents", () => {
     await page.goto("/#/skills/pdf");
     const article = pane(page, "pdf");
     const agents = article.getByRole("region", { name: "Agents" });
-    const toggle = agents.getByRole("button", { name: "Agents 4 of 26" });
+    const toggle = agents.getByRole("button", { name: "Agents 8 of 30" });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(agents.getByRole("switch")).toHaveCount(0);
 
@@ -456,7 +456,7 @@ test.describe("many agents", () => {
     await page.goto("/#/skills/pdf");
     const article = pane(page, "pdf");
     await expect(
-      article.getByRole("button", { name: "Agents 29 of 29" })
+      article.getByRole("button", { name: "Agents 33 of 33" })
     ).toBeVisible();
     expect(await logosInView(article)).toHaveLength(30);
     await article.getByText("+3", { exact: true }).hover();

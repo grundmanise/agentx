@@ -260,7 +260,6 @@ export const AgentsSection = ({
     );
   }
   const seen = direct.filter((c) => toggleStateOf(row, c) !== "off");
-  const count = seen.length + (row.universal ? 1 : 0);
   const seenBy = [...(row.universal ? universal : []), ...seen];
   seenBy.sort(byRank);
 
@@ -270,7 +269,7 @@ export const AgentsSection = ({
         <CaptionToggle
           track="skill-agents.expand"
           label="Agents"
-          count={`${count} of ${rows.length}`}
+          count={`${seenBy.length} of ${configurations.length}`}
         />
       </div>
       {!open && seenBy.length > 0 && <SeenBy clients={seenBy} />}

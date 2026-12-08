@@ -890,7 +890,7 @@ The heading of a detail pane section that collapses (`src/components/caption-tog
 
 ### Agents (detail pane AGENTS)
 
-A caption toggle (§6 "Caption toggle") with the count of agent clients that see the skill out of all of them, Universal counted once. It starts collapsed on every skill.
+A caption toggle (§6 "Caption toggle") with the count of agent clients that see the skill out of all of them, so the count matches the logos. It starts collapsed on every skill.
 
 Collapsed, a line under the caption shows the logos of the clients that see the skill, inset like the open list with the guide line under the chevron: 20px, `logo.overlap` apart, each overlapping the one before it. Bundled logos come before monograms; among the bundled logos, Universal's clients come first; each part runs by name. At most 30 logos; a "+n" in `type.technical-sm` `text.hint` stands for the rest, and its hover card lists them (§6 "Hover card"). In a narrow pane the logos wrap. Each logo names its client in a Tooltip and, pointed at, rises 4px above its neighbours, like an icon in the Dock; the box that takes the pointer stays in place. Nothing shows under the caption when no client sees the skill.
 

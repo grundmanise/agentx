@@ -727,7 +727,7 @@ test.describe("the detail pane", () => {
         - button "Forked as pdf-letters"
         - paragraph: Read and convert PDF files
         - region "Agents":
-          - heading "Agents 2 of 3" [level=2]
+          - heading "Agents 3 of 4" [level=2]
           - img "Codex"
           - img "Gemini CLI"
           - img "Claude Code"
@@ -786,7 +786,7 @@ test.describe("the detail pane", () => {
         - link "from acme/skills"
         - paragraph: Read PDFs and write letters from them
         - region "Agents":
-          - heading "Agents 2 of 3" [level=2]
+          - heading "Agents 3 of 4" [level=2]
           - img "Codex"
           - img "Gemini CLI"
           - img "Claude Code"
@@ -954,7 +954,7 @@ test.describe("the detail pane", () => {
         - text: acme-tools plugin
         - paragraph: Write commit messages the way the team does
         - region "Agents":
-          - heading "Agents 1 of 3" [level=2]
+          - heading "Agents 1 of 4" [level=2]
           - img "Claude Code"
         - region "Files":
           - heading "Files" [level=2]
@@ -976,7 +976,7 @@ test.describe("the detail pane", () => {
         - note "Added by Skills CLI"
         - paragraph: Summarise a long thread into notes
         - region "Agents":
-          - heading "Agents 1 of 3" [level=2]
+          - heading "Agents 2 of 4" [level=2]
           - img "Codex"
           - img "Gemini CLI"
         - region "Files":
