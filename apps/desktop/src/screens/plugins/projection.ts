@@ -11,6 +11,7 @@ import type {
   Plugin,
   SkillNode,
 } from "#/cli/events.gen.ts";
+import { shortId } from "#/screens/skills/projection.ts";
 
 /** One row of a plugin's contents: a skill, a server or a hook. */
 export interface PluginItem {
@@ -43,6 +44,13 @@ export interface PluginRow {
   servers: PluginItem[];
   hooks: PluginItem[];
 }
+
+/** A whole git commit id, which some agents record as a plugin's version. */
+const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu;
+
+/** A version as the screen shows it: a commit id as its first seven characters, else as it is. */
+export const shortVersion = (version: string) =>
+  COMMIT.test(version) ? shortId(version) : version;
 
 const compareNames = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: "base" });

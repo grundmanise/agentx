@@ -6,7 +6,7 @@ import { AgentLogo } from "#/components/agent-logo.tsx";
 import { FolderIcon } from "#/components/icons/folder.tsx";
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
+import { Badge, BadgeButton } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Table,
@@ -31,6 +31,7 @@ import { escapeControls } from "#/lib/control-chars.ts";
 import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
 import { cn } from "#/lib/utils.ts";
 import { PluginTile } from "#/screens/plugins/plugin-tile.tsx";
+import { shortVersion } from "#/screens/plugins/projection.ts";
 import type { PluginItem, PluginRow } from "#/screens/plugins/projection.ts";
 import { openServer } from "#/screens/servers/open.ts";
 import { openSkill } from "#/screens/skills/open.ts";
@@ -221,9 +222,20 @@ export const PluginDetail = ({
           <h1 className="type-plugin-name text-text-primary m-0 break-all select-text">
             {row.name}
           </h1>
-          <Badge tone="version" face="mono" size="detail">
-            {row.version === "" ? "no version" : row.version}
-          </Badge>
+          {shortVersion(row.version) === row.version ? (
+            <Badge tone="version" face="mono" size="detail">
+              {row.version === "" ? "no version" : row.version}
+            </Badge>
+          ) : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <BadgeButton tone="version" face="mono" size="detail" help>
+                  {shortVersion(row.version)}
+                </BadgeButton>
+              </TooltipTrigger>
+              <TooltipContent>{row.version}</TooltipContent>
+            </Tooltip>
+          )}
           {row.disabled && (
             <Badge tone="disabled" size="detail">
               Disabled
@@ -277,7 +289,7 @@ export const PluginDetail = ({
                     ) : (
                       <Agent configuration={twinConfiguration} />
                     )}
-                    {twin.version !== "" && ` ${twin.version}`}
+                    {twin.version !== "" && ` ${shortVersion(twin.version)}`}
                   </Button>
                 );
               })}
