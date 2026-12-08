@@ -180,10 +180,9 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
     await expectRows(page, enabled, "asc");
 
     // Roo Code is off, and still has the skills installed into it by name, but one.
-    await filters(page)
-      .getByRole("group", { name: "Agents" })
-      .getByRole("checkbox", { name: "Roo Code" })
-      .check();
+    const agents = filters(page).getByRole("group", { name: "Agents" });
+    await agents.getByRole("button", { name: /^Show \d+ more$/u }).click();
+    await agents.getByRole("checkbox", { name: "Roo Code" }).check();
     await page.keyboard.press("Escape");
     const roo = enabled.filter((r) => r.agents.includes("roo"));
     expect(roo.length).toBeGreaterThan(0);
