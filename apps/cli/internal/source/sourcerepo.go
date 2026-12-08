@@ -81,6 +81,28 @@ func RemoveRepo(homeDir, id string) error {
 	return nil
 }
 
+// RepoStamp is the repository of the source with id as it is now, for
+// RemoveRepoOf to tell it from one made later: its HEAD, which the
+// repository's init writes once. nil when there is no repository.
+func RepoStamp(homeDir, id string) os.FileInfo {
+	info, err := os.Stat(filepath.Join(RepoDir(homeDir, id), "HEAD"))
+	if err != nil {
+		return nil
+	}
+	return info
+}
+
+// RemoveRepoOf removes the repository of the source with id, as RemoveRepo
+// does, when it is the one stamp, see RepoStamp, names, or holds no HEAD,
+// as what a git still writing into a removed repository leaves does. A
+// whole repository made since, by an add of the same source, stays.
+func RemoveRepoOf(homeDir, id string, stamp os.FileInfo) error {
+	if now := RepoStamp(homeDir, id); now != nil && (stamp == nil || !os.SameFile(now, stamp) || !now.ModTime().Equal(stamp.ModTime())) {
+		return nil
+	}
+	return RemoveRepo(homeDir, id)
+}
+
 // RepoIDs are the ids of the sources whose repository is in agentx home at
 // homeDir, whatever the settings name, in no particular order.
 func RepoIDs(homeDir string) []string {

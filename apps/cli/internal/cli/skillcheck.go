@@ -431,7 +431,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 		return run.writeCandidates(ctx, importing)
 	}
-	results, err := inv.fetchSources(ctx, gitDir, targets, serving, !serving, nil, compared)
+	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, serving, !serving, nil, compared)
 	if err != nil {
 		return rep, err
 	}
@@ -446,7 +446,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 	}
 	timed := only == "" || hubOnly // a check of one shared source, which a publish to it runs, records no time
-	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, serving, timed, unreached, run.findings, fetched, records)
+	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, serving, timed, unreached, run.findings, fetched, stamps, records)
 	if !journaled || err == nil {
 		// Recovery of a journal that could not be finished needs the
 		// commits the staging refs hold; otherwise they are what the
@@ -966,7 +966,7 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 // as recorded: unreached is the hub's URL when its fetch failed, and ""
 // otherwise.
 func (inv *invocation) recordCheck(
-	ctx context.Context, gitDir string, wait, timed bool, unreached string, findings []finding, fetched map[string]bool, records map[string]lineage.Record,
+	ctx context.Context, gitDir string, wait, timed bool, unreached string, findings []finding, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
 ) (
 	live, hubSkills map[string]lineage.Record, added, moved map[string]bool, recorded time.Time, journaled bool, err error,
 ) {
@@ -997,7 +997,7 @@ func (inv *invocation) recordCheck(
 		for url := range fetched {
 			stamped[url] = true
 		}
-		if err := inv.stampFetched(ctx, m, gitDir, s, stamped, nil, at.UTC().Format(time.RFC3339)); err != nil {
+		if err := inv.stampFetched(ctx, m, gitDir, s, stamped, stamps, nil, at.UTC().Format(time.RFC3339)); err != nil {
 			m.Discard()
 			return err
 		}
