@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -78,13 +79,13 @@ func (inv *invocation) sourceFetch(ctx context.Context, args []string, all bool)
 	// it: a fetch the user asked for is the moment to find out whether
 	// what this machine may do there has changed.
 	checks := make([]sourceCheck, len(targets))
-	results, err := inv.fetchSources(ctx, gitDir, targets, false, true, func(i int) {
+	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, false, true, func(i int) {
 		checks[i] = inv.checkSource(ctx, targets[i].entry)
 	}, nil)
 	if err != nil {
 		return err
 	}
-	err = inv.reportFetched(ctx, gitDir, targets, results, checks)
+	err = inv.reportFetched(ctx, gitDir, targets, results, stamps, checks)
 	if err == nil {
 		for i, res := range results {
 			if res.Err == nil && !checks[i].ok {
@@ -126,10 +127,25 @@ func (inv *invocation) sourceFetch(ctx context.Context, args []string, all bool)
 // interrupted between the two leaves a remote recording a ref the settings
 // do not name. The remotes are read in one git process and only one that
 // disagrees or is missing is written, which changes no pin: that is what the settings
-// say, and only source add sets it.
-func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets []fetchTarget, wait, progress bool, then func(i int), beforeHub func([]source.Result) error) ([]source.Result, error) {
-	if err := inv.holdLock(ctx, wait, false, func() error { return inv.alignRemotes(ctx, gitDir, targets) }); err != nil {
-		return nil, storeFailure(err)
+// say, and only source add sets it. The repository of each shared source
+// is stamped under that same hold, see source.RepoStamp, and the stamps
+// are returned by source id, so that the end of the run, finding a source
+// removed meanwhile, removes the repository it fetched into and not one an
+// add of the same source made since.
+func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets []fetchTarget, wait, progress bool, then func(i int), beforeHub func([]source.Result) error) ([]source.Result, map[string]os.FileInfo, error) {
+	stamps := map[string]os.FileInfo{}
+	if err := inv.holdLock(ctx, wait, false, func() error {
+		if err := inv.alignRemotes(ctx, gitDir, targets); err != nil {
+			return err
+		}
+		for _, t := range targets {
+			if !t.entry.Hub {
+				stamps[t.src.ID()] = source.RepoStamp(inv.dirs.Home, t.src.ID())
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, nil, storeFailure(err)
 	}
 	// Shared sources are fetched in parallel, without blobs, see
 	// source.FetchAll; the hub whole, once those are done, see
@@ -165,7 +181,7 @@ func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets 
 	}
 	if beforeHub != nil {
 		if err := beforeHub(results); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
 	for k, i := range forks {
@@ -180,7 +196,7 @@ func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets 
 			done(t.src, len(srcs)+k+1)
 		}
 	}
-	return results, nil
+	return results, stamps, nil
 }
 
 // holdLock runs fn under the exclusive lock of agentx home, the way the
@@ -244,7 +260,7 @@ func (inv *invocation) alignRemotes(ctx context.Context, gitDir string, targets 
 // every result in the order the command named them, so that the parallel
 // work leaves no trace in the output. A source that failed is one warning
 // naming it; the run then refuses, naming them all.
-func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets []fetchTarget, results []source.Result, checks []sourceCheck) error {
+func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets []fetchTarget, results []source.Result, stamps map[string]os.FileInfo, checks []sourceCheck) error {
 	now := time.Now().UTC().Format(time.RFC3339)
 	fetched := make(map[string]bool, len(results))
 	checked := make(map[string]sourceCheck, len(results))
@@ -267,7 +283,7 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 				return err
 			}
 			m := home.NewMutation(inv.dirs.Home)
-			if err := inv.stampFetched(ctx, m, gitDir, s, fetched, checked, now); err != nil {
+			if err := inv.stampFetched(ctx, m, gitDir, s, fetched, stamps, checked, now); err != nil {
 				m.Discard()
 				return err
 			}
@@ -304,7 +320,7 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 				}
 				for _, res := range gone {
 					if s.FindSource(res.Source.URL) < 0 {
-						if err := source.RemoveRepo(inv.dirs.Home, res.Source.ID()); err != nil {
+						if err := source.RemoveRepoOf(inv.dirs.Home, res.Source.ID(), stamps[res.Source.ID()]); err != nil {
 							return err
 						}
 					}
@@ -358,9 +374,10 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 // it checked; nil checks none. s is updated in place, so that the caller
 // reports the entries as written. A source removed while the run fetched is not written back,
 // and is taken out of fetched, so that nothing says a source is present and
-// fresh once it is gone. The file is written whatever it holds, as one
+// fresh once it is gone, and its repository goes when it is the one stamps
+// names, see fetchSources. The file is written whatever it holds, as one
 // write of the whole run.
-func (inv *invocation) stampFetched(ctx context.Context, m *home.Mutation, gitDir string, s home.Settings, fetched map[string]bool, checked map[string]sourceCheck, now string) error {
+func (inv *invocation) stampFetched(ctx context.Context, m *home.Mutation, gitDir string, s home.Settings, fetched map[string]bool, stamps map[string]os.FileInfo, checked map[string]sourceCheck, now string) error {
 	var removed []string
 	for url := range fetched {
 		if i := s.FindSource(url); i >= 0 {
@@ -376,7 +393,7 @@ func (inv *invocation) stampFetched(ctx context.Context, m *home.Mutation, gitDi
 	// away again under this same lock, so that a removal a fetch raced
 	// still leaves nothing of the source.
 	for _, url := range removed {
-		if err := source.RemoveRepo(inv.dirs.Home, source.ID(url)); err != nil {
+		if err := source.RemoveRepoOf(inv.dirs.Home, source.ID(url), stamps[source.ID(url)]); err != nil {
 			return err
 		}
 		if err := source.Remove(ctx, inv.git, gitDir, source.ID(url)); err != nil {
