@@ -21,7 +21,8 @@ func newSkillShowCommand(inv *invocation) *cobra.Command {
 			"would apply, as 'agentx skill diff <name> --update' shows it, and its history,\n" +
 			"as 'agentx skill history <name>' lists it. A part the skill does not have is\n" +
 			"left out: an unmanaged skill has no edits to compare, a skill with no update\n" +
-			"known has none to show, and only a hub skill has a history. Nothing is written\n" +
+			"known has none to show, and a skill that is neither of a source nor of the hub\n" +
+			"has no history. Nothing is written\n" +
 			"and nothing reaches the network.\n\n" +
 			"<name> and --configuration are those of 'agentx skill files'. A skill a plugin\n" +
 			"provides and a skill of a configuration's own skills directory have files alone.",
@@ -46,7 +47,7 @@ func newSkillShowCommand(inv *invocation) *cobra.Command {
 //
 // A part its command refuses, exit code 6, is one the skill does not have,
 // and is left out: an unmanaged skill has no base version, a skill with no
-// update known has none, and a skill that is no hub skill has no history.
+// update known has none, and an unmanaged skill has no history.
 // Any other failure is the run's. The files are read under the shared lock
 // and the rest without one, as the commands read them.
 func (inv *invocation) skillShow(ctx context.Context, arg, configuration string) error {

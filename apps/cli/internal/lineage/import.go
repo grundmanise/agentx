@@ -35,9 +35,9 @@ const (
 )
 
 // ImportDate is the author and committer date of every import commit:
-// gitx.FixedDate, the date every commit agentx writes in the isolated
-// environment carries unless it names another, which git fast-import and
-// git commit-tree both write byte for byte. It says nothing of when the
+// gitx.FixedDate, the date of every commit agentx writes that must have the
+// same id on every machine, which git fast-import and git commit-tree both
+// write byte for byte. It says nothing of when the
 // version was made, so no reader reports it as a time.
 const ImportDate = gitx.FixedDate
 

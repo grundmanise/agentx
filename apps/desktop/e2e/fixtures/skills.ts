@@ -12,6 +12,7 @@ import type {
   Plugin,
   SkillFileEvent,
   SkillNode,
+  SkillVersionEvent,
 } from "#/cli/events.gen.ts";
 
 import { configuration } from "../harness/cli.ts";
@@ -495,6 +496,27 @@ export const releaseNotesDiffs: DiffEvent[] = [
   ),
 ];
 
+/** The versions of pdf this machine held, newest first: added on Sep 14, updated on Oct 2. */
+export const pdfVersions: SkillVersionEvent[] = [
+  {
+    commit: "9d8e7f6a5b4c",
+    content_hash: "h-pdf",
+    name: "pdf",
+    schema_version: 5,
+    time: "2026-10-02T09:00:00Z",
+    type: "skill_version",
+  },
+  {
+    commit: "1a2b3c4d5e6f",
+    content_hash: "h-pdf-first",
+    first: true,
+    name: "pdf",
+    schema_version: 5,
+    time: "2026-09-14T12:00:00Z",
+    type: "skill_version",
+  },
+];
+
 /** One `skill show` read: the arguments after `skill show`, and the events it answers with. */
 export interface ShowRead {
   args: string[];
@@ -503,12 +525,13 @@ export interface ShowRead {
 
 /**
  * The `skill show` read of every skill of the inventory, as the app names each one: its files,
- * then the edits of a modified skill, what review's update changes and the history of pdf-letters.
+ * then the edits of a modified skill, what review's update changes, the versions of pdf and the
+ * history of pdf-letters.
  */
 export const showReads: ShowRead[] = [
   { args: ["draft"], events: filesOf("draft") },
   { args: ["gone"], events: filesOf("gone") },
-  { args: ["pdf"], events: filesOf("pdf") },
+  { args: ["pdf"], events: [...filesOf("pdf"), ...pdfVersions] },
   {
     args: ["pdf-letters"],
     events: [...filesOf("pdf-letters"), ...history],
