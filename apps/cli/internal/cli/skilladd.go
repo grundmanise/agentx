@@ -1206,8 +1206,9 @@ func (v *imported) writeFiles(dest string) error {
 	return nil
 }
 
-// writeSynced writes a file of staged content and flushes it, so that the
-// rename that publishes it cannot leave an empty file behind.
+// writeSynced writes a file of staged content and hands it to the disk,
+// which the home.SyncTree of its staged tree completes, so that the rename
+// that publishes it cannot leave an empty file behind.
 func writeSynced(path string, data []byte, mode os.FileMode) error {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
 	if err != nil {
@@ -1215,7 +1216,7 @@ func writeSynced(path string, data []byte, mode os.FileMode) error {
 	}
 	_, err = f.Write(data)
 	if err == nil {
-		err = home.Sync(f)
+		err = home.Writeout(f)
 	}
 	if closeErr := f.Close(); err == nil {
 		err = closeErr

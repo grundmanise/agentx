@@ -1084,3 +1084,49 @@ func TestMixedPlacements(t *testing.T) {
 	equal(t, "two that copy", mixedPlacements([]placeTarget{zenflow, zencoder, other}),
 		"is also read by Zenflow and Other agents which are set to copy files, while Zencoder uses symlinks")
 }
+
+// TestAdoptAddsItsSourcesTogetherInOrder is an import from three sources
+// this machine does not hold. Their network runs at once, and each source
+// takes two fetches: its ref, and one batch of the SKILL.md blobs with the
+// files of the skill installed from it. What the run records still comes
+// in the order of the sources: the settings entries, their added times and
+// the source events.
+func TestAdoptAddsItsSourcesTogetherInOrder(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	names := []string{"alpha", "beta", "gamma"}
+	entries := map[string]lockEntry{}
+	var urls []string
+	for _, name := range names {
+		s := h.newSourceRepo(name+"-skills", true)
+		s.skill("skills/"+name, name, "The "+name+" skill", map[string]string{"notes.md": name + " notes\n"})
+		s.skill("skills/other", "other", "A skill nobody installed", nil)
+		s.commit("skills")
+		vercelInstall(t, h, s, "skills/"+name, name)
+		entries[name] = lockEntry{Source: "owner/" + name, SourceType: "github", SourceURL: s.url, SkillPath: "skills/" + name + "/SKILL.md"}
+		urls = append(urls, s.url)
+	}
+	h.writeLock(h.lockPath(), entries)
+
+	out := h.run("--json", "--verbose", "skill", "import", "--all")
+	equal(t, "exit", out.exit, 0)
+	equal(t, "fetches", fetches(out.stderr), 2*len(names))
+	equal(t, "installed", len(h.eventsOfType(out.stdout, "library_skill")), len(names))
+	var events []string
+	for _, ev := range h.eventsOfType(out.stdout, "source") {
+		events = append(events, ev["url"].(string))
+	}
+	equal(t, "source events", strings.Join(events, " "), strings.Join(urls, " "))
+	s, err := home.LoadSettings(h.agentx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "sources", len(s.Sources), len(urls))
+	for i, src := range s.Sources {
+		equal(t, "source", src.URL, urls[i])
+		if i > 0 && src.Added <= s.Sources[i-1].Added {
+			t.Errorf("%s was added at %s, not after %s at %s", src.URL, src.Added, s.Sources[i-1].URL, s.Sources[i-1].Added)
+		}
+	}
+}
