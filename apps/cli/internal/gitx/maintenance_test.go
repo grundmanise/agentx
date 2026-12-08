@@ -109,6 +109,8 @@ func TestCompactSourceKeepsWhatTheTipReaches(t *testing.T) {
 		host(up, "commit", "-q", "-m", fmt.Sprint(round))
 	}
 	host(t.TempDir(), "init", "-q", "--bare", repo)
+	host(repo, "config", "gc.auto", "0")
+	host(repo, "config", "maintenance.auto", "false")
 	fetch := func() {
 		host(repo, "-c", "remote.o.promisor=true", "-c", "remote.o.partialclonefilter=blob:none", "fetch", "-q", "--no-tags", "--depth=1", "--filter=blob:none", "file://"+up, "+main:refs/agentx/sources/x")
 	}
