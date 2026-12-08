@@ -21,16 +21,19 @@ export const LINE_LIMIT = 500;
 const FAILURE_LINES = 5;
 /** How many of its last debug lines a command keeps, which it writes while Debug output is on. */
 const DEBUG_LINES = 50;
+/** How many of its warnings a command that succeeded keeps. */
+const WARNING_LINES = 50;
 /** How long a line may be before it is cut. */
 const LINE_CHARS = 300;
 /** How long a string value of an event may be before it is cut. */
 const VALUE_LIMIT = 240;
 
 /**
- * How a line shows: "failed" in red, "quiet" muted, which is what the background scan reported
- * and a command's debug lines.
+ * How a line shows: "failed" in red, "warned" in the attention colour, which is a command that
+ * succeeded with warnings, "quiet" muted, which is what the background scan reported and a
+ * command's debug lines.
  */
-export type LineTone = "plain" | "failed" | "quiet";
+export type LineTone = "plain" | "failed" | "warned" | "quiet";
 
 export interface LogLine {
   id: number;
@@ -339,9 +342,17 @@ export const logCommandEnd = (id: number, ended: Ended) => {
     return;
   }
   const ending = ended.cancelled && failure === undefined ? "cancelled" : "";
+  const warnings =
+    failure === undefined && !ended.cancelled
+      ? ended.logs.filter((l) => l.level === "warn").map(messageOf)
+      : [];
+  const warned =
+    warnings.length === 0
+      ? ""
+      : `${warnings.length} ${warnings.length === 1 ? "warning" : "warnings"}`;
   const note =
     failure === undefined
-      ? [ending, took].filter((part) => part !== "").join(" · ")
+      ? [ending, warned, took].filter((part) => part !== "").join(" · ")
       : [
           `FAILED ${failure}`,
           ...(ended.startError === undefined ? [took] : []),
@@ -350,11 +361,18 @@ export const logCommandEnd = (id: number, ended: Ended) => {
     .filter((l) => l.level === "debug")
     .map(messageOf)
     .slice(-DEBUG_LINES);
+  let tone: LineTone = "plain";
+  if (failure !== undefined) {
+    tone = "failed";
+  } else if (warnings.length > 0) {
+    tone = "warned";
+  }
   put(
     [
-      { ...start, id, note, tone: failure === undefined ? "plain" : "failed" },
+      { ...start, id, note, tone },
       ...under(debug, "quiet"),
       ...(failure === undefined ? [] : under(failureLines(ended), "failed")),
+      ...under(warnings.slice(-WARNING_LINES), "warned"),
     ],
     id
   );

@@ -47,7 +47,7 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	a.mustRun("skill", "publish")
 	tip := a.ref(lineage.ForkRef("alpha"))
 	handMade := a.storeGit("-c", "user.name=Grace Hopper", "-c", "user.email=grace@example.com", "commit-tree", "-m", "By hand", tip+"^{tree}")
-	a.storeGit("push", "-q", remote, handMade+":refs/heads/skills/zeta", handMade+":refs/heads/skills/Bad_Name")
+	a.storeGit("push", "-q", remote, handMade+":refs/heads/skills/zeta", handMade+":refs/heads/skills/group/notes")
 
 	out := b.mustRun("--json", "skill", "list", "--remote")
 	listed := map[string]jsonEvent{}
@@ -55,7 +55,7 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 		listed[ev["name"].(string)] = ev
 	}
 	equal(t, "installable", strings.Join(slices.Sorted(maps.Keys(listed)), " "), "alpha beta notes")
-	contains(t, "the warnings", out.stderr, "skills/Bad_Name is left out, since it cannot be installed")
+	contains(t, "the warnings", out.stderr, "skills/group/notes is left out, since it cannot be installed")
 	contains(t, "the warnings", out.stderr, "skills/zeta is left out, since its history records no fork id")
 	alpha := listed["alpha"]
 	equal(t, "alpha's commit", alpha["commit"], tip)
@@ -148,7 +148,7 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	}
 	equal(t, "what --all installed", strings.Join(all, " "), "notes")
 	contains(t, "the warnings", out.stderr, "skills/zeta is left out, since its history records no fork id")
-	contains(t, "the warnings", out.stderr, "skills/Bad_Name is left out, since it cannot be installed")
+	contains(t, "the warnings", out.stderr, "skills/group/notes is left out, since it cannot be installed")
 	contains(t, "the result", b.one(out.stdout, "result")["summary"].(string), "installed notes from the hub")
 	contains(t, "--all with nothing left", b.mustRun("skill", "add", "--all").stdout, "holds no skill this machine lacks")
 	out = b.run("--json", "skill", "add", "--name", "alpha")
@@ -247,7 +247,7 @@ func TestAddFromHubRefuses(t *testing.T) {
 		exit int
 		says string
 	}{
-		{[]string{"--name", "Bad_Name"}, 6, "is not a valid skill name"},
+		{[]string{"--name", "group/notes"}, 6, "is not a name the library can hold as a directory"},
 		{[]string{"--name", "gamma"}, 5, "the hub holds no skill called gamma"},
 		{[]string{"--name", "alpha"}, 6, "the library already holds"},
 		{[]string{"--name", "beta"}, 6, "a symlink, so beta was not installed"},

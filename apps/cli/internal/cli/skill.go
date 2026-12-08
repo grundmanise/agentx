@@ -166,7 +166,7 @@ func nameRefusal(name string) string {
 	case !libraryName.MatchString(name), strings.ContainsAny(name, "\n\r"):
 		return "is not a name the library can hold as a directory"
 	case !refComponent(name):
-		return "is not a name the store can hold as an import branch"
+		return "is not a name the store can hold as a branch"
 	}
 	return ""
 }
