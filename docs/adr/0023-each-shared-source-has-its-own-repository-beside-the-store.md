@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, the rejected tip-only fetch and the packing of a source's repository superseded by ADR-0025
 date: 2026-12-07
 ---
 
