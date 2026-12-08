@@ -340,12 +340,6 @@ export const AdoptDialog = ({
           <Skills plan={plan} run={run} />
         </section>
         {run?.failure !== undefined && <ProblemText problem={run.failure} />}
-        {run?.phase === "ended" &&
-          run.warnings.map((warning) => (
-            <p key={warning} className="type-notice text-tone-attention-fg m-0">
-              {warning}
-            </p>
-          ))}
         <DialogFooter>
           {run !== undefined && run.phase !== "failed" && (
             <RunStatus run={run} />

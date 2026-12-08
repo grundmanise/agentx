@@ -102,6 +102,10 @@ const afterRun = async (cli: MockCli, managed: string[]) => {
 const logsOf = (messages: string[]) =>
   messages.map((message) => ({ level: "warn" as const, message }));
 
+/** A warning about a skill's placement, which names no skill of the dialog. */
+const placementWarning =
+  "/home/me/.claude/skills/deck-outline is a link of your own and was left as it is; no placement was made for claude-code";
+
 /** Why legacy can't be imported, as its row says it. */
 const legacyRow =
   "legacyLibraryA symlink to /home/me/work/legacy. To import it, move that folder to /home/me/.agents/skills/legacy.";
@@ -171,10 +175,10 @@ test.describe("Import in the Skills card of Settings", () => {
     await openSettings(cli, page);
     const run = cli.register(["skill", "import", "--all"], {
       events: allRun,
-      exitCode: 5,
-      // notes, imported as it is; the fetch of both sources; deck-outline's first step.
-      holdAfter: 4,
-      logs: logsOf(allWarnings),
+      // notes, imported as it is; both sources and their skills' files; each import commit;
+      // deck-outline's install: two skills done.
+      holdAfter: 12,
+      logs: logsOf([...allWarnings, placementWarning]),
     });
     await settingsSection(page)
       .getByRole("button", { exact: true, name: "Import" })
@@ -197,8 +201,9 @@ test.describe("Import in the Skills card of Settings", () => {
     const before = await sizes();
     await adopt.click();
     await run.started;
+    // The count and the bar say the same: the skills the run is done with.
     await expect(status(open)).toHaveText("Importing 2 of 6");
-    await expect(bar(open)).toBeVisible();
+    await expect(bar(open)).toHaveAttribute("aria-valuenow", "33");
     // The list is as it was before the run.
     await expect(headers(open)).toHaveText([
       "Skills CLI3",
@@ -257,7 +262,8 @@ test.describe("Import in the Skills card of Settings", () => {
     ).toBeVisible();
     const [width, , button] = await sizes();
     expect([width, button]).toEqual([before[0], before[2]]);
-    // The warnings about skills the groups say already; none is repeated.
+    // No warning shows as the CLI wrote it: the groups say the skills' own, and the activity log
+    // keeps the rest.
     await expect(open.getByRole("paragraph")).toHaveCount(0);
     await open.getByRole("button", { name: "Done" }).click();
     await expect(open).toHaveCount(0);
@@ -319,8 +325,7 @@ test.describe("Import all in the Unmanaged header", () => {
     await openSkills(cli, page);
     const run = cli.register(["skill", "import", "--all"], {
       events: allRun,
-      exitCode: 5,
-      // notes, imported as it is; the fetch of both sources; deck-outline's first step.
+      // notes, imported as it is; the Skills CLI's source and its two skills' files.
       holdAfter: 4,
       logs: logsOf(allWarnings),
     });
@@ -337,7 +342,9 @@ test.describe("Import all in the Unmanaged header", () => {
     await expect(rows(open, "Other")).toHaveText([`${LOOSE}Cursor`]);
     await open.getByRole("button", { exact: true, name: "Import" }).click();
     await run.started;
-    await expect(status(open)).toHaveText("Importing 2 of 6");
+    // notes landed; the sources' skills wait on their install.
+    await expect(status(open)).toHaveText("Importing 1 of 6");
+    await expect(bar(open)).toHaveAttribute("aria-valuenow", "17");
     run.release();
     await expect(status(open)).toHaveText("Imported 5 of 6");
     await expect(headers(open)).toHaveText([
@@ -365,7 +372,6 @@ test.describe("Import all in the Unmanaged header", () => {
     await openSkills(cli, page);
     cli.register(["skill", "import", "--all"], {
       events: allUnreachableRun,
-      exitCode: 5,
       logs: logsOf(allUnreachableWarnings),
     });
     await unmanaged(page).getByRole("button", { name: "Import all" }).click();
@@ -400,7 +406,6 @@ test.describe("Import all in the Unmanaged header", () => {
     await openSkills(cli, page, `/#/skills/${MOVED}`);
     cli.register(["skill", "import", "--all"], {
       events: allRun,
-      exitCode: 5,
     });
     await unmanaged(page).getByRole("button", { name: "Import all" }).click();
     const open = dialog(page);

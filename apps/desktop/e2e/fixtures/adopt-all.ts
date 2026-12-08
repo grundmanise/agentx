@@ -167,10 +167,6 @@ const legacyRecord: AdoptionEvent = {
 /** The warning a run of every skill logs for legacy, which it cannot adopt. */
 const legacyWarning = `legacy could not be imported: ${legacyReason}`;
 
-/** The hint of a run that failed because the source no longer holds a skill. */
-const movedHint =
-  "the source moved or removed it; leave the skill unmanaged, or install another with 'agentx skill add'";
-
 const progress = (
   phase: ProgressPhase,
   subject: string | undefined,
@@ -185,19 +181,26 @@ const progress = (
 });
 
 /**
- * `skill import --all`'s progress: the fetch of each source it adds, the three steps of an install
- * per skill, then the rescan.
+ * `skill import --all`'s progress, in the order the CLI reports it: the fetch of each source it
+ * adds, then the files of each of its skills; then each skill's import commit; then each skill's
+ * install as it is staged; then the rescan.
  */
-const progressOf = (sources: string[], names: string[]): InlineEvent[] => {
+const progressOf = (sources: [string, string[]][]): InlineEvent[] => {
+  const names = sources.flatMap(([, skills]) => skills);
   const total = sources.length + 3 * names.length + 1;
+  let current = 0;
+  const step = (phase: ProgressPhase, subject?: string) => {
+    current += 1;
+    return progress(phase, subject, current, total);
+  };
   return [
-    ...sources.map((url, i) => progress("fetch", url, i + 1, total)),
-    ...names.flatMap((name, i) =>
-      (["blobs", "import", "install"] as const).map((phase, step) =>
-        progress(phase, name, sources.length + 3 * i + step + 1, total)
-      )
-    ),
-    progress("rescan", undefined, total, total),
+    ...sources.flatMap(([url, skills]) => [
+      step("fetch", url),
+      ...skills.map((name) => step("blobs", name)),
+    ]),
+    ...names.map((name) => step("import", name)),
+    ...names.map((name) => step("install", name)),
+    step("rescan"),
   ];
 };
 
@@ -220,26 +223,28 @@ const installed = ["deck-outline", "scratch", ...skillshareNames];
 
 /**
  * `skill import --all`, which imports notes as it is, then adds both sources and installs every
- * skill of both tools but commit-style, which the source no longer holds: it exits 5.
+ * skill of both tools but commit-style, which the source no longer holds. It imported what it
+ * could, so it exits 0.
  */
 export const allRun: InlineEvent[] = [
   { name: LOOSE, type: "library_skill" },
-  ...progressOf([VERCEL, TEAM], installed),
+  ...progressOf([
+    [VERCEL, ["deck-outline", "scratch"]],
+    [TEAM, skillshareNames],
+  ]),
   ...installed.map((name): InlineEvent => ({ name, type: "library_skill" })),
   record("commit-style", "vercel", "refused", movedReason, "removed"),
   record("deck-outline", "vercel", "adopted"),
   legacyRecord,
   record("scratch", "vercel", "adopted"),
   ...skillshareNames.map((name) => record(name, "skillshare", "adopted")),
-  {
-    hint: movedHint,
-    message: `1 of 6 skills could not be imported: commit-style: ${movedReason}`,
-    type: "error",
-  },
 ];
 
-/** The warnings that run logs. */
-export const allWarnings = [`commit-style: ${movedReason}`, legacyWarning];
+/** The warnings that run logs once it ends, in name order. */
+export const allWarnings = [
+  `commit-style could not be imported: ${movedReason}`,
+  legacyWarning,
+];
 
 /** Why a run fails Skillshare's skills when its source cannot be read. */
 const unreachable = `could not fetch ${TEAM}: repository not found`;
@@ -249,10 +254,10 @@ export const looseReason = "its folder changed while it was read";
 
 /**
  * `skill import --all` on a machine where Skillshare's source cannot be read and notes changes
- * while it is read: it installs the Skills CLI's skills but commit-style, and exits 5.
+ * while it is read: it installs the Skills CLI's skills but commit-style, and exits 0.
  */
 export const allUnreachableRun: InlineEvent[] = [
-  ...progressOf([VERCEL], ["deck-outline", "scratch"]),
+  ...progressOf([[VERCEL, ["deck-outline", "scratch"]]]),
   { name: "deck-outline", type: "library_skill" },
   { name: "scratch", type: "library_skill" },
   record("commit-style", "vercel", "refused", movedReason, "removed"),
@@ -262,16 +267,14 @@ export const allUnreachableRun: InlineEvent[] = [
   ...skillshareNames.map((name) =>
     record(name, "skillshare", "refused", unreachable, "source")
   ),
-  {
-    message: `4 of 6 skills could not be imported`,
-    type: "error",
-  },
 ];
 
-/** The warnings that run logs. */
+/** The warnings that run logs once it ends, in name order. */
 export const allUnreachableWarnings = [
-  `${LOOSE}: ${looseReason}`,
-  ...skillshareNames.map((name) => `${name}: ${unreachable}`),
-  `commit-style: ${movedReason}`,
+  ...skillshareNames.map(
+    (name) => `${name} could not be imported: ${unreachable}`
+  ),
+  `commit-style could not be imported: ${movedReason}`,
   legacyWarning,
+  `${LOOSE} could not be imported: ${looseReason}`,
 ];
