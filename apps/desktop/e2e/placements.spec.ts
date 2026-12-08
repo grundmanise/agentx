@@ -564,17 +564,31 @@ test.describe("banners", () => {
     cli,
     page,
   }) => {
-    await openSkill(cli, page, "scratch");
-    const banner = pane(page, "scratch").getByRole("note", {
+    // The fixture's scratch, in a folder whose name has a space and a "?", which no branch can hold.
+    const name = "my notes?";
+    const renamed = <T extends { name: string }>(entry: T): T =>
+      entry.name === "scratch" ? { ...entry, name } : entry;
+    const machine = {
+      ...inventory,
+      adoptable: inventory.adoptable.map((a) => ({
+        ...a,
+        skills: a.skills.map((s) => (s === "scratch" ? name : s)),
+      })),
+      library: inventory.library.map(renamed),
+      skills: inventory.skills.map(renamed),
+    } satisfies InlineEvent;
+    cli.register(["skill", "show", name], { events: filesOf(name) });
+    await openSkill(cli, page, name, name, machine);
+    const banner = pane(page, name).getByRole("note", {
       name: "Added by Skills CLI",
     });
-    const folder = "/home/me/.agents/skills/scratch";
-    cli.register(["skill", "import", "scratch"], {
+    const folder = `/home/me/.agents/skills/${name}`;
+    cli.register(["skill", "import", name], {
       events: [
         {
           code: "refused",
           hint: `rename ${folder}, then run 'agentx skill import <new name>'`,
-          message: "scratch is not a name the store can hold as a branch",
+          message: `${name} is not a name the store can hold as a branch`,
           type: "error",
         },
       ],
@@ -582,7 +596,7 @@ test.describe("banners", () => {
     });
     await banner.getByRole("button", { exact: true, name: "Import" }).click();
     await expect(liveToast(page)).toHaveText(
-      `scratch skill wasn't imported. agentx can't store a skill under this name. Rename ${folder}, then import it again.`
+      `My notes? skill wasn't imported. agentx can't store a skill under this name. Rename ${folder}, then import it again.`
     );
   });
 
