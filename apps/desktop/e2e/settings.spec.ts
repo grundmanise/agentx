@@ -154,7 +154,7 @@ test("the store and the sources say Measuring until each measurement ends", asyn
   await expect(thisMachine).toContainText("Sources48.0 MiB");
 });
 
-test("Library, Store and Sources each say what they hold, from the keyboard too", async ({
+test("Library, Store and Sources each say what they hold from an info icon their row shows", async ({
   cli,
   page,
 }) => {
@@ -183,6 +183,15 @@ test("Library, Store and Sources each say what they hold, from the keyboard too"
       .focus();
     await expect(page.getByRole("tooltip")).toHaveText(tips[name]);
   };
+  // The icon shows only while its row is pointed at, anywhere along it.
+  const storeInfo = thisMachine.getByRole("button", {
+    exact: true,
+    name: "About Store",
+  });
+  await expect(storeInfo).toHaveCSS("opacity", "0");
+  await thisMachine.getByText("1.5 MiB").hover();
+  await expect(storeInfo).toHaveCSS("opacity", "1");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await shown("Library");
   await shown("Store");
   await shown("Sources");
