@@ -203,6 +203,20 @@ export const loadInstallable = async () => {
 // The version of each skill that was read, or is being read: row key → version.
 const skillVersions = new Map<string, string>();
 
+// A skill that leaves the library is read again when it comes back, even at the same version: its
+// history starts again.
+useAppStore.subscribe(({ inventory }, previous) => {
+  if (inventory === previous.inventory || previous.inventory === undefined) {
+    return;
+  }
+  const names = new Set(inventory?.library.map((e) => e.name));
+  for (const entry of previous.inventory.library) {
+    if (!names.has(entry.name)) {
+      skillVersions.delete(entry.name);
+    }
+  }
+});
+
 /** What `skill show` emitted, as the store keeps it for `version`. */
 const skillReadOf = (events: CliEvent[], version: string): SkillRead => {
   const diffs = events.filter((e) => e.type === "diff");
@@ -213,6 +227,7 @@ const skillReadOf = (events: CliEvent[], version: string): SkillRead => {
     history: events.filter((e) => e.type === "history"),
     update: diffs.filter((d) => d.update === true),
     version,
+    versions: events.filter((e) => e.type === "skill_version"),
   };
 };
 

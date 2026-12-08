@@ -191,6 +191,23 @@ e07d5b2  2026-10-01 09:12  Create release-notes  1 file
 
 In the desktop app, select a hub skill in **Skills**. **History** lists its latest commits, each with its message as written, its date, the machine that made it ("this Mac", or the first 8 characters of another machine's id) and the number of files. The upstream versions agentx stored are left out. Select **Show all** to see every commit and the files each one changed. When agentx knows the web page of the skill a fork came from, such as a plugin's repository, the name of the plugin, source or skill in the commit that created the fork is a link: select it to open the page in your browser. For a fork of a source's skill on GitHub, GitLab or Bitbucket, the fork's name is a link too: it opens the skill's folder on the source's default branch. A fork made with an earlier version of agentx has no link.
 
+For a skill of a source, `skill history` lists the versions this machine installed, newest first, with the date each one was added or updated:
+
+```sh
+agentx skill history pdf
+```
+
+```text
+8eb4d07  2026-12-08 09:41
+4c3b496  2026-10-02 14:03
+```
+
+- The dates are this machine's. Removing the skill clears them, and adding it again starts a new list.
+- A version installed before agentx recorded these dates shows `unknown`.
+- With `--json`, each version is a `skill_version` event with its content hash. The oldest has `first` set.
+
+In the desktop app, select a skill of a source in **Skills**. **History** lists its versions as **Added** and **Updated**, each with its date and version, and **Details** shows **Last updated**.
+
 ## See what changed
 
 ```sh

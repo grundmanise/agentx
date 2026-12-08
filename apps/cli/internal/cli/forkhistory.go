@@ -15,13 +15,15 @@ import (
 func newSkillHistoryCommand(inv *invocation) *cobra.Command {
 	return &cobra.Command{
 		Use:         "history <name>",
-		Short:       "List the commits of a hub skill",
+		Short:       "List the commits or installed versions of a skill",
 		Annotations: map[string]string{annotationSection: "skills"},
 		Long: "List every commit of <name>, a hub skill, newest first: the commits\n" +
 			"agentx wrote, those made with git in its worktree, and the upstream imports it\n" +
 			"was forked from or merged.\n" +
 			"Each names the files it changes in the skill's directory, a merge against its\n" +
-			"first parent. Nothing is written.",
+			"first parent.\n\n" +
+			"For a skill of a shared source, list the versions this machine installed,\n" +
+			"newest first, each with when it was added or updated here. Nothing is written.",
 		Example: examples(
 			"agentx skill history release-notes", "every commit, newest first",
 		),
@@ -135,12 +137,12 @@ func (inv *invocation) skillHistory(ctx context.Context, name string) error {
 
 // historyOf is skillHistory of the skill called name, rec being the branch
 // the store at gitDir holds for it and held whether it holds one, see
-// hubRecord.
+// hubRecord. A managed skill has no commits of its own, so its history is
+// the versions this machine held of it, see versionsOf.
 func (inv *invocation) historyOf(ctx context.Context, gitDir string, rec lineage.Record, held bool, name string) error {
 	switch _, inLibrary := librarySkill(inv.dirs.Library, name); {
-	case held && rec.Kind != lineage.KindFork:
-		return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no history of its own",
-			"a skill of a shared source is at the version it was installed at or last published; fork it with '"+skillCommand("fork", name)+"' to give its edits a history")
+	case held && rec.Kind == lineage.KindManaged:
+		return inv.versionsOf(ctx, gitDir, rec, name)
 	case !held && inLibrary:
 		return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no history",
 			"import it with '"+adoptCommand(name)+"' to give its edits a history")
