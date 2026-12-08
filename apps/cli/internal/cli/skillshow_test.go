@@ -31,7 +31,7 @@ func TestSkillShowReadsWhatTheSeparateReadsRead(t *testing.T) {
 		return h.eventsOfType(h.mustRun(append([]string{"--json", "skill"}, args...)...).stdout, typ)
 	}
 	for _, tc := range []struct {
-		name                   string
+		name                             string
 		edits, update, history, versions bool
 	}{
 		{name: "alpha", edits: true, update: true, versions: true},
