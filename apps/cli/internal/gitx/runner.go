@@ -21,9 +21,10 @@ import (
 // ErrMissing is returned when no git executable is found in PATH.
 var ErrMissing = errors.New("git not found in PATH")
 
-// FixedDate is the author and committer date of every isolated call that
-// does not name one, so that a commit agentx writes has the same id on
-// every machine.
+// FixedDate is the author and committer date of every commit agentx writes
+// that must have the same id on every machine, given to IsolatedAt or
+// IsolatedInputAt. Every other isolated call runs at the clock's time, so
+// the reflog dates each move of a ref when it happened.
 const FixedDate = "946684800 +0000"
 
 // The author and committer of every commit agentx writes. A stream that
@@ -116,10 +117,10 @@ func parseVersion(out string) (Version, error) {
 }
 
 // Isolated runs git against gitDir in the isolated environment: no global or
-// system configuration, a fixed author and committer, no lazy fetch of
-// missing objects, and the settings agentx needs. Object writes and merges
-// use it so that ids match on every machine. It returns stdout without its
-// trailing newline.
+// system configuration, a fixed author and committer at the clock's time,
+// no lazy fetch of missing objects, and the settings agentx needs. Object
+// writes and merges use it so that ids match on every machine. It returns
+// stdout without its trailing newline.
 func (r *Runner) Isolated(ctx context.Context, gitDir string, args ...string) (string, error) {
 	out, err := r.run(ctx, call{isolated: true}, isolatedArgs(gitDir, args)...)
 	return strings.TrimRight(out, "\n"), err
@@ -280,7 +281,7 @@ func (r *Runner) UserInput(ctx context.Context, gitDir string, stdin io.Reader, 
 // variables of its own and the directory it runs in.
 type call struct {
 	isolated bool
-	dates    string // GIT_AUTHOR_DATE and GIT_COMMITTER_DATE, isolated only; the fixed date stands when empty
+	dates    string // GIT_AUTHOR_DATE and GIT_COMMITTER_DATE, isolated only; the clock's time when empty
 	stdin    io.Reader
 	env      map[string]string // set on top of the environment built, such as GIT_INDEX_FILE
 	dir      string            // git's working directory; "" keeps the process's
@@ -571,7 +572,7 @@ var repoLocation = []string{
 // the user's configuration, credentials, SSH and proxy settings apply and
 // their repository does not. An unattended process, see call.unattended,
 // has every prompt off on top of either. c.dates, when it is not empty,
-// replaces the fixed author and committer dates, and c.env is set last, on
+// sets the author and committer dates, which are otherwise the clock's, and c.env is set last, on
 // top of everything else.
 func (r *Runner) childEnv(c call, unattended bool) []string {
 	isolated, dates := c.isolated, c.dates
@@ -590,14 +591,12 @@ func (r *Runner) childEnv(c call, unattended bool) []string {
 		env["GIT_CONFIG_NOSYSTEM"] = "1"
 		env["GIT_ATTR_NOSYSTEM"] = "1"
 		env["GIT_NO_LAZY_FETCH"] = "1"
-		when := FixedDate
-		if dates != "" {
-			when = dates
-		}
 		for _, who := range []string{"AUTHOR", "COMMITTER"} {
 			env["GIT_"+who+"_NAME"] = IdentityName
 			env["GIT_"+who+"_EMAIL"] = IdentityEmail
-			env["GIT_"+who+"_DATE"] = when
+			if dates != "" {
+				env["GIT_"+who+"_DATE"] = dates
+			}
 		}
 	}
 	if unattended {

@@ -299,7 +299,7 @@ func (r *Runner) StartHub(ctx context.Context, gitDir, remote string) error {
 	if err != nil || strings.TrimSpace(out) != "" {
 		return err
 	}
-	commit, err := r.IsolatedInput(ctx, gitDir, strings.NewReader("Start the hub\n"), "commit-tree", treeid.EmptyTree)
+	commit, err := r.IsolatedInputAt(ctx, gitDir, FixedDate, strings.NewReader("Start the hub\n"), "commit-tree", treeid.EmptyTree)
 	if err != nil {
 		return err
 	}

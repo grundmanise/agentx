@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
@@ -112,10 +111,7 @@ func (x refs) UpdateRefs(gitDir string, updates []home.RefUpdate) error {
 		b.WriteString("update " + u.Ref + " " + u.New + " " + old + "\n")
 	}
 	b.WriteString("commit\n")
-	// The reflog records each move at the committer date, so the moves are
-	// dated now: that is when a skill was added or updated on this machine.
-	now := fmt.Sprintf("%d +0000", time.Now().Unix())
-	if _, err := x.r.IsolatedInputAt(x.ctx, gitDir, now, strings.NewReader(b.String()), "update-ref", "--stdin"); err != nil {
+	if _, err := x.r.IsolatedInput(x.ctx, gitDir, strings.NewReader(b.String()), "update-ref", "--stdin"); err != nil {
 		return fmt.Errorf("%w: %w", ErrStore, err)
 	}
 	return nil
