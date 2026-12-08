@@ -293,7 +293,7 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 			return cause
 		}
 		inv.out.debugf("the remote %s could not be taken back: %v", remote, err)
-		return leftBehind(cause, id, "agentx source add "+shellWord(sanitised(src.URL))+" --hub")
+		return leftBehind(cause, id, "agentx source add "+shellWord(sanitised(src.URL))+" --hub", "the remote "+remote+" in the store")
 	}
 	takeBack := func(cause error) error {
 		waiting, cancel := context.WithTimeout(undo, takeBackBound(ctx))
@@ -362,10 +362,9 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 			if err := inv.git.UnsetRemote(ctx, gitDir, old); err != nil {
 				return storeFailure(err)
 			}
-			// Then its source ref and the staging refs a killed fetch of
-			// its URL can have left, as a shared source add of that URL
-			// cut short does, see removeHub.
-			if err := source.Remove(ctx, inv.git, gitDir, source.ID(replaced.URL)); err != nil {
+			// Then the repository a shared source add of its URL cut
+			// short can have left, see removeHub.
+			if err := source.RemoveRepo(inv.dirs.Home, source.ID(replaced.URL)); err != nil {
 				return storeFailure(err)
 			}
 		}
@@ -390,10 +389,9 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 
 // removeHub detaches the hub entry names in one hold of the
 // lock: its remote is taken out of the store, see gitx.UnsetRemote,
-// the remote-tracking branches first, then its source ref and every
-// staging ref a killed fetch of its URL can have left, as a shared source
-// add of that URL cut short does, see source.Remove, then its settings
-// entry. source remove of the hub's URL or id runs it. Local
+// the remote-tracking branches first, then the repository a shared source
+// add of its URL cut short can have left, see source.RemoveRepo, then its
+// settings entry. source remove of the hub's URL or id runs it. Local
 // fork branches, their worktrees and every commit stay as they are, and
 // nothing on the remote changes.
 func (inv *invocation) removeHub(ctx context.Context, entry home.Source) error {
@@ -408,9 +406,9 @@ func (inv *invocation) removeHub(ctx context.Context, entry home.Source) error {
 			if err := inv.git.UnsetRemote(ctx, gitDir, remote); err != nil {
 				return storeFailure(err)
 			}
-			if err := source.Remove(ctx, inv.git, gitDir, id); err != nil {
-				return storeFailure(err)
-			}
+		}
+		if err := source.RemoveRepo(inv.dirs.Home, id); err != nil {
+			return storeFailure(err)
 		}
 		s, err := inv.loadSettings()
 		if err != nil {

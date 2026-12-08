@@ -222,7 +222,7 @@ func (inv *invocation) judgePull(ctx context.Context, gitDir string, rec lineage
 	}
 	u.merge.Base = base
 	if rec.Fork != nil {
-		fork.base = lineage.PickBase(ctx, inv.git, gitDir, *rec.Fork, there)
+		fork.base = lineage.PickBase(ctx, inv.git, inv.dirs.Home, *rec.Fork, there)
 	}
 	subject := hubMergeSubject(name)
 	if u.merged.conflicted {

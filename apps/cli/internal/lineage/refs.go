@@ -28,8 +28,10 @@ func CandidateRef(name string) string { return CandidatePrefix + name }
 
 // UpstreamRemovedPrefix is where the update check records that a managed
 // skill's source no longer holds it: one ref per skill, pointing at the
-// source commit the check fetched and found without the skill's directory,
-// or without its SKILL.md. It is read with the lineage, in the same
+// import commit the check compared with the source commit it fetched and
+// found without the skill's directory, or without its SKILL.md. It names
+// the import commit and not the source commit, since the store holds
+// nothing of a source's history. It is read with the lineage, in the same
 // for-each-ref, so that a listing says so without reading the source refs,
 // which may be deleted between two invocations; the check deletes it once
 // the skill is back, and a removal of the skill deletes it with the branch.
@@ -60,8 +62,8 @@ func ForkRef(name string) string { return ForkPrefix + name }
 // commit. A fork's tip is a commit of its own history, whose lineage
 // ReadForks reads into Fork; Import and HasImport then describe the tip
 // alone and say nothing of the fork's base. What the last update check
-// found for the skill comes with it: the candidate it pinned, and the
-// source commit it found without the skill.
+// found for the skill comes with it: the candidate it pinned, and whether it
+// found the source without the skill.
 type Record struct {
 	Name            string
 	Kind            string // KindManaged or KindFork
@@ -73,7 +75,7 @@ type Record struct {
 	HasImport       bool
 	Parentless      bool         // the commit has no parent, as an import commit never has
 	Candidate       *Candidate   // the update candidate, nil when the store holds none
-	UpstreamRemoved string       // the source commit the upstream-removed marker names, "" when there is none
+	UpstreamRemoved string       // the import commit the upstream-removed marker names, "" when there is none
 	Fork            *ForkLineage // a fork's lineage, read by ReadForks; nil for a managed skill and until then
 }
 

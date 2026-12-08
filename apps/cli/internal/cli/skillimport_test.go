@@ -239,7 +239,7 @@ func TestImportCommitIgnoresUnrelatedUpstreamCommits(t *testing.T) {
 	const later = "1800000000"
 	tip := s.commitAt("an unrelated change", later+" +0000")
 	equal(t, "exit of source fetch", h.run("source", "fetch", s.url).exit, 0)
-	equal(t, "the fetched tip", h.storeGit("rev-parse", "refs/agentx/sources/"+source.ID(s.url)), tip)
+	equal(t, "the fetched tip", h.sourceGit(s.url, "rev-parse", "refs/agentx/sources/"+source.ID(s.url)), tip)
 
 	out := h.run("skill", "add", s.url, "--name", "alpha", "--to", "cortex")
 	equal(t, "exit of the second placement", out.exit, 0)
@@ -349,7 +349,7 @@ func TestUpstreamCommitIsTheOneGitLogNames(t *testing.T) {
 	merge := commitTree("merge the change back", back, change)
 	s.run("update-ref", "refs/heads/main", merge)
 	equal(t, "exit of source add", h.run("source", "add", s.url).exit, 0)
-	equal(t, "the fetch", h.storeGit("rev-parse", "refs/agentx/sources/"+source.ID(s.url)), merge)
+	equal(t, "the fetch", h.sourceGit(s.url, "rev-parse", "refs/agentx/sources/"+source.ID(s.url)), merge)
 	equal(t, "exit of skill add --all", h.run("skill", "add", s.url, "--all").exit, 0)
 
 	for name, want := range map[string]string{"alpha": change, "beta": base, "gamma": merge, "delta": back} {

@@ -165,7 +165,7 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	if rewrite {
 		recorded, next = walked[p.theirs].Base, walked[p.theirs]
 		if recorded != p.theirs {
-			if base := lineage.PickBase(ctx, inv.git, gitDir, mine, next); base != recorded {
+			if base := lineage.PickBase(ctx, inv.git, inv.dirs.Home, mine, next); base != recorded {
 				recorded, next = base, mine
 			}
 		}
@@ -257,7 +257,7 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	}
 	if rec.Fork != nil && rec.Fork.Base != mine.Base {
 		completed := lineage.ForkLineage{Base: u.fork.base, Import: u.next.Import}
-		if base := lineage.PickBase(ctx, inv.git, gitDir, *rec.Fork, completed); base != u.fork.base {
+		if base := lineage.PickBase(ctx, inv.git, inv.dirs.Home, *rec.Fork, completed); base != u.fork.base {
 			u.fork.base = base
 			u.next = lineage.Record{Name: name, Kind: lineage.KindFork, Commit: base, Import: rec.Fork.Import}
 		}
