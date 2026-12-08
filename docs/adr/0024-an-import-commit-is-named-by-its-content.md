@@ -9,7 +9,7 @@ An import commit recorded the upstream commit of its version, the last commit of
 
 ## Decision
 
-An import commit has exactly three trailers, `Agentx-Source`, `Agentx-Path` and `Agentx-Content-Hash`, the subject `import <url>[/<path>] content <hash12>`, and one fixed author and committer date, `946684800 +0000`, the date of every isolated commit. Its id depends only on the source URL, the path and the content. A reader refuses any other `Agentx-` trailer, except the `Agentx-Upstream-Commit` of import commits written before, whose value it ignores.
+An import commit has exactly three trailers, `Agentx-Source`, `Agentx-Path` and `Agentx-Content-Hash`, the subject `import <url>[/<path>] content <hash12>`, and one fixed author and committer date, `946684800 +0000`, the date of every isolated commit. Its id depends only on the source URL, the path and the content. A reader refuses a fourth `Agentx-` trailer.
 
 Nothing reads a source's history: an install and an update check read the skill's tree at the fetched commit, and nothing else.
 
@@ -31,4 +31,4 @@ Ordering versions by date: ADR 0003 already rejects timestamps as proof of order
 
 ## Consequences
 
-Import commits written before this change keep their ids and their fourth trailer, which the reader reads past, so a fork whose base is one keeps its upstream without a history rewrite. A version taken again gets the new id. Snapshots that carry `upstream_commit` are saved again. A base kept by the candidate rule where the other side's was newer costs at most a conflict on the next update, as before. The Forked from link opens the skill's folder on the source's default branch.
+Import commits written before this change have other ids and a fourth trailer, which the reader refuses; such a store and the snapshots that carry `upstream_commit` are rebuilt or exported again. A base kept by the candidate rule where the other side's was newer costs at most a conflict on the next update, as before. The Forked from link opens the skill's folder on the source's default branch.
