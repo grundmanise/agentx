@@ -282,8 +282,6 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | --- | --- | --- |
 | `logo.bg` | `white` | Round agent client logo |
 | `logo.ring` | = parent bg | 2px ring between overlapping logos (`shell.content-bg`, `overlay.bg`, `card.bg`…) |
-| `agent-group.border` | `gray-700` | 1px border around Universal's logos in the detail pane's collapsed AGENTS |
-| `agent-group.label` | `gray-700` | "Universal" under that border |
 | `monogram.0-bg` | `red-900` | Monogram tint, picked by a hash of the client name |
 | `monogram.0-text` | `red-200` | Monogram letters |
 | `monogram.1-bg` | `orange-900` |  |
@@ -503,7 +501,6 @@ Each row is a type token: a role with its face, size, weight, line height, track
 | `type.palette-footer` | sans | 12 | 400 |  |  |  | Palette footer (`text.hint`) |
 | `type.detail-desc` | sans | 14.5 | 400 | 1.5 |  |  | Detail pane description (`text.muted`, `text-wrap:pretty`), selectable |
 | `type.banner-title` | sans | 14 | 500 |  |  |  | Banner title (`banner.title`); its text is `type.secondary` in `banner.text` |
-| `type.agent-group-label` | sans | 9 | 500 | 1 |  |  | "Universal" under the Universal logo group (`agent-group.label`) |
 | `type.source-name` | sans | 16 | 500 |  |  |  | Source name on the card of the open source (`source-card.name`) |
 | `type.agent-card-name` | sans | 16 | 600 |  |  |  | Agent client name on an Agents page card, and the Universal card's title |
 | `type.timeline-entry` | sans | 13.5 | 400 | 20px |  |  | Timeline entry subject (`text.primary`); its line height is `timeline.line`, so the chevron beside it sits on the first line |
@@ -634,7 +631,6 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `agent-toggle.height` | 30 | `h-agent-toggle` | Agent client toggle row |
 | `agent-toggle.padding` | 8 | `px-agent-toggle` |  |
 | `agent-toggle.gap` | 8 | `gap-agent-toggle` | Logo → name → switch |
-| `agent-group.padding` | 3 | `p-agent-group` | Universal's logos → their border |
 | `caption-toggle.hang` | 36 | `-ml-caption-toggle-hang`, `pl-caption-toggle-hang` | How far a caption toggle's chevron hangs left of the caption |
 | `logo.overlap` | −6 to −8 |  | Negative margin between stacked logos |
 | `logo.ring` | 2 | `ring-logo` | Ring width |
@@ -786,7 +782,6 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `segmented.radius` | 9999 | Track and segments |
 | `tabs.list-radius` | 10 | Track of the tabs |
 | `tabs.trigger-radius` | 8 | A tab |
-| `agent-group.radius` | 9999 | Border around Universal's logos |
 | `logo.radius` | 50% | Agent client logo |
 | `agent-picker.row-radius` | 10 | Row of the agent picker |
 | `add-skill.row-radius` | 10 | Skill row of the Add skill dialog |
@@ -891,15 +886,15 @@ A skill row whose banner (§6 "Banner (detail pane)") has tone `attention` or `d
 
 ### Caption toggle
 
-The heading of a detail pane section that collapses (`src/components/caption-toggle.tsx`), the trigger of a shadcn Collapsible: a `xs` chevron in `text.caption`, the caption in `type.caption` `text.caption`, then its count in `type.technical-sm` `text.hint`, `group.gap` apart, `group.padding` on the left. It fits its content, so what the section shows while collapsed follows it on the same line. Its chevron hangs left of the caption by `caption-toggle.hang`, so the caption lines up with the pane's other captions, and the open section's list runs a `list.guide` line under the chevron (§6 "Group header (lists)"). `row.radius`, `subgroup.hover` under the pointer. The chevron turns 90° while the section is open, with no transition.
+The heading of a detail pane section that collapses (`src/components/caption-toggle.tsx`), the trigger of a shadcn Collapsible: a `xs` chevron in `text.caption`, the caption in `type.caption` `text.caption`, then its count in `type.technical-sm` `text.hint`, `group.gap` apart, `group.padding` on the left. Its chevron hangs left of the caption by `caption-toggle.hang`, so the caption lines up with the pane's other captions, and the open section's list runs a `list.guide` line under the chevron (§6 "Group header (lists)"). `row.radius`, `subgroup.hover` under the pointer. The chevron turns 90° while the section is open, with no transition.
 
 ### Agents (detail pane AGENTS)
 
 A caption toggle (§6 "Caption toggle") with the count of agent clients that see the skill out of all of them, Universal counted once. It starts collapsed on every skill.
 
-Collapsed, the logos of the clients that see the skill follow the count: 20px, `logo.overlap` apart, each overlapping the one before it. Universal's clients come first, inside a 1px `agent-group.border` with `agent-group.padding` and `agent-group.radius`; the first logo after the group overlaps its border, and the border lies under the logos. While a logo of the group is pointed at, "Universal" shows under the border, centred, in `type.agent-group-label`, when the group holds two or more logos; it takes no space. The other clients follow by name. At most 30 logos; a "+n" in `type.technical-sm` `text.hint` stands for the rest, and its hover card lists them (§6 "Hover card"). In a narrow pane the logos wrap to a second line, the space between the lines leaving room for the label. Each logo names its client in a Tooltip and, pointed at, rises 4px above its neighbours, like an icon in the Dock; the box that takes the pointer stays in place.
+Collapsed, a line under the caption shows the logos of the clients that see the skill, inset like the open list with the guide line under the chevron: 20px, `logo.overlap` apart, each overlapping the one before it. Bundled logos come before monograms; among the bundled logos, Universal's clients come first; each part runs by name. At most 30 logos; a "+n" in `type.technical-sm` `text.hint` stands for the rest, and its hover card lists them (§6 "Hover card"). In a narrow pane the logos wrap. Each logo names its client in a Tooltip and, pointed at, rises 4px above its neighbours, like an icon in the Dock; the box that takes the pointer stays in place. Nothing shows under the caption when no client sees the skill.
 
-Open, the logos give way to a list in three columns, inset under the caption with the guide line under the chevron: Universal first, then every other client by name, the same order on every skill whatever is on. Each is a toggle row (`src/components/agent-toggle.tsx`): one button, `agent-toggle.height`, `agent-toggle.padding`, `agent-toggle.gap`, `row.radius`; a 16px logo (Universal's first three, stacked), the name in `type.secondary`, a compact switch at the end.
+Open, the logos give way to a list in three columns, inset the same way: Universal first, then every other client by name, the same order on every skill whatever is on. Each is a toggle row (`src/components/agent-toggle.tsx`): one button, `agent-toggle.height`, `agent-toggle.padding`, `agent-toggle.gap`, `row.radius`; a 16px logo (Universal's first three, stacked), the name in `type.secondary`, a compact switch at the end.
 
 | State | Look |
 | --- | --- |

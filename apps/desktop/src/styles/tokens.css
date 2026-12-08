@@ -270,8 +270,6 @@
 
   /* Agent logos and toggle rows */
   --color-logo-bg: var(--white);
-  --color-agent-group-border: var(--gray-700);
-  --color-agent-group-label: var(--gray-700);
   /* Monogram hues, picked by a hash of the client's name */
   --color-monogram-0-bg: var(--red-900);
   --color-monogram-0-text: var(--red-200);
@@ -487,7 +485,6 @@
   --radius-switch: 9999px;
   --radius-checkbox: 50%;
   --radius-segmented: 9999px;
-  --radius-agent-group: 9999px;
   --radius-logo: 50%;
   --radius-agent-picker-row: 10px;
   --radius-add-skill-row: 10px;
@@ -678,7 +675,6 @@
   --height-agent-toggle: 30px;
   --padding-agent-toggle: 8px;
   --gap-agent-toggle: 8px;
-  --padding-agent-group: 3px;
   --padding-caption-toggle-hang: 36px;
   --margin-caption-toggle-hang: var(--padding-caption-toggle-hang);
   --ring-width-logo: 2px;
@@ -1018,12 +1014,6 @@
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 500;
-}
-@utility type-agent-group-label {
-  font-family: var(--font-sans);
-  font-size: 9px;
-  font-weight: 500;
-  line-height: 1;
 }
 @utility type-timeline-entry {
   font-family: var(--font-sans);

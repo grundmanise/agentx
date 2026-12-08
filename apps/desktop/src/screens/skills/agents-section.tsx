@@ -1,7 +1,7 @@
-// AGENTS in the detail pane, a section that collapses. Collapsed, its header shows the logos of
-// the agent clients that see the skill: Universal's clients first, in a bordered group, then the
-// rest by name, up to MAX_LOGOS and a "+n" for the others; they wrap to a second line in a narrow
-// pane. Open, it lists every agent client by name, Universal first, each a row that toggles the
+// AGENTS in the detail pane, a section that collapses. Collapsed, a line under its header shows
+// the logos of the agent clients that see the skill: Universal's bundled logos first, then the
+// other bundled logos, then monograms, each by name, up to MAX_LOGOS and a "+n" for the others;
+// they wrap in a narrow pane. Open, it lists every agent client by name, Universal first, each a row that toggles the
 // skill. The order is the same for every skill, whatever is on. A row runs one command and shows
 // pending until the command ends and the next inventory arrives; the inventory then says what the
 // row shows. A locked row runs nothing and toasts why; the toast of an unmanaged skill offers
@@ -14,6 +14,7 @@ import type { Configuration, LogEvent } from "#/cli/events.gen.ts";
 import {
   AgentListCard,
   AgentLogo,
+  hasLogo,
   LogoStack,
 } from "#/components/agent-logo.tsx";
 import { AgentToggle } from "#/components/agent-toggle.tsx";
@@ -154,30 +155,15 @@ const DirectRow = ({ row, c }: { row: SkillRow; c: Configuration }) => {
   );
 };
 
-/** The most logos the collapsed header draws; a "+n" stands for the rest. */
+/** The most logos the collapsed section draws; a "+n" stands for the rest. */
 const MAX_LOGOS = 30;
 
-/** What a logo of the collapsed header overlaps: nothing, the logo before it, or the group's border. */
-type Overlap = "none" | "logo" | "group";
-
 /**
- * A logo of the collapsed header. Pointed at, it rises above its neighbours, like an icon in the
+ * A logo of the collapsed list. Pointed at, it rises above its neighbours, like an icon in the
  * Dock; the box that takes the pointer stays put, so the logo does not slip from under it.
  */
-const RaisedLogo = ({
-  client,
-  overlap,
-}: {
-  client: Configuration;
-  overlap: Overlap;
-}) => (
-  <span
-    className={cn(
-      "group/logo relative flex hover:z-10",
-      overlap === "logo" && "-ml-1.5",
-      overlap === "group" && "-ml-2.5"
-    )}
-  >
+const RaisedLogo = ({ client }: { client: Configuration }) => (
+  <span className="group/logo relative -mr-1.5 flex hover:z-10">
     <span className="flex duration-150 group-hover/logo:-translate-y-1 motion-safe:transition-transform">
       <AgentLogo client={client} size={20} ring />
     </span>
@@ -185,54 +171,25 @@ const RaisedLogo = ({
 );
 
 /**
- * The logos of the clients that see the skill: Universal's in a bordered group, named under the
- * border while one of them is pointed at, then the others; past MAX_LOGOS, a "+n" whose hover card
- * lists the rest. Every logo overlaps the one before it, the first after the group its border.
+ * The logos of the clients that see the skill, each overlapping the one before it; past
+ * MAX_LOGOS, a "+n" whose hover card lists the rest.
  */
-const SeenBy = ({
-  universal,
-  direct,
-}: {
-  universal: Configuration[];
-  direct: Configuration[];
-}) => {
-  const grouped = universal.slice(0, MAX_LOGOS);
-  const loose = direct.slice(0, MAX_LOGOS - grouped.length);
-  const rest = [
-    ...universal.slice(grouped.length),
-    ...direct.slice(loose.length),
-  ];
+const SeenBy = ({ clients }: { clients: Configuration[] }) => {
+  const shown = clients.slice(0, MAX_LOGOS);
+  const rest = clients.slice(shown.length);
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-y-4 pl-1.5">
-      {grouped.length > 0 && (
-        <span className="group/universal rounded-agent-group border-agent-group-border p-agent-group relative -ml-1.5 flex border">
-          {grouped.map((c, i) => (
-            <RaisedLogo
-              key={c.id}
-              client={c}
-              overlap={i === 0 ? "none" : "logo"}
-            />
-          ))}
-          {grouped.length > 1 && (
-            <span
-              aria-hidden
-              className="type-agent-group-label text-agent-group-label pointer-events-none absolute inset-x-0 top-full mt-0.5 text-center opacity-0 group-hover/universal:opacity-100"
-            >
-              Universal
-            </span>
-          )}
-        </span>
+    <div
+      className={cn(
+        "-ml-caption-toggle-hang pl-caption-toggle-hang relative flex flex-wrap items-center gap-y-1.5 pt-2",
+        LIST_GUIDE
       )}
-      {loose.map((c, i) => (
-        <RaisedLogo
-          key={c.id}
-          client={c}
-          overlap={i === 0 && grouped.length > 0 ? "group" : "logo"}
-        />
+    >
+      {shown.map((c) => (
+        <RaisedLogo key={c.id} client={c} />
       ))}
       {rest.length > 0 && (
         <AgentListCard clients={rest}>
-          <span className="type-technical-sm text-text-hint ml-1.5 cursor-default">
+          <span className="type-technical-sm text-text-hint ml-3 cursor-default">
             +{rest.length}
           </span>
         </AgentListCard>
@@ -241,8 +198,19 @@ const SeenBy = ({
   );
 };
 
+/** Where a client that sees the skill goes in the collapsed list: Universal's logos, other logos, monograms. */
+const rank = (c: Configuration) => {
+  if (!hasLogo(c)) {
+    return 2;
+  }
+  return c.reads_library ? 0 : 1;
+};
+
 const byName = (a: Configuration, b: Configuration) =>
   a.name.localeCompare(b.name);
+
+const byRank = (a: Configuration, b: Configuration) =>
+  rank(a) - rank(b) || byName(a, b);
 
 export const AgentsSection = ({
   row,
@@ -293,19 +261,19 @@ export const AgentsSection = ({
   }
   const seen = direct.filter((c) => toggleStateOf(row, c) !== "off");
   const count = seen.length + (row.universal ? 1 : 0);
+  const seenBy = [...(row.universal ? universal : []), ...seen];
+  seenBy.sort(byRank);
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <div className="-ml-caption-toggle-hang flex items-center gap-2">
+      <div className="-ml-caption-toggle-hang flex">
         <CaptionToggle
           track="skill-agents.expand"
           label="Agents"
           count={`${count} of ${rows.length}`}
         />
-        {!open && (
-          <SeenBy universal={row.universal ? universal : []} direct={seen} />
-        )}
       </div>
+      {!open && seenBy.length > 0 && <SeenBy clients={seenBy} />}
       <CollapsibleContent asChild>
         <div
           className={cn(

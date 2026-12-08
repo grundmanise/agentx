@@ -386,7 +386,7 @@ const logosInView = async (article: Locator) =>
     .evaluateAll((imgs) => imgs.map((img) => img.getAttribute("alt")));
 
 test.describe("many agents", () => {
-  test("collapsed, the logos of the agents that see the skill, Universal's first; open, every agent in one order", async ({
+  test("collapsed, the logos of the agents that see the skill, bundled logos first; open, every agent in one order", async ({
     cli,
     page,
   }) => {
@@ -399,24 +399,17 @@ test.describe("many agents", () => {
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
     await expect(agents.getByRole("switch")).toHaveCount(0);
 
-    // Universal's clients, by name, then the others that see the skill, by name.
+    // Universal's bundled logos, then the other bundled logos, then monograms, each by name.
     expect(await logosInView(article)).toEqual([
-      "Cline",
       "Codex",
       "Gemini CLI",
-      "Warp",
-      "Zed",
       "Claude Code",
       "Cursor",
+      "Cline",
+      "Warp",
+      "Zed",
       "Zencoder",
     ]);
-    // "Universal" shows under the group only while one of its logos is pointed at.
-    const label = agents.getByText("Universal", { exact: true });
-    await expect(label).toHaveCSS("opacity", "0");
-    await agents.getByRole("img", { name: "Codex" }).hover();
-    await expect(label).toHaveCSS("opacity", "1");
-    await agents.getByRole("img", { name: "Cursor" }).hover();
-    await expect(label).toHaveCSS("opacity", "0");
 
     await toggle.click();
     const names = async () =>
@@ -469,7 +462,7 @@ test.describe("many agents", () => {
     await article.getByText("+3", { exact: true }).hover();
     await expect(
       page.getByRole("list", { name: "Agents" }).getByRole("listitem")
-    ).toHaveText(["Roo Code", "Trae", "Zencoder"]);
+    ).toHaveText(["Warp", "Zed", "Zencoder"]);
   });
 
   test("the Remove dialog stays in the window: only its list of agents scrolls", async ({
