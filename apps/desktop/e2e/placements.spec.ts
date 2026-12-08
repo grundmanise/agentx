@@ -1,4 +1,4 @@
-// The controls of the Skills detail pane that change where a skill is: the AGENTS chips, the
+// The controls of the Skills detail pane that change where a skill is: the AGENTS rows, the
 // banners' buttons and Remove. Each runs exactly one command line, which the mocked CLI records,
 // and shows pending until the command ends and serve answers the refresh that follows.
 import type { Locator, Page } from "@playwright/test";
@@ -9,7 +9,7 @@ import {
   manyConfigurations,
 } from "./fixtures/agents.ts";
 import { filesOf, linked, registerShowReads } from "./fixtures/skills.ts";
-import { expect, test } from "./harness/cli.ts";
+import { configuration, expect, test } from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -42,6 +42,10 @@ const pane = (page: Page, name: string) =>
     .getByRole("article", { name });
 const chip = (article: Locator, name: string) =>
   article.getByRole("switch", { exact: true, name });
+/** Opens the AGENTS list of the skill in `article`, which starts collapsed. */
+const openAgents = async (article: Locator) => {
+  await article.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
+};
 
 /** The fixture machine with no skill another tool recorded. */
 const unrecorded = { ...inventory, adoptable: [] } satisfies InlineEvent;
@@ -59,9 +63,10 @@ const openSkill = async (
   await page.goto(`/#/skills/${encodeURIComponent(key)}`);
   await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
   await expect(pane(page, name)).toBeVisible();
+  await openAgents(pane(page, name));
 };
 
-test.describe("chips", () => {
+test.describe("agent rows", () => {
   test("a direct agent, off: adds the placement, pending until the refresh, with Undo", async ({
     cli,
     page,
@@ -81,7 +86,7 @@ test.describe("chips", () => {
     await cursor.click();
     await place.started;
     await expect(cursor).toHaveAttribute("aria-busy", "true");
-    // The chip shows what the inventory says, not what the command will do.
+    // The row shows what the inventory says, not what the command will do.
     await expect(cursor).not.toBeChecked();
     place.release();
     await expect(
@@ -196,7 +201,7 @@ test.describe("chips", () => {
     ]);
   });
 
-  test("locked chips toast the lock reason", async ({ cli, page }) => {
+  test("locked rows toast the lock reason", async ({ cli, page }) => {
     cli.register(["skill", "show", "linked", "--configuration", "cursor"], {
       events: filesOf("linked"),
     });
@@ -225,6 +230,7 @@ test.describe("chips", () => {
     const skills = page.getByRole("navigation", { name: "Skills" });
     await skills.getByRole("button", { exact: true, name: "scratch" }).click();
     const candidate = pane(page, "scratch");
+    await openAgents(candidate);
     const adopt = "This skill is not managed by agentx. Import it to manage";
     await expect(chip(candidate, "Claude Code")).toHaveAttribute(
       "title",
@@ -232,7 +238,7 @@ test.describe("chips", () => {
     );
     await chip(candidate, "Claude Code").click();
     await expect(toasts(page).getByText(adopt)).toBeVisible();
-    // The toast offers what unlocks the chips: Adopt, for a skill another tool installed.
+    // The toast offers what unlocks the rows: Adopt, for a skill another tool installed.
     cli.register(["skill", "import", "scratch"]);
     await toasts(page).getByRole("button", { name: "Import" }).click();
     await expect(
@@ -244,6 +250,7 @@ test.describe("chips", () => {
     // The scratch toast, with the same text, leaves before the notes one opens.
     await expect(toasts(page).getByText(adopt)).toHaveCount(0);
     await skills.getByRole("button", { exact: true, name: "notes" }).click();
+    await openAgents(pane(page, "notes"));
     await chip(pane(page, "notes"), "Claude Code").click();
     await expect(toasts(page).getByText(adopt)).toBeVisible();
     cli.register(["skill", "import", "notes"], {
@@ -255,6 +262,7 @@ test.describe("chips", () => {
 
     // A symlink in an agent's folder is not adopt's to take: the toast has no action.
     await skills.getByRole("button", { exact: true, name: "linked" }).click();
+    await openAgents(pane(page, "linked"));
     await chip(pane(page, "linked"), "Claude Code").click();
     await expect(
       toasts(page).getByText("This skill is not managed by agentx", {
@@ -353,7 +361,7 @@ test.describe("chips", () => {
     await expect(toast.getByRole("button", { name: "Replace" })).toHaveCount(0);
   });
 
-  test("a displaced chip runs nothing, and its tooltip says to reconnect it", async ({
+  test("a displaced row runs nothing, and its tooltip says to reconnect it", async ({
     cli,
     page,
   }) => {
@@ -370,85 +378,98 @@ test.describe("chips", () => {
   });
 });
 
-/** The names of the chips in view, in order, and how many rows they and the button take. */
-const chipsInView = async (article: Locator) => {
-  const agents = article.getByRole("region", { name: "Agents" });
-  const chips = await agents.getByRole("switch").all();
-  const boxes = await Promise.all(
-    [
-      ...chips,
-      agents.getByRole("button", { name: /^Show (?:\d+ more|fewer)$/u }),
-    ].map(async (el) => await el.boundingBox())
-  );
-  const names = await Promise.all(
-    chips.map(async (el) => await el.getAttribute("aria-label"))
-  );
-  // A row's chips share a middle line; the button, which is lower than a chip, sits on it too.
-  const middles = boxes.map((box) =>
-    Math.round((box?.y ?? 0) + (box?.height ?? 0) / 2)
-  );
-  return { names, rows: new Set(middles).size };
-};
+/** The names of the logos in the collapsed AGENTS, in order. */
+const logosInView = async (article: Locator) =>
+  await article
+    .getByRole("region", { name: "Agents" })
+    .getByRole("img")
+    .evaluateAll((imgs) => imgs.map((img) => img.getAttribute("alt")));
 
 test.describe("many agents", () => {
-  test("the chips that are on, then the most used clients, in two rows until the rest is shown", async ({
+  test("collapsed, the logos of the agents that see the skill, Universal's first; open, every agent in one order", async ({
     cli,
     page,
   }) => {
-    await page.setViewportSize({ height: 800, width: 1440 });
-    await openSkill(cli, page, "pdf", "pdf", manyAgentsInventory());
+    cli.onServeStart({ events: [manyAgentsInventory(["zencoder", "cursor"])] });
+    registerShowReads(cli);
+    await page.goto("/#/skills/pdf");
     const article = pane(page, "pdf");
     const agents = article.getByRole("region", { name: "Agents" });
-    const more = agents.getByRole("button", { name: /^Show \d+ more$/u });
-    await expect(more).toHaveAttribute("aria-expanded", "false");
+    const toggle = agents.getByRole("button", { name: "Agents 4 of 26" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(agents.getByRole("switch")).toHaveCount(0);
 
-    const collapsed = await chipsInView(article);
-    expect(collapsed.rows).toBe(2);
-    // On first: Claude Code and Universal. Then by popularity, whatever the inventory's order.
-    expect(collapsed.names.slice(0, 5)).toEqual([
+    // Universal's clients, by name, then the others that see the skill, by name.
+    expect(await logosInView(article)).toEqual([
+      "Cline",
+      "Codex",
+      "Gemini CLI",
+      "Warp",
+      "Zed",
       "Claude Code",
-      "Universal",
       "Cursor",
-      "GitHub Copilot",
-      "Devin",
-    ]);
-    await expect(more).toHaveText(`Show ${26 - collapsed.names.length} more`);
-
-    // A narrower pane fits fewer chips, still in two rows.
-    await page.setViewportSize({ height: 800, width: 1150 });
-    await expect(agents.getByRole("switch")).not.toHaveCount(
-      collapsed.names.length
-    );
-    const narrow = await chipsInView(article);
-    expect(narrow.rows).toBe(2);
-    expect(narrow.names).toEqual(collapsed.names.slice(0, narrow.names.length));
-    await page.setViewportSize({ height: 800, width: 1440 });
-    await expect(agents.getByRole("switch")).toHaveCount(
-      collapsed.names.length
-    );
-
-    await more.click();
-    await expect(agents.getByRole("switch")).toHaveCount(26);
-    const expanded = await chipsInView(article);
-    // The clients with no rank follow by name.
-    expect(expanded.names.slice(-3)).toEqual([
-      "Cortex Code",
-      "IBM Bob",
       "Zencoder",
     ]);
+    // "Universal" shows under the group only while one of its logos is pointed at.
+    const label = agents.getByText("Universal", { exact: true });
+    await expect(label).toHaveCSS("opacity", "0");
+    await agents.getByRole("img", { name: "Codex" }).hover();
+    await expect(label).toHaveCSS("opacity", "1");
+    await agents.getByRole("img", { name: "Cursor" }).hover();
+    await expect(label).toHaveCSS("opacity", "0");
 
-    // A chip turned on stays where it is, and stays in view once the rest is hidden again.
-    await cli.serveEmit([
-      { ...manyAgentsInventory(["zencoder"]), scan_counter: 2 },
+    await toggle.click();
+    const names = async () =>
+      await agents
+        .getByRole("switch")
+        .evaluateAll((rows) =>
+          rows.map((row) => row.getAttribute("aria-label"))
+        );
+    await expect(agents.getByRole("switch")).toHaveCount(26);
+    const open = await names();
+    expect(open.slice(0, 4)).toEqual([
+      "Universal",
+      "AdaL",
+      "Augment",
+      "Claude Code",
     ]);
-    await expect(chip(article, "Zencoder")).toBeChecked();
-    const afterToggle = await chipsInView(article);
-    expect(afterToggle.names).toEqual(expanded.names);
-    await agents.getByRole("button", { name: "Show fewer" }).click();
-    await expect(more).toBeVisible();
-    const again = await chipsInView(article);
-    expect(again.rows).toBe(2);
-    expect(again.names.at(-1)).toBe("Zencoder");
+    expect(open.at(-1)).toBe("Zencoder");
+
+    // The order is the same whatever is on.
+    await cli.serveEmit([
+      { ...manyAgentsInventory(["adal"]), scan_counter: 2 },
+    ]);
+    await expect(chip(article, "AdaL")).toBeChecked();
+    expect(await names()).toEqual(open);
+  });
+
+  test("past 30 logos, a +n names the rest on hover", async ({ cli, page }) => {
+    const extra = ["Alpha", "Bravo", "Charlie"].map((name) =>
+      configuration(name.toLowerCase(), { name })
+    );
+    const machine = manyAgentsInventory([
+      ...manyConfigurations.map((c) => c.id),
+      ...extra.map((c) => c.id),
+    ]);
+    cli.onServeStart({
+      events: [
+        {
+          ...machine,
+          configurations: [...machine.configurations, ...extra],
+        },
+      ],
+    });
+    registerShowReads(cli);
+    await page.goto("/#/skills/pdf");
+    const article = pane(page, "pdf");
+    await expect(
+      article.getByRole("button", { name: "Agents 29 of 29" })
+    ).toBeVisible();
+    expect(await logosInView(article)).toHaveLength(30);
+    await article.getByText("+3", { exact: true }).hover();
+    await expect(
+      page.getByRole("list", { name: "Agents" }).getByRole("listitem")
+    ).toHaveText(["Roo Code", "Trae", "Zencoder"]);
   });
 
   test("the Remove dialog stays in the window: only its list of agents scrolls", async ({
@@ -706,7 +727,7 @@ test.describe("a folder of another version in an agent", () => {
     ],
   } satisfies InlineEvent;
 
-  test("its chip shows displaced, and Reconnect asks before replacing the folder", async ({
+  test("its row shows displaced, and Reconnect asks before replacing the folder", async ({
     cli,
     page,
   }) => {
@@ -752,7 +773,7 @@ test.describe("Remove", () => {
       name: "Remove pdf-letters from this machine?",
     });
 
-    // The Universal chip, on, is the removal: a client that reads the library loses a skill
+    // The Universal row, on, is the removal: a client that reads the library loses a skill
     // only with the library.
     await chip(article, "Universal").click();
     await expect(dialog).toContainText(

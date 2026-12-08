@@ -276,18 +276,14 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `glyph.update` | `accent.primary` | Dot or fork glyph of a skill with an update to apply |
 | `glyph.edited` | `accent.attention` | Pencil glyph |
 
-#### Agent client logos and toggle chips
+#### Agent client logos and toggle rows
 
 | Token | Primitive | Element |
 | --- | --- | --- |
 | `logo.bg` | `white` | Round agent client logo |
 | `logo.ring` | = parent bg | 2px ring between overlapping logos (`shell.content-bg`, `overlay.bg`, `card.bg`…) |
-| `agent-chip.off-bg` | `gray-950` | Toggle chip, off |
-| `agent-chip.off-border` | `gray-870` |  |
-| `agent-chip.on-bg` | `lime-400/6` | Toggle chip, on |
-| `agent-chip.on-border` | `lime-400/35` |  |
-| `agent-chip.hover-border` | `gray-700` |  |
-| `agent-chip.text` | `gray-50` | Agent client name |
+| `agent-group.border` | `gray-700` | 1px border around Universal's logos in the detail pane's collapsed AGENTS |
+| `agent-group.label` | `gray-700` | "Universal" under that border |
 | `monogram.0-bg` | `red-900` | Monogram tint, picked by a hash of the client name |
 | `monogram.0-text` | `red-200` | Monogram letters |
 | `monogram.1-bg` | `orange-900` |  |
@@ -507,7 +503,7 @@ Each row is a type token: a role with its face, size, weight, line height, track
 | `type.palette-footer` | sans | 12 | 400 |  |  |  | Palette footer (`text.hint`) |
 | `type.detail-desc` | sans | 14.5 | 400 | 1.5 |  |  | Detail pane description (`text.muted`, `text-wrap:pretty`), selectable |
 | `type.banner-title` | sans | 14 | 500 |  |  |  | Banner title (`banner.title`); its text is `type.secondary` in `banner.text` |
-| `type.agent-chip` | sans | 13 | 500 |  |  |  | Agent client name in a toggle chip |
+| `type.agent-group-label` | sans | 9 | 500 | 1 |  |  | "Universal" under the Universal logo group (`agent-group.label`) |
 | `type.source-name` | sans | 16 | 500 |  |  |  | Source name on the card of the open source (`source-card.name`) |
 | `type.agent-card-name` | sans | 16 | 600 |  |  |  | Agent client name on an Agents page card, and the Universal card's title |
 | `type.timeline-entry` | sans | 13.5 | 400 | 20px |  |  | Timeline entry subject (`text.primary`); its line height is `timeline.line`, so the chevron beside it sits on the first line |
@@ -622,7 +618,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `switch.size` | 36 22 | `w-switch h-switch` | Track w h |
 | `switch.padding` | 3 | `p-switch` |  |
 | `switch.knob` | 16 | `size-switch-knob` |  |
-| `switch.compact-size` | 30 18 | `w-switch-compact h-switch-compact` | Inside agent client toggle chips |
+| `switch.compact-size` | 30 18 | `w-switch-compact h-switch-compact` | Inside agent client toggle rows |
 | `switch.compact-knob` | 14 | `size-switch-compact-knob` |  |
 | `checkbox.size` | 16 | `size-checkbox` |  |
 | `segmented.padding` | 2–3 |  | Track padding |
@@ -635,10 +631,11 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `tabs.gap` | 12 | `gap-tabs` | Tabs → the active tab's content |
 | `filter.badge` | 16 | `size-filter-badge` | Count badge |
 | `agent-picker.badge` | 16 | `size-agent-picker-badge` | Count badge on the Add skills bar's "+n" button |
-| `agent-chip.height` | 44 | `h-agent-chip` | Agent client toggle chip |
-| `agent-chip.padding` | 0 8 0 7 | `py-0 pr-agent-chip-right pl-agent-chip-left` |  |
-| `agent-chip.gap` | 10 | `gap-agent-chip` | Logo → name → switch |
-| `agent-chip.wrap-gap` | 8 | `gap-agent-chip-wrap` | Between chips |
+| `agent-toggle.height` | 30 | `h-agent-toggle` | Agent client toggle row |
+| `agent-toggle.padding` | 8 | `px-agent-toggle` |  |
+| `agent-toggle.gap` | 8 | `gap-agent-toggle` | Logo → name → switch |
+| `agent-group.padding` | 3 | `p-agent-group` | Universal's logos → their border |
+| `caption-toggle.hang` | 36 | `-ml-caption-toggle-hang`, `pl-caption-toggle-hang` | How far a caption toggle's chevron hangs left of the caption |
 | `logo.overlap` | −6 to −8 |  | Negative margin between stacked logos |
 | `logo.ring` | 2 | `ring-logo` | Ring width |
 | `logo.padding` | 3–5 |  | Inner padding by size (3 at 20px, 4 at 24–26, 5 at 28) |
@@ -789,7 +786,7 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `segmented.radius` | 9999 | Track and segments |
 | `tabs.list-radius` | 10 | Track of the tabs |
 | `tabs.trigger-radius` | 8 | A tab |
-| `agent-chip.radius` | 9999 | Agent client toggle chip |
+| `agent-group.radius` | 9999 | Border around Universal's logos |
 | `logo.radius` | 50% | Agent client logo |
 | `agent-picker.row-radius` | 10 | Row of the agent picker |
 | `add-skill.row-radius` | 10 | Skill row of the Add skill dialog |
@@ -890,26 +887,31 @@ A skill row whose banner (§6 "Banner (detail pane)") has tone `attention` or `d
 
 ### Switch
 
-`switch.size`, `switch.padding`, `switch.radius`; round knob `switch.knob`. On: `switch.on-track`, `switch.on-knob`, knob at the end. Off: `switch.off-track`, `switch.off-knob`. Compact variant `switch.compact-size` (knob `switch.compact-knob`) inside agent client toggle chips. In a row with a label, the whole row is the hit target. Pending: disabled at 50% opacity with a `Spinner` beside it.
+`switch.size`, `switch.padding`, `switch.radius`; round knob `switch.knob`. On: `switch.on-track`, `switch.on-knob`, knob at the end. Off: `switch.off-track`, `switch.off-knob`. Compact variant `switch.compact-size` (knob `switch.compact-knob`) inside agent client toggle rows. In a row with a label, the whole row is the hit target. Pending: disabled at 50% opacity with a `Spinner` beside it.
 
-### Agent client toggle chip (detail pane AGENTS)
+### Caption toggle
 
-Pill button: `agent-chip.height`, `agent-chip.padding`, `agent-chip.gap`, `agent-chip.radius`; a 28px logo, the name in `type.agent-chip`, a compact switch. Chips wrap with `agent-chip.wrap-gap`.
+The heading of a detail pane section that collapses (`src/components/caption-toggle.tsx`), the trigger of a shadcn Collapsible: a `xs` chevron in `text.caption`, the caption in `type.caption` `text.caption`, then its count in `type.technical-sm` `text.hint`, `group.gap` apart, `group.padding` on the left. It fits its content, so what the section shows while collapsed follows it on the same line. Its chevron hangs left of the caption by `caption-toggle.hang`, so the caption lines up with the pane's other captions, and the open section's list runs a `list.guide` line under the chevron (§6 "Group header (lists)"). `row.radius`, `subgroup.hover` under the pointer. The chevron turns 90° while the section is open, with no transition.
+
+### Agents (detail pane AGENTS)
+
+A caption toggle (§6 "Caption toggle") with the count of agent clients that see the skill out of all of them, Universal counted once. It starts collapsed on every skill.
+
+Collapsed, the logos of the clients that see the skill follow the count: 20px, `logo.overlap` apart, each overlapping the one before it. Universal's clients come first, inside a 1px `agent-group.border` with `agent-group.padding` and `agent-group.radius`; the first logo after the group overlaps its border, and the border lies under the logos. While a logo of the group is pointed at, "Universal" shows under the border, centred, in `type.agent-group-label`, when the group holds two or more logos; it takes no space. The other clients follow by name. At most 30 logos; a "+n" in `type.technical-sm` `text.hint` stands for the rest, and its hover card lists them (§6 "Hover card"). In a narrow pane the logos wrap to a second line, the space between the lines leaving room for the label. Each logo names its client in a Tooltip and, pointed at, rises 4px above its neighbours, like an icon in the Dock; the box that takes the pointer stays in place.
+
+Open, the logos give way to a list in three columns, inset under the caption with the guide line under the chevron: Universal first, then every other client by name, the same order on every skill whatever is on. Each is a toggle row (`src/components/agent-toggle.tsx`): one button, `agent-toggle.height`, `agent-toggle.padding`, `agent-toggle.gap`, `row.radius`; a 16px logo (Universal's first three, stacked), the name in `type.secondary`, a compact switch at the end.
 
 | State | Look |
 | --- | --- |
-| Off | `agent-chip.off-bg`, 1px `agent-chip.off-border` |
-| On | `agent-chip.on-bg`, 1px `agent-chip.on-border` |
-| Hover | border `agent-chip.hover-border` |
+| Off | name in `text.muted` |
+| On | name in `text.primary` |
+| Hover | `subgroup.hover` |
 | Pending | `cursor:wait`, a `Spinner` in place of the switch |
-| Locked | 45% opacity, `cursor:not-allowed`; a click toasts the reason, with the adopt action when adopting the skill unlocks its chips |
-| Displaced | on, with a `type.technical-sm` line in `tone.attention.fg` under the name; inert |
-| Inert | the switch at 50% opacity, `cursor:default`, no hover border; a click runs nothing, and the Tooltip (§6 "Tooltip") says why and how to change it. The chip keeps focus, so the keyboard opens the Tooltip too |
+| Locked | 45% opacity, `cursor:not-allowed`; a click toasts the reason, with the Import action when importing the skill unlocks its rows |
+| Displaced | on, with "displaced" in `type.technical-sm` `tone.attention.fg` after the name; inert |
+| Inert | the switch at 50% opacity, `cursor:default`, no hover fill; a click runs nothing, and the Tooltip (§6 "Tooltip") says why and how to change it. The row keeps focus, so the keyboard opens the Tooltip too |
 
-The Universal chip, on, opens the Remove dialog: a universal client reads the library, so a skill leaves it only by leaving the machine.
-
-- Order: the chips that are on, then the rest by the popularity of the agent client (`src/lib/agent-popularity.ts`), the clients it does not rank by name. Universal stands where its most used client would. The order is fixed when the pane opens, so a chip stays in place when it is toggled.
-- A machine can have dozens of agent configurations, so the section shows two rows of chips, measured at the pane's width, and a small ghost button in the second row, centred on the chips, that shows the rest and hides them again. Every chip that is on, or was on since the pane opened, stays in view, in more rows when two cannot hold them. No button when every chip fits in two rows.
+The Universal row, on, opens the Remove dialog: a universal client reads the library, so a skill leaves it only by leaving the machine.
 
 ### Agent picker (Add skills bar)
 
@@ -933,7 +935,7 @@ On a card the track is `segmented.card-track-bg`. A control whose command runs i
 
 ### Agent client logo chip
 
-Round, `logo.bg`, inner padding by size (`logo.padding*`), the image contained. Sizes: 16 (filter chip), 20 (list rows, popover), 24 (server rows), 28 (toggle chips), 44 (agent client cards). Stacked logos overlap by `logo.overlap` with a `logo.ring` ring in the parent's background. Every logo names its client on hover in the Tooltip (§6 "Tooltip"), which opens at once. A logo whose control already shows the name or carries its own Tooltip (a toggle chip, a logo toggle, the Universal mark) shows none.
+Round, `logo.bg`, inner padding by size (`logo.padding*`), the image contained. Sizes: 16 (filter chip), 20 (list rows, popover, collapsed AGENTS), 24 (server rows), 44 (agent client cards). Stacked logos overlap by `logo.overlap` with a `logo.ring` ring in the parent's background. Every logo names its client on hover in the Tooltip (§6 "Tooltip"), which opens at once. A logo whose control already shows the name or carries its own Tooltip (a toggle row, a logo toggle, the Universal mark) shows none.
 
 - The logos are bundled (`src/assets/logos`) and never fetched. Each is the client's official mark as the vendor publishes it, never one drawn for the app.
 - A logo is never dimmed or greyed. A client that is off says so in text and in the title, and a server row shows only the agents that have the server on.
@@ -1212,7 +1214,7 @@ While the list scrolls, the header of the group that shows at the top stays pinn
 
 ### Tooltip
 
-shadcn's Tooltip (`src/components/ui/tooltip.tsx`) names an icon-only button for the pointer, shows the full text of a shortened label, such as a source group's URL, or says why an inert agent chip does nothing: `tooltip.radius`, `overlay.bg` with 1px `overlay.border`, one `type.secondary` `text.primary` line with shadcn's padding, `tooltip.offset` from its trigger, on the side with room. It opens at once on hover or focus, as shadcn's provider sets, and closes on leave, Escape or a click. No arrow and no animation, like the app's other overlays. The button keeps its own accessible name; the tooltip adds no text a screen reader needs, but for an inert agent chip, whose reason it describes, and a help term.
+shadcn's Tooltip (`src/components/ui/tooltip.tsx`) names an icon-only button for the pointer, shows the full text of a shortened label, such as a source group's URL, or says why an inert agent toggle row does nothing: `tooltip.radius`, `overlay.bg` with 1px `overlay.border`, one `type.secondary` `text.primary` line with shadcn's padding, `tooltip.offset` from its trigger, on the side with room. It opens at once on hover or focus, as shadcn's provider sets, and closes on leave, Escape or a click. No arrow and no animation, like the app's other overlays. The button keeps its own accessible name; the tooltip adds no text a screen reader needs, but for an inert agent toggle row, whose reason it describes, and a help term.
 
 A help term (`src/components/help-term.tsx`) is a word in running text that explains itself: it keeps the text's type and colour with a dotted underline and the help cursor, and is a button that does nothing on a click, so its tooltip opens from the keyboard too. The punctuation that follows it sits inside the button, outside the underline, so a screen reader reads no space before it. Its tooltip, and the Universal pill's, take `size="text"`: the sentence wraps past `tooltip.text-max-width`.
 

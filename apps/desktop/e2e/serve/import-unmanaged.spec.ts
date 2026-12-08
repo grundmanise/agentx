@@ -266,10 +266,10 @@ test("a copy in an agent that differs from the library shows displaced, and Reco
   const skill = page
     .getByRole("region", { name: "Skill details" })
     .getByRole("article", { name: "pdf-forms" });
+  const agents = skill.getByRole("region", { name: "Agents" });
+  await agents.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
   await expect(
-    skill
-      .getByRole("region", { name: "Agents" })
-      .getByRole("switch", { exact: true, name: "Junie, displaced" })
+    agents.getByRole("switch", { exact: true, name: "Junie, displaced" })
   ).toBeDisabled();
   await skill
     .getByRole("note", { name: "Junie is not managed by agentx" })
