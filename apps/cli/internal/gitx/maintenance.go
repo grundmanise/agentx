@@ -9,22 +9,73 @@ import (
 	"time"
 )
 
-// PackObjects runs the object tasks of git maintenance over the repository
-// at gitDir, in the isolated environment: loose-objects, which packs the
-// loose objects and drops the ones a pack already holds, then
-// incremental-repack, which gathers small packs behind a multi-pack-index.
-// Neither drops an object nothing refers to, so a commit a command wrote
-// before the lock and no ref holds yet survives them. incremental-repack
-// fails on a repository with no pack at all, as a new one is, so it runs
-// only once a pack is there.
-func (r *Runner) PackObjects(ctx context.Context, gitDir string) error {
-	if err := r.maintain(ctx, gitDir, "maintenance", "run", "--task=loose-objects"); err != nil {
-		return err
+// CompactSource repacks the repository of a shared source, a partial
+// clone that holds its source's tip alone, into one pack of what its refs
+// reach, in the isolated environment, and drops the rest. git keeps every
+// object of a pack a filtered fetch wrote, reachable or not, even through
+// a repack and a prune, so a fetch that moved the tip would otherwise leave
+// what the last tip held there for good. pack-objects writes the new pack
+// with what the refs reach, blobs the fetches left out allowed to be
+// missing, and it is marked as a promisor pack, as a filtered fetch marks
+// its own. Every pack last written before before then goes, its index
+// first so that no git starting meanwhile sees it, and a prune drops the
+// loose objects a pack holds now, the ones nothing reaches that are older
+// than before, and the shallow entries of commits no ref reaches any more.
+// A pack or a loose object written since before is kept as it is: one a
+// command running now wrote, which no ref holds yet. A pack git was told to
+// keep is kept.
+func (r *Runner) CompactSource(ctx context.Context, gitDir string, before time.Time) error {
+	if _, err := os.Lstat(filepath.Join(gitDir, "objects", "maintenance.lock")); err == nil {
+		return ErrMaintenanceRunning
 	}
-	if !hasPack(gitDir) {
+	packDir := filepath.Join(gitDir, "objects", "pack")
+	old := packsBefore(packDir, before)
+	if len(old) == 0 {
 		return nil
 	}
-	return r.maintain(ctx, gitDir, "maintenance", "run", "--task=incremental-repack")
+	c := call{isolated: true, terminate: true, stdin: strings.NewReader("")}
+	out, err := r.run(ctx, c, isolatedArgs(gitDir, []string{"pack-objects", "--revs", "--all", "--missing=allow-promisor", "-q", filepath.Join(packDir, "pack")})...)
+	if err != nil {
+		return err
+	}
+	kept := filepath.Join(packDir, "pack-"+strings.TrimSpace(out))
+	if err := os.WriteFile(kept+".promisor", nil, 0o644); err != nil {
+		return err
+	}
+	midx, _ := filepath.Glob(filepath.Join(packDir, "multi-pack-index*"))
+	for _, f := range midx {
+		if err := os.RemoveAll(f); err != nil {
+			return err
+		}
+	}
+	for _, pack := range old {
+		base := strings.TrimSuffix(pack, ".pack")
+		if base == kept {
+			continue
+		}
+		for _, ext := range []string{".idx", ".pack", ".rev", ".bitmap", ".mtimes", ".promisor"} {
+			if err := os.Remove(base + ext); err != nil && !os.IsNotExist(err) {
+				return err
+			}
+		}
+	}
+	return r.maintain(ctx, gitDir, "prune", "--expire="+before.UTC().Format(time.RFC3339))
+}
+
+// packsBefore is every pack in packDir last written before before, a pack
+// with a .keep file left out.
+func packsBefore(packDir string, before time.Time) []string {
+	matches, _ := filepath.Glob(filepath.Join(packDir, "*.pack"))
+	var old []string
+	for _, m := range matches {
+		if _, err := os.Lstat(strings.TrimSuffix(m, ".pack") + ".keep"); err == nil {
+			continue
+		}
+		if info, err := os.Stat(m); err == nil && info.Mode().IsRegular() && info.ModTime().Before(before) {
+			old = append(old, m)
+		}
+	}
+	return old
 }
 
 // PruneExpiry is how old an object nothing refers to has to be before
@@ -93,15 +144,4 @@ func LeftLocks(gitDir string, before time.Time) []string {
 		}
 	}
 	return left
-}
-
-// hasPack reports whether the repository at gitDir holds a pack file.
-func hasPack(gitDir string) bool {
-	matches, _ := filepath.Glob(filepath.Join(gitDir, "objects", "pack", "*.pack"))
-	for _, m := range matches {
-		if info, err := os.Stat(m); err == nil && info.Mode().IsRegular() {
-			return true
-		}
-	}
-	return false
 }
