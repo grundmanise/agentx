@@ -29,6 +29,19 @@ func updateHarness(t *testing.T) (h *harness, s *sourceRepo, first string) {
 	return h, s, ids[0]
 }
 
+// versions are the content hashes of the base version of the skill called
+// name and of the update its candidate pins, as skill list shows them
+// before an update applies it.
+func (h *harness) versions(name string) (from, to string) {
+	h.t.Helper()
+	listed := h.listed(name)
+	from, _ = listed["base_hash"].(string)
+	if c, ok := listed["candidate"].(map[string]any); ok {
+		to, _ = c["content_hash"].(string)
+	}
+	return from, to
+}
+
 // updateHome is the home updateHarness hands out; its id is the first commit.
 var updateHome = &fixtureHome{
 	source: "skills",
@@ -112,7 +125,7 @@ func (u unchangedHome) check(t *testing.T, h *harness, what string, bumps int) {
 // import stays reachable through the branch's reflog.
 func TestSkillUpdateReplacesAnUnmodifiedSkill(t *testing.T) {
 	t.Parallel()
-	h, s, first := updateHarness(t)
+	h, s, _ := updateHarness(t)
 	lib := filepath.Join(h.library, "alpha")
 	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
 	cortex := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
@@ -122,9 +135,10 @@ func TestSkillUpdateReplacesAnUnmodifiedSkill(t *testing.T) {
 	// the library's, ignored or not, is listed as no placement of it.
 	writeFile(t, filepath.Join(lib, ".DS_Store"), "finder data\n")
 	writeFile(t, filepath.Join(claude, ".DS_Store"), "finder data\n")
-	second := newVersion(t, s)
+	newVersion(t, s)
 	want := secondTree(t, s)
 	h.mustRun("skill", "check-updates")
+	from, to := h.versions("alpha")
 	refs := h.refMap()
 	tip, candidate := refs[lineage.ManagedRef("alpha")], refs[lineage.CandidateRef("alpha")]
 	if candidate == "" || candidate == tip {
@@ -147,11 +161,11 @@ func TestSkillUpdateReplacesAnUnmodifiedSkill(t *testing.T) {
 	sameTree(t, "cortex's copy", libraryTree(t, cortex), edited)
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), editedCopyWarning(cortex))
 	equal(t, "summary", h.one(out.stdout, "result")["summary"],
-		"updated alpha from "+first[:7]+" to "+second[:7]+", 1 copy placement refreshed, 1 placement skipped")
+		"updated alpha from "+short(from)+" to "+short(to)+", 1 copy placement refreshed, 1 placement skipped")
 	ev := h.one(out.stdout, "library_skill")
 	equal(t, "name", ev["name"], "alpha")
 	equal(t, "state", ev["state"], stateCurrent)
-	equal(t, "upstream_commit", ev["upstream_commit"], second)
+	equal(t, "base_hash", ev["base_hash"], to)
 	if _, ok := ev["candidate"]; ok {
 		t.Errorf("the updated skill still carries a candidate: %v", ev["candidate"])
 	}
@@ -166,7 +180,7 @@ func TestSkillUpdateReplacesAnUnmodifiedSkill(t *testing.T) {
 
 	listed := h.listed("alpha")
 	equal(t, "state after the update", listed["state"], stateCurrent)
-	equal(t, "upstream_commit after the update", listed["upstream_commit"], second)
+	equal(t, "base_hash after the update", listed["base_hash"], to)
 	sameEvent(t, "the update's library_skill and skill list's", ev, listed)
 	equal(t, "the diff after the update", diffPaths(h, "alpha"), "")
 	if strings.Contains(h.mustRun("skill", "list").stdout, updateAvailable) {
@@ -271,7 +285,9 @@ var mixedHome = &fixtureHome{
 // resolved with git, a third run applies it.
 func TestSkillUpdateAllMergesEditsAndLeavesConflictsPending(t *testing.T) {
 	t.Parallel()
-	h, _, _, second := mixedHarness(t)
+	h, _, _, _ := mixedHarness(t)
+	_, alphaNext := h.versions("alpha")
+	_, epsilonNext := h.versions("epsilon")
 	refs := h.refMap()
 	betaCandidate, betaTip := refs[lineage.CandidateRef("beta")], refs[lineage.ManagedRef("beta")]
 	epsilonCandidate := refs[lineage.CandidateRef("epsilon")]
@@ -289,9 +305,9 @@ func TestSkillUpdateAllMergesEditsAndLeavesConflictsPending(t *testing.T) {
 		t.Fatalf("library_skill events %v, want alpha's and epsilon's", events)
 	}
 	equal(t, "alpha's state", events[0]["state"], stateCurrent)
-	equal(t, "alpha's upstream_commit", events[0]["upstream_commit"], second)
+	equal(t, "alpha's base_hash", events[0]["base_hash"], alphaNext)
 	equal(t, "epsilon's state", events[1]["state"], stateModified)
-	equal(t, "epsilon's upstream_commit", events[1]["upstream_commit"], second)
+	equal(t, "epsilon's base_hash", events[1]["base_hash"], epsilonNext)
 	equal(t, "alpha's placements", strings.Join(placementsOf(t, events[0]), "|"), "claude-code symlink symlink")
 	sameEvent(t, "alpha's library_skill and skill list's", events[0], h.listed("alpha"))
 	sameEvent(t, "epsilon's library_skill and skill list's", events[1], h.listed("epsilon"))
@@ -350,14 +366,19 @@ func TestSkillUpdateAllMergesEditsAndLeavesConflictsPending(t *testing.T) {
 // it.
 func TestSkillUpdateAllTextOfAMixedRun(t *testing.T) {
 	t.Parallel()
-	h, _, first, second := mixedHarness(t)
+	h, _, _, _ := mixedHarness(t)
+	moved := map[string]string{}
+	for _, name := range []string{"alpha", "beta", "epsilon"} {
+		from, to := h.versions(name)
+		moved[name] = short(from) + " -> " + short(to)
+	}
+	betaFrom, betaTo := h.versions("beta")
 	out := h.run("skill", "update", "--all")
 	equal(t, "exit", out.exit, 4)
-	moved := first[:7] + " -> " + second[:7]
 	equal(t, "stdout", out.stdout, "✓ updated 2 skills, 1 edited skill merged cleanly\n"+
-		"  alpha    "+moved+"\n"+
-		"  epsilon  "+moved+"  edits merged cleanly\n"+
-		"beta conflicts with its update from "+first[:7]+" to "+second[:7]+" in 1 file\n"+
+		"  alpha    "+moved["alpha"]+"\n"+
+		"  epsilon  "+moved["epsilon"]+"  edits merged cleanly\n"+
+		"beta conflicts with its update from "+short(betaFrom)+" to "+short(betaTo)+" in 1 file\n"+
 		"notes.md: both modified\n")
 	contains(t, "stderr", out.stderr, "error: 1 of 3 skills could not be updated: beta conflicts with its update in 1 file")
 }
@@ -391,7 +412,8 @@ func TestSkillUpdateAllReportsConflictsInNameOrder(t *testing.T) {
 // one journal for the whole run.
 func TestSkillUpdateOfSeveralNamesReportsEachSkill(t *testing.T) {
 	t.Parallel()
-	h, _, _, second := mixedHarness(t)
+	h, _, _, _ := mixedHarness(t)
+	_, alphaNext := h.versions("alpha")
 	version := mutationVersion(t, h)
 	out := h.run("--json", "skill", "update", "delta", "beta", "alpha", "delta")
 	equal(t, "exit", out.exit, 4)
@@ -404,7 +426,7 @@ func TestSkillUpdateOfSeveralNamesReportsEachSkill(t *testing.T) {
 		switch e["type"] {
 		case "library_skill":
 			seen[e["name"].(string)] += "updated "
-			equal(t, "alpha's upstream_commit", e["upstream_commit"], second)
+			equal(t, "alpha's base_hash", e["base_hash"], alphaNext)
 		case "conflict":
 			seen[e["name"].(string)] += "conflict "
 		case "error":
@@ -597,17 +619,22 @@ func TestSkillUpdateAllReportsEachRefusalAndGoesOn(t *testing.T) {
 // does, and each row says what the update of its skill did.
 func TestSkillUpdateAllRefreshesEachSkillsCopies(t *testing.T) {
 	t.Parallel()
-	h, s, first := updateHarness(t)
+	h, s, _ := updateHarness(t)
 	claude := filepath.Join(h.home, ".claude", "skills")
 	cortex := filepath.Join(h.home, ".snowflake/cortex", "skills")
 	betaCursor := filepath.Join(cortex, "beta")
 	editCopy(t, betaCursor)
 	edited := libraryTree(t, betaCursor)
 	s.write("skills/beta/notes.md", "beta notes, revised\n")
-	second := newVersion(t, s)
+	newVersion(t, s)
 	alphaWant := secondTree(t, s)
 	betaWant := libraryTree(t, filepath.Join(s.work, "skills", "beta"))
 	h.mustRun("skill", "check-updates")
+	moved := map[string]string{}
+	for _, name := range []string{"alpha", "beta"} {
+		from, to := h.versions(name)
+		moved[name] = short(from) + " -> " + short(to)
+	}
 	refs := h.refMap()
 	for _, name := range []string{"alpha", "beta"} {
 		if refs[lineage.CandidateRef(name)] == "" {
@@ -634,10 +661,9 @@ func TestSkillUpdateAllRefreshesEachSkillsCopies(t *testing.T) {
 
 	warning, wayOn := keptCopyLines(betaCursor, "beta", "agentx skill remove beta --from cortex", "agentx skill place beta --to cortex --copy")
 	equal(t, "stderr", out.stderr, "warning: "+warning+"\n  "+wayOn+"\n")
-	moved := first[:7] + " -> " + second[:7]
 	equal(t, "the text", out.stdout, "✓ updated 2 skills, 3 copy placements refreshed, 1 placement skipped\n"+
-		"  alpha  "+moved+"  2 copy placements refreshed\n"+
-		"  beta   "+moved+"  1 copy placement refreshed, 1 placement skipped\n")
+		"  alpha  "+moved["alpha"]+"  2 copy placements refreshed\n"+
+		"  beta   "+moved["beta"]+"  1 copy placement refreshed, 1 placement skipped\n")
 }
 
 // TestSkillUpdateSkipsACopyItCannotRead: a copy placement this machine
@@ -1360,20 +1386,21 @@ func TestSkillUpdateOfASkillAtTheRootOfItsSource(t *testing.T) {
 	h.build(t, fixture{dirs: []string{".claude"}})
 	s := h.newSourceRepo("rooted", true)
 	s.skill("", "rooted", "A skill at the root", map[string]string{"notes.md": "root notes\n", "usage.md": "root usage\n"})
-	first := s.commit("first version")
+	s.commit("first version")
 	h.mustRun("skill", "add", s.url)
 	equal(t, "the text with no update", h.mustRun("skill", "update", "rooted").stdout,
 		"rooted is up to date as of the last update check; run agentx skill check-updates to look again\n")
 	s.write("notes.md", "root notes, revised\n")
-	second := s.commit("second version")
+	s.commit("second version")
 	h.mustRun("skill", "check-updates")
+	from, to := h.versions("rooted")
 	candidate := h.ref(lineage.CandidateRef("rooted"))
 	if candidate == "" {
 		t.Fatal("the check pinned no candidate")
 	}
 
 	out := h.mustRun("skill", "update", "rooted")
-	equal(t, "the text", out.stdout, "✓ updated rooted from "+first[:7]+" to "+second[:7]+"\n")
+	equal(t, "the text", out.stdout, "✓ updated rooted from "+short(from)+" to "+short(to)+"\n")
 	equal(t, "the import branch", h.ref(lineage.ManagedRef("rooted")), candidate)
 	skillMD := fileBody(t, filepath.Join(s.work, "SKILL.md"))
 	sameTree(t, "the library directory", libraryTree(t, filepath.Join(h.library, "rooted")), map[string]string{

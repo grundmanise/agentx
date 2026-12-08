@@ -57,21 +57,19 @@ func newSkillCheckUpdatesCommand(inv *invocation) *cobra.Command {
 // path relative to the skill's directory.
 type updateAvailableEvent struct {
 	event
-	Name                    string        `json:"name"`
-	Kind                    string        `json:"kind"`
-	Source                  string        `json:"source,omitempty"`           // where the skill is published to
-	Subpath                 *string       `json:"subpath,omitempty"`          // the directory there, for a skill of a shared source
-	Upstream                string        `json:"upstream,omitempty"`         // where a forked skill came from, which the update comes from
-	UpstreamSubpath         *string       `json:"upstream_subpath,omitempty"` // the directory there
-	BaseHash                string        `json:"base_hash"`
-	UpstreamCommit          string        `json:"upstream_commit"`
-	UpstreamTime            string        `json:"upstream_time,omitempty"` // when the base version's upstream commit was made, RFC 3339 in UTC; absent for an update another machine published
-	Candidate               string        `json:"candidate"`
-	CandidateHash           string        `json:"candidate_hash"`
-	CandidateUpstreamCommit string        `json:"candidate_upstream_commit"`
-	CandidateUpstreamTime   string        `json:"candidate_upstream_time,omitempty"` // when the newer version was made, RFC 3339 in UTC: its upstream commit's time, or the hub tip's
-	Files                   []changedFile `json:"files"`
-	UpstreamName            string        `json:"upstream_name,omitempty"` // present when the upstream names the skill otherwise
+	Name                  string        `json:"name"`
+	Kind                  string        `json:"kind"`
+	Source                string        `json:"source,omitempty"`           // where the skill is published to
+	Subpath               *string       `json:"subpath,omitempty"`          // the directory there, for a skill of a shared source
+	Upstream              string        `json:"upstream,omitempty"`         // where a forked skill came from, which the update comes from
+	UpstreamSubpath       *string       `json:"upstream_subpath,omitempty"` // the directory there
+	BaseHash              string        `json:"base_hash"`
+	UpstreamTime          string        `json:"upstream_time,omitempty"` // when the base version was made upstream, RFC 3339 in UTC; absent while agentx does not know
+	Candidate             string        `json:"candidate"`
+	CandidateHash         string        `json:"candidate_hash"`
+	CandidateUpstreamTime string        `json:"candidate_upstream_time,omitempty"` // when the newer version was made, RFC 3339 in UTC: the hub tip's for an update another machine published; absent while agentx does not know
+	Files                 []changedFile `json:"files"`
+	UpstreamName          string        `json:"upstream_name,omitempty"` // present when the upstream names the skill otherwise
 
 	local string // a hub update's: the commit the skill's branch holds here
 }
@@ -81,15 +79,14 @@ type updateAvailableEvent struct {
 // names the hub as its source and carries none of the upstream fields.
 func (ev updateAvailableEvent) fromHub() bool { return ev.local != "" }
 
-// versions are the two commits an update goes from and to, as a line of
-// text names them: the upstream's for an upstream update, the skill's own
-// branch here and the hub's for one published from another
-// machine.
+// versions are the two versions an update goes from and to, as a line of
+// text names them: the content hashes for an upstream update, the skill's
+// own branch here and the hub's for one published from another machine.
 func (ev updateAvailableEvent) versions() (from, to string) {
 	if ev.fromHub() {
 		return ev.local, ev.Candidate
 	}
-	return ev.UpstreamCommit, ev.CandidateUpstreamCommit
+	return ev.BaseHash, ev.CandidateHash
 }
 
 // changedFile is one file a change of a skill touches, an update or a
@@ -807,7 +804,7 @@ type checkRun struct {
 // however many skills the source has.
 //
 // The others are read the way an install reads them, the whole commit
-// listed once and one history walk for all of them, and the import tree
+// listed once for all of them, and the import tree
 // each would get is computed in process: a directory whose only difference
 // is what an import leaves out, a symlink or a submodule, has the base
 // version's import tree, and is current too. What is left differs in what
@@ -1032,7 +1029,7 @@ func (inv *invocation) recordCheck(
 				m.Ref(gitDir, lineage.CandidateRef(fd.name), candidate, setCandidate)
 				rec.Candidate = nil
 				if setCandidate != "" {
-					rec.Candidate = &lineage.Candidate{Commit: setCandidate, Tree: fd.v.tree, Time: lineage.UpstreamTime(fd.v.when), Import: fd.v.imp, HasImport: true}
+					rec.Candidate = &lineage.Candidate{Commit: setCandidate, Tree: fd.v.tree, Import: fd.v.imp, HasImport: true}
 					moved[fd.name] = true
 				}
 			}
@@ -1112,8 +1109,8 @@ func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub strin
 	for i, rec := range recs {
 		c := rec.Candidate
 		ev := updateAvailableEvent{
-			event: newEvent("update_available"), Name: rec.Name, BaseHash: rec.Import.Hash, UpstreamCommit: rec.Import.Commit, UpstreamTime: rec.Time,
-			Candidate: c.Commit, CandidateHash: c.Import.Hash, CandidateUpstreamCommit: c.Import.Commit, CandidateUpstreamTime: c.Time, Files: []changedFile{},
+			event: newEvent("update_available"), Name: rec.Name, BaseHash: rec.Import.Hash,
+			Candidate: c.Commit, CandidateHash: c.Import.Hash, Files: []changedFile{},
 		}
 		ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec, hub)
 		prefix := rec.Import.Dir() + "/"

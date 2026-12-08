@@ -78,7 +78,6 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 		"scripts/env.sh": "export TOKEN=" + secret + "\n",
 	})
 	s.commit("one skill")
-	head := s.run("rev-parse", "HEAD")
 	equal(t, "source add", h.run("source", "add", s.url).exit, 0)
 	equal(t, "skill add", h.run("skill", "add", s.url, "--name", "keeper").exit, 0)
 
@@ -120,12 +119,11 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 		t.Fatalf("%d records, want 1:\n%s", len(skills), raw)
 	}
 	rec := skills[0].(map[string]any)
-	equal(t, "the entry's fields", keysOf(rec), "base_hash,commit,kind,name,placements,source,subpath,upstream_commit")
+	equal(t, "the entry's fields", keysOf(rec), "base_hash,commit,kind,name,placements,source,subpath")
 	equal(t, "name", rec["name"], "keeper")
 	equal(t, "kind", rec["kind"], "managed")
 	equal(t, "source", rec["source"], s.url)
 	equal(t, "subpath", rec["subpath"], "skills/keeper")
-	equal(t, "upstream_commit", rec["upstream_commit"], head)
 	// Codex reads the library, so the library entry is its placement.
 	equal(t, "placements", fmt.Sprint(rec["placements"]), "[claude-code codex]")
 	equal(t, "commit", rec["commit"], h.storeGit("rev-parse", "refs/heads/managed/keeper"))

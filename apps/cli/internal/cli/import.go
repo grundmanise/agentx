@@ -494,11 +494,11 @@ func recordedImport(e snapshotSkill, hubSkill bool) (lineage.Import, bool) {
 	if hubSkill {
 		source, subpath = e.Upstream, e.UpstreamSubpath
 	}
-	i := lineage.Import{Source: source, Commit: e.UpstreamCommit, Hash: e.BaseHash}
+	i := lineage.Import{Source: source, Hash: e.BaseHash}
 	if subpath != nil {
 		i.Path = *subpath
 	}
-	return i, source != "" || subpath != nil || e.UpstreamCommit != "" || e.BaseHash != ""
+	return i, source != "" || subpath != nil || e.BaseHash != ""
 }
 
 // validEntries refuses skill entries that are not ones agentx could act
@@ -542,7 +542,7 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 		}
 		if e.Kind == lineage.KindUnmanaged {
 			if e.ForkID != "" || e.Commit != "" || e.Source != "" || e.Subpath != nil || e.Upstream != "" ||
-				e.UpstreamSubpath != nil || e.UpstreamCommit != "" || e.BaseHash != "" {
+				e.UpstreamSubpath != nil || e.BaseHash != "" {
 				return refuse(e.Name + " is unmanaged, which has no source and no version")
 			}
 			continue
@@ -562,13 +562,13 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 		}
 		imported, named := recordedImport(e, hubSkill)
 		if e.Commit == "" {
-			if e.UpstreamCommit != "" || e.BaseHash != "" || e.Upstream != "" || e.UpstreamSubpath != nil {
+			if e.BaseHash != "" || e.Upstream != "" || e.UpstreamSubpath != nil {
 				return refuse(e.Name + " names no commit, so it follows the latest version, and names part of a version all the same")
 			}
 			// A source and a folder of it, held to the same reader as an
 			// exact entry's, with a version that is only there to make
 			// the message whole.
-			imported.Commit, imported.Hash = strings.Repeat("0", 40), strings.Repeat("0", 64)
+			imported.Hash = strings.Repeat("0", 64)
 			if !hubSkill && lineage.Unrecordable(imported) != "" {
 				return refuse(e.Name + " does not name the canonical URL of a source and a folder of it")
 			}

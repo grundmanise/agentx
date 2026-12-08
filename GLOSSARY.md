@@ -132,7 +132,7 @@ The git repository in agentx home, `~/.agentx/store.git`, that holds every hub s
 _Avoid_: account repo, home repo (old names), cloud repo, library repo, fork repo, cache
 
 **Import commit**:
-A commit with no parent whose tree is one upstream version of a skill and whose id is a pure function of that version and its coordinates, so every machine produces the same commit for the same version. The first commit of a fork, and every upstream version merged into it later.
+A commit with no parent whose tree is one upstream version of a skill and whose id is a pure function of its source, its subpath and its content, so every machine produces the same commit for the same version, whatever commit of the source it read. The first commit of a fork, and every upstream version merged into it later.
 _Avoid_: base commit, snapshot commit, root
 
 **Import branch**:
@@ -188,7 +188,7 @@ What ties a managed skill to its source or, for a forked one, its upstream, mean
 _Avoid_: metadata
 
 **Lineage trailers**:
-The `Agentx-` commit trailers in the store: source, path, upstream commit and content hash on every imported upstream version, the id of the current base on every merge agentx makes, the fork id on the commit that creates a fork, and the machine on every commit agentx writes on a fork's branch. On a machine's branch, the operation each commit made: its id, its kind, the skill and the configurations. How a fork's provenance reaches every clone by fetch, with no file in the branch tree.
+The `Agentx-` commit trailers in the store: source, path and content hash on every imported upstream version, the id of the current base on every merge agentx makes, the fork id on the commit that creates a fork, and the machine on every commit agentx writes on a fork's branch. On a machine's branch, the operation each commit made: its id, its kind, the skill and the configurations. How a fork's provenance reaches every clone by fetch, with no file in the branch tree.
 _Avoid_: manifest, metadata file, provenance file
 
 **Foreign commit**:

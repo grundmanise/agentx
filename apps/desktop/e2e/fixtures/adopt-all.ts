@@ -57,7 +57,6 @@ const adopted = (name: string, source: string): LibraryEntry => ({
   state: "current",
   subpath: name,
   universal,
-  upstream_commit: "7c7c7c7c7c7c",
 });
 
 const node = (name: string): SkillNode => ({

@@ -190,19 +190,20 @@ export const newerTime = (update: UpdateOffer) =>
 
 /**
  * The two versions of an update, base then newer, each by its date when the CLI dates it, else by
- * its short id. An update from another machine has no base version, so it names the newer alone.
+ * its short content hash, or the hub commit's short id. An update from another machine has no base
+ * version, so it names the newer alone.
  */
 export const updateVersions = (update: UpdateOffer): string => {
   const time = newerTime(update);
   const newer =
     time === undefined
-      ? shortId(update.hub?.commit ?? update.upstream?.upstream_commit ?? "")
+      ? shortId(update.hub?.commit ?? update.upstream?.content_hash ?? "")
       : formatDate(time);
   if (fromAnotherMachine(update)) {
     return newer;
   }
-  const { upstream_commit: commit, upstream_time: base } = update.entry;
-  return `${base === undefined ? shortId(commit ?? "") : formatDate(base)} → ${newer}`;
+  const { base_hash: hash, upstream_time: base } = update.entry;
+  return `${base === undefined ? shortId(hash ?? "") : formatDate(base)} → ${newer}`;
 };
 
 /**
@@ -1001,7 +1002,7 @@ export const entryVersionOf = (entry: LibraryEntry) =>
     entry.base_hash ?? "",
     (entry.drift ?? []).join(","),
     entry.hub_ahead?.commit ?? "",
-    entry.candidate?.upstream_commit ?? "",
+    entry.candidate?.content_hash ?? "",
     entry.pending_merge === true ? "merging" : "",
   ].join(":");
 

@@ -337,7 +337,7 @@ func conflictOfSkill(name string, m lineage.Merge, files []conflictFile) conflic
 
 // printConflicts reports a merge left pending: one conflict event, and in
 // the text a line naming the skill, what it conflicts with, such as its
-// update from one upstream commit to another, and the files that
+// update from one version to another, and the files that
 // conflict, then every file with what conflicts in it.
 func (inv *invocation) printConflicts(ev conflictEvent, with string) {
 	out := inv.out
