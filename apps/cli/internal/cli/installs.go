@@ -97,8 +97,12 @@ func (inv *invocation) fetchedHolding(ctx context.Context, rec lineage.Record) s
 	if rec.Import.Path != "" {
 		dir = commit + ":" + rec.Import.Path
 	}
-	out, status, err = inv.git.IsolatedStatus(ctx, repo, 128, "rev-parse", dir)
-	if err != nil || status != 0 || !rec.HoldsID(strings.TrimSpace(out)) {
+	out, status, err = inv.git.IsolatedStatus(ctx, repo, 128, source.TreeArgs(dir)...)
+	if err != nil || status != 0 {
+		return ""
+	}
+	entries, err := source.ParseTree(out)
+	if err != nil || (lineage.Version{Dir: rec.Import.Dir(), Entries: entries}).ImportTree() != rec.Tree {
 		return ""
 	}
 	return commit

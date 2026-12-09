@@ -261,6 +261,9 @@ func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 
 	s.skill("skills/alpha", "alpha", "The first skill, once more", nil)
 	s.skill("skills/beta", "beta", "The second skill, revised", nil)
+	if err := os.Symlink("SKILL.md", filepath.Join(s.work, "skills", "alpha", "README.md")); err != nil {
+		t.Fatal(err)
+	}
 	third := s.commit("third version")
 	writeFile(t, filepath.Join(h.library, "beta", "draft.md"), "an edit\n")
 	follow := h.exportPath("follow.json")
