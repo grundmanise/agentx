@@ -162,7 +162,6 @@ export interface LibraryEntry {
   subpath?: string;
   upstream?: string;
   upstream_subpath?: string;
-  upstream_time?: string;
   base_hash?: string;
   content_hash: string;
   state?: SkillState;
@@ -259,7 +258,6 @@ export interface SettingsSource {
 }
 
 export interface LibraryCandidate {
-  upstream_time?: string;
   content_hash: string;
 }
 
@@ -551,7 +549,6 @@ export interface UpdateAvailableEvent {
   upstream?: string;
   upstream_subpath?: string;
   base_hash: string;
-  upstream_time?: string;
   candidate: string;
   candidate_hash: string;
   candidate_upstream_time?: string;

@@ -71,8 +71,8 @@ import { useAppStore } from "#/store/store.ts";
 const DAY = 24 * 60 * 60 * 1000;
 
 /**
- * When the newer version was published, as the update check dates it: how long ago within a
- * month, else its date. Undefined when the CLI dates it not.
+ * When another machine published the update, as the update check dates it: how long ago within a
+ * month, else its date. Undefined for a newer upstream version, which the CLI does not date.
  */
 const publishedText = (update: UpdateOffer, now: number) => {
   const time = newerTime(update);

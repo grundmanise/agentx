@@ -64,10 +64,9 @@ type updateAvailableEvent struct {
 	Upstream              string        `json:"upstream,omitempty"`         // where a forked skill came from, which the update comes from
 	UpstreamSubpath       *string       `json:"upstream_subpath,omitempty"` // the directory there
 	BaseHash              string        `json:"base_hash"`
-	UpstreamTime          string        `json:"upstream_time,omitempty"` // when the base version was made upstream, RFC 3339 in UTC; absent while agentx does not know
 	Candidate             string        `json:"candidate"`
 	CandidateHash         string        `json:"candidate_hash"`
-	CandidateUpstreamTime string        `json:"candidate_upstream_time,omitempty"` // when the newer version was made, RFC 3339 in UTC: the hub tip's for an update another machine published; absent while agentx does not know
+	CandidateUpstreamTime string        `json:"candidate_upstream_time,omitempty"` // when another machine published the update, RFC 3339 in UTC: the hub tip's committer time; absent for a newer upstream version and for a hub tip that is an import commit
 	Files                 []changedFile `json:"files"`
 	UpstreamName          string        `json:"upstream_name,omitempty"` // present when the upstream names the skill otherwise
 

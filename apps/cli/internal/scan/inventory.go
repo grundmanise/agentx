@@ -158,7 +158,6 @@ type LibraryEntry struct {
 	Subpath         *string            `json:"subpath,omitempty"`          // the directory in the source, "" for its root
 	Upstream        string             `json:"upstream,omitempty"`         // the canonical URL a forked skill came from
 	UpstreamSubpath *string            `json:"upstream_subpath,omitempty"` // the directory in the upstream, "" for its root
-	UpstreamTime    string             `json:"upstream_time,omitempty"`    // when the base version was made upstream, RFC 3339 in UTC; absent while agentx does not know
 	BaseHash        string             `json:"base_hash,omitempty"`        // the content hash of the base version
 	ContentHash     string             `json:"content_hash"`               // what the library holds now
 	State           string             `json:"state,omitempty"`            // current or modified, for a managed skill whose directory is its checkout
@@ -196,8 +195,7 @@ type RefusedAdoption struct {
 // skill or a fork: the newer upstream version its candidate ref pins, by
 // the content hash that version's import commit records.
 type LibraryCandidate struct {
-	UpstreamTime string `json:"upstream_time,omitempty"` // when the version was made upstream, RFC 3339 in UTC; absent while agentx does not know
-	ContentHash  string `json:"content_hash"`
+	ContentHash string `json:"content_hash"`
 }
 
 // LibraryHubAhead is what the hub holds of a fork that its branch here

@@ -85,8 +85,8 @@ test.describe("the What's new sheet", () => {
     await seeChanges(page, "pdf").click();
     await expect(sheet(page)).toBeVisible();
     await expect(sheet(page)).toContainText("pdf");
-    // The two versions, by date where the CLI dates them.
-    await expect(sheet(page)).toContainText("Sep 14 → Sep 28");
+    // The two versions, by their short content hashes.
+    await expect(sheet(page)).toContainText("h-pdf → h-pdf-n");
     // While it reads: the loading pane.
     await expect(sheet(page).getByText("Reading the changes…")).toBeAttached();
     read.release();
