@@ -73,7 +73,7 @@ func (inv *invocation) moveWorktree(wt, name string, u home.RefUpdater) error {
 	if err != nil {
 		return err
 	}
-	if !home.IsAbsent(libState) && !(home.IsLink(libState) && linksInto(libPath, wt)) {
+	if !home.IsAbsent(libState) && (!home.IsLink(libState) || !linksInto(libPath, wt)) {
 		inv.out.warn(quotedPath(libPath) + " is not " + sanitised(name) + "'s symlink into " + quotedPath(wt) + ", so its skill folder was left there")
 		return nil
 	}
