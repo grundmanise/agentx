@@ -274,7 +274,7 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 		for _, lib := range sc.Library() {
 			inventory.Library = append(inventory.Library, listing.librarySkillEventFor(ctx, inv, inventory, lib, nil).LibraryEntry)
 		}
-		for _, ev := range listing.folderMissingEntries(inv) {
+		for _, ev := range listing.folderMissingEntries(inv, sc.Library()) {
 			inventory.Library = append(inventory.Library, ev.LibraryEntry)
 		}
 		slices.SortStableFunc(inventory.Library, func(a, b scan.LibraryEntry) int { return strings.Compare(a.Name, b.Name) })

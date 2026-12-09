@@ -89,7 +89,7 @@ func (inv *invocation) skillList(ctx context.Context, remote bool) error {
 	for _, lib := range skills {
 		events = append(events, sc.librarySkillEventFor(ctx, inv, inventory, lib, nil)) // every placement, not only a command's own
 	}
-	events = append(events, sc.folderMissingEntries(inv)...)
+	events = append(events, sc.folderMissingEntries(inv, skills)...)
 	slices.SortStableFunc(events, func(a, b librarySkillEvent) int { return strings.Compare(a.Name, b.Name) })
 	out := inv.out
 	if len(events) == 0 {

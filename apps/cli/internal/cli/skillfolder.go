@@ -486,18 +486,19 @@ func forkWarning(f forkSite) string {
 }
 
 // folderMissingEntries are the library_skill events of the hub skills of
-// sc whose skill folder is missing, see skillFolder, sorted by name. The
-// library lists no skill for them, there being no folder to read, but each
-// is still the user's, so a listing reports it with folder_missing, the
-// path its library entry names, see entryFolder, and what its branch says
-// of it: no state, no drift and no placement is judged, and no client sees
-// it. It reads files alone.
-func (sc skillContext) folderMissingEntries(inv *invocation) []librarySkillEvent {
+// sc whose skill folder is missing, see skillFolder, sorted by name, but
+// for a skill of listed, the library skills the caller read, whose folder
+// came back meanwhile. The library lists no skill for them, there being
+// no folder to read, but each is still the user's, so a listing reports
+// it with folder_missing, the path its library entry names, see
+// entryFolder, and what its branch says of it: no state, no drift and no
+// placement is judged, and no client sees it. It reads files alone.
+func (sc skillContext) folderMissingEntries(inv *invocation, listed []scan.LibrarySkill) []librarySkillEvent {
 	var events []librarySkillEvent
 	for _, name := range slices.Sorted(maps.Keys(sc.records)) {
 		rec := sc.records[name]
 		libPath := inv.libraryPath(name)
-		if rec.Kind != lineage.KindFork {
+		if rec.Kind != lineage.KindFork || slices.ContainsFunc(listed, func(l scan.LibrarySkill) bool { return l.Name == name }) {
 			continue
 		}
 		if _, ok := skillFolder(libPath); ok {
