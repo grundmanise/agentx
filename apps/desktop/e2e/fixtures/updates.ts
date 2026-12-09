@@ -18,13 +18,11 @@ const offers: Record<string, Partial<LibraryEntry>> = {
       content_hash: "h-draft-next",
     },
   },
-  // A newer version of pdf from its source, dated.
+  // A newer version of pdf from its source.
   pdf: {
     candidate: {
       content_hash: "h-pdf-next",
-      upstream_time: "2026-09-28T09:00:00Z",
     },
-    upstream_time: "2026-09-14T09:00:00Z",
   },
   // A newer version of the original pdf-letters was forked from.
   "pdf-letters": {
@@ -36,7 +34,7 @@ const offers: Record<string, Partial<LibraryEntry>> = {
   "release-notes": {
     hub_ahead: { commit: "77e1d0c0ffee", time: "2026-10-01T18:30:00Z" },
   },
-  // A newer version of review, which holds edits, from its source; the CLI dates neither version.
+  // A newer version of review, which holds edits, from its source.
   review: {
     candidate: {
       content_hash: "h-review-next",
@@ -89,7 +87,6 @@ const event = (
 
 /** What `skill check-updates` emits for pdf's update. */
 export const pdfUpdate = event({
-  candidate_upstream_time: "2026-09-28T09:00:00Z",
   files: [
     { path: "SKILL.md", status: "modified" },
     { path: "scripts/convert.py", status: "added" },
@@ -97,7 +94,6 @@ export const pdfUpdate = event({
   name: "pdf",
   source: ACME,
   subpath: "pdf",
-  upstream_time: "2026-09-14T09:00:00Z",
 });
 
 /** What `skill check-updates` emits for review's update. */

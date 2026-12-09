@@ -184,14 +184,13 @@ export const offerOf = (entry: LibraryEntry): UpdateOffer | undefined => {
 export const fromAnotherMachine = (update: UpdateOffer) =>
   update.hub !== undefined;
 
-/** The newer version an update brings, by its date when the CLI dates it. */
-export const newerTime = (update: UpdateOffer) =>
-  update.hub?.time ?? update.upstream?.upstream_time;
+/** When another machine published an update, when the CLI dates it. */
+export const newerTime = (update: UpdateOffer) => update.hub?.time;
 
 /**
- * The two versions of an update, base then newer, each by its date when the CLI dates it, else by
- * its short content hash, or the hub commit's short id. An update from another machine has no base
- * version, so it names the newer alone.
+ * The two versions of an update, base then newer, each by its short content hash. An update from
+ * another machine has no base version, so it names the newer alone, by its date when the CLI dates
+ * it, else by the hub commit's short id.
  */
 export const updateVersions = (update: UpdateOffer): string => {
   const time = newerTime(update);
@@ -202,8 +201,7 @@ export const updateVersions = (update: UpdateOffer): string => {
   if (fromAnotherMachine(update)) {
     return newer;
   }
-  const { base_hash: hash, upstream_time: base } = update.entry;
-  return `${base === undefined ? shortId(hash ?? "") : formatDate(base)} → ${newer}`;
+  return `${shortId(update.entry.base_hash ?? "")} → ${newer}`;
 };
 
 /**
