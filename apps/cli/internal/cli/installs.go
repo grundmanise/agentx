@@ -2,10 +2,12 @@ package cli
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
+	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
 
 // recordInstalls notes in installs.json that the skills of added entered
@@ -14,7 +16,7 @@ import (
 // takes one off the machine calls it inside the hold of the lock its
 // mutation ran under, once that mutation is applied, so that a date never
 // claims a change the machine does not hold. The dates are a record for
-// the inventory to report and nothing reads them to decide anything, so a
+// the inventory to report, and the versions are for a snapshot to name, so a
 // file that cannot be written is a warning: the skill was added or
 // removed all the same.
 func (inv *invocation) recordInstalls(added, removed []home.Install) {
@@ -66,4 +68,33 @@ func (inv *invocation) forkInstall(ctx context.Context, gitDir, name, tip string
 	}
 	l := walked[tip]
 	return recordedInstall(lineage.Record{Name: name, Kind: lineage.KindFork, Fork: &l})
+}
+
+// recordVersions notes in installs.json the version each skill of versions
+// is at now, see home.RecordVersions, as recordInstalls notes its dates.
+func (inv *invocation) recordVersions(versions []home.Install) {
+	if err := home.RecordVersions(inv.dirs.Home, versions); err != nil {
+		inv.out.warn("could not record the versions skills were updated to: " + err.Error())
+	}
+}
+
+// fetchedHolding is the commit of the source of rec that this machine last
+// fetched, when that commit holds the version rec records, and "" when it
+// holds another, or none, or cannot be read. One rev-parse in the source's
+// repository reads the commit and the tree of the skill's directory there.
+func (inv *invocation) fetchedHolding(ctx context.Context, rec lineage.Record) string {
+	if !rec.HasImport || rec.Import.Source == "" {
+		return ""
+	}
+	ref := source.Ref(source.ID(rec.Import.Source))
+	dir := ref + "^{tree}"
+	if rec.Import.Path != "" {
+		dir = ref + ":" + rec.Import.Path
+	}
+	out, status, err := inv.git.IsolatedStatus(ctx, inv.sourceRepo(rec.Import.Source), 128, "rev-parse", ref+"^{commit}", dir)
+	ids := strings.Fields(out)
+	if err != nil || status != 0 || len(ids) != 2 || !rec.HoldsID(ids[1]) {
+		return ""
+	}
+	return ids[0]
 }

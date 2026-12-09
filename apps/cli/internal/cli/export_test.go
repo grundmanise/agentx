@@ -119,7 +119,7 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 		t.Fatalf("%d records, want 1:\n%s", len(skills), raw)
 	}
 	rec := skills[0].(map[string]any)
-	equal(t, "the entry's fields", keysOf(rec), "base_hash,commit,kind,name,placements,source,subpath")
+	equal(t, "the entry's fields", keysOf(rec), "base_hash,commit,kind,name,placements,source,source_commit,subpath")
 	equal(t, "name", rec["name"], "keeper")
 	equal(t, "kind", rec["kind"], "managed")
 	equal(t, "source", rec["source"], s.url)

@@ -90,12 +90,15 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 // one entry after the other, in the order the snapshot holds them:
 //
 //   - A skill of a shared source is read at the commit of the source the
-//     run fetched, which is the only version of it a source's repository
-//     holds. A skill this machine lacks is installed at that version; one
-//     this machine holds is kept when it is that version, or the one an
-//     exact entry names, by its content hash, and otherwise updated to it
-//     by skill update. A version other than the one an exact entry names
-//     is newer: the source moved on since the snapshot was saved.
+//     run fetched. A skill this machine lacks is installed at that version
+//     when the entry follows, or when it is the version an exact entry
+//     names, by its content hash; otherwise it is read at the source commit
+//     the entry names, fetched by its id, and installed when that commit
+//     holds the version. One this machine holds is kept when it is the
+//     version the entry names or the fetched commit's, and otherwise
+//     updated to the fetched commit's version by skill update, when the
+//     entry follows or names that version. An exact entry whose version no
+//     such commit holds is skipped.
 //   - A hub skill this machine lacks is installed from the hub, at its
 //     branch there, which must hold the commit an exact entry names. One
 //     this machine holds moves forward only: to the version the entry
@@ -138,6 +141,10 @@ type applyRun struct {
 	remote  string
 	tips    map[string]string
 	missing *failure
+	// The source commits entries name that the run fetched by id, and the
+	// deletions of the refs that hold them, run when the run ends.
+	pinned map[string]bool
+	drops  []func()
 	// The sources of the settings this machine had not added when they were
 	// written, see unadded, by canonical URL, and what became of each: the
 	// source event of its add, or why it could not be added. done counts the
@@ -152,7 +159,7 @@ type applyRun struct {
 // newApplyRun is the application of a snapshot whose settings set the
 // hub at the URL hub, adding the sources in adding.
 func newApplyRun(inv *invocation, hub string, adding []home.Source) *applyRun {
-	r := &applyRun{inv: inv, hub: hub, fetched: map[string]bool{}, sources: map[string]*sharedFetch{},
+	r := &applyRun{inv: inv, hub: hub, fetched: map[string]bool{}, sources: map[string]*sharedFetch{}, pinned: map[string]bool{},
 		adding: map[string]bool{}, added: map[string]sourceEvent{}, failed: map[string]*failure{}, total: len(adding)}
 	for _, src := range adding {
 		r.adding[src.URL] = true
@@ -173,6 +180,11 @@ type sharedFetch struct {
 // action, the reason of a skip, and the placements after the run.
 func (r *applyRun) apply(ctx context.Context, states []importSkillEvent) error {
 	inv := r.inv
+	defer func() {
+		for _, drop := range r.drops {
+			drop()
+		}
+	}()
 	if len(states) > 0 {
 		if err := r.read(ctx, states); err != nil {
 			return err
@@ -438,7 +450,7 @@ func (r *applyRun) entry(ctx context.Context, st *importSkillEvent) error {
 	case hubRecord(e, r.hub):
 		action, err = r.hubSkill(ctx, e)
 	default:
-		action, st.Newer, err = r.sharedSkill(ctx, e)
+		action, err = r.sharedSkill(ctx, e)
 	}
 	if f, ok := skipped(ctx, err); ok {
 		st.Action, st.Reason = importSkipped, f.message
@@ -552,63 +564,114 @@ func (r *applyRun) installOwn(ctx context.Context, e snapshotSkill, tip string) 
 }
 
 // sharedSkill applies an entry of a skill of a shared source, see
-// applyRun. newer is whether it installed or updated the skill to a version
-// newer than the one an exact entry names.
-func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (action string, newer bool, err error) {
+// applyRun.
+func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, error) {
 	inv := r.inv
 	rec, ok := r.records[e.Name]
 	switch {
 	case ok && rec.Kind == lineage.KindFork:
-		return "", false, skip(e.Name + " on this machine is a hub skill, and the snapshot lists a skill of " + e.Source)
+		return "", skip(e.Name + " on this machine is a hub skill, and the snapshot lists a skill of " + e.Source)
 	case ok && (!rec.HasImport || rec.Import.Source != e.Source || rec.Import.Path != subpathOf(e)):
-		return "", false, skip(e.Name + " on this machine comes from another source or folder than the one the snapshot names")
+		return "", skip(e.Name + " on this machine comes from another source or folder than the one the snapshot names")
 	case ok && e.Commit != "" && (rec.Commit == e.Commit || rec.Import.Hash == e.BaseHash):
-		action, err = r.place(ctx, e, importKept)
-		return action, false, err
+		return r.place(ctx, e, importKept)
 	}
 	fx := r.sources[e.Source]
 	if fx.err != nil {
-		return "", false, fx.err
+		return "", fx.err
 	}
+	unheld := skip(e.Source + underPath(subpathOf(e)) + " does not hold the version of " + e.Name + " the snapshot names")
+	tip := fx.listing.Commit
 	sk, found := r.listed(fx, e)
 	switch {
 	case !found && ok && e.Commit == "":
-		action, err = r.place(ctx, e, importKept) // its source holds it no longer, so there is nothing newer
-		return action, false, err
-	case !found:
-		return "", false, skip(e.Source + underPath(subpathOf(e)) + " no longer holds " + e.Name)
+		return r.place(ctx, e, importKept) // its source holds it no longer, so there is nothing newer
+	case !found && (ok || e.SourceCommit == ""):
+		return "", unheld
 	}
-	tip := fx.listing.Commit
-	next, err := r.readVersion(ctx, fx.src, tip, sk)
+	var next lineage.Import
+	if found {
+		v, err := r.readVersion(ctx, fx.src, tip, sk)
+		if err != nil {
+			return "", err
+		}
+		next = v
+	}
 	switch {
-	case err != nil:
-		return "", false, err
 	case ok && next.Hash == rec.Import.Hash:
-		action, err = r.place(ctx, e, importKept)
-		return action, false, err
+		return r.place(ctx, e, importKept)
+	case e.Commit == "" || next.Hash == e.BaseHash:
+	case ok || e.SourceCommit == "" || e.SourceCommit == tip:
+		return "", unheld
+	default:
+		at, err := r.atCommit(ctx, fx, e)
+		if err != nil {
+			return "", err
+		}
+		if at == nil {
+			return "", unheld
+		}
+		tip, sk = e.SourceCommit, *at
+		if next, err = r.readVersion(ctx, fx.src, tip, sk); err != nil {
+			return "", err
+		}
+		if next.Hash != e.BaseHash {
+			return "", unheld
+		}
 	}
-	newer = e.Commit != "" && next.Hash != e.BaseHash
 	if !ok {
 		targets := r.placeInto(e.Placements)
-		return importInstalled, newer, inv.quietly(func() error {
+		return importInstalled, inv.quietly(func() error {
 			return inv.installSkills(ctx, r.gitDir, fx.src, fx.entry.LastFetched, tip, []source.Skill{sk}, targets, false)
 		})
 	}
 	if f := r.movable(e.Name, rec); f != nil {
-		return "", false, f
+		return "", f
 	}
 	commit, err := r.pinCandidate(ctx, fx.src, rec, tip, sk)
 	if err != nil {
-		return "", false, err
+		return "", err
 	}
 	if err := inv.quietly(func() error { return inv.skillUpdate(ctx, []string{e.Name}) }); err != nil {
-		return "", false, err
+		return "", err
 	}
 	if now, err := r.branchAt(ctx, lineage.ManagedRef(e.Name)); err != nil || now != commit {
-		return "", false, skip(e.Name + " could not be updated to the version its source holds; run '" + skillCommand("update", e.Name) + "'")
+		return "", skip(e.Name + " could not be updated to the version the snapshot names; run '" + skillCommand("update", e.Name) + "'")
 	}
-	action, err = r.place(ctx, e, importUpdated)
-	return action, newer, err
+	return r.place(ctx, e, importUpdated)
+}
+
+// atCommit is the skill an exact entry of a shared source names at the
+// source commit the entry names, fetched by its id from the source of fx
+// once per run, and nil when that commit holds no directory at the entry's
+// subpath. The ref that holds the fetched commit goes when the run ends.
+func (r *applyRun) atCommit(ctx context.Context, fx *sharedFetch, e snapshotSkill) (*source.Skill, error) {
+	inv := r.inv
+	repo := inv.sourceRepo(fx.src.URL)
+	if !r.pinned[e.SourceCommit] {
+		drop, err := source.FetchCommits(ctx, inv.git, repo, fx.src, []string{e.SourceCommit})
+		if err != nil {
+			return nil, sourceFailure(err, fx.src)
+		}
+		r.drops = append(r.drops, drop)
+		r.pinned[e.SourceCommit] = true
+	}
+	subpath := subpathOf(e)
+	dir := e.SourceCommit + "^{tree}"
+	if subpath != "" {
+		dir = e.SourceCommit + ":" + subpath
+	}
+	// The commit is an object id, which validEntries checked, so nothing
+	// here can be read as an option.
+	out, status, err := inv.git.IsolatedStatus(ctx, repo, 128, "rev-parse", dir)
+	if err != nil {
+		return nil, storeFailure(err)
+	}
+	tree := strings.TrimSpace(out)
+	if status != 0 || tree == "" {
+		return nil, nil
+	}
+	return &source.Skill{Subpath: subpath, Name: e.Name, Tree: tree}, nil
 }
 
 // listed is the skill an entry of a shared source names in the listing of

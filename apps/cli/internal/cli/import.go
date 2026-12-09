@@ -46,7 +46,6 @@ type importSkillEvent struct {
 	LocalCommit string `json:"local_commit,omitempty"` // the commit the store held the name at before the import, when it held it
 	Action      string `json:"action"`                 // what the import did, see importActions
 	Reason      string `json:"reason,omitempty"`       // why it was skipped, for the action skipped alone
-	Newer       bool   `json:"newer,omitempty"`        // installed or updated to its source's version, newer than the one the entry names
 }
 
 func newSnapshotApplyCommand(inv *invocation) *cobra.Command {
@@ -506,7 +505,8 @@ func recordedImport(e snapshotSkill, hubSkill bool) (lineage.Import, bool) {
 // on: a name no branch of the library namespace can carry, a name given
 // twice, a kind other than managed and unmanaged, placements that are not
 // configuration ids as agentx writes them, a commit that is not an object
-// id, or lineage that the trailer reader would not accept. hub is the
+// id, a source commit on an entry that is not an exact one of a shared
+// source's skill, or lineage that the trailer reader would not accept. hub is the
 // hub the snapshot is read against, which tells hub skills
 // from a shared source's, see hubRecord: a hub skill carries no
 // subpath and names its upstream version, if any, in its upstream fields;
@@ -536,6 +536,10 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 			return refuse("the kind of " + e.Name + " is neither " + lineage.KindManaged + " nor " + lineage.KindUnmanaged)
 		case e.Commit != "" && !lineage.IsObjectID(e.Commit):
 			return refuse(e.Name + " does not name the commit its branch points at")
+		case e.SourceCommit != "" && !lineage.IsObjectID(e.SourceCommit):
+			return refuse(e.Name + " does not name a commit of its source")
+		case e.SourceCommit != "" && (e.Commit == "" || e.BaseHash == "" || e.Subpath == nil):
+			return refuse(e.Name + " names a commit of its source, which only an exact entry of a shared source's skill has")
 		}
 		seen[e.Name] = true
 		if why := placementsRefusal(e); why != "" {
@@ -543,7 +547,7 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 		}
 		if e.Kind == lineage.KindUnmanaged {
 			if e.ForkID != "" || e.Commit != "" || e.Source != "" || e.Subpath != nil || e.Upstream != "" ||
-				e.UpstreamSubpath != nil || e.BaseHash != "" {
+				e.UpstreamSubpath != nil || e.BaseHash != "" || e.SourceCommit != "" {
 				return refuse(e.Name + " is unmanaged, which has no source and no version")
 			}
 			continue
@@ -829,11 +833,7 @@ func printSkillSection(out *writer, title string, states []importSkillEvent, nam
 			}
 			agents = c(strings.Join(shown, ", "), plain)
 		}
-		newer := c("", muted)
-		if st.Newer {
-			newer = c("newer version", muted)
-		}
-		t.add(c(sanitised(st.Name), plain), agents, newer)
+		t.add(c(sanitised(st.Name), plain), agents)
 	}
 	out.render(t, "  ")
 }

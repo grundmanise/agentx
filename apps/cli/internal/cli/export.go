@@ -100,7 +100,10 @@ type snapshotConfiguration struct {
 // skill came from. Commit and BaseHash are its version: the commit its
 // branch points at and the content hash of the upstream version it is
 // based on, the source's or the upstream's, the hash absent for a skill
-// based on no such version, as one skill new made has none. An entry with no commit
+// based on no such version, as one skill new made has none. SourceCommit is
+// a commit of a shared source that holds that version, which a machine
+// whose fetch of the source finds a newer one there fetches it at, absent
+// when this machine does not know one. An entry with no commit
 // follows the latest version; one with a commit is exact. Placements are
 // the configurations the skill is placed in, by id, sorted, the library
 // entry of a universal client included.
@@ -114,6 +117,7 @@ type snapshotSkill struct {
 	Upstream        string   `json:"upstream,omitempty"`
 	UpstreamSubpath *string  `json:"upstream_subpath,omitempty"`
 	BaseHash        string   `json:"base_hash,omitempty"`
+	SourceCommit    string   `json:"source_commit,omitempty"` // a commit of the source that holds the base version, for a skill of a shared source
 	Placements      []string `json:"placements"`
 }
 
@@ -394,7 +398,7 @@ func (inv *invocation) snapshot(ctx context.Context) (snapshot, error) {
 		Machine:        &exportMachine{ID: id, Label: inv.label(s)},
 		Settings:       s,
 		Configurations: snapshotConfigurations(inventory),
-		Skills:         inv.snapshotSkills(sc, inventory),
+		Skills:         inv.snapshotSkills(ctx, sc, inventory),
 		MCPServers:     snapshotServers(inventory),
 		Plugins:        snapshotPlugins(inventory),
 	}, nil
@@ -405,7 +409,7 @@ func (inv *invocation) snapshot(ctx context.Context) (snapshot, error) {
 // points at. What it cannot read of the library is a warning, as skill
 // list gives it, so a library it cannot list is said out loud rather than
 // written as a snapshot with no skills and a silent success.
-func (inv *invocation) snapshotSkills(sc skillContext, inventory scan.Inventory) []snapshotSkill {
+func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inventory scan.Inventory) []snapshotSkill {
 	libs, warnings := readLibrary(inv.dirs.Library)
 	for _, w := range warnings {
 		inv.out.warn(w)
@@ -440,10 +444,28 @@ func (inv *invocation) snapshotSkills(sc skillContext, inventory scan.Inventory)
 		}
 		if ok {
 			e.Commit = rec.Commit
+			if rec.Kind == lineage.KindManaged && e.Subpath != nil && e.BaseHash != "" {
+				e.SourceCommit = inv.sourceCommitOf(ctx, rec, inventory.Installs)
+			}
 		}
 		skills = append(skills, e)
 	}
 	return skills
+}
+
+// sourceCommitOf is a commit of the source of the managed skill rec that
+// holds its base version: the one installs records for the version this
+// machine last installed or updated it to, when that is the base version
+// still, else the commit this machine last fetched when it holds it, and
+// "" when neither does.
+func (inv *invocation) sourceCommitOf(ctx context.Context, rec lineage.Record, installs []home.Install) string {
+	for _, in := range installs {
+		if in.Source == rec.Import.Source && in.Subpath != nil && *in.Subpath == rec.Import.Path &&
+			in.Hash == rec.Import.Hash && lineage.IsObjectID(in.SourceCommit) {
+			return in.SourceCommit
+		}
+	}
+	return inv.fetchedHolding(ctx, rec)
 }
 
 // placementIDs is the configurations of places, each once however many

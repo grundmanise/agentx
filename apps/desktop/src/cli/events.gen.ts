@@ -208,6 +208,7 @@ export interface SnapshotSkill {
   upstream?: string;
   upstream_subpath?: string;
   base_hash?: string;
+  source_commit?: string;
   placements: string[];
 }
 
@@ -307,6 +308,8 @@ export interface Install {
   name: string;
   added?: string;
   removed?: string;
+  hash?: string;
+  source_commit?: string;
 }
 
 export interface Adoptable {
@@ -584,7 +587,6 @@ export interface ImportSkillEvent extends SnapshotSkill {
   local_commit?: string;
   action: ImportAction;
   reason?: string;
-  newer?: boolean;
 }
 
 export interface MachineSkillEvent {
