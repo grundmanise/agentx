@@ -1,12 +1,14 @@
 package cli
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 )
 
@@ -48,10 +50,40 @@ var forkUpdateHome = &fixtureHome{
 	},
 }
 
-// forkDir is the skill directory of the fork called name, whose branch
-// holds it under dir, in its worktree.
-func (h *harness) forkDir(name, dir string) string {
-	return filepath.Join(h.agentx, "worktrees", name, dir)
+// forkHarness is a home with a skill called notes, made by skill new,
+// placed in Claude Code, and its library entry, which is its skill folder.
+func forkHarness(t *testing.T) (h *harness, lib string) {
+	t.Helper()
+	h = newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	h.mustRun("skill", "new", "notes")
+	return h, filepath.Join(h.library, "notes")
+}
+
+// commitWithGit commits files, each a path from the root of the tree of
+// the hub skill called name and its bytes, on its branch with git alone,
+// as a user can, and returns the commit, which the branch then holds.
+func commitWithGit(t *testing.T, h *harness, name string, files map[string]string, message string) string {
+	t.Helper()
+	gitDir := gitx.StorePath(h.agentx)
+	tip := h.ref(lineage.ForkRef(name))
+	var edits []gitx.TreeEdit
+	for path, body := range files {
+		edits = append(edits, gitx.TreeEdit{Path: path, Mode: "100644", Content: []byte(body)})
+	}
+	tree, err := gitx.New(h.env, false, func(string, ...any) {}).EditTree(context.Background(), gitDir, tip, edits)
+	if err != nil {
+		t.Fatal(err)
+	}
+	commit := h.storeGit("commit-tree", tree, "-p", tip, "-m", message)
+	h.storeGit("update-ref", lineage.ForkRef(name), commit, tip)
+	return commit
+}
+
+// forkDir is the skill folder of the hub skill called name: its library
+// entry.
+func (h *harness) forkDir(name string) string {
+	return filepath.Join(h.library, name)
 }
 
 // parents is the parents of commit, as rev-parse lists them.
@@ -72,9 +104,8 @@ func (h *harness) parents(commit string) string {
 // build/x replaces the local file of that path, as git checkout replaces
 // it. Each fork's branch moves to a merge commit with its tip, beta's
 // recorded one, and the candidate as parents and the candidate as its
-// base, written with the user's identity; the candidate goes, git status
-// in each worktree is clean, nothing is pending and nothing is left
-// beside the worktrees. Neither merge is published, so both forks read
+// base, written with the user's identity; the candidate goes, nothing is
+// pending and nothing is left in the library. Neither merge is published, so both forks read
 // modified until a publish.
 func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 	t.Parallel()
@@ -82,7 +113,7 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 	h.withIdentity("Fork Writer", "writer@example.com")
 	h.mustRun("skill", "fork", "alpha")
 	h.mustRun("skill", "fork", "beta")
-	alpha, beta := h.forkDir("alpha", "alpha"), h.forkDir("beta", "beta")
+	alpha, beta := h.forkDir("alpha"), h.forkDir("beta")
 	writeFile(t, filepath.Join(beta, "notes.md"), forkNotes("two", "two, mine"))
 	writeFile(t, filepath.Join(beta, ".gitignore"), "build/\n")
 	h.record("beta")
@@ -123,7 +154,6 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 		equal(t, name+": its subject", h.storeGit("log", "-1", "--format=%s", tip), name+": merge upstream "+short(h.trailer(candidates[name], lineage.TrailerHash)))
 		equal(t, name+": its author", h.storeGit("log", "-1", "--format=%an <%ae>", tip), "Fork Writer <writer@example.com>")
 		equal(t, name+": the candidate", h.ref(lineage.CandidateRef(name)), "")
-		equal(t, name+": git status", gitIn(t, h, filepath.Join(h.agentx, "worktrees", name), "status", "--porcelain"), "")
 		noCheckout(t, h, name)
 	}
 	sameTree(t, "alpha's skill directory", libraryTree(t, alpha), withFile(libraryTree(t, filepath.Join(s.work, "skills", "alpha")), ".DS_Store", "finder\n"))
@@ -132,7 +162,7 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 	equal(t, "beta's build/keep", fileBody(t, filepath.Join(beta, "build", "keep")), "kept\n")
 	equal(t, "beta's nested repository", fileBody(t, filepath.Join(beta, "build", "dep", ".git", "HEAD")), "ref: refs/heads/main\n")
 	equal(t, "the nested repository's own file", fileBody(t, filepath.Join(beta, "build", "dep", "x.txt")), "local\n")
-	equal(t, "what is left beside the worktrees", strings.Join(hiddenEntries(t, filepath.Join(h.agentx, "worktrees")), " "), "")
+	equal(t, "what is left in the library", strings.Join(hiddenEntries(t, h.library), " "), "")
 }
 
 // TestSkillUpdateOfAForkConflicts updates two forks whose own changes
@@ -141,7 +171,7 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 // into SKILL.md, the line next to the description the update changes,
 // which conflicts as any adjacent edit does in git. The update leaves
 // alpha's merge pending, exit 4, with a conflict of kind managed: the
-// fork's worktree and branch are untouched, and its checkout holds the
+// fork's skill folder and branch are untouched, and its checkout holds the
 // merge in progress, with conflict markers one longer than the literal
 // marker line of notes.md, which stays as it is, and the merge's base,
 // mine and theirs as ORIG_HEAD, MERGE_HEAD and the Agentx-Base of
@@ -149,7 +179,7 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 // as they were. Once the merge is set up again and resolved with git, the
 // update completes the merge: the branch moves to a merge commit of the
 // tip and the candidate, which names the candidate as its base, the
-// worktree holds the resolution and keeps the .DS_Store git ignores, and
+// skill folder holds the resolution and keeps the .DS_Store git ignores, and
 // the checkout and the candidate are gone. other's merge, resolved and
 // committed with git in its checkout, is applied as committed.
 func TestSkillUpdateOfAForkConflicts(t *testing.T) {
@@ -157,7 +187,7 @@ func TestSkillUpdateOfAForkConflicts(t *testing.T) {
 	h, s, _ := forkUpdateHarness(t)
 	h.mustRun("skill", "fork", "alpha")
 	h.mustRun("skill", "fork", "alpha", "--name", "other")
-	alpha := h.forkDir("alpha", "alpha")
+	alpha := h.forkDir("alpha")
 	writeFile(t, filepath.Join(alpha, "notes.md"), forkNotes("seven", "seven, mine"))
 	h.record("alpha")
 	s.skill("skills/alpha", "alpha", "The first skill, revised", map[string]string{"notes.md": forkNotes("seven", "seven, upstream")})
@@ -167,12 +197,12 @@ func TestSkillUpdateOfAForkConflicts(t *testing.T) {
 	base := h.storeGit("rev-parse", tip+"~2") // the commit, then the fork's creation, then the import
 	first, second := h.trailer(base, lineage.TrailerHash), h.trailer(candidate, lineage.TrailerHash)
 
-	worktree := onDisk(t, filepath.Join(h.agentx, "worktrees", "alpha"))
+	folder := onDisk(t, h.forkDir("alpha"))
 
 	out := h.run("--json", "skill", "update", "alpha")
 	equal(t, "exit", out.exit, 4)
 	e := h.one(out.stdout, "error")
-	equal(t, "message", e["message"], "alpha conflicts with its update in 1 file, so the merge is pending and alpha's worktree and branch were left as they are")
+	equal(t, "message", e["message"], "alpha conflicts with its update in 1 file, so the merge is pending and alpha's skill folder and branch were left as they are")
 	equal(t, "hint", e["hint"], conflictHint(h, "alpha", "alpha"))
 	ev := h.one(out.stdout, "conflict")
 	equal(t, "kind", ev["kind"], lineage.KindManaged)
@@ -181,7 +211,7 @@ func TestSkillUpdateOfAForkConflicts(t *testing.T) {
 	equal(t, "theirs", ev["theirs"], candidate)
 	equal(t, "files", conflictPaths(ev), "notes.md")
 	equal(t, "the branch", h.ref(lineage.ForkRef("alpha")), tip)
-	equal(t, "the worktree", onDisk(t, filepath.Join(h.agentx, "worktrees", "alpha")), worktree)
+	equal(t, "the skill folder", onDisk(t, h.forkDir("alpha")), folder)
 	head, mergeHead, msg := mergeState(t, h, "alpha")
 	equal(t, "the checkout's HEAD", head, tip)
 	equal(t, "the checkout's MERGE_HEAD", mergeHead, candidate)
@@ -198,11 +228,11 @@ func TestSkillUpdateOfAForkConflicts(t *testing.T) {
 	equal(t, "stdout of the update run again", text.stdout, "alpha conflicts with its update from "+short(first)+" to "+short(second)+" in 1 file\nnotes.md: both modified\n")
 
 	abort := h.mustRun("skill", "update", "alpha", "--abort")
-	equal(t, "stdout of the abort", abort.stdout, "✓ gave up the merge of alpha; its worktree and branch are as they were\n")
+	equal(t, "stdout of the abort", abort.stdout, "✓ gave up the merge of alpha; its skill folder and branch are as they were\n")
 	noCheckout(t, h, "alpha")
 	equal(t, "the branch once given up", h.ref(lineage.ForkRef("alpha")), tip)
 	equal(t, "the candidate once given up", h.ref(lineage.CandidateRef("alpha")), candidate)
-	equal(t, "the worktree once given up", onDisk(t, filepath.Join(h.agentx, "worktrees", "alpha")), worktree)
+	equal(t, "the skill folder once given up", onDisk(t, h.forkDir("alpha")), folder)
 
 	if out := h.run("skill", "update", "alpha"); out.exit != 4 {
 		t.Fatalf("the update set up again: exit %d\n%s", out.exit, out.stderr)
@@ -219,7 +249,6 @@ func TestSkillUpdateOfAForkConflicts(t *testing.T) {
 	equal(t, "the merge's message", h.storeGit("log", "-1", "--format=%B", merge), strings.TrimSuffix(msg, "\n"))
 	equal(t, "the notes", fileBody(t, filepath.Join(alpha, "notes.md")), resolved)
 	equal(t, "the ignored file", fileBody(t, filepath.Join(alpha, ".DS_Store")), "finder\n")
-	equal(t, "git status", gitIn(t, h, filepath.Join(h.agentx, "worktrees", "alpha"), "status", "--porcelain"), "")
 	equal(t, "the candidate once applied", h.ref(lineage.CandidateRef("alpha")), "")
 	noCheckout(t, h, "alpha")
 
@@ -236,7 +265,7 @@ func TestSkillUpdateOfAForkConflicts(t *testing.T) {
 	completed := h.mustRun("skill", "update", "other")
 	contains(t, "stdout of the renamed fork's completion", completed.stdout, " to "+short(second)+" with the merge you resolved")
 	otherTip := h.ref(lineage.ForkRef("other"))
-	equal(t, "the renamed fork's SKILL.md", fileBody(t, filepath.Join(h.forkDir("other", "alpha"), "SKILL.md")), renamed)
+	equal(t, "the renamed fork's SKILL.md", fileBody(t, filepath.Join(h.forkDir("other"), "SKILL.md")), renamed)
 	equal(t, "the renamed fork's base", h.trailer(otherTip, lineage.TrailerBase), otherCandidate)
 	equal(t, "the renamed fork's subject", h.storeGit("log", "-1", "--format=%s", otherTip), "resolve other")
 	equal(t, "the renamed fork's candidate", h.ref(lineage.CandidateRef("other")), "")
@@ -254,12 +283,12 @@ func TestSkillUpdateOfAForkConflicts(t *testing.T) {
 func TestForkCompletionAfterTheTipMoved(t *testing.T) {
 	t.Parallel()
 	h, old, candidate, tip := movedWhilePending(t)
-	alpha := h.forkDir("alpha", "alpha")
+	alpha := h.forkDir("alpha")
 
 	out := h.run("--json", "skill", "update", "alpha")
 	equal(t, "exit", out.exit, 4)
 	equal(t, "message", h.one(out.stdout, "error")["message"],
-		"alpha conflicts with the commits made while its merge was pending in 1 file, so the merge is pending and alpha's worktree and branch were left as they are")
+		"alpha conflicts with the commits made while its merge was pending in 1 file, so the merge is pending and alpha's skill folder and branch were left as they are")
 	ev := h.one(out.stdout, "conflict")
 	equal(t, "base", ev["base"], old)
 	equal(t, "mine", ev["mine"], tip)
@@ -317,7 +346,7 @@ func movedWhilePending(t *testing.T) (h *harness, old, candidate, tip string) {
 	t.Helper()
 	h, s, _ := forkUpdateHarness(t)
 	h.mustRun("skill", "fork", "alpha")
-	alpha := h.forkDir("alpha", "alpha")
+	alpha := h.forkDir("alpha")
 	writeFile(t, filepath.Join(alpha, "notes.md"), forkNotes("seven", "seven, mine"))
 	h.record("alpha")
 	s.write("skills/alpha/notes.md", forkNotes("one", "one, upstream", "seven", "seven, upstream"))
@@ -370,7 +399,7 @@ func TestARevertSurvivesTheNextUpdate(t *testing.T) {
 	t.Parallel()
 	h, s, _ := forkUpdateHarness(t)
 	h.mustRun("skill", "fork", "alpha")
-	alpha := h.forkDir("alpha", "alpha")
+	alpha := h.forkDir("alpha")
 	s.write("skills/alpha/notes.md", forkNotes("three", "three, upstream"))
 	s.commit("second version")
 	h.mustRun("skill", "check-updates")
@@ -411,11 +440,11 @@ func TestSkillUpdateOfAForkRunInItsFolder(t *testing.T) {
 // SIGKILL at two boundaries: once its journal is on disk, before anything
 // was applied, and right after its last live write, the deletion of the
 // candidate. Every boundary between them is the journal's:
-// home.TestForkUpdateRecoversFromEveryBoundary replays the same ref,
-// remove, publish and worktree steps without git, and the final deletion
+// home.TestUpdateRecoversFromEveryBoundary replays the same ref,
+// remove and publish steps without git, and the final deletion
 // of the candidate is an ordinary ref step. The next command finishes the
 // update: the branch at the merge, the skill directory holding it with the
-// ignored file kept, git status in the worktree clean, the candidate gone
+// ignored file kept, the candidate gone
 // and nothing staged or retained left. The fork's .gitignore names build/,
 // and the update brings a build/x of its own: killed after its last live
 // write, the journal still holds the local build/x it replaced, and the
@@ -433,7 +462,7 @@ func TestForkUpdateRecoversWhereItWasKilled(t *testing.T) {
 			t.Parallel()
 			h, s, _ := forkUpdateHarness(t)
 			h.mustRun("skill", "fork", "alpha")
-			alpha := h.forkDir("alpha", "alpha")
+			alpha := h.forkDir("alpha")
 			writeFile(t, filepath.Join(alpha, ".gitignore"), "build/\n")
 			h.record("alpha")
 			writeFile(t, filepath.Join(alpha, ".DS_Store"), "finder\n")
@@ -445,9 +474,9 @@ func TestForkUpdateRecoversWhereItWasKilled(t *testing.T) {
 			tip, candidate := h.ref(lineage.ForkRef("alpha")), h.ref(lineage.CandidateRef("alpha"))
 			out := killedChild(t, h, "TestUpdateChildProcess", updateChildEnv, "alpha", tc.script)
 			_, kinds := journalKinds(t, h)
-			equal(t, "the journal's steps", kinds, "ref, remove, publish, worktree, ref")
+			equal(t, "the journal's steps", kinds, "ref, remove, publish, ref")
 			if tc.applied {
-				held, _ := filepath.Glob(filepath.Join(h.agentx, "worktrees", ".agentx-retained-*", "build", "x"))
+				held, _ := filepath.Glob(filepath.Join(h.library, ".agentx-retained-*", "build", "x"))
 				if len(held) != 1 || fileBody(t, held[0]) != "local build\n" {
 					t.Errorf("the journal holds %v, want the local build/x", held)
 				}
@@ -460,9 +489,8 @@ func TestForkUpdateRecoversWhereItWasKilled(t *testing.T) {
 			equal(t, "the notes", fileBody(t, filepath.Join(alpha, "notes.md")), forkNotes("seven", "seven, upstream"))
 			equal(t, "the ignored file", fileBody(t, filepath.Join(alpha, ".DS_Store")), "finder\n")
 			equal(t, "the update's build/x", fileBody(t, filepath.Join(alpha, "build", "x")), "upstream build\n")
-			equal(t, "git status in the worktree", gitIn(t, h, filepath.Join(h.agentx, "worktrees", "alpha"), "status", "--porcelain"), "")
 			equal(t, "the candidate", h.ref(lineage.CandidateRef("alpha")), "")
-			equal(t, "what is left in the worktrees directory", strings.Join(hiddenEntries(t, filepath.Join(h.agentx, "worktrees")), " "), "")
+			equal(t, "what is left in the library", strings.Join(hiddenEntries(t, h.library), " "), "")
 		})
 	}
 }
@@ -508,8 +536,8 @@ func TestForkUpdateRefusals(t *testing.T) {
 	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream"))
 	s.commit("second version")
 	h.mustRun("skill", "check-updates")
-	writeFile(t, filepath.Join(h.forkDir("alpha", "alpha"), "notes.md"), forkNotes("two", "two, mine"))
-	vendored := filepath.Join(h.forkDir("alpha", "alpha"), "vendored")
+	writeFile(t, filepath.Join(h.forkDir("alpha"), "notes.md"), forkNotes("two", "two, mine"))
+	vendored := filepath.Join(h.forkDir("alpha"), "vendored")
 	writeFile(t, mkdirs(t, filepath.Join(vendored, ".git"), "HEAD"), "ref: refs/heads/main\n")
 	was := h.unchangedHome()
 	out := h.run("--json", "skill", "update", "alpha")

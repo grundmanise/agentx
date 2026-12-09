@@ -19,7 +19,7 @@ const libraryPlacement = (configurationId: string, name: string) => ({
   path: `${LIBRARY}/${name}`,
 });
 
-/** A hub skill as `skill fork` leaves it: its branch's worktree, in Claude Code too. */
+/** A hub skill with its skill folder outside the library, in Claude Code too. */
 const ownEntry = (
   name: string,
   hash: string,

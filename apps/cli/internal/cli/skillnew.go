@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode"
@@ -29,8 +28,8 @@ func newSkillNewCommand(inv *invocation) *cobra.Command {
 			"and the description in its frontmatter. It is a managed skill whose source is\n" +
 			"your hub: 'agentx skill publish <name>' publishes it there, and no\n" +
 			"hub needs to be set until then. The skill gets its own branch,\n" +
-			"skills/<name>, in the store, checked out as a worktree in agentx home, and\n" +
-			"the library holds a symlink to it. It is placed into every enabled configuration,\n" +
+			"skills/<name>, in the store, and its skill folder is a directory in the\n" +
+			"library. It is placed into every enabled configuration,\n" +
 			"as an install places a skill, and listed as managed with no upstream.\n\n" +
 			"The name must be 1 to 64 lowercase letters, digits and hyphens, with no hyphen at\n" +
 			"the start or end and no two in a row.",
@@ -54,9 +53,8 @@ const descriptionLimit = 1024
 // skillNew creates a hub skill from the template: a branch of
 // its own in the store, whose first commit holds the template
 // SKILL.md under a directory named after the skill and carries the skill's
-// new fork id, checked out as a worktree in agentx home, with the library's
-// symlink to the skill's directory and a placement in every enabled
-// configuration. All of it is one journaled mutation; the commit is written
+// new fork id, laid out as its skill folder, a directory in the library,
+// with a placement in every enabled configuration. All of it is one journaled mutation; the commit is written
 // before it, and nothing points at it until the journal moves the branch
 // there.
 func (inv *invocation) skillNew(ctx context.Context, name, description string) error {
@@ -71,8 +69,7 @@ func (inv *invocation) skillNew(ctx context.Context, name, description string) e
 	if refusal := forkNameRefusal(name); refusal != "" {
 		return fail(exitRefused, refusal, "choose a name such as my-skill")
 	}
-	libPath, root := inv.libraryPath(name), inv.worktreeRoot(name)
-	if err := inv.newSkillRoom(libPath, root); err != nil {
+	if err := inv.newSkillRoom(inv.libraryPath(name)); err != nil {
 		return err
 	}
 	gitDir, _, err := gitx.OpenStore(ctx, inv.git, inv.dirs.Home)
@@ -81,7 +78,7 @@ func (inv *invocation) skillNew(ctx context.Context, name, description string) e
 	}
 	// The store's info/exclude is brought in line with
 	// ignore_system_files before any fork command, so that git applies the
-	// list to the new worktree as the setting says, even in a store
+	// list to the new skill folder as the setting says, even in a store
 	// created before the setting existed.
 	if err := home.SyncExclude(gitDir, inv.systemFilesIgnored()); err != nil {
 		return storeFailure(err)
@@ -127,33 +124,28 @@ func (inv *invocation) skillNew(ctx context.Context, name, description string) e
 	return inv.reportCreated(ctx, name, targets, done)
 }
 
-// newSkillRoom refuses a name whose library entry or worktree is taken. A
-// symlink into the worktrees directory that leads nowhere is a fork's
-// placement whose worktree is gone, and the new skill takes its place.
-func (inv *invocation) newSkillRoom(libPath, root string) error {
+// newSkillRoom refuses a name whose library entry is taken, by anything,
+// a symlink that leads nowhere included.
+func (inv *invocation) newSkillRoom(libPath string) error {
 	state, err := home.State(libPath)
 	if err != nil {
 		return libraryFailure(inv.dirs.Library, err)
 	}
-	forkLeft := home.IsDangling(libPath) && inv.intoWorktrees(libPath)
-	if !home.IsAbsent(state) && !forkLeft {
+	if !home.IsAbsent(state) {
 		return fail(exitRefused, "the library already holds "+quotedPath(libPath),
 			"choose another name, or move "+quotedPath(libPath)+" aside")
-	}
-	if _, err := os.Lstat(root); err == nil {
-		return fail(exitRefused, quotedPath(root)+" already exists", "move it aside, or choose another name")
 	}
 	return nil
 }
 
 // createFork records and applies, under the lock, the creation of a fork
-// called name whose branch starts at commit: its branch, its worktree, its
-// skill directory dir laid out from the commit, the library symlink and the
-// placements, a copy wherever copy_mode records one for the skill called
-// copiesOf, which is the fork itself for a new skill and the skill it was
-// forked from for a fork beside it. Every input is read again first: the
-// branches, for a name another command took meanwhile, and the library and
-// worktree paths.
+// called name whose branch starts at commit: its branch, its skill
+// directory dir laid out from the commit as its skill folder, a directory
+// at its library entry, and the placements, a copy wherever copy_mode
+// records one for the skill called copiesOf, which is the fork itself for
+// a new skill and the skill it was forked from for a fork beside it. Every
+// input is read again first: the branches, for a name another command took
+// meanwhile, and the library entry.
 func (inv *invocation) createFork(ctx context.Context, gitDir, name, dir, commit, copiesOf string, targets []placeTarget, done *placements) error {
 	records, err := inv.listLineage(ctx, gitDir)
 	if err != nil {
@@ -162,53 +154,35 @@ func (inv *invocation) createFork(ctx context.Context, gitDir, name, dir, commit
 	if err := takenRefusal(records, name, "", "choose another name"); err != nil {
 		return err
 	}
-	libPath, root := inv.libraryPath(name), inv.worktreeRoot(name)
-	if err := inv.newSkillRoom(libPath, root); err != nil {
+	libPath := inv.libraryPath(name)
+	if err := inv.newSkillRoom(libPath); err != nil {
 		return err
 	}
-	libState, err := home.State(libPath)
-	if err != nil {
+	if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
 		return libraryFailure(inv.dirs.Library, err)
 	}
-	for _, parent := range []string{inv.dirs.Library, inv.worktreesDir()} {
-		if err := os.MkdirAll(parent, 0o755); err != nil {
-			return libraryFailure(parent, err)
-		}
-	}
 	// A creation killed before its journal was written left what it staged
-	// with nothing to name it, in the worktrees directory, in the library
-	// and in each client directory a copy was staged in.
-	sweepStaged(inv.worktreesDir())
+	// with nothing to name it, in the library and in each client directory
+	// a copy was staged in.
 	sweepStaged(inv.dirs.Library)
 	for _, t := range targets {
 		if !t.atLibrary {
 			sweepStaged(t.dir)
 		}
 	}
-	link, err := inv.forkLink(libPath, filepath.Join(root, dir))
-	if err != nil {
-		return libraryFailure(inv.dirs.Library, err)
-	}
 	edit, err := inv.beginSettings()
 	if err != nil {
 		return err
 	}
 	m := home.NewMutation(inv.dirs.Home)
-	// The content is staged beside the worktree, in the worktrees directory,
-	// never inside it, where git would see it as a file of the branch.
-	staged := m.Sibling(root, "staged")
+	staged := m.Sibling(libPath, "staged")
 	fingerprint, err := inv.stageForkContent(ctx, gitDir, commit, dir, staged, "", nil)
 	if err != nil {
 		os.RemoveAll(staged)
 		return storeFailure(err)
 	}
 	m.Ref(gitDir, lineage.ForkRef(name), "", commit)
-	m.Worktree(gitDir, root, strings.TrimPrefix(lineage.ForkRef(name), "refs/heads/"))
-	m.Publish(filepath.Join(root, dir), staged, fingerprint)
-	if !home.IsAbsent(libState) {
-		m.Remove(libPath, libState) // a fork's symlink whose worktree is gone
-	}
-	m.Link(libPath, link)
+	m.Publish(libPath, staged, fingerprint)
 	hash, _ := scan.ContentHashAt(staged)
 	p := placeable{name: name, hash: hash, stage: func(dest string) error { return copyTreeTo(staged, dest) }}
 	*done = placements{}
@@ -221,25 +195,6 @@ func (inv *invocation) createFork(ctx context.Context, gitDir, name, dir, commit
 		return err
 	}
 	return m.Apply(inv.refs(ctx))
-}
-
-// forkLink is what the library symlink of a fork whose skill directory is
-// target records, see libraryLink: both sides are resolved first, the
-// worktree's through agentx home, since neither exists yet.
-func (inv *invocation) forkLink(libPath, target string) (string, error) {
-	libDir, err := filepath.EvalSymlinks(filepath.Dir(libPath))
-	if err != nil {
-		return "", err
-	}
-	homeDir, err := filepath.EvalSymlinks(inv.dirs.Home)
-	if err != nil {
-		return "", err
-	}
-	rel, err := filepath.Rel(inv.dirs.Home, target)
-	if err != nil {
-		return "", err
-	}
-	return libraryLink(libDir, filepath.Join(homeDir, rel)), nil
 }
 
 // reportCreated reads the machine again and reports the new skill as an

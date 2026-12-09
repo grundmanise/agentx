@@ -271,7 +271,7 @@ func TestSourceRemovedIsForManagedSkillsAlone(t *testing.T) {
 	out := h.mustRun("--json", "skill", "list").stdout
 	equal(t, "managed drift", drift(h.librarySkill(out, "alpha")), "source removed")
 	for _, name := range []string{"beta", "gamma"} {
-		if ev := h.librarySkill(out, name); drift(ev) != "" {
+		if ev := h.librarySkill(out, name); strings.Contains(drift(ev), driftSourceRemoved) {
 			t.Errorf("%s, a %s, carries drift %q", name, ev["kind"], drift(ev))
 		}
 	}
@@ -450,7 +450,7 @@ func TestPlacementEventsCarryTheDrift(t *testing.T) {
 
 // besideServe runs a mutation while a serve of the same home is running.
 // A mutation waits for serve's scans, but serve also takes the exclusive
-// lock, for its update check, its maintenance and its reconciliation, and a
+// lock, for its update check and its maintenance, and a
 // mutation that finds a writer holding the lock gives up after 50 ms, as
 // the contract has it. A mutation that lands on one is refused with exit 7
 // and run again, as its user would run it again. It fails nothing itself,

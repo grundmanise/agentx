@@ -61,8 +61,8 @@ const linked = (detail: Detail, link: DetailLink | undefined): Detail =>
 const at = (source: string, subpath: string | undefined) =>
   subpath === undefined || subpath === "" ? source : `${source}/${subpath}`;
 
-/** The directory a hub skill is checked out in, as the library occurrence resolves. */
-const worktreeOf = (row: SkillRow): string | undefined => {
+/** A hub skill's skill folder, as the library occurrence resolves. */
+const skillFolderOf = (row: SkillRow): string | undefined => {
   const library = row.entry?.placements.find((p) => p.mode === "library");
   const occurrence =
     row.occurrences.find(
@@ -148,7 +148,7 @@ const hubDetails = (row: SkillRow, entry: LibraryEntry): Detail[] => {
       pageLink(entry.source)
     )
   );
-  const files = worktreeOf(row);
+  const files = skillFolderOf(row);
   if (files !== undefined) {
     details.push(linked({ key: "Files", value: files }, pathLink(files)));
   }

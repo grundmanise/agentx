@@ -530,12 +530,13 @@ func movedRefusal(name string) *failure {
 }
 
 // committing is one skill whose edits a publish records: where it is, what
-// its skill directory held when it was judged, and the commit written of
-// it, which the branch moves to once the mutation is applied.
+// its skill folder held when it was judged, and the commit written of it,
+// which the branch moves to once the mutation is applied.
 type committing struct {
 	site     forkSite
-	captured string // the skill directory's fingerprint, taken before git read it
+	captured string // the skill folder's fingerprint, taken before git read it
 	root     string // the root tree of the commit: the tip's, with the skill's directory as git wrote it
+	sub      string // the tree git wrote of the skill folder, which the commit holds at the skill's directory
 	parent   string // the commit's one parent, the tip when ""; a fold's is the hub's tip, see foldEdits
 	commit   string
 }
@@ -544,7 +545,7 @@ type committing struct {
 // holds that the hub lacks, the remote's branch being at
 // theirs, an ancestor of its tip, into one commit on theirs, see foldable;
 // nil when it cannot be folded, refused true, or the skill has no
-// worktree or library entry here. edits are the skill's edits not yet
+// library entry here. edits are the skill's edits not yet
 // recorded, nil when it holds its tip; the fold records them too, and is
 // edits itself then.
 func (inv *invocation) foldEdits(ctx context.Context, gitDir string, rec lineage.Record, theirs, base string, edits *committing) (fold *committing, refused bool, err error) {
@@ -567,7 +568,7 @@ func (inv *invocation) foldEdits(ctx context.Context, gitDir string, rec lineage
 	if err != nil || !j.clean {
 		return nil, false, err
 	}
-	return &committing{site: f, captured: j.captured, root: rec.Tree, parent: theirs}, false, nil
+	return &committing{site: f, captured: j.captured, root: rec.Tree, sub: f.sub, parent: theirs}, false, nil
 }
 
 // foldable reports whether the commits of tip the hub's tip
@@ -578,7 +579,7 @@ func (inv *invocation) foldEdits(ctx context.Context, gitDir string, rec lineage
 // so does a merge naming another base than base, the one theirs's history
 // names, as an update from upstream that was never published writes. The
 // commits recorded for edits, the merges of what another machine
-// published and commits made with git in the worktree do not.
+// published and commits made with git do not.
 func (inv *invocation) foldable(ctx context.Context, gitDir, theirs, tip, base string) (bool, error) {
 	const recordEnd = "\x01"
 	out, err := inv.git.Isolated(ctx, gitDir, "log", "--format=%P%x00%B"+recordEnd, theirs+".."+tip)
@@ -599,15 +600,14 @@ func (inv *invocation) foldable(ctx context.Context, gitDir, theirs, tip, base s
 	return true, nil
 }
 
-// judgeEdits judges the edits of the skill whose branch is rec: its
-// worktree has to be one git can work in, its skill directory is captured
-// and compared with its tip, and a directory that holds its tip has
-// nothing to record, nil, as has a skill with neither a worktree nor a
-// library entry on this machine. A repository nested in it that the
-// ignore rules do not cover is refused, since git would record it as a
-// link rather than its files. The root tree of the commit is the one git
-// wrote of the worktree, the tip's with the skill's directory as it is
-// now, so an entry beside it that a commit made with git put there stays.
+// judgeEdits judges the edits of the skill whose branch is rec: its skill
+// folder has to be there, it is captured and compared with its tip, and a
+// folder that holds its tip has nothing to record, nil, as has a skill
+// with no library entry on this machine. A repository nested in it that
+// the ignore rules do not cover is refused, since git would record it as
+// a link rather than its files. The root tree of the commit is the tip's
+// with the skill's directory as git wrote the folder, see forkRoot, so an
+// entry beside it that a commit made with git put there stays.
 func (inv *invocation) judgeEdits(ctx context.Context, gitDir string, rec lineage.Record) (*committing, error) {
 	if !inv.forkPlaced(rec.Name) {
 		return nil, nil
@@ -625,11 +625,15 @@ func (inv *invocation) judgeEdits(ctx context.Context, gitDir string, rec lineag
 	case j.clean:
 		return nil, nil
 	}
-	return &committing{site: f, captured: j.captured, root: j.written}, nil
+	root, err := inv.forkRoot(ctx, f, j.written)
+	if err != nil {
+		return nil, err
+	}
+	return &committing{site: f, captured: j.captured, root: root, sub: j.written}, nil
 }
 
 // recordEdits records the edits of every skill of ready as one commit
-// each, written by the fork commit writer w: the skill directory as git
+// each, written by the fork commit writer w: the skill folder as git
 // records it over a throwaway index loaded from the tip, so under every
 // ignore rule a skill has, as the tree of a commit whose one parent is the
 // tip, with the message -m gives or one naming the skill and the files the
@@ -707,15 +711,13 @@ func (inv *invocation) writeCommits(ctx context.Context, w *forkWriter, gitDir s
 }
 
 // applyCommits moves, under the lock and in one journaled mutation, the
-// branch of every skill of ready to its commit and resets its worktree's
-// index to it, so that git status there is clean. Each skill is read again
-// first: its branch has to hold the tip its commit was written on, its
-// worktree has to be on the branch and its skill directory has to hold
-// what it held when it was judged; a skill for which one of them changed
-// is dropped and the rest recorded, rather than record something nobody
-// judged. A branch moved after that read, by a commit made with git in the
-// worktree, refuses the mutation before it changes anything, and the run
-// records nothing.
+// branch of every skill of ready to its commit. Each skill is read again
+// first: its branch has to hold the tip its commit was written on and its
+// skill folder has to hold what it held when it was judged; a skill for
+// which either changed is dropped and the rest recorded, rather than
+// record something nobody judged. A branch moved after that read, by a
+// commit made with git, refuses the mutation before it changes anything,
+// and the run records nothing.
 func (inv *invocation) applyCommits(ctx context.Context, gitDir string, ready []*committing, words recordWords, drop func(string, *failure)) ([]*committing, error) {
 	var applied []*committing
 	err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
@@ -730,20 +732,11 @@ func (inv *invocation) applyCommits(ctx context.Context, gitDir string, ready []
 		m := home.NewMutation(inv.dirs.Home)
 		for _, c := range ready {
 			f := c.site
-			if err := worktreeHealth(f.name, f.root, f.branch); err != nil {
-				var refusal *failure
-				if errors.As(err, &refusal) {
-					drop(f.name, refusal)
-					continue
-				}
-				return err
-			}
-			if live, err := home.State(f.skillDir); err != nil || live != c.captured || values[f.rec.Ref] != f.rec.Commit {
+			if live, err := home.State(f.folder); err != nil || live != c.captured || values[f.rec.Ref] != f.rec.Commit {
 				drop(f.name, refuse(exitRefused, sanitised(f.name)+" changed while its edits were being recorded, so it was not "+words.what, words.again(f.name)))
 				continue
 			}
 			m.Ref(gitDir, f.rec.Ref, f.rec.Commit, c.commit)
-			m.Worktree(gitDir, f.root, f.branch)
 			applied = append(applied, c)
 		}
 		return m.Apply(inv.refs(ctx))

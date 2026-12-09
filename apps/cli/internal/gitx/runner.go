@@ -176,7 +176,7 @@ func (r *Runner) InCheckoutInput(ctx context.Context, dir string, stdin io.Reade
 // AddCheckout adds a linked worktree of the repository at gitDir at path,
 // detached at commit and locked with reason, so that git's own pruning of
 // worktrees never takes it, whatever becomes of its directory. Registrations
-// git lists as prunable are pruned first, as AddForkWorktree prunes them.
+// git lists as prunable are pruned first.
 func (r *Runner) AddCheckout(ctx context.Context, gitDir, path, commit, reason string) error {
 	list, err := r.Worktrees(ctx, gitDir)
 	if err != nil {

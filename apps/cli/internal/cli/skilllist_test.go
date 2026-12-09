@@ -110,9 +110,8 @@ func TestSkillListReadsLineageFromTheBranchesAlone(t *testing.T) {
 // TestSkillListReportsAFork reads the fork namespace too, so that a branch
 // written there is listed as a managed skill (a hub skill) rather
 // than as an unmanaged directory. The branch is made with plain git and
-// the library holds a directory of its own under its name, not the
-// symlink into the fork's worktree, so the directory is not the fork's
-// checkout and carries no state.
+// the library holds a copy of the skill under its name, which is its skill
+// folder and holds its tip.
 func TestSkillListReportsAFork(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -127,9 +126,7 @@ func TestSkillListReportsAFork(t *testing.T) {
 		t.Fatalf("%d skill events, want 2:\n%s", len(events), out.stdout)
 	}
 	equal(t, "kind", events[1]["kind"], "managed")
-	if _, ok := events[1]["state"]; ok {
-		t.Error("a fork whose library entry is no checkout of it carries a state")
-	}
+	equal(t, "state", events[1]["state"], stateCurrent)
 }
 
 // TestSkillListWithoutALibrary says so and exits 0: a machine that has
@@ -156,8 +153,10 @@ func TestSkillListWithoutALibrary(t *testing.T) {
 // their own history holds, one as its tip records it and one edited. All
 // of it comes from one for-each-ref, one walk of the forks' histories and
 // the filesystem: only the two edited skills ask git, each with a
-// read-tree, an add and a write-tree, the fork whose directory holds its
-// tip none, and the user's global ignore file is read once.
+// read-tree, an add and a write-tree, and the edited one made by skill new
+// with an ls-tree that finds its directory in its tip, the fork whose
+// skill folder holds its tip none, and the user's global ignore file is
+// read once.
 func TestSkillListSpawnsOneGitProcessWhateverTheDrift(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -200,7 +199,7 @@ func TestSkillListSpawnsOneGitProcessWhateverTheDrift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fork := "--work-tree=" + filepath.Dir(edited) + " "
+	fork := "--work-tree=" + edited + " "
 	count := func(what string, calls []string, want string) {
 		t.Helper()
 		var ran []string
@@ -233,12 +232,12 @@ func TestSkillListSpawnsOneGitProcessWhateverTheDrift(t *testing.T) {
 	list := h.mustRun("skill", "list")
 	equal(t, "skill list's warning", list.stderr, "warning: "+ghost+"\n")
 	contains(t, "skill list", list.stdout, "modified, update available, merge pending  ")
-	count("skill list", calls(), "add add config for-each-ref log read-tree read-tree write-tree write-tree")
+	count("skill list", calls(), "add add config for-each-ref log ls-tree read-tree read-tree write-tree write-tree")
 	before := len(calls())
 	inventory := h.inventory(t)
 	// The inventory's sources cost it one for-each-ref more, whatever their
 	// number, and one ls-tree per fetched shared source, for its skill count.
-	count("the inventory", calls()[before:], "add add config for-each-ref for-each-ref log ls-tree read-tree read-tree write-tree write-tree")
+	count("the inventory", calls()[before:], "add add config for-each-ref for-each-ref log ls-tree ls-tree read-tree read-tree write-tree write-tree")
 	states := map[string]string{}
 	for _, e := range inventory["library"].([]any) {
 		entry := e.(map[string]any)

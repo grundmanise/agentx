@@ -14,7 +14,7 @@ import (
 
 // TestForkGuardsRefuseEditsMadeMeanwhile is the refusal every command that
 // moves a fork's branch runs under the lock, once it recorded the edits it
-// found: none for a fork whose skill directory holds its tip, or holds
+// found: none for a fork whose skill folder holds its tip, or holds
 // beside it only a file git ignores, which is carried over; exit code 6
 // naming the fork once it holds an edit made after the judgement, found by
 // the fingerprint read under the lock; and exit code 4 for a merge
@@ -52,7 +52,7 @@ func TestForkGuardsRefuseEditsMadeMeanwhile(t *testing.T) {
 		equal(t, what+": exit", got.status, st)
 		equal(t, what+": message", got.message, message)
 	}
-	writeFile(t, filepath.Join(f.skillDir, ".DS_Store"), "finder\n")
+	writeFile(t, filepath.Join(f.folder, ".DS_Store"), "finder\n")
 	if err := guard(); err != nil {
 		t.Errorf("a fork holding only an ignored file: %v", err)
 	}
@@ -64,13 +64,13 @@ func TestForkGuardsRefuseEditsMadeMeanwhile(t *testing.T) {
 	equal(t, "the ignored files before the lock", strings.Join(pre.ignored, " "), ".DS_Store")
 	// An ignored file made after the judgement is one the caller carries
 	// over: the directory is judged again, and its list is the one returned.
-	writeFile(t, filepath.Join(f.skillDir, "Thumbs.db"), "explorer\n")
+	writeFile(t, filepath.Join(f.folder, "Thumbs.db"), "explorer\n")
 	now, err := inv.forkGuards(ctx, f, pre, "merged")
 	if err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "the ignored files under the lock", strings.Join(now.ignored, " "), ".DS_Store Thumbs.db")
-	writeFile(t, filepath.Join(f.skillDir, "SKILL.md"), skill("notes", "Edited meanwhile"))
+	writeFile(t, filepath.Join(f.folder, "SKILL.md"), skill("notes", "Edited meanwhile"))
 	_, err = inv.forkGuards(ctx, f, now, "merged")
 	refused("an edit made after the judgement", err, exitRefused, "notes changed while it was being merged")
 	if err := os.MkdirAll(filepath.Join(h.agentx, "merges", "notes"), 0o755); err != nil {

@@ -233,7 +233,7 @@ func (inv *invocation) forkDiffUpdate(ctx context.Context, gitDir string, rec li
 		return err
 	}
 	if tip != "" {
-		dir, err := inv.forkDir(ctx, gitDir, rec)
+		dir, _, err := inv.forkDir(ctx, gitDir, rec)
 		if err != nil {
 			return err
 		}

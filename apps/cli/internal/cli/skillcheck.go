@@ -640,7 +640,7 @@ func (inv *invocation) checkHub(ctx context.Context, gitDir string, ac *hubCheck
 			ac.skills = append(ac.skills, rec.Name)
 			continue
 		}
-		dir, err := inv.forkDir(ctx, gitDir, rec)
+		dir, _, err := inv.forkDir(ctx, gitDir, rec)
 		if err != nil {
 			if err := unchecked(rec, err); err != nil {
 				return err

@@ -154,14 +154,14 @@ func TestSkillDiffNamesWhatGitCannotRecord(t *testing.T) {
 	equal(t, "the text", h.mustRun("skill", "diff", "pdf").stdout, only+"\n")
 	equal(t, "the listing's state", h.listed("pdf")["state"], stateModified)
 
-	// A .git at the skill's root is one more such path.
+	// A .git at the skill's root is no part of the skill, and no such path.
 	writeFile(t, mkdirs(t, filepath.Join(lib, ".git"), "HEAD"), "ref: refs/heads/main\n")
 	writeFile(t, filepath.Join(lib, "a.md"), "an edit\n")
 	out = h.mustRun("--json", "skill", "diff", "pdf")
-	equal(t, "warnings with an edit", len(warnings(h, out.stderr)), 2)
+	equal(t, "warnings with an edit", len(warnings(h, out.stderr)), 1)
 	equal(t, "diff events with an edit", len(h.eventsOfType(out.stdout, "diff")), 1)
 	equal(t, "summary with an edit", h.one(out.stdout, "result")["summary"],
-		"pdf differs from its base version at "+short+" in 1 file, and 2 paths git cannot record")
+		"pdf differs from its base version at "+short+" in 1 file, and 1 path git cannot record")
 	equal(t, "the listing's state with an edit", h.listed("pdf")["state"], stateModified)
 }
 
@@ -169,13 +169,11 @@ func TestSkillDiffNamesWhatGitCannotRecord(t *testing.T) {
 // and an unmanaged skill each have no base version this command can read,
 // and a managed skill no commit of its own to name with --commit. A fork
 // is not refused for having no base: its versions are its own commits,
-// and one whose worktree is gone, as a branch made with git over a
-// library directory has none, is refused for that.
+// and one whose skill folder is missing is refused for that.
 func TestSkillDiffRefusesWhatHasNoBase(t *testing.T) {
 	t.Parallel()
 	h, _ := driftHarness(t)
 	writeFile(t, mkdirs(t, filepath.Join(h.library, "mine"), "SKILL.md"), skill("mine", "My own"))
-	writeFile(t, mkdirs(t, filepath.Join(h.library, "forked"), "SKILL.md"), skill("forked", "A fork"))
 	h.storeGit("update-ref", "refs/heads/skills/forked", h.storeGit("rev-parse", "refs/heads/managed/pdf"))
 	for _, c := range []struct {
 		args    []string
@@ -184,7 +182,7 @@ func TestSkillDiffRefusesWhatHasNoBase(t *testing.T) {
 	}{
 		{[]string{"nowhere"}, `the library holds no skill called "nowhere"`, 5},
 		{[]string{"mine"}, "mine is not managed by agentx, so it has no base version to", 6},
-		{[]string{"forked"}, "forked's worktree " + quotedPath(filepath.Join(h.agentx, "worktrees", "forked")) + " is missing", 6},
+		{[]string{"forked"}, "forked's skill folder " + quotedPath(filepath.Join(h.library, "forked")) + " is missing", 6},
 		{[]string{"pdf", "--commit", "HEAD"}, "pdf is not a skill of the hub, so it has no commit of its own to", 6},
 		{[]string{"mine", "--commit", "HEAD"}, "mine is not a skill of the hub, so it has no commit to", 6},
 	} {
@@ -252,11 +250,11 @@ func TestSkillDiffTakesARelativeHome(t *testing.T) {
 }
 
 // TestSkillDiffOfAFork compares a skill made by skill new and never published, with
-// a .gitignore at its worktree's root that a commit made with git put
-// there, with its creation commit and with a commit --commit names. An
-// edit, a new file, a file the root .gitignore names and a file the
-// system-file list names make two diffs, with every path relative to the
-// skill's directory and never the root's own entries; once the edits are
+// a README beside its directory that a commit made with git put there,
+// with its creation commit and with a commit --commit names. An edit, a
+// new file and a file the system-file list names make two diffs, with
+// every path relative to the skill folder and never the root's own
+// entries; once the edits are
 // recorded on its branch, unpublished, the diff still shows them, and the
 // fork matches the commit they were recorded as. A commit the home
 // repo does not hold, one that holds no skill directory of that name, and
@@ -267,13 +265,9 @@ func TestSkillDiffOfAFork(t *testing.T) {
 	h.mustRun("skill", "add", s.url, "--name", "alpha")
 	h.mustRun("skill", "new", "notes")
 	first := h.ref(lineage.ForkRef("notes"))
-	root := filepath.Join(h.agentx, "worktrees", "notes")
-	writeFile(t, filepath.Join(root, ".gitignore"), "*.log\n")
-	gitIn(t, h, root, "add", "-A")
-	gitIn(t, h, root, "commit", "-q", "-m", "Ignore logs")
+	commitWithGit(t, h, "notes", map[string]string{"README.md": "beside\n"}, "Beside the skill")
 	writeFile(t, filepath.Join(h.library, "notes", "SKILL.md"), skill("notes", "Edited"))
 	writeFile(t, filepath.Join(h.library, "notes", "extra.md"), "extra\n")
-	writeFile(t, filepath.Join(h.library, "notes", "debug.log"), "ignored by the root .gitignore\n")
 	writeFile(t, filepath.Join(h.library, "notes", ".DS_Store"), "finder\n")
 
 	files := func(out outcome) string {

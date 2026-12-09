@@ -72,8 +72,7 @@ func (h *harness) record(name string) string {
 // -m: each skill's edits become one commit on the tip
 // it found, by the user's own identity, carrying the machine and the
 // message -m gives, a file git ignores stays on disk and out of the
-// commit, every branch goes to the hub, each worktree's status
-// is clean, and every skill reads current; the shared source is never
+// commit, every branch goes to the hub, and every skill reads current; the shared source is never
 // pushed to, though its managed beta is edited too. Before that, in the
 // same home and changing nothing, a named skill a publish cannot cover is
 // refused: an empty -m, a trailer of agentx's in -m, refused before the name is looked up,
@@ -105,18 +104,15 @@ func TestSkillPublishRecordsEditsAndPushes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A commit made with git in notes' worktree puts a file beside its
-	// skill directory and moves its tip on, unpublished.
-	notesRoot := filepath.Join(h.agentx, "worktrees", "notes")
-	writeFile(t, filepath.Join(notesRoot, "README.md"), "beside the skill\n")
-	gitIn(t, h, notesRoot, "add", "README.md")
-	gitIn(t, h, notesRoot, "-c", "user.name=Grace Hopper", "-c", "user.email=grace@example.com", "commit", "-q", "-m", "Beside the skill")
+	// A commit made with git on notes' branch puts a file beside its skill
+	// directory and moves its tip on, unpublished.
+	commitWithGit(t, h, "notes", map[string]string{"README.md": "beside the skill\n"}, "Beside the skill")
 	names := []string{"alpha", "jot", "notes"}
 	before := map[string]string{}
 	for _, n := range names {
 		before[n] = h.ref(lineage.ForkRef(n))
 	}
-	writeFile(t, filepath.Join(h.forkDir("alpha", "alpha"), "notes.md"), forkNotes("one", "one, mine"))
+	writeFile(t, filepath.Join(h.forkDir("alpha"), "notes.md"), forkNotes("one", "one, mine"))
 	writeFile(t, filepath.Join(h.library, "notes", "SKILL.md"), skill("notes", "Edited"))
 	writeFile(t, filepath.Join(h.library, "jot", "SKILL.md"), skill("jot", "Edited"))
 	writeFile(t, filepath.Join(h.library, "jot", ".DS_Store"), "finder\n")
@@ -171,7 +167,6 @@ func TestSkillPublishRecordsEditsAndPushes(t *testing.T) {
 		equal(t, n+": the author", h.storeGit("log", "-1", "--format=%an <%ae>", tip), "Ada Lovelace <ada@example.com>")
 		equal(t, n+": the message", h.storeGit("log", "-1", "--format=%B", tip),
 			"Tighten the notes\n\nThey were too long.\n\nAgentx-Machine: "+machine)
-		equal(t, n+": git status in the worktree", gitIn(t, h, filepath.Join(h.agentx, "worktrees", n), "status", "--porcelain"), "")
 		equal(t, n+": the state", h.librarySkill(out.stdout, n)["state"], stateCurrent)
 	}
 	equal(t, "jot's tree, the repository its .gitignore covers left out", h.storeGit("ls-tree", "-r", "--name-only", lineage.ForkRef("jot")), "jot/.gitignore\njot/SKILL.md")
@@ -232,7 +227,7 @@ func TestPublishRefusesASkillThatChangedWhileRecording(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, _, skillDir, _ := forkHarness(t)
+	h, skillDir := forkHarness(t)
 	remote := newHubRemote(t, h)
 	h.setHub(remote)
 	tip := h.ref(lineage.ForkRef("notes"))
@@ -269,7 +264,7 @@ func TestPublishKeepsWhatItRecordedWhenThePushFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, _, skillDir, _ := forkHarness(t)
+	h, skillDir := forkHarness(t)
 	remote := newHubRemote(t, h)
 	h.setHub(remote)
 	tip := h.ref(lineage.ForkRef("notes"))
@@ -331,14 +326,13 @@ func TestPublishChildProcess(t *testing.T) {
 }
 
 // TestPublishRecoversWhereItWasKilled kills a publish with SIGKILL right
-// after the recording moved the skill's branch and before the worktree's
-// index followed it, the one boundary between the two steps it journals,
-// so nothing was pushed. The next command finishes the recording: the
-// branch on the commit, the index on the branch, so git status in the
-// worktree is clean, and no journal left; the next publish pushes it.
+// after the recording moved the skill's branch and before its journal was
+// told, so nothing was pushed. The next command finishes the recording:
+// the branch on the commit, and no journal left; the next publish pushes
+// it.
 func TestPublishRecoversWhereItWasKilled(t *testing.T) {
 	t.Parallel()
-	h, root, skillDir, _ := forkHarness(t)
+	h, skillDir := forkHarness(t)
 	remote := newHubRemote(t, h)
 	h.setHub(remote)
 	tip := h.ref(lineage.ForkRef("notes"))
@@ -353,14 +347,13 @@ esac
 exec %GIT% "$@"
 `)
 	_, kinds := journalKinds(t, h)
-	equal(t, "the journal's steps", kinds, "ref, worktree")
+	equal(t, "the journal's steps", kinds, "ref")
 	if got := h.run("skill", "list"); got.exit != 0 {
 		t.Fatalf("the command after the killed publish: exit %d\n%s\nthe killed run:\n%s", got.exit, got.stderr, out)
 	}
 	equal(t, "journals after recovery", journalCount(t, h), 0)
 	recorded := h.ref(lineage.ForkRef("notes"))
 	equal(t, "the commit's parent", h.storeGit("rev-parse", recorded+"^"), tip)
-	equal(t, "git status in the worktree", gitIn(t, h, root, "status", "--porcelain"), "")
 	equal(t, "the remote, before the next publish", remoteGit(t, h, remote, "for-each-ref"), "")
 	h.mustRun("skill", "publish", "notes")
 	equal(t, "the remote's notes", remoteGit(t, h, remote, "rev-parse", "refs/heads/skills/notes"), recorded)

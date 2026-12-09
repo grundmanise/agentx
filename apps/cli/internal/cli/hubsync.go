@@ -19,10 +19,10 @@ import (
 // step of a fork's update, see updateRun.hubStep; a publish never takes
 // anything in. A clean merge is committed by the fork commit writer, with
 // the local tip and the remote tip as its parents and the base the two
-// sides agree on, see lineage.PickBase, and the branch and the worktree
-// move to it in one journal, as an update's do. A merge that conflicts
+// sides agree on, see lineage.PickBase, and the branch and the skill
+// folder move to it in one journal, as an update's do. A merge that conflicts
 // becomes a pending merge in a checkout under agentx home, as an update's
-// does: the fork's worktree and branch stay as they are, and the next
+// does: the fork's skill folder and branch stay as they are, and the next
 // update of the fork completes it once it is resolved there with git. The
 // hub step refuses a remote branch of the same name that is another
 // fork, by its fork id. It records the fork's unpublished edits before it
@@ -141,11 +141,11 @@ func (inv *invocation) syncFork(ctx context.Context, gitDir string, rec lineage.
 // is, up to date; a remote branch whose history names another fork id than
 // the fork's, or one of the two that names none, is refused, exit code 6,
 // since two forks of one name are never tangled; so are a remote branch
-// that shares no commit with the fork, a fork whose worktree git cannot
-// work in, see worktreeHealth, and one with a repository nested in it that
+// that shares no commit with the fork, a fork whose skill folder is
+// missing, see folderMissing, and one with a repository nested in it that
 // no ignore rule covers or what git cannot record, see recordFirst, exit
 // code 6, before anything is written. A fork the hub has
-// nothing new for is up to date whatever its worktree holds. Then the
+// nothing new for is up to date whatever its skill folder holds. Then the
 // fork's unpublished edits are recorded, see recordFirst, and what follows
 // is judged on the tip that holds them.
 //
@@ -358,9 +358,9 @@ func hubSkills(records map[string]lineage.Record) []string {
 }
 
 // forkPlaced reports whether the fork called name is placed on this
-// machine: a worktree or a library entry of its is there.
+// machine: a library entry of its is there.
 func (inv *invocation) forkPlaced(name string) bool {
-	return lexists(inv.worktreeRoot(name)) || lexists(inv.libraryPath(name))
+	return lexists(inv.libraryPath(name))
 }
 
 // remoteHolds reports whether the hub, the git remote called

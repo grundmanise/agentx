@@ -613,7 +613,7 @@ func (p *serveProc) nextOf(typ string) jsonEvent {
 // watcher alone: an
 // edit saved through the library makes the fork modified, still not
 // published, skill publish makes it current and published, and, after
-// another edit, a commit made with git in the fork's worktree leaves it
+// another edit, a commit of it made with git leaves it
 // modified, since nothing published it, until a publish that has nothing
 // to record but pushes the commit, which moves only the hub's
 // branch as the store tracks it. Serve itself never commits an
@@ -651,8 +651,7 @@ func TestServeReportsForkDrift(t *testing.T) {
 	expect("skill publish", stateCurrent)
 	replaceFile(t, filepath.Join(h.library, "notes", "SKILL.md"), skill("notes", "Edited again"))
 	expect("another edit", stateModified)
-	gitIn(t, h, filepath.Join(h.agentx, "worktrees", "notes"),
-		"-c", "user.name=Grace Hopper", "-c", "user.email=grace@example.com", "commit", "-q", "-a", "-m", "By hand")
+	commitWithGit(t, h, "notes", map[string]string{"notes/SKILL.md": skill("notes", "Edited again")}, "By hand")
 	h.runBesideServe("skill", "publish", "notes")
 	expect("a commit made with git, then published", stateCurrent)
 	equal(t, "exit", p.close(), 0)

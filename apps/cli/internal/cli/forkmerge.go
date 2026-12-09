@@ -104,7 +104,7 @@ func (inv *invocation) readForkMerge(ctx context.Context, dir string) (forkPendi
 //
 // When the fork's branch still holds that tip, the branch moves to the
 // commit, see applyFork. When it moved on, because commits were made in
-// the fork's worktree while the merge was pending, edits recorded just now
+// the fork's skill folder while the merge was pending, edits recorded just now
 // among them, the completed merge is
 // merged with the branch's tip in turn, on ordinary ancestry, the merge
 // base being the tip the merge started from, so that only where the new
@@ -220,7 +220,7 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	if err != nil {
 		return nil, failureOf(err)
 	}
-	// Edits made in the fork's worktree while the merge was pending are
+	// Edits made in the fork's skill folder while the merge was pending are
 	// recorded first, as a commit the branch gains: the completed merge is
 	// then merged with it, as with any commit made meanwhile.
 	u.fork.laidTip = site.rec.Commit

@@ -457,7 +457,7 @@ func progressPhases(events []jsonEvent) []string {
 // already, a name the library, the store or the hub
 // holds for another skill, directories that differ between two clients, a
 // symlink where the directory would be, and what keeps a directory from
-// moving into a worktree.
+// moving into the library.
 func TestAdoptRefusesAName(t *testing.T) {
 	t.Parallel()
 	h, s, _, _ := adoptHarness(t)
@@ -479,7 +479,7 @@ func TestAdoptRefusesAName(t *testing.T) {
 	for _, dir := range []string{
 		filepath.Join(h.library, "shared"),
 		filepath.Join(claude, "lost"), filepath.Join(claude, "published"), filepath.Join(claude, "differs"),
-		filepath.Join(h.home, "elsewhere"), filepath.Join(h.library, "cloned"), filepath.Join(h.library, "held"),
+		filepath.Join(h.home, "elsewhere"), filepath.Join(h.library, "cloned"),
 		filepath.Join(h.library, "who?"), filepath.Join(claude, "occupied"),
 	} {
 		writeFile(t, mkdirs(t, dir, "SKILL.md"), skill(filepath.Base(dir), "A skill"))
@@ -494,10 +494,8 @@ func TestAdoptRefusesAName(t *testing.T) {
 		}
 	}
 	writeFile(t, mkdirs(t, filepath.Join(h.library, "cloned", ".git"), "HEAD"), "ref: refs/heads/main\n")
-	for _, dir := range []string{filepath.Join(h.agentx, "worktrees", "held"), filepath.Join(h.library, "occupied")} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.MkdirAll(filepath.Join(h.library, "occupied"), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	// A skills directory this machine cannot write, which root can all the
 	// same, so the row is left out for root.
@@ -511,7 +509,7 @@ func TestAdoptRefusesAName(t *testing.T) {
 	// every command, reads a bare name as no plugin's.
 	plugin := pluginHome(t, h)[0]
 	writeFile(t, mkdirs(t, filepath.Join(plugin, "skills", "tidy"), "SKILL.md"), skill("tidy", "Tidy up"))
-	refs, worktrees := h.storeGit("for-each-ref"), names(t, filepath.Join(h.agentx, "worktrees"))
+	refs := h.storeGit("for-each-ref")
 
 	for _, c := range []struct {
 		name string
@@ -528,7 +526,6 @@ func TestAdoptRefusesAName(t *testing.T) {
 		{"linked", exitRefused, "so there is no folder of linked to import"},
 		{"liblink", exitRefused, "liblink is a symlink to " + filepath.Join(h.home, "elsewhere") + ", and agentx imports folders only"},
 		{"cloned", exitRefused, "cloned is a Git repository of its own, which agentx cannot import"},
-		{"held", exitRefused, filepath.Join(h.agentx, "worktrees", "held") + " is in the way: agentx keeps held there once it is imported"},
 		{"occupied", exitRefused, filepath.Join(h.library, "occupied") + " is in the way: importing occupied puts the skill there"},
 		{"locked", exitRefused, "locked cannot be imported: agentx cannot write to " + gemini + " (permission denied)"},
 		{"who?", exitRefused, "is not a name the store can hold as a branch"},
@@ -543,7 +540,6 @@ func TestAdoptRefusesAName(t *testing.T) {
 		contains(t, c.name+": the error", e["message"].(string), c.want)
 	}
 	equal(t, "the refs", h.storeGit("for-each-ref"), refs)
-	equal(t, "the worktrees", names(t, filepath.Join(h.agentx, "worktrees")), worktrees)
 
 	// Adopting every skill lists, in the preview's words, each one that
 	// only the run finds cannot be adopted, and succeeds.
@@ -552,7 +548,6 @@ func TestAdoptRefusesAName(t *testing.T) {
 	for _, row := range []string{
 		"published could not be imported: " + filepath.Join(claude, "published") + " has the name of a skill you already published. To import it, rename that folder",
 		"differs could not be imported: in several agents' skills folders, with different files: " + filepath.Join(claude, "differs") + " (claude-code), " + filepath.Join(cortex, "differs") + " (cortex). To import it, keep one and remove or rename the others",
-		"held could not be imported: " + filepath.Join(h.agentx, "worktrees", "held") + " is in the way: agentx keeps the skill there. To import it, move " + filepath.Join(h.agentx, "worktrees", "held") + " somewhere else",
 	} {
 		contains(t, "every skill: stderr", all.stderr, row)
 	}
@@ -562,9 +557,9 @@ func TestAdoptRefusesAName(t *testing.T) {
 // with their files as they are. One the library holds, which no tool
 // recorded, becomes a hub skill in its place: its content is the
 // first commit of a branch of its own, by the user and with a new fork id,
-// its directory moves into the worktree and the library holds a symlink to
-// it. One three clients hold the same directory of comes out of the first
-// client's skills directory: the library gets its symlink, the two clients
+// and its directory stays in the library as its skill folder. One three
+// clients hold the same directory of comes out of the first client's skills
+// directory into the library: the two clients
 // that do not read the library get a symlink to the library where their
 // directory was, and the one that reads it gets none. Neither run reports
 // an adoption event. One the Vercel skills CLI recorded as installed from
@@ -585,8 +580,8 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 	equal(t, "the author", h.storeGit("log", "-1", "--format=%an <%ae>", tip), "Ada Lovelace <ada@example.com>")
 	equal(t, "the subject", h.storeGit("log", "-1", "--format=%s", tip), "Adopt notes")
 	equal(t, "the tree", h.storeGit("ls-tree", "-r", "--name-only", tip), "notes/SKILL.md")
-	if link, _ := os.Readlink(filepath.Join(h.library, "notes")); link != "../../../agentx/worktrees/notes/notes" {
-		t.Errorf("the library symlink is %q", link)
+	if info, err := os.Lstat(filepath.Join(h.library, "notes")); err != nil || !info.IsDir() {
+		t.Errorf("the skill folder is not the library's directory: %v", err)
 	}
 	ev := h.listed("notes")
 	equal(t, "kind", ev["kind"], lineage.KindManaged)
@@ -607,10 +602,7 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 	equal(t, "from the clients: the summary", h.one(out.stdout, "result")["summary"],
 		"imported owner__jot from "+clients[".claude"]+" in 3 configurations; always available to universal clients: codex, gemini-cli")
 	equal(t, "from the clients: the tree", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("owner__jot"))), "owner__jot/SKILL.md\nowner__jot/pad.md")
-	equal(t, "from the clients: the moved file", fileBody(t, filepath.Join(h.agentx, "worktrees", "owner__jot", "owner__jot", "pad.md")), "a pad\n")
-	if link, _ := os.Readlink(filepath.Join(h.library, "owner__jot")); link != "../../../agentx/worktrees/owner__jot/owner__jot" {
-		t.Errorf("from the clients: the library symlink is %q", link)
-	}
+	equal(t, "from the clients: the moved file", fileBody(t, filepath.Join(h.library, "owner__jot", "pad.md")), "a pad\n")
 	for _, client := range []string{".claude", ".snowflake/cortex"} {
 		if target, _ := os.Readlink(clients[client]); target != filepath.Join(h.library, "owner__jot") {
 			t.Errorf("from the clients: %s's placement points at %q", client, target)
@@ -632,61 +624,11 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 	equal(t, "installed from no git repository: the events", strings.Join(h.types(h.events(out.stdout)), ", "), "library_skill, adoption, result")
 	equal(t, "installed from no git repository: the adoption", h.one(out.stdout, "adoption")["state"], adoptAdopted)
 	equal(t, "installed from no git repository: the summary", h.one(out.stdout, "result")["summary"], "imported beta")
-	equal(t, "installed from no git repository: the edit", fileBody(t, filepath.Join(h.agentx, "worktrees", "beta", "beta", "notes.md")), "an edit of mine\n")
+	equal(t, "installed from no git repository: the edit", fileBody(t, filepath.Join(h.library, "beta", "notes.md")), "an edit of mine\n")
 	equal(t, "installed from no git repository: the subject", h.storeGit("log", "-1", "--format=%s", h.ref(lineage.ForkRef("beta"))), "Adopt beta")
 	again := h.run("--json", "skill", "import", "--all")
 	equal(t, "adopted already: exit", again.exit, 0)
 	equal(t, "adopted already: the adoption", h.one(again.stdout, "adoption")["state"], adoptManaged)
-}
-
-// TestAdoptTakesAFolderItsForkLeft imports a skill whose library symlink
-// leads into the worktree of a fork no branch records any more: once with
-// the worktree still registered, and once with its registration gone and
-// its folder under another name than the skill's. Each run takes the folder
-// as it is, edits included, puts the worktree back around it on a new
-// branch, and leaves nothing else in the worktree.
-func TestAdoptTakesAFolderItsForkLeft(t *testing.T) {
-	t.Parallel()
-	h, _ := installHarness(t)
-	writeFile(t, mkdirs(t, filepath.Join(h.library, "notes"), "SKILL.md"), skill("notes", "Take notes"))
-	h.mustRun("skill", "import", "notes")
-	root := filepath.Join(h.agentx, "worktrees", "notes")
-	lib := filepath.Join(h.library, "notes")
-
-	h.storeGit("update-ref", "-d", lineage.ForkRef("notes"))
-	equal(t, "branch gone: kind", h.listed("notes")["kind"], lineage.KindUnmanaged)
-	editLibrary(t, h, "notes", "pad.md", "a pad\n")
-	out := h.run("skill", "import", "--all")
-	equal(t, "branch gone: exit", out.exit, 0)
-	equal(t, "branch gone: stdout", out.stdout, "✓ imported notes\n"+
-		"Imported skills stay on this machine until you publish them: run 'agentx source add <url> --hub', then 'agentx skill publish <name>'.\n")
-	equal(t, "branch gone: the tree", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("notes"))), "notes/SKILL.md\nnotes/pad.md")
-	equal(t, "branch gone: kind after", h.listed("notes")["kind"], lineage.KindManaged)
-	equal(t, "branch gone: the worktree", names(t, root), ".git notes")
-
-	h.storeGit("update-ref", "-d", lineage.ForkRef("notes"))
-	h.storeGit("worktree", "remove", "--force", "--force", root)
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, mkdirs(t, filepath.Join(root, "jot"), "SKILL.md"), skill("notes", "Take notes, renamed"))
-	writeFile(t, filepath.Join(root, ".git"), "gitdir: "+filepath.Join(h.agentx, "store.git", "worktrees", "gone")+"\n")
-	if err := os.Remove(lib); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("../../../agentx/worktrees/notes/jot", lib); err != nil {
-		t.Fatal(err)
-	}
-	out = h.run("skill", "import", "notes")
-	equal(t, "registration gone: exit", out.exit, 0)
-	equal(t, "registration gone: the tree", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("notes"))), "notes/SKILL.md")
-	equal(t, "registration gone: the skill", fileBody(t, filepath.Join(root, "notes", "SKILL.md")), skill("notes", "Take notes, renamed"))
-	if link, _ := os.Readlink(lib); link != "../../../agentx/worktrees/notes/notes" {
-		t.Errorf("registration gone: the library symlink is %q", link)
-	}
-	equal(t, "registration gone: the worktree", names(t, root), ".git notes")
-	equal(t, "registration gone: what is left in the worktrees", names(t, filepath.Dir(root)), "notes")
-	equal(t, "registration gone: git status", strings.TrimSpace(gitIn(t, h, root, "status", "--porcelain")), "")
 }
 
 // TestAdoptReplacesAClientsCopyOfALibrarySkill adopts a skill the library
@@ -723,8 +665,8 @@ func TestAdoptReplacesAClientsCopyOfALibrarySkill(t *testing.T) {
 	equal(t, "warnings", out.stderr, "")
 	equal(t, "kind", h.librarySkill(out.stdout, "rex")["kind"], lineage.KindManaged)
 	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "imported rex in 2 configurations")
-	if link, _ := os.Readlink(library); link != "../../../agentx/worktrees/rex/rex" {
-		t.Errorf("the library symlink is %q", link)
+	if info, err := os.Lstat(library); err != nil || !info.IsDir() {
+		t.Errorf("the skill folder is not the library's directory: %v", err)
 	}
 	for _, place := range []string{claude, cortex} {
 		if target, _ := os.Readlink(place); target != library {

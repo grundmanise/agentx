@@ -289,8 +289,7 @@ func TestSkillAddDropsASkillTheLibraryCannotName(t *testing.T) {
 
 // TestSkillAddKeepsTheBatchEdgeCasesApart puts every collision the contract
 // names into one run, each on a different skill: a library directory that
-// already holds the version, a library entry that is a dangling link into
-// the worktrees directory, a placement path that is a directory of exactly
+// already holds the version, a placement path that is a directory of exactly
 // this version and one that is something else. Each is decided for its own
 // skill and none of them changes what the others do.
 func TestSkillAddKeepsTheBatchEdgeCasesApart(t *testing.T) {
@@ -300,10 +299,6 @@ func TestSkillAddKeepsTheBatchEdgeCasesApart(t *testing.T) {
 	// or a cp of the source's own directory leaves it, so this run must adopt
 	// it rather than write it again.
 	copyTree(t, filepath.Join(s.work, "skills", "alpha"), filepath.Join(h.library, "alpha"))
-	// beta's library entry is a fork's placement whose worktree is gone.
-	if err := os.Symlink(filepath.Join(h.agentx, "worktrees", "beta"), filepath.Join(h.library, "beta")); err != nil {
-		t.Fatal(err)
-	}
 	// gamma's placement in Claude Code already holds exactly this version,
 	// and its placement in Cortex Code holds something else.
 	claude := filepath.Join(h.home, ".claude", "skills", "gamma")
@@ -318,8 +313,8 @@ func TestSkillAddKeepsTheBatchEdgeCasesApart(t *testing.T) {
 	equal(t, "exit", out.exit, 0)
 	equal(t, "the skills in the library", strings.Join(installedNames(t, h), ","), "alpha,beta,gamma")
 
-	// Every library entry is now a real directory of this version, the
-	// dangling link included, and every branch is written.
+	// Every library entry is now a real directory of this version, and
+	// every branch is written.
 	for _, name := range bulkSkills {
 		info, err := os.Lstat(filepath.Join(h.library, name))
 		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
@@ -12,13 +13,13 @@ import (
 )
 
 // Removing a fork takes it off this machine as one journaled mutation:
-// every placement agentx made of it, the library symlink, the worktree
-// with whatever it holds, unpublished edits and ignored files included,
-// the fork's branch, its update candidate and its copy modes. The journal
-// retains the worktree until the removal is complete, so a removal that
-// stops part way loses nothing a recovery cannot put back. The worktree's
-// registration in the store goes once the journal is applied, see
-// pruneMerges for what an interrupted removal leaves of it. With --remote
+// every placement agentx made of it, its library entry, the fork's branch,
+// its update candidate and its copy modes. A library entry that is the
+// skill folder goes with whatever it holds, unpublished edits and ignored
+// files included, and the journal retains it until the removal is
+// complete, so a removal that stops part way loses nothing a recovery
+// cannot put back. A library entry that is a symlink to a skill folder
+// elsewhere goes alone: the folder is the user's, and stays. With --remote
 // the hub's branch is deleted as well, after the removal here,
 // and nothing on any other machine changes either way: a machine that
 // installed the fork keeps it until it is removed there too.
@@ -34,7 +35,7 @@ type forkRemoval struct {
 	// with remote.
 	hub   string
 	there string // what the hub's branch held at the fetch; "" when it holds none
-	// guard is the fork's skill directory as it was judged clean, when the
+	// guard is the fork's skill folder as it was judged clean, when the
 	// removal must find it still clean under its lock: skill rename
 	// removes the fork it has just forked, and an edit made in between
 	// would be in neither.
@@ -45,7 +46,7 @@ type forkRemoval struct {
 	quiet bool
 }
 
-// forkGuard is a fork's site and how its skill directory was judged.
+// forkGuard is a fork's site and how its skill folder was judged.
 type forkGuard struct {
 	site   forkSite
 	judged siteJudged
@@ -219,7 +220,7 @@ func (inv *invocation) committedCopy(ctx context.Context, r *forkRemoval) func(p
 // copy that differs from the library is then said to.
 func (inv *invocation) branchTrees(ctx context.Context, r *forkRemoval) map[string]bool {
 	trees := map[string]bool{}
-	dir, err := inv.forkDir(ctx, r.gitDir, lineage.Record{Name: r.name, Ref: lineage.ForkRef(r.name), Commit: r.tip})
+	dir, _, err := inv.forkDir(ctx, r.gitDir, lineage.Record{Name: r.name, Ref: lineage.ForkRef(r.name), Commit: r.tip})
 	if err != nil {
 		inv.out.debugf("%s: %v", r.name, err)
 		return trees
@@ -254,32 +255,31 @@ func forkBranch(name string) string {
 
 // applyForkRemoval removes the fork r judged as one journaled mutation,
 // once everything it was judged on is read again under the lock: the
-// branch still holds the commit judged, no merge is pending since, no git
-// holds the worktree's index, as a git commit waiting in an editor does,
-// and, for skill rename, the skill directory is still as clean as it was. It
+// branch still holds the commit judged, no merge is pending since, and,
+// for skill rename, the skill folder is still as clean as it was. It
 // records, in the order they apply: a step that holds the branch to that
 // commit, which the journal's first transaction checks before any path
-// changes, since git run in the worktree moves the branch without the
-// lock; the placement agentx made in every detected configuration, by the
-// rule every removal deletes by, see planRemoval; the library symlink,
-// dangling or not, or the directory an install of the name made, when its
-// import branch is left; the worktree, retained until the journal is complete;
-// copy_mode; and last the branch, the import branch of the name if one is
-// left, the update candidate and the upstream-removed marker, each with the
-// value it holds now. Any other directory or file at the library path is
-// not agentx's, as skill place and skill list say of it, and is left where
-// it is and named. Once the journal is applied, and before the lock is
-// released, git's registration of the worktree is dropped, and so is the
-// branch's tracking configuration.
+// changes, since git moves the branch without the lock; the placement
+// agentx made in every detected configuration, by the rule every removal
+// deletes by, see planRemoval; the library entry, a symlink, dangling or
+// not, which goes alone, or a directory, the skill folder, retained until
+// the journal is complete; copy_mode; and last the branch, the import
+// branch of the name if one is left, the update candidate and the
+// upstream-removed marker, each with the value it holds now. A file at the
+// library path is not agentx's, and is left where it is and named.
 func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (removalPlan, error) {
 	targets := inv.detectedTargets()
 	plan := removalPlan{name: r.name, whole: true, fork: true, from: targetIDs(targets)}
-	libPath, root := inv.libraryPath(r.name), inv.worktreeRoot(r.name)
-	// A shell working in the fork is left in the nearest directory above
-	// it that is still there, so that the git run after the removal does
-	// not inherit a directory that is gone.
-	back := reenterReplaced(root)
-	err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	libPath := inv.libraryPath(r.name)
+	real, err := filepath.EvalSymlinks(libPath)
+	if err != nil {
+		real = libPath
+	}
+	// A shell working in the skill folder is left in the nearest directory
+	// above it that is still there, so that a git run after the removal
+	// does not inherit a directory that is gone.
+	back := reenterReplaced(real)
+	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
 		values, err := inv.lineageRefs(ctx, r.gitDir, r.name)
 		if err != nil {
 			return err
@@ -289,9 +289,6 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 		}
 		if inv.mergePending(r.name) {
 			return forkPendingRefusal(r.name, "removed")
-		}
-		if err := gitRunning(r.name, root); err != nil {
-			return err
 		}
 		if r.guard != nil {
 			if _, err := inv.forkGuards(ctx, r.guard.site, r.guard.judged, "removed"); err != nil {
@@ -306,10 +303,9 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 		if err != nil {
 			return err
 		}
-		// The library entry is the fork's symlink, dangling or not, or,
-		// when the name has an import branch left beside the fork's, the
-		// directory that install made; anything else there is the user's.
-		ours := home.IsAbsent(libState) || home.IsLink(libState) || (home.IsDir(libState) && values[lineage.ManagedRef(r.name)] != "")
+		// The library entry is the skill folder or a symlink to it, dangling
+		// or not; a file there is the user's.
+		ours := home.IsAbsent(libState) || home.IsLink(libState) || home.IsDir(libState)
 		m := home.NewMutation(inv.dirs.Home)
 		m.Ref(r.gitDir, lineage.ForkRef(r.name), r.tip, r.tip)
 		plan.deleted, plan.kept, plan.library, plan.dropped = nil, nil, nil, nil
@@ -319,10 +315,9 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 			committed := inv.committedCopy(ctx, r)
 			judge.differs = func(path string) bool { return contentHashAt(path) != lib.ContentHash && !committed(path) }
 		}
-		// A library entry that leads nowhere, its worktree gone, gave no
-		// client the skill, so no client that reads the library is said to
-		// lose it; nor does one that is not the fork's symlink, which
-		// stays.
+		// A library entry that leads nowhere, its skill folder missing,
+		// gave no client the skill, so no client that reads the library is
+		// said to lose it; nor does a file there, which stays.
 		plan.absent = !inLibrary || !ours
 		copies := edit.copiesOf(r.name)
 		gone := removalDeletes(targets, r.name, libPath, copies, ours)
@@ -337,22 +332,19 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 			m.Discard()
 			return err
 		}
+		plan.folderGone, plan.folderKept = false, ""
 		if ours {
 			if !home.IsAbsent(libState) {
 				m.Remove(libPath, libState)
 			}
+			plan.folderGone = home.IsDir(libState)
+			if folder, ok := skillFolder(libPath); ok && home.IsLink(libState) {
+				plan.folderKept = folder
+			}
 		} else {
-			step := removalStep{path: libPath, mode: modeLibrary, state: libState, why: libraryKept(libPath, libState, r.name, targets)}
+			step := removalStep{path: libPath, mode: modeLibrary, state: libState, why: libraryKept(libPath, r.name)}
 			plan.kept = append(plan.kept, step)
 			inv.out.warn(step.why)
-		}
-		state, err := home.State(root)
-		if err != nil {
-			m.Discard()
-			return err
-		}
-		if plan.worktree = !home.IsAbsent(state); plan.worktree {
-			m.Remove(root, state)
 		}
 		plan.branch = r.tip
 		m.Ref(r.gitDir, lineage.ForkRef(r.name), r.tip, "")
@@ -377,17 +369,6 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 			return err
 		}
 		inv.recordInstalls(nil, left)
-		// Still under the lock, so that no worktree another command makes
-		// at root meanwhile goes with it. What is left of the registration
-		// goes with the next mutation, see pruneMerges; the tracking
-		// configuration skill add wrote goes here alone.
-		back()
-		if err := inv.git.RemoveCheckout(ctx, r.gitDir, root); err != nil {
-			inv.out.debugf("%s: %v", r.name, err)
-		}
-		if err := inv.git.UnsetTracking(ctx, r.gitDir, strings.TrimPrefix(lineage.ForkRef(r.name), "refs/heads/")); err != nil {
-			inv.out.debugf("%s: %v", r.name, err)
-		}
 		return nil
 	})
 	back()
@@ -401,8 +382,8 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 }
 
 // movedWhileRemoved refuses the removal of the fork called name whose
-// branch moved after it was judged, a commit made with git in its worktree
-// for one: nothing was removed. It wraps errMovedWhileRemoved.
+// branch moved after it was judged, a commit made with git for one:
+// nothing was removed. It wraps errMovedWhileRemoved.
 func movedWhileRemoved(name string) error {
 	return refuse(exitRefused, sanitised(name)+" changed while it was being removed, so nothing was removed",
 		"run '"+skillCommand("remove", name)+"' again").wrap(errMovedWhileRemoved)
@@ -413,28 +394,10 @@ func movedWhileRemoved(name string) error {
 // it moved, can say what running the removal again would drop.
 var errMovedWhileRemoved = errors.New("fork branch moved while it was being removed")
 
-// libraryKept is the line a fork's removal reports a directory or a file
-// at its library path with, state being what the path holds: it is not the
-// symlink agentx made, and it stays. A directory is a skill to every
-// client of targets that reads the library, which still sees it.
-func libraryKept(libPath, state, name string, targets []placeTarget) string {
-	if !home.IsDir(state) {
-		return libPath + " is not " + sanitised(name) + "'s library symlink and was left as it is"
-	}
-	var readers []string
-	for _, t := range targets {
-		if t.atLibrary {
-			readers = append(readers, t.id)
-		}
-	}
-	line := libPath + " is a directory agentx did not place there and was left as it is"
-	switch len(readers) {
-	case 0:
-		return line
-	case 1:
-		return line + "; " + readers[0] + " still sees it"
-	}
-	return line + "; " + andList(readers) + " still see it"
+// libraryKept is the line a fork's removal reports a file at its library
+// path with: it is no skill folder, and it stays.
+func libraryKept(libPath, name string) string {
+	return libPath + " is not " + sanitised(name) + "'s skill folder and was left as it is"
 }
 
 // deleteRemoteFork deletes the hub's branch of the fork r

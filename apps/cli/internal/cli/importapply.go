@@ -461,8 +461,8 @@ func skipped(ctx context.Context, err error) (*failure, bool) {
 }
 
 // gone skips an entry of a skill the store holds a branch of and the
-// library holds no skill directory of, its directory, or its fork's
-// worktree, deleted by hand: such a skill is not at its version and placed,
+// library holds no skill directory of, its directory or its fork's skill
+// folder, deleted by hand: such a skill is not at its version and placed,
 // so it is not kept, and the way back is the one skill list names. nil for
 // any other entry.
 func (r *applyRun) gone(e snapshotSkill) *failure {

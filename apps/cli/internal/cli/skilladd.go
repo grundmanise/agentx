@@ -1071,9 +1071,7 @@ func libraryFailure(library string, err error) error {
 
 // libraryPlan decides what the library does with the version: hold it for
 // the first time, adopt a directory that already holds exactly it, or
-// refuse a directory that holds something else. A dangling symlink into the
-// agentx worktrees directory counts as absent: it is a fork's placement
-// whose worktree is gone. An adoption displaces whatever another tool put
+// refuse a directory that holds something else. An adoption displaces whatever another tool put
 // there instead, the one case a library entry gives way without a word. The refusal's hint frees the name with skill
 // rename for a hub skill, and with skill remove for anything else,
 // which a fork under another name keeps first, or, for an unmanaged skill,
@@ -1082,8 +1080,6 @@ func (inv *invocation) libraryPlan(v *imported, records map[string]lineage.Recor
 	switch {
 	case home.IsAbsent(state):
 		return libraryAction{}, nil
-	case home.IsDangling(libPath) && inv.intoWorktrees(libPath):
-		return libraryAction{displace: true}, nil
 	case v.replace && records[v.name].Kind != lineage.KindFork && !home.IsDir(state):
 		// Another tool's symlink into its own folder, or a file: nothing
 		// the library holds, whatever it leads to.
@@ -1256,29 +1252,6 @@ func contentHashAt(path string) string {
 func holdsSkillFile(path string) bool {
 	info, err := os.Stat(filepath.Join(path, "SKILL.md"))
 	return err == nil && info.Mode().IsRegular()
-}
-
-// intoWorktrees reports whether the symlink at path points into the agentx
-// worktrees directory, which is where a fork's library symlink points. A
-// relative link is read from the directory it really sits in, and agentx
-// home is compared by its real path too, so that no spelling of either
-// through a symlink hides it.
-func (inv *invocation) intoWorktrees(path string) bool {
-	link, err := os.Readlink(path)
-	if err != nil {
-		return false
-	}
-	if !filepath.IsAbs(link) {
-		link = filepath.Join(filepath.Dir(canonicalPath(path)), link)
-	}
-	link = filepath.Clean(link)
-	worktrees := filepath.Join(inv.dirs.Home, "worktrees")
-	for _, w := range []string{worktrees, canonicalPath(worktrees)} {
-		if strings.HasPrefix(link, w+string(filepath.Separator)) {
-			return true
-		}
-	}
-	return false
 }
 
 // mutationFailure keeps the refusals of a mutating skill command as they

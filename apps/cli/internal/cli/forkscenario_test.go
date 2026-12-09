@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,7 +16,7 @@ import (
 // two machines of one user through the hub. Each one is a
 // scenario on two homes, a and b, that share the remote and the upstream
 // source, and reads the outcome back with plain git: the branches, their
-// merge commits and trailers, the worktrees and the checkouts of pending
+// merge commits and trailers, the skill folders and the checkouts of pending
 // merges. What each sync gives is what git merge gives; the tests pin that
 // nothing either machine committed is ever lost on the way, either merged
 // or in a conflict the user resolves.
@@ -70,12 +69,6 @@ func forkIDOf(h *harness, name string) string {
 	h.t.Helper()
 	id, _ := h.librarySkill(h.mustRun("--json", "skill", "list").stdout, name)["fork_id"].(string)
 	return id
-}
-
-// worktreeStatus is git status of the worktree of the fork called name on h.
-func worktreeStatus(h *harness, name string) string {
-	h.t.Helper()
-	return gitIn(h.t, h, filepath.Join(h.agentx, "worktrees", name), "status", "--porcelain")
 }
 
 // keptInConflict fails the test unless the checkout of the merge pending
@@ -143,7 +136,7 @@ func TestScenarioDisjointEditsMergeClean(t *testing.T) {
 	t.Parallel()
 	a, b, _, remote := scenarioHomes(t, "alpha")
 	equal(t, "b's fork id", forkIDOf(b, "alpha"), forkIDOf(a, "alpha"))
-	alphaB := b.forkDir("alpha", "alpha")
+	alphaB := b.forkDir("alpha")
 
 	theirs := a.commitFork("alpha", forkNotes("one", "one, a"))
 	a.mustRun("skill", "publish", "alpha")
@@ -168,10 +161,9 @@ func TestScenarioDisjointEditsMergeClean(t *testing.T) {
 		"✓ updated alpha to the latest published version: \"alpha: merge the hub\"\n")
 	equal(t, "a's alpha", a.ref(lineage.ForkRef("alpha")), merged)
 	for _, h := range []*harness{a, b} {
-		dir := h.forkDir("alpha", "alpha")
+		dir := h.forkDir("alpha")
 		equal(t, "the notes", fileBody(t, filepath.Join(dir, "notes.md")), forkNotes("one", "one, a", "eight", "eight, b"))
 		equal(t, "the draft", fileBody(t, filepath.Join(dir, "draft.md")), "a draft\n")
-		equal(t, "git status", worktreeStatus(h, "alpha"), "")
 	}
 }
 
@@ -183,8 +175,8 @@ func TestScenarioDisjointEditsMergeClean(t *testing.T) {
 // which each machine edited on one line of its own and on one line both
 // edited, conflicts in that one line alone, the version's change and each
 // machine's own line merged around it, each side's blob whole in the
-// conflict, and no marker in either machine's worktree. Giving the merge
-// up leaves both machines' branches and worktrees as they were.
+// conflict, and no marker in either machine's skill folder. Giving the merge
+// up leaves both machines' branches and skill folders as they were.
 func TestScenarioSameVersionMergesClean(t *testing.T) {
 	t.Parallel()
 	a, b, s, remote := scenarioHomes(t, "alpha", "beta")
@@ -206,8 +198,7 @@ func TestScenarioSameVersionMergesClean(t *testing.T) {
 	merged := b.ref(lineage.ForkRef("alpha"))
 	equal(t, "alpha's base", b.trailer(merged, lineage.TrailerBase), importTwo)
 	equal(t, "the base event", b.one(out.stdout, "pull")["base"], importTwo)
-	sameTree(t, "alpha", libraryTree(t, b.forkDir("alpha", "alpha")), libraryTree(t, filepath.Join(s.work, "skills", "alpha")))
-	equal(t, "alpha's status", worktreeStatus(b, "alpha"), "")
+	sameTree(t, "alpha", libraryTree(t, b.forkDir("alpha")), libraryTree(t, filepath.Join(s.work, "skills", "alpha")))
 
 	mineB, theirsA := b.ref(lineage.ForkRef("beta")), a.ref(lineage.ForkRef("beta"))
 	out = b.run("--json", "skill", "update", "beta")
@@ -220,17 +211,15 @@ func TestScenarioSameVersionMergesClean(t *testing.T) {
 	equal(t, "the conflict", conflicts, "one, b / one / one, a")
 	equal(t, "the remote's beta", remoteGit(t, b, remote, "rev-parse", "refs/heads/skills/beta"), theirsA)
 	for _, h := range []*harness{a, b} {
-		noMarkers(t, "beta's worktree", filepath.Join(h.forkDir("beta", "beta"), "notes.md"))
+		noMarkers(t, "beta's skill folder", filepath.Join(h.forkDir("beta"), "notes.md"))
 	}
 
 	b.mustRun("skill", "update", "beta", "--abort")
 	noCheckout(t, b, "beta")
 	equal(t, "b's beta", b.ref(lineage.ForkRef("beta")), mineB)
 	equal(t, "a's beta", a.ref(lineage.ForkRef("beta")), theirsA)
-	equal(t, "b's notes", fileBody(t, filepath.Join(b.forkDir("beta", "beta"), "notes.md")), forkNotes("one", "one, b", "four", "four, v2", "eight", "eight, b"))
-	equal(t, "a's notes", fileBody(t, filepath.Join(a.forkDir("beta", "beta"), "notes.md")), forkNotes("one", "one, a", "four", "four, v2", "six", "six, a"))
-	equal(t, "b's status", worktreeStatus(b, "beta"), "")
-	equal(t, "a's status", worktreeStatus(a, "beta"), "")
+	equal(t, "b's notes", fileBody(t, filepath.Join(b.forkDir("beta"), "notes.md")), forkNotes("one", "one, b", "four", "four, v2", "eight", "eight, b"))
+	equal(t, "a's notes", fileBody(t, filepath.Join(a.forkDir("beta"), "notes.md")), forkNotes("one", "one, a", "four", "four, v2", "six", "six, a"))
 }
 
 // TestScenarioARevertIsNeverUndone has both machines take the source's
@@ -240,7 +229,7 @@ func TestScenarioSameVersionMergesClean(t *testing.T) {
 // the commit they last shared, so git merges them over both, and b's update
 // does not take a's line back to the version's text: it conflicts, a's
 // put-back line in the conflict and a's side whole in the checkout, and b's
-// worktree and branch stay as they were. Resolved with a's line kept, the
+// skill folder and branch stay as they were. Resolved with a's line kept, the
 // next update completes the merge.
 //
 // Over the same two merge bases, an edit is enough, and not only to the
@@ -274,14 +263,14 @@ func TestScenarioARevertIsNeverUndone(t *testing.T) {
 	// right before a closing marker.
 	contains(t, "the conflict", fileBody(t, filepath.Join(pendingCheckout(b, "alpha"), "alpha", "notes.md")), "\ntwo\nthree\nfour\n>>>>>>>")
 	equal(t, "b's alpha", b.ref(lineage.ForkRef("alpha")), mine)
-	noMarkers(t, "b's worktree", filepath.Join(b.forkDir("alpha", "alpha"), "notes.md"))
+	noMarkers(t, "b's skill folder", filepath.Join(b.forkDir("alpha"), "notes.md"))
 
 	writeFile(t, filepath.Join(pendingCheckout(b, "alpha"), "alpha", "notes.md"), forkNotes("four", "four, b", "seven", "seven, v2"))
 	checkoutGit(t, b, "alpha", "add", "alpha/notes.md")
 	out = b.mustRun("--json", "skill", "update", "alpha")
 	contains(t, "the completion", b.one(out.stdout, "result")["summary"].(string), "updated alpha with the merge you resolved")
 	equal(t, "the merge's parents", b.parents(b.ref(lineage.ForkRef("alpha"))), mine+"\n"+theirs)
-	equal(t, "b's notes", fileBody(t, filepath.Join(b.forkDir("alpha", "alpha"), "notes.md")), forkNotes("four", "four, b", "seven", "seven, v2"))
+	equal(t, "b's notes", fileBody(t, filepath.Join(b.forkDir("alpha"), "notes.md")), forkNotes("four", "four, b", "seven", "seven, v2"))
 
 	mine, theirs = b.ref(lineage.ForkRef("beta")), a.ref(lineage.ForkRef("beta"))
 	out = b.run("--json", "skill", "update", "beta")
@@ -334,8 +323,7 @@ func TestScenarioDifferentVersionsOtherLines(t *testing.T) {
 		t.Fatal("the two versions of beta have one import")
 	}
 	for _, name := range []string{"alpha", "beta"} {
-		sameTree(t, name, libraryTree(t, a.forkDir(name, name)), libraryTree(t, filepath.Join(s.work, "skills", name)))
-		equal(t, name+": git status", worktreeStatus(a, name), "")
+		sameTree(t, name, libraryTree(t, a.forkDir(name)), libraryTree(t, filepath.Join(s.work, "skills", name)))
 	}
 
 	out = a.mustRun("--json", "skill", "check-updates")
@@ -347,7 +335,7 @@ func TestScenarioDifferentVersionsOtherLines(t *testing.T) {
 	equal(t, "the update changed no line", a.storeGit("diff", tip+"^1", tip), "")
 	a.mustRun("skill", "publish")
 	b.mustRun("skill", "update", "--all")
-	writeFile(t, filepath.Join(b.forkDir("beta", "beta"), "notes.md"), "edited\n")
+	writeFile(t, filepath.Join(b.forkDir("beta"), "notes.md"), "edited\n")
 
 	listed := map[string]jsonEvent{}
 	before := b.mustRun("--json", "skill", "list").stdout
@@ -399,10 +387,10 @@ func pendingBase(t *testing.T, h *harness, name string) string {
 // version into both forks and b its third, which changes again the line
 // the second changed. Each sync of the two conflicts: the merge is left
 // pending in a checkout under the merges directory, each side's blob whole
-// in it, and neither machine's worktree holds a conflict marker. On a, the
+// in it, and neither machine's skill folder holds a conflict marker. On a, the
 // machine with the second version, the update of alpha first records a's
 // own base, since a has not found the third version as its update; giving
-// the merge up leaves both machines' branches and worktrees as they were.
+// the merge up leaves both machines' branches and skill folders as they were.
 // Once a's check found it, the same update records the third version, and
 // resolved in the checkout, the next update completes the merge with that
 // base. On b, the machine with the third version, the update of a's beta
@@ -423,21 +411,20 @@ func TestScenarioDifferentVersionsSameLines(t *testing.T) {
 	b.mustRun("skill", "publish", "alpha")
 
 	mine, theirs := a.ref(lineage.ForkRef("alpha")), b.ref(lineage.ForkRef("alpha"))
-	notesA, notesB := filepath.Join(a.forkDir("alpha", "alpha"), "notes.md"), filepath.Join(b.forkDir("alpha", "alpha"), "notes.md")
+	notesA, notesB := filepath.Join(a.forkDir("alpha"), "notes.md"), filepath.Join(b.forkDir("alpha"), "notes.md")
 	out := a.run("--json", "skill", "update", "alpha")
 	equal(t, "alpha's update: exit", out.exit, 4)
 	equal(t, "the conflicted file", conflictPaths(a.one(out.stdout, "conflict")), "notes.md")
 	keptInConflict(t, a, "alpha", "alpha", "notes.md", mine, theirs)
 	equal(t, "the base it is to record, no candidate here", pendingBase(t, a, "alpha"), alphaTwo)
-	noMarkers(t, "a's worktree", notesA)
-	noMarkers(t, "b's worktree", notesB)
+	noMarkers(t, "a's skill folder", notesA)
+	noMarkers(t, "b's skill folder", notesB)
 	a.mustRun("skill", "update", "alpha", "--abort")
 	noCheckout(t, a, "alpha")
 	equal(t, "a's alpha", a.ref(lineage.ForkRef("alpha")), mine)
 	equal(t, "b's alpha", b.ref(lineage.ForkRef("alpha")), theirs)
 	equal(t, "a's notes", fileBody(t, notesA), forkNotes("two", "two, v2"))
 	equal(t, "b's notes", fileBody(t, notesB), forkNotes("two", "two, v3"))
-	equal(t, "a's status", worktreeStatus(a, "alpha"), "")
 
 	a.mustRun("skill", "check-updates")
 	equal(t, "the update again: exit", a.run("skill", "update", "alpha").exit, 4)
@@ -460,7 +447,7 @@ func TestScenarioDifferentVersionsSameLines(t *testing.T) {
 	keptInConflict(t, b, "beta", "beta", "notes.md", mine, theirs)
 	equal(t, "the base it is to record, b's own", pendingBase(t, b, "beta"), betaThree)
 	for _, h := range []*harness{a, b} {
-		noMarkers(t, "beta's worktree", filepath.Join(h.forkDir("beta", "beta"), "notes.md"))
+		noMarkers(t, "beta's skill folder", filepath.Join(h.forkDir("beta"), "notes.md"))
 	}
 	writeFile(t, filepath.Join(pendingCheckout(b, "beta"), "beta", "notes.md"), forkNotes("two", "two, v3"))
 	checkoutGit(t, b, "beta", "add", "beta/notes.md")
@@ -500,7 +487,7 @@ func TestScenarioUnprovableOrderKeepsTheLocalBase(t *testing.T) {
 	equal(t, "the pull", a.one(out.stdout, "pull")["outcome"], pullMerged)
 	merged := a.ref(lineage.ForkRef("alpha"))
 	equal(t, "the base, a's own", a.trailer(merged, lineage.TrailerBase), alphaTwo)
-	sameTree(t, "alpha", libraryTree(t, a.forkDir("alpha", "alpha")), libraryTree(t, filepath.Join(s.work, "skills", "alpha")))
+	sameTree(t, "alpha", libraryTree(t, a.forkDir("alpha")), libraryTree(t, filepath.Join(s.work, "skills", "alpha")))
 
 	a.mustRun("skill", "check-updates")
 	equal(t, "the update found", a.ref(lineage.CandidateRef("alpha")), rewritten)
@@ -517,13 +504,12 @@ func TestScenarioUnprovableOrderKeepsTheLocalBase(t *testing.T) {
 // published, and b's update brings none of them. b, whose rules do not
 // ignore the file a's global ignore file names, commits one of its own at
 // that path and publishes it; a's update then replaces a's ignored file with
-// the one b committed, as git checkout replaces it, while the journal holds
-// a's own until the update is done, and the files a's rules still ignore stay
-// as they were.
+// the one b committed, as git checkout replaces it, and the files a's rules
+// still ignore stay as they were.
 func TestScenarioIgnoredFilesStayLocal(t *testing.T) {
 	t.Parallel()
 	a, b, _, remote := scenarioHomes(t, "alpha")
-	alphaA, alphaB := a.forkDir("alpha", "alpha"), b.forkDir("alpha", "alpha")
+	alphaA, alphaB := a.forkDir("alpha"), b.forkDir("alpha")
 	writeFile(t, mkdirs(t, filepath.Join(a.config, "git"), "ignore"), "*.local\n")
 	writeFile(t, filepath.Join(alphaA, ".gitignore"), "*.log\n")
 	writeFile(t, filepath.Join(alphaA, "build.log"), "a's build\n")
@@ -539,36 +525,13 @@ func TestScenarioIgnoredFilesStayLocal(t *testing.T) {
 
 	writeFile(t, filepath.Join(alphaB, "notes.local"), "b's notes, committed\n")
 	b.mustRun("skill", "publish", "alpha")
-	real, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The journal's last step resets the worktree's index; by then the new
-	// content is in place and a's own file is still held beside it. The
-	// wrapper copies it with shell builtins alone: the harness PATH holds
-	// nothing but the wrapper.
-	held := filepath.Join(t.TempDir(), "held")
-	path := a.env["PATH"]
-	stubGit(t, a, `#!/bin/sh
-case " $* " in
-*" reset "*)
-	for f in `+shellWord(filepath.Join(a.agentx, "worktrees"))+`/.agentx-retained-*/notes.local; do
-		while IFS= read -r line; do printf '%s\n' "$line"; done < "$f"
-	done > `+shellWord(held)+`
-	;;
-esac
-exec `+shellWord(real)+` "$@"
-`)
 	out := a.mustRun("--json", "skill", "update", "alpha")
-	a.env["PATH"] = path
 	equal(t, "the pull", a.one(out.stdout, "pull")["outcome"], pullFastForward)
 	equal(t, "the summary", a.one(out.stdout, "result")["summary"].(string), "updated alpha to the latest published version")
-	equal(t, "what the journal held", fileBody(t, held), "a's own notes\n")
 	equal(t, "a's notes.local", fileBody(t, filepath.Join(alphaA, "notes.local")), "b's notes, committed\n")
 	equal(t, "a's build.log", fileBody(t, filepath.Join(alphaA, "build.log")), "a's build\n")
 	equal(t, "a's .DS_Store", fileBody(t, filepath.Join(alphaA, ".DS_Store")), "finder\n")
-	equal(t, "a's status", worktreeStatus(a, "alpha"), "")
-	equal(t, "what is left beside the worktrees", strings.Join(hiddenEntries(t, filepath.Join(a.agentx, "worktrees")), " "), "")
+	equal(t, "what is left in the library", strings.Join(hiddenEntries(t, a.library), " "), "")
 }
 
 // TestScenarioEdgeCases syncs what is not plain text lines. b added the
@@ -603,7 +566,7 @@ func TestScenarioEdgeCases(t *testing.T) {
 	takeVersion(b)
 	imp := mergedImport(a, "alpha")
 	equal(t, "b's import of the version", mergedImport(b, "alpha"), imp)
-	alphaA, alphaB := a.forkDir("alpha", "alpha"), b.forkDir("alpha", "alpha")
+	alphaA, alphaB := a.forkDir("alpha"), b.forkDir("alpha")
 	if err := os.Chmod(filepath.Join(alphaA, "notes.md"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -623,9 +586,8 @@ func TestScenarioEdgeCases(t *testing.T) {
 	}
 	equal(t, "b's logo", fileBody(t, filepath.Join(alphaB, "logo.png")), "\x89PNG\r\n\x1a\n\x00a's logo")
 	equal(t, "b's link", readLink(t, filepath.Join(alphaB, "link.md")), "notes.md")
-	equal(t, "b's status", worktreeStatus(b, "alpha"), "")
 
-	betaA, betaB := a.forkDir("beta", "beta"), b.forkDir("beta", "beta")
+	betaA, betaB := a.forkDir("beta"), b.forkDir("beta")
 	writeFile(t, filepath.Join(betaA, "logo.png"), "\x89PNG\r\n\x1a\n\x00the logo")
 	link(t, "SKILL.md", filepath.Join(betaA, "link.md"))
 	a.mustRun("skill", "publish", "beta")
@@ -654,7 +616,6 @@ func TestScenarioEdgeCases(t *testing.T) {
 	equal(t, "beta's merge's parents", b.parents(b.ref(lineage.ForkRef("beta"))), mine+"\n"+theirs)
 	equal(t, "b's logo, resolved", fileBody(t, filepath.Join(betaB, "logo.png")), "\x89PNG\r\n\x1a\n\x00a's logo")
 	equal(t, "b's link, resolved", readLink(t, filepath.Join(betaB, "link.md")), "notes.md")
-	equal(t, "b's beta status", worktreeStatus(b, "beta"), "")
 }
 
 // readLink is the target of the symlink at path.

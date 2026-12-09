@@ -149,10 +149,10 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"An unmanaged skill no tool installed is imported too, unless --from is given:\n" +
 			"one the library holds, or a folder in an agent client's own skills directory.\n" +
 			"It is imported with its files as they are and becomes a hub skill: a\n" +
-			"branch of its own, skills/<name>, in the store, checked out as a\n" +
-			"worktree in agentx home, and a symlink to it in the library. A folder in a\n" +
-			"client's skills directory moves there and a symlink to the library takes its\n" +
-			"place, so every client that reads the library sees the skill too.\n\n" +
+			"branch of its own, skills/<name>, in the store, with its folder in the library\n" +
+			"as its skill folder. A folder in a client's skills directory moves into the\n" +
+			"library and a symlink to it takes its place, so every client that reads the\n" +
+			"library sees the skill too.\n\n" +
 			"A skill in the library whose folder in an agent client's skills directory holds\n" +
 			"other files is not imported; --force replaces that folder with the imported\n" +
 			"skill.\n\n" +
