@@ -126,6 +126,7 @@ export interface Settings {
   ignore_system_files: boolean;
   disabled_configurations: string[];
   copy_configurations: string[];
+  skills_folder?: string;
   sources: SettingsSource[];
   copy_mode: Record<string, string[]>;
 }
@@ -169,6 +170,8 @@ export interface LibraryEntry {
   candidate?: LibraryCandidate;
   hub_ahead?: LibraryHubAhead;
   pending_merge?: boolean;
+  skill_folder?: string;
+  folder_missing?: boolean;
   placements: LibraryPlacement[];
   universal: string[];
 }
@@ -275,6 +278,7 @@ export interface LibraryPlacement {
 
 export interface InventorySettings {
   ignore_system_files: boolean;
+  skills_folder?: string;
   telemetry?: string;
   anonymous_id?: string;
 }

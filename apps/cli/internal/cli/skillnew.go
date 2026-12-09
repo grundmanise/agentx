@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode"
@@ -28,8 +29,9 @@ func newSkillNewCommand(inv *invocation) *cobra.Command {
 			"and the description in its frontmatter. It is a managed skill whose source is\n" +
 			"your hub: 'agentx skill publish <name>' publishes it there, and no\n" +
 			"hub needs to be set until then. The skill gets its own branch,\n" +
-			"skills/<name>, in the store, and its skill folder is a directory in the\n" +
-			"library. It is placed into every enabled configuration,\n" +
+			"skills/<name>, in the store, and its skill folder is <name> in the default\n" +
+			"skills folder, the library unless 'agentx config skills-folder' names another.\n" +
+			"It is placed into every enabled configuration,\n" +
 			"as an install places a skill, and listed as managed with no upstream.\n\n" +
 			"The name must be 1 to 64 lowercase letters, digits and hyphens, with no hyphen at\n" +
 			"the start or end and no two in a row.",
@@ -140,8 +142,8 @@ func (inv *invocation) newSkillRoom(libPath string) error {
 
 // createFork records and applies, under the lock, the creation of a fork
 // called name whose branch starts at commit: its branch, its skill
-// directory dir laid out from the commit as its skill folder, a directory
-// at its library entry, and the placements, a copy wherever copy_mode
+// directory dir laid out from the commit as its skill folder, in the
+// default skills folder, see newSkillFolder, and the placements, a copy wherever copy_mode
 // records one for the skill called copiesOf, which is the fork itself for
 // a new skill and the skill it was forked from for a fork beside it. Every
 // input is read again first: the branches, for a name another command took
@@ -158,13 +160,20 @@ func (inv *invocation) createFork(ctx context.Context, gitDir, name, dir, commit
 	if err := inv.newSkillRoom(libPath); err != nil {
 		return err
 	}
+	folder, err := inv.newSkillFolder(name)
+	if err != nil {
+		return err
+	}
+	if err := inv.folderRoom(folder, libPath); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
 		return libraryFailure(inv.dirs.Library, err)
 	}
 	// A creation killed before its journal was written left what it staged
-	// with nothing to name it, in the library and in each client directory
-	// a copy was staged in.
-	sweepStaged(inv.dirs.Library)
+	// with nothing to name it, beside the skill folder and in each client
+	// directory a copy was staged in.
+	sweepStaged(filepath.Dir(folder))
 	for _, t := range targets {
 		if !t.atLibrary {
 			sweepStaged(t.dir)
@@ -175,14 +184,14 @@ func (inv *invocation) createFork(ctx context.Context, gitDir, name, dir, commit
 		return err
 	}
 	m := home.NewMutation(inv.dirs.Home)
-	staged := m.Sibling(libPath, "staged")
+	staged := m.Sibling(folder, "staged")
 	fingerprint, err := inv.stageForkContent(ctx, gitDir, commit, dir, staged, "", nil)
 	if err != nil {
 		os.RemoveAll(staged)
 		return storeFailure(err)
 	}
 	m.Ref(gitDir, lineage.ForkRef(name), "", commit)
-	m.Publish(libPath, staged, fingerprint)
+	layNewFolder(m, libPath, folder, staged, fingerprint)
 	hash, _ := scan.ContentHashAt(staged)
 	p := placeable{name: name, hash: hash, stage: func(dest string) error { return copyTreeTo(staged, dest) }}
 	*done = placements{}
@@ -217,7 +226,7 @@ func (inv *invocation) reportCreated(ctx context.Context, name string, targets [
 	inv.out.emit(ev)
 	out := inv.out
 	rows := inv.ownPlacements(name, done.placed, ev.Placements)
-	line := "created " + out.paint(heading, name) + " in " + quotedPath(inv.libraryPath(name)) + ": " + out.paint(noteStyle, plural(len(rows), "placement"))
+	line := "created " + out.paint(heading, name) + " in " + quotedPath(entryFolder(inv.libraryPath(name))) + ": " + out.paint(noteStyle, plural(len(rows), "placement"))
 	if n := len(done.skipped); n > 0 {
 		line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
 	}

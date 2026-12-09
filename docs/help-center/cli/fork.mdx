@@ -156,7 +156,7 @@ Publishing records your edits as one commit and pushes it to your hub. See [Publ
 
 `agentx skill update`, `agentx skill fork` and `agentx skill rename` keep your unpublished edits. They save the edits first, then run. The edits stay unpublished: `agentx skill list` shows the skill as `modified`, and `agentx skill diff` shows the edits. If you edit the skill while the command runs, it stops with exit code 6. Run it again. A new skill that `agentx skill fork` makes starts from those edits, so it shows as `current`.
 
-To discard your edits before you run such a command, delete the skill's folder and lay out its last commit again with [`agentx skill place <name>`](#recover-a-hub-skill). Files Git ignores, such as a local `.env`, go with the folder. Copy the ones you want first.
+To discard your edits before you run such a command, delete the skill's folder and lay out its last commit again with [`agentx skill relink <name> <folder>`](#recover-a-hub-skill). Files Git ignores, such as a local `.env`, go with the folder. Copy the ones you want first.
 
 To drop edits that an update, fork or rename already recorded, move the skill's branch back to the commit `agentx skill diff <name>` compares with, such as its last published version, then delete the folder and place the skill again:
 
@@ -270,7 +270,31 @@ A conflict with what another machine published waits the same way. The first lin
 
 - The branch is `skills/<name>` in the store. Plain `git` reads it: `git --git-dir ~/.agentx/store.git log skills/release-notes`.
 - The skill's files are its skill folder: the skill's entry in your library. If that entry is a symlink, the skill folder is the folder it leads to. agentx reads your edits there and writes updates there.
-- agentx creates and installs every hub skill as a folder in your library.
+- agentx puts every hub skill it creates or installs in your default skills folder: your library, unless you choose another folder. See [Choose where new skills go](#choose-where-new-skills-go).
+- To keep a skill folder you already have where it is, import it by its path: `agentx skill import ~/Code/skills/pdf`. See [Import a folder where it is](/cli/skill-import#import-a-folder-where-it-is).
+- A skill folder may be inside a Git repository of yours, or be one. agentx never records the `.git` at the folder's root.
+
+### Choose where new skills go
+
+```sh
+agentx config skills-folder ~/Code/skills
+```
+
+```text
+✓ the default skills folder is now /home/me/Code/skills
+```
+
+From then on, `agentx skill new`, `agentx skill fork`, an install from your hub and an import of a skill in a client's own skills folder put the skill in `~/Code/skills/<name>`, and your library entry becomes a symlink to it:
+
+```text
+~/Code/skills/release-notes/         the skill folder
+~/.agents/skills/release-notes       a symlink to it
+```
+
+- Skills already on this machine stay where they are.
+- agentx refuses a folder inside `~/.agentx`, inside your library or inside a skill's folder.
+- To put new skills in your library again, run `agentx config skills-folder --library`.
+- The setting stays on this machine. A snapshot does not carry it.
 
 agentx writes commits with your Git `user.name` and `user.email`. If you have not set them, it uses the machine label.
 
@@ -282,7 +306,25 @@ Publishing a hub skill records what Git would record in any repository: files yo
 
 ## Recover a hub skill
 
-A hub skill's folder is missing when its library entry is gone, or when the folder its symlink leads to is gone. `agentx skill list` names it, and so does the desktop app; any other `agentx skill` command warns about it once before its own output. Commands that need the skill's files, such as `skill diff`, `skill publish` and `skill update`, stop with exit code 6. agentx never looks for a folder you moved. Move it back, or lay the skill out again with `skill place`:
+A hub skill's folder is missing when its library entry is gone, or when the folder its symlink leads to is gone. `agentx skill list` lists the skill as `folder missing`, and so does the desktop app; any other `agentx skill` command warns about it once before its own output. Commands that need the skill's files, such as `skill diff`, `skill publish` and `skill update`, stop with exit code 6. agentx never looks for a folder you moved.
+
+Point the skill at the folder where it is now:
+
+```sh
+agentx skill relink release-notes ~/Code/skills/release-notes
+```
+
+```text
+✓ linked release-notes to /home/me/Code/skills/release-notes
+```
+
+- Your library entry becomes a symlink to the folder. To make the library entry the folder itself, name its path: `agentx skill relink release-notes ~/.agents/skills/release-notes`.
+- A folder that does not exist, or is empty, gets the skill's last commit on this machine. This is how you bring back a folder you deleted, wherever you want it.
+- A folder that holds the skill keeps its files. What differs from the skill's last commit shows as unpublished edits.
+- The folder the library entry led to before stays as it is.
+- agentx refuses a folder whose `SKILL.md` names another skill, a folder inside `~/.agentx` or inside another skill's folder, and a folder that holds another skill's folder. It also refuses to replace a library entry that is the skill's folder itself: move that folder first.
+
+You can also lay the skill out again in your library with `skill place`:
 
 ```sh
 agentx skill place release-notes
@@ -387,6 +429,7 @@ For what each code means, see [Exit codes](/cli/output#exit-codes). For `agentx 
 | 6 | The name breaks the [naming rule](#choose-a-name), or a skill or folder already has it. | Choose another name. |
 | 6 | The skill cannot be forked, renamed, updated or removed as it is. For example: it is not a hub skill; agentx does not manage it, in which case [import it](/cli/skill-import#skills-imported-as-they-are) first; an installed skill is missing from the library, so there is nothing to fork; several plugins provide the name; the skill holds a Git repository its `.gitignore` does not cover; its [skill folder is missing](#recover-a-hub-skill); the hub holds [another skill](/cli/skill#two-skills-with-one-name) of that name; or the skill has no upstream and no hub is set. | Read the message, then see the section for that command. |
 | 6 | A file sits at the skill's library entry. | Move it aside, then run the command again. |
+| 6 | `skill relink` cannot use the folder: its `SKILL.md` names another skill, it is inside `~/.agentx` or another skill's folder, or the library entry is the skill's folder itself. | Read the message, then see [Recover a hub skill](#recover-a-hub-skill). |
 | 6 | The skill changed while the command ran. | Run the command again. |
 | 7 | Another agentx command is running. | Retry when it finishes. |
 | 8 | agentx cannot read or write the store, or a forked skill's history does not say which upstream version it is based on. | Run `agentx doctor`. |

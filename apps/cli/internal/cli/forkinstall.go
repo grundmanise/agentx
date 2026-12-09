@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -571,7 +572,8 @@ func (inv *invocation) addForkSource(ctx context.Context, name string, there lin
 // applyHubInstall records and applies, under the lock, the install
 // judged in in. Every input is read again first, and anything that moved
 // refuses with nothing changed: the branches, for a fork branch created
-// meanwhile or a managed skill that moved, and the library path.
+// meanwhile or a managed skill that moved, and the library path. The
+// skill folder goes in the default skills folder, see newSkillFolder.
 func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targets []placeTarget, asCopy bool, done *placements) error {
 	f := in.site
 	again := "run '" + hubAddCommand(f.name) + "' again"
@@ -600,10 +602,17 @@ func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targ
 	} else if state != in.libState {
 		return fail(exitRefused, quotedPath(f.libPath)+" changed while "+sanitised(f.name)+" was being installed, so nothing was changed", again)
 	}
+	folder, err := inv.newSkillFolder(f.name)
+	if err != nil {
+		return err
+	}
+	if err := inv.folderRoom(folder, f.libPath); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
 		return libraryFailure(inv.dirs.Library, err)
 	}
-	sweepStaged(inv.dirs.Library)
+	sweepStaged(filepath.Dir(folder))
 	place := in.managed == nil
 	if place {
 		for _, t := range targets {
@@ -614,7 +623,7 @@ func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targ
 	}
 	m := home.NewMutation(inv.dirs.Home)
 	m.Ref(f.gitDir, f.rec.Ref, "", f.rec.Commit)
-	staged := m.Sibling(f.libPath, "staged")
+	staged := m.Sibling(folder, "staged")
 	carried := ""
 	if in.action == installSupersede {
 		carried = f.libPath
@@ -627,7 +636,7 @@ func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targ
 	if !home.IsAbsent(in.libState) {
 		m.Remove(f.libPath, in.libState) // the superseded copy, retained until the journal completes
 	}
-	m.Publish(f.libPath, staged, fp)
+	layNewFolder(m, f.libPath, folder, staged, fp)
 	if !holdsSkillFile(staged) { // judged before the lock, and read again from what was staged
 		m.Discard()
 		return noHubSkill(f)

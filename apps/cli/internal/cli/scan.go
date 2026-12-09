@@ -193,7 +193,7 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 			// read; the sources below are read under this lock too, so
 			// that a source being added or removed is never seen half
 			// written.
-			settings = scan.Settings{IgnoreSystemFiles: s.IgnoreSystemFiles, Telemetry: s.Telemetry}
+			settings = scan.Settings{IgnoreSystemFiles: s.IgnoreSystemFiles, Telemetry: s.Telemetry, SkillsFolder: s.SkillsFolder}
 			if inv.carriesAnonymousID(s) {
 				settings.AnonymousID = anonymousID(machineID)
 			}
@@ -274,6 +274,10 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 		for _, lib := range sc.Library() {
 			inventory.Library = append(inventory.Library, listing.librarySkillEventFor(ctx, inv, inventory, lib, nil).LibraryEntry)
 		}
+		for _, ev := range listing.folderMissingEntries(inv) {
+			inventory.Library = append(inventory.Library, ev.LibraryEntry)
+		}
+		slices.SortStableFunc(inventory.Library, func(a, b scan.LibraryEntry) int { return strings.Compare(a.Name, b.Name) })
 	}
 	if len(fresh) > 0 {
 		if err := home.SaveHandshakes(inv.dirs.Home, inv.refs(ctx), fresh); err != nil {

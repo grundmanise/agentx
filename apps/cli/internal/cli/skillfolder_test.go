@@ -35,7 +35,7 @@ func TestSkillPlaceLaysOutAMissingSkillFolder(t *testing.T) {
 	remove(t, folder)
 	list := h.mustRun("--json", "skill", "list")
 	contains(t, "skill list's warnings", strings.Join(warnings(h, list.stderr), "\n"),
-		"notes's skill folder "+folder+" is missing; run 'agentx skill place notes' to lay it out again from its branch")
+		"notes's skill folder "+folder+" is missing; run 'agentx skill relink notes <folder>' to point it at its folder")
 	out := h.run("--json", "skill", "diff", "notes")
 	equal(t, "skill diff: exit", out.exit, 6)
 	equal(t, "skill diff: message", h.one(out.stdout, "error")["message"], "notes's skill folder "+folder+" is missing")

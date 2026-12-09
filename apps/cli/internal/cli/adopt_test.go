@@ -457,7 +457,8 @@ func progressPhases(events []jsonEvent) []string {
 // already, a name the library, the store or the hub
 // holds for another skill, directories that differ between two clients, a
 // symlink where the directory would be, and what keeps a directory from
-// moving into the library.
+// moving into the library. Then folders named by their path, refused for
+// where they are and what they hold.
 func TestAdoptRefusesAName(t *testing.T) {
 	t.Parallel()
 	h, s, _, _ := adoptHarness(t)
@@ -509,6 +510,27 @@ func TestAdoptRefusesAName(t *testing.T) {
 	// every command, reads a bare name as no plugin's.
 	plugin := pluginHome(t, h)[0]
 	writeFile(t, mkdirs(t, filepath.Join(plugin, "skills", "tidy"), "SKILL.md"), skill("tidy", "Tidy up"))
+	// Folders named by their path: one inside agentx home, one in the
+	// library, one inside the folder a library entry links to, one holding
+	// such a folder, one under a hub skill's name, one with a repository
+	// below its root, one holding no skill, one that is not there, and two
+	// of one name.
+	folders := filepath.Join(h.home, "folders")
+	for _, dir := range []string{
+		filepath.Join(h.agentx, "kept"), filepath.Join(h.home, "elsewhere", "inner"),
+		filepath.Join(folders, "holder"), filepath.Join(folders, "holder", "held"),
+		filepath.Join(folders, "mine"), filepath.Join(folders, "deep"),
+		filepath.Join(folders, "one", "twin"), filepath.Join(folders, "two", "twin"),
+	} {
+		writeFile(t, mkdirs(t, dir, "SKILL.md"), skill(filepath.Base(dir), "A skill"))
+	}
+	if err := os.Symlink(filepath.Join(folders, "holder", "held"), filepath.Join(h.library, "held")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, mkdirs(t, filepath.Join(folders, "deep", "vendor", ".git"), "HEAD"), "ref: refs/heads/main\n")
+	if err := os.MkdirAll(filepath.Join(folders, "empty"), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	refs := h.storeGit("for-each-ref")
 
 	for _, c := range []struct {
@@ -516,6 +538,14 @@ func TestAdoptRefusesAName(t *testing.T) {
 		exit status
 		want string
 	}{
+		{filepath.Join(h.agentx, "kept"), exitRefused, "is inside agentx home"},
+		{filepath.Join(h.library, "shared"), exitRefused, "is inside the library"},
+		{filepath.Join(h.home, "elsewhere", "inner"), exitRefused, "is inside liblink's folder, " + realPath(filepath.Join(h.home, "elsewhere"))},
+		{filepath.Join(folders, "holder"), exitRefused, "holds held's folder"},
+		{filepath.Join(folders, "mine"), exitRefused, "agentx already manages a skill called mine, so " + realPath(filepath.Join(folders, "mine")) + " cannot be imported under that name"},
+		{filepath.Join(folders, "deep"), exitRefused, "deep holds a Git repository of its own at vendor"},
+		{filepath.Join(folders, "empty"), exitRefused, "has no SKILL.md file and holds no skill folders"},
+		{filepath.Join(folders, "nowhere"), exitNotFound, "does not exist"},
 		{"nowhere", exitNotFound, `no skill called "nowhere" can be imported: no record names it`},
 		{"gone", exitNotFound, "this machine no longer holds it"},
 		{"shared", exitRefused, "shared is already managed by agentx"},
@@ -539,6 +569,9 @@ func TestAdoptRefusesAName(t *testing.T) {
 		e := lastError(t, h.events(out.stdout))
 		contains(t, c.name+": the error", e["message"].(string), c.want)
 	}
+	out := h.run("--json", "skill", "import", filepath.Join(folders, "one", "twin"), filepath.Join(folders, "two", "twin"))
+	equal(t, "two folders of one name: exit", out.exit, exitRefused.exit)
+	contains(t, "two folders of one name: the error", lastError(t, h.events(out.stdout))["message"].(string), "would both be imported as twin")
 	equal(t, "the refs", h.storeGit("for-each-ref"), refs)
 
 	// Adopting every skill lists, in the preview's words, each one that

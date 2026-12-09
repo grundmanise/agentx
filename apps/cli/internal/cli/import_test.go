@@ -1043,6 +1043,7 @@ func TestValidSettingsCoversEveryFieldOfTheSettings(t *testing.T) {
 		"Settings.Telemetry":              "never imported: snapshot apply keeps this machine's own value",
 		"Settings.DisabledConfigurations": "badDisabledConfigurations",
 		"Settings.CopyConfigurations":     "badCopyConfigurations",
+		"Settings.SkillsFolder":           "never imported: snapshot apply keeps this machine's own value",
 		"Settings.Sources":                "badSources",
 		"Settings.CopyMode":               "badCopyMode",
 		"Source.URL":                      "sourceRefusal, through badSourceURL",

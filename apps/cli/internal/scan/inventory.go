@@ -59,8 +59,9 @@ type Machine struct {
 // placement, and copy_mode is each library placement's mode.
 type Settings struct {
 	IgnoreSystemFiles bool   `json:"ignore_system_files"`
-	Telemetry         string `json:"telemetry,omitempty"`    // on or off; empty until answered
-	AnonymousID       string `json:"anonymous_id,omitempty"` // the id usage data is sent under, while telemetry is on
+	SkillsFolder      string `json:"skills_folder,omitempty"` // the default skills folder, absent while it is the library
+	Telemetry         string `json:"telemetry,omitempty"`     // on or off; empty until answered
+	AnonymousID       string `json:"anonymous_id,omitempty"`  // the id usage data is sent under, while telemetry is on
 }
 
 // Source is one source of the machine settings, as source list reports it:
@@ -165,6 +166,8 @@ type LibraryEntry struct {
 	Candidate       *LibraryCandidate  `json:"candidate,omitempty"`        // the update the last check found, from its source or its upstream
 	HubAhead        *LibraryHubAhead   `json:"hub_ahead,omitempty"`        // what another machine published to the hub that a fork's branch lacks
 	PendingMerge    bool               `json:"pending_merge,omitempty"`    // an update left a merge pending, read from <agentx home>/merges/<name>
+	SkillFolder     string             `json:"skill_folder,omitempty"`     // a hub skill's skill folder as its library entry names it: the absolute path the entry is a symlink to, or the entry itself; while folder_missing, the path it expected
+	FolderMissing   bool               `json:"folder_missing,omitempty"`   // a hub skill whose skill folder is gone: its library entry, or the folder the entry is a symlink to
 	Placements      []LibraryPlacement `json:"placements"`
 	Universal       []string           `json:"universal"` // every detected universal client, which sees the skill whatever its placements
 }

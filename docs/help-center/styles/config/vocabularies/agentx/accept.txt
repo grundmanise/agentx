@@ -47,3 +47,4 @@ OpenCode
 Cline
 WebSocket
 PostHog
+[Rr]elink(s|ed)?

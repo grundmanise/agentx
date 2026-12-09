@@ -108,6 +108,11 @@ const publishedElsewhere = "published from another machine"
 // pending_merge.
 const mergePending = "merge pending"
 
+// folderMissingState is what the skill list row says of a hub skill whose
+// skill folder is missing, in place of its state: there is no folder to
+// judge, and the event carries it as folder_missing.
+const folderMissingState = "folder missing"
+
 func newSkillCommand(inv *invocation) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "skill",
@@ -132,6 +137,7 @@ func newSkillCommand(inv *invocation) *cobra.Command {
 	cmd.AddCommand(newSkillPlaceCommand(inv))
 	cmd.AddCommand(newSkillRemoveCommand(inv))
 	cmd.AddCommand(newSkillRenameCommand(inv))
+	cmd.AddCommand(newSkillRelinkCommand(inv))
 	cmd.AddCommand(newSkillDiffCommand(inv))
 	cmd.AddCommand(newSkillHistoryCommand(inv))
 	cmd.AddCommand(newSkillFilesCommand(inv))
@@ -343,6 +349,9 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 	}
 	ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec, hub)
 	ev.hubSkill = rec.Kind == lineage.KindFork
+	if ev.hubSkill {
+		ev.SkillFolder = entryFolder(lib.Path)
+	}
 	// The version is the base version's: a managed skill's is the import
 	// commit its branch points at, and a fork's the import commit its
 	// history names, read by the walk, which a skill made by skill new has

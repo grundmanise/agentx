@@ -28,6 +28,9 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
     yes: false,
   },
   "config set": {},
+  "config skills-folder": {
+    library: false,
+  },
   doctor: {},
   machine: {},
   "machine rename": {},
@@ -78,6 +81,7 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
   "skill publish": {
     message: true,
   },
+  "skill relink": {},
   "skill remove": {
     from: true,
     machine: true,

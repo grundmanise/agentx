@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -84,14 +85,19 @@ func (inv *invocation) skillList(ctx context.Context, remote bool) error {
 		}
 		warnings = append(warnings, skipped...)
 	}
+	events := make([]librarySkillEvent, 0, len(skills))
+	for _, lib := range skills {
+		events = append(events, sc.librarySkillEventFor(ctx, inv, inventory, lib, nil)) // every placement, not only a command's own
+	}
+	events = append(events, sc.folderMissingEntries(inv)...)
+	slices.SortStableFunc(events, func(a, b librarySkillEvent) int { return strings.Compare(a.Name, b.Name) })
 	out := inv.out
-	if len(skills) == 0 {
+	if len(events) == 0 {
 		out.print("No skills in the library. Install one with ", out.paint(label, "agentx skill add <source>"), ".")
 	} else {
-		out.print(out.paint(heading, plural(len(skills), "skill")))
+		out.print(out.paint(heading, plural(len(events), "skill")))
 		t := &table{}
-		for _, lib := range skills {
-			ev := sc.librarySkillEventFor(ctx, inv, inventory, lib, nil) // every placement, not only a command's own
+		for _, ev := range events {
 			out.emit(ev)
 			t.add(row(out, ev, sc.hub)...)
 		}
@@ -160,7 +166,10 @@ func row(out *writer, ev librarySkillEvent, hub string) []cell {
 	if ev.State == stateModified || len(ev.Drift) > 0 || ev.Candidate != nil || ev.HubAhead != nil || ev.PendingMerge {
 		state.style = warnStyle
 	}
-	if ev.State == "" {
+	switch {
+	case ev.FolderMissing:
+		state = c(folderMissingState, warnStyle)
+	case ev.State == "":
 		state = c("-", muted)
 	}
 	return []cell{
