@@ -90,12 +90,12 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 // one entry after the other, in the order the snapshot holds them:
 //
 //   - A skill of a shared source is read at the commit of the source the
-//     run fetched. A skill this machine lacks is installed at that version
-//     when the entry follows, or when it is the version an exact entry
-//     names, by its content hash; one this machine holds is kept when it
-//     is that version already, and otherwise updated to it by skill update
-//     on the same terms. An exact entry whose version the source no longer
-//     holds is skipped.
+//     run fetched, which is the only version of it a source's repository
+//     holds. A skill this machine lacks is installed at that version; one
+//     this machine holds is kept when it is that version, or the one an
+//     exact entry names, by its content hash, and otherwise updated to it
+//     by skill update. A version other than the one an exact entry names
+//     is newer: the source moved on since the snapshot was saved.
 //   - A hub skill this machine lacks is installed from the hub, at its
 //     branch there, which must hold the commit an exact entry names. One
 //     this machine holds moves forward only: to the version the entry
@@ -438,7 +438,7 @@ func (r *applyRun) entry(ctx context.Context, st *importSkillEvent) error {
 	case hubRecord(e, r.hub):
 		action, err = r.hubSkill(ctx, e)
 	default:
-		action, err = r.sharedSkill(ctx, e)
+		action, st.Newer, err = r.sharedSkill(ctx, e)
 	}
 	if f, ok := skipped(ctx, err); ok {
 		st.Action, st.Reason = importSkipped, f.message
@@ -552,59 +552,63 @@ func (r *applyRun) installOwn(ctx context.Context, e snapshotSkill, tip string) 
 }
 
 // sharedSkill applies an entry of a skill of a shared source, see
-// applyRun.
-func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, error) {
+// applyRun. newer is whether it installed or updated the skill to a version
+// newer than the one an exact entry names.
+func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (action string, newer bool, err error) {
 	inv := r.inv
 	rec, ok := r.records[e.Name]
 	switch {
 	case ok && rec.Kind == lineage.KindFork:
-		return "", skip(e.Name + " on this machine is a hub skill, and the snapshot lists a skill of " + e.Source)
+		return "", false, skip(e.Name + " on this machine is a hub skill, and the snapshot lists a skill of " + e.Source)
 	case ok && (!rec.HasImport || rec.Import.Source != e.Source || rec.Import.Path != subpathOf(e)):
-		return "", skip(e.Name + " on this machine comes from another source or folder than the one the snapshot names")
-	case ok && e.Commit != "" && rec.Commit == e.Commit:
-		return r.place(ctx, e, importKept)
+		return "", false, skip(e.Name + " on this machine comes from another source or folder than the one the snapshot names")
+	case ok && e.Commit != "" && (rec.Commit == e.Commit || rec.Import.Hash == e.BaseHash):
+		action, err = r.place(ctx, e, importKept)
+		return action, false, err
 	}
 	fx := r.sources[e.Source]
 	if fx.err != nil {
-		return "", fx.err
+		return "", false, fx.err
 	}
-	unheld := skip(e.Source + underPath(subpathOf(e)) + " does not hold the version of " + e.Name + " the snapshot names")
 	sk, found := r.listed(fx, e)
 	switch {
 	case !found && ok && e.Commit == "":
-		return r.place(ctx, e, importKept) // its source holds it no longer, so there is nothing newer
+		action, err = r.place(ctx, e, importKept) // its source holds it no longer, so there is nothing newer
+		return action, false, err
 	case !found:
-		return "", unheld
+		return "", false, skip(e.Source + underPath(subpathOf(e)) + " no longer holds " + e.Name)
 	}
 	tip := fx.listing.Commit
 	next, err := r.readVersion(ctx, fx.src, tip, sk)
 	switch {
 	case err != nil:
-		return "", err
+		return "", false, err
 	case ok && next.Hash == rec.Import.Hash:
-		return r.place(ctx, e, importKept)
-	case e.Commit != "" && next.Hash != e.BaseHash:
-		return "", unheld
-	case !ok:
+		action, err = r.place(ctx, e, importKept)
+		return action, false, err
+	}
+	newer = e.Commit != "" && next.Hash != e.BaseHash
+	if !ok {
 		targets := r.placeInto(e.Placements)
-		return importInstalled, inv.quietly(func() error {
+		return importInstalled, newer, inv.quietly(func() error {
 			return inv.installSkills(ctx, r.gitDir, fx.src, fx.entry.LastFetched, tip, []source.Skill{sk}, targets, false)
 		})
 	}
 	if f := r.movable(e.Name, rec); f != nil {
-		return "", f
+		return "", false, f
 	}
 	commit, err := r.pinCandidate(ctx, fx.src, rec, tip, sk)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if err := inv.quietly(func() error { return inv.skillUpdate(ctx, []string{e.Name}) }); err != nil {
-		return "", err
+		return "", false, err
 	}
 	if now, err := r.branchAt(ctx, lineage.ManagedRef(e.Name)); err != nil || now != commit {
-		return "", skip(e.Name + " could not be updated to the version the snapshot names; run '" + skillCommand("update", e.Name) + "'")
+		return "", false, skip(e.Name + " could not be updated to the version its source holds; run '" + skillCommand("update", e.Name) + "'")
 	}
-	return r.place(ctx, e, importUpdated)
+	action, err = r.place(ctx, e, importUpdated)
+	return action, newer, err
 }
 
 // listed is the skill an entry of a shared source names in the listing of

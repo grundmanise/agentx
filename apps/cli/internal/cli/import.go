@@ -46,6 +46,7 @@ type importSkillEvent struct {
 	LocalCommit string `json:"local_commit,omitempty"` // the commit the store held the name at before the import, when it held it
 	Action      string `json:"action"`                 // what the import did, see importActions
 	Reason      string `json:"reason,omitempty"`       // why it was skipped, for the action skipped alone
+	Newer       bool   `json:"newer,omitempty"`        // installed or updated to its source's version, newer than the one the entry names
 }
 
 func newSnapshotApplyCommand(inv *invocation) *cobra.Command {
@@ -828,7 +829,11 @@ func printSkillSection(out *writer, title string, states []importSkillEvent, nam
 			}
 			agents = c(strings.Join(shown, ", "), plain)
 		}
-		t.add(c(sanitised(st.Name), plain), agents)
+		newer := c("", muted)
+		if st.Newer {
+			newer = c("newer version", muted)
+		}
+		t.add(c(sanitised(st.Name), plain), agents, newer)
 	}
 	out.render(t, "  ")
 }

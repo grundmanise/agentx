@@ -249,9 +249,9 @@ func TestImportSkipsASkillTheLibraryLost(t *testing.T) {
 // read at the commit of its source the import fetched. A skill the machine
 // holds is kept when it is that version already, and moves to it when the
 // entry follows; one that holds edits is left as it is and skipped with the
-// reason. An exact entry the machine lacks is installed when the source
-// still holds the version it names, by its content hash, and skipped when
-// the source moved on from it.
+// reason. An exact entry the machine lacks is installed at the version the
+// source holds, which is newer than the one it names when the source moved
+// on from it.
 func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -283,18 +283,16 @@ func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 	out = h.mustRun("--json", "snapshot", "apply", old, "--yes")
 	equal(t, "the old snapshot", h.one(out.stdout, "result")["summary"], "snapshot applied: 2 skills already up to date")
 
-	current := h.exportSnapshot("current")
 	currentAlpha := h.storeGit("rev-parse", "refs/heads/managed/alpha")
 	h.mustRun("skill", "remove", "alpha")
 	out = h.mustRun("--json", "snapshot", "apply", old, "--yes")
-	equal(t, "the old snapshot without alpha", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill skipped, 1 skill already up to date")
+	equal(t, "the old snapshot without alpha", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill added, 1 skill already up to date")
 	for _, e := range h.eventsOfType(out.stdout, "import_skill") {
 		if e["name"] == "alpha" {
-			contains(t, "alpha's reason", e["reason"].(string), "does not hold the version of alpha the snapshot names")
+			equal(t, "alpha's action", e["action"], importInstalled)
+			equal(t, "alpha is newer", e["newer"], true)
 		}
 	}
-	out = h.mustRun("--json", "snapshot", "apply", current, "--yes")
-	equal(t, "the current snapshot without alpha", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill added, 1 skill already up to date")
 	equal(t, "alpha's branch", h.storeGit("rev-parse", "refs/heads/managed/alpha"), currentAlpha)
 }
 

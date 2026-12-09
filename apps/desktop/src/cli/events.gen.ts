@@ -584,6 +584,7 @@ export interface ImportSkillEvent extends SnapshotSkill {
   local_commit?: string;
   action: ImportAction;
   reason?: string;
+  newer?: boolean;
 }
 
 export interface MachineSkillEvent {
