@@ -335,9 +335,9 @@ const report = (
  * so that the caller can follow up. It never rejects: a CLI that could not start is an outcome.
  * It resolves once the inventory of the scan that follows the command is in the store. A command
  * that only reads (`options.sideEffect` is false) asks for no scan, and resolves when it ends. So
- * does a command of an action of several (`asOneUpdate`, src/store/feed.ts): its toast waits for
- * the update that ends the action. A command that exits 7 resolves when it ends too: the scan it
- * asks for waits for the lock that kept it from running.
+ * does a command of an action of several (`asOneUpdate`, src/store/feed.ts): its toast and the
+ * release of its control wait for the update that ends the action. A command that exits 7
+ * resolves when it ends too: the scan it asks for waits for the lock that kept it from running.
  */
 export const agentx = async (
   args: readonly string[],
@@ -345,7 +345,8 @@ export const agentx = async (
 ): Promise<Outcome> => {
   const read = options.sideEffect === false;
   const started = run(args, { deadlineMs: options.deadlineMs });
-  const scanned = read || inAction() ? undefined : holdForWrite();
+  const action = inAction();
+  const scanned = read || action ? undefined : holdForWrite();
   setPending(options.label, started.runId);
   const following =
     options.onProgress === undefined &&
@@ -391,15 +392,20 @@ export const agentx = async (
         })
     );
   });
-  // The caller goes on in the microtask after this function returns. The control is released in
-  // the one after that, so React renders the release and what the caller did, such as closing
-  // its dialog or selecting a skill, in one commit.
-  queueMicrotask(() => {
+  const release = () => {
+    if (useAppStore.getState().pending[options.label] === started.runId) {
+      setPending(options.label, undefined);
+    }
+  };
+  if (action) {
+    withUpdate(release);
+  } else {
+    // The caller goes on in the microtask after this function returns. The control is released in
+    // the one after that, so React renders the release and what the caller did, such as closing
+    // its dialog or selecting a skill, in one commit.
     queueMicrotask(() => {
-      if (useAppStore.getState().pending[options.label] === started.runId) {
-        setPending(options.label, undefined);
-      }
+      queueMicrotask(release);
     });
-  });
+  }
   return outcome;
 };
