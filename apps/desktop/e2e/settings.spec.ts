@@ -1,6 +1,6 @@
 // The Settings page: This machine (the label, saved with `config set label`, and the machine id),
 // Comparing edits (`config set ignore_system_files`), Storage (the library's path and the
-// store's size from `machine`) and Command line (the versions and Run checks). Every row reads
+// store's size from `machine`) and Run checks. Every row reads
 // the store, whose machine and settings come with the inventory, and every control runs exactly
 // its command. The Editor and App cards fill from one read of the app's own settings.
 import type { Page } from "@playwright/test";
@@ -12,7 +12,6 @@ import {
   scanned,
 } from "./fixtures/settings.ts";
 import {
-  cliVersion,
   configuration,
   expect,
   libraryPath,
@@ -80,8 +79,6 @@ test("each card shows what the store holds", async ({ cli, page }) => {
     /^Skills/u,
     /^Editor/u,
     /^App/u,
-    /^Analytics and crash reporting/u,
-    /^Troubleshooting/u,
     /^Snapshot/u,
   ]);
 
@@ -99,17 +96,13 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   await expect(ignoreSwitch(page)).toBeChecked();
 
   // The inventory carries no `telemetry` value: nothing is sent, so the switch is off.
-  const analytics = section(page, "Analytics and crash reporting");
-  await expect(analytics).toContainText(
+  const app = section(page, "App");
+  await expect(app).toContainText(
     "Help improve agentx with anonymous usage data. What is sent"
   );
   await expect(
-    analytics.getByRole("switch", { name: "Allow anonymous usage data" })
+    app.getByRole("switch", { name: "Anonymous analytics and crash reporting" })
   ).not.toBeChecked();
-
-  await expect(section(page, "Troubleshooting")).toContainText(
-    `agentx ${cliVersion} · git 2.43.0`
-  );
 });
 
 test("the store and the sources say Measuring until each measurement ends", async ({
@@ -410,7 +403,7 @@ test("Run checks shows every check in a dialog over Settings, until Done, with C
       librarySkill("pdf", { source: "https://github.com/acme/skills" }),
     ],
   });
-  await section(page, "Troubleshooting")
+  await section(page, "This machine")
     .getByRole("button", { name: "Run checks" })
     .click();
   const dialog = page.getByRole("dialog");
@@ -422,10 +415,7 @@ test("Run checks shows every check in a dialog over Settings, until Done, with C
     .getByRole("list", { name: "Checks" })
     .getByRole("listitem");
   const row = (label: string) => rows.filter({ hasText: label });
-  await expect(rows.getByText("Passed:", { exact: true })).toHaveCount(5);
-  await expect(row("agentx command line")).toContainText(
-    `${cliVersion} at /Applications/agentx.app/Contents/MacOS/agentx`
-  );
+  await expect(rows.getByText("Passed:", { exact: true })).toHaveCount(4);
   await expect(row("git 2.40 or newer")).toContainText("git 2.43.0");
   await expect(row("Store opens")).toContainText(
     "2 hub skills, 1 from sources"

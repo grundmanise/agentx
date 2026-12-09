@@ -7,7 +7,8 @@
 // the release of the update a check found, and All releases every release's notes; a build that
 // is no release, version 0.0.0, has no Release notes. The version and
 // the preferences come with the app's settings (`src/lib/app-settings.ts`), so the rows show
-// together. A browser has no app, so there the card is left out.
+// together. Last come Anonymous analytics and crash reporting (`usage-data.tsx`) and Activity log
+// (`activity-log-row.tsx`). A browser has no app, so there the card holds only those two.
 import { useEffect, useId } from "react";
 import type { ReactNode } from "react";
 
@@ -37,12 +38,15 @@ import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group.tsx";
+import { WarningTip } from "#/components/warning-tip.tsx";
 import { useAppSettings } from "#/lib/app-settings.ts";
 import type { UpdateTrack } from "#/lib/app-settings.ts";
 import { formatDate } from "#/lib/dates.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { inApp } from "#/lib/platform.ts";
+import { ActivityLogRow } from "#/screens/settings/activity-log-row.tsx";
 import { SettingsCard, SettingsRow } from "#/screens/settings/section.tsx";
+import { UsageDataRow } from "#/screens/settings/usage-data.tsx";
 
 const RELEASES = "https://github.com/grundmanise/agentx/releases";
 
@@ -344,7 +348,16 @@ const TerminalCommandRow = () => {
   }
   return (
     <SettingsRow
-      name="Terminal command"
+      name={
+        shadowed ? (
+          <span className="gap-row-inline flex items-center">
+            Terminal command
+            <WarningTip notice="The CLI on this machine differs from the app's" />
+          </span>
+        ) : (
+          "Terminal command"
+        )
+      }
       line={commandLine(command)}
       control={control}
     />
@@ -353,12 +366,9 @@ const TerminalCommandRow = () => {
 
 export const AppCard = () => {
   const settings = useAppSettings((s) => s);
-  if (!inApp) {
-    return null;
-  }
   return (
     <SettingsCard title="App">
-      {settings !== undefined && (
+      {inApp && settings !== undefined && (
         <>
           <VersionRow version={settings.version} />
           <UpdateTrackRow track={updateTrack(settings)} />
@@ -366,6 +376,8 @@ export const AppCard = () => {
           <TerminalCommandRow />
         </>
       )}
+      <UsageDataRow />
+      <ActivityLogRow />
     </SettingsCard>
   );
 };

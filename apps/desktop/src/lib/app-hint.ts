@@ -40,7 +40,7 @@ export const withAppHint = (
     : { hint, message: problem.message };
 };
 
-/** `agentx doctor`: Run checks, in the Command line section of Settings. */
+/** `agentx doctor`: Run checks, in the This machine card of Settings. */
 export const doctorRule: HintRule = {
   app: ({ what }) => `use Run checks in Settings to check ${what ?? ""}`,
   cli: /^run 'agentx doctor' and check (?<what>.+?)(?: it names)?$/u,

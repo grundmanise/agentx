@@ -1,16 +1,19 @@
 // This machine: the machine's label, which `config set label <value>` changes on Enter or when the
-// field loses focus with a changed value, the machine id, and where the library and the store are
-// (`storage.tsx`). The label and id come from the inventory's `machine`, and the field stays pending
+// field loses focus with a changed value, the machine id, where the library and the store are
+// (`storage.tsx`), and Run checks, which runs the startup checks again in a dialog
+// (src/app/checks-dialog.tsx). The label and id come from the inventory's `machine`, and the field stays pending
 // until the inventory after the change arrives. A refusal shows under the row as one
 // sentence-cased paragraph (`ProblemText`), the label sent keeping its case.
 import { useId, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import { ProblemText } from "#/components/problem-text.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { noResultOf } from "#/lib/problem-text.ts";
 import { SettingsCard, SettingsRow } from "#/screens/settings/section.tsx";
 import { StorageRows } from "#/screens/settings/storage.tsx";
+import { runChecks } from "#/startup/startup.ts";
 import type { Outcome } from "#/store/runner.ts";
 import { agentx, usePending } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
@@ -131,6 +134,20 @@ export const ThisMachineCard = () => {
         />
       )}
       <StorageRows />
+      <SettingsRow
+        name="Diagnostics"
+        line="Check the app and machine setup."
+        control={
+          <Button
+            variant="secondary"
+            size="sm"
+            track="settings.cli-run-checks"
+            onClick={runChecks}
+          >
+            Run checks
+          </Button>
+        }
+      />
     </SettingsCard>
   );
 };
