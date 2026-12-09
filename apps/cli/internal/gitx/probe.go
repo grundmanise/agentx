@@ -23,7 +23,7 @@ func Probe(ctx context.Context, r *Runner) (commit string, mergeErr, err error) 
 	}
 	defer os.RemoveAll(dir)
 	git := func(args ...string) (string, error) {
-		return r.Isolated(ctx, filepath.Join(dir, ".git"), append([]string{"--work-tree=" + dir}, args...)...)
+		return r.IsolatedAt(ctx, filepath.Join(dir, ".git"), FixedDate, append([]string{"--work-tree=" + dir}, args...)...)
 	}
 	commitAll := func(message string) (string, error) {
 		if _, err := git("add", "--all"); err != nil {

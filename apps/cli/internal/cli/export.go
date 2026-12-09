@@ -97,10 +97,10 @@ type snapshotConfiguration struct {
 // the source its import commit names for a skill of a shared source, and
 // the hub, with no subpath, for hub skills, absent while no
 // hub is set. Upstream and UpstreamSubpath are where a forked
-// skill came from. Commit, UpstreamCommit and BaseHash are its version: the
-// commit its branch points at and the upstream version it is based on, the
-// source's or the upstream's, the last two absent for a skill based on no
-// such version, as one skill new made has none. An entry with no commit
+// skill came from. Commit and BaseHash are its version: the commit its
+// branch points at and the content hash of the upstream version it is
+// based on, the source's or the upstream's, the hash absent for a skill
+// based on no such version, as one skill new made has none. An entry with no commit
 // follows the latest version; one with a commit is exact. Placements are
 // the configurations the skill is placed in, by id, sorted, the library
 // entry of a universal client included.
@@ -113,7 +113,6 @@ type snapshotSkill struct {
 	Subpath         *string  `json:"subpath,omitempty"` // "" for a skill at the source's root
 	Upstream        string   `json:"upstream,omitempty"`
 	UpstreamSubpath *string  `json:"upstream_subpath,omitempty"`
-	UpstreamCommit  string   `json:"upstream_commit,omitempty"`
 	BaseHash        string   `json:"base_hash,omitempty"`
 	Placements      []string `json:"placements"`
 }
@@ -436,7 +435,7 @@ func (inv *invocation) snapshotSkills(sc skillContext, inventory scan.Inventory)
 		e := snapshotSkill{
 			Name: entry.Name, Kind: entry.Kind, ForkID: entry.ForkID,
 			Source: entry.Source, Subpath: entry.Subpath, Upstream: entry.Upstream, UpstreamSubpath: entry.UpstreamSubpath,
-			UpstreamCommit: entry.UpstreamCommit, BaseHash: entry.BaseHash,
+			BaseHash:   entry.BaseHash,
 			Placements: placementIDs(entry.Placements),
 		}
 		if ok {

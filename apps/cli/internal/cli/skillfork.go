@@ -337,10 +337,12 @@ func (inv *invocation) checkForking(ctx context.Context, fk *forking, records ma
 		return fail(exitRefused, sanitised(src.name)+" is already a hub skill",
 			"fork it under a new name with '"+skillCommand("fork", src.name, "--name", "<new>")+"'")
 	}
-	if refusal := forkNameRefusal(fk.target); refusal != "" {
-		if fk.mode == modeAdopt {
+	if fk.mode == modeAdopt {
+		// An import keeps the folder's name, whatever grammar it follows.
+		if heldNameRefusal(fk.target) != "" {
 			return invalidNameRefusal(fk.target, fk.from)
 		}
+	} else if refusal := forkNameRefusal(fk.target); refusal != "" {
 		hint := "choose a name such as my-skill"
 		if !named {
 			hint = "fork it under a valid name with '" + skillCommand("fork", src.name, "--name", "<new>") + "'"
@@ -671,7 +673,7 @@ func forkSubject(src forkSource, target string, mode forkMode) string {
 		if src.rec.Import.Path != "" {
 			at += "/" + src.rec.Import.Path
 		}
-		from = sanitised(at) + " at " + short(src.rec.Import.Commit)
+		from = sanitised(at) + " at " + short(src.rec.Import.Hash)
 	case kindPlugin:
 		from = "plugin " + sanitised(src.plugin)
 	}

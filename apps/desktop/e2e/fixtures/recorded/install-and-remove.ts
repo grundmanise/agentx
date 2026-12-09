@@ -387,8 +387,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           ok: true,
@@ -1370,8 +1368,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "354187c571a83563d9d91268905b9a88d531df9d",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           base_hash:
@@ -1379,8 +1375,6 @@ export const recording = {
           candidate: {
             content_hash:
               "49a8fb5de94ea645f5278bbe60f6a814a3cdc1891f404ae5be032bb48494e0da",
-            upstream_commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
-            upstream_time: "2026-10-15T09:00:00Z",
           },
           content_hash:
             "6a37880f6e27550e14eeadf26b6540b6be08a81b1644d33e9510c13f849671cf",
@@ -1461,9 +1455,7 @@ export const recording = {
             "opencode",
           ],
           upstream: "https://github.com/acme-labs/agent-skills",
-          upstream_commit: "354187c571a83563d9d91268905b9a88d531df9d",
           upstream_subpath: "skills/changelog-writer",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           base_hash:
@@ -1471,8 +1463,6 @@ export const recording = {
           candidate: {
             content_hash:
               "49a8fb5de94ea645f5278bbe60f6a814a3cdc1891f404ae5be032bb48494e0da",
-            upstream_commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
-            upstream_time: "2026-10-15T09:00:00Z",
           },
           content_hash:
             "209b56b4c1263b35f04b8e20e79c5f8e1f6294e09676dd77fec8646a4bdd9340",
@@ -1552,8 +1542,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "354187c571a83563d9d91268905b9a88d531df9d",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           base_hash:
@@ -1636,8 +1624,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           base_hash:
@@ -1720,8 +1706,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           base_hash:
@@ -1804,8 +1788,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           base_hash:
@@ -1888,8 +1870,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "354187c571a83563d9d91268905b9a88d531df9d",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           base_hash:
@@ -1897,8 +1877,6 @@ export const recording = {
           candidate: {
             content_hash:
               "7e9b4f36ec9d1dc6e675979d0c7a37c2e7dd67e2b9c15c4203797bf741fa9de8",
-            upstream_commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
-            upstream_time: "2026-10-15T09:00:00Z",
           },
           content_hash:
             "db9e3fff3854ee20a411f2574bf93e7989e191d9d652ad4e3eda3874a7ce5c31",
@@ -1978,8 +1956,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "354187c571a83563d9d91268905b9a88d531df9d",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           content_hash:
@@ -2196,8 +2172,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "354187c571a83563d9d91268905b9a88d531df9d",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           base_hash:
@@ -2280,8 +2254,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "354187c571a83563d9d91268905b9a88d531df9d",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
         {
           content_hash:
@@ -2427,8 +2399,6 @@ export const recording = {
             "github-copilot",
             "opencode",
           ],
-          upstream_commit: "354187c571a83563d9d91268905b9a88d531df9d",
-          upstream_time: "2026-10-01T09:00:00Z",
         },
       ],
       machine: {

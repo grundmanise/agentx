@@ -203,7 +203,7 @@ Install one with agentx skill add --name <name>, or all of them with agentx skil
 
 - `--remote` fetches the remote first. A remote Git cannot reach stops with exit code 3.
 - Each `installable` row shows the skill's source column as `agentx skill list` does. See [List your skills](#list-your-skills).
-- A branch on the remote that agentx cannot install is left out with a warning: one whose name is not a valid skill name, or whose history records no fork id.
+- A branch on the remote that agentx cannot install is left out with a warning: one whose name agentx can't store a skill under, or whose history records no fork id.
 
 Run `agentx skill add` with no source to install from the hub. Name a skill with `--name`, once for each:
 
@@ -515,7 +515,7 @@ The desktop app uses this command to show a skill. The command prints these part
 3. What the update would apply, as [`agentx skill diff <name> --update`](#read-an-update) prints it.
 4. The history, as [`agentx skill history <name>`](/cli/fork#read-a-skill’s-history) prints it.
 
-- The command leaves out a part that the skill does not have. An unmanaged skill has no edits to compare. A skill with no update known has no update to show. Only a hub skill has a history.
+- The command leaves out a part that the skill does not have. An unmanaged skill has no edits to compare. A skill with no update known has no update to show. An unmanaged skill has no history.
 - Name the skill as for `skill files`, with `--configuration` for a skill directory that one client holds on its own. A plugin's skill and a skill of one client have files only.
 - With `--json`, each part sends the events of its own command. A `diff` event of the update has `update` set to `true`.
 - The command does not use the network.
@@ -536,7 +536,7 @@ agentx skill check-updates
 Apply an update with agentx skill update <name>, or read it first with agentx skill diff <name> --update.
 ```
 
-agentx fetches the source of each managed skill and the upstream of each skill you forked. It uses your git setup, so your credentials work. It then lists each skill that has a newer version, with the files that version changes. For a forked skill, see [Take a new upstream version](/cli/fork#take-a-new-upstream-version).
+agentx fetches the source of each managed skill and the upstream of each skill you forked. It uses your git setup, so your credentials work. It then lists each skill that has a newer version, with the files that version changes. A version is named by the first 7 characters of its content hash, so the same files are the same version whatever commit of the source they were read at. For a forked skill, see [Take a new upstream version](/cli/fork#take-a-new-upstream-version).
 
 Nothing is applied. Your library, your clients and your edits stay exactly as they were. agentx records the newer upstream version it found so that you can read it, apply it with [`agentx skill update`](#update-a-skill), and so that `agentx skill list` shows `update available` for the skill:
 

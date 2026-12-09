@@ -1,7 +1,12 @@
 // The DETAILS of a skill, per kind: key and value pairs read from its library entry, its node and
 // the plugin that provides it, as the CLI reported them. An https URL opens in the browser, and a
 // directory on this machine shows in Finder.
-import type { Configuration, LibraryEntry } from "#/cli/events.gen.ts";
+import type {
+  Configuration,
+  LibraryEntry,
+  SkillVersionEvent,
+} from "#/cli/events.gen.ts";
+import { formatDate } from "#/lib/dates.ts";
 import { shortId, toolName } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { skillPage } from "#/screens/sources/projection.ts";
@@ -19,7 +24,13 @@ export interface Detail {
   key: string;
   value: string;
   link?: DetailLink;
+  /** What the key means, shown on hover. */
+  tip?: string;
 }
+
+/** What a Version means: the id of the version installed from the source, the same on every machine. */
+export const VERSION_TIP =
+  "The id of the version installed from the source. The same version has the same id on every machine.";
 
 /** `url` opened in the browser, when it is an https URL; an SSH remote stays text. */
 const pageLink = (url: string | undefined): DetailLink | undefined =>
@@ -63,20 +74,46 @@ const worktreeOf = (row: SkillRow): string | undefined => {
   return occurrence?.resolved_path;
 };
 
-const sourceDetails = (entry: LibraryEntry): Detail[] => {
+/**
+ * When this machine last changed the skill's version, from the newest of `versions`: "Added"
+ * when the skill is still at the version it was added at, "Last updated" once an update moved it.
+ */
+const lastChange = (versions: SkillVersionEvent[]): Detail | undefined => {
+  const [newest] = versions;
+  if (newest?.time === undefined) {
+    return undefined;
+  }
+  return {
+    key: newest.first === true ? "Added" : "Last updated",
+    value: formatDate(newest.time),
+  };
+};
+
+const sourceDetails = (
+  entry: LibraryEntry,
+  versions: SkillVersionEvent[]
+): Detail[] => {
   const details: Detail[] = [
     linked(
       { key: "Source", value: at(entry.source ?? "", entry.subpath) },
       pageLink(entry.source)
     ),
   ];
-  if (entry.upstream_commit !== undefined) {
-    details.push({ key: "Version", value: shortId(entry.upstream_commit) });
+  const change = lastChange(versions);
+  if (change !== undefined) {
+    details.push(change);
+  }
+  if (entry.base_hash !== undefined) {
+    details.push({
+      key: "Version",
+      tip: VERSION_TIP,
+      value: shortId(entry.base_hash),
+    });
   }
   if (entry.candidate !== undefined) {
     details.push({
       key: "Update",
-      value: shortId(entry.candidate.upstream_commit),
+      value: shortId(entry.candidate.content_hash),
     });
   }
   if (entry.state !== undefined) {
@@ -88,16 +125,13 @@ const sourceDetails = (entry: LibraryEntry): Detail[] => {
 const hubDetails = (row: SkillRow, entry: LibraryEntry): Detail[] => {
   const details: Detail[] = [];
   if (entry.upstream !== undefined) {
-    // The skill's directory at the commit it was forked from, as the fork's name in HISTORY opens;
-    // the repository when the host's pages are unknown.
-    const forkedAt =
-      entry.upstream_commit === undefined
-        ? undefined
-        : skillPage(
-            entry.upstream,
-            entry.upstream_commit,
-            entry.upstream_subpath ?? ""
-          );
+    // The skill's folder in the repository it was forked from, as the fork's name in HISTORY
+    // opens; the repository when the host's pages are unknown.
+    const forkedAt = skillPage(
+      entry.upstream,
+      "HEAD",
+      entry.upstream_subpath ?? ""
+    );
     details.push(
       linked(
         {
@@ -173,15 +207,19 @@ const diskDetails = (row: SkillRow): Detail[] => {
   return details;
 };
 
-/** The DETAILS of `row`; `configurations` name the agent client a plugin is installed in. */
+/**
+ * The DETAILS of `row`; `configurations` name the agent client a plugin is installed in, and
+ * `versions` are the versions of a skill of a source that this machine held, newest first.
+ */
 export const detailsOf = (
   row: SkillRow,
-  configurations: Configuration[]
+  configurations: Configuration[],
+  versions: SkillVersionEvent[] = []
 ): Detail[] => {
   const { entry } = row;
   switch (row.kind) {
     case "source": {
-      return entry === undefined ? [] : sourceDetails(entry);
+      return entry === undefined ? [] : sourceDetails(entry, versions);
     }
     case "hub": {
       return entry === undefined ? [] : hubDetails(row, entry);

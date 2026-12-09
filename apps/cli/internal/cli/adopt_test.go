@@ -177,7 +177,7 @@ const adoptPhases = "fetch,blobs,import,install,rescan"
 // again changes nothing.
 func TestAdoptInstallsTheVersionTheSourceHoldsNow(t *testing.T) {
 	t.Parallel()
-	h, s, _, revised := adoptHarness(t)
+	h, s, _, _ := adoptHarness(t)
 	editLibrary(t, h, "alpha", "notes.md", "an edit of mine\n")
 	lock := h.writeLock(h.lockPath(), map[string]lockEntry{"alpha": {
 		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/alpha/SKILL.md",
@@ -198,7 +198,6 @@ func TestAdoptInstallsTheVersionTheSourceHoldsNow(t *testing.T) {
 	installed := h.one(out.stdout, "library_skill")
 	equal(t, "kind", installed["kind"], "managed")
 	equal(t, "state", installed["state"], stateCurrent)
-	equal(t, "upstream_commit", installed["upstream_commit"], revised)
 	if phases := progressPhases(h.eventsOfType(out.stdout, "progress")); strings.Join(phases, ",") != adoptPhases {
 		t.Errorf("progress phases = %v, want %s", phases, adoptPhases)
 	}
@@ -481,7 +480,7 @@ func TestAdoptRefusesAName(t *testing.T) {
 		filepath.Join(h.library, "shared"),
 		filepath.Join(claude, "lost"), filepath.Join(claude, "published"), filepath.Join(claude, "differs"),
 		filepath.Join(h.home, "elsewhere"), filepath.Join(h.library, "cloned"), filepath.Join(h.library, "held"),
-		filepath.Join(h.library, "My_Skill"), filepath.Join(claude, "occupied"),
+		filepath.Join(h.library, "who?"), filepath.Join(claude, "occupied"),
 	} {
 		writeFile(t, mkdirs(t, dir, "SKILL.md"), skill(filepath.Base(dir), "A skill"))
 	}
@@ -532,7 +531,7 @@ func TestAdoptRefusesAName(t *testing.T) {
 		{"held", exitRefused, filepath.Join(h.agentx, "worktrees", "held") + " is in the way: agentx keeps held there once it is imported"},
 		{"occupied", exitRefused, filepath.Join(h.library, "occupied") + " is in the way: importing occupied puts the skill there"},
 		{"locked", exitRefused, "locked cannot be imported: agentx cannot write to " + gemini + " (permission denied)"},
-		{"My_Skill", exitRefused, "My_Skill is not a valid skill name"},
+		{"who?", exitRefused, "is not a name the store can hold as a branch"},
 		{"tidy", exitNotFound, `no skill called "tidy" can be imported: no record names it`},
 	} {
 		if c.name == "locked" && os.Geteuid() == 0 {
@@ -593,25 +592,27 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 	equal(t, "kind", ev["kind"], lineage.KindManaged)
 	equal(t, "the fork id", ev["fork_id"], h.trailer(tip, lineage.TrailerForkID))
 
+	// A folder named as Skillshare names a skill of a group, owner__skill,
+	// whatever its SKILL.md calls it, is imported under the folder's name.
 	clients := map[string]string{}
 	for _, client := range []string{".claude", ".codex", ".snowflake/cortex"} {
-		clients[client] = filepath.Join(h.home, client, "skills", "jot")
+		clients[client] = filepath.Join(h.home, client, "skills", "owner__jot")
 		writeFile(t, mkdirs(t, clients[client], "SKILL.md"), skill("jot", "Jot things down"))
 		writeFile(t, filepath.Join(clients[client], "pad.md"), "a pad\n")
 	}
-	out := h.run("--json", "skill", "import", "jot")
+	out := h.run("--json", "skill", "import", "owner__jot")
 	equal(t, "from the clients: exit", out.exit, 0)
 	equal(t, "from the clients: adoption events", len(h.eventsOfType(out.stdout, "adoption")), 0)
-	equal(t, "from the clients: kind", h.librarySkill(out.stdout, "jot")["kind"], lineage.KindManaged)
+	equal(t, "from the clients: kind", h.librarySkill(out.stdout, "owner__jot")["kind"], lineage.KindManaged)
 	equal(t, "from the clients: the summary", h.one(out.stdout, "result")["summary"],
-		"imported jot from "+clients[".claude"]+" in 3 configurations; always available to universal clients: codex, gemini-cli")
-	equal(t, "from the clients: the tree", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("jot"))), "jot/SKILL.md\njot/pad.md")
-	equal(t, "from the clients: the moved file", fileBody(t, filepath.Join(h.agentx, "worktrees", "jot", "jot", "pad.md")), "a pad\n")
-	if link, _ := os.Readlink(filepath.Join(h.library, "jot")); link != "../../../agentx/worktrees/jot/jot" {
+		"imported owner__jot from "+clients[".claude"]+" in 3 configurations; always available to universal clients: codex, gemini-cli")
+	equal(t, "from the clients: the tree", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("owner__jot"))), "owner__jot/SKILL.md\nowner__jot/pad.md")
+	equal(t, "from the clients: the moved file", fileBody(t, filepath.Join(h.agentx, "worktrees", "owner__jot", "owner__jot", "pad.md")), "a pad\n")
+	if link, _ := os.Readlink(filepath.Join(h.library, "owner__jot")); link != "../../../agentx/worktrees/owner__jot/owner__jot" {
 		t.Errorf("from the clients: the library symlink is %q", link)
 	}
 	for _, client := range []string{".claude", ".snowflake/cortex"} {
-		if target, _ := os.Readlink(clients[client]); target != filepath.Join(h.library, "jot") {
+		if target, _ := os.Readlink(clients[client]); target != filepath.Join(h.library, "owner__jot") {
 			t.Errorf("from the clients: %s's placement points at %q", client, target)
 		}
 		equal(t, "what is left in "+client, strings.Join(hiddenEntries(t, filepath.Dir(clients[client])), " "), "")
@@ -828,7 +829,7 @@ func TestAsItIsRefusal(t *testing.T) {
 	lib, claude, store := filepath.Join(root, ".agents", "skills"), filepath.Join(root, ".claude", "skills"), filepath.Join(root, "store")
 	inv := &invocation{dirs: home.Dirs{User: root, Home: filepath.Join(root, "agentx"), Library: lib, Config: filepath.Join(root, "config")}}
 	for _, dir := range []string{
-		filepath.Join(lib, "folder"), filepath.Join(claude, "client"), filepath.Join(lib, "Bad_Name"),
+		filepath.Join(lib, "folder"), filepath.Join(claude, "client"), filepath.Join(lib, "who?"),
 		filepath.Join(lib, "cloned"), filepath.Join(root, "work", "linked"), filepath.Join(store, "apart"),
 	} {
 		writeFile(t, mkdirs(t, dir, "SKILL.md"), skill(filepath.Base(dir), "A skill"))
@@ -861,7 +862,7 @@ func TestAsItIsRefusal(t *testing.T) {
 			reason: "a symlink to " + filepath.Join(root, "work", "linked") + ". To import it, move that folder to " + filepath.Join(claude, "elsewhere")},
 		{rec: record{name: "file"}, code: refusedFile, reason: "a file, and a skill is a folder. To import it, put the skill's folder at " + at("file")},
 		{rec: record{name: "bare"}, code: refusedNoSkillFile, reason: "a folder with no SKILL.md file. To import it, add a SKILL.md to " + at("bare")},
-		{rec: record{name: "Bad_Name"}, code: refusedInvalidName, path: at("Bad_Name"), reason: "not a valid skill name. To import it, rename " + at("Bad_Name")},
+		{rec: record{name: "who?"}, code: refusedInvalidName, path: at("who?"), reason: "a name agentx cannot store a skill under. To import it, rename " + at("who?")},
 		{rec: record{name: "cloned"}, code: refusedRepository, path: filepath.Join(at("cloned"), ".git"),
 			reason: "a Git repository of its own. To import it, move " + filepath.Join(at("cloned"), ".git") + " out of the folder"},
 		{rec: record{name: "apart", dir: filepath.Join(store, "apart")}, code: refusedUnplaced, path: filepath.Join(store, "apart"),
@@ -967,8 +968,9 @@ func TestLooseSkillReason(t *testing.T) {
 		{"a folder of a client", looseSkill{name: "jot", path: "/claude/jot"}, ""},
 		{"a symlink in the library", looseSkill{name: "linked", path: "/lib/linked", link: "/work/linked"},
 			"a symlink to /work/linked. To import it, move that folder to /lib/linked"},
-		{"a name that is no skill name", looseSkill{name: "My_Skill", path: "/lib/My_Skill"},
-			"not a valid skill name. To import it, rename /lib/My_Skill"},
+		{"a folder named as Skillshare names a skill of a group", looseSkill{name: "owner__Notes", path: "/claude/owner__Notes"}, ""},
+		{"a name the store cannot hold", looseSkill{name: "who?", path: "/lib/who?"},
+			"a name agentx cannot store a skill under. To import it, rename /lib/who?"},
 		{"a folder that is a Git repository", looseSkill{name: "cloned", path: "/lib/cloned", repo: "/lib/cloned/.git"},
 			"a Git repository of its own. To import it, move /lib/cloned/.git out of the folder"},
 		{"a client's folder named as a managed skill", looseSkill{name: "pdf", path: "/claude/pdf", managed: true},
@@ -1084,4 +1086,50 @@ func TestMixedPlacements(t *testing.T) {
 		"is also read by Zenflow agent which is set to copy files, while Zencoder uses symlinks")
 	equal(t, "two that copy", mixedPlacements([]placeTarget{zenflow, zencoder, other}),
 		"is also read by Zenflow and Other agents which are set to copy files, while Zencoder uses symlinks")
+}
+
+// TestAdoptAddsItsSourcesTogetherInOrder is an import from three sources
+// this machine does not hold. Their network runs at once, and each source
+// takes two fetches: its ref, and one batch of the SKILL.md blobs with the
+// files of the skill installed from it. What the run records still comes
+// in the order of the sources: the settings entries, their added times and
+// the source events.
+func TestAdoptAddsItsSourcesTogetherInOrder(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	names := []string{"alpha", "beta", "gamma"}
+	entries := map[string]lockEntry{}
+	var urls []string
+	for _, name := range names {
+		s := h.newSourceRepo(name+"-skills", true)
+		s.skill("skills/"+name, name, "The "+name+" skill", map[string]string{"notes.md": name + " notes\n"})
+		s.skill("skills/other", "other", "A skill nobody installed", nil)
+		s.commit("skills")
+		vercelInstall(t, h, s, "skills/"+name, name)
+		entries[name] = lockEntry{Source: "owner/" + name, SourceType: "github", SourceURL: s.url, SkillPath: "skills/" + name + "/SKILL.md"}
+		urls = append(urls, s.url)
+	}
+	h.writeLock(h.lockPath(), entries)
+
+	out := h.run("--json", "--verbose", "skill", "import", "--all")
+	equal(t, "exit", out.exit, 0)
+	equal(t, "fetches", fetches(out.stderr), 2*len(names))
+	equal(t, "installed", len(h.eventsOfType(out.stdout, "library_skill")), len(names))
+	var events []string
+	for _, ev := range h.eventsOfType(out.stdout, "source") {
+		events = append(events, ev["url"].(string))
+	}
+	equal(t, "source events", strings.Join(events, " "), strings.Join(urls, " "))
+	s, err := home.LoadSettings(h.agentx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "sources", len(s.Sources), len(urls))
+	for i, src := range s.Sources {
+		equal(t, "source", src.URL, urls[i])
+		if i > 0 && src.Added <= s.Sources[i-1].Added {
+			t.Errorf("%s was added at %s, not after %s at %s", src.URL, src.Added, s.Sources[i-1].URL, s.Sources[i-1].Added)
+		}
+	}
 }

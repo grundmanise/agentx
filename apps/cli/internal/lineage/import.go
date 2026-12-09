@@ -21,26 +21,31 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
-// The trailers of an import commit. There are four and no more: an import
+// The trailers of an import commit. There are three and no more: an import
 // commit is a pure function of the version it holds and the coordinates it
 // came from, so that two machines that accept the same upstream version
-// write the same commit. Nothing about a machine, a fork or an account
+// write the same commit, whichever commit of the source they read it at.
+// Nothing about a machine, a fork, an account or the source's history
 // enters it.
 const (
 	TrailerSource   = "Agentx-Source"
 	TrailerPath     = "Agentx-Path"
-	TrailerCommit   = "Agentx-Upstream-Commit"
 	TrailerHash     = "Agentx-Content-Hash"
 	trailerRootPath = "." // the subpath of a skill at the repository root
 )
 
+// ImportDate is the author and committer date of every import commit:
+// gitx.FixedDate, the date of every commit agentx writes that must have the
+// same id on every machine, which git fast-import and git commit-tree both
+// write byte for byte. It says nothing of when the
+// version was made, so no reader reports it as a time.
+const ImportDate = gitx.FixedDate
+
 // Import is the lineage of one upstream version: the source it came from,
-// the directory inside it, the commit it was taken at and the content hash
-// of that version.
+// the directory inside it and the content hash of that version.
 type Import struct {
 	Source string // the canonical URL of the source
 	Path   string // the skill directory from the repository root, "" for the root
-	Commit string // the upstream commit the version was read from
 	Hash   string // the content hash of the version
 }
 
@@ -53,7 +58,7 @@ var (
 )
 
 // Message is the commit message of the import commit: one subject naming
-// the four things that decide the commit, then the trailers a reader parses.
+// the three things that decide the commit, then the trailers a reader parses.
 // The subject never carries the frontmatter name the library directory
 // takes, which would make the commit id depend on something the content
 // hash already covers.
@@ -62,11 +67,10 @@ func (i Import) Message() string {
 	if i.Path != "" {
 		where += "/" + i.Path
 	}
-	return fmt.Sprintf("import %s at %s content %s\n\n%s: %s\n%s: %s\n%s: %s\n%s: %s\n",
-		where, abbrev(i.Commit), abbrev(i.Hash),
+	return fmt.Sprintf("import %s content %s\n\n%s: %s\n%s: %s\n%s: %s\n",
+		where, abbrev(i.Hash),
 		TrailerSource, i.Source,
 		TrailerPath, i.pathTrailer(),
-		TrailerCommit, i.Commit,
 		TrailerHash, i.Hash)
 }
 
@@ -87,15 +91,15 @@ func abbrev(id string) string {
 	return id
 }
 
-// Parse reads the four trailers of an import commit message and refuses
+// Parse reads the three trailers of an import commit message and refuses
 // anything else: a missing trailer, one given twice, an Agentx- trailer
-// that is not one of the four, a source that is not a canonical source URL,
+// that is not one of the three, a source that is not a canonical source URL,
 // which is what tells a source from a plugin coordinate such as
-// name@marketplace, a path that leaves the repository, and an upstream
-// commit or content hash that is not an object id.
+// name@marketplace, a path that leaves the repository, and a content hash
+// that is not one.
 //
-// A fifth Agentx- trailer is refused rather than ignored. The contract says
-// there are four and no more, and it means it: an import commit is a pure
+// A fourth Agentx- trailer is refused rather than ignored. The contract says
+// there are three and no more, and it means it: an import commit is a pure
 // function of the version it holds and the coordinates it came from, so a
 // message carrying anything else about a machine, a fork or an account was
 // not written as an import commit, and reading it as one would credit a
@@ -118,17 +122,15 @@ func Parse(message string) (Import, error) {
 			i.Source = value
 		case TrailerPath:
 			i.Path = value
-		case TrailerCommit:
-			i.Commit = value
 		case TrailerHash:
 			i.Hash = value
 		default:
-			return Import{}, fmt.Errorf("%w: %s is not one of the four trailers", ErrTrailer, key)
+			return Import{}, fmt.Errorf("%w: %s is not one of the three trailers", ErrTrailer, key)
 		}
 	}
 	for _, t := range []struct {
 		name, value string
-	}{{TrailerSource, i.Source}, {TrailerPath, i.Path}, {TrailerCommit, i.Commit}, {TrailerHash, i.Hash}} {
+	}{{TrailerSource, i.Source}, {TrailerPath, i.Path}, {TrailerHash, i.Hash}} {
 		if t.value == "" {
 			return Import{}, fmt.Errorf("%w: no %s trailer", ErrTrailer, t.name)
 		}
@@ -141,9 +143,6 @@ func Parse(message string) (Import, error) {
 		i.Path = ""
 	} else if !ValidPath(i.Path) {
 		return Import{}, fmt.Errorf("%w: %s %q is not a directory of the source", ErrTrailer, TrailerPath, i.Path)
-	}
-	if !objectID.MatchString(i.Commit) {
-		return Import{}, fmt.Errorf("%w: %s %q is not a commit id", ErrTrailer, TrailerCommit, i.Commit)
 	}
 	if !contentHash.MatchString(i.Hash) {
 		return Import{}, fmt.Errorf("%w: %s %q is not a content hash", ErrTrailer, TrailerHash, i.Hash)
@@ -164,7 +163,7 @@ func IsObjectID(s string) bool { return objectID.MatchString(s) }
 //
 // They have to agree, because lineage a reader refuses is lineage the
 // import commit no longer provides: the skill installs, then lists as
-// managed with no source, no subpath, no upstream commit and no state, and
+// managed with no source, no subpath, no content hash and no state, and
 // nothing can update it again. Lineage a reader reads back as
 // something else is worse still, the skill being credited to a directory
 // it did not come from. Neither is reported to anyone, which is why the
@@ -183,7 +182,6 @@ func Unrecordable(i Import) string {
 	for _, t := range []struct{ name, wrote, read string }{
 		{TrailerSource, i.Source, got.Source},
 		{TrailerPath, i.Path, got.Path},
-		{TrailerCommit, i.Commit, got.Commit},
 		{TrailerHash, i.Hash, got.Hash},
 	} {
 		if t.wrote != t.read {
@@ -236,15 +234,14 @@ func trailerBlock(message string) string {
 }
 
 // Version is one upstream version about to be imported: the entries of the
-// skill's tree as the source stores them, the directory name the import
+// skill's tree as the source stores them, and the directory name the import
 // tree holds them under, which is the upstream's own name and not the
-// frontmatter's, and the upstream committer time the commit is dated with.
+// frontmatter's.
 type Version struct {
 	Import  Import
 	Dir     string // the single entry of the import tree
 	Tree    string // the tree id of the skill directory in the source
 	Entries []source.TreeEntry
-	When    string // the upstream committer time as "<epoch> +0000"
 }
 
 // ImportTree is the tree the import commit of v holds, computed in process
@@ -292,10 +289,10 @@ func NewRun() string {
 // one fast-import whatever the count, and returns their ids, and the ids of
 // the trees they hold, in the order the versions were given. Each commit
 // points at a tree this call has already written or the source already
-// held, is parentless, carries the fixed agentx identity and the upstream
-// committer time as epoch seconds with +0000, and so depends on nothing but
-// the version and its coordinates: a skill installed alone and the same
-// skill installed in a batch of thirty end at the same commit.
+// held, is parentless, carries the fixed agentx identity and ImportDate, and
+// so depends on nothing but the version and its coordinates: a skill
+// installed alone and the same skill installed in a batch of thirty, or at
+// another commit of the source, end at the same commit.
 //
 // fast-import is fed the tree rather than the files: the commit's tree is
 // exactly the one writeTrees built, set with a filemodify of the tree root,
@@ -331,7 +328,7 @@ func WriteAll(ctx context.Context, r *gitx.Runner, gitDir, from, run string, fir
 		}
 		msg := v.Import.Message()
 		fmt.Fprintf(&b, "commit %s\nmark :%d\n", ref, i+1)
-		fmt.Fprintf(&b, "author %s %s\ncommitter %s %s\n", gitx.Identity, v.When, gitx.Identity, v.When)
+		fmt.Fprintf(&b, "author %s %s\ncommitter %s %s\n", gitx.Identity, ImportDate, gitx.Identity, ImportDate)
 		// The count is bytes and not characters, and the message is written
 		// as it stands: a commit-tree of the same message ends in the same
 		// newline, and one byte either way is another commit id.
@@ -640,14 +637,18 @@ func Dropped(entries []source.TreeEntry) []string {
 }
 
 // UpstreamTime turns a committer time git printed, epoch seconds alone or
-// with the offset the commit was written with, as %ct, %(committerdate:unix)
-// and an import commit's own date print it, into the time an event reports:
-// RFC 3339 in UTC, the instant with no offset of its own, so that the date
-// of a version reads the same on every machine. It is "" for anything else,
-// as for a ref that holds no commit, which an event then leaves out.
+// with the offset the commit was written with, as %(committerdate:unix)
+// prints it, into the time an event reports: RFC 3339 in UTC, the instant
+// with no offset of its own, so that the date of a version reads the same on
+// every machine. It is "" for anything else, as for a ref that holds no
+// commit, and for ImportDate, which dates every import commit and so says
+// nothing of when a version was made; an event then leaves it out.
 func UpstreamTime(when string) string {
 	epoch, _, _ := strings.Cut(strings.TrimSpace(when), " ")
 	if epoch == "" || strings.TrimLeft(epoch, "0123456789") != "" {
+		return ""
+	}
+	if fixed, _, _ := strings.Cut(ImportDate, " "); epoch == fixed {
 		return ""
 	}
 	n, err := strconv.ParseInt(epoch, 10, 64)
@@ -655,23 +656,4 @@ func UpstreamTime(when string) string {
 		return ""
 	}
 	return time.Unix(n, 0).UTC().Format(time.RFC3339)
-}
-
-// UpstreamDate turns the upstream commit's committer time, epoch seconds as
-// git prints them, into the date an import commit carries: the same seconds
-// with a zero offset, so that the commit id does not depend on the time zone
-// of the machine that wrote it or of the one that made the upstream commit.
-//
-// It is what git could have written and nothing wider: a run of digits that
-// does not fit a signed 64-bit integer is not a committer time git stores,
-// and fast-import, unlike commit-tree, would take it and write a commit
-// dated somewhere no reader can put it.
-func UpstreamDate(epoch string) (string, error) {
-	if epoch == "" || strings.TrimLeft(epoch, "0123456789") != "" {
-		return "", fmt.Errorf("%w: %q is not a committer time", ErrTrailer, epoch)
-	}
-	if _, err := strconv.ParseInt(epoch, 10, 64); err != nil {
-		return "", fmt.Errorf("%w: %q is not a committer time git could have written", ErrTrailer, epoch)
-	}
-	return epoch + " +0000", nil
 }

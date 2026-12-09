@@ -134,7 +134,7 @@ func (inv *invocation) diffOf(ctx context.Context, gitDir string, rec lineage.Re
 	if err != nil {
 		return err
 	}
-	against := "its base version at " + short(rec.Import.Commit)
+	against := "its base version at " + short(rec.Import.Hash)
 	subject := diffSubject{plain: name, painted: inv.out.paint(heading, sanitised(name))}
 	base := baseVersion(rec)
 	if fastHolds(tree, inv.systemFilesIgnored(), base) {
@@ -307,9 +307,9 @@ func (inv *invocation) hubAheadOf(ctx context.Context, gitDir string, rec lineag
 // reportUpdateDiff reports files, what the update c, the candidate of
 // the base version rec, changes in it, as the diff of step.
 func (inv *invocation) reportUpdateDiff(name, step string, rec, c lineage.Record, files []fileDiff) {
-	at := " at " + short(c.Import.Commit)
+	at := " at " + short(c.Import.Hash)
 	subject := diffSubject{plain: "the update of " + name + at, painted: "the update of " + inv.out.paint(heading, sanitised(name)) + at, update: true}
-	inv.reportDiff(subject, name, step, "its base version at "+short(rec.Import.Commit), files, 0)
+	inv.reportDiff(subject, name, step, "its base version at "+short(rec.Import.Hash), files, 0)
 }
 
 // diffSubject is what a diff's line says was compared with a base version:

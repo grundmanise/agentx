@@ -439,11 +439,14 @@ func apply(journalPath string, j journal, u RefUpdater) error {
 		}
 	}
 	for _, r := range j.Replace {
-		if err := renameSynced(r.Staged, r.Path); err != nil {
+		if err := renameWrittenOut(r.Staged, r.Path); err != nil {
 			return unfinished(journalPath, step{Kind: "replace", Path: r.Path}, err)
 		}
 	}
 	if _, err := applyRefs(late, nil, u); err != nil {
+		return err
+	}
+	if err := barrier(j.dirs()); err != nil {
 		return err
 	}
 	j.Progress = "applied"
@@ -452,6 +455,24 @@ func apply(journalPath string, j journal, u RefUpdater) error {
 	}
 	discardRetained(j, u)
 	return os.Remove(journalPath)
+}
+
+// dirs are the directories the steps of j write names in, which apply and
+// recovery make durable once every step is done, before the journal says
+// so.
+func (j journal) dirs() []string {
+	var dirs []string
+	for _, s := range j.Steps {
+		for _, p := range []string{s.Path, s.From, s.Retained} {
+			if p != "" {
+				dirs = append(dirs, filepath.Dir(p))
+			}
+		}
+	}
+	for _, r := range j.Replace {
+		dirs = append(dirs, filepath.Dir(r.Path))
+	}
+	return dirs
 }
 
 // unfinished says what a step that could not be applied leaves behind. The
@@ -516,7 +537,7 @@ func applyStep(s step, u RefUpdater) (bool, error) {
 		if err := os.MkdirAll(filepath.Dir(s.Path), 0o755); err != nil {
 			return false, err
 		}
-		return true, renameSynced(s.Staged, s.Path)
+		return true, renameWrittenOut(s.Staged, s.Path)
 	case stepLink:
 		if err := os.MkdirAll(filepath.Dir(s.Path), 0o755); err != nil {
 			return false, err
@@ -524,15 +545,15 @@ func applyStep(s step, u RefUpdater) (bool, error) {
 		if err := os.Symlink(strings.TrimPrefix(s.New, linkTo), s.Path); err != nil {
 			return false, err
 		}
-		return true, syncDir(filepath.Dir(s.Path))
+		return true, writeoutDir(filepath.Dir(s.Path))
 	case stepRemove:
 		if s.Retained == "" {
 			if err := os.Remove(s.Path); err != nil {
 				return false, err
 			}
-			return true, syncDir(filepath.Dir(s.Path))
+			return true, writeoutDir(filepath.Dir(s.Path))
 		}
-		return true, renameSynced(s.Path, s.Retained)
+		return true, renameWrittenOut(s.Path, s.Retained)
 	}
 	return false, fmt.Errorf("%w: unknown step %q in a mutation journal", ErrRecovery, s.Kind)
 }
@@ -748,10 +769,10 @@ func applyMove(s step) (bool, error) {
 	if err := os.Rename(s.From, s.Path); err != nil {
 		return false, err
 	}
-	if err := syncDir(filepath.Dir(s.From)); err != nil {
+	if err := writeoutDir(filepath.Dir(s.From)); err != nil {
 		return false, err
 	}
-	return true, syncDir(filepath.Dir(s.Path))
+	return true, writeoutDir(filepath.Dir(s.Path))
 }
 
 // emptyOrAbsent reports whether path holds nothing: no entry, or an empty
@@ -1020,7 +1041,7 @@ func recoverJournal(dir, journalPath string, u RefUpdater) error {
 		} else if staged != r.New {
 			return fmt.Errorf("%w: the staged content %s of the mutation in %s is missing or changed", ErrRecovery, r.Staged, journalPath)
 		}
-		if err := renameSynced(r.Staged, r.Path); err != nil {
+		if err := renameWrittenOut(r.Staged, r.Path); err != nil {
 			return unfinished(journalPath, step{Kind: "replace", Path: r.Path}, err)
 		}
 		resumed = true
@@ -1033,6 +1054,9 @@ func recoverJournal(dir, journalPath string, u RefUpdater) error {
 		return err
 	}
 	resumed = resumed || moved
+	if err := barrier(j.dirs()); err != nil {
+		return err
+	}
 	discardRetained(j, u)
 	if resumed {
 		if err := bumpVersion(dir); err != nil {

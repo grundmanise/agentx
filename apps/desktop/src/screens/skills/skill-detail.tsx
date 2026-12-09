@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
+import { InfoTip } from "#/components/info-tip.tsx";
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { PathsPopover } from "#/components/paths-popover.tsx";
@@ -38,9 +39,11 @@ import { RenameButton } from "#/screens/skills/rename-dialog.tsx";
 import { canRename } from "#/screens/skills/rename.ts";
 import { SightsNotice } from "#/screens/skills/sights-view.tsx";
 import { sightsOf } from "#/screens/skills/sights.ts";
+import { VersionsSection } from "#/screens/skills/versions.tsx";
 import { loadSkill } from "#/store/loaders.ts";
 import { usePending } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
+import type { SkillRead } from "#/store/store.ts";
 
 const Caption = ({ children }: { children: string }) => (
   <h2 className="type-caption text-text-caption m-0">{children}</h2>
@@ -83,6 +86,47 @@ const DetailValue = ({ detail }: { detail: Detail }) => {
     </SelectableLink>
   );
 };
+
+/**
+ * HISTORY: a hub skill's commits, or the versions this machine held of a skill of a source. Other
+ * skills have none, and show no section.
+ */
+const History = ({
+  row,
+  read,
+}: {
+  row: SkillRow;
+  read: SkillRead | undefined;
+}) => {
+  if (row.kind !== "hub" && row.kind !== "source") {
+    return null;
+  }
+  return (
+    <section aria-label="History" className="flex flex-col gap-3">
+      <Caption>History</Caption>
+      {row.kind === "hub" ? (
+        <HistorySection row={row} read={read} />
+      ) : (
+        <VersionsSection row={row} read={read} />
+      )}
+    </section>
+  );
+};
+
+/** The key of a value of DETAILS, which explains itself on hover when it has a tip. */
+const DetailKey = ({ detail }: { detail: Detail }) =>
+  detail.tip === undefined ? (
+    detail.key
+  ) : (
+    <span className="flex items-center gap-1.5">
+      {detail.key}
+      <InfoTip
+        name={detail.key}
+        tip={detail.tip}
+        track="skill-detail.detail-tip"
+      />
+    </span>
+  );
 
 /** Where the skill came from, beside its name: a link to its source's page when it has one. */
 const Origin = ({ row }: { row: SkillRow }) => {
@@ -163,9 +207,9 @@ const EditButton = ({ row }: { row: SkillRow }) => {
  * name, which opens that fork, and at its right end the action row (Edit for a skill the user may
  * write to, Fork for a skill of a source or a plugin's, Rename for a hub skill, Remove for a
  * skill `skill remove` takes; the other actions come with the changes that add them); then the description. No
- * status pill: the banner is the status. One banner, with its button; AGENTS, whose chips add and
- * remove placements, and, when some agent sees more than one skill of this name, a notice under the
- * chips whose Details shows what each agent sees; FILES; then DETAILS and HISTORY side by side. Every control runs one
+ * status pill: the banner is the status. One banner, with its button; AGENTS, whose rows add and
+ * remove placements, and, when some agent sees more than one skill of this name, a notice whose
+ * Details shows what each agent sees; FILES; then DETAILS and HISTORY side by side. Every control runs one
  * command and redraws from the inventory that follows.
  */
 export const SkillDetail = ({
@@ -184,7 +228,7 @@ export const SkillDetail = ({
   /** Runs once Remove removed the skill, in the same update as the list without it. */
   onRemoved?: () => void;
 }) => {
-  // Which control opened the Remove dialog: the Universal chip says why the skill leaves every agent.
+  // Which control opened the Remove dialog: the Universal row says why the skill leaves every agent.
   // What opened the Remove dialog. It stays while the dialog closes, so its text does not change.
   const [removing, setRemoving] = useState<"button" | "universal">("button");
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -215,7 +259,7 @@ export const SkillDetail = ({
         ? undefined
         : [...new Set(current.update.map((d) => d.path))],
   });
-  const details = detailsOf(row, configurations);
+  const details = detailsOf(row, configurations, current?.versions);
   const sights = sightsOf(row, sameName, configurations);
   return (
     <article
@@ -292,8 +336,7 @@ export const SkillDetail = ({
           </p>
         )}
       </header>
-      <section aria-label="Agents" className="flex flex-col gap-3">
-        <Caption>Agents</Caption>
+      <section aria-label="Agents">
         <AgentsSection
           row={row}
           configurations={configurations}
@@ -326,9 +369,12 @@ export const SkillDetail = ({
           <Caption>Details</Caption>
           <dl className="gap-detail-kv m-0 flex flex-col">
             {details.map((d, i) => (
-              <div key={`${d.key}-${i}`} className="gap-detail-kv flex">
+              <div
+                key={`${d.key}-${i}`}
+                className="gap-detail-kv group/info-row flex"
+              >
                 <dt className="type-secondary text-text-hint w-detail-key flex-none">
-                  {d.key}
+                  <DetailKey detail={d} />
                 </dt>
                 <dd className="type-technical-sm text-text-secondary m-0 min-w-0 flex-1 break-all">
                   <DetailValue detail={d} />
@@ -337,13 +383,7 @@ export const SkillDetail = ({
             ))}
           </dl>
         </section>
-        {/* Only hub skills keep a history; other skills show no section. */}
-        {row.kind === "hub" && (
-          <section aria-label="History" className="flex flex-col gap-3">
-            <Caption>History</Caption>
-            <HistorySection row={row} read={read} />
-          </section>
-        )}
+        <History row={row} read={read} />
       </div>
     </article>
   );

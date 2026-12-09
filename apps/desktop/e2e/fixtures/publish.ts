@@ -61,7 +61,6 @@ const ofSource = (
   state,
   subpath: name,
   universal,
-  upstream_commit: "1a2b3c4d5e6f7",
 });
 
 export const library: LibraryEntry[] = [

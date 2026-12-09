@@ -121,7 +121,9 @@ test("a fork published on one machine installs on another, which takes its next 
     expect.stringMatching(
       new RegExp(`^Fork ${fork} from ${original} at `, "u")
     ),
-    expect.stringMatching(new RegExp(`^import ${original} at `, "u")),
+    expect.stringMatching(
+      new RegExp(`^import ${original} content [0-9a-f]{12}$`, "u")
+    ),
   ]);
 
   mkdirSync(path.join(secondMachine.home, ".claude"));

@@ -20,8 +20,8 @@ import (
 // machine, and the import at the root, with every file it holds added.
 // Paths are relative to the skill's directory, a file beside it starting
 // with ../. The creation commit alone names where the fork came from, the
-// source of the import it was made from. A managed skill, an unmanaged one
-// and a name the library does not hold are refused, each in its own words.
+// source of the import it was made from. An unmanaged skill and a name the
+// library does not hold are refused, each in its own words.
 func TestSkillHistoryListsEveryCommit(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -82,7 +82,11 @@ func TestSkillHistoryListsEveryCommit(t *testing.T) {
 			files = append(files, f.(map[string]any)["path"].(string)+" "+f.(map[string]any)["status"].(string))
 		}
 		equal(t, want.subject+": files", strings.Join(files, ","), want.files)
-		if _, err := time.Parse(time.RFC3339, ev["time"].(string)); err != nil {
+		if want.commit == imported {
+			if _, ok := ev["time"]; ok {
+				t.Errorf("%s: time %v, want none on an import commit", want.subject, ev["time"])
+			}
+		} else if _, err := time.Parse(time.RFC3339, ev["time"].(string)); err != nil {
 			t.Errorf("%s: time %q is not RFC 3339: %v", want.subject, ev["time"], err)
 		}
 	}
@@ -113,7 +117,6 @@ func TestSkillHistoryListsEveryCommit(t *testing.T) {
 		name, message string
 		exit          int
 	}{
-		{"beta", "beta is not a skill of the hub, so it has no history of its own", 6},
 		{"mine", "mine is not a skill of the hub, so it has no history", 6},
 		{"nowhere", `the library holds no skill called "nowhere"`, 5},
 	} {
@@ -172,9 +175,8 @@ func TestParseForkLog(t *testing.T) {
 func TestHistoryOrigin(t *testing.T) {
 	t.Parallel()
 	const forkID = "01234567-89ab-4def-8123-456789abcdef"
-	upstream := strings.Repeat("a", 40)
 	imported := func(src, path string) *lineage.Commit {
-		i := lineage.Import{Source: src, Path: path, Commit: upstream, Hash: strings.Repeat("b", 64)}
+		i := lineage.Import{Source: src, Path: path, Hash: strings.Repeat("b", 64)}
 		return &lineage.Commit{ID: "i", Message: i.Message()}
 	}
 	created := lineage.ForkTrailers{ForkID: forkID}
@@ -190,10 +192,10 @@ func TestHistoryOrigin(t *testing.T) {
 			&forkOrigin{Kind: originSkill, Skill: "alpha"}},
 		{"a source's skill", created, imported("https://github.com/acme/skills", "skills/pdf"),
 			&forkOrigin{Kind: originSource, Skill: "pdf", Source: "https://github.com/acme/skills", Path: "skills/pdf", URL: "https://github.com/acme/skills",
-				SkillURL: "https://github.com/acme/skills/tree/" + upstream + "/skills/pdf"}},
+				SkillURL: "https://github.com/acme/skills/tree/HEAD/skills/pdf"}},
 		{"a skill at an SSH source's root", created, imported("ssh://git@gitlab.com/acme/pdf", ""),
 			&forkOrigin{Kind: originSource, Skill: "pdf", Source: "ssh://git@gitlab.com/acme/pdf", URL: "https://gitlab.com/acme/pdf",
-				SkillURL: "https://gitlab.com/acme/pdf/-/tree/" + upstream}},
+				SkillURL: "https://gitlab.com/acme/pdf/-/tree/HEAD"}},
 		{"a local source's skill", created, imported("file:///srv/skills", "pdf"),
 			&forkOrigin{Kind: originSource, Skill: "pdf", Source: "file:///srv/skills", Path: "pdf"}},
 		{"no fork id", lineage.ForkTrailers{Machine: strings.Repeat("0", 32)}, imported("https://github.com/acme/skills", "pdf"), nil},

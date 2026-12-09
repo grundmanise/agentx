@@ -179,14 +179,14 @@ test.describe("the What's new sheet", () => {
     await expect(patch(page, "scripts/convert.py")).toBeInViewport();
   });
 
-  test("shows a deleted file of an update from the original, by short ids", async ({
+  test("shows a deleted file of an update from the original, by short content hashes", async ({
     cli,
     page,
   }) => {
     await open(cli, page, "pdf-letters");
     await seeChanges(page, "pdf-letters").click();
     await expect(blockLine(page, "examples.md")).toContainText("deleted");
-    await expect(sheet(page)).toContainText("3f2a9c1 → 9b8c7d6");
+    await expect(sheet(page)).toContainText("h-pdf → h-lette");
     await expect(
       patch(page, "examples.md").locator("del", { hasText: "# Examples" })
     ).toBeVisible();
@@ -270,7 +270,6 @@ test.describe("the What's new sheet", () => {
         ? {
             ...entry,
             base_hash: "h-pdf-between",
-            upstream_commit: "5e4d3c2b1a0f9",
           }
         : entry
     );

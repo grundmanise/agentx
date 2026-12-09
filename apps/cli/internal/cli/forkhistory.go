@@ -15,13 +15,15 @@ import (
 func newSkillHistoryCommand(inv *invocation) *cobra.Command {
 	return &cobra.Command{
 		Use:         "history <name>",
-		Short:       "List the commits of a hub skill",
+		Short:       "List the commits or installed versions of a skill",
 		Annotations: map[string]string{annotationSection: "skills"},
 		Long: "List every commit of <name>, a hub skill, newest first: the commits\n" +
 			"agentx wrote, those made with git in its worktree, and the upstream imports it\n" +
 			"was forked from or merged.\n" +
 			"Each names the files it changes in the skill's directory, a merge against its\n" +
-			"first parent. Nothing is written.",
+			"first parent.\n\n" +
+			"For a skill of a shared source, list the versions this machine installed,\n" +
+			"newest first, each with when it was added or updated here. Nothing is written.",
 		Example: examples(
 			"agentx skill history release-notes", "every commit, newest first",
 		),
@@ -38,7 +40,7 @@ type historyEvent struct {
 	Name    string        `json:"name"`
 	Commit  string        `json:"commit"`
 	Parents []string      `json:"parents"`
-	Time    string        `json:"time"`
+	Time    string        `json:"time,omitempty"` // absent on an import commit, whose date is lineage.ImportDate
 	Author  string        `json:"author"`
 	Subject string        `json:"subject"`
 	Message string        `json:"message"`
@@ -58,8 +60,7 @@ type historyEvent struct {
 // directory of a source's skill, Path "" for the root. URL is where the
 // origin can be seen on the web, an http or https URL, when it is known,
 // and SkillURL, for a source's skill on a host whose web pages agentx
-// knows, the page of the skill's directory at the upstream commit the fork
-// was made from.
+// knows, the page of the skill's directory on the source's default branch.
 type forkOrigin struct {
 	Kind        string `json:"kind"`
 	Skill       string `json:"skill"`
@@ -102,7 +103,7 @@ func historyOrigin(t lineage.ForkTrailers, parent *lineage.Commit) *forkOrigin {
 	}
 	web := weburl.Of(imp.Source)
 	return &forkOrigin{Kind: originSource, Skill: imp.Dir(), Source: imp.Source, Path: imp.Path, URL: web,
-		SkillURL: weburl.Tree(web, imp.Commit, imp.Path)}
+		SkillURL: weburl.Tree(web, "HEAD", imp.Path)}
 }
 
 // forkLogCommit is one commit of a fork's branch as git log wrote it.
@@ -136,12 +137,12 @@ func (inv *invocation) skillHistory(ctx context.Context, name string) error {
 
 // historyOf is skillHistory of the skill called name, rec being the branch
 // the store at gitDir holds for it and held whether it holds one, see
-// hubRecord.
+// hubRecord. A managed skill has no commits of its own, so its history is
+// the versions this machine held of it, see versionsOf.
 func (inv *invocation) historyOf(ctx context.Context, gitDir string, rec lineage.Record, held bool, name string) error {
 	switch _, inLibrary := librarySkill(inv.dirs.Library, name); {
-	case held && rec.Kind != lineage.KindFork:
-		return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no history of its own",
-			"a skill of a shared source is at the version it was installed at or last published; fork it with '"+skillCommand("fork", name)+"' to give its edits a history")
+	case held && rec.Kind == lineage.KindManaged:
+		return inv.versionsOf(ctx, gitDir, rec, name)
 	case !held && inLibrary:
 		return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no history",
 			"import it with '"+adoptCommand(name)+"' to give its edits a history")
@@ -221,11 +222,14 @@ func (inv *invocation) reportHistory(name, dir string, commits []forkLogCommit) 
 		byID[c.id] = lineage.Commit{ID: c.id, Parents: c.parents, Message: c.message}
 	}
 	for _, c := range commits {
-		ev := historyEvent{event: newEvent("history"), Name: name, Commit: c.id, Parents: c.parents, Time: c.time, Author: c.author,
+		ev := historyEvent{event: newEvent("history"), Name: name, Commit: c.id, Parents: c.parents, Author: c.author,
 			Message: strings.TrimRight(c.message, "\n"), Files: []changedFile{}}
 		ev.Subject, _, _ = strings.Cut(ev.Message, "\n")
 		imported := lineage.IsImport(lineage.Commit{ID: c.id, Parents: c.parents, Message: c.message})
 		ev.Import = imported
+		if !imported {
+			ev.Time = c.time
+		}
 		if t, err := lineage.ParseFork(c.message); err == nil && !imported {
 			ev.Machine = t.Machine
 			var parent *lineage.Commit
@@ -241,7 +245,11 @@ func (inv *invocation) reportHistory(name, dir string, commits []forkLogCommit) 
 			ev.Files = append(ev.Files, f)
 		}
 		out.emit(ev)
-		out.print(out.paint(noteStyle, short(c.id)), "  ", historyDate(c.time), "  ", sanitised(ev.Subject),
+		date := ""
+		if ev.Time != "" {
+			date = historyDate(ev.Time) + "  "
+		}
+		out.print(out.paint(noteStyle, short(c.id)), "  ", date, sanitised(ev.Subject),
 			"  ", out.paint(muted, plural(len(ev.Files), "file")))
 	}
 	inv.summary = sanitised(name) + " has " + plural(len(commits), "commit")

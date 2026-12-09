@@ -228,6 +228,14 @@ test.describe("on a typical machine", () => {
       app.goto("/#/skills/api-docs"),
       tab.goto("/#/skills/api-docs"),
     ]);
+    await Promise.all(
+      [app, tab].map(async (p) => {
+        await pane(p, "api-docs")
+          .getByRole("region", { name: "Agents" })
+          .getByRole("button", { name: /^Agents \d+ of \d+$/u })
+          .click();
+      })
+    );
     await chip(app, "api-docs", "Junie").click();
     await expect(
       toasts(app).getByText("Added api-docs skill to Junie")

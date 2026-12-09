@@ -1,7 +1,7 @@
-// What the AGENTS chips, the banners and the Remove dialog say about a skill's placements, the
+// What the AGENTS rows, the banners and the Remove dialog say about a skill's placements, the
 // `skill import` command line that takes over an unmanaged skill, and what the toasts after their
 // commands say: pure functions over a row, the configurations and a command's events, so that
-// every control reads a placement the same way. Nothing here predicts: a chip's state comes from
+// every control reads a placement the same way. Nothing here predicts: a row's state comes from
 // the inventory, and a count from the CLI's result.
 import type {
   CliEvent,
@@ -9,7 +9,7 @@ import type {
   LibraryPlacement,
   Occurrence,
 } from "#/cli/events.gen.ts";
-import type { AgentChipState } from "#/components/agent-chip.tsx";
+import type { AgentToggleState } from "#/components/agent-toggle.tsx";
 import { plural } from "#/lib/plural.ts";
 import { directoryName, occurrenceOf } from "#/screens/skills/projection.ts";
 import type { Refusal, SkillRow } from "#/screens/skills/projection.ts";
@@ -18,10 +18,10 @@ import type { Refusal, SkillRow } from "#/screens/skills/projection.ts";
  * Whether a configuration sees the skill: through its placement, displaced when the placement's
  * kind on disk is not the one agentx keeps for it (drift `displaced`), or through an occurrence.
  */
-export const chipStateOf = (
+export const toggleStateOf = (
   row: SkillRow,
   c: Configuration
-): AgentChipState => {
+): AgentToggleState => {
   const placement = row.entry?.placements.find((p) => p.configuration === c.id);
   if (placement !== undefined) {
     return placement.kind === placement.mode ? "on" : "displaced";
@@ -30,13 +30,13 @@ export const chipStateOf = (
 };
 
 /**
- * Why the switch of a chip in `state` is disabled, or undefined when a click changes what the agent
+ * Why the switch of a row in `state` is disabled, or undefined when a click changes what the agent
  * sees: a displaced placement is put back from the banner first.
  */
 export const inertReason = (
   row: SkillRow,
   c: Configuration,
-  state: AgentChipState
+  state: AgentToggleState
 ): string | undefined =>
   state === "displaced"
     ? `${c.name} owns a copy of ${row.name}, so your library changes don't reach it. Reconnect it from the banner to manage it here`
@@ -89,7 +89,7 @@ export const refusalText = ({
       return `Only in ${path}, where no agent looks for skills. To import it, move that folder to ${libraryPath}`;
     }
     case "invalid_name": {
-      return `Not a valid skill name. To import it, rename ${path}`;
+      return `A name agentx can't store a skill under. To import it, rename ${path}`;
     }
     case "repository": {
       return `A Git repository of its own. To import it, move ${path} out of the folder`;
@@ -168,17 +168,17 @@ export const adoptArgs = (row: SkillRow): string[] | undefined => {
   return result !== undefined && "args" in result ? result.args : undefined;
 };
 
-/** Why no chip of a skill can be changed, and the control that unlocks them when there is one. */
+/** Why no row of a skill can be changed, and the control that unlocks them when there is one. */
 export interface Lock {
   reason: string;
-  /** What the toast of a locked chip offers: Adopt, for a skill `adoptArgs` has a command for. */
+  /** What the toast of a locked row offers: Adopt, for a skill `adoptArgs` has a command for. */
   action?: "adopt";
 }
 
 const UNMANAGED = "This skill is not managed by agentx";
 
 /**
- * Why no chip of the skill can be changed, or undefined when they can: a plugin's skill belongs
+ * Why no row of the skill can be changed, or undefined when they can: a plugin's skill belongs
  * to its plugin, and an unmanaged skill is not agentx's to place until it is adopted.
  */
 export const lockOf = (row: SkillRow): Lock | undefined => {
@@ -205,15 +205,15 @@ export const lockOf = (row: SkillRow): Lock | undefined => {
   }
 };
 
-/** The reason of `lockOf`, for a chip's title. */
+/** The reason of `lockOf`, for a row's title. */
 export const lockReason = (row: SkillRow): string | undefined =>
   lockOf(row)?.reason;
 
-/** The chip's title: what a click does, or why it does nothing. */
-export const chipTitle = (
+/** The row's title: what a click does, or why it does nothing. */
+export const toggleTitle = (
   row: SkillRow,
   c: Configuration,
-  state: AgentChipState
+  state: AgentToggleState
 ): string => {
   const locked = lockReason(row);
   if (locked !== undefined) {
@@ -225,7 +225,7 @@ export const chipTitle = (
   return inertReason(row, c, state) ?? `Remove from ${c.name}`;
 };
 
-/** The Universal chip's title: a universal client reads the library, so removal is removal. */
+/** The Universal row's title: a universal client reads the library, so removal is removal. */
 export const universalTitle = (row: SkillRow): string =>
   lockReason(row) ??
   (row.universal
@@ -309,8 +309,8 @@ export const removalOf = (
   };
 };
 
-/** The label of the chip of `c` for `row`: the control's name in the runner. */
-export const chipLabel = (row: SkillRow, c: Configuration) =>
+/** The label of the row of `c` for `row`: the control's name in the runner. */
+export const toggleLabel = (row: SkillRow, c: Configuration) =>
   `agent ${row.key} ${c.id}`;
 
 export const agentsWord = (n: number) => plural(n, "agent");

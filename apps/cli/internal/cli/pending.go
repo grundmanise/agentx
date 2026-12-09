@@ -329,7 +329,7 @@ func reenterReplaced(path string) func() {
 // pending merge of an update of the skill called name from the version
 // from to the candidate to. Nothing about the machine enters it.
 func updateMergeMessage(name string, from, to lineage.Record) string {
-	return fmt.Sprintf("update %s from %s to %s, keeping its edits\n", name, short(from.Import.Commit), short(to.Import.Commit))
+	return fmt.Sprintf("update %s from %s to %s, keeping its edits\n", name, short(from.Import.Hash), short(to.Import.Hash))
 }
 
 // pruneMerges removes what an interrupted command left of a pending merge,

@@ -16,8 +16,8 @@ import (
 func TestSkillOrigin(t *testing.T) {
 	t.Parallel()
 	const hub, shared, upstream = "https://github.com/me/skills", "https://github.com/example/skills", "https://github.com/example/tools"
-	imported := lineage.Import{Source: shared, Path: "skills/alpha", Commit: "c1", Hash: "h1"}
-	based := &lineage.ForkLineage{ID: "id", Base: "b1", Import: lineage.Import{Source: upstream, Path: "", Commit: "c2", Hash: "h2"}}
+	imported := lineage.Import{Source: shared, Path: "skills/alpha", Hash: "h1"}
+	based := &lineage.ForkLineage{ID: "id", Base: "b1", Import: lineage.Import{Source: upstream, Path: "", Hash: "h2"}}
 	str := func(p *string) string {
 		if p == nil {
 			return "<absent>"

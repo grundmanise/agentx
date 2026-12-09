@@ -236,11 +236,14 @@ func Remotes(ctx context.Context, r *gitx.Runner, gitDir string) map[string]Remo
 	return remotes
 }
 
-// Fetch fetches the source's ref into the store without blobs, in
-// the user's git environment, then the SKILL.md blobs of every skill under
-// the subpath in one batch, and returns the listing built from them. A
-// server that cannot filter or serve single objects gets one full fetch
-// instead. The remote must be configured.
+// Fetch fetches the commit the source's ref names into the source's
+// repository, alone and without blobs, in the user's git environment, then
+// the SKILL.md blobs of every skill under the subpath in one batch, and
+// returns the listing built from them. A server that cannot filter or
+// serve single objects gets one full fetch of that commit instead. Nothing
+// reads a source's history, so none is fetched: the repository is shallow,
+// and what an earlier tip held leaves it at the next maintenance, see
+// gitx.CompactSource. The remote must be configured.
 //
 // Nothing of this lands on the source ref until all of it has arrived. The
 // two fetches write a staging ref of this fetch alone, and the source ref
@@ -251,6 +254,13 @@ func Remotes(ctx context.Context, r *gitx.Runner, gitDir string) map[string]Remo
 // rebuilding its index, a concurrent listing, the next command after a
 // crash – ever sees a commit whose skills cannot be listed.
 func Fetch(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (Listing, error) {
+	return FetchWith(ctx, r, gitDir, s, nil)
+}
+
+// FetchWith is Fetch that also fetches, in the batch of the SKILL.md blobs,
+// the files of the skill directories dirs of the fetched commit, for a
+// caller that reads them next, so that reading them needs no network.
+func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dirs []string) (Listing, error) {
 	id := s.ID()
 	name := RemoteName(id)
 	staging := stagingRunRef(newFetchRun(), id)
@@ -274,7 +284,7 @@ func Fetch(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (Listin
 		drop := "delete " + staging + "\ndelete " + StagingRef(id) + "\n"
 		_, _ = r.IsolatedInput(context.WithoutCancel(ctx), gitDir, strings.NewReader(drop), "update-ref", "--stdin")
 	}()
-	if _, err := r.User(ctx, gitDir, append(append(promisor(name), fetchArgs...), noRefmap, "--filter=blob:none", name, refspec)...); err != nil {
+	if _, err := r.User(ctx, gitDir, append(append(promisor(name), fetchArgs...), noRefmap, "--depth=1", "--filter=blob:none", name, refspec)...); err != nil {
 		if strings.Contains(err.Error(), "couldn't find remote ref") {
 			return Listing{}, fmt.Errorf("%w: %v", ErrRefNotFound, err)
 		}
@@ -292,19 +302,24 @@ func Fetch(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (Listin
 	// stored, so a later listing of another part of the source, or of the
 	// whole of it, must find every blob it needs already here: nothing after
 	// an add reads the network.
-	all, err := skillEntries(ctx, r, gitDir, commit, "", false)
+	root, err := subtree(ctx, r, gitDir, commit, "")
 	if err != nil {
 		return Listing{}, err
 	}
+	listed, err := ReadTree(ctx, r, gitDir, root)
+	if err != nil {
+		return Listing{}, err
+	}
+	all := entriesOf(listed, root, "", false)
 	if len(all) > 0 {
-		if err := fetchBlobs(ctx, r, gitDir, name, all); err != nil {
+		if err := fetchIDs(ctx, r, gitDir, name, blobsOf(all, listed, dirs)); err != nil {
 			// Filtered, but single objects are refused: take everything
 			// once. No stock git server does this, since
 			// uploadpack.allowFilter implies allow-any-sha1-in-want and
 			// setting allowAnySHA1InWant false does not take it back, so
 			// this is a hosting service's own policy layer, or a ref that
 			// moved and was reclaimed between the two fetches.
-			if _, err := r.User(ctx, gitDir, append(fetchArgs, noRefmap, "--refetch", "--no-filter", name, refspec)...); err != nil {
+			if _, err := r.User(ctx, gitDir, append(fetchArgs, noRefmap, "--refetch", "--depth=1", "--no-filter", name, refspec)...); err != nil {
 				return Listing{}, fmt.Errorf("%w: %v", ErrUnreachable, err)
 			}
 		}
@@ -1089,14 +1104,26 @@ func baseFetchArgs() []string {
 // with "--refmap option is only meaningful with command-line refspec(s)".
 const noRefmap = "--refmap="
 
-// fetchBlobs fetches the SKILL.md blobs of entries from the remote in one
-// batch, by object id, the way git itself fills a partial clone.
-func fetchBlobs(ctx context.Context, r *gitx.Runner, gitDir, remote string, entries []skillEntry) error {
-	ids := make([]string, len(entries))
-	for i, e := range entries {
-		ids[i] = e.blob
+// blobsOf is what a fetch asks for by id: the SKILL.md blob of every entry
+// and every file of listed under one of the directories dirs.
+func blobsOf(entries []skillEntry, listed []TreeEntry, dirs []string) []string {
+	seen := map[string]bool{}
+	var ids []string
+	add := func(id string) {
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
 	}
-	return fetchIDs(ctx, r, gitDir, remote, ids)
+	for _, e := range entries {
+		add(e.blob)
+	}
+	for _, e := range listed {
+		if IsFileMode(e.Mode) && slices.ContainsFunc(dirs, func(dir string) bool { return dir == "" || strings.HasPrefix(e.Path, dir+"/") }) {
+			add(e.OID)
+		}
+	}
+	return ids
 }
 
 // fetchIDs asks the remote for the objects with ids in one batch.

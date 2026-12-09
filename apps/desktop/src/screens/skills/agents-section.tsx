@@ -1,35 +1,43 @@
-// AGENTS in the detail pane: one toggle chip per configuration that places skills in its own
-// directory, then Universal for the clients that read the library. A chip runs one command and
-// shows pending until the command ends and the next inventory arrives; the inventory then says
-// what the chip shows. A locked chip runs nothing and toasts why; the toast of an unmanaged
-// skill offers Adopt when the CLI can adopt it.
-//
-// The chips that are on come first, then the rest by the popularity of the agent client. The
-// order is fixed when the pane opens, so a chip stays where it is when it is toggled. Collapsed,
-// the section shows the chips that fit in two rows, and every chip that is on. A displaced chip
-// runs nothing: its switch is disabled, and its Tooltip says why.
+// AGENTS in the detail pane, a section that collapses. Collapsed, a line under its header shows
+// the logos of the agent clients that see the skill: Universal's bundled logos first, then the
+// other bundled logos, then monograms, each by name, up to MAX_LOGOS and a "+n" for the others;
+// they wrap in a narrow pane. Open, it lists every agent client by name, Universal first, each a row that toggles the
+// skill. The order is the same for every skill, whatever is on. A row runs one command and shows
+// pending until the command ends and the next inventory arrives; the inventory then says what the
+// row shows. A locked row runs nothing and toasts why; the toast of an unmanaged skill offers
+// Import when the CLI can import it. A displaced row runs nothing: its switch is disabled, and its
+// Tooltip says why.
 import { useState } from "react";
 import type { ReactNode } from "react";
 
 import type { Configuration, LogEvent } from "#/cli/events.gen.ts";
-import { AgentChip } from "#/components/agent-chip.tsx";
-import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
+import {
+  AgentListCard,
+  AgentLogo,
+  hasLogo,
+  LogoStack,
+} from "#/components/agent-logo.tsx";
+import { AgentToggle } from "#/components/agent-toggle.tsx";
+import { CaptionToggle } from "#/components/caption-toggle.tsx";
+import { LIST_GUIDE } from "#/components/list-guide.ts";
 import { notify } from "#/components/toast.tsx";
 import type { ToastAction } from "#/components/toast.tsx";
-import { Button } from "#/components/ui/button.tsx";
-import { popularityOf } from "#/lib/agent-popularity.ts";
+import {
+  Collapsible,
+  CollapsibleContent,
+} from "#/components/ui/collapsible.tsx";
+import { cn } from "#/lib/utils.ts";
 import { adopt } from "#/screens/skills/actions.tsx";
 import {
-  chipLabel,
-  chipStateOf,
-  chipTitle,
   inertReason,
   lockOf,
   placedNowhere,
+  toggleLabel,
+  toggleStateOf,
+  toggleTitle,
   universalTitle,
 } from "#/screens/skills/placements.ts";
 import type { Lock } from "#/screens/skills/placements.ts";
-import { UNIVERSAL } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { agentx, usePending } from "#/store/runner.ts";
 
@@ -89,7 +97,7 @@ const toggle = (row: SkillRow, c: Configuration, add: boolean) => {
         (add ? placedNowhere(events) : stillSees(logs, c.id))
           ? undefined
           : undo,
-      label: chipLabel(row, c),
+      label: toggleLabel(row, c),
       success: (events, logs) => {
         if (add) {
           return placedNowhere(events)
@@ -105,7 +113,7 @@ const toggle = (row: SkillRow, c: Configuration, add: boolean) => {
   );
 };
 
-/** The action of a locked chip's toast: Adopt, which unlocks the chips of an unmanaged skill. */
+/** The action of a locked row's toast: Import, which unlocks the rows of an unmanaged skill. */
 const unlockAction = (row: SkillRow, lock: Lock): ToastAction | undefined =>
   lock.action === "adopt"
     ? {
@@ -117,22 +125,22 @@ const unlockAction = (row: SkillRow, lock: Lock): ToastAction | undefined =>
       }
     : undefined;
 
-/** Toasts why the chips of `row` are locked, with what unlocks them. */
+/** Toasts why the rows of `row` are locked, with what unlocks them. */
 const notifyLocked = (row: SkillRow, lock: Lock) => {
   notify(lock.reason, unlockAction(row, lock));
 };
 
-const DirectChip = ({ row, c }: { row: SkillRow; c: Configuration }) => {
-  const state = chipStateOf(row, c);
+const DirectRow = ({ row, c }: { row: SkillRow; c: Configuration }) => {
+  const state = toggleStateOf(row, c);
   const locked = lockOf(row);
-  const pending = usePending(chipLabel(row, c));
+  const pending = usePending(toggleLabel(row, c));
   return (
-    <AgentChip
+    <AgentToggle
       track="skill-agents.toggle-agent"
-      logo={<AgentLogo client={c} size={28} tooltip={false} />}
+      logo={<AgentLogo client={c} size={16} tooltip={false} decorative />}
       name={c.name}
       state={state}
-      title={chipTitle(row, c, state)}
+      title={toggleTitle(row, c, state)}
       inert={inertReason(row, c, state)}
       locked={locked !== undefined}
       pending={pending}
@@ -147,95 +155,62 @@ const DirectChip = ({ row, c }: { row: SkillRow; c: Configuration }) => {
   );
 };
 
-/** The rows of chips the section shows while collapsed. */
-const COLLAPSED_ROWS = 2;
-
-/** One chip of the section: a configuration's, or Universal's. */
-interface Entry {
-  /** The configuration id, or UNIVERSAL. */
-  id: string;
-  name: string;
-  on: boolean;
-  /** The popularity of its agent client: 0 is the most used. */
-  rank: number;
-  chip: ReactNode;
-}
-
-/** How many rows items this wide take when they wrap in `width`, `gap` apart. */
-const rowsOf = (widths: number[], width: number, gap: number) => {
-  let rows = 0;
-  let used = 0;
-  for (const w of widths) {
-    if (rows > 0 && used + gap + w <= width) {
-      used += gap + w;
-    } else {
-      rows += 1;
-      used = w;
-    }
-  }
-  return rows;
-};
-
-/** What the list measures of itself: its width, the gap between chips, and each item's width. */
-interface Sizes {
-  width: number;
-  gap: number;
-  chips: number[];
-  button: number;
-}
+/** The most logos the collapsed section draws; a "+n" stands for the rest. */
+const MAX_LOGOS = 30;
 
 /**
- * The sizes of `list`. Its last child is the button; a chip that is not shown is still laid out,
- * out of the flow, so it has its width. Widths round up, so the count never promises a chip a
- * row has no room for.
+ * A logo of the collapsed list. Pointed at, it rises above its neighbours, like an icon in the
+ * Dock; the box that takes the pointer stays put, so the logo does not slip from under it.
  */
-const sizesOf = (list: HTMLElement): Sizes => {
-  const chips = [...list.children].map((child) =>
-    Math.ceil(child.getBoundingClientRect().width)
+const RaisedLogo = ({ client }: { client: Configuration }) => (
+  <span className="group/logo relative -mr-1.5 flex hover:z-10">
+    <span className="flex duration-150 group-hover/logo:-translate-y-1 motion-safe:transition-transform">
+      <AgentLogo client={client} size={20} ring />
+    </span>
+  </span>
+);
+
+/**
+ * The logos of the clients that see the skill, each overlapping the one before it; past
+ * MAX_LOGOS, a "+n" whose hover card lists the rest.
+ */
+const SeenBy = ({ clients }: { clients: Configuration[] }) => {
+  const shown = clients.slice(0, MAX_LOGOS);
+  const rest = clients.slice(shown.length);
+  return (
+    <div
+      className={cn(
+        "-ml-caption-toggle-hang pl-caption-toggle-hang relative flex flex-wrap items-center gap-y-1.5 pt-2",
+        LIST_GUIDE
+      )}
+    >
+      {shown.map((c) => (
+        <RaisedLogo key={c.id} client={c} />
+      ))}
+      {rest.length > 0 && (
+        <AgentListCard clients={rest}>
+          <span className="type-technical-sm text-text-hint ml-3 cursor-default">
+            +{rest.length}
+          </span>
+        </AgentListCard>
+      )}
+    </div>
   );
-  const button = chips.pop() ?? 0;
-  return {
-    button,
-    chips,
-    gap: Number(getComputedStyle(list).columnGap.replace("px", "")) || 0,
-    width: list.clientWidth,
-  };
 };
 
-const sameSizes = (a: Sizes | null, b: Sizes) =>
-  a !== null &&
-  a.width === b.width &&
-  a.gap === b.gap &&
-  a.button === b.button &&
-  a.chips.length === b.chips.length &&
-  a.chips.every((w, i) => w === b.chips[i]);
-
-/**
- * How many of the leading chips the collapsed rows hold, with the chips that are `kept` in view
- * whatever their place and the button after them; null when every chip fits without the button,
- * or nothing is measured yet.
- */
-const fitOf = (sizes: Sizes | null, kept: boolean[]): number | null => {
-  if (sizes === null || sizes.width === 0) {
-    return null;
+/** Where a client that sees the skill goes in the collapsed list: Universal's logos, other logos, monograms. */
+const rank = (c: Configuration) => {
+  if (!hasLogo(c)) {
+    return 2;
   }
-  const { button, chips, gap, width } = sizes;
-  if (rowsOf(chips, width, gap) <= COLLAPSED_ROWS) {
-    return null;
-  }
-  let fit = chips.length - 1;
-  while (
-    fit > 0 &&
-    rowsOf(
-      [...chips.filter((_, i) => i < fit || kept[i]), button],
-      width,
-      gap
-    ) > COLLAPSED_ROWS
-  ) {
-    fit -= 1;
-  }
-  return fit;
+  return c.reads_library ? 0 : 1;
 };
+
+const byName = (a: Configuration, b: Configuration) =>
+  a.name.localeCompare(b.name);
+
+const byRank = (a: Configuration, b: Configuration) =>
+  rank(a) - rank(b) || byName(a, b);
 
 export const AgentsSection = ({
   row,
@@ -244,132 +219,70 @@ export const AgentsSection = ({
 }: {
   row: SkillRow;
   configurations: Configuration[];
-  /** Opens the Remove dialog: the Universal chip, on, removes the skill from the machine. */
+  /** Opens the Remove dialog: the Universal row, on, removes the skill from the machine. */
   onRemove: () => void;
 }) => {
+  const [open, setOpen] = useState(false);
   const direct = configurations.filter((c) => !c.reads_library);
+  direct.sort(byName);
   const universal = configurations.filter((c) => c.reads_library);
+  universal.sort(byName);
   const locked = lockOf(row);
 
-  const entries: Entry[] = direct.map((c) => ({
-    chip: <DirectChip row={row} c={c} />,
-    id: c.id,
-    name: c.name,
-    on: chipStateOf(row, c) !== "off",
-    rank: popularityOf(c.id),
-  }));
+  const rows: ReactNode[] = direct.map((c) => (
+    <DirectRow key={c.id} row={row} c={c} />
+  ));
   if (universal.length > 0) {
-    entries.push({
-      chip: (
-        <AgentChip
-          track="skill-agents.toggle-universal"
-          logo={<LogoStack clients={universal} size={28} />}
-          name="Universal"
-          state={row.universal ? "on" : "off"}
-          title={universalTitle(row)}
-          locked={locked !== undefined || !row.universal}
-          onClick={() => {
-            if (locked !== undefined) {
-              notifyLocked(row, locked);
-            } else if (row.universal) {
-              onRemove();
-            }
-          }}
-        />
-      ),
-      id: UNIVERSAL,
-      name: "Universal",
-      on: row.universal,
-      // Universal stands where its most used client would.
-      rank: Math.min(...universal.map((c) => popularityOf(c.id))),
-    });
-  }
-  entries.sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name));
-
-  // The order of the pane as it opened: on first. A configuration found since then goes last.
-  const [opened, setOpened] = useState(() =>
-    [...entries.filter((e) => e.on), ...entries.filter((e) => !e.on)].map(
-      (e) => e.id
-    )
-  );
-  const found = entries.filter((e) => !opened.includes(e.id));
-  if (found.length > 0) {
-    setOpened([...opened, ...found.map((e) => e.id)]);
-  }
-  entries.sort((a, b) => opened.indexOf(a.id) - opened.indexOf(b.id));
-
-  // Every chip that has been on since the pane opened stays in view while collapsed, so a chip
-  // turned off there does not vanish under the pointer.
-  const [kept, setKept] = useState(
-    () => new Set(entries.filter((e) => e.on).map((e) => e.id))
-  );
-  if (entries.some((e) => e.on && !kept.has(e.id))) {
-    setKept(
-      new Set([...kept, ...entries.filter((e) => e.on).map((e) => e.id)])
+    rows.unshift(
+      <AgentToggle
+        key="universal"
+        track="skill-agents.toggle-universal"
+        logo={
+          <LogoStack
+            clients={universal.slice(0, 3)}
+            size={16}
+            tooltip={false}
+            decorative
+          />
+        }
+        name="Universal"
+        state={row.universal ? "on" : "off"}
+        title={universalTitle(row)}
+        locked={locked !== undefined || !row.universal}
+        onClick={() => {
+          if (locked !== undefined) {
+            notifyLocked(row, locked);
+          } else if (row.universal) {
+            onRemove();
+          }
+        }}
+      />
     );
   }
-
-  const [expanded, setExpanded] = useState(false);
-  const [sizes, setSizes] = useState<Sizes | null>(null);
-  // Measures when the list mounts, before it is painted, then whenever the pane, a chip or the
-  // button changes size: a resized window, a font that loads, the button's label.
-  const measured = (list: HTMLDivElement) => {
-    const measure = () => {
-      const next = sizesOf(list);
-      setSizes((last) => (sameSizes(last, next) ? last : next));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(list);
-    for (const child of list.children) {
-      observer.observe(child);
-    }
-    return () => {
-      observer.disconnect();
-    };
-  };
-  const fit = fitOf(
-    sizes,
-    entries.map((e) => kept.has(e.id))
-  );
-
-  const shown = (e: Entry, i: number) =>
-    expanded || fit === null || i < fit || kept.has(e.id);
-  const hidden = entries.filter((e, i) => !shown(e, i)).length;
-  // Nothing to show or hide: every chip fits, or the chips that are on take the rows themselves.
-  const collapsible = fit !== null && (expanded || hidden > 0);
+  const seen = direct.filter((c) => toggleStateOf(row, c) !== "off");
+  const seenBy = [...(row.universal ? universal : []), ...seen];
+  seenBy.sort(byRank);
 
   return (
-    <div ref={measured} className="gap-agent-chip-wrap relative flex flex-wrap">
-      {entries.map((e, i) => (
-        <div
-          key={e.id}
-          className={
-            shown(e, i) ? "flex min-w-0" : "invisible absolute top-0 left-0"
-          }
-        >
-          {e.chip}
-        </div>
-      ))}
-      <div
-        className={
-          collapsible
-            ? "flex items-center"
-            : "invisible absolute top-0 left-0 flex"
-        }
-      >
-        <Button
-          track="skill-agents.show-more"
-          variant="ghost"
-          size="sm"
-          aria-expanded={expanded}
-          onClick={() => {
-            setExpanded(!expanded);
-          }}
-        >
-          {expanded ? "Show fewer" : `Show ${hidden || entries.length} more`}
-        </Button>
+    <Collapsible open={open} onOpenChange={setOpen}>
+      <div className="-ml-caption-toggle-hang flex">
+        <CaptionToggle
+          track="skill-agents.expand"
+          label="Agents"
+          count={`${seenBy.length} of ${configurations.length}`}
+        />
       </div>
-    </div>
+      {!open && seenBy.length > 0 && <SeenBy clients={seenBy} />}
+      <CollapsibleContent asChild>
+        <div
+          className={cn(
+            "-ml-caption-toggle-hang pl-caption-toggle-hang relative grid grid-cols-3 gap-x-2 pt-2",
+            LIST_GUIDE
+          )}
+        >
+          {rows}
+        </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 };

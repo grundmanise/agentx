@@ -279,11 +279,12 @@ test("a skill folder the agent holds by hand stays when the skill is turned off 
     .getByRole("navigation", { name: "Skills" })
     .getByRole("button", { exact: true, name: "api-docs" })
     .click();
-  const junie = page
+  const agents = page
     .getByRole("region", { name: "Skill details" })
     .getByRole("article", { name: "api-docs" })
-    .getByRole("region", { name: "Agents" })
-    .getByRole("switch", { exact: true, name: "Junie" });
+    .getByRole("region", { name: "Agents" });
+  await agents.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
+  const junie = agents.getByRole("switch", { exact: true, name: "Junie" });
   await expect(junie).toBeChecked();
 
   await junie.click();

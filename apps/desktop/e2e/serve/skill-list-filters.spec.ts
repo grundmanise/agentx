@@ -299,6 +299,12 @@ test.describe("on a machine with hostile names", () => {
       // oxlint-disable-next-line no-await-in-loop -- one filter after the other
       await expectRows(page, kept, "asc");
     }
+    const files = page
+      .getByRole("region", { name: "Skill details" })
+      .getByRole("article", { name: "family-👨‍👩‍👧" })
+      .getByRole("region", { name: "Files" });
+    await expect(files).toBeVisible();
+    await expect(files.locator("[aria-busy=true]")).toHaveCount(0);
     await page.setViewportSize({ height: 720, width: 1280 });
     await expectScreen(page, machine, "hostile-filter.png");
   });

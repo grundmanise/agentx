@@ -18,7 +18,8 @@ func RemoteForkRef(remote, name string) string { return RemoteForkPrefix(remote)
 
 // RemoteTip is what a remote-tracking fork branch holds: the commit, and
 // that commit's committer time, RFC 3339 in UTC, which is when the machine
-// that published it recorded the version; "" when git printed none.
+// that published it recorded the version; "" when git printed none and for
+// an import commit, whose date is ImportDate, see UpstreamTime.
 type RemoteTip struct {
 	Commit string
 	Time   string

@@ -17,7 +17,7 @@ func TestCommitDirWrapsTheTreeGitWrote(t *testing.T) {
 	requireGit(t)
 	ctx := context.Background()
 	r, gitDir := newRepo(t)
-	imp := Import{Source: "https://github.com/example/skills", Path: "skills/alpha-dir", Commit: commitID, Hash: hashID}
+	imp := Import{Source: "https://github.com/example/skills", Path: "skills/alpha-dir", Hash: hashID}
 	base := skillTree(t, ctx, r, gitDir, map[string]string{"SKILL.md": "---\nname: alpha\n---\n"}, "")
 	rec := importCommit(t, ctx, r, gitDir, imp, imp.Dir(), base.tree, "1700000000 +0000")
 	edited := skillTree(t, ctx, r, gitDir, map[string]string{"SKILL.md": "---\nname: alpha\n---\nedited\n", "notes.md": "notes\n"}, "")
