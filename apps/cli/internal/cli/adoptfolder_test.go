@@ -56,6 +56,9 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	equal(t, "moved: fork id", ev["fork_id"], h.trailer(h.ref(lineage.ForkRef("pdf")), lineage.TrailerForkID))
 	equal(t, "moved: the inventory", h.inventoryLibrary("pdf")["folder_missing"], true)
 	contains(t, "moved: the row", h.mustRun("skill", "list").stdout, "folder missing")
+	out = h.run("--json", "skill", "relink", "notes", pdf)
+	equal(t, "pdf's missing folder: exit", out.exit, exitRefused.exit)
+	contains(t, "pdf's missing folder: the error", lastError(t, h.events(out.stdout))["message"].(string), "is already the folder of pdf")
 
 	out = h.mustRun("--json", "skill", "relink", "pdf", moved)
 	equal(t, "relinked: summary", h.one(out.stdout, "result")["summary"], "linked pdf to "+realPath(moved))
@@ -96,6 +99,25 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 		contains(t, c.args[0]+": the error", lastError(t, h.events(out.stdout))["message"].(string), c.want)
 	}
 	equal(t, "the refs after the refusals", h.storeGit("for-each-ref"), refs)
+
+	outer := filepath.Join(h.home, "Nest", "outer")
+	writeFile(t, mkdirs(t, outer, "SKILL.md"), skill("outer", "Holds another"))
+	writeFile(t, mkdirs(t, filepath.Join(outer, "inner"), "SKILL.md"), skill("inner", "Held by another"))
+	out = h.run("--json", "skill", "import", "~/Nest/outer", "~/Nest/outer/inner")
+	equal(t, "nested folders: exit", out.exit, exitRefused.exit)
+	contains(t, "nested folders: the error", lastError(t, h.events(out.stdout))["message"].(string),
+		realPath(outer)+" holds "+realPath(filepath.Join(outer, "inner")))
+	equal(t, "the refs after the nested folders", h.storeGit("for-each-ref"), refs)
+}
+
+func TestEmptyFolder(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, ".DS_Store"), "")
+	equal(t, "a system file", emptyFolder(dir), true)
+	other := t.TempDir()
+	writeFile(t, mkdirs(t, filepath.Join(other, ".DS_Store"), "notes.md"), "mine\n")
+	equal(t, "a directory named like one", emptyFolder(other), false)
 }
 
 // TestDefaultSkillsFolder sets the default skills folder: skill new and an
@@ -129,6 +151,20 @@ func TestDefaultSkillsFolder(t *testing.T) {
 	out = h.run("--json", "config", "skills-folder", filepath.Join(h.library, "mine"))
 	equal(t, "inside the library: exit", out.exit, exitRefused.exit)
 	contains(t, "inside the library: the error", lastError(t, h.events(out.stdout))["message"].(string), "is inside the library")
+	out = h.run("--json", "config", "skills-folder", "~/.claude/skills")
+	equal(t, "a client's skills directory: exit", out.exit, exitRefused.exit)
+	contains(t, "a client's skills directory: the error", lastError(t, h.events(out.stdout))["message"].(string), "is Claude Code's skills directory")
+
+	mine := filepath.Join(h.home, "Mine")
+	h.mustRun("config", "skills-folder", "~/Mine")
+	writeFile(t, mkdirs(t, mine, "SKILL.md"), skill("Mine", "A skill of its own"))
+	h.mustRun("skill", "import", "~/Mine")
+	out = h.run("--json", "skill", "new", "child")
+	equal(t, "inside a skill's folder: exit", out.exit, exitRefused.exit)
+	contains(t, "inside a skill's folder: the error", lastError(t, h.events(out.stdout))["message"].(string), "is inside Mine's folder")
+	if lexists(filepath.Join(mine, "child")) {
+		t.Error("child was created inside Mine's folder")
+	}
 
 	out = h.mustRun("--json", "config", "skills-folder", "--library")
 	if _, set := h.one(out.stdout, "settings")["settings"].(map[string]any)["skills_folder"]; set {

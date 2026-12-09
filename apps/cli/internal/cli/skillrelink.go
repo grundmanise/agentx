@@ -80,6 +80,11 @@ func (inv *invocation) skillRelink(ctx context.Context, name, arg string) error 
 		if values[f.rec.Ref] != f.rec.Commit || folderNow != r.folderState || libNow != r.libState {
 			return fail(exitRefused, sanitised(name)+" changed while it was being relinked, so nothing was changed", "")
 		}
+		if r.folder != f.libPath {
+			if err := inv.placeRefusal(r.folder, name, false); err != nil {
+				return err
+			}
+		}
 		if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
 			return libraryFailure(inv.dirs.Library, err)
 		}
@@ -202,14 +207,15 @@ func (inv *invocation) planRelink(ctx context.Context, name, arg string) (relink
 }
 
 // emptyFolder reports whether dir holds nothing, or nothing but system
-// files, see home.IsSystemFile, such as the .DS_Store Finder leaves.
+// files, see home.IsSystemFile, such as the .DS_Store Finder leaves: plain
+// files of those names, not directories or symlinks.
 func emptyFolder(dir string) bool {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return false
 	}
 	for _, e := range entries {
-		if !home.IsSystemFile(e.Name()) {
+		if !e.Type().IsRegular() || !home.IsSystemFile(e.Name()) {
 			return false
 		}
 	}

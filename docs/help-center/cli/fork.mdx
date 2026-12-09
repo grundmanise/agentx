@@ -308,7 +308,7 @@ Publishing a hub skill records what Git would record in any repository: files yo
 
 ## Recover a hub skill
 
-A hub skill's folder is missing when its library entry is gone, or when the folder its symlink leads to is gone. `agentx skill list` lists the skill as `folder missing`, and so does the desktop app; any other `agentx skill` command warns about it once before its own output. Commands that need the skill's files, such as `skill diff`, `skill publish` and `skill update`, stop with exit code 6. agentx never looks for a folder you moved.
+A hub skill's folder is missing when its library entry is gone, or when the folder its symlink leads to is gone. `agentx skill list` lists the skill as `folder missing`; any other `agentx skill` command warns about it once before its own output. Commands that need the skill's files, such as `skill diff`, `skill publish` and `skill update`, stop with exit code 6. agentx never looks for a folder you moved.
 
 Point the skill at the folder where it is now:
 

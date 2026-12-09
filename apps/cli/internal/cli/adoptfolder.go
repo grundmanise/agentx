@@ -141,7 +141,8 @@ func linksTo(state, libPath, folder string) bool {
 // see planFolderAdoption, in name order, each once. Two folders of one
 // name, or of a name that differs only by case, refuse the run, and so
 // does a folder named like one of names, the skills the run imports by
-// name: one name holds one skill.
+// name: one name holds one skill. A folder inside another of folders
+// refuses it too: one skill folder never holds another.
 func (inv *invocation) adoptFolders(ctx context.Context, folders, names []string) ([]*forking, error) {
 	slices.SortFunc(folders, func(a, b string) int {
 		if c := strings.Compare(filepath.Base(a), filepath.Base(b)); c != 0 {
@@ -150,6 +151,13 @@ func (inv *invocation) adoptFolders(ctx context.Context, folders, names []string
 		return strings.Compare(a, b)
 	})
 	folders = slices.Compact(folders)
+	for _, outer := range folders {
+		for _, inner := range folders {
+			if inner != outer && within(inner, outer) {
+				return nil, fail(exitRefused, quotedPath(outer)+" holds "+quotedPath(inner)+", and one skill folder cannot hold another", "")
+			}
+		}
+	}
 	seen := map[string]string{}
 	for _, name := range names {
 		seen[strings.ToLower(name)] = sanitised(name)
