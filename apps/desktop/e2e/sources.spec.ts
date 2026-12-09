@@ -1620,7 +1620,7 @@ test("Remove with its installed skills removes each skill, then the source", asy
   ]);
 });
 
-test("Remove with its installed skills is one update: one scan asked for, and the list and the toast change with its inventory", async ({
+test("Remove with its installed skills is one update: one scan asked for, and the spinner, the list and the toast change with its inventory", async ({
   cli,
   page,
 }) => {
@@ -1651,6 +1651,10 @@ test("Remove with its installed skills is one update: one scan asked for, and th
   expect(commandLines(cli)).toContain(`source remove ${ACME}`);
   await expect(pill(page, "acme/skills")).toHaveCount(1);
   await expect(toasts(page)).not.toContainText("removed");
+  // Remove spins until the update lands: the spinner, the list and the toast change together.
+  await expect(
+    details(page).getByRole("button", { name: "Remove" })
+  ).toHaveAttribute("aria-busy", "true");
   await cli.serveEmit([
     { ...inventory, scan_counter: 3, sources: gone },
     {
