@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,8 +73,9 @@ type libraryFolder struct {
 
 // libraryFolders are the visible entries of the library that are or lead
 // to a folder, each with that folder by its real path: the skill folders
-// of the hub skills and the folders of every other library skill. An entry
-// that leads nowhere has none.
+// of the hub skills and the folders of every other library skill. A
+// symlink that leads nowhere has the folder it names, as far as that
+// exists, see realPath: a skill whose folder is missing keeps its place.
 func (inv *invocation) libraryFolders() []libraryFolder {
 	entries, err := os.ReadDir(inv.dirs.Library)
 	if err != nil {
@@ -83,7 +86,12 @@ func (inv *invocation) libraryFolders() []libraryFolder {
 		if strings.HasPrefix(e.Name(), ".") {
 			continue
 		}
-		real, err := filepath.EvalSymlinks(inv.libraryPath(e.Name()))
+		path := inv.libraryPath(e.Name())
+		real, err := filepath.EvalSymlinks(path)
+		if errors.Is(err, fs.ErrNotExist) && e.Type()&fs.ModeSymlink != 0 {
+			folders = append(folders, libraryFolder{name: e.Name(), folder: realPath(linkedFolder(path))})
+			continue
+		}
 		if err != nil {
 			continue
 		}
@@ -124,25 +132,33 @@ func (inv *invocation) placeRefusal(folder, name string, holding bool) error {
 // newSkillFolder is the skill folder of a hub skill called name that
 // agentx creates or installs on this machine: <default skills folder>/<name>,
 // or its library entry while the machine settings name no default skills
-// folder.
+// folder, or name one that is the library by its real path.
 func (inv *invocation) newSkillFolder(name string) (string, error) {
 	s, err := inv.loadSettings()
 	if err != nil {
 		return "", err
 	}
-	if s.SkillsFolder == "" {
+	if s.SkillsFolder == "" || realPath(s.SkillsFolder) == realPath(inv.dirs.Library) {
 		return inv.libraryPath(name), nil
 	}
 	return filepath.Join(s.SkillsFolder, name), nil
 }
 
 // folderRoom refuses folder, the skill folder a hub skill is about to be
-// put in outside the library, when anything is there already, and makes
-// the folder that holds it. nil for a folder that is the library entry,
-// libPath, which newSkillRoom judges.
+// put in outside the library, when anything is there already, when it is
+// in an agent client's own skills directory, and when it is no place for
+// a skill folder, see placeRefusal, and makes the folder that holds it.
+// nil for a folder that is the library entry, libPath, which newSkillRoom
+// judges.
 func (inv *invocation) folderRoom(folder, libPath string) error {
 	if folder == libPath {
 		return nil
+	}
+	if err := inv.clientDirRefusal(filepath.Dir(folder)); err != nil {
+		return err
+	}
+	if err := inv.placeRefusal(realPath(folder), "", false); err != nil {
+		return err
 	}
 	state, err := home.State(folder)
 	if err != nil {
@@ -224,7 +240,8 @@ func newSkillsFolderCommand(inv *invocation) *cobra.Command {
 // skillsFolderArg is the default skills folder arg names, as the setting
 // holds it: an absolute path, or "" for the library. A folder inside
 // agentx home, inside the library or inside a skill's folder is refused,
-// and so is a path that is no folder.
+// and so are an agent client's own skills directory, see clientDirRefusal,
+// and a path that is no folder.
 func (inv *invocation) skillsFolderArg(arg string) (string, error) {
 	folder, err := inv.folderPath(arg)
 	if err != nil {
@@ -237,8 +254,25 @@ func (inv *invocation) skillsFolderArg(arg string) (string, error) {
 	if info, err := os.Stat(real); err == nil && !info.IsDir() {
 		return "", fail(exitRefused, quotedPath(folder)+" is not a folder", "")
 	}
+	if err := inv.clientDirRefusal(folder); err != nil {
+		return "", err
+	}
 	if err := inv.placeRefusal(real, "", true); err != nil {
 		return "", err
 	}
 	return folder, nil
+}
+
+// clientDirRefusal refuses dir as the default skills folder when it is,
+// by its real path, the skills directory of an agent client agentx places
+// into, where a placement of each new skill would take the skill folder's
+// path. nil otherwise.
+func (inv *invocation) clientDirRefusal(dir string) error {
+	real := realPath(dir)
+	for _, t := range inv.detectedTargets() {
+		if !t.atLibrary && t.dir != "" && realPath(t.dir) == real {
+			return fail(exitRefused, quotedPath(dir)+" is "+t.name+"'s skills directory, so it cannot be the default skills folder", "")
+		}
+	}
+	return nil
 }
