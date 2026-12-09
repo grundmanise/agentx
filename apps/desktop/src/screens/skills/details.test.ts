@@ -1,11 +1,15 @@
 // detailsOf for a skill of a source: Added while the skill is at the version it was added at, Last
 // updated once an update moved it, from the newest version this machine held; no date before the
-// versions are read; Version is the short content hash, with its tip.
+// versions are read; Version is the short content hash, with its tip. A hub skill shows its Folder.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { LibraryEntry, SkillVersionEvent } from "#/cli/events.gen.ts";
-import { detailsOf, VERSION_TIP } from "#/screens/skills/details.ts";
+import {
+  detailsOf,
+  FOLDER_TIP,
+  VERSION_TIP,
+} from "#/screens/skills/details.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 
 const entry: LibraryEntry = {
@@ -72,5 +76,37 @@ test("a skill of a source: Added, then Last updated, from the newest version", (
   assert.deepEqual(
     detailsOf(row, []).find((d) => d.key === "Version"),
     { key: "Version", tip: VERSION_TIP, value: "7c0cb44" }
+  );
+});
+
+/** The Folder of a hub skill whose library entry is `e`. */
+const folderOf = (e: LibraryEntry) =>
+  detailsOf({ ...row, entry: e, kind: "hub" }, []).find(
+    (d) => d.key === "Folder"
+  );
+
+test("a hub skill: its Folder, shown in Finder while it is there", () => {
+  const hub: LibraryEntry = {
+    content_hash: "h-pdf",
+    fork_id: "f0f0f0f0f0f0",
+    kind: "managed",
+    name: "pdf",
+    placements: [],
+    skill_folder: "/home/me/Code/skills/pdf",
+    universal: [],
+  };
+  assert.deepEqual(folderOf(hub), {
+    key: "Folder",
+    link: { kind: "path", path: "/home/me/Code/skills/pdf" },
+    tip: FOLDER_TIP,
+    value: "/home/me/Code/skills/pdf",
+  });
+  assert.deepEqual(
+    folderOf({ ...hub, content_hash: "", folder_missing: true }),
+    {
+      key: "Folder",
+      tip: FOLDER_TIP,
+      value: "/home/me/Code/skills/pdf",
+    }
   );
 });

@@ -6,7 +6,10 @@
 // is marked imported or not, with why under the ones that failed. A group keeps the open state it
 // had. The dialog keeps its size through the three phases, and its one button its width. Nothing
 // closes it while the run goes; Done closes it after.
-import { useState } from "react";
+//
+// Folders dropped on the window open the same dialog at its second phase (`DropImportDialog`):
+// the folders under Folders while the run goes, then the skills it imported.
+import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
 import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
@@ -190,7 +193,7 @@ const Skills = ({ plan, run }: { plan: ImportPlan; run?: ImportRun }) => {
               label={originName(origin)}
               count={skills.length}
             >
-              {origin !== "other" && (
+              {(origin === "vercel" || origin === "skillshare") && (
                 <li className={ROW}>
                   <span className="type-secondary text-text-hint pl-row-left flex items-center gap-2">
                     <InfoIcon size="sm" />
@@ -275,7 +278,10 @@ const RunStatus = ({ run }: { run: ImportRun }) => {
           value={doneShare(run)}
           step={total === 0 ? 0 : 1 / total}
           {...(ended
-            ? { succeeded: (run.results?.imported.length ?? 0) / total }
+            ? {
+                succeeded:
+                  total === 0 ? 0 : (run.results?.imported.length ?? 0) / total,
+              }
             : {})}
         />
       </span>
@@ -283,28 +289,46 @@ const RunStatus = ({ run }: { run: ImportRun }) => {
   );
 };
 
+/** "Import 38 skills", or for a run of dropped folders "Import 2 folders". */
+const titleOf = (skills: number, run: ImportRun | undefined) =>
+  run?.folders === undefined
+    ? `Import ${plural(skills, "skill")}`
+    : `Import ${plural(run.folders.length, "folder")}`;
+
 /**
  * The import dialog over every unmanaged skill. Before the run it shows the inventory's skills;
- * from Import on, the run's, as they were then.
+ * from Import on, the run's, as they were then. With `dropped`, it is the dialog of a run of
+ * folders dropped on the window, which starts at the run.
  */
 export const AdoptDialog = ({
   open,
   onOpenChange,
+  dropped = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  dropped?: boolean;
 }) => {
   const inventory = useAppStore((s) => s.inventory);
   const rows = useSkillRows();
-  const run = useAdoptRun((s) => s.run);
+  const any = useAdoptRun((s) => s.run);
+  // A run of dropped folders is the drop dialog's, any other one this dialog's.
+  const run = (any?.folders !== undefined) === dropped ? any : undefined;
   const plan = run?.plan ?? importPlan(rows, inventory);
   const running = run?.phase === "running";
   const total = plan.skills.length;
+  const title = titleOf(total, run);
+  const content = useRef<HTMLDivElement>(null);
+  const forget = () => {
+    if (run !== undefined) {
+      dismissAdoptRun();
+    }
+  };
   const close = () => {
     if (running) {
       return;
     }
-    dismissAdoptRun();
+    forget();
     onOpenChange(false);
   };
   return (
@@ -312,14 +336,24 @@ export const AdoptDialog = ({
       open={open}
       onOpenChange={(next) => {
         if (!next) {
-          stopAdoptRun();
-          dismissAdoptRun();
+          if (run !== undefined) {
+            stopAdoptRun();
+          }
+          forget();
           onOpenChange(false);
         }
       }}
     >
       <DialogContent
+        ref={content}
         aria-describedby={undefined}
+        onOpenAutoFocus={(e) => {
+          // A drop opens the dialog on its run, with nothing to choose: the dialog takes the focus.
+          if (dropped) {
+            e.preventDefault();
+            content.current?.focus();
+          }
+        }}
         onEscapeKeyDown={(e) => {
           if (running) {
             e.preventDefault();
@@ -332,7 +366,7 @@ export const AdoptDialog = ({
         }}
       >
         <DialogHeader showCloseButton={false}>
-          <DialogTitle>{`Import ${plural(total, "skill")}`}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
         <section
           aria-label="Skills"
@@ -353,7 +387,7 @@ export const AdoptDialog = ({
             }
             variant="primary"
             size="dialog-cta"
-            disabled={running || total === 0}
+            disabled={running || (run === undefined && total === 0)}
             aria-busy={running ? true : undefined}
             onClick={() => {
               if (run === undefined) {
@@ -369,5 +403,19 @@ export const AdoptDialog = ({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+};
+
+/** The import dialog of folders dropped on the window: open from the drop until Done. */
+export const DropImportDialog = () => {
+  const open = useAdoptRun((s) => s.run?.folders !== undefined);
+  return (
+    <AdoptDialog
+      dropped
+      open={open}
+      onOpenChange={() => {
+        // Closing forgets the run, which closes the dialog.
+      }}
+    />
   );
 };

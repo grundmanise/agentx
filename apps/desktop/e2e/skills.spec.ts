@@ -8,6 +8,7 @@ import {
   inventory,
   registerShowReads,
   ACME,
+  HUB,
 } from "./fixtures/skills.ts";
 import { settled } from "./harness/animations.ts";
 import { configuration, expect, firstInventory, test } from "./harness/cli.ts";
@@ -799,9 +800,11 @@ test.describe("the detail pane", () => {
             - link "https://github.com/acme/skills/pdf"
           - term: Published to
           - definition: git@github.com:me/hub.git
-          - term: Files
+          - term:
+            - text: Folder
+            - button "About Folder"
           - definition:
-            - link "/home/me/.agentx/worktrees/pdf-letters/pdf-letters"
+            - link "/home/me/Code/skills/pdf-letters"
           - term: Id
           - definition: f0f0f0f
         - region "History":
@@ -845,22 +848,20 @@ test.describe("the detail pane", () => {
     ]);
     await details
       .getByRole("link", {
-        name: "/home/me/.agentx/worktrees/pdf-letters/pdf-letters",
+        name: "/home/me/Code/skills/pdf-letters",
       })
       .click();
-    expect(cli.reveals).toEqual([
-      ["/home/me/.agentx/worktrees/pdf-letters/pdf-letters"],
-    ]);
+    expect(cli.reveals).toEqual([["/home/me/Code/skills/pdf-letters"]]);
     // A folder that is gone says so.
     cli.failReveals();
     await details
       .getByRole("link", {
-        name: "/home/me/.agentx/worktrees/pdf-letters/pdf-letters",
+        name: "/home/me/Code/skills/pdf-letters",
       })
       .click();
     await expect(
       toasts(page).getByText(
-        '"/home/me/.agentx/worktrees/pdf-letters/pdf-letters" doesn\'t exist'
+        '"/home/me/Code/skills/pdf-letters" doesn\'t exist'
       )
     ).toBeVisible();
 
@@ -1259,5 +1260,119 @@ test.describe("settling a skill", () => {
       ["skill", "import", "notes", "--json"],
       ["source", "add", OLD, "--json"],
     ]);
+  });
+});
+
+test.describe("a hub skill whose folder is missing", () => {
+  const WAS = "/home/me/Code/skills/letters";
+  const MOVED_TO = "/home/me/Documents/letters";
+  const missing = {
+    content_hash: "",
+    folder_missing: true,
+    fork_id: "c0ffee000000",
+    kind: "managed" as const,
+    name: "letters",
+    placements: [],
+    skill_folder: WAS,
+    source: HUB,
+    universal: [],
+  };
+  const relinked = {
+    ...missing,
+    content_hash: "h-letters-2",
+    folder_missing: undefined,
+    skill_folder: MOVED_TO,
+    state: "current" as const,
+  };
+  const machine = {
+    ...inventory,
+    library: [...inventory.library, missing],
+  } satisfies InlineEvent;
+
+  test("shows Folder missing on its row and pane, and Relink… points it at the folder picked", async ({
+    cli,
+    page,
+  }) => {
+    await openSkills(cli, page, "/#/skills/letters", machine);
+    await expect(rowItem(page, "letters")).toContainText("Folder missing");
+    const article = pane(page, "letters");
+    const banner = article.getByRole("note", { name: "Folder missing" });
+    await expect(banner).toContainText(
+      "Relink it to where the folder is now, or pick an empty folder to restore its files."
+    );
+    // Where the folder was, as text: there is nothing to show in the file manager.
+    const details = article.getByRole("region", { name: "Details" });
+    await expect(details.getByRole("definition").nth(1)).toHaveText(WAS);
+    await expect(details.getByRole("link", { name: WAS })).toHaveCount(0);
+
+    cli.answerOpenDialog(MOVED_TO);
+    cli.register(["skill", "relink", "letters", MOVED_TO], {
+      events: [
+        { ...relinked, type: "library_skill" },
+        {
+          ok: true,
+          summary: `linked letters to ${MOVED_TO}`,
+          type: "result",
+        },
+      ],
+    });
+    await banner.getByRole("button", { name: "Relink…" }).click();
+    await expect(
+      toasts(page).getByText(`Relinked letters skill to ${MOVED_TO}`)
+    ).toBeVisible();
+    expect(cli.openDialogs).toEqual([
+      {
+        defaultPath: "/home/me/Code/skills",
+        directory: true,
+        multiple: false,
+        title: "Relink letters",
+      },
+    ]);
+    expect(later(cli)).toContainEqual([
+      "skill",
+      "relink",
+      "letters",
+      MOVED_TO,
+      "--json",
+    ]);
+    cli.register(["skill", "show", "letters"], { events: filesOf("letters") });
+    await cli.serveEmit([
+      {
+        ...inventory,
+        library: [...inventory.library, relinked],
+        scan_counter: 2,
+      },
+    ]);
+    await expect(rowItem(page, "letters")).not.toContainText("Folder missing");
+    await expect(details.getByRole("link", { name: MOVED_TO })).toBeVisible();
+  });
+
+  test("a folder the CLI refuses: an error toast says why, and the skill stays as it was", async ({
+    cli,
+    page,
+  }) => {
+    await openSkills(cli, page, "/#/skills/letters", machine);
+    const other = "/home/me/Code/skills/pdf";
+    cli.answerOpenDialog(other);
+    cli.register(["skill", "relink", "letters", other], {
+      events: [
+        {
+          code: "refused",
+          message: `${other} holds a SKILL.md that names another skill, pdf`,
+          type: "error",
+        },
+      ],
+      exitCode: 6,
+    });
+    const banner = pane(page, "letters").getByRole("note", {
+      name: "Folder missing",
+    });
+    await banner.getByRole("button", { name: "Relink…" }).click();
+    await expect(
+      toasts(page).getByText(
+        `${other} holds a SKILL.md that names another skill, pdf.`
+      )
+    ).toBeVisible();
+    await expect(banner).toBeVisible();
   });
 });

@@ -9,7 +9,11 @@ import type {
   Occurrence,
   SkillNode,
 } from "#/cli/events.gen.ts";
-import { locationsOf, projectRows } from "#/screens/skills/projection.ts";
+import {
+  locationsOf,
+  projectRows,
+  showArgsOf,
+} from "#/screens/skills/projection.ts";
 
 const libraryPath = "/home/me/.agents/skills";
 
@@ -277,4 +281,26 @@ test("the places of a skill come from the inventory, the library first", () => {
     ],
   ]);
   assert.deepEqual(places("draft", null), []);
+});
+
+test("a hub skill whose folder is missing: listed with its pill, and read for nothing", () => {
+  const missing: LibraryEntry = {
+    content_hash: "",
+    folder_missing: true,
+    fork_id: "f0f0f0f0f0f0",
+    kind: "managed",
+    name: "letters",
+    placements: [],
+    skill_folder: "/home/me/Code/skills/letters",
+    universal: [],
+  };
+  const rows = projectRows({
+    inventory: { ...inventory, library: [...inventory.library, missing] },
+  });
+  const row = rows.find((r) => r.name === "letters");
+  assert.equal(row?.kind, "hub");
+  assert.deepEqual(row?.pills, [
+    { kind: "folder-missing", label: "Folder missing" },
+  ]);
+  assert.equal(row === undefined ? "" : showArgsOf(row), undefined);
 });

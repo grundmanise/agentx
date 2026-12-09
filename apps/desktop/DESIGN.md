@@ -133,6 +133,11 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `shell.divider` | `gray-890` | Split column divider, section dividers, table header rule |
 | `shell.scrim` | `black/50` | Behind the history sheet |
 | `shell.scrim-strong` | `black/55` | Behind dialogs and the palette |
+| `drop.bg` | `gray-990/88` | The drop overlay over the whole window while folders are dragged over it (§6 "Drop overlay") |
+| `drop.border` | `lime-400/50` | Its dashed 2px edge |
+| `drop.icon` | `accent.primary` | Its folder icon |
+| `drop.title` | `gray-50` | Its title |
+| `drop.text` | `gray-300` | The line under its title |
 | `shell.nav-text` | `gray-300` | Inactive nav item; `text.primary` on hover |
 | `shell.nav-active-bg` | `gray-910` | Active nav item |
 | `shell.nav-active-text` | `gray-50` | Active nav item label |
@@ -183,6 +188,8 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `pill.neutral-text` | `gray-200` |  |
 | `pill.removed-bg` | `red-400/12` | Removed-from-source pill |
 | `pill.removed-text` | `accent.danger` |  |
+| `pill.folder-missing-bg` | `red-400/12` | Folder missing pill, a hub skill whose skill folder is gone |
+| `pill.folder-missing-text` | `accent.danger` |  |
 | `pill.disabled-bg` | `amber-400/10` | Disabled plugin pill |
 | `pill.disabled-text` | `accent.attention` |  |
 | `pill.version-bg` | `gray-880` | Plugin version |
@@ -470,7 +477,7 @@ Each row is a type token: a role with its face, size, weight, line height, track
 | `type.page-title` | serif | 56 | 400 | 1 | -0.02em |  | Page title |
 | `type.inbox-headline` | serif | 68 | 400 |  |  |  | Inbox headline; second clause italic `text.muted` |
 | `type.review-title` | serif | 52 | 400 |  |  |  | Review title |
-| `type.dialog-title` | serif | 36 | 400 |  |  |  | Dialog and sheet title |
+| `type.dialog-title` | serif | 36 | 400 |  |  |  | Dialog and sheet title, the drop overlay's title |
 | `type.startup-title` | serif | 48 | 400 | 1 | -0.02em |  | Startup title |
 | `type.check-detail` | mono | 12.5 | 400 | 1.5 |  |  | Startup check detail (`check.detail`) |
 | `type.check-hint` | sans | 13 | 400 | 1.5 |  |  | Startup check hint callout (`text.secondary`) |
@@ -815,6 +822,7 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `merge.dot-radius` | 50% | A file's dot and a side's dot in the merge dialog |
 | `popover.radius` | 16 |  |
 | `dialog.radius` | 24 |  |
+| `drop.radius` | 18 | The drop overlay's dashed edge |
 | `sheet.radius` | 20 |  |
 | `log.output-radius` | 10 | The activity log's block of lines |
 | `palette.radius` | 20 |  |
@@ -871,14 +879,15 @@ A source pill whose command runs, such as a source being added (`src/components/
 
 shadcn's Badge (`src/components/ui/badge.tsx`); a pill that is a button is `BadgeButton`, the Badge on a `<button>`. Height `pill.height`, padding 0 `pill.padding-x`, `pill.radius`, `type.pill`; a plugin's version takes `type.version-pill`. The same Badge draws the round count badges: the Filter button's (`filter-count`: `filter.badge`, `filter.badge-bg`) and the agent picker's "+n" button's (`picker-count`, §6 "Agent picker"), `type.key-hint` `on-accent`.
 
-- Not published: `pill.neutral-*`. The only status pill a skill row carries.
+- Not published: `pill.neutral-*`. A hub skill the hub holds no branch of.
+- Folder missing: `pill.folder-missing-*`. A hub skill whose skill folder is gone. A skill row carries these two status pills and no other.
 - Disabled (plugin): `pill.disabled-*`.
 - Version (plugin): `pill.version-*`.
 - Fork: `pill.neutral-*`, hover `pill.neutral-hover`, the 12px fork glyph then the fork's name. In the detail header of the original of a fork made under a new name, one per fork; it opens the fork.
 - Universal: `pill.universal-*`, after the name of a universal agent in the agent picker (§6 "Agent picker"). It does nothing on a click: it is a button only so that its tooltip, which says what universal agents are, opens from the keyboard too.
 - Update (sidebar): `pill.update-*`, hover `pill.update-hover`, 20 high, the `2xs` arrow-up icon then how many updates the app offers. §6 "Sidebar" places it.
 
-A skill row whose banner (§6 "Banner (detail pane)") has tone `attention` or `danger` shows an `AlertTriangleIcon` (`xs`) in `tone.attention.fg` after the name and pill, whatever the banner's tone; its accessible name is the banner's title. The banner tile keeps the circled `AlertIcon`. Other banner tones put nothing on the row.
+A skill row whose banner (§6 "Banner (detail pane)") has tone `attention` or `danger` shows an `AlertTriangleIcon` (`xs`) in `tone.attention.fg` after the name and pill, whatever the banner's tone; its accessible name is the banner's title. A row whose pill already says the banner's title, Folder missing, shows no triangle. The banner tile keeps the circled `AlertIcon`. Other banner tones put nothing on the row.
 
 ### Switch
 
@@ -985,6 +994,7 @@ An alert banner (§6 "Alert").
 
 | Banner, by what it reports                                   | Tone        |
 | ------------------------------------------------------------ | ----------- |
+| A hub skill whose skill folder is missing                    | `danger`    |
 | An update that conflicts with local edits                    | `attention` |
 | An update                                                    | `primary`   |
 | A client that holds its own copy instead of the library's    | `attention` |
@@ -1000,6 +1010,7 @@ An alert banner (§6 "Alert").
 - A banner's actions are small buttons on its right, one command or one dialog each: ghost by default, primary for the action that applies the update, danger ghost for one that discards work. A destructive action opens a confirm dialog first.
 - Adopt and Update are banner buttons only: a skill row carries no call-to-action pill. Every unmanaged skill has a banner. One the CLI can adopt has the adopt action, whether another tool recorded it or not. One it cannot adopt, a skill whose record the CLI refuses, a skill of a project, a symlink in a client's skills directory or a folder whose name the library holds another skill under, has a banner that says why, in the CLI's words for a refused record, and the chips' toast offers no action. When a library skill is in the way, the banner's action opens it.
 - The banner of a skill of a source edited locally only informs, with a publish action when this machine can write to the source. It has no fork action: Fork is in the action row.
+- The banner of a hub skill whose skill folder is missing comes first, with Relink…, a ghost button that opens the native open dialog for a folder, starting in the folder that held the skill's, then runs one command. The pane leaves out FILES and HISTORY, which read the folder, and DETAILS shows where the folder was, as text with no link.
 - The banner of a skill gone from its source only informs. It has no fork action either: Fork is in the action row.
 - A command refused because the target folder holds another version opens a confirm dialog, with the path in `type.technical` `text.caption` and a danger confirm.
 - The action row sits on the title row, pushed to its right end (`margin-left:auto`), centred on the row and wrapping when it is full, with `button.gap` 6 between its buttons. Remove, last, is a danger ghost button; its dialog lists the agents the skill leaves in `type.body` `text.secondary`, then, in a line of the same style, the agents that still see it through a link or a folder under another name, which Remove leaves, with a danger confirm. Remove takes every folder of the skill under its name, so a skill only agents' own folders hold has Remove too. Past `dialog.max-height`, only that list scrolls; the title, the consequence and the buttons stay.
@@ -1051,7 +1062,13 @@ The dialog changes only between three phases, since the run reports steps, not s
 - While it runs: the list stays as it was. The footer's left side (`DialogStatus`) shows "Importing x of N", x the skills the run is done with, each counted once its install step ends or, for a skill imported as it is, once it lands, over a progress bar (§6 "Progress bar") filled to x of N, which creeps toward the next skill while the run works on it. Import shows a `Spinner` and is disabled, at the same width. Nothing closes the dialog: Escape and a click outside do nothing.
 - Once it ended: the same groups. Each origin's count becomes "k of N", the skills it imported of its own, and a mark before its caption says how the group went: a check in `tone.primary.fg` when it imported all, a cross in `tone.danger.fg` when it imported none, an `AlertTriangleIcon` in `tone.attention.fg` when it imported some. Each row gets a check or a cross before the name, with why under the name of one that failed, in `type.secondary` `text.hint`: "No longer in source", "Couldn't reach source" or the CLI's reason; the row shows the source, so the reason leaves it out. "Can't be imported" and its rows take the cross too, since those skills were not imported either. A mark's title and accessible name say what it means. The footer says "Imported k of N" over the bar, which shows the imported share in `progress.done` and the rest in `progress.failed`. The button turns into Done, at the same width, and closes the dialog.
 
+Folders dropped on the window (§6 "Drop overlay") open the same dialog at its second phase, titled "Import N folders", N the folders dropped: one group, Folders, whose rows are the folders by name with the folder that holds each at the right end, until the run ends. Then its rows are the skills the run imported, each with the folder that holds its skill folder, marked as above. A dropped file is no folder and is left out of the run and the rows.
+
 It shows the result, so no toast does; the activity log (§6 "Sheet (Activity log)") has the run's command and how it ended. A run that fails before it reports any skill is a refusal paragraph (§6 "Refusal under a field") above the footer, the list as before the run, and Done. The dialog never shows the CLI's warnings as they are: a skill's own shows as why under its row, and a warning about no skill of the dialog stays in the activity log.
+
+### Drop overlay
+
+While files or folders are dragged over the app's window, `src/app/drop-to-hub.tsx` covers the whole window: a 12 inset, then `drop.bg` with a dashed 2px `drop.border` edge and `drop.radius`, holding, centred and 12 apart, a `FolderIcon` (`lg`) in `drop.icon`, the title in `type.dialog-title` `drop.title`, and a line in `type.body` `drop.text`. It fades in (`animate-fade-in`), takes no pointer events, and goes when the drag leaves the window or drops. A drop opens the adopt dialog (§6 "Adopt dialog") on the run. It shows only once the startup checks pass, and never in a browser, which gives a page no path.
 
 ### Progress bar
 
@@ -1299,7 +1316,7 @@ The Settings page (`src/screens/settings`): the serif page title, then one card 
 - Editor holds an app preference, not a machine setting (ADR 0013): it runs no command and saves the moment it changes. A radio group (§6 "Radio group") lists the editors found on this machine, and one chosen before that is gone since, so the choice still shows. A custom command is a mono input under the group, saved on Enter or when it loses focus, with a hint under it in `type.secondary` `text.hint`. Under them, the Open editor after creating a skill switch, off by default, another app preference.
 - App holds app preferences too (ADR 0013, ADR 0019). Its first row is the app's name and version, then under it when the app last checked, as a date and time ("Last checked Dec 1 at 09:42"; Not checked yet before a check), then two inline links: Release notes, this version's GitHub release (none for a build that is no release, 0.0.0), and All releases, the releases page. At the right one button: Check for updates, secondary, which reads Checking… and is pending (§6) while it runs; with no update, a plain toast says so. Once a check finds an update, the line says it is available, Release notes becomes What's new, both until the app restarts, and the button follows the title bar (§6 "App update (title bar)"): Update, primary; Installing with the percent, `aria-busy`; Restart to update, primary. It is one button through every phase, from Check for updates on: a morph button (§6 "Morph button"), so its width and colours ease to the next phase's. Either the pill or this button starts the install, and both show its phases; the download shows on the pill's rim alone. Then Update track, a segmented control (§6 "Segmented control", on the card) of Stable and Nightly, Nightly by default in a nightly build and Stable in a release; a change checks again in the background, so the title bar follows it. Then the Automatic update checks switch row, on by default. On macOS the last row is Terminal command: where `agentx` runs from in a terminal, with Install, which links the app's CLI as `~/.local/bin/agentx` and, when the login shell's `PATH` lacks that folder, adds it in the shell's startup file (no administrator's password), or Remove once that link is there. Another `agentx` that comes first on `PATH` is named with its path, and the row has no button: Install would not run, and the app's own link, if there, stays until the other one is removed. Install replaces only the app's own link or a link to nothing, never another `agentx`. A browser has no app, so there the card is left out. The wording is in `src/screens/settings/app.tsx`.
 - Hub, once set, shows its URL in `type.technical` with a neutral Read-only pill beside it when access is limited, as a source card does (§6 "Source card"); a remote you can write to has no tag.
-- Skills holds Import skills, then Ignore system files. Import skills has one small secondary button, Import, which opens the adopt dialog (§6 "Adopt dialog") for every unmanaged skill, as the Unmanaged group's Import all does. With none to import, a line in `text.hint` under the row says so.
+- Skills holds Import skills, Default skills folder, then Ignore system files. Default skills folder shows the folder in `type.technical` `text.secondary`, or Library in `type.body`, then Use library (ghost, only while a folder is set) and Choose… (secondary), small morph buttons (§6 "Morph button") that show a `Spinner` while their command runs. Choose… opens the native open dialog for a folder. Import skills has one small secondary button, Import, which opens the adopt dialog (§6 "Adopt dialog") for every unmanaged skill, as the Unmanaged group's Import all does. With none to import, a line in `text.hint` under the row says so.
 - This machine ends with Diagnostics (Run checks); App ends with Anonymous analytics and crash reporting, then Activity log (Show activity log). Run checks runs the startup checks again in a dialog over Settings (`src/app/checks-dialog.tsx`): the title says what runs, the first failure or You're all set, then the same check list as the startup layer, then Copy report (ghost, disabled while the checks run) and Done (primary, focused on open). Each check keeps room for its detail lines (`reservedLines` in `src/startup/checks.ts`), so the dialog keeps its size while the checks run. A check that fails after Done shows the startup layer.
 - A choice that replaces something (an existing snapshot file on Save snapshot, the machine's settings on Apply snapshot) opens a confirm dialog with a danger confirm; a picked file's path shows in `type.technical` `text.caption`.
 - The result of Apply snapshot is one `type.secondary` line per outcome: what it installed or updated in `text.secondary`, then the warnings in `tone.attention.fg` after an `AlertTriangleIcon` (`xs`). A skipped skill's name has a dotted underline and the CLI's reason as its tooltip. When nothing changed, the one line is `text.muted`.

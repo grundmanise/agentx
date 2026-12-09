@@ -2,7 +2,8 @@
 // in the Unmanaged group's header, both opening the import dialog. Before the run the dialog lists the
 // skills by origin, open, with the ones `skill import` cannot take under them; while
 // `skill import --all` runs, the list stays and the footer counts over a bar; once it ended, the same groups count what they imported and mark each skill, with why under
-// the ones that failed. A run that fails as a whole says why in the dialog.
+// the ones that failed. A run that fails as a whole says why in the dialog. Folders dropped on the
+// window run `skill import <folder>...` in the same dialog, from its second phase.
 import type { Locator, Page } from "@playwright/test";
 
 import {
@@ -20,7 +21,7 @@ import {
 } from "./fixtures/adopt-all.ts";
 import { filesOf, registerShowReads } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
-import type { MockCli } from "./harness/cli.ts";
+import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
 const unmanaged = (page: Page) =>
@@ -422,5 +423,117 @@ test.describe("Import all in the Unmanaged header", () => {
       "Found at",
       "Installed by",
     ]);
+  });
+});
+
+const CODE = "/home/me/Code/skills";
+const DESKTOP = "/home/me/Desktop";
+const overlay = (page: Page) =>
+  page.getByRole("status", { name: "Drop to add to hub" });
+/** A hub skill a run of dropped folders imported in its folder, as its `library_skill` event says. */
+const landed = (name: string, folder: string): InlineEvent => ({
+  content_hash: `h-${name}`,
+  fork_id: `f-${name}`,
+  kind: "managed",
+  name,
+  placements: [],
+  skill_folder: `${folder}/${name}`,
+  state: "current",
+  type: "library_skill",
+  universal: [],
+});
+
+test.describe("Folders dropped on the window", () => {
+  test("dragging shows the overlay; a drop imports the folders in the dialog, leaving out a file", async ({
+    cli,
+    page,
+  }) => {
+    await openSkills(cli, page);
+    await cli.dragOver([`${CODE}/pdf`]);
+    await expect(overlay(page)).toContainText(
+      "Drop to add to hubFolders stay where they are"
+    );
+    await cli.dragLeave();
+    await expect(overlay(page)).toHaveCount(0);
+
+    const dropped = [`${CODE}/pdf`, `${DESKTOP}/docx`, "/home/me/notes.txt"];
+    // A file is no folder: the CLI refuses the run, which changes nothing, and it runs again
+    // without it.
+    cli.register(["skill", "import", ...dropped], {
+      events: [
+        {
+          code: "refused",
+          message:
+            "/home/me/notes.txt is a file, and agentx imports folders only",
+          type: "error",
+        },
+      ],
+      exitCode: 6,
+    });
+    const run = cli.register(["skill", "import", ...dropped.slice(0, 2)], {
+      events: [
+        landed("docx", DESKTOP),
+        landed("pdf", CODE),
+        {
+          ok: true,
+          summary: `imported docx from ${DESKTOP}/docx; imported pdf from ${CODE}/pdf`,
+          type: "result",
+        },
+      ],
+      holdAfter: 1,
+    });
+    await cli.dragOver(dropped);
+    await cli.drop(dropped);
+    await expect(overlay(page)).toHaveCount(0);
+    const open = dialog(page);
+    await run.started;
+    await expect(open).toHaveAccessibleName("Import 2 folders");
+    await expect(headers(open)).toHaveText(["Folders2"]);
+    await expect(rows(open, "Folders")).toHaveText([
+      `pdf${CODE}`,
+      `docx${DESKTOP}`,
+    ]);
+    await expect(status(open)).toHaveText("Importing 1 of 2");
+    run.release();
+    await expect(status(open)).toHaveText("Imported 2 of 2");
+    await expect(headers(open)).toHaveText(["Folders2 of 2"]);
+    await expect(marked(open, "Folders", "Imported")).toHaveCount(2);
+    await expect(rows(open, "Folders")).toHaveText([
+      `docx${DESKTOP}`,
+      `pdf${CODE}`,
+    ]);
+    await open.getByRole("button", { name: "Done" }).click();
+    await expect(open).toHaveCount(0);
+    expect(ran(cli)).toEqual([
+      ["skill", "import", ...dropped, "--json"],
+      ["skill", "import", ...dropped.slice(0, 2), "--json"],
+    ]);
+  });
+
+  test("a drop the CLI refuses says why in the dialog and keeps the folders", async ({
+    cli,
+    page,
+  }) => {
+    await openSkills(cli, page);
+    const folder = `${CODE}/pdf`;
+    cli.register(["skill", "import", folder], {
+      events: [
+        {
+          code: "refused",
+          message: `${folder} is already the folder of pdf`,
+          type: "error",
+        },
+      ],
+      exitCode: 6,
+    });
+    await cli.dragOver([folder]);
+    await cli.drop([folder]);
+    const open = dialog(page);
+    await expect(open.getByRole("alert")).toHaveText(
+      `${folder} is already the folder of pdf.`
+    );
+    await expect(rows(open, "Folders")).toHaveText([`pdf${CODE}`]);
+    await open.getByRole("button", { name: "Done" }).click();
+    await expect(open).toHaveCount(0);
   });
 });

@@ -55,6 +55,8 @@ const badgeVariants = cva(
       tone: {
         disabled: "bg-pill-disabled-bg text-pill-disabled-text",
         "filter-count": "bg-filter-badge-bg text-on-accent",
+        "folder-missing":
+          "bg-pill-folder-missing-bg text-pill-folder-missing-text",
         neutral: "bg-pill-neutral-bg text-pill-neutral-text",
         "picker-count": "bg-agent-picker-badge-bg text-on-accent",
         removed: "bg-pill-removed-bg text-pill-removed-text",

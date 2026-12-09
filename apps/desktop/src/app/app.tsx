@@ -8,6 +8,7 @@ import { listenAppMenu } from "#/app/app-menu.ts";
 import { startAppUpdateChecks } from "#/app/app-update.ts";
 import { ChecksDialog } from "#/app/checks-dialog.tsx";
 import { CommandPalette } from "#/app/command-palette.tsx";
+import { DropToHub } from "#/app/drop-to-hub.tsx";
 import { KeptScreens, screenOf } from "#/app/kept-screens.tsx";
 import { LaunchProgress } from "#/app/launch-progress.tsx";
 import { SOURCES_PATH, titles } from "#/app/screens.ts";
@@ -194,6 +195,7 @@ export const App = () => {
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       <ChecksDialog />
       <ActivityLogSheet />
+      <DropToHub reachable={reachable} />
       {startup.ready && <TelemetryPrompt />}
       <Toaster />
       <NotificationToaster />

@@ -145,6 +145,13 @@
   --color-shell-divider: var(--gray-890);
   --color-shell-scrim: rgb(0 0 0 / 0.5);
   --color-shell-scrim-strong: rgb(0 0 0 / 0.55);
+  /* The drop overlay over the whole window while folders are dragged over it: `gray-990` at 88%. */
+  --color-drop-bg: rgb(11 11 12 / 0.88);
+  /* `lime-400` at 50%. */
+  --color-drop-border: rgb(212 255 79 / 0.5);
+  --color-drop-icon: var(--color-accent-primary);
+  --color-drop-title: var(--gray-50);
+  --color-drop-text: var(--gray-300);
   --color-shell-nav-text: var(--gray-300);
   --color-shell-nav-active-bg: var(--gray-910);
   --color-shell-nav-active-text: var(--gray-50);
@@ -187,6 +194,8 @@
   --color-pill-neutral-text: var(--gray-200);
   --color-pill-removed-bg: rgb(255 123 114 / 0.12);
   --color-pill-removed-text: var(--color-accent-danger);
+  --color-pill-folder-missing-bg: rgb(255 123 114 / 0.12);
+  --color-pill-folder-missing-text: var(--color-accent-danger);
   --color-pill-disabled-bg: rgb(255 193 94 / 0.1);
   --color-pill-disabled-text: var(--color-accent-attention);
   --color-pill-version-bg: var(--gray-880);
@@ -516,6 +525,7 @@
   --radius-hunk-pane: 10px;
   --radius-diff-segment: 4px;
   --radius-dialog: 24px;
+  --radius-drop: 18px;
   --radius-sheet: 20px;
   --radius-log-output: 10px;
   --radius-palette: 20px;

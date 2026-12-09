@@ -30,6 +30,8 @@
 //
 // The mock also answers the native open dialog of Tauri's dialog plugin with the path a test gives
 // answerOpenDialog(), or with null, a Cancel, until one does, and records every Tauri call in `calls`.
+// It drags and drops files and folders on the window with dragOver(), dragLeave() and drop(), as
+// the webview's drag and drop events of Tauri report them.
 import { once } from "node:events";
 import { setImmediate } from "node:timers/promises";
 
@@ -574,6 +576,25 @@ export class MockCli {
   /** Clicks an item of the macOS app menu: Settings… or Check for Updates…. */
   async clickAppMenu(item: "settings" | "check-updates") {
     await this.emit("app-menu", [item]);
+  }
+
+  /** Drags files or folders, by path, over the window, as the webview's drag and drop reports it. */
+  async dragOver(paths: string[]) {
+    const position = { x: 400, y: 300 };
+    await this.emit("tauri://drag-enter", [{ paths, position }]);
+    await this.emit("tauri://drag-over", [{ position }]);
+  }
+
+  /** The drag leaves the window, or is cancelled. */
+  async dragLeave() {
+    await this.emit("tauri://drag-leave", [null]);
+  }
+
+  /** Drops what is dragged over the window: files or folders, by path. */
+  async drop(paths: string[]) {
+    await this.emit("tauri://drag-drop", [
+      { paths, position: { x: 400, y: 300 } },
+    ]);
   }
 
   /** What the supervisor reports about the CLI. */

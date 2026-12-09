@@ -6,6 +6,11 @@
 // skills, and says how each skill ended only once it ends, so the dialog changes only between
 // three phases: before the run, while it runs, and once every skill has an outcome. The dialog
 // shows the result, so no toast does; the Activity log has the command line and how it ended.
+//
+// Folders dropped on the window run `skill import <folder>...` (`importFolders`), which adopts each
+// skill folder where it is, and each skill folder a folder with no SKILL.md holds. That run starts
+// in the dialog's second phase: its rows are the folders dropped until it ends, then the skills
+// it imported. A dropped file is no folder: the CLI refuses it, and the run goes on without it.
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
@@ -16,8 +21,14 @@ import type {
   CliEvent,
   InventoryEvent,
 } from "#/cli/events.gen.ts";
+import { notify } from "#/components/toast.tsx";
 import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import { noResultOf } from "#/lib/problem-text.ts";
+import {
+  folderPlan,
+  folderResults,
+  refusedFile,
+} from "#/screens/skills/dropped-folders.ts";
 import { importOf } from "#/screens/skills/placements.ts";
 import {
   occurrenceOf,
@@ -31,15 +42,19 @@ import { agentx, cancelCommand } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
 import type { Problem } from "#/store/store.ts";
 
-/** Where an unmanaged skill comes from: the tool that recorded it, or none. */
-export type Origin = AdoptionTool | "other";
+/** Where a skill comes from: the tool that recorded it, none, or a folder dropped on the window. */
+export type Origin = AdoptionTool | "other" | "folder";
 
 /** The origins, in the order the dialog groups them. */
-export const ORIGINS: Origin[] = ["vercel", "skillshare", "other"];
+export const ORIGINS: Origin[] = ["vercel", "skillshare", "other", "folder"];
 
-/** An origin as the product calls it: "Skills CLI", "Skillshare", "Other". */
-export const originName = (origin: Origin) =>
-  origin === "other" ? "Other" : toolName(origin);
+/** An origin as the product calls it: "Skills CLI", "Skillshare", "Other", "Folders". */
+export const originName = (origin: Origin) => {
+  if (origin === "other") {
+    return "Other";
+  }
+  return origin === "folder" ? "Folders" : toolName(origin);
+};
 
 /** A skill a run imports. */
 export interface ImportSkill {
@@ -131,6 +146,8 @@ export interface ImportRun {
   results?: Results;
   /** Why the run failed as a whole. */
   failure?: Problem;
+  /** For a run of folders dropped on the window: the folders it imports, as dropped. */
+  folders?: string[];
 }
 
 /** The one import run, from Import until the dialog is closed after it: one at a time. */
@@ -147,11 +164,14 @@ const update = (change: (run: ImportRun) => ImportRun) => {
 /** The label of the run's command. */
 const LABEL = "import all";
 
+/** The label of the command of a run of dropped folders. */
+const FOLDERS_LABEL = "import folders";
+
 /** Stops the run of the dialog, if one runs. */
 export const stopAdoptRun = () => {
   const { run } = useAdoptRun.getState();
   if (run?.phase === "running") {
-    void cancelCommand(LABEL);
+    void cancelCommand(run.folders === undefined ? LABEL : FOLDERS_LABEL);
   }
 };
 
@@ -337,4 +357,75 @@ export const importAll = async (plan: ImportPlan) => {
       ? { failure: failureOf(outcome) }
       : {}),
   }));
+};
+
+/**
+ * Imports the folders `paths`, dropped on the window, in one run, which the dialog follows from
+ * its second phase. A path the CLI refuses as a file is left out, and the run starts again with
+ * the rest: a refusal changes nothing. False when it did not start, as another import runs.
+ */
+export const importFolders = async (paths: readonly string[]) => {
+  if (useAdoptRun.getState().run !== undefined) {
+    return false;
+  }
+  let folders = [...new Set(paths)];
+  useAdoptRun.setState({
+    run: {
+      done: new Set(),
+      folders,
+      phase: "running",
+      plan: folderPlan(folders),
+    },
+  });
+  const outcome = await asOneUpdate(async () => {
+    for (;;) {
+      // oxlint-disable-next-line no-await-in-loop -- each run follows the refusal of the last
+      const ran = await agentx(["skill", "import", ...folders], {
+        label: FOLDERS_LABEL,
+        onEvent: (event) => {
+          update((run) => followed(run, event));
+        },
+        ownFailure: true,
+      });
+      const file = refusedFile(ran, folders);
+      if (file === undefined) {
+        return ran;
+      }
+      folders = folders.filter((f) => f !== file);
+      if (folders.length === 0) {
+        return null;
+      }
+      const left = folders;
+      update((run) => ({ ...run, folders: left, plan: folderPlan(left) }));
+    }
+  });
+  if (outcome === null) {
+    useAdoptRun.setState({ run: undefined });
+    notify("Didn't import anything: only folders can be added to the hub");
+    return true;
+  }
+  if (outcome.cancelled) {
+    useAdoptRun.setState({ run: undefined });
+    return true;
+  }
+  if (!reported(outcome) && outcome.exitCode !== EXIT_CODES.ok) {
+    if (answeredByRunner(outcome)) {
+      useAdoptRun.setState({ run: undefined });
+      return true;
+    }
+    update((run) => ({ ...run, failure: failureOf(outcome), phase: "failed" }));
+    return true;
+  }
+  const imported = folderResults(outcome.events);
+  update((run) => ({
+    ...run,
+    done: new Set(imported.map((s) => s.name)),
+    phase: "ended",
+    plan: { leftOut: [], skills: imported },
+    results: { failed: [], imported },
+    ...(outcome.exitCode === EXIT_CODES.ok
+      ? {}
+      : { failure: failureOf(outcome) }),
+  }));
+  return true;
 };
