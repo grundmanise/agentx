@@ -80,21 +80,26 @@ func (inv *invocation) recordVersions(versions []home.Install) {
 
 // fetchedHolding is the commit of the source of rec that this machine last
 // fetched, when that commit holds the version rec records, and "" when it
-// holds another, or none, or cannot be read. One rev-parse in the source's
-// repository reads the commit and the tree of the skill's directory there.
+// holds another, or none, or cannot be read. The commit is read first and
+// its tree from it, so a fetch that lands in between cannot pair one
+// commit with another's tree.
 func (inv *invocation) fetchedHolding(ctx context.Context, rec lineage.Record) string {
 	if !rec.HasImport || rec.Import.Source == "" {
 		return ""
 	}
-	ref := source.Ref(source.ID(rec.Import.Source))
-	dir := ref + "^{tree}"
-	if rec.Import.Path != "" {
-		dir = ref + ":" + rec.Import.Path
-	}
-	out, status, err := inv.git.IsolatedStatus(ctx, inv.sourceRepo(rec.Import.Source), 128, "rev-parse", ref+"^{commit}", dir)
-	ids := strings.Fields(out)
-	if err != nil || status != 0 || len(ids) != 2 || !rec.HoldsID(ids[1]) {
+	repo := inv.sourceRepo(rec.Import.Source)
+	out, status, err := inv.git.IsolatedStatus(ctx, repo, 128, "rev-parse", source.Ref(source.ID(rec.Import.Source))+"^{commit}")
+	commit := strings.TrimSpace(out)
+	if err != nil || status != 0 || !lineage.IsObjectID(commit) {
 		return ""
 	}
-	return ids[0]
+	dir := commit + "^{tree}"
+	if rec.Import.Path != "" {
+		dir = commit + ":" + rec.Import.Path
+	}
+	out, status, err = inv.git.IsolatedStatus(ctx, repo, 128, "rev-parse", dir)
+	if err != nil || status != 0 || !rec.HoldsID(strings.TrimSpace(out)) {
+		return ""
+	}
+	return commit
 }

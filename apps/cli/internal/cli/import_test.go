@@ -257,6 +257,7 @@ func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 	h, s := installHarness(t)
 	h.mustRun("skill", "add", s.url, "--all")
 	old := h.exportSnapshot("old")
+	first := s.run("rev-parse", "HEAD")
 
 	s.skill("skills/alpha", "alpha", "The first skill, once more", nil)
 	s.skill("skills/beta", "beta", "The second skill, revised", nil)
@@ -285,6 +286,7 @@ func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 
 	current := h.exportSnapshot("current")
 	contains(t, "the commit alpha's update read", readText(t, current), `"source_commit": "`+third+`"`)
+	contains(t, "the commit beta's install read", readText(t, current), `"source_commit": "`+first+`"`)
 	currentAlpha := h.storeGit("rev-parse", "refs/heads/managed/alpha")
 	h.mustRun("skill", "remove", "alpha")
 	out = h.mustRun("--json", "snapshot", "apply", old, "--yes")

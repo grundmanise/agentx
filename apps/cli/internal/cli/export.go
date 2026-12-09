@@ -414,6 +414,10 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 	for _, w := range warnings {
 		inv.out.warn(w)
 	}
+	installs, err := home.LoadInstalls(inv.dirs.Home)
+	if err != nil {
+		inv.out.warn(err.Error() + "; the snapshot names no source commit from it")
+	}
 	skills := make([]snapshotSkill, 0, len(libs))
 	for _, lib := range libs {
 		if nameRefusal(lib.Name) != "" {
@@ -445,7 +449,7 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 		if ok {
 			e.Commit = rec.Commit
 			if rec.Kind == lineage.KindManaged && e.Subpath != nil && e.BaseHash != "" {
-				e.SourceCommit = inv.sourceCommitOf(ctx, rec, inventory.Installs)
+				e.SourceCommit = inv.sourceCommitOf(ctx, rec, installs)
 			}
 		}
 		skills = append(skills, e)

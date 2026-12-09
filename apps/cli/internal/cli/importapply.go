@@ -141,7 +141,8 @@ type applyRun struct {
 	remote  string
 	tips    map[string]string
 	missing *failure
-	// The source commits entries name that the run fetched by id, and the
+	// The source commits entries name that the run fetched by id, by source
+	// repository and commit, and the
 	// deletions of the refs that hold them, run when the run ends.
 	pinned map[string]bool
 	drops  []func()
@@ -648,13 +649,14 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 func (r *applyRun) atCommit(ctx context.Context, fx *sharedFetch, e snapshotSkill) (*source.Skill, error) {
 	inv := r.inv
 	repo := inv.sourceRepo(fx.src.URL)
-	if !r.pinned[e.SourceCommit] {
+	key := repo + "\x00" + e.SourceCommit
+	if !r.pinned[key] {
 		drop, err := source.FetchCommits(ctx, inv.git, repo, fx.src, []string{e.SourceCommit})
 		if err != nil {
 			return nil, sourceFailure(err, fx.src)
 		}
 		r.drops = append(r.drops, drop)
-		r.pinned[e.SourceCommit] = true
+		r.pinned[key] = true
 	}
 	subpath := subpathOf(e)
 	dir := e.SourceCommit + "^{tree}"
