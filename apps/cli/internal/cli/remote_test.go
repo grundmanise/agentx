@@ -359,11 +359,12 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	a.mustRun("skill", "publish", "alpha")
 	mine := b.commitFork("alpha", forkNotes("three", "three, b"))
 	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream"))
-	second := s.commit("second version")
+	s.commit("second version")
 	out := b.mustRun("skill", "check-updates")
 	contains(t, "the check's line for what a published", out.stdout, "alpha  published from another machine")
 	contains(t, "its hint, with an upstream update listed too", out.stdout, "agentx skill diff <name> --update")
 	candidate := b.ref(lineage.CandidateRef("alpha"))
+	second := b.trailer(candidate, lineage.TrailerHash)
 	// The inventory says what the hub holds that b lacks, and the diff of
 	// the update shows that step alone, as the update takes it in alone.
 	equal(t, "what the hub holds of alpha", b.listed("alpha")["hub_ahead"].(map[string]any)["commit"], theirs)
@@ -380,7 +381,7 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	equal(t, "the candidate the hub step left", b.ref(lineage.CandidateRef("alpha")), candidate)
 	_, ahead := b.listed("alpha")["hub_ahead"]
 	equal(t, "what the hub holds of alpha once taken in", ahead, false)
-	equal(t, "the candidate in the inventory", b.listed("alpha")["candidate"].(map[string]any)["upstream_commit"], second)
+	equal(t, "the candidate in the inventory", b.listed("alpha")["candidate"].(map[string]any)["content_hash"], second)
 
 	// Now the diff of the update shows the update from upstream, and
 	// the next update merges it on top of the hub step.
@@ -397,7 +398,7 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	file := b.exportSnapshot("export")
 	for _, rec := range b.readExportFile(file)["skills"].([]any) {
 		if r := rec.(map[string]any); r["name"] == "alpha" {
-			equal(t, "the exported upstream commit", r["upstream_commit"], second)
+			equal(t, "the exported base hash", r["base_hash"], second)
 			equal(t, "the exported upstream subpath", r["upstream_subpath"], "skills/alpha")
 		}
 	}
@@ -441,7 +442,6 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	equal(t, "the check's update", update["name"], "notes")
 	equal(t, "its source", update["source"], "file://"+remote)
 	equal(t, "its candidate", update["candidate"], published)
-	equal(t, "its upstream commit", update["upstream_commit"], "")
 	// The update is dated with the remote tip's committer time, when the
 	// other machine recorded it.
 	equal(t, "its candidate's time", update["candidate_upstream_time"], lineage.UpstreamTime(b.storeGit("log", "-1", "--format=%ct", published)))

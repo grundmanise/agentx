@@ -158,15 +158,13 @@ type LibraryEntry struct {
 	Subpath         *string            `json:"subpath,omitempty"`          // the directory in the source, "" for its root
 	Upstream        string             `json:"upstream,omitempty"`         // the canonical URL a forked skill came from
 	UpstreamSubpath *string            `json:"upstream_subpath,omitempty"` // the directory in the upstream, "" for its root
-	UpstreamCommit  string             `json:"upstream_commit,omitempty"`
-	UpstreamTime    string             `json:"upstream_time,omitempty"` // when that upstream commit was made, RFC 3339 in UTC; the base version's date
-	BaseHash        string             `json:"base_hash,omitempty"`     // the content hash of the base version
-	ContentHash     string             `json:"content_hash"`            // what the library holds now
-	State           string             `json:"state,omitempty"`         // current or modified, for a managed skill whose directory is its checkout
-	Drift           []string           `json:"drift,omitempty"`         // the drift states beside state, for a managed skill
-	Candidate       *LibraryCandidate  `json:"candidate,omitempty"`     // the update the last check found, from its source or its upstream
-	HubAhead        *LibraryHubAhead   `json:"hub_ahead,omitempty"`     // what another machine published to the hub that a fork's branch lacks
-	PendingMerge    bool               `json:"pending_merge,omitempty"` // an update left a merge pending, read from <agentx home>/merges/<name>
+	BaseHash        string             `json:"base_hash,omitempty"`        // the content hash of the base version
+	ContentHash     string             `json:"content_hash"`               // what the library holds now
+	State           string             `json:"state,omitempty"`            // current or modified, for a managed skill whose directory is its checkout
+	Drift           []string           `json:"drift,omitempty"`            // the drift states beside state, for a managed skill
+	Candidate       *LibraryCandidate  `json:"candidate,omitempty"`        // the update the last check found, from its source or its upstream
+	HubAhead        *LibraryHubAhead   `json:"hub_ahead,omitempty"`        // what another machine published to the hub that a fork's branch lacks
+	PendingMerge    bool               `json:"pending_merge,omitempty"`    // an update left a merge pending, read from <agentx home>/merges/<name>
 	Placements      []LibraryPlacement `json:"placements"`
 	Universal       []string           `json:"universal"` // every detected universal client, which sees the skill whatever its placements
 }
@@ -195,13 +193,9 @@ type RefusedAdoption struct {
 
 // LibraryCandidate is the update the last update check found for a managed
 // skill or a fork: the newer upstream version its candidate ref pins, by
-// the upstream commit and the content hash that version's import commit
-// records, and the date of that commit, which the import commit is dated
-// with.
+// the content hash that version's import commit records.
 type LibraryCandidate struct {
-	UpstreamCommit string `json:"upstream_commit"`
-	UpstreamTime   string `json:"upstream_time,omitempty"` // when the upstream commit was made, RFC 3339 in UTC
-	ContentHash    string `json:"content_hash"`
+	ContentHash string `json:"content_hash"`
 }
 
 // LibraryHubAhead is what the hub holds of a fork that its branch here

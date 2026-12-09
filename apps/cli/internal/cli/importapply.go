@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"path"
 	"slices"
 	"strings"
 
@@ -90,18 +89,23 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 // applyRun is one import's application of the skill entries of a snapshot,
 // one entry after the other, in the order the snapshot holds them:
 //
-//   - A skill this machine lacks is installed: a skill of a shared source
-//     from that source, at the version the entry names or, for one that
-//     follows, at the source's current one; a hub skill from the
-//     hub, at its branch there, which must hold the commit an
-//     exact entry names. It is placed in the configurations the snapshot
-//     records.
-//   - A skill this machine holds moves forward only: to the version the
-//     entry names, or the latest for one that follows, when that descends
-//     from the one here, by skill update. It is kept when it is that
-//     version, or descends from it. A skill whose histories diverged, that
-//     holds edits, whose merge is pending, or that the machine holds as
-//     another skill is left as it is, and skipped with the reason.
+//   - A skill of a shared source is read at the commit of the source the
+//     run fetched. A skill this machine lacks is installed at that version
+//     when the entry follows, or when it is the version an exact entry
+//     names, by its content hash; one this machine holds is kept when it
+//     is that version already, and otherwise updated to it by skill update
+//     on the same terms. An exact entry whose version the source no longer
+//     holds is skipped.
+//   - A hub skill this machine lacks is installed from the hub, at its
+//     branch there, which must hold the commit an exact entry names. One
+//     this machine holds moves forward only: to the version the entry
+//     names, or the latest for one that follows, when that descends from
+//     the one here, by skill update. It is kept when it is that version,
+//     or descends from it.
+//   - A skill whose histories diverged, that holds edits, whose merge is
+//     pending, or that the machine holds as another skill is left as it
+//     is, and skipped with the reason. Every skill installed or kept is
+//     placed in the configurations the snapshot records.
 //   - Then its placements are set to the recorded ones in the
 //     configurations detected here, by skill place and skill remove --from.
 //     A configuration of the snapshot this machine has not detected is
@@ -564,32 +568,28 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 	if fx.err != nil {
 		return "", fx.err
 	}
-	sk, tip, found, err := r.version(ctx, fx, e)
+	unheld := skip(e.Source + underPath(subpathOf(e)) + " does not hold the version of " + e.Name + " the snapshot names")
+	sk, found := r.listed(fx, e)
 	switch {
-	case err != nil:
-		return "", err
 	case !found && ok && e.Commit == "":
 		return r.place(ctx, e, importKept) // its source holds it no longer, so there is nothing newer
 	case !found:
-		return "", skip(e.Source + underPath(subpathOf(e)) + " does not hold the version of " + e.Name + " the snapshot names")
+		return "", unheld
+	}
+	tip := fx.listing.Commit
+	next, err := r.readVersion(ctx, fx.src, tip, sk)
+	switch {
+	case err != nil:
+		return "", err
+	case ok && next.Hash == rec.Import.Hash:
+		return r.place(ctx, e, importKept)
+	case e.Commit != "" && next.Hash != e.BaseHash:
+		return "", unheld
 	case !ok:
 		targets := r.placeInto(e.Placements)
 		return importInstalled, inv.quietly(func() error {
 			return inv.installSkills(ctx, r.gitDir, fx.src, fx.entry.LastFetched, tip, []source.Skill{sk}, targets, false)
 		})
-	}
-	versions, _, err := inv.listVersions(ctx, r.gitDir, fx.src, tip, []source.Skill{sk})
-	if err != nil {
-		return "", err
-	}
-	next := versions[0].imp
-	switch {
-	case next.Commit == rec.Import.Commit:
-		return r.place(ctx, e, importKept)
-	case lineage.Newer(ctx, inv.git, r.gitDir, next, rec.Import):
-		return r.place(ctx, e, importKept) // ahead of the version the snapshot names
-	case !lineage.Newer(ctx, inv.git, r.gitDir, rec.Import, next):
-		return "", skip(e.Name + " on this machine and the version the snapshot names have diverged, so neither is newer")
 	}
 	if f := r.movable(e.Name, rec); f != nil {
 		return "", f
@@ -607,35 +607,39 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 	return r.place(ctx, e, importUpdated)
 }
 
-// version is the skill an entry of a shared source names in fx and the
-// commit of the source to read it at: for an exact entry the upstream
-// commit it records, which the store holds once the source's history
-// is fetched; for one that follows the commit the run fetched. found is
-// false when the source holds no skill there at that commit.
-func (r *applyRun) version(ctx context.Context, fx *sharedFetch, e snapshotSkill) (sk source.Skill, tip string, found bool, err error) {
+// listed is the skill an entry of a shared source names in the listing of
+// the commit the run fetched, under the entry's library name, whatever the
+// upstream calls it now. found is false when that commit holds no skill
+// there.
+func (r *applyRun) listed(fx *sharedFetch, e snapshotSkill) (sk source.Skill, found bool) {
 	subpath := subpathOf(e)
-	if e.Commit == "" {
-		for _, listed := range fx.listing.Skills {
-			if listed.Subpath == subpath {
-				listed.Name = e.Name // the library name, whatever the upstream calls it now
-				return listed, fx.listing.Commit, true, nil
-			}
+	for _, listed := range fx.listing.Skills {
+		if listed.Subpath == subpath {
+			listed.Name = e.Name
+			return listed, true
 		}
-		return source.Skill{}, "", false, nil
 	}
-	tip = e.UpstreamCommit
-	// tip is an object id, which validEntries checked, so nothing here can
-	// be read as an option.
-	out, status, err := r.inv.git.IsolatedStatus(ctx, r.gitDir, 128, "rev-parse",
-		tip+":"+subpath, tip+":"+path.Join(subpath, "SKILL.md"))
-	if err != nil {
-		return source.Skill{}, "", false, storeFailure(err)
-	}
-	ids := strings.Fields(out)
-	if status != 0 || len(ids) != 2 {
-		return source.Skill{}, "", false, nil
-	}
-	return source.Skill{Subpath: subpath, Name: e.Name, Tree: ids[0]}, tip, true, nil
+	return source.Skill{}, false
+}
+
+// readVersion reads the version of sk at tip, as an install of it would,
+// for the lineage its import commit would carry, content hash and all.
+func (r *applyRun) readVersion(ctx context.Context, src source.Source, tip string, sk source.Skill) (lineage.Import, error) {
+	inv := r.inv
+	var imp lineage.Import
+	err := inv.quietly(func() error {
+		b := newBatch(inv, 1)
+		versions, err := inv.readVersions(ctx, b, inv.sourceRepo(src.URL), src, tip, []source.Skill{sk})
+		if err != nil {
+			return err
+		}
+		if len(versions) == 0 {
+			return b.abandon()
+		}
+		imp = versions[0].imp
+		return nil
+	})
+	return imp, err
 }
 
 // subpathOf is the folder of its source an entry of a shared source names,
@@ -674,7 +678,7 @@ func (r *applyRun) pinCandidate(ctx context.Context, src source.Source, rec line
 	commit := ""
 	err := inv.quietly(func() error {
 		b := newBatch(inv, 1)
-		versions, err := inv.readVersions(ctx, b, r.gitDir, src, tip, []source.Skill{sk})
+		versions, err := inv.readVersions(ctx, b, inv.sourceRepo(src.URL), src, tip, []source.Skill{sk})
 		if err != nil {
 			return err
 		}

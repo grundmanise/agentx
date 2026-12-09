@@ -325,21 +325,21 @@ func TestSkillAddFetchesOnlyWhenAsked(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
 	ref := "refs/agentx/sources/" + source.ID(s.url)
-	fetchedAt := h.storeGit("rev-parse", ref)
+	fetchedAt := h.sourceGit(s.url, "rev-parse", ref)
 	s.skill("skills/beta", "beta", "The second skill, revised", nil)
 	moved := s.commit("beta moves on")
 
 	// Without --fetch: the version the last fetch brought.
 	out := h.run("--json", "skill", "add", s.url, "--name", "beta")
 	equal(t, "exit", out.exit, 0)
-	equal(t, "the source ref", h.storeGit("rev-parse", ref), fetchedAt)
+	equal(t, "the source ref", h.sourceGit(s.url, "rev-parse", ref), fetchedAt)
 	equal(t, "the source commit", h.one(out.stdout, "source")["commit"], fetchedAt)
 
 	// With --fetch: the source is fetched again at its pin first, and the
 	// install reads what that fetch brought.
 	out = h.run("--json", "skill", "add", s.url, "--name", "alpha", "--fetch")
 	equal(t, "exit", out.exit, 0)
-	equal(t, "the source ref", h.storeGit("rev-parse", ref), moved)
+	equal(t, "the source ref", h.sourceGit(s.url, "rev-parse", ref), moved)
 	ev := h.one(out.stdout, "source")
 	equal(t, "commit", ev["commit"], moved)
 	equal(t, "previous_commit", ev["previous_commit"], fetchedAt)
@@ -456,4 +456,35 @@ func TestSkillAddSkipsAForeignSymlink(t *testing.T) {
 			contains(t, "the result", out.stdout, "1 placement skipped")
 		})
 	}
+}
+
+// TestSkillAddKeepsTheSourceOutOfTheStore installs a skill and finds in
+// the store its import commit, with the skill's files, and no commit, tree
+// or object of the source's history: those stay in the source's own
+// repository, which removing the source deletes, while the skill keeps its
+// import branch.
+func TestSkillAddKeepsTheSourceOutOfTheStore(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	h.mustRun("skill", "add", s.url, "--name", "alpha")
+
+	head := strings.TrimSpace(s.run("rev-parse", "HEAD"))
+	h.sourceGit(s.url, "cat-file", "-e", head)
+	if _, err := h.storeGitErr("cat-file", "-e", head); err == nil {
+		t.Error("the store holds the source's commit")
+	}
+	if _, err := h.storeGitErr("cat-file", "-e", head+"^{tree}"); err == nil {
+		t.Error("the store holds the source's root tree")
+	}
+	imported := strings.TrimSpace(h.storeGit("rev-parse", "refs/heads/managed/alpha"))
+	equal(t, "commits", strings.TrimSpace(h.storeGit("rev-list", "--count", imported)), "1")
+	h.storeGit("cat-file", "-e", imported+":alpha/SKILL.md")
+	equal(t, "store refs", strings.Contains(h.agentxRefs(), "refs/agentx/sources/"), false)
+
+	h.mustRun("source", "remove", s.url)
+	if source.HasRepo(h.agentx, source.ID(s.url)) {
+		t.Error("the source's repository is still there after its removal")
+	}
+	equal(t, "the import branch", strings.TrimSpace(h.storeGit("rev-parse", "refs/heads/managed/alpha")), imported)
+	h.storeGit("cat-file", "-e", imported+":alpha/SKILL.md")
 }

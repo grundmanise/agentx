@@ -16,34 +16,28 @@ const offers: Record<string, Partial<LibraryEntry>> = {
   draft: {
     candidate: {
       content_hash: "h-draft-next",
-      upstream_commit: "5e4d3c2b1a09",
     },
   },
-  // A newer version of pdf from its source, dated.
+  // A newer version of pdf from its source.
   pdf: {
     candidate: {
       content_hash: "h-pdf-next",
-      upstream_commit: "8e7d6c5b4a39",
-      upstream_time: "2026-09-28T09:00:00Z",
     },
-    upstream_time: "2026-09-14T09:00:00Z",
   },
   // A newer version of the original pdf-letters was forked from.
   "pdf-letters": {
     candidate: {
       content_hash: "h-letters-next",
-      upstream_commit: "9b8c7d6e5f4a3",
     },
   },
   // What another of your machines published to release-notes.
   "release-notes": {
     hub_ahead: { commit: "77e1d0c0ffee", time: "2026-10-01T18:30:00Z" },
   },
-  // A newer version of review, which holds edits, from its source; the CLI dates neither version.
+  // A newer version of review, which holds edits, from its source.
   review: {
     candidate: {
       content_hash: "h-review-next",
-      upstream_commit: "9b8c7d6e5f4a3",
     },
   },
 };
@@ -84,19 +78,15 @@ const event = (
   base_hash: `h-${fields.name}-base`,
   candidate: `c0ffee${fields.name}`,
   candidate_hash: `h-${fields.name}-next`,
-  candidate_upstream_commit: "9b8c7d6e5f4a3",
   files: [],
   kind: "managed",
   schema_version: SCHEMA_VERSION,
   type: "update_available",
-  upstream_commit: "1a2b3c4d5e6f7",
   ...fields,
 });
 
 /** What `skill check-updates` emits for pdf's update. */
 export const pdfUpdate = event({
-  candidate_upstream_commit: "8e7d6c5b4a39",
-  candidate_upstream_time: "2026-09-28T09:00:00Z",
   files: [
     { path: "SKILL.md", status: "modified" },
     { path: "scripts/convert.py", status: "added" },
@@ -104,8 +94,6 @@ export const pdfUpdate = event({
   name: "pdf",
   source: ACME,
   subpath: "pdf",
-  upstream_commit: "3f2a9c1e8d7b6a",
-  upstream_time: "2026-09-14T09:00:00Z",
 });
 
 /** What `skill check-updates` emits for review's update. */
@@ -133,12 +121,10 @@ const releaseNotesUpdate = event({
   base_hash: "",
   candidate: "77e1d0c0ffee",
   candidate_hash: "",
-  candidate_upstream_commit: "",
   candidate_upstream_time: "2026-10-01T18:30:00Z",
   files: [{ path: "template.md", status: "added" }],
   name: "release-notes",
   source: HUB,
-  upstream_commit: "",
 });
 
 /** What `skill check-updates` emits for draft's update. */

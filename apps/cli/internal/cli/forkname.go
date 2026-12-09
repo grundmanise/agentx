@@ -12,9 +12,9 @@ import (
 // forkName is the Agent Skills name grammar, which every name agentx gives
 // a fork or a skill made by skill new follows: lowercase letters, digits
 // and hyphens, with no hyphen at the start or the end and no two in a row.
-// It is a strict subset of the names git accepts for a branch, and two
-// names it accepts never differ only by case, which on a file system that
-// ignores case would make git's loose refs merge one branch into the other.
+// It is a strict subset of the names git accepts for a branch. A name agentx
+// takes as it finds it, an imported folder's or a hub branch's, need not
+// follow it, see heldNameRefusal: Skillshare's owner__skill folders don't.
 var forkName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // forkNameLimit is the longest name the grammar allows.
@@ -28,6 +28,19 @@ const forkNameRule = "use 1 to 64 lowercase letters, digits and hyphens, with no
 func forkNameRefusal(name string) string {
 	if len(name) > forkNameLimit || !forkName.MatchString(name) {
 		return sanitised(name) + " is not a valid skill name: " + forkNameRule
+	}
+	return ""
+}
+
+// heldNameRefusal is "" for a name the library can hold a hub skill's
+// directory under and the store its branch, see nameRefusal, and otherwise
+// the refusal of the name. It is all a name agentx takes as it finds it has
+// to meet: the folder name of a skill it imports, and the name of a hub
+// branch it installs. Two such names that differ only by case are kept
+// apart by nameTaken.
+func heldNameRefusal(name string) string {
+	if why := nameRefusal(name); why != "" {
+		return sanitised(name) + " " + why
 	}
 	return ""
 }
@@ -51,15 +64,16 @@ func nameTaken(records map[string]lineage.Record, name, except string) (lineage.
 	return lineage.Record{}, false
 }
 
-// checkForkName refuses, with exit code 6, a name agentx cannot give a new
-// fork or skill made by skill new: one outside the grammar, one git would
-// not take for a branch, which the grammar already rules out and git is
-// asked about all the same, and one the store already holds a branch
-// of, in either namespace and whatever its case. records are the home
+// checkForkName refuses, with exit code 6, a name agentx cannot hold a hub
+// skill under: one the library or the store cannot hold, see
+// heldNameRefusal, one git would not take for a branch, which that already
+// rules out and git is asked about all the same, and one the store already
+// holds a branch of, in either namespace and whatever its case. A caller
+// that names a new skill checks forkName first. records are the home
 // repo's branches; except is the source's own, see nameTaken; hint is what
 // the refusal of a taken name says to do.
 func (inv *invocation) checkForkName(ctx context.Context, records map[string]lineage.Record, name, except, hint string) error {
-	if refusal := forkNameRefusal(name); refusal != "" {
+	if refusal := heldNameRefusal(name); refusal != "" {
 		return fail(exitRefused, refusal, "choose a name such as my-skill")
 	}
 	if err := inv.git.CheckBranchName(ctx, strings.TrimPrefix(lineage.ForkRef(name), "refs/heads/")); err != nil {

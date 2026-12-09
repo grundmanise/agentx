@@ -76,3 +76,7 @@ A rename's old branch is deleted once, by the publish that creates the new name'
 ## Amendment, 2026-11-15
 
 An unmanaged skill is no longer forked before it is published: `agentx skill fork` refuses it. `agentx adopt --skill <name>` makes it one of the user's own skills, with a branch, a worktree and a fork id as described above, and the user then publishes it, see [ADR 0014](0014-adopt-takes-over-an-unmanaged-skill-as-one-of-the-users-own.md).
+
+## Amendment, 2026-12-07
+
+An import commit no longer records or is dated by the upstream commit: it carries the source, the path and the content hash alone, and one fixed date, so its id is a pure function of the version's source, path and content. A merge of two histories of a fork no longer orders two versions by the source history: it records the other side's base only when that is this machine's update candidate. See [ADR 0024](0024-an-import-commit-is-named-by-its-content.md).

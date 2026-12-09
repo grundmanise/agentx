@@ -13,6 +13,7 @@ import type {
   ListedSkill,
   MachineEvent,
   SkillFileEvent,
+  SkillVersionEvent,
   Source,
 } from "#/cli/events.gen.ts";
 
@@ -80,7 +81,10 @@ export interface AppState {
    * the inventory leaves them out, since every git write changes the size. Undefined while it is
    * measured, "unknown" when it could not be.
    */
-  store: Pick<MachineEvent, "store" | "store_bytes"> | "unknown" | undefined;
+  store:
+    | Pick<MachineEvent, "store" | "store_bytes" | "sources" | "sources_bytes">
+    | "unknown"
+    | undefined;
   /** Whether the telemetry question was answered this session: it is not asked again. */
   telemetryAnswered: boolean;
   /** The controls whose command runs: label → run id. */
@@ -127,6 +131,8 @@ export type SkillRead =
       edits: DiffEvent[];
       update: DiffEvent[];
       history: HistoryEvent[];
+      /** The versions of a skill of a source that this machine held, newest first. */
+      versions: SkillVersionEvent[];
       /** The files a pending merge has left to resolve, with both versions' text. */
       conflict?: ConflictEvent;
       failed?: undefined;

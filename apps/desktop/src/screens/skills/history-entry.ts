@@ -10,11 +10,11 @@ const files = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 const HERE = isMac ? "this Mac" : "this machine";
 
 /**
- * What the meta line of an entry says: the date, the machine that wrote the commit when known (this
+ * What the meta line of an entry says: the date when it has one, the machine that wrote the commit when known (this
  * one by name, another by the start of its id) and the number of files.
  */
 export const metaOf = (e: HistoryEvent, here: string | undefined) => {
-  const parts = [formatDate(e.time)];
+  const parts = e.time === undefined ? [] : [formatDate(e.time)];
   if (e.machine !== undefined) {
     parts.push(e.machine === here ? HERE : e.machine.slice(0, 8));
   }

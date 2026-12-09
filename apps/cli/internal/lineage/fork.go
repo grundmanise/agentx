@@ -246,9 +246,9 @@ func NewForkID() string {
 }
 
 // IsImport reports whether c is an import commit: one with no parent whose
-// message carries the four import trailers. A commit with a parent is never
+// message carries the three import trailers. A commit with a parent is never
 // one, whatever its message quotes: every import commit is a root, so a
-// user's commit that happens to end in the four lines is not taken for a
+// user's commit that happens to end in the three lines is not taken for a
 // base version.
 func IsImport(c Commit) bool {
 	if len(c.Parents) > 0 {

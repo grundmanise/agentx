@@ -200,7 +200,7 @@ func (inv *invocation) judgePull(ctx context.Context, gitDir string, rec lineage
 			return "", nil, f
 		}
 		fork.judged, fork.base = judged, there.Base
-		fork.stale = inv.staleCandidate(ctx, gitDir, rec, there.Base, there.Import)
+		fork.stale = staleCandidate(rec, there.Base)
 		if f := inv.layFork(ctx, u, theirs); f != nil {
 			return "", nil, f
 		}
@@ -222,7 +222,7 @@ func (inv *invocation) judgePull(ctx context.Context, gitDir string, rec lineage
 	}
 	u.merge.Base = base
 	if rec.Fork != nil {
-		fork.base = lineage.PickBase(ctx, inv.git, gitDir, *rec.Fork, there)
+		fork.base = lineage.PickBase(*rec.Fork, there, rec.CandidateCommit())
 	}
 	subject := hubMergeSubject(name)
 	if u.merged.conflicted {
@@ -238,7 +238,7 @@ func (inv *invocation) judgePull(ctx context.Context, gitDir string, rec lineage
 	}
 	// The base the merge records is the fork's own or the remote's, which
 	// is the one that can pass the candidate.
-	fork.stale = inv.staleCandidate(ctx, gitDir, rec, fork.base, there.Import)
+	fork.stale = staleCandidate(rec, fork.base)
 	commit, err := w.commit(ctx, u.merged.tree, []string{rec.Commit, theirs}, forkMessage{subject: subject, trailers: lineage.ForkTrailers{Base: fork.base}})
 	if err != nil {
 		return "", nil, failureOf(storeFailure(err))

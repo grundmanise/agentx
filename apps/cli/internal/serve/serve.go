@@ -43,8 +43,8 @@ type Options struct {
 
 	// Check is the update check, run once, off the loop's goroutine, after
 	// the first inventory; it returns what reports its outcome, nil for
-	// nothing to report. nil checks nothing. It starts with the jobs, see
-	// Job.
+	// nothing to report. nil checks nothing. The jobs start once its report
+	// is made, see Jobs.
 	Check Job
 	// Recheck is the check serve repeats while it runs, off the loop's
 	// goroutine as Check is: RecheckEvery after the report of Check is
@@ -53,8 +53,11 @@ type Options struct {
 	// itself or beside Check. nil repeats nothing.
 	Recheck      Job
 	RecheckEvery time.Duration
-	// Jobs are the other jobs serve runs once at start, such as the home
-	// repo's maintenance.
+	// Jobs are the other jobs serve runs once at start, such as the
+	// maintenance of the repositories: after the report of Check, or after
+	// the first inventory when Check is nil, so that none of them runs
+	// beside the check. git's maintenance removes the object directories it
+	// empties, and a git writing an object into one just then fails to.
 	Jobs []Job
 
 	Inventory func(scan.Inventory) // a changed whole inventory, counter set
@@ -152,8 +155,8 @@ func (r *Requests) Listing(ctx context.Context, url string) (source.Indexed, boo
 }
 
 // Job is one job serve runs off the loop's goroutine, once the first
-// inventory is out: each of Jobs once, beside each other, and the checks,
-// see Check and Recheck. The report a run returns, nil
+// inventory is out: the checks, see Check and Recheck, and each of Jobs
+// once, beside each other, see Jobs. The report a run returns, nil
 // for nothing to report, is made on the loop's goroutine, where every other
 // report is. Run waits for a run still going, stopped by its context,
 // before it returns.
@@ -230,7 +233,18 @@ func Run(ctx context.Context, o Options) (err error) {
 		}()
 	}
 	var recheckC <-chan time.Time
-	jobsStarted := false
+	jobsStarted, othersStarted := false, false
+	startOthers := func() {
+		if othersStarted {
+			return
+		}
+		othersStarted = true
+		for _, job := range o.Jobs {
+			if job != nil {
+				start(job, ended)
+			}
+		}
+	}
 	startJobs := func() {
 		if jobsStarted || l.counter == 0 {
 			return
@@ -239,14 +253,11 @@ func Run(ctx context.Context, o Options) (err error) {
 		switch {
 		case o.Check != nil:
 			start(o.Check, checked)
+			return
 		case o.Recheck != nil:
 			recheckC = time.After(o.RecheckEvery)
 		}
-		for _, job := range o.Jobs {
-			if job != nil {
-				start(job, ended)
-			}
-		}
+		startOthers()
 	}
 	if err := l.scan(ctx); err != nil && ctx.Err() == nil {
 		o.Fail(err)
@@ -317,6 +328,7 @@ func Run(ctx context.Context, o Options) (err error) {
 			if report != nil {
 				report()
 			}
+			startOthers()
 			if o.Recheck != nil {
 				recheckC = time.After(o.RecheckEvery)
 			}

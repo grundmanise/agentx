@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 import { machine } from "./fixtures/settings.ts";
 import { filesOf } from "./fixtures/skills.ts";
 import {
-  cliVersion,
   doctorWith,
   expect,
   firstInventory,
@@ -11,13 +10,6 @@ import {
   test,
 } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
-
-declare global {
-  interface Window {
-    /** The lines the Command line row of Settings held, in order, as a test records them. */
-    commandLines?: string[];
-  }
-}
 
 const launchLines = [
   ["version", "--json"],
@@ -232,41 +224,6 @@ test("a later launch shows the kept inventory at once under a frosted pane", asy
   expect(cli.serveStarts).toBe(2);
 });
 
-test("a later launch shows the command line's version and git's together in Settings", async ({
-  cli,
-  page,
-}) => {
-  // Each line the Command line row held, in order, as the page changed.
-  await page.addInitScript(() => {
-    const seen: string[] = [];
-    window.commandLines = seen;
-    new MutationObserver(() => {
-      const commandLine = [
-        ...document.querySelectorAll("[data-slot='item']"),
-      ].find((item) => item.textContent.startsWith("Command line"));
-      const line =
-        commandLine?.querySelector("[data-slot='item-description']")
-          ?.textContent ?? "";
-      if (commandLine !== undefined && seen.at(-1) !== line) {
-        seen.push(line);
-      }
-    }).observe(document, { childList: true, subtree: true });
-  });
-  const { doctor } = await relaunch(cli, page);
-  await page.goto("/#/settings");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Settings" })
-  ).toBeVisible();
-  doctor.release();
-  await expect(veil(page)).toHaveCount(0);
-  const versions = `agentx ${cliVersion} · git 2.43.0`;
-  await expect(page.getByRole("main")).toContainText(versions);
-  expect(await page.evaluate(() => window.commandLines)).toEqual([
-    "",
-    versions,
-  ]);
-});
-
 test("the arrows do not move the selection under the launch pane", async ({
   cli,
   page,
@@ -318,10 +275,10 @@ test("a machine with no skills and no agents passes", async ({ cli, page }) => {
 test("a CLI that is not found stops at check 1", async ({ cli, page }) => {
   cli.resolveTo({ found: null, path: null });
   await page.goto("/");
-  await expect(title(page)).toHaveText("Reinstall agentx");
-  await expect(
-    row(page, "agentx command line").getByText("Failed:", { exact: true })
-  ).toBeVisible();
+  await expect(title(page)).toHaveText("agentx can't check this machine");
+  const git = row(page, "git 2.40 or newer");
+  await expect(git.getByText("Failed:", { exact: true })).toBeVisible();
+  await expect(git).toContainText("Put agentx on your PATH");
   await expect(
     row(page, "Watching this machine").getByText("Waiting:", { exact: true })
   ).toBeVisible();

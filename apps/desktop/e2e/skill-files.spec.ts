@@ -194,7 +194,7 @@ test("the files, the history and the banner's text of a selected skill show in o
   page,
 }) => {
   // pdf-letters has a newer version from its upstream: its banner lists the files it changes.
-  const candidate = { content_hash: "h-pdf-next", upstream_commit: "8e7d6c5" };
+  const candidate = { content_hash: "h-pdf-next" };
   await openSkills(cli, page, "/#/skills/pdf", {
     ...inventory,
     library: inventory.library.map((e) =>

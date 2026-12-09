@@ -149,12 +149,6 @@ func TestSkillAddWritesTheImportCommit(t *testing.T) {
 	if strings.Contains(body, "Agentx-Machine") {
 		t.Errorf("the import commit carries a machine trailer:\n%s", body)
 	}
-	// The dates are the upstream committer's time, written as epoch seconds
-	// with a zero offset.
-	when := s.bare("show", "-s", "--format=%ct", s.bare("rev-parse", "HEAD"))
-	for _, who := range []string{"author", "committer"} {
-		contains(t, "the import commit", body, who+" agentx <agentx@localhost> "+when+" +0000")
-	}
 	// The tree holds the upstream directory alone, with the modes git keeps.
 	tree := h.storeGit("ls-tree", head)
 	equal(t, "the import tree", tree, "040000 tree "+s.tree("skills/alpha")+"\talpha")

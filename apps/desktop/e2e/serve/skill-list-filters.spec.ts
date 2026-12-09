@@ -180,10 +180,9 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
     await expectRows(page, enabled, "asc");
 
     // Roo Code is off, and still has the skills installed into it by name, but one.
-    await filters(page)
-      .getByRole("group", { name: "Agents" })
-      .getByRole("checkbox", { name: "Roo Code" })
-      .check();
+    const agents = filters(page).getByRole("group", { name: "Agents" });
+    await agents.getByRole("button", { name: /^Show \d+ more$/u }).click();
+    await agents.getByRole("checkbox", { name: "Roo Code" }).check();
     await page.keyboard.press("Escape");
     const roo = enabled.filter((r) => r.agents.includes("roo"));
     expect(roo.length).toBeGreaterThan(0);
@@ -300,6 +299,12 @@ test.describe("on a machine with hostile names", () => {
       // oxlint-disable-next-line no-await-in-loop -- one filter after the other
       await expectRows(page, kept, "asc");
     }
+    const files = page
+      .getByRole("region", { name: "Skill details" })
+      .getByRole("article", { name: "family-👨‍👩‍👧" })
+      .getByRole("region", { name: "Files" });
+    await expect(files).toBeVisible();
+    await expect(files.locator("[aria-busy=true]")).toHaveCount(0);
     await page.setViewportSize({ height: 720, width: 1280 });
     await expectScreen(page, machine, "hostile-filter.png");
   });

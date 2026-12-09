@@ -16,13 +16,15 @@ import (
 // initial inventory is out, its report is made, and it never runs again,
 // however many refreshes serve answers after it; the recheck starts only
 // once the check's report is made, and runs again and again, never beside
-// itself or the check. A second job holds on until serve stops, which stops
-// it, and Run returns only once it has.
+// itself or the check. A second job starts only once the check's report is
+// made too, and holds on until serve stops, which stops it, and Run returns
+// only once it has.
 func TestTheChecksRunOneAtATime(t *testing.T) {
 	t.Parallel()
 	requests := NewRequests()
 	var inventories, checks, rechecks, running atomic.Int32
 	var overlapped, early atomic.Bool // a check ran beside another; the recheck ran before the check's report
+	var jobEarly atomic.Bool          // the job started before the check's report
 	var checkReported atomic.Bool
 	var held atomic.Bool           // the second job, still running when serve stops, ended
 	started := make(chan int32, 1) // the inventories out when the check started
@@ -64,6 +66,9 @@ func TestTheChecksRunOneAtATime(t *testing.T) {
 			},
 			RecheckEvery: time.Millisecond,
 			Jobs: []Job{func(ctx context.Context) func() {
+				if !checkReported.Load() {
+					jobEarly.Store(true)
+				}
 				<-ctx.Done()
 				held.Store(true)
 				return nil
@@ -119,6 +124,9 @@ func TestTheChecksRunOneAtATime(t *testing.T) {
 	}
 	if early.Load() {
 		t.Error("the recheck ran before the check's report was made")
+	}
+	if jobEarly.Load() {
+		t.Error("a job ran before the check's report was made")
 	}
 }
 

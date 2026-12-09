@@ -127,7 +127,6 @@ const addedEntry = (name: string): LibraryEntry => ({
   state: "current",
   subpath: `skills/${name}`,
   universal,
-  upstream_commit: "c0ffee1234567",
 });
 
 /** The skill node of a managed skill of the source. */

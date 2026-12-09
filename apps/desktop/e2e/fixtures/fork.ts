@@ -77,7 +77,6 @@ const ownNode = (name: string, hash: string, description: string) => {
 /** The upstream a fork of pdf keeps. */
 const fromPdf: Partial<LibraryEntry> = {
   upstream: ACME,
-  upstream_commit: "3f2a9c1e8d7b6a",
   upstream_subpath: "pdf",
 };
 

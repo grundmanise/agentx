@@ -487,7 +487,7 @@ test("a nightly build follows the nightly track unless the preference says other
   await expect.poll(() => cli.appUpdateTracks).toEqual(["nightly"]);
 });
 
-test("Install links the agentx command and Remove takes it away; a cancelled prompt says nothing", async ({
+test("Install links the agentx command and Remove takes it away", async ({
   cli,
   page,
 }) => {
@@ -498,25 +498,15 @@ test("Install links the agentx command and Remove takes it away; a cancelled pro
   await expect(section(page)).toContainText(
     "Use agentx CLI from your terminal."
   );
-  cli.endCliCommandRuns("canceled");
-  await section(page).getByRole("button", { name: "Install" }).click();
-  await expect.poll(() => cli.cliCommandRuns).toEqual(["cli_command_install"]);
-  await expect(section(page)).toContainText(
-    "Use agentx CLI from your terminal."
-  );
-  await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
-
-  cli.endCliCommandRuns("done");
   await section(page).getByRole("button", { name: "Install" }).click();
   await expect(section(page)).toContainText(
-    "Installed at /usr/local/bin/agentx."
+    "Installed at ~/.local/bin/agentx."
   );
   await section(page).getByRole("button", { name: "Remove" }).click();
   await expect(section(page)).toContainText(
     "Use agentx CLI from your terminal."
   );
   expect(cli.cliCommandRuns).toEqual([
-    "cli_command_install",
     "cli_command_install",
     "cli_command_remove",
   ]);
@@ -559,6 +549,10 @@ test("the agentx command row says when Homebrew or another agentx comes first, a
   await expect(
     section(page).getByRole("button", { name: "Install" })
   ).toHaveCount(0);
+  const differs = "The CLI on this machine differs from the app's";
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await section(page).getByRole("button", { name: differs }).hover();
+  await expect(page.getByRole("tooltip")).toHaveText(differs);
 
   cli.answerCliCommand({ first: null, linked: false, supported: false });
   await page.getByRole("link", { name: "Skills" }).click();

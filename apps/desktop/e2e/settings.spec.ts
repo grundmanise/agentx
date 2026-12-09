@@ -1,6 +1,6 @@
 // The Settings page: This machine (the label, saved with `config set label`, and the machine id),
 // Comparing edits (`config set ignore_system_files`), Storage (the library's path and the
-// store's size from `machine`) and Command line (the versions and Run checks). Every row reads
+// store's size from `machine`) and Run checks. Every row reads
 // the store, whose machine and settings come with the inventory, and every control runs exactly
 // its command. The Editor and App cards fill from one read of the app's own settings.
 import type { Page } from "@playwright/test";
@@ -12,7 +12,6 @@ import {
   scanned,
 } from "./fixtures/settings.ts";
 import {
-  cliVersion,
   configuration,
   expect,
   libraryPath,
@@ -80,8 +79,6 @@ test("each card shows what the store holds", async ({ cli, page }) => {
     /^Skills/u,
     /^Editor/u,
     /^App/u,
-    /^Analytics and crash reporting/u,
-    /^Troubleshooting/u,
     /^Snapshot/u,
   ]);
 
@@ -99,45 +96,98 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   await expect(ignoreSwitch(page)).toBeChecked();
 
   // The inventory carries no `telemetry` value: nothing is sent, so the switch is off.
-  const analytics = section(page, "Analytics and crash reporting");
-  await expect(analytics).toContainText(
+  const app = section(page, "App");
+  await expect(app).toContainText(
     "Help improve agentx with anonymous usage data. What is sent"
   );
   await expect(
-    analytics.getByRole("switch", { name: "Allow anonymous usage data" })
+    app.getByRole("switch", { name: "Anonymous analytics and crash reporting" })
   ).not.toBeChecked();
-
-  await expect(section(page, "Troubleshooting")).toContainText(
-    `agentx ${cliVersion} · git 2.43.0`
-  );
 });
 
-test("the store says Measuring until each measurement ends", async ({
+test("the store and the sources say Measuring until each measurement ends", async ({
   cli,
   page,
 }) => {
+  cli.onServeStart({
+    events: [
+      {
+        ...inventoryWith(),
+        sources: [
+          { id: "1111111111111111", url: "https://github.com/acme/skills" },
+        ],
+      },
+    ],
+  });
   const first = cli.register(["machine"], {
-    events: [machine()],
+    events: [machine(1_572_864, 44_040_192)],
     holdAfter: 0,
   });
   await page.goto("/#/settings");
   await first.started;
   const thisMachine = section(page, "This machine");
   await expect(thisMachine).toContainText("StoreMeasuring…");
+  await expect(thisMachine).toContainText("SourcesMeasuring…");
   first.release();
   await expect(thisMachine).toContainText("Store1.5 MiB");
+  await expect(thisMachine).toContainText("Sources42.0 MiB");
 
   // Shown again, Settings measures again and shows no size from the time before.
   const second = cli.register(["machine"], {
-    events: [machine(3 * 1024 * 1024)],
+    events: [machine(3 * 1024 * 1024, 48 * 1024 * 1024)],
     holdAfter: 0,
   });
   await page.getByRole("link", { name: "Skills" }).click();
   await page.getByRole("link", { name: "Settings" }).click();
   await second.started;
   await expect(thisMachine).toContainText("StoreMeasuring…");
+  await expect(thisMachine).toContainText("SourcesMeasuring…");
   second.release();
   await expect(thisMachine).toContainText("Store3.0 MiB");
+  await expect(thisMachine).toContainText("Sources48.0 MiB");
+});
+
+test("Library, Store and Sources each say what they hold from an info icon their row shows", async ({
+  cli,
+  page,
+}) => {
+  cli.onServeStart({
+    events: [
+      {
+        ...inventoryWith(),
+        sources: [
+          { id: "1111111111111111", url: "https://github.com/acme/skills" },
+        ],
+      },
+    ],
+  });
+  cli.register(["machine"], { events: [machine(1_572_864, 44_040_192)] });
+  await page.goto("/#/settings");
+  const thisMachine = section(page, "This machine");
+  const tips = {
+    Library: "The folder your agents read skills from.",
+    Sources:
+      "A copy of each source you added, so agentx can list its skills and check them for updates.",
+    Store: "The history of every skill in your library, and the hub's skills.",
+  };
+  const shown = async (name: keyof typeof tips) => {
+    await thisMachine
+      .getByRole("button", { exact: true, name: `About ${name}` })
+      .focus();
+    await expect(page.getByRole("tooltip")).toHaveText(tips[name]);
+  };
+  // The icon shows only while its row is pointed at, anywhere along it.
+  const storeInfo = thisMachine.getByRole("button", {
+    exact: true,
+    name: "About Store",
+  });
+  await expect(storeInfo).toHaveCSS("opacity", "0");
+  await thisMachine.getByText("1.5 MiB").hover();
+  await expect(storeInfo).toHaveCSS("opacity", "1");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await shown("Library");
+  await shown("Store");
+  await shown("Sources");
 });
 
 test("the Editor and App rows show together with the inventory's, from one read each time Settings shows", async ({
@@ -353,7 +403,7 @@ test("Run checks shows every check in a dialog over Settings, until Done, with C
       librarySkill("pdf", { source: "https://github.com/acme/skills" }),
     ],
   });
-  await section(page, "Troubleshooting")
+  await section(page, "This machine")
     .getByRole("button", { name: "Run checks" })
     .click();
   const dialog = page.getByRole("dialog");
@@ -365,10 +415,7 @@ test("Run checks shows every check in a dialog over Settings, until Done, with C
     .getByRole("list", { name: "Checks" })
     .getByRole("listitem");
   const row = (label: string) => rows.filter({ hasText: label });
-  await expect(rows.getByText("Passed:", { exact: true })).toHaveCount(5);
-  await expect(row("agentx command line")).toContainText(
-    `${cliVersion} at /Applications/agentx.app/Contents/MacOS/agentx`
-  );
+  await expect(rows.getByText("Passed:", { exact: true })).toHaveCount(4);
   await expect(row("git 2.40 or newer")).toContainText("git 2.43.0");
   await expect(row("Store opens")).toContainText(
     "2 hub skills, 1 from sources"

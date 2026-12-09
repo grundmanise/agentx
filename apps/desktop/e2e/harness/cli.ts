@@ -439,7 +439,7 @@ export class MockCli {
     supported: false,
   };
   /** How the next Install or Remove of the command ends: done, cancelled at the prompt, or failed. */
-  private cliCommandEnd: "done" | "canceled" | "failed" = "done";
+  private cliCommandEnd: "done" | "failed" = "done";
   /** The `cli_command_install` and `cli_command_remove` calls, in order. */
   readonly cliCommandRuns: string[] = [];
   private holdingInstall = false;
@@ -541,7 +541,7 @@ export class MockCli {
   }
 
   /** How every later Install or Remove of the command ends. */
-  endCliCommandRuns(end: "done" | "canceled" | "failed") {
+  endCliCommandRuns(end: "done" | "failed") {
     this.cliCommandEnd = end;
   }
 
@@ -1055,17 +1055,14 @@ export class MockCli {
   /** Install or Remove of the `agentx` command, which ends as `endCliCommandRuns` said. */
   private runCliCommand(command: string): unknown {
     this.cliCommandRuns.push(command);
-    if (this.cliCommandEnd === "canceled") {
-      return { tauriReject: "canceled" };
-    }
     if (this.cliCommandEnd === "failed") {
       return {
-        tauriReject: "ln: /usr/local/bin/agentx: Operation not permitted",
+        tauriReject: "~/.local/bin/agentx is another agentx. Remove it first",
       };
     }
     const install = command === "cli_command_install";
     this.cliCommand = {
-      first: install ? { ours: true, path: "/usr/local/bin/agentx" } : null,
+      first: install ? { ours: true, path: "~/.local/bin/agentx" } : null,
       linked: install,
       supported: true,
     };

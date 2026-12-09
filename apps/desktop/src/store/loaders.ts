@@ -94,13 +94,18 @@ const measure = async () => {
   useAppStore.setState({
     store:
       outcome.exitCode === 0 && event !== undefined
-        ? { store: event.store, store_bytes: event.store_bytes }
+        ? {
+            sources: event.sources,
+            sources_bytes: event.sources_bytes,
+            store: event.store,
+            store_bytes: event.store_bytes,
+          }
         : "unknown",
   });
 };
 
 /**
- * Measures the store: `machine`, whose `store` and `store_bytes` the inventory leaves out.
+ * Measures the store and the sources: `machine`, whose sizes the inventory leaves out.
  * Storage calls it each time it shows. Returns what forgets the measurement, for when Storage
  * hides: the next time it shows, the store is measured again.
  */
@@ -198,6 +203,20 @@ export const loadInstallable = async () => {
 // The version of each skill that was read, or is being read: row key → version.
 const skillVersions = new Map<string, string>();
 
+// A skill that leaves the library is read again when it comes back, even at the same version: its
+// history starts again.
+useAppStore.subscribe(({ inventory }, previous) => {
+  if (inventory === previous.inventory || previous.inventory === undefined) {
+    return;
+  }
+  const names = new Set(inventory?.library.map((e) => e.name));
+  for (const entry of previous.inventory.library) {
+    if (!names.has(entry.name)) {
+      skillVersions.delete(entry.name);
+    }
+  }
+});
+
 /** What `skill show` emitted, as the store keeps it for `version`. */
 const skillReadOf = (events: CliEvent[], version: string): SkillRead => {
   const diffs = events.filter((e) => e.type === "diff");
@@ -208,6 +227,7 @@ const skillReadOf = (events: CliEvent[], version: string): SkillRead => {
     history: events.filter((e) => e.type === "history"),
     update: diffs.filter((d) => d.update === true),
     version,
+    versions: events.filter((e) => e.type === "skill_version"),
   };
 };
 

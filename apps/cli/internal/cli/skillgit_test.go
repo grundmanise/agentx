@@ -40,14 +40,15 @@ func TestSkillAddSpawnsABoundedNumberOfGitProcesses(t *testing.T) {
 		files[fmt.Sprintf("notes/%d.md", i)] = fmt.Sprintf("note %d\n", i)
 	}
 	s.skill("skills/big", "big", "A skill of many files", files)
-	s.commit("a source of many skills")
+	tip := s.commit("a source of many skills")
 	equal(t, "exit", h.run("source", "add", s.url).exit, 0)
 	libraryDecoys(t, h, 4)
 
 	// The wrapper goes on the PATH only now: the add above must not open the
 	// gate the install has to open for itself. Two reads of the store
-	// that do not depend on each other pass through it together.
-	counts := gatedGitOn(t, h, 2, `*" rev-list "*|*" log "*`)
+	// that do not depend on each other pass through it together: the
+	// listing of the whole commit and the objects missing under the skill.
+	counts := gatedGitOn(t, h, 2, `*" ls-tree -r -t -z `+tip+` "*|*" rev-list --objects "*`)
 	one := libraryReads(t, func() {
 		equal(t, "exit", h.run("skill", "add", s.url, "--name", "big").exit, 0)
 	})
@@ -93,17 +94,6 @@ func TestSkillAddSpawnsABoundedNumberOfGitProcesses(t *testing.T) {
 	}
 	if imports != 1 {
 		t.Errorf("%d fast-import processes for thirty skills, want 1", imports)
-	}
-	// The upstream commit of every skill comes out of one walk of the
-	// source's history, which is one of the processes counted above. The
-	// log is read whole: two processes that start together can write their
-	// lines into each other.
-	all := strings.Join(calls, "\n")
-	if walks := strings.Count(all, " log --full-history "); walks != 1 {
-		t.Errorf("%d history walks for thirty skills of one source, want 1:\n%s", walks, all)
-	}
-	for i := range 30 {
-		contains(t, "the history walk", all, fmt.Sprintf(" :(literal)skills/skill%02d", i))
 	}
 	for i := range 30 {
 		name := fmt.Sprintf("skill%02d", i)

@@ -42,7 +42,6 @@ const more: LibraryEntry[] = [
     state: "current",
     subpath: "lint",
     universal,
-    upstream_commit: "5e5e5e5e5e5e",
   },
   {
     content_hash: "h-legacy",
