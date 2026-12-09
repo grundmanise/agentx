@@ -80,3 +80,7 @@ An unmanaged skill is no longer forked before it is published: `agentx skill for
 ## Amendment, 2026-12-07
 
 An import commit no longer records or is dated by the upstream commit: it carries the source, the path and the content hash alone, and one fixed date, so its id is a pure function of the version's source, path and content. A merge of two histories of a fork no longer orders two versions by the source history: it records the other side's base only when that is this machine's update candidate. See [ADR 0024](0024-an-import-commit-is-named-by-its-content.md).
+
+## Amendment, 2026-12-09
+
+A hub skill is no longer checked out as a worktree. Its files are its skill folder, the library entry or a folder of the user's that the library entry links to, and agentx records them on the branch with git on a temporary index, as it does a managed skill's library directory. See [ADR 0026](0026-a-hub-skill-lives-in-a-folder-of-the-users-choosing.md). The branch per skill, its fork id, its trailers and its tree stay as described above; where the text above names a fork's worktree, read its skill folder.

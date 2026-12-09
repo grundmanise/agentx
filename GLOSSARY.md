@@ -113,22 +113,22 @@ A hub skill with no branch on the hub, under its name or a name it was renamed f
 _Avoid_: unpushed, orphaned
 
 **Source-removed skill**:
-A skill whose source is gone from this machine. For a managed skill, the canonical URL its lineage records names no source in machine settings; it is kept as it is, coordinates and placements included, and shown with this state until the source is added again, derived on every read and never recorded. A fork's source is the hub it is published to, not the source of its third-party upstream, so removing that third-party source never marks a fork; a fork whose branch is deleted from the hub is not published instead, and other machines keep its branch and worktree.
+A skill whose source is gone from this machine. For a managed skill, the canonical URL its lineage records names no source in machine settings; it is kept as it is, coordinates and placements included, and shown with this state until the source is added again, derived on every read and never recorded. A fork's source is the hub it is published to, not the source of its third-party upstream, so removing that third-party source never marks a fork; a fork whose branch is deleted from the hub is not published instead, and other machines keep its branch and skill folder.
 _Avoid_: orphaned, detached
 
 **Unmanaged skill**:
 A skill found on disk that agentx keeps no branch of, so it knows neither a source nor an upstream for it: a library entry no branch records, or a directory in an agent client's own skills directory. Inventoried, never updated. `agentx skill import` adopts it: from its source when another tool recorded one agentx can install from, and otherwise as a hub skill.
 
 **Adopt**:
-An action, not a kind: `agentx skill import` brings an unmanaged skill under agentx's management, in one of two ways, which the skill decides and no flag does. A skill another tool recorded as installed from a source agentx can install from is installed from that source, at the version it holds now, and becomes a managed skill of that shared source; what the tool left in the library gives way to that version, an edit included. Any other unmanaged skill, one no tool recorded or one whose record names nowhere agentx can install it from, such as a local folder, becomes a hub skill with its files as they are: a fork with no upstream, whose first commit holds them. One in the library is adopted in its place; a directory in an agent client's own skills directory moves into the library, and a symlink to the library takes its place. A skill that cannot be adopted, such as a symlink or a folder that is a Git repository of its own, stays unmanaged, and agentx says why and what to do. An adoption makes a new managed skill, where an adopt candidate is taken into a fork that already exists; the `candidate` state of an `adoption` event, a record that can be adopted, is not an adopt candidate either. The CLI (`agentx skill import`) and the desktop app (Import skills, Import all, Imported) call the action import, the word users know; this glossary and the spec keep Adopt as the name of the concept.
+An action, not a kind: `agentx skill import` brings an unmanaged skill under agentx's management, in one of two ways, which the skill decides and no flag does. A skill another tool recorded as installed from a source agentx can install from is installed from that source, at the version it holds now, and becomes a managed skill of that shared source; what the tool left in the library gives way to that version, an edit included. Any other unmanaged skill, one no tool recorded or one whose record names nowhere agentx can install it from, such as a local folder, becomes a hub skill with its files as they are: a fork with no upstream, whose first commit holds them. One in the library, or a folder elsewhere named to `agentx skill import <folder>` or dropped on the desktop app, is adopted in its place and becomes the skill folder; a directory in an agent client's own skills directory moves into the default skills folder, and a symlink to the library takes its place. A skill that cannot be adopted, such as a symlink, a folder inside agentx home or one holding a `.git` below its root, stays unmanaged, and agentx says why and what to do. An adoption makes a new managed skill, where an adopt candidate is taken into a fork that already exists; the `candidate` state of an `adoption` event, a record that can be adopted, is not an adopt candidate either. The CLI (`agentx skill import`) and the desktop app (Import skills, Import all, Imported) call the action import, the word users know; this glossary and the spec keep Adopt as the name of the concept.
 _Avoid_: migrate, claim, convert; import is fine for this action, but do not confuse it with applying a snapshot
 
 **Fork**:
-An action, not a kind: `agentx skill fork` makes a hub skill from another skill, a managed skill whose source is the hub and whose upstream is where it came from, keeping that skill's name unless given another. In the store and in this glossary, fork also names the branch and worktree that hold any hub skill, one made with `agentx skill new` or adopted as it is with `agentx skill import` included. A fork of a managed skill under its own name supersedes that skill in the agent configuration; a fork under a new name, and any fork of a plugin's skill or of a fork, sits beside the skill it came from instead, so an agent with the plugin turned on sees both under one name when the fork keeps it. Skills of a shared source, plugin-owned skills and forks can all be forked with `agentx skill fork`; an unmanaged skill is adopted instead, with `agentx skill import`. Renaming one with `agentx skill rename` keeps its fork id and history under the new name on this machine; its first publish under the new name creates the new name's branch on the hub and deletes the old one's when it is the same skill and the renamed skill holds all of it. Only that publish does: an old branch it keeps or cannot delete is never retried, and `agentx skill remove <old> --remote` deletes it. Its lineage record keeps the third-party upstream so later upstream versions can be merged in. Lives in the store; its edits stay on this machine until it is published; a publish, or an update, fork or rename of it, records them on its branch, and only a publish pushes them.
+An action, not a kind: `agentx skill fork` makes a hub skill from another skill, a managed skill whose source is the hub and whose upstream is where it came from, keeping that skill's name unless given another. In the store and in this glossary, fork also names the branch that holds any hub skill, one made with `agentx skill new` or adopted as it is with `agentx skill import` included. A fork of a managed skill under its own name supersedes that skill in the agent configuration; a fork under a new name, and any fork of a plugin's skill or of a fork, sits beside the skill it came from instead, so an agent with the plugin turned on sees both under one name when the fork keeps it. Skills of a shared source, plugin-owned skills and forks can all be forked with `agentx skill fork`; an unmanaged skill is adopted instead, with `agentx skill import`. Renaming one with `agentx skill rename` keeps its fork id and history under the new name on this machine; its first publish under the new name creates the new name's branch on the hub and deletes the old one's when it is the same skill and the renamed skill holds all of it. Only that publish does: an old branch it keeps or cannot delete is never retried, and `agentx skill remove <old> --remote` deletes it. Its lineage record keeps the third-party upstream so later upstream versions can be merged in. Its history lives in the store and its files in its skill folder; its edits stay on this machine until it is published; a publish, or an update, fork or rename of it, records them on its branch, and only a publish pushes them.
 _Avoid_: copy, variant, override (as names of the action or of the skill it makes; the files a fork starts from are still a copy)
 
 **Store**:
-The git repository in agentx home, `~/.agentx/store.git`, that holds every hub skill as one branch per skill, every managed skill's base version as an import branch, and the last fetched state of each source, the hub's included. Each machine has its own and checks out only the forks placed on it, one worktree per fork; import branches have no worktree; a machine without a hub has one all the same. Shared upstream versions establish lineage, separately from each fork's identity.
+The git repository in agentx home, `~/.agentx/store.git`, that holds every hub skill as one branch per skill, every managed skill's base version as an import branch, and the last fetched state of each source, the hub's included. Each machine has its own; it checks out no branch, since a hub skill's files are its skill folder and a managed skill's its library directory; a machine without a hub has one all the same. Shared upstream versions establish lineage, separately from each fork's identity.
 _Avoid_: account repo, home repo (old names), cloud repo, library repo, fork repo, cache
 
 **Import commit**:
@@ -140,7 +140,7 @@ The branch `managed/<name>` in the store that points at a managed skill's curren
 _Avoid_: managed branch, shadow branch, cache branch
 
 **Adopt candidate**:
-Something of the user's where a fork placed on this machine belongs: a directory at the fork's worktree that Git does not register, or a directory or a symlink of the user's at its library entry. Reported and left as it is; `skill place --force` adopts it, every file kept as an unpublished edit of the fork.
+Something of the user's where a fork placed on this machine belongs: a directory or a symlink of the user's at its library entry. Reported and left as it is; `skill place --force` adopts it, every file kept as an unpublished edit of the fork.
 _Avoid_: orphan, stray directory
 
 **Hub**:
@@ -176,11 +176,11 @@ Applying a managed skill's update candidate, only ever at the user's request: th
 _Avoid_: upgrade, pull, sync
 
 **Pending merge**:
-The merge an update of a modified skill or a fork leaves when the edits and the update candidate conflict, or the hub step of an update when a fork's commits and the hub's conflict: an ordinary Git merge in progress in a Git worktree of the store under agentx home, resolved with Git, or by editing its files and running `skill update --continue`. The library directory, or a fork's worktree and branch, and so every agent, keeps its content until the next update applies the resolved merge, `skill update --theirs` drops the edits and applies the update candidate instead, or the merge is given up with `skill update --abort`. While it exists the skill is not removed. Survives restarts.
+The merge an update of a modified skill or a fork leaves when the edits and the update candidate conflict, or the hub step of an update when a fork's commits and the hub's conflict: an ordinary Git merge in progress in a Git worktree of the store under agentx home, resolved with Git, or by editing its files and running `skill update --continue`. The library directory, or a fork's skill folder and branch, and so every agent, keeps its content until the next update applies the resolved merge, `skill update --theirs` drops the edits and applies the update candidate instead, or the merge is given up with `skill update --abort`. While it exists the skill is not removed. Survives restarts.
 _Avoid_: merge ref, conflict state
 
 **Modified skill**:
-A managed skill holding edits not yet published, whatever its source: one of a shared source whose on-disk content differs from its base version, the version it was installed at or last published to that source, or a fork holding edits not yet published to the hub. A managed skill was edited outside agentx, by hand or by any other tool. Decided as git decides for a work tree: git records the directory over an index loaded from that version, and the skill is modified when the tree it writes differs from the version's, so a changed file mode or symlink counts as an edit and a file git ignores does not. A fork, a hub skill, is measured against the hub: it is modified while its skill directory differs from its branch tip, as git status in its worktree says, or that tip is not on the hub's branch as last fetched, or, for a fork not published, while its branch holds commits since the one that created it. So edits an update or a fork recorded on its branch stay modified, and in skill diff, until a publish pushes them. Shown as drift, local to one machine, never synced. A managed skill can be updated by merging its edits with the update, or converted to a fork.
+A managed skill holding edits not yet published, whatever its source: one of a shared source whose on-disk content differs from its base version, the version it was installed at or last published to that source, or a fork holding edits not yet published to the hub. A managed skill was edited outside agentx, by hand or by any other tool. Decided as git decides for a work tree: git records the directory over an index loaded from that version, and the skill is modified when the tree it writes differs from the version's, so a changed file mode or symlink counts as an edit and a file git ignores does not. A fork, a hub skill, is measured against the hub: it is modified while its skill folder differs from its branch tip, or that tip is not on the hub's branch as last fetched, or, for a fork not published, while its branch holds commits since the one that created it. So edits an update or a fork recorded on its branch stay modified, and in skill diff, until a publish pushes them. Shown as drift, local to one machine, never synced. A managed skill can be updated by merging its edits with the update, or converted to a fork.
 _Avoid_: dirty, drifted, changed
 
 **Lineage record**:
@@ -192,12 +192,20 @@ The `Agentx-` commit trailers in the store: source, path and content hash on eve
 _Avoid_: manifest, metadata file, provenance file
 
 **Foreign commit**:
-A commit on a fork's branch that agentx did not write: one made with git directly in the fork's worktree, by the user or an agent. It carries no `Agentx-Machine` trailer. agentx never rewrites it, and shows it as foreign in the fork's history.
+A commit on a fork's branch that agentx did not write: one made with git directly on the store's branch, by the user or an agent. It carries no `Agentx-Machine` trailer. agentx never rewrites it, and shows it as foreign in the fork's history.
 _Avoid_: external commit, manual commit
 
 **Library**:
 One machine's canonical directory for skills managed by agentx at ~/.agents/skills. Installing there makes a skill available to every agent client that reads this universal location, regardless of placement choices.
 _Avoid_: cache, vault
+
+**Skill folder**:
+The directory that holds a hub skill's files on this machine: its library entry, or the folder the library entry is a symlink to, anywhere on the machine. The library entry is the only record of where it is, and the path never leaves the machine. agentx records it on the skill's branch when a command needs it and writes an update into it; removing the skill keeps a folder outside the library.
+_Avoid_: worktree, checkout, skill directory (for a hub skill)
+
+**Default skills folder**:
+Where agentx puts a hub skill it creates or installs on this machine: the library unless the machine settings name another folder, which then holds `<name>` and the library entry links to it.
+_Avoid_: skills root, workspace
 
 **Placement**:
 The path inside one agent configuration's skills directory through which that client sees a library skill. The library itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one.
@@ -215,8 +223,8 @@ _Avoid_: broken link, overwritten
 A placement a library skill lacks in an enabled configuration: nothing is at that configuration's own placement path, whether the skill was never placed there or the placement went. Reported as drift, for information only; `skill place` places it again when the user asks. A universal client and a disabled configuration never have one.
 _Avoid_: unplaced, orphaned
 
-**Worktree missing**:
-A fork placed on this machine whose worktree, the skill directory in it or its library symlink is gone, and was not yet put back from the fork's branch. Not a missing placement, which is a configuration's absent place.
+**Folder missing**:
+A hub skill whose skill folder is gone: its library entry, or the folder the entry links to. agentx never looks for it; `agentx skill relink` points the entry at a folder, writing the branch tip into one that is missing or empty. Not a missing placement, which is a configuration's absent place.
 _Avoid_: missing fork, broken fork
 
 **Universal client**:
@@ -228,10 +236,10 @@ The upstream content a skill was installed, forked, last updated from, or, for a
 _Avoid_: original, parent, snapshot
 
 **Agentx home**:
-The ~/.agentx directory holding the store clone with its worktrees, the machine settings, local mutation journals and in-flight operation records. There is no database. Agents read forks through symlinks from the library into those worktrees; nothing else in it is read by agents.
+The ~/.agentx directory holding the store, the machine settings, local mutation journals and in-flight operation records. There is no database. Agents read nothing in it.
 
 **Machine settings**:
-The one file in agentx home holding what only this machine decides: its label, enabled configurations, the placement mode of each configuration, sources and their pins, copy modes, and whether to send usage data. Leaves the machine only inside a snapshot file, without the answer about usage data.
+The one file in agentx home holding what only this machine decides: its label, enabled configurations, the placement mode of each configuration, the default skills folder, sources and their pins, copy modes, and whether to send usage data. Leaves the machine only inside a snapshot file, without the answer about usage data.
 _Avoid_: config, preferences, local state
 
 **App preference**:
