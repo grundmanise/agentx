@@ -24,14 +24,16 @@ type placement struct {
 
 // scanner reads skills directories with every directory canonicalised once.
 type scanner struct {
+	hashes   *HashCache        // nil hashes every skill's files
 	canon    map[string]string // path to real path, "" when it does not resolve
 	skills   map[string]*skillInfo
 	listings map[string][]placement
 	warnings map[string]bool
 }
 
-func newScanner() *scanner {
+func newScanner(hashes *HashCache) *scanner {
 	return &scanner{
+		hashes:   hashes,
 		canon:    map[string]string{},
 		skills:   map[string]*skillInfo{},
 		listings: map[string][]placement{},
@@ -154,7 +156,7 @@ func (s *scanner) skill(dir string) *skillInfo {
 	info := &skillInfo{
 		name:        fm.name,
 		description: fm.description,
-		contentHash: hashSkill(dir, s.warn),
+		contentHash: hashSkill(dir, s.hashes, s.warn),
 	}
 	if info.name == "" {
 		info.name = filepath.Base(dir)

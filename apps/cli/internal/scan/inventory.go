@@ -20,6 +20,7 @@ type Options struct {
 	Copies     []string            // configuration ids whose new placements are copies
 	CopyMode   map[string][]string // skill directory name to the configuration ids holding a copy
 	Library    bool                // also list the library's own directories, for an inventory that reports them
+	Hashes     *HashCache          // the content hashes of earlier scans; nil reads every skill's files
 }
 
 // Inventory is the complete result of one scan of one machine, the
@@ -293,7 +294,7 @@ type Edge struct {
 func Read(o Options) *Scan {
 	b := &Scan{
 		Options: o,
-		scanner: newScanner(),
+		scanner: newScanner(o.Hashes),
 		nodes:   map[string]*Skill{},
 		servers: map[string]*Server{},
 		plugins: map[string]bool{},

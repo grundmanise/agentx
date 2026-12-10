@@ -610,7 +610,7 @@ func TestScanHoldsSharedLock(t *testing.T) {
 
 	out := h.run("--json", "scan")
 	equal(t, "exit", out.exit, 0)
-	equal(t, "home entries", listDir(t, h.agentx), "lock machine.json mutations ops")
+	equal(t, "home entries", listDir(t, h.agentx), "cache lock machine.json mutations ops")
 
 	holdLock(t, h)
 	out = h.run("--json", "scan")

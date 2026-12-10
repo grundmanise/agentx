@@ -185,7 +185,9 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 				Copies:     s.CopyConfigurations,
 				CopyMode:   copyMode,
 				Library:    library,
+				Hashes:     inv.hashCache(),
 			})
+			inv.keepHashes()
 			if !listed {
 				return nil
 			}
@@ -472,4 +474,23 @@ func block(m map[string]*table, id string) *table {
 		m[id] = t
 	}
 	return t
+}
+
+// hashCache is the cache of content hashes the scans of this process share,
+// loaded from agentx home by the first of them, so that serve's rescans
+// read a skill's files only when they changed, and a command that scans
+// reads them only when they changed since the last scan of any command.
+func (inv *invocation) hashCache() *scan.HashCache {
+	inv.hashesOnce.Do(func() { inv.hashes = scan.NewHashCache(home.ReadHashCache(inv.dirs.Home)) })
+	return inv.hashes
+}
+
+// keepHashes writes the cache back after a scan, when the scan changed it.
+// A cache that cannot be written only costs the next scan its reads.
+func (inv *invocation) keepHashes() {
+	if b := inv.hashCache().Marshal(); b != nil {
+		if err := home.WriteHashCache(inv.dirs.Home, b); err != nil {
+			inv.out.debugf("hash cache: %v", err)
+		}
+	}
 }
