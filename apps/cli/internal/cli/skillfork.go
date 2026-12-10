@@ -163,13 +163,15 @@ func (inv *invocation) planFork(ctx context.Context, arg, newName string, mode f
 	return fk, nil
 }
 
-// beginFork finishes any unfinished journal and reads what a fork is
-// planned from, before its source is found: the store's branches,
-// empty when this machine has no store yet, and a scan run the
+// beginFork finishes any unfinished journal, but in a dry run, and reads
+// what a fork is planned from, before its source is found: the store's
+// branches, empty when this machine has no store yet, and a scan run the
 // first time it is asked for.
 func (inv *invocation) beginFork(ctx context.Context, mode forkMode) (*forking, map[string]lineage.Record, error) {
-	if err := inv.finishJournals(ctx); err != nil {
-		return nil, nil, err
+	if !inv.adoptDryRun {
+		if err := inv.finishJournals(ctx); err != nil {
+			return nil, nil, err
+		}
 	}
 	gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
 	if err != nil {

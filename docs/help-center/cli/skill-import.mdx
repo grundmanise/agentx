@@ -259,6 +259,31 @@ If you move the folder later, point the skill at it with [`agentx skill relink`]
 
 The **Import** dialog lists the folders while agentx imports them, then each skill it imported. Select **Done** to close it. Files you drop with the folders are left out. If agentx cannot import one of the folders, the dialog says why, and none of them is imported.
 
+### See what importing folders would do
+
+Add `--dry-run` to see what importing the folders would do, skill by skill. agentx checks each skill folder as an import does, and changes nothing:
+
+```sh
+agentx skill import --dry-run ~/Code/skills ~/.claude/skills/jot ~/Downloads/notes.md
+```
+
+```text
+Ready to import (3)
+  jot    /home/me/.claude/skills/jot  moves to /home/me/.agents/skills/jot
+  pdf    /home/me/Code/skills/pdf     stays where it is
+  xlsx   /home/me/Code/skills/xlsx    stays where it is
+
+Cannot import (2)
+  notes.md  /home/me/Downloads/notes.md is a file, and agentx imports folders only
+  scraper   agentx already manages a skill called scraper, so /home/me/Code/skills/scraper cannot be imported under that name
+
+3 to import, 2 that cannot be imported. Nothing was changed.
+```
+
+- Each row names the skill, its folder and what happens to it: it stays where it is, it moves into your library or [default skills folder](/cli/fork#choose-where-new-skills-go), or another tool's record says where to install it from.
+- A folder agentx cannot import is listed under `Cannot import` with the reason, and the others are still listed. Import the folders under `Ready to import` by naming them without `--dry-run`.
+- `--dry-run` takes folders only, and exits with code 0 whatever it lists.
+
 ### From a client's folder
 
 When your library has no skill of that name, agentx imports the folder of that name in a client's own skills folder:
@@ -394,8 +419,8 @@ For what each code means, see [Exit codes](/cli/output#exit-codes). These causes
 
 | Code | Cause | What to do |
 |---|---|---|
-| 0 | The preview ran; every skill you named was imported; `--all` imported every skill it could and listed the others; or there was nothing left to import. | Nothing, or do what each `Could not import` row says. |
-| 1 | `--all` is given with a skill name, or `--from` is not `skills-cli` or `skillshare`. | Fix the command line. |
+| 0 | The preview ran, or `--dry-run` listed the folders; every skill you named was imported; `--all` imported every skill it could and listed the others; or there was nothing left to import. | Nothing, or do what each `Could not import` row says. |
+| 1 | `--all` is given with a skill name, `--from` is not `skills-cli` or `skillshare`, or `--dry-run` is given without a folder, with a skill name or with `--from`. | Fix the command line. |
 | 3 | agentx cannot fetch a skill's source. | Check the URL and your credentials, then run the command again. |
 | 5 | A skill you named is not on this machine, or its source no longer holds it. | See [When a run stops](#when-a-run-stops). |
 | 6 | A skill you named cannot be imported. With several skills, the others are imported, and the code is 6 when the failures differ. If a skill you named that no tool installed is refused, the run stops and imports none. | Read the message, then see [Skills agentx cannot import](#skills-agentx-cannot-import). |
