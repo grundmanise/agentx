@@ -162,8 +162,9 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"its own imports each skill folder it holds. A folder in an agent client's skills\n" +
 			"directory is imported by its name.\n\n" +
 			"A skill in the library whose folder in an agent client's skills directory holds\n" +
-			"other files is not imported; --force replaces that folder with the imported\n" +
-			"skill.\n\n" +
+			"the same files keeps that folder as it is, as that agent's copy of the skill.\n" +
+			"One whose folder there holds other files is not imported; --force replaces that\n" +
+			"folder with the imported skill.\n\n" +
 			"--all imports every skill that can be imported, and lists the ones that cannot,\n" +
 			"each with what to do about it.",
 		Args: cobra.ArbitraryArgs,

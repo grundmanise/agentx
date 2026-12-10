@@ -208,7 +208,7 @@ Where agentx puts a hub skill it creates or installs on this machine: the librar
 _Avoid_: skills root, workspace
 
 **Placement**:
-The path inside one agent configuration's skills directory through which that client sees a library skill. The library itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one.
+The path inside one agent configuration's skills directory through which that client sees a library skill. The library itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy, `--copy` asks for one, or an import kept the client's own copy of a library skill.
 _Avoid_: install, link, copy
 
 **Placement mode**:
