@@ -593,10 +593,12 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 	var next lineage.Import
 	if found {
 		v, err := r.readVersion(ctx, fx.src, tip, sk)
-		if err != nil {
+		switch {
+		case err == nil:
+			next = v
+		case ctx.Err() != nil || ok || e.Commit == "" || e.SourceCommit == "" || e.SourceCommit == tip:
 			return "", err
 		}
-		next = v
 	}
 	switch {
 	case ok && next.Hash == rec.Import.Hash:

@@ -298,6 +298,14 @@ func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 	out = h.mustRun("--json", "snapshot", "apply", current, "--yes")
 	equal(t, "the current snapshot", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill updated, 1 skill already up to date")
 	equal(t, "alpha's branch", h.storeGit("rev-parse", "refs/heads/managed/alpha"), currentAlpha)
+
+	s.write(`skills/alpha/bad\name.txt`, "no file agentx imports\n")
+	s.commit("a file no import takes")
+	h.mustRun("source", "fetch", s.url)
+	h.mustRun("skill", "remove", "alpha")
+	out = h.mustRun("--json", "snapshot", "apply", current, "--yes")
+	equal(t, "the current snapshot over a version agentx refuses", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill added, 1 skill already up to date")
+	equal(t, "alpha's branch from the commit the snapshot names", h.storeGit("rev-parse", "refs/heads/managed/alpha"), currentAlpha)
 }
 
 // importChildEnv marks the process TestImportIsFinishedAfterAKill starts
