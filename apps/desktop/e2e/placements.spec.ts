@@ -554,7 +554,7 @@ test.describe("banners", () => {
           name: "scratch",
           problem: "removed",
           reason: `${source} holds no skill at skills/scratch now`,
-          schema_version: 5,
+          schema_version: 6,
           state: "refused",
           tool: "vercel",
           type: "adoption",

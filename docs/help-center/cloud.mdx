@@ -33,7 +33,7 @@ You need:
 
 - The cloud snapshot holds your skills, the version of each one, where each one is placed, your hub's URL, the pin of each source those skills come from, and which clients get a copy instead of a symlink. It holds none of your other settings or sources, and none of your MCP servers or plugins.
 - It replaces the cloud machine's whole snapshot. A skill you placed only on the cloud machine, or a `--copy` you gave with `--machine cloud`, is gone until you place it again.
-- A skill from a shared source stays at the version your computer had. To move it to a newer version, save the snapshot again, or run `agentx skill place <name> --machine cloud`. After that, sessions take its latest version.
+- A skill from a shared source stays at the version your computer had, even when its source changed it since. To move it to a newer version, update it on your computer and save the snapshot again, or run `agentx skill place <name> --machine cloud`. After that, sessions take its latest version.
 - Sessions install your hub skills at their latest version on the hub.
 
 See [Seed the cloud machine](/cli/snapshot#seed-the-cloud-machine).

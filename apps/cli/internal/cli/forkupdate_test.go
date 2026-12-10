@@ -107,7 +107,7 @@ func TestSkillUpdateMergesUpstreamIntoAFork(t *testing.T) {
 	equal(t, "beta's copy", fileBody(t, filepath.Join(h.home, ".claude", "skills", "beta", "notes.md")), forkNotes("two", "two, mine", "seven", "seven, upstream"))
 	for _, name := range []string{"alpha", "beta"} {
 		ev := h.librarySkill(out.stdout, name)
-		equal(t, name+": base_hash", ev["base_hash"], h.trailer(candidates[name], lineage.TrailerHash))
+		equal(t, name+": source_hash", ev["source_hash"], h.trailer(candidates[name], lineage.TrailerHash))
 		equal(t, name+": state", ev["state"], stateModified)
 		if ev["candidate"] != nil {
 			t.Errorf("%s still lists an update: %v", name, ev["candidate"])

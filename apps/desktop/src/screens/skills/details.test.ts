@@ -9,12 +9,12 @@ import { detailsOf, VERSION_TIP } from "#/screens/skills/details.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 
 const entry: LibraryEntry = {
-  base_hash: "7c0cb44400ae1f0b81f9ac2d9d85e7d0",
   content_hash: "7c0cb44400ae1f0b81f9ac2d9d85e7d0",
   kind: "managed",
   name: "pdf",
   placements: [],
   source: "https://github.com/acme/skills",
+  source_hash: "7c0cb44400ae1f0b81f9ac2d9d85e7d0",
   state: "current",
   subpath: "pdf",
   universal: [],
@@ -40,7 +40,7 @@ const row: SkillRow = {
 const version = (time?: string, first?: boolean): SkillVersionEvent => ({
   commit: "9d8e7f6a5b4c",
   name: "pdf",
-  schema_version: 5,
+  schema_version: 6,
   type: "skill_version",
   ...(time === undefined ? {} : { time }),
   ...(first === undefined ? {} : { first }),

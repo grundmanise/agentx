@@ -356,7 +356,7 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 		ev.ForkID = rec.Fork.ID
 	}
 	if hasBase {
-		ev.BaseHash = base.Hash
+		ev.SourceHash = base.Hash
 	}
 	// A fork is compared with what the hub holds of it:
 	// modified while it has edits not yet published, see unpublished. Its drift is its placements', since what

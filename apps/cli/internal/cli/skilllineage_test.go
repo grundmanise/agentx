@@ -80,7 +80,7 @@ func TestInstallRefusesASubpathItCannotRecord(t *testing.T) {
 	equal(t, "source", ev["source"], s.url)
 	equal(t, "subpath", ev["subpath"], "plain")
 	equal(t, "state", ev["state"], stateCurrent)
-	if ev["base_hash"] == nil {
+	if ev["source_hash"] == nil {
 		t.Errorf("the skill lists without its lineage: %v", ev)
 	}
 }

@@ -5,7 +5,7 @@
 
 // The output schema version this app reads. An event of another version is
 // refused.
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 // What every event starts with.
 export interface Envelope {
@@ -162,7 +162,7 @@ export interface LibraryEntry {
   subpath?: string;
   upstream?: string;
   upstream_subpath?: string;
-  base_hash?: string;
+  source_hash?: string;
   content_hash: string;
   state?: SkillState;
   drift?: DriftState[];
@@ -207,7 +207,8 @@ export interface SnapshotSkill {
   subpath?: string;
   upstream?: string;
   upstream_subpath?: string;
-  base_hash?: string;
+  source_hash?: string;
+  source_commit?: string;
   placements: string[];
 }
 
@@ -307,6 +308,8 @@ export interface Install {
   name: string;
   added?: string;
   removed?: string;
+  hash?: string;
+  source_commit?: string;
 }
 
 export interface Adoptable {
@@ -548,7 +551,7 @@ export interface UpdateAvailableEvent {
   subpath?: string;
   upstream?: string;
   upstream_subpath?: string;
-  base_hash: string;
+  source_hash: string;
   candidate: string;
   candidate_hash: string;
   candidate_upstream_time?: string;
@@ -624,7 +627,7 @@ export interface InstallableSkillEvent {
   source: string;
   upstream?: string;
   upstream_subpath?: string;
-  base_hash?: string;
+  source_hash?: string;
 }
 
 export interface ErrorEvent {

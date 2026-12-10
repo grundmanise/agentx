@@ -52,12 +52,12 @@ const ofSource = (
   source: string,
   state: LibraryEntry["state"]
 ): LibraryEntry => ({
-  base_hash: `h-${name}-base`,
   content_hash: state === "modified" ? `h-${name}` : `h-${name}-base`,
   kind: "managed",
   name,
   placements: placements(name),
   source,
+  source_hash: `h-${name}-base`,
   state,
   subpath: name,
   universal,
@@ -105,7 +105,7 @@ const diff = (
   name,
   patch: `diff --git a/${path} b/${path}\n`,
   path,
-  schema_version: 5,
+  schema_version: 6,
   status,
   type: "diff",
 });

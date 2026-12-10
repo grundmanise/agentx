@@ -115,7 +115,6 @@ export const ADDED_SKILLS = ["docx", "xlsx"];
 
 /** A managed skill of the source, placed like the new skill. */
 const addedEntry = (name: string): LibraryEntry => ({
-  base_hash: `h-${name}`,
   content_hash: `h-${name}`,
   kind: "managed",
   name,
@@ -124,6 +123,7 @@ const addedEntry = (name: string): LibraryEntry => ({
     path: p.path.replace(NEW_SKILL, name),
   })),
   source: ANTHROPIC,
+  source_hash: `h-${name}`,
   state: "current",
   subpath: `skills/${name}`,
   universal,

@@ -158,7 +158,7 @@ type LibraryEntry struct {
 	Subpath         *string            `json:"subpath,omitempty"`          // the directory in the source, "" for its root
 	Upstream        string             `json:"upstream,omitempty"`         // the canonical URL a forked skill came from
 	UpstreamSubpath *string            `json:"upstream_subpath,omitempty"` // the directory in the upstream, "" for its root
-	BaseHash        string             `json:"base_hash,omitempty"`        // the content hash of the base version
+	SourceHash      string             `json:"source_hash,omitempty"`      // the content hash of the base version
 	ContentHash     string             `json:"content_hash"`               // what the library holds now
 	State           string             `json:"state,omitempty"`            // current or modified, for a managed skill whose directory is its checkout
 	Drift           []string           `json:"drift,omitempty"`            // the drift states beside state, for a managed skill

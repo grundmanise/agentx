@@ -146,7 +146,7 @@ func TestSkillCheckReportsAnUpdateAndPinsIt(t *testing.T) {
 	equal(t, "kind", up["kind"], "managed")
 	equal(t, "source", up["source"], s.url)
 	equal(t, "subpath", up["subpath"], "skills/alpha")
-	equal(t, "base_hash", up["base_hash"], base["base_hash"])
+	equal(t, "source_hash", up["source_hash"], base["source_hash"])
 	equal(t, "files", files(up), "added extra.md, modified notes.md")
 	if got := h.eventsOfType(out.stdout, "update_available"); len(got) != 1 {
 		t.Errorf("%d update_available events, want alpha's alone:\n%s", len(got), out.stdout)
@@ -475,7 +475,7 @@ func TestSkillCheckTextOutput(t *testing.T) {
 	s.commit("second version")
 	out = h.mustRun("skill", "check-updates")
 	listed := h.listed("beta")
-	from, to := listed["base_hash"].(string), listed["candidate"].(map[string]any)["content_hash"].(string)
+	from, to := listed["source_hash"].(string), listed["candidate"].(map[string]any)["content_hash"].(string)
 	equal(t, "stdout", out.stdout, "✓ checked 2 skills from 1 source: 1 update available\n"+
 		"  beta  update available  "+short(from)+" -> "+short(to)+"  2 files\n"+
 		"    modified  SKILL.md\n"+
@@ -737,7 +737,7 @@ func TestSkillCheckFindsAForkUpdate(t *testing.T) {
 	equal(t, "the listed candidate", candidate["content_hash"], up["candidate_hash"])
 	diff := h.mustRun("--json", "skill", "diff", "alpha", "--update")
 	equal(t, "the diff of the update", h.one(diff.stdout, "result")["summary"],
-		"the update of alpha at "+short(up["candidate_hash"].(string))+" differs from its base version at "+short(up["base_hash"].(string))+" in 1 file")
+		"the update of alpha at "+short(up["candidate_hash"].(string))+" differs from its base version at "+short(up["source_hash"].(string))+" in 1 file")
 	refused := h.run("--json", "skill", "diff", "mine", "--update")
 	equal(t, "exit of an own skill's update diff", refused.exit, 6)
 	equal(t, "message", h.one(refused.stdout, "error")["message"], "mine has no upstream to update from")
@@ -1198,7 +1198,7 @@ func TestSkillDiffUpdate(t *testing.T) {
 	s.commit("second version")
 	h.mustRun("skill", "check-updates")
 	listed := h.listed("alpha")
-	from, to := listed["base_hash"].(string), listed["candidate"].(map[string]any)["content_hash"].(string)
+	from, to := listed["source_hash"].(string), listed["candidate"].(map[string]any)["content_hash"].(string)
 
 	out := h.mustRun("--json", "skill", "diff", "alpha", "--update")
 	var got []string

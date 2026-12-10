@@ -16,7 +16,7 @@ import (
 // coordinates are the four fields of a library_skill event that say where
 // a managed skill came from, which removing its source must leave as they
 // were.
-var coordinates = []string{"source", "subpath", "base_hash"}
+var coordinates = []string{"source", "subpath", "source_hash"}
 
 // librarySkill returns the library_skill event of the named skill from a
 // JSON listing, failing the test when there is none.

@@ -60,7 +60,7 @@ func TestModifiedIsDecidedByTreeID(t *testing.T) {
 		ev := h.listed("pdf")
 		equal(t, what+": state", ev["state"], state)
 		if sameHash {
-			equal(t, what+": content_hash", ev["content_hash"], ev["base_hash"])
+			equal(t, what+": content_hash", ev["content_hash"], ev["source_hash"])
 		}
 	}
 	expect("after the install", stateCurrent, true)

@@ -347,6 +347,7 @@ type imported struct {
 	links   string   // with replace, the folder that tool keeps skills in: a placement linking into it is that tool's and gives way
 	imp     lineage.Import
 	repo    string // the repository of the source it was read from, see source.RepoDir
+	at      string // the commit of the source it was read at
 	commit  string // the import commit, once written
 	tree    string // the tree of that commit, the upstream directory alone
 }
@@ -445,7 +446,7 @@ func (inv *invocation) listVersions(ctx context.Context, gitDir string, src sour
 		// The lineage is put together in two steps, as it is known in two:
 		// the coordinates come off the listing, and are what usable holds to
 		// the reader's rule, and the content hash arrives with the files.
-		versions = append(versions, &imported{skill: sk, name: sk.Name, dir: upstreamDir(src, sk), entries: entries, dropped: lineage.Dropped(entries), repo: gitDir,
+		versions = append(versions, &imported{skill: sk, name: sk.Name, dir: upstreamDir(src, sk), entries: entries, dropped: lineage.Dropped(entries), repo: gitDir, at: tip,
 			imp: lineage.Import{Source: src.URL, Path: sk.Subpath}})
 	}
 	return versions, source.ParseMissing(out[1]), nil
@@ -983,8 +984,9 @@ func (inv *invocation) install(ctx context.Context, b *batch, gitDir string, ver
 
 // enteredLibrary is the skills of dones that entered the library with the
 // run, by the source and subpath their import records, for the installs
-// file: every one but a skill the library held already as the managed
-// skill of that name, which installing it again does not add. records is
+// file, each with the version it was installed at and the commit of the
+// source it was read at: every one but a skill the library held already as
+// the managed skill of that name, which installing it again does not add. records is
 // the lineage as the run read it under the lock, before its journal.
 func enteredLibrary(dones []*installed, records map[string]lineage.Record) []home.Install {
 	var added []home.Install
@@ -992,7 +994,9 @@ func enteredLibrary(dones []*installed, records map[string]lineage.Record) []hom
 		if rec, ok := records[done.v.name]; done.adopted && ok && rec.Kind == lineage.KindManaged {
 			continue
 		}
-		added = append(added, home.SourceInstall(done.v.name, done.v.imp.Source, done.v.imp.Path))
+		in := home.SourceInstall(done.v.name, done.v.imp.Source, done.v.imp.Path)
+		in.Hash, in.SourceCommit = done.v.imp.Hash, done.v.at
+		added = append(added, in)
 	}
 	return added
 }

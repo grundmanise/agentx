@@ -144,6 +144,44 @@ func TestExportToAMachineAndImportFromIt(t *testing.T) {
 	equal(t, "the tip after the import", remoteGit(t, a, remote, "rev-parse", "refs/heads/machines/cloud"), tip)
 }
 
+// TestSaveKeepsTheSourceCommitOfAVersion: a machine that holds a skill's
+// version from another commit of its source than the one the cloud
+// snapshot names saves no change, and names the new commit once the
+// version changes.
+func TestSaveKeepsTheSourceCommitOfAVersion(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	h.mustRun("skill", "add", s.url, "--name", "alpha")
+	remote := newHubRemote(t, h)
+	h.setHub("file://" + remote)
+	first := s.run("rev-parse", "HEAD")
+	h.mustRun("snapshot", "save", "--machine", "cloud")
+	tip, _, raw := machineSnapshot(t, h, remote, "cloud")
+	contains(t, "the first save", raw, `"source_commit": "`+first+`"`)
+
+	s.write("README.md", "unrelated\n")
+	second := s.commit("unrelated change")
+	h.mustRun("source", "fetch", s.url)
+	h.mustRun("skill", "remove", "alpha")
+	h.mustRun("skill", "add", s.url, "--name", "alpha")
+	installs := readText(t, filepath.Join(h.agentx, "installs.json"))
+	contains(t, "the commit the second install read", installs, second)
+	again := h.mustRun("snapshot", "save", "--machine", "cloud")
+	contains(t, "a save of the same version", again.stdout, "so nothing was pushed")
+	equal(t, "the tip", remoteGit(t, h, remote, "rev-parse", "refs/heads/machines/cloud"), tip)
+
+	s.skill("skills/alpha", "alpha", "The first skill, once more", nil)
+	third := s.commit("third version")
+	h.mustRun("skill", "check-updates")
+	h.mustRun("skill", "update", "alpha")
+	h.mustRun("snapshot", "save", "--machine", "cloud")
+	_, _, raw = machineSnapshot(t, h, remote, "cloud")
+	contains(t, "a save of a new version", raw, `"source_commit": "`+third+`"`)
+	if strings.Contains(raw, second) {
+		t.Errorf("the snapshot names the commit of no version it holds:\n%s", raw)
+	}
+}
+
 // reachAs makes h's git reach the bare repository remote at url, as
 // url.<base>.insteadOf does, beside every mapping h's git configuration
 // holds already: a machine that reaches the hub by that URL and
@@ -419,7 +457,7 @@ func TestCloudRemoval(t *testing.T) {
 func TestPlaceAndRemoveInASnapshot(t *testing.T) {
 	t.Parallel()
 	exact := snapshotSkill{Name: "pdf", Kind: "managed", Commit: strings.Repeat("a", 40), Source: "https://github.com/example/skills",
-		Subpath: ptr("skills/pdf"), BaseHash: strings.Repeat("c", 64), Placements: []string{"codex"}}
+		Subpath: ptr("skills/pdf"), SourceHash: strings.Repeat("c", 64), Placements: []string{"codex"}}
 	snap := snapshot{Settings: home.DefaultSettings(), Skills: []snapshotSkill{exact}}
 
 	placeInSnapshot(&snap, snapshotSkill{Name: "alpha", Kind: "managed", Source: exact.Source, Subpath: ptr("skills/alpha")}, []string{"cursor"})

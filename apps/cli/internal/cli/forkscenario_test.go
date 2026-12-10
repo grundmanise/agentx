@@ -367,9 +367,9 @@ func TestScenarioDifferentVersionsOtherLines(t *testing.T) {
 	for name, tip := range tips {
 		l := walked[tip]
 		equal(t, name+": the fork id", l.ID, listed[name]["fork_id"])
-		equal(t, name+": the base hash", l.Import.Hash, listed[name]["base_hash"])
+		equal(t, name+": the base hash", l.Import.Hash, listed[name]["source_hash"])
 		base := remoteGit(t, b, clone, "log", "-1", "--format=%(trailers:key="+lineage.TrailerBase+",valueonly)", tip)
-		equal(t, name+": the base's hash, read by git", remoteGit(t, b, clone, "log", "-1", "--format=%(trailers:key="+lineage.TrailerHash+",valueonly)", base), listed[name]["base_hash"])
+		equal(t, name+": the base's hash, read by git", remoteGit(t, b, clone, "log", "-1", "--format=%(trailers:key="+lineage.TrailerHash+",valueonly)", base), listed[name]["source_hash"])
 	}
 	equal(t, "beta's state", listed["beta"]["state"], stateModified)
 

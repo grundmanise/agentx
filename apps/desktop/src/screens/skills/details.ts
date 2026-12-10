@@ -103,11 +103,11 @@ const sourceDetails = (
   if (change !== undefined) {
     details.push(change);
   }
-  if (entry.base_hash !== undefined) {
+  if (entry.source_hash !== undefined) {
     details.push({
       key: "Version",
       tip: VERSION_TIP,
-      value: shortId(entry.base_hash),
+      value: shortId(entry.source_hash),
     });
   }
   if (entry.candidate !== undefined) {

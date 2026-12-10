@@ -63,7 +63,7 @@ type updateAvailableEvent struct {
 	Subpath               *string       `json:"subpath,omitempty"`          // the directory there, for a skill of a shared source
 	Upstream              string        `json:"upstream,omitempty"`         // where a forked skill came from, which the update comes from
 	UpstreamSubpath       *string       `json:"upstream_subpath,omitempty"` // the directory there
-	BaseHash              string        `json:"base_hash"`
+	SourceHash            string        `json:"source_hash"`
 	Candidate             string        `json:"candidate"`
 	CandidateHash         string        `json:"candidate_hash"`
 	CandidateUpstreamTime string        `json:"candidate_upstream_time,omitempty"` // when another machine published the update, RFC 3339 in UTC: the hub tip's committer time; absent for a newer upstream version and for a hub tip that is an import commit
@@ -85,7 +85,7 @@ func (ev updateAvailableEvent) versions() (from, to string) {
 	if ev.fromHub() {
 		return ev.local, ev.Candidate
 	}
-	return ev.BaseHash, ev.CandidateHash
+	return ev.SourceHash, ev.CandidateHash
 }
 
 // changedFile is one file a change of a skill touches, an update or a
@@ -1108,7 +1108,7 @@ func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub strin
 	for i, rec := range recs {
 		c := rec.Candidate
 		ev := updateAvailableEvent{
-			event: newEvent("update_available"), Name: rec.Name, BaseHash: rec.Import.Hash,
+			event: newEvent("update_available"), Name: rec.Name, SourceHash: rec.Import.Hash,
 			Candidate: c.Commit, CandidateHash: c.Import.Hash, Files: []changedFile{},
 		}
 		ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec, hub)

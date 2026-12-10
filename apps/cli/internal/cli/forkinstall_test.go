@@ -63,7 +63,7 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	equal(t, "alpha's source", alpha["source"], "file://"+remote)
 	equal(t, "alpha's upstream", alpha["upstream"], s.url)
 	equal(t, "alpha's upstream subpath", alpha["upstream_subpath"], "skills/alpha")
-	equal(t, "alpha's base hash", alpha["base_hash"], a.listed("alpha")["base_hash"])
+	equal(t, "alpha's base hash", alpha["source_hash"], a.listed("alpha")["source_hash"])
 	equal(t, "notes' source", listed["notes"]["source"], "file://"+remote)
 	if _, ok := listed["notes"]["upstream"]; ok {
 		t.Errorf("notes, made by skill new, is listed with an upstream: %v", listed["notes"])

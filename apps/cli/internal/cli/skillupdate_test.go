@@ -35,7 +35,7 @@ func updateHarness(t *testing.T) (h *harness, s *sourceRepo, first string) {
 func (h *harness) versions(name string) (from, to string) {
 	h.t.Helper()
 	listed := h.listed(name)
-	from, _ = listed["base_hash"].(string)
+	from, _ = listed["source_hash"].(string)
 	if c, ok := listed["candidate"].(map[string]any); ok {
 		to, _ = c["content_hash"].(string)
 	}
@@ -165,7 +165,7 @@ func TestSkillUpdateReplacesAnUnmodifiedSkill(t *testing.T) {
 	ev := h.one(out.stdout, "library_skill")
 	equal(t, "name", ev["name"], "alpha")
 	equal(t, "state", ev["state"], stateCurrent)
-	equal(t, "base_hash", ev["base_hash"], to)
+	equal(t, "source_hash", ev["source_hash"], to)
 	if _, ok := ev["candidate"]; ok {
 		t.Errorf("the updated skill still carries a candidate: %v", ev["candidate"])
 	}
@@ -180,7 +180,7 @@ func TestSkillUpdateReplacesAnUnmodifiedSkill(t *testing.T) {
 
 	listed := h.listed("alpha")
 	equal(t, "state after the update", listed["state"], stateCurrent)
-	equal(t, "base_hash after the update", listed["base_hash"], to)
+	equal(t, "source_hash after the update", listed["source_hash"], to)
 	sameEvent(t, "the update's library_skill and skill list's", ev, listed)
 	equal(t, "the diff after the update", diffPaths(h, "alpha"), "")
 	if strings.Contains(h.mustRun("skill", "list").stdout, updateAvailable) {
@@ -305,9 +305,9 @@ func TestSkillUpdateAllMergesEditsAndLeavesConflictsPending(t *testing.T) {
 		t.Fatalf("library_skill events %v, want alpha's and epsilon's", events)
 	}
 	equal(t, "alpha's state", events[0]["state"], stateCurrent)
-	equal(t, "alpha's base_hash", events[0]["base_hash"], alphaNext)
+	equal(t, "alpha's source_hash", events[0]["source_hash"], alphaNext)
 	equal(t, "epsilon's state", events[1]["state"], stateModified)
-	equal(t, "epsilon's base_hash", events[1]["base_hash"], epsilonNext)
+	equal(t, "epsilon's source_hash", events[1]["source_hash"], epsilonNext)
 	equal(t, "alpha's placements", strings.Join(placementsOf(t, events[0]), "|"), "claude-code symlink symlink")
 	sameEvent(t, "alpha's library_skill and skill list's", events[0], h.listed("alpha"))
 	sameEvent(t, "epsilon's library_skill and skill list's", events[1], h.listed("epsilon"))
@@ -426,7 +426,7 @@ func TestSkillUpdateOfSeveralNamesReportsEachSkill(t *testing.T) {
 		switch e["type"] {
 		case "library_skill":
 			seen[e["name"].(string)] += "updated "
-			equal(t, "alpha's base_hash", e["base_hash"], alphaNext)
+			equal(t, "alpha's source_hash", e["source_hash"], alphaNext)
 		case "conflict":
 			seen[e["name"].(string)] += "conflict "
 		case "error":

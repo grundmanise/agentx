@@ -1107,6 +1107,7 @@ func (r *updateRun) apply(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
+			inv.recordVersions(updatedVersions(ctx, inv, live))
 		}
 		for _, u := range live {
 			if u.checkout == "" {
@@ -1138,6 +1139,24 @@ func (r *updateRun) apply(ctx context.Context) error {
 	}
 	r.applied, r.pending = staged, append(r.pending, pending...)
 	return nil
+}
+
+// updatedVersions is the version each managed skill of live is at once its
+// update is applied, for the installs file: the candidate's, with the
+// commit of its source this machine last fetched when that commit holds it.
+// A fork's is its own commits on top of a base version, which a snapshot
+// names by its hub branch, so a fork has none.
+func updatedVersions(ctx context.Context, inv *invocation, live []*updating) []home.Install {
+	var versions []home.Install
+	for _, u := range live {
+		if u.fork != nil || !u.next.HasImport || u.next.Import.Source == "" {
+			continue
+		}
+		in := home.SourceInstall(u.name, u.next.Import.Source, u.next.Import.Path)
+		in.Hash, in.SourceCommit = u.next.Import.Hash, inv.fetchedHolding(ctx, u.next)
+		versions = append(versions, in)
+	}
+	return versions
 }
 
 // recheckUpdate reads again, under the lock, everything the update of one

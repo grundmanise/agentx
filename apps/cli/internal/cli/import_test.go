@@ -249,18 +249,22 @@ func TestImportSkipsASkillTheLibraryLost(t *testing.T) {
 // read at the commit of its source the import fetched. A skill the machine
 // holds is kept when it is that version already, and moves to it when the
 // entry follows; one that holds edits is left as it is and skipped with the
-// reason. An exact entry the machine lacks is installed when the source
-// still holds the version it names, by its content hash, and skipped when
-// the source moved on from it.
+// reason. An exact entry the machine lacks is installed at the version it
+// names, by its content hash: read at the source's tip when the tip holds
+// it, and otherwise at the source commit the entry names, fetched by id.
 func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
 	h.mustRun("skill", "add", s.url, "--all")
 	old := h.exportSnapshot("old")
+	first := s.run("rev-parse", "HEAD")
 
 	s.skill("skills/alpha", "alpha", "The first skill, once more", nil)
 	s.skill("skills/beta", "beta", "The second skill, revised", nil)
-	s.commit("third version")
+	if err := os.Symlink("SKILL.md", filepath.Join(s.work, "skills", "alpha", "README.md")); err != nil {
+		t.Fatal(err)
+	}
+	third := s.commit("third version")
 	writeFile(t, filepath.Join(h.library, "beta", "draft.md"), "an edit\n")
 	follow := h.exportPath("follow.json")
 	writeFile(t, follow, `{"schema_version": 2, "settings": {"schema_version": 1}, "skills": [
@@ -284,18 +288,24 @@ func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 	equal(t, "the old snapshot", h.one(out.stdout, "result")["summary"], "snapshot applied: 2 skills already up to date")
 
 	current := h.exportSnapshot("current")
+	contains(t, "the commit alpha's update read", readText(t, current), `"source_commit": "`+third+`"`)
+	contains(t, "the commit beta's install read", readText(t, current), `"source_commit": "`+first+`"`)
 	currentAlpha := h.storeGit("rev-parse", "refs/heads/managed/alpha")
 	h.mustRun("skill", "remove", "alpha")
 	out = h.mustRun("--json", "snapshot", "apply", old, "--yes")
-	equal(t, "the old snapshot without alpha", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill skipped, 1 skill already up to date")
-	for _, e := range h.eventsOfType(out.stdout, "import_skill") {
-		if e["name"] == "alpha" {
-			contains(t, "alpha's reason", e["reason"].(string), "does not hold the version of alpha the snapshot names")
-		}
-	}
+	equal(t, "the old snapshot without alpha", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill added, 1 skill already up to date")
+	contains(t, "alpha at the old snapshot's version", readText(t, filepath.Join(h.library, "alpha", "SKILL.md")), "The first skill")
 	out = h.mustRun("--json", "snapshot", "apply", current, "--yes")
-	equal(t, "the current snapshot without alpha", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill added, 1 skill already up to date")
+	equal(t, "the current snapshot", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill updated, 1 skill already up to date")
 	equal(t, "alpha's branch", h.storeGit("rev-parse", "refs/heads/managed/alpha"), currentAlpha)
+
+	s.write(`skills/alpha/bad\name.txt`, "no file agentx imports\n")
+	s.commit("a file no import takes")
+	h.mustRun("source", "fetch", s.url)
+	h.mustRun("skill", "remove", "alpha")
+	out = h.mustRun("--json", "snapshot", "apply", current, "--yes")
+	equal(t, "the current snapshot over a version agentx refuses", h.one(out.stdout, "result")["summary"], "snapshot applied: 1 skill added, 1 skill already up to date")
+	equal(t, "alpha's branch from the commit the snapshot names", h.storeGit("rev-parse", "refs/heads/managed/alpha"), currentAlpha)
 }
 
 // importChildEnv marks the process TestImportIsFinishedAfterAKill starts
@@ -450,7 +460,7 @@ const soundSnapshot = `{"schema_version": 2,
  "configurations": [{"id": "claude-code", "client": "claude-code", "name": "Claude Code", "enabled": true, "reads_library": false}],
  "skills": [{"name": "alpha", "kind": "managed", "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "source": "https://github.com/example/skills", "subpath": "skills/alpha",
-  "base_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "placements": ["claude-code"]}],
+  "source_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "placements": ["claude-code"]}],
  "mcp_servers": [], "plugins": []}
 `
 
@@ -562,13 +572,13 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 		}), "follows the latest version"},
 		{"an entry that follows with no folder", edited(func(doc map[string]any) {
 			e := doc["skills"].([]any)[0].(map[string]any)
-			for _, key := range []string{"commit", "base_hash", "subpath"} {
+			for _, key := range []string{"commit", "source_hash", "subpath"} {
 				delete(e, key)
 			}
 		}), "not its folder in it"},
 		{"an entry that follows from a URL that is no source", edited(func(doc map[string]any) {
 			e := doc["skills"].([]any)[0].(map[string]any)
-			for _, key := range []string{"commit", "base_hash"} {
+			for _, key := range []string{"commit", "source_hash"} {
 				delete(e, key)
 			}
 			e["source"] = credentialed
@@ -580,8 +590,8 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 		}), "and hub skills have no subpath"},
 		{"a record of a shared source with an upstream", recordWith("upstream", "https://github.com/example/other"), "only hub skills have"},
 		{"a record with no commit", recordWith("commit", "HEAD"), "does not name the commit"},
-		{"a record with a bad hash", recordWith("base_hash", "nonsense"), "one upstream version"},
-		{"a hub skill with a bad hash", hubWith("base_hash", "nonsense"), "one upstream version"},
+		{"a record with a bad hash", recordWith("source_hash", "nonsense"), "one upstream version"},
+		{"a hub skill with a bad hash", hubWith("source_hash", "nonsense"), "one upstream version"},
 		{"a record that walks out", recordWith("name", "../evil"), "not a name the library and a branch can both hold"},
 		{"a record named for a nested branch", recordWith("name", "nested/deeper"), "not a name the library and a branch can both hold"},
 		{"a record given twice", edited(func(doc map[string]any) {

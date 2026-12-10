@@ -494,18 +494,19 @@ func recordedImport(e snapshotSkill, hubSkill bool) (lineage.Import, bool) {
 	if hubSkill {
 		source, subpath = e.Upstream, e.UpstreamSubpath
 	}
-	i := lineage.Import{Source: source, Hash: e.BaseHash}
+	i := lineage.Import{Source: source, Hash: e.SourceHash}
 	if subpath != nil {
 		i.Path = *subpath
 	}
-	return i, source != "" || subpath != nil || e.BaseHash != ""
+	return i, source != "" || subpath != nil || e.SourceHash != ""
 }
 
 // validEntries refuses skill entries that are not ones agentx could act
 // on: a name no branch of the library namespace can carry, a name given
 // twice, a kind other than managed and unmanaged, placements that are not
 // configuration ids as agentx writes them, a commit that is not an object
-// id, or lineage that the trailer reader would not accept. hub is the
+// id, a source commit on an entry that is not an exact one of a shared
+// source's skill, or lineage that the trailer reader would not accept. hub is the
 // hub the snapshot is read against, which tells hub skills
 // from a shared source's, see hubRecord: a hub skill carries no
 // subpath and names its upstream version, if any, in its upstream fields;
@@ -535,6 +536,10 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 			return refuse("the kind of " + e.Name + " is neither " + lineage.KindManaged + " nor " + lineage.KindUnmanaged)
 		case e.Commit != "" && !lineage.IsObjectID(e.Commit):
 			return refuse(e.Name + " does not name the commit its branch points at")
+		case e.SourceCommit != "" && !lineage.IsObjectID(e.SourceCommit):
+			return refuse(e.Name + " does not name a commit of its source")
+		case e.SourceCommit != "" && (e.Commit == "" || e.SourceHash == "" || e.Subpath == nil):
+			return refuse(e.Name + " names a commit of its source, which only an exact entry of a shared source's skill has")
 		}
 		seen[e.Name] = true
 		if why := placementsRefusal(e); why != "" {
@@ -542,7 +547,7 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 		}
 		if e.Kind == lineage.KindUnmanaged {
 			if e.ForkID != "" || e.Commit != "" || e.Source != "" || e.Subpath != nil || e.Upstream != "" ||
-				e.UpstreamSubpath != nil || e.BaseHash != "" {
+				e.UpstreamSubpath != nil || e.SourceHash != "" || e.SourceCommit != "" {
 				return refuse(e.Name + " is unmanaged, which has no source and no version")
 			}
 			continue
@@ -562,7 +567,7 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 		}
 		imported, named := recordedImport(e, hubSkill)
 		if e.Commit == "" {
-			if e.BaseHash != "" || e.Upstream != "" || e.UpstreamSubpath != nil {
+			if e.SourceHash != "" || e.Upstream != "" || e.UpstreamSubpath != nil {
 				return refuse(e.Name + " names no commit, so it follows the latest version, and names part of a version all the same")
 			}
 			// A source and a folder of it, held to the same reader as an

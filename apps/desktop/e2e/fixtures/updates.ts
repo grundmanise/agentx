@@ -75,12 +75,12 @@ export const updatesInventory = inventoryOf(updatesLibrary);
 const event = (
   fields: Partial<UpdateAvailableEvent> & { name: string }
 ): UpdateAvailableEvent => ({
-  base_hash: `h-${fields.name}-base`,
   candidate: `c0ffee${fields.name}`,
   candidate_hash: `h-${fields.name}-next`,
   files: [],
   kind: "managed",
   schema_version: SCHEMA_VERSION,
+  source_hash: `h-${fields.name}-base`,
   type: "update_available",
   ...fields,
 });
@@ -118,13 +118,13 @@ const lettersUpdate = event({
 
 /** What `skill check-updates` emits for what another of your machines published to release-notes. */
 const releaseNotesUpdate = event({
-  base_hash: "",
   candidate: "77e1d0c0ffee",
   candidate_hash: "",
   candidate_upstream_time: "2026-10-01T18:30:00Z",
   files: [{ path: "template.md", status: "added" }],
   name: "release-notes",
   source: HUB,
+  source_hash: "",
 });
 
 /** What `skill check-updates` emits for draft's update. */

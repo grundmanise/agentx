@@ -226,6 +226,9 @@ func (inv *invocation) exportToMachine(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	if held, found, err := inv.branchSnapshot(ctx, b); err == nil && found {
+		keepSourceCommits(snap.Skills, held)
+	}
 	commit, pushed, err := inv.pushSnapshot(ctx, b, snap, "Save cloud snapshot", lineage.OperationTrailers{Operation: lineage.OperationExport}, "agentx snapshot save --machine "+id)
 	if err != nil {
 		return err
@@ -240,6 +243,22 @@ func (inv *invocation) exportToMachine(ctx context.Context, id string) error {
 	out.done(done)
 	inv.summary = done
 	return nil
+}
+
+// keepSourceCommits gives each entry of skills the source commit held
+// names for the same version of the same skill, so that a machine that
+// found that version at another commit of the source saves no change.
+func keepSourceCommits(skills []snapshotSkill, held snapshot) {
+	for i := range skills {
+		e := &skills[i]
+		if e.Subpath == nil || e.SourceHash == "" {
+			continue
+		}
+		h := snapshotEntry(held, e.Name)
+		if h != nil && h.SourceCommit != "" && h.Source == e.Source && h.Subpath != nil && *h.Subpath == *e.Subpath && h.SourceHash == e.SourceHash {
+			e.SourceCommit = h.SourceCommit
+		}
+	}
 }
 
 // machineSkillEvent reports what skill place or skill remove naming a

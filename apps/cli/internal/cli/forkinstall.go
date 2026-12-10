@@ -41,7 +41,7 @@ type installableSkillEvent struct {
 	Source          string  `json:"source"`             // the canonical URL of the hub
 	Upstream        string  `json:"upstream,omitempty"` // the canonical URL a forked skill came from
 	UpstreamSubpath *string `json:"upstream_subpath,omitempty"`
-	BaseHash        string  `json:"base_hash,omitempty"`
+	SourceHash      string  `json:"source_hash,omitempty"`
 }
 
 // installRemoteRow is what the human listing says, in the state column the
@@ -120,7 +120,7 @@ func (inv *invocation) installableAmong(ctx context.Context, gitDir, url string,
 		ev := installableSkillEvent{event: newEvent("installable_skill"), Name: name, ForkID: l.ID, Commit: tips[name]}
 		_, ev.Source, _, ev.Upstream, ev.UpstreamSubpath = skillOrigin(lineage.Record{Kind: lineage.KindFork, Fork: &l}, url)
 		if l.Base != "" {
-			ev.BaseHash = l.Import.Hash
+			ev.SourceHash = l.Import.Hash
 		}
 		events = append(events, ev)
 	}

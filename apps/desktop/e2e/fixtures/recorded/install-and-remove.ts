@@ -89,12 +89,12 @@ export const recording = {
       events: [
         {
           cli_version: "dev",
-          schema_version: 5,
+          schema_version: 6,
           type: "version",
         },
         {
           ok: true,
-          schema_version: 5,
+          schema_version: 6,
           type: "result",
         },
       ],
@@ -107,160 +107,160 @@ export const recording = {
         {
           check: "git",
           detail: "git 2.43.0",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "fork_merges",
           detail: "upstream changes can be merged into hub skills",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "commit_identity",
           detail: "commits get the same id on every machine",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "home",
           detail: "/home/me/.agentx is writable",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "lock",
           detail: "no other agentx command is running",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "mutations",
           detail: "no interrupted changes",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "settings",
           detail: "/home/me/.agentx/settings.json is valid",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "store",
           detail: "/home/me/.agentx/store.git opens",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "source_remotes",
           detail: "3 source remotes the settings name",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "staged_imports",
           detail: "no import is left staged",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "library",
           detail: "/home/me/.agents/skills is writable",
-          schema_version: 5,
+          schema_version: 6,
           status: "ok",
           type: "doctor",
         },
         {
           check: "client:antigravity",
           detail: "Antigravity: /home/me/.gemini/antigravity",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:claude-code",
           detail: "Claude Code: /home/me/.claude",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:cline",
           detail: "Cline: /home/me/.cline",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:codex",
           detail: "Codex: /home/me/.codex",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:cursor",
           detail: "Grok Build: /home/me/.cursor",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:devin",
           detail: "Devin: /home/me/.config/devin",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:gemini-cli",
           detail: "Gemini CLI: /home/me/.gemini",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:github-copilot",
           detail: "GitHub Copilot: /home/me/.copilot",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:junie",
           detail: "Junie: /home/me/.junie",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:opencode",
           detail: "OpenCode: /home/me/.config/opencode",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           check: "clients",
           detail: "10 of 73 registered clients detected",
-          schema_version: 5,
+          schema_version: 6,
           status: "info",
           type: "doctor",
         },
         {
           ok: true,
-          schema_version: 5,
+          schema_version: 6,
           type: "result",
         },
       ],
@@ -278,14 +278,14 @@ export const recording = {
           default_branch: "main",
           id: "165047049ccd1f36",
           last_fetched: "2026-12-05T12:02:07Z",
-          schema_version: 5,
+          schema_version: 6,
           skills: 2,
           type: "source",
           url: "https://github.com/northwind/skills",
         },
         {
           ok: true,
-          schema_version: 5,
+          schema_version: 6,
           type: "result",
         },
       ],
@@ -315,7 +315,7 @@ export const recording = {
           default_branch: "main",
           id: "165047049ccd1f36",
           last_fetched: "2026-12-05T12:02:07Z",
-          schema_version: 5,
+          schema_version: 6,
           skills: 2,
           type: "source",
           url: "https://github.com/northwind/skills",
@@ -323,7 +323,7 @@ export const recording = {
         {
           current: 1,
           phase: "blobs",
-          schema_version: 5,
+          schema_version: 6,
           subject: "pr-summary",
           total: 4,
           type: "progress",
@@ -331,7 +331,7 @@ export const recording = {
         {
           current: 2,
           phase: "import",
-          schema_version: 5,
+          schema_version: 6,
           subject: "pr-summary",
           total: 4,
           type: "progress",
@@ -339,7 +339,7 @@ export const recording = {
         {
           current: 3,
           phase: "install",
-          schema_version: 5,
+          schema_version: 6,
           subject: "pr-summary",
           total: 4,
           type: "progress",
@@ -347,13 +347,11 @@ export const recording = {
         {
           current: 4,
           phase: "rescan",
-          schema_version: 5,
+          schema_version: 6,
           total: 4,
           type: "progress",
         },
         {
-          base_hash:
-            "834b4cff1c17fd30536ebbd6b96154503905da1ab34235ade033f636e9e09a1e",
           content_hash:
             "834b4cff1c17fd30536ebbd6b96154503905da1ab34235ade033f636e9e09a1e",
           drift: ["missing"],
@@ -373,8 +371,10 @@ export const recording = {
               path: "/home/me/.junie/skills/pr-summary",
             },
           ],
-          schema_version: 5,
+          schema_version: 6,
           source: "https://github.com/northwind/skills",
+          source_hash:
+            "834b4cff1c17fd30536ebbd6b96154503905da1ab34235ade033f636e9e09a1e",
           state: "current",
           subpath: "skills/pr-summary",
           type: "library_skill",
@@ -390,7 +390,7 @@ export const recording = {
         },
         {
           ok: true,
-          schema_version: 5,
+          schema_version: 6,
           summary:
             "installed pr-summary from https://github.com/northwind/skills under skills/pr-summary in 2 configurations, 1 placement as copy; always available to universal clients: cline, codex, cursor, devin, gemini-cli, github-copilot, opencode",
           type: "result",
@@ -404,7 +404,7 @@ export const recording = {
       events: [
         {
           ok: true,
-          schema_version: 5,
+          schema_version: 6,
           summary:
             "removed pr-summary from the library, 9 placements and its import branch",
           type: "result",
@@ -423,13 +423,13 @@ export const recording = {
       events: [
         {
           id: "165047049ccd1f36",
-          schema_version: 5,
+          schema_version: 6,
           type: "source",
           url: "https://github.com/northwind/skills",
         },
         {
           ok: true,
-          schema_version: 5,
+          schema_version: 6,
           type: "result",
         },
       ],
@@ -1299,8 +1299,6 @@ export const recording = {
       instance_id: "8441c2610b91d5310890af59ae50b7c8",
       library: [
         {
-          base_hash:
-            "c9112eb2a6d4494e97ab8d49b3f0f6c0c13fcc083022ee2cf017500014f6bdef",
           content_hash:
             "c9112eb2a6d4494e97ab8d49b3f0f6c0c13fcc083022ee2cf017500014f6bdef",
           drift: ["missing"],
@@ -1357,6 +1355,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/acme-labs/agent-skills",
+          source_hash:
+            "c9112eb2a6d4494e97ab8d49b3f0f6c0c13fcc083022ee2cf017500014f6bdef",
           state: "current",
           subpath: "skills/api-docs",
           universal: [
@@ -1370,8 +1370,6 @@ export const recording = {
           ],
         },
         {
-          base_hash:
-            "209b56b4c1263b35f04b8e20e79c5f8e1f6294e09676dd77fec8646a4bdd9340",
           candidate: {
             content_hash:
               "49a8fb5de94ea645f5278bbe60f6a814a3cdc1891f404ae5be032bb48494e0da",
@@ -1444,6 +1442,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/example-dev/agentx-hub",
+          source_hash:
+            "209b56b4c1263b35f04b8e20e79c5f8e1f6294e09676dd77fec8646a4bdd9340",
           state: "current",
           universal: [
             "cline",
@@ -1458,8 +1458,6 @@ export const recording = {
           upstream_subpath: "skills/changelog-writer",
         },
         {
-          base_hash:
-            "209b56b4c1263b35f04b8e20e79c5f8e1f6294e09676dd77fec8646a4bdd9340",
           candidate: {
             content_hash:
               "49a8fb5de94ea645f5278bbe60f6a814a3cdc1891f404ae5be032bb48494e0da",
@@ -1531,6 +1529,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/acme-labs/agent-skills",
+          source_hash:
+            "209b56b4c1263b35f04b8e20e79c5f8e1f6294e09676dd77fec8646a4bdd9340",
           state: "current",
           subpath: "skills/changelog-writer",
           universal: [
@@ -1544,8 +1544,6 @@ export const recording = {
           ],
         },
         {
-          base_hash:
-            "1b01cdd709b7ff5c706187de3884ccd24f0b28cf314045892fa34a8cdbf73461",
           content_hash:
             "1b01cdd709b7ff5c706187de3884ccd24f0b28cf314045892fa34a8cdbf73461",
           kind: "managed",
@@ -1613,6 +1611,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/paperplane-dev/skills",
+          source_hash:
+            "1b01cdd709b7ff5c706187de3884ccd24f0b28cf314045892fa34a8cdbf73461",
           state: "current",
           subpath: "skills/code-review-checklist",
           universal: [
@@ -1626,8 +1626,6 @@ export const recording = {
           ],
         },
         {
-          base_hash:
-            "495daac2f7705cbfcc8a0cae4d6b301e473e0b95f78963366018208228725592",
           content_hash:
             "495daac2f7705cbfcc8a0cae4d6b301e473e0b95f78963366018208228725592",
           kind: "managed",
@@ -1695,6 +1693,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/paperplane-dev/skills",
+          source_hash:
+            "495daac2f7705cbfcc8a0cae4d6b301e473e0b95f78963366018208228725592",
           state: "current",
           subpath: "skills/commit-message",
           universal: [
@@ -1708,8 +1708,6 @@ export const recording = {
           ],
         },
         {
-          base_hash:
-            "09f51171572a3a598707247ea5980b4f1487492ee0b4db19240bff3664aa1297",
           content_hash:
             "09f51171572a3a598707247ea5980b4f1487492ee0b4db19240bff3664aa1297",
           kind: "managed",
@@ -1777,6 +1775,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/paperplane-dev/skills",
+          source_hash:
+            "09f51171572a3a598707247ea5980b4f1487492ee0b4db19240bff3664aa1297",
           state: "current",
           subpath: "skills/dependency-audit",
           universal: [
@@ -1790,8 +1790,6 @@ export const recording = {
           ],
         },
         {
-          base_hash:
-            "790ed6f61f690b0fd8036ad2a86a374d227e89182678d8755bea24173c160878",
           content_hash:
             "790ed6f61f690b0fd8036ad2a86a374d227e89182678d8755bea24173c160878",
           kind: "managed",
@@ -1859,6 +1857,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/acme-labs/agent-skills",
+          source_hash:
+            "790ed6f61f690b0fd8036ad2a86a374d227e89182678d8755bea24173c160878",
           state: "current",
           subpath: "skills/meeting-notes",
           universal: [
@@ -1872,8 +1872,6 @@ export const recording = {
           ],
         },
         {
-          base_hash:
-            "db9e3fff3854ee20a411f2574bf93e7989e191d9d652ad4e3eda3874a7ce5c31",
           candidate: {
             content_hash:
               "7e9b4f36ec9d1dc6e675979d0c7a37c2e7dd67e2b9c15c4203797bf741fa9de8",
@@ -1945,6 +1943,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/acme-labs/agent-skills",
+          source_hash:
+            "db9e3fff3854ee20a411f2574bf93e7989e191d9d652ad4e3eda3874a7ce5c31",
           state: "current",
           subpath: "skills/pdf-forms",
           universal: [
@@ -2103,8 +2103,6 @@ export const recording = {
           ],
         },
         {
-          base_hash:
-            "6ef9b999c797a3579f8b69507504a007ed705aeb86c78dd535ddbdfeb5f8005f",
           content_hash:
             "6ef9b999c797a3579f8b69507504a007ed705aeb86c78dd535ddbdfeb5f8005f",
           drift: ["missing"],
@@ -2161,6 +2159,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/acme-labs/agent-skills",
+          source_hash:
+            "6ef9b999c797a3579f8b69507504a007ed705aeb86c78dd535ddbdfeb5f8005f",
           state: "current",
           subpath: "skills/slide-outline",
           universal: [
@@ -2174,8 +2174,6 @@ export const recording = {
           ],
         },
         {
-          base_hash:
-            "ec6bf07d781cbe634699ed3552848d6023fd44bb351e27c17edf4fc36ad9007d",
           content_hash:
             "ec6bf07d781cbe634699ed3552848d6023fd44bb351e27c17edf4fc36ad9007d",
           kind: "managed",
@@ -2243,6 +2241,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/acme-labs/agent-skills",
+          source_hash:
+            "ec6bf07d781cbe634699ed3552848d6023fd44bb351e27c17edf4fc36ad9007d",
           state: "current",
           subpath: "skills/spreadsheet-cleanup",
           universal: [
@@ -2336,8 +2336,6 @@ export const recording = {
           ],
         },
         {
-          base_hash:
-            "4073ffe6169a330b8b19ab72ac6cbd10b327fcc05903dd6b5cd52b5646aeaa84",
           content_hash:
             "4073ffe6169a330b8b19ab72ac6cbd10b327fcc05903dd6b5cd52b5646aeaa84",
           drift: ["missing"],
@@ -2388,6 +2386,8 @@ export const recording = {
             },
           ],
           source: "https://github.com/acme-labs/agent-skills",
+          source_hash:
+            "4073ffe6169a330b8b19ab72ac6cbd10b327fcc05903dd6b5cd52b5646aeaa84",
           state: "current",
           subpath: "skills/test-plan",
           universal: [
@@ -2611,7 +2611,7 @@ export const recording = {
         },
       ],
       scan_counter: 6,
-      schema_version: 5,
+      schema_version: 6,
       settings: {
         ignore_system_files: true,
         telemetry: "off",

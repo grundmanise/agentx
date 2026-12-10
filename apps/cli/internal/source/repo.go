@@ -1097,6 +1097,36 @@ func baseFetchArgs() []string {
 	return []string{"fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--recurse-submodules=no", "--no-show-forced-updates"}
 }
 
+// FetchCommits fetches each commit of ids from the source s, alone, with
+// its trees and without its history or its blobs, as a fetch of the
+// source's tip does, in one fetch, onto refs of this call's own under
+// StagingRefPrefix, which hold them until drop deletes them. It is how a
+// version the source's tip no longer holds is read at a commit that holds
+// it, which the remote serves by id. The commits must be object ids.
+func FetchCommits(ctx context.Context, r *gitx.Runner, gitDir string, s Source, ids []string) (drop func(), err error) {
+	name := RemoteName(s.ID())
+	run := newFetchRun()
+	var refs []string
+	args := append(append(promisor(name), baseFetchArgs()...), noRefmap, "--depth=1", "--filter=blob:none", name)
+	for _, id := range ids {
+		ref := stagingRunRef(run, id)
+		refs = append(refs, ref)
+		args = append(args, id+":"+ref)
+	}
+	drop = func() {
+		var b strings.Builder
+		for _, ref := range refs {
+			b.WriteString("delete " + ref + "\n")
+		}
+		_, _ = r.IsolatedInput(context.WithoutCancel(ctx), gitDir, strings.NewReader(b.String()), "update-ref", "--stdin")
+	}
+	if _, err := r.User(ctx, gitDir, args...); err != nil {
+		drop()
+		return func() {}, fmt.Errorf("%w: %v", ErrUnreachable, err)
+	}
+	return drop, nil
+}
+
 // noRefmap goes with a command-line refspec and only with one: it makes
 // that refspec the only one, so that the fetch writes the ref it names and
 // never the one remote.<name>.fetch configures, which git would otherwise

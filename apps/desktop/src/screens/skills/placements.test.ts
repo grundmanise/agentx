@@ -153,7 +153,7 @@ const rowOf = (key: string, adoptable: Adoptable[], more: SkillNode[] = []) => {
     },
     mcp_servers: [],
     scan_counter: 1,
-    schema_version: 5,
+    schema_version: 6,
     settings: { ignore_system_files: true },
     sources: [],
     type: "inventory",

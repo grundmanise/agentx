@@ -48,12 +48,12 @@ const unmanaged = (name: string): LibraryEntry => ({
 
 /** The same directory once adopted: a skill of the source the tool installed it from. */
 const adopted = (name: string, source: string): LibraryEntry => ({
-  base_hash: `h-${name}`,
   content_hash: `h-${name}`,
   kind: "managed",
   name,
   placements: libraryPlacements(name),
   source,
+  source_hash: `h-${name}`,
   state: "current",
   subpath: name,
   universal,
@@ -137,7 +137,7 @@ const record = (
 ): AdoptionEvent => ({
   file: tool === "vercel" ? LOCK : STORE,
   name,
-  schema_version: 5,
+  schema_version: 6,
   source: tool === "vercel" ? VERCEL : TEAM,
   state,
   subpath: name,
@@ -158,7 +158,7 @@ const legacyRecord: AdoptionEvent = {
   file: LOCK,
   name: "legacy",
   reason: legacyReason,
-  schema_version: 5,
+  schema_version: 6,
   state: "refused",
   tool: "vercel",
   type: "adoption",

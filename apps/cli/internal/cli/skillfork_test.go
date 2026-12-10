@@ -46,7 +46,7 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 		equal(t, name+": kind", ev["kind"], lineage.KindManaged)
 		equal(t, name+": state", ev["state"], stateCurrent)
 		// It came from where the managed skill came from.
-		for key, was := range map[string]string{"upstream": "source", "upstream_subpath": "subpath", "base_hash": "base_hash"} {
+		for key, was := range map[string]string{"upstream": "source", "upstream_subpath": "subpath", "source_hash": "source_hash"} {
 			equal(t, name+": "+key, ev[key], before[was])
 		}
 		if _, err := h.storeGitErr("rev-parse", "--verify", "-q", lineage.ManagedRef(name)); err == nil {
@@ -125,7 +125,7 @@ func TestForksOfOneVersionShareTheImport(t *testing.T) {
 	equal(t, "the renamed SKILL.md", b.storeGit("cat-file", "blob", tipB+":alpha/SKILL.md")+"\n", string(renamed))
 	contains(t, "the renamed SKILL.md", string(renamed), "name: my-alpha\n")
 	ev := b.listed("my-alpha")
-	equal(t, "the renamed fork's base hash", ev["base_hash"], b.listed("alpha")["base_hash"])
+	equal(t, "the renamed fork's base hash", ev["source_hash"], b.listed("alpha")["source_hash"])
 	modes := map[string]string{}
 	for _, p := range ev["placements"].([]any) {
 		place := p.(map[string]any)
@@ -275,7 +275,7 @@ func TestSkillForkOfAFork(t *testing.T) {
 	equal(t, "the origin", h.trailer(tip, lineage.TrailerOriginSkill), "alpha")
 	equal(t, "what the creation commit changes", h.storeGit("diff-tree", "-r", "--name-status", source, tip), "D\tREADME.md\nM\talpha/SKILL.md")
 	contains(t, "SKILL.md", h.storeGit("cat-file", "blob", tip+":alpha/SKILL.md"), "name: alpha-two\n")
-	equal(t, "the base hash", h.listed("alpha-two")["base_hash"], h.listed("alpha")["base_hash"])
+	equal(t, "the base hash", h.listed("alpha-two")["source_hash"], h.listed("alpha")["source_hash"])
 	for _, client := range []string{".claude", ".snowflake/cortex"} {
 		if target, _ := os.Readlink(filepath.Join(h.home, client, "skills", "alpha-two")); target != filepath.Join(h.library, "alpha-two") {
 			t.Errorf("%s's placement points at %q", client, target)

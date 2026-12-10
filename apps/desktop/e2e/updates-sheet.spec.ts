@@ -269,7 +269,7 @@ test.describe("the What's new sheet", () => {
       entry.name === "pdf-letters"
         ? {
             ...entry,
-            base_hash: "h-pdf-between",
+            source_hash: "h-pdf-between",
           }
         : entry
     );

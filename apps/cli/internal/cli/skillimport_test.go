@@ -196,7 +196,7 @@ func TestImportCommitIsNamedByItsContent(t *testing.T) {
 	h, s := installHarness(t)
 	out := h.run("--json", "skill", "add", s.url, "--name", "alpha", "--to", "claude-code")
 	equal(t, "exit", out.exit, 0)
-	hash, _ := h.librarySkill(out.stdout, "alpha")["base_hash"].(string)
+	hash, _ := h.librarySkill(out.stdout, "alpha")["source_hash"].(string)
 	head := h.storeGit("rev-parse", "refs/heads/managed/alpha")
 	body := h.storeGit("cat-file", "commit", head)
 	contains(t, "the import subject", body, "\n\nimport "+s.url+"/skills/alpha content "+hash[:12]+"\n\n")
