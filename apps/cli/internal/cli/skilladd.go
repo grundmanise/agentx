@@ -1170,20 +1170,13 @@ func (v *imported) placeable() placeable {
 	return placeable{name: v.name, hash: v.hash, stage: v.writeFiles, foreignLinks: v.links, foreignCopies: v.replace}
 }
 
-// contentHashOf is the content hash of a version's files. The name and
-// description it covers are the frontmatter's own, empty when it has none;
-// the directory name stands in for a missing name afterwards, as it does in
-// a scan, and never enters the hash.
+// contentHashOf is the content hash of a version's files.
 func contentHashOf(files []treeFile) string {
-	var name, description string
 	in := make([]scan.File, 0, len(files))
 	for _, f := range files {
-		if f.path == "SKILL.md" {
-			name, description, _ = scan.SkillFrontmatter(f.body)
-		}
 		in = append(in, scan.File{Path: f.path, Content: f.body})
 	}
-	return scan.ContentHash(name, description, in)
+	return scan.ContentHash(in)
 }
 
 // writeFiles lays the imported files out under dest with the modes the

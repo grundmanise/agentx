@@ -40,7 +40,7 @@ func TestStagedContentIsCheckedAgainstTheVersion(t *testing.T) {
 		{path: "SKILL.md", mode: source.FileMode, body: body},
 		{path: "scripts/run.sh", mode: source.ExecutableMode, body: "#!/bin/sh\n"},
 	}
-	version := scan.ContentHash("alpha", "The first skill", []scan.File{
+	version := scan.ContentHash([]scan.File{
 		{Path: "SKILL.md", Content: body},
 		{Path: "scripts/run.sh", Content: "#!/bin/sh\n"},
 	})
