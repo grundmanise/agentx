@@ -39,16 +39,18 @@ func contentHash(root string, cache *HashCache, warn func(string)) string {
 		}
 	}
 	h := newContentHasher()
+	whole := true
 	for _, f := range w.files {
 		b, err := readFile(f.real)
 		if err != nil {
 			warn(err.Error() + ", skipped")
+			whole = false
 			continue
 		}
 		h.file(f.rel, b)
 	}
 	sum := h.sum()
-	if cache != nil {
+	if cache != nil && whole {
 		cache.store(root, st, sum)
 	}
 	return sum

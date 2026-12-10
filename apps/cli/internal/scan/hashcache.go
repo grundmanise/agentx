@@ -36,7 +36,7 @@ type hashEntry struct {
 // holds; data that is not one is an empty cache.
 func NewHashCache(data []byte) *HashCache {
 	c := &HashCache{entries: map[string]hashEntry{}, used: map[string]bool{}}
-	if len(data) > 0 && json.Unmarshal(data, &c.entries) != nil {
+	if len(data) > 0 && json.Unmarshal(data, &c.entries) != nil || c.entries == nil {
 		c.entries = map[string]hashEntry{}
 	}
 	return c

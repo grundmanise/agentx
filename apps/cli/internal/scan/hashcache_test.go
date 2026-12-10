@@ -134,3 +134,28 @@ func TestHashCacheIgnoresDataItCannotRead(t *testing.T) {
 		t.Fatalf("read %d files, want 1", *reads)
 	}
 }
+
+func TestHashCacheKeepsNoHashOfAFailedRead(t *testing.T) {
+	dir := t.TempDir()
+	writeSkill(t, dir, map[string]string{"SKILL.md": "a", "b.md": "b"})
+	real := readFile
+	t.Cleanup(func() { readFile = real })
+	readFile = func(name string) ([]byte, error) {
+		if filepath.Base(name) == "b.md" {
+			return nil, os.ErrPermission
+		}
+		return real(name)
+	}
+	cache := NewHashCache(nil)
+	contentHash(dir, cache, func(string) {})
+	readFile = real
+	if got, want := contentHash(dir, cache, func(string) {}), contentHash(dir, nil, func(string) {}); got != want {
+		t.Fatalf("after a failed read the cache gave %s, want %s", got, want)
+	}
+}
+
+func TestHashCacheTakesNullAsEmpty(t *testing.T) {
+	dir := t.TempDir()
+	writeSkill(t, dir, map[string]string{"SKILL.md": "a"})
+	contentHash(dir, NewHashCache([]byte("null")), func(string) {})
+}
