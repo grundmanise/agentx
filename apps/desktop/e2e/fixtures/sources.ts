@@ -93,25 +93,25 @@ const universal = ["codex", "gemini-cli"];
  */
 export const library: LibraryEntry[] = [
   {
-    source_hash: "h-letters",
     content_hash: "h-my-letters",
     fork_id: "f0f0f0f0f0f0",
     kind: "managed",
     name: "letters",
     placements: [],
     source: HUB,
+    source_hash: "h-letters",
     state: "current",
     universal,
     upstream: ACME,
     upstream_subpath: "skills/letters",
   },
   {
-    source_hash: "h-pdf",
     content_hash: "h-pdf",
     kind: "managed",
     name: "pdf",
     placements: [],
     source: ACME,
+    source_hash: "h-pdf",
     state: "current",
     subpath: "skills/pdf",
     universal,
@@ -124,12 +124,12 @@ export const library: LibraryEntry[] = [
     universal,
   },
   {
-    source_hash: "h-xlsx",
     content_hash: "h-xlsx",
     kind: "managed",
     name: "xlsx",
     placements: [],
     source: ZETA,
+    source_hash: "h-xlsx",
     state: "current",
     subpath: "xlsx",
     universal,
@@ -148,12 +148,12 @@ export const inventory = {
 /** Your skills on the hub: one forked from acme's pdf, one made from scratch. */
 export const installable: InstallableSkillEvent[] = [
   {
-    source_hash: "h-pdf",
     commit: "4c2e9a1bbbb",
     fork_id: "a1a1a1a1a1a1",
     name: "my-pdf",
     schema_version: 5,
     source: HUB,
+    source_hash: "h-pdf",
     type: "installable_skill",
     upstream: ACME,
     upstream_subpath: "skills/pdf",

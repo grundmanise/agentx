@@ -47,12 +47,12 @@ const hubSkill = (
 });
 
 const ofSource = (name: string): LibraryEntry => ({
-  source_hash: `h-${name}`,
   content_hash: `h-${name}`,
   kind: "managed",
   name,
   placements: placements(name),
   source: ACME,
+  source_hash: `h-${name}`,
   state: "current",
   subpath: name,
   universal,

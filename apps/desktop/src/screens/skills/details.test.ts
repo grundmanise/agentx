@@ -9,12 +9,12 @@ import { detailsOf, VERSION_TIP } from "#/screens/skills/details.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 
 const entry: LibraryEntry = {
-  source_hash: "7c0cb44400ae1f0b81f9ac2d9d85e7d0",
   content_hash: "7c0cb44400ae1f0b81f9ac2d9d85e7d0",
   kind: "managed",
   name: "pdf",
   placements: [],
   source: "https://github.com/acme/skills",
+  source_hash: "7c0cb44400ae1f0b81f9ac2d9d85e7d0",
   state: "current",
   subpath: "pdf",
   universal: [],

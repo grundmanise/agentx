@@ -52,12 +52,12 @@ const ofSource = (
   source: string,
   state: LibraryEntry["state"]
 ): LibraryEntry => ({
-  source_hash: `h-${name}-base`,
   content_hash: state === "modified" ? `h-${name}` : `h-${name}-base`,
   kind: "managed",
   name,
   placements: placements(name),
   source,
+  source_hash: `h-${name}-base`,
   state,
   subpath: name,
   universal,

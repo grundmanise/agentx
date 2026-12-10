@@ -79,18 +79,17 @@ export const library: LibraryEntry[] = [
     universal,
   },
   {
-    source_hash: "h-pdf",
     content_hash: "h-pdf",
     kind: "managed",
     name: "pdf",
     placements: [placement("claude-code", "pdf"), ...libraryPlacements("pdf")],
     source: ACME,
+    source_hash: "h-pdf",
     state: "current",
     subpath: "pdf",
     universal,
   },
   {
-    source_hash: "h-pdf",
     content_hash: "h-letters",
     fork_id: "f0f0f0f0f0f0",
     kind: "managed",
@@ -100,6 +99,7 @@ export const library: LibraryEntry[] = [
       ...libraryPlacements("pdf-letters"),
     ],
     source: HUB,
+    source_hash: "h-pdf",
     state: "current",
     universal,
     upstream: ACME,
@@ -120,7 +120,6 @@ export const library: LibraryEntry[] = [
     universal,
   },
   {
-    source_hash: "h-review-base",
     candidate: {
       content_hash: "h-review-next",
     },
@@ -129,6 +128,7 @@ export const library: LibraryEntry[] = [
     name: "review",
     placements: [placement("cursor", "review"), ...libraryPlacements("review")],
     source: ACME,
+    source_hash: "h-review-base",
     state: "modified",
     subpath: "review",
     universal,
