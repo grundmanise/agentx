@@ -12,7 +12,7 @@ agentx treats all your cloud agents as one machine, the **cloud machine**. The c
 | Environment | Status |
 |---|---|
 | Claude Code on the web | Supported |
-| Codex cloud | Not supported: a Codex cloud task loads skills only from Codex's own plugins, not from its machine |
+| Codex cloud | Supported through a personal plugin, with a copy step. See [Set up Codex cloud](#set-up-codex-cloud) |
 | Grok Build's cloud agents | Not yet: its start hook is not confirmed |
 
 ## Before you start
@@ -134,6 +134,100 @@ The hook runs `agentx snapshot apply --machine cloud --yes` each time a session 
 
 The script always exits 0, so the environment starts even if a step fails. The setup output shows the error.
 
+## Set up Codex cloud
+
+A Codex cloud task loads no skill from the folders of its computer. It loads the skills of the plugins on your ChatGPT account. So the setup has two parts:
+
+- The environment's install script puts the cloud machine's skills on the environment's disk.
+- A task copies those skills into a personal plugin. Every later task gets the plugin's skills.
+
+1. In ChatGPT, open **Plugins** and install **Plugin Creator**.
+2. In Codex, open **Settings**, then **Codex Cloud**, then **Environments**, and edit the environment of your repository.
+3. Add an environment variable `HUB_TOKEN` with your read-only token. For a public hub, skip this step.
+4. Copy the [install script](#the-install-script) below, set `HUB_URL` at its top, and paste it as the environment's install script.
+5. Let Codex prepare the environment, then select **Republish**. Codex can ask you to confirm that it may install your skills.
+6. Start a task in the environment and send the [copy prompt](#the-copy-prompt) below.
+7. Start a new task. Its skill list holds your skills as `agentx-hub:<name>`.
+
+### The install script
+
+```bash
+#!/bin/bash
+# agentx install script for a Codex cloud environment: puts the cloud machine's
+# skills into the repository's .agents/skills folder, outside Git.
+# Set HUB_URL below. Give the token as the environment variable HUB_TOKEN.
+
+# The agentx build to install: "nightly" for the newest nightly build,
+# or "stable" for the latest release.
+AGENTX_VERSION="nightly"
+# The HTTPS URL of your hub.
+HUB_URL="https://github.com/you/agentx-hub"
+
+set -eu
+exec >> /workspace/.agentx-setup.log 2>&1
+
+remote=${HUB_URL%/}
+remote=${remote%.git}
+bin=/workspace/.agentx-bin
+repo=$(find /workspace -mindepth 2 -maxdepth 2 -name .git -printf '%h\n' | head -n 1)
+
+# 1. The home folder is read-only while Codex prepares the environment. Keep
+#    agentx's own files in the workspace and its library in the repository,
+#    and keep the library out of Git.
+export AGENTX_HOME=/workspace/.agentx-home
+export AGENTX_LIBRARY="$repo/.agents/skills"
+mkdir -p "$bin" "$AGENTX_HOME" "$AGENTX_LIBRARY"
+grep -qxF '/.agents/skills/*' "$repo/.git/info/exclude" 2> /dev/null ||
+	echo '/.agents/skills/*' >> "$repo/.git/info/exclude"
+
+# 2. Install agentx, a single binary, without Homebrew.
+[ "$AGENTX_VERSION" = nightly ] && set -- --nightly
+curl -fsSL https://raw.githubusercontent.com/grundmanise/agentx/main/scripts/install.sh |
+	sh -s -- "$@" --dir "$bin"
+
+# 3. Let Git read the hub with the token, for this run alone. The token is
+#    written to no file.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="credential.$remote.helper"
+export GIT_CONFIG_VALUE_0='!f() { echo username=x-access-token; echo "password=$HUB_TOKEN"; }; f'
+
+# 4. Add the hub and apply the cloud machine's snapshot.
+"$bin/agentx" source add "$remote" --hub
+"$bin/agentx" snapshot apply --machine cloud --yes
+```
+
+The script writes its output to `/workspace/.agentx-setup.log`. It stops at the first step that fails, so Codex reports the failure.
+
+### The copy prompt
+
+Replace `<repository>` with the name of your repository's folder.
+
+```text
+Use the Plugin Creator skills.
+I own the skills in /workspace/<repository>/.agents/skills and I approve bundling all of them.
+Make the bundled skills of my personal plugin "agentx-hub" equal the folders in
+/workspace/<repository>/.agents/skills. Create the plugin if it does not exist.
+Add each missing skill, update each changed one, and remove each one that is gone.
+Copy every file without changes. Do not change any file in the repository.
+Report the number of skills and files in the plugin, its new version, and each
+skill or file that was left out, with the reason.
+```
+
+### After you change the cloud machine's skills
+
+Codex runs the install script only while it prepares the environment, and a task starts from the published copy. To bring a change to your tasks:
+
+1. Edit the environment, let Codex prepare it again, and select **Republish**.
+2. Start a task and send the copy prompt again.
+3. Start a new task.
+
+### What is different in Codex cloud
+
+- Skills are as new as the last copy. No step runs at the start of a task.
+- A skill's name is `agentx-hub:<name>`, where `<name>` is the `name` in its `SKILL.md`, not the name of its folder.
+- A skill with `disable-model-invocation: true` in its `SKILL.md` is in the plugin, but not in the list the agent sees. Pick it yourself in the task's skill picker.
+- Every skill of the cloud machine goes into the plugin. The placements in the snapshot have no effect.
+- Skills that the repository tracks in `.agents/skills` are copied too.
+
 ## Change the cloud machine's skills
 
 On your computer, turn skills on and off for the cloud machine with the same commands you use on your computer, plus `--machine cloud`:
@@ -151,10 +245,11 @@ agentx skill remove <name> --machine cloud
 - Each command commits to `machines/cloud` on your hub, pushes, and changes nothing on your computer.
 - A later `agentx snapshot save --machine cloud` replaces all of these changes with your computer's skills.
 
-The next session that starts or resumes applies the change. A session that already installed a skill you took off keeps it until a new session starts. For the details and the refusals, see [Turn skills on for your cloud agents](/cli/skill#turn-skills-on-for-your-cloud-agents).
+The next session that starts or resumes applies the change. A session that already installed a skill you took off keeps it until a new session starts. For Codex cloud, see [After you change the cloud machine's skills](#after-you-change-the-cloud-machine’s-skills). For the details and the refusals, see [Turn skills on for your cloud agents](/cli/skill#turn-skills-on-for-your-cloud-agents).
 
 ## Limits
 
+- Codex cloud does not load skills from the folders of a task's computer, so its skills come from a plugin on your ChatGPT account. See [What is different in Codex cloud](#what-is-different-in-codex-cloud).
 - The hook relies on Claude Code reading `~/.claude/settings.json` on the session's own computer. This works in Claude Code on the web today, but Claude Code does not document it, so it can change.
 - The token reads only the hub. If a skill comes from a source the session cannot reach, such as another private repository or an SSH URL, applying the snapshot skips it, and the log says why.
 - A session reads the cloud machine's snapshot and never writes it. Edits you make to a skill in a session stay in that session.
