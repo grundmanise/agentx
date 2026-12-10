@@ -83,9 +83,9 @@ type forking struct {
 	// every other fork.
 	places []adoptPlace
 	// copies are the directories in agent clients' own skills directories
-	// that hold what the library entry an adoption takes holds, or that
-	// --force replaces, see readAdoptCopies: each is a placement, see
-	// stageAdoptCopies; nil for every other fork. left are the ones under the
+	// that hold what the library entry an adoption takes holds, see
+	// readAdoptCopies: each is removed and gets the library's symlink, as a
+	// placement; nil for every other fork. left are the ones under the
 	// skill's name that hold other files, or are not agentx's to replace,
 	// which refuse the adoption, see adoptLeftRefusal.
 	copies   []adoptPlace

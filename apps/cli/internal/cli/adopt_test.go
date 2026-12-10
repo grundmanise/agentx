@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -665,33 +664,29 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 	equal(t, "adopted already: the adoption", h.one(again.stdout, "adoption")["state"], adoptManaged)
 }
 
-// TestAdoptKeepsAClientsCopyOfALibrarySkill adopts a skill the library
+// TestAdoptReplacesAClientsCopyOfALibrarySkill adopts a skill the library
 // holds, which an agent client's own skills directory holds too, as a
 // tool that installs into both leaves it. The client's directory that holds
-// the same files stays as it is, and copy_mode records it as agentx's copy,
-// a placement of the adopted skill that is no drift, though Claude Code
-// places symlinks. The same files in the directory of a client that reads
-// the library, a system file such as Finder's .DS_Store aside, are removed,
-// so that client does not list the skill twice. One that holds other files
-// refuses the adoption, and nothing changes, but under --force, which
-// replaces it with the library's symlink.
-func TestAdoptKeepsAClientsCopyOfALibrarySkill(t *testing.T) {
+// the same files, a system file such as Finder's .DS_Store aside, is a
+// copy: it is removed and gets the library's symlink, as a placement, so
+// the client no longer sees a directory agentx did not place. One that
+// holds other files refuses the adoption, and nothing changes, but under
+// --force, which replaces it as well.
+func TestAdoptReplacesAClientsCopyOfALibrarySkill(t *testing.T) {
 	t.Parallel()
 	h, _ := installHarness(t)
 	library := filepath.Join(h.library, "rex")
 	writeFile(t, mkdirs(t, library, "SKILL.md"), skill("rex", "Run things"))
 	claude := filepath.Join(h.home, ".claude", "skills", "rex")
 	writeFile(t, mkdirs(t, claude, "SKILL.md"), skill("rex", "Run things"))
-	codex := filepath.Join(h.home, ".codex", "skills", "rex")
-	writeFile(t, mkdirs(t, codex, "SKILL.md"), skill("rex", "Run things"))
-	writeFile(t, filepath.Join(codex, ".DS_Store"), "finder\n")
+	writeFile(t, filepath.Join(claude, ".DS_Store"), "finder\n")
 	cortex := filepath.Join(h.home, ".snowflake", "cortex", "skills", "rex")
 	writeFile(t, mkdirs(t, cortex, "SKILL.md"), skill("rex", "Run other things"))
 
 	out := h.run("skill", "import", "rex")
 	equal(t, "other files: exit", out.exit, 6)
 	equal(t, "other files: stderr", out.stderr, "error: rex cannot be imported: \""+cortex+"\" contains files that differ from the skill version\n")
-	for _, dir := range []string{library, claude, codex, cortex} {
+	for _, dir := range []string{library, claude, cortex} {
 		if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
 			t.Errorf("the refused adoption changed %s: %v", dir, err)
 		}
@@ -702,62 +697,63 @@ func TestAdoptKeepsAClientsCopyOfALibrarySkill(t *testing.T) {
 	equal(t, "exit", out.exit, 0)
 	equal(t, "warnings", out.stderr, "")
 	equal(t, "kind", h.librarySkill(out.stdout, "rex")["kind"], lineage.KindManaged)
-	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "imported rex in 3 configurations")
-	for _, dir := range []string{library, claude} {
-		if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
-			t.Errorf("%s is gone or no directory: %v", dir, err)
+	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "imported rex in 2 configurations")
+	if info, err := os.Lstat(library); err != nil || !info.IsDir() {
+		t.Errorf("the skill folder is not the library's directory: %v", err)
+	}
+	for _, place := range []string{claude, cortex} {
+		if target, _ := os.Readlink(place); target != library {
+			t.Errorf("%s points at %q", place, target)
 		}
 	}
-	if _, err := os.Lstat(codex); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the directory of a client that reads the library is still there: %v", err)
-	}
-	if target, _ := os.Readlink(cortex); target != library {
-		t.Errorf("%s points at %q", cortex, target)
-	}
-	s, err := home.LoadSettings(h.agentx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	modes, _ := s.CopyModes()
-	deep(t, "copy_mode", modes, map[string][]string{"rex": {"claude-code"}})
-	listed := h.listed("rex")
-	placement := ""
-	for _, p := range listed["placements"].([]any) {
-		if p := p.(map[string]any); p["configuration"] == "claude-code" {
-			placement = p["mode"].(string) + " " + p["kind"].(string)
-		}
-	}
-	equal(t, "claude-code's placement", placement, "copy copy")
-	if drift, _ := listed["drift"].([]any); slices.Contains(drift, any(driftDisplaced)) {
-		t.Errorf("the kept copy is drift: %v", drift)
-	}
+	equal(t, "what is left in .claude", strings.Join(hiddenEntries(t, filepath.Dir(claude)), " "), "")
 }
 
-// TestAdoptReplacesAClientsCopyWhereItPlacesCopies adopts a library skill
-// that a client holds a copy of with other files, where that client's
-// configuration places copies: --force gives the copy the library's files,
-// and copy_mode records it as agentx's copy.
-func TestAdoptReplacesAClientsCopyWhereItPlacesCopies(t *testing.T) {
+// TestAdoptKeepsAClientsCopyWhereItPlacesCopies adopts a library skill
+// that a client holds a copy of, where that client's configuration places
+// copies: the copy stays where it is, and copy_mode records it as agentx's
+// copy, a placement of the adopted skill. A copy that holds other files
+// gets the library's files under --force, and is agentx's copy too.
+func TestAdoptKeepsAClientsCopyWhereItPlacesCopies(t *testing.T) {
 	t.Parallel()
 	h, _ := installHarness(t)
 	h.mustRun("config", "placement", "claude-code", "copy")
+	writeFile(t, mkdirs(t, filepath.Join(h.library, "rex"), "SKILL.md"), skill("rex", "Run things"))
+	claude := filepath.Join(h.home, ".claude", "skills", "rex")
+	writeFile(t, mkdirs(t, claude, "SKILL.md"), skill("rex", "Run things"))
 	writeFile(t, mkdirs(t, filepath.Join(h.library, "max"), "SKILL.md"), skill("max", "Run more"))
 	edited := filepath.Join(h.home, ".claude", "skills", "max")
 	writeFile(t, mkdirs(t, edited, "SKILL.md"), skill("max", "Run more, edited"))
 	writeFile(t, filepath.Join(edited, "notes.md"), "mine\n")
 
 	out := h.run("--json", "skill", "import", "max", "--force")
-	equal(t, "exit", out.exit, 0)
-	equal(t, "the copy", fileBody(t, filepath.Join(edited, "SKILL.md")), skill("max", "Run more"))
+	equal(t, "--force: exit", out.exit, 0)
+	equal(t, "--force: the copy", fileBody(t, filepath.Join(edited, "SKILL.md")), skill("max", "Run more"))
 	if _, err := os.Lstat(filepath.Join(edited, "notes.md")); !os.IsNotExist(err) {
 		t.Errorf("--force kept the copy's own file: %v", err)
 	}
+
+	out = h.run("--json", "skill", "import", "rex")
+	equal(t, "exit", out.exit, 0)
+	equal(t, "warnings", out.stderr, "")
+	contains(t, "the summary", h.one(out.stdout, "result")["summary"].(string), "imported rex in 1 configuration")
+	if info, err := os.Lstat(claude); err != nil || !info.IsDir() {
+		t.Fatalf("claude-code's copy is gone or no directory: %v", err)
+	}
+	equal(t, "the copy", fileBody(t, filepath.Join(claude, "SKILL.md")), skill("rex", "Run things"))
 	s, err := home.LoadSettings(h.agentx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	modes, _ := s.CopyModes()
-	deep(t, "copy_mode", modes, map[string][]string{"max": {"claude-code"}})
+	deep(t, "copy_mode", modes, map[string][]string{"max": {"claude-code"}, "rex": {"claude-code"}})
+	mode := ""
+	for _, p := range h.librarySkill(out.stdout, "rex")["placements"].([]any) {
+		if p := p.(map[string]any); p["configuration"] == "claude-code" {
+			mode, _ = p["mode"].(string)
+		}
+	}
+	equal(t, "claude-code's placement", mode, "copy")
 }
 
 // TestChooseAdoptions sorts the names of a run into the skills a record
