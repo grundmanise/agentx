@@ -37,11 +37,12 @@ ignore_system_files      true
 telemetry                unset
 disabled_configurations  (none)
 copy_configurations      (none)
+skills_folder            (none)
 sources                  []
 copy_mode                {}
 ```
 
-An empty `disabled_configurations` or `copy_configurations` shows as `(none)`. `sources` and `copy_mode` print as one line of JSON.
+An empty `disabled_configurations`, `copy_configurations` or `skills_folder` shows as `(none)`. `sources` and `copy_mode` print as one line of JSON.
 
 | Key | Meaning |
 |---|---|
@@ -52,6 +53,7 @@ An empty `disabled_configurations` or `copy_configurations` shows as `(none)`. `
 | `telemetry` | Whether agentx sends anonymous usage data: `on`, `off`, or `unset` until you answer. See [Usage data](/telemetry). |
 | `disabled_configurations` | The configurations agentx skips when you install or place a skill without `--to`. See [Enable or disable a configuration](#enable-or-disable-a-configuration). |
 | `copy_configurations` | The configurations that get a copy of each new skill instead of a symlink. See [Choose symlink or copy](#choose-symlink-or-copy). |
+| `skills_folder` | Your default skills folder: where agentx puts a hub skill it creates or installs. Empty means your library. See [Choose where new hub skills go](#choose-where-new-hub-skills-go). |
 | `sources` | The sources skills are installed from, managed with [`agentx source`](/cli/source). |
 | `copy_mode` | For each skill placed as a copy, the configurations that hold the copy. Written by `agentx skill add --copy`, `agentx skill place --copy`, `agentx skill import` for a client copy it keeps, `agentx config placement <id> copy --convert` and every placement in a configuration listed in `copy_configurations`, and cleared by `agentx skill remove` and `agentx config placement <id> symlink --convert`. |
 
@@ -181,6 +183,28 @@ The command changes nothing on disk. A skill already in the client keeps its pla
 
 A client that reads the library directly, such as Codex, has no choice to make: the command exits with code 1. In the desktop app, choose on the agent's card under **Agents**. See [Choose symlink or copy for an agent](/agent-placement).
 
+## Choose where new hub skills go
+
+agentx puts a [hub skill](/cli/fork) it creates or installs in your library by default. To keep your skills in a folder of your own, choose your default skills folder:
+
+```sh
+agentx config skills-folder ~/Code/skills
+```
+
+```text
+✓ the default skills folder is now /home/me/Code/skills
+```
+
+From then on, `agentx skill new`, `agentx skill fork`, an install from your hub and an import of a skill in a client's own skills folder put the skill in `~/Code/skills/<name>`. Your library entry is a symlink to it, so every client still sees the skill. Skills already on this machine stay where they are.
+
+To put new hub skills in your library again:
+
+```sh
+agentx config skills-folder --library
+```
+
+agentx refuses a folder inside `~/.agentx`, inside your library or inside a skill's folder, with exit code 6. The setting is this machine's own: a snapshot does not carry it. See [Where your skills live](/cli/fork#where-your-skills-live).
+
 ## Remove a configuration
 
 To delete the configuration directory of a client, name the client:
@@ -228,6 +252,6 @@ For what each code means, see [Exit codes](/cli/output#exit-codes). These causes
 
 - `1`: an invalid value, an unknown key, a key you cannot set, or `config placement` names an unknown mode or a client that reads the library.
 - `5`: `config enable`, `config disable`, `config placement` or `config remove` names a configuration `agentx scan` does not detect.
-- `6`: `config remove` was not confirmed, or the directory holds your library, agentx home or your home directory. See [Remove a configuration](#remove-a-configuration).
-- `7`: another agentx command is running. `set`, `enable`, `disable`, `placement` and `remove` stop at once.
+- `6`: `config remove` was not confirmed, or the directory holds your library, agentx home or your home directory. See [Remove a configuration](#remove-a-configuration). Or `config skills-folder` names a folder inside agentx home, your library or a skill's folder.
+- `7`: another agentx command is running. `set`, `enable`, `disable`, `placement`, `skills-folder` and `remove` stop at once.
 - `10`: agentx cannot parse `settings.json`, or a later version of agentx wrote it. See [Fix a broken file](#fix-a-broken-file).

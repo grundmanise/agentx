@@ -39,6 +39,7 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 			"agentx config disable cursor", "keep new skills out of one client",
 			"agentx config enable cursor --place-all", "enable a client and place every skill in it",
 			"agentx config placement cursor copy", "place copies in one client instead of symlinks",
+			"agentx config skills-folder ~/Code/skills", "put new hub skills in a folder of your own",
 			"agentx config remove adal", "delete the configuration directory of a client, after confirming",
 		),
 		RunE: needSubcommand(inv, "no config command given", "run 'agentx config --help' to list commands"),
@@ -79,7 +80,7 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 					return nil
 				}
 			}
-			return fail(exitUsage, fmt.Sprintf("unknown setting %q", args[0]), "keys: schema_version, "+settableKeys+", disabled_configurations, copy_configurations, sources, copy_mode")
+			return fail(exitUsage, fmt.Sprintf("unknown setting %q", args[0]), "keys: schema_version, "+settableKeys+", disabled_configurations, copy_configurations, skills_folder, sources, copy_mode")
 		},
 	})
 	cmd.AddCommand(&cobra.Command{
@@ -127,6 +128,7 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 	cmd.AddCommand(newEnableCommand(inv, "enable", "Select a client for placements by default"))
 	cmd.AddCommand(newEnableCommand(inv, "disable", "Leave a client out of placements by default"))
 	cmd.AddCommand(newPlacementCommand(inv))
+	cmd.AddCommand(newSkillsFolderCommand(inv))
 	cmd.AddCommand(newConfigRemoveCommand(inv))
 	return cmd
 }
@@ -328,7 +330,7 @@ func settingSetter(key, value string) (func(*home.Settings), error) {
 			return nil, fail(exitUsage, fmt.Sprintf("telemetry must be on or off, not %q", value), "")
 		}
 		return func(s *home.Settings) { s.Telemetry = value }, nil
-	case "schema_version", "disabled_configurations", "copy_configurations", "sources", "copy_mode":
+	case "schema_version", "disabled_configurations", "copy_configurations", "skills_folder", "sources", "copy_mode":
 		return nil, fail(exitUsage, key+" cannot be changed with config set", "settable keys: "+settableKeys)
 	}
 	return nil, fail(exitUsage, fmt.Sprintf("unknown setting %q", key), "settable keys: "+settableKeys)
@@ -455,6 +457,7 @@ func (inv *invocation) settingRows(s home.Settings) []settingRow {
 		{"telemetry", telemetryValue(s)},
 		{"disabled_configurations", strings.Join(s.DisabledConfigurations, ", ")},
 		{"copy_configurations", strings.Join(s.CopyConfigurations, ", ")},
+		{"skills_folder", s.SkillsFolder},
 		{"sources", compactValue(s.Sources)},
 		{"copy_mode", compact(s.CopyMode)},
 	}

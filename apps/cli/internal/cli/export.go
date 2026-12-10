@@ -388,7 +388,8 @@ func (inv *invocation) snapshot(ctx context.Context) (snapshot, error) {
 	if err != nil {
 		return snapshot{}, err
 	}
-	s.Telemetry = "" // consent is this machine's own: a snapshot never carries it
+	s.Telemetry = ""    // consent is this machine's own: a snapshot never carries it
+	s.SkillsFolder = "" // a path never leaves the machine
 	return snapshot{
 		SchemaVersion:  snapshotSchemaVersion,
 		Machine:        &exportMachine{ID: id, Label: inv.label(s)},

@@ -20,7 +20,8 @@ type Settings struct {
 	AcceptOperations       bool            `json:"accept_operations"`
 	IgnoreSystemFiles      bool            `json:"ignore_system_files"` // a file without the key reads true; see SystemFiles
 	DisabledConfigurations []string        `json:"disabled_configurations"`
-	CopyConfigurations     []string        `json:"copy_configurations"` // the configurations whose new placements are copies, sorted
+	CopyConfigurations     []string        `json:"copy_configurations"`     // the configurations whose new placements are copies, sorted
+	SkillsFolder           string          `json:"skills_folder,omitempty"` // the default skills folder, an absolute path; absent for the library
 	Sources                []Source        `json:"sources"`
 	CopyMode               json.RawMessage `json:"copy_mode"`
 }

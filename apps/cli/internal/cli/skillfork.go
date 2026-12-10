@@ -69,6 +69,15 @@ type forking struct {
 	// client's own skills directory, that directory, which moves to the
 	// library entry.
 	from string
+	// linked says an adoption takes from, a folder named to agentx skill
+	// import, in its place outside the library: the library entry becomes a
+	// symlink to it, see planFolderAdoption. libState is what the library
+	// entry held when it was planned: nothing, or a symlink to from.
+	linked   bool
+	libState string
+	// folder is where the directory of an adoption out of an agent client's
+	// own skills directory moves, see newSkillFolder.
+	folder string
 	// places are the directories of an adoption out of agent clients' own
 	// skills directories, the one that moves first, see adoptPlace; nil for
 	// every other fork.
@@ -433,6 +442,9 @@ func (fk *forking) taken(records map[string]lineage.Record) error {
 // again is the hint that names the command to run once what refused the
 // fork in its place is out of the way.
 func (fk *forking) again() string {
+	if fk.linked {
+		return "run '" + adoptCommand(fk.from) + "' again"
+	}
 	if fk.mode == modeAdopt {
 		return "run '" + adoptCommand(fk.src.name) + "' again"
 	}
@@ -455,7 +467,10 @@ func (fk *forking) except() string {
 // itself a Git repository. An adoption out of an agent client's own skills
 // directory moves the directory to the library entry, which has to be on
 // the same file system, where it could only be copied, not moved, and
-// needs more, see adoptRoom. The directory is fk.from, and an adoption
+// needs more, see adoptRoom; it moves to the default skills folder, see
+// newSkillFolder. A folder an adoption links in its place stays where it
+// is and needs neither, nor is a .git at its root its own repository's to
+// refuse. The directory is fk.from, and an adoption
 // says each in its own words: it has no --name to fork beside the skill
 // with.
 func (inv *invocation) inPlaceRoom(fk *forking) error {
@@ -474,16 +489,24 @@ func (inv *invocation) inPlaceRoom(fk *forking) error {
 	case !home.IsDir(state):
 		return fk.changed() // the directory the fork was planned from is gone
 	}
+	if fk.linked {
+		return inv.adoptRoom(fk)
+	}
 	if own := ownRepo(from); own != "" && adopt {
 		return ownRepoRefusal(name, own)
 	}
 	if libPath := inv.libraryPath(name); from != libPath {
-		same, err := home.SameDevice(filepath.Dir(from), existingAncestor(inv.dirs.Library))
+		if fk.folder == "" {
+			if fk.folder, err = inv.newSkillFolder(name); err != nil {
+				return err
+			}
+		}
+		same, err := home.SameDevice(filepath.Dir(from), existingAncestor(filepath.Dir(fk.folder)))
 		if err != nil {
 			return libraryFailure(filepath.Dir(from), err)
 		}
 		if !same {
-			return inv.differentDiskRefusal(name, from)
+			return inv.differentDiskRefusal(name, from, filepath.Dir(fk.folder))
 		}
 	}
 	return inv.adoptRoom(fk)
@@ -746,8 +769,10 @@ func (inv *invocation) applyFork(ctx context.Context, fk *forking, done *placeme
 // the fork's branch at the creation commit, and the managed skill's import
 // branch and upstream-removed marker deleted once everything else is done.
 // The directory fk.from is the fork's skill folder: the library entry,
-// which stays as it is, or a directory an adoption found in an agent
-// client's own skills directory, which moves to the library entry, and
+// which stays as it is, a folder an adoption links in its place, which
+// the library entry becomes a symlink to, or a directory an adoption found
+// in an agent client's own skills directory, which moves to the default
+// skills folder, the library entry linking to it outside the library, and
 // whose places follow, see stageAdoptPlaces. The update candidate a check
 // pinned for a managed skill stays, since the fork can still take that
 // version in. Placements and copy_mode are left as they are: they name the
@@ -767,6 +792,11 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 	if len(fk.places) > 0 && !inv.adoptPlacesHold(fk) || !adoptCopiesHold(fk) {
 		return changed
 	}
+	if fk.linked {
+		if now, err := home.State(libPath); err != nil || now != fk.libState {
+			return changed
+		}
+	}
 	if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
 		return libraryFailure(inv.dirs.Library, err)
 	}
@@ -778,8 +808,19 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 			m.Ref(fk.gitDir, lineage.UpstreamRemovedRef(name), rec.UpstreamRemoved, "")
 		}
 	}
-	if fk.from != libPath {
-		m.Move(fk.from, libPath, fp)
+	switch {
+	case fk.linked:
+		if home.IsAbsent(fk.libState) {
+			m.Link(libPath, fk.from)
+		}
+	case fk.from != libPath:
+		if err := inv.folderRoom(fk.folder, libPath); err != nil {
+			return err
+		}
+		m.Move(fk.from, fk.folder, fp)
+		if fk.folder != libPath {
+			m.Link(libPath, fk.folder)
+		}
 	}
 	stageAdoptPlaces(m, fk, libPath, done)
 	if err := inv.stageAdoptCopies(m, fk, libPath, done); err != nil {

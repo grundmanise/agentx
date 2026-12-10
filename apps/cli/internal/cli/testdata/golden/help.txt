@@ -14,12 +14,13 @@ Usage:
 SKILLS
   skill add <source>                      Install skills from a source and place them
   skill new <name>                        Create a hub skill from the template
-  skill import [<name>...]                Import skills another tool installed, and unmanaged skills
+  skill import [<name>|<folder>...]       Import skills another tool installed, and unmanaged skills
   skill fork <name>                       Fork a skill into a hub skill, with a history
   skill list                              List the library: sources, states and placements
   skill place <name>                      Place a skill, or put its placements back
   skill remove <name>                     Remove a skill from a client or from the machine
   skill rename <old> <new>                Rename a hub skill
+  skill relink <name> <folder>            Point a hub skill at its skill folder
   skill diff <name>                       Show unpublished edits, or what an update changes
   skill history <name>                    List the commits or installed versions of a skill
   skill files <name>                      Read every file of a skill, with its content
@@ -52,6 +53,7 @@ SETTINGS
   config enable <id>...                   Select a client for placements by default
   config disable <id>...                  Leave a client out of placements by default
   config placement <id> <mode>            Choose whether a client gets symlinks or copies
+  config skills-folder <folder>           Choose the folder new hub skills go in
   config remove <id>...                   Delete the configuration directory of a client
 
 INVENTORY AND DIAGNOSTICS

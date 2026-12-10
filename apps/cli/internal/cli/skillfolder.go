@@ -59,10 +59,10 @@ func skillFolder(libPath string) (string, bool) {
 	return real, true
 }
 
-// missingFolder is where the skill folder of the hub skill whose library
-// entry is libPath was: the folder the entry is a symlink to, or the entry
-// itself.
-func missingFolder(libPath string) string {
+// entryFolder is the skill folder of the hub skill whose library entry is
+// libPath, as the entry names it, whether it is there or not: the folder
+// the entry is a symlink to, as an absolute path, or the entry itself.
+func entryFolder(libPath string) string {
 	if info, err := os.Lstat(libPath); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		return linkedFolder(libPath)
 	}
@@ -71,21 +71,22 @@ func missingFolder(libPath string) string {
 
 // folderMissing refuses a command that needs the files of the hub skill
 // called name, whose skill folder is missing, see skillFolder, exit code 6.
-// agentx never looks for a folder that moved: skill place lays the branch
-// tip out again in the library.
+// agentx never looks for a folder that moved: skill relink points the
+// library entry at a folder, and lays the branch tip out in one that is
+// missing or empty.
 func folderMissing(name, libPath string) error {
-	return fail(exitRefused, folderMissingMessage(name, libPath), placeAgain(name))
+	return fail(exitRefused, folderMissingMessage(name, libPath), relinkAgain(name))
 }
 
 // folderMissingMessage says that the skill folder of the hub skill called
 // name, whose library entry is libPath, is missing.
 func folderMissingMessage(name, libPath string) string {
-	return sanitised(name) + "'s skill folder " + quotedPath(missingFolder(libPath)) + " is missing"
+	return sanitised(name) + "'s skill folder " + quotedPath(entryFolder(libPath)) + " is missing"
 }
 
-// placeAgain is the way out of a skill folder that is missing.
-func placeAgain(name string) string {
-	return "run '" + skillCommand("place", name) + "' to lay it out again from its branch"
+// relinkAgain is the way out of a skill folder that is missing.
+func relinkAgain(name string) string {
+	return "run '" + skillCommand("relink", name, "<folder>") + "' to point it at its folder"
 }
 
 // forkSiteOf finds the hub skill whose branch is rec on this machine,
@@ -475,13 +476,39 @@ func dirPlaceable(name, dir string) placeable {
 }
 
 // forkWarning is what a listing says of the hub skill f, "" when it says
-// nothing: that its skill folder is missing, and the skill place that lays
-// it out again. It reads files alone.
+// nothing: that its skill folder is missing, and the relink that points it
+// at its folder. It reads files alone.
 func forkWarning(f forkSite) string {
 	if _, ok := skillFolder(f.libPath); ok {
 		return ""
 	}
-	return folderMissingMessage(f.name, f.libPath) + "; " + placeAgain(f.name)
+	return folderMissingMessage(f.name, f.libPath) + "; " + relinkAgain(f.name)
+}
+
+// folderMissingEntries are the library_skill events of the hub skills of
+// sc whose skill folder is missing, see skillFolder, sorted by name, but
+// for a skill of listed, the library skills the caller read, whose folder
+// came back meanwhile. The library lists no skill for them, there being
+// no folder to read, but each is still the user's, so a listing reports
+// it with folder_missing, the path its library entry names, see
+// entryFolder, and what its branch says of it: no state, no drift and no
+// placement is judged, and no client sees it. It reads files alone.
+func (sc skillContext) folderMissingEntries(inv *invocation, listed []scan.LibrarySkill) []librarySkillEvent {
+	var events []librarySkillEvent
+	for _, name := range slices.Sorted(maps.Keys(sc.records)) {
+		rec := sc.records[name]
+		libPath := inv.libraryPath(name)
+		if rec.Kind != lineage.KindFork || slices.ContainsFunc(listed, func(l scan.LibrarySkill) bool { return l.Name == name }) {
+			continue
+		}
+		if _, ok := skillFolder(libPath); ok {
+			continue
+		}
+		ev := skillFromLibrary(scan.LibrarySkill{Name: name, Path: libPath}, rec, true, sc.sources, sc.hub, []placementEvent{}, []string{}, observation{})
+		ev.FolderMissing = true
+		events = append(events, ev)
+	}
+	return events
 }
 
 // forkWarnings are the warnings a listing gives of the hub skills of
