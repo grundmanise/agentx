@@ -1018,6 +1018,10 @@ func TestAdoptSelectionCheck(t *testing.T) {
 		{"every skill and one", adoptSelection{all: true, names: []string{"alpha"}}, "--all and a skill name"},
 		{"one skill, forced", adoptSelection{names: []string{"alpha"}, force: true}, ""},
 		{"every skill, forced", adoptSelection{all: true, force: true}, "--force needs a skill name"},
+		{"a folder, dry", adoptSelection{folders: []string{"~/pdf"}, dryRun: true}, ""},
+		{"nothing, dry", adoptSelection{dryRun: true}, "--dry-run needs a folder"},
+		{"a skill, dry", adoptSelection{names: []string{"alpha"}, folders: []string{"~/pdf"}, dryRun: true}, "--dry-run and a skill name"},
+		{"a tool's, dry", adoptSelection{tool: toolVercel, folders: []string{"~/pdf"}, dryRun: true}, "--dry-run and --from"},
 	} {
 		err := tc.sel.check()
 		if tc.says == "" {

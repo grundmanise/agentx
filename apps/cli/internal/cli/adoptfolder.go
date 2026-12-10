@@ -35,30 +35,55 @@ func splitFolderArgs(args []string) (names, folders []string) {
 	return names, folders
 }
 
+// namedFolder is one folder named to agentx skill import, or one a folder
+// named holds, as sortFolder read it: real is its real path and shown how
+// it was named. byName says it is in an agent client's own skills
+// directory, imported by its name. refused is why it cannot be imported,
+// nil when it can be.
+type namedFolder struct {
+	real, shown string
+	byName      bool
+	refused     error
+}
+
 // sortFolders reads the folders named to agentx skill import, see
-// sortFolder: the names of the skills in agent clients' own skills
+// readFolders: the names of the skills in agent clients' own skills
 // directories, imported by name, and the folders adopted in their place,
 // by their real paths. A folder that is not there, or is no skill folder
 // and holds none, refuses the run before anything changes.
 func (inv *invocation) sortFolders(args []string) (names, folders []string, err error) {
+	for _, f := range inv.readFolders(args) {
+		switch {
+		case f.refused != nil:
+			return nil, nil, f.refused
+		case f.byName:
+			names = append(names, filepath.Base(f.real))
+		default:
+			folders = append(folders, f.real)
+		}
+	}
+	return names, folders, nil
+}
+
+// readFolders sorts the folders args names, each as sortFolder does, in
+// the order given.
+func (inv *invocation) readFolders(args []string) []namedFolder {
 	clientDirs := map[string]bool{}
 	for _, t := range inv.detectedTargets() {
 		if t.dir != "" {
 			clientDirs[realPath(t.dir)] = true
 		}
 	}
+	var read []namedFolder
 	for _, arg := range args {
 		path, err := inv.folderPath(arg)
 		if err != nil {
-			return nil, nil, err
+			read = append(read, namedFolder{real: arg, shown: arg, refused: err})
+			continue
 		}
-		n, f, err := inv.sortFolder(realPath(path), path, clientDirs)
-		if err != nil {
-			return nil, nil, err
-		}
-		names, folders = append(names, n...), append(folders, f...)
+		read = append(read, inv.sortFolder(realPath(path), path, clientDirs)...)
 	}
-	return names, folders, nil
+	return read
 }
 
 // sortFolder sorts one folder, real being its real path and shown how it
@@ -66,36 +91,34 @@ func (inv *invocation) sortFolders(args []string) (names, folders []string, err 
 // clientDirs, is a name; a folder holding a SKILL.md is adopted in its
 // place; and one holding neither is sorted by the skill folders it holds.
 // One inside agentx home or the library is refused, see placeRefusal.
-func (inv *invocation) sortFolder(real, shown string, clientDirs map[string]bool) (names, folders []string, err error) {
+func (inv *invocation) sortFolder(real, shown string, clientDirs map[string]bool) []namedFolder {
+	refused := func(err error) []namedFolder { return []namedFolder{{real: real, shown: shown, refused: err}} }
 	switch info, err := os.Stat(real); {
 	case errors.Is(err, fs.ErrNotExist):
-		return nil, nil, fail(exitNotFound, quotedPath(shown)+" does not exist", "")
+		return refused(fail(exitNotFound, quotedPath(shown)+" does not exist", ""))
 	case err != nil:
-		return nil, nil, libraryFailure(filepath.Dir(real), err)
+		return refused(libraryFailure(filepath.Dir(real), err))
 	case !info.IsDir():
-		return nil, nil, fail(exitRefused, quotedPath(shown)+" is a file, and agentx imports folders only", "")
+		return refused(fail(exitRefused, quotedPath(shown)+" is a file, and agentx imports folders only", ""))
 	}
 	if within(real, realPath(inv.dirs.Home)) || within(real, realPath(inv.dirs.Library)) {
-		return nil, nil, inv.placeRefusal(real, "", false)
+		return refused(inv.placeRefusal(real, "", false))
 	}
 	if clientDirs[filepath.Dir(real)] {
-		return []string{filepath.Base(real)}, nil, nil
+		return []namedFolder{{real: real, shown: shown, byName: true}}
 	}
 	if holdsSkillFile(real) {
-		return nil, []string{real}, nil
+		return []namedFolder{{real: real, shown: shown}}
 	}
 	children := skillFolders(real)
 	if len(children) == 0 {
-		return nil, nil, fail(exitRefused, quotedPath(shown)+" has no SKILL.md file and holds no skill folders, so there is nothing to import", "")
+		return refused(fail(exitRefused, quotedPath(shown)+" has no SKILL.md file and holds no skill folders, so there is nothing to import", ""))
 	}
+	var read []namedFolder
 	for _, child := range children {
-		n, f, err := inv.sortFolder(realPath(filepath.Join(real, child)), filepath.Join(shown, child), clientDirs)
-		if err != nil {
-			return nil, nil, err
-		}
-		names, folders = append(names, n...), append(folders, f...)
+		read = append(read, inv.sortFolder(realPath(filepath.Join(real, child)), filepath.Join(shown, child), clientDirs)...)
 	}
-	return names, folders, nil
+	return read
 }
 
 // planFolderAdoption plans the adoption of folder, by its real path, in
@@ -144,18 +167,10 @@ func linksTo(state, libPath, folder string) bool {
 // name: one name holds one skill. A folder inside another of folders
 // refuses it too: one skill folder never holds another.
 func (inv *invocation) adoptFolders(ctx context.Context, folders, names []string) ([]*forking, error) {
-	slices.SortFunc(folders, func(a, b string) int {
-		if c := strings.Compare(filepath.Base(a), filepath.Base(b)); c != 0 {
-			return c
-		}
-		return strings.Compare(a, b)
-	})
-	folders = slices.Compact(folders)
+	folders = byFolderName(folders)
 	for _, outer := range folders {
-		for _, inner := range folders {
-			if inner != outer && within(inner, outer) {
-				return nil, fail(exitRefused, quotedPath(outer)+" holds "+quotedPath(inner)+", and one skill folder cannot hold another", "")
-			}
+		if err := heldFolderRefusal(outer, folders); err != nil {
+			return nil, err
 		}
 	}
 	seen := map[string]string{}
@@ -164,11 +179,10 @@ func (inv *invocation) adoptFolders(ctx context.Context, folders, names []string
 	}
 	var plans []*forking
 	for _, folder := range folders {
-		name := filepath.Base(folder)
-		if other, ok := seen[strings.ToLower(name)]; ok {
-			return nil, fail(exitRefused, quotedPath(folder)+" and "+other+" would both be imported as "+sanitised(name), "")
+		if err := nameClash(folder, seen); err != nil {
+			return nil, err
 		}
-		seen[strings.ToLower(name)] = quotedPath(folder)
+		seen[strings.ToLower(filepath.Base(folder))] = quotedPath(folder)
 		fk, err := inv.planFolderAdoption(ctx, folder)
 		if err != nil {
 			return nil, err
@@ -176,4 +190,39 @@ func (inv *invocation) adoptFolders(ctx context.Context, folders, names []string
 		plans = append(plans, fk)
 	}
 	return plans, nil
+}
+
+// byFolderName is folders sorted by their last component, then by path,
+// each once. Pure.
+func byFolderName(folders []string) []string {
+	folders = slices.Clone(folders)
+	slices.SortFunc(folders, func(a, b string) int {
+		if c := strings.Compare(filepath.Base(a), filepath.Base(b)); c != 0 {
+			return c
+		}
+		return strings.Compare(a, b)
+	})
+	return slices.Compact(folders)
+}
+
+// heldFolderRefusal refuses outer when it holds another of folders, nil
+// when it holds none. Pure.
+func heldFolderRefusal(outer string, folders []string) error {
+	for _, inner := range folders {
+		if inner != outer && within(inner, outer) {
+			return fail(exitRefused, quotedPath(outer)+" holds "+quotedPath(inner)+", and one skill folder cannot hold another", "")
+		}
+	}
+	return nil
+}
+
+// nameClash refuses folder when seen, the names the run imports so far in
+// lower case, each with how a message names what holds it, holds its name.
+// Pure.
+func nameClash(folder string, seen map[string]string) error {
+	name := filepath.Base(folder)
+	if other, ok := seen[strings.ToLower(name)]; ok {
+		return fail(exitRefused, quotedPath(folder)+" and "+other+" would both be imported as "+sanitised(name), "")
+	}
+	return nil
 }

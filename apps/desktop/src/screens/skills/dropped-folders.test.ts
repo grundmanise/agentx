@@ -1,16 +1,17 @@
-// The folders dropped on the window, as the import dialog shows their run: their rows while it
-// goes, the file the CLI refused among them, and the skills it imported.
+// The folders dropped on the window, as the import dialog shows them: their rows while the CLI
+// reads them, then what adding them would do, in the app's words.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { SCHEMA_VERSION } from "#/cli/events.gen.ts";
-import type { CliEvent } from "#/cli/events.gen.ts";
+import type { CliEvent, FolderImportEvent } from "#/cli/events.gen.ts";
 import {
   baseName,
   folderPlan,
-  folderResults,
   parentFolder,
-  refusedFile,
+  previewPlan,
+  refusalText,
+  tildePath,
 } from "#/screens/skills/dropped-folders.ts";
 
 test("a path's own name and the folder that holds it", () => {
@@ -25,7 +26,7 @@ test("a path's own name and the folder that holds it", () => {
   }
 });
 
-test("a run's rows are the folders dropped, by name, in the folder each is in", () => {
+test("the rows while the CLI reads the folders dropped: each by name, in the folder it is in", () => {
   assert.deepEqual(
     folderPlan(["/home/me/Code/skills/pdf", "/home/me/Desktop/docx"]),
     {
@@ -38,60 +39,124 @@ test("a run's rows are the folders dropped, by name, in the folder each is in", 
   );
 });
 
-const error = (message: string): CliEvent => ({
-  code: "refused",
-  message,
+/** A `folder_import` event of the dry run. */
+const preview = (
+  fields: Omit<FolderImportEvent, "type" | "schema_version">
+): CliEvent => ({
+  ...fields,
   schema_version: SCHEMA_VERSION,
-  type: "error",
+  type: "folder_import",
 });
 
-test("the dropped path the CLI refused as a file, and none for any other outcome", () => {
-  const paths = ["/home/me/Code/skills/pdf", "/home/me/notes.txt"];
-  const file = "/home/me/notes.txt is a file, and agentx imports folders only";
-  assert.equal(
-    refusedFile({ events: [error(file)], exitCode: 6 }, paths),
-    "/home/me/notes.txt"
-  );
-  assert.equal(
-    refusedFile(
-      {
-        events: [
-          error("/home/me/Code/skills/pdf is already the folder of pdf"),
-        ],
-        exitCode: 6,
-      },
-      paths
-    ),
-    undefined
-  );
-  assert.equal(
-    refusedFile({ events: [error(file)], exitCode: 5 }, paths),
-    undefined
-  );
+test("a path in the home folder shows with ~", () => {
+  for (const [path, home, shown] of [
+    ["/home/me/Code/skills", "/home/me", "~/Code/skills"],
+    ["/home/me", "/home/me", "~"],
+    ["/home/meg/skills", "/home/me", "/home/meg/skills"],
+    ["/srv/skills", undefined, "/srv/skills"],
+  ] as const) {
+    assert.equal(tildePath(path, home), shown, path);
+  }
 });
 
-/** A `library_skill` event of `name`, whose skill folder is `folder`. */
-const landed = (name: string, folder: string): CliEvent => ({
-  content_hash: "h",
-  kind: "managed",
-  name,
-  placements: [],
-  schema_version: SCHEMA_VERSION,
-  skill_folder: folder,
-  type: "library_skill",
-  universal: [],
-});
-
-test("the skills a run imported, each once, in the folder that holds its skill folder", () => {
+test("the preview of dropped folders: what Add adds, by what becomes of each folder, and what it cannot", () => {
   assert.deepEqual(
-    folderResults([
-      landed("docx", "/home/me/Code/skills/docx"),
-      landed("pdf", "/home/me/Code/skills/pdf"),
-      landed("pdf", "/home/me/Code/skills/pdf"),
-    ]),
-    [
-      { from: "/home/me/Code/skills", name: "docx", origin: "folder" },
-      { from: "/home/me/Code/skills", name: "pdf", origin: "folder" },
-    ]
+    previewPlan(
+      [
+        preview({
+          action: "move",
+          folder: "/home/me/.claude/skills/jot",
+          name: "jot",
+          state: "candidate",
+          to: "/home/me/.agents/skills/jot",
+        }),
+        preview({
+          action: "keep",
+          folder: "/home/me/Code/skills/pdf",
+          name: "pdf",
+          state: "candidate",
+        }),
+        preview({
+          action: "install",
+          folder: "/home/me/.claude/skills/xlsx",
+          name: "xlsx",
+          source: "https://github.com/acme/skills",
+          state: "candidate",
+        }),
+        preview({
+          folder: "/home/me/notes.txt",
+          name: "notes.txt",
+          reason:
+            "/home/me/notes.txt is a file, and agentx imports folders only",
+          state: "refused",
+        }),
+      ],
+      "/home/me"
+    ),
+    {
+      leftOut: [
+        {
+          folder: "/home/me/notes.txt",
+          from: "~",
+          name: "notes.txt",
+          origin: "folder",
+          why: "Not a folder",
+        },
+      ],
+      skills: [
+        {
+          action: "move",
+          folder: "/home/me/.claude/skills/jot",
+          from: "~/.claude/skills",
+          how: "To ~/.agents/skills",
+          name: "jot",
+          origin: "folder",
+        },
+        {
+          action: "keep",
+          folder: "/home/me/Code/skills/pdf",
+          from: "~/Code/skills",
+          name: "pdf",
+          origin: "folder",
+        },
+        {
+          action: "install",
+          folder: "/home/me/.claude/skills/xlsx",
+          from: "~/.claude/skills",
+          how: "From acme/skills",
+          name: "xlsx",
+          origin: "folder",
+        },
+      ],
+    }
   );
+});
+
+test("why a folder cannot be added, in the app's words, without the commands the CLI names", () => {
+  for (const [reason, why] of [
+    [
+      "/home/me/a and /home/me/b/a would both be imported as a",
+      "Another folder is also named a",
+    ],
+    [
+      "/home/me/x is inside the library, /home/me/.agents/skills",
+      "Already in the library",
+    ],
+    ["/home/me/x is already the folder of pdf", "Already the folder of pdf"],
+    [
+      "agentx already manages a skill called pdf, so /home/me/x/pdf cannot be imported under that name",
+      "A skill called pdf is already managed",
+    ],
+    ["agentx already manages it", "Already managed"],
+    [
+      "/home/me/.agents/skills/pdf is in the way: importing pdf puts the skill there",
+      "~/.agents/skills/pdf is in the way",
+    ],
+    [
+      "something else at /home/me/x; run 'agentx doctor' to see it",
+      "something else at ~/x",
+    ],
+  ] as const) {
+    assert.equal(refusalText(reason, "/home/me"), why, reason);
+  }
 });

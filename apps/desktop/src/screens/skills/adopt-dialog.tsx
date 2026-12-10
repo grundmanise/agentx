@@ -7,16 +7,20 @@
 // had. The dialog keeps its size through the three phases, and its one button its width. Nothing
 // closes it while the run goes; Done closes it after.
 //
-// Folders dropped on the window open the same dialog at its second phase (`DropImportDialog`):
-// the folders under Folders while the run goes, then the skills it imported.
+// Folders dropped on the window open the same dialog on what adding them would do
+// (`DropImportDialog`): the dropped folders while the CLI reads them, then the skills Add would
+// add, grouped by what becomes of their folders, and the folders it would not add, with why.
+// Cancel forgets them; Add runs the import, which the dialog follows from its second phase.
 import { useRef, useState } from "react";
 import type { ReactNode } from "react";
 
+import type { FolderImportAction } from "#/cli/events.gen.ts";
 import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
 import { CheckIcon } from "#/components/icons/check.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
 import { InfoIcon } from "#/components/icons/info.tsx";
 import { LIST_GUIDE } from "#/components/list-guide.ts";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { SectionToggle } from "#/components/section-toggle.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -39,6 +43,7 @@ import { plural } from "#/lib/plural.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import {
   ORIGINS,
+  addFolders,
   dismissAdoptRun,
   doneShare,
   importAll,
@@ -94,17 +99,19 @@ const whyOf = (failed: Failed) => {
 };
 
 /**
- * One skill: its mark once the run ended, its name, where it is from at the right end, and why
- * under them when it failed.
+ * One skill: its mark once the run ended, its name, where it is from at the right end, and under
+ * them why it failed, or, before a run of dropped folders, where it goes.
  */
 const Row = ({
   skill,
   mark,
   why,
+  detail,
 }: {
   skill: ImportSkill;
   mark?: ReactNode;
   why?: string;
+  detail?: string;
 }) => (
   <li className={ROW}>
     <span className="pl-row-left flex min-w-0 flex-1 items-start gap-2">
@@ -124,6 +131,11 @@ const Row = ({
         {why !== undefined && (
           <span className="type-secondary text-text-hint">
             {problemSentence({ message: why }, { keep: [skill.name] })}
+          </span>
+        )}
+        {why === undefined && detail !== undefined && (
+          <span className="type-secondary text-text-hint truncate">
+            {detail}
           </span>
         )}
       </span>
@@ -173,27 +185,73 @@ const groupMark = (imported: number, total: number) => {
   );
 };
 
+/** One group of the list: its skills, under a caption. */
+interface ListGroup {
+  key: string;
+  label: string;
+  skills: ImportSkill[];
+  /** The group's first row says that custom edits to its skills will be lost. */
+  editsLost?: boolean;
+}
+
+/** What adding dropped folders does with them, each a group, in this order. */
+const ACTIONS: [FolderImportAction, string][] = [
+  ["keep", "Stay in their folders"],
+  ["move", "Move to skills folder"],
+  ["install", "Install from source"],
+  ["place", "Replace with installed skill"],
+];
+
 /**
- * The skills by where they come from, then the ones `skill import` cannot take, each with why.
+ * The groups of the list: the skills by where they come from; for dropped folders, the folders
+ * while the CLI reads them, then the skills by what becomes of their folders.
+ */
+const groupsOf = (plan: ImportPlan, dropped: boolean): ListGroup[] => {
+  if (!dropped) {
+    return ORIGINS.map((origin) => ({
+      editsLost: origin === "vercel" || origin === "skillshare",
+      key: origin,
+      label: originName(origin),
+      skills: plan.skills.filter((s) => s.origin === origin),
+    }));
+  }
+  if (plan.skills.some((s) => s.action === undefined)) {
+    return [{ key: "folders", label: "Folders", skills: plan.skills }];
+  }
+  return ACTIONS.map(([action, label]) => ({
+    key: action,
+    label,
+    skills: plan.skills.filter((s) => s.action === action),
+  }));
+};
+
+/** A row's key: a dropped folder's path, as two folders may share a name. */
+const keyOf = (skill: ImportSkill) => skill.folder ?? skill.name;
+
+/**
+ * The skills in their groups, then the ones `skill import` cannot take, each with why.
  * Once the run ended, each skill and group is marked, and every skill left out failed.
  */
-const Skills = ({ plan, run }: { plan: ImportPlan; run?: ImportRun }) => {
+const Skills = ({
+  plan,
+  run,
+  dropped,
+}: {
+  plan: ImportPlan;
+  run?: ImportRun;
+  dropped: boolean;
+}) => {
   const results = run?.phase === "ended" ? run.results : undefined;
   return (
     <>
-      {ORIGINS.map((origin) => {
-        const skills = plan.skills.filter((s) => s.origin === origin);
+      {groupsOf(plan, dropped).map(({ key, label, skills, editsLost }) => {
         if (skills.length === 0) {
           return null;
         }
         if (results === undefined) {
           return (
-            <Group
-              key={origin}
-              label={originName(origin)}
-              count={skills.length}
-            >
-              {(origin === "vercel" || origin === "skillshare") && (
+            <Group key={key} label={label} count={skills.length}>
+              {editsLost === true && (
                 <li className={ROW}>
                   <span className="type-secondary text-text-hint pl-row-left flex items-center gap-2">
                     <InfoIcon size="sm" />
@@ -202,7 +260,11 @@ const Skills = ({ plan, run }: { plan: ImportPlan; run?: ImportRun }) => {
                 </li>
               )}
               {skills.map((skill) => (
-                <Row key={skill.name} skill={skill} />
+                <Row
+                  key={keyOf(skill)}
+                  skill={skill}
+                  {...(skill.how === undefined ? {} : { detail: skill.how })}
+                />
               ))}
             </Group>
           );
@@ -212,8 +274,8 @@ const Skills = ({ plan, run }: { plan: ImportPlan; run?: ImportRun }) => {
         const done = skills.filter((s) => imported.has(s.name)).length;
         return (
           <Group
-            key={origin}
-            label={originName(origin)}
+            key={key}
+            label={label}
             count={`${done} of ${skills.length}`}
             icon={groupMark(done, skills.length)}
           >
@@ -222,7 +284,7 @@ const Skills = ({ plan, run }: { plan: ImportPlan; run?: ImportRun }) => {
               if (failure !== undefined) {
                 return (
                   <Row
-                    key={skill.name}
+                    key={keyOf(skill)}
                     skill={skill}
                     mark={<NotImported />}
                     why={whyOf(failure)}
@@ -231,7 +293,7 @@ const Skills = ({ plan, run }: { plan: ImportPlan; run?: ImportRun }) => {
               }
               return (
                 <Row
-                  key={skill.name}
+                  key={keyOf(skill)}
                   skill={skill}
                   mark={imported.has(skill.name) ? <Imported /> : undefined}
                 />
@@ -242,7 +304,7 @@ const Skills = ({ plan, run }: { plan: ImportPlan; run?: ImportRun }) => {
       })}
       {plan.leftOut.length > 0 && (
         <Group
-          label="Can't be imported"
+          label={dropped ? "Can't be added" : "Can't be imported"}
           count={plan.leftOut.length}
           icon={
             results === undefined ? undefined : (
@@ -252,7 +314,7 @@ const Skills = ({ plan, run }: { plan: ImportPlan; run?: ImportRun }) => {
         >
           {plan.leftOut.map((skill) => (
             <Row
-              key={skill.name}
+              key={keyOf(skill)}
               skill={skill}
               mark={results === undefined ? undefined : <NotImported />}
               why={skill.why}
@@ -289,11 +351,113 @@ const RunStatus = ({ run }: { run: ImportRun }) => {
   );
 };
 
-/** "Import 38 skills", or for a run of dropped folders "Import 2 folders". */
-const titleOf = (skills: number, run: ImportRun | undefined) =>
-  run?.folders === undefined
-    ? `Import ${plural(skills, "skill")}`
-    : `Import ${plural(run.folders.length, "folder")}`;
+/** The label of the button of the dialog of dropped folders, see `DropFooter`. */
+const dropButtonOf = (run: ImportRun, nothing: boolean) => {
+  if (nothing) {
+    return "Close";
+  }
+  if (run.phase === "previewing") {
+    return "Add";
+  }
+  return run.phase === "previewed" || run.phase === "running"
+    ? `Add ${plural(run.plan.skills.length, "skill")}`
+    : "Done";
+};
+
+/**
+ * The footer of the dialog of dropped folders. While the CLI reads them: Cancel, and Add waiting
+ * on it. Then Cancel and Add with the count of skills it adds, or Close alone when it adds none.
+ * While Add runs, its count and bar, and Add waiting on it; once it ended, Done. The one button
+ * morphs from each label to the next.
+ */
+const DropFooter = ({ run, close }: { run: ImportRun; close: () => void }) => {
+  const { phase } = run;
+  const nothing =
+    phase === "previewed" &&
+    (run.plan.skills.length === 0 || run.failure !== undefined);
+  const busy = phase === "previewing" || phase === "running";
+  const asking = phase === "previewing" || (phase === "previewed" && !nothing);
+  const label = dropButtonOf(run, nothing);
+  return (
+    <DialogFooter>
+      {phase === "previewing" && <DialogStatus>Checking folders</DialogStatus>}
+      {(phase === "running" || phase === "ended") && <RunStatus run={run} />}
+      {asking && (
+        <Button
+          track="adopt-dialog.cancel"
+          variant="ghost"
+          onClick={() => {
+            stopAdoptRun();
+            close();
+          }}
+        >
+          Cancel
+        </Button>
+      )}
+      <MorphButton
+        morph={label}
+        track={asking ? "adopt-dialog.add" : "adopt-dialog.done"}
+        variant={nothing ? "secondary" : "primary"}
+        size="dialog-cta"
+        disabled={busy}
+        aria-busy={busy ? true : undefined}
+        onClick={() => {
+          if (asking) {
+            void addFolders();
+          } else {
+            close();
+          }
+        }}
+      >
+        {busy && <Spinner />}
+        {label}
+      </MorphButton>
+    </DialogFooter>
+  );
+};
+
+/** The footer of the import dialog over every unmanaged skill: its run's status, then Import or Done. */
+const ImportFooter = ({
+  run,
+  plan,
+  close,
+}: {
+  run: ImportRun | undefined;
+  plan: ImportPlan;
+  close: () => void;
+}) => {
+  const running = run?.phase === "running";
+  return (
+    <DialogFooter>
+      {run !== undefined && run.phase !== "failed" && <RunStatus run={run} />}
+      <Button
+        track={
+          run === undefined || running
+            ? "adopt-dialog.import"
+            : "adopt-dialog.done"
+        }
+        variant="primary"
+        size="dialog-cta"
+        disabled={running || (run === undefined && plan.skills.length === 0)}
+        aria-busy={running ? true : undefined}
+        onClick={() => {
+          if (run === undefined) {
+            void importAll(plan);
+          } else {
+            close();
+          }
+        }}
+      >
+        {running && <Spinner />}
+        {run === undefined || running ? "Import" : "Done"}
+      </Button>
+    </DialogFooter>
+  );
+};
+
+/** "Import 38 skills", or for dropped folders "Add to hub". */
+const titleOf = (skills: number, dropped: boolean) =>
+  dropped ? "Add to hub" : `Import ${plural(skills, "skill")}`;
 
 /**
  * The import dialog over every unmanaged skill. Before the run it shows the inventory's skills;
@@ -316,8 +480,7 @@ export const AdoptDialog = ({
   const run = (any?.folders !== undefined) === dropped ? any : undefined;
   const plan = run?.plan ?? importPlan(rows, inventory);
   const running = run?.phase === "running";
-  const total = plan.skills.length;
-  const title = titleOf(total, run);
+  const title = titleOf(plan.skills.length, dropped);
   const content = useRef<HTMLDivElement>(null);
   const forget = () => {
     if (run !== undefined) {
@@ -348,7 +511,7 @@ export const AdoptDialog = ({
         ref={content}
         aria-describedby={undefined}
         onOpenAutoFocus={(e) => {
-          // A drop opens the dialog on its run, with nothing to choose: the dialog takes the focus.
+          // A drop opens the dialog while the CLI reads the folders: the dialog takes the focus.
           if (dropped) {
             e.preventDefault();
             content.current?.focus();
@@ -372,41 +535,20 @@ export const AdoptDialog = ({
           aria-label="Skills"
           className="max-h-adopt-list -mx-3 flex min-h-0 flex-col gap-2 overflow-auto"
         >
-          <Skills plan={plan} run={run} />
+          <Skills plan={plan} run={run} dropped={dropped} />
         </section>
         {run?.failure !== undefined && <ProblemText problem={run.failure} />}
-        <DialogFooter>
-          {run !== undefined && run.phase !== "failed" && (
-            <RunStatus run={run} />
-          )}
-          <Button
-            track={
-              run === undefined || running
-                ? "adopt-dialog.import"
-                : "adopt-dialog.done"
-            }
-            variant="primary"
-            size="dialog-cta"
-            disabled={running || (run === undefined && total === 0)}
-            aria-busy={running ? true : undefined}
-            onClick={() => {
-              if (run === undefined) {
-                void importAll(plan);
-              } else {
-                close();
-              }
-            }}
-          >
-            {running && <Spinner />}
-            {run === undefined || running ? "Import" : "Done"}
-          </Button>
-        </DialogFooter>
+        {dropped && run !== undefined ? (
+          <DropFooter run={run} close={close} />
+        ) : (
+          <ImportFooter run={run} plan={plan} close={close} />
+        )}
       </DialogContent>
     </Dialog>
   );
 };
 
-/** The import dialog of folders dropped on the window: open from the drop until Done. */
+/** The dialog of folders dropped on the window: open from the drop until Cancel, Close or Done. */
 export const DropImportDialog = () => {
   const open = useAdoptRun((s) => s.run?.folders !== undefined);
   return (

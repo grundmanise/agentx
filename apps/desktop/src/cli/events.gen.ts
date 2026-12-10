@@ -69,6 +69,7 @@ export type PublishOutcome =
   | "refused";
 export type PullOutcome = "fast-forward" | "merged" | "conflict" | "refused";
 export type AdoptionState = "candidate" | "adopted" | "managed" | "refused";
+export type FolderImportAction = "keep" | "move" | "install" | "place";
 export type AdoptionProblem = "removed" | "source";
 export type AdoptionTool = "vercel" | "skillshare";
 export type AdoptionRefusal =
@@ -682,6 +683,18 @@ export interface AdoptionEvent {
   problem?: AdoptionProblem;
 }
 
+export interface FolderImportEvent {
+  type: "folder_import";
+  schema_version: number;
+  name: string;
+  folder: string;
+  state: AdoptionState;
+  action?: FolderImportAction;
+  to?: string;
+  source?: string;
+  reason?: string;
+}
+
 export interface UpdateCheckEvent {
   type: "update_check";
   schema_version: number;
@@ -735,6 +748,7 @@ export type CliEvent =
   | InventoryEvent
   | DoctorEvent
   | AdoptionEvent
+  | FolderImportEvent
   | UpdateCheckEvent
   | ListeningEvent
   | OperationEvent

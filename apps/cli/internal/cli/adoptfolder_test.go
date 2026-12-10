@@ -27,7 +27,35 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	writeFile(t, mkdirs(t, filepath.Join(pdf, ".git"), "HEAD"), "ref: refs/heads/main\n")
 	writeFile(t, mkdirs(t, notes, "SKILL.md"), skill("notes", "Take notes"))
 
-	out := h.mustRun("--json", "skill", "import", "~/Code/skills")
+	// A dry run plans each skill folder as the import does, refuses one
+	// alone, and changes nothing.
+	file := filepath.Join(h.home, "Code", "readme.md")
+	writeFile(t, file, "not a skill\n")
+	twin := filepath.Join(h.home, "Twin", "notes")
+	writeFile(t, mkdirs(t, twin, "SKILL.md"), skill("notes", "Other notes"))
+	out := h.mustRun("--json", "skill", "import", "--dry-run", "~/Code/skills", "~/Twin/notes", "~/Code/readme.md")
+	previews := h.eventsOfType(out.stdout, "folder_import")
+	equal(t, "dry run: the skill folders", len(previews), 4)
+	for i, want := range []struct{ name, folder, state string }{
+		{"notes", realPath(notes), adoptCandidate},
+		{"notes", realPath(twin), adoptRefused},
+		{"pdf", realPath(pdf), adoptCandidate},
+		{"readme.md", realPath(file), adoptRefused},
+	} {
+		equal(t, want.name+": name", previews[i]["name"], want.name)
+		equal(t, want.name+": folder", previews[i]["folder"], want.folder)
+		equal(t, want.name+": state", previews[i]["state"], want.state)
+	}
+	equal(t, "dry run: stays where it is", previews[0]["action"], folderKeep)
+	equal(t, "dry run: one name", previews[1]["reason"], realPath(twin)+" and "+realPath(notes)+" would both be imported as notes")
+	contains(t, "dry run: a file", previews[3]["reason"].(string), "is a file, and agentx imports folders only")
+	equal(t, "dry run: the summary", h.one(out.stdout, "result")["summary"], "2 to import, 2 that cannot be imported")
+	if lexists(filepath.Join(h.library, "pdf")) || lexists(filepath.Join(h.agentx, "store.git")) {
+		t.Error("the dry run changed the machine")
+	}
+	remove(t, filepath.Dir(twin))
+
+	out = h.mustRun("--json", "skill", "import", "~/Code/skills")
 	equal(t, "the adoption events", len(h.eventsOfType(out.stdout, "adoption")), 0)
 	equal(t, "the summary", h.one(out.stdout, "result")["summary"],
 		"imported notes from "+realPath(notes)+"; imported pdf from "+realPath(pdf))
@@ -137,6 +165,9 @@ func TestDefaultSkillsFolder(t *testing.T) {
 	h.mustRun("skill", "new", "release-notes")
 	jot := filepath.Join(h.home, ".claude", "skills", "jot")
 	writeFile(t, mkdirs(t, jot, "SKILL.md"), skill("jot", "Jot things down"))
+	preview := h.one(h.mustRun("--json", "skill", "import", "--dry-run", "~/.claude/skills/jot").stdout, "folder_import")
+	equal(t, "dry run: moves", preview["action"], folderMove)
+	equal(t, "dry run: to", preview["to"], filepath.Join(folder, "jot"))
 	h.mustRun("skill", "import", "jot")
 	for _, name := range []string{"release-notes", "jot"} {
 		if target, _ := os.Readlink(filepath.Join(h.library, name)); target != filepath.Join(folder, name) {
