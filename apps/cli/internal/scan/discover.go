@@ -9,9 +9,20 @@ import (
 )
 
 // skillInfo is what one skill directory yields, cached by its real path so
-// a skill seen through several placements is read and hashed once.
+// a skill seen through several placements is read and hashed once. Its
+// content hash is computed beside the scan, see skill, and is read through
+// hash.
 type skillInfo struct {
-	name, description, contentHash string
+	name, description string
+	contentHash       string
+	done              chan struct{} // closed once contentHash and warnings are set
+	warnings          []string      // what hashing it warned of, for the scanner to take in
+}
+
+// hash is the skill's content hash, once it is computed.
+func (i *skillInfo) hash() string {
+	<-i.done
+	return i.contentHash
 }
 
 // placement is one skill found in one skills directory.
@@ -25,6 +36,7 @@ type placement struct {
 // scanner reads skills directories with every directory canonicalised once.
 type scanner struct {
 	hashes   *HashCache        // nil hashes every skill's files
+	walkers  chan struct{}     // one slot per skill being hashed at once
 	canon    map[string]string // path to real path, "" when it does not resolve
 	skills   map[string]*skillInfo
 	listings map[string][]placement
@@ -34,6 +46,7 @@ type scanner struct {
 func newScanner(hashes *HashCache) *scanner {
 	return &scanner{
 		hashes:   hashes,
+		walkers:  make(chan struct{}, hashWorkers),
 		canon:    map[string]string{},
 		skills:   map[string]*skillInfo{},
 		listings: map[string][]placement{},
@@ -43,7 +56,20 @@ func newScanner(hashes *HashCache) *scanner {
 
 func (s *scanner) warn(msg string) { s.warnings[msg] = true }
 
+// settle waits for every skill being hashed and takes in what hashing them
+// warned of.
+func (s *scanner) settle() {
+	for _, info := range s.skills {
+		<-info.done
+		for _, w := range info.warnings {
+			s.warn(w)
+		}
+		info.warnings = nil
+	}
+}
+
 func (s *scanner) sortedWarnings() []string {
+	s.settle()
 	out := make([]string, 0, len(s.warnings))
 	for w := range s.warnings {
 		out = append(out, w)
@@ -139,7 +165,13 @@ func (s *scanner) pluginSkills(dir string) []placement {
 // after the first is answered from the cache skill keeps.
 var hashSkill = contentHash
 
-// skill reads and hashes the skill at real path dir, once.
+// hashWorkers is how many skills a scan hashes at once. Listing and stating
+// a skill's files is most of a scan on macOS, and spreading it over four
+// halves it there; more gain nothing.
+const hashWorkers = 4
+
+// skill reads the skill at real path dir, once, and starts hashing it
+// beside the scan.
 func (s *scanner) skill(dir string) *skillInfo {
 	if info, ok := s.skills[dir]; ok {
 		return info
@@ -156,11 +188,17 @@ func (s *scanner) skill(dir string) *skillInfo {
 	info := &skillInfo{
 		name:        fm.name,
 		description: fm.description,
-		contentHash: hashSkill(dir, s.hashes, s.warn),
+		done:        make(chan struct{}),
 	}
 	if info.name == "" {
 		info.name = filepath.Base(dir)
 	}
 	s.skills[dir] = info
+	go func() {
+		s.walkers <- struct{}{}
+		defer func() { <-s.walkers }()
+		info.contentHash = hashSkill(dir, s.hashes, func(w string) { info.warnings = append(info.warnings, w) })
+		close(info.done)
+	}()
 	return info
 }
