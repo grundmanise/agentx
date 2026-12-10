@@ -104,22 +104,9 @@ const inPlaceHint = (
   target: string,
   form: ForkFields
 ): string | undefined => {
-  if (message.startsWith(`${target} has a Git repository at `)) {
-    return orBeside("move .git out of the skill", form);
-  }
   if (/^.+ is a symlink to .+; forking .+ in its place /u.test(message)) {
     return orBeside(
       "replace the link with the directory it points to, then fork again",
-      form
-    );
-  }
-  if (
-    message.startsWith(
-      "the library and agentx home are on different file systems"
-    )
-  ) {
-    return orBeside(
-      "keep the library and agentx home on one file system",
       form
     );
   }
@@ -150,10 +137,6 @@ const forkHintRules = (form: ForkFields): HintRule[] => [
   {
     app: () => "finish the update first",
     cli: /^run '.+ --abort' to give the merge up/u,
-  },
-  {
-    app: () => "move it aside, then fork again",
-    cli: /^move it aside, then run '.+' again$/u,
   },
   doctorRule,
   againRule("fork again"),

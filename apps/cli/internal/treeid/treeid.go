@@ -15,9 +15,12 @@
 // file git ignores or an attribute can make the two agree after all.
 //
 // What git cannot record is named rather than dropped silently: a path with
-// a .git component, which git refuses in any case and which marks a
-// repository nested in the skill, and anything that is neither a file, a
-// directory nor a symlink, such as a named pipe or a socket.
+// a .git component below the directory's root, which git refuses in any
+// case and which marks a repository nested in the skill, and anything that
+// is neither a file, a directory nor a symlink, such as a named pipe or a
+// socket. A .git at the root is left out without a word, as git, given the
+// directory as its work tree, never records it: a skill folder may be the
+// root of a repository of its own.
 package treeid
 
 import (
@@ -110,7 +113,9 @@ func (w *walker) dir(rel string) (string, bool, error) {
 		name := e.Name()
 		child := path.Join(rel, name)
 		if strings.EqualFold(name, ".git") {
-			w.unrecordable = append(w.unrecordable, child)
+			if rel != "" {
+				w.unrecordable = append(w.unrecordable, child)
+			}
 			continue
 		}
 		info, err := os.Lstat(filepath.Join(abs, name))

@@ -29,12 +29,12 @@ func newSkillForkCommand(inv *invocation) *cobra.Command {
 			"skill whose source is your hub, which 'agentx skill publish <name>'\n" +
 			"publishes it to; no hub needs to be set until then. It gets its own\n" +
 			"branch, skills/<name>, in the store, whose first commit holds the skill\n" +
-			"as it is now, edits included, checked out as a worktree in agentx home, and the\n" +
-			"library holds a symlink to it. The fork of a skill of a shared source keeps that\n" +
+			"as it is now, edits included, and its skill folder is a directory in the\n" +
+			"library. The fork of a skill of a shared source keeps that\n" +
 			"source as its upstream, so newer versions can be merged in. An unmanaged skill\n" +
 			"is imported with 'agentx skill import <name>'.\n\n" +
-			"Without --name the fork takes the skill's place: its library directory moves\n" +
-			"into the fork's worktree and every placement stays as it was. With --name <new>\n" +
+			"Without --name the fork takes the skill's place: its library directory becomes\n" +
+			"the fork's skill folder and every placement stays as it was. With --name <new>\n" +
 			"the fork is made beside the skill, under the new name, which it also writes into\n" +
 			"SKILL.md, and placed into the configurations the skill is placed in; the skill\n" +
 			"stays as it was. A hub skill, and a plugin's skill, is always forked\n" +
@@ -62,11 +62,12 @@ func newSkillForkCommand(inv *invocation) *cobra.Command {
 type forking struct {
 	src     forkSource
 	target  string   // the fork's name
-	inPlace bool     // the fork takes the source's place: its directory moves into the worktree
+	inPlace bool     // the fork takes the source's place: its directory is the fork's skill folder
 	mode    forkMode // what the run is for: skill fork, the first step of skill rename, or agentx skill import
-	// from is the directory a fork in its source's place moves into the
-	// worktree: the library entry, or, for an adoption out of an agent
-	// client's own skills directory, that directory.
+	// from is the directory a fork in its source's place takes as its
+	// skill folder: the library entry, or, for an adoption out of an agent
+	// client's own skills directory, that directory, which moves to the
+	// library entry.
 	from string
 	// places are the directories of an adoption out of agent clients' own
 	// skills directories, the one that moves first, see adoptPlace; nil for
@@ -81,10 +82,6 @@ type forking struct {
 	copies   []adoptPlace
 	copiesOf string // what the library entry held when its copies were compared with it
 	left     []adoptPlace
-	// leftover says from is the folder in a fork's worktree that the
-	// library entry leads to, which no branch records, see leftFork: the
-	// worktree is put back around it.
-	leftover bool
 	// renamed reports a rename once its source is removed, in one line
 	// that names both names; reportForked sets it for a rename, in place
 	// of its own line.
@@ -122,12 +119,12 @@ type forking struct {
 // id of the skill it renames when its history records one, and nothing
 // points at it until one journaled mutation creates the branch.
 //
-// In its place, the mutation deletes the import branch of a managed skill,
-// adds the fork's worktree, moves the library directory into it, files git
-// ignores and all, and leaves the symlink to it at the library path, so
-// every placement, which names the library path, is the fork's. Beside
-// the skill, the fork's directory is laid out from the commit in a
-// worktree of its own and placed as createFork places a new skill, into
+// In its place, the mutation deletes the import branch of a managed skill
+// and the library directory stays where it is, files git ignores and all,
+// as the fork's skill folder, so every placement, which names the library
+// path, is the fork's. Beside the skill, the fork's directory is laid out
+// from the commit as a skill folder of its own in the library and placed
+// as createFork places a new skill, into
 // the configurations the source is placed in, or, for a plugin's skill,
 // into the enabled configurations that have the plugin.
 func (inv *invocation) skillFork(ctx context.Context, arg, newName string) error {
@@ -321,7 +318,7 @@ func (fk *forking) installs(id string) (added, removed []home.Install) {
 // checkForking runs the refusals of a fork that need no git but the
 // store's branches, before anything changes: a fork forked under
 // its own name, a name agentx cannot give the fork or that a branch
-// already holds, a library path or worktree that is taken, and a skill
+// already holds, a library path that is taken, and a skill
 // whose update left a merge pending. Then the commit that records a fork's
 // unpublished edits is written, see writeRecord, so the new fork, made from
 // it, holds them: they stay unpublished on the source fork, while the new
@@ -369,7 +366,7 @@ func (inv *invocation) checkForking(ctx context.Context, fk *forking, records ma
 		if err := inv.inPlaceRoom(fk); err != nil {
 			return err
 		}
-	} else if err := inv.newSkillRoom(inv.libraryPath(fk.target), inv.worktreeRoot(fk.target)); err != nil {
+	} else if err := inv.newSkillRoom(inv.libraryPath(fk.target)); err != nil {
 		return err
 	}
 	switch {
@@ -433,15 +430,6 @@ func (fk *forking) taken(records map[string]lineage.Record) error {
 	return takenRefusal(records, fk.target, fk.except(), fk.takenHint(records))
 }
 
-// rootTaken is the refusal of a fork in its place whose worktree path,
-// root, is taken, in the words of its mode.
-func (fk *forking) rootTaken(root string) error {
-	if fk.mode == modeAdopt {
-		return adoptRootRefusal(fk.src.name, root)
-	}
-	return fail(exitRefused, quotedPath(root)+" already exists", "move it aside, then "+fk.again())
-}
-
 // again is the hint that names the command to run once what refused the
 // fork in its place is out of the way.
 func (fk *forking) again() string {
@@ -460,59 +448,43 @@ func (fk *forking) except() string {
 	return ""
 }
 
-// inPlaceRoom refuses a fork in the skill's place that the move into its
-// worktree cannot make: a library entry that is a symlink of the user's,
-// which the move would take for the directory and which leads to files
-// that are not the library's to move, a skill directory that is itself a
-// Git repository, a worktree path that is taken, and a directory on another
-// file system than agentx home, where it could only be copied, not moved.
-// The directory is fk.from, and an adoption says each in its own words: it
-// has no --name to fork beside the skill with. One out of an agent client's
-// own skills directory needs more, see adoptRoom.
+// inPlaceRoom refuses a fork in the skill's place that cannot keep the
+// skill's directory as its skill folder: a library entry that is a symlink
+// of the user's, since agentx keeps the skill folder of every hub skill it
+// makes in the library, and, for an adoption, a skill directory that is
+// itself a Git repository. An adoption out of an agent client's own skills
+// directory moves the directory to the library entry, which has to be on
+// the same file system, where it could only be copied, not moved, and
+// needs more, see adoptRoom. The directory is fk.from, and an adoption
+// says each in its own words: it has no --name to fork beside the skill
+// with.
 func (inv *invocation) inPlaceRoom(fk *forking) error {
 	name, from, adopt := fk.src.name, fk.from, fk.mode == modeAdopt
 	state, err := home.State(from)
 	if err != nil {
 		return libraryFailure(filepath.Dir(from), err)
 	}
-	beside := ", or fork it under a new name with '" + skillCommand("fork", name, "--name", "<new>") + "'"
-	if adopt {
-		beside = ""
-	}
 	switch target, isLink := home.LinkTarget(state); {
 	case isLink && adopt:
 		_, f := symlinkRefusal(name, from)
 		return f
 	case isLink:
-		return fail(exitRefused, fmt.Sprintf("%s is a symlink to %s; forking %s in its place moves the library directory into the fork's worktree and would move the link rather than the files it leads to", quotedPath(from), quotedPath(target), sanitised(name)),
-			"replace the link with the directory it points to, then "+fk.again()+beside)
+		return fail(exitRefused, fmt.Sprintf("%s is a symlink to %s; forking %s in its place keeps the skill in the library, which needs the library entry to be the directory itself", quotedPath(from), quotedPath(target), sanitised(name)),
+			"replace the link with the directory it points to, then "+fk.again()+", or fork it under a new name with '"+skillCommand("fork", name, "--name", "<new>")+"'")
 	case !home.IsDir(state):
 		return fk.changed() // the directory the fork was planned from is gone
 	}
-	// A skill that is itself a Git repository would take its .git into the
-	// worktree with it, ignored or not, and git run in the skill would find
-	// that repository rather than the fork's branch.
-	if own := ownRepo(from); own != "" {
-		if adopt {
-			return ownRepoRefusal(name, own)
+	if own := ownRepo(from); own != "" && adopt {
+		return ownRepoRefusal(name, own)
+	}
+	if libPath := inv.libraryPath(name); from != libPath {
+		same, err := home.SameDevice(filepath.Dir(from), existingAncestor(inv.dirs.Library))
+		if err != nil {
+			return libraryFailure(filepath.Dir(from), err)
 		}
-		return fail(exitRefused, sanitised(name)+" has a Git repository at "+quotedPath(own),
-			"move .git out of the skill, then "+fk.again()+beside)
-	}
-	if root := inv.worktreeRoot(name); lexists(root) && !fk.leftover {
-		return fk.rootTaken(root)
-	}
-	same, err := home.SameDevice(filepath.Dir(from), existingAncestor(inv.worktreesDir()))
-	if err != nil {
-		return libraryFailure(filepath.Dir(from), err)
-	}
-	switch {
-	case same:
-	case adopt:
-		return inv.differentDiskRefusal(name, from, len(fk.places) == 0)
-	default:
-		return fail(exitRefused, "the library and agentx home are on different file systems, so "+sanitised(name)+" cannot be moved into its fork's worktree",
-			"keep AGENTX_HOME and AGENTX_LIBRARY on one file system"+beside)
+		if !same {
+			return inv.differentDiskRefusal(name, from)
+		}
 	}
 	return inv.adoptRoom(fk)
 }
@@ -591,7 +563,7 @@ func (inv *invocation) forkContent(ctx context.Context, fk *forking) (string, []
 // directory dir as its one entry: the tip's own tree when that is all it
 // holds, as it is for a fork agentx alone committed to, and otherwise a
 // tree without the entries a commit made with git put beside the skill
-// directory, such as a README at the worktree's root. A fork's branch holds
+// directory, such as a README beside it. A fork's branch holds
 // its skill directory and nothing else, so a fork of a fork starts without
 // them, and its creation commit is where they are deleted.
 func (inv *invocation) skillDirAlone(ctx context.Context, gitDir string, rec lineage.Record, dir string) (string, error) {
@@ -771,19 +743,19 @@ func (inv *invocation) applyFork(ctx context.Context, fk *forking, done *placeme
 }
 
 // forkInPlace records and applies a fork that takes its source's place:
-// the fork's branch at the creation commit, the managed skill's import
-// branch and upstream-removed marker deleted once everything else is done,
-// the fork's worktree, the directory fk.from moved into it, and the
-// library symlink to it at the library path, where the directory was
-// unless an adoption found it in an agent client's own skills directory,
-// whose places follow, see stageAdoptPlaces. The update candidate a
-// check pinned for a managed skill stays, since the fork can still take
-// that version in. Placements and copy_mode are left as they are: they
-// name the library path, which leads to the fork. rec is the source's
-// branch as read under the lock.
+// the fork's branch at the creation commit, and the managed skill's import
+// branch and upstream-removed marker deleted once everything else is done.
+// The directory fk.from is the fork's skill folder: the library entry,
+// which stays as it is, or a directory an adoption found in an agent
+// client's own skills directory, which moves to the library entry, and
+// whose places follow, see stageAdoptPlaces. The update candidate a check
+// pinned for a managed skill stays, since the fork can still take that
+// version in. Placements and copy_mode are left as they are: they name the
+// library path, which is the fork's. rec is the source's branch as read
+// under the lock.
 func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage.Record, changed error, done *placements) error {
 	name := fk.src.name
-	libPath, root := inv.libraryPath(name), inv.worktreeRoot(name)
+	libPath := inv.libraryPath(name)
 	live, err := home.State(fk.from)
 	if err != nil {
 		return libraryFailure(filepath.Dir(fk.from), err)
@@ -792,23 +764,10 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 	if !isDir || live != fk.captured {
 		return changed
 	}
-	switch {
-	case fk.leftover && inv.leftFork(name) != fk.from:
-		return changed
-	case lexists(root) && !fk.leftover:
-		return fk.rootTaken(root)
-	}
 	if len(fk.places) > 0 && !inv.adoptPlacesHold(fk) || !adoptCopiesHold(fk) {
 		return changed
 	}
-	for _, parent := range []string{filepath.Dir(libPath), inv.worktreesDir()} {
-		if err := os.MkdirAll(parent, 0o755); err != nil {
-			return libraryFailure(parent, err)
-		}
-	}
-	skillDir := filepath.Join(root, fk.dir)
-	link, err := inv.forkLink(libPath, skillDir)
-	if err != nil {
+	if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
 		return libraryFailure(inv.dirs.Library, err)
 	}
 	m := home.NewMutation(inv.dirs.Home)
@@ -819,19 +778,8 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 			m.Ref(fk.gitDir, lineage.UpstreamRemovedRef(name), rec.UpstreamRemoved, "")
 		}
 	}
-	from := fk.from
-	if fk.leftover {
-		// The folder steps out of its worktree, so that the worktree is
-		// added again, or its index aligned, with nothing in it yet.
-		held := m.Sibling(root, "moved")
-		m.Move(from, held, fp)
-		from = held
-	}
-	m.Worktree(fk.gitDir, root, strings.TrimPrefix(lineage.ForkRef(name), "refs/heads/"))
-	m.Move(from, skillDir, fp)
-	if err := inv.stageInPlaceLink(m, libPath, link); err != nil {
-		m.Discard()
-		return err
+	if fk.from != libPath {
+		m.Move(fk.from, libPath, fp)
 	}
 	stageAdoptPlaces(m, fk, libPath, done)
 	if err := inv.stageAdoptCopies(m, fk, libPath, done); err != nil {
@@ -839,25 +787,6 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 		return err
 	}
 	return m.Apply(inv.refs(ctx))
-}
-
-// stageInPlaceLink plans, into m, the library symlink of a fork in its
-// source's place: written where the folder moved out of the library, kept
-// where the entry leads there already, and replaced where it leads into a
-// leftover worktree under another folder name.
-func (inv *invocation) stageInPlaceLink(m *home.Mutation, libPath, link string) error {
-	state, err := home.State(libPath)
-	if err != nil {
-		return libraryFailure(filepath.Dir(libPath), err)
-	}
-	if target, isLink := home.LinkTarget(state); isLink {
-		if target == link {
-			return nil
-		}
-		m.Remove(libPath, state)
-	}
-	m.Link(libPath, link)
-	return nil
 }
 
 // reportForked reads the machine again and reports the fork: its

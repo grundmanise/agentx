@@ -42,7 +42,7 @@ const (
 // library under, and every other report reads it with the rest of what it
 // reports on.
 type observation struct {
-	judged       bool     // the skill has a state: a managed skill with a base version, or a fork whose library entry leads into its worktree
+	judged       bool     // the skill has a state: a managed skill with a base version, or a hub skill whose skill folder is there
 	modified     bool     // the directory does not hold its base version, see holdsBase, or holds edits not yet published, see unpublished
 	placed       []string // the drift states of the placements, sorted
 	pending      bool     // an update left a merge pending for the skill, see pendingMerges
@@ -53,13 +53,9 @@ type observation struct {
 }
 
 // observe reads what a skill's drift is judged from: a managed skill's
-// directory against its base version, a fork's skill directory against
-// what the hub holds of it, see unpublished, and the places of
-// either. An unmanaged skill has nothing to
-// drift from, and nor does a fork whose library entry does not lead into
-// its worktree: a directory of its own there, or one the fork has no
-// worktree for, is not the fork's checkout, and comparing it with the
-// branch would call edits what may be someone else's files.
+// directory against its base version, a hub skill's skill folder against
+// its branch tip and what the hub holds of it, see unpublished, and the
+// places of either. An unmanaged skill has nothing to drift from.
 func (sc skillContext) observe(ctx context.Context, inv *invocation, lib scan.LibrarySkill) observation {
 	rec, ok := sc.records[lib.Name]
 	switch {
@@ -68,16 +64,12 @@ func (sc skillContext) observe(ctx context.Context, inv *invocation, lib scan.Li
 	case rec.Kind == lineage.KindManaged && rec.HasImport:
 		return observation{judged: true, modified: !inv.holdsBase(ctx, lib, rec), placed: sc.placementDrift(inv, lib), pending: sc.merges[lib.Name]}
 	case rec.Kind == lineage.KindFork:
-		dir, ok := inv.placedForkDir(lib.Name, lib.ResolvedPath)
-		if !ok {
-			return observation{}
-		}
 		var renamed []string
 		if rec.Fork != nil {
 			renamed = rec.Fork.Renamed
 		}
 		remoteTip := sc.published[publishedName(lib.Name, renamed, sc.published)]
-		modified := !inv.holdsTip(ctx, lib, rec, dir) || !inv.tipPublished(ctx, rec, remoteTip)
+		modified := !inv.holdsTip(ctx, lib, rec) || !inv.tipPublished(ctx, rec, remoteTip)
 		notPublished := remoteTip == "" && sc.publishedRead
 		obs := observation{judged: true, modified: modified, placed: sc.placementDrift(inv, lib), pending: sc.merges[lib.Name], notPublished: notPublished}
 		// The hub step of an update takes in the hub's branch of the
@@ -425,9 +417,8 @@ func (sc skillContext) absentManaged(libs []scan.LibrarySkill) []string {
 // that the skill is gone. Whether the path is taken is read from the
 // filesystem; nothing here runs git or reads a source.
 //
-// A fork reconciliation would not call restored is named the same way,
-// after them: one whose worktree is missing, and one with something of the
-// user's in the way, see forkWarnings.
+// A hub skill whose skill folder is missing is named the same way, after
+// them, see forkWarnings.
 func (sc skillContext) absentWarnings(inv *invocation, libs []scan.LibrarySkill) []string {
 	var warnings []string
 	for _, name := range sc.absentManaged(libs) {

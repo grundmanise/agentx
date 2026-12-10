@@ -86,23 +86,6 @@ func TestNameTaken(t *testing.T) {
 	}
 }
 
-func TestLibraryLink(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		lib, target, want string
-	}{
-		{"/home/u/.agents/skills", "/home/u/.agentx/worktrees/pdf/pdf", "../../.agentx/worktrees/pdf/pdf"},
-		{"/tmp/t/library", "/tmp/t/agentx/worktrees/pdf/pdf", "../agentx/worktrees/pdf/pdf"},
-		{"/Volumes/skills", "/home/u/.agentx/worktrees/pdf/pdf", "/home/u/.agentx/worktrees/pdf/pdf"},
-		{"/library", "/agentx/worktrees/pdf/pdf", "/agentx/worktrees/pdf/pdf"},
-		{"/", "/agentx/worktrees/pdf/pdf", "/agentx/worktrees/pdf/pdf"},
-	} {
-		if got := libraryLink(tc.lib, tc.target); got != tc.want {
-			t.Errorf("libraryLink(%q, %q) = %q, want %q", tc.lib, tc.target, got, tc.want)
-		}
-	}
-}
-
 // TestExposedRepos is the choice of the nested repositories a fork commit
 // refuses: a .git component in any case, under no ignored path, a directory
 // matched with or without its trailing slash and only at a path boundary.

@@ -451,7 +451,7 @@ test("each file on disk can be shown in the file manager from its row", async ({
     "/home/me/.claude/plugins/acme-tools/skills/commit-helper/reference/forms.md",
   ]);
 
-  // A hub skill is shown at its library entry too, which leads into its worktree.
+  // A hub skill is shown at its library entry too, which leads to its skill folder.
   await row(page, "pdf-letters").click();
   await reveal(files(page, "pdf-letters"), "SKILL.md").click();
   expect(cli.reveals.at(-1)).toEqual([`${libraryPath}/pdf-letters/SKILL.md`]);

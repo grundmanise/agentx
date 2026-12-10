@@ -39,7 +39,7 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	t.Parallel()
 	a, b, _, remote := twoHomes(t)
 	id := a.trailer(a.ref(lineage.ForkRef("alpha")), lineage.TrailerForkID)
-	writeFile(t, filepath.Join(a.forkDir("alpha", "alpha"), "published.md"), "published since its creation\n")
+	writeFile(t, filepath.Join(a.forkDir("alpha"), "published.md"), "published since its creation\n")
 	a.record("alpha")
 	a.mustRun("skill", "publish", "alpha")
 	a.mustRun("skill", "place", "alpha", "--copy")
@@ -71,7 +71,7 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	// An edit the rename records itself, as a commit that leaves the copy
 	// behind the library, which a listing no longer counts as a placement;
 	// the rename keeps it all the same.
-	writeFile(t, filepath.Join(a.forkDir("alpha", "alpha"), "notes.md"), "edited after the copy\n")
+	writeFile(t, filepath.Join(a.forkDir("alpha"), "notes.md"), "edited after the copy\n")
 	published := old
 
 	out := a.run("--json", "skill", "rename", "alpha", "renamed")
@@ -83,7 +83,7 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	equal(t, "the recorded commit's parent", a.parents(recorded), published)
 	equal(t, "the rename's subject", a.storeGit("log", "-1", "--format=%s", renamed), "Rename alpha to renamed")
 	equal(t, "the rename's own fork id", a.trailer(renamed, lineage.TrailerForkID), "")
-	equal(t, "the renamed skill's edit", fileBody(t, filepath.Join(a.forkDir("renamed", "alpha"), "notes.md")), "edited after the copy\n")
+	equal(t, "the renamed skill's edit", fileBody(t, filepath.Join(a.forkDir("renamed"), "notes.md")), "edited after the copy\n")
 	listed := a.mustRun("--json", "skill", "list", "--remote")
 	shown := 0
 	for _, ev := range a.eventsOfType(listed.stdout, "library_skill") {
@@ -100,7 +100,7 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	equal(t, "alpha, not installed again", a.ref(lineage.ForkRef("alpha")), "")
 	diff := a.mustRun("skill", "diff", "renamed").stdout
 	contains(t, "the renamed skill's diff: the edit", diff, "notes.md")
-	contains(t, "its SKILL.md", fileBody(t, filepath.Join(a.forkDir("renamed", "alpha"), "SKILL.md")), "name: renamed")
+	contains(t, "its SKILL.md", fileBody(t, filepath.Join(a.forkDir("renamed"), "SKILL.md")), "name: renamed")
 	equal(t, "copy_mode of the renamed skill", copyModeOf(t, a, "renamed"), "claude-code")
 	equal(t, "copy_mode of the old one", copyModeOf(t, a, "alpha"), "")
 	if _, ok := isSymlink(t, filepath.Join(a.home, ".claude", "skills", "renamed")); ok || !lexists(filepath.Join(a.home, ".claude", "skills", "renamed", "SKILL.md")) {
@@ -170,7 +170,7 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 // and here, since that command would drop a commit the new fork lacks,
 // how to keep it first.
 // A git wrapper moves the old fork's branch at the last moment it can, as
-// a commit made with git in its worktree would: after the removal read it
+// a commit made with git on its branch would: after the removal read it
 // under its lock, at the journal's first transaction, which holds the
 // branch to the commit the fork was made from. The removal refuses there,
 // before anything of the old fork goes, rather than delete a commit the
@@ -182,7 +182,7 @@ func TestSkillRenameNamesTheCommandThatFinishesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h, root, skillDir, lib := forkHarness(t)
+	h, lib := forkHarness(t)
 	tip := h.ref(lineage.ForkRef("notes"))
 	moved := h.storeGit("commit-tree", tip+"^{tree}", "-p", tip, "-m", "made with git")
 	marker := filepath.Join(t.TempDir(), "moved")
@@ -206,7 +206,7 @@ exec `+real+` "$@"
 	}
 	equal(t, "the old branch", h.ref(lineage.ForkRef("notes")), moved)
 	equal(t, "journals", journalCount(t, h), 0)
-	if _, ok := isSymlink(t, lib); !ok || !lexists(filepath.Join(skillDir, "SKILL.md")) || len(hiddenEntries(t, filepath.Dir(root))) > 0 {
+	if !lexists(filepath.Join(lib, "SKILL.md")) || len(hiddenEntries(t, h.library)) > 0 {
 		t.Error("the refused removal took something of the old fork")
 	}
 }

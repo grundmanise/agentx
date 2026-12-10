@@ -9,8 +9,8 @@ A fork takes in two kinds of change: a newer version of its upstream, and what a
 - Verify fork identity by `Agentx-Fork-ID`, the permanent id the commit that created the fork records, read along first parents from each tip. A branch of the same name whose history names another id, or names none, is refused rather than merged: two forks of one name are never tangled, and neither is published over the other.
 - Verify the canonical source and subpath: an upstream version is merged into a fork only when it holds the skill under the same source and directory as the fork's base.
 - Record the fork's unpublished edits first, edits its skill directory holds that no commit records, as one commit on its branch, and merge from the tip that holds them, so they are never merged over or lost. They stay unpublished until a publish pushes them. Ignored files are never edits. Edits made while the merge runs are refused under the lock, as `git merge` refuses over a work tree with changes it would overwrite.
-- Follow the [mutation-safety](mutation-safety.md) contract: a branch moves with its old tip as the expected value, and the worktree follows through the mutation journal.
-- Never write conflict markers where an agent reads: a merge that conflicts is left pending in a hidden worktree of the store, and the fork's worktree and branch stay as they are until it is resolved there and completed, or given up.
+- Follow the [mutation-safety](mutation-safety.md) contract: a branch moves with its old tip as the expected value, and the skill folder follows through the mutation journal.
+- Never write conflict markers where an agent reads: a merge that conflicts is left pending in a hidden worktree of the store, and the fork's skill folder and branch stay as they are until it is resolved there and completed, or given up.
 
 ## Updating from upstream
 

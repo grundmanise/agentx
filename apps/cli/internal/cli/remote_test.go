@@ -107,7 +107,7 @@ func twoHomes(t *testing.T) (a, b *harness, s *sourceRepo, remote string) {
 // on the fork's branch, unpublished, see record.
 func (h *harness) commitFork(name, notes string) string {
 	h.t.Helper()
-	writeFile(h.t, filepath.Join(h.forkDir(name, name), "notes.md"), notes)
+	writeFile(h.t, filepath.Join(h.forkDir(name), "notes.md"), notes)
 	return h.record(name)
 }
 
@@ -131,7 +131,7 @@ func (h *harness) commitFork(name, notes string) string {
 func TestPublishWhenTheRemoteMoved(t *testing.T) {
 	t.Parallel()
 	a, b, _, remote := twoHomes(t)
-	alphaB := b.forkDir("alpha", "alpha")
+	alphaB := b.forkDir("alpha")
 	theirs := a.commitFork("alpha", forkNotes("one", "one, a"))
 	a.mustRun("skill", "publish", "alpha")
 	mine := b.commitFork("alpha", forkNotes("eight", "eight, b"))
@@ -207,7 +207,7 @@ func TestPublishWhenTheRemoteMoved(t *testing.T) {
 	out = a.mustRun("--json", "skill", "publish", "alpha")
 	contains(t, "the summary of one fork behind", a.one(out.stdout, "result")["summary"].(string), "alpha has nothing to publish")
 	behindTip := a.ref(lineage.ForkRef("alpha"))
-	writeFile(t, filepath.Join(a.forkDir("alpha", "alpha"), "draft.md"), "a's edit\n")
+	writeFile(t, filepath.Join(a.forkDir("alpha"), "draft.md"), "a's edit\n")
 	out = a.run("--json", "skill", "publish")
 	equal(t, "a bare publish with an edit behind the remote: exit", out.exit, 6)
 	for _, e := range a.eventsOfType(out.stdout, "publish") {
@@ -244,7 +244,7 @@ func TestPublishWhenTheRemoteMoved(t *testing.T) {
 // hub and counts it as one source.
 func TestPublishRefusesADifferentFork(t *testing.T) {
 	t.Parallel()
-	a, _, _, _ := forkHarness(t)
+	a, _ := forkHarness(t)
 	remote := newHubRemote(t, a)
 	a.setHub(remote)
 	out := a.mustRun("--json", "skill", "publish", "notes")
@@ -253,10 +253,10 @@ func TestPublishRefusesADifferentFork(t *testing.T) {
 	out = a.mustRun("--json", "skill", "check-updates")
 	equal(t, "the check of a machine with only its own skills", a.one(out.stdout, "result")["summary"], "checked 1 skill from 1 source: no update available")
 
-	b, _, _, _ := forkHarness(t)
+	b, _ := forkHarness(t)
 	b.setHub(remote)
 	bTip := b.ref(lineage.ForkRef("notes"))
-	writeFile(t, filepath.Join(b.forkDir("notes", "notes"), "draft.md"), "an edit\n")
+	writeFile(t, filepath.Join(b.forkDir("notes"), "draft.md"), "an edit\n")
 	out = b.run("--json", "skill", "publish", "notes")
 	equal(t, "publish: exit", out.exit, 6)
 	e := b.one(out.stdout, "error")
@@ -266,13 +266,13 @@ func TestPublishRefusesADifferentFork(t *testing.T) {
 	// Nor does a removal of b's notes with --remote delete a's from the
 	// hub, or anything of b's; it names what does its work on b
 	// alone.
-	remove(t, filepath.Join(b.forkDir("notes", "notes"), "draft.md"))
+	remove(t, filepath.Join(b.forkDir("notes"), "draft.md"))
 	out = b.run("--json", "skill", "remove", "notes", "--remote")
 	equal(t, "remove --remote: exit", out.exit, 6)
 	e = b.one(out.stdout, "error")
 	contains(t, "remove --remote: message", e["message"].(string), "the hub's skills/notes is a different skill than notes on this machine, so notes cannot be removed from the hub")
 	equal(t, "remove --remote: hint", e["hint"], "remove it from this machine alone with 'agentx skill remove notes'")
-	if b.ref(lineage.ForkRef("notes")) == "" || !lexists(b.forkDir("notes", "notes")) {
+	if b.ref(lineage.ForkRef("notes")) == "" || !lexists(b.forkDir("notes")) {
 		t.Error("a refused removal changed b's notes")
 	}
 	// An export of a lists notes as a managed skill whose source is the
@@ -289,7 +289,7 @@ func TestPublishRefusesADifferentFork(t *testing.T) {
 	equal(t, "what the import did", ev["action"], importInstalled)
 	// a publishes again, and an entry that follows takes the fresh machine's
 	// notes forward to it.
-	writeFile(t, filepath.Join(a.forkDir("notes", "notes"), "more.md"), "more\n")
+	writeFile(t, filepath.Join(a.forkDir("notes"), "more.md"), "more\n")
 	a.mustRun("skill", "publish", "notes")
 	follows := editedExport(t, a, file, "follows.json", func(doc map[string]any) {
 		delete(doc["skills"].([]any)[0].(map[string]any), "commit")
@@ -345,7 +345,7 @@ func sourceEntryOf(t *testing.T, h *harness, url string) map[string]any {
 // only what a changed since the commit both share, and b's update leaves
 // the merge pending, exit 4, reported again as the hub's while
 // unresolved; resolved in its checkout, with an edit made meanwhile in its
-// worktree, the next update records the edit and completes the merge over
+// skill folder, the next update records the edit and completes the merge over
 // it, keeping both. With that merge and beta's not yet published, the
 // update of every skill has nothing to do. Last, with
 // the hub out of reach, the update of beta only warns, while
@@ -377,7 +377,7 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	equal(t, "the hub merge's parents", b.parents(hub), mine+"\n"+theirs)
 	equal(t, "its subject", b.storeGit("log", "-1", "--format=%s", hub), "alpha: merge the hub")
 	equal(t, "its author", b.storeGit("log", "-1", "--format=%an <%ae>", hub), "Machine B <b@example.com>")
-	equal(t, "b's notes after the hub step", fileBody(t, filepath.Join(b.forkDir("alpha", "alpha"), "notes.md")), forkNotes("one", "one, a", "three", "three, b"))
+	equal(t, "b's notes after the hub step", fileBody(t, filepath.Join(b.forkDir("alpha"), "notes.md")), forkNotes("one", "one, a", "three", "three, b"))
 	equal(t, "the candidate the hub step left", b.ref(lineage.CandidateRef("alpha")), candidate)
 	_, ahead := b.listed("alpha")["hub_ahead"]
 	equal(t, "what the hub holds of alpha once taken in", ahead, false)
@@ -391,7 +391,7 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	tip := b.ref(lineage.ForkRef("alpha"))
 	equal(t, "the update's parents", b.parents(tip), hub+"\n"+candidate)
 	equal(t, "the base", b.trailer(tip, lineage.TrailerBase), candidate)
-	equal(t, "b's notes", fileBody(t, filepath.Join(b.forkDir("alpha", "alpha"), "notes.md")), forkNotes("one", "one, a", "three", "three, b", "seven", "seven, upstream"))
+	equal(t, "b's notes", fileBody(t, filepath.Join(b.forkDir("alpha"), "notes.md")), forkNotes("one", "one, a", "three", "three, b", "seven", "seven, upstream"))
 	equal(t, "the candidate", b.ref(lineage.CandidateRef("alpha")), "")
 
 	// An export names the version the fork is based on now, not its tip's.
@@ -420,10 +420,10 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	equal(t, "pull outcome", b.one(out.stdout, "pull")["outcome"], pullFastForward)
 	equal(t, "alpha's tip", b.ref(lineage.ForkRef("alpha")), published)
 	equal(t, "alpha's candidate", b.ref(lineage.CandidateRef("alpha")), "")
-	equal(t, "alpha's notes", fileBody(t, filepath.Join(b.forkDir("alpha", "alpha"), "notes.md")),
+	equal(t, "alpha's notes", fileBody(t, filepath.Join(b.forkDir("alpha"), "notes.md")),
 		forkNotes("one", "one, a", "three", "three, b", "seven", "seven, fourth", "eight", "eight, fourth"))
 	equal(t, "beta's base", b.trailer(b.ref(lineage.ForkRef("beta")), lineage.TrailerBase), betaCandidate)
-	equal(t, "beta's notes", fileBody(t, filepath.Join(b.forkDir("beta", "beta"), "notes.md")), forkNotes("six", "six, third"))
+	equal(t, "beta's notes", fileBody(t, filepath.Join(b.forkDir("beta"), "notes.md")), forkNotes("six", "six, third"))
 
 	a.mustRun("skill", "new", "notes")
 	out = a.mustRun("skill", "update", "notes")
@@ -463,7 +463,7 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	equal(t, "its commit", pulled["commit"], published)
 	b.librarySkill(out.stdout, "notes")
 	equal(t, "notes' tip", b.ref(lineage.ForkRef("notes")), published)
-	writeFile(t, filepath.Join(a.forkDir("notes", "notes"), "steps.md"), "the steps\n")
+	writeFile(t, filepath.Join(a.forkDir("notes"), "steps.md"), "the steps\n")
 	a.mustRun("skill", "publish", "notes", "-m", "Add the steps")
 	out = b.mustRun("--json", "skill", "update", "notes")
 	contains(t, "the update of notes alone", b.one(out.stdout, "result")["summary"].(string), "updated notes to the latest published version; it has no upstream to update from")
@@ -472,7 +472,7 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 
 	theirs = a.commitFork("notes", forkNotes("one", "one, a", "two", "two, a"))
 	a.mustRun("skill", "publish", "notes")
-	writeFile(t, filepath.Join(b.forkDir("notes", "notes"), "mine.md"), "b's own\n")
+	writeFile(t, filepath.Join(b.forkDir("notes"), "mine.md"), "b's own\n")
 	mine = b.commitFork("notes", forkNotes("one", "one, a", "two", "two, b"))
 	out = b.mustRun("--json", "skill", "check-updates")
 	equal(t, "the files a changed since the commit both share", fmt.Sprint(b.updateOf(out.stdout, "notes")["files"]), "[map[path:notes.md status:modified]]")
@@ -484,18 +484,18 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	contains(t, "its message, still the hub's", b.one(out.stdout, "error")["message"].(string), "notes conflicts with the hub in 1 file")
 	writeFile(t, filepath.Join(pendingCheckout(b, "notes"), "notes", "notes.md"), forkNotes("one", "one, a", "two", "two, a and b"))
 	checkoutGit(t, b, "notes", "add", "notes/notes.md")
-	writeFile(t, filepath.Join(b.forkDir("notes", "notes"), "later.md"), "edited while the merge was pending\n")
+	writeFile(t, filepath.Join(b.forkDir("notes"), "later.md"), "edited while the merge was pending\n")
 	out = b.mustRun("--json", "skill", "update", "notes")
 	contains(t, "the completion", b.one(out.stdout, "result")["summary"].(string), "updated notes with the merge you resolved, committed as ")
 	tip = b.ref(lineage.ForkRef("notes"))
 	recorded, completed := b.storeGit("rev-parse", tip+"^1"), b.storeGit("rev-parse", tip+"^2")
 	equal(t, "the edit made while the merge was pending, recorded on the tip", b.parents(recorded), mine)
 	equal(t, "the completed merge's parents", b.parents(completed), mine+"\n"+theirs)
-	equal(t, "b's notes", fileBody(t, filepath.Join(b.forkDir("notes", "notes"), "notes.md")), forkNotes("one", "one, a", "two", "two, a and b"))
+	equal(t, "b's notes", fileBody(t, filepath.Join(b.forkDir("notes"), "notes.md")), forkNotes("one", "one, a", "two", "two, a and b"))
 	equal(t, "the edit, kept", b.storeGit("show", tip+":notes/later.md"), "edited while the merge was pending")
 	noCheckout(t, b, "notes")
 	// An update with nothing to take in records no edit.
-	idle := filepath.Join(b.forkDir("notes", "notes"), "idle.md")
+	idle := filepath.Join(b.forkDir("notes"), "idle.md")
 	writeFile(t, idle, "an edit no update takes in\n")
 	out = b.mustRun("skill", "update", "--all")
 	contains(t, "the update of every skill with notes and beta ahead of the remote", out.stdout, "Nothing to update")
@@ -516,7 +516,7 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	out = b.mustRun("skill", "update", "beta")
 	contains(t, "the warning", out.stderr, "so beta is updated from upstream only")
 	equal(t, "beta's first parent", b.storeGit("rev-parse", b.ref(lineage.ForkRef("beta"))+"^1"), before)
-	equal(t, "beta's notes after the upstream-only update", fileBody(t, filepath.Join(b.forkDir("beta", "beta"), "notes.md")), forkNotes("six", "six, fifth"))
+	equal(t, "beta's notes after the upstream-only update", fileBody(t, filepath.Join(b.forkDir("beta"), "notes.md")), forkNotes("six", "six, fifth"))
 	out = b.mustRun("skill", "update", "beta")
 	contains(t, "the warning with nothing from upstream", out.stderr, "so nothing was updated to the latest published version")
 	out = b.run("--json", "skill", "update", "notes")

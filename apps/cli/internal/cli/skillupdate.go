@@ -44,7 +44,7 @@ func newSkillUpdateCommand(inv *invocation) *cobra.Command {
 			"merge is committed on its branch. The unpublished edits of a hub skill are\n" +
 			"recorded on its branch first, and stay unpublished until\n" +
 			"'agentx skill publish <name>'. A conflict waits as for a skill of a shared\n" +
-			"source, and its worktree and branch stay as they are until it is applied. With a\n" +
+			"source, and its skill folder and branch stay as they are until it is applied. With a\n" +
 			"hub set, it is fetched first. When your other machines published a newer\n" +
 			"version of the skill, the update takes in that version alone, as a commit of its\n" +
 			"own, and the update from upstream waits for the next run. A skill made with\n" +
@@ -84,7 +84,7 @@ func newSkillUpdateCommand(inv *invocation) *cobra.Command {
 	cmd.Flags().BoolVar(&all, "all", false, "update every managed skill the last check found an update for, and every hub skill another machine published to")
 	cmd.Flags().BoolVar(&resume, "continue", false, "apply the merge pending for the skill with the files of its worktree as you left them, once no conflict marker is left")
 	cmd.Flags().BoolVar(&theirs, "theirs", false, "give the merge pending for the skill up, drop your edits and apply the update as published")
-	cmd.Flags().BoolVar(&abort, "abort", false, "give up the merge pending for the skill; the library directory, or the worktree and branch of a hub skill, stay as they are")
+	cmd.Flags().BoolVar(&abort, "abort", false, "give up the merge pending for the skill; the library directory, or the skill folder and branch of a hub skill, stay as they are")
 	cmd.Flags().StringArrayVar(&keepLocal, "keep-local", nil, "apply the merge pending for the skill with this file as your edits left it, or deleted if you deleted it; repeat it for each file")
 	cmd.Flags().StringArrayVar(&keepRemote, "keep-remote", nil, "apply the merge pending for the skill with this file as the update holds it, or deleted if the update deleted it; repeat it for each file")
 	cmd.MarkFlagsMutuallyExclusive("continue", "theirs", "abort")
@@ -521,8 +521,8 @@ func (r *updateRun) afterHubStep(names []string, records map[string]lineage.Reco
 // fetchHub fetches the hub once for the run, before it
 // selects anything, when one is set and the run needs it: for names, when
 // one is a fork, a skill of the hub, with no merge pending; with
-// --all, when any fork is placed on this machine, a worktree or a library
-// entry of its there. A run that needs no fork, the update of a skill of a
+// --all, when any fork is placed on this machine, a library entry of its
+// there. A run that needs no fork, the update of a skill of a
 // shared source say, never fetches the hub, so one git cannot
 // reach neither warns nor fails it. The remote-tracking branches are read
 // once, after the fetch: --all selects from them, see selection, and the

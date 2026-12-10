@@ -23,7 +23,7 @@ var ErrRecovery = errors.New("recovery required")
 // ErrMovedBeforeApply is returned by Apply when a ref the mutation creates
 // or moves no longer holds the value the command read under the lock, so
 // that the mutation refused before it changed anything. A user or an agent
-// committing with git in a fork's worktree moves the fork's branch without
+// committing with git on a fork's branch in the store moves it without
 // agentx's lock, and may do so between the command's last read and its
 // Apply. Nothing was applied, so there is nothing to recover: the journal
 // and what the mutation staged are removed, and the command answers as if
@@ -77,19 +77,15 @@ type replacement struct {
 // a path and as an object id (empty for none) for a ref. Every step is
 // decided from the live state and is safe to repeat.
 type step struct {
-	Kind     string `json:"kind"`               // ref, publish, link, remove, worktree or move
-	Path     string `json:"path,omitempty"`     // the live path of publish, link, remove, worktree and move
+	Kind     string `json:"kind"`               // ref, publish, link, remove or move
+	Path     string `json:"path,omitempty"`     // the live path of publish, link, remove and move
 	From     string `json:"from,omitempty"`     // the live directory a move takes its content from
-	GitDir   string `json:"git_dir,omitempty"`  // the repository of a ref or worktree step
+	GitDir   string `json:"git_dir,omitempty"`  // the repository of a ref step
 	Ref      string `json:"ref,omitempty"`      // the ref it moves
 	Old      string `json:"old"`                // what the step expects to find
 	New      string `json:"new"`                // what it leaves behind
 	Staged   string `json:"staged,omitempty"`   // the directory publish renames into place
 	Retained string `json:"retained,omitempty"` // where remove keeps the content it displaced
-	// Beside names the entries a worktree step checks out at the root of
-	// its worktree when they are absent: what the branch tip holds there
-	// beside the skill directory, which the mutation publishes itself.
-	Beside []string `json:"beside,omitempty"`
 }
 
 // The step kinds.
@@ -98,20 +94,13 @@ const (
 	stepPublish = "publish" // rename a staged directory into place
 	stepLink    = "link"    // create a symlink placement
 	stepRemove  = "remove"  // take a path out of the way, retaining what it held
-	// stepWorktree makes a path a linked worktree of a fork's branch and
-	// aligns the worktree's index with the branch tip. It runs git, as a ref
-	// step does, through the Worktrees the journal is handed.
-	stepWorktree = "worktree"
 	// stepMove renames a live directory to a path where nothing is yet,
-	// which is how a skill directory goes into a fork's worktree without
-	// its content being copied. Nothing is staged for it: the content is
-	// the user's, and only the rename moves it.
+	// which is how a skill folder goes from an agent client's own skills
+	// directory into the library without its content being copied.
+	// Nothing is staged for it: the content is the user's, and only the
+	// rename moves it.
 	stepMove = "move"
 )
-
-// worktreeOn is how a worktree step records its new state: the short name
-// of the branch the worktree at its path is on, such as skills/pdf.
-const worktreeOn = "worktree:"
 
 // The live states a path step compares. A directory carries the
 // fingerprint of its content, so that a directory replaced by hand is
@@ -161,26 +150,6 @@ type RefUpdater interface {
 	// UpdateRefs points every ref at its new value, requiring it to hold its
 	// old value now, and applies the whole batch or none of it.
 	UpdateRefs(gitDir string, updates []RefUpdate) error
-}
-
-// Worktrees runs the git a worktree step needs. The journal cannot run git
-// itself, so the RefUpdater a command hands it implements this as well, and
-// recovery refuses a worktree step it is handed no git for, as it refuses a
-// ref step.
-type Worktrees interface {
-	// AddWorktree makes path a linked worktree of the repository at gitDir,
-	// on branch, a short branch name such as skills/pdf, locked and with no
-	// files checked out. The path is absent, an empty directory, or holds
-	// nothing but the .git file of an add stopped half way, which it clears
-	// together with the registration that add left in gitDir.
-	AddWorktree(gitDir, path, branch string) error
-	// ResetIndex sets the index of the worktree at path to its branch tip,
-	// touching no file in it. It is safe to repeat.
-	ResetIndex(path string) error
-	// CheckOut writes the entries names, at the root of the worktree at
-	// path, from its index, which ResetIndex has just set to the branch
-	// tip. Each is absent when it is called.
-	CheckOut(path string, names []string) error
 }
 
 // Mutation collects one command's changes into one journal: the state files
@@ -265,28 +234,6 @@ func (m *Mutation) Remove(path, old string) {
 	m.j.Steps = append(m.j.Steps, s)
 }
 
-// RemoveInto is Remove with the displaced content retained in dir rather
-// than beside path. A fork's skill directory sits in its worktree, where a
-// hidden directory beside it would be an untracked file to git, which a
-// plain git add -A there would commit; the fork's content is retained in
-// the worktrees directory instead. dir must be on path's file system, since
-// the step renames, and an error says when it is not.
-func (m *Mutation) RemoveInto(path, old, dir string) error {
-	s := step{Kind: stepRemove, Path: path, Old: old, New: absent}
-	if strings.HasPrefix(old, dirOf) {
-		same, err := sameDevice(filepath.Dir(path), dir)
-		if err != nil {
-			return err
-		}
-		if !same {
-			return fmt.Errorf("%s and %s are on different file systems", path, dir)
-		}
-		s.Retained = m.hiddenIn(dir, "retained")
-	}
-	m.j.Steps = append(m.j.Steps, s)
-	return nil
-}
-
 // SameDevice reports whether the two directories are on one file system,
 // which a move step, a rename, needs of its two ends.
 func SameDevice(a, b string) (bool, error) { return sameDevice(a, b) }
@@ -301,22 +248,6 @@ func sameDevice(a, b string) (bool, error) {
 		return false, err
 	}
 	return sa.Dev == sb.Dev, nil
-}
-
-// Worktree records that path becomes a linked worktree of the repository at
-// gitDir on branch, the short name of a fork's branch such as skills/pdf,
-// with its index at the branch tip. The worktree is added with nothing
-// checked out: the content is published into it by a later step. A path
-// that already is that worktree only has its index aligned again, which is
-// how a command that moved the branch brings the worktree along.
-//
-// The entries beside, names at the worktree's root that the branch tip
-// holds beside the skill directory, are checked out with it, each one that
-// is absent: a worktree put back from its branch comes back with the files
-// a commit made with git keeps there, such as a .gitignore, rather than
-// with them reading as deleted. One that is there is left as it is.
-func (m *Mutation) Worktree(gitDir, path, branch string, beside ...string) {
-	m.j.Steps = append(m.j.Steps, step{Kind: stepWorktree, Path: path, GitDir: gitDir, Old: absent, New: worktreeOn + branch, Beside: beside})
 }
 
 // Move records that the live directory from, whose fingerprint is fp as
@@ -413,7 +344,7 @@ func replaceFile(dir, path string, data []byte) error {
 //
 // A ref that refuses its expected old value in the first transaction, before
 // anything else of the journal ran, means that something moved it since the
-// command read it under the lock, git run in a fork's worktree for one. The
+// command read it under the lock, git run on a fork's branch for one. The
 // mutation changed nothing, so the journal is abandoned rather than left for
 // a recovery that would refuse it in the same words every time: it and its
 // staged content are removed, and the answer is ErrMovedBeforeApply.
@@ -486,7 +417,7 @@ func (j journal) dirs() []string {
 // put there is already a recovery, and a ref step's failure is the home
 // repo's own answer; neither is reworded.
 func unfinished(journalPath string, s step, err error) error {
-	if err == nil || s.Kind == stepRef || s.Kind == stepWorktree || errors.Is(err, ErrRecovery) {
+	if err == nil || s.Kind == stepRef || errors.Is(err, ErrRecovery) {
 		return err
 	}
 	return fmt.Errorf("%w: the %s step of the mutation in %s could not be finished at %s: %w",
@@ -507,8 +438,6 @@ func applyStep(s step, u RefUpdater) (bool, error) {
 	switch s.Kind {
 	case stepRef:
 		return applyRefs([]step{s}, nil, u)
-	case stepWorktree:
-		return applyWorktree(s, u)
 	case stepMove:
 		return applyMove(s)
 	}
@@ -617,7 +546,7 @@ func refPhases(steps []step) (early, late []step) {
 // that later step leaves: a step whose old and new values are the same
 // moves nothing and holds the journal to a ref, so that a removal that
 // deletes a fork's branch last refuses in its first transaction, before
-// any path changed, when git run in the worktree moved the branch, and a
+// any path changed, when git run on the branch moved it, and a
 // recovery that finds the branch already deleted by the removal's last
 // transaction must not refuse the check that came first.
 func applyRefs(steps, later []step, u RefUpdater) (bool, error) {
@@ -692,54 +621,6 @@ func (r refusedRef) Error() string {
 
 func (r refusedRef) Unwrap() error { return ErrRecovery }
 
-// applyWorktree brings a worktree step's path to the worktree it records
-// and aligns the worktree's index with its branch tip, which is always done
-// again, since it is cheap, safe to repeat and nothing on disk says whether
-// it ran. What the path holds decides the rest, as for every step:
-//
-//   - the worktree already, on the branch: only the index is aligned;
-//   - nothing, an empty directory, or nothing but a .git file whose
-//     registration is not on the branch: the worktree is added. The .git
-//     file alone is what a worktree add stopped half way leaves, which git
-//     cleans up after a signal it can catch and not after SIGKILL or a
-//     power loss, and adding the worktree clears it with whatever else of
-//     that add the repository kept;
-//   - anything else is not what the mutation expected and refuses.
-//
-// The entries the step names beside the skill directory are then checked
-// out, each one still absent, which is also done again: a run stopped
-// between the add and the checkout leaves them absent for recovery.
-func applyWorktree(s step, u RefUpdater) (bool, error) {
-	w, ok := u.(Worktrees)
-	if !ok {
-		return false, fmt.Errorf("%w: the worktree %s needs git to finish; run a command that uses the store", ErrRecovery, s.Path)
-	}
-	branch := strings.TrimPrefix(s.New, worktreeOn)
-	added := false
-	if !WorktreeAt(s.Path, branch) {
-		if !emptyOrAbsent(s.Path) && !HalfMade(s.Path, branch) {
-			return false, fmt.Errorf("%w: %s holds neither what the mutation expected nor what it was to become", ErrRecovery, s.Path)
-		}
-		if err := w.AddWorktree(s.GitDir, s.Path, branch); err != nil {
-			return false, err
-		}
-		added = true
-	}
-	if err := w.ResetIndex(s.Path); err != nil {
-		return added, err
-	}
-	var missing []string
-	for _, name := range s.Beside {
-		if _, err := os.Lstat(filepath.Join(s.Path, name)); errors.Is(err, fs.ErrNotExist) {
-			missing = append(missing, name)
-		}
-	}
-	if len(missing) == 0 {
-		return added, nil
-	}
-	return true, w.CheckOut(s.Path, missing)
-}
-
 // applyMove brings a move step's path to the directory it records. The
 // path holding it already is done, and anything at the path but nothing is
 // not what the mutation expected. The source is renamed while it is still
@@ -773,17 +654,6 @@ func applyMove(s step) (bool, error) {
 		return false, err
 	}
 	return true, writeoutDir(filepath.Dir(s.Path))
-}
-
-// emptyOrAbsent reports whether path holds nothing: no entry, or an empty
-// directory.
-func emptyOrAbsent(path string) bool {
-	entries, err := os.ReadDir(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		_, lerr := os.Lstat(path)
-		return errors.Is(lerr, fs.ErrNotExist)
-	}
-	return err == nil && len(entries) == 0
 }
 
 // liveState renders what path holds now, in the words the journal records:
@@ -895,16 +765,6 @@ func IsLink(state string) bool { return strings.HasPrefix(state, linkTo) }
 // state is not a symlink. It is the link as it was written, relative or
 // absolute, which is what a report about it should name.
 func LinkTarget(state string) (string, bool) { return strings.CutPrefix(state, linkTo) }
-
-// IsDangling reports whether path is a symlink that resolves to nothing,
-// which is what a placement into a fork worktree that is gone looks like.
-func IsDangling(path string) bool {
-	if info, err := os.Lstat(path); err != nil || info.Mode()&os.ModeSymlink == 0 {
-		return false
-	}
-	_, err := os.Stat(path)
-	return err != nil
-}
 
 func writeJournal(path string, j journal) error {
 	b, err := json.Marshal(j)
@@ -1092,13 +952,9 @@ func settledLater(steps []step, i int) (bool, error) {
 	return false, nil
 }
 
-// holdsNew reports whether a path step's path already holds what the step
-// leaves there: the worktree it records, for a worktree step, and the live
-// state it records for any other.
+// holdsNew reports whether a path step's path already holds the live state
+// the step leaves there.
 func holdsNew(s step) (bool, error) {
-	if s.Kind == stepWorktree {
-		return WorktreeAt(s.Path, strings.TrimPrefix(s.New, worktreeOn)), nil
-	}
 	live, err := liveState(s.Path)
 	return live == s.New, err
 }

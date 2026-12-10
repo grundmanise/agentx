@@ -18,7 +18,7 @@ func newSkillHistoryCommand(inv *invocation) *cobra.Command {
 		Short:       "List the commits or installed versions of a skill",
 		Annotations: map[string]string{annotationSection: "skills"},
 		Long: "List every commit of <name>, a hub skill, newest first: the commits\n" +
-			"agentx wrote, those made with git in its worktree, and the upstream imports it\n" +
+			"agentx wrote, those made with git on its branch, and the upstream imports it\n" +
 			"was forked from or merged.\n" +
 			"Each names the files it changes in the skill's directory, a merge against its\n" +
 			"first parent.\n\n" +
@@ -126,7 +126,7 @@ const historyFormat = "--format=%x01%H%x00%P%x00%aI%x00%an <%ae>%x00%B%x00"
 // with no Agentx-Machine, which every commit agentx writes on a fork's
 // branch carries, was made with git directly. Every path is relative to
 // the skill's directory. Nothing is
-// written, and the fork needs no worktree on this machine.
+// written, and the fork needs no skill folder on this machine.
 func (inv *invocation) skillHistory(ctx context.Context, name string) error {
 	gitDir, rec, held, err := inv.hubRecord(ctx, name)
 	if err != nil {
@@ -149,7 +149,7 @@ func (inv *invocation) historyOf(ctx context.Context, gitDir string, rec lineage
 	case !held:
 		return inv.noLibrarySkill(name)
 	}
-	dir, err := inv.forkDir(ctx, gitDir, rec)
+	dir, _, err := inv.forkDir(ctx, gitDir, rec)
 	if err != nil {
 		return err
 	}
@@ -257,7 +257,7 @@ func (inv *invocation) reportHistory(name, dir string, commits []forkLogCommit) 
 
 // historyPath is the path p of a commit's tree relative to the skill
 // directory dir: an entry beside the directory, such as a README.md
-// committed with git at the worktree's root, starts with ../, so it is
+// committed with git beside the directory, starts with ../, so it is
 // never taken for the skill's own file of that name. Pure.
 func historyPath(p, dir string) string {
 	if rel, ok := strings.CutPrefix(p, dir+"/"); ok {

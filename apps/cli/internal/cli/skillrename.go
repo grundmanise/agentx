@@ -22,7 +22,7 @@ func newSkillRenameCommand(inv *invocation) *cobra.Command {
 			"the rename needs is checked before anything changes, so a merge pending or a\n" +
 			"name that cannot be used change nothing.\n" +
 			"Unpublished edits are recorded on the old branch first, and the renamed skill\n" +
-			"keeps them, still unpublished. Files git ignores in the old worktree are deleted\n" +
+			"keeps them, still unpublished. Files git ignores in the old skill folder are deleted\n" +
 			"with it. The rename stays on this machine until <new> is first published, by\n" +
 			"name or by a bare publish, which pushes skills/<new> to the hub and\n" +
 			"deletes skills/<old> there when <new> holds everything it holds. Only that first\n" +

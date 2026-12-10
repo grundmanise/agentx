@@ -21,11 +21,10 @@ import (
 // out with a warning each: one whose name is outside the fork name
 // grammar, and zeta, whose history records no fork id, which an install
 // refuses too. Installing alpha creates b's branch at a's commit, so the
-// fork keeps its id and its history, tracking the hub's
-// branch, where a publish of it before was exit 5 naming the install;
-// checks its worktree out with the .gitignore a commit put beside the
-// skill directory, so git status there is clean; links the library to it
-// and places it into the enabled configuration. It adds the fork's
+// fork keeps its id and its history, where a publish of it before was
+// exit 5 naming the install; lays its skill directory out as its skill
+// folder in the library, without the README a commit made with git put
+// beside it, and places it into the enabled configuration. It adds the fork's
 // upstream source, which b lacked, so that b's update check finds the
 // source's next version for alpha. Listed again, the hub holds
 // two skills b has not installed. With an unmanaged directory at notes'
@@ -34,14 +33,11 @@ import (
 // next --all installs notes, with one fetch of the hub and
 // both hand-pushed branches left out with a warning each, and a third
 // finds nothing left to install. alpha is refused as installed already,
-// with skill place named once its worktree and library entry are gone.
+// with skill place named once its skill folder is gone.
 func TestInstallAForkFromTheHub(t *testing.T) {
 	t.Parallel()
 	a, b, s, remote := hubHomes(t)
-	rootA := filepath.Join(a.agentx, "worktrees", "alpha")
-	writeFile(t, filepath.Join(rootA, ".gitignore"), "*.log\n")
-	gitIn(t, a, rootA, "add", ".gitignore")
-	gitIn(t, a, rootA, "-c", "user.name=Grace Hopper", "-c", "user.email=grace@example.com", "commit", "-q", "-m", "Beside the skill")
+	commitWithGit(t, a, "alpha", map[string]string{"README.md": "beside\n"}, "Beside the skill")
 	a.mustRun("skill", "new", "notes")
 	pushOwn(a, remote, "notes")
 	a.mustRun("skill", "publish")
@@ -90,17 +86,9 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	equal(t, "upstream", ev["upstream"], s.url)
 	equal(t, "upstream subpath", ev["upstream_subpath"], "skills/alpha")
 	equal(t, "the source it added", b.one(out.stdout, "source")["url"], s.url)
-	equal(t, "tracking", b.storeGit("config", "--get", "branch.skills/alpha.remote")+" "+b.storeGit("config", "--get", "branch.skills/alpha.merge"),
-		hubRemoteName(t, b)+" refs/heads/skills/alpha")
-	rootB := filepath.Join(b.agentx, "worktrees", "alpha")
-	equal(t, "the .gitignore beside the skill", fileBody(t, filepath.Join(rootB, ".gitignore")), "*.log\n")
-	writeFile(t, filepath.Join(rootB, "alpha", "build.log"), "ignored\n")
-	equal(t, "git status in the worktree", gitIn(t, b, rootB, "status", "--porcelain"), "")
+	sameTree(t, "the skill folder", libraryTree(t, filepath.Join(b.library, "alpha")), libraryTree(t, filepath.Join(a.library, "alpha")))
 	if target, _ := os.Readlink(filepath.Join(b.home, ".claude", "skills", "alpha")); target != filepath.Join(b.library, "alpha") {
 		t.Errorf("claude-code's placement points at %q", target)
-	}
-	if real, err := filepath.EvalSymlinks(filepath.Join(b.library, "alpha")); err != nil || filepath.Base(filepath.Dir(real)) != "alpha" || !strings.Contains(real, "worktrees") {
-		t.Errorf("the library entry leads to %q, %v", real, err)
 	}
 	equal(t, "the result", b.one(out.stdout, "result")["summary"], "installed alpha from the hub in 1 configuration")
 	if storedInstall(t, b, "", "", alpha["fork_id"].(string)).Added == "" {
@@ -157,12 +145,11 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	contains(t, "its error", e["message"].(string), "alpha is already installed on this machine")
 	contains(t, "its hint", e["hint"].(string), "run 'agentx skill update alpha' to update it to the latest published version")
 
-	// Without its worktree and library entry, the branch is the fork's
-	// alone, and skill place lays it out.
-	if err := os.Remove(filepath.Join(b.library, "alpha")); err != nil {
+	// Without its skill folder, the branch is the fork's alone, and skill
+	// place lays it out.
+	if err := os.RemoveAll(filepath.Join(b.library, "alpha")); err != nil {
 		t.Fatal(err)
 	}
-	b.storeGit("worktree", "remove", "--force", "--force", filepath.Join(b.agentx, "worktrees", "alpha"))
 	out = b.run("--json", "skill", "add", "--name", "alpha")
 	equal(t, "an unplaced fork: exit", out.exit, 6)
 	contains(t, "its hint", b.one(out.stdout, "error")["hint"].(string), "agentx skill place alpha")
@@ -174,7 +161,7 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 // in it, and had a check pin the source's next version for it. The copy
 // holds its base version, so the fork takes its place: the import branch,
 // its update candidate and the library directory go, the library entry is
-// the symlink into the fork's worktree, which holds the .DS_Store, and the
+// the fork's skill folder, which holds the .DS_Store, and the
 // placements are as they were, Claude Code's leading to the fork and
 // Cortex Code still without one, though the install was given --to cortex,
 // which a warning says places nothing.
@@ -199,12 +186,10 @@ func TestFromHubSupersedesAnUnmodifiedCopy(t *testing.T) {
 	contains(t, "the warning", out.stderr, "so --to and --copy place nothing")
 	equal(t, "the import branch", b.ref(lineage.ManagedRef("alpha")), "")
 	equal(t, "the candidate", b.ref(lineage.CandidateRef("alpha")), "")
-	if state, err := home.State(filepath.Join(b.library, "alpha")); err != nil || !home.IsLink(state) {
-		t.Errorf("the library entry is not the symlink into the fork's worktree: %q, %v", state, err)
+	if state, err := home.State(filepath.Join(b.library, "alpha")); err != nil || !home.IsDir(state) {
+		t.Errorf("the library entry is not the fork's skill folder: %q, %v", state, err)
 	}
-	skillDir := b.forkDir("alpha", "alpha")
-	equal(t, "the carried .DS_Store", fileBody(t, filepath.Join(skillDir, ".DS_Store")), "finder data\n")
-	equal(t, "git status in the worktree", gitIn(t, b, filepath.Dir(skillDir), "status", "--porcelain"), "")
+	equal(t, "the carried .DS_Store", fileBody(t, filepath.Join(b.forkDir("alpha"), ".DS_Store")), "finder data\n")
 	after, _ := os.Readlink(claude)
 	equal(t, "claude-code's placement", after, before)
 	if lexists(filepath.Join(b.home, ".snowflake/cortex", "skills", "alpha")) {
@@ -225,8 +210,7 @@ func TestFromHubSupersedesAnUnmodifiedCopy(t *testing.T) {
 // publish of it says to move it aside; a symlink at beta's, exit 6;
 // --all over both, exit 6 naming each; an --except naming nothing to
 // install, exit 5, and one that leaves nothing, exit 1; a bare skill add, exit 1 with a hint naming
-// skill list --remote, and --fetch with no source, exit 1; and a
-// directory where alpha's worktree goes, exit 6. Then a managed beta
+// skill list --remote, and --fetch with no source, exit 1. Then a managed beta
 // whose library directory is gone, exit 6; an edited managed copy of
 // beta's upstream whose update merge is pending, exit 4, and once it is
 // aborted, exit 6, with a hint that keeps the edits out of harm's way.
@@ -269,13 +253,6 @@ func TestAddFromHubRefuses(t *testing.T) {
 	equal(t, "a publish of the unmanaged alpha: exit", out.exit, 6)
 	contains(t, "its hint", b.one(out.stdout, "error")["hint"].(string), "aside and install the one you published")
 	unchanged.check(t, b, "the refusals", 0)
-	rootA := filepath.Join(b.agentx, "worktrees", "alpha")
-	if err := os.MkdirAll(rootA, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	out = b.run("--json", "skill", "add", "--name", "alpha")
-	equal(t, "a directory in the worktree's way: exit", out.exit, 6)
-	contains(t, "its error", b.one(out.stdout, "error")["message"].(string), "already exists, so alpha was not installed")
 
 	if err := os.Remove(betaLib); err != nil {
 		t.Fatal(err)
@@ -366,18 +343,18 @@ func TestHeldUnderAnotherName(t *testing.T) {
 
 // TestFromHubRecoversWhereItWasKilled kills an install from the
 // hub with SIGKILL at two of its boundaries: once its journal
-// is on disk, before anything changed, and right after git added the
-// worktree. Every boundary in between is the journal's, which the home
+// is on disk, before anything changed, and right after git created the
+// branch. Every boundary in between is the journal's, which the home
 // package replays without git. The next command finishes it: the branch at
-// the remote tip, the worktree on it and clean, the library symlink and
-// the placement, nothing staged left behind.
+// the remote tip, the skill folder and the placement, nothing staged left
+// behind.
 func TestFromHubRecoversWhereItWasKilled(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ name, script string }{
 		{"once the journal is on disk", killedUpdateScript},
-		{"after the worktree was added", `
+		{"after the branch was created", `
 case " $* " in
-*" worktree add "*)
+*"/store.git update-ref "*)
 	%GIT% "$@"
 	kill -9 $PPID
 	exit 1 ;;
@@ -391,22 +368,17 @@ exec %GIT% "$@"
 			b.mustRun("source", "add", a.listed("alpha")["source"].(string))
 			out := killedChild(t, b, "TestInstallChildProcess", installChildEnv, "--name\nalpha", tc.script)
 			_, kinds := journalKinds(t, b)
-			equal(t, "the journal's steps", kinds, "ref, worktree, publish, link, link")
+			equal(t, "the journal's steps", kinds, "ref, publish, link")
 			if got := b.run("skill", "list"); got.exit != 0 {
 				t.Fatalf("the command after the killed install: exit %d\n%s\nthe killed run:\n%s", got.exit, got.stderr, out)
 			}
 			equal(t, "journals after recovery", journalCount(t, b), 0)
 			equal(t, "b's alpha", b.ref(lineage.ForkRef("alpha")), a.ref(lineage.ForkRef("alpha")))
-			root := filepath.Join(b.agentx, "worktrees", "alpha")
-			equal(t, "git status in the worktree", gitIn(t, b, root, "status", "--porcelain"), "")
 			if target, _ := os.Readlink(filepath.Join(b.home, ".claude", "skills", "alpha")); target != filepath.Join(b.library, "alpha") {
 				t.Errorf("claude-code's placement points at %q", target)
 			}
 			equal(t, "kind", b.listed("alpha")["kind"], lineage.KindManaged)
-			equal(t, "the branch's tracking", b.storeGit("config", "--get", "branch.skills/alpha.remote"), hubRemoteName(t, b))
-			for _, dir := range []string{b.library, filepath.Join(b.agentx, "worktrees")} {
-				equal(t, "what is left beside "+dir, strings.Join(hiddenEntries(t, dir), " "), "")
-			}
+			equal(t, "what is left in the library", strings.Join(hiddenEntries(t, b.library), " "), "")
 		})
 	}
 }

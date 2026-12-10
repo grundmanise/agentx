@@ -172,7 +172,7 @@ test("the places of a skill come from the inventory, the library first", () => {
       library ?? undefined
     ).map((l) => [l.label, l.path, l.directory, l.symlink]);
   // A library skill: the library entry, then each placement in a client's own directory, which
-  // opens where it resolves; a hub skill resolves into its worktree.
+  // opens where it resolves; a hub skill resolves into its skill folder.
   assert.deepEqual(places("pdf", libraryPath), [
     ["Library", `${libraryPath}/pdf`, `${libraryPath}/pdf`, false],
     [
@@ -196,7 +196,7 @@ test("the places of a skill come from the inventory, the library first", () => {
       true,
     ],
   ]);
-  // A symlink into the library is called the library; one into a worktree is not.
+  // A symlink into the library is called the library; one into a skill folder elsewhere is not.
   const intoLibrary = (name: string) =>
     locationsOf(
       rows.find((r) => r.name === name) ?? rows[0],

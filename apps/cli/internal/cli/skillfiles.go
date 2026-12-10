@@ -266,9 +266,8 @@ func configurationSkill(inventory scan.Inventory, id, name string) (scan.Occurre
 // skill diff leaves them out: listed by git over a throwaway index loaded
 // with the version the skill is compared with, the base version of a
 // managed skill or the tip of a fork, so a file that version holds is
-// never ignored; an unmanaged skill's over an empty index. A fork's
-// directory is read in its worktree, so a .gitignore at the worktree's
-// root counts. Nothing is written to the library. While no store
+// never ignored; an unmanaged skill's over an empty index. Nothing is
+// written to the library. While no store
 // exists there is no repository to run git over, and nothing is ignored.
 func (inv *invocation) libraryIgnored(ctx context.Context, name string, lib scan.LibrarySkill) (map[string]bool, error) {
 	gitDir, rec, held, err := inv.hubRecord(ctx, name)
@@ -278,16 +277,18 @@ func (inv *invocation) libraryIgnored(ctx context.Context, name string, lib scan
 	if _, err := os.Stat(gitDir); errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
-	top, load := lib.ResolvedPath, ""
+	load := ""
 	switch {
 	case held && rec.Kind == lineage.KindFork:
-		if _, ok := inv.placedForkDir(name, lib.ResolvedPath); ok {
-			top, load = inv.worktreeRoot(name), rec.Commit
+		dir, _, err := inv.forkDir(ctx, gitDir, rec)
+		if err != nil {
+			return nil, err
 		}
+		load = rec.Commit + ":" + dir
 	case held && rec.HasImport:
 		load = baseVersion(rec).load
 	}
-	wt, err := inv.openWorkTreeWithin(ctx, gitDir, top, lib.ResolvedPath)
+	wt, err := inv.openWorkTree(ctx, gitDir, lib.ResolvedPath)
 	if err != nil {
 		return nil, storeFailure(err)
 	}

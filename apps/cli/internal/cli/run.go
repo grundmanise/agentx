@@ -51,6 +51,7 @@ type invocation struct {
 	hosts        func(host string) string // the host names of the user's SSH configuration, read once per host; see sshHosts
 	unfetched    sync.Map                 // remote name -> URL of a hub whose remote was just written over one never fetched whole; see fetchForks
 	published    sync.Map                 // skill name -> the publishedBase last read for it; see tipPublished
+	forkDirs     sync.Map                 // hub skill tip -> its skill directory and that directory's tree; see forkDir
 	skillCounts  sync.Map                 // source commit -> how many skills the source holds there; see skillCount
 	posthogMu    sync.Mutex
 	posthog      posthog.Client // made by telemetryClient, closed by closeTelemetry; nil until then
@@ -70,11 +71,18 @@ type invocation struct {
 // call of the command keeps the cancellation, so a stop before the journal
 // exists still gives up at once and leaves nothing behind. What an
 // interrupted command left of a pending merge is pruned once the journals
-// are finished, see pruneMerges.
+// are finished, see pruneMerges, and the skill folders still in worktrees
+// are moved to the library, see moveWorktrees.
 func (inv *invocation) refs(ctx context.Context) home.RefUpdater {
 	ctx = interrupt.Uninterruptible(ctx)
-	return journalRefs{RefUpdater: inv.git.Refs(ctx), out: inv.out,
-		prune: func() error { return inv.pruneMerges(gitx.StorePath(inv.dirs.Home)) }}
+	r := journalRefs{RefUpdater: inv.git.Refs(ctx), out: inv.out}
+	r.prune = func() error {
+		if err := inv.pruneMerges(gitx.StorePath(inv.dirs.Home)); err != nil {
+			return err
+		}
+		return inv.moveWorktrees(r)
+	}
+	return r
 }
 
 // journalRefs is the ref updater plus the command's stderr, the journal
@@ -89,21 +97,6 @@ type journalRefs struct {
 func (j journalRefs) Warn(message string) { j.out.warn(message) }
 
 func (j journalRefs) Prune() error { return j.prune() }
-
-// The worktree steps of a journal run git through the same updater; the
-// embedded interface does not carry them, so they are passed on here.
-
-func (j journalRefs) AddWorktree(gitDir, path, branch string) error {
-	return j.RefUpdater.(home.Worktrees).AddWorktree(gitDir, path, branch)
-}
-
-func (j journalRefs) ResetIndex(path string) error {
-	return j.RefUpdater.(home.Worktrees).ResetIndex(path)
-}
-
-func (j journalRefs) CheckOut(path string, names []string) error {
-	return j.RefUpdater.(home.Worktrees).CheckOut(path, names)
-}
 
 // Main is Run for a real process: it watches the stop signals first, so
 // that a Ctrl-C or a SIGTERM ends the run through its own error path

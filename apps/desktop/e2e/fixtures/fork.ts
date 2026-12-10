@@ -19,7 +19,7 @@ const libraryPlacement = (configurationId: string, name: string) => ({
   path: `${LIBRARY}/${name}`,
 });
 
-/** A hub skill as `skill fork` leaves it: its branch's worktree, in Claude Code too. */
+/** A hub skill with its skill folder outside the library, in Claude Code too. */
 const ownEntry = (
   name: string,
   hash: string,
@@ -183,10 +183,11 @@ export const forked = (name: string): InlineEvent => ({
   type: "library_skill",
 });
 
-/** The refusal of an in-place fork of a skill folder that holds its own `.git`. */
+/** The refusal of an in-place fork of a skill whose library entry is a symlink. */
 export const refusedInPlace: InlineEvent = {
   code: "refused",
-  hint: "move .git out of the skill, or fork it under a new name with --name <new>",
-  message: "pdf has a Git repository at /home/me/.agents/skills/pdf/.git",
+  hint: "replace the link with the directory it points to, then run 'agentx skill fork pdf' again, or fork it under a new name with 'agentx skill fork pdf --name <new>'",
+  message:
+    "/home/me/.agents/skills/pdf is a symlink to /home/me/Code/pdf; forking pdf in its place keeps the skill in the library, which needs the library entry to be the directory itself",
   type: "error",
 };

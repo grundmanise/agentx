@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"sort"
 	"strconv"
@@ -25,9 +24,9 @@ import (
 // --name or every one with --all: the local branch is created at the
 // remote-tracking branch's commit, so the skill is the same fork, with the
 // same fork id and history, and what is committed here is published back
-// to the same branch. Nothing is copied outside git: the worktree is added
-// for the branch and its skill directory laid out from the commit, as a
-// fork put back by skill place is.
+// to the same branch. Its skill folder is laid out from the commit as a
+// real directory at its library entry, as skill place lays out the folder
+// of a skill whose folder is missing.
 
 // installableSkillEvent is a hub skill the hub holds
 // that this machine has no branch of, as skill list --remote lists it. Its
@@ -167,10 +166,10 @@ const listRemoteHint = "run 'agentx skill list --remote' to see the skills the h
 type libraryHolds int
 
 const (
-	holdsNothing   libraryHolds = iota // nothing, or a symlink into the worktrees directory that leads nowhere
+	holdsNothing   libraryHolds = iota // nothing
 	holdsCopy                          // a managed skill of the fork's upstream, its library directory holding the base version
 	holdsDirectory                     // any other directory: an unmanaged skill, an edited copy, or a managed skill of another upstream
-	holdsLink                          // a symlink that is not a fork's whose worktree is gone
+	holdsLink                          // a symlink
 	holdsFile                          // a file, or anything else that is neither a directory nor a symlink
 )
 
@@ -179,7 +178,7 @@ const (
 type hubAction int
 
 const (
-	installFresh     hubAction = iota // lay the fork out and link the library path to it
+	installFresh     hubAction = iota // lay the fork's skill folder out at the library path
 	installSupersede                  // as installFresh, the managed copy's directory retired and its files git ignores carried in
 )
 
@@ -210,13 +209,11 @@ func fromHubPlan(name, libPath string, holds libraryHolds) (hubAction, *failure)
 // the command found it before the lock and checks again under it.
 type hubInstall struct {
 	site     forkSite            // the fork as it will be: rec is its branch at the remote tip
-	beside   []string            // what the tip holds at its root beside the skill directory
 	there    lineage.ForkLineage // the remote tip's lineage
 	action   hubAction
 	managed  *lineage.Record // the managed skill of the name the fork takes the place of, nil for none
 	libState string          // what the library path held, as captured before it was judged
-	ignored  []string        // the files git ignores in a superseded copy, carried into the worktree
-	remote   string          // the hub's git remote, which the fork's branch tracks
+	ignored  []string        // the files git ignores in a superseded copy, carried into the skill folder
 }
 
 // addFromHub is skill add with no source: it fetches the hub once, then
@@ -340,16 +337,14 @@ func (inv *invocation) everyHubSkillBut(ctx context.Context, gitDir string, hub 
 
 // installOne installs the skill called name from the hub, the
 // git remote called remote, which the run has fetched, see hubInstall,
-// in one journaled mutation: the local branch at the remote tip, its
-// worktree, the skill directory laid out from the tip, the library
-// symlink, and the placements of a skill new to this machine. A managed
+// in one journaled mutation: the local branch at the remote tip, its skill
+// folder laid out from the tip at its library entry, and the placements of
+// a skill new to this machine. A managed
 // skill it takes the place of keeps its placements, which lead to the
 // library path and so to the fork, and its import branch, update candidate
 // and upstream-removed marker are deleted last. The skill's upstream source
 // is added first when the settings lack it, as source add adds one, so that
-// update checks cover it here as on the machine that published it. The
-// branch is set to track the hub's just before the journal is
-// written.
+// update checks cover it here as on the machine that published it.
 func (inv *invocation) installOne(ctx context.Context, gitDir, remote, name string, targets []placeTarget, to []string, asCopy bool) error {
 	in, err := inv.judgeHubInstall(ctx, gitDir, remote, name)
 	if err != nil {
@@ -387,7 +382,7 @@ func (inv *invocation) installOne(ctx context.Context, gitDir, remote, name stri
 // the hub does not hold, and a content to install that holds no
 // SKILL.md, exit code 5; one this machine has a branch of already, a name
 // another branch holds whatever its case, a remote history that records no
-// fork id, a worktree directory in the way, and a library path
+// fork id, and a library path
 // fromHubPlan refuses, exit code 6; and a managed skill it would take
 // the place of whose update merge is pending, exit code 4. Every refusal
 // comes before the fork's upstream source is added, which is a change of
@@ -405,7 +400,7 @@ func (inv *invocation) judgeHubInstall(ctx context.Context, gitDir, remote, name
 	if err != nil {
 		return nil, storeFailure(err)
 	}
-	in := &hubInstall{remote: remote}
+	in := &hubInstall{}
 	if rec, ok := records[name]; ok {
 		if rec.Kind == lineage.KindFork {
 			return nil, inv.installedRefusal(gitDir, rec)
@@ -434,18 +429,10 @@ func (inv *invocation) judgeHubInstall(ctx context.Context, gitDir, remote, name
 	}
 	rec := lineage.Record{Name: name, Kind: lineage.KindFork, Ref: lineage.ForkRef(name), Commit: tip, Fork: &in.there}
 	f := inv.forkPlace(gitDir, rec)
-	if f.dir, err = inv.tipDir(ctx, gitDir, rec); err != nil {
+	if f.dir, f.sub, err = inv.tipDir(ctx, gitDir, rec); err != nil {
 		return nil, err
 	}
-	f.skillDir = filepath.Join(f.root, f.dir)
 	in.site = f
-	if lexists(f.root) {
-		return nil, fail(exitRefused, quotedPath(f.root)+" already exists, so "+sanitised(name)+" was not installed",
-			"move it aside, then run '"+hubAddCommand(name)+"' again")
-	}
-	if in.beside, err = inv.besideSkillDir(ctx, gitDir, tip, f.dir); err != nil {
-		return nil, err
-	}
 	holds, err := inv.judgeHubLibrary(ctx, gitDir, in)
 	if err != nil {
 		return nil, err
@@ -485,7 +472,7 @@ func (inv *invocation) tipHoldsSkill(ctx context.Context, gitDir, tip, dir strin
 // and skill place lays out one that was never placed here.
 func (inv *invocation) installedRefusal(gitDir string, rec lineage.Record) error {
 	name := rec.Name
-	if classifyFork(inv.forkFactsOf(inv.forkPlace(gitDir, rec))).outcome == outcomeInstallable {
+	if _, ok := skillFolder(inv.forkPlace(gitDir, rec).libPath); !ok {
 		return fail(exitRefused, sanitised(name)+" is already installed on this machine, but not placed",
 			"run '"+skillCommand("place", name)+"' to place it")
 	}
@@ -493,25 +480,16 @@ func (inv *invocation) installedRefusal(gitDir string, rec lineage.Record) error
 		"run '"+skillCommand("update", name)+"' to update it to the latest published version")
 }
 
-// tipDir is the skill directory a fork's tip holds at its root: the one
-// directory there, read with one ls-tree. A tip holding none or several is
-// the hub's to sort out, exit code 8, as for a fork placed here.
-func (inv *invocation) tipDir(ctx context.Context, gitDir string, rec lineage.Record) (string, error) {
-	out, err := inv.git.Isolated(ctx, gitDir, "ls-tree", "-z", "-d", "--name-only", rec.Commit)
-	if err != nil {
-		return "", storeFailure(err)
-	}
-	var dirs []string
-	for _, d := range strings.Split(out, "\x00") {
-		if d != "" {
-			dirs = append(dirs, d)
-		}
-	}
-	if len(dirs) != 1 {
-		return "", fail(exitStore, fmt.Sprintf("the hub's branch %s holds %d directories at its root, not the one skill directory a skill's branch holds", strings.TrimPrefix(rec.Ref, "refs/heads/"), len(dirs)),
+// tipDir is the skill directory a fork's tip holds at its root and the
+// tree it holds there, see rootDir. A tip holding none or several is the
+// hub's to sort out, exit code 8.
+func (inv *invocation) tipDir(ctx context.Context, gitDir string, rec lineage.Record) (string, string, error) {
+	dir, sub, n, err := inv.rootDir(ctx, gitDir, rec.Commit)
+	if err == nil && n != 1 {
+		err = fail(exitStore, fmt.Sprintf("the hub's branch %s holds %d directories at its root, not the one skill directory a skill's branch holds", strings.TrimPrefix(rec.Ref, "refs/heads/"), n),
 			"fix the branch on the hub, then run '"+hubAddCommand(rec.Name)+"' again")
 	}
-	return dirs[0], nil
+	return dir, sub, err
 }
 
 // judgeHubLibrary reads what the library path of the fork in.site
@@ -519,7 +497,7 @@ func (inv *invocation) tipDir(ctx context.Context, gitDir string, rec lineage.Re
 // the fork's upstream, the same source and subpath its base version
 // records, is judged against its own base version under Git's ignore
 // rules, as drift judges it, and the files git ignores in it are kept for
-// the worktree; one with edits is a directory like any other.
+// the skill folder; one with edits is a directory like any other.
 func (inv *invocation) judgeHubLibrary(ctx context.Context, gitDir string, in *hubInstall) (libraryHolds, error) {
 	libPath := in.site.libPath
 	state, err := home.State(libPath)
@@ -531,9 +509,6 @@ func (inv *invocation) judgeHubLibrary(ctx context.Context, gitDir string, in *h
 	case home.IsAbsent(state):
 		return holdsNothing, nil
 	case home.IsLink(state):
-		if home.IsDangling(libPath) && inv.intoWorktrees(libPath) {
-			return holdsNothing, nil
-		}
 		return holdsLink, nil
 	case !home.IsDir(state):
 		return holdsFile, nil
@@ -596,8 +571,7 @@ func (inv *invocation) addForkSource(ctx context.Context, name string, there lin
 // applyHubInstall records and applies, under the lock, the install
 // judged in in. Every input is read again first, and anything that moved
 // refuses with nothing changed: the branches, for a fork branch created
-// meanwhile or a managed skill that moved, the worktree directory and the
-// library path.
+// meanwhile or a managed skill that moved, and the library path.
 func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targets []placeTarget, asCopy bool, done *placements) error {
 	f := in.site
 	again := "run '" + hubAddCommand(f.name) + "' again"
@@ -621,20 +595,14 @@ func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targ
 			return pendingMergeRefusal(f.name, "replaced by the hub's skill")
 		}
 	}
-	if lexists(f.root) {
-		return fail(exitRefused, quotedPath(f.root)+" appeared while "+sanitised(f.name)+" was being installed, so nothing was changed", "move it aside, then "+again)
-	}
 	if state, err := home.State(f.libPath); err != nil {
 		return libraryFailure(inv.dirs.Library, err)
 	} else if state != in.libState {
 		return fail(exitRefused, quotedPath(f.libPath)+" changed while "+sanitised(f.name)+" was being installed, so nothing was changed", again)
 	}
-	for _, parent := range []string{inv.dirs.Library, inv.worktreesDir()} {
-		if err := os.MkdirAll(parent, 0o755); err != nil {
-			return libraryFailure(parent, err)
-		}
+	if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
+		return libraryFailure(inv.dirs.Library, err)
 	}
-	sweepStaged(inv.worktreesDir())
 	sweepStaged(inv.dirs.Library)
 	place := in.managed == nil
 	if place {
@@ -644,17 +612,9 @@ func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targ
 			}
 		}
 	}
-	link, err := inv.forkLink(f.libPath, f.skillDir)
-	if err != nil {
-		return libraryFailure(inv.dirs.Library, err)
-	}
 	m := home.NewMutation(inv.dirs.Home)
 	m.Ref(f.gitDir, f.rec.Ref, "", f.rec.Commit)
-	m.Worktree(f.gitDir, f.root, f.branch, in.beside...)
-	// The content is staged beside the worktree, in the worktrees
-	// directory, never inside it, where git would see it as a file of the
-	// branch.
-	staged := m.Sibling(f.root, "staged")
+	staged := m.Sibling(f.libPath, "staged")
 	carried := ""
 	if in.action == installSupersede {
 		carried = f.libPath
@@ -664,11 +624,10 @@ func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targ
 		_ = home.RemoveTree(staged)
 		return storeFailure(err)
 	}
-	m.Publish(f.skillDir, staged, fp)
 	if !home.IsAbsent(in.libState) {
-		m.Remove(f.libPath, in.libState) // the superseded copy, retained until the journal completes, or a link that led nowhere
+		m.Remove(f.libPath, in.libState) // the superseded copy, retained until the journal completes
 	}
-	m.Link(f.libPath, link)
+	m.Publish(f.libPath, staged, fp)
 	if !holdsSkillFile(staged) { // judged before the lock, and read again from what was staged
 		m.Discard()
 		return noHubSkill(f)
@@ -700,15 +659,6 @@ func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targ
 		if in.managed.UpstreamRemoved != "" {
 			m.Ref(f.gitDir, lineage.UpstreamRemovedRef(f.name), in.managed.UpstreamRemoved, "")
 		}
-	}
-	// The branch tracks the hub's, for git status in the
-	// worktree. It is set before the journal is written, so that an
-	// install a later command finishes tracks it too; a section left for a
-	// branch the journal never makes is harmless and set again by the next
-	// install. agentx reads the remote-tracking branch by its name and never
-	// needs it, so a failure is a warning and the install goes on.
-	if err := inv.git.SetTracking(ctx, f.gitDir, in.remote, f.branch); err != nil {
-		inv.out.warn("could not set " + f.branch + " to track the hub's branch: " + trimGit(err.Error()))
 	}
 	return m.Apply(inv.refs(ctx))
 }

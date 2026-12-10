@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
@@ -51,75 +50,22 @@ func (r *Runner) SetRemote(ctx context.Context, gitDir, remote, url string) erro
 	return nil
 }
 
-// SetTracking records that the local branch, a short name such as
-// skills/pdf, tracks the branch of the same name on the remote called
-// remote, as git branch --track records it, so that git status in the
-// fork's worktree says how the two stand. Writing it again is harmless. It
-// is no lineage: agentx itself reads the remote-tracking branch of the same
-// name, whatever the configuration says. Under the lock, as SetRemote.
-func (r *Runner) SetTracking(ctx context.Context, gitDir, remote, branch string) error {
-	section := "branch." + branch + "."
-	for _, args := range [][]string{
-		{"config", section + "remote", remote},
-		{"config", section + "merge", "refs/heads/" + branch},
-	} {
-		if _, err := r.Isolated(ctx, gitDir, args...); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// UnsetTracking takes the tracking configuration of branch out of the
-// store, the section SetTracking wrote, for a removal that deletes
-// the branch: a later branch of the name would otherwise track the
-// remote branch of another. A branch with none has nothing to take out.
-func (r *Runner) UnsetTracking(ctx context.Context, gitDir, branch string) error {
-	section := "branch." + branch
-	_, status, err := r.IsolatedStatus(ctx, gitDir, 1, "config", "--get-regexp", "^"+regexp.QuoteMeta(section)+`\.`)
-	if err != nil || status != 0 {
-		return err
-	}
-	_, err = r.Isolated(ctx, gitDir, "config", "--remove-section", section)
-	return err
-}
-
 // UnsetRemote takes the remote called remote out of the store: its
-// configuration section, the tracking configuration of every fork branch
-// that names it, and every remote-tracking branch a fetch of it wrote. No
-// local branch is touched. Under the lock, as SetRemote. The remote-tracking
-// branches go first: one stopped part way leaves the remote set, which a
-// second unset takes out in turn, never branches of a remote no longer set.
+// configuration section and every remote-tracking branch a fetch of it
+// wrote. No local branch is touched. Under the lock, as SetRemote. The
+// remote-tracking branches go first: one stopped part way leaves the
+// remote set, which a second unset takes out in turn, never branches of a
+// remote no longer set.
 func (r *Runner) UnsetRemote(ctx context.Context, gitDir, remote string) error {
 	if err := r.dropRemoteRefs(ctx, gitDir, remote); err != nil {
 		return err
 	}
-	out, _, err := r.IsolatedStatus(ctx, gitDir, 1, "config", "-z", "--get-regexp", `^(remote\.`+regexp.QuoteMeta(remote)+`|branch\.skills/.*)\.`)
-	if err != nil {
+	_, status, err := r.IsolatedStatus(ctx, gitDir, 1, "config", "--get-regexp", `^remote\.`+regexp.QuoteMeta(remote)+`\.`)
+	if err != nil || status != 0 {
 		return err
 	}
-	sections := map[string]bool{}
-	for _, record := range strings.Split(out, "\x00") {
-		key, value, _ := strings.Cut(record, "\n")
-		section := key[:max(strings.LastIndex(key, "."), 0)]
-		switch {
-		case strings.HasPrefix(key, "remote."+remote+"."):
-			sections[section] = true
-		case strings.HasPrefix(key, "branch.") && strings.HasSuffix(key, ".remote") && value == remote:
-			sections[section] = true
-		}
-	}
-	names := make([]string, 0, len(sections))
-	for s := range sections {
-		names = append(names, s)
-	}
-	sort.Strings(names)
-	for _, s := range names {
-		if _, err := r.Isolated(ctx, gitDir, "config", "--remove-section", s); err != nil {
-			return err
-		}
-	}
-	return nil
+	_, err = r.Isolated(ctx, gitDir, "config", "--remove-section", "remote."+remote)
+	return err
 }
 
 // dropRemoteRefs deletes every remote-tracking ref of the remote called

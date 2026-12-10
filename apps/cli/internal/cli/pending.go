@@ -236,7 +236,7 @@ func (inv *invocation) readMerge(ctx context.Context, dir string) (pendingState,
 // the lock: git removes its checkout, the directory and git's registration
 // of it, whatever was resolved there. The library directory, every
 // placement, the import branch and the candidate stay exactly as they
-// were, and so do a fork's worktree and branch, so nothing is journaled;
+// were, and so do a fork's skill folder and branch, so nothing is journaled;
 // a removal stopped part way leaves what the next command that changes
 // anything prunes, see pruneMerges. The skill is reported as it now
 // stands.
@@ -268,7 +268,7 @@ func (inv *invocation) abortMerge(ctx context.Context, name string) error {
 	}
 	kept := "; the library directory is as it was"
 	if fork {
-		kept = "; its worktree and branch are as they were"
+		kept = "; its skill folder and branch are as they were"
 	}
 	inv.summary = "gave up the merge of " + name + kept
 	if lib, ok := librarySkill(inv.dirs.Library, name); ok {
@@ -303,8 +303,9 @@ func (inv *invocation) leaveCheckout(path string) {
 // in the directory it displaced, which the mutation removes once it is
 // complete, and every git started after that would inherit a working
 // directory that is gone. The working directory is judged on its real
-// path, as a shell in a fork's library entry works in the fork's skill
-// directory, and entered again on the path it was reached by. A directory
+// path, as a shell in a library entry that is a symlink works in the
+// skill folder it leads to, and entered again on the path it was reached
+// by. A directory
 // the new content does not hold leaves the process in the nearest one
 // above it that is there.
 func reenterReplaced(path string) func() {
@@ -338,11 +339,8 @@ func updateMergeMessage(name string, from, to lineage.Record) string {
 // or naming a git directory that is not there, and git's registration of a
 // checkout locked with agentx's reason whose directory is gone, its
 // directory under the store's worktrees, as git's own pruning
-// removes one. A checkout agentx did not lock, a fork's worktree say, is
-// never touched. The registration of a fork's worktree goes only when the
-// fork is gone too, its directory and its branch, as a removal killed
-// before it dropped the registration leaves it, see
-// home.StaleForkRegistrations. It runs no git.
+// removes one. A checkout agentx did not lock is never touched. It runs no
+// git.
 func (inv *invocation) pruneMerges(gitDir string) error {
 	entries, err := os.ReadDir(inv.mergesDir())
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -384,11 +382,6 @@ func (inv *invocation) pruneMerges(gitDir string) error {
 			if err := os.RemoveAll(admin); err != nil {
 				return err
 			}
-		}
-	}
-	for _, admin := range home.StaleForkRegistrations(gitDir, gitx.ForkReason) {
-		if err := os.RemoveAll(admin); err != nil {
-			return err
 		}
 	}
 	return nil

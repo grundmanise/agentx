@@ -186,8 +186,7 @@ func TestServeFetchesASourceTheStoreLostWhileAnotherMoves(t *testing.T) {
 
 // TestServeRefreshSpawnsBoundedGit counts the git processes a whole serve
 // run spawns, on a machine with thirty managed skills from one source and a
-// second source nothing was installed from: the reconciliation and initial
-// scan, the first index build, the check at launch, which fetches both
+// second source nothing was installed from: the initial scan, the first index build, the check at launch, which fetches both
 // sources, compares every skill and writes once, the rescan its write sets
 // off and one more a refresh asks for. None of that is per skill. The count
 // is of this test's own git, through its own wrapper.

@@ -19,10 +19,9 @@ import (
 // file list names. Each import branch becomes the fork's: the tip is a
 // creation commit of its own, with a new fork id, whose parent is the
 // import and whose tree is the import's for the unedited skill and holds
-// exactly the edit for the other. The library directory moved, the ignored
-// file with it, into the worktree, whose status is clean, and the library
-// holds a relative symlink to it; every placement is as it was, and the
-// fork reads current, with the upstream it came from.
+// exactly the edit for the other. The library directory stays, the ignored
+// file in it, as the fork's skill folder; every placement is as it was,
+// and the fork reads current, with the upstream it came from.
 // The update candidate a check pinned stays; the upstream-removed marker
 // goes.
 func TestSkillForkConvertsManagedSkills(t *testing.T) {
@@ -56,10 +55,8 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 		equal(t, name+": the parent", h.storeGit("rev-list", "--parents", "-1", tip), tip+" "+imports[name])
 		equal(t, name+": the fork id", ev["fork_id"], h.trailer(tip, lineage.TrailerForkID))
 		equal(t, name+": the subject", h.storeGit("log", "-1", "--format=%s", tip), "Fork "+name+" from "+s.url+"/skills/"+name+" at "+short(h.trailer(imports[name], lineage.TrailerHash)))
-		root := filepath.Join(h.agentx, "worktrees", name)
-		equal(t, name+": git status in the worktree", gitIn(t, h, root, "status", "--porcelain"), "")
-		if link, _ := os.Readlink(filepath.Join(h.library, name)); link != "../../../agentx/worktrees/"+name+"/"+name {
-			t.Errorf("%s: the library symlink is %q", name, link)
+		if info, err := os.Lstat(filepath.Join(h.library, name)); err != nil || !info.IsDir() {
+			t.Errorf("%s: the library entry is not the skill folder: %v", name, err)
 		}
 		for _, client := range []string{".claude", ".snowflake/cortex"} {
 			equal(t, name+": "+client+"'s placement", placed(client, name), filepath.Join(h.library, name))
@@ -76,16 +73,14 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 	alpha, beta := h.ref(lineage.ForkRef("alpha")), h.ref(lineage.ForkRef("beta"))
 	equal(t, "the unedited fork's tree", h.storeGit("rev-parse", alpha+"^{tree}"), h.storeGit("rev-parse", imports["alpha"]+"^{tree}"))
 	equal(t, "what the edited fork's creation commit changes", h.storeGit("diff-tree", "-r", "--name-status", imports["beta"], beta), "M\tbeta/SKILL.md")
-	if b, err := os.ReadFile(filepath.Join(h.agentx, "worktrees", "beta", "beta", ".DS_Store")); err != nil || string(b) != "finder\n" {
-		t.Errorf("the ignored file did not move with the skill: %q, %v", b, err)
+	if b, err := os.ReadFile(filepath.Join(h.library, "beta", ".DS_Store")); err != nil || string(b) != "finder\n" {
+		t.Errorf("the ignored file did not stay with the skill: %q, %v", b, err)
 	}
 	equal(t, "the candidate", h.ref(lineage.CandidateRef("alpha")), imports["beta"])
 	if _, err := h.storeGitErr("rev-parse", "--verify", "-q", lineage.UpstreamRemovedRef("alpha")); err == nil {
 		t.Error("the upstream-removed marker is still there")
 	}
-	for _, dir := range []string{h.library, filepath.Join(h.agentx, "worktrees")} {
-		equal(t, "what is left beside "+dir, strings.Join(hiddenEntries(t, dir), " "), "")
-	}
+	equal(t, "what is left in the library", strings.Join(hiddenEntries(t, h.library), " "), "")
 }
 
 // TestForksOfOneVersionShareTheImport forks one version of a skill on two
@@ -229,8 +224,8 @@ func TestSkillForkOfAPluginSkill(t *testing.T) {
 // no name or its own it is refused, and so is one whose edits leave
 // SKILL.md no frontmatter to write the new name into, recording nothing.
 // An edit not yet published is recorded
-// on the fork's branch first, over a commit made with git in its
-// worktree, and the new fork's branch starts at that tip, so its history
+// on the fork's branch first, over a commit made with git, and the new
+// fork's branch starts at that tip, so its history
 // and the edit are kept in both, with a creation commit of its own that
 // writes the new name and leaves out the file the commit made with git
 // put beside the skill directory, and the new fork reads the upstream its
@@ -248,10 +243,7 @@ func TestSkillForkOfAFork(t *testing.T) {
 	}
 	refuses("no new name", []string{"alpha"}, exitRefused, "alpha is already a hub skill")
 	refuses("its own name", []string{"alpha", "--name", "alpha"}, exitRefused, "the fork is already called alpha")
-	root := filepath.Join(h.agentx, "worktrees", "alpha")
-	writeFile(t, filepath.Join(root, "README.md"), "beside\n")
-	gitIn(t, h, root, "add", "README.md")
-	gitIn(t, h, root, "-c", "user.name=Grace Hopper", "-c", "user.email=grace@example.com", "commit", "-q", "-m", "Beside the skill")
+	commitWithGit(t, h, "alpha", map[string]string{"README.md": "beside\n"}, "Beside the skill")
 	// A fork refused for what the edits hold records none of them.
 	skillMD := filepath.Join(h.library, "alpha", "SKILL.md")
 	body := fileBody(t, skillMD)
@@ -281,37 +273,25 @@ func TestSkillForkOfAFork(t *testing.T) {
 			t.Errorf("%s's placement points at %q", client, target)
 		}
 	}
-	equal(t, "git status in the new worktree", gitIn(t, h, filepath.Join(h.agentx, "worktrees", "alpha-two"), "status", "--porcelain"), "")
 }
 
 // TestSkillForkRefusals refuses, in one home and changing nothing, a skill
 // nothing provides, an unmanaged one, which is sent to agentx skill import, a
 // name another branch holds, a library entry that is a symlink of the
-// user's, a worktree path that is taken, a skill holding a repository git
-// would record as a link, a skill that is itself a repository, which its
-// own .gitignore naming .git does not let move, and a skill whose update
-// left a merge pending, which is asked about before anything is committed.
+// user's, a skill holding a repository git would record as a link, and a
+// skill whose update left a merge pending, which is asked about before anything is committed.
 func TestSkillForkRefusals(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
 	h.mustRun("skill", "add", s.url, "--name", "alpha", "--name", "beta")
 	writeFile(t, mkdirs(t, filepath.Join(h.library, "beta", "vendor", ".git"), "HEAD"), "ref: refs/heads/main\n")
-	// Three more managed skills, each with a branch of its own at beta's
-	// import: what refuses them is asked before their content is read.
-	for _, name := range []string{"gamma", "held", "cloned"} {
-		h.storeGit("update-ref", lineage.ManagedRef(name), h.ref(lineage.ManagedRef("beta")))
-	}
+	// One more managed skill, with a branch of its own at beta's import:
+	// what refuses it is asked before its content is read.
+	h.storeGit("update-ref", lineage.ManagedRef("gamma"), h.ref(lineage.ManagedRef("beta")))
 	writeFile(t, mkdirs(t, filepath.Join(h.home, "mine", "gamma"), "SKILL.md"), skill("gamma", "Mine"))
 	if err := os.Symlink(filepath.Join(h.home, "mine", "gamma"), filepath.Join(h.library, "gamma")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(h.agentx, "worktrees", "held"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, mkdirs(t, filepath.Join(h.library, "held"), "SKILL.md"), skill("held", "Held"))
-	writeFile(t, mkdirs(t, filepath.Join(h.library, "cloned"), "SKILL.md"), skill("cloned", "A clone"))
-	writeFile(t, mkdirs(t, filepath.Join(h.library, "cloned", ".git"), "HEAD"), "ref: refs/heads/main\n")
-	writeFile(t, filepath.Join(h.library, "cloned", ".gitignore"), ".git\n")
 	writeFile(t, mkdirs(t, filepath.Join(h.library, "loose"), "SKILL.md"), skill("loose", "No branch records it"))
 	refs := h.storeGit("for-each-ref")
 	for _, tc := range []struct {
@@ -323,9 +303,7 @@ func TestSkillForkRefusals(t *testing.T) {
 		{[]string{"loose", "--name", "tight"}, exitRefused, "loose is not managed by agentx, so it cannot be forked"},
 		{[]string{"alpha", "--name", "beta"}, exitRefused, "the store already holds beta as a skill of a shared source"},
 		{[]string{"gamma"}, exitRefused, "is a symlink to"},
-		{[]string{"held"}, exitRefused, "worktrees/held already exists"},
 		{[]string{"beta"}, exitRefused, "beta holds a Git repository at vendor/.git"},
-		{[]string{"cloned"}, exitRefused, "cloned has a Git repository"},
 	} {
 		out := h.run(append([]string{"--json", "skill", "fork"}, tc.args...)...)
 		equal(t, strings.Join(tc.args, " ")+": exit", out.exit, tc.exit.exit)
@@ -344,9 +322,6 @@ func TestSkillForkRefusals(t *testing.T) {
 	contains(t, "a merge pending", h.one(out.stdout, "error")["message"].(string), "alpha has a merge with its update pending, so it cannot be forked")
 	equal(t, "the objects", h.storeGit("count-objects"), objects)
 	equal(t, "the refs", h.storeGit("for-each-ref"), refs)
-	if entries, _ := os.ReadDir(filepath.Join(h.agentx, "worktrees")); len(entries) != 1 {
-		t.Errorf("a refused fork left %d entries in the worktrees directory, want the one the test made", len(entries))
-	}
 }
 
 // renameCases are renameFrontmatter's edge cases.
@@ -439,11 +414,10 @@ func TestForkChildProcess(t *testing.T) {
 
 // TestSkillForkRecoversWhereItWasKilled kills a fork of a managed skill in
 // its place with SIGKILL at two of its boundaries: once its journal is on
-// disk and before anything was applied, and right after git added the
-// worktree. Every boundary between is the journal's, which
-// home.TestConversionRecoversFromEveryBoundary replays without git. The
-// next command finishes it, and the skill's directory, which only moved,
-// is in the worktree with its edit and its ignored file.
+// disk and before anything was applied, and right after git created the
+// fork's branch, before the import branch was deleted. The next command
+// finishes it, and the skill's directory, which never moved, is its skill
+// folder with its edit and its ignored file.
 func TestSkillForkRecoversWhereItWasKilled(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -458,9 +432,9 @@ for f in %MUTATIONS%/*.json; do
 done
 exec %GIT% "$@"
 `},
-		{"after the worktree was added", `
+		{"after the branch was created", `
 case " $* " in
-*" worktree add "*)
+*" update-ref "*)
 	%GIT% "$@"
 	kill -9 $PPID
 	exit 1 ;;
@@ -476,22 +450,17 @@ exec %GIT% "$@"
 			writeFile(t, filepath.Join(h.library, "alpha", ".DS_Store"), "finder\n")
 			out := killedChild(t, h, "TestForkChildProcess", forkChildEnv, "skill fork alpha", tc.script)
 			_, kinds := journalKinds(t, h)
-			equal(t, "the journal's steps", kinds, "ref, ref, worktree, move, link")
+			equal(t, "the journal's steps", kinds, "ref, ref")
 			if got := h.run("config", "set", "label", "recovered"); got.exit != 0 {
 				t.Fatalf("the command after the killed fork: exit %d\n%s\nthe killed run:\n%s", got.exit, got.stderr, out)
 			}
 			equal(t, "journals after recovery", journalCount(t, h), 0)
-			root := filepath.Join(h.agentx, "worktrees", "alpha")
-			if !home.WorktreeAt(root, "skills/alpha") {
-				t.Error("the worktree is not on the branch after recovery")
-			}
 			if _, err := h.storeGitErr("rev-parse", "--verify", "-q", lineage.ManagedRef("alpha")); err == nil {
 				t.Error("the import branch is still there")
 			}
-			equal(t, "git status in the worktree", gitIn(t, h, root, "status", "--porcelain"), "")
 			for file, want := range map[string]string{"notes.md": "my notes\n", ".DS_Store": "finder\n"} {
 				if b, err := os.ReadFile(filepath.Join(h.library, "alpha", file)); err != nil || string(b) != want {
-					t.Errorf("%s through the library symlink is %q, %v", file, b, err)
+					t.Errorf("%s in the skill folder is %q, %v", file, b, err)
 				}
 			}
 			equal(t, "kind", h.listed("alpha")["kind"], lineage.KindManaged)
@@ -499,13 +468,13 @@ exec %GIT% "$@"
 	}
 }
 
-// TestAdoptRecoversWhereItWasKilled kills, right after git added the
-// worktree, the adoption of a skill two clients hold the same directory
-// of. Every other boundary is the journal's, which
+// TestAdoptRecoversWhereItWasKilled kills, right after git created its
+// branch, the adoption of a skill two clients hold the same directory of.
+// Every other boundary is the journal's, which
 // home.TestAdoptionRecoversFromEveryBoundary replays without git. The next
-// command finishes it: the first directory, which only moved, is in the
-// worktree, the other is gone, and both clients have the library's
-// symlink.
+// command finishes it: the first directory, which only moved, is the skill
+// folder in the library, the other is gone, and both clients have the
+// library's symlink.
 func TestAdoptRecoversWhereItWasKilled(t *testing.T) {
 	t.Parallel()
 	h, _ := installHarness(t)
@@ -514,7 +483,7 @@ func TestAdoptRecoversWhereItWasKilled(t *testing.T) {
 	}
 	out := killedChild(t, h, "TestForkChildProcess", forkChildEnv, "skill import jot", `
 case " $* " in
-*" worktree add "*)
+*" update-ref "*)
 	%GIT% "$@"
 	kill -9 $PPID
 	exit 1 ;;
@@ -522,20 +491,17 @@ esac
 exec %GIT% "$@"
 `)
 	_, kinds := journalKinds(t, h)
-	equal(t, "the journal's steps", kinds, "ref, worktree, move, link, link, remove, link")
+	equal(t, "the journal's steps", kinds, "ref, move, link, remove, link")
 	if got := h.run("config", "set", "label", "recovered"); got.exit != 0 {
 		t.Fatalf("the command after the killed adoption: exit %d\n%s\nthe killed run:\n%s", got.exit, got.stderr, out)
 	}
 	equal(t, "journals after recovery", journalCount(t, h), 0)
-	if !home.WorktreeAt(filepath.Join(h.agentx, "worktrees", "jot"), "skills/jot") {
-		t.Error("the worktree is not on the branch after recovery")
-	}
 	for _, client := range []string{".claude", ".snowflake/cortex"} {
 		if target, _ := os.Readlink(filepath.Join(h.home, client, "skills", "jot")); target != filepath.Join(h.library, "jot") {
 			t.Errorf("%s's placement points at %q", client, target)
 		}
 		equal(t, "what is left in "+client, strings.Join(hiddenEntries(t, filepath.Join(h.home, client, "skills")), " "), "")
 	}
-	equal(t, "SKILL.md through the library symlink", fileBody(t, filepath.Join(h.library, "jot", "SKILL.md")), skill("jot", "Jot things down"))
+	equal(t, "SKILL.md in the skill folder", fileBody(t, filepath.Join(h.library, "jot", "SKILL.md")), skill("jot", "Jot things down"))
 	equal(t, "kind", h.listed("jot")["kind"], lineage.KindManaged)
 }

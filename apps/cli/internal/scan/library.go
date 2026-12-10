@@ -14,7 +14,7 @@ import (
 type LibrarySkill struct {
 	Name         string // the directory name in the library
 	Path         string // <library>/<name>
-	ResolvedPath string // the real directory, which differs for a symlink into a fork worktree
+	ResolvedPath string // the real directory, which differs for a symlink to a skill folder elsewhere
 	ContentHash  string
 }
 

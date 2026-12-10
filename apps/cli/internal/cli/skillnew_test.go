@@ -23,9 +23,8 @@ func (h *harness) trailer(rev, key string) string {
 
 // TestSkillNewCreatesAForkFromTheTemplate creates a skill with skill new on
 // two machines. Each gets a branch whose one commit holds the template under
-// the skill's directory and carries a new fork id and the machine, checked
-// out as a locked worktree whose .git file sits outside the skill, a
-// relative library symlink to the skill's directory, a symlink in each
+// the skill's directory and carries a new fork id and the machine, laid
+// out as its skill folder, a directory in the library, a symlink in each
 // client with a skills directory of its own and none in the clients that
 // read the library. The listing calls it a managed skill with no source,
 // since no hub is set, and no upstream, by its fork id, and the
@@ -64,23 +63,7 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 		equal(t, "the machine trailer", h.trailer(tip, lineage.TrailerMachine), machine)
 		equal(t, "the subject", h.storeGit("log", "-1", "--format=%s", tip), "Create notes")
 
-		root := filepath.Join(h.agentx, "worktrees", "notes")
-		contains(t, "the worktree list", h.storeGit("worktree", "list", "--porcelain"),
-			"worktree "+root+"\nHEAD "+tip+"\nbranch refs/heads/skills/notes\nlocked agentx fork")
-		if _, err := os.Stat(filepath.Join(root, ".git")); err != nil {
-			t.Errorf("the worktree has no .git file: %v", err)
-		}
-		if _, err := os.Lstat(filepath.Join(root, "notes", ".git")); err == nil {
-			t.Error("the skill directory holds a .git entry")
-		}
-		equal(t, "git status in the worktree", gitIn(t, h, root, "status", "--porcelain", "--ignored"), "")
-		// The fixture's library is ~/.agents/skills, which shares the
-		// machine's root with agentx home.
-		link, err := os.Readlink(filepath.Join(h.library, "notes"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		equal(t, "the library symlink", link, "../../../agentx/worktrees/notes/notes")
+		equal(t, "the skill folder", fileBody(t, filepath.Join(h.library, "notes", "SKILL.md")), string(skillTemplate("notes", "Keep notes for the user.")))
 		for _, client := range []string{".claude", ".snowflake/cortex"} {
 			if target, _ := os.Readlink(filepath.Join(h.home, client, "skills", "notes")); target != filepath.Join(h.library, "notes") {
 				t.Errorf("%s's placement points at %q", client, target)
@@ -92,7 +75,7 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 			}
 		}
 		equal(t, "the listing's fork id", h.listed("notes")["fork_id"], ids[h])
-		equal(t, "what is left beside the worktree", strings.Join(hiddenEntries(t, filepath.Join(h.agentx, "worktrees")), " "), "")
+		equal(t, "what is left in the library", strings.Join(hiddenEntries(t, h.library), " "), "")
 	}
 	equal(t, "the fallback author", a.storeGit("log", "-1", "--format=%an <%ae>", "refs/heads/skills/notes"),
 		"agentx <machine-"+machines[a][:12]+"@agentx.invalid>")
@@ -101,35 +84,24 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 	if ids[a] == ids[b] || !regexp.MustCompile(`^[0-9a-f-]{36}$`).MatchString(ids[a]) {
 		t.Errorf("the two machines' fork ids are %q and %q", ids[a], ids[b])
 	}
-	// A library symlink left into the worktrees directory by a fork whose
-	// worktree is gone is replaced.
-	if err := os.Symlink(filepath.Join(a.agentx, "worktrees", "other", "other"), filepath.Join(a.library, "other")); err != nil {
-		t.Fatal(err)
-	}
 	text := a.mustRun("skill", "new", "other")
 	contains(t, "the text output", text.stdout, "✓ created other in "+filepath.Join(a.library, "other")+": 4 placements\n")
 	// With no hub set the skill is created all the same, with one
 	// line saying how to publish it. That skill publish refuses until then is
 	// TestTheHubRemoteIsSetReplacedAndDetached's.
 	contains(t, "the hint", text.stdout, "No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish other' to publish it.")
-	if link, _ := os.Readlink(filepath.Join(a.library, "other")); link != "../../../agentx/worktrees/other/other" {
-		t.Errorf("the dangling library symlink was left as %q", link)
-	}
 }
 
 // TestSkillNewRefusals refuses, in one home and changing nothing, a name
 // outside the grammar, a name the store holds a branch of in
-// another case, a name the library holds a directory of, a name whose
-// worktree path is taken, and a description of more than one line.
+// another case, a name the library holds a directory of, and a
+// description of more than one line.
 func TestSkillNewRefusals(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
 	h.mustRun("skill", "add", s.url, "--name", "alpha")
 	h.storeGit("update-ref", "refs/heads/managed/Shout", h.ref(lineage.ManagedRef("alpha")))
 	writeFile(t, mkdirs(t, filepath.Join(h.library, "taken"), "SKILL.md"), skill("taken", "mine"))
-	if err := os.MkdirAll(filepath.Join(h.agentx, "worktrees", "held"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	refs := h.storeGit("for-each-ref")
 	for _, tc := range []struct {
 		args []string
@@ -139,7 +111,6 @@ func TestSkillNewRefusals(t *testing.T) {
 		{[]string{"My_Skill"}, exitRefused, "My_Skill is not a valid skill name: " + forkNameRule},
 		{[]string{"shout"}, exitRefused, "the store already holds Shout as a skill of a shared source, which differs from shout only by case"},
 		{[]string{"taken"}, exitRefused, "the library already holds"},
-		{[]string{"held"}, exitRefused, "worktrees/held already exists"},
 		{[]string{"fine", "--description", "two\nlines"}, exitUsage, "--description must be one line"},
 	} {
 		out := h.run(append([]string{"--json", "skill", "new"}, tc.args...)...)
@@ -147,9 +118,6 @@ func TestSkillNewRefusals(t *testing.T) {
 		contains(t, strings.Join(tc.args, " ")+": error", h.one(out.stdout, "error")["message"].(string), tc.says)
 	}
 	equal(t, "the refs", h.storeGit("for-each-ref"), refs)
-	if entries, _ := os.ReadDir(filepath.Join(h.agentx, "worktrees")); len(entries) != 1 {
-		t.Errorf("a refused creation left %d entries in the worktrees directory, want the one it found", len(entries))
-	}
 }
 
 // newChildEnv marks the process TestSkillNewRecoversWhereItWasKilled
@@ -169,11 +137,9 @@ func TestNewChildProcess(t *testing.T) {
 
 // TestSkillNewRecoversWhereItWasKilled kills a creation with SIGKILL at two
 // of its boundaries: once its journal is on disk and before anything was
-// applied, and right after git added the worktree. Every boundary between
-// is the journal's, which home.TestCreationRecoversFromEveryBoundary replays
-// without git. The next command finishes it: the branch, the worktree on
-// it with a clean status, the library symlink and the placement, and
-// nothing staged left behind.
+// applied, and right after git created the branch. The next command
+// finishes it: the branch, the skill folder and the placement, and nothing
+// staged left behind.
 func TestSkillNewRecoversWhereItWasKilled(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -188,9 +154,9 @@ for f in %MUTATIONS%/*.json; do
 done
 exec %GIT% "$@"
 `},
-		{"after the worktree was added", `
+		{"after the branch was created", `
 case " $* " in
-*" worktree add "*)
+*" update-ref "*)
 	%GIT% "$@"
 	kill -9 $PPID
 	exit 1 ;;
@@ -203,26 +169,19 @@ exec %GIT% "$@"
 			h, _ := installHarness(t)
 			out := killedChild(t, h, "TestNewChildProcess", newChildEnv, "notes", tc.script)
 			_, kinds := journalKinds(t, h)
-			equal(t, "the journal's steps", kinds, "ref, worktree, publish, link, link, link")
+			equal(t, "the journal's steps", kinds, "ref, publish, link, link")
 			if got := h.run("config", "set", "label", "recovered"); got.exit != 0 {
 				t.Fatalf("the command after the killed creation: exit %d\n%s\nthe killed run:\n%s", got.exit, got.stderr, out)
 			}
 			equal(t, "journals after recovery", journalCount(t, h), 0)
-			root := filepath.Join(h.agentx, "worktrees", "notes")
-			if !home.WorktreeAt(root, "skills/notes") {
-				t.Error("the worktree is not on the branch after recovery")
-			}
 			equal(t, "the branch", h.storeGit("ls-tree", "-r", "--name-only", "refs/heads/skills/notes"), "notes/SKILL.md")
-			equal(t, "git status in the worktree", gitIn(t, h, root, "status", "--porcelain"), "")
 			if b, err := os.ReadFile(filepath.Join(h.library, "notes", "SKILL.md")); err != nil || !strings.Contains(string(b), "name: notes") {
-				t.Errorf("the library symlink leads to %q, %v", b, err)
+				t.Errorf("the skill folder holds %q, %v", b, err)
 			}
 			if target, _ := os.Readlink(filepath.Join(h.home, ".claude", "skills", "notes")); target != filepath.Join(h.library, "notes") {
 				t.Errorf("claude-code's placement points at %q", target)
 			}
-			for _, dir := range []string{h.library, filepath.Join(h.agentx, "worktrees")} {
-				equal(t, "what is left beside "+dir, strings.Join(hiddenEntries(t, dir), " "), "")
-			}
+			equal(t, "what is left in the library", strings.Join(hiddenEntries(t, h.library), " "), "")
 			equal(t, "kind", h.listed("notes")["kind"], lineage.KindManaged)
 		})
 	}

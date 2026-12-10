@@ -19,33 +19,29 @@ const refused = (message: string, hint: string): ErrorEvent => ({
 const beside =
   "fork it under a new name with 'agentx skill fork pdf --name <new>'";
 
-const gitRepo = refused(
-  "pdf has a Git repository at /home/me/.agents/skills/pdf/.git",
-  `move .git out of the skill, then run 'agentx skill fork pdf' again, or ${beside}`
+const symlink = refused(
+  "/home/me/.agents/skills/pdf is a symlink to /home/me/work/pdf; forking pdf in its place keeps the skill in the library, which needs the library entry to be the directory itself",
+  `replace the link with the directory it points to, then run 'agentx skill fork pdf' again, or ${beside}`
 );
 
 // [the CLI's error, the form as the refusal leaves it, the hint the dialog shows]
 const forkTable: [ErrorEvent, ForkFields, string | undefined][] = [
   // Fork ran with the switch off: exit 6 turns it on, and no name is typed yet.
-  [gitRepo, "on", "move .git out of the skill, or type a new name"],
-  // Fork ran with the switch on and the skill's own name typed.
-  [gitRepo, "named", "move .git out of the skill"],
-  [gitRepo, "off", "move .git out of the skill, or use a different name"],
   [
-    refused(
-      "/home/me/.agents/skills/pdf is a symlink to /home/me/work/pdf; forking pdf in its place moves the library directory into the fork's worktree and would move the link rather than the files it leads to",
-      `replace the link with the directory it points to, then run 'agentx skill fork pdf' again, or ${beside}`
-    ),
+    symlink,
     "on",
     "replace the link with the directory it points to, then fork again, or type a new name",
   ],
+  // Fork ran with the switch on and the skill's own name typed.
   [
-    refused(
-      "the library and agentx home are on different file systems, so pdf cannot be moved into its fork's worktree",
-      `keep AGENTX_HOME and AGENTX_LIBRARY on one file system, or ${beside}`
-    ),
-    "on",
-    "keep the library and agentx home on one file system, or type a new name",
+    symlink,
+    "named",
+    "replace the link with the directory it points to, then fork again",
+  ],
+  [
+    symlink,
+    "off",
+    "replace the link with the directory it points to, then fork again, or use a different name",
   ],
   [
     refused(
@@ -78,14 +74,6 @@ const forkTable: [ErrorEvent, ForkFields, string | undefined][] = [
     ),
     "on",
     "type a new name",
-  ],
-  [
-    refused(
-      "/home/me/.agentx/worktrees/pdf already exists",
-      "move it aside, then run 'agentx skill fork pdf' again"
-    ),
-    "on",
-    "move it aside, then fork again",
   ],
   [
     refused(

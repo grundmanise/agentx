@@ -308,11 +308,11 @@ func TestWatchedDirsCoverEverySkillsDirectoryOnce(t *testing.T) {
 	if got, want := dirs[4+len(records):], trees; !reflect.DeepEqual(got, want) {
 		t.Errorf("dirs after the flat ones = %v, want the trees %v", got, want)
 	}
-	// The reflogs of the fork branches are where a commit made with git in
-	// a fork's worktree shows, and those of the remote-tracking branches
+	// The reflogs of the fork branches are where a commit made with git on
+	// a fork's branch shows, and those of the remote-tracking branches
 	// where a publish that only pushes does.
 	logs := gitx.StorePath("/u/.agentx") + "/logs/refs"
-	if got, want := trees[:5], []string{"/u/.agentx/worktrees", "/u/.agents/skills", logs + "/heads/skills", logs + "/remotes", "/u/.claude/skills"}; !reflect.DeepEqual(got, want) {
+	if got, want := trees[:4], []string{"/u/.agents/skills", logs + "/heads/skills", logs + "/remotes", "/u/.claude/skills"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("first trees = %v, want %v", got, want)
 	}
 	seen := map[string]bool{}

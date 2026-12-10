@@ -95,7 +95,7 @@ func (inv *invocation) inventoryReporter() func(scan.Inventory) {
 // serve is JSON-RPC on the WebSocket door until stdin ends or ctx is done.
 // It ignores whatever is written to stdin: whoever started serve holds
 // stdin open, and serve ends when it closes. It opens the door before it
-// does anything else, so that run is answered while serve reconciles and
+// does anything else, so that run is answered while serve
 // scans, and what keeps it from serving is an error event of its own
 // rather than its end: a scan that fails, as one does without git, and
 // watching that fails.
@@ -126,7 +126,7 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 		_, _ = io.Copy(io.Discard, stdin)
 		stop()
 	}()
-	// The door opens before reconciliation and the first scan, so that
+	// The door opens before the first scan, so that
 	// whoever started serve learns at once where it is, and a client that
 	// connects meanwhile is answered. Closing it stops the runs in progress
 	// and waits for them, so that no command serve started outlives it.
@@ -135,17 +135,6 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 		return err
 	}
 	defer door.close()
-	// Reconciliation repairs before the first scan, so the
-	// inventory shows what it put back. One that cannot run leaves serve
-	// to report what the scan finds, and without git the scan says so.
-	if _, err := inv.gitVersion(ctx); err == nil {
-		if err := inv.serveReconcile(ctx); err != nil {
-			if ctx.Err() != nil {
-				return nil
-			}
-			inv.out.warn("reconcile: " + err.Error())
-		}
-	}
 	dirs, trees := inv.watchedDirs()
 	checks := &serveChecks{inv: inv, requests: methods.requests}
 	return serve.Run(ctx, serve.Options{
@@ -359,14 +348,14 @@ func (inv *invocation) reportUpdateCheck(at time.Time, ok bool) {
 
 // watchedDirs are the directories a change signal can come from, most
 // important first: agentx home holds the version file every mutation
-// rewrites; the store, the worktrees, the library and every agent
+// rewrites; the store, the library and every agent
 // client's user-scope skills directory hold content. Everything but agentx
 // home and the store is a tree: an edit anywhere inside a skill is a
 // signal too, wherever the scan reads that skill from. A skills directory a
 // client shares with another, and the library itself, are watched once.
 //
 // The reflogs of the fork branches are a tree too: a commit made with git
-// in a fork's worktree writes nothing in the worktree or in agentx home,
+// on a fork's branch writes nothing in its skill folder or in agentx home,
 // only in the store, where it appends to its branch's reflog, so
 // that is how serve learns the fork moved. So are the reflogs of the
 // remote-tracking branches: a publish with nothing to record, as of a
@@ -376,8 +365,6 @@ func (inv *invocation) reportUpdateCheck(at time.Time, ok bool) {
 // kind, a skill's first publish creating logs/refs/remotes and every
 // directory below it at once, so logs and logs/refs are watched too: the
 // directory appearing there is the signal, and a sync takes the new tree in.
-// The worktrees' own admin directories are not watched: git writes an index
-// there on every status, which would be a signal of its own.
 //
 // The directories that hold the other tools' install records are watched
 // too, see recordDirs: an inventory says which skills those records name,
@@ -386,7 +373,7 @@ func (inv *invocation) watchedDirs() (dirs, trees []string) {
 	h := inv.dirs.Home
 	logs := filepath.Join(gitx.StorePath(h), "logs")
 	refs := filepath.Join(logs, "refs")
-	trees = []string{filepath.Join(h, "worktrees"), inv.dirs.Library, filepath.Join(refs, "heads", "skills"), filepath.Join(refs, "remotes")}
+	trees = []string{inv.dirs.Library, filepath.Join(refs, "heads", "skills"), filepath.Join(refs, "remotes")}
 	for _, dir := range scan.UserSkillsDirs(inv.dirs) {
 		if !slices.Contains(trees, dir) {
 			trees = append(trees, dir)

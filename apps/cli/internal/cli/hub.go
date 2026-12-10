@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
@@ -352,13 +351,9 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 			return left(err, revert())
 		}
 		// What the settings no longer name goes now, under the same hold:
-		// the remote of the hub replaced, once the fork branches
-		// that tracked it track this one.
+		// the remote of the hub replaced.
 		if replaced.URL != "" {
 			old := source.RemoteName(source.ID(replaced.URL))
-			if err := inv.retrack(ctx, gitDir, old, remote); err != nil {
-				return storeFailure(err)
-			}
 			if err := inv.git.UnsetRemote(ctx, gitDir, old); err != nil {
 				return storeFailure(err)
 			}
@@ -392,7 +387,7 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 // the remote-tracking branches first, then the repository a shared source
 // add of its URL cut short can have left, see source.RemoveRepo, then its
 // settings entry. source remove of the hub's URL or id runs it. Local
-// fork branches, their worktrees and every commit stay as they are, and
+// fork branches, their skill folders and every commit stay as they are, and
 // nothing on the remote changes.
 func (inv *invocation) removeHub(ctx context.Context, entry home.Source) error {
 	id := source.ID(entry.URL)
@@ -445,27 +440,6 @@ func forksCell(n int, fetched bool) cell {
 		return c("not fetched", warnStyle)
 	}
 	return c(plural(n, "skill"), muted)
-}
-
-// retrack makes every fork branch whose tracking configuration names the
-// remote called from name the remote called to instead, see
-// gitx.SetTracking, so that git status in its worktree goes on comparing it
-// with its branch on the hub.
-func (inv *invocation) retrack(ctx context.Context, gitDir, from, to string) error {
-	out, _, err := inv.git.IsolatedStatus(ctx, gitDir, 1, "config", "-z", "--get-regexp", `^branch\.skills/.*\.remote$`)
-	if err != nil {
-		return err
-	}
-	for _, record := range strings.Split(out, "\x00") {
-		key, value, ok := strings.Cut(record, "\n")
-		if !ok || value != from {
-			continue
-		}
-		if _, err := inv.git.Isolated(ctx, gitDir, "config", key, to); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // shownURL is a remote URL as agentx prints it: a password someone wrote
