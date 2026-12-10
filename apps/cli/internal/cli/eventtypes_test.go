@@ -60,6 +60,7 @@ var eventTypes = []struct {
 	{"inventory", inventoryEvent{}},
 	{"doctor", doctorEvent{}},
 	{"adoption", adoptionEvent{}},
+	{"folder_import", folderImportEvent{}},
 	{"update_check", updateCheckEvent{}},
 	{"listening", listeningEvent{}},
 }
@@ -185,7 +186,10 @@ var valueLists = []valueList{
 		{pullEvent{}, "Outcome"},
 	}},
 	{name: "AdoptionState", values: []string{adoptCandidate, adoptAdopted, adoptManaged, adoptRefused}, fields: []fieldRef{
-		{adoptionEvent{}, "State"},
+		{adoptionEvent{}, "State"}, {folderImportEvent{}, "State"},
+	}},
+	{name: "FolderImportAction", values: []string{folderKeep, folderMove, folderInstall, folderPlace}, fields: []fieldRef{
+		{folderImportEvent{}, "Action"},
 	}},
 	{name: "AdoptionProblem", values: []string{problemRemoved, problemSource}, fields: []fieldRef{
 		{adoptionEvent{}, "Problem"},

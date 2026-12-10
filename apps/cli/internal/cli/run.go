@@ -39,6 +39,10 @@ type invocation struct {
 	// adoptForce is agentx skill import --force: an adoption replaces an agent
 	// client's folder of the skill that holds other files, see readAdoptCopies.
 	adoptForce bool
+	// adoptDryRun is agentx skill import --dry-run: its adoptions are
+	// planned and never made, so the planning leaves an unfinished journal
+	// as it is, see beginFork.
+	adoptDryRun bool
 	// dropEdits is the skill whose edits skill update --theirs drops: its
 	// update replaces the library directory, as for a skill not edited.
 	dropEdits string

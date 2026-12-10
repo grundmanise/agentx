@@ -91,6 +91,7 @@ type adoptSelection struct {
 	folders []string // the folders named, adopted in their place, see isFolderArg
 	all     bool
 	force   bool // replace a client's folder of a named skill that holds other files
+	dryRun  bool // say what importing the folders would do, and change nothing
 }
 
 // adoptTools maps the value of --from that names a tool to that tool.
@@ -132,6 +133,7 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"agentx skill import pdf xlsx", "import two skills by name",
 			"agentx skill import notes", "import an unmanaged skill no tool installed",
 			"agentx skill import ~/Code/skills/pdf", "import a skill folder where it is",
+			"agentx skill import ~/Code/skills --dry-run", "see what importing a folder would do; nothing is written",
 		),
 		Long: "Import the unmanaged skills on this machine, so that agentx manages them: the\n" +
 			"skills the Vercel skills CLI or Skillshare installed, and those no tool installed.\n" +
@@ -160,7 +162,9 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"place: it stays where it is as the hub skill's skill folder, named after the\n" +
 			"folder, and its library entry is a symlink to it. A folder with no SKILL.md of\n" +
 			"its own imports each skill folder it holds. A folder in an agent client's skills\n" +
-			"directory is imported by its name.\n\n" +
+			"directory is imported by its name. --dry-run says what importing the folders\n" +
+			"would do, skill by skill, and the ones it could not import with why; nothing\n" +
+			"is written.\n\n" +
 			"A skill in the library whose folder in an agent client's skills directory holds\n" +
 			"other files is not imported; --force replaces that folder with the imported\n" +
 			"skill.\n\n" +
@@ -181,6 +185,7 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&from, "from", "", "read the install records of this tool alone: skills-cli or skillshare")
 	cmd.Flags().BoolVar(&sel.all, "all", false, "import every unmanaged skill that can be imported; with --from, every skill that tool installed")
+	cmd.Flags().BoolVar(&sel.dryRun, "dry-run", false, "with folders, say what importing them would do; nothing is written")
 	cmd.Flags().BoolVar(&sel.force, "force", false, "with a skill named, replace an agent's folder of the skill that holds other files with the imported skill; its files are lost")
 	return cmd
 }
@@ -198,6 +203,15 @@ func (s adoptSelection) check() error {
 	if s.force && len(s.names) == 0 {
 		return fail(exitUsage, "--force needs a skill name",
 			"name the skills whose agents' folders --force may replace")
+	}
+	switch {
+	case !s.dryRun:
+	case s.tool != "":
+		return fail(exitUsage, "--dry-run and --from cannot both be given", "")
+	case len(s.names) > 0:
+		return fail(exitUsage, "--dry-run and a skill name cannot both be given", "")
+	case len(s.folders) == 0:
+		return fail(exitUsage, "--dry-run needs a folder", "")
 	}
 	return nil
 }
@@ -221,6 +235,10 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 		return err
 	}
 	inv.adoptForce = sel.force
+	if sel.dryRun {
+		inv.adoptDryRun = true
+		return inv.previewFolders(ctx, sel.folders)
+	}
 	byName, folders, err := inv.sortFolders(sel.folders)
 	if err != nil {
 		return err
