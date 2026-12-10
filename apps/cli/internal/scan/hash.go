@@ -23,11 +23,10 @@ func id(typ string, parts ...string) string {
 	return typ + ":" + hex.EncodeToString(h.Sum(nil))
 }
 
-// contentHash is the hash over a skill's name, description and files, as
-// documented in the CLI contract. root is the skill directory with every
-// symlink resolved.
-func contentHash(root string, fm frontmatter, warn func(string)) string {
-	h := newContentHasher(fm.name, fm.description)
+// contentHash is the hash over a skill's files, as documented in the CLI
+// contract. root is the skill directory with every symlink resolved.
+func contentHash(root string, warn func(string)) string {
+	h := newContentHasher()
 	w := &walker{root: root, warn: warn}
 	w.walk(root, "", []string{root})
 	sort.Slice(w.files, func(i, j int) bool { return w.files[i].rel < w.files[j].rel })
@@ -53,11 +52,11 @@ type File struct {
 // ContentHash is the content hash of a skill whose files are already in
 // hand, for an install that reads a version out of git and never lays it
 // out on disk first. It is the same hash contentHash computes over a
-// directory: the same name, description and files give the same hex.
-func ContentHash(name, description string, files []File) string {
+// directory: the same files give the same hex.
+func ContentHash(files []File) string {
 	sorted := append([]File(nil), files...)
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].Path < sorted[j].Path })
-	h := newContentHasher(name, description)
+	h := newContentHasher()
 	for _, f := range sorted {
 		h.file(f.Path, []byte(f.Content))
 	}
@@ -69,14 +68,7 @@ func ContentHash(name, description string, files []File) string {
 // drift apart.
 type contentHasher struct{ h hash.Hash }
 
-func newContentHasher(name, description string) *contentHasher {
-	h := sha256.New()
-	h.Write([]byte(name))
-	h.Write([]byte{0})
-	h.Write([]byte(description))
-	h.Write([]byte{0})
-	return &contentHasher{h: h}
-}
+func newContentHasher() *contentHasher { return &contentHasher{h: sha256.New()} }
 
 // file adds one regular file: its relative path, its length in decimal and
 // its bytes. Modes and times never contribute.

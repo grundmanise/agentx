@@ -154,7 +154,7 @@ func (s *scanner) skill(dir string) *skillInfo {
 	info := &skillInfo{
 		name:        fm.name,
 		description: fm.description,
-		contentHash: hashSkill(dir, fm, s.warn),
+		contentHash: hashSkill(dir, s.warn),
 	}
 	if info.name == "" {
 		info.name = filepath.Base(dir)

@@ -89,9 +89,9 @@ func countHashes(t *testing.T) map[string]int {
 	real := hashSkill
 	t.Cleanup(func() { hashSkill = real })
 	hashes := map[string]int{}
-	hashSkill = func(root string, fm frontmatter, warn func(string)) string {
+	hashSkill = func(root string, warn func(string)) string {
 		hashes[root]++
-		return real(root, fm, warn)
+		return real(root, warn)
 	}
 	return hashes
 }
