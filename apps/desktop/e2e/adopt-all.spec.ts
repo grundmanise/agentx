@@ -2,8 +2,12 @@
 // in the Unmanaged group's header, both opening the import dialog. Before the run the dialog lists the
 // skills by origin, open, with the ones `skill import` cannot take under them; while
 // `skill import --all` runs, the list stays and the footer counts over a bar; once it ended, the same groups count what they imported and mark each skill, with why under
-// the ones that failed. A run that fails as a whole says why in the dialog.
+// the ones that failed. A run that fails as a whole says why in the dialog. Folders dropped on the
+// window first run `skill import --dry-run <folder>...`, which the same dialog shows; Add runs
+// `skill import <folder>...` and the dialog follows it from its second phase, and Cancel runs nothing.
 import type { Locator, Page } from "@playwright/test";
+
+import type { FolderImportEvent } from "#/cli/events.gen.ts";
 
 import {
   allNames,
@@ -20,7 +24,7 @@ import {
 } from "./fixtures/adopt-all.ts";
 import { filesOf, registerShowReads } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
-import type { MockCli } from "./harness/cli.ts";
+import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
 const unmanaged = (page: Page) =>
@@ -422,5 +426,173 @@ test.describe("Import all in the Unmanaged header", () => {
       "Found at",
       "Installed by",
     ]);
+  });
+});
+
+const CODE = "/home/me/Code/skills";
+const overlay = (page: Page) =>
+  page.getByRole("status", { name: "Drop to add to hub" });
+/** A skill folder of the dry run of dropped folders, as its `folder_import` event says. */
+const previewed = (
+  name: string,
+  folder: string,
+  fields: Partial<Omit<FolderImportEvent, "type">> = {}
+): InlineEvent => ({
+  action: "keep",
+  folder: `${folder}/${name}`,
+  name,
+  state: "candidate",
+  type: "folder_import",
+  ...fields,
+});
+/** A hub skill a run of dropped folders imported in its folder, as its `library_skill` event says. */
+const landed = (name: string, folder: string): InlineEvent => ({
+  content_hash: `h-${name}`,
+  fork_id: `f-${name}`,
+  kind: "managed",
+  name,
+  placements: [],
+  skill_folder: `${folder}/${name}`,
+  state: "current",
+  type: "library_skill",
+  universal: [],
+});
+/** The dry run of the drop of `CODE` and a file: two skills it would add, and the file it would not. */
+const NOTES = "/home/me/notes.txt";
+const registerPreview = (cli: MockCli, hold = false) =>
+  cli.register(["skill", "import", "--dry-run", CODE, NOTES], {
+    events: [
+      previewed("docx", CODE),
+      previewed("notes.txt", "/home/me", {
+        reason: `${NOTES} is a file, and agentx imports folders only`,
+        state: "refused",
+      }),
+      previewed("pdf", CODE),
+      {
+        ok: true,
+        summary: "2 to import, 1 that cannot be imported",
+        type: "result",
+      },
+    ],
+    ...(hold ? { holdAfter: 0 } : {}),
+  });
+
+test.describe("Folders dropped on the window", () => {
+  test("dragging shows the overlay; a drop shows what adding the folders would do, and Add adds them", async ({
+    cli,
+    page,
+  }) => {
+    await openSkills(cli, page);
+    await cli.dragOver([`${CODE}/pdf`]);
+    await expect(overlay(page)).toHaveText("Drop to add to hub");
+    await cli.dragLeave();
+    await expect(overlay(page)).toHaveCount(0);
+
+    const preview = registerPreview(cli, true);
+    await cli.dragOver([CODE, NOTES]);
+    await cli.drop([CODE, NOTES]);
+    await expect(overlay(page)).toHaveCount(0);
+    const open = dialog(page);
+    await preview.started;
+    await expect(open).toHaveAccessibleName("Add to hub");
+    await expect(status(open)).toHaveText("Checking folders");
+    await expect(open.getByRole("button", { name: "Add" })).toBeDisabled();
+    preview.release();
+    await expect(headers(open)).toHaveText([
+      "Stay in their folders2",
+      "Can't be added1",
+    ]);
+    await expect(rows(open, "Stay in their folders")).toHaveText([
+      "docx~/Code/skills",
+      "pdf~/Code/skills",
+    ]);
+    await expect(rows(open, "Can't be added")).toHaveText([
+      "notes.txt~Not a folder.",
+    ]);
+
+    const run = cli.register(
+      ["skill", "import", `${CODE}/docx`, `${CODE}/pdf`],
+      {
+        events: [
+          landed("docx", CODE),
+          landed("pdf", CODE),
+          {
+            ok: true,
+            summary: `imported docx from ${CODE}/docx; imported pdf from ${CODE}/pdf`,
+            type: "result",
+          },
+        ],
+        holdAfter: 1,
+      }
+    );
+    await open.getByRole("button", { name: "Add 2 skills" }).click();
+    await run.started;
+    await expect(status(open)).toHaveText("Adding 1 of 2");
+    await expect(open.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+    run.release();
+    await expect(status(open)).toHaveText("Added 2 of 2");
+    await expect(headers(open)).toHaveText([
+      "Stay in their folders2 of 2",
+      "Can't be added1",
+    ]);
+    await expect(marked(open, "Stay in their folders", "Imported")).toHaveCount(
+      2
+    );
+    await open.getByRole("button", { name: "Done" }).click();
+    await expect(open).toHaveCount(0);
+    expect(ran(cli)).toEqual([
+      ["skill", "import", "--dry-run", CODE, NOTES, "--json"],
+      ["skill", "import", `${CODE}/docx`, `${CODE}/pdf`, "--json"],
+    ]);
+  });
+
+  test("Cancel closes the preview of a drop and adds nothing", async ({
+    cli,
+    page,
+  }) => {
+    await openSkills(cli, page);
+    registerPreview(cli);
+    await cli.drop([CODE, NOTES]);
+    const open = dialog(page);
+    await expect(
+      open.getByRole("button", { name: "Add 2 skills" })
+    ).toBeEnabled();
+    await open.getByRole("button", { name: "Cancel" }).click();
+    await expect(open).toHaveCount(0);
+    expect(ran(cli)).toEqual([
+      ["skill", "import", "--dry-run", CODE, NOTES, "--json"],
+    ]);
+  });
+
+  test("a drop with nothing to add says why, and only closes", async ({
+    cli,
+    page,
+  }) => {
+    await openSkills(cli, page);
+    const folder = `${CODE}/pdf`;
+    cli.register(["skill", "import", "--dry-run", folder], {
+      events: [
+        previewed("pdf", CODE, {
+          reason: `${folder} is already the folder of pdf`,
+          state: "refused",
+        }),
+        {
+          ok: true,
+          summary: "nothing to import, 1 that cannot be imported",
+          type: "result",
+        },
+      ],
+    });
+    await cli.drop([folder]);
+    const open = dialog(page);
+    await expect(rows(open, "Can't be added")).toHaveText([
+      "pdf~/Code/skillsAlready the folder of pdf.",
+    ]);
+    await expect(open.getByRole("button")).toHaveText([
+      "Can't be added1",
+      "Close",
+    ]);
+    await open.getByRole("button", { name: "Close" }).click();
+    await expect(open).toHaveCount(0);
   });
 });

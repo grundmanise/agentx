@@ -12,6 +12,7 @@ import {
   importOf,
 } from "#/screens/skills/placements.ts";
 import {
+  folderMissing,
   fromAnotherMachine,
   shortSource,
   toolName,
@@ -56,7 +57,12 @@ export type BannerAction =
    * The button of an edited skill of a source whose source this machine can write to: Publish to
    * {source}, which opens the Publish dialog. Fork is in the action row, not on the banner.
    */
-  | { kind: "edited" };
+  | { kind: "edited" }
+  /**
+   * Relink…: picks a folder in the open dialog, then `skill relink <name> <folder>`, for a hub
+   * skill whose skill folder is missing.
+   */
+  | { kind: "relink" };
 
 export interface Banner {
   tone: BannerTone;
@@ -154,6 +160,15 @@ const conflictText = (conflict: ConflictEvent | undefined) => {
 };
 
 const table: BannerRule[] = [
+  {
+    banner: () => ({
+      action: { kind: "relink" },
+      text: "Relink it to where the folder is now, or pick an empty folder to restore its files.",
+      title: "Folder missing",
+      tone: "danger",
+    }),
+    when: folderMissing,
+  },
   {
     banner: (row, _configurations, facts) => ({
       action: { kind: "conflict" },

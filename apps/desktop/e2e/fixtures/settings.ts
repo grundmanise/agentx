@@ -37,20 +37,23 @@ export const machine = (
 });
 
 /**
- * An inventory of this machine, with its label, `ignore_system_files` and `telemetry` as given,
- * the anonymous id `anonymousId` names, if any, and `scanCounter` as its scan counter.
+ * An inventory of this machine, with its label, `ignore_system_files`, `skills_folder` and
+ * `telemetry` as given, the anonymous id `anonymousId` names, if any, and `scanCounter` as its
+ * scan counter.
  */
 export const inventoryWith = ({
   anonymousId,
   ignore = true,
   label = machineLabel,
   scanCounter = 1,
+  skillsFolder,
   telemetry,
 }: {
   anonymousId?: string;
   ignore?: boolean;
   label?: string;
   scanCounter?: number;
+  skillsFolder?: string;
   telemetry?: "on" | "off";
 } = {}) =>
   ({
@@ -59,6 +62,7 @@ export const inventoryWith = ({
     scan_counter: scanCounter,
     settings: {
       ignore_system_files: ignore,
+      ...(skillsFolder === undefined ? {} : { skills_folder: skillsFolder }),
       ...(telemetry === undefined ? {} : { telemetry }),
       ...(anonymousId === undefined ? {} : { anonymous_id: anonymousId }),
     },

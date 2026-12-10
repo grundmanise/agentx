@@ -296,6 +296,8 @@ From then on, `agentx skill new`, `agentx skill fork`, an install from your hub 
 - To put new skills in your library again, run `agentx config skills-folder --library`.
 - The setting stays on this machine. A snapshot does not carry it.
 
+In the desktop app, open **Settings**. Under **Skills**, **Default skills folder** shows **Library** or the folder you chose. Select **Choose…** and pick a folder. To put new skills in your library again, select **Use library**.
+
 agentx writes commits with your Git `user.name` and `user.email`. If you have not set them, it uses the machine label.
 
 Earlier versions of agentx kept each hub skill's files in `~/.agentx/worktrees/<name>`, with a symlink to them in your library. The first agentx command that changes anything moves those files into your library, unpublished edits and files Git ignores included, and removes `~/.agentx/worktrees`. If you were in the middle of a Git merge or rebase there, the files move as they are, conflict markers included, and agentx warns that the Git command was given up.
@@ -323,6 +325,8 @@ agentx skill relink release-notes ~/Code/skills/release-notes
 - A folder that holds the skill keeps its files. What differs from the skill's last commit shows as unpublished edits.
 - The folder the library entry led to before stays as it is.
 - agentx refuses a folder whose `SKILL.md` names another skill, a folder inside `~/.agentx` or inside another skill's folder, and a folder that holds another skill's folder. It also refuses to replace a library entry that is the skill's folder itself: move that folder first.
+
+In the desktop app, the skill's row in **Skills** shows **Folder missing**. Open the skill and select **Relink…** on its banner, then pick the folder where the skill is now, or an empty folder to bring its files back there. **Details** shows the skill's **Folder** for every hub skill: select the path to show it in Finder or your file manager.
 
 You can also lay the skill out again in your library with `skill place`:
 

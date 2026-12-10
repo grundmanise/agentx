@@ -145,6 +145,17 @@
   --color-shell-divider: var(--gray-890);
   --color-shell-scrim: rgb(0 0 0 / 0.5);
   --color-shell-scrim-strong: rgb(0 0 0 / 0.55);
+  /* The drop overlay over the whole window while folders are dragged over it. Its scrim dims
+     the app under its blur: black at 25%. */
+  --color-drop-scrim: rgb(0 0 0 / 0.25);
+  /* Its drop zone: `gray-990` at 50%, over the blurred app. */
+  --color-drop-bg: rgb(11 11 12 / 0.5);
+  /* `lime-400` at 50%. */
+  --color-drop-border: rgb(212 255 79 / 0.5);
+  /* `lime-400` at 10%: the tile behind its icon. */
+  --color-drop-tile-bg: rgb(212 255 79 / 0.1);
+  --color-drop-icon: var(--color-accent-primary);
+  --color-drop-title: var(--gray-50);
   --color-shell-nav-text: var(--gray-300);
   --color-shell-nav-active-bg: var(--gray-910);
   --color-shell-nav-active-text: var(--gray-50);
@@ -187,6 +198,8 @@
   --color-pill-neutral-text: var(--gray-200);
   --color-pill-removed-bg: rgb(255 123 114 / 0.12);
   --color-pill-removed-text: var(--color-accent-danger);
+  --color-pill-folder-missing-bg: rgb(255 123 114 / 0.12);
+  --color-pill-folder-missing-text: var(--color-accent-danger);
   --color-pill-disabled-bg: rgb(255 193 94 / 0.1);
   --color-pill-disabled-text: var(--color-accent-attention);
   --color-pill-version-bg: var(--gray-880);
@@ -437,6 +450,14 @@
       opacity: 0;
     }
   }
+  /* The drop overlay's zone settles in as it fades in. */
+  --animate-drop-zone: drop-zone 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  @keyframes drop-zone {
+    from {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
   --animate-code-reveal: code-reveal 0.3s ease-out;
   @keyframes code-reveal {
     from {
@@ -471,6 +492,8 @@
   --blur-code-loading: 8px;
   /* The frosted pane over the kept inventory while the startup checks run. */
   --blur-panel-loading: 12px;
+  /* The app under the drop overlay. */
+  --blur-drop: 8px;
 
   /* Shadows (DESIGN.md §2.2, overlays): `shadow-overlay`. */
   --shadow-overlay: 0 40px 100px -20px rgb(0 0 0 / 0.8);
@@ -478,6 +501,8 @@
   --shadow-menu: 0 24px 60px -12px rgb(0 0 0 / 0.7);
   --shadow-status-published: 0 0 0 3px rgb(212 255 79 / 0.15);
   --shadow-status-pending: 0 0 0 3px rgb(182 156 255 / 0.18);
+  /* A faint `lime-400` glow inside the drop overlay's zone. */
+  --shadow-drop: inset 0 0 120px rgb(212 255 79 / 0.08);
 
   /* Radii (DESIGN.md §5): `rounded-card`. */
   --radius-button: 9999px;
@@ -516,6 +541,9 @@
   --radius-hunk-pane: 10px;
   --radius-diff-segment: 4px;
   --radius-dialog: 24px;
+  /* The main panel's radius: the drop zone sits in the window as the panel does. */
+  --radius-drop: var(--radius-shell-panel);
+  --radius-drop-tile: 18px;
   --radius-sheet: 20px;
   --radius-log-output: 10px;
   --radius-palette: 20px;
@@ -595,6 +623,8 @@
   --height-command: 32px;
   --height-status: 30px;
   --margin-panel: 10px;
+  /* The drop zone's inset from every window edge: the main panel's. */
+  --padding-drop: var(--margin-panel);
   --outline-width-focus: 2px;
   --outline-offset-focus: 2px;
 
@@ -696,6 +726,7 @@
   --gap-card: 12px;
   --gap-card-header: 14px;
   --size-card-tile: 34px;
+  --size-drop-tile: 64px;
   --padding-card-row: 10px;
   --padding-banner: 14px;
   --padding-banner-right: 16px;

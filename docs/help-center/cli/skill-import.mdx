@@ -252,6 +252,14 @@ agentx cannot import a folder:
 
 If you move the folder later, point the skill at it with [`agentx skill relink`](/cli/fork#recover-a-hub-skill).
 
+#### Drop folders on the desktop app
+
+1. Drag one or more skill folders, or a folder of skills, from Finder or your file manager onto the desktop app's window. The window shows **Drop to add to hub**.
+2. Drop them. The **Add to hub** dialog shows each skill agentx would add, grouped by what happens to its folder, and each folder it can't add, with why. Nothing changes yet.
+3. Select **Add** to add the skills, or **Cancel** to add nothing.
+
+The dialog then shows each skill it added. Select **Done** to close it. A file you drop is listed under **Can't be added**. When agentx can't add any of the folders, the dialog only offers **Close**.
+
 ### See what importing folders would do
 
 Add `--dry-run` to see what importing the folders would do, skill by skill. agentx checks each skill folder as an import does, and changes nothing:

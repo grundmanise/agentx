@@ -32,6 +32,10 @@ export interface Detail {
 export const VERSION_TIP =
   "The id of the version installed from the source. The same version has the same id on every machine.";
 
+/** What a hub skill's Folder means. */
+export const FOLDER_TIP =
+  "The folder that holds the skill's files on this machine. Agents read it through the library.";
+
 /** `url` opened in the browser, when it is an https URL; an SSH remote stays text. */
 const pageLink = (url: string | undefined): DetailLink | undefined =>
   url?.startsWith("https://") === true ? { kind: "page", url } : undefined;
@@ -61,7 +65,7 @@ const linked = (detail: Detail, link: DetailLink | undefined): Detail =>
 const at = (source: string, subpath: string | undefined) =>
   subpath === undefined || subpath === "" ? source : `${source}/${subpath}`;
 
-/** A hub skill's skill folder, as the library occurrence resolves. */
+/** A hub skill's skill folder, as the library occurrence resolves, when the CLI names none. */
 const skillFolderOf = (row: SkillRow): string | undefined => {
   const library = row.entry?.placements.find((p) => p.mode === "library");
   const occurrence =
@@ -148,9 +152,12 @@ const hubDetails = (row: SkillRow, entry: LibraryEntry): Detail[] => {
       pageLink(entry.source)
     )
   );
-  const files = skillFolderOf(row);
-  if (files !== undefined) {
-    details.push(linked({ key: "Files", value: files }, pathLink(files)));
+  const folder = entry.skill_folder ?? skillFolderOf(row);
+  if (folder !== undefined) {
+    const detail = { key: "Folder", tip: FOLDER_TIP, value: folder };
+    details.push(
+      entry.folder_missing === true ? detail : linked(detail, pathLink(folder))
+    );
   }
   if (entry.fork_id !== undefined) {
     details.push({ key: "Id", value: shortId(entry.fork_id) });
