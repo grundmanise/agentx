@@ -144,7 +144,7 @@ A Codex cloud task loads no skill from the folders of its computer. It loads the
 1. In ChatGPT, open **Plugins** and install **Plugin Creator**.
 2. In Codex, open **Settings**, then **Codex Cloud**, then **Environments**, and edit the environment of your repository.
 3. Add an environment variable `HUB_TOKEN` with your read-only token. For a public hub, skip this step.
-4. Copy the [install script](#the-install-script) below, set `HUB_URL` at its top, and paste it as the environment's install script.
+4. Copy the [install script](#the-install-script) below, set `HUB_URL` and `REPOSITORY` at its top, and paste it as the environment's install script.
 5. Let Codex prepare the environment, then select **Republish**. Codex can ask you to confirm that it may install your skills.
 6. Start a task in the environment and send the [copy prompt](#the-copy-prompt) below.
 7. Start a new task. Its skill list holds your skills as `agentx-hub:<name>`.
@@ -155,21 +155,24 @@ A Codex cloud task loads no skill from the folders of its computer. It loads the
 #!/bin/bash
 # agentx install script for a Codex cloud environment: puts the cloud machine's
 # skills into the repository's .agents/skills folder, outside Git.
-# Set HUB_URL below. Give the token as the environment variable HUB_TOKEN.
+# Set HUB_URL and REPOSITORY below. Give the token as the environment variable HUB_TOKEN.
 
 # The agentx build to install: "nightly" for the newest nightly build,
 # or "stable" for the latest release.
 AGENTX_VERSION="nightly"
 # The HTTPS URL of your hub.
 HUB_URL="https://github.com/you/agentx-hub"
+# The folder of your repository in the environment.
+REPOSITORY="/workspace/your-repository"
 
-set -eu
+set -euo pipefail
 exec >> /workspace/.agentx-setup.log 2>&1
 
 remote=${HUB_URL%/}
 remote=${remote%.git}
 bin=/workspace/.agentx-bin
-repo=$(find /workspace -mindepth 2 -maxdepth 2 -name .git -printf '%h\n' | head -n 1)
+repo=${REPOSITORY%/}
+[ -d "$repo/.git" ] || { echo "$repo is not a repository"; exit 1; }
 
 # 1. The home folder is read-only while Codex prepares the environment. Keep
 #    agentx's own files in the workspace and its library in the repository,
@@ -199,7 +202,7 @@ The script writes its output to `/workspace/.agentx-setup.log`. It stops at the 
 
 ### The copy prompt
 
-Replace `<repository>` with the name of your repository's folder.
+Replace `/workspace/<repository>` with the `REPOSITORY` of the install script.
 
 ```text
 Use the Plugin Creator skills.
