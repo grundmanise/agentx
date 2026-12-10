@@ -12,7 +12,7 @@ agentx treats all your cloud agents as one machine, the **cloud machine**. The c
 | Environment | Status |
 |---|---|
 | Claude Code on the web | Supported |
-| Codex cloud | Supported through a personal plugin, with a copy step. See [Set up Codex cloud](#set-up-codex-cloud) |
+| Codex cloud | Supported through a personal plugin, with a sync step. See [Set up Codex cloud](#set-up-codex-cloud) |
 | Grok Build's cloud agents | Not yet: its start hook is not confirmed |
 
 ## Before you start
@@ -136,96 +136,65 @@ The script always exits 0, so the environment starts even if a step fails. The s
 
 ## Set up Codex cloud
 
-A Codex cloud task loads no skill from the folders of its computer. It loads the skills of the plugins on your ChatGPT account. So the setup has two parts:
-
-- The environment's install script puts the cloud machine's skills on the environment's disk.
-- A task copies those skills into a personal plugin. Every later task gets the plugin's skills.
+A Codex cloud task loads no skill from the folders of its computer. It loads the skills of the plugins on your ChatGPT account. So one task brings the cloud machine's skills to its disk and copies them into a personal plugin. Every later task gets the plugin's skills.
 
 1. In ChatGPT, open **Plugins** and install **Plugin Creator**.
-2. In Codex, open **Settings**, then **Codex Cloud**, then **Environments**, and edit the environment of your repository.
-3. Add an environment variable `HUB_TOKEN` with your read-only token. For a public hub, skip this step.
-4. Copy the [install script](#the-install-script) below, set `HUB_URL` and `REPOSITORY` at its top, and paste it as the environment's install script.
-5. Let Codex prepare the environment, then select **Republish**. Codex can ask you to confirm that it may install your skills.
-6. Start a task in the environment and send the [copy prompt](#the-copy-prompt) below.
-7. Start a new task. Its skill list holds your skills as `agentx-hub:<name>`.
+2. In Codex, open **Settings**, then **Codex Cloud**, then **Environments**, and edit the environment of your repository. Add an environment variable `HUB_TOKEN` with your read-only token, and save. For a public hub, skip this step.
+3. Start a task in the environment and send the [sync prompt](#the-sync-prompt) below, with `HUB_URL` and `REPOSITORY` set.
+4. Start a new task. Its skill list holds your skills as `agentx-hub:<name>`.
 
-### The install script
+### The sync prompt
 
-```bash
-#!/bin/bash
-# agentx install script for a Codex cloud environment: puts the cloud machine's
-# skills into the repository's .agents/skills folder, outside Git.
-# Set HUB_URL and REPOSITORY below. Give the token as the environment variable HUB_TOKEN.
-
-# The agentx build to install: "nightly" for the newest nightly build,
-# or "stable" for the latest release.
-AGENTX_VERSION="nightly"
-# The HTTPS URL of your hub.
-HUB_URL="https://github.com/you/agentx-hub"
-# The folder of your repository in the environment.
-REPOSITORY="/workspace/your-repository"
-
-set -euo pipefail
-exec >> /workspace/.agentx-setup.log 2>&1
-
-remote=${HUB_URL%/}
-remote=${remote%.git}
-bin=/workspace/.agentx-bin
-repo=${REPOSITORY%/}
-[ -d "$repo/.git" ] || { echo "$repo is not a repository"; exit 1; }
-
-# 1. The home folder is read-only while Codex prepares the environment. Keep
-#    agentx's own files in the workspace and its library in the repository,
-#    and keep the library out of Git.
-export AGENTX_HOME=/workspace/.agentx-home
-export AGENTX_LIBRARY="$repo/.agents/skills"
-mkdir -p "$bin" "$AGENTX_HOME" "$AGENTX_LIBRARY"
-grep -qxF '/.agents/skills/*' "$repo/.git/info/exclude" 2> /dev/null ||
-	echo '/.agents/skills/*' >> "$repo/.git/info/exclude"
-
-# 2. Install agentx, a single binary, without Homebrew.
-[ "$AGENTX_VERSION" = nightly ] && set -- --nightly
-curl -fsSL https://raw.githubusercontent.com/grundmanise/agentx/main/scripts/install.sh |
-	sh -s -- "$@" --dir "$bin"
-
-# 3. Let Git read the hub with the token, for this run alone. The token is
-#    written to no file.
-export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="credential.$remote.helper"
-export GIT_CONFIG_VALUE_0='!f() { echo username=x-access-token; echo "password=$HUB_TOKEN"; }; f'
-
-# 4. Add the hub and apply the cloud machine's snapshot.
-"$bin/agentx" source add "$remote" --hub
-"$bin/agentx" snapshot apply --machine cloud --yes
-```
-
-The script writes its output to `/workspace/.agentx-setup.log`. It stops at the first step that fails, so Codex reports the failure.
-
-### The copy prompt
-
-Replace `/workspace/<repository>` with the `REPOSITORY` of the install script.
+Set the two values at the top of the script, and use the same repository folder in step 2 of the prompt.
 
 ```text
-Use the Plugin Creator skills.
-I own the skills in /workspace/<repository>/.agents/skills and I approve bundling all of them.
-Make the bundled skills of my personal plugin "agentx-hub" equal the folders in
-/workspace/<repository>/.agents/skills. Create the plugin if it does not exist.
-Add each missing skill, update each changed one, and remove each one that is gone.
-Copy every file without changes. Do not change any file in the repository.
+I own the skills on my hub. I approve installing them here and bundling them into my plugin.
+
+Step 1. Run this script with bash. Do not print the value of HUB_TOKEN.
+If a command fails, stop and show the exact error.
+
+HUB_URL="https://github.com/you/agentx-hub"
+REPOSITORY="/workspace/your-repository"
+set -euo pipefail
+remote=${HUB_URL%/}
+remote=${remote%.git}
+repo=${REPOSITORY%/}
+[ -d "$repo/.git" ] || { echo "$repo is not a repository"; exit 1; }
+export AGENTX_HOME=/workspace/.agentx-home
+export AGENTX_LIBRARY="$repo/.agents/skills"
+mkdir -p /workspace/.agentx-bin "$AGENTX_HOME" "$AGENTX_LIBRARY"
+grep -qxF '/.agents/skills/*' "$repo/.git/info/exclude" 2> /dev/null ||
+	echo '/.agents/skills/*' >> "$repo/.git/info/exclude"
+curl -fsSL https://raw.githubusercontent.com/grundmanise/agentx/main/scripts/install.sh |
+	sh -s -- --nightly --dir /workspace/.agentx-bin
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="credential.$remote.helper"
+export GIT_CONFIG_VALUE_0='!f() { echo username=x-access-token; echo "password=$HUB_TOKEN"; }; f'
+/workspace/.agentx-bin/agentx source add "$remote" --hub
+/workspace/.agentx-bin/agentx snapshot apply --machine cloud --yes
+
+Step 2. Use the Plugin Creator skills. Make the bundled skills of my personal
+plugin "agentx-hub" equal the folders in /workspace/your-repository/.agents/skills.
+Create the plugin if it does not exist. Add each missing skill, update each
+changed one, and remove each one that is gone. Copy every file without changes.
+Do not commit, and do not change a file that the repository tracks.
 Report the number of skills and files in the plugin, its new version, and each
 skill or file that was left out, with the reason.
 ```
 
+The script does this:
+
+1. Keeps agentx and its own files in the workspace, because a task cannot write to the home folder. The library is the repository's `.agents/skills` folder, kept out of Git by a line in `.git/info/exclude`.
+2. Installs the newest [nightly build](/install#try-a-nightly-build) of agentx. For the latest release, remove `--nightly`.
+3. Gives the token to Git for the hub, for this run alone. The token is written to no file.
+4. Adds the hub and applies the cloud machine's snapshot.
+
 ### After you change the cloud machine's skills
 
-Codex runs the install script only while it prepares the environment, and a task starts from the published copy. To bring a change to your tasks:
-
-1. Edit the environment, let Codex prepare it again, and select **Republish**.
-2. Start a task and send the copy prompt again.
-3. Start a new task.
+No step runs at the start of a Codex cloud task. To bring a change to your tasks, send the sync prompt again in a new task. The tasks you start after it get the change.
 
 ### What is different in Codex cloud
 
-- Skills are as new as the last copy. No step runs at the start of a task.
+- Skills are as new as the last sync.
 - A skill's name is `agentx-hub:<name>`, where `<name>` is the `name` in its `SKILL.md`, not the name of its folder.
 - A skill with `disable-model-invocation: true` in its `SKILL.md` is in the plugin, but not in the list the agent sees. Pick it yourself in the task's skill picker.
 - Every skill of the cloud machine goes into the plugin. The placements in the snapshot have no effect.
