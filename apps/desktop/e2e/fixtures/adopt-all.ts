@@ -48,7 +48,7 @@ const unmanaged = (name: string): LibraryEntry => ({
 
 /** The same directory once adopted: a skill of the source the tool installed it from. */
 const adopted = (name: string, source: string): LibraryEntry => ({
-  base_hash: `h-${name}`,
+  source_hash: `h-${name}`,
   content_hash: `h-${name}`,
   kind: "managed",
   name,

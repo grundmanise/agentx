@@ -79,7 +79,7 @@ export const library: LibraryEntry[] = [
     universal,
   },
   {
-    base_hash: "h-pdf",
+    source_hash: "h-pdf",
     content_hash: "h-pdf",
     kind: "managed",
     name: "pdf",
@@ -90,7 +90,7 @@ export const library: LibraryEntry[] = [
     universal,
   },
   {
-    base_hash: "h-pdf",
+    source_hash: "h-pdf",
     content_hash: "h-letters",
     fork_id: "f0f0f0f0f0f0",
     kind: "managed",
@@ -120,7 +120,7 @@ export const library: LibraryEntry[] = [
     universal,
   },
   {
-    base_hash: "h-review-base",
+    source_hash: "h-review-base",
     candidate: {
       content_hash: "h-review-next",
     },

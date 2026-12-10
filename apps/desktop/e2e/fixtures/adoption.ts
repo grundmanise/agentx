@@ -24,7 +24,7 @@ const libraryPlacements = (name: string) =>
  */
 const more: LibraryEntry[] = [
   {
-    base_hash: "h-lint",
+    source_hash: "h-lint",
     content_hash: "h-lint",
     drift: ["source removed"],
     kind: "managed",

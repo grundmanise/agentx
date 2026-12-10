@@ -574,7 +574,7 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 		return "", skip(e.Name + " on this machine is a hub skill, and the snapshot lists a skill of " + e.Source)
 	case ok && (!rec.HasImport || rec.Import.Source != e.Source || rec.Import.Path != subpathOf(e)):
 		return "", skip(e.Name + " on this machine comes from another source or folder than the one the snapshot names")
-	case ok && e.Commit != "" && (rec.Commit == e.Commit || rec.Import.Hash == e.BaseHash):
+	case ok && e.Commit != "" && (rec.Commit == e.Commit || rec.Import.Hash == e.SourceHash):
 		return r.place(ctx, e, importKept)
 	}
 	fx := r.sources[e.Source]
@@ -603,7 +603,7 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 	switch {
 	case ok && next.Hash == rec.Import.Hash:
 		return r.place(ctx, e, importKept)
-	case e.Commit == "" || next.Hash == e.BaseHash:
+	case e.Commit == "" || next.Hash == e.SourceHash:
 	case ok || e.SourceCommit == "" || e.SourceCommit == tip:
 		return "", unheld
 	default:
@@ -618,7 +618,7 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 		if next, err = r.readVersion(ctx, fx.src, tip, sk); err != nil {
 			return "", err
 		}
-		if next.Hash != e.BaseHash {
+		if next.Hash != e.SourceHash {
 			return "", unheld
 		}
 	}

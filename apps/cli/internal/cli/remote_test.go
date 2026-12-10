@@ -398,7 +398,7 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	file := b.exportSnapshot("export")
 	for _, rec := range b.readExportFile(file)["skills"].([]any) {
 		if r := rec.(map[string]any); r["name"] == "alpha" {
-			equal(t, "the exported base hash", r["base_hash"], second)
+			equal(t, "the exported base hash", r["source_hash"], second)
 			equal(t, "the exported upstream subpath", r["upstream_subpath"], "skills/alpha")
 		}
 	}

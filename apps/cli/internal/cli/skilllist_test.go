@@ -35,10 +35,10 @@ func TestSkillListReportsManagedAndUnmanaged(t *testing.T) {
 	managed, unmanaged := events[0], events[1]
 	equal(t, "the first name", managed["name"], "alpha")
 	equal(t, "the first kind", managed["kind"], "managed")
-	equal(t, "the first base hash", managed["base_hash"], managed["content_hash"])
+	equal(t, "the first base hash", managed["source_hash"], managed["content_hash"])
 	equal(t, "the second name", unmanaged["name"], "mine")
 	equal(t, "the second kind", unmanaged["kind"], "unmanaged")
-	for _, field := range []string{"source", "subpath", "base_hash", "state"} {
+	for _, field := range []string{"source", "subpath", "source_hash", "state"} {
 		if _, ok := unmanaged[field]; ok {
 			t.Errorf("an unmanaged skill carries %s: %v", field, unmanaged[field])
 		}

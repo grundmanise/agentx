@@ -460,7 +460,7 @@ const soundSnapshot = `{"schema_version": 2,
  "configurations": [{"id": "claude-code", "client": "claude-code", "name": "Claude Code", "enabled": true, "reads_library": false}],
  "skills": [{"name": "alpha", "kind": "managed", "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "source": "https://github.com/example/skills", "subpath": "skills/alpha",
-  "base_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "placements": ["claude-code"]}],
+  "source_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "placements": ["claude-code"]}],
  "mcp_servers": [], "plugins": []}
 `
 
@@ -572,13 +572,13 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 		}), "follows the latest version"},
 		{"an entry that follows with no folder", edited(func(doc map[string]any) {
 			e := doc["skills"].([]any)[0].(map[string]any)
-			for _, key := range []string{"commit", "base_hash", "subpath"} {
+			for _, key := range []string{"commit", "source_hash", "subpath"} {
 				delete(e, key)
 			}
 		}), "not its folder in it"},
 		{"an entry that follows from a URL that is no source", edited(func(doc map[string]any) {
 			e := doc["skills"].([]any)[0].(map[string]any)
-			for _, key := range []string{"commit", "base_hash"} {
+			for _, key := range []string{"commit", "source_hash"} {
 				delete(e, key)
 			}
 			e["source"] = credentialed
@@ -590,8 +590,8 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 		}), "and hub skills have no subpath"},
 		{"a record of a shared source with an upstream", recordWith("upstream", "https://github.com/example/other"), "only hub skills have"},
 		{"a record with no commit", recordWith("commit", "HEAD"), "does not name the commit"},
-		{"a record with a bad hash", recordWith("base_hash", "nonsense"), "one upstream version"},
-		{"a hub skill with a bad hash", hubWith("base_hash", "nonsense"), "one upstream version"},
+		{"a record with a bad hash", recordWith("source_hash", "nonsense"), "one upstream version"},
+		{"a hub skill with a bad hash", hubWith("source_hash", "nonsense"), "one upstream version"},
 		{"a record that walks out", recordWith("name", "../evil"), "not a name the library and a branch can both hold"},
 		{"a record named for a nested branch", recordWith("name", "nested/deeper"), "not a name the library and a branch can both hold"},
 		{"a record given twice", edited(func(doc map[string]any) {

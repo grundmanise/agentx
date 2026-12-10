@@ -115,7 +115,7 @@ export const ADDED_SKILLS = ["docx", "xlsx"];
 
 /** A managed skill of the source, placed like the new skill. */
 const addedEntry = (name: string): LibraryEntry => ({
-  base_hash: `h-${name}`,
+  source_hash: `h-${name}`,
   content_hash: `h-${name}`,
   kind: "managed",
   name,

@@ -47,7 +47,7 @@ const hubSkill = (
 });
 
 const ofSource = (name: string): LibraryEntry => ({
-  base_hash: `h-${name}`,
+  source_hash: `h-${name}`,
   content_hash: `h-${name}`,
   kind: "managed",
   name,

@@ -119,7 +119,7 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 		t.Fatalf("%d records, want 1:\n%s", len(skills), raw)
 	}
 	rec := skills[0].(map[string]any)
-	equal(t, "the entry's fields", keysOf(rec), "base_hash,commit,kind,name,placements,source,source_commit,subpath")
+	equal(t, "the entry's fields", keysOf(rec), "commit,kind,name,placements,source,source_commit,source_hash,subpath")
 	equal(t, "name", rec["name"], "keeper")
 	equal(t, "kind", rec["kind"], "managed")
 	equal(t, "source", rec["source"], s.url)
@@ -129,10 +129,10 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 	equal(t, "commit", rec["commit"], h.storeGit("rev-parse", "refs/heads/managed/keeper"))
 
 	// An entry carries the base version the branch records and no hash of
-	// any directory, so its base_hash is the base_hash the listing reports
+	// any directory, so its source_hash is the source_hash the listing reports
 	// for the same skill: one datum under one name in both.
 	list := h.run("--json", "skill", "list")
-	equal(t, "base_hash", rec["base_hash"], h.one(list.stdout, "library_skill")["base_hash"])
+	equal(t, "source_hash", rec["source_hash"], h.one(list.stdout, "library_skill")["source_hash"])
 }
 
 // TestExportListsTheLibraryWithItsPlacements is the shape of the listing

@@ -9,7 +9,7 @@ import { detailsOf, VERSION_TIP } from "#/screens/skills/details.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 
 const entry: LibraryEntry = {
-  base_hash: "7c0cb44400ae1f0b81f9ac2d9d85e7d0",
+  source_hash: "7c0cb44400ae1f0b81f9ac2d9d85e7d0",
   content_hash: "7c0cb44400ae1f0b81f9ac2d9d85e7d0",
   kind: "managed",
   name: "pdf",

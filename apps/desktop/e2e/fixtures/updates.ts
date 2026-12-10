@@ -75,7 +75,7 @@ export const updatesInventory = inventoryOf(updatesLibrary);
 const event = (
   fields: Partial<UpdateAvailableEvent> & { name: string }
 ): UpdateAvailableEvent => ({
-  base_hash: `h-${fields.name}-base`,
+  source_hash: `h-${fields.name}-base`,
   candidate: `c0ffee${fields.name}`,
   candidate_hash: `h-${fields.name}-next`,
   files: [],
@@ -118,7 +118,7 @@ const lettersUpdate = event({
 
 /** What `skill check-updates` emits for what another of your machines published to release-notes. */
 const releaseNotesUpdate = event({
-  base_hash: "",
+  source_hash: "",
   candidate: "77e1d0c0ffee",
   candidate_hash: "",
   candidate_upstream_time: "2026-10-01T18:30:00Z",

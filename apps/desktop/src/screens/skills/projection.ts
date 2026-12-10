@@ -201,7 +201,7 @@ export const updateVersions = (update: UpdateOffer): string => {
   if (fromAnotherMachine(update)) {
     return newer;
   }
-  return `${shortId(update.entry.base_hash ?? "")} → ${newer}`;
+  return `${shortId(update.entry.source_hash ?? "")} → ${newer}`;
 };
 
 /**
@@ -997,7 +997,7 @@ export const entryVersionOf = (entry: LibraryEntry) =>
     entry.content_hash,
     entry.kind,
     entry.state ?? "",
-    entry.base_hash ?? "",
+    entry.source_hash ?? "",
     (entry.drift ?? []).join(","),
     entry.hub_ahead?.commit ?? "",
     entry.candidate?.content_hash ?? "",

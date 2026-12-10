@@ -251,11 +251,11 @@ func (inv *invocation) exportToMachine(ctx context.Context, id string) error {
 func keepSourceCommits(skills []snapshotSkill, held snapshot) {
 	for i := range skills {
 		e := &skills[i]
-		if e.Subpath == nil || e.BaseHash == "" {
+		if e.Subpath == nil || e.SourceHash == "" {
 			continue
 		}
 		h := snapshotEntry(held, e.Name)
-		if h != nil && h.SourceCommit != "" && h.Source == e.Source && h.Subpath != nil && *h.Subpath == *e.Subpath && h.BaseHash == e.BaseHash {
+		if h != nil && h.SourceCommit != "" && h.Source == e.Source && h.Subpath != nil && *h.Subpath == *e.Subpath && h.SourceHash == e.SourceHash {
 			e.SourceCommit = h.SourceCommit
 		}
 	}

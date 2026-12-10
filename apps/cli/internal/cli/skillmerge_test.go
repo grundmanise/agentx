@@ -188,7 +188,7 @@ func TestSkillUpdateMergesANonOverlappingEdit(t *testing.T) {
 	sameTree(t, "cortex's copy", libraryTree(t, cortex), edited)
 	ev := h.one(out.stdout, "library_skill")
 	equal(t, "state", ev["state"], stateModified)
-	equal(t, "base_hash", ev["base_hash"], h.trailer(candidate, lineage.TrailerHash))
+	equal(t, "source_hash", ev["source_hash"], h.trailer(candidate, lineage.TrailerHash))
 	for _, field := range []string{"candidate", "pending_merge"} {
 		if _, ok := ev[field]; ok {
 			t.Errorf("the merged skill carries %s: %v", field, ev[field])

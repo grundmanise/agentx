@@ -162,7 +162,7 @@ export interface LibraryEntry {
   subpath?: string;
   upstream?: string;
   upstream_subpath?: string;
-  base_hash?: string;
+  source_hash?: string;
   content_hash: string;
   state?: SkillState;
   drift?: DriftState[];
@@ -207,7 +207,7 @@ export interface SnapshotSkill {
   subpath?: string;
   upstream?: string;
   upstream_subpath?: string;
-  base_hash?: string;
+  source_hash?: string;
   source_commit?: string;
   placements: string[];
 }
@@ -551,7 +551,7 @@ export interface UpdateAvailableEvent {
   subpath?: string;
   upstream?: string;
   upstream_subpath?: string;
-  base_hash: string;
+  source_hash: string;
   candidate: string;
   candidate_hash: string;
   candidate_upstream_time?: string;
@@ -627,7 +627,7 @@ export interface InstallableSkillEvent {
   source: string;
   upstream?: string;
   upstream_subpath?: string;
-  base_hash?: string;
+  source_hash?: string;
 }
 
 export interface ErrorEvent {

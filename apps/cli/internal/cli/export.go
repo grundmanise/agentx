@@ -97,7 +97,7 @@ type snapshotConfiguration struct {
 // the source its import commit names for a skill of a shared source, and
 // the hub, with no subpath, for hub skills, absent while no
 // hub is set. Upstream and UpstreamSubpath are where a forked
-// skill came from. Commit and BaseHash are its version: the commit its
+// skill came from. Commit and SourceHash are its version: the commit its
 // branch points at and the content hash of the upstream version it is
 // based on, the source's or the upstream's, the hash absent for a skill
 // based on no such version, as one skill new made has none. SourceCommit is
@@ -116,7 +116,7 @@ type snapshotSkill struct {
 	Subpath         *string  `json:"subpath,omitempty"` // "" for a skill at the source's root
 	Upstream        string   `json:"upstream,omitempty"`
 	UpstreamSubpath *string  `json:"upstream_subpath,omitempty"`
-	BaseHash        string   `json:"base_hash,omitempty"`
+	SourceHash      string   `json:"source_hash,omitempty"`
 	SourceCommit    string   `json:"source_commit,omitempty"` // a commit of the source that holds the base version, for a skill of a shared source
 	Placements      []string `json:"placements"`
 }
@@ -443,12 +443,12 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 		e := snapshotSkill{
 			Name: entry.Name, Kind: entry.Kind, ForkID: entry.ForkID,
 			Source: entry.Source, Subpath: entry.Subpath, Upstream: entry.Upstream, UpstreamSubpath: entry.UpstreamSubpath,
-			BaseHash:   entry.BaseHash,
+			SourceHash: entry.SourceHash,
 			Placements: placementIDs(entry.Placements),
 		}
 		if ok {
 			e.Commit = rec.Commit
-			if rec.Kind == lineage.KindManaged && e.Subpath != nil && e.BaseHash != "" {
+			if rec.Kind == lineage.KindManaged && e.Subpath != nil && e.SourceHash != "" {
 				e.SourceCommit = inv.sourceCommitOf(ctx, rec, installs)
 			}
 		}

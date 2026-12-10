@@ -494,11 +494,11 @@ func recordedImport(e snapshotSkill, hubSkill bool) (lineage.Import, bool) {
 	if hubSkill {
 		source, subpath = e.Upstream, e.UpstreamSubpath
 	}
-	i := lineage.Import{Source: source, Hash: e.BaseHash}
+	i := lineage.Import{Source: source, Hash: e.SourceHash}
 	if subpath != nil {
 		i.Path = *subpath
 	}
-	return i, source != "" || subpath != nil || e.BaseHash != ""
+	return i, source != "" || subpath != nil || e.SourceHash != ""
 }
 
 // validEntries refuses skill entries that are not ones agentx could act
@@ -538,7 +538,7 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 			return refuse(e.Name + " does not name the commit its branch points at")
 		case e.SourceCommit != "" && !lineage.IsObjectID(e.SourceCommit):
 			return refuse(e.Name + " does not name a commit of its source")
-		case e.SourceCommit != "" && (e.Commit == "" || e.BaseHash == "" || e.Subpath == nil):
+		case e.SourceCommit != "" && (e.Commit == "" || e.SourceHash == "" || e.Subpath == nil):
 			return refuse(e.Name + " names a commit of its source, which only an exact entry of a shared source's skill has")
 		}
 		seen[e.Name] = true
@@ -547,7 +547,7 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 		}
 		if e.Kind == lineage.KindUnmanaged {
 			if e.ForkID != "" || e.Commit != "" || e.Source != "" || e.Subpath != nil || e.Upstream != "" ||
-				e.UpstreamSubpath != nil || e.BaseHash != "" || e.SourceCommit != "" {
+				e.UpstreamSubpath != nil || e.SourceHash != "" || e.SourceCommit != "" {
 				return refuse(e.Name + " is unmanaged, which has no source and no version")
 			}
 			continue
@@ -567,7 +567,7 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 		}
 		imported, named := recordedImport(e, hubSkill)
 		if e.Commit == "" {
-			if e.BaseHash != "" || e.Upstream != "" || e.UpstreamSubpath != nil {
+			if e.SourceHash != "" || e.Upstream != "" || e.UpstreamSubpath != nil {
 				return refuse(e.Name + " names no commit, so it follows the latest version, and names part of a version all the same")
 			}
 			// A source and a folder of it, held to the same reader as an
