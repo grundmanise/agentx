@@ -39,8 +39,8 @@ type adoptPlace struct {
 	// and "" when a .gitignore of its own decides what git records.
 	bare string
 	// asCopy says every configuration whose own skills directory holds it
-	// places copies: a copy --force replaces gets a copy of the library
-	// entry, see stageAdoptCopies.
+	// places copies: a copy of an adoption stays where it is, as agentx's
+	// copy, see stageAdoptCopies.
 	asCopy bool
 	// replace says it holds other files and --force replaces it, see
 	// readAdoptCopies.
@@ -699,9 +699,11 @@ func stageAdoptPlaces(m *home.Mutation, fk *forking, libPath string, done *place
 // name, the real directories the detected configurations' own skills
 // directories hold under that name, see adoptSites: what a client copied
 // there, or a tool that installed the skill into the library and into
-// that client's directory. Each is a candidate copy, see readAdoptCopies,
-// but one whose configurations all place symlinks in a skills directory
-// agentx cannot write, which refuses the adoption, see adoptLeftRefusal.
+// that client's directory. One is a candidate copy, see readAdoptCopies,
+// where every configuration it belongs to places the same way: copies,
+// and it stays as agentx's copy, or symlinks, and agentx can write its
+// skills directory to replace it. Any other refuses the adoption, see
+// adoptLeftRefusal.
 func (inv *invocation) findAdoptCopies(fk *forking, name string) error {
 	dirs, _ := inv.adoptSites(name)
 	if len(dirs) == 0 {
@@ -713,10 +715,15 @@ func (inv *invocation) findAdoptCopies(fk *forking, name string) error {
 	}
 	for _, p := range dirs {
 		p.targets = withCopies(p.targets, s.CopyConfigurations)
-		p.asCopy = !slices.ContainsFunc(p.targets, func(t placeTarget) bool { return !t.copies })
-		if !slices.ContainsFunc(p.targets, func(t placeTarget) bool { return t.copies }) &&
-			unix.Access(filepath.Dir(p.path), unix.W_OK|unix.X_OK) != nil {
+		copies := func(t placeTarget) bool { return t.copies }
+		p.asCopy = !slices.ContainsFunc(p.targets, func(t placeTarget) bool { return !copies(t) })
+		switch {
+		case !p.asCopy && slices.ContainsFunc(p.targets, copies):
+			p.left = mixedPlacements(p.targets)
+		case !p.asCopy && unix.Access(filepath.Dir(p.path), unix.W_OK|unix.X_OK) != nil:
 			p.left = "folder is not writable by agentx"
+		}
+		if p.left != "" {
 			fk.left = append(fk.left, p)
 			continue
 		}
@@ -728,10 +735,9 @@ func (inv *invocation) findAdoptCopies(fk *forking, name string) error {
 // readAdoptCopies reads what the library entry an adoption takes holds,
 // and what each of its candidate copies holds, see findAdoptCopies, as
 // readAdoptPlaces reads a directory: a copy that holds the same files
-// stays one, see copyOf and stageAdoptCopies. One that holds other files
-// is replaced under --force, its files lost, unless configurations that
-// place copies and ones that place symlinks share it, and refuses the
-// adoption otherwise, as one that cannot be read does, see
+// stays one, to be replaced by the library's symlink, see copyOf. One that
+// holds other files is replaced too under --force, its files lost, and
+// refuses the adoption otherwise, as one that cannot be read does, see
 // adoptLeftRefusal.
 func (inv *invocation) readAdoptCopies(fk *forking) error {
 	if len(fk.copies) == 0 {
@@ -752,8 +758,6 @@ func (inv *invocation) readAdoptCopies(fk *forking) error {
 		case read.copyOf(lib, ignoreSystem):
 			same = append(same, read)
 			continue
-		case !p.asCopy && slices.ContainsFunc(p.targets, func(t placeTarget) bool { return t.copies }):
-			p.left = mixedPlacements(p.targets)
 		case inv.adoptForce:
 			read.replace = true
 			same = append(same, read)
@@ -795,9 +799,9 @@ func inQuotes(path string) string {
 	return `"` + path + `"`
 }
 
-// mixedPlacements is why a directory with other files read by
-// configurations that place copies and ones that place symlinks cannot be
-// replaced: it names them by name, the ones that place copies first. Pure.
+// mixedPlacements is why a directory read by configurations that place
+// copies and ones that place symlinks cannot be replaced: it names them
+// by name, the ones that place copies first. Pure.
 func mixedPlacements(targets []placeTarget) string {
 	var copies, links []string
 	for _, t := range targets {
@@ -856,37 +860,28 @@ func adoptCopiesHold(fk *forking) bool {
 }
 
 // stageAdoptCopies plans, into m, what becomes of the copies of an
-// adoption of a library entry, see readAdoptCopies. One that holds the
-// library entry's files stays where it is, untouched, and copy_mode
-// records it as agentx's copy for the configurations that do not read the
-// library, so a removal deletes it and an update refreshes it, whatever
-// those configurations place. One --force replaces gets a copy of the
-// library entry in its place where every configuration places copies.
-// Any other, and one only clients that read the library read, which would
-// list the skill twice, is removed, retained until the mutation is
-// verified, and gets the library's symlink where a placement belongs, see
-// adoptPlace.linked. done records the configurations that see the skill
-// there.
+// adoption of a library entry, see readAdoptCopies. One in configurations
+// that place copies stays where it is, and copy_mode records it as
+// agentx's copy, so a removal deletes it and an update refreshes it; one
+// --force replaces gets a copy of the library entry in its place first. Any
+// other is removed, retained until the mutation is verified, and gets the
+// library's symlink where a placement belongs, see adoptPlace.linked. done
+// records the configurations that see the skill there.
 func (inv *invocation) stageAdoptCopies(m *home.Mutation, fk *forking, libPath string, done *placements) error {
 	for _, p := range fk.copies {
 		done.placed = append(done.placed, p.targets...)
-		switch {
-		case p.replace && p.asCopy:
-			if err := inv.stageAdoptReplacement(m, fk, p); err != nil {
-				return err
-			}
-			done.copies = append(done.copies, p.ids()...)
-		case !p.replace && p.linked():
-			for _, t := range p.targets {
-				if !t.atLibrary {
-					done.copies = append(done.copies, t.id)
+		if p.asCopy {
+			if p.replace {
+				if err := inv.stageAdoptReplacement(m, fk, p); err != nil {
+					return err
 				}
 			}
-		default:
-			m.Remove(p.path, p.state)
-			if p.linked() {
-				m.Link(p.path, libPath)
-			}
+			done.copies = append(done.copies, p.ids()...)
+			continue
+		}
+		m.Remove(p.path, p.state)
+		if p.linked() {
+			m.Link(p.path, libPath)
 		}
 	}
 	if len(done.copies) == 0 {
