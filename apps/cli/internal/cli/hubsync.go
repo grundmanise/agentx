@@ -9,6 +9,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
+	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
 // The hub step brings a fork up to date with what another machine
@@ -26,7 +27,10 @@ import (
 // update of the fork completes it once it is resolved there with git. The
 // hub step refuses a remote branch of the same name that is another
 // fork, by its fork id. It records the fork's unpublished edits before it
-// takes anything in, see recordFirst, so they are kept, still unpublished.
+// takes anything in, see recordFirst, so they are kept, still unpublished,
+// unless the hub holds them already: a fork whose skill folder holds what
+// the remote tip holds, and whose tip the remote tip descends from, is
+// fast-forwarded with nothing recorded and its folder left as it is.
 
 // pullEvent is what the hub step did to one fork.
 type pullEvent struct {
@@ -145,9 +149,13 @@ func (inv *invocation) syncFork(ctx context.Context, gitDir string, rec lineage.
 // missing, see folderMissing, and one with a repository nested in it that
 // no ignore rule covers or what git cannot record, see recordFirst, exit
 // code 6, before anything is written. A fork the hub has
-// nothing new for is up to date whatever its skill folder holds. Then the
-// fork's unpublished edits are recorded, see recordFirst, and what follows
-// is judged on the tip that holds them.
+// nothing new for is up to date whatever its skill folder holds. Then a
+// fork whose tip the remote tip descends from, and whose skill folder holds
+// what the remote tip holds, the tree recordFirst would record of it, see
+// hubVersion, is fast-forwarded to it with nothing recorded and its folder
+// left as it is. Any other fork's unpublished edits are
+// recorded, see recordFirst, and what follows is judged on the tip that
+// holds them.
 //
 // A fork whose tip the remote tip descends from is fast-forwarded to it.
 // Any other is merged with it by merge-tree, with git's own merge base: a
@@ -180,26 +188,38 @@ func (inv *invocation) judgePull(ctx context.Context, gitDir string, rec lineage
 	if err != nil {
 		return "", nil, failureOf(err)
 	}
-	// Edits are recorded first, as a commit on the tip that the remote tip
+	fork.site, fork.laidTip = site, site.rec.Commit
+	j, f := inv.judgeRecord(ctx, site, func(lost []string) *failure { return fork.unrecordable(site, lost) })
+	if f != nil {
+		return "", nil, f
+	}
+	// A fork whose tip the remote tip descends from and whose skill folder
+	// holds what the remote tip holds already takes it as it is: nothing is
+	// recorded and the folder is left alone, the branch alone moving. Any
+	// other's edits are recorded first, as a commit on the tip that the remote tip
 	// does not descend from, so the fork is merged with the remote tip
 	// rather than fast-forwarded past them. The merge base read above still
 	// holds, since the remote tip does not hold the new commit.
 	// The writer is read only when there are edits to record, and then
 	// kept for the merge, which a recorded commit always makes.
-	fork.site, fork.laidTip = site, site.rec.Commit
 	var w *forkWriter
-	site, _, f := inv.recordFirst(ctx, &w, site, "updated", func(lost []string) *failure { return fork.unrecordable(site, lost) })
-	if f != nil {
+	if held := hubVersion(site, theirs, there.Tree); base == rec.Commit && !j.clean && held.holds(j.written) {
+		j.clean, j.at = true, held
+		fork.judged, fork.held = j, true
+	} else if site, _, f = inv.recordJudged(ctx, &w, site, j, "updated"); f != nil {
 		return "", nil, f
 	}
 	rec, fork.site = site.rec, site
 	u := &updating{name: name, libPath: site.libPath, fork: fork}
 	if base == rec.Commit {
-		judged, f := inv.cleanSite(ctx, site, fork)
-		if f != nil {
-			return "", nil, f
+		if !fork.held {
+			judged, f := inv.cleanSite(ctx, site, fork)
+			if f != nil {
+				return "", nil, f
+			}
+			fork.judged = judged
 		}
-		fork.judged, fork.base = judged, there.Base
+		fork.base = there.Base
 		fork.stale = staleCandidate(rec, there.Base)
 		if f := inv.layFork(ctx, u, theirs); f != nil {
 			return "", nil, f
@@ -247,6 +267,15 @@ func (inv *invocation) judgePull(ctx context.Context, gitDir string, rec lineage
 		return "", nil, f
 	}
 	return pullMerged, u, nil
+}
+
+// hubVersion is the remote tip theirs of the fork at site, whose root
+// tree is tree, as a version its skill folder is compared with: a folder
+// holds it when its tree under the skill's directory is the tip's whole
+// tree, which takes no git, so a tip holding anything beside that
+// directory is held by no folder.
+func hubVersion(site forkSite, theirs, tree string) version {
+	return version{load: theirs + ":" + site.dir, holds: func(id string) bool { return treeid.Wrap(site.dir, id) == tree }}
 }
 
 // sameForkRefusal refuses to take in, or to publish over, a remote branch

@@ -340,7 +340,9 @@ func sourceEntryOf(t *testing.T, h *harness, url string) map[string]any {
 // changed; b's update of every skill alone then takes it in, its hub
 // step with a pull event and the skill's library_skill event. The update
 // of it alone brings it to the next version a publishes, saying so in its
-// summary; updated again, it is up to date with the hub, exit 0. Once both
+// summary; b made the same edit and recorded it nowhere, so the update
+// fast-forwards to a's commit with nothing of b's recorded, its file left
+// as it was and the skill current; updated again, it is up to date with the hub, exit 0. Once both
 // machines changed its line, and b added a file of its own, b's check lists
 // only what a changed since the commit both share, and b's update leaves
 // the merge pending, exit 4, reported again as the hub's while
@@ -465,8 +467,21 @@ func TestSkillUpdateOfAForkPullsThenMerges(t *testing.T) {
 	equal(t, "notes' tip", b.ref(lineage.ForkRef("notes")), published)
 	writeFile(t, filepath.Join(a.forkDir("notes"), "steps.md"), "the steps\n")
 	a.mustRun("skill", "publish", "notes", "-m", "Add the steps")
+	steps := filepath.Join(b.forkDir("notes"), "steps.md")
+	writeFile(t, steps, "the steps\n")
+	stat, err := os.Stat(steps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	published = a.ref(lineage.ForkRef("notes"))
 	out = b.mustRun("--json", "skill", "update", "notes")
 	contains(t, "the update of notes alone", b.one(out.stdout, "result")["summary"].(string), "updated notes to the latest published version; it has no upstream to update from")
+	equal(t, "the hub step of the edit both machines made", b.one(out.stdout, "pull")["outcome"], pullFastForward)
+	equal(t, "notes' tip, with nothing recorded", b.ref(lineage.ForkRef("notes")), published)
+	equal(t, "notes' state", b.librarySkill(out.stdout, "notes")["state"], stateCurrent)
+	if after, err := os.Stat(steps); err != nil || !os.SameFile(stat, after) || !after.ModTime().Equal(stat.ModTime()) {
+		t.Errorf("the update rewrote b's steps.md, which held the published version already (%v)", err)
+	}
 	out = b.mustRun("skill", "update", "notes")
 	contains(t, "the update with nothing new", out.stdout, "notes is up to date with the hub")
 
