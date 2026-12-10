@@ -133,11 +133,13 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `shell.divider` | `gray-890` | Split column divider, section dividers, table header rule |
 | `shell.scrim` | `black/50` | Behind the history sheet |
 | `shell.scrim-strong` | `black/55` | Behind dialogs and the palette |
-| `drop.bg` | `gray-990/88` | The drop overlay over the whole window while folders are dragged over it (§6 "Drop overlay") |
-| `drop.border` | `lime-400/50` | Its dashed 2px edge |
+| `drop.scrim` | `black/25` | The drop overlay over the whole window while folders are dragged over it (§6 "Drop overlay"): it dims the app under its blur |
+| `drop.bg` | `gray-990/50` | Its drop zone |
+| `drop.border` | `lime-400/50` | The drop zone's dashed 2px edge |
+| `drop.glow` | `inset 0 0 120px lime-400/8` | A faint glow inside the drop zone (`shadow-drop`) |
+| `drop.tile-bg` | `lime-400/10` | The tile behind its icon |
 | `drop.icon` | `accent.primary` | Its folder icon |
 | `drop.title` | `gray-50` | Its title |
-| `drop.text` | `gray-300` | The line under its title |
 | `shell.nav-text` | `gray-300` | Inactive nav item; `text.primary` on hover |
 | `shell.nav-active-bg` | `gray-910` | Active nav item |
 | `shell.nav-active-text` | `gray-50` | Active nav item label |
@@ -545,6 +547,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `shell.command-height` | 32 | `h-command` |  |
 | `shell.status-height` | 30 | `h-status` | Hub status pill |
 | `shell.panel-inset` | 10 | `mr-panel mb-panel` | Main panel inset from the right and bottom |
+| `drop.inset` | `shell.panel-inset` | `p-drop` | The drop overlay's zone from every window edge (§6 "Drop overlay") |
 | `stale-bar.height` | 36 | `h-stale-bar` | Stale bar at the top of the main panel |
 | `stale-bar.padding` | 0 16 | `px-stale-bar` |  |
 | `shell.focus-ring-width` | 2 | none: `index.css` sets it on every element | Keyboard focus outline |
@@ -666,6 +669,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `card.gap` | 12 | `gap-card` | Between Inbox cards |
 | `card.header-gap` | 14 | `gap-card-header` | Icon tile → text → actions |
 | `card.tile` | 34 | `size-card-tile` | Icon tile |
+| `drop.tile` | 64 | `size-drop-tile` | The drop overlay's icon tile |
 | `card.row-padding` | 10 0 | `py-card-row px-0` | Sub-rows inside the App card |
 | `banner.padding` | 14 16 14 14 | `py-banner pr-banner-right pl-banner` |  |
 | `banner.gap` | 14 | `gap-banner` | Tile → text → actions |
@@ -754,6 +758,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `code.height` | 340 | `h-code` | The SKILL.md pane while the files are read, at the pane's full height |
 | `code.loading-blur` | 8 | `blur-code-loading` | The stand-in SKILL.md under the spinner while the files are read |
 | `shell.panel-loading-blur` | 12 | `backdrop-blur-panel-loading` | The frosted pane over the kept inventory while the startup checks run (§8) |
+| `drop.blur` | 8 | `backdrop-blur-drop` | The app under the drop overlay (§6 "Drop overlay") |
 | `file-row.height` | 44 | `h-file-row` | File tree row |
 | `file-row.padding-x` | 16 | `px-file-row`, `right-file-row` for the control at the row's end |  |
 | `hunk.gap` | 12 | `gap-hunk` | Between hunk blocks |
@@ -822,7 +827,8 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `merge.dot-radius` | 50% | A file's dot and a side's dot in the merge dialog |
 | `popover.radius` | 16 |  |
 | `dialog.radius` | 24 |  |
-| `drop.radius` | 18 | The drop overlay's dashed edge |
+| `drop.radius` | `shell.panel-radius` | The drop overlay's zone, which sits in the window as the main panel does |
+| `drop.tile-radius` | 18 | The drop overlay's icon tile |
 | `sheet.radius` | 20 |  |
 | `log.output-radius` | 10 | The activity log's block of lines |
 | `palette.radius` | 20 |  |
@@ -1062,13 +1068,13 @@ The dialog changes only between three phases, since the run reports steps, not s
 - While it runs: the list stays as it was. The footer's left side (`DialogStatus`) shows "Importing x of N", x the skills the run is done with, each counted once its install step ends or, for a skill imported as it is, once it lands, over a progress bar (§6 "Progress bar") filled to x of N, which creeps toward the next skill while the run works on it. Import shows a `Spinner` and is disabled, at the same width. Nothing closes the dialog: Escape and a click outside do nothing.
 - Once it ended: the same groups. Each origin's count becomes "k of N", the skills it imported of its own, and a mark before its caption says how the group went: a check in `tone.primary.fg` when it imported all, a cross in `tone.danger.fg` when it imported none, an `AlertTriangleIcon` in `tone.attention.fg` when it imported some. Each row gets a check or a cross before the name, with why under the name of one that failed, in `type.secondary` `text.hint`: "No longer in source", "Couldn't reach source" or the CLI's reason; the row shows the source, so the reason leaves it out. "Can't be imported" and its rows take the cross too, since those skills were not imported either. A mark's title and accessible name say what it means. The footer says "Imported k of N" over the bar, which shows the imported share in `progress.done` and the rest in `progress.failed`. The button turns into Done, at the same width, and closes the dialog.
 
-Folders dropped on the window (§6 "Drop overlay") open the same dialog at its second phase, titled "Import N folders", N the folders dropped: one group, Folders, whose rows are the folders by name with the folder that holds each at the right end, until the run ends. Then its rows are the skills the run imported, each with the folder that holds its skill folder, marked as above. A dropped file is no folder and is left out of the run and the rows.
+Folders dropped on the window (§6 "Drop overlay") open the same dialog, titled "Add to hub", on what adding them would do, which `skill import --dry-run` says without changing anything. While it reads them, the rows are the folders dropped, by name, under Folders; the footer's left side says "Checking folders", and the footer holds Cancel and Add, pending (§6) and disabled. Then the rows are the skills Add would add, grouped by what becomes of their folders: Stay in their folders, Move to skills folder, Install from source and Replace with installed skill, each skill by name with the folder that holds its skill folder at the right end, `~` for the home folder, and, for a folder that moves or a skill installed from its source, where to or from on a line under it in `type.secondary` `text.hint`. The folders it would not add come last, under "Can't be added", each with why in the app's words, a command the CLI names left out. Add, a morph button (§6 "Morph button") at least `dialog.cta-min-width` wide, names the count ("Add 3 skills") and runs `skill import` over those skill folders; the dialog then follows the run as above, from its second phase, with "Adding x of N" and "Added k of N", without Cancel. Cancel, Escape or a click outside before Add closes the dialog and changes nothing. When nothing can be added, or the CLI could not say, the footer holds Close alone, secondary, with the refusal paragraph for the latter.
 
 It shows the result, so no toast does; the activity log (§6 "Sheet (Activity log)") has the run's command and how it ended. A run that fails before it reports any skill is a refusal paragraph (§6 "Refusal under a field") above the footer, the list as before the run, and Done. The dialog never shows the CLI's warnings as they are: a skill's own shows as why under its row, and a warning about no skill of the dialog stays in the activity log.
 
 ### Drop overlay
 
-While files or folders are dragged over the app's window, `src/app/drop-to-hub.tsx` covers the whole window: a 12 inset, then `drop.bg` with a dashed 2px `drop.border` edge and `drop.radius`, holding, centred and 12 apart, a `FolderIcon` (`lg`) in `drop.icon`, the title in `type.dialog-title` `drop.title`, and a line in `type.body` `drop.text`. It fades in (`animate-fade-in`), takes no pointer events, and goes when the drag leaves the window or drops. A drop opens the adopt dialog (§6 "Adopt dialog") on the run. It shows only once the startup checks pass, and never in a browser, which gives a page no path.
+While files or folders are dragged over the app's window, `src/app/drop-to-hub.tsx` covers the whole window above everything: `drop.scrim` over the app, blurred by `drop.blur`, and, `drop.inset` from every edge, the drop zone: `drop.bg` with a dashed 2px `drop.border` edge, `drop.radius` and `drop.glow`, holding, centred and 20 apart, a `FolderAddIcon` (`xl`) in `drop.icon` on a `drop.tile` tile of `drop.tile-bg` with `drop.tile-radius`, and the title, "Drop to add to hub", in `type.dialog-title` `drop.title`. It fades in (`animate-fade-in`) as the zone settles in (`animate-drop-zone`, §8), takes no pointer events, and goes when the drag leaves the window or drops. A drop opens the adopt dialog (§6 "Adopt dialog") on what adding the folders would do. It shows only once the startup checks pass, and never in a browser, which gives a page no path.
 
 ### Progress bar
 
@@ -1383,7 +1389,7 @@ Stroke icons on a 24 grid, `stroke-width` 1.75–2.25, round caps and joins. Fil
 
 An icon is a hand-written React component that takes the text colour; an illustration (such as the agentx mark) is an SVG file in `src/assets` shown as `<img>`.
 
-Sizes: `3xs` 10px (in a key hint), `2xs` 12px (in a pill), `xs` 14px, `sm` 15px, `md` 16px (the default), `lg` 18px.
+Sizes: `3xs` 10px (in a key hint), `2xs` 12px (in a pill), `xs` 14px, `sm` 15px, `md` 16px (the default), `lg` 18px, `xl` 28px (in the drop overlay's tile).
 
 The product mark is `shell.logo-mark` on `shell.logo-bg` with a 1px `shell.logo-ring` ring: 30px with `shell.logo-radius` in the sidebar (the height of the product name and machine label beside it), 40px with `startup.logo-radius` on the startup layer. Its SVG is also the source of the app icons: after changing it, run `pnpm tauri icon src/assets/agentx-mark.svg` and keep only the files `src-tauri/tauri.conf.json` lists. The SVG holds the two colours as hex values (`lime-400`, `gray-990`); change them together with the tokens.
 
@@ -1402,6 +1408,7 @@ Nothing loops forever, and nothing waits on purpose. Two things loop, each only 
 - Popovers (the sync status, the Filter popovers): shadcn's own open and close classes. The popover fades in and zooms from 95% at `popover.origin`, sliding 8px in from its trigger's side, in `.15s`; it fades and zooms out the same way when it closes, and takes no clicks on the way out.
 - Floating bar (`animate-floating-bar`, `animate-floating-bar-out`): it slides up from below the window's bottom edge (its height plus `floating-bar.offset`) as it fades in, `.28s` ease-out, when it appears. Once nothing is selected and no install runs, it slides back down below the edge as it fades out, `.22s` ease-in, still showing what it last showed, and takes no clicks on the way out (`src/screens/sources/action-bar.tsx`, `FloatingActionBar`). Selected again before it is gone, it stays.
 - Progress rim (`src/components/progress-rim/progress-rim.tsx`, `rim-progress.ts`, `rim-shader.ts`): the progress of a long command on the rim of a pill. While `skill add` runs, two arcs of light grow on the floating bar's border from its bottom centre, up each side, and meet at the top. A WebGL shader draws them on a canvas 26px larger than the bar on each side: a thin line in `floating-bar.rim` with `floating-bar.rim-flow` drifting through it, a soft glow outward that breathes, light that is faint at the tail and brightest at the head, and a 42px soft leading edge. The rim fades in over `.5s`. It never shows the CLI's steps as they come, since they arrive in bursts (three per skill and a rescan): it creeps toward 90% on its own, as a browser's loading bar does, and the steps only raise the floor it eases toward, at most 16% a second, so it never jumps and never reads as done before the run is. When the run ends, the end takes `1.79s`, and each phase is a share of it, so the whole end gets longer or shorter at once: the rim eases into 100% over the first 67% and the two arcs join from 33.5% to 83.8%; from 67% to 90.5% a bright band sweeps from the top centre back down both sides (smootherstep), its light rising fast and falling away; from 92.2% the rim fades out (smootherstep). Only then does the bar close if no skill is selected. A stopped or failed run drains back toward the bottom centre fast (`8` a second) and fades as it goes: it takes `.31s`, and fades from 16% of it (smootherstep). Reduced motion turns the sweep into one brief brightening of the whole rim. Reduced motion keeps the light still; the progress itself still grows. When the pill changes size, the rim is drawn again at the new size before the pill is shown, so it never blinks out. Without WebGL nothing is drawn and the bar keeps the same timing. The same rim, `sm`, runs on the title bar's sync pill while Publish all runs (§6 "Publish status (title bar)"): a canvas 14px larger than the pill, with a glow and head at 0.45 of the size and 0.55 of the brightness, so it reads as a hint beside the label, which still counts the skills. On so small a pill the joined ring would outshine the sweep, so as its arcs join the ring turns faint (its line at 0.45 of the light and 0.8 of the width, its glow at 0.15) and the band, unchanged, stands out from it.
+- Drop overlay (`animate-fade-in`, `animate-drop-zone`): the overlay fades in in `.2s` while its zone fades in from 98% scale, `.24s` `cubic-bezier(0.22, 1, 0.36, 1)`; it goes at once.
 - Startup check running (`animate-check-spin`): the status ring turns once a second, linear, until the check settles.
 - Pending controls (`Spinner` in `src/components/ui/spinner.tsx`, `animate-check-spin`): the same ring, once a second, linear, for the whole command; a control with a leading icon, such as Check updates or Check tools, shows it in the icon's place, so a long check reads as busy past its first second.
 - Screens fade in (`animate-fade-in`): opacity 0 → 1 over `.2s ease-out` when they mount, once the startup checks pass; a passing launch shows no startup layer.

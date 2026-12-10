@@ -1021,6 +1021,10 @@ export class MockCli {
         }
         return null;
       }
+      case "plugin:path|resolve_directory": {
+        // The home folder, the one the fixtures' paths are in.
+        return "/home/me";
+      }
       case "serve_log_path": {
         return serveLogPath;
       }
