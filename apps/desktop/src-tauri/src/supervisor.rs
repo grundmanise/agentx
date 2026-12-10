@@ -559,7 +559,7 @@ mod tests {
     #[test]
     fn door_of_reads_the_listening_event_alone() {
         let listening =
-            r#"{"type":"listening","schema_version":5,"url":"ws://127.0.0.1:4000/","token":"t0k"}"#;
+            r#"{"type":"listening","schema_version":6,"url":"ws://127.0.0.1:4000/","token":"t0k"}"#;
         assert_eq!(
             door_of(listening),
             Some(Door {
@@ -568,7 +568,7 @@ mod tests {
             })
         );
         let error =
-            r#"{"type":"error","schema_version":5,"code":"refused","message":"cannot listen"}"#;
+            r#"{"type":"error","schema_version":6,"code":"refused","message":"cannot listen"}"#;
         assert_eq!(door_of(error), None);
         assert_eq!(door_of("listening: ws://127.0.0.1:4000/"), None);
     }

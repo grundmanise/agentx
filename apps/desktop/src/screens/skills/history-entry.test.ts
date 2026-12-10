@@ -19,7 +19,7 @@ const first: HistoryEvent = {
   message: "Tighten the examples",
   name: "pdf-letters",
   parents: [],
-  schema_version: 5,
+  schema_version: 6,
   subject: "Tighten the examples",
   time: "2026-10-02T14:03:00Z",
   type: "history",
