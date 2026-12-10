@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
@@ -89,8 +90,11 @@ func countHashes(t *testing.T) map[string]int {
 	real := hashSkill
 	t.Cleanup(func() { hashSkill = real })
 	hashes := map[string]int{}
+	var mu sync.Mutex
 	hashSkill = func(root string, cache *HashCache, warn func(string)) string {
+		mu.Lock()
 		hashes[root]++
+		mu.Unlock()
 		return real(root, cache, warn)
 	}
 	return hashes

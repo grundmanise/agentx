@@ -38,7 +38,7 @@ func (s *scanner) librarySkills(dir string) []LibrarySkill {
 			Name:         filepath.Base(p.path),
 			Path:         p.path,
 			ResolvedPath: p.resolved,
-			ContentHash:  p.info.contentHash,
+			ContentHash:  p.info.hash(),
 		})
 	}
 	sort.Slice(skills, func(i, j int) bool { return skills[i].Name < skills[j].Name })
@@ -55,7 +55,7 @@ func ContentHashAt(dir string) (contentHash string, warnings []string) {
 	if err != nil {
 		real = dir
 	}
-	return s.skill(real).contentHash, s.sortedWarnings()
+	return s.skill(real).hash(), s.sortedWarnings()
 }
 
 // PlacementDir is the directory an explicit placement in this configuration

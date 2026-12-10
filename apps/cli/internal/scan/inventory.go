@@ -336,11 +336,11 @@ func Read(o Options) *Scan {
 		b.inventory.Configurations = append(b.inventory.Configurations, conf)
 		b.inventory.Edges = append(b.inventory.Edges, Edge{From: o.MachineID, To: conf.PhysicalID})
 		for _, l := range b.loadedOnce(dirs, o.Dirs.Library) {
-			b.add(conf, l.placement, ScopeUser, "", false, l.also...)
+			b.later(conf, l.placement, ScopeUser, "", "", false, l.also...)
 		}
 		if bi, ok := c.(builtInSkills); ok {
 			for _, p := range b.skillsIn(bi.BuiltInSkillsDir(o.Dirs)) {
-				b.add(conf, p, ScopeUser, "", true)
+				b.later(conf, p, ScopeUser, "", "", true)
 			}
 		}
 		if o.Project != "" {
@@ -349,7 +349,7 @@ func Read(o Options) *Scan {
 				project = append(project, filepath.Join(o.Project, rel))
 			}
 			for _, l := range b.loadedOnce(project, filepath.Join(o.Project, projectLibrary)) {
-				b.add(conf, l.placement, ScopeProject, "", false, l.also...)
+				b.later(conf, l.placement, ScopeProject, "", "", false, l.also...)
 			}
 		}
 		for _, cfg := range c.MCPConfigs(o.Dirs) {
@@ -359,6 +359,13 @@ func Read(o Options) *Scan {
 			b.addPlugin(conf, p)
 		}
 	}
+	for _, a := range b.adds {
+		skill := b.add(a.conf, a.placement, a.scope, a.plugin, a.builtIn, a.also...)
+		if a.pluginID != "" {
+			b.edge(a.pluginID, skill.PhysicalID)
+		}
+	}
+	b.adds = nil
 	if o.Library {
 		b.library = b.librarySkills(o.Dirs.Library)
 	}
@@ -380,7 +387,25 @@ type Scan struct {
 	declared  []*declaration
 	stored    map[string]home.Handshake // from the handshakes file, by occurrence id (by logical id from an earlier agentx)
 	library   []LibrarySkill            // the library's own directories, read only when Options.Library asks
+	adds      []pendingAdd              // the placements found, recorded once their skills are hashed
 	inventory Inventory
+}
+
+// pendingAdd is one placement the scan found, recorded by add once the
+// scan has found every skill, so that they are hashed side by side rather
+// than one after another.
+type pendingAdd struct {
+	conf                    Configuration
+	placement               placement
+	scope, plugin, pluginID string
+	builtIn                 bool
+	also                    []string
+}
+
+// later records a placement for add, and for an edge from the plugin with
+// physical id pluginID when it is one's.
+func (s *Scan) later(conf Configuration, p placement, scope, plugin, pluginID string, builtIn bool, also ...string) {
+	s.adds = append(s.adds, pendingAdd{conf: conf, placement: p, scope: scope, plugin: plugin, pluginID: pluginID, builtIn: builtIn, also: also})
 }
 
 // Library is the skills the library held when Read ran, sorted by name, or
@@ -408,16 +433,17 @@ func (s *Scan) Inventory() (Inventory, map[string]home.Handshake) {
 // add records one placement of a skill inside conf, owned by plugin when
 // the placement is inside one, and returns the skill's node.
 func (s *Scan) add(conf Configuration, p placement, scope, plugin string, builtIn bool, also ...string) *Skill {
-	node, ok := s.nodes[p.info.contentHash]
+	hash := p.info.hash()
+	node, ok := s.nodes[hash]
 	if !ok {
 		node = &Skill{
-			LogicalID:   id("skill", "content", p.info.contentHash),
+			LogicalID:   id("skill", "content", hash),
 			Name:        p.info.name,
 			Description: p.info.description,
-			ContentHash: p.info.contentHash,
+			ContentHash: hash,
 		}
-		node.PhysicalID = id("skill", node.LogicalID, s.MachineID, p.info.contentHash)
-		s.nodes[p.info.contentHash] = node
+		node.PhysicalID = id("skill", node.LogicalID, s.MachineID, hash)
+		s.nodes[hash] = node
 	}
 	occ := Occurrence{
 		Configuration: conf.ID,
