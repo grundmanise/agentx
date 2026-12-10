@@ -19,6 +19,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/interrupt"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
+	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 )
 
 // invocation is what every command shares for one run.
@@ -43,7 +44,9 @@ type invocation struct {
 	// update replaces the library directory, as for a skill not edited.
 	dropEdits string
 
-	excludes     sync.Once // reads excludesPath, the user's core.excludesFile; see excludesFile
+	hashesOnce   sync.Once       // loads hashes; see hashCache
+	hashes       *scan.HashCache // the content hashes the scans of this process keep; see hashCache
+	excludes     sync.Once       // reads excludesPath, the user's core.excludesFile; see excludesFile
 	excludesPath string
 	verdicts     map[string]keptVerdict   // serve's verdicts on managed skills, by name; nil keeps none, see holdsBase
 	forkWalks    *lineage.WalkCache       // serve's fork lineages, by branch tip, shared by its goroutines; nil keeps none, see lineageRecords

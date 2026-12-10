@@ -38,7 +38,7 @@ func TestContentHashCoversFilesOnly(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "ref", "notes.md"), []byte(ref), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if got := contentHash(dir, func(string) {}); got != wantHex {
+	if got := contentHash(dir, nil, func(string) {}); got != wantHex {
 		t.Fatalf("contentHash = %s, want %s", got, wantHex)
 	}
 }

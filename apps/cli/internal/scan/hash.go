@@ -24,22 +24,38 @@ func id(typ string, parts ...string) string {
 }
 
 // contentHash is the hash over a skill's files, as documented in the CLI
-// contract. root is the skill directory with every symlink resolved.
-func contentHash(root string, warn func(string)) string {
-	h := newContentHasher()
+// contract. root is the skill directory with every symlink resolved. With a
+// cache, the files are read only when their stamp is not the one the cache
+// holds for root.
+func contentHash(root string, cache *HashCache, warn func(string)) string {
 	w := &walker{root: root, warn: warn}
 	w.walk(root, "", []string{root})
 	sort.Slice(w.files, func(i, j int) bool { return w.files[i].rel < w.files[j].rel })
+	var st string
+	if cache != nil {
+		st = stamp(w.files)
+		if hash, ok := cache.lookup(root, st); ok {
+			return hash
+		}
+	}
+	h := newContentHasher()
 	for _, f := range w.files {
-		b, err := os.ReadFile(f.real)
+		b, err := readFile(f.real)
 		if err != nil {
 			warn(err.Error() + ", skipped")
 			continue
 		}
 		h.file(f.rel, b)
 	}
-	return h.sum()
+	sum := h.sum()
+	if cache != nil {
+		cache.store(root, st, sum)
+	}
+	return sum
 }
+
+// readFile is how a hash reads a file, so that a test can count the reads.
+var readFile = os.ReadFile
 
 // File is one regular file of a skill read from somewhere other than the
 // filesystem, today a tree in the store: its path relative to the
@@ -82,10 +98,19 @@ func (c *contentHasher) file(rel string, b []byte) {
 
 func (c *contentHasher) sum() string { return hex.EncodeToString(c.h.Sum(nil)) }
 
+// walkedFile is one regular file of a skill: its path relative to the
+// skill, its real path, and the stat facts a HashCache stamps it with.
+type walkedFile struct {
+	rel, real   string
+	size, mtime int64
+	ctime       int64
+	ino         uint64
+}
+
 type walker struct {
 	root  string
 	warn  func(string)
-	files []struct{ rel, real string }
+	files []walkedFile
 }
 
 // walk lists the regular files under dir, itself a real directory, with
@@ -129,7 +154,8 @@ func (w *walker) walk(dir, rel string, stack []string) {
 			}
 			w.walk(real, childRel, append(stack, real))
 		case info.Mode().IsRegular():
-			w.files = append(w.files, struct{ rel, real string }{childRel, real})
+			ctime, ino := changeStamp(info)
+			w.files = append(w.files, walkedFile{rel: childRel, real: real, size: info.Size(), mtime: info.ModTime().UnixNano(), ctime: ctime, ino: ino})
 		}
 	}
 }

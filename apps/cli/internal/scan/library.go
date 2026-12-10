@@ -23,7 +23,7 @@ type LibrarySkill struct {
 // reads it directly does, so a hidden entry, the staging directory of an
 // install included, is not a skill.
 func ReadLibrary(dir string) ([]LibrarySkill, []string) {
-	s := newScanner()
+	s := newScanner(nil)
 	skills := s.librarySkills(dir)
 	return skills, s.sortedWarnings()
 }
@@ -50,7 +50,7 @@ func (s *scanner) librarySkills(dir string) []LibrarySkill {
 // produced. It is how an install validates the directory it staged against
 // the version it imported.
 func ContentHashAt(dir string) (contentHash string, warnings []string) {
-	s := newScanner()
+	s := newScanner(nil)
 	real, err := filepath.EvalSymlinks(dir)
 	if err != nil {
 		real = dir
