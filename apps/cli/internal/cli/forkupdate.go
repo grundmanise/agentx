@@ -65,6 +65,9 @@ type forkUpdate struct {
 	// the hub holds and says so in its refusals; an update from
 	// upstream leaves it unset.
 	pull bool
+	// held is a fast-forward of the hub step whose skill folder holds the
+	// remote tip already, judged against it: the folder is left as it is.
+	held bool
 	// stale is the update candidate the fork's new base passed: when the
 	// commit moves the base to another import than the candidate, nothing
 	// says the candidate is still newer than that import, so it is deleted
@@ -264,8 +267,9 @@ func (inv *invocation) layFork(ctx context.Context, u *updating, commit string) 
 // completed a pending merge and conflicts with commits made meanwhile is
 // set up again in the same checkout, see remergeIn. Anything else is one
 // journal, see layTipJournal: the branch moved from the tip to the new
-// commit, the commit laid out in the skill folder and every copy placement
-// that held the tip refreshed; then the checkout of a pending merge it
+// commit, the commit laid out in the skill folder unless it holds it
+// already, see forkUpdate.held, and every copy placement that held the tip
+// refreshed; then the checkout of a pending merge it
 // completes removed; and the candidate ref deleted, last, when it still
 // names the import the new commit records as the fork's base, or the
 // candidate that base passed, see forkUpdate.stale.
@@ -339,7 +343,7 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 		return inv.startMerge(ctx, gitDir, name, start)
 	}
 	m, discard, err := inv.layTipJournal(ctx, site, tipLaying{
-		commit: u.fork.commit, laid: u.fork.laid, lay: u.fork.lay, now: now, kept: kept, done: &u.done,
+		commit: u.fork.commit, laid: u.fork.laid, lay: u.fork.lay, now: now, kept: kept, held: u.fork.held, done: &u.done,
 		// A copy that holds the tip's skill directory, or the one of the tip
 		// the edits this command recorded were recorded on, holds what agentx
 		// placed there, and is refreshed; one holding anything else was
