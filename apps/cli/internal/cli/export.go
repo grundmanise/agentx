@@ -171,8 +171,10 @@ type snapshotServerOccurrence struct {
 	Enabled       *bool    `json:"enabled,omitempty"`
 }
 
-// snapshotPlugin is one install of a plugin of the inventory, a placement
-// of its node, without their ids and its directory.
+// snapshotPlugin is one install of a plugin of the inventory, an
+// occurrence of its node as one configuration that reads its folder has it,
+// without their ids and its directory: whether that configuration's client
+// records it as on or off.
 type snapshotPlugin struct {
 	Name          string `json:"name"`
 	Marketplace   string `json:"marketplace"`
@@ -524,14 +526,20 @@ func snapshotServers(inventory scan.Inventory) []snapshotServer {
 	return servers
 }
 
-// snapshotPlugins are the installs of the inventory's plugins, sorted by
-// name, then by configuration, the inventory's order kept between those
-// that tie.
+// snapshotPlugins are the installs of the inventory's plugins, one per
+// occurrence and configuration that reads its folder, sorted by name, then
+// by configuration, the inventory's order kept between those that tie.
 func snapshotPlugins(inventory scan.Inventory) []snapshotPlugin {
 	plugins := make([]snapshotPlugin, 0, len(inventory.Plugins))
 	for _, p := range inventory.Plugins {
-		for _, at := range p.Placements {
-			plugins = append(plugins, snapshotPlugin{Name: p.Name, Marketplace: p.Marketplace, Version: at.Version, Configuration: at.Configuration, Enabled: at.Enabled})
+		for _, at := range p.Occurrences {
+			for _, conf := range inventory.PluginReaders(at.Path) {
+				entry := snapshotPlugin{Name: p.Name, Marketplace: p.Marketplace, Version: at.Version, Configuration: conf.ID}
+				if on, ok := conf.EnabledPlugins[p.LogicalID]; ok {
+					entry.Enabled = &on
+				}
+				plugins = append(plugins, entry)
+			}
 		}
 	}
 	sort.SliceStable(plugins, func(i, j int) bool {

@@ -169,7 +169,7 @@ export const writeRecording = (
       `//   RECORD_FIXTURES=1 pnpm test:serve --project=chromium e2e/serve/${spec}.spec.ts`,
       'import type { Recording } from "../../harness/recorder.ts";',
       "",
-      `export const recording = ${json} satisfies Recording;`,
+      `export const recording: Recording = ${json};`,
       "",
     ].join("\n")
   );

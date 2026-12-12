@@ -1,5 +1,5 @@
 // What the Agents page says about each agent configuration, read from the inventory and nothing
-// else: its counts from the inventory's edges, the skills it sees and the plugins installed in it,
+// else: its counts from the inventory's edges, the skills it sees and the plugin folders it reads,
 // and the library's path.
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { sightingsOf } from "#/screens/skills/sightings.ts";
@@ -11,8 +11,8 @@ export interface Counts {
 }
 
 /**
- * How many skills, MCP servers and plugins the configuration has: the skills it sees a placement
- * of, the servers the edges that leave it point at, and the plugin installs placed in it.
+ * How many skills, MCP servers and plugins the configuration has: the skills it sees an occurrence
+ * of, the servers the edges that leave it point at, and the plugin folders it reads.
  */
 export const countsOf = (
   inventory: InventoryEvent,
@@ -31,8 +31,8 @@ export const countsOf = (
     }
   }
   for (const plugin of inventory.plugins) {
-    counts.plugins += plugin.placements.filter(
-      (at) => at.configuration === c.id
+    counts.plugins += plugin.occurrences.filter((at) =>
+      c.plugin_dirs.includes(at.path)
     ).length;
   }
   return counts;

@@ -322,7 +322,7 @@ func (inv *invocation) detectedConfiguration(slug string) error {
 	return fail(exitNotFound, fmt.Sprintf("configuration %q is not detected", slug), hint)
 }
 
-// The scopes a placement is shown in: a client's user-scope skills
+// The scopes an occurrence is shown in: a client's user-scope skills
 // directories, or a project's under scan --project.
 const (
 	scopeUser    = "user"
@@ -331,7 +331,7 @@ const (
 
 // printInventory writes the human inventory: one summary line counting the
 // machine, then one section per configuration with its skills, servers and
-// plugins as labelled blocks, a skill's placements under the project
+// plugins as labelled blocks, a skill's occurrences under the project
 // directory, when one was scanned, in the project scope. Warnings go to
 // stderr, followed by one hint per kind of handshake failure.
 func (inv *invocation) printInventory(inventory scan.Inventory, project string) {
@@ -340,7 +340,7 @@ func (inv *invocation) printInventory(inventory scan.Inventory, project string) 
 	// per plugin: what each one carries.
 	nSkills, nServers, nPlugins := map[string]int{}, map[string]int{}, map[string]int{}
 	pluginSkills, pluginServers := map[string]int{}, map[string]int{}
-	skills := map[string]*table{} // name, kind, scope, placement
+	skills := map[string]*table{} // name, kind, scope, path
 	if project != "" {
 		if abs, err := filepath.Abs(project); err == nil {
 			project = abs + string(filepath.Separator)
@@ -355,7 +355,7 @@ func (inv *invocation) printInventory(inventory scan.Inventory, project string) 
 		if project != "" && strings.HasPrefix(o.Path, project) {
 			scope = scopeProject
 		}
-		// A placement's path carries the names of the directories it
+		// An occurrence's path carries the names of the directories it
 		// runs through, which a skill, a plugin or a source chose, so
 		// it is text agentx did not write. It is quoted rather than
 		// sanitised: a path is there to be copied, and a space where a
@@ -413,16 +413,18 @@ func (inv *invocation) printInventory(inventory scan.Inventory, project string) 
 	}
 	plugins := map[string]*table{} // name, version, what it provides, (disabled)
 	for _, p := range inventory.Plugins {
-		for _, at := range p.Placements {
-			nPlugins[at.Configuration]++
-			cells := []cell{c(sanitised(p.Name), heading), c(sanitised(at.Version), plain)}
-			if provides := counts(pluginSkills[at.Configuration+"\x00"+p.Name], "skill", pluginServers[at.Configuration+"\x00"+p.Name], "server"); provides != "" {
-				cells = append(cells, c(provides, noteStyle))
+		for _, at := range p.Occurrences {
+			for _, conf := range inventory.PluginReaders(at.Path) {
+				nPlugins[conf.ID]++
+				cells := []cell{c(sanitised(p.Name), heading), c(sanitised(at.Version), plain)}
+				if provides := counts(pluginSkills[conf.ID+"\x00"+p.Name], "skill", pluginServers[conf.ID+"\x00"+p.Name], "server"); provides != "" {
+					cells = append(cells, c(provides, noteStyle))
+				}
+				if conf.PluginOff(p.LogicalID) {
+					cells = append(cells, c("(disabled)", warnStyle))
+				}
+				block(plugins, conf.ID).add(cells...)
 			}
-			if at.Enabled != nil && !*at.Enabled {
-				cells = append(cells, c("(disabled)", warnStyle))
-			}
-			block(plugins, at.Configuration).add(cells...)
 		}
 	}
 	if len(inventory.Configurations) == 0 {

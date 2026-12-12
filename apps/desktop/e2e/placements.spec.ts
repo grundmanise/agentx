@@ -12,7 +12,7 @@ import { filesOf, linked, registerShowReads } from "./fixtures/skills.ts";
 import {
   configuration,
   expect,
-  placementAt,
+  occurrenceAt,
   skillNode,
   test,
 } from "./harness/cli.ts";
@@ -515,7 +515,7 @@ test.describe("banners", () => {
       "draft",
       { kind: "machine" },
       "",
-      [placementAt(folder, "h-own-draft")]
+      [occurrenceAt(folder, "h-own-draft")]
     );
     cli.register(["skill", "show", "draft", "--configuration", "cursor"], {
       events: filesOf("draft"),
@@ -741,7 +741,7 @@ test.describe("a folder of another version in an agent", () => {
         "pdf",
         { kind: "machine" },
         "Read and convert PDF files",
-        [placementAt(folder, "h-pdf-edited")]
+        [occurrenceAt(folder, "h-pdf-edited")]
       ),
     ],
   } satisfies InlineEvent;
@@ -894,9 +894,9 @@ test.describe("Remove", () => {
         n.name === "scratch"
           ? {
               ...n,
-              placements: [
-                ...n.placements,
-                placementAt(
+              occurrences: [
+                ...n.occurrences,
+                occurrenceAt(
                   cursorLink,
                   "h-scratch",
                   "symlink",

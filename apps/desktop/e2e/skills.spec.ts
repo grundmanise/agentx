@@ -14,7 +14,7 @@ import {
   configuration,
   expect,
   firstInventory,
-  placementAt,
+  occurrenceAt,
   skillNode,
   test,
 } from "./harness/cli.ts";
@@ -81,7 +81,7 @@ const builtIn = (name: string, path: string, plugin?: string) =>
       ? { configuration: "codex", kind: "agent" }
       : { kind: "plugin", plugin: `plugin:${plugin}` },
     `The ${name} skill`,
-    [placementAt(path, `h-${name}`)]
+    [occurrenceAt(path, `h-${name}`)]
   );
 
 /** Opens the Skills screen on the fixture machine and waits for its rows. */
@@ -421,6 +421,7 @@ test.describe("filters", () => {
         c.id === "codex"
           ? {
               ...c,
+              plugin_dirs: [...c.plugin_dirs, visualize],
               skill_dirs: [...c.skill_dirs, "/home/me/.codex/skills/.system"],
             }
           : c
@@ -428,20 +429,19 @@ test.describe("filters", () => {
       plugins: [
         ...inventory.plugins,
         {
+          built_in: true,
           logical_id: "plugin:visualize",
           marketplace: "openai-bundled",
           name: "visualize",
-          physical_id: "plugin:visualize",
-          placements: [
+          occurrences: [
             {
-              built_in: true,
-              configuration: "codex",
               hooks: [],
-              id: `placement:${visualize}`,
+              id: `occurrence:${visualize}`,
               path: visualize,
               version: "1.0.0",
             },
           ],
+          physical_id: "plugin:visualize",
         },
       ],
       skills: [
@@ -1018,10 +1018,10 @@ test.describe("the detail pane", () => {
         node.name === "notes"
           ? {
               ...node,
-              placements: [
-                ...node.placements,
-                placementAt("/home/me/.claude-code/skills/notes", "h-notes"),
-                placementAt(library, "h-notes"),
+              occurrences: [
+                ...node.occurrences,
+                occurrenceAt("/home/me/.claude-code/skills/notes", "h-notes"),
+                occurrenceAt(library, "h-notes"),
               ],
             }
           : node
@@ -1135,7 +1135,7 @@ test.describe("the detail pane", () => {
           ? {
               ...node,
               name,
-              placements: node.placements.map((p) => ({
+              occurrences: node.occurrences.map((p) => ({
                 ...p,
                 path: `/home/me/.cursor/skills/${name}`,
                 resolved_path: `/home/me/.cursor/skills/${name}`,

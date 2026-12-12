@@ -15,7 +15,7 @@ import {
   expect,
   keptReads,
   libraryPath,
-  placementAt,
+  occurrenceAt,
   test,
 } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
@@ -632,10 +632,10 @@ test("symlinks of many agents that lead to one place are one row of the menu", a
       node.name === "pdf"
         ? {
             ...node,
-            placements: [
-              ...node.placements,
+            occurrences: [
+              ...node.occurrences,
               ...linked.map((id) =>
-                placementAt(
+                occurrenceAt(
                   `/home/me/.${id}/skills/pdf`,
                   "h-pdf",
                   "symlink",

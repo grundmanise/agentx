@@ -14,7 +14,7 @@ import type {
   SkillVersionEvent,
 } from "#/cli/events.gen.ts";
 
-import { configuration, placementAt, skillNode } from "../harness/cli.ts";
+import { configuration, occurrenceAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent, MockCli } from "../harness/cli.ts";
 import { reviewUpdateDiffs } from "./update-diffs.ts";
 
@@ -26,7 +26,10 @@ const WORKTREES = "/home/me/.agentx/worktrees";
 
 /** Two configurations that place skills in their own directories, two that read the library. */
 export const configurations: Configuration[] = [
-  configuration("claude-code", { name: "Claude Code" }),
+  configuration("claude-code", {
+    name: "Claude Code",
+    plugin_dirs: ["/home/me/.claude/plugins/acme-tools"],
+  }),
   configuration("codex", { name: "Codex", reads_library: true }),
   configuration("cursor", { name: "Cursor" }),
   configuration("gemini-cli", { name: "Gemini CLI", reads_library: true }),
@@ -159,9 +162,9 @@ const libraryNode = (
 ): SkillNode =>
   skillNode(`skill:${hash}`, name, originOf(name), description, [
     ...direct.map((id) =>
-      placementAt(`/home/me/.${id}/skills/${name}`, hash, "symlink", resolved)
+      occurrenceAt(`/home/me/.${id}/skills/${name}`, hash, "symlink", resolved)
     ),
-    placementAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
+    occurrenceAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
   ]);
 
 export const skills: SkillNode[] = [
@@ -200,7 +203,7 @@ export const skills: SkillNode[] = [
     { kind: "plugin", plugin: "plugin:acme-tools" },
     "Write commit messages the way the team does",
     [
-      placementAt(
+      occurrenceAt(
         "/home/me/.claude/plugins/acme-tools/skills/commit-helper",
         "h-commit"
       ),
@@ -211,7 +214,7 @@ export const skills: SkillNode[] = [
     "notes",
     { kind: "machine" },
     "Take meeting notes and list the action items",
-    [placementAt("/home/me/.cursor/skills/notes", "h-notes")]
+    [occurrenceAt("/home/me/.cursor/skills/notes", "h-notes")]
   ),
 ];
 
@@ -220,16 +223,15 @@ export const plugins: Plugin[] = [
     logical_id: "plugin:acme-tools",
     marketplace: "acme-marketplace",
     name: "acme-tools",
-    physical_id: "plugin:acme-tools",
-    placements: [
+    occurrences: [
       {
-        configuration: "claude-code",
         hooks: [],
-        id: "placement:/home/me/.claude/plugins/acme-tools",
+        id: "occurrence:/home/me/.claude/plugins/acme-tools",
         path: "/home/me/.claude/plugins/acme-tools",
         version: "1.4.0",
       },
     ],
+    physical_id: "plugin:acme-tools",
   },
 ];
 
@@ -583,8 +585,8 @@ export const meetingNotes: SkillNode = skillNode(
   { kind: "machine" },
   "Write up a meeting and its decisions",
   [
-    placementAt("/home/me/.cursor/skills/meeting-notes", "h-meeting"),
-    placementAt("/home/me/.claude-code/skills/meeting-notes", "h-meeting"),
+    occurrenceAt("/home/me/.cursor/skills/meeting-notes", "h-meeting"),
+    occurrenceAt("/home/me/.claude-code/skills/meeting-notes", "h-meeting"),
   ]
 );
 
@@ -598,7 +600,7 @@ export const linked: SkillNode = skillNode(
   { kind: "machine" },
   "Draft a weekly status update",
   [
-    placementAt(
+    occurrenceAt(
       "/home/me/.cursor/skills/linked",
       "h-linked",
       "symlink",

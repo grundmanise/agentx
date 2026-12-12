@@ -86,32 +86,44 @@ type Source struct {
 }
 
 // Configuration is one agent configuration on this machine, named by its
-// agent's id, which is unique within a scan: the edges to what it has, the
-// occurrences of its servers and the placements of its plugins name it by
-// that id.
+// agent's id, which is unique within a scan: the edges to its servers and
+// the occurrences of its servers name it by that id. The skill and plugin
+// folders its agent reads are what join it to the occurrences of skills
+// and plugins, which name no configuration.
 type Configuration struct {
-	ID           string   `json:"id"`
-	Client       string   `json:"client"`
-	Name         string   `json:"name"`
-	Path         string   `json:"path"`
-	Enabled      bool     `json:"enabled"`
-	Placement    string   `json:"placement"` // what agentx places there: symlink, copy, or library for a client that reads the library or whose skills directory links to it
-	ReadsLibrary bool     `json:"reads_library"`
-	SkillDirs    []string `json:"skill_dirs"` // the skill directories its agent reads, absolute and sorted: its own, the library when it reads it, its built-in skills directory, and a project's under scan --project
+	ID             string          `json:"id"`
+	Client         string          `json:"client"`
+	Name           string          `json:"name"`
+	Path           string          `json:"path"`
+	Enabled        bool            `json:"enabled"`
+	Placement      string          `json:"placement"` // what agentx places there: symlink, copy, or library for a client that reads the library or whose skills directory links to it
+	ReadsLibrary   bool            `json:"reads_library"`
+	SkillDirs      []string        `json:"skill_dirs"`      // the skill directories its agent reads, absolute and sorted: its own, the library when it reads it, its built-in skills directory, and a project's under scan --project
+	PluginDirs     []string        `json:"plugin_dirs"`     // the plugin folders its agent reads, absolute and sorted: the folder of each plugin its client installed or finds
+	EnabledPlugins map[string]bool `json:"enabled_plugins"` // by plugin logical id, whether its client records the plugin as turned on or off; a plugin it records neither for is absent
+}
+
+// ReadsPlugin reports whether the agent reads the plugin folder at path.
+func (c Configuration) ReadsPlugin(path string) bool { return slices.Contains(c.PluginDirs, path) }
+
+// PluginOff reports whether the client records the plugin as turned off.
+func (c Configuration) PluginOff(logical string) bool {
+	on, ok := c.EnabledPlugins[logical]
+	return ok && !on
 }
 
 // Skill is one skill on this machine, named by its origin and its name:
-// every path the scan found it at is one of its placements, and every
+// every path the scan found it at is one of its occurrences, and every
 // content hash found there one of its versions. Its identity holds no
 // version and no path, so an edit or a move leaves it the same skill;
 // telling versions apart is for a view.
 type Skill struct {
-	PhysicalID string         `json:"physical_id"`
-	LogicalID  string         `json:"logical_id"`
-	Name       string         `json:"name"` // the name in its logical id: the skill's directory name, or its name in its source
-	Origin     SkillOrigin    `json:"origin"`
-	Versions   []SkillVersion `json:"versions"`   // one per content hash its placements hold, sorted by content hash
-	Placements []Placement    `json:"placements"` // sorted by id
+	PhysicalID  string            `json:"physical_id"`
+	LogicalID   string            `json:"logical_id"`
+	Name        string            `json:"name"` // the name in its logical id: the skill's directory name, or its name in its source
+	Origin      SkillOrigin       `json:"origin"`
+	Versions    []SkillVersion    `json:"versions"`    // one per content hash its occurrences hold, sorted by content hash
+	Occurrences []SkillOccurrence `json:"occurrences"` // sorted by id
 }
 
 // The kinds of a skill's origin.
@@ -146,7 +158,8 @@ type Origin struct {
 	Name   string // its name in its source, or the hub skill's name
 }
 
-// The kinds of a placement: what is at its path.
+// The kinds of a skill occurrence or a library placement: what is at its
+// path.
 const (
 	KindSymlink   = "symlink"
 	KindCopy      = "copy"
@@ -163,10 +176,10 @@ const (
 	PlacementLibrary = "library"
 )
 
-// Placement is one path on this machine where a skill is. It names no
-// configuration: which agents see it follows from the skill directories
+// SkillOccurrence is one path on this machine where a skill is. It names
+// no configuration: which agents see it follows from the skill directories
 // each configuration reads, see Inventory.Sightings.
-type Placement struct {
+type SkillOccurrence struct {
 	ID           string `json:"id"`
 	Path         string `json:"path"`
 	ResolvedPath string `json:"resolved_path"`
@@ -299,30 +312,30 @@ type HandshakeError struct {
 }
 
 // Plugin is one plugin on this machine, whatever its versions: the same
-// plugin installed in several configurations, or in several versions, is
-// one node with one placement per install. Its identity holds no version
-// and no configuration, so an update or a second install leaves it the
-// same plugin; telling installs apart is for a view.
+// plugin installed in several folders, by several clients or in several
+// versions, is one node with one occurrence per folder. Its identity holds
+// no version and no configuration, so an update or a second install leaves
+// it the same plugin; telling installs apart is for a view.
 type Plugin struct {
-	PhysicalID  string            `json:"physical_id"`
-	LogicalID   string            `json:"logical_id"`
-	Name        string            `json:"name"`
-	Marketplace string            `json:"marketplace"`
-	Placements  []PluginPlacement `json:"placements"` // sorted by id
+	PhysicalID  string             `json:"physical_id"`
+	LogicalID   string             `json:"logical_id"`
+	Name        string             `json:"name"`
+	Marketplace string             `json:"marketplace"`
+	BuiltIn     bool               `json:"built_in,omitempty"` // the client installs it itself: it comes from a marketplace the client ships
+	Occurrences []PluginOccurrence `json:"occurrences"`        // sorted by id
 }
 
-// PluginPlacement is one install of a plugin: its folder, the version and
-// the configuration it is installed in, and what the files there declare.
-type PluginPlacement struct {
-	ID            string `json:"id"`
-	Path          string `json:"path"`
-	Version       string `json:"version"`
-	Configuration string `json:"configuration"`
-	Enabled       *bool  `json:"enabled,omitempty"`  // only for a client that records it
-	Hooks         []Hook `json:"hooks"`              // the hooks it declares, sorted by event then name
-	Icon          string `json:"icon,omitempty"`     // its own icon as a data URL, when its manifest names one inside the plugin
-	URL           string `json:"url,omitempty"`      // an http or https URL where it can be seen, when one is known
-	BuiltIn       bool   `json:"built_in,omitempty"` // the client installed it itself
+// PluginOccurrence is one folder on this machine where a plugin is
+// installed: its version there and what the files there declare. It names
+// no configuration: which agents read it follows from the plugin folders
+// each configuration reads, see Inventory.PluginReaders.
+type PluginOccurrence struct {
+	ID      string `json:"id"`
+	Path    string `json:"path"`
+	Version string `json:"version"`
+	Hooks   []Hook `json:"hooks"`          // the hooks it declares, sorted by event then name
+	Icon    string `json:"icon,omitempty"` // its own icon as a data URL, when its manifest names one inside the plugin
+	URL     string `json:"url,omitempty"`  // an http or https URL where it can be seen, when one is known
 }
 
 type Edge struct {
@@ -377,7 +390,7 @@ func Read(o Options) *Scan {
 		}
 		for _, dir := range dirs {
 			for _, p := range b.skillsIn(dir) {
-				b.later(pendingAdd{conf: conf, placement: p, user: true})
+				b.later(pendingAdd{conf: conf, found: p, user: true})
 			}
 		}
 		conf.SkillDirs = slices.Clone(dirs)
@@ -385,7 +398,7 @@ func Read(o Options) *Scan {
 			dir := bi.BuiltInSkillsDir(o.Dirs)
 			conf.SkillDirs = append(conf.SkillDirs, dir)
 			for _, p := range b.skillsIn(dir) {
-				b.later(pendingAdd{conf: conf, placement: p, user: true, builtIn: true})
+				b.later(pendingAdd{conf: conf, found: p, user: true, builtIn: true})
 			}
 		}
 		if o.Project != "" {
@@ -393,18 +406,28 @@ func Read(o Options) *Scan {
 				dir := filepath.Join(o.Project, rel)
 				conf.SkillDirs = append(conf.SkillDirs, dir)
 				for _, p := range b.skillsIn(dir) {
-					b.later(pendingAdd{conf: conf, placement: p})
+					b.later(pendingAdd{conf: conf, found: p})
 				}
 			}
 		}
 		slices.Sort(conf.SkillDirs)
 		conf.SkillDirs = slices.Compact(conf.SkillDirs)
+		plugins := c.Plugins(o.Dirs, b.warn)
+		conf.PluginDirs, conf.EnabledPlugins = []string{}, map[string]bool{}
+		for _, p := range plugins {
+			conf.PluginDirs = append(conf.PluginDirs, p.Path)
+			if p.Enabled != nil {
+				conf.EnabledPlugins[pluginLogicalID(p)] = *p.Enabled
+			}
+		}
+		slices.Sort(conf.PluginDirs)
+		conf.PluginDirs = slices.Compact(conf.PluginDirs)
 		b.inventory.Configurations = append(b.inventory.Configurations, conf)
 		b.inventory.Edges = append(b.inventory.Edges, Edge{From: o.MachineID, To: conf.ID})
 		for _, cfg := range c.MCPConfigs(o.Dirs) {
 			b.addServers(conf, cfg, "", "", nil, false)
 		}
-		for _, p := range c.Plugins(o.Dirs, b.warn) {
+		for _, p := range plugins {
 			b.addPlugin(conf, p)
 		}
 	}
@@ -430,30 +453,30 @@ type Scan struct {
 	Options
 	*scanner
 	nodes     map[string]*Skill  // by physical id
-	placed    map[string]bool    // placement ids already recorded
+	placed    map[string]bool    // skill occurrence ids already recorded
 	libraryAt map[string]string  // the library's skill names by the real path of each, read once add needs them
 	servers   map[string]*Server // by physical id
 	plugins   map[string]*Plugin // by physical id
-	seen      map[string]bool    // occurrence, plugin placement and edge ids already recorded
+	seen      map[string]bool    // server and plugin occurrence ids and edges already recorded
 	declared  []*declaration
 	stored    map[string]home.Handshake // from the handshakes file, by occurrence id (by logical id from an earlier agentx)
 	library   []LibrarySkill            // the library's own directories, read only when Options.Library asks
-	adds      []pendingAdd              // the placements found, recorded once their skills are hashed
+	adds      []pendingAdd              // the skill occurrences found, recorded once their skills are hashed
 	inventory Inventory
 }
 
-// pendingAdd is one placement the scan found, recorded by add once the
+// pendingAdd is one skill occurrence the scan found, recorded by add once the
 // scan has found every skill, so that they are hashed side by side rather
 // than one after another.
 type pendingAdd struct {
-	conf      Configuration // the configuration whose skill directory, or whose plugin, holds it
-	placement placement
-	user      bool    // in a user-scope skill directory of conf, not a project's
-	builtIn   bool    // in the built-in skills directory of conf
-	plugin    *Plugin // the plugin that holds it, for an edge from the plugin
+	conf    Configuration // the configuration whose skill directory, or whose plugin, holds it
+	found   occurrence
+	user    bool    // in a user-scope skill directory of conf, not a project's
+	builtIn bool    // in the built-in skills directory of conf
+	plugin  *Plugin // the plugin that holds it, for an edge from the plugin
 }
 
-// later records a placement for add.
+// later records a skill occurrence for add.
 func (s *Scan) later(a pendingAdd) { s.adds = append(s.adds, a) }
 
 // Library is the skills the library held when Read ran, sorted by name, or
@@ -478,9 +501,9 @@ func (s *Scan) Inventory() (Inventory, map[string]home.Handshake) {
 	return s.finish(), fresh
 }
 
-// add records one placement of a skill and returns the skill's node.
+// add records one occurrence of a skill and returns the skill's node.
 func (s *Scan) add(a pendingAdd) *Skill {
-	p := a.placement
+	p := a.found
 	hash := p.info.hash()
 	kind := s.kind(a)
 	logical, name, origin := s.origin(a, kind)
@@ -493,23 +516,23 @@ func (s *Scan) add(a pendingAdd) *Skill {
 	if !slices.ContainsFunc(node.Versions, func(v SkillVersion) bool { return v.ContentHash == hash }) {
 		node.Versions = append(node.Versions, SkillVersion{ContentHash: hash, Description: p.info.description})
 	}
-	placementID := id("placement", physical, s.portable(p.path))
-	if !s.placed[placementID] {
-		s.placed[placementID] = true
-		node.Placements = append(node.Placements, Placement{ID: placementID, Path: p.path, ResolvedPath: p.resolved, Kind: kind, ContentHash: hash})
-	} else if i := slices.IndexFunc(node.Placements, func(at Placement) bool { return at.ID == placementID }); kind == KindCopy && i >= 0 {
-		node.Placements[i].Kind = kind
+	occurrenceID := id("occurrence", physical, s.portable(p.path))
+	if !s.placed[occurrenceID] {
+		s.placed[occurrenceID] = true
+		node.Occurrences = append(node.Occurrences, SkillOccurrence{ID: occurrenceID, Path: p.path, ResolvedPath: p.resolved, Kind: kind, ContentHash: hash})
+	} else if i := slices.IndexFunc(node.Occurrences, func(at SkillOccurrence) bool { return at.ID == occurrenceID }); kind == KindCopy && i >= 0 {
+		node.Occurrences[i].Kind = kind
 	}
 	return node
 }
 
-// origin is the logical id of the skill at a placement, the name in it and
+// origin is the logical id of the skill at an occurrence, the name in it and
 // where the skill comes from: a plugin's skill by the plugin, a skill in an
 // agent's built-in skills directory by the agent, a library skill by what
 // its lineage says, and every other skill by this machine, each with the
 // skill's directory name.
 func (s *Scan) origin(a pendingAdd, kind string) (logical, name string, origin SkillOrigin) {
-	name = filepath.Base(a.placement.path)
+	name = filepath.Base(a.found.path)
 	switch {
 	case a.plugin != nil:
 		origin = SkillOrigin{Kind: OriginPlugin, Plugin: a.plugin.LogicalID}
@@ -520,7 +543,7 @@ func (s *Scan) origin(a pendingAdd, kind string) (logical, name string, origin S
 	case a.builtIn:
 		return id("skill", OriginAgent, a.conf.ID, name), name, SkillOrigin{Kind: OriginAgent, Configuration: a.conf.ID}
 	}
-	if lib, ok := s.librarySkill(a.placement, kind); ok {
+	if lib, ok := s.librarySkill(a.found, kind); ok {
 		name = lib
 		switch o := s.Origins[lib]; o.Kind {
 		case OriginSource:
@@ -532,10 +555,10 @@ func (s *Scan) origin(a pendingAdd, kind string) (logical, name string, origin S
 	return id("skill", OriginMachine, s.MachineID, name), name, SkillOrigin{Kind: OriginMachine}
 }
 
-// librarySkill is the name of the library skill a placement is: the
+// librarySkill is the name of the library skill an occurrence is: the
 // library entry itself, a path that resolves to it, or a copy agentx keeps
 // of it.
-func (s *Scan) librarySkill(p placement, kind string) (string, bool) {
+func (s *Scan) librarySkill(p occurrence, kind string) (string, bool) {
 	if kind == KindCopy {
 		return filepath.Base(p.path), true
 	}
@@ -567,9 +590,9 @@ func (s *Scan) edge(from, to string) {
 
 func (s *Scan) kind(a pendingAdd) string {
 	switch {
-	case a.placement.symlink:
+	case a.found.symlink:
 		return KindSymlink
-	case a.user && !a.builtIn && slices.Contains(s.CopyMode[filepath.Base(a.placement.path)], a.conf.ID):
+	case a.user && !a.builtIn && slices.Contains(s.CopyMode[filepath.Base(a.found.path)], a.conf.ID):
 		return KindCopy
 	}
 	return KindDirectory
@@ -590,7 +613,7 @@ func (s *Scan) portable(path string) string {
 // finish orders everything so two scans of one machine are byte-identical.
 func (s *Scan) finish() Inventory {
 	for _, node := range s.nodes {
-		sort.Slice(node.Placements, func(i, j int) bool { return node.Placements[i].ID < node.Placements[j].ID })
+		sort.Slice(node.Occurrences, func(i, j int) bool { return node.Occurrences[i].ID < node.Occurrences[j].ID })
 		sort.Slice(node.Versions, func(i, j int) bool { return node.Versions[i].ContentHash < node.Versions[j].ContentHash })
 		s.inventory.Skills = append(s.inventory.Skills, *node)
 	}
@@ -604,7 +627,7 @@ func (s *Scan) finish() Inventory {
 		return s.inventory.MCPServers[i].PhysicalID < s.inventory.MCPServers[j].PhysicalID
 	})
 	for _, node := range s.plugins {
-		sort.Slice(node.Placements, func(i, j int) bool { return node.Placements[i].ID < node.Placements[j].ID })
+		sort.Slice(node.Occurrences, func(i, j int) bool { return node.Occurrences[i].ID < node.Occurrences[j].ID })
 		s.inventory.Plugins = append(s.inventory.Plugins, *node)
 	}
 	sort.Slice(s.inventory.Plugins, func(i, j int) bool { return s.inventory.Plugins[i].PhysicalID < s.inventory.Plugins[j].PhysicalID })

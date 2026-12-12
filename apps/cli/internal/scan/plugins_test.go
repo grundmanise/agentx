@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -131,10 +132,12 @@ func TestGrokPluginsEnabled(t *testing.T) {
 // TestAPluginIsOneNodePerMachine: a plugin's physical id is its logical id
 // and the machine, whatever its versions and configurations. One plugin
 // installed in two configurations, in two versions, is one node with one
-// placement per install, each with its own version and configuration, and
-// an update to another version leaves its id as it was. The edges from
-// each configuration lead to the node, and from the node to the skill it
-// provides, which each configuration sees inside its own install.
+// occurrence per folder, each with its own version and no configuration,
+// and an update to another version leaves its id as it was. Each
+// configuration lists the plugin folders its agent reads and the plugins
+// its client records as on or off; an edge leads from the node to the
+// skill it provides, which each configuration sees inside the folder it
+// reads. A folder two configurations read is one occurrence both see.
 func TestAPluginIsOneNodePerMachine(t *testing.T) {
 	t.Parallel()
 	user := t.TempDir()
@@ -157,8 +160,9 @@ func TestAPluginIsOneNodePerMachine(t *testing.T) {
 			`{"version": 2, "plugins": {"fmt@acme": [{"installPath": "`+filepath.ToSlash(dir)+`", "version": "`+version+`"}]}}`)
 		return dir
 	}
-	bundle(filepath.Join(codex, "plugins", "cache", "acme", "fmt", "1.1.0"))
-	write(t, filepath.Join(codex, "config.toml"), "[plugins.\"fmt@acme\"]\nenabled = true\n")
+	codexAt := filepath.Join(codex, "plugins", "cache", "acme", "fmt", "1.1.0")
+	bundle(codexAt)
+	write(t, filepath.Join(codex, "config.toml"), "[plugins.\"fmt@acme\"]\nenabled = false\n")
 
 	scanned := func() Inventory {
 		inventory, _ := Read(Options{Dirs: d, MachineID: "m"}).Inventory()
@@ -166,6 +170,15 @@ func TestAPluginIsOneNodePerMachine(t *testing.T) {
 			t.Fatalf("warnings: %v", inventory.Warnings)
 		}
 		return inventory
+	}
+	configuration := func(inventory Inventory, id string) Configuration {
+		for _, conf := range inventory.Configurations {
+			if conf.ID == id {
+				return conf
+			}
+		}
+		t.Fatalf("no configuration %s in %+v", id, inventory.Configurations)
+		return Configuration{}
 	}
 	logical := id("plugin", "acme", "fmt")
 	physical := id("plugin", logical, "m")
@@ -176,27 +189,29 @@ func TestAPluginIsOneNodePerMachine(t *testing.T) {
 		t.Fatalf("plugins = %+v, want one node", inventory.Plugins)
 	}
 	node := inventory.Plugins[0]
-	if node.PhysicalID != physical || node.LogicalID != logical || node.Name != "fmt" || node.Marketplace != "acme" {
+	if node.PhysicalID != physical || node.LogicalID != logical || node.Name != "fmt" || node.Marketplace != "acme" || node.BuiltIn {
 		t.Errorf("node = %+v, want physical id %s and logical id %s", node, physical, logical)
 	}
 	versions := map[string]string{}
-	for _, p := range node.Placements {
-		versions[p.Configuration] = p.Version
-		if p.ID != id("placement", physical, "~/"+filepath.ToSlash(p.Path[len(user)+1:])) {
-			t.Errorf("%s: placement id %s is not the node's and its path's", p.Path, p.ID)
+	for _, p := range node.Occurrences {
+		versions[p.Path] = p.Version
+		if p.ID != id("occurrence", physical, "~/"+filepath.ToSlash(p.Path[len(user)+1:])) {
+			t.Errorf("%s: occurrence id %s is not the node's and its path's", p.Path, p.ID)
 		}
 	}
-	if len(node.Placements) != 2 || versions["claude-code"] != "1.0.0" || versions["codex"] != "1.1.0" {
-		t.Errorf("placements = %+v, want one in claude-code at 1.0.0 and one in codex at 1.1.0", node.Placements)
+	if len(node.Occurrences) != 2 || versions[at] != "1.0.0" || versions[codexAt] != "1.1.0" {
+		t.Errorf("occurrences = %+v, want one at %s at 1.0.0 and one at %s at 1.1.0", node.Occurrences, at, codexAt)
+	}
+	claudeConf, codexConf := configuration(inventory, "claude-code"), configuration(inventory, "codex")
+	if !slices.Equal(claudeConf.PluginDirs, []string{at}) || len(claudeConf.EnabledPlugins) != 0 {
+		t.Errorf("claude-code: plugin dirs %v, enabled plugins %v; want %s and none recorded", claudeConf.PluginDirs, claudeConf.EnabledPlugins, at)
+	}
+	if !slices.Equal(codexConf.PluginDirs, []string{codexAt}) || !reflect.DeepEqual(codexConf.EnabledPlugins, map[string]bool{logical: false}) || !codexConf.PluginOff(logical) {
+		t.Errorf("codex: plugin dirs %v, enabled plugins %v; want %s and the plugin off", codexConf.PluginDirs, codexConf.EnabledPlugins, codexAt)
 	}
 	edges := map[Edge]bool{}
 	for _, e := range inventory.Edges {
 		edges[e] = true
-	}
-	for _, conf := range []string{"claude-code", "codex"} {
-		if !edges[Edge{From: "m", To: conf}] || !edges[Edge{From: conf, To: physical}] {
-			t.Errorf("no edges from the machine to %s and from %s to the plugin: %v", conf, conf, inventory.Edges)
-		}
 	}
 	if len(inventory.Skills) != 1 || !edges[Edge{From: physical, To: inventory.Skills[0].PhysicalID}] {
 		t.Errorf("skills = %+v, want the plugin's one skill with an edge from the plugin", inventory.Skills)
@@ -205,21 +220,49 @@ func TestAPluginIsOneNodePerMachine(t *testing.T) {
 	for _, s := range inventory.Sightings() {
 		seen[s.Configuration] = s.Path
 	}
-	if seen["claude-code"] != filepath.Join(at, "skills", "format") || seen["codex"] != filepath.Join(codex, "plugins", "cache", "acme", "fmt", "1.1.0", "skills", "format") {
-		t.Errorf("sightings by configuration = %v, want each in its own install", seen)
+	if seen["claude-code"] != filepath.Join(at, "skills", "format") || seen["codex"] != filepath.Join(codexAt, "skills", "format") {
+		t.Errorf("sightings by configuration = %v, want each in the folder it reads", seen)
 	}
 
 	if err := os.RemoveAll(at); err != nil {
 		t.Fatal(err)
 	}
-	install("2.0.0")
+	at = install("2.0.0")
 	updated := scanned()
 	if len(updated.Plugins) != 1 || updated.Plugins[0].PhysicalID != physical {
 		t.Fatalf("after an update plugins = %+v, want the same node %s", updated.Plugins, physical)
 	}
-	for _, p := range updated.Plugins[0].Placements {
-		if p.Configuration == "claude-code" && p.Version != "2.0.0" {
-			t.Errorf("claude-code's placement = %+v, want version 2.0.0", p)
+	for _, p := range updated.Plugins[0].Occurrences {
+		if p.Path == at && p.Version != "2.0.0" {
+			t.Errorf("the occurrence at %s = %+v, want version 2.0.0", at, p)
 		}
+	}
+
+	// Grok's install registry names Claude Code's folder: one occurrence,
+	// which both configurations' plugin folders hold and both see.
+	mkdir(t, filepath.Join(at, ".claude-plugin"))
+	write(t, filepath.Join(at, ".claude-plugin", "plugin.json"), `{"name": "fmt", "version": "2.0.0"}`)
+	mkdir(t, filepath.Join(user, ".grok", "installed-plugins"))
+	write(t, filepath.Join(user, ".grok", "installed-plugins", "registry.json"),
+		`{"repos": {"fmt": {"kind": {"type": "Local"}, "path": "`+filepath.ToSlash(at)+`", "plugins": {"fmt": {}}, "marketplace": {"source_url_or_path": "acme", "source_display_name": "acme"}}}}`)
+	shared := scanned()
+	if len(shared.Plugins) != 1 || len(shared.Plugins[0].Occurrences) != 2 {
+		t.Fatalf("plugins = %+v, want one node with an occurrence at %s and one at %s", shared.Plugins, at, codexAt)
+	}
+	var readers []string
+	for _, conf := range shared.PluginReaders(at) {
+		readers = append(readers, conf.ID)
+	}
+	if !slices.Equal(readers, []string{"claude-code", "grok"}) || !configuration(shared, "grok").ReadsPlugin(at) {
+		t.Errorf("the readers of %s = %v, want claude-code and grok", at, readers)
+	}
+	var sightings []string
+	for _, s := range shared.Sightings() {
+		if s.Path == filepath.Join(at, "skills", "format") {
+			sightings = append(sightings, s.Configuration)
+		}
+	}
+	if !slices.Equal(sightings, []string{"claude-code", "grok"}) {
+		t.Errorf("the configurations that see the skill at %s = %v, want claude-code and grok", at, sightings)
 	}
 }

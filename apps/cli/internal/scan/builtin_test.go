@@ -14,10 +14,10 @@ import (
 // without a marketplace; a skill in a client's built-in skills directory is
 // the client's; a library skill, through its library entry, a symlink to it
 // or a copy agentx keeps of it, is what its lineage says; every other skill
-// is this machine's. One skill is one node, its placements every path it is
-// at and its versions every content hash there. The configurations that see
-// a placement, and whether their agent installed it, are the join of the
-// configurations' skill directories with the placements.
+// is this machine's. One skill is one node, its occurrences every path it
+// is at and its versions every content hash there. The configurations that
+// see an occurrence, and whether their agent installed it, are the join of
+// the configurations' skill directories with the occurrences.
 func TestSkillsAreNamedByTheirOrigin(t *testing.T) {
 	t.Parallel()
 	user := t.TempDir()
@@ -93,26 +93,26 @@ func TestSkillsAreNamedByTheirOrigin(t *testing.T) {
 	// two paths; the copy kept of a hub skill holds a second version, and so
 	// does a directory of an unmanaged library skill's name.
 	commit := nodes["git-commit"]
-	if len(commit.Placements) != 2 || len(commit.Versions) != 1 {
-		t.Errorf("git-commit: placements %+v, versions %+v; want 2 placements of 1 version", commit.Placements, commit.Versions)
+	if len(commit.Occurrences) != 2 || len(commit.Versions) != 1 {
+		t.Errorf("git-commit: occurrences %+v, versions %+v; want 2 occurrences of 1 version", commit.Occurrences, commit.Versions)
 	}
-	if draft := nodes["draft"]; len(draft.Placements) != 2 || len(draft.Versions) != 2 {
-		t.Errorf("draft: placements %+v, versions %+v; want 2 placements of 2 versions", draft.Placements, draft.Versions)
+	if draft := nodes["draft"]; len(draft.Occurrences) != 2 || len(draft.Versions) != 2 {
+		t.Errorf("draft: occurrences %+v, versions %+v; want 2 occurrences of 2 versions", draft.Occurrences, draft.Versions)
 	}
 	notes := nodes["notes"]
 	var kinds []string
-	for _, p := range notes.Placements {
+	for _, p := range notes.Occurrences {
 		kinds = append(kinds, p.Kind)
-		if p.ID != id("placement", notes.PhysicalID, "~/"+filepath.ToSlash(p.Path[len(user)+1:])) {
-			t.Errorf("notes: placement id %s at %s", p.ID, p.Path)
+		if p.ID != id("occurrence", notes.PhysicalID, "~/"+filepath.ToSlash(p.Path[len(user)+1:])) {
+			t.Errorf("notes: occurrence id %s at %s", p.ID, p.Path)
 		}
 	}
 	slices.Sort(kinds)
 	if !slices.Equal(kinds, []string{KindCopy, KindDirectory}) || len(notes.Versions) != 2 || notes.Versions[0].ContentHash > notes.Versions[1].ContentHash {
-		t.Errorf("notes: placement kinds %v, versions %+v; want a copy and the directory, two versions by content hash", kinds, notes.Versions)
+		t.Errorf("notes: occurrence kinds %v, versions %+v; want a copy and the directory, two versions by content hash", kinds, notes.Versions)
 	}
 
-	// Which configurations see each placement, and whether their agent
+	// Which configurations see each occurrence, and whether their agent
 	// installed it itself.
 	codexDirs := []string{d.Library, filepath.Join(codex, "skills"), filepath.Join(codex, "skills", ".system")}
 	for _, conf := range inventory.Configurations {

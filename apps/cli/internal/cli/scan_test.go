@@ -717,7 +717,7 @@ func TestScanSpawnBudget(t *testing.T) {
 	}
 	equal(t, "skills", len(inventory["skills"].([]any)), 100)
 	for _, s := range inventory["skills"].([]any) {
-		equal(t, "placements per skill", len(s.(map[string]any)["placements"].([]any)), 2) // the library entry and Claude Code's symlink to it
+		equal(t, "occurrences per skill", len(s.(map[string]any)["occurrences"].([]any)), 2) // the library entry and Claude Code's symlink to it
 	}
 	// The startup gate runs `git --version` once; the scan itself spawns
 	// nothing, this machine having no store to read lineage from.
@@ -1074,7 +1074,7 @@ func TestScanQuotesPathsAndSanitisesDeclarations(t *testing.T) {
 	skills := h.inventory(t)["skills"].([]any)
 	var paths []string
 	for _, s := range skills {
-		for _, o := range s.(map[string]any)["placements"].([]any) {
+		for _, o := range s.(map[string]any)["occurrences"].([]any) {
 			paths = append(paths, h.portable(o.(map[string]any)["path"].(string)))
 		}
 	}

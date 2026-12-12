@@ -11,7 +11,7 @@ import type {
   LibraryHubAhead,
   LibraryPlacement,
   Plugin,
-  PluginPlacement,
+  PluginOccurrence,
   RefusedAdoption,
   SkillNode,
 } from "#/cli/events.gen.ts";
@@ -50,7 +50,7 @@ export interface SkillRow {
   entry?: LibraryEntry;
   node?: SkillNode;
   /**
-   * Every placement of the skill on the machine as each agent sees it, from its node: for a
+   * Every occurrence of the skill on the machine as each agent sees it, from its node: for a
    * library skill, the library entry and the placements the entry lists.
    */
   sightings: Sighting[];
@@ -76,8 +76,8 @@ export interface SkillRow {
   update?: UpdateOffer;
   /** The plugin that provides it, for a plugin's skill. */
   plugin?: Plugin;
-  /** The install of that plugin the skill is read from, the one of its first sighting. */
-  install?: PluginPlacement;
+  /** The occurrence of that plugin the skill is read from, the one of its first sighting. */
+  install?: PluginOccurrence;
   /** What the install records of another tool say of it, for an unmanaged skill that tool installed. */
   recorded?: Recorded;
   /** The name of the skill this one was forked from, when that skill is in the library too. */

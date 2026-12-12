@@ -210,7 +210,10 @@ test("a commit id as the version shows its first seven characters, with the whol
       p.name === "acme-tools"
         ? {
             ...p,
-            placements: p.placements.map((at) => ({ ...at, version: commit })),
+            occurrences: p.occurrences.map((at) => ({
+              ...at,
+              version: commit,
+            })),
           }
         : p
     ),

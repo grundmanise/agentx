@@ -3,7 +3,7 @@
 // name, and the events `skill fork` answers with.
 import type { LibraryEntry, Plugin, SkillNode } from "#/cli/events.gen.ts";
 
-import { placementAt, skillNode } from "../harness/cli.ts";
+import { occurrenceAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { inventory, LIBRARY } from "./agents.ts";
 import { HUB, ACME } from "./skills.ts";
@@ -48,13 +48,13 @@ const ownEntry = (
 const ownNode = (name: string, hash: string, description: string) => {
   const resolved = `${WORKTREES}/${name}/${name}`;
   return skillNode(`skill:${hash}`, name, { kind: "hub" }, description, [
-    placementAt(
+    occurrenceAt(
       `/home/me/.claude-code/skills/${name}`,
       hash,
       "symlink",
       resolved
     ),
-    placementAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
+    occurrenceAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
   ]);
 };
 
@@ -126,21 +126,31 @@ const teamTools: Plugin = {
   logical_id: "plugin:team-tools",
   marketplace: "team-marketplace",
   name: "team-tools",
-  physical_id: "plugin:team-tools",
-  placements: [
+  occurrences: [
     {
-      configuration: "claude-code",
       hooks: [],
-      id: "placement:/home/me/.claude/plugins/team-tools",
+      id: "occurrence:/home/me/.claude/plugins/team-tools",
       path: "/home/me/.claude/plugins/team-tools",
       version: "0.3.0",
     },
   ],
+  physical_id: "plugin:team-tools",
 };
 
-/** A second plugin, team-tools, provides a commit-helper of its own. */
+/** A second plugin, team-tools, provides a commit-helper of its own, in a folder Claude Code reads. */
 export const twoPluginsInventory = {
   ...inventory,
+  configurations: inventory.configurations.map((c) =>
+    c.id === "claude-code"
+      ? {
+          ...c,
+          plugin_dirs: [
+            ...c.plugin_dirs,
+            "/home/me/.claude/plugins/team-tools",
+          ],
+        }
+      : c
+  ),
   plugins: [...inventory.plugins, teamTools],
   skills: [
     ...inventory.skills,
@@ -150,7 +160,7 @@ export const twoPluginsInventory = {
       { kind: "plugin", plugin: "plugin:team-tools" },
       "The team's commit messages",
       [
-        placementAt(
+        occurrenceAt(
           "/home/me/.claude/plugins/team-tools/skills/commit-helper",
           "h-team-commit"
         ),

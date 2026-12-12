@@ -170,8 +170,15 @@ const pluginDetails = (
   if (plugin.marketplace !== "") {
     details.push({ key: "Marketplace", value: plugin.marketplace });
   }
-  const agent = configurations.find((c) => c.id === install.configuration);
-  details.push({ key: "Agent", value: agent?.name ?? install.configuration });
+  const readers = new Set(
+    row.sightings
+      .filter((o) => o.path.startsWith(`${install.path}/`))
+      .map((o) => o.configuration)
+  );
+  const agents = [...readers].map(
+    (id) => configurations.find((c) => c.id === id)?.name ?? id
+  );
+  details.push({ key: "Agent", value: agents.join(", ") });
   return details;
 };
 

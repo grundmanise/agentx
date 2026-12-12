@@ -10,17 +10,29 @@ import type {
   SkillNode,
 } from "#/cli/events.gen.ts";
 
-import { configuration, placementAt, skillNode } from "../harness/cli.ts";
+import { configuration, occurrenceAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
-
-export const configurations: Configuration[] = [
-  configuration("claude-code", { name: "Claude Code" }),
-  configuration("codex", { name: "Codex", reads_library: true }),
-  configuration("cursor", { name: "Cursor" }),
-];
 
 const ACME_DIR = "/home/me/.claude/plugins/acme-tools";
 const REVIEW_DIR = "/home/me/.codex/plugins/openai-plugins/codex-review";
+const NOTES_DIR = "/home/me/.cursor/plugins/local/notes-local";
+const CURSOR_ACME_DIR = "/home/me/.cursor/plugins/acme-tools";
+const AAA_OFF_DIR = "/home/me/.claude/plugins/aaa-off";
+
+/** Claude Code reads acme-tools, Codex reads codex-review and turned it off, Cursor reads notes-local. */
+export const configurations: Configuration[] = [
+  configuration("claude-code", {
+    name: "Claude Code",
+    plugin_dirs: [ACME_DIR],
+  }),
+  configuration("codex", {
+    enabled_plugins: { "plugin:codex-review": false },
+    name: "Codex",
+    plugin_dirs: [REVIEW_DIR],
+    reads_library: true,
+  }),
+  configuration("cursor", { name: "Cursor", plugin_dirs: [NOTES_DIR] }),
+];
 
 /** The icon of acme-tools: an SVG the CLI carried inline, as a data URL. */
 const ACME_ICON_SVG =
@@ -39,7 +51,7 @@ const pluginSkill = (
     name,
     { kind: "plugin", plugin: `plugin:${plugin}` },
     description,
-    [placementAt(`${dir}/skills/${name}`, hash)]
+    [occurrenceAt(`${dir}/skills/${name}`, hash)]
   );
 
 /** The two skills of acme-tools and the one of codex-review. */
@@ -125,25 +137,24 @@ const fillers: McpServer[] = Array.from({ length: 9 }, (_, i) => {
 
 export const servers: McpServer[] = [...fillers, teamDb];
 
-/** acme-tools, installed in Claude Code with everything. */
+/** acme-tools, installed in Claude Code's folder with everything. */
 const acme: Plugin = {
   logical_id: "plugin:acme-tools",
   marketplace: "acme-marketplace",
   name: "acme-tools",
-  physical_id: "plugin:acme-tools:machine-1",
-  placements: [
+  occurrences: [
     {
-      configuration: "claude-code",
       hooks: [
         { event: "PostToolUse", name: "format-on-save" },
         { event: "SessionStart", name: "load-context.sh" },
       ],
       icon: ACME_ICON,
-      id: `placement:${ACME_DIR}`,
+      id: `occurrence:${ACME_DIR}`,
       path: ACME_DIR,
       version: "1.4.0",
     },
   ],
+  physical_id: "plugin:acme-tools:machine-1",
 };
 
 /** The three plugins: Claude Code's with everything, Codex's turned off, Cursor's local and bare. */
@@ -153,45 +164,39 @@ export const plugins: Plugin[] = [
     logical_id: "plugin:codex-review",
     marketplace: "openai-plugins",
     name: "codex-review",
-    physical_id: "plugin:codex-review:machine-1",
-    placements: [
+    occurrences: [
       {
-        configuration: "codex",
-        enabled: false,
         hooks: [],
-        id: `placement:${REVIEW_DIR}`,
+        id: `occurrence:${REVIEW_DIR}`,
         path: REVIEW_DIR,
         version: "0.3.1",
       },
     ],
+    physical_id: "plugin:codex-review:machine-1",
   },
   {
     logical_id: "plugin:notes-local",
     marketplace: "",
     name: "notes-local",
-    physical_id: "plugin:notes-local:machine-1",
-    placements: [
+    occurrences: [
       {
-        configuration: "cursor",
         hooks: [],
-        id: "placement:/home/me/.cursor/plugins/local/notes-local",
-        path: "/home/me/.cursor/plugins/local/notes-local",
+        id: `occurrence:${NOTES_DIR}`,
+        path: NOTES_DIR,
         version: "",
       },
     ],
+    physical_id: "plugin:notes-local:machine-1",
   },
 ];
 
 const pluginId = (name: string) =>
   plugins.find((p) => p.name === name)?.physical_id ?? "";
 
-/** Each configuration to its plugins and servers, and each plugin to what it provides. */
+/** Each configuration to its servers, and each plugin to what it provides. */
 export const edges: Edge[] = [
-  { from: "claude-code", to: pluginId("acme-tools") },
   { from: "claude-code", to: teamDb.physical_id },
-  { from: "codex", to: pluginId("codex-review") },
   ...fillers.map((s) => ({ from: "codex", to: s.physical_id })),
-  { from: "cursor", to: pluginId("notes-local") },
   { from: pluginId("acme-tools"), to: "skill:h-commit" },
   { from: pluginId("acme-tools"), to: "skill:h-release" },
   { from: pluginId("acme-tools"), to: teamDb.physical_id },
@@ -212,13 +217,12 @@ export const inventory = {
 /** More plugins: acme-tools in Cursor too, at an older version, and one Claude Code turned off. */
 const moreAcme: Plugin = {
   ...acme,
-  placements: [
-    ...acme.placements,
+  occurrences: [
+    ...acme.occurrences,
     {
-      configuration: "cursor",
       hooks: [],
-      id: "placement:/home/me/.cursor/plugins/acme-tools",
-      path: "/home/me/.cursor/plugins/acme-tools",
+      id: `occurrence:${CURSOR_ACME_DIR}`,
+      path: CURSOR_ACME_DIR,
       version: "1.3.0",
     },
   ],
@@ -228,26 +232,32 @@ const aaaOff: Plugin = {
   logical_id: "plugin:aaa-off",
   marketplace: "acme-marketplace",
   name: "aaa-off",
-  physical_id: "plugin:aaa-off:machine-1",
-  placements: [
+  occurrences: [
     {
-      configuration: "claude-code",
-      enabled: false,
       hooks: [],
-      id: "placement:/home/me/.claude/plugins/aaa-off",
-      path: "/home/me/.claude/plugins/aaa-off",
+      id: `occurrence:${AAA_OFF_DIR}`,
+      path: AAA_OFF_DIR,
       version: "0.1.0",
     },
   ],
+  physical_id: "plugin:aaa-off:machine-1",
 };
 
 /** The machine with acme-tools installed in Cursor too and aaa-off beside the three plugins. */
 export const moreInventory = {
   ...inventory,
-  edges: [
-    ...edges,
-    { from: "cursor", to: moreAcme.physical_id },
-    { from: "claude-code", to: aaaOff.physical_id },
-  ],
+  configurations: configurations.map((c) => {
+    if (c.id === "claude-code") {
+      return {
+        ...c,
+        enabled_plugins: { [aaaOff.logical_id]: false },
+        plugin_dirs: [AAA_OFF_DIR, ACME_DIR],
+      };
+    }
+    if (c.id === "cursor") {
+      return { ...c, plugin_dirs: [CURSOR_ACME_DIR, NOTES_DIR] };
+    }
+    return c;
+  }),
   plugins: [moreAcme, ...plugins.slice(1), aaaOff],
 } satisfies InlineEvent;

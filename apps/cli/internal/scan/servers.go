@@ -249,39 +249,39 @@ func raw(canonical string) json.RawMessage {
 	return json.RawMessage(canonical)
 }
 
-// addPlugin records p as one placement of its plugin's node, with an edge
-// from conf to the node, then the skills and servers it provides with an
-// edge from the node to each.
+// pluginLogicalID is what the plugin is, whatever folder holds it: its
+// marketplace and its name.
+func pluginLogicalID(p InstalledPlugin) string { return id("plugin", p.Marketplace, p.Name) }
+
+// addPlugin records p as one occurrence of its plugin's node, then the
+// skills and servers it provides with an edge from the node to each. The
+// occurrence names no configuration: conf's plugin folders hold its path.
 func (s *Scan) addPlugin(conf Configuration, p InstalledPlugin) {
-	logical := id("plugin", p.Marketplace, p.Name)
+	logical := pluginLogicalID(p)
 	physical := id("plugin", logical, s.MachineID)
 	node, ok := s.plugins[physical]
 	if !ok {
-		node = &Plugin{PhysicalID: physical, LogicalID: logical, Name: p.Name, Marketplace: p.Marketplace}
+		node = &Plugin{PhysicalID: physical, LogicalID: logical, Name: p.Name, Marketplace: p.Marketplace, BuiltIn: p.BuiltIn}
 		s.plugins[physical] = node
 	}
-	placement := PluginPlacement{
-		ID:            id("placement", physical, s.portable(p.Path)),
-		Path:          p.Path,
-		Version:       p.Version,
-		Configuration: conf.ID,
-		Enabled:       p.Enabled,
-		Hooks:         p.Hooks,
-		Icon:          p.Icon,
-		URL:           p.URL,
-		BuiltIn:       p.BuiltIn,
+	occurrence := PluginOccurrence{
+		ID:      id("occurrence", physical, s.portable(p.Path)),
+		Path:    p.Path,
+		Version: p.Version,
+		Hooks:   p.Hooks,
+		Icon:    p.Icon,
+		URL:     p.URL,
 	}
-	if placement.Hooks == nil {
-		placement.Hooks = []Hook{}
+	if occurrence.Hooks == nil {
+		occurrence.Hooks = []Hook{}
 	}
-	if !s.seen[placement.ID] {
-		s.seen[placement.ID] = true
-		node.Placements = append(node.Placements, placement)
+	if !s.seen[occurrence.ID] {
+		s.seen[occurrence.ID] = true
+		node.Occurrences = append(node.Occurrences, occurrence)
 	}
-	s.edge(conf.ID, physical)
 	for _, dir := range p.Skills {
 		for _, at := range s.pluginSkills(dir) {
-			s.later(pendingAdd{conf: conf, placement: at, user: true, plugin: node})
+			s.later(pendingAdd{conf: conf, found: at, user: true, plugin: node})
 		}
 	}
 	if p.Servers.Root == "" {
