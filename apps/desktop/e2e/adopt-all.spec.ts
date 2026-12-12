@@ -261,9 +261,6 @@ test.describe("Import in the Skills card of Settings", () => {
     await expect(marked(open, "Skills CLI", "Not imported")).toHaveCount(1);
     await expect(marked(open, "Skills CLI", "Imported")).toHaveCount(2);
     await expect(rows(open, "Can't be imported")).toHaveCount(0);
-    await expect(
-      groupMark(open, "Can't be imported", "None imported")
-    ).toBeVisible();
     const [width, , button] = await sizes();
     expect([width, button]).toEqual([before[0], before[2]]);
     // No warning shows as the CLI wrote it: the groups say the skills' own, and the activity log

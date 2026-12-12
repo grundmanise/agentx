@@ -306,19 +306,9 @@ const Skills = ({
         <Group
           label={dropped ? "Can't be added" : "Can't be imported"}
           count={plan.leftOut.length}
-          icon={
-            results === undefined ? undefined : (
-              <NotImported label="None imported" />
-            )
-          }
         >
           {plan.leftOut.map((skill) => (
-            <Row
-              key={keyOf(skill)}
-              skill={skill}
-              mark={results === undefined ? undefined : <NotImported />}
-              why={skill.why}
-            />
+            <Row key={keyOf(skill)} skill={skill} why={skill.why} />
           ))}
         </Group>
       )}
