@@ -40,7 +40,7 @@ _Avoid_: telemetry id, user id, distinct id
 ### Identity
 
 **Logical asset**:
-The identity of a skill or MCP server on every machine. For a skill its origin and its name: a shared source and the name it lists the skill under, the hub, a plugin, the agent that installed it itself, or this machine, with the skill's directory name. For a server its address or package. Copies on any machine, in any version and at any path share one logical asset; a renamed skill is another one ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
+The identity of a skill or MCP server on every machine. For a skill its origin, a shared source, the hub, a plugin, the agent that installed it itself or this machine, and its directory name. For a server its address or package. Copies on any machine, in any version and at any path share one logical asset; a renamed skill is another one ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
 _Avoid_: skill id, key, fork id
 
 **Physical asset**:

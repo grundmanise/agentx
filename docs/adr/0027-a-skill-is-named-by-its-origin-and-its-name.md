@@ -13,13 +13,13 @@ A skill's logical id is its origin and its name:
 
 | Origin | Logical id |
 |---|---|
-| a shared source | `skill`, `source`, the canonical URL, the name the source lists it under |
+| a shared source | `skill`, `source`, the canonical URL, the directory name, the repository's name for a skill at its root |
 | the hub | `skill`, `hub`, the name, whatever hub is set |
 | a plugin | `skill`, `plugin`, the plugin's logical id, the skill's directory name; with the machine id when the plugin has no marketplace |
 | an agent, which installed it itself | `skill`, `agent`, the configuration id, the directory name |
 | this machine, for every other skill | `skill`, `machine`, the machine id, the directory name |
 
-The name a source lists a skill under is its frontmatter name, else its directory's, as a listing has always named it; a skill that follows the Agent Skills specification has the same name and directory. A renamed skill is a new skill. A moved skill, in its source or on the machine, keeps its id.
+The name is the skill's directory name, which the Agent Skills specification requires its frontmatter name to equal. Agents load a skill by one or the other, most by the frontmatter name; a skill whose two differ is a fact a view can report. A renamed skill is a new skill. A moved skill, in its source or on the machine, keeps its id.
 
 A skill's version is its content hash: the hash of its files, a `.git` at its root left out. It is never part of an identity.
 
@@ -27,7 +27,7 @@ A skill's physical id is its logical id and the machine id. Each path the scan f
 
 A hub skill carries no permanent id of its own. Two machines that each made a skill of one name made one skill: the second one's update merges the two histories, and a conflict is a pending merge like any other.
 
-An update check finds a skill of a shared source at its subpath, else by its name, so a skill its source moved is still found. Install records are keyed by the logical id.
+An update check finds a skill of a shared source at its subpath, else by its directory name, so a skill its source moved is still found. Install records are keyed by the logical id.
 
 ## Why
 
