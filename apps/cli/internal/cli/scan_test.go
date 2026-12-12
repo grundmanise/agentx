@@ -717,7 +717,7 @@ func TestScanSpawnBudget(t *testing.T) {
 	}
 	equal(t, "skills", len(inventory["skills"].([]any)), 100)
 	for _, s := range inventory["skills"].([]any) {
-		equal(t, "occurrences per skill", len(s.(map[string]any)["occurrences"].([]any)), 4) // claude-code, codex, gemini-cli and cursor, once though it reads the library and Claude Code's directory
+		equal(t, "placements per skill", len(s.(map[string]any)["placements"].([]any)), 2) // the library entry and Claude Code's symlink to it
 	}
 	// The startup gate runs `git --version` once; the scan itself spawns
 	// nothing, this machine having no store to read lineage from.
@@ -773,6 +773,15 @@ func TestScanListsTheLibrary(t *testing.T) {
 	if got := inventory["machine"].(map[string]any); !reflect.DeepEqual(got, map[string]any(machine)) {
 		t.Errorf("the inventory's machine differs from machine:\ninventory: %v\nmachine:   %v", got, machine)
 	}
+	// The skills of the library are named by their origins: a managed
+	// skill by its source, an unmanaged one by this machine.
+	origins := map[string]string{}
+	for _, n := range inventory["skills"].([]any) {
+		node := n.(map[string]any)
+		origins[node["name"].(string)] = fmt.Sprint(node["origin"])
+	}
+	equal(t, "alpha's origin", origins["alpha"], fmt.Sprint(map[string]any{"kind": "source", "source": s.url}))
+	equal(t, "mine's origin", origins["mine"], fmt.Sprint(map[string]any{"kind": "machine"}))
 	refs, trees := 0, 0
 	for _, call := range calls() {
 		switch {
@@ -1065,7 +1074,7 @@ func TestScanQuotesPathsAndSanitisesDeclarations(t *testing.T) {
 	skills := h.inventory(t)["skills"].([]any)
 	var paths []string
 	for _, s := range skills {
-		for _, o := range s.(map[string]any)["occurrences"].([]any) {
+		for _, o := range s.(map[string]any)["placements"].([]any) {
 			paths = append(paths, h.portable(o.(map[string]any)["path"].(string)))
 		}
 	}

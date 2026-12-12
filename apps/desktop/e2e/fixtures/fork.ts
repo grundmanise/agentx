@@ -3,6 +3,7 @@
 // name, and the events `skill fork` answers with.
 import type { LibraryEntry, Plugin, SkillNode } from "#/cli/events.gen.ts";
 
+import { placementAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { inventory, LIBRARY } from "./agents.ts";
 import { HUB, ACME } from "./skills.ts";
@@ -47,31 +48,15 @@ const ownEntry = (
 
 const ownNode = (name: string, hash: string, description: string) => {
   const resolved = `${WORKTREES}/${name}/${name}`;
-  return {
-    content_hash: hash,
-    description,
-    logical_id: `skill:${hash}`,
-    name,
-    occurrences: [
-      {
-        configuration: "claude-code",
-        id: `claude-code:/home/me/.claude-code/skills/${name}`,
-        kind: "symlink" as const,
-        path: `/home/me/.claude-code/skills/${name}`,
-        resolved_path: resolved,
-        scope: "user" as const,
-      },
-      ...universal.map((id) => ({
-        configuration: id,
-        id: `${id}:${LIBRARY}/${name}`,
-        kind: "directory" as const,
-        path: `${LIBRARY}/${name}`,
-        resolved_path: resolved,
-        scope: "user" as const,
-      })),
-    ],
-    physical_id: `skill:${hash}`,
-  } satisfies SkillNode;
+  return skillNode(`skill:${hash}`, name, { kind: "hub" }, description, [
+    placementAt(
+      `/home/me/.claude-code/skills/${name}`,
+      hash,
+      "symlink",
+      resolved
+    ),
+    placementAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
+  ]);
 };
 
 /** The upstream a fork of pdf keeps. */
@@ -89,6 +74,9 @@ export const pdfForkedInPlace = {
       : e
   ),
   scan_counter: 2,
+  skills: inventory.skills.map((n): SkillNode =>
+    n.name === "pdf" ? { ...n, origin: { kind: "hub" } } : n
+  ),
 } satisfies InlineEvent;
 
 /** After `skill fork pdf --name my-pdf`: my-pdf beside pdf, which stays as it was. */
@@ -155,25 +143,18 @@ export const twoPluginsInventory = {
   plugins: [...inventory.plugins, teamTools],
   skills: [
     ...inventory.skills,
-    {
-      content_hash: "h-team-commit",
-      description: "The team's commit messages",
-      logical_id: "skill:h-team-commit",
-      name: "commit-helper",
-      occurrences: [
-        {
-          configuration: "claude-code",
-          id: "claude-code:/home/me/.claude-code/plugins/team-tools/skills/commit-helper",
-          kind: "directory",
-          path: "/home/me/.claude-code/plugins/team-tools/skills/commit-helper",
-          plugin: "team-tools",
-          resolved_path:
-            "/home/me/.claude/plugins/team-tools/skills/commit-helper",
-          scope: "user",
-        },
-      ],
-      physical_id: "skill:h-team-commit",
-    },
+    skillNode(
+      "skill:h-team-commit",
+      "commit-helper",
+      { kind: "plugin", plugin: "plugin:team-tools" },
+      "The team's commit messages",
+      [
+        placementAt(
+          "/home/me/.claude/plugins/team-tools/skills/commit-helper",
+          "h-team-commit"
+        ),
+      ]
+    ),
   ],
 } satisfies InlineEvent;
 

@@ -31,9 +31,9 @@ const row: SkillRow = {
   kind: "source",
   modified: false,
   name: "pdf",
-  occurrences: [],
   pills: [],
   published: false,
+  sightings: [],
   universal: false,
 };
 

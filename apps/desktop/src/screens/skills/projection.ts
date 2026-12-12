@@ -10,12 +10,17 @@ import type {
   LibraryEntry,
   LibraryHubAhead,
   LibraryPlacement,
-  Occurrence,
   Plugin,
   RefusedAdoption,
   SkillNode,
 } from "#/cli/events.gen.ts";
 import { formatDate } from "#/lib/dates.ts";
+import {
+  byConfigurationThenPath,
+  descriptionOf,
+  sightingsOf,
+} from "#/screens/skills/sightings.ts";
+import type { Sighting } from "#/screens/skills/sightings.ts";
 
 /** Where a skill comes from, which decides its group, glyph, origin and Details. */
 export type SkillKindName = "hub" | "source" | "plugin" | "disk";
@@ -42,8 +47,11 @@ export interface SkillRow {
    */
   entry?: LibraryEntry;
   node?: SkillNode;
-  /** Every occurrence of the skill on the machine, from its node. */
-  occurrences: Occurrence[];
+  /**
+   * Every placement of the skill on the machine as each agent sees it, from its node: for a
+   * library skill, the library entry and the placements the entry lists.
+   */
+  sightings: Sighting[];
   /** Seen by at least one agent client. */
   enabled: boolean;
   /** Edited since its base version, or edits not yet published. */
@@ -72,7 +80,7 @@ export interface SkillRow {
   forkedFrom?: string;
   /**
    * For a skill a client holds in its own skills directory: what the library holds under the name
-   * of that directory, the one `occurrenceOf` chooses, when it holds a skill there.
+   * of that directory, the one `sightingOf` chooses, when it holds a skill there.
    */
   nameInLibrary?: NameInLibrary;
 }
@@ -323,16 +331,39 @@ const pillsOf = (entry: LibraryEntry, kind: SkillKindName): Pill[] => {
   return pills;
 };
 
-/** The node a library entry is seen as: the same content, or a copy edited in place at a placement. */
-const nodeOf = (entry: LibraryEntry, nodes: SkillNode[]) =>
-  nodes.find((n) => n.content_hash === entry.content_hash) ??
-  nodes.find((n) =>
-    n.occurrences.some((o) =>
-      entry.placements.some(
-        (p) => p.configuration === o.configuration && p.path === o.path
-      )
-    )
-  );
+/** The name of a source's repository: the last segment of its URL. */
+const repositoryName = (url: string) => {
+  const last = url.replace(/\/+$/u, "").split("/").pop() ?? "";
+  try {
+    return decodeURIComponent(last);
+  } catch {
+    return last;
+  }
+};
+
+/**
+ * The node a library entry is seen as, by its origin and its name: a skill of a shared source by
+ * the source and the last segment of its subpath, the repository's name for one at the root; a hub
+ * skill and an unmanaged one by the entry's name.
+ */
+const nodeOf = (entry: LibraryEntry, nodes: SkillNode[]) => {
+  const kind = kindOf(entry);
+  if (kind === "source") {
+    const subpath = entry.subpath ?? "";
+    const name =
+      subpath === ""
+        ? repositoryName(entry.source ?? "")
+        : (subpath.split("/").pop() ?? "");
+    return nodes.find(
+      (n) =>
+        n.origin.kind === "source" &&
+        n.origin.source === entry.source &&
+        n.name === name
+    );
+  }
+  const origin = kind === "hub" ? "hub" : "machine";
+  return nodes.find((n) => n.origin.kind === origin && n.name === entry.name);
+};
 
 /** The skill of a shared source that a fork came from, when the library holds it. */
 const originalOf = (entry: LibraryEntry, library: LibraryEntry[]) =>
@@ -351,6 +382,10 @@ export interface ProjectionInput {
 }
 
 interface Context extends ProjectionInput {
+  /** The sightings of each skill node, by its physical id. */
+  sightings: Map<string, Sighting[]>;
+  /** The sightings of folders in agents' skills folders, by the folder's name. */
+  folders: Map<string, Sighting[]>;
   /** The ids of the configurations whose client reads the library. */
   universal: Set<string>;
   /** Configuration ids in inventory order. */
@@ -361,7 +396,7 @@ interface Context extends ProjectionInput {
   recorded: Map<string, Recorded>;
 }
 
-/** The last segment of an occurrence's path: the skill directory's own name. */
+/** The last segment of a placement's path: the skill directory's own name. */
 const LAST_SEGMENT = /(?<name>[^/]+)\/*$/u;
 export const directoryName = (path: string) =>
   LAST_SEGMENT.exec(path)?.groups?.name ?? "";
@@ -389,14 +424,8 @@ const displacedFolders = (
       .map((cfg) => cfg.id)
   );
   const folders: LibraryPlacement[] = [];
-  for (const o of c.inventory.skills.flatMap((n) => n.occurrences)) {
-    if (
-      linked.has(o.configuration) &&
-      o.scope === "user" &&
-      o.plugin === undefined &&
-      o.kind === "directory" &&
-      directoryName(o.path) === entry.name
-    ) {
+  for (const o of c.folders.get(entry.name) ?? []) {
+    if (linked.has(o.configuration)) {
       linked.delete(o.configuration);
       folders.push({
         configuration: o.configuration,
@@ -409,9 +438,62 @@ const displacedFolders = (
   return folders;
 };
 
+/** The sightings of folders, not links or plugins' skills, by the folder's name. */
+const foldersOf = (sightings: Map<string, Sighting[]>) => {
+  const folders = new Map<string, Sighting[]>();
+  for (const o of [...sightings.values()].flat()) {
+    if (o.plugin === undefined && o.kind === "directory") {
+      const name = directoryName(o.path);
+      const named = folders.get(name) ?? [];
+      named.push(o);
+      folders.set(name, named);
+    }
+  }
+  return folders;
+};
+
+/** A sorted copy of `items`; `items` is left as it is. */
+export const sorted = <T>(items: T[], compare: (a: T, b: T) => number): T[] => {
+  const copy = [...items];
+  copy.sort(compare);
+  return copy;
+};
+
+/** Whether a sighting is a folder under the entry's name, of any origin, that holds its version. */
+const sameFolder = (entry: LibraryEntry) => (o: Sighting) =>
+  o.plugin === undefined &&
+  o.kind === "directory" &&
+  directoryName(o.path) === entry.name &&
+  o.content_hash === entry.content_hash;
+
+/**
+ * Whether a sighting of the library entry's node is the entry's: the entry itself, a placement the
+ * entry lists, or a link or a copy. A folder of its own under the skill's name in an agent's
+ * skills folder that holds another version is a row of its own, which `skill import` or
+ * `skill remove` takes.
+ */
+const ofEntry = (entry: LibraryEntry, c: Context) => (o: Sighting) =>
+  o.kind !== "directory" ||
+  o.path === `${c.inventory.machine.library}/${entry.name}` ||
+  entry.placements.some((p) => p.path === o.path) ||
+  sameFolder(entry)(o);
+
 const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
   const kind = kindOf(scanned);
   const node = nodeOf(scanned, c.inventory.skills);
+  const own =
+    node === undefined
+      ? []
+      : (c.sightings.get(node.physical_id) ?? []).filter(ofEntry(scanned, c));
+  const sightings = sorted(
+    [
+      ...own,
+      ...(c.folders.get(scanned.name) ?? []).filter(
+        (o) => !own.includes(o) && sameFolder(scanned)(o)
+      ),
+    ],
+    byConfigurationThenPath
+  );
   const entry = {
     ...scanned,
     placements: [...scanned.placements, ...displacedFolders(scanned, c)],
@@ -422,7 +504,8 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
   const drift = entry.drift ?? [];
   const row: SkillRow = {
     agents: uniqueInOrder([...direct, ...entry.universal], c.order),
-    description: node?.description ?? "",
+    description:
+      node === undefined ? "" : descriptionOf(node, entry.content_hash),
     enabled: direct.length > 0 || entry.universal.length > 0,
     entry,
     group: groupOf(kind, entry),
@@ -431,9 +514,9 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
     kind,
     modified: entry.state === "modified",
     name: entry.name,
-    occurrences: node?.occurrences ?? [],
     pills: pillsOf(entry, kind),
     published: kind === "hub" && !drift.includes("not published"),
+    sightings,
     universal: true,
   };
   if (node !== undefined) {
@@ -460,15 +543,14 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
 };
 
 /**
- * The one occurrence a plugin's skill or a skill a client holds on its own is read and shown
- * from, so that `skill show` and Show in Finder meet the same copy: among the user-scope
- * occurrences, a plugin's for a plugin's skill, in the CLI's order (configuration, then path),
- * a real directory first. Undefined when there is none.
+ * The one sighting a plugin's skill or a skill a client holds on its own is read and shown
+ * from, so that `skill show` and Show in Finder meet the same copy: among the sightings, a
+ * plugin's for a plugin's skill, in the CLI's order (configuration, then path), a real directory
+ * first. Undefined when there is none.
  */
-export const occurrenceOf = (row: SkillRow): Occurrence | undefined => {
-  const candidates = row.occurrences.filter(
-    (o) =>
-      o.scope === "user" && (row.kind === "plugin") === (o.plugin !== undefined)
+export const sightingOf = (row: SkillRow): Sighting | undefined => {
+  const candidates = row.sightings.filter(
+    (o) => (row.kind === "plugin") === (o.plugin !== undefined)
   );
   candidates.sort(
     (a, b) =>
@@ -477,6 +559,12 @@ export const occurrenceOf = (row: SkillRow): Occurrence | undefined => {
   );
   return candidates.find((o) => o.kind === "directory") ?? candidates[0];
 };
+
+/** The content hash of what a row shows: a library skill's, else the one at the sighting it is read from. */
+export const contentHashOf = (row: SkillRow): string =>
+  row.entry?.content_hash ??
+  (sightingOf(row) ?? row.sightings[0])?.content_hash ??
+  "";
 
 /** What a client's folder named like the library skill `entry` meets, see `NameInLibrary`. */
 const nameInLibraryOf = (
@@ -493,10 +581,17 @@ const nameInLibraryOf = (
     : "unmanaged";
 };
 
-/** A skill node no library entry accounts for: a plugin's skill, or one found in a client's directory. */
-const nodeRow = (node: SkillNode, c: Context): SkillRow => {
-  const inPlugin = node.occurrences.every((o) => o.plugin !== undefined);
-  const [first] = node.occurrences;
+/**
+ * A skill node no library entry accounts for, with its sightings no library entry claims: a
+ * plugin's skill, or one found in a client's directory.
+ */
+const nodeRow = (
+  node: SkillNode,
+  sightings: Sighting[],
+  c: Context
+): SkillRow => {
+  const inPlugin = sightings.every((o) => o.plugin !== undefined);
+  const [first] = sightings;
   const plugin = inPlugin
     ? c.inventory.plugins.find(
         (p) =>
@@ -505,10 +600,10 @@ const nodeRow = (node: SkillNode, c: Context): SkillRow => {
     : undefined;
   const row: SkillRow = {
     agents: uniqueInOrder(
-      node.occurrences.map((o) => o.configuration),
+      sightings.map((o) => o.configuration),
       c.order
     ),
-    description: node.description,
+    description: "",
     enabled: true,
     group: inPlugin ? GROUP_PLUGINS : GROUP_DISK,
     hasUpdate: false,
@@ -517,18 +612,15 @@ const nodeRow = (node: SkillNode, c: Context): SkillRow => {
     modified: false,
     name: node.name,
     node,
-    occurrences: node.occurrences,
     pills: [],
     published: false,
-    universal: node.occurrences.some((o) => c.universal.has(o.configuration)),
+    sightings,
+    universal: sightings.some((o) => c.universal.has(o.configuration)),
   };
   if (plugin !== undefined) {
     row.plugin = plugin;
   }
-  if (
-    first !== undefined &&
-    node.occurrences.every((o) => o.built_in === true)
-  ) {
+  if (first !== undefined && sightings.every((o) => o.built_in === true)) {
     row.builtIn =
       c.inventory.configurations.find((cfg) => cfg.id === first.configuration)
         ?.name ?? first.configuration;
@@ -538,7 +630,8 @@ const nodeRow = (node: SkillNode, c: Context): SkillRow => {
   if (recorded !== undefined) {
     row.recorded = recorded;
   }
-  const held = inPlugin ? undefined : occurrenceOf(row);
+  row.description = descriptionOf(node, contentHashOf(row));
+  const held = inPlugin ? undefined : sightingOf(row);
   const folder = held === undefined ? undefined : directoryName(held.path);
   const inLibrary = folder === undefined ? undefined : c.names.get(folder);
   if (folder !== undefined && inLibrary !== undefined) {
@@ -550,11 +643,14 @@ const nodeRow = (node: SkillNode, c: Context): SkillRow => {
 /** Every skill on the machine as a row, in inventory order and ungrouped. */
 export const projectRows = (input: ProjectionInput): SkillRow[] => {
   const { inventory } = input;
+  const sightings = sightingsOf(inventory);
   const c: Context = {
     ...input,
+    folders: foldersOf(sightings),
     names: new Map(inventory.library.map((entry) => [entry.name, entry])),
     order: inventory.configurations.map((cfg) => cfg.id),
     recorded: recordedOf(inventory),
+    sightings,
     universal: new Set(
       inventory.configurations
         .filter((cfg) => cfg.reads_library)
@@ -562,25 +658,22 @@ export const projectRows = (input: ProjectionInput): SkillRow[] => {
     ),
   };
   const rows = inventory.library.map((entry) => entryRow(entry, c));
-  const taken = new Set(
-    rows.map((r) => r.node?.physical_id).filter((id) => id !== undefined)
-  );
-  const nodes = inventory.skills.filter(
-    (n) => !taken.has(n.physical_id) && n.occurrences.length > 0
-  );
-  return [...rows, ...nodes.map((n) => nodeRow(n, c))];
+  const claimed = new Set(rows.flatMap((r) => r.sightings));
+  const nodes: SkillRow[] = [];
+  for (const node of inventory.skills) {
+    const left = (c.sightings.get(node.physical_id) ?? []).filter(
+      (o) => !claimed.has(o)
+    );
+    if (left.length > 0) {
+      nodes.push(nodeRow(node, left, c));
+    }
+  }
+  return [...rows, ...nodes];
 };
 
 const compareNames = (a: SkillRow, b: SkillRow) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
   a.key.localeCompare(b.key);
-
-/** A sorted copy of `items`; `items` is left as it is. */
-export const sorted = <T>(items: T[], compare: (a: T, b: T) => number): T[] => {
-  const copy = [...items];
-  copy.sort(compare);
-  return copy;
-};
 
 const comparer = (order: SortOrder) =>
   order === "asc"
@@ -589,7 +682,7 @@ const comparer = (order: SortOrder) =>
 
 /** The name of the plugin that provides a plugin's skill. */
 const pluginNameOf = (row: SkillRow) =>
-  row.plugin?.name ?? row.occurrences[0]?.plugin ?? "";
+  row.plugin?.name ?? row.sightings[0]?.plugin ?? "";
 
 /**
  * The key of a plugin's subgroup: the plugin's name and its marketplace, so a plugin installed
@@ -791,7 +884,7 @@ export const originOf = (row: SkillRow): string => {
         : `from ${shortSource(upstream)}`;
     }
     case "plugin": {
-      return `${row.plugin?.name ?? row.occurrences[0]?.plugin ?? ""} plugin`;
+      return `${row.plugin?.name ?? row.sightings[0]?.plugin ?? ""} plugin`;
     }
     case "disk": {
       if (row.builtIn !== undefined) {
@@ -836,22 +929,22 @@ export const glyphOf = (row: SkillRow): Glyph => {
  * How `skill show` names a skill, the arguments after it: a library skill by its name, a plugin's
  * as `<plugin>:<directory>`, and a skill a client holds in its own skills directory, which is
  * neither, by its directory with `--configuration`. The CLI finds a plugin's or a configuration's
- * skill by its directory's name, not the name its frontmatter gives, so the occurrence
- * `occurrenceOf` chooses names it. Undefined when the CLI has no way to name it.
+ * skill by its directory's name, not the name its frontmatter gives, so the sighting
+ * `sightingOf` chooses names it. Undefined when the CLI has no way to name it.
  */
 export const showArgsOf = (row: SkillRow): string[] | undefined => {
   if (row.entry !== undefined && row.kind !== "plugin") {
     return [row.name];
   }
-  const occurrence = occurrenceOf(row);
-  if (occurrence === undefined) {
+  const sighting = sightingOf(row);
+  if (sighting === undefined) {
     return undefined;
   }
-  const directory = directoryName(occurrence.path);
+  const directory = directoryName(sighting.path);
   if (row.kind === "plugin") {
-    return [`${occurrence.plugin ?? ""}:${directory}`];
+    return [`${sighting.plugin ?? ""}:${directory}`];
   }
-  return [directory, "--configuration", occurrence.configuration];
+  return [directory, "--configuration", sighting.configuration];
 };
 
 /** One place a skill is on disk, which Finder can open. */
@@ -877,8 +970,8 @@ export interface SkillLocation {
 /**
  * Every place a skill is on disk, the one Show in Finder opens first: for a skill the library
  * holds, the library entry, `<library>/<name>`, then each placement in a client's own skills
- * directory, one whose skills directory links to the library included; for a skill a client holds on its own, or a plugin's, each occurrence. Placements
- * and occurrences come in the order the row lists its agents, then by path. Symlinks that lead
+ * directory, one whose skills directory links to the library included; for a skill a client holds on its own, or a plugin's, each sighting. Placements
+ * and sightings come in the order the row lists its agents, then by path. Symlinks that lead
  * to one place are one place, at the first one's position, with each agent client once: the
  * menu shows that place once, with the agents that use it, and calls a symlink into the library
  * the library. `library` is where agentx keeps the
@@ -937,17 +1030,17 @@ export const locationsOf = (
     });
   }
   if (row.entry === undefined) {
-    const occurrences = [...row.occurrences];
-    occurrences.sort(
+    const sightings = [...row.sightings];
+    sightings.sort(
       (a, b) =>
         rank(a.configuration) - rank(b.configuration) ||
         a.path.localeCompare(b.path)
     );
-    for (const o of occurrences) {
+    for (const o of sightings) {
       add({
         clients: [client(o.configuration)],
         directory: o.resolved_path,
-        key: o.id,
+        key: `${o.configuration}:${o.id}`,
         label:
           o.plugin === undefined
             ? name(o.configuration)
@@ -970,7 +1063,7 @@ export const locationsOf = (
       a.path.localeCompare(b.path)
   );
   for (const p of placements) {
-    const through = row.occurrences.find(
+    const through = row.sightings.find(
       (o) => o.configuration === p.configuration && o.path === p.path
     );
     const directory = through?.resolved_path ?? p.path;
@@ -1006,6 +1099,4 @@ export const entryVersionOf = (entry: LibraryEntry) =>
 
 /** The version of a skill that `skill show` is read for: a library skill's, else its content. */
 export const readVersionOf = (row: SkillRow) =>
-  row.entry === undefined
-    ? (row.node?.content_hash ?? "")
-    : entryVersionOf(row.entry);
+  row.entry === undefined ? contentHashOf(row) : entryVersionOf(row.entry);

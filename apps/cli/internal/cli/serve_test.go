@@ -71,7 +71,9 @@ func (h *harness) editLibrarySkill(t *testing.T, name, description string) {
 func skillDescriptions(e jsonEvent) []string {
 	var descriptions []string
 	for _, s := range e["skills"].([]any) {
-		descriptions = append(descriptions, s.(map[string]any)["description"].(string))
+		for _, v := range s.(map[string]any)["versions"].([]any) {
+			descriptions = append(descriptions, v.(map[string]any)["description"].(string))
+		}
 	}
 	return descriptions
 }

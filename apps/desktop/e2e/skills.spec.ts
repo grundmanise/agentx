@@ -10,7 +10,14 @@ import {
   ACME,
 } from "./fixtures/skills.ts";
 import { settled } from "./harness/animations.ts";
-import { configuration, expect, firstInventory, test } from "./harness/cli.ts";
+import {
+  configuration,
+  expect,
+  firstInventory,
+  placementAt,
+  skillNode,
+  test,
+} from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 declare global {
@@ -65,31 +72,17 @@ const isLaunch = (line: string[]) =>
 /** The command lines the screen itself ran. */
 const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
-/** The occurrence of an unmanaged skill at `path`, as `configurationId` sees it. */
-const occurrenceAt = (configurationId: string, path: string) => ({
-  configuration: configurationId,
-  id: `${configurationId}:${path}`,
-  kind: "directory" as const,
-  path,
-  resolved_path: path,
-  scope: "user" as const,
-});
-
-/** A skill node an agent client installed itself, seen by Codex at `path`. */
-const builtIn = (name: string, path: string, plugin?: string) => ({
-  content_hash: `h-${name}`,
-  description: `The ${name} skill`,
-  logical_id: `skill:h-${name}`,
-  name,
-  occurrences: [
-    {
-      ...occurrenceAt("codex", path),
-      built_in: true,
-      ...(plugin === undefined ? {} : { plugin }),
-    },
-  ],
-  physical_id: `skill:h-${name}`,
-});
+/** The node of a skill Codex installed itself at `path`: in its built-in skills folder, or in `plugin`. */
+const builtIn = (name: string, path: string, plugin?: string) =>
+  skillNode(
+    `skill:h-${name}`,
+    name,
+    plugin === undefined
+      ? { configuration: "codex", kind: "agent" }
+      : { kind: "plugin", plugin: `plugin:${plugin}` },
+    `The ${name} skill`,
+    [placementAt(path, `h-${name}`)]
+  );
 
 /** Opens the Skills screen on the fixture machine and waits for its rows. */
 const openSkills = async (
@@ -420,19 +413,39 @@ test.describe("filters", () => {
     cli,
     page,
   }) => {
+    const visualize =
+      "/home/me/.codex/plugins/cache/openai-bundled/visualize/1.0.0";
     const machine = {
       ...inventory,
+      configurations: inventory.configurations.map((c) =>
+        c.id === "codex"
+          ? {
+              ...c,
+              skill_dirs: [...c.skill_dirs, "/home/me/.codex/skills/.system"],
+            }
+          : c
+      ),
+      plugins: [
+        ...inventory.plugins,
+        {
+          built_in: true,
+          configuration: "codex",
+          hooks: [],
+          logical_id: "plugin:visualize",
+          marketplace: "openai-bundled",
+          name: "visualize",
+          path: visualize,
+          physical_id: "plugin:visualize",
+          version: "1.0.0",
+        },
+      ],
       skills: [
         ...inventory.skills,
         builtIn(
           "skill-creator",
           "/home/me/.codex/skills/.system/skill-creator"
         ),
-        builtIn(
-          "visualize",
-          "/home/me/.codex/plugins/cache/openai-bundled/visualize/1.0.0/skills/visualize",
-          "visualize"
-        ),
+        builtIn("visualize", `${visualize}/skills/visualize`, "visualize"),
       ],
     } satisfies InlineEvent;
     await openSkills(cli, page, "/#/skills", machine);
@@ -1002,11 +1015,10 @@ test.describe("the detail pane", () => {
         node.name === "notes"
           ? {
               ...node,
-              occurrences: [
-                ...node.occurrences,
-                occurrenceAt("claude-code", "/home/me/.claude/skills/notes"),
-                occurrenceAt("codex", library),
-                occurrenceAt("gemini-cli", library),
+              placements: [
+                ...node.placements,
+                placementAt("/home/me/.claude-code/skills/notes", "h-notes"),
+                placementAt(library, "h-notes"),
               ],
             }
           : node
@@ -1025,9 +1037,9 @@ test.describe("the detail pane", () => {
       .getByRole("list", { name: "Locations" })
       .getByRole("button");
     await expect(paths).toHaveText([
-      "/home/me/.cursor/skills/notes",
-      "/home/me/.claude/skills/notes",
+      "/home/me/.claude-code/skills/notes",
       library,
+      "/home/me/.cursor/skills/notes",
     ]);
     await paths.filter({ hasText: library }).click();
     await expect.poll(() => cli.reveals).toEqual([[library]]);
@@ -1119,9 +1131,17 @@ test.describe("the detail pane", () => {
         node.name === "notes"
           ? {
               ...node,
-              description:
-                "Text with \u001B[31mred\u001B[0m, a tab\there and a bell\u0007.",
               name,
+              placements: node.placements.map((p) => ({
+                ...p,
+                path: `/home/me/.cursor/skills/${name}`,
+                resolved_path: `/home/me/.cursor/skills/${name}`,
+              })),
+              versions: node.versions.map((v) => ({
+                ...v,
+                description:
+                  "Text with \u001B[31mred\u001B[0m, a tab\there and a bell\u0007.",
+              })),
             }
           : node
       ),
