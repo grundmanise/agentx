@@ -6,14 +6,16 @@ import type {
   Configuration,
   InventoryEvent,
   LibraryEntry,
-  Occurrence,
   SkillNode,
+  SkillOrigin,
+  SkillPlacement,
 } from "#/cli/events.gen.ts";
 import { locationsOf, projectRows } from "#/screens/skills/projection.ts";
 
 const libraryPath = "/home/me/.agents/skills";
+const source = "https://github.com/acme/skills";
 
-/** An agent's configuration, named `name`; one that reads the library places through it. */
+/** An agent's configuration, named `name`, that reads its own skills folder and maybe the library. */
 const configuration = (
   id: string,
   name: string,
@@ -28,37 +30,41 @@ const configuration = (
   physical_id: id,
   placement: readsLibrary ? "library" : "symlink",
   reads_library: readsLibrary,
+  skill_dirs: [
+    ...(readsLibrary ? [libraryPath] : []),
+    `/home/me/.${id}/skills`,
+  ],
 });
 
-/** An occurrence of a skill at `path` in `configurationId`'s folder, that leads to `resolved`. */
-const occurrence = (
-  configurationId: string,
+/** A placement of a skill at `path` of content `hash`, that leads to `resolved`. */
+const placement = (
   path: string,
-  kind: Occurrence["kind"],
-  resolved = path,
-  plugin?: string
-): Occurrence => ({
-  configuration: configurationId,
-  id: `${configurationId}:${path}`,
+  kind: SkillPlacement["kind"],
+  hash: string,
+  resolved = path
+): SkillPlacement => ({
+  content_hash: hash,
+  id: `placement:${path}`,
   kind,
   path,
   resolved_path: resolved,
-  scope: "user",
-  ...(plugin === undefined ? {} : { plugin }),
 });
 
-/** A skill node of content `hash` with `occurrences`. */
+/** A skill node named `name` from `origin`, with `placements`. */
 const node = (
   name: string,
-  hash: string,
-  occurrences: Occurrence[]
+  origin: SkillOrigin,
+  placements: SkillPlacement[]
 ): SkillNode => ({
-  content_hash: hash,
-  description: "",
-  logical_id: `skill:${hash}`,
+  logical_id: `skill:${origin.kind}:${name}`,
   name,
-  occurrences,
-  physical_id: `skill:${hash}`,
+  origin,
+  physical_id: `skill:${origin.kind}:${name}:machine-1`,
+  placements,
+  versions: [...new Set(placements.map((p) => p.content_hash))].map((hash) => ({
+    content_hash: hash,
+    description: `version ${hash}`,
+  })),
 });
 
 /**
@@ -94,14 +100,14 @@ const librarySkill = (
           path: `${libraryPath}/${name}`,
         },
       ],
+      source,
+      subpath: `skills/${name}`,
       universal: ["codex"],
     },
     node: node(
       name,
-      hash,
-      linkedTo === undefined
-        ? []
-        : [occurrence("claude-code", link, "symlink", linkedTo)]
+      { kind: "source", source },
+      linkedTo === undefined ? [] : [placement(link, "symlink", hash, linkedTo)]
     ),
   };
 };
@@ -122,10 +128,17 @@ const inLibrary = [
   librarySkill("draft", "h-draft"),
 ];
 
+const pluginPath = "/home/me/.claude-code/plugins/acme-tools";
+
 const inventory: InventoryEvent = {
   adoptable: [],
   configurations,
-  edges: [],
+  edges: [
+    {
+      from: "plugin:acme-tools:claude-code",
+      to: "skill:plugin:commit-helper:machine-1",
+    },
+  ],
   installs: [],
   instance_id: "instance-1",
   library: inLibrary.map((s) => s.entry),
@@ -138,23 +151,33 @@ const inventory: InventoryEvent = {
     settings_file: "/home/me/.agentx/settings.json",
   },
   mcp_servers: [],
-  plugins: [],
+  plugins: [
+    {
+      configuration: "claude-code",
+      hooks: [],
+      logical_id: "plugin:acme-tools",
+      marketplace: "acme",
+      name: "acme-tools",
+      path: pluginPath,
+      physical_id: "plugin:acme-tools:claude-code",
+      version: "1.0.0",
+    },
+  ],
   scan_counter: 1,
-  schema_version: 6,
+  schema_version: 7,
   settings: { ignore_system_files: true },
   skills: [
     ...inLibrary.map((s) => s.node),
-    node("commit-helper", "h-commit", [
-      occurrence(
-        "claude-code",
-        "/home/me/.claude-code/plugins/acme-tools/skills/commit-helper",
+    node("commit-helper", { kind: "plugin", plugin: "plugin:acme-tools" }, [
+      placement(
+        `${pluginPath}/skills/commit-helper`,
         "directory",
-        "/home/me/.claude/plugins/acme-tools/skills/commit-helper",
-        "acme-tools"
+        "h-commit",
+        "/home/me/.claude/plugins/acme-tools/skills/commit-helper"
       ),
     ]),
-    node("notes", "h-notes", [
-      occurrence("cursor", "/home/me/.cursor/skills/notes", "directory"),
+    node("notes", { kind: "machine" }, [
+      placement("/home/me/.cursor/skills/notes", "directory", "h-notes"),
     ]),
   ],
   sources: [],
@@ -228,15 +251,11 @@ test("the places of a skill come from the inventory, the library first", () => {
               })),
             ],
           },
-    occurrences: [
-      ...pdf.occurrences,
+    sightings: [
+      ...pdf.sightings,
       ...cursorLinks.map((path) => ({
+        ...placement(path, "symlink", "h-pdf", `${libraryPath}/pdf`),
         configuration: "cursor",
-        id: `occurrence:cursor:${path}`,
-        kind: "symlink" as const,
-        path,
-        resolved_path: `${libraryPath}/pdf`,
-        scope: "user" as const,
       })),
     ],
   };
@@ -250,11 +269,11 @@ test("the places of a skill come from the inventory, the library first", () => {
       ["Claude Code, Cursor", "/home/me/.claude-code/skills/pdf"],
     ]
   );
-  // A plugin's skill and a skill a client holds on its own: each occurrence, named by its agent.
+  // A plugin's skill and a skill a client holds on its own: each sighting, named by its agent.
   assert.deepEqual(places("commit-helper", libraryPath), [
     [
       "Claude Code (acme-tools plugin)",
-      "/home/me/.claude-code/plugins/acme-tools/skills/commit-helper",
+      `${pluginPath}/skills/commit-helper`,
       "/home/me/.claude/plugins/acme-tools/skills/commit-helper",
       false,
     ],
@@ -277,4 +296,108 @@ test("the places of a skill come from the inventory, the library first", () => {
     ],
   ]);
   assert.deepEqual(places("draft", null), []);
+});
+
+test("a library skill is its node by origin and name, whatever version a placement holds", () => {
+  const edited = placement(
+    "/home/me/.claude-code/skills/pdf",
+    "copy",
+    "h-pdf-edited"
+  );
+  const displaced = placement(
+    "/home/me/.cursor/skills/notes",
+    "directory",
+    "h-notes-mine"
+  );
+  const notes: LibraryEntry = {
+    content_hash: "h-notes",
+    kind: "unmanaged",
+    name: "notes",
+    placements: [
+      {
+        configuration: "codex",
+        kind: "library",
+        mode: "library",
+        path: `${libraryPath}/notes`,
+      },
+    ],
+    universal: ["codex"],
+  };
+  const [pdf] = inLibrary;
+  const rows = projectRows({
+    inventory: {
+      ...inventory,
+      library: [
+        {
+          ...pdf.entry,
+          placements: [
+            ...pdf.entry.placements,
+            {
+              configuration: "claude-code",
+              kind: "copy",
+              mode: "copy",
+              path: edited.path,
+            },
+          ],
+        },
+        notes,
+      ],
+      skills: [
+        node("pdf", { kind: "source", source }, [edited]),
+        node("notes", { kind: "machine" }, [
+          placement(`${libraryPath}/notes`, "directory", "h-notes"),
+          displaced,
+        ]),
+      ],
+    },
+  });
+  // The edited copy is the library skill's, by its origin; the folder of an unmanaged skill's
+  // name in an agent's own folder is a row of its own, as it was found.
+  assert.deepEqual(
+    rows.map((r) => [
+      r.key,
+      r.description,
+      r.sightings.map((o) => `${o.configuration} ${o.path}`),
+    ]),
+    [
+      ["pdf", "version h-pdf-edited", [`claude-code ${edited.path}`]],
+      ["notes", "version h-notes", [`codex ${libraryPath}/notes`]],
+      [
+        "skill:machine:notes:machine-1",
+        "version h-notes-mine",
+        [`cursor ${displaced.path}`],
+      ],
+    ]
+  );
+});
+
+test("a folder of an agent's own under a library skill's name that holds its version shows on the library skill", () => {
+  const [pdf] = inLibrary;
+  const own = placement("/home/me/.cursor/skills/pdf", "directory", "h-pdf");
+  const other = placement(
+    "/home/me/.codex/skills/pdf",
+    "directory",
+    "h-pdf-mine"
+  );
+  const rows = projectRows({
+    inventory: {
+      ...inventory,
+      library: [pdf.entry],
+      skills: [pdf.node, node("pdf", { kind: "machine" }, [own, other])],
+    },
+  });
+  // The folder that holds another version is a row of its own, as it was found.
+  assert.deepEqual(
+    rows.map((r) => [
+      r.key,
+      r.sightings.map((o) => `${o.configuration} ${o.path}`),
+    ]),
+    [
+      [
+        "pdf",
+        [`claude-code /home/me/.claude-code/skills/pdf`, `cursor ${own.path}`],
+      ],
+      ["skill:machine:pdf:machine-1", [`codex ${other.path}`]],
+    ]
+  );
 });

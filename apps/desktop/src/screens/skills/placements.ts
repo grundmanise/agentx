@@ -7,16 +7,16 @@ import type {
   CliEvent,
   Configuration,
   LibraryPlacement,
-  Occurrence,
 } from "#/cli/events.gen.ts";
 import type { AgentToggleState } from "#/components/agent-toggle.tsx";
 import { plural } from "#/lib/plural.ts";
-import { directoryName, occurrenceOf } from "#/screens/skills/projection.ts";
+import { directoryName, sightingOf } from "#/screens/skills/projection.ts";
 import type { Refusal, SkillRow } from "#/screens/skills/projection.ts";
+import type { Sighting } from "#/screens/skills/sightings.ts";
 
 /**
  * Whether a configuration sees the skill: through its placement, displaced when the placement's
- * kind on disk is not the one agentx keeps for it (drift `displaced`), or through an occurrence.
+ * kind on disk is not the one agentx keeps for it (drift `displaced`), or through a sighting.
  */
 export const toggleStateOf = (
   row: SkillRow,
@@ -26,7 +26,7 @@ export const toggleStateOf = (
   if (placement !== undefined) {
     return placement.kind === placement.mode ? "on" : "displaced";
   }
-  return row.occurrences.some((o) => o.configuration === c.id) ? "on" : "off";
+  return row.sightings.some((o) => o.configuration === c.id) ? "on" : "off";
 };
 
 /**
@@ -116,14 +116,14 @@ export const importOf = (row: SkillRow): Importability | undefined => {
       ? { args: adoptLine(row.name) }
       : { why: "agentx already manages it" };
   }
-  const occurrence = occurrenceOf(row);
-  if (occurrence === undefined) {
+  const sighting = sightingOf(row);
+  if (sighting === undefined) {
     return { why: "It's in a project's folder, so it can't be imported" };
   }
-  if (occurrence.kind !== "directory") {
+  if (sighting.kind !== "directory") {
     return { why: "It's a link, so it can't be imported" };
   }
-  const folder = directoryName(occurrence.path);
+  const folder = directoryName(sighting.path);
   switch (row.nameInLibrary) {
     case undefined:
     case "import": {
@@ -184,7 +184,7 @@ const UNMANAGED = "This skill is not managed by agentx";
 export const lockOf = (row: SkillRow): Lock | undefined => {
   switch (row.kind) {
     case "plugin": {
-      const plugin = row.plugin?.name ?? row.occurrences[0]?.plugin ?? "";
+      const plugin = row.plugin?.name ?? row.sightings[0]?.plugin ?? "";
       return { reason: `Comes with the ${plugin} plugin. Fork to edit` };
     }
     case "disk": {
@@ -255,9 +255,9 @@ export const removeName = (row: SkillRow): string | undefined => {
   ) {
     return undefined;
   }
-  const occurrence = occurrenceOf(row);
-  return occurrence?.kind === "directory"
-    ? directoryName(occurrence.path)
+  const sighting = sightingOf(row);
+  return sighting?.kind === "directory"
+    ? directoryName(sighting.path)
     : undefined;
 };
 
@@ -284,23 +284,21 @@ export const removalOf = (
       .filter((p) => p.mode === "library" || p.kind === p.mode)
       .map((p) => p.path)
   );
-  const goes = (o: Occurrence) =>
+  const goes = (o: Sighting) =>
     deleted.has(o.path) ||
     (o.kind === "directory" && directoryName(o.path) === name);
-  const gone = new Set(
-    row.occurrences.filter(goes).map((o) => o.resolved_path)
-  );
-  const stays = (o: Occurrence) =>
+  const gone = new Set(row.sightings.filter(goes).map((o) => o.resolved_path));
+  const stays = (o: Sighting) =>
     !goes(o) && !(o.kind === "symlink" && gone.has(o.resolved_path));
   const keeps = new Set(
-    row.occurrences
-      .filter((o) => o.scope === "user" && o.plugin === undefined && stays(o))
+    row.sightings
+      .filter((o) => o.plugin === undefined && stays(o))
       .map((o) => o.configuration)
   );
   const sees = new Set([
     ...row.agents,
-    ...row.occurrences
-      .filter((o) => o.scope === "user" && o.plugin === undefined)
+    ...row.sightings
+      .filter((o) => o.plugin === undefined)
       .map((o) => o.configuration),
   ]);
   return {

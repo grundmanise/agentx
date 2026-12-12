@@ -66,8 +66,8 @@ type Nodes = Pick<
 
 /**
  * The edges an inventory carries for these nodes: the machine to each configuration, each
- * configuration to the skills it sees, the servers it declares and the plugins it has, and each
- * plugin to what it provides; sorted by `from` then `to`, each pair once.
+ * configuration to the servers it declares and the plugins it has, and each plugin to what it
+ * provides; sorted by `from` then `to`, each pair once.
  */
 export const edgesOf = (nodes: Nodes, machineId = "machine-1"): Edge[] => {
   const pairs = new Set<string>();
@@ -78,10 +78,9 @@ export const edgesOf = (nodes: Nodes, machineId = "machine-1"): Edge[] => {
     add(machineId, c.physical_id);
   }
   for (const skill of nodes.skills) {
-    for (const o of skill.occurrences) {
-      add(o.configuration, skill.physical_id);
-      if (o.plugin !== undefined) {
-        add(`plugin:${o.plugin}`, skill.physical_id);
+    for (const p of nodes.plugins) {
+      if (p.logical_id === skill.origin.plugin) {
+        add(p.physical_id, skill.physical_id);
       }
     }
   }
@@ -188,10 +187,13 @@ export const manyAgentsInventory = (pdfIn: string[] = []) =>
                 path: `/home/me/.${id}/skills/pdf`,
               })),
             ],
+            universal: manyConfigurations
+              .filter((c) => c.reads_library)
+              .map((c) => c.id),
           }
         : entry
     ),
   }) satisfies InlineEvent;
 
-/** The library's path on this machine, as its occurrences show it. */
+/** The library's path on this machine, as its placements show it. */
 export const LIBRARY = "/home/me/.agents/skills";

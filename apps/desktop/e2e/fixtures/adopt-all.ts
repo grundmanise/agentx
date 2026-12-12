@@ -11,6 +11,7 @@ import type {
   SkillNode,
 } from "#/cli/events.gen.ts";
 
+import { placementAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { inventory as skillsInventory } from "./skills.ts";
 
@@ -59,21 +60,15 @@ const adopted = (name: string, source: string): LibraryEntry => ({
   universal,
 });
 
-const node = (name: string): SkillNode => ({
-  content_hash: `h-${name}`,
-  description: `Use this skill to ${name.replace("__", " ")}`,
-  logical_id: `skill:h-${name}`,
-  name,
-  occurrences: universal.map((id) => ({
-    configuration: id,
-    id: `${id}:${LIBRARY}/${name}`,
-    kind: "directory" as const,
-    path: `${LIBRARY}/${name}`,
-    resolved_path: `${LIBRARY}/${name}`,
-    scope: "user" as const,
-  })),
-  physical_id: `skill:h-${name}`,
-});
+/** The node of a library skill, of this machine, or of `source` once it is adopted from there. */
+const node = (name: string, source?: string): SkillNode =>
+  skillNode(
+    `skill:h-${name}`,
+    name,
+    source === undefined ? { kind: "machine" } : { kind: "source", source },
+    `Use this skill to ${name.replace("__", " ")}`,
+    [placementAt(`${LIBRARY}/${name}`, `h-${name}`)]
+  );
 
 /** The names this fixture adds to the Skills fixture's library; scratch is there already. */
 const added = ["deck-outline", MOVED, ...skillshareNames, "legacy"];
@@ -125,7 +120,18 @@ export const inventoryWith = (managed: string[] = []) =>
       ),
     ],
     scan_counter: managed.length + 1,
-    skills: [...skillsInventory.skills, ...added.map((name) => node(name))],
+    skills: [
+      ...skillsInventory.skills.map((n) =>
+        managed.includes(n.name)
+          ? { ...n, origin: { kind: "source" as const, source: VERCEL } }
+          : n
+      ),
+      ...added.map((name) =>
+        managed.includes(name)
+          ? node(name, skillshareNames.includes(name) ? TEAM : VERCEL)
+          : node(name)
+      ),
+    ],
   }) satisfies InlineEvent;
 
 const record = (
@@ -137,7 +143,7 @@ const record = (
 ): AdoptionEvent => ({
   file: tool === "vercel" ? LOCK : STORE,
   name,
-  schema_version: 6,
+  schema_version: 7,
   source: tool === "vercel" ? VERCEL : TEAM,
   state,
   subpath: name,
@@ -158,7 +164,7 @@ const legacyRecord: AdoptionEvent = {
   file: LOCK,
   name: "legacy",
   reason: legacyReason,
-  schema_version: 6,
+  schema_version: 7,
   state: "refused",
   tool: "vercel",
   type: "adoption",

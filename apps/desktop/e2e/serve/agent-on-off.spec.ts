@@ -6,6 +6,8 @@ import path from "node:path";
 
 import type { Page } from "@playwright/test";
 
+import { sightingsOf } from "#/screens/skills/sightings.ts";
+
 import {
   agentx,
   expect,
@@ -298,10 +300,15 @@ test("a skill folder the agent holds by hand stays when the skill is turned off 
   await expect(junie).toBeChecked();
   expect(onDisk(own)).toBe("folder");
   const inventory = await scan(machine);
+  const sightings = sightingsOf(inventory);
   expect(
-    inventory.skills
-      .find((skill) => skill.name === "api-docs")
-      ?.occurrences.some((o) => o.configuration === "junie")
+    inventory.skills.some(
+      (skill) =>
+        skill.name === "api-docs" &&
+        (sightings.get(skill.physical_id) ?? []).some(
+          (o) => o.configuration === "junie"
+        )
+    )
   ).toBe(true);
   expect(journal(machine)).toEqual([]);
   await expectScreen(page, machine, "kept-folder.png");

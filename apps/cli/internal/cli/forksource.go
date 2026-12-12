@@ -142,18 +142,16 @@ func (src forkSource) origin() lineage.Origin {
 // plugin's, and a name no plugin provides is not found. The plugin's own
 // copies in several configurations are one skill, read from the first by
 // configuration. Pure.
-func pluginOccurrence(inventory scan.Inventory, arg string) (scan.Occurrence, error) {
+func pluginOccurrence(inventory scan.Inventory, arg string) (scan.Sighting, error) {
 	plugin, skill, qualified := strings.Cut(arg, ":")
-	var found []scan.Occurrence
-	for _, node := range inventory.Skills {
-		for _, o := range node.Occurrences {
-			if qualified && o.Plugin == plugin && o.Scope == "user" && filepath.Base(o.Path) == skill {
-				found = append(found, o)
-			}
+	var found []scan.Sighting
+	for _, o := range inventory.Sightings() {
+		if qualified && o.Plugin == plugin && filepath.Base(o.Path) == skill {
+			found = append(found, o)
 		}
 	}
 	if len(found) == 0 {
-		return scan.Occurrence{}, notHeld(arg)
+		return scan.Sighting{}, notHeld(arg)
 	}
 	sort.Slice(found, func(i, j int) bool {
 		if found[i].Configuration != found[j].Configuration {

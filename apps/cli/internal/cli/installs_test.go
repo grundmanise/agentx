@@ -21,26 +21,27 @@ func installsOf(t *testing.T, h *harness) map[string]map[string]any {
 	return byName
 }
 
-// storedInstall is the entry installs.json holds of the logical asset
-// that source and subpath, or forkID, name, read without a scan.
-func storedInstall(t *testing.T, h *harness, source, subpath, forkID string) home.Install {
+// storedInstall is the entry installs.json holds of the logical asset want
+// names, read without a scan.
+func storedInstall(t *testing.T, h *harness, want home.Install) home.Install {
 	t.Helper()
 	list, err := home.LoadInstalls(h.agentx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range list {
-		if e.ForkID == forkID && e.Source == source && (e.Subpath == nil || *e.Subpath == subpath) {
+		if e.Hub == want.Hub && e.Source == want.Source && e.Dir == want.Dir && (!want.Hub || e.Name == want.Name) {
 			return e
 		}
 	}
-	t.Fatalf("installs.json holds no entry of %q %q %q: %+v", source, subpath, forkID, list)
+	t.Fatalf("installs.json holds no entry of %+v: %+v", want, list)
 	return home.Install{}
 }
 
 // TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary: skill add records
-// when a skill of a source entered the library, by its source and subpath;
-// installing a skill the library already holds again adds nothing. A removal from
+// when a skill of a source entered the library, by its source and
+// directory name, and skill new when a hub skill did, by its name; installing
+// a skill the library already holds again adds nothing. A removal from
 // some configurations leaves the dates alone, and a removal of the whole
 // skill records when it left, keeping when it was added, which the next
 // add overwrites while the removal stays.
@@ -48,11 +49,19 @@ func TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
 	h.mustRun("skill", "add", s.url, "--name", "alpha")
-	alpha := installsOf(t, h)["alpha"]
+	h.mustRun("skill", "new", "notes")
+	installs := installsOf(t, h)
+	alpha, notes := installs["alpha"], installs["notes"]
 	equal(t, "the source", alpha["source"], s.url)
-	equal(t, "the subpath", alpha["subpath"], "skills/alpha")
-	if _, ok := alpha["added"].(string); !ok || alpha["removed"] != nil {
-		t.Errorf("%v: want an added date and no removed one", alpha)
+	equal(t, "the directory name", alpha["dir"], "alpha")
+	equal(t, "hub of a skill of a source", alpha["hub"], nil)
+	if notes["hub"] != true || notes["source"] != nil || notes["dir"] != nil {
+		t.Errorf("notes = %v, want it by hub and its name alone", notes)
+	}
+	for _, e := range []map[string]any{alpha, notes} {
+		if _, ok := e["added"].(string); !ok || e["removed"] != nil {
+			t.Errorf("%v: want an added date and no removed one", e)
+		}
 	}
 
 	// An earlier date written over alpha's tells an add that records one
@@ -85,11 +94,16 @@ func TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary(t *testing.T) {
 	equal(t, "removed after removing it from one client", alpha["removed"], nil)
 
 	h.mustRun("skill", "remove", "alpha")
-	alpha = installsOf(t, h)["alpha"]
+	h.mustRun("skill", "remove", "notes")
+	installs = installsOf(t, h)
+	alpha, notes = installs["alpha"], installs["notes"]
 	equal(t, "added after the removal", alpha["added"], earlier)
 	removed, ok := alpha["removed"].(string)
 	if !ok {
 		t.Fatalf("alpha = %v, want a removed date", alpha)
+	}
+	if _, ok := notes["removed"].(string); !ok {
+		t.Errorf("notes = %v, want a removed date", notes)
 	}
 
 	h.mustRun("skill", "add", s.url, "--name", "alpha")
@@ -104,11 +118,11 @@ func TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary(t *testing.T) {
 // same, and the scan says the file could not be read.
 func TestInstallsThatCannotBeWrittenAreAWarning(t *testing.T) {
 	t.Parallel()
-	h, s := installHarness(t)
+	h, _ := installHarness(t)
 	if err := os.MkdirAll(filepath.Join(h.agentx, "installs.json"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	out := h.run("skill", "add", s.url, "--name", "alpha")
+	out := h.run("skill", "new", "notes")
 	equal(t, "exit", out.exit, 0)
 	contains(t, "the warning", out.stderr, "could not record when skills were added or removed")
 	equal(t, "installs", len(installsOf(t, h)), 0)

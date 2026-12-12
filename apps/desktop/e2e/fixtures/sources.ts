@@ -149,7 +149,7 @@ export const installable: InstallableSkillEvent[] = [
   {
     commit: "4c2e9a1bbbb",
     name: "my-pdf",
-    schema_version: 6,
+    schema_version: 7,
     source: HUB,
     source_hash: "h-pdf",
     type: "installable_skill",
@@ -159,7 +159,7 @@ export const installable: InstallableSkillEvent[] = [
   {
     commit: "9b41c07aaaa",
     name: "release-notes",
-    schema_version: 6,
+    schema_version: 7,
     source: HUB,
     type: "installable_skill",
   },

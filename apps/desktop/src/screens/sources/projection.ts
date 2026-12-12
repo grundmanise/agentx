@@ -551,19 +551,41 @@ export const addedName = (
     : undefined;
 
 /**
+ * The directory name of the skill at `subpath` of the source at `url`, by which installs keep a
+ * skill of a source: the last segment of its subpath, or the repository's name at its root.
+ */
+const sourceDir = (url: string, subpath: string): string => {
+  if (subpath !== "") {
+    return subpath.slice(subpath.lastIndexOf("/") + 1);
+  }
+  const base = url.replace(/\/+$/u, "");
+  const name = base.slice(base.lastIndexOf("/") + 1);
+  try {
+    return decodeURIComponent(name);
+  } catch {
+    return name;
+  }
+};
+
+/**
  * When a card's skill last entered and last left this machine's library, from the inventory's
- * installs: a skill of a source by its source URL and subpath. Undefined for a hub skill, which
- * has no record, and when this machine recorded neither, as for a skill added before it kept the
- * dates.
+ * installs: a skill of a source by its source URL and directory name, wherever the source holds it
+ * now, a hub skill by its name. Undefined when this machine recorded neither, as for a skill added
+ * before it kept the dates.
  */
 export const installOf = (
   skill: SkillCard,
   installs: Install[]
 ): Install | undefined => {
+  if (skill.source === HUB_SKILLS) {
+    return installs.find((i) => i.hub === true && i.name === skill.name);
+  }
   const subpath = skill.skillMd?.subpath;
-  return subpath === undefined
-    ? undefined
-    : installs.find((i) => i.source === skill.source && i.subpath === subpath);
+  if (subpath === undefined) {
+    return undefined;
+  }
+  const dir = sourceDir(skill.source, subpath);
+  return installs.find((i) => i.source === skill.source && i.dir === dir);
 };
 
 export interface CardGroup {

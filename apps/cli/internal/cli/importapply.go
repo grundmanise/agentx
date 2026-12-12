@@ -572,8 +572,8 @@ func (r *applyRun) sharedSkill(ctx context.Context, e snapshotSkill) (string, er
 	switch {
 	case ok && rec.Kind == lineage.KindFork:
 		return "", skip(e.Name + " on this machine is a hub skill, and the snapshot lists a skill of " + e.Source)
-	case ok && (!rec.HasImport || rec.Import.Source != e.Source || rec.Import.Path != subpathOf(e)):
-		return "", skip(e.Name + " on this machine comes from another source or folder than the one the snapshot names")
+	case ok && (!rec.HasImport || rec.Import.Source != e.Source || rec.Import.Dir() != lineage.UpstreamDir(e.Source, subpathOf(e))):
+		return "", skip(e.Name + " on this machine is another skill than the one the snapshot names: it comes from another source or directory")
 	case ok && e.Commit != "" && (rec.Commit == e.Commit || rec.Import.Hash == e.SourceHash):
 		return r.place(ctx, e, importKept)
 	}
@@ -679,18 +679,14 @@ func (r *applyRun) atCommit(ctx context.Context, fx *sharedFetch, e snapshotSkil
 }
 
 // listed is the skill an entry of a shared source names in the listing of
-// the commit the run fetched, under the entry's library name, whatever the
-// upstream calls it now. found is false when that commit holds no skill
-// there.
+// the commit the run fetched, at its subpath or, when its source moved it,
+// in another directory of its name, see sourceSkill, under the entry's
+// library name, whatever the upstream calls it now. found is false when
+// that commit holds it in neither.
 func (r *applyRun) listed(fx *sharedFetch, e snapshotSkill) (sk source.Skill, found bool) {
-	subpath := subpathOf(e)
-	for _, listed := range fx.listing.Skills {
-		if listed.Subpath == subpath {
-			listed.Name = e.Name
-			return listed, true
-		}
-	}
-	return source.Skill{}, false
+	sk, found = sourceSkill(fx.listing, lineage.Import{Source: e.Source, Path: subpathOf(e)})
+	sk.Name = e.Name
+	return sk, found
 }
 
 // readVersion reads the version of sk at tip, as an install of it would,

@@ -289,9 +289,11 @@ func (inv *invocation) makeFork(ctx context.Context, fk *forking) error {
 }
 
 // installs is what the applied fork fk did to the library, for the
-// installs file: a managed skill forked in its own place left it, its
-// source's skill replaced by one of the user's own.
+// installs file: the new skill entered it, a renamed one included, which
+// is another skill by its name, and a managed skill forked in its own
+// place left it, its source's skill replaced by one of the user's own.
 func (fk *forking) installs() (added, removed []home.Install) {
+	added = append(added, home.HubInstall(fk.target))
 	if fk.inPlace && fk.src.kind == lineage.KindManaged {
 		removed = append(removed, recordedInstall(fk.src.rec))
 	}
