@@ -80,7 +80,7 @@ type exportMachine struct {
 }
 
 // snapshotConfiguration is one agent configuration of the inventory,
-// without its path and its ids.
+// without its path.
 type snapshotConfiguration struct {
 	ID           string `json:"id"`
 	Client       string `json:"client"`
@@ -171,8 +171,8 @@ type snapshotServerOccurrence struct {
 	Enabled       *bool    `json:"enabled,omitempty"`
 }
 
-// snapshotPlugin is one plugin node of the inventory, without its ids and
-// its directory.
+// snapshotPlugin is one install of a plugin of the inventory, a placement
+// of its node, without their ids and its directory.
 type snapshotPlugin struct {
 	Name          string `json:"name"`
 	Marketplace   string `json:"marketplace"`
@@ -524,12 +524,15 @@ func snapshotServers(inventory scan.Inventory) []snapshotServer {
 	return servers
 }
 
-// snapshotPlugins are the inventory's plugins, sorted by name, then by
-// configuration, the inventory's order kept between those that tie.
+// snapshotPlugins are the installs of the inventory's plugins, sorted by
+// name, then by configuration, the inventory's order kept between those
+// that tie.
 func snapshotPlugins(inventory scan.Inventory) []snapshotPlugin {
 	plugins := make([]snapshotPlugin, 0, len(inventory.Plugins))
 	for _, p := range inventory.Plugins {
-		plugins = append(plugins, snapshotPlugin{Name: p.Name, Marketplace: p.Marketplace, Version: p.Version, Configuration: p.Configuration, Enabled: p.Enabled})
+		for _, at := range p.Placements {
+			plugins = append(plugins, snapshotPlugin{Name: p.Name, Marketplace: p.Marketplace, Version: at.Version, Configuration: at.Configuration, Enabled: at.Enabled})
+		}
 	}
 	sort.SliceStable(plugins, func(i, j int) bool {
 		if plugins[i].Name != plugins[j].Name {

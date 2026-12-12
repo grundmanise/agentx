@@ -24,10 +24,8 @@ const configuration = (
   client: id,
   enabled: true,
   id,
-  logical_id: id,
   name,
   path: `/home/me/.${id}`,
-  physical_id: id,
   placement: readsLibrary ? "library" : "symlink",
   reads_library: readsLibrary,
   skill_dirs: [
@@ -153,14 +151,19 @@ const inventory: InventoryEvent = {
   mcp_servers: [],
   plugins: [
     {
-      configuration: "claude-code",
-      hooks: [],
       logical_id: "plugin:acme-tools",
       marketplace: "acme",
       name: "acme-tools",
-      path: pluginPath,
-      physical_id: "plugin:acme-tools:claude-code",
-      version: "1.0.0",
+      physical_id: "plugin:acme-tools:machine-1",
+      placements: [
+        {
+          configuration: "claude-code",
+          hooks: [],
+          id: "placement:acme-tools:claude-code",
+          path: pluginPath,
+          version: "1.0.0",
+        },
+      ],
     },
   ],
   scan_counter: 1,

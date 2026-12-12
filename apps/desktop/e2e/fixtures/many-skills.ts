@@ -25,14 +25,19 @@ const numbers = (count: number) =>
   Array.from({ length: count }, (_, i) => i + 1);
 
 const plugins: Plugin[] = numbers(PLUGINS).map((n) => ({
-  configuration: "claude-code",
-  hooks: [],
   logical_id: `plugin:${pluginName(n)}`,
   marketplace: "acme-marketplace",
   name: pluginName(n),
-  path: `/home/me/.claude-code/plugins/${pluginName(n)}`,
   physical_id: `plugin:${pluginName(n)}`,
-  version: "1.0.0",
+  placements: [
+    {
+      configuration: "claude-code",
+      hooks: [],
+      id: `placement:/home/me/.claude-code/plugins/${pluginName(n)}`,
+      path: `/home/me/.claude-code/plugins/${pluginName(n)}`,
+      version: "1.0.0",
+    },
+  ],
 }));
 
 const pluginOf = (n: number) => pluginName(((n - 1) % PLUGINS) + 1);

@@ -125,42 +125,60 @@ const fillers: McpServer[] = Array.from({ length: 9 }, (_, i) => {
 
 export const servers: McpServer[] = [...fillers, teamDb];
 
+/** acme-tools, installed in Claude Code with everything. */
+const acme: Plugin = {
+  logical_id: "plugin:acme-tools",
+  marketplace: "acme-marketplace",
+  name: "acme-tools",
+  physical_id: "plugin:acme-tools:machine-1",
+  placements: [
+    {
+      configuration: "claude-code",
+      hooks: [
+        { event: "PostToolUse", name: "format-on-save" },
+        { event: "SessionStart", name: "load-context.sh" },
+      ],
+      icon: ACME_ICON,
+      id: `placement:${ACME_DIR}`,
+      path: ACME_DIR,
+      version: "1.4.0",
+    },
+  ],
+};
+
 /** The three plugins: Claude Code's with everything, Codex's turned off, Cursor's local and bare. */
 export const plugins: Plugin[] = [
+  acme,
   {
-    configuration: "claude-code",
-    hooks: [
-      { event: "PostToolUse", name: "format-on-save" },
-      { event: "SessionStart", name: "load-context.sh" },
-    ],
-    icon: ACME_ICON,
-    logical_id: "plugin:acme-tools",
-    marketplace: "acme-marketplace",
-    name: "acme-tools",
-    path: ACME_DIR,
-    physical_id: "plugin:acme-tools:claude-code:1.4.0",
-    version: "1.4.0",
-  },
-  {
-    configuration: "codex",
-    enabled: false,
-    hooks: [],
     logical_id: "plugin:codex-review",
     marketplace: "openai-plugins",
     name: "codex-review",
-    path: REVIEW_DIR,
-    physical_id: "plugin:codex-review:codex:0.3.1",
-    version: "0.3.1",
+    physical_id: "plugin:codex-review:machine-1",
+    placements: [
+      {
+        configuration: "codex",
+        enabled: false,
+        hooks: [],
+        id: `placement:${REVIEW_DIR}`,
+        path: REVIEW_DIR,
+        version: "0.3.1",
+      },
+    ],
   },
   {
-    configuration: "cursor",
-    hooks: [],
     logical_id: "plugin:notes-local",
     marketplace: "",
     name: "notes-local",
-    path: "/home/me/.cursor/plugins/local/notes-local",
-    physical_id: "plugin:notes-local:cursor",
-    version: "",
+    physical_id: "plugin:notes-local:machine-1",
+    placements: [
+      {
+        configuration: "cursor",
+        hooks: [],
+        id: "placement:/home/me/.cursor/plugins/local/notes-local",
+        path: "/home/me/.cursor/plugins/local/notes-local",
+        version: "",
+      },
+    ],
   },
 ];
 
@@ -192,36 +210,44 @@ export const inventory = {
 } satisfies InlineEvent;
 
 /** More plugins: acme-tools in Cursor too, at an older version, and one Claude Code turned off. */
-const more: Plugin[] = [
-  {
-    configuration: "cursor",
-    hooks: [],
-    logical_id: "plugin:acme-tools",
-    marketplace: "acme-marketplace",
-    name: "acme-tools",
-    path: "/home/me/.cursor/plugins/acme-tools",
-    physical_id: "plugin:acme-tools:cursor:1.3.0",
-    version: "1.3.0",
-  },
-  {
-    configuration: "claude-code",
-    enabled: false,
-    hooks: [],
-    logical_id: "plugin:aaa-off",
-    marketplace: "acme-marketplace",
-    name: "aaa-off",
-    path: "/home/me/.claude/plugins/aaa-off",
-    physical_id: "plugin:aaa-off:claude-code:0.1.0",
-    version: "0.1.0",
-  },
-];
+const moreAcme: Plugin = {
+  ...acme,
+  placements: [
+    ...acme.placements,
+    {
+      configuration: "cursor",
+      hooks: [],
+      id: "placement:/home/me/.cursor/plugins/acme-tools",
+      path: "/home/me/.cursor/plugins/acme-tools",
+      version: "1.3.0",
+    },
+  ],
+};
 
-/** The machine with `more` installed beside the three plugins. */
+const aaaOff: Plugin = {
+  logical_id: "plugin:aaa-off",
+  marketplace: "acme-marketplace",
+  name: "aaa-off",
+  physical_id: "plugin:aaa-off:machine-1",
+  placements: [
+    {
+      configuration: "claude-code",
+      enabled: false,
+      hooks: [],
+      id: "placement:/home/me/.claude/plugins/aaa-off",
+      path: "/home/me/.claude/plugins/aaa-off",
+      version: "0.1.0",
+    },
+  ],
+};
+
+/** The machine with acme-tools installed in Cursor too and aaa-off beside the three plugins. */
 export const moreInventory = {
   ...inventory,
   edges: [
     ...edges,
-    ...more.map((p) => ({ from: p.configuration, to: p.physical_id })),
+    { from: "cursor", to: moreAcme.physical_id },
+    { from: "claude-code", to: aaaOff.physical_id },
   ],
-  plugins: [...plugins, ...more],
+  plugins: [moreAcme, ...plugins.slice(1), aaaOff],
 } satisfies InlineEvent;

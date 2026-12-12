@@ -413,15 +413,17 @@ func (inv *invocation) printInventory(inventory scan.Inventory, project string) 
 	}
 	plugins := map[string]*table{} // name, version, what it provides, (disabled)
 	for _, p := range inventory.Plugins {
-		nPlugins[p.Configuration]++
-		cells := []cell{c(sanitised(p.Name), heading), c(sanitised(p.Version), plain)}
-		if provides := counts(pluginSkills[p.Configuration+"\x00"+p.Name], "skill", pluginServers[p.Configuration+"\x00"+p.Name], "server"); provides != "" {
-			cells = append(cells, c(provides, noteStyle))
+		for _, at := range p.Placements {
+			nPlugins[at.Configuration]++
+			cells := []cell{c(sanitised(p.Name), heading), c(sanitised(at.Version), plain)}
+			if provides := counts(pluginSkills[at.Configuration+"\x00"+p.Name], "skill", pluginServers[at.Configuration+"\x00"+p.Name], "server"); provides != "" {
+				cells = append(cells, c(provides, noteStyle))
+			}
+			if at.Enabled != nil && !*at.Enabled {
+				cells = append(cells, c("(disabled)", warnStyle))
+			}
+			block(plugins, at.Configuration).add(cells...)
 		}
-		if p.Enabled != nil && !*p.Enabled {
-			cells = append(cells, c("(disabled)", warnStyle))
-		}
-		block(plugins, p.Configuration).add(cells...)
 	}
 	if len(inventory.Configurations) == 0 {
 		out.print(out.paint(warnStyle, "No agent configurations detected."))

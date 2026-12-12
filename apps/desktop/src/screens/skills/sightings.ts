@@ -1,10 +1,11 @@
 // Which agents see each placement of a skill, joined from the inventory: a placement names no
 // agent, and an agent configuration sees it when one of its skill directories holds it, or, for a
-// placement inside a plugin, when the plugin whose folder holds it is installed in that configuration.
+// placement inside a plugin, when the install of the plugin whose folder holds it is in that configuration.
 // The CLI joins them the same way for its own commands (Inventory.Sightings in the scan package).
 import type {
   InventoryEvent,
   Plugin,
+  PluginPlacement,
   SkillNode,
   SkillPlacement,
 } from "#/cli/events.gen.ts";
@@ -23,19 +24,50 @@ const dirname = (path: string) => {
   return at <= 0 ? path : path.slice(0, at);
 };
 
-/** The plugin a placement of `node` is inside: the plugin of its origin whose folder holds the path. */
+/**
+ * The plugin a placement of `node` is inside, with the install that holds it: the plugin of its
+ * origin and its placement whose folder holds the path.
+ */
 const pluginAt = (
   node: SkillNode,
   placement: SkillPlacement,
   plugins: Plugin[]
-): Plugin | undefined =>
-  node.origin.kind === "plugin"
-    ? plugins.find(
-        (p) =>
-          p.logical_id === node.origin.plugin &&
-          (placement.path === p.path || placement.path.startsWith(`${p.path}/`))
-      )
-    : undefined;
+): { plugin: Plugin; at: PluginPlacement } | undefined => {
+  if (node.origin.kind !== "plugin") {
+    return undefined;
+  }
+  for (const plugin of plugins) {
+    if (plugin.logical_id !== node.origin.plugin) {
+      continue;
+    }
+    const at = plugin.placements.find(
+      (p) =>
+        placement.path === p.path || placement.path.startsWith(`${p.path}/`)
+    );
+    if (at !== undefined) {
+      return { at, plugin };
+    }
+  }
+  return undefined;
+};
+
+/** The install of a plugin a sighting is inside, with its plugin node. */
+export const installOf = (
+  inventory: InventoryEvent,
+  sighting: Sighting
+): { plugin: Plugin; at: PluginPlacement } | undefined => {
+  for (const plugin of inventory.plugins) {
+    const at = plugin.placements.find(
+      (p) =>
+        p.configuration === sighting.configuration &&
+        sighting.path.startsWith(`${p.path}/`)
+    );
+    if (plugin.name === sighting.plugin && at !== undefined) {
+      return { at, plugin };
+    }
+  }
+  return undefined;
+};
 
 export const byConfigurationThenPath = (a: Sighting, b: Sighting) =>
   a.configuration.localeCompare(b.configuration) ||
@@ -62,13 +94,13 @@ export const sightingsOf = (
   for (const node of inventory.skills) {
     const found: Sighting[] = [];
     for (const placement of node.placements) {
-      const plugin = pluginAt(node, placement, inventory.plugins);
-      if (plugin !== undefined) {
+      const inPlugin = pluginAt(node, placement, inventory.plugins);
+      if (inPlugin !== undefined) {
         found.push({
           ...placement,
-          configuration: plugin.configuration,
-          plugin: plugin.name,
-          ...(plugin.built_in === true ? { built_in: true } : {}),
+          configuration: inPlugin.at.configuration,
+          plugin: inPlugin.plugin.name,
+          ...(inPlugin.at.built_in === true ? { built_in: true } : {}),
         });
         continue;
       }

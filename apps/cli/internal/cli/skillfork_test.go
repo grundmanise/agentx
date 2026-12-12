@@ -380,7 +380,14 @@ func TestPluginOccurrence(t *testing.T) {
 	t.Parallel()
 	inventory := scan.Inventory{Configurations: []scan.Configuration{{ID: "claude-code", SkillDirs: []string{"/u/skills"}}}}
 	plugin := func(name, config, path string) scan.Plugin {
-		p := scan.Plugin{PhysicalID: "plugin:" + config + ":" + name, LogicalID: "plugin:" + name, Name: name, Configuration: config, Path: path}
+		at := scan.PluginPlacement{ID: "placement:" + path, Configuration: config, Path: path}
+		for i, p := range inventory.Plugins {
+			if p.Name == name {
+				inventory.Plugins[i].Placements = append(inventory.Plugins[i].Placements, at)
+				return inventory.Plugins[i]
+			}
+		}
+		p := scan.Plugin{PhysicalID: "plugin:" + name, LogicalID: "plugin:" + name, Name: name, Placements: []scan.PluginPlacement{at}}
 		inventory.Plugins = append(inventory.Plugins, p)
 		return p
 	}

@@ -94,7 +94,7 @@ func (s *Scan) composeServers() map[string]home.Handshake {
 	fresh := map[string]home.Handshake{}
 	for _, d := range s.declared {
 		physical := id("server", d.logical, s.MachineID)
-		occurrence := id("occurrence", d.conf.PhysicalID, physical, s.portable(d.file), d.server.Name)
+		occurrence := id("occurrence", d.conf.ID, physical, s.portable(d.file), d.server.Name)
 		signature, tools, at, failed := NoSignature, []home.Tool(nil), "", d.failed
 		stored, _ := s.storedFor(occurrence, d.logical)
 		switch {
@@ -145,7 +145,7 @@ func (s *Scan) composeServers() map[string]home.Handshake {
 			s.seen[occ.ID] = true
 			node.Occurrences = append(node.Occurrences, occ)
 		}
-		s.edge(d.conf.PhysicalID, physical)
+		s.edge(d.conf.ID, physical)
 		if d.owner != "" {
 			s.edge(d.owner, physical)
 		}
@@ -249,38 +249,43 @@ func raw(canonical string) json.RawMessage {
 	return json.RawMessage(canonical)
 }
 
-// addPlugin records p inside conf with an edge from conf, then the skills
-// and servers it provides with an edge from the plugin to each.
+// addPlugin records p as one placement of its plugin's node, with an edge
+// from conf to the node, then the skills and servers it provides with an
+// edge from the node to each.
 func (s *Scan) addPlugin(conf Configuration, p InstalledPlugin) {
-	node := Plugin{
-		LogicalID:     id("plugin", p.Marketplace, p.Name),
-		Name:          p.Name,
-		Marketplace:   p.Marketplace,
+	logical := id("plugin", p.Marketplace, p.Name)
+	physical := id("plugin", logical, s.MachineID)
+	node, ok := s.plugins[physical]
+	if !ok {
+		node = &Plugin{PhysicalID: physical, LogicalID: logical, Name: p.Name, Marketplace: p.Marketplace}
+		s.plugins[physical] = node
+	}
+	placement := PluginPlacement{
+		ID:            id("placement", physical, s.portable(p.Path)),
+		Path:          p.Path,
 		Version:       p.Version,
 		Configuration: conf.ID,
-		Path:          p.Path,
 		Enabled:       p.Enabled,
 		Hooks:         p.Hooks,
 		Icon:          p.Icon,
 		URL:           p.URL,
 		BuiltIn:       p.BuiltIn,
 	}
-	if node.Hooks == nil {
-		node.Hooks = []Hook{}
+	if placement.Hooks == nil {
+		placement.Hooks = []Hook{}
 	}
-	node.PhysicalID = id("plugin", node.LogicalID, s.MachineID, conf.PhysicalID, p.Version)
-	if !s.plugins[node.PhysicalID] {
-		s.plugins[node.PhysicalID] = true
-		s.inventory.Plugins = append(s.inventory.Plugins, node)
+	if !s.seen[placement.ID] {
+		s.seen[placement.ID] = true
+		node.Placements = append(node.Placements, placement)
 	}
-	s.edge(conf.PhysicalID, node.PhysicalID)
+	s.edge(conf.ID, physical)
 	for _, dir := range p.Skills {
-		for _, placement := range s.pluginSkills(dir) {
-			s.later(pendingAdd{conf: conf, placement: placement, user: true, plugin: &node})
+		for _, at := range s.pluginSkills(dir) {
+			s.later(pendingAdd{conf: conf, placement: at, user: true, plugin: node})
 		}
 	}
 	if p.Servers.Root == "" {
 		p.Servers.Root = p.Path
 	}
-	s.addServers(conf, p.Servers, p.Name, node.PhysicalID, p.DisabledServers, p.Enabled != nil && !*p.Enabled)
+	s.addServers(conf, p.Servers, p.Name, physical, p.DisabledServers, p.Enabled != nil && !*p.Enabled)
 }

@@ -46,8 +46,8 @@ func (inv *Inventory) join() []Sighting {
 	for i := range inv.Skills {
 		node := &inv.Skills[i]
 		for _, p := range node.Placements {
-			if plugin, ok := inv.pluginAt(node, p); ok {
-				found = append(found, Sighting{Placement: p, Skill: node, Configuration: plugin.Configuration, Plugin: plugin.Name, BuiltIn: plugin.BuiltIn})
+			if plugin, at, ok := inv.pluginAt(node, p); ok {
+				found = append(found, Sighting{Placement: p, Skill: node, Configuration: at.Configuration, Plugin: plugin.Name, BuiltIn: at.BuiltIn})
 				continue
 			}
 			for _, conf := range inv.Configurations {
@@ -89,16 +89,22 @@ func (inv *Inventory) join() []Sighting {
 	return kept
 }
 
-// pluginAt is the plugin a placement of node is inside: the plugin of the
-// skill's origin whose directory holds the path.
-func (inv *Inventory) pluginAt(node *Skill, p Placement) (Plugin, bool) {
+// pluginAt is the plugin a placement of node is inside, with the install
+// that holds it: the plugin of the skill's origin and its placement whose
+// folder holds the path.
+func (inv *Inventory) pluginAt(node *Skill, p Placement) (Plugin, PluginPlacement, bool) {
 	if node.Origin.Kind != OriginPlugin {
-		return Plugin{}, false
+		return Plugin{}, PluginPlacement{}, false
 	}
 	for _, plugin := range inv.Plugins {
-		if plugin.LogicalID == node.Origin.Plugin && (p.Path == plugin.Path || strings.HasPrefix(p.Path, plugin.Path+string(filepath.Separator))) {
-			return plugin, true
+		if plugin.LogicalID != node.Origin.Plugin {
+			continue
+		}
+		for _, at := range plugin.Placements {
+			if p.Path == at.Path || strings.HasPrefix(p.Path, at.Path+string(filepath.Separator)) {
+				return plugin, at, true
+			}
 		}
 	}
-	return Plugin{}, false
+	return Plugin{}, PluginPlacement{}, false
 }

@@ -1,5 +1,6 @@
 // What the Agents page says about each agent configuration, read from the inventory and nothing
-// else: its counts from the inventory's edges and the skills it sees, and the library's path.
+// else: its counts from the inventory's edges, the skills it sees and the plugins installed in it,
+// and the library's path.
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { sightingsOf } from "#/screens/skills/sightings.ts";
 
@@ -11,14 +12,13 @@ export interface Counts {
 
 /**
  * How many skills, MCP servers and plugins the configuration has: the skills it sees a placement
- * of, and the servers and plugins the edges that leave its node point at.
+ * of, the servers the edges that leave it point at, and the plugin installs placed in it.
  */
 export const countsOf = (
   inventory: InventoryEvent,
   c: Configuration
 ): Counts => {
   const servers = new Set(inventory.mcp_servers.map((n) => n.physical_id));
-  const plugins = new Set(inventory.plugins.map((n) => n.physical_id));
   const counts: Counts = { plugins: 0, servers: 0, skills: 0 };
   for (const sightings of sightingsOf(inventory).values()) {
     if (sightings.some((s) => s.configuration === c.id)) {
@@ -26,14 +26,14 @@ export const countsOf = (
     }
   }
   for (const edge of inventory.edges) {
-    if (edge.from !== c.physical_id) {
-      continue;
-    }
-    if (servers.has(edge.to)) {
+    if (edge.from === c.id && servers.has(edge.to)) {
       counts.servers += 1;
-    } else if (plugins.has(edge.to)) {
-      counts.plugins += 1;
     }
+  }
+  for (const plugin of inventory.plugins) {
+    counts.plugins += plugin.placements.filter(
+      (at) => at.configuration === c.id
+    ).length;
   }
   return counts;
 };

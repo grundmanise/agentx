@@ -7,7 +7,7 @@ export const recording = {
   listings: [
     {
       commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
-      instance_id: "ca6b3c3f37088668dc9325c0d7d6bb66",
+      instance_id: "2afefd3d78b449e252ddd7c959adc733",
       skills: [
         {
           description: "Write reference docs for an HTTP API from its routes",
@@ -65,7 +65,7 @@ export const recording = {
     },
     {
       commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
-      instance_id: "ca6b3c3f37088668dc9325c0d7d6bb66",
+      instance_id: "2afefd3d78b449e252ddd7c959adc733",
       skills: [
         {
           description: "Fix the lint errors in the changed files",
@@ -272,12 +272,12 @@ export const recording = {
       events: [
         {
           access: "writable",
-          access_checked: "2026-12-12T11:45:59Z",
-          added: "2026-12-12T11:45:59.115264216Z",
+          access_checked: "2026-12-12T14:04:07Z",
+          added: "2026-12-12T14:04:07.627244560Z",
           commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
           default_branch: "main",
           id: "165047049ccd1f36",
-          last_fetched: "2026-12-12T11:45:59Z",
+          last_fetched: "2026-12-12T14:04:07Z",
           schema_version: 7,
           skills: 2,
           type: "source",
@@ -309,12 +309,12 @@ export const recording = {
       events: [
         {
           access: "writable",
-          access_checked: "2026-12-12T11:45:59Z",
-          added: "2026-12-12T11:45:59.115264216Z",
+          access_checked: "2026-12-12T14:04:07Z",
+          added: "2026-12-12T14:04:07.627244560Z",
           commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
           default_branch: "main",
           id: "165047049ccd1f36",
-          last_fetched: "2026-12-12T11:45:59Z",
+          last_fetched: "2026-12-12T14:04:07Z",
           schema_version: 7,
           skills: 2,
           type: "source",
@@ -451,12 +451,8 @@ export const recording = {
           client: "antigravity",
           enabled: true,
           id: "antigravity",
-          logical_id:
-            "configuration:a0cc93b0f56401a4660e96cb2f81b0935fe2256c143661b1a44402fc997e255e",
           name: "Antigravity",
           path: "/home/me/.gemini/antigravity",
-          physical_id:
-            "configuration:a0cc93b0f56401a4660e96cb2f81b0935fe2256c143661b1a44402fc997e255e",
           placement: "symlink",
           reads_library: false,
           skill_dirs: ["/home/me/.gemini/config/skills"],
@@ -465,12 +461,8 @@ export const recording = {
           client: "claude-code",
           enabled: true,
           id: "claude-code",
-          logical_id:
-            "configuration:ac215e91242c09de528e5eba56c97b16225fa7f47e2e81c3567964632c0bd873",
           name: "Claude Code",
           path: "/home/me/.claude",
-          physical_id:
-            "configuration:ac215e91242c09de528e5eba56c97b16225fa7f47e2e81c3567964632c0bd873",
           placement: "symlink",
           reads_library: false,
           skill_dirs: ["/home/me/.claude/skills"],
@@ -479,12 +471,8 @@ export const recording = {
           client: "cline",
           enabled: false,
           id: "cline",
-          logical_id:
-            "configuration:8295542898d12d5de42404e0ce5fd0ce112c49f85d165b7fde91bb05e115a47c",
           name: "Cline",
           path: "/home/me/.cline",
-          physical_id:
-            "configuration:8295542898d12d5de42404e0ce5fd0ce112c49f85d165b7fde91bb05e115a47c",
           placement: "library",
           reads_library: true,
           skill_dirs: ["/home/me/.agents/skills", "/home/me/.cline/skills"],
@@ -493,12 +481,8 @@ export const recording = {
           client: "codex",
           enabled: true,
           id: "codex",
-          logical_id:
-            "configuration:e6329b5c0dfda157de030840ed472b6a3ff7860f82cce939f7102262afc53139",
           name: "Codex",
           path: "/home/me/.codex",
-          physical_id:
-            "configuration:e6329b5c0dfda157de030840ed472b6a3ff7860f82cce939f7102262afc53139",
           placement: "library",
           reads_library: true,
           skill_dirs: [
@@ -511,12 +495,8 @@ export const recording = {
           client: "cursor",
           enabled: true,
           id: "cursor",
-          logical_id:
-            "configuration:12000f1afcda3dceedb624665d58c4a558174510f3ab1b34e9aef283a7073143",
           name: "Grok Build",
           path: "/home/me/.cursor",
-          physical_id:
-            "configuration:12000f1afcda3dceedb624665d58c4a558174510f3ab1b34e9aef283a7073143",
           placement: "library",
           reads_library: true,
           skill_dirs: [
@@ -529,12 +509,8 @@ export const recording = {
           client: "devin",
           enabled: true,
           id: "devin",
-          logical_id:
-            "configuration:5bf00521f9c71467416374cad0153ea24313fd32369061e36e2f0ca401d2f03d",
           name: "Devin",
           path: "/home/me/.config/devin",
-          physical_id:
-            "configuration:5bf00521f9c71467416374cad0153ea24313fd32369061e36e2f0ca401d2f03d",
           placement: "library",
           reads_library: true,
           skill_dirs: [
@@ -546,12 +522,8 @@ export const recording = {
           client: "gemini-cli",
           enabled: true,
           id: "gemini-cli",
-          logical_id:
-            "configuration:88f1f9cb9fc4bd25792eb45a2e6ea9cf3d1c04f374e6752b3cd8330d99785f3b",
           name: "Gemini CLI",
           path: "/home/me/.gemini",
-          physical_id:
-            "configuration:88f1f9cb9fc4bd25792eb45a2e6ea9cf3d1c04f374e6752b3cd8330d99785f3b",
           placement: "library",
           reads_library: true,
           skill_dirs: ["/home/me/.agents/skills", "/home/me/.gemini/skills"],
@@ -560,12 +532,8 @@ export const recording = {
           client: "github-copilot",
           enabled: true,
           id: "github-copilot",
-          logical_id:
-            "configuration:305fc436f6054713d96be6c2dbfe78f466dfe245fbccf7b0ca681e593facd8d2",
           name: "GitHub Copilot",
           path: "/home/me/.copilot",
-          physical_id:
-            "configuration:305fc436f6054713d96be6c2dbfe78f466dfe245fbccf7b0ca681e593facd8d2",
           placement: "library",
           reads_library: true,
           skill_dirs: ["/home/me/.agents/skills", "/home/me/.copilot/skills"],
@@ -574,12 +542,8 @@ export const recording = {
           client: "junie",
           enabled: true,
           id: "junie",
-          logical_id:
-            "configuration:809af5acbbb3030f25a4ec4b3de53e2c43374898f5ef280cd798fb3788551e08",
           name: "Junie",
           path: "/home/me/.junie",
-          physical_id:
-            "configuration:809af5acbbb3030f25a4ec4b3de53e2c43374898f5ef280cd798fb3788551e08",
           placement: "copy",
           reads_library: false,
           skill_dirs: ["/home/me/.junie/skills"],
@@ -588,12 +552,8 @@ export const recording = {
           client: "opencode",
           enabled: true,
           id: "opencode",
-          logical_id:
-            "configuration:ce38c952867efa4cbb7b555eac376a7ac93e083aba3d49482ba1665567f36399",
           name: "OpenCode",
           path: "/home/me/.config/opencode",
-          physical_id:
-            "configuration:ce38c952867efa4cbb7b555eac376a7ac93e083aba3d49482ba1665567f36399",
           placement: "library",
           reads_library: true,
           skill_dirs: [
@@ -604,112 +564,112 @@ export const recording = {
       ],
       edges: [
         {
-          from: "configuration:12000f1afcda3dceedb624665d58c4a558174510f3ab1b34e9aef283a7073143",
-          to: "server:4f9a2ae0b171af55f56df691adecfb3e353decf781d91563b2dbaece845117bb",
+          from: "claude-code",
+          to: "plugin:8abdf957f5408cd3d60b9e73d2144b67d232a33ba7e393783aff8b92fbcabbd8",
         },
         {
-          from: "configuration:12000f1afcda3dceedb624665d58c4a558174510f3ab1b34e9aef283a7073143",
-          to: "server:7ab2675d7757a915884a49a43ebda99e9bbe062fb9375270affd2a788b70e94e",
-        },
-        {
-          from: "configuration:ac215e91242c09de528e5eba56c97b16225fa7f47e2e81c3567964632c0bd873",
-          to: "plugin:273e71c0258b11bb33b59fe39f7ba81d423c6cca2d19e93d8159ae6d0183dcbb",
-        },
-        {
-          from: "configuration:ac215e91242c09de528e5eba56c97b16225fa7f47e2e81c3567964632c0bd873",
+          from: "claude-code",
           to: "server:3a4d5780952d9b5bc0913aecae034566cb338b5f7c67c798118953c33e3c4d4c",
         },
         {
-          from: "configuration:ac215e91242c09de528e5eba56c97b16225fa7f47e2e81c3567964632c0bd873",
+          from: "claude-code",
           to: "server:4f9a2ae0b171af55f56df691adecfb3e353decf781d91563b2dbaece845117bb",
         },
         {
-          from: "configuration:ac215e91242c09de528e5eba56c97b16225fa7f47e2e81c3567964632c0bd873",
+          from: "claude-code",
           to: "server:868f740bc48e52c370ba948aabfefa0f644c3c6f9fdb9eb047145e6e6dc2bda4",
         },
         {
-          from: "configuration:ac215e91242c09de528e5eba56c97b16225fa7f47e2e81c3567964632c0bd873",
+          from: "claude-code",
           to: "server:b7599ed68119394f6add7def163a454552d23e1b714671ab6576234ae93d3ccf",
         },
         {
-          from: "configuration:e6329b5c0dfda157de030840ed472b6a3ff7860f82cce939f7102262afc53139",
+          from: "codex",
           to: "server:03b3fe3e6d4b7b19d5e977c247effc20129ff7f7717f1382f283e524fe004ece",
         },
         {
-          from: "configuration:e6329b5c0dfda157de030840ed472b6a3ff7860f82cce939f7102262afc53139",
+          from: "codex",
           to: "server:4f9a2ae0b171af55f56df691adecfb3e353decf781d91563b2dbaece845117bb",
         },
         {
-          from: "dca9a6158c920b7187d65b914641f4fa",
-          to: "configuration:12000f1afcda3dceedb624665d58c4a558174510f3ab1b34e9aef283a7073143",
+          from: "cursor",
+          to: "server:4f9a2ae0b171af55f56df691adecfb3e353decf781d91563b2dbaece845117bb",
+        },
+        {
+          from: "cursor",
+          to: "server:7ab2675d7757a915884a49a43ebda99e9bbe062fb9375270affd2a788b70e94e",
         },
         {
           from: "dca9a6158c920b7187d65b914641f4fa",
-          to: "configuration:305fc436f6054713d96be6c2dbfe78f466dfe245fbccf7b0ca681e593facd8d2",
+          to: "antigravity",
         },
         {
           from: "dca9a6158c920b7187d65b914641f4fa",
-          to: "configuration:5bf00521f9c71467416374cad0153ea24313fd32369061e36e2f0ca401d2f03d",
+          to: "claude-code",
         },
         {
           from: "dca9a6158c920b7187d65b914641f4fa",
-          to: "configuration:809af5acbbb3030f25a4ec4b3de53e2c43374898f5ef280cd798fb3788551e08",
+          to: "cline",
         },
         {
           from: "dca9a6158c920b7187d65b914641f4fa",
-          to: "configuration:8295542898d12d5de42404e0ce5fd0ce112c49f85d165b7fde91bb05e115a47c",
+          to: "codex",
         },
         {
           from: "dca9a6158c920b7187d65b914641f4fa",
-          to: "configuration:88f1f9cb9fc4bd25792eb45a2e6ea9cf3d1c04f374e6752b3cd8330d99785f3b",
+          to: "cursor",
         },
         {
           from: "dca9a6158c920b7187d65b914641f4fa",
-          to: "configuration:a0cc93b0f56401a4660e96cb2f81b0935fe2256c143661b1a44402fc997e255e",
+          to: "devin",
         },
         {
           from: "dca9a6158c920b7187d65b914641f4fa",
-          to: "configuration:ac215e91242c09de528e5eba56c97b16225fa7f47e2e81c3567964632c0bd873",
+          to: "gemini-cli",
         },
         {
           from: "dca9a6158c920b7187d65b914641f4fa",
-          to: "configuration:ce38c952867efa4cbb7b555eac376a7ac93e083aba3d49482ba1665567f36399",
+          to: "github-copilot",
         },
         {
           from: "dca9a6158c920b7187d65b914641f4fa",
-          to: "configuration:e6329b5c0dfda157de030840ed472b6a3ff7860f82cce939f7102262afc53139",
+          to: "junie",
         },
         {
-          from: "plugin:273e71c0258b11bb33b59fe39f7ba81d423c6cca2d19e93d8159ae6d0183dcbb",
+          from: "dca9a6158c920b7187d65b914641f4fa",
+          to: "opencode",
+        },
+        {
+          from: "plugin:8abdf957f5408cd3d60b9e73d2144b67d232a33ba7e393783aff8b92fbcabbd8",
           to: "server:868f740bc48e52c370ba948aabfefa0f644c3c6f9fdb9eb047145e6e6dc2bda4",
         },
         {
-          from: "plugin:273e71c0258b11bb33b59fe39f7ba81d423c6cca2d19e93d8159ae6d0183dcbb",
+          from: "plugin:8abdf957f5408cd3d60b9e73d2144b67d232a33ba7e393783aff8b92fbcabbd8",
           to: "skill:712a9c902fe08c7ef7782383f99530d9b64f4fa94e717e7fc8ee97bea5e4d886",
         },
         {
-          from: "plugin:273e71c0258b11bb33b59fe39f7ba81d423c6cca2d19e93d8159ae6d0183dcbb",
+          from: "plugin:8abdf957f5408cd3d60b9e73d2144b67d232a33ba7e393783aff8b92fbcabbd8",
           to: "skill:fb447fc29b3bf1bf07e2bd28fd46848f0caef01dd140043bbcd51ea6541b0957",
         },
       ],
       installs: [
         {
-          added: "2026-12-12T11:45:57Z",
+          added: "2026-12-12T14:04:05Z",
           hub: true,
           name: "changelog-house-style",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:05Z",
           hub: true,
           name: "release-notes",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:05Z",
           hub: true,
           name: "standup-summary",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:04Z",
           dir: "api-docs",
           hash: "3f310936c550f1a640cc7cb1fe89e6acea0b012928a5dcbc023695a3ad81c043",
           name: "api-docs",
@@ -717,7 +677,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:04Z",
           dir: "changelog-writer",
           hash: "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
           name: "changelog-writer",
@@ -725,7 +685,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:04Z",
           dir: "meeting-notes",
           hash: "d3fda47417f891382ca73770cbef3ee7e148811783af91a66885dd42a77c7a0c",
           name: "meeting-notes",
@@ -733,7 +693,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:04Z",
           dir: "pdf-forms",
           hash: "73467dde8d8504d9d355d467d081d688f98ade63cafb7fe9151d56cdef3ddb4a",
           name: "pdf-forms",
@@ -741,7 +701,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:04Z",
           dir: "slide-outline",
           hash: "472a8f936182103f972e1e8a34c0ff56901e97e1c715f9e739003c7635631498",
           name: "slide-outline",
@@ -749,7 +709,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:04Z",
           dir: "spreadsheet-cleanup",
           hash: "db8e791e2f3104778bfdec88f580a74335dd7f343d6a1c4d9ab5c28620836d05",
           name: "spreadsheet-cleanup",
@@ -757,7 +717,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:04Z",
           dir: "test-plan",
           hash: "d5a7af9524be4666381eacd4382c9f02f42c5c5adb55bb1f3381dd794ad0ad41",
           name: "test-plan",
@@ -765,16 +725,16 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:45:59Z",
+          added: "2026-12-12T14:04:08Z",
           dir: "pr-summary",
           hash: "2d2101b2a4bf3833772818a0e82b1c130b625bd7bf1bace5468b61452e3a8e75",
           name: "pr-summary",
-          removed: "2026-12-12T11:45:59Z",
+          removed: "2026-12-12T14:04:08Z",
           source: "https://github.com/northwind/skills",
           source_commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:05Z",
           dir: "code-review-checklist",
           hash: "1bcdd64e790aaa74ebb8451798247beeeb0ae05eed1a6e3c3c10c8ec732a9b2e",
           name: "code-review-checklist",
@@ -782,7 +742,7 @@ export const recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:05Z",
           dir: "commit-message",
           hash: "8e7e70fc47d3d09825bc08dfb1bd3dad38beccf72e591ad8b45a97d4b6a0be6f",
           name: "commit-message",
@@ -790,7 +750,7 @@ export const recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
         {
-          added: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T14:04:05Z",
           dir: "dependency-audit",
           hash: "c40f9c451e435a860ade6a0dfe89ad9020147fa466b3945c4cc9025f5c078983",
           name: "dependency-audit",
@@ -798,7 +758,7 @@ export const recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
       ],
-      instance_id: "ca6b3c3f37088668dc9325c0d7d6bb66",
+      instance_id: "2afefd3d78b449e252ddd7c959adc733",
       library: [
         {
           content_hash:
@@ -1922,7 +1882,7 @@ export const recording = {
               env_keys: [],
               handshake: false,
               header_keys: [],
-              id: "occurrence:20f9d7a3d0269d6e17a9245cb73cc2bcdebf25492cd319bebafb3f5b794faffc",
+              id: "occurrence:625fc77e65d55c3bd8e2afef3995ee4f10ae1e7863b6a2a20afad7539c148ee1",
               name: "web-fetch",
               signature: "none",
               transport: "stdio",
@@ -1953,7 +1913,7 @@ export const recording = {
               env_keys: ["DATABASE_URL"],
               handshake: false,
               header_keys: [],
-              id: "occurrence:0c81e560a52c924863c77d50d5d4068704110b8d59767edafb99f82157a6b6b1",
+              id: "occurrence:06676aa86b6aba88bfef46829e6aa7c84c4451d0b34a47cb99e687f229fb27f8",
               name: "postgres",
               signature: "none",
               transport: "stdio",
@@ -1970,6 +1930,20 @@ export const recording = {
           name: "docs-search",
           occurrences: [
             {
+              args: ["-y", "@acme-labs/docs-search-mcp@1.4.0"],
+              command: "npx",
+              config_file: "/home/me/.claude.json",
+              configuration: "claude-code",
+              env_keys: [],
+              handshake: false,
+              header_keys: [],
+              id: "occurrence:1c5caaf6b572dd4bc433c8cc191d5fe62f190e0694faa466c90a7124af72b370",
+              name: "docs-search",
+              signature: "none",
+              transport: "stdio",
+              url: "",
+            },
+            {
               args: ["-y", "@acme-labs/docs-search-mcp"],
               command: "npx",
               config_file: "/home/me/.cursor/mcp.json",
@@ -1977,7 +1951,7 @@ export const recording = {
               env_keys: [],
               handshake: false,
               header_keys: [],
-              id: "occurrence:017634e6c028104ef0d51f89c41b54ce0a746532e871f2322712a600351e6f9e",
+              id: "occurrence:31ad37110caeb192195d14d0f522b5df71f7626637e4cd1b5939d97883ca7a2e",
               name: "docs-search",
               signature: "none",
               transport: "stdio",
@@ -1991,21 +1965,7 @@ export const recording = {
               env_keys: [],
               handshake: false,
               header_keys: [],
-              id: "occurrence:6b2170796f96ec69bd905ab84cf0883a1987a8e8f48e170c6d9aa75254aa8945",
-              name: "docs-search",
-              signature: "none",
-              transport: "stdio",
-              url: "",
-            },
-            {
-              args: ["-y", "@acme-labs/docs-search-mcp@1.4.0"],
-              command: "npx",
-              config_file: "/home/me/.claude.json",
-              configuration: "claude-code",
-              env_keys: [],
-              handshake: false,
-              header_keys: [],
-              id: "occurrence:b25dfa5ab74119bc9aeb83ab955609d046a826ca61f247f64910490a80dcce60",
+              id: "occurrence:50d48606e0a16cabb4410e16590c2a549df827b9063c2e096e0d97a90aa55ed2",
               name: "docs-search",
               signature: "none",
               transport: "stdio",
@@ -2029,7 +1989,7 @@ export const recording = {
               env_keys: [],
               handshake: false,
               header_keys: [],
-              id: "occurrence:b012279a1f6889cf35d2aa2eed2f01118edbc43b0c09d134c510bf23c326cc98",
+              id: "occurrence:e4b73be3474f877d8c5d2989a2e4d8ccff7dc0f84177a31d740729f48e34f018",
               name: "design-tokens",
               signature: "none",
               transport: "streamable-http",
@@ -2056,7 +2016,7 @@ export const recording = {
               env_keys: [],
               handshake: false,
               header_keys: [],
-              id: "occurrence:85d68fda45effb87698cd97f6d22712639b1c7be94a7b58e0f98e37ab32ad440",
+              id: "occurrence:ad4bd531edaa7b452aff69a09659d241388d70e544d0f599a70c1f2e1ad52460",
               name: "release-api",
               plugin: "release-kit",
               signature: "none",
@@ -2081,7 +2041,7 @@ export const recording = {
               env_keys: [],
               handshake: false,
               header_keys: ["Authorization"],
-              id: "occurrence:921ef653eb5e16a883d018721aac1aab7276f0e27e6469adfce61509017606e0",
+              id: "occurrence:d406e244fe28aec3cce1bf0ede6ec53c768ad389e525cd816381d466c41ec5b8",
               name: "issue-tracker",
               signature: "none",
               transport: "streamable-http",
@@ -2095,21 +2055,26 @@ export const recording = {
       ],
       plugins: [
         {
-          configuration: "claude-code",
-          enabled: true,
-          hooks: [],
           logical_id:
             "plugin:4dfed6fcaebb0a0b256ae1ec8bc0d65f5bb6221aee098e6c7af2a9d223802747",
           marketplace: "acme-labs",
           name: "release-kit",
-          path: "/home/me/.claude/plugins/cache/acme-labs/release-kit/1.3.0",
           physical_id:
-            "plugin:273e71c0258b11bb33b59fe39f7ba81d423c6cca2d19e93d8159ae6d0183dcbb",
-          url: "https://github.com/acme-labs/claude-plugins",
-          version: "1.3.0",
+            "plugin:8abdf957f5408cd3d60b9e73d2144b67d232a33ba7e393783aff8b92fbcabbd8",
+          placements: [
+            {
+              configuration: "claude-code",
+              enabled: true,
+              hooks: [],
+              id: "placement:91ffb950c736cb79d33c05a4ed7a8cdef286095f6ec7a907dcabddab1c77ed06",
+              path: "/home/me/.claude/plugins/cache/acme-labs/release-kit/1.3.0",
+              url: "https://github.com/acme-labs/claude-plugins",
+              version: "1.3.0",
+            },
+          ],
         },
       ],
-      scan_counter: 7,
+      scan_counter: 6,
       schema_version: 7,
       settings: {
         ignore_system_files: true,
@@ -2939,39 +2904,39 @@ export const recording = {
       sources: [
         {
           access: "writable",
-          access_checked: "2026-12-12T11:45:56Z",
-          added: "2026-12-12T11:45:56.459968026Z",
+          access_checked: "2026-12-12T14:04:04Z",
+          added: "2026-12-12T14:04:04.709712167Z",
           commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
           default_branch: "main",
           id: "589e5cbf1b5b9694",
-          last_fetched: "2026-12-12T11:45:57Z",
+          last_fetched: "2026-12-12T14:04:06Z",
           skills: 8,
           url: "https://github.com/acme-labs/agent-skills",
         },
         {
           access: "writable",
-          access_checked: "2026-12-12T11:45:56Z",
-          added: "2026-12-12T11:45:56.846115339Z",
+          access_checked: "2026-12-12T14:04:05Z",
+          added: "2026-12-12T14:04:05.118700186Z",
           hub: true,
           id: "67bd7c5771037eaa",
-          last_fetched: "2026-12-12T11:45:57Z",
+          last_fetched: "2026-12-12T14:04:06Z",
           skills: 3,
           url: "https://github.com/example-dev/agentx-hub",
         },
         {
           access: "writable",
-          access_checked: "2026-12-12T11:45:56Z",
-          added: "2026-12-12T11:45:56.699251308Z",
+          access_checked: "2026-12-12T14:04:04Z",
+          added: "2026-12-12T14:04:04.964458915Z",
           commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
           default_branch: "main",
           id: "a522f5c3730933f5",
-          last_fetched: "2026-12-12T11:45:57Z",
+          last_fetched: "2026-12-12T14:04:06Z",
           skills: 4,
           url: "https://github.com/paperplane-dev/skills",
         },
       ],
       type: "inventory",
-      updates_checked: "2026-12-12T11:45:57Z",
+      updates_checked: "2026-12-12T14:04:06Z",
       warnings: [],
     },
   ],

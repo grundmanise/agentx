@@ -207,7 +207,12 @@ test("a commit id as the version shows its first seven characters, with the whol
   await openPlugins(cli, page, {
     ...inventory,
     plugins: inventory.plugins.map((p) =>
-      p.name === "acme-tools" ? { ...p, version: commit } : p
+      p.name === "acme-tools"
+        ? {
+            ...p,
+            placements: p.placements.map((at) => ({ ...at, version: commit })),
+          }
+        : p
     ),
   });
   await expect(row(page, "acme-tools")).toHaveAccessibleDescription(

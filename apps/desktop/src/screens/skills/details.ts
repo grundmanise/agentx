@@ -159,19 +159,19 @@ const pluginDetails = (
   row: SkillRow,
   configurations: Configuration[]
 ): Detail[] => {
-  const { plugin } = row;
+  const { install, plugin } = row;
   const [first] = row.sightings;
-  if (plugin === undefined) {
+  if (plugin === undefined || install === undefined) {
     return [{ key: "Plugin", value: first?.plugin ?? "" }];
   }
   const details: Detail[] = [
-    { key: "Plugin", value: `${plugin.name} ${plugin.version}`.trim() },
+    { key: "Plugin", value: `${plugin.name} ${install.version}`.trim() },
   ];
   if (plugin.marketplace !== "") {
     details.push({ key: "Marketplace", value: plugin.marketplace });
   }
-  const agent = configurations.find((c) => c.id === plugin.configuration);
-  details.push({ key: "Agent", value: agent?.name ?? plugin.configuration });
+  const agent = configurations.find((c) => c.id === install.configuration);
+  details.push({ key: "Agent", value: agent?.name ?? install.configuration });
   return details;
 };
 

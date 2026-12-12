@@ -11,7 +11,7 @@ A product that runs an AI coding agent on a machine. Examples: Claude Code, Grok
 _Avoid_: harness, agent, client (accepted as aliases in conversation, never in code or docs)
 
 **Agent configuration**:
-One install of one agent client on one machine, identified by the client and its config path.
+One install of one agent client on one machine, identified by the client's id, such as `claude-code`, which a scan finds once.
 _Avoid_: config, profile, install
 
 **Skill**:
@@ -22,7 +22,7 @@ _Avoid_: prompt, command, rule
 One server declared in an agent configuration. What it exposed to a handshake, its tool signature, is one of its versions, recorded on it and never part of its identity.
 
 **Plugin**:
-A bundle of skills, MCP servers, hooks and subagents installed from a marketplace into an agent client. Identified across machines by its marketplace and plugin name.
+A bundle of skills, MCP servers, hooks and subagents installed from a marketplace into an agent client. Identified across machines by its marketplace and plugin name; on one machine it is one physical asset, however many agent configurations installed it and in whichever versions, each folder it is installed in one of its placements ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
 _Avoid_: extension, package
 
 **Machine**:
@@ -40,11 +40,11 @@ _Avoid_: telemetry id, user id, distinct id
 ### Identity
 
 **Logical asset**:
-The identity of a skill or MCP server on every machine. For a skill its origin, a shared source, the hub, a plugin, the agent that installed it itself or this machine, and its directory name. For a server its address or package. Copies on any machine, in any version and at any path share one logical asset; a renamed skill is another one ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
+The identity of a skill, MCP server or plugin on every machine. For a skill its origin, a shared source, the hub, a plugin, the agent that installed it itself or this machine, and its directory name. For a server its address or package. For a plugin its marketplace and name. Copies on any machine, in any version and at any path share one logical asset; a renamed skill is another one ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
 _Avoid_: skill id, key
 
 **Physical asset**:
-One logical asset on one machine, whatever its versions: for a skill its placements, each with its content hash; for a server whatever it exposed, its versions, the tool signatures its declarations answered with, recorded on it. The unit drift is evaluated on and machine views count.
+One logical asset on one machine, whatever its versions: for a skill its placements, each with its content hash; for a server whatever it exposed, its versions, the tool signatures its declarations answered with, recorded on it; for a plugin its placements, each with its version. The unit drift is evaluated on and machine views count.
 
 **Occurrence**:
 One declaration of an MCP server inside one agent configuration.
@@ -197,7 +197,7 @@ One machine's canonical directory for skills managed by agentx at ~/.agents/skil
 _Avoid_: cache, vault
 
 **Placement**:
-One path on a machine where a skill is: the path, the real path behind it, its kind, directory, symlink or copy, and the content hash there, as a scan finds it. It names no agent configuration: which agents see it follows from the skill directories each configuration reads. agentx keeps one placement of a library skill for each agent configuration, in its skills directory: the library entry itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one.
+One path on a machine where a skill is: the path, the real path behind it, its kind, directory, symlink or copy, and the content hash there, as a scan finds it. It names no agent configuration: which agents see it follows from the skill directories each configuration reads. For a plugin, one folder an agent client installed it in: the path, the version there, the agent configuration that installed it and what that folder declares. agentx keeps one placement of a library skill for each agent configuration, in its skills directory: the library entry itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one.
 _Avoid_: install, link, copy
 
 **Placement mode**:

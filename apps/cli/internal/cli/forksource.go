@@ -107,8 +107,10 @@ func (inv *invocation) forkSourceOf(arg string, records map[string]lineage.Recor
 	}
 	src := forkSource{kind: kindPlugin, name: filepath.Base(o.Path), plugin: o.Plugin, dir: o.ResolvedPath}
 	for _, p := range inventory.Plugins {
-		if p.Name == o.Plugin && p.Configuration == o.Configuration && src.url == "" {
-			src.marketplace, src.url = p.Marketplace, p.URL
+		for _, at := range p.Placements {
+			if p.Name == o.Plugin && at.Configuration == o.Configuration && strings.HasPrefix(o.Path, at.Path+string(filepath.Separator)) {
+				src.marketplace, src.url = p.Marketplace, at.URL
+			}
 		}
 	}
 	return src, nil
@@ -175,11 +177,13 @@ func pluginConfigurations(inventory scan.Inventory, plugin string) []string {
 	seen := map[string]bool{}
 	var ids []string
 	for _, p := range inventory.Plugins {
-		if p.Name != plugin || (p.Enabled != nil && !*p.Enabled) || seen[p.Configuration] {
-			continue
+		for _, at := range p.Placements {
+			if p.Name != plugin || (at.Enabled != nil && !*at.Enabled) || seen[at.Configuration] {
+				continue
+			}
+			seen[at.Configuration] = true
+			ids = append(ids, at.Configuration)
 		}
-		seen[p.Configuration] = true
-		ids = append(ids, p.Configuration)
 	}
 	sort.Strings(ids)
 	return ids

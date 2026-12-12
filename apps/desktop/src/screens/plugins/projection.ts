@@ -1,6 +1,7 @@
-// What the Plugins screen shows, projected from the store and nothing else: one row per plugin
-// node, one plugin in one agent configuration in one version, with the skills and servers the
-// inventory's edges say it provides and the hooks its node lists. The rows are grouped by agent
+// What the Plugins screen shows, projected from the store and nothing else: one row per placement
+// of a plugin node, one install of the plugin in one agent configuration in one version, with the
+// skills and servers the inventory's edges say the plugin provides that the install holds, and the
+// hooks the install lists. The rows are grouped by agent
 // configuration, filtered by name and agent, and sorted as the sort toggle says. Pure functions over the applied
 // inventory, so that every later change reads a plugin the same way. Nothing here predicts: a row
 // changes only when the inventory does.
@@ -9,6 +10,7 @@ import type {
   InventoryEvent,
   McpServer,
   Plugin,
+  PluginPlacement,
   SkillNode,
 } from "#/cli/events.gen.ts";
 import { shortId } from "#/screens/skills/projection.ts";
@@ -24,7 +26,7 @@ export interface PluginItem {
 }
 
 export interface PluginRow {
-  /** The row's key: the plugin node's physical id. */
+  /** The row's key: the id of the plugin's placement it shows. */
   key: string;
   /** The id of the agent configuration it is installed in. */
   configuration: string;
@@ -71,11 +73,23 @@ const providedBy = (plugin: Plugin, inventory: InventoryEvent) =>
       .map((e) => e.to)
   );
 
-/** The skills the plugin provides, by its edges, each by the key its Skills row has. */
-const skillsOf = (provided: Set<string>, skills: SkillNode[]): PluginItem[] =>
+/** Whether `path` is the folder `dir` or inside it. */
+const inside = (path: string, dir: string) =>
+  path === dir || path.startsWith(`${dir}/`);
+
+/** The skills the plugin provides, by its edges, that the install holds, each by the key its Skills row has. */
+const skillsOf = (
+  at: PluginPlacement,
+  provided: Set<string>,
+  skills: SkillNode[]
+): PluginItem[] =>
   sorted(
     skills
-      .filter((n) => provided.has(n.physical_id))
+      .filter(
+        (n) =>
+          provided.has(n.physical_id) &&
+          n.placements.some((p) => inside(p.path, at.path))
+      )
       .map((n) => ({
         key: n.physical_id,
         meta: descriptionOf(n),
@@ -84,27 +98,25 @@ const skillsOf = (provided: Set<string>, skills: SkillNode[]): PluginItem[] =>
     compareNames
   );
 
-/** The transport of the server's declaration inside the plugin, else of its first declaration. */
-const transportOf = (node: McpServer, plugin: Plugin) =>
-  (
-    node.occurrences.find(
-      (o) =>
-        o.plugin === plugin.name && o.configuration === plugin.configuration
-    ) ?? node.occurrences[0]
-  )?.transport ?? "";
-
-/** The servers the plugin provides, by its edges, each by the key its MCP servers row has. */
+/** The servers the plugin provides, by its edges, that the install declares, each by the key its MCP servers row has. */
 const serversOf = (
   plugin: Plugin,
+  at: PluginPlacement,
   provided: Set<string>,
   servers: McpServer[]
 ): PluginItem[] => {
   const items = new Map<string, PluginItem>();
   for (const node of servers.filter((n) => provided.has(n.physical_id))) {
-    if (!items.has(node.logical_id)) {
+    const declared = node.occurrences.find(
+      (o) =>
+        o.plugin === plugin.name &&
+        o.configuration === at.configuration &&
+        inside(o.config_file, at.path)
+    );
+    if (declared !== undefined && !items.has(node.logical_id)) {
       items.set(node.logical_id, {
         key: node.logical_id,
-        meta: transportOf(node, plugin),
+        meta: declared.transport,
         name: node.name,
       });
     }
@@ -112,41 +124,48 @@ const serversOf = (
   return sorted([...items.values()], compareNames);
 };
 
-/** The plugin's hooks, as the CLI lists them: sorted by event, then name. */
-const hooksOf = (plugin: Plugin): PluginItem[] =>
-  plugin.hooks.map((h, at) => ({
+/** The install's hooks, as the CLI lists them: sorted by event, then name. */
+const hooksOf = (at: PluginPlacement): PluginItem[] =>
+  at.hooks.map((h, index) => ({
     // Two handlers can share an event and a name; their place tells them apart.
-    key: `${at} ${h.event} ${h.name}`,
+    key: `${index} ${h.event} ${h.name}`,
     meta: h.event,
     name: h.name,
   }));
 
-const rowOf = (plugin: Plugin, inventory: InventoryEvent): PluginRow => {
-  const provided = providedBy(plugin, inventory);
+const rowOf = (
+  plugin: Plugin,
+  at: PluginPlacement,
+  provided: Set<string>,
+  inventory: InventoryEvent
+): PluginRow => {
   const row: PluginRow = {
     agent:
-      inventory.configurations.find((c) => c.id === plugin.configuration)
-        ?.name ?? plugin.configuration,
-    configuration: plugin.configuration,
-    disabled: plugin.enabled === false,
-    hooks: hooksOf(plugin),
-    key: plugin.physical_id,
+      inventory.configurations.find((c) => c.id === at.configuration)?.name ??
+      at.configuration,
+    configuration: at.configuration,
+    disabled: at.enabled === false,
+    hooks: hooksOf(at),
+    key: at.id,
     marketplace: plugin.marketplace,
     name: plugin.name,
-    path: plugin.path,
-    servers: serversOf(plugin, provided, inventory.mcp_servers),
-    skills: skillsOf(provided, inventory.skills),
-    version: plugin.version,
+    path: at.path,
+    servers: serversOf(plugin, at, provided, inventory.mcp_servers),
+    skills: skillsOf(at, provided, inventory.skills),
+    version: at.version,
   };
-  if (plugin.icon !== undefined && plugin.icon !== "") {
-    row.icon = plugin.icon;
+  if (at.icon !== undefined && at.icon !== "") {
+    row.icon = at.icon;
   }
   return row;
 };
 
-/** One row per plugin node, in no set order. */
+/** One row per placement of a plugin node, in no set order. */
 export const projectPlugins = (inventory: InventoryEvent): PluginRow[] =>
-  inventory.plugins.map((p) => rowOf(p, inventory));
+  inventory.plugins.flatMap((p) => {
+    const provided = providedBy(p, inventory);
+    return p.placements.map((at) => rowOf(p, at, provided, inventory));
+  });
 
 /** What the list shows: a case-insensitive part of the name, and the agent configurations. */
 export interface PluginFilters {

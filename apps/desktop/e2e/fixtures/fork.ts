@@ -123,14 +123,19 @@ export const commitHelperRenamed = {
 } satisfies InlineEvent;
 
 const teamTools: Plugin = {
-  configuration: "claude-code",
-  hooks: [],
   logical_id: "plugin:team-tools",
   marketplace: "team-marketplace",
   name: "team-tools",
-  path: "/home/me/.claude/plugins/team-tools",
   physical_id: "plugin:team-tools",
-  version: "0.3.0",
+  placements: [
+    {
+      configuration: "claude-code",
+      hooks: [],
+      id: "placement:/home/me/.claude/plugins/team-tools",
+      path: "/home/me/.claude/plugins/team-tools",
+      version: "0.3.0",
+    },
+  ],
 };
 
 /** A second plugin, team-tools, provides a commit-helper of its own. */

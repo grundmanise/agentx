@@ -428,15 +428,20 @@ test.describe("filters", () => {
       plugins: [
         ...inventory.plugins,
         {
-          built_in: true,
-          configuration: "codex",
-          hooks: [],
           logical_id: "plugin:visualize",
           marketplace: "openai-bundled",
           name: "visualize",
-          path: visualize,
           physical_id: "plugin:visualize",
-          version: "1.0.0",
+          placements: [
+            {
+              built_in: true,
+              configuration: "codex",
+              hooks: [],
+              id: `placement:${visualize}`,
+              path: visualize,
+              version: "1.0.0",
+            },
+          ],
         },
       ],
       skills: [

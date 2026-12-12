@@ -11,6 +11,7 @@ import type {
   LibraryHubAhead,
   LibraryPlacement,
   Plugin,
+  PluginPlacement,
   RefusedAdoption,
   SkillNode,
 } from "#/cli/events.gen.ts";
@@ -18,6 +19,7 @@ import { formatDate } from "#/lib/dates.ts";
 import {
   byConfigurationThenPath,
   descriptionOf,
+  installOf,
   sightingsOf,
 } from "#/screens/skills/sightings.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
@@ -74,6 +76,8 @@ export interface SkillRow {
   update?: UpdateOffer;
   /** The plugin that provides it, for a plugin's skill. */
   plugin?: Plugin;
+  /** The install of that plugin the skill is read from, the one of its first sighting. */
+  install?: PluginPlacement;
   /** What the install records of another tool say of it, for an unmanaged skill that tool installed. */
   recorded?: Recorded;
   /** The name of the skill this one was forked from, when that skill is in the library too. */
@@ -592,12 +596,8 @@ const nodeRow = (
 ): SkillRow => {
   const inPlugin = sightings.every((o) => o.plugin !== undefined);
   const [first] = sightings;
-  const plugin = inPlugin
-    ? c.inventory.plugins.find(
-        (p) =>
-          p.name === first?.plugin && p.configuration === first.configuration
-      )
-    : undefined;
+  const installed =
+    inPlugin && first !== undefined ? installOf(c.inventory, first) : undefined;
   const row: SkillRow = {
     agents: uniqueInOrder(
       sightings.map((o) => o.configuration),
@@ -617,8 +617,9 @@ const nodeRow = (
     sightings,
     universal: sightings.some((o) => c.universal.has(o.configuration)),
   };
-  if (plugin !== undefined) {
-    row.plugin = plugin;
+  if (installed !== undefined) {
+    row.plugin = installed.plugin;
+    row.install = installed.at;
   }
   if (first !== undefined && sightings.every((o) => o.built_in === true)) {
     row.builtIn =

@@ -29,6 +29,10 @@ A hub skill carries no permanent id of its own. Two machines that each made a sk
 
 An update check finds a skill of a shared source at its subpath, else by its directory name, so a skill its source moved is still found. Install records are keyed by the logical id.
 
+A plugin follows the same rule. Its logical id is its marketplace and its name, and its physical id is its logical id and the machine id. Each folder an agent client installed it in is a placement: its id is the physical id and the path, and it records the path, the version there, the configuration that installed it, whether the client records it as enabled, and the hooks, icon and URL that folder's files declare, since two versions can declare different ones. A plugin installed in two agent clients, or in two versions, is one plugin with two placements, and an update keeps its id.
+
+An agent configuration is named by its id, such as `claude-code`, which a scan finds once: the edges to what it has, the identity of each declaration of an MCP server in it and its plugins' placements name it by that id.
+
 ## Why
 
 An id that holds nothing an edit or a move changes stays the same for the life of the skill, on every machine, the way an MCP tool's id is its server, kind and name and its definition is a hash beside it ([#320](https://github.com/grundmanise/agentx/pull/320)). The scan records facts with stable ids and strict hashes; grouping, matching and change detection are the views'.
@@ -47,4 +51,4 @@ Tracing renames: git itself only guesses a rename by the similarity of content; 
 
 ## Consequences
 
-The `fork_id` field, the `Agentx-Fork-ID` trailer and the refusals that compared fork ids go; trailers already written stay in the history, unread. An inventory's skill node, its placements and each configuration's skill directories change shape, under a new output schema version. Nothing in the store is rewritten.
+The `fork_id` field, the `Agentx-Fork-ID` trailer and the refusals that compared fork ids go; trailers already written stay in the history, unread. An inventory's skill node, its placements and each configuration's skill directories change shape, under a new output schema version; so does a plugin node, which gains placements, and a configuration, which loses its hashed ids. A handshake stored under a declaration's former id is not read, and the next handshake stores it again. Nothing in the store is rewritten.

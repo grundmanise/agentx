@@ -287,8 +287,6 @@ export interface Configuration {
   placement: ConfigurationPlacement;
   reads_library: boolean;
   skill_dirs: string[];
-  physical_id: string;
-  logical_id: string;
 }
 
 export interface SkillNode {
@@ -332,14 +330,7 @@ export interface Plugin {
   logical_id: string;
   name: string;
   marketplace: string;
-  version: string;
-  configuration: string;
-  path: string;
-  enabled?: boolean;
-  hooks: Hook[];
-  icon?: string;
-  url?: string;
-  built_in?: boolean;
+  placements: PluginPlacement[];
 }
 
 export interface Edge {
@@ -403,9 +394,16 @@ export interface ServerOccurrence {
   enabled?: boolean;
 }
 
-export interface Hook {
-  event: string;
-  name: string;
+export interface PluginPlacement {
+  id: string;
+  path: string;
+  version: string;
+  configuration: string;
+  enabled?: boolean;
+  hooks: Hook[];
+  icon?: string;
+  url?: string;
+  built_in?: boolean;
 }
 
 export interface McpTool {
@@ -424,6 +422,11 @@ export interface HandshakeError {
   reason: HandshakeReason;
   message: string;
   hint: string;
+}
+
+export interface Hook {
+  event: string;
+  name: string;
 }
 
 // One type per event type.

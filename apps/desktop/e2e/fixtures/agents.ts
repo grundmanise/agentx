@@ -75,7 +75,7 @@ export const edgesOf = (nodes: Nodes, machineId = "machine-1"): Edge[] => {
     pairs.add(`${from}\u0000${to}`);
   };
   for (const c of nodes.configurations) {
-    add(machineId, c.physical_id);
+    add(machineId, c.id);
   }
   for (const skill of nodes.skills) {
     for (const p of nodes.plugins) {
@@ -93,7 +93,9 @@ export const edgesOf = (nodes: Nodes, machineId = "machine-1"): Edge[] => {
     }
   }
   for (const p of nodes.plugins) {
-    add(p.configuration, p.physical_id);
+    for (const at of p.placements) {
+      add(at.configuration, p.physical_id);
+    }
   }
   const edges = [...pairs].map((pair) => {
     const [from = "", to = ""] = pair.split("\u0000");

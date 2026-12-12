@@ -85,6 +85,10 @@ type Source struct {
 	Skills        *int   `json:"skills,omitempty"` // how many skills it holds at its commit, absent before a fetch; under the subpath of a listing, how many the listing found; for the hub, its skill branches as its last fetch found them
 }
 
+// Configuration is one agent configuration on this machine, named by its
+// agent's id, which is unique within a scan: the edges to what it has, the
+// occurrences of its servers and the placements of its plugins name it by
+// that id.
 type Configuration struct {
 	ID           string   `json:"id"`
 	Client       string   `json:"client"`
@@ -94,8 +98,6 @@ type Configuration struct {
 	Placement    string   `json:"placement"` // what agentx places there: symlink, copy, or library for a client that reads the library or whose skills directory links to it
 	ReadsLibrary bool     `json:"reads_library"`
 	SkillDirs    []string `json:"skill_dirs"` // the skill directories its agent reads, absolute and sorted: its own, the library when it reads it, its built-in skills directory, and a project's under scan --project
-	PhysicalID   string   `json:"physical_id"`
-	LogicalID    string   `json:"logical_id"`
 }
 
 // Skill is one skill on this machine, named by its origin and its name:
@@ -296,15 +298,26 @@ type HandshakeError struct {
 	Stored  bool   `json:"-"` // the handshakes file keeps it: no handshake of this scan failed so
 }
 
-// Plugin is one plugin bundle installed in one configuration, in one version.
+// Plugin is one plugin on this machine, whatever its versions: the same
+// plugin installed in several configurations, or in several versions, is
+// one node with one placement per install. Its identity holds no version
+// and no configuration, so an update or a second install leaves it the
+// same plugin; telling installs apart is for a view.
 type Plugin struct {
-	PhysicalID    string `json:"physical_id"`
-	LogicalID     string `json:"logical_id"`
-	Name          string `json:"name"`
-	Marketplace   string `json:"marketplace"`
+	PhysicalID  string            `json:"physical_id"`
+	LogicalID   string            `json:"logical_id"`
+	Name        string            `json:"name"`
+	Marketplace string            `json:"marketplace"`
+	Placements  []PluginPlacement `json:"placements"` // sorted by id
+}
+
+// PluginPlacement is one install of a plugin: its folder, the version and
+// the configuration it is installed in, and what the files there declare.
+type PluginPlacement struct {
+	ID            string `json:"id"`
+	Path          string `json:"path"`
 	Version       string `json:"version"`
 	Configuration string `json:"configuration"`
-	Path          string `json:"path"`
 	Enabled       *bool  `json:"enabled,omitempty"`  // only for a client that records it
 	Hooks         []Hook `json:"hooks"`              // the hooks it declares, sorted by event then name
 	Icon          string `json:"icon,omitempty"`     // its own icon as a data URL, when its manifest names one inside the plugin
@@ -327,7 +340,7 @@ func Read(o Options) *Scan {
 		nodes:   map[string]*Skill{},
 		placed:  map[string]bool{},
 		servers: map[string]*Server{},
-		plugins: map[string]bool{},
+		plugins: map[string]*Plugin{},
 		seen:    map[string]bool{},
 		inventory: Inventory{
 			joined:         &joined{},
@@ -362,8 +375,6 @@ func Read(o Options) *Scan {
 		case slices.Contains(o.Copies, conf.ID):
 			conf.Placement = PlacementCopy
 		}
-		conf.PhysicalID = id("configuration", o.MachineID, conf.ID, b.portable(conf.Path))
-		conf.LogicalID = conf.PhysicalID
 		for _, dir := range dirs {
 			for _, p := range b.skillsIn(dir) {
 				b.later(pendingAdd{conf: conf, placement: p, user: true})
@@ -389,7 +400,7 @@ func Read(o Options) *Scan {
 		slices.Sort(conf.SkillDirs)
 		conf.SkillDirs = slices.Compact(conf.SkillDirs)
 		b.inventory.Configurations = append(b.inventory.Configurations, conf)
-		b.inventory.Edges = append(b.inventory.Edges, Edge{From: o.MachineID, To: conf.PhysicalID})
+		b.inventory.Edges = append(b.inventory.Edges, Edge{From: o.MachineID, To: conf.ID})
 		for _, cfg := range c.MCPConfigs(o.Dirs) {
 			b.addServers(conf, cfg, "", "", nil, false)
 		}
@@ -422,8 +433,8 @@ type Scan struct {
 	placed    map[string]bool    // placement ids already recorded
 	libraryAt map[string]string  // the library's skill names by the real path of each, read once add needs them
 	servers   map[string]*Server // by physical id
-	plugins   map[string]bool    // physical ids already recorded
-	seen      map[string]bool    // occurrence and edge ids already recorded
+	plugins   map[string]*Plugin // by physical id
+	seen      map[string]bool    // occurrence, plugin placement and edge ids already recorded
 	declared  []*declaration
 	stored    map[string]home.Handshake // from the handshakes file, by occurrence id (by logical id from an earlier agentx)
 	library   []LibrarySkill            // the library's own directories, read only when Options.Library asks
@@ -592,6 +603,10 @@ func (s *Scan) finish() Inventory {
 	sort.Slice(s.inventory.MCPServers, func(i, j int) bool {
 		return s.inventory.MCPServers[i].PhysicalID < s.inventory.MCPServers[j].PhysicalID
 	})
+	for _, node := range s.plugins {
+		sort.Slice(node.Placements, func(i, j int) bool { return node.Placements[i].ID < node.Placements[j].ID })
+		s.inventory.Plugins = append(s.inventory.Plugins, *node)
+	}
 	sort.Slice(s.inventory.Plugins, func(i, j int) bool { return s.inventory.Plugins[i].PhysicalID < s.inventory.Plugins[j].PhysicalID })
 	sort.Slice(s.inventory.Edges, func(i, j int) bool {
 		if s.inventory.Edges[i].From != s.inventory.Edges[j].From {

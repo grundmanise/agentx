@@ -217,14 +217,19 @@ export const skills: SkillNode[] = [
 
 export const plugins: Plugin[] = [
   {
-    configuration: "claude-code",
-    hooks: [],
     logical_id: "plugin:acme-tools",
     marketplace: "acme-marketplace",
     name: "acme-tools",
-    path: "/home/me/.claude/plugins/acme-tools",
     physical_id: "plugin:acme-tools",
-    version: "1.4.0",
+    placements: [
+      {
+        configuration: "claude-code",
+        hooks: [],
+        id: "placement:/home/me/.claude/plugins/acme-tools",
+        path: "/home/me/.claude/plugins/acme-tools",
+        version: "1.4.0",
+      },
+    ],
   },
 ];
 
