@@ -13,7 +13,7 @@ A skill's logical id is its origin and its name:
 
 | Origin | Logical id |
 |---|---|
-| a shared source | `skill`, `source`, the canonical URL, the directory name, the repository's name for a skill at its root |
+| a shared source | `skill`, `source`, the canonical URL, the skill's directory name in the source, which its import commit's `Agentx-Path` records, the repository's name for a skill at its root; whatever library name it is installed under |
 | the hub | `skill`, `hub`, the name, whatever hub is set |
 | a plugin | `skill`, `plugin`, the plugin's logical id, the skill's directory name; with the machine id when the plugin has no marketplace |
 | an agent, which installed it itself | `skill`, `agent`, the configuration id, the directory name |
@@ -21,11 +21,11 @@ A skill's logical id is its origin and its name:
 
 The name is the skill's directory name, which the Agent Skills specification requires its frontmatter name to equal. Agents load a skill by one or the other, most by the frontmatter name; a skill whose two differ is a fact a view can report. A renamed skill is a new skill. A moved skill, in its source or on the machine, keeps its id.
 
-A skill's version is its content hash: the hash of its files, a `.git` at its root left out. It is never part of an identity.
+A skill's version is its content hash: the hash of its files, any `.git` in it left out. It is never part of an identity.
 
 A skill's physical id is its logical id and the machine id. Each path the scan finds it at is a placement: its id is the physical id and the path, and it records the path, the real path behind it, its kind (directory, symlink or copy) and the content hash there. A placement names no agent configuration. Each configuration records the skill directories its agent reads, and which agents see a placement is the join of the two, a view.
 
-A hub skill carries no permanent id of its own. Two machines that each made a skill of one name made one skill: the second one's update merges the two histories, and a conflict is a pending merge like any other.
+A hub skill carries no permanent id of its own. Two machines that each made a skill of one name made one skill: the second one's update merges the two histories, which share no commit, over the empty tree, and a conflict is a pending merge like any other.
 
 An update check finds a skill of a shared source at its subpath, else by its directory name, so a skill its source moved is still found. Install records are keyed by the logical id.
 
