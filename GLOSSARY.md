@@ -40,17 +40,14 @@ _Avoid_: telemetry id, user id, distinct id
 ### Identity
 
 **Logical asset**:
-The fleet-wide identity of a skill or MCP server. For a skill of a shared source its source and subpath. For a hub skill its fork id, wherever it came from. For an unmanaged skill its content. For a server its address or package. Copies on any machine, in any version, share one logical asset, and a rename changes nothing.
-_Avoid_: skill id, key
-
-**Fork id**:
-The permanent identity assigned when a hub skill is created, by `agentx skill new` or `agentx skill fork`, or by adopting a skill with its files as they are with `agentx skill import`, carried by the commit that creates it, which is never amended. Installing that published skill elsewhere preserves it, and so does renaming it; independently creating another skill assigns a different identity, even from the same upstream version.
+The identity of a skill or MCP server on every machine. For a skill its origin and its name: a shared source and the name it lists the skill under, the hub, a plugin, the agent that installed it itself, or this machine, with the skill's directory name. For a server its address or package. Copies on any machine, in any version and at any path share one logical asset; a renamed skill is another one ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
+_Avoid_: skill id, key, fork id
 
 **Physical asset**:
-One logical asset on one machine: for a skill in one version, its content hash; for a server whatever it exposed, its versions, the tool signatures its declarations answered with, recorded on it. The unit drift is evaluated on and machine views count.
+One logical asset on one machine, whatever its versions: for a skill its placements, each with its content hash; for a server whatever it exposed, its versions, the tool signatures its declarations answered with, recorded on it. The unit drift is evaluated on and machine views count.
 
 **Occurrence**:
-One placement of a physical asset inside one agent configuration.
+One declaration of an MCP server inside one agent configuration.
 
 **Inventory**:
 The complete result of one scan of one machine: its agent configurations with their skills, MCP servers and plugins. Replaced whole on every rescan, never edited. A snapshot is an inventory saved with the machine settings, which, unlike a scan's, may be partial.
@@ -200,7 +197,7 @@ One machine's canonical directory for skills managed by agentx at ~/.agents/skil
 _Avoid_: cache, vault
 
 **Placement**:
-The path inside one agent configuration's skills directory through which that client sees a library skill. The library itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one.
+One path on a machine where a skill is: the path, the real path behind it, its kind, directory, symlink or copy, and the content hash there, as a scan finds it. It names no agent configuration: which agents see it follows from the skill directories each configuration reads. agentx keeps one placement of a library skill for each agent configuration, in its skills directory: the library entry itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one.
 _Avoid_: install, link, copy
 
 **Placement mode**:
