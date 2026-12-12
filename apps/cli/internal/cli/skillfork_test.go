@@ -66,10 +66,10 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 		}
 		// The skill of the source left the library and one of the user's
 		// own entered it.
-		if storedInstall(t, h, s.url, "skills/"+name, "").Removed == "" {
+		if storedInstall(t, h, home.SourceInstall(name, s.url, name)).Removed == "" {
 			t.Errorf("%s: no date it left the library as the source's skill", name)
 		}
-		if storedInstall(t, h, "", "", ev["fork_id"].(string)).Added == "" {
+		if storedInstall(t, h, home.HubInstall(name)).Added == "" {
 			t.Errorf("%s: no date it entered the library as a fork", name)
 		}
 	}

@@ -370,7 +370,7 @@ The state column shows:
 | `displaced` | The client has the wrong kind of placement: a real directory where agentx keeps a symlink, or a symlink where you placed a copy. Another installer often causes this. | Fix it with [`agentx skill place <name>`](#put-back-placements). |
 | `missing` | An enabled client has nothing of the skill in its own skills directory: you placed the skill with `--to`, removed it with `--from`, or the placement was deleted. Universal clients and disabled clients are never missing a skill. | Place it in one client with `agentx skill place <name> --to <client>`, or in every client it is missing from with [`agentx skill place <name>`](#put-back-placements). |
 | `source removed` | The source the skill came from is no longer added on this machine. The skill keeps working. | Add the source again. See [Bring back a removed source](#bring-back-a-removed-source). |
-| `upstream removed` | The last [update check](#check-for-updates) found the skill gone from its source. The skill stays as it is, and agentx does not update it. | Nothing. The next check that finds it in the source clears the state. |
+| `upstream removed` | The last [update check](#check-for-updates) found no folder of the skill's name in its source. The skill stays as it is, and agentx does not update it. | Nothing. The next check that finds it in the source clears the state. |
 | `not published` | A hub skill that is not on your hub. | Publish it with `agentx skill publish <name>`. If another machine removed it, you can remove it here too with `agentx skill remove <name>`. |
 | `update available` | The last update check found a newer version in the source, or another machine published changes to the skill on your hub. Your library is unchanged. | Read it with `agentx skill diff <name> --update`, then apply it with [`agentx skill update <name>`](#update-a-skill). |
 | `merge pending` | Your edits conflict with an update. Your library directory is unchanged. | Resolve the merge and update again, or give it up. See [When your edits conflict](#when-your-edits-conflict). |
@@ -583,9 +583,13 @@ what the hub holds of notes at 7a0b3f2 differs from the version both share at 4c
 
 When the hub holds nothing new, the diff shows the new upstream version. It shows the hub as the last check or update fetched it. The update fetches the hub again first, so it can also take in changes published since then.
 
+### A skill its source moved
+
+If a source moves a skill's folder, for example from `skills/docx` to `plugins/office/skills/docx`, the check finds the skill by its folder name. A changed skill shows an update from its new folder, and [`agentx skill update docx`](#update-a-skill) applies it; from then on the skill follows the new folder. If the source holds more than one folder of that name, the check takes the first one that `agentx source skills` lists.
+
 ### A skill its source no longer holds
 
-If a skill's directory is deleted from its source, or loses its `SKILL.md`, the check says so:
+If a skill's folder is deleted from its source, or loses its `SKILL.md`, and no other folder of the source has its name, the check says so:
 
 ```text
 ✓ checked 3 skills from 2 sources: no update available, 1 upstream removed
@@ -1025,7 +1029,7 @@ warning: adal shares /home/me/.augment/skills with augment, so removing pdf from
   augment  symlink  /home/me/.augment/skills/pdf
 ```
 
-agentx records when each skill last entered your library and when it last left it, in `installs.json` in agentx home (`~/.agentx` by default). Removing a skill from some clients with `--from` changes neither date; `--from universal` takes it from the library and records when it left. `agentx scan --json` lists the dates under `installs`.
+agentx records when each skill last entered your library and when it last left it, in `installs.json` in agentx home (`~/.agentx` by default). Removing a skill from some clients with `--from` changes neither date; `--from universal` takes it from the library and records when it left. `agentx scan --json` lists the dates under `installs`. agentx keeps the dates of a skill of a source by the source and the skill's folder name, so a skill the source moves keeps them. A hub skill keeps them by its name, so a renamed one starts new ones.
 
 ### Your hub skills
 

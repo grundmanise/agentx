@@ -103,7 +103,7 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 		t.Errorf("the library entry leads to %q, %v", real, err)
 	}
 	equal(t, "the result", b.one(out.stdout, "result")["summary"], "installed alpha from the hub in 1 configuration")
-	if storedInstall(t, b, "", "", alpha["fork_id"].(string)).Added == "" {
+	if storedInstall(t, b, home.HubInstall("alpha")).Added == "" {
 		t.Error("no date alpha entered b's library")
 	}
 

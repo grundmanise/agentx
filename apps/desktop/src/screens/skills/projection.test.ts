@@ -140,7 +140,7 @@ const inventory: InventoryEvent = {
   mcp_servers: [],
   plugins: [],
   scan_counter: 1,
-  schema_version: 6,
+  schema_version: 7,
   settings: { ignore_system_files: true },
   skills: [
     ...inLibrary.map((s) => s.node),

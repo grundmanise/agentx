@@ -16,11 +16,11 @@ package lineage
 // guess.
 
 // comparable reports whether two different bases are two versions of one
-// upstream skill: both read, both from the same source and directory, with
-// different content.
+// upstream skill: both read, both from the same source and of the same
+// directory name, with different content.
 func comparable(local, remote ForkLineage) bool {
 	return local.Base != "" && remote.Base != "" && local.Problem == "" && remote.Problem == "" &&
-		local.Import.Source == remote.Import.Source && local.Import.Path == remote.Import.Path &&
+		local.Import.Source == remote.Import.Source && local.Import.Dir() == remote.Import.Dir() &&
 		local.Import.Hash != remote.Import.Hash
 }
 

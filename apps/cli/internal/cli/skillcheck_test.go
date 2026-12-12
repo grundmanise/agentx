@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
+	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
@@ -585,6 +586,74 @@ func TestSkillCheckMarksAndClearsUpstreamRemoved(t *testing.T) {
 	}
 	h.mustRun("skill", "remove", "beta")
 	equal(t, "the marker after the removal", h.ref(lineage.UpstreamRemovedRef("beta")), "")
+}
+
+// TestSkillCheckFollowsASkillItsSourceMoved: a source moves a skill's
+// folder and changes it. The check finds it by its directory name in its
+// new folder, reports and pins its update from there and marks nothing
+// upstream removed; the update applies, and the skill follows the folder:
+// its import commit records the new Agentx-Path, and its install record
+// is the one it had, at the new version.
+func TestSkillCheckFollowsASkillItsSourceMoved(t *testing.T) {
+	t.Parallel()
+	h, s, _ := checkHarness(t)
+	if err := os.MkdirAll(filepath.Join(s.work, "plugins", "p", "skills"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s.run("mv", "skills/alpha", "plugins/p/skills/alpha")
+	s.write("plugins/p/skills/alpha/notes.md", "alpha notes, moved\n")
+	s.commit("alpha moved into a plugin")
+
+	out := h.mustRun("--json", "skill", "check-updates")
+	up := h.updateOf(out.stdout, "alpha")
+	equal(t, "the candidate's Agentx-Path", h.trailer(up["candidate"].(string), lineage.TrailerPath), "plugins/p/skills/alpha")
+	equal(t, "files", files(up), "modified notes.md")
+	equal(t, "summary", h.one(out.stdout, "result")["summary"], "checked 2 skills from 1 source: 1 update available")
+	equal(t, "alpha's marker", h.ref(lineage.UpstreamRemovedRef("alpha")), "")
+
+	h.mustRun("skill", "update", "alpha")
+	equal(t, "notes", string(readFile(t, filepath.Join(h.library, "alpha", "notes.md"))), "alpha notes, moved\n")
+	equal(t, "the import branch", h.ref(lineage.ManagedRef("alpha")), up["candidate"])
+	equal(t, "the subpath it follows", h.listed("alpha")["subpath"], "plugins/p/skills/alpha")
+	equal(t, "the recorded version", storedInstall(t, h, home.SourceInstall("alpha", s.url, "alpha")).Hash, up["candidate_hash"])
+}
+
+// TestSourceSkill finds the skill an import names in a listing: at its
+// subpath while a skill is there, among the listing's trees too, else the
+// first skill of the listing in a directory of its name, and nothing when
+// none is.
+func TestSourceSkill(t *testing.T) {
+	t.Parallel()
+	const url = "https://github.com/example/tools"
+	listing := source.Listing{
+		Skills: []source.Skill{
+			{Subpath: "", Name: "tools", Tree: "t0"},
+			{Subpath: "a/pdf", Name: "pdf", Tree: "t1"},
+			{Subpath: "b/pdf", Name: "pdf", Tree: "t2"},
+			{Subpath: "plugins/p/skills/docx", Name: "word", Tree: "t3"},
+		},
+		Trees: map[string]string{"": "t0", "a/pdf": "t1", "b/pdf": "t2", "plugins/p/skills/docx": "t3", ".hidden/secret": "t4"},
+	}
+	for _, tc := range []struct {
+		name, path, want string
+		found            bool
+	}{
+		{"at its subpath", "b/pdf", "b/pdf", true},
+		{"at its subpath, a directory a listing leaves out", ".hidden/secret", ".hidden/secret", true},
+		{"moved, by its directory name", "skills/docx", "plugins/p/skills/docx", true},
+		{"moved, the first of two of its name", "skills/pdf", "a/pdf", true},
+		{"at the root", "", "", true},
+		{"moved from the root into a directory of the repository's name", "x/tools", "", true},
+		{"a directory name no skill has", "skills/xlsx", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			sk, found := sourceSkill(listing, lineage.Import{Source: url, Path: tc.path})
+			if found != tc.found || sk.Subpath != tc.want {
+				t.Errorf("sourceSkill(%q) = %q, %v, want %q, %v", tc.path, sk.Subpath, found, tc.want, tc.found)
+			}
+		})
+	}
 }
 
 // TestSkillRemoveOfAnAbsentSkillDropsWhatTheCheckLeft: a managed skill

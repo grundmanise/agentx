@@ -115,7 +115,7 @@ func (inv *invocation) skillNew(ctx context.Context, name, description string) e
 		if err := inv.createFork(ctx, gitDir, name, name, commit, name, targets, &done); err != nil {
 			return err
 		}
-		inv.recordInstalls([]home.Install{home.ForkInstall(name, id)}, nil)
+		inv.recordInstalls([]home.Install{home.HubInstall(name)}, nil)
 		return nil
 	})
 	if errors.Is(err, home.ErrMovedBeforeApply) {

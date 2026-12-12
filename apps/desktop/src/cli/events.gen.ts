@@ -5,7 +5,7 @@
 
 // The output schema version this app reads. An event of another version is
 // refused.
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 // What every event starts with.
 export interface Envelope {
@@ -303,8 +303,8 @@ export interface SkillNode {
 
 export interface Install {
   source?: string;
-  subpath?: string;
-  fork_id?: string;
+  dir?: string;
+  hub?: boolean;
   name: string;
   added?: string;
   removed?: string;

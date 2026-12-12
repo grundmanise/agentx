@@ -983,8 +983,8 @@ func (inv *invocation) install(ctx context.Context, b *batch, gitDir string, ver
 }
 
 // enteredLibrary is the skills of dones that entered the library with the
-// run, by the source and subpath their import records, for the installs
-// file, each with the version it was installed at and the commit of the
+// run, by the source and directory name their import records, for the
+// installs file, each with the version it was installed at and the commit of the
 // source it was read at: every one but a skill the library held already as
 // the managed skill of that name, which installing it again does not add. records is
 // the lineage as the run read it under the lock, before its journal.
@@ -994,7 +994,7 @@ func enteredLibrary(dones []*installed, records map[string]lineage.Record) []hom
 		if rec, ok := records[done.v.name]; done.adopted && ok && rec.Kind == lineage.KindManaged {
 			continue
 		}
-		in := home.SourceInstall(done.v.name, done.v.imp.Source, done.v.imp.Path)
+		in := home.SourceInstall(done.v.name, done.v.imp.Source, done.v.dir)
 		in.Hash, in.SourceCommit = done.v.imp.Hash, done.v.at
 		added = append(added, in)
 	}

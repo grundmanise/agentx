@@ -369,7 +369,7 @@ func (inv *invocation) installOne(ctx context.Context, gitDir, remote, name stri
 		if in.managed != nil {
 			replaced = append(replaced, recordedInstall(*in.managed))
 		}
-		inv.recordInstalls([]home.Install{home.ForkInstall(name, in.there.ID)}, replaced)
+		inv.recordInstalls([]home.Install{home.HubInstall(name)}, replaced)
 		return nil
 	})
 	switch {
@@ -559,9 +559,10 @@ func (inv *invocation) judgeHubLibrary(ctx context.Context, gitDir string, in *h
 
 // sameUpstream reports whether a managed skill's import names the upstream
 // the fork whose lineage is there is based on: the same source and the
-// same subpath, whatever version of it each holds.
+// same directory name, wherever the source holds it, whatever version of
+// it each holds.
 func sameUpstream(imp lineage.Import, there lineage.ForkLineage) bool {
-	return there.Base != "" && there.Problem == "" && imp.Source == there.Import.Source && imp.Path == there.Import.Path
+	return there.Base != "" && there.Problem == "" && imp.Source == there.Import.Source && imp.Dir() == there.Import.Dir()
 }
 
 // addForkSource adds the upstream source of the fork whose remote lineage

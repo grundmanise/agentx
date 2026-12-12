@@ -13,10 +13,11 @@ import (
 )
 
 // Install is when one skill last entered the library of this machine and
-// when it last left it, kept in installs.json by the skill's logical asset:
-// a skill of a source by the source's canonical URL and the skill's subpath
-// in it, a hub skill by its fork id, never by its name,
-// which a rename changes. Only the last of each is kept: an add overwrites
+// when it last left it, kept in installs.json by the skill's logical asset
+// (ADR 0027): a skill of a shared source by the source's canonical URL and
+// the skill's directory name in it, a hub skill by its name. A skill its
+// source moves to another folder keeps its entry, and a renamed one is
+// another skill. Only the last of each is kept: an add overwrites
 // added and leaves removed as it was, and a removal the other way round. An
 // unmanaged skill has no entry, since nothing but its content says which
 // skill it is. For a skill of a source it also keeps the version this
@@ -26,34 +27,35 @@ import (
 // commit another machine fetches that version at. The file is a record of
 // facts this machine saw happen, one writer for each machine.
 type Install struct {
-	Source       string  `json:"source,omitempty"`        // the canonical URL of the source, for a skill of a source
-	Subpath      *string `json:"subpath,omitempty"`       // the skill's directory in that source, "" for its root
-	ForkID       string  `json:"fork_id,omitempty"`       // for a hub skill
-	Name         string  `json:"name"`                    // the name it last had on this machine, for display only
-	Added        string  `json:"added,omitempty"`         // RFC 3339 in UTC; absent when this machine never saw it added
-	Removed      string  `json:"removed,omitempty"`       // RFC 3339 in UTC; absent when this machine never saw it removed
-	Hash         string  `json:"hash,omitempty"`          // the content hash of the version last installed or updated to
-	SourceCommit string  `json:"source_commit,omitempty"` // a commit of the source that holds that version
+	Source       string `json:"source,omitempty"`        // the canonical URL of the source, for a skill of a shared source
+	Dir          string `json:"dir,omitempty"`           // the skill's directory name in that source, the repository's name for one at its root
+	Hub          bool   `json:"hub,omitempty"`           // for a hub skill
+	Name         string `json:"name"`                    // a hub skill's name; for a skill of a source, the library name it last had on this machine
+	Added        string `json:"added,omitempty"`         // RFC 3339 in UTC; absent when this machine never saw it added
+	Removed      string `json:"removed,omitempty"`       // RFC 3339 in UTC; absent when this machine never saw it removed
+	Hash         string `json:"hash,omitempty"`          // the content hash of the version last installed or updated to
+	SourceCommit string `json:"source_commit,omitempty"` // a commit of the source that holds that version
 }
 
-// SourceInstall is the logical asset of the skill called name at subpath
-// in the source with the canonical URL url, for RecordInstalls.
-func SourceInstall(name, url, subpath string) Install {
-	return Install{Source: url, Subpath: &subpath, Name: name}
+// SourceInstall is the logical asset of the skill called name in the library
+// whose directory in the source with the canonical URL url is named dir,
+// for RecordInstalls.
+func SourceInstall(name, url, dir string) Install {
+	return Install{Source: url, Dir: dir, Name: name}
 }
 
-// ForkInstall is the logical asset of the hub skill called name
-// with the fork id id, for RecordInstalls.
-func ForkInstall(name, id string) Install { return Install{ForkID: id, Name: name} }
+// HubInstall is the logical asset of the hub skill called name, for
+// RecordInstalls.
+func HubInstall(name string) Install { return Install{Hub: true, Name: name} }
 
 // asset is the key an entry is kept by; "" for one that names no logical
 // asset, which is never recorded.
 func (i Install) asset() string {
 	switch {
-	case i.ForkID != "":
-		return "fork\x00" + i.ForkID
-	case i.Source != "" && i.Subpath != nil:
-		return "source\x00" + i.Source + "\x00" + *i.Subpath
+	case i.Hub && i.Name != "":
+		return "hub\x00" + i.Name
+	case !i.Hub && i.Source != "" && i.Dir != "":
+		return "source\x00" + i.Source + "\x00" + i.Dir
 	}
 	return ""
 }
@@ -135,7 +137,7 @@ func recordInto(dir string, changes func(stamp func([]Install, func(*Install, In
 			}
 			i := slices.IndexFunc(stored, func(e Install) bool { return e.asset() == key })
 			if i < 0 {
-				stored = append(stored, Install{Source: c.Source, Subpath: c.Subpath, ForkID: c.ForkID})
+				stored = append(stored, Install{Source: c.Source, Dir: c.Dir, Hub: c.Hub})
 				i = len(stored) - 1
 			}
 			stored[i].Name = c.Name
@@ -143,18 +145,11 @@ func recordInto(dir string, changes func(stamp func([]Install, func(*Install, In
 		}
 	})
 	slices.SortFunc(stored, func(a, b Install) int {
-		return cmp.Or(cmp.Compare(a.Source, b.Source), cmp.Compare(subpathOf(a), subpathOf(b)), cmp.Compare(a.ForkID, b.ForkID))
+		return cmp.Or(cmp.Compare(a.Source, b.Source), cmp.Compare(a.Dir, b.Dir), cmp.Compare(a.Name, b.Name))
 	})
 	b, err := json.MarshalIndent(stored, "", "  ")
 	if err != nil {
 		return err
 	}
 	return replaceFile(dir, installsPath(dir), append(b, '\n'))
-}
-
-func subpathOf(i Install) string {
-	if i.Subpath == nil {
-		return ""
-	}
-	return *i.Subpath
 }

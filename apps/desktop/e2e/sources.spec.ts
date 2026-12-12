@@ -747,16 +747,16 @@ test("an Added skill shows when it was added, a removed one when it was removed,
     installs: [
       {
         added: `${year}-10-02T09:00:00Z`,
+        dir: "pdf",
         name: "pdf",
         removed: `${year}-09-20T09:00:00Z`,
         source: ACME,
-        subpath: "skills/pdf",
       },
       {
+        dir: "docx",
         name: "docx",
         removed: `${year}-11-18T09:00:00Z`,
         source: ACME,
-        subpath: "skills/docx",
       },
     ],
   });

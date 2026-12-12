@@ -1152,7 +1152,7 @@ func updatedVersions(ctx context.Context, inv *invocation, live []*updating) []h
 		if u.fork != nil || !u.next.HasImport || u.next.Import.Source == "" {
 			continue
 		}
-		in := home.SourceInstall(u.name, u.next.Import.Source, u.next.Import.Path)
+		in := home.SourceInstall(u.name, u.next.Import.Source, u.next.Import.Dir())
 		in.Hash, in.SourceCommit = u.next.Import.Hash, inv.fetchedHolding(ctx, u.next)
 		versions = append(versions, in)
 	}

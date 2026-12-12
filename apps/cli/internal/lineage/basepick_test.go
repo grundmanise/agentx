@@ -22,6 +22,7 @@ func TestPickBase(t *testing.T) {
 		{"another candidate here", v1, v2, "b3", "b1"},
 		{"the local version is the candidate", v1, v2, "b1", "b1"},
 		{"another directory of the source", v1, at("b2", src, "docx", "h2"), "b2", "b1"},
+		{"the same skill, moved in its source", v1, at("b2", src, "plugins/p/pdf", "h2"), "b2", "b2"},
 		{"another source", v1, at("b2", "https://github.com/other/skills", "pdf", "h2"), "b2", "b1"},
 		{"made by skill new here, a base there", ForkLineage{NoUpstream: true}, v2, "b2", ""},
 		{"a base here, none readable there", v1, ForkLineage{Problem: "unreadable"}, "b1", "b1"},

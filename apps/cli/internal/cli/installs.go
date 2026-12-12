@@ -25,17 +25,16 @@ func (inv *invocation) recordInstalls(added, removed []home.Install) {
 	}
 }
 
-// recordedInstall is the logical asset of the skill rec is the lineage
-// of, for recordInstalls: a managed skill's source and subpath, as its
-// import commit records them, and a fork's id, once ReadForks or Walk has
-// read it. A record that names neither is the zero Install, which
-// recordInstalls passes over.
+// recordedInstall is the logical asset of the skill rec is the lineage of,
+// for recordInstalls: a managed skill's source and directory name, as its
+// import commit records them, and a fork's name. A record that names
+// neither is the zero Install, which recordInstalls passes over.
 func recordedInstall(rec lineage.Record) home.Install {
 	switch {
 	case rec.Kind == lineage.KindManaged && rec.HasImport && rec.Import.Source != "":
-		return home.SourceInstall(rec.Name, rec.Import.Source, rec.Import.Path)
-	case rec.Kind == lineage.KindFork && rec.Fork != nil && rec.Fork.ID != "":
-		return home.ForkInstall(rec.Name, rec.Fork.ID)
+		return home.SourceInstall(rec.Name, rec.Import.Source, rec.Import.Dir())
+	case rec.Kind == lineage.KindFork:
+		return home.HubInstall(rec.Name)
 	}
 	return home.Install{}
 }
@@ -54,20 +53,7 @@ func (inv *invocation) importedInstall(ctx context.Context, gitDir, name, commit
 	if err != nil || imported.Source == "" {
 		return home.Install{}
 	}
-	return home.SourceInstall(name, imported.Source, imported.Path)
-}
-
-// forkInstall is the logical asset of the fork called name whose branch is
-// at tip, its fork id read by one walk of its history, or the zero Install
-// when the history records none.
-func (inv *invocation) forkInstall(ctx context.Context, gitDir, name, tip string) home.Install {
-	walked, err := lineage.Walk(ctx, inv.git, gitDir, []string{tip})
-	if err != nil {
-		inv.out.debugf("%s: %v", name, err)
-		return home.Install{}
-	}
-	l := walked[tip]
-	return recordedInstall(lineage.Record{Name: name, Kind: lineage.KindFork, Fork: &l})
+	return home.SourceInstall(name, imported.Source, imported.Dir())
 }
 
 // recordVersions notes in installs.json the version each skill of versions
