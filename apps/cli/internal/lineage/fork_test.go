@@ -242,8 +242,8 @@ func TestWalkCacheIsSharedByGoroutines(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			tip := fmt.Sprint(i)
-			cache.put(map[string]ForkLineage{tip: {ID: tip}})
-			if l, ok := cache.get(tip); !ok || l.ID != tip {
+			cache.put(map[string]ForkLineage{tip: {Created: tip}})
+			if l, ok := cache.get(tip); !ok || l.Created != tip {
 				t.Errorf("tip %s reads %+v, %v", tip, l, ok)
 			}
 		}()

@@ -22,9 +22,6 @@ type Commit struct {
 // that is its base version, if it has one. The walk is the lineage record:
 // nothing else is kept anywhere.
 type ForkLineage struct {
-	// ID is always empty: a hub skill is named by the hub and its name.
-	// It stays until install records are keyed by them.
-	ID      string
 	Created string // the fork's creation commit, which skill new, skill fork or skill import wrote, see IsCreation; "" when the history holds none
 	// Renamed are the names the fork's history records it was renamed
 	// from, nearest first: the subjects skill rename writes, see
