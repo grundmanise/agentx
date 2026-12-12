@@ -65,13 +65,6 @@ func mergedImport(h *harness, name string) string {
 	return h.storeGit("rev-parse", lineage.ForkRef(name)+"^2")
 }
 
-// forkIDOf is the fork id the listing of h gives the fork called name.
-func forkIDOf(h *harness, name string) string {
-	h.t.Helper()
-	id, _ := h.librarySkill(h.mustRun("--json", "skill", "list").stdout, name)["fork_id"].(string)
-	return id
-}
-
 // worktreeStatus is git status of the worktree of the fork called name on h.
 func worktreeStatus(h *harness, name string) string {
 	h.t.Helper()
@@ -129,7 +122,7 @@ func besideConflicts(body string) (merged, conflicts string) {
 }
 
 // TestScenarioDisjointEditsMergeClean syncs one fork a published and b
-// installed from the hub, under the fork id a gave it. Each
+// installed from the hub. Each
 // machine edits other lines and commits, and b holds a draft it has not
 // recorded. b's update records the draft first, as a commit of its own on
 // b's tip, and merges what a published into it clean: the draft is in the
@@ -142,7 +135,6 @@ func besideConflicts(body string) (merged, conflicts string) {
 func TestScenarioDisjointEditsMergeClean(t *testing.T) {
 	t.Parallel()
 	a, b, _, remote := scenarioHomes(t, "alpha")
-	equal(t, "b's fork id", forkIDOf(b, "alpha"), forkIDOf(a, "alpha"))
 	alphaB := b.forkDir("alpha", "alpha")
 
 	theirs := a.commitFork("alpha", forkNotes("one", "one, a"))
@@ -366,7 +358,6 @@ func TestScenarioDifferentVersionsOtherLines(t *testing.T) {
 	}
 	for name, tip := range tips {
 		l := walked[tip]
-		equal(t, name+": the fork id", l.ID, listed[name]["fork_id"])
 		equal(t, name+": the base hash", l.Import.Hash, listed[name]["source_hash"])
 		base := remoteGit(t, b, clone, "log", "-1", "--format=%(trailers:key="+lineage.TrailerBase+",valueonly)", tip)
 		equal(t, name+": the base's hash, read by git", remoteGit(t, b, clone, "log", "-1", "--format=%(trailers:key="+lineage.TrailerHash+",valueonly)", base), listed[name]["source_hash"])

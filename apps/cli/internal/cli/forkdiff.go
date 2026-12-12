@@ -143,7 +143,7 @@ func (inv *invocation) forkDiff(ctx context.Context, gitDir string, rec lineage.
 // that shares its history, never published, removed there by another
 // machine or with no hub set, is compared with its creation
 // commit, the one skill new or skill fork wrote, and one whose history
-// carries no fork id with its tip. Either way it is what its state is
+// holds none with its tip. Either way it is what its state is
 // judged against, see unpublished.
 func (inv *invocation) publishedVersion(ctx context.Context, gitDir string, rec lineage.Record) (string, string, error) {
 	readFork := func() error {

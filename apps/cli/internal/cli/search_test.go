@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
 
@@ -325,7 +324,7 @@ func TestSourceRefNeverShowsAnIncompleteFetch(t *testing.T) {
 // source nor a fork of the hub.
 func TestServeSearchesTheHubsForks(t *testing.T) {
 	t.Parallel()
-	a, b, s, remote := hubHomes(t)
+	_, b, s, remote := hubHomes(t)
 	b.mustRun("skill", "add", "--name", "beta")
 	p := b.serve(t, "--json")
 	p.passInventories = true // the install changes the library the inventory lists
@@ -348,7 +347,6 @@ func TestServeSearchesTheHubsForks(t *testing.T) {
 		t.Fatalf("results on the hub = %v, want alpha alone", alpha)
 	}
 	alike(t, "alpha's installable", alpha[0]["installable"], map[string]any{
-		"fork_id":          a.trailer(lineage.ForkRef("alpha"), lineage.TrailerForkID),
 		"upstream":         s.url,
 		"upstream_subpath": "skills/alpha",
 	})

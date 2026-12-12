@@ -152,9 +152,6 @@ const hubDetails = (row: SkillRow, entry: LibraryEntry): Detail[] => {
   if (files !== undefined) {
     details.push(linked({ key: "Files", value: files }, pathLink(files)));
   }
-  if (entry.fork_id !== undefined) {
-    details.push({ key: "Id", value: shortId(entry.fork_id) });
-  }
   return details;
 };
 

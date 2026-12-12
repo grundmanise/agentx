@@ -1376,7 +1376,6 @@ export const recording = {
           },
           content_hash:
             "6a37880f6e27550e14eeadf26b6540b6be08a81b1644d33e9510c13f849671cf",
-          fork_id: "9407aacc-dd6e-4857-87f9-3f121885857d",
           kind: "managed",
           name: "changelog-house-style",
           placements: [
@@ -2025,7 +2024,6 @@ export const recording = {
         {
           content_hash:
             "0631831c0ab5a784f46edfa8217cb4908bc8751b59cb467b72565be8f07d00f2",
-          fork_id: "d4abe535-9871-47a5-833d-6ce8ac16fcc5",
           kind: "managed",
           name: "release-notes",
           placements: [
@@ -2258,7 +2256,6 @@ export const recording = {
         {
           content_hash:
             "5bbc4a111f7d40d2b68674de7b4cbfc13a58ef1e7a944578b76b32ca26d7a2a2",
-          fork_id: "c2c7aefa-7aa2-45d2-80f5-76e2b992d046",
           kind: "managed",
           name: "standup-summary",
           placements: [

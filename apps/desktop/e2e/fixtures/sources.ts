@@ -94,7 +94,6 @@ const universal = ["codex", "gemini-cli"];
 export const library: LibraryEntry[] = [
   {
     content_hash: "h-my-letters",
-    fork_id: "f0f0f0f0f0f0",
     kind: "managed",
     name: "letters",
     placements: [],
@@ -149,7 +148,6 @@ export const inventory = {
 export const installable: InstallableSkillEvent[] = [
   {
     commit: "4c2e9a1bbbb",
-    fork_id: "a1a1a1a1a1a1",
     name: "my-pdf",
     schema_version: 6,
     source: HUB,
@@ -160,7 +158,6 @@ export const installable: InstallableSkillEvent[] = [
   },
   {
     commit: "9b41c07aaaa",
-    fork_id: "b2b2b2b2b2b2",
     name: "release-notes",
     schema_version: 6,
     source: HUB,

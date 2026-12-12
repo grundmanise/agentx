@@ -18,16 +18,18 @@ type Commit struct {
 }
 
 // ForkLineage is what a fork's history says of it, read along first
-// parents from its tip: its permanent id, and the import commit that is its
-// base version, if it has one. The walk is the lineage record: nothing
-// else is kept anywhere.
+// parents from its tip: the commit that created it, and the import commit
+// that is its base version, if it has one. The walk is the lineage record:
+// nothing else is kept anywhere.
 type ForkLineage struct {
-	ID      string // the Agentx-Fork-ID of the nearest commit carrying one; "" when none does
-	Created string // that commit, the fork's creation commit, which skill new or skill fork wrote; "" when none does
+	// ID is always empty: a hub skill is named by the hub and its name.
+	// It stays until install records are keyed by them.
+	ID      string
+	Created string // the fork's creation commit, which skill new, skill fork or skill import wrote, see IsCreation; "" when the history holds none
 	// Renamed are the names the fork's history records it was renamed
 	// from, nearest first: the subjects skill rename writes, see
 	// RenamedFrom, read along first parents from the tip down to the
-	// creation commit. A rename keeps the fork id, so they sit above it.
+	// creation commit.
 	Renamed    []string
 	Base       string // the base import commit; "" for a skill made by skill new, and when Problem says why it cannot be read
 	BaseTree   string // the base's root tree, the upstream directory as its one entry
@@ -42,11 +44,11 @@ type ForkLineage struct {
 // first import commit is the base itself; the first commit with an
 // Agentx-Base trailer names it, and the commit it names must be an import
 // commit in the tip's history; reaching a root that is neither makes it a
-// skill with no base, as skill new makes one. The fork id, and the renames
-// above it, are read by a walk of its own, which goes on past the base: a
-// fork's creation commit sits above the import it was forked from and
-// carries the id, not the base. A fork of a fork carries two ids, and the
-// nearer one is its own.
+// skill with no base, as skill new makes one. The creation commit, and
+// the renames above it, are read by a walk of its own, which goes on past
+// the base: a fork's creation commit sits above the import it was forked
+// from. A fork of a fork holds two creation commits, and the nearer one is
+// its own.
 // Nothing is ever inferred: a history that does not say is reported, not
 // guessed at.
 func Resolve(tip string, commits map[string]Commit) ForkLineage {
@@ -87,14 +89,20 @@ func Resolve(tip string, commits map[string]Commit) ForkLineage {
 	}
 	for id := tip; ; {
 		c, ok := commits[id]
-		if !ok {
+		if !ok || IsImport(c) {
 			break
 		}
 		if old := RenamedFrom(c.Message); old != "" {
 			l.Renamed = append(l.Renamed, old)
 		}
-		if t, err := ParseFork(c.Message); err == nil && t.ForkID != "" {
-			l.ID, l.Created = t.ForkID, id
+		var parent *Commit
+		if len(c.Parents) > 0 {
+			if p, ok := commits[c.Parents[0]]; ok {
+				parent = &p
+			}
+		}
+		if IsCreation(c, parent) {
+			l.Created = id
 			break
 		}
 		if len(c.Parents) == 0 {
@@ -103,6 +111,26 @@ func Resolve(tip string, commits map[string]Commit) ForkLineage {
 		id = c.Parents[0]
 	}
 	return l
+}
+
+// IsCreation reports whether c, whose first parent is parent, nil for
+// none or one not at hand, is the commit that created a fork: the root of
+// a skill made by skill new or skill import, a commit that records an
+// origin, as skill fork writes of a plugin's skill, of an unmanaged skill
+// or of another fork, and a commit whose first parent is an import commit,
+// as skill fork writes of a skill of a shared source. An import commit is
+// none. Pure.
+func IsCreation(c Commit, parent *Commit) bool {
+	if IsImport(c) {
+		return false
+	}
+	if len(c.Parents) == 0 {
+		return true
+	}
+	if t, err := ParseFork(c.Message); err == nil && t.Origin != (Origin{}) {
+		return true
+	}
+	return parent != nil && IsImport(*parent)
 }
 
 // ancestor reports whether a is tip or reachable from it in commits.

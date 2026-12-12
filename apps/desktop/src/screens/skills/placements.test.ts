@@ -51,7 +51,6 @@ const libraryEntry = (
 ): LibraryEntry => ({
   content_hash: `h-${name}`,
   kind: source === undefined && !hub ? "unmanaged" : "managed",
-  ...(hub ? { fork_id: `${name}-fork-id` } : {}),
   name,
   placements: [],
   universal: [],

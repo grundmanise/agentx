@@ -374,7 +374,7 @@ test("the switch runs config set ignore_system_files true, then false, each with
 /** A library skill as an inventory lists it. */
 const librarySkill = (
   name: string,
-  more: { fork_id?: string; source?: string }
+  more: { source?: string; subpath?: string }
 ) => ({
   content_hash: "sha256:0",
   kind: "managed" as const,
@@ -395,12 +395,12 @@ test("Run checks shows every check in a dialog over Settings, until Done, with C
       configuration(id)
     ),
     library: [
-      librarySkill("notes", { fork_id: "f1" }),
-      librarySkill("review", {
-        fork_id: "f2",
-        source: "https://github.com/me/skills",
+      librarySkill("notes", {}),
+      librarySkill("review", { source: "https://github.com/me/skills" }),
+      librarySkill("pdf", {
+        source: "https://github.com/acme/skills",
+        subpath: "pdf",
       }),
-      librarySkill("pdf", { source: "https://github.com/acme/skills" }),
     ],
   });
   await section(page, "This machine")

@@ -117,10 +117,8 @@ type forking struct {
 // commit, so that its edits are exactly what the commit changes, for a
 // fork on its tip, so that its history is kept, and for a plugin's skill,
 // or an unmanaged one agentx skill import takes over, as a branch of its own. It
-// carries a new fork id
-// even when it changes nothing, but for skill rename's, which keeps the
-// id of the skill it renames when its history records one, and nothing
-// points at it until one journaled mutation creates the branch.
+// is written even when it changes nothing, and nothing points at it until
+// one journaled mutation creates the branch.
 //
 // In its place, the mutation deletes the import branch of a managed skill,
 // adds the fork's worktree, moves the library directory into it, files git
@@ -237,28 +235,16 @@ func (inv *invocation) makeFork(ctx context.Context, fk *forking) error {
 			return err
 		}
 	}
-	message := forkMessage{subject: forkSubject(src, fk.target, fk.mode), trailers: lineage.ForkTrailers{ForkID: lineage.NewForkID()}}
+	message := forkMessage{subject: forkSubject(src, fk.target, fk.mode)}
 	if !fk.inPlace {
 		// A fork in its source's place is that skill from now on, so it
 		// records no origin; a managed skill's import commit records one.
 		message.trailers.Origin = src.origin()
 	}
 	if fk.mode == modeRename {
-		// A rename's commit carries no fork id, so the renamed skill keeps
-		// the one its history records: the same skill under a new name,
-		// whose first publish deletes the old name's branch, see
-		// dropRenamed. A history that records none gets a new one, so the
-		// renamed skill publishes as a fork of its own. It records no
-		// origin either: the renamed skill is the old one, not a copy of it.
-		message.subject = lineage.RenameSubject(sanitised(src.name), fk.target)
-		message.trailers.Origin = lineage.Origin{}
-		recs := map[string]lineage.Record{src.name: src.rec}
-		if err := lineage.ReadForks(ctx, inv.git, gitDir, recs, inv.forkWalks); err != nil {
-			return storeFailure(err)
-		}
-		if l := recs[src.name].Fork; l != nil && l.ID != "" {
-			message.trailers = lineage.ForkTrailers{}
-		}
+		// A rename records no origin: its commit continues the old skill's
+		// history, which moves to the new name with it.
+		message = forkMessage{subject: lineage.RenameSubject(sanitised(src.name), fk.target)}
 	}
 	if fk.commit, err = w.commit(ctx, root, parents, message); err != nil {
 		return storeFailure(err)
@@ -287,7 +273,7 @@ func (inv *invocation) makeFork(ctx context.Context, fk *forking) error {
 		if err := inv.applyFork(ctx, fk, &done); err != nil {
 			return err
 		}
-		inv.recordInstalls(fk.installs(message.trailers.ForkID))
+		inv.recordInstalls(fk.installs())
 		return nil
 	})
 	if errors.Is(err, home.ErrMovedBeforeApply) {
@@ -303,15 +289,9 @@ func (inv *invocation) makeFork(ctx context.Context, fk *forking) error {
 }
 
 // installs is what the applied fork fk did to the library, for the
-// installs file, id being the fork id its creation commit carries: the new
-// skill entered it, unless the commit carries no id, as skill rename's
-// does when the renamed skill keeps the one its history records, and a
-// managed skill forked in its own place left it, its source's skill
-// replaced by one of the user's own.
-func (fk *forking) installs(id string) (added, removed []home.Install) {
-	if id != "" {
-		added = append(added, home.ForkInstall(fk.target, id))
-	}
+// installs file: a managed skill forked in its own place left it, its
+// source's skill replaced by one of the user's own.
+func (fk *forking) installs() (added, removed []home.Install) {
 	if fk.inPlace && fk.src.kind == lineage.KindManaged {
 		removed = append(removed, recordedInstall(fk.src.rec))
 	}

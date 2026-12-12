@@ -39,9 +39,8 @@ func storedInstall(t *testing.T, h *harness, source, subpath, forkID string) hom
 }
 
 // TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary: skill add records
-// when a skill of a source entered the library, by its source and subpath,
-// and skill new when a hub skill did, by its fork id; installing
-// a skill the library already holds again adds nothing. A removal from
+// when a skill of a source entered the library, by its source and subpath;
+// installing a skill the library already holds again adds nothing. A removal from
 // some configurations leaves the dates alone, and a removal of the whole
 // skill records when it left, keeping when it was added, which the next
 // add overwrites while the removal stays.
@@ -49,19 +48,11 @@ func TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
 	h.mustRun("skill", "add", s.url, "--name", "alpha")
-	h.mustRun("skill", "new", "notes")
-	installs := installsOf(t, h)
-	alpha, notes := installs["alpha"], installs["notes"]
+	alpha := installsOf(t, h)["alpha"]
 	equal(t, "the source", alpha["source"], s.url)
 	equal(t, "the subpath", alpha["subpath"], "skills/alpha")
-	equal(t, "a fork id of a skill of a source", alpha["fork_id"], nil)
-	if notes["fork_id"] == nil || notes["source"] != nil {
-		t.Errorf("notes = %v, want it by its fork id alone", notes)
-	}
-	for _, e := range []map[string]any{alpha, notes} {
-		if _, ok := e["added"].(string); !ok || e["removed"] != nil {
-			t.Errorf("%v: want an added date and no removed one", e)
-		}
+	if _, ok := alpha["added"].(string); !ok || alpha["removed"] != nil {
+		t.Errorf("%v: want an added date and no removed one", alpha)
 	}
 
 	// An earlier date written over alpha's tells an add that records one
@@ -94,16 +85,11 @@ func TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary(t *testing.T) {
 	equal(t, "removed after removing it from one client", alpha["removed"], nil)
 
 	h.mustRun("skill", "remove", "alpha")
-	h.mustRun("skill", "remove", "notes")
-	installs = installsOf(t, h)
-	alpha, notes = installs["alpha"], installs["notes"]
+	alpha = installsOf(t, h)["alpha"]
 	equal(t, "added after the removal", alpha["added"], earlier)
 	removed, ok := alpha["removed"].(string)
 	if !ok {
 		t.Fatalf("alpha = %v, want a removed date", alpha)
-	}
-	if _, ok := notes["removed"].(string); !ok {
-		t.Errorf("notes = %v, want a removed date", notes)
 	}
 
 	h.mustRun("skill", "add", s.url, "--name", "alpha")
@@ -118,11 +104,11 @@ func TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary(t *testing.T) {
 // same, and the scan says the file could not be read.
 func TestInstallsThatCannotBeWrittenAreAWarning(t *testing.T) {
 	t.Parallel()
-	h, _ := installHarness(t)
+	h, s := installHarness(t)
 	if err := os.MkdirAll(filepath.Join(h.agentx, "installs.json"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	out := h.run("skill", "new", "notes")
+	out := h.run("skill", "add", s.url, "--name", "alpha")
 	equal(t, "exit", out.exit, 0)
 	contains(t, "the warning", out.stderr, "could not record when skills were added or removed")
 	equal(t, "installs", len(installsOf(t, h)), 0)

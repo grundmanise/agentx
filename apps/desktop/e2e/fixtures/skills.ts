@@ -57,7 +57,6 @@ export const library: LibraryEntry[] = [
   {
     content_hash: "h-draft",
     drift: ["not published"],
-    fork_id: "d4af7001c0ffee",
     kind: "managed",
     name: "draft",
     placements: libraryPlacements("draft"),
@@ -91,7 +90,6 @@ export const library: LibraryEntry[] = [
   },
   {
     content_hash: "h-letters",
-    fork_id: "f0f0f0f0f0f0",
     kind: "managed",
     name: "pdf-letters",
     placements: [
@@ -107,7 +105,6 @@ export const library: LibraryEntry[] = [
   },
   {
     content_hash: "h-rn",
-    fork_id: "a1b2c3d4e5f6",
     kind: "managed",
     name: "release-notes",
     placements: [

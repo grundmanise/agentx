@@ -52,7 +52,6 @@ type Indexed struct {
 // Installable is what the history of a fork on the hub that this machine
 // can install records of it, as its installable_skill event carries it.
 type Installable struct {
-	ForkID          string  `json:"fork_id"`
 	Upstream        string  `json:"upstream,omitempty"` // the canonical URL a forked skill came from
 	UpstreamSubpath *string `json:"upstream_subpath,omitempty"`
 }

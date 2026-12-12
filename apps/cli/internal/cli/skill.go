@@ -84,11 +84,8 @@ const driftUpstreamRemoved = "upstream removed"
 // machine removed, and every one while no hub is set. It is
 // read from the remote-tracking branches and stored nowhere. A publish of
 // every skill leaves it out; publishing it by name creates the branch.
-// A former name's branch counts here whatever skill it holds, since a
-// listing walks no branch, while a bare publish, which walks it anyway,
-// counts it only when it carries the skill's fork id, see remoteSelection.
-// So a renamed skill whose former name's branch now holds another skill
-// does not read not published, while a bare publish leaves it out.
+// A former name's branch counts here as it counts for a bare publish, see
+// remoteSelection.
 const driftNotPublished = "not published"
 
 // updateAvailable is what the skill list row says of a managed skill the
@@ -346,14 +343,11 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 	// The version is the base version's: a managed skill's is the import
 	// commit its branch points at, and a fork's the import commit its
 	// history names, read by the walk, which a skill made by skill new has
-	// none of. A fork's logical identity is its fork id, which its
-	// creation commit carries, not its root commit. An import commit's
-	// date is ImportDate, which says nothing of when the version was made,
+	// none of. An import commit's date is ImportDate, which says nothing of when the version was made,
 	// so the version carries no time.
 	base, hasBase := rec.Import, rec.HasImport
 	if rec.Kind == lineage.KindFork && rec.Fork != nil {
 		base, hasBase = rec.Fork.Import, rec.Fork.Base != ""
-		ev.ForkID = rec.Fork.ID
 	}
 	if hasBase {
 		ev.SourceHash = base.Hash

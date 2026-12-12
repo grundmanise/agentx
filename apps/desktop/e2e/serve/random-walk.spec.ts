@@ -112,7 +112,7 @@ const placedIn = (entry: LibraryEntry | undefined, configuration: string) =>
 
 /**
  * How a skill's row starts its description, from scan's entry: its state (Edited), else its kind,
- * a fork (Hub skill) by its fork_id; then whether an agent sees it.
+ * a fork (Hub skill) by its missing subpath; then whether an agent sees it.
  */
 const rowSays = (entry: LibraryEntry) => {
   let what = "Skill";
@@ -120,7 +120,7 @@ const rowSays = (entry: LibraryEntry) => {
     what = "Edited";
   } else if (entry.kind === "unmanaged") {
     what = "Unmanaged";
-  } else if (entry.fork_id !== undefined) {
+  } else if (entry.subpath === undefined) {
     what = "Hub skill";
   }
   const seen = entry.placements.length > 0 || entry.universal.length > 0;
@@ -158,8 +158,8 @@ const choices = (
   n: number
 ): (Step | undefined)[] => {
   const names = new Set(inventory.library.map((skill) => skill.name));
-  const fromSources = inventory.library.flatMap(({ fork_id, name, source }) =>
-    fork_id === undefined && source !== undefined && listed.has(source)
+  const fromSources = inventory.library.flatMap(({ name, source, subpath }) =>
+    subpath !== undefined && source !== undefined && listed.has(source)
       ? [{ name, source }]
       : []
   );
@@ -236,11 +236,11 @@ const choices = (
           .poll(
             async () => {
               const entry = await entryOf(machine, toFork.name);
-              return entry?.fork_id;
+              return entry !== undefined && entry.subpath === undefined;
             },
             { timeout: 30_000 }
           )
-          .toBeDefined();
+          .toBe(true);
         return { skill: toFork.name };
       },
       says: `fork ${toFork.name}`,

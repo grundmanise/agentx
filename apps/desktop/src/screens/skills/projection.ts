@@ -152,7 +152,7 @@ export const shortSource = (url: string): string => {
   return owner !== undefined && name !== undefined ? `${owner}/${name}` : url;
 };
 
-/** The first seven characters of a commit or fork id. */
+/** The first seven characters of a commit id. */
 export const shortId = (id: string) => id.slice(0, 7);
 
 /**
@@ -484,7 +484,7 @@ const nameInLibraryOf = (
   recorded: Recorded | undefined
 ): NameInLibrary => {
   if (entry.kind === "managed") {
-    return entry.fork_id === undefined ? "import" : "hub";
+    return entry.subpath === undefined ? "hub" : "import";
   }
   return recorded?.source !== undefined &&
     recorded.managed !== true &&

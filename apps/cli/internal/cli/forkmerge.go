@@ -179,7 +179,7 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	if !resolved {
 		u.merge = lineage.Merge{Base: mine.Base, Mine: p.mine, Theirs: p.theirs}
 		if u.fork.remerge {
-			if u.merge.Base, err = inv.git.Isolated(ctx, gitDir, "merge-base", p.mine, p.theirs); err != nil {
+			if u.merge.Base, err = mergeBase(ctx, inv.git, gitDir, p.mine, p.theirs); err != nil {
 				return nil, failureOf(storeFailure(err))
 			}
 			// A completed merge is only ever written here, so a theirs the

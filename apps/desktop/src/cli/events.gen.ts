@@ -157,7 +157,6 @@ export interface Source {
 export interface LibraryEntry {
   name: string;
   kind: SkillKind;
-  fork_id?: string;
   source?: string;
   subpath?: string;
   upstream?: string;
@@ -201,7 +200,6 @@ export interface ConflictFile {
 export interface SnapshotSkill {
   name: string;
   kind: SkillKind;
-  fork_id?: string;
   commit?: string;
   source?: string;
   subpath?: string;
@@ -348,7 +346,6 @@ export interface Edge {
 }
 
 export interface Installable {
-  fork_id: string;
   upstream?: string;
   upstream_subpath?: string;
 }
@@ -622,7 +619,6 @@ export interface InstallableSkillEvent {
   type: "installable_skill";
   schema_version: number;
   name: string;
-  fork_id: string;
   commit: string;
   source: string;
   upstream?: string;

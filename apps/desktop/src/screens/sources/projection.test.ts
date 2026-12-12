@@ -132,10 +132,9 @@ test("the page of a skill in its source", () => {
   );
 });
 
-test("the dates of a card's skill: a source's by its source and subpath, a hub skill's by its fork id", () => {
+test("the dates of a card's skill: a source's by its source and subpath, none for a hub skill", () => {
   const added = "2026-10-02T09:00:00Z";
   const installs: Install[] = [
-    { added, fork_id: "a1a1a1a1a1a1", name: "my-pdf" },
     { added, name: "pdf", source: ZETA, subpath: "skills/pdf" },
     { added, name: "pdf", source: ACME, subpath: "skills/pdf" },
     { added, name: "docx", source: ACME, subpath: "docx" },
@@ -149,12 +148,11 @@ test("the dates of a card's skill: a source's by its source and subpath, a hub s
     ...installableCards(
       [
         {
-          fork_id: "a1a1a1a1a1a1",
           name: "my-pdf",
           upstream: ACME,
           upstream_subpath: "skills/pdf",
         },
-        { fork_id: "b2b2b2b2b2b2", name: "release-notes" },
+        { name: "release-notes" },
       ],
       []
     ),
@@ -167,9 +165,9 @@ test("the dates of a card's skill: a source's by its source and subpath, a hub s
     return install === undefined ? -1 : installs.indexOf(install);
   };
   const cases: [string, number][] = [
-    ["pdf", 2],
+    ["pdf", 1],
     ["docx", -1],
-    ["my-pdf", 0],
+    ["my-pdf", -1],
     ["release-notes", -1],
   ];
   assert.deepEqual(

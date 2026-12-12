@@ -1243,7 +1243,7 @@ test("a search covers your skills on the hub: its answer alone gives Hub its cou
         ...docResults,
         // A fork this machine holds already is not one to install.
         hubFork("held-pdf"),
-        { ...hubFork("team-pdf"), installable: { fork_id: "c3c3c3c3c3c3" } },
+        { ...hubFork("team-pdf"), installable: {} },
       ],
       type: "search",
     },

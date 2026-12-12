@@ -6,7 +6,7 @@ A fork takes in two kinds of change: a newer version of its upstream, and what a
 
 ## Required behavior
 
-- Verify fork identity by `Agentx-Fork-ID`, the permanent id the commit that created the fork records, read along first parents from each tip. A branch of the same name whose history names another id, or names none, is refused rather than merged: two forks of one name are never tangled, and neither is published over the other.
+- Identify a fork by the hub and its name. A branch of the same name is the same skill, whatever its history holds: two histories that share no commit, as two machines that each created a skill of one name leave, are merged with no merge base, and a conflict is a pending merge like any other.
 - Verify the canonical source and subpath: an upstream version is merged into a fork only when it holds the skill under the same source and directory as the fork's base.
 - Record the fork's unpublished edits first, edits its skill directory holds that no commit records, as one commit on its branch, and merge from the tip that holds them, so they are never merged over or lost. They stay unpublished until a publish pushes them. Ignored files are never edits. Edits made while the merge runs are refused under the lock, as `git merge` refuses over a work tree with changes it would overwrite.
 - Follow the [mutation-safety](mutation-safety.md) contract: a branch moves with its old tip as the expected value, and the worktree follows through the mutation journal.
@@ -59,4 +59,4 @@ Ancestry is never inferred: no grafts, no replacement refs, no ordering by impor
 - An update never takes a fork back to an upstream version older than the one the hub step brought it.
 - Custom content is never silently lost.
 - Source aliases, a cross-subpath candidate, a force-pushed source, file modes, binary files and symlinks behave as specified.
-- A different fork of the same name on the remote is refused, by its fork id.
+- A skill of the same name created on another machine, whose history shares no commit with this one's, is merged with it.

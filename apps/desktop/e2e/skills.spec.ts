@@ -802,8 +802,6 @@ test.describe("the detail pane", () => {
           - term: Files
           - definition:
             - link "/home/me/.agentx/worktrees/pdf-letters/pdf-letters"
-          - term: Id
-          - definition: f0f0f0f
         - region "History":
           - heading "History" [level=2]
           - list "History":

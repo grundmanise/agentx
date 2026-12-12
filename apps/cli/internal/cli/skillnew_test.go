@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -23,13 +22,12 @@ func (h *harness) trailer(rev, key string) string {
 
 // TestSkillNewCreatesAForkFromTheTemplate creates a skill with skill new on
 // two machines. Each gets a branch whose one commit holds the template under
-// the skill's directory and carries a new fork id and the machine, checked
+// the skill's directory and carries the machine, checked
 // out as a locked worktree whose .git file sits outside the skill, a
 // relative library symlink to the skill's directory, a symlink in each
 // client with a skills directory of its own and none in the clients that
 // read the library. The listing calls it a managed skill with no source,
-// since no hub is set, and no upstream, by its fork id, and the
-// two machines' ids differ. One machine's user set a git identity, which
+// since no hub is set, and no upstream. One machine's user set a git identity, which
 // the commit carries; the other's did not, and the machine's label stands
 // in.
 func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
@@ -38,7 +36,7 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 	b, _ := installHarness(t)
 	b.withIdentity("Ada Lovelace", "ada@example.com")
 	a.env["GIT_CONFIG_NOSYSTEM"] = "1" // no identity of the test machine's own
-	ids, machines := map[*harness]string{}, map[*harness]string{}
+	machines := map[*harness]string{}
 	for _, h := range []*harness{a, b} {
 		out := h.run("--json", "skill", "new", "notes", "--description", "Keep notes for the user.")
 		equal(t, "exit", out.exit, 0)
@@ -49,8 +47,6 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 				t.Errorf("a new skill with no hub set lists a %s: %v", key, ev[key])
 			}
 		}
-		ids[h] = h.trailer("refs/heads/skills/notes", lineage.TrailerForkID)
-		equal(t, "the event's fork id", ev["fork_id"], ids[h])
 
 		tip := h.ref(lineage.ForkRef("notes"))
 		equal(t, "the branch's history", h.storeGit("rev-list", "--parents", "refs/heads/skills/notes"), tip)
@@ -91,16 +87,12 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 				t.Errorf("%s, which reads the library, got a second symlink", client)
 			}
 		}
-		equal(t, "the listing's fork id", h.listed("notes")["fork_id"], ids[h])
 		equal(t, "what is left beside the worktree", strings.Join(hiddenEntries(t, filepath.Join(h.agentx, "worktrees")), " "), "")
 	}
 	equal(t, "the fallback author", a.storeGit("log", "-1", "--format=%an <%ae>", "refs/heads/skills/notes"),
 		"agentx <machine-"+machines[a][:12]+"@agentx.invalid>")
 	equal(t, "the user's author", b.storeGit("log", "-1", "--format=%an <%ae>|%cn <%ce>", "refs/heads/skills/notes"),
 		"Ada Lovelace <ada@example.com>|Ada Lovelace <ada@example.com>")
-	if ids[a] == ids[b] || !regexp.MustCompile(`^[0-9a-f-]{36}$`).MatchString(ids[a]) {
-		t.Errorf("the two machines' fork ids are %q and %q", ids[a], ids[b])
-	}
 	// A library symlink left into the worktrees directory by a fork whose
 	// worktree is gone is replaced.
 	if err := os.Symlink(filepath.Join(a.agentx, "worktrees", "other", "other"), filepath.Join(a.library, "other")); err != nil {

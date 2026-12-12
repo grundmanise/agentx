@@ -27,7 +27,6 @@ const ownEntry = (
 ): LibraryEntry => ({
   content_hash: hash,
   drift: ["not published"],
-  fork_id: `f-${name}`,
   kind: "managed",
   name,
   placements: [
@@ -122,10 +121,7 @@ export const commitHelperRenamed = {
   ...inventory,
   library: [
     ...inventory.library,
-    // A rename keeps the skill's fork id.
-    ownEntry("my-commit-helper", "h-commit-renamed", {
-      fork_id: "f-commit-helper",
-    }),
+    ownEntry("my-commit-helper", "h-commit-renamed"),
   ],
   scan_counter: 3,
   skills: [

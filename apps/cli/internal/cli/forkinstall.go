@@ -23,9 +23,9 @@ import (
 // name. skill list --remote lists them, each with the provenance its own
 // commits record, and skill add with no source installs them, named with
 // --name or every one with --all: the local branch is created at the
-// remote-tracking branch's commit, so the skill is the same fork, with the
-// same fork id and history, and what is committed here is published back
-// to the same branch. Nothing is copied outside git: the worktree is added
+// remote-tracking branch's commit, so the skill is the same skill, with
+// its history, and what is committed here is published back to the same
+// branch. Nothing is copied outside git: the worktree is added
 // for the branch and its skill directory laid out from the commit, as a
 // fork put back by skill place is.
 
@@ -36,7 +36,6 @@ import (
 type installableSkillEvent struct {
 	event
 	Name            string  `json:"name"`
-	ForkID          string  `json:"fork_id"`            // the skill's permanent id; a branch whose history records none is not listed
 	Commit          string  `json:"commit"`             // the remote tip
 	Source          string  `json:"source"`             // the canonical URL of the hub
 	Upstream        string  `json:"upstream,omitempty"` // the canonical URL a forked skill came from
@@ -65,11 +64,9 @@ func (inv *invocation) installableSkills(ctx context.Context, gitDir string, hub
 // the tip of each of its branches by name, and records, the store's
 // branches, hold no branch of, sorted by name, with the provenance of each
 // read by one walk of their remote tips, which serve walks once per tip. A
-// branch whose name agentx cannot hold a skill under, or whose history
-// records no fork id, is left out, with a warning each: installing the one
-// could not create the local branch, and the other could never be updated
-// or published, since nothing would tell that the two branches are one
-// fork. A branch that is a skill this machine holds under another name, see
+// branch whose name agentx cannot hold a skill under is left out, with a
+// warning, since installing it could not create the local branch. A branch
+// that is a skill this machine holds under another name, see
 // heldUnderAnotherName, is left out silently: it is the old name of a skill
 // renamed here.
 func (inv *invocation) installableAmong(ctx context.Context, gitDir, url string, tips map[string]string, records map[string]lineage.Record) ([]installableSkillEvent, []string, error) {
@@ -89,10 +86,12 @@ func (inv *invocation) installableAmong(ctx context.Context, gitDir, url string,
 	if err != nil {
 		return nil, nil, storeFailure(err)
 	}
-	local := map[string][]string{}
+	renamed := map[string][]string{}
 	for _, rec := range records {
-		if rec.Kind == lineage.KindFork && rec.Fork != nil && rec.Fork.ID != "" {
-			local[rec.Fork.ID] = append(local[rec.Fork.ID], rec.Commit)
+		if rec.Kind == lineage.KindFork && rec.Fork != nil {
+			for _, old := range rec.Fork.Renamed {
+				renamed[old] = append(renamed[old], rec.Commit)
+			}
 		}
 	}
 	ancestor := func(a, b string) bool {
@@ -104,11 +103,7 @@ func (inv *invocation) installableAmong(ctx context.Context, gitDir, url string,
 	}
 	var names []string
 	for _, name := range candidates {
-		id := walked[tips[name]].ID
-		switch {
-		case id == "":
-			warnings = append(warnings, "the hub's branch skills/"+sanitised(name)+" is left out, since its history records no fork id")
-		case !heldUnderAnotherName(local, id, tips[name], ancestor):
+		if !heldUnderAnotherName(renamed[name], tips[name], ancestor) {
 			names = append(names, name)
 		}
 	}
@@ -117,7 +112,7 @@ func (inv *invocation) installableAmong(ctx context.Context, gitDir, url string,
 	events := make([]installableSkillEvent, 0, len(names))
 	for _, name := range names {
 		l := walked[tips[name]]
-		ev := installableSkillEvent{event: newEvent("installable_skill"), Name: name, ForkID: l.ID, Commit: tips[name]}
+		ev := installableSkillEvent{event: newEvent("installable_skill"), Name: name, Commit: tips[name]}
 		_, ev.Source, _, ev.Upstream, ev.UpstreamSubpath = skillOrigin(lineage.Record{Kind: lineage.KindFork, Fork: &l}, url)
 		if l.Base != "" {
 			ev.SourceHash = l.Import.Hash
@@ -127,17 +122,16 @@ func (inv *invocation) installableAmong(ctx context.Context, gitDir, url string,
 	return events, warnings, nil
 }
 
-// heldUnderAnotherName reports whether the hub's branch whose
-// fork id is id and whose tip is tip is a skill this machine already holds
-// under another name: one of its skills, whose tips local holds by fork
-// id, holds id, and that skill's tip is tip or has it in its history, as
-// ancestor(tip, local tip) says. That is the old name's branch of a skill
-// renamed here, before or after a publish of the rename; a branch of the
-// same fork id that holds changes none of them holds, as the renamed
-// skill's branch does for a machine that still holds the old name, is
-// not. Pure but for ancestor.
-func heldUnderAnotherName(local map[string][]string, id, tip string, ancestor func(a, b string) bool) bool {
-	for _, l := range local[id] {
+// heldUnderAnotherName reports whether the hub's branch at tip is a skill
+// this machine already holds under another name: one of renamed, the tips
+// of the skills whose history records a rename from the branch's name, is
+// tip or has it in its history, as ancestor(tip, local tip) says. That is
+// the old name's branch of a skill renamed here, before or after a publish
+// of the rename; an old name's branch that holds changes none of them
+// holds, as one another machine published to since, is not. Pure but for
+// ancestor.
+func heldUnderAnotherName(renamed []string, tip string, ancestor func(a, b string) bool) bool {
+	for _, l := range renamed {
 		if l == tip || ancestor(tip, l) {
 			return true
 		}
@@ -369,7 +363,7 @@ func (inv *invocation) installOne(ctx context.Context, gitDir, remote, name stri
 		if in.managed != nil {
 			replaced = append(replaced, recordedInstall(*in.managed))
 		}
-		inv.recordInstalls([]home.Install{home.ForkInstall(name, in.there.ID)}, replaced)
+		inv.recordInstalls(nil, replaced)
 		return nil
 	})
 	switch {
@@ -386,8 +380,8 @@ func (inv *invocation) installOne(ctx context.Context, gitDir, remote, name stri
 // before the lock, and refuses what it cannot do, changing nothing: a skill
 // the hub does not hold, and a content to install that holds no
 // SKILL.md, exit code 5; one this machine has a branch of already, a name
-// another branch holds whatever its case, a remote history that records no
-// fork id, a worktree directory in the way, and a library path
+// another branch holds whatever its case, a worktree directory in the way,
+// and a library path
 // fromHubPlan refuses, exit code 6; and a managed skill it would take
 // the place of whose update merge is pending, exit code 4. Every refusal
 // comes before the fork's upstream source is added, which is a change of
@@ -425,13 +419,6 @@ func (inv *invocation) judgeHubInstall(ctx context.Context, gitDir, remote, name
 		return nil, storeFailure(err)
 	}
 	in.there = walked[tip]
-	if in.there.ID == "" {
-		// The hub step and a publish refuse a fork whose two histories
-		// do not both record its id, so a fork installed from this branch
-		// could never sync.
-		return nil, fail(exitRefused, "the history of the hub's skills/"+sanitised(name)+" records no fork id, so nothing tells which skill it is and "+sanitised(name)+" cannot be installed",
-			"publish it from a skill agentx made, one 'agentx skill new' or 'agentx skill fork' creates, on the machine that holds it")
-	}
 	rec := lineage.Record{Name: name, Kind: lineage.KindFork, Ref: lineage.ForkRef(name), Commit: tip, Fork: &in.there}
 	f := inv.forkPlace(gitDir, rec)
 	if f.dir, err = inv.tipDir(ctx, gitDir, rec); err != nil {

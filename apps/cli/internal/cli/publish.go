@@ -22,9 +22,7 @@ import (
 // skill's own branch, to the branch of the same name, never forced. A
 // publish never merges: when the hub holds commits the skill
 // lacks, another machine's, the skill is not pushed and nothing is
-// recorded, and an update takes them in, see updateRun.hubStep. A
-// branch of the same name that is another skill, by its fork id, is never
-// pushed over.
+// recorded, and an update takes them in, see updateRun.hubStep.
 
 // publishEvent is what one publish did with one skill.
 type publishEvent struct {
@@ -130,7 +128,7 @@ func checkMessage(message string) error {
 // trailerInMessage is the usage error of a message -m gives that ends in a
 // trailer agentx writes itself.
 func trailerInMessage() error {
-	return fail(exitUsage, "-m may not end in a trailer agentx writes itself: "+lineage.TrailerBase+", "+lineage.TrailerForkID+", "+lineage.TrailerMachine+" or one of the Agentx-Origin- trailers",
+	return fail(exitUsage, "-m may not end in a trailer agentx writes itself: "+lineage.TrailerBase+", "+lineage.TrailerMachine+" or one of the Agentx-Origin- trailers",
 		"leave those lines out of the message, or move them out of its last paragraph")
 }
 
@@ -491,10 +489,6 @@ func (inv *invocation) judgePublish(ctx context.Context, gitDir string, rec line
 		}
 		return p, nil
 	}
-	if f := sameForkRefusal(rec, remote.walked[theirs], "published"); f != nil {
-		p.outcome, p.f = publishRefused, f
-		return p, nil
-	}
 	// Is the remote tip in the skill's history, or the skill's tip in the
 	// remote's? Neither is a divergence.
 	ahead, err := inv.isAncestor(ctx, gitDir, theirs, rec.Commit)
@@ -574,7 +568,7 @@ func (inv *invocation) foldEdits(ctx context.Context, gitDir string, rec lineage
 // theirs lacks can be folded into one: none of them may carry what a
 // skill's history is read for, see lineage.Resolve, so that the history
 // of the fold, theirs and the one commit on it, says what the skill's
-// says. A commit with no parent, a rename's and one naming a fork id do;
+// says. A commit with no parent, a rename's and one naming an origin do;
 // so does a merge naming another base than base, the one theirs's history
 // names, as an update from upstream that was never published writes. The
 // commits recorded for edits, the merges of what another machine
@@ -592,7 +586,7 @@ func (inv *invocation) foldable(ctx context.Context, gitDir, theirs, tip, base s
 		}
 		parents, message, _ := strings.Cut(record, "\x00")
 		t, err := lineage.ParseFork(message)
-		if strings.TrimSpace(parents) == "" || err != nil || lineage.RenamedFrom(message) != "" || t.ForkID != "" || t.Base != "" && t.Base != base {
+		if strings.TrimSpace(parents) == "" || err != nil || lineage.RenamedFrom(message) != "" || t.Origin != (lineage.Origin{}) || t.Base != "" && t.Base != base {
 			return false, nil
 		}
 	}

@@ -67,13 +67,12 @@ const unusableRepo = {
 } as const;
 
 /** A library entry as an inventory lists it. */
-const skill = (name: string, more: { fork_id?: string; source?: string }) => ({
+const skill = (name: string) => ({
   content_hash: "sha256:0",
   kind: "managed" as const,
   name,
   placements: [],
   universal: [],
-  ...more,
 });
 
 test.beforeEach(async ({ context }) => {
@@ -155,7 +154,7 @@ const relaunch = async (cli: MockCli, page: Page, more: string[] = []) => {
     events: [
       {
         ...firstInventory(),
-        library: ["notes", ...more].map((n) => skill(n, { fork_id: n })),
+        library: ["notes", ...more].map((n) => skill(n)),
       },
     ],
   });

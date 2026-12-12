@@ -68,10 +68,8 @@ func (inv *invocation) removeFork(ctx context.Context, name string, remote bool)
 // judgeForkRemoval runs every refusal of a fork's removal before anything
 // changes: a merge pending for the fork, exit code 4, and with remote a
 // skill here that is no fork, see notOfTheHubRemote, and no hub, both
-// exit code 6, a hub git cannot reach, exit code 3, a name that is no fork
-// here or there, and a hub whose branch of the name is another fork, by its
-// fork id, exit code 6, which a removal of this fork must not delete. It
-// returns nil and no error when name is no fork of this machine and remote
+// exit code 6, a hub git cannot reach, exit code 3, and a name that is no
+// fork here or there, exit code 5. It returns nil and no error when name is no fork of this machine and remote
 // is not asked for.
 func (inv *invocation) judgeForkRemoval(ctx context.Context, name string, remote bool) (*forkRemoval, error) {
 	gitDir, hasRepo, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
@@ -123,23 +121,9 @@ func (inv *invocation) judgeForkRemoval(ctx context.Context, name string, remote
 		return nil, storeFailure(err)
 	}
 	r.there = tips[name]
-	switch {
-	case r.tip == "" && r.there == "":
+	if r.tip == "" && r.there == "" {
 		return nil, fail(exitNotFound, "neither this machine nor the hub holds a skill called "+sanitised(name),
 			"run 'agentx skill list --remote' to see the skills of both")
-	case r.tip != "" && r.there != "" && r.there != r.tip:
-		records, err := inv.forkRecords(ctx, gitDir)
-		if err != nil {
-			return nil, err
-		}
-		walked, err := lineage.Walk(ctx, inv.git, gitDir, []string{r.there})
-		if err != nil {
-			return nil, storeFailure(err)
-		}
-		if f := sameForkRefusal(records[name], walked[r.there], "removed from the hub"); f != nil {
-			f.hint = "remove it from this machine alone with '" + skillCommand("remove", name) + "'"
-			return nil, f
-		}
 	}
 	return r, nil
 }

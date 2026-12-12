@@ -23,7 +23,7 @@ func TestParseOperationAndOperationMessage(t *testing.T) {
 			OperationTrailers{ID: anOperationID, Operation: "remove", Skill: "pdf"}, false},
 		{"an earlier agentx's commit, with the machine alone", "Export laptop\n\nAgentx-Machine: " + aMachine + "\n", OperationTrailers{Machine: aMachine}, false},
 		{"one paragraph has no trailers", "Agentx-Operation: export\n", OperationTrailers{}, false},
-		{"a fork's trailers and unknown ones are ignored", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Later: x\n", OperationTrailers{}, false},
+		{"a fork's trailers and unknown ones are ignored", "s\n\nAgentx-Base: " + commitID + "\nAgentx-Origin-Skill: pdf\nAgentx-Later: x\n", OperationTrailers{}, false},
 		{"given twice", "s\n\nAgentx-Operation: place\nAgentx-Operation: remove\n", OperationTrailers{}, true},
 		{"an id that is no ULID", "s\n\nAgentx-Operation-ID: 1234\n", OperationTrailers{}, true},
 		{"a lowercase id", "s\n\nAgentx-Operation-ID: " + strings.ToLower(anOperationID) + "\n", OperationTrailers{}, true},

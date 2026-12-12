@@ -11,6 +11,7 @@ import (
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
+	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
 func newSkillDiffCommand(inv *invocation) *cobra.Command {
@@ -224,8 +225,8 @@ func noUpdateRefusal(name string) error {
 // merging it brings in, and not how it differs from the fork's own
 // commits. Each diff event names its step. A fork with neither is refused
 // as a managed skill with no update is, or, with no upstream, as one that
-// has none to update from. A fork whose hub branch shares no commit with
-// its own is refused as its update is, see hubAheadOf.
+// has none to update from. A hub branch that shares no commit with the
+// fork's is compared with nothing, so every file it holds is added.
 func (inv *invocation) forkDiffUpdate(ctx context.Context, gitDir string, rec lineage.Record) error {
 	name := rec.Name
 	tip, base, err := inv.hubAheadOf(ctx, gitDir, rec)
@@ -237,13 +238,17 @@ func (inv *invocation) forkDiffUpdate(ctx context.Context, gitDir string, rec li
 		if err != nil {
 			return err
 		}
-		files, err := diffTrees(ctx, inv.git, gitDir, base+":"+dir, tip+":"+dir)
+		from, against := treeid.EmptyTree, "an empty skill (the two share no commit)"
+		if base != "" {
+			from, against = base+":"+dir, "the version both share at "+short(base)
+		}
+		files, err := diffTrees(ctx, inv.git, gitDir, from, tip+":"+dir)
 		if err != nil {
 			return storeFailure(err)
 		}
 		at := " at " + short(tip)
 		subject := diffSubject{plain: "what the hub holds of " + name + at, painted: "what the hub holds of " + inv.out.paint(heading, sanitised(name)) + at, update: true}
-		inv.reportDiff(subject, name, diffStepHub, "the version both share at "+short(base), files, 0)
+		inv.reportDiff(subject, name, diffStepHub, against, files, 0)
 		return nil
 	}
 	if rec.Fork == nil {
@@ -274,9 +279,8 @@ func (inv *invocation) forkDiffUpdate(ctx context.Context, gitDir string, rec li
 // when that branch holds commits the fork's lacks, see hubAhead: what
 // the hub step of the fork's update takes in. Both are "" when it holds
 // none, the hub holds no branch of the fork, or no hub is set. A branch
-// that shares no commit with the fork's is the refusal the hub step
-// gives, see judgePull, since the update stops there and applies nothing
-// from upstream.
+// that shares no commit with the fork's is returned with base "", and the
+// hub step merges it with no merge base, see judgePull.
 func (inv *invocation) hubAheadOf(ctx context.Context, gitDir string, rec lineage.Record) (tip, base string, err error) {
 	_, remote, set, err := inv.hubSource()
 	if err != nil || !set {
@@ -290,15 +294,10 @@ func (inv *invocation) hubAheadOf(ctx context.Context, gitDir string, rec lineag
 	if tip == "" || tip == rec.Commit {
 		return "", "", nil
 	}
-	out, status, err := inv.git.IsolatedStatus(ctx, gitDir, 1, "merge-base", rec.Commit, tip)
-	if err != nil {
+	if base, err = mergeBase(ctx, inv.git, gitDir, rec.Commit, tip); err != nil {
 		return "", "", storeFailure(err)
 	}
-	base = strings.TrimSpace(out)
-	switch {
-	case status != 0:
-		return "", "", unrelatedHubRefusal(rec)
-	case base == tip: // nothing the fork lacks
+	if base == tip { // nothing the fork lacks
 		return "", "", nil
 	}
 	return tip, base, nil

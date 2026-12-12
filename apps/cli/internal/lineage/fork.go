@@ -1,7 +1,6 @@
 package lineage
 
 import (
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"regexp"
@@ -20,10 +19,6 @@ const (
 	// branch, the import commit that is the fork's base after the merge. A
 	// skill made by skill new has none to name.
 	TrailerBase = "Agentx-Base"
-	// TrailerForkID is the permanent id of a fork, a new UUID on the commit
-	// that creates the fork. That commit is never amended, so the id never
-	// changes; a fork installed elsewhere keeps it, a new fork gets its own.
-	TrailerForkID = "Agentx-Fork-ID"
 	// TrailerMachine is the id of the machine that wrote the commit, on
 	// every commit agentx writes on a fork's branch. A commit without it was
 	// made with git directly.
@@ -74,7 +69,6 @@ func IsOriginName(s string) bool {
 // each it does not carry.
 type ForkTrailers struct {
 	Base    string // the base import commit a merge records
-	ForkID  string // the fork's id, on its creation commit
 	Origin  Origin // where the fork came from, on its creation commit
 	Machine string // the machine that wrote the commit
 }
@@ -84,23 +78,18 @@ type ForkTrailers struct {
 var ErrForkTrailer = errors.New("unreadable fork trailers")
 
 var (
-	forkID    = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 	machineID = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	// trailerLine is a line git reads as a trailer, "<token>: <value>".
 	trailerLine = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]*:[ \t]`)
 )
-
-// IsForkID reports whether s has the shape of a fork id, which is what a
-// reader outside this package checks one it was handed with.
-func IsForkID(s string) bool { return forkID.MatchString(s) }
 
 // ParseFork reads the fork trailers of a commit message, from its trailer
 // block alone, as Parse reads an import commit's: a user's message that
 // quotes a trailer in its body is not lineage. One of them given twice, or
 // with a value of the wrong shape, is an error, since a reader that picked
 // one would be guessing, and so are origin trailers agentx would not write
-// together: any of them without a fork id or without the origin's skill,
-// and a marketplace without its plugin. Every other Agentx- trailer is
+// together: any of them without the origin's skill, and a marketplace
+// without its plugin. Every other Agentx- trailer is
 // left to its own reader: an import commit's four, and whatever a later
 // agentx adds.
 func ParseFork(message string) (ForkTrailers, error) {
@@ -117,8 +106,6 @@ func ParseFork(message string) (ForkTrailers, error) {
 		switch key {
 		case TrailerBase:
 			field, shape = &t.Base, objectID.MatchString
-		case TrailerForkID:
-			field, shape = &t.ForkID, forkID.MatchString
 		case TrailerMachine:
 			field, shape = &t.Machine, machineID.MatchString
 		case TrailerOriginSkill:
@@ -143,8 +130,6 @@ func ParseFork(message string) (ForkTrailers, error) {
 	}
 	switch o := t.Origin; {
 	case o == Origin{}:
-	case t.ForkID == "":
-		return ForkTrailers{}, fmt.Errorf("%w: an origin is given without %s", ErrForkTrailer, TrailerForkID)
 	case o.Skill == "":
 		return ForkTrailers{}, fmt.Errorf("%w: an origin is given without %s", ErrForkTrailer, TrailerOriginSkill)
 	case o.Marketplace != "" && o.Plugin == "":
@@ -155,7 +140,7 @@ func ParseFork(message string) (ForkTrailers, error) {
 
 // ForkMessage is the message of a commit agentx writes on a fork's branch:
 // the subject, the body when there is one, and the trailers it carries in
-// the order Base, Fork-ID, Origin-Skill, Origin-Plugin,
+// the order Base, Origin-Skill, Origin-Plugin,
 // Origin-Marketplace, Origin-URL, Machine. A body that ends in trailers of its
 // own, such as a Signed-off-by a user gave, has agentx's added to that
 // block, so that git still reads the user's as trailers. A message
@@ -171,7 +156,7 @@ func ForkMessage(subject, body string, t ForkTrailers) (string, error) {
 	}
 	var trailers []string
 	for _, kv := range [][2]string{
-		{TrailerBase, t.Base}, {TrailerForkID, t.ForkID},
+		{TrailerBase, t.Base},
 		{TrailerOriginSkill, t.Origin.Skill}, {TrailerOriginPlugin, t.Origin.Plugin},
 		{TrailerOriginMarketplace, t.Origin.Marketplace}, {TrailerOriginURL, t.Origin.URL},
 		{TrailerMachine, t.Machine},
@@ -234,15 +219,6 @@ func RenamedFrom(message string) string {
 		return ""
 	}
 	return old
-}
-
-// NewForkID is a new random fork id, a version 4 UUID in lowercase.
-func NewForkID() string {
-	var b [16]byte
-	_, _ = rand.Read(b[:])
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
-	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 // IsImport reports whether c is an import commit: one with no parent whose

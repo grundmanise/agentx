@@ -588,8 +588,10 @@ func (inv *invocation) hubDue(hubSkills map[string]lineage.Record, always bool) 
 // every tree and one diff-tree of what the remote changed since the commit
 // both share, the skill's directory left off each path. A remote branch
 // that this one already holds, as one this machine published to and moved
-// on from does, is none, and neither is one that shares no commit with it,
-// which skill update refuses to merge and says so. A skill that cannot be
+// on from does, is none. One that shares no commit with it, as another
+// machine that created a skill of the same name publishes, is an update
+// that changes every file it holds, compared with the empty tree, which
+// skill update merges with no merge base. A skill that cannot be
 // compared, a merge-base that fails or a branch whose directory cannot be
 // told, is a failure naming that skill alone. The event names the hub as
 // its source and the remote branch's tip as its candidate, and leaves every
@@ -628,17 +630,19 @@ func (inv *invocation) checkHub(ctx context.Context, gitDir string, ac *hubCheck
 			ac.skills = append(ac.skills, rec.Name)
 			continue
 		}
-		out, status, err := inv.git.IsolatedStatus(ctx, gitDir, 1, "merge-base", rec.Commit, tip)
-		base := strings.TrimSpace(out)
+		base, err := mergeBase(ctx, inv.git, gitDir, rec.Commit, tip)
 		if err != nil {
 			if err := unchecked(rec, storeFailure(err)); err != nil {
 				return err
 			}
 			continue
 		}
-		if status != 0 || base == tip { // no commit in common, or nothing the branch here lacks
+		if base == tip { // nothing the branch here lacks
 			ac.skills = append(ac.skills, rec.Name)
 			continue
+		}
+		if base == "" { // no commit in common
+			base = treeid.EmptyTree
 		}
 		dir, err := inv.forkDir(ctx, gitDir, rec)
 		if err != nil {

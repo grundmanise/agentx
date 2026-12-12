@@ -174,21 +174,20 @@ func TestParseForkLog(t *testing.T) {
 // a commit that creates no fork or a creation commit that records neither.
 func TestHistoryOrigin(t *testing.T) {
 	t.Parallel()
-	const forkID = "01234567-89ab-4def-8123-456789abcdef"
 	imported := func(src, path string) *lineage.Commit {
 		i := lineage.Import{Source: src, Path: path, Hash: strings.Repeat("b", 64)}
 		return &lineage.Commit{ID: "i", Message: i.Message()}
 	}
-	created := lineage.ForkTrailers{ForkID: forkID}
+	created := lineage.ForkTrailers{Machine: strings.Repeat("0", 32)}
 	for _, tc := range []struct {
 		name   string
 		t      lineage.ForkTrailers
 		parent *lineage.Commit
 		want   *forkOrigin
 	}{
-		{"a plugin's skill", lineage.ForkTrailers{ForkID: forkID, Origin: lineage.Origin{Skill: "format", Plugin: "formatter", Marketplace: "acme", URL: "https://github.com/acme/formatter"}}, nil,
+		{"a plugin's skill", lineage.ForkTrailers{Origin: lineage.Origin{Skill: "format", Plugin: "formatter", Marketplace: "acme", URL: "https://github.com/acme/formatter"}}, nil,
 			&forkOrigin{Kind: originPlugin, Skill: "format", Plugin: "formatter", Marketplace: "acme", URL: "https://github.com/acme/formatter"}},
-		{"another skill", lineage.ForkTrailers{ForkID: forkID, Origin: lineage.Origin{Skill: "alpha"}}, &lineage.Commit{ID: "f", Parents: []string{"i"}, Message: "x\n"},
+		{"another skill", lineage.ForkTrailers{Origin: lineage.Origin{Skill: "alpha"}}, &lineage.Commit{ID: "f", Parents: []string{"i"}, Message: "x\n"},
 			&forkOrigin{Kind: originSkill, Skill: "alpha"}},
 		{"a source's skill", created, imported("https://github.com/acme/skills", "skills/pdf"),
 			&forkOrigin{Kind: originSource, Skill: "pdf", Source: "https://github.com/acme/skills", Path: "skills/pdf", URL: "https://github.com/acme/skills",
@@ -198,7 +197,6 @@ func TestHistoryOrigin(t *testing.T) {
 				SkillURL: "https://gitlab.com/acme/pdf/-/tree/HEAD"}},
 		{"a local source's skill", created, imported("file:///srv/skills", "pdf"),
 			&forkOrigin{Kind: originSource, Skill: "pdf", Source: "file:///srv/skills", Path: "pdf"}},
-		{"no fork id", lineage.ForkTrailers{Machine: strings.Repeat("0", 32)}, imported("https://github.com/acme/skills", "pdf"), nil},
 		{"a creation commit that records none", created, &lineage.Commit{ID: "f", Parents: []string{"i"}, Message: "Fork alpha from beta\n"}, nil},
 		{"skill new's", created, nil, nil},
 	} {

@@ -16,12 +16,11 @@ import (
 // nothing and added no source, the skills machine a published, and
 // installs one by name, then the rest with --all. skill list --remote
 // fetches the hub and lists alpha, beta and notes, made by
-// skill new, as installable, each with the fork id and the upstream its own
-// commits record, notes with none. Two branches pushed by hand are left
-// out with a warning each: one whose name is outside the fork name
-// grammar, and zeta, whose history records no fork id, which an install
-// refuses too. Installing alpha creates b's branch at a's commit, so the
-// fork keeps its id and its history, tracking the hub's
+// skill new, as installable, each with the upstream its own commits
+// record, notes with none. A branch pushed by hand whose name is outside
+// the fork name grammar is left out with a warning. Installing alpha
+// creates b's branch at a's commit, so the skill keeps its history,
+// tracking the hub's
 // branch, where a publish of it before was exit 5 naming the install;
 // checks its worktree out with the .gitignore a commit put beside the
 // skill directory, so git status there is clean; links the library to it
@@ -31,8 +30,8 @@ import (
 // two skills b has not installed. With an unmanaged directory at notes'
 // library path, skill add --all installs beta and refuses notes, exit 6,
 // with a warning and an error naming it; once the directory is gone, the
-// next --all installs notes, with one fetch of the hub and
-// both hand-pushed branches left out with a warning each, and a third
+// next --all installs notes, with one fetch of the hub and the
+// hand-pushed branch left out with a warning, and a third
 // finds nothing left to install. alpha is refused as installed already,
 // with skill place named once its worktree and library entry are gone.
 func TestInstallAForkFromTheHub(t *testing.T) {
@@ -47,7 +46,7 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	a.mustRun("skill", "publish")
 	tip := a.ref(lineage.ForkRef("alpha"))
 	handMade := a.storeGit("-c", "user.name=Grace Hopper", "-c", "user.email=grace@example.com", "commit-tree", "-m", "By hand", tip+"^{tree}")
-	a.storeGit("push", "-q", remote, handMade+":refs/heads/skills/zeta", handMade+":refs/heads/skills/group/notes")
+	a.storeGit("push", "-q", remote, handMade+":refs/heads/skills/group/notes")
 
 	out := b.mustRun("--json", "skill", "list", "--remote")
 	listed := map[string]jsonEvent{}
@@ -56,10 +55,8 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	}
 	equal(t, "installable", strings.Join(slices.Sorted(maps.Keys(listed)), " "), "alpha beta notes")
 	contains(t, "the warnings", out.stderr, "skills/group/notes is left out, since it cannot be installed")
-	contains(t, "the warnings", out.stderr, "skills/zeta is left out, since its history records no fork id")
 	alpha := listed["alpha"]
 	equal(t, "alpha's commit", alpha["commit"], tip)
-	equal(t, "alpha's fork id", alpha["fork_id"], a.listed("alpha")["fork_id"])
 	equal(t, "alpha's source", alpha["source"], "file://"+remote)
 	equal(t, "alpha's upstream", alpha["upstream"], s.url)
 	equal(t, "alpha's upstream subpath", alpha["upstream_subpath"], "skills/alpha")
@@ -72,10 +69,6 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	contains(t, "the text listing", text, "3 installable skills on the hub")
 	contains(t, "the text listing", text, "agentx skill add --name <name>")
 
-	out = b.run("--json", "skill", "add", "--name", "zeta")
-	equal(t, "a branch with no fork id: exit", out.exit, 6)
-	contains(t, "its error", b.one(out.stdout, "error")["message"].(string), "records no fork id")
-
 	out = b.run("--json", "skill", "publish", "alpha")
 	equal(t, "a publish of a fork not installed: exit", out.exit, 5)
 	contains(t, "its hint", b.one(out.stdout, "error")["hint"].(string), "install it with 'agentx skill add --name alpha'")
@@ -84,7 +77,6 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	equal(t, "b's alpha", b.ref(lineage.ForkRef("alpha")), tip)
 	ev := b.librarySkill(out.stdout, "alpha")
 	equal(t, "kind", ev["kind"], lineage.KindManaged)
-	equal(t, "fork id", ev["fork_id"], alpha["fork_id"])
 	equal(t, "state", ev["state"], stateCurrent)
 	equal(t, "source", ev["source"], "file://"+remote)
 	equal(t, "upstream", ev["upstream"], s.url)
@@ -103,9 +95,6 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 		t.Errorf("the library entry leads to %q, %v", real, err)
 	}
 	equal(t, "the result", b.one(out.stdout, "result")["summary"], "installed alpha from the hub in 1 configuration")
-	if storedInstall(t, b, "", "", alpha["fork_id"].(string)).Added == "" {
-		t.Error("no date alpha entered b's library")
-	}
 
 	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream"))
 	s.commit("second version")
@@ -147,7 +136,6 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 		all = append(all, ev["name"].(string))
 	}
 	equal(t, "what --all installed", strings.Join(all, " "), "notes")
-	contains(t, "the warnings", out.stderr, "skills/zeta is left out, since its history records no fork id")
 	contains(t, "the warnings", out.stderr, "skills/group/notes is left out, since it cannot be installed")
 	contains(t, "the result", b.one(out.stdout, "result")["summary"].(string), "installed notes from the hub")
 	contains(t, "--all with nothing left", b.mustRun("skill", "add", "--all").stdout, "holds no skill this machine lacks")
@@ -341,26 +329,27 @@ func TestFromHubPlan(t *testing.T) {
 	}
 }
 
-// TestHeldUnderAnotherName: a hub branch is a skill this
-// machine holds under another name when a skill of the same fork id holds
-// its tip, as the renamed skill does of its old name's branch; one whose
-// tip is ahead of that skill's, or of another fork id, is not.
+// TestHeldUnderAnotherName: a hub branch is a skill this machine holds
+// under another name when a skill whose history records a rename from the
+// branch's name holds its tip, as the renamed skill does of its old name's
+// branch; one whose tip is ahead of that skill's is not, and nor is one no
+// skill here was renamed from.
 func TestHeldUnderAnotherName(t *testing.T) {
 	t.Parallel()
 	history := map[string]bool{"old new": true} // old is in new's history
 	ancestor := func(a, b string) bool { return history[a+" "+b] }
 	for _, tc := range []struct {
-		name  string
-		local map[string][]string // the tips of the skills here, by fork id
-		tip   string              // the tip of the branch, whose fork id is id-1
-		want  bool
+		name    string
+		renamed []string // the tips of the skills here renamed from the branch's name
+		tip     string   // the tip of the branch
+		want    bool
 	}{
-		{"the same id, its tip in the local tip's history", map[string][]string{"id-1": {"new"}}, "old", true},
-		{"the same id, its tip the local tip", map[string][]string{"id-1": {"new"}}, "new", true},
-		{"the same id, its tip ahead", map[string][]string{"id-1": {"old"}}, "new", false},
-		{"another id", map[string][]string{"id-2": {"new"}}, "old", false},
+		{"its tip in the renamed skill's history", []string{"new"}, "old", true},
+		{"its tip the renamed skill's tip", []string{"new"}, "new", true},
+		{"its tip ahead", []string{"old"}, "new", false},
+		{"no skill renamed from it", nil, "old", false},
 	} {
-		equal(t, tc.name, heldUnderAnotherName(tc.local, "id-1", tc.tip, ancestor), tc.want)
+		equal(t, tc.name, heldUnderAnotherName(tc.renamed, tc.tip, ancestor), tc.want)
 	}
 }
 

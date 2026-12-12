@@ -11,10 +11,7 @@ import (
 	"testing"
 )
 
-const (
-	aForkID  = "01234567-89ab-4def-8123-456789abcdef"
-	aMachine = "0123456789abcdef0123456789abcdef"
-)
+const aMachine = "0123456789abcdef0123456789abcdef"
 
 func TestParseForkAndForkMessage(t *testing.T) {
 	t.Parallel()
@@ -24,28 +21,25 @@ func TestParseForkAndForkMessage(t *testing.T) {
 		want    ForkTrailers
 		err     bool
 	}{
-		{"all three", "s\n\nAgentx-Base: " + commitID + "\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Machine: " + aMachine + "\n",
-			ForkTrailers{Base: commitID, ForkID: aForkID, Machine: aMachine}, false},
+		{"base and machine", "s\n\nAgentx-Base: " + commitID + "\nAgentx-Machine: " + aMachine + "\n",
+			ForkTrailers{Base: commitID, Machine: aMachine}, false},
 		{"one paragraph has no trailers", "Agentx-Machine: " + aMachine + "\n", ForkTrailers{}, false},
-		{"quoted in the body, not the last paragraph", "s\n\nAgentx-Fork-ID: " + aForkID + "\n\nSigned-off-by: me\n", ForkTrailers{}, false},
+		{"quoted in the body, not the last paragraph", "s\n\nAgentx-Machine: " + aMachine + "\n\nSigned-off-by: me\n", ForkTrailers{}, false},
 		{"an import's trailers and unknown ones are ignored", message("https://github.com/example/skills", ".", hashID) + "Agentx-Later: x\n", ForkTrailers{}, false},
 		{"given twice", "s\n\nAgentx-Machine: " + aMachine + "\nAgentx-Machine: " + aMachine + "\n", ForkTrailers{}, true},
-		{"a fork id that is no UUID", "s\n\nAgentx-Fork-ID: 1234\n", ForkTrailers{}, true},
-		{"an uppercase fork id", "s\n\nAgentx-Fork-ID: " + strings.ToUpper(aForkID) + "\n", ForkTrailers{}, true},
 		{"a machine of the wrong length", "s\n\nAgentx-Machine: abc\n", ForkTrailers{}, true},
 		{"a base that is no object id", "s\n\nAgentx-Base: main\n", ForkTrailers{}, true},
-		{"a plugin's origin", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Origin-Skill: format\nAgentx-Origin-Plugin: formatter\nAgentx-Origin-Marketplace: acme\nAgentx-Origin-URL: https://github.com/acme/formatter\n",
-			ForkTrailers{ForkID: aForkID, Origin: Origin{Skill: "format", Plugin: "formatter", Marketplace: "acme", URL: "https://github.com/acme/formatter"}}, false},
-		{"a skill's origin", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Origin-Skill: My_Skill.v2\n", ForkTrailers{ForkID: aForkID, Origin: Origin{Skill: "My_Skill.v2"}}, false},
-		{"an origin without a fork id", "s\n\nAgentx-Origin-Skill: format\n", ForkTrailers{}, true},
-		{"an origin without its skill", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Origin-Plugin: formatter\n", ForkTrailers{}, true},
-		{"a marketplace without its plugin", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Origin-Skill: format\nAgentx-Origin-Marketplace: acme\n", ForkTrailers{}, true},
-		{"an origin's skill given twice", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Origin-Skill: a\nAgentx-Origin-Skill: b\n", ForkTrailers{}, true},
-		{"an origin name with a space", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Origin-Skill: a\nAgentx-Origin-Plugin: two words\n", ForkTrailers{}, true},
-		{"an origin name with a Unicode line break", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Origin-Skill: a\u0085b\n", ForkTrailers{}, true},
-		{"an origin name too long", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Origin-Skill: " + strings.Repeat("a", 256) + "\n", ForkTrailers{}, true},
-		{"an origin URL that is no web URL", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Origin-Skill: a\nAgentx-Origin-URL: ssh://git@github.com/acme/formatter\n", ForkTrailers{}, true},
-		{"an origin URL with a password", "s\n\nAgentx-Fork-ID: " + aForkID + "\nAgentx-Origin-Skill: a\nAgentx-Origin-URL: https://me:secret@github.com/acme/formatter\n", ForkTrailers{}, true},
+		{"a plugin's origin", "s\n\nAgentx-Origin-Skill: format\nAgentx-Origin-Plugin: formatter\nAgentx-Origin-Marketplace: acme\nAgentx-Origin-URL: https://github.com/acme/formatter\n",
+			ForkTrailers{Origin: Origin{Skill: "format", Plugin: "formatter", Marketplace: "acme", URL: "https://github.com/acme/formatter"}}, false},
+		{"a skill's origin", "s\n\nAgentx-Origin-Skill: My_Skill.v2\n", ForkTrailers{Origin: Origin{Skill: "My_Skill.v2"}}, false},
+		{"an origin without its skill", "s\n\nAgentx-Origin-Plugin: formatter\n", ForkTrailers{}, true},
+		{"a marketplace without its plugin", "s\n\nAgentx-Origin-Skill: format\nAgentx-Origin-Marketplace: acme\n", ForkTrailers{}, true},
+		{"an origin's skill given twice", "s\n\nAgentx-Origin-Skill: a\nAgentx-Origin-Skill: b\n", ForkTrailers{}, true},
+		{"an origin name with a space", "s\n\nAgentx-Origin-Skill: a\nAgentx-Origin-Plugin: two words\n", ForkTrailers{}, true},
+		{"an origin name with a Unicode line break", "s\n\nAgentx-Origin-Skill: a\u0085b\n", ForkTrailers{}, true},
+		{"an origin name too long", "s\n\nAgentx-Origin-Skill: " + strings.Repeat("a", 256) + "\n", ForkTrailers{}, true},
+		{"an origin URL that is no web URL", "s\n\nAgentx-Origin-Skill: a\nAgentx-Origin-URL: ssh://git@github.com/acme/formatter\n", ForkTrailers{}, true},
+		{"an origin URL with a password", "s\n\nAgentx-Origin-Skill: a\nAgentx-Origin-URL: https://me:secret@github.com/acme/formatter\n", ForkTrailers{}, true},
 	} {
 		got, err := ParseFork(tc.message)
 		if (err != nil) != tc.err || got != tc.want {
@@ -61,14 +55,14 @@ func TestParseForkAndForkMessage(t *testing.T) {
 		t                   ForkTrailers
 		err                 bool
 	}{
-		{"creation", "Create pdf", "", ForkTrailers{ForkID: aForkID, Machine: aMachine}, false},
+		{"creation", "Create pdf", "", ForkTrailers{Machine: aMachine}, false},
 		{"merge with a body", "pdf: merge", "two lines\nof body", ForkTrailers{Base: commitID, Machine: aMachine}, false},
 		{"a body ending in a trailer of its own", "s", "Agentx-Machine: " + aMachine, ForkTrailers{}, true},
 		{"a body ending in the user's trailers", "s", "why\n\nSigned-off-by: Ada <ada@example.com>\n  continued", ForkTrailers{Machine: aMachine}, false},
 		{"a value git would not read back", "s", "", ForkTrailers{Machine: "not hex"}, true},
 		{"a fork of a plugin's skill", "Fork format from plugin formatter", "",
-			ForkTrailers{ForkID: aForkID, Origin: Origin{Skill: "format", Plugin: "formatter", Marketplace: "acme", URL: "https://github.com/acme/formatter"}, Machine: aMachine}, false},
-		{"an origin URL that is no web URL", "s", "", ForkTrailers{ForkID: aForkID, Origin: Origin{Skill: "format", URL: "file:///plugins/formatter"}}, true},
+			ForkTrailers{Origin: Origin{Skill: "format", Plugin: "formatter", Marketplace: "acme", URL: "https://github.com/acme/formatter"}, Machine: aMachine}, false},
+		{"an origin URL that is no web URL", "s", "", ForkTrailers{Origin: Origin{Skill: "format", URL: "file:///plugins/formatter"}}, true},
 	} {
 		m, err := ForkMessage(tc.subject, tc.body, tc.t)
 		if (err != nil) != tc.err {
@@ -82,11 +76,8 @@ func TestParseForkAndForkMessage(t *testing.T) {
 			t.Errorf("%s: %q reads back as %+v, %v", tc.name, m, got, err)
 		}
 	}
-	if m, _ := ForkMessage("Create pdf", "", ForkTrailers{ForkID: aForkID, Machine: aMachine}); m != "Create pdf\n\nAgentx-Fork-ID: "+aForkID+"\nAgentx-Machine: "+aMachine+"\n" {
-		t.Errorf("a creation message reads %q", m)
-	}
-	if m, _ := ForkMessage("s", "", ForkTrailers{ForkID: aForkID, Origin: Origin{Skill: "f", Plugin: "p", Marketplace: "m", URL: "https://example.com/p"}, Machine: aMachine}); m != "s\n\nAgentx-Fork-ID: "+aForkID+
-		"\nAgentx-Origin-Skill: f\nAgentx-Origin-Plugin: p\nAgentx-Origin-Marketplace: m\nAgentx-Origin-URL: https://example.com/p\nAgentx-Machine: "+aMachine+"\n" {
+	if m, _ := ForkMessage("s", "", ForkTrailers{Origin: Origin{Skill: "f", Plugin: "p", Marketplace: "m", URL: "https://example.com/p"}, Machine: aMachine}); m != "s\n\n"+
+		"Agentx-Origin-Skill: f\nAgentx-Origin-Plugin: p\nAgentx-Origin-Marketplace: m\nAgentx-Origin-URL: https://example.com/p\nAgentx-Machine: "+aMachine+"\n" {
 		t.Errorf("a fork's message with an origin reads %q", m)
 	}
 	// The user's trailers and agentx's make one block, which git reads as a
@@ -101,17 +92,6 @@ func TestParseForkAndForkMessage(t *testing.T) {
 	}
 }
 
-func TestNewForkIDIsAVersionFourUUID(t *testing.T) {
-	t.Parallel()
-	a, b := NewForkID(), NewForkID()
-	if !forkID.MatchString(a) || a[14] != '4' || !strings.ContainsRune("89ab", rune(a[19])) {
-		t.Errorf("NewForkID = %q, not a lowercase version 4 UUID", a)
-	}
-	if a == b {
-		t.Errorf("two fork ids are both %s", a)
-	}
-}
-
 // TestResolveWalksFirstParents is the read rule over histories built by
 // hand, one shape per case.
 // oid is an object id made up for a commit named in a test.
@@ -123,7 +103,6 @@ func TestResolveWalksFirstParents(t *testing.T) {
 	other := imp
 	other.Hash = otherHash
 	importMsg, otherMsg := imp.Message(), other.Message()
-	idA, idB := aForkID, "fedcba98-7654-4321-8fed-cba987654321"
 	own := func(trailers ...string) string {
 		return "own commit\n\n" + strings.Join(trailers, "\n") + "\n"
 	}
@@ -140,6 +119,7 @@ func TestResolveWalksFirstParents(t *testing.T) {
 		}
 		return m
 	}
+	created := own("Agentx-Machine: " + aMachine)
 	for _, tc := range []struct {
 		name    string
 		tip     string
@@ -149,37 +129,39 @@ func TestResolveWalksFirstParents(t *testing.T) {
 	}{
 		{"the tip is an import", oid("i1"), history(commit("i1", importMsg)),
 			ForkLineage{Base: oid("i1"), BaseTree: "tree-i1", Import: imp}, ""},
-		{"a creation over an import", oid("c"), history(commit("i1", importMsg), commit("c", own("Agentx-Fork-ID: "+idA), "i1")),
-			ForkLineage{ID: idA, Created: oid("c"), Base: oid("i1"), BaseTree: "tree-i1", Import: imp}, ""},
+		{"a creation over an import", oid("e"), history(commit("i1", importMsg), commit("c", created, "i1"), commit("e", "an edit\n", "c")),
+			ForkLineage{Created: oid("c"), Base: oid("i1"), BaseTree: "tree-i1", Import: imp}, ""},
 		{"a merge naming its base", oid("m"), history(
 			commit("i1", importMsg), commit("i2", otherMsg),
-			commit("c", own("Agentx-Fork-ID: "+idA), "i1"),
+			commit("c", created, "i1"),
 			commit("m", own("Agentx-Base: "+oid("i2")), "c", "i2")),
-			ForkLineage{ID: idA, Created: oid("c"), Base: oid("i2"), BaseTree: "tree-i2", Import: other}, ""},
-		{"a fork of a fork keeps the nearer id", oid("c2"), history(
-			commit("i1", importMsg), commit("c", own("Agentx-Fork-ID: "+idB), "i1"),
-			commit("e", own("Agentx-Machine: "+aMachine), "c"),
-			commit("c2", own("Agentx-Fork-ID: "+idA), "e")),
-			ForkLineage{ID: idA, Created: oid("c2"), Base: oid("i1"), BaseTree: "tree-i1", Import: imp}, ""},
+			ForkLineage{Created: oid("c"), Base: oid("i2"), BaseTree: "tree-i2", Import: other}, ""},
+		{"a fork of a fork stops at the nearer creation", oid("c2"), history(
+			commit("i1", importMsg), commit("c", created, "i1"),
+			commit("r", "Rename alpha to beta\n", "c"),
+			commit("c2", own("Agentx-Origin-Skill: beta"), "r")),
+			ForkLineage{Created: oid("c2"), Base: oid("i1"), BaseTree: "tree-i1", Import: imp}, ""},
 		{"renames above the creation commit, nearest first", oid("r2"), history(
-			commit("g", own("Agentx-Fork-ID: "+idA)), commit("r1", "Rename alpha to beta\n", "g"),
+			commit("g", created), commit("r1", "Rename alpha to beta\n", "g"),
 			commit("e", "Rename this to that, an edit\n", "r1"), commit("r2", "Rename beta to gamma\n", "e")),
-			ForkLineage{ID: idA, Created: oid("g"), NoUpstream: true, Renamed: []string{"beta", "alpha"}}, ""},
-		{"made by skill new", oid("e"), history(commit("g", own("Agentx-Fork-ID: "+idA)), commit("e", "an edit\n", "g")),
-			ForkLineage{ID: idA, Created: oid("g"), NoUpstream: true}, ""},
+			ForkLineage{Created: oid("g"), NoUpstream: true, Renamed: []string{"beta", "alpha"}}, ""},
+		{"made by skill new", oid("e"), history(commit("g", created), commit("e", "an edit\n", "g")),
+			ForkLineage{Created: oid("g"), NoUpstream: true}, ""},
+		{"a merge of an unrelated history", oid("m"), history(
+			commit("g", created), commit("h", created),
+			commit("m", own("Agentx-Machine: "+aMachine), "g", "h")),
+			ForkLineage{Created: oid("g"), NoUpstream: true}, ""},
 		{"a base that is no import", oid("m"), history(
-			commit("g", own("Agentx-Fork-ID: "+idA)), commit("x", "a plain commit\n"),
+			commit("g", created), commit("x", "a plain commit\n"),
 			commit("m", own("Agentx-Base: "+oid("x")), "g", "x")),
-			ForkLineage{ID: idA, Created: oid("g")}, "which is not an import commit"},
+			ForkLineage{Created: oid("g")}, "which is not an import commit"},
 		{"a base outside the history", oid("m"), history(
-			commit("i1", importMsg), commit("g", own("Agentx-Fork-ID: "+idA)),
+			commit("i1", importMsg), commit("g", created),
 			commit("m", own("Agentx-Base: "+oid("i1")), "g")),
-			ForkLineage{ID: idA, Created: oid("g")}, "which is not an import commit in its history"},
+			ForkLineage{Created: oid("g")}, "which is not an import commit in its history"},
 		{"an import message on a commit with a parent is no base", oid("q"), history(
-			commit("g", own("Agentx-Fork-ID: "+idA)), commit("q", importMsg, "g")),
-			ForkLineage{ID: idA, Created: oid("g"), NoUpstream: true}, ""},
-		{"no fork id anywhere", oid("e"), history(commit("i1", importMsg), commit("e", "an edit\n", "i1")),
-			ForkLineage{Base: oid("i1"), BaseTree: "tree-i1", Import: imp}, ""},
+			commit("g", created), commit("q", importMsg, "g")),
+			ForkLineage{Created: oid("g"), NoUpstream: true}, ""},
 		{"a commit missing from the history", oid("e"), history(commit("e", "an edit\n", "gone")),
 			ForkLineage{}, "does not hold the commit " + oid("gone")},
 	} {
@@ -214,8 +196,8 @@ func TestReadForksWalksOnceForEveryFork(t *testing.T) {
 	}
 	imp := Import{Source: "https://github.com/example/skills", Path: "pdf", Hash: hashID}
 	base := commitOf(imp.Message())
-	first := commitOf("Fork pdf\n\nAgentx-Fork-ID: "+aForkID+"\n", base)
-	second := commitOf("Fork pdf2\n\nAgentx-Fork-ID: fedcba98-7654-4321-8fed-cba987654321\n", first)
+	first := commitOf("Fork pdf\n\nAgentx-Machine: "+aMachine+"\n", base)
+	second := commitOf("Fork pdf2\n\nAgentx-Origin-Skill: pdf\n", first)
 	copied := commitOf(imp.Message(), first)
 	recs := map[string]Record{
 		"pdf":    {Name: "pdf", Kind: KindFork, Commit: first},
@@ -228,16 +210,16 @@ func TestReadForksWalksOnceForEveryFork(t *testing.T) {
 	if err := ReadForks(ctx, r, gitDir, recs, cache); err != nil {
 		t.Fatal(err)
 	}
-	if l := recs["pdf"].Fork; l == nil || l.ID != aForkID || l.Base != base || l.Import != imp {
+	if l := recs["pdf"].Fork; l == nil || l.Created != first || l.Base != base || l.Import != imp {
 		t.Errorf("pdf reads %+v", l)
 	}
-	if l := recs["pdf2"].Fork; l == nil || l.ID == aForkID || l.Base != base {
+	if l := recs["pdf2"].Fork; l == nil || l.Created != second || l.Base != base {
 		t.Errorf("pdf2 reads %+v", l)
 	}
-	if l := recs["faked"].Fork; l == nil || l.ID != "" || l.Base != base || l.BaseTree != "t" {
+	if l := recs["faked"].Fork; l == nil || l.Created != "" || l.Base != base || l.BaseTree != "t" {
 		t.Errorf("a fork whose tip is an import reads %+v", l)
 	}
-	if l := recs["copied"].Fork; l == nil || l.ID != aForkID || l.Base != base {
+	if l := recs["copied"].Fork; l == nil || l.Created != first || l.Base != base {
 		t.Errorf("a fork whose tip copies an import's message reads %+v", l)
 	}
 	if recs["manage"].Fork != nil {

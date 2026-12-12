@@ -17,8 +17,7 @@ import (
 // TestSkillForkConvertsManagedSkills forks two managed skills in their
 // place, one as it was installed and one edited beside a file the system
 // file list names. Each import branch becomes the fork's: the tip is a
-// creation commit of its own, with a new fork id, whose parent is the
-// import and whose tree is the import's for the unedited skill and holds
+// creation commit of its own, whose parent is the import and whose tree is the import's for the unedited skill and holds
 // exactly the edit for the other. The library directory moved, the ignored
 // file with it, into the worktree, whose status is clean, and the library
 // holds a relative symlink to it; every placement is as it was, and the
@@ -54,7 +53,6 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 		}
 		tip := h.ref(lineage.ForkRef(name))
 		equal(t, name+": the parent", h.storeGit("rev-list", "--parents", "-1", tip), tip+" "+imports[name])
-		equal(t, name+": the fork id", ev["fork_id"], h.trailer(tip, lineage.TrailerForkID))
 		equal(t, name+": the subject", h.storeGit("log", "-1", "--format=%s", tip), "Fork "+name+" from "+s.url+"/skills/"+name+" at "+short(h.trailer(imports[name], lineage.TrailerHash)))
 		root := filepath.Join(h.agentx, "worktrees", name)
 		equal(t, name+": git status in the worktree", gitIn(t, h, root, "status", "--porcelain"), "")
@@ -64,13 +62,9 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 		for _, client := range []string{".claude", ".snowflake/cortex"} {
 			equal(t, name+": "+client+"'s placement", placed(client, name), filepath.Join(h.library, name))
 		}
-		// The skill of the source left the library and one of the user's
-		// own entered it.
+		// The skill of the source left the library.
 		if storedInstall(t, h, s.url, "skills/"+name, "").Removed == "" {
 			t.Errorf("%s: no date it left the library as the source's skill", name)
-		}
-		if storedInstall(t, h, "", "", ev["fork_id"].(string)).Added == "" {
-			t.Errorf("%s: no date it entered the library as a fork", name)
 		}
 	}
 	alpha, beta := h.ref(lineage.ForkRef("alpha")), h.ref(lineage.ForkRef("beta"))
@@ -90,14 +84,12 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 
 // TestForksOfOneVersionShareTheImport forks one version of a skill on two
 // machines, in its place on one and beside it under a new name on the
-// other, where the skill also has a copy in one client. The forks have ids
-// of their own and the same import as their parent. The fork beside the
-// skill writes its name into SKILL.md, keeps the upstream's directory in
-// its branch and is placed as the skill is, the copy included, which
-// stays as it was. Forked in its place on the second machine too, the
-// skill is a third fork of the version, with an id of its own, though its
-// name is the first machine's: a publish of one over the other is refused,
-// see TestPublishRefusesADifferentFork.
+// other, where the skill also has a copy in one client. The forks have the
+// same import as their parent. The fork beside the skill writes its name
+// into SKILL.md, keeps the upstream's directory in its branch and is placed
+// as the skill is, the copy included, which stays as it was. Forked in its
+// place on the second machine too, the skill has the same import as its
+// parent, and is the first machine's skill by its name.
 func TestForksOfOneVersionShareTheImport(t *testing.T) {
 	t.Parallel()
 	a, s := installHarness(t)
@@ -112,9 +104,6 @@ func TestForksOfOneVersionShareTheImport(t *testing.T) {
 
 	tipA, tipB := a.ref(lineage.ForkRef("alpha")), b.ref(lineage.ForkRef("my-alpha"))
 	equal(t, "the shared import", b.storeGit("rev-parse", tipB+"^"), a.storeGit("rev-parse", tipA+"^"))
-	if idA, idB := a.trailer(tipA, lineage.TrailerForkID), b.trailer(tipB, lineage.TrailerForkID); idA == idB || idB == "" {
-		t.Errorf("the fork ids are %q and %q", idA, idB)
-	}
 	equal(t, "the original", b.ref(lineage.ManagedRef("alpha")), a.storeGit("rev-parse", tipA+"^"))
 	equal(t, "the renamed fork's directory", b.storeGit("ls-tree", "--name-only", tipB), "alpha")
 	equal(t, "what the rename changes", b.storeGit("diff-tree", "-r", "--name-status", tipB+"^", tipB), "M\talpha/SKILL.md")
@@ -142,9 +131,6 @@ func TestForksOfOneVersionShareTheImport(t *testing.T) {
 	b.mustRun("skill", "fork", "alpha")
 	tipB = b.ref(lineage.ForkRef("alpha"))
 	equal(t, "the import of b's alpha", b.storeGit("rev-parse", tipB+"^"), a.storeGit("rev-parse", tipA+"^"))
-	if idA, idB := a.trailer(tipA, lineage.TrailerForkID), b.trailer(tipB, lineage.TrailerForkID); idA == idB {
-		t.Errorf("both machines' alpha have the fork id %q", idA)
-	}
 }
 
 // pluginHome gives h's user a plugin called formatter, which provides a
@@ -269,9 +255,6 @@ func TestSkillForkOfAFork(t *testing.T) {
 	equal(t, "the edit in the fork", fileBody(t, filepath.Join(h.library, "alpha", "notes.md")), "edited\n")
 	equal(t, "the edit in the new fork", fileBody(t, filepath.Join(h.library, "alpha-two", "notes.md")), "edited\n")
 	equal(t, "the kept history", h.storeGit("rev-list", "--count", tip), "5")
-	if a, b := h.trailer(source+"^^", lineage.TrailerForkID), h.trailer(tip, lineage.TrailerForkID); a == b || b == "" {
-		t.Errorf("the fork ids are %q and %q", a, b)
-	}
 	equal(t, "the origin", h.trailer(tip, lineage.TrailerOriginSkill), "alpha")
 	equal(t, "what the creation commit changes", h.storeGit("diff-tree", "-r", "--name-status", source, tip), "D\tREADME.md\nM\talpha/SKILL.md")
 	contains(t, "SKILL.md", h.storeGit("cat-file", "blob", tip+":alpha/SKILL.md"), "name: alpha-two\n")

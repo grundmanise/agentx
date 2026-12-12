@@ -14,24 +14,21 @@ import (
 // branch on the hub deletes the old name's branch there: the
 // nearest name the renamed skill's own history records it was renamed
 // from whose branch the hub holds, see remoteForks.branchOf,
-// once that branch is the same skill by its fork id and the new branch
-// holds its tip. Only that publish does: every later one finds the new
+// once the new branch holds that branch's tip. Only that publish does: every later one finds the new
 // name's branch there and leaves the old name's be, so a branch put back
 // on purpose stays put back. An old branch that holds changes the renamed
 // skill lacks, another machine's, is kept, and a deletion git cannot make
 // or the hub rejects is not made: each warns once, naming the
 // removal that deletes it, and neither fails the publish or is tried
-// again. An old name this machine holds a skill of, or whose branch holds
-// another skill, is not the renamed skill's old branch, and is left be
-// without a word.
+// again. An old name this machine holds a skill of is not the renamed
+// skill's old branch, and is left be without a word.
 
 // renamedBranch is the name of the hub's branch that the
 // publish of the fork rec, the one that creates rec's branch there,
 // deletes as rec's old name, see the comment above: remote is what the
 // publish's fetch read, before its push, and records are the home
 // repo's branches. "" when the hub held rec's own name
-// already, when it holds no former name of rec's that is the same skill,
-// or when this machine holds a skill of its own under that name, whose
+// already, when it holds no former name of rec's, or when this machine holds a skill of its own under that name, whose
 // branch it then is. Pure.
 func renamedBranch(rec lineage.Record, records map[string]lineage.Record, remote remoteForks) string {
 	if rec.Fork == nil || remote.tips[rec.Name] != "" {
