@@ -391,14 +391,29 @@ func TestRenameFrontmatter(t *testing.T) {
 // what a scan found, and finds no bare name, which is no plugin's.
 func TestPluginOccurrence(t *testing.T) {
 	t.Parallel()
-	occ := func(plugin, config, path, scope string) scan.Occurrence {
-		return scan.Occurrence{Plugin: plugin, Configuration: config, Path: path, ResolvedPath: path, Scope: scope}
+	inventory := scan.Inventory{Configurations: []scan.Configuration{{ID: "claude-code", SkillDirs: []string{"/u/skills"}}}}
+	plugin := func(name, config, path string) scan.Plugin {
+		p := scan.Plugin{PhysicalID: "plugin:" + config + ":" + name, LogicalID: "plugin:" + name, Name: name, Configuration: config, Path: path}
+		inventory.Plugins = append(inventory.Plugins, p)
+		return p
 	}
-	inventory := scan.Inventory{Skills: []scan.Skill{
-		{Occurrences: []scan.Occurrence{occ("fmt", "codex", "/c/fmt/skills/format", "user"), occ("fmt", "claude-code", "/a/fmt/skills/format", "user")}},
-		{Occurrences: []scan.Occurrence{occ("lint", "claude-code", "/a/lint/skills/check", "user"), occ("", "claude-code", "/u/skills/check", "user")}},
-		{Occurrences: []scan.Occurrence{occ("style", "claude-code", "/a/style/skills/check", "user"), occ("proj", "claude-code", "/p/proj/skills/only", "project")}},
-	}}
+	skill := func(origin scan.SkillOrigin, paths []string, plugins ...scan.Plugin) {
+		node := scan.Skill{PhysicalID: "skill:" + paths[0], Origin: origin}
+		for _, path := range paths {
+			node.Placements = append(node.Placements, scan.Placement{Path: path, ResolvedPath: path})
+		}
+		for _, p := range plugins {
+			inventory.Edges = append(inventory.Edges, scan.Edge{From: p.PhysicalID, To: node.PhysicalID})
+		}
+		inventory.Skills = append(inventory.Skills, node)
+	}
+	inPlugin := func(name string) scan.SkillOrigin {
+		return scan.SkillOrigin{Kind: scan.OriginPlugin, Plugin: "plugin:" + name}
+	}
+	skill(inPlugin("fmt"), []string{"/c/fmt/skills/format", "/a/fmt/skills/format"}, plugin("fmt", "codex", "/c/fmt"), plugin("fmt", "claude-code", "/a/fmt"))
+	skill(inPlugin("lint"), []string{"/a/lint/skills/check"}, plugin("lint", "claude-code", "/a/lint"))
+	skill(scan.SkillOrigin{Kind: scan.OriginMachine}, []string{"/u/skills/check"})
+	skill(inPlugin("style"), []string{"/a/style/skills/check"}, plugin("style", "claude-code", "/a/style"))
 	for _, tc := range []struct {
 		arg, path string
 		exit      int
@@ -408,8 +423,6 @@ func TestPluginOccurrence(t *testing.T) {
 		{"check", "", exitNotFound.exit},
 		{"lint:check", "/a/lint/skills/check", 0},
 		{"lint:format", "", exitNotFound.exit},
-		{"only", "", exitNotFound.exit},
-		{"proj:only", "", exitNotFound.exit},
 	} {
 		o, err := pluginOccurrence(inventory, tc.arg)
 		code := 0

@@ -10,7 +10,7 @@ import type {
   SkillNode,
 } from "#/cli/events.gen.ts";
 
-import { configuration } from "../harness/cli.ts";
+import { configuration, placementAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 
 export const configurations: Configuration[] = [
@@ -28,35 +28,23 @@ const ACME_ICON_SVG =
 export const ACME_ICON = `data:image/svg+xml;base64,${Buffer.from(ACME_ICON_SVG).toString("base64")}`;
 
 const pluginSkill = (
-  configurationId: string,
   plugin: string,
   dir: string,
   name: string,
   hash: string,
   description: string
-): SkillNode => ({
-  content_hash: hash,
-  description,
-  logical_id: `skill:${hash}`,
-  name,
-  occurrences: [
-    {
-      configuration: configurationId,
-      id: `${configurationId}:${dir}/skills/${name}`,
-      kind: "directory",
-      path: `${dir}/skills/${name}`,
-      plugin,
-      resolved_path: `${dir}/skills/${name}`,
-      scope: "user",
-    },
-  ],
-  physical_id: `skill:${hash}`,
-});
+): SkillNode =>
+  skillNode(
+    `skill:${hash}`,
+    name,
+    { kind: "plugin", plugin: `plugin:${plugin}` },
+    description,
+    [placementAt(`${dir}/skills/${name}`, hash)]
+  );
 
 /** The two skills of acme-tools and the one of codex-review. */
 export const skills: SkillNode[] = [
   pluginSkill(
-    "claude-code",
     "acme-tools",
     ACME_DIR,
     "commit-helper",
@@ -64,7 +52,6 @@ export const skills: SkillNode[] = [
     "Write commit messages the way the team does"
   ),
   pluginSkill(
-    "claude-code",
     "acme-tools",
     ACME_DIR,
     "release-check",
@@ -72,7 +59,6 @@ export const skills: SkillNode[] = [
     "Check a release before it ships"
   ),
   pluginSkill(
-    "codex",
     "codex-review",
     REVIEW_DIR,
     "review-pr",
@@ -181,14 +167,11 @@ export const plugins: Plugin[] = [
 const pluginId = (name: string) =>
   plugins.find((p) => p.name === name)?.physical_id ?? "";
 
-/** Each configuration to what it holds, and each plugin to what it provides. */
+/** Each configuration to its plugins and servers, and each plugin to what it provides. */
 export const edges: Edge[] = [
   { from: "claude-code", to: pluginId("acme-tools") },
-  { from: "claude-code", to: "skill:h-commit" },
-  { from: "claude-code", to: "skill:h-release" },
   { from: "claude-code", to: teamDb.physical_id },
   { from: "codex", to: pluginId("codex-review") },
-  { from: "codex", to: "skill:h-review-pr" },
   ...fillers.map((s) => ({ from: "codex", to: s.physical_id })),
   { from: "cursor", to: pluginId("notes-local") },
   { from: pluginId("acme-tools"), to: "skill:h-commit" },

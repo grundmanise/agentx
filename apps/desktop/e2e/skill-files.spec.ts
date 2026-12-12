@@ -11,7 +11,13 @@ import {
   showReads,
 } from "./fixtures/skills.ts";
 import { lettersUpdateDiffs } from "./fixtures/update-diffs.ts";
-import { expect, keptReads, libraryPath, test } from "./harness/cli.ts";
+import {
+  expect,
+  keptReads,
+  libraryPath,
+  placementAt,
+  test,
+} from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 import { paintedFrames, recordFrames } from "./harness/frames.ts";
 
@@ -489,7 +495,7 @@ test("a skill two clients hold is read and shown from the same copy, by its dire
     ...inventory,
     skills: [...inventory.skills, meetingNotes],
   });
-  const section = files(page, "Meeting Notes");
+  const section = files(page, "meeting-notes");
   await expect(fileRow(section, "SKILL.md")).toBeVisible();
   // The copy that comes first by configuration, named by its directory, not its frontmatter name.
   await expect
@@ -626,16 +632,16 @@ test("symlinks of many agents that lead to one place are one row of the menu", a
       node.name === "pdf"
         ? {
             ...node,
-            occurrences: [
-              ...node.occurrences,
-              ...linked.map((id) => ({
-                configuration: id,
-                id: `${id}:/home/me/.${id}/skills/pdf`,
-                kind: "symlink" as const,
-                path: `/home/me/.${id}/skills/pdf`,
-                resolved_path: `${libraryPath}/pdf`,
-                scope: "user" as const,
-              })),
+            placements: [
+              ...node.placements,
+              ...linked.map((id) =>
+                placementAt(
+                  `/home/me/.${id}/skills/pdf`,
+                  "h-pdf",
+                  "symlink",
+                  `${libraryPath}/pdf`
+                )
+              ),
             ],
           }
         : node

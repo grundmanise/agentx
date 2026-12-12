@@ -2,6 +2,7 @@
 // generated plugin skills and unmanaged skills. The names sort in the order they are generated.
 import type { Plugin, SkillNode } from "#/cli/events.gen.ts";
 
+import { placementAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import {
   showReads as baseShowReads,
@@ -54,48 +55,30 @@ export const listedPluginSkill = (i: number) => {
 
 const pluginSkills: SkillNode[] = numbers(PLUGIN_SKILLS).map((n) => {
   const name = pluginSkillName(n);
-  const path = `/home/me/.claude-code/plugins/${pluginOf(n)}/skills/${name}`;
-  return {
-    content_hash: `h-${name}`,
-    // Every third skill has no description, so the rows have both heights.
-    description: n % 3 === 0 ? "" : `Do the work of ${name}`,
-    logical_id: `skill:h-${name}`,
+  return skillNode(
+    `skill:h-${name}`,
     name,
-    occurrences: [
-      {
-        configuration: "claude-code",
-        id: `claude-code:${path}`,
-        kind: "directory",
-        path,
-        plugin: pluginOf(n),
-        resolved_path: path,
-        scope: "user",
-      },
-    ],
-    physical_id: `skill:h-${name}`,
-  };
+    { kind: "plugin", plugin: `plugin:${pluginOf(n)}` },
+    // Every third skill has no description, so the rows have both heights.
+    n % 3 === 0 ? "" : `Do the work of ${name}`,
+    [
+      placementAt(
+        `/home/me/.claude-code/plugins/${pluginOf(n)}/skills/${name}`,
+        `h-${name}`
+      ),
+    ]
+  );
 });
 
 const unmanagedSkills: SkillNode[] = numbers(UNMANAGED_SKILLS).map((n) => {
   const name = unmanagedSkillName(n);
-  const path = `/home/me/.cursor/skills/${name}`;
-  return {
-    content_hash: `h-${name}`,
-    description: `Do the work of ${name}`,
-    logical_id: `skill:h-${name}`,
+  return skillNode(
+    `skill:h-${name}`,
     name,
-    occurrences: [
-      {
-        configuration: "cursor",
-        id: `cursor:${path}`,
-        kind: "directory",
-        path,
-        resolved_path: path,
-        scope: "user",
-      },
-    ],
-    physical_id: `skill:h-${name}`,
-  };
+    { kind: "machine" },
+    `Do the work of ${name}`,
+    [placementAt(`/home/me/.cursor/skills/${name}`, `h-${name}`)]
+  );
 });
 
 /** How many skills the inventory holds. */

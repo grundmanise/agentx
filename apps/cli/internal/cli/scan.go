@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
+	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/mcp"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 )
@@ -54,7 +55,7 @@ func newScanCommand(inv *invocation) *cobra.Command {
 			if inv.out.json {
 				return nil
 			}
-			inv.printInventory(inventory)
+			inv.printInventory(inventory, project)
 			return inv.offerTelemetry(cmd.Context(), cmd.InOrStdin())
 		},
 	}
@@ -175,6 +176,13 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 			if err := json.Unmarshal(s.CopyMode, &copyMode); err != nil {
 				return fail(exitInternal, "parse "+home.SettingsPath(inv.dirs.Home)+": copy_mode must map skill names to configuration ids", "fix copy_mode in the settings file")
 			}
+			// The lineage names each library skill by its origin, so it is
+			// read before the scan that names every skill.
+			var records map[string]lineage.Record
+			var recordsErr error
+			if listed {
+				records, recordsErr = inv.lineageRecords(ctx)
+			}
 			sc = scan.Read(scan.Options{
 				Dirs:       inv.dirs,
 				MachineID:  machineID,
@@ -184,6 +192,7 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 				Disabled:   s.DisabledConfigurations,
 				Copies:     s.CopyConfigurations,
 				CopyMode:   copyMode,
+				Origins:    origins(records),
 				Library:    library,
 				Hashes:     inv.hashCache(),
 			})
@@ -215,9 +224,8 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 				// reads it at the same time.
 				inv.forksWarned = true // the inventory's warnings name them
 			}
-			records, err := inv.lineageRecords(ctx)
 			var f *failure
-			switch {
+			switch err := recordsErr; {
 			case err == nil:
 				// What the drift is judged from is read here, under the
 				// lock the library was read under, so that an entry never
@@ -314,43 +322,58 @@ func (inv *invocation) detectedConfiguration(slug string) error {
 	return fail(exitNotFound, fmt.Sprintf("configuration %q is not detected", slug), hint)
 }
 
+// The scopes a placement is shown in: a client's user-scope skills
+// directories, or a project's under scan --project.
+const (
+	scopeUser    = "user"
+	scopeProject = "project"
+)
+
 // printInventory writes the human inventory: one summary line counting the
 // machine, then one section per configuration with its skills, servers and
-// plugins as labelled blocks. Warnings go to stderr, followed by one hint per
-// kind of handshake failure.
-func (inv *invocation) printInventory(inventory scan.Inventory) {
+// plugins as labelled blocks, a skill's placements under the project
+// directory, when one was scanned, in the project scope. Warnings go to
+// stderr, followed by one hint per kind of handshake failure.
+func (inv *invocation) printInventory(inventory scan.Inventory, project string) {
 	out := inv.out
 	// Counts per configuration and, keyed by configuration and plugin name,
 	// per plugin: what each one carries.
 	nSkills, nServers, nPlugins := map[string]int{}, map[string]int{}, map[string]int{}
 	pluginSkills, pluginServers := map[string]int{}, map[string]int{}
 	skills := map[string]*table{} // name, kind, scope, placement
-	for _, s := range inventory.Skills {
-		for _, o := range s.Occurrences {
-			nSkills[o.Configuration]++
-			if o.Plugin != "" {
-				pluginSkills[o.Configuration+"\x00"+o.Plugin]++
-			}
-			// A placement's path carries the names of the directories it
-			// runs through, which a skill, a plugin or a source chose, so
-			// it is text agentx did not write. It is quoted rather than
-			// sanitised: a path is there to be copied, and a space where a
-			// control character was names nothing on disk.
-			path := quotedPath(o.Path)
-			if o.Kind == scan.KindSymlink {
-				path += out.paint(muted, " -> "+quotedPath(o.ResolvedPath))
-			}
-			if o.Plugin != "" {
-				path += "  " + out.paint(tagStyle, "(plugin "+sanitised(o.Plugin)+")")
-			}
-			if o.BuiltIn {
-				path += "  " + out.paint(tagStyle, "(built in)")
-			}
-			// A skill's name is its SKILL.md frontmatter, which whoever
-			// wrote the skill controls, so it is sanitised like every other
-			// text agentx did not write.
-			block(skills, o.Configuration).add(c(sanitised(s.Name), heading), c(o.Kind, muted), c(o.Scope, muted), c(path, plain))
+	if project != "" {
+		if abs, err := filepath.Abs(project); err == nil {
+			project = abs + string(filepath.Separator)
 		}
+	}
+	for _, o := range inventory.Sightings() {
+		nSkills[o.Configuration]++
+		if o.Plugin != "" {
+			pluginSkills[o.Configuration+"\x00"+o.Plugin]++
+		}
+		scope := scopeUser
+		if project != "" && strings.HasPrefix(o.Path, project) {
+			scope = scopeProject
+		}
+		// A placement's path carries the names of the directories it
+		// runs through, which a skill, a plugin or a source chose, so
+		// it is text agentx did not write. It is quoted rather than
+		// sanitised: a path is there to be copied, and a space where a
+		// control character was names nothing on disk.
+		path := quotedPath(o.Path)
+		if o.Kind == scan.KindSymlink {
+			path += out.paint(muted, " -> "+quotedPath(o.ResolvedPath))
+		}
+		if o.Plugin != "" {
+			path += "  " + out.paint(tagStyle, "(plugin "+sanitised(o.Plugin)+")")
+		}
+		if o.BuiltIn {
+			path += "  " + out.paint(tagStyle, "(built in)")
+		}
+		// A skill's name is its directory's, or its name in its source,
+		// which whoever made the skill chose, so it is sanitised like
+		// every other text agentx did not write.
+		block(skills, o.Configuration).add(c(sanitised(o.Skill.Name), heading), c(o.Kind, muted), c(scope, muted), c(path, plain))
 	}
 	servers := map[string]*table{} // name, transport, command line or URL, what a handshake found, why it failed, (disabled)
 	var hints []string             // one per kind of handshake failure, in the order met
@@ -493,4 +516,22 @@ func (inv *invocation) keepHashes() {
 			inv.out.debugf("hash cache: %v", err)
 		}
 	}
+}
+
+// origins are where the library skills records holds come from, by name: a
+// managed skill's source and the directory its import commit holds it
+// under, and a hub skill's name. An unmanaged skill, and a managed one
+// whose import commit carries no lineage, has none: the scan names it by
+// this machine.
+func origins(records map[string]lineage.Record) map[string]scan.Origin {
+	out := map[string]scan.Origin{}
+	for name, rec := range records {
+		switch {
+		case rec.Kind == lineage.KindFork:
+			out[name] = scan.Origin{Kind: scan.OriginHub, Name: name}
+		case rec.Kind == lineage.KindManaged && rec.HasImport:
+			out[name] = scan.Origin{Kind: scan.OriginSource, Source: rec.Import.Source, Name: rec.Import.Dir()}
+		}
+	}
+	return out
 }

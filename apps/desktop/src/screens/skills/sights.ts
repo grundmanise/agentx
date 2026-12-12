@@ -3,12 +3,14 @@
 // folder holds which skill, and which configuration sees it. What an agent does with two skills
 // of one name is the agent's own business, so nothing here says which one it uses. The notice and
 // the table's words are templates filled from those facts.
-import type { Configuration, Occurrence } from "#/cli/events.gen.ts";
+import type { Configuration } from "#/cli/events.gen.ts";
 import { byPopularity } from "#/lib/agent-popularity.ts";
+import { contentHashOf } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import type { Sighting } from "#/screens/skills/sightings.ts";
 
-/** Where a skill of the name is: your library, a plugin, an agent's own folder or a project's. */
-export type PlaceKind = "library" | "plugin" | "folder" | "project";
+/** Where a skill of the name is: your library, a plugin or an agent's own folder. */
+export type PlaceKind = "library" | "plugin" | "folder";
 
 /** One place that holds a skill of the name, and the agents that see it there, the most used first. */
 export interface Place {
@@ -35,26 +37,23 @@ export interface NameSights {
 
 const LIBRARY = "library";
 
-/** The folder an occurrence is in, as the configuration whose folder holds it: `c.path` holds it. */
-const ownerOf = (o: Occurrence, configurations: Configuration[]) =>
+/** The folder a sighting is in, as the configuration whose folder holds it: `c.path` holds it. */
+const ownerOf = (o: Sighting, configurations: Configuration[]) =>
   configurations.find(
     (c) => c.path !== "" && o.path.startsWith(`${c.path}/`)
   ) ?? configurations.find((c) => c.id === o.configuration);
 
 /**
- * The place an occurrence of a skill outside the library is in. An agent's folder is keyed by the
+ * The place a sighting of a skill outside the library is in. An agent's folder is keyed by the
  * skill's own directory too: two directories there whose skills share a name are two skills,
  * while one directory seen by several agents stays one place.
  */
 const placeOf = (
-  o: Occurrence,
+  o: Sighting,
   configurations: Configuration[]
 ): Omit<Place, "agents" | "content"> => {
   if (o.plugin !== undefined) {
     return { key: `plugin:${o.plugin}`, kind: "plugin", label: o.plugin };
-  }
-  if (o.scope === "project") {
-    return { key: "project", kind: "project", label: "" };
   }
   const owner = ownerOf(o, configurations);
   return {
@@ -82,7 +81,7 @@ const libraryAgents = (
   }
   // A plugin's copy is a place of its own, see sightsOf, so an agent that has only that does not
   // see the library's.
-  for (const o of row.occurrences) {
+  for (const o of row.sightings) {
     const c = byId.get(o.configuration);
     if (c !== undefined && o.plugin === undefined) {
       seen.set(c.id, c);
@@ -97,12 +96,11 @@ const libraryAgents = (
   return [...seen.values()];
 };
 
-/** The library first, then the plugins, then the agents' own folders, then a project's. */
+/** The library first, then the plugins, then the agents' own folders. */
 const rank: Record<PlaceKind, number> = {
   folder: 2,
   library: 0,
   plugin: 1,
-  project: 3,
 };
 
 /**
@@ -122,8 +120,7 @@ export const sightsOf = (
     agent: Configuration,
     mine: boolean
   ) => {
-    const key =
-      place.kind === "project" ? `${place.key}:${content}` : place.key;
+    const { key } = place;
     const kept = places.get(key) ?? {
       ...place,
       agents: [],
@@ -141,23 +138,14 @@ export const sightsOf = (
   const byId = new Map(configurations.map((c) => [c.id, c]));
   for (const r of [row, ...others]) {
     const mine = r === row;
-    const content = r.entry?.content_hash ?? r.node?.content_hash ?? r.key;
+    const content = contentHashOf(r) || r.key;
     if (r.entry !== undefined) {
       for (const agent of libraryAgents(r, configurations)) {
         add({ key: LIBRARY, kind: "library", label: "" }, content, agent, mine);
       }
-      // A fork of a plugin's skill under its own name has the plugin's content until it is edited,
-      // so the inventory holds the two as one skill, under the library's row: the plugin's copy
-      // is still a place of its own.
-      for (const o of r.occurrences) {
-        const c = byId.get(o.configuration);
-        if (o.plugin !== undefined && c !== undefined) {
-          add(placeOf(o, configurations), content, c, false);
-        }
-      }
       continue;
     }
-    for (const o of r.occurrences) {
+    for (const o of r.sightings) {
       const c = byId.get(o.configuration);
       if (c !== undefined) {
         add(placeOf(o, configurations), content, c, mine);
@@ -272,7 +260,6 @@ const fixesOf = (places: Place[]) => {
       plugins > 1
         ? "uninstalling one of the plugins"
         : `uninstalling the ${first?.label} plugin`,
-    project: "removing the copy in the project's folder",
   };
   return `To avoid clashes, make sure each agent sees only one, for example by ${examples[first?.kind ?? "library"]}.`;
 };
@@ -312,9 +299,6 @@ const headingOf = (place: Place) => {
     }
     case "folder": {
       return `${place.label}'s folder`;
-    }
-    case "project": {
-      return "A project's folder";
     }
     default: {
       return place.label;

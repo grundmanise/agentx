@@ -241,20 +241,17 @@ func (inv *invocation) readLocked(ctx context.Context, wait time.Duration, read 
 
 // configurationSkill is the skill directory called name in the own skills
 // directory of the configuration id, among what the scan found: a
-// user-scope occurrence of that configuration that is no plugin's, the
-// first by path when it has several. A name it holds none of is exit code
-// 5. Pure.
-func configurationSkill(inventory scan.Inventory, id, name string) (scan.Occurrence, error) {
-	var found []scan.Occurrence
-	for _, node := range inventory.Skills {
-		for _, o := range node.Occurrences {
-			if o.Configuration == id && o.Scope == scan.ScopeUser && o.Plugin == "" && filepath.Base(o.Path) == name {
-				found = append(found, o)
-			}
+// sighting of that configuration that is no plugin's, the first by path
+// when it has several. A name it holds none of is exit code 5. Pure.
+func configurationSkill(inventory scan.Inventory, id, name string) (scan.Sighting, error) {
+	var found []scan.Sighting
+	for _, o := range inventory.Sightings() {
+		if o.Configuration == id && o.Plugin == "" && filepath.Base(o.Path) == name {
+			found = append(found, o)
 		}
 	}
 	if len(found) == 0 {
-		return scan.Occurrence{}, fail(exitNotFound, fmt.Sprintf("%s holds no skill called %q", id, sanitised(name)),
+		return scan.Sighting{}, fail(exitNotFound, fmt.Sprintf("%s holds no skill called %q", id, sanitised(name)),
 			"run 'agentx scan' to see the skills of each configuration")
 	}
 	sort.Slice(found, func(i, j int) bool { return found[i].Path < found[j].Path })

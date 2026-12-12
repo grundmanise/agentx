@@ -45,9 +45,9 @@ Grok Build (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers, 1 plugin
 
 How to read it:
 
-- The first line counts the whole machine. A skill with the same content in several configurations counts once, and so does a server declared in several. A plugin counts once for each configuration it is installed in.
+- The first line counts the whole machine. A skill in several configurations counts once, whatever version each holds, and so does a server declared in several. A plugin counts once for each configuration it is installed in.
 - Each agent configuration then gets a section. Its first line shows the client name, its id, its configuration directory, `enabled` or `disabled`, and how many skills, servers and plugins it has. An enabled configuration gets new skills by default; see [Enable or disable a configuration](/cli/config#enable-or-disable-a-configuration).
-- `skills:` lists every skill the configuration can see, one per line: the skill name, its [kind](#read-the-kind), its scope (`user`, or `project` with [`--project`](#include-a-project)) and the path the client reads. A skill from a plugin ends with `(plugin <name>)`, and a skill the client installed itself ends with `(built in)`; see [Skills the agents install](#skills-the-agents-install).
+- `skills:` lists every skill the configuration can see, one per line: the skill's name, which is its folder name, its [kind](#read-the-kind), its scope (`user`, or `project` with [`--project`](#include-a-project)) and the path the client reads. A skill from a plugin ends with `(plugin <name>)`, and a skill the client installed itself ends with `(built in)`; see [Skills the agents install](#skills-the-agents-install).
 - `servers:` appears when the configuration declares MCP servers, one per line: the name, the transport (`stdio`, `sse` or `streamable-http`) and the command line or URL. A server from a plugin ends with `(plugin <name>)`, and a server turned off in its client shows `(disabled)`. After a [handshake](#handshake-the-servers), the row also shows a count or why the handshake failed.
 - `plugins:` appears when the configuration has plugins, one per line: the name, the version, how many skills and servers the plugin provides here, and `(disabled)` when the client has turned it off.
 
@@ -129,7 +129,7 @@ agentx keeps the reason too. A later scan without `--handshake` shows it on the 
 
 ## Read the plugins
 
-Plugins are listed under the configuration they are installed in, with their version. The skills and MCP servers a plugin provides appear in the configuration's list like any other, marked with the plugin's name. A skill installed both on its own and through a plugin, with the same content, counts as one skill and appears on two rows.
+Plugins are listed under the configuration they are installed in, with their version. The skills and MCP servers a plugin provides appear in the configuration's list like any other, marked with the plugin's name. A skill installed both on its own and through a plugin counts as two skills, since the plugin's copy comes from the plugin.
 
 | Client | What agentx reads |
 |---|---|

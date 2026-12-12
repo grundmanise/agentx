@@ -1,8 +1,6 @@
 package scan
 
 import (
-	"slices"
-
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
 
@@ -50,40 +48,4 @@ func ProjectSkillsDirs(c Client) []string {
 		dirs = append(dirs, projectLibrary)
 	}
 	return dirs
-}
-
-// loaded is one skill directory a client loads, at the path it is
-// reported at, and the other paths the client reaches the same directory
-// through.
-type loaded struct {
-	placement
-	also []string
-}
-
-// loadedOnce are the skills a client finds in dirs, each real directory
-// once: a client that reaches one directory through both of the
-// directories it reads, as Cursor reaches a library skill through a link
-// to it in ~/.cursor/skills, loads it once. The library is read first, so the path a library skill
-// is reported at is the library entry, which is the placement of every
-// client that reads the library.
-func (s *scanner) loadedOnce(dirs []string, library string) []loaded {
-	if i := slices.Index(dirs, library); i > 0 {
-		dirs = slices.Concat([]string{library}, dirs[:i], dirs[i+1:])
-	}
-	var found []loaded
-	at := map[string]int{}
-	for _, dir := range dirs {
-		for _, p := range s.skillsIn(dir) {
-			if i, ok := at[p.resolved]; ok {
-				found[i].also = append(found[i].also, p.path)
-				continue
-			}
-			at[p.resolved] = len(found)
-			found = append(found, loaded{placement: p})
-		}
-	}
-	for i := range found {
-		slices.Sort(found[i].also)
-	}
-	return found
 }

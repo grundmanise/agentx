@@ -20,7 +20,7 @@ import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import { noResultOf } from "#/lib/problem-text.ts";
 import { importOf } from "#/screens/skills/placements.ts";
 import {
-  occurrenceOf,
+  sightingOf,
   shortSource,
   sorted,
   toolName,
@@ -73,7 +73,7 @@ const fromOf = (row: SkillRow, inventory: InventoryEvent) => {
   if (row.entry !== undefined) {
     return "Library";
   }
-  const id = occurrenceOf(row)?.configuration;
+  const id = sightingOf(row)?.configuration;
   return inventory.configurations.find((c) => c.id === id)?.name ?? "";
 };
 

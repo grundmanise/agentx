@@ -9,7 +9,13 @@ import {
   manyConfigurations,
 } from "./fixtures/agents.ts";
 import { filesOf, linked, registerShowReads } from "./fixtures/skills.ts";
-import { configuration, expect, test } from "./harness/cli.ts";
+import {
+  configuration,
+  expect,
+  placementAt,
+  skillNode,
+  test,
+} from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -482,7 +488,7 @@ test.describe("many agents", () => {
       name: "Remove pdf from this machine?",
     });
     const list = dialog.getByRole("list", { name: "Agents that see it" });
-    await expect(list.getByRole("listitem")).toHaveCount(27);
+    await expect(list.getByRole("listitem")).toHaveCount(30);
     const box = await dialog.boundingBox();
     expect(box?.y).toBeGreaterThanOrEqual(0);
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(600);
@@ -504,23 +510,13 @@ test.describe("banners", () => {
     page,
   }) => {
     const folder = "/home/me/.cursor/skills/draft";
-    const ownDraft = {
-      content_hash: "h-own-draft",
-      description: "",
-      logical_id: "skill:h-own-draft",
-      name: "draft",
-      occurrences: [
-        {
-          configuration: "cursor",
-          id: `cursor:${folder}`,
-          kind: "directory" as const,
-          path: folder,
-          resolved_path: folder,
-          scope: "user" as const,
-        },
-      ],
-      physical_id: "skill:h-own-draft",
-    };
+    const ownDraft = skillNode(
+      "skill:h-own-draft",
+      "draft",
+      { kind: "machine" },
+      "",
+      [placementAt(folder, "h-own-draft")]
+    );
     cli.register(["skill", "show", "draft", "--configuration", "cursor"], {
       events: filesOf("draft"),
     });
@@ -554,7 +550,7 @@ test.describe("banners", () => {
           name: "scratch",
           problem: "removed",
           reason: `${source} holds no skill at skills/scratch now`,
-          schema_version: 6,
+          schema_version: 7,
           state: "refused",
           tool: "vercel",
           type: "adoption",
@@ -740,23 +736,13 @@ test.describe("a folder of another version in an agent", () => {
     ),
     skills: [
       ...inventory.skills,
-      {
-        content_hash: "h-pdf-edited",
-        description: "Read and convert PDF files",
-        logical_id: "skill:h-pdf-edited",
-        name: "pdf",
-        occurrences: [
-          {
-            configuration: "cursor",
-            id: `cursor:${folder}`,
-            kind: "directory",
-            path: folder,
-            resolved_path: folder,
-            scope: "user",
-          },
-        ],
-        physical_id: "skill:h-pdf-edited",
-      },
+      skillNode(
+        "skill:h-pdf-edited",
+        "pdf",
+        { kind: "machine" },
+        "Read and convert PDF files",
+        [placementAt(folder, "h-pdf-edited")]
+      ),
     ],
   } satisfies InlineEvent;
 
@@ -908,16 +894,14 @@ test.describe("Remove", () => {
         n.name === "scratch"
           ? {
               ...n,
-              occurrences: [
-                ...n.occurrences,
-                {
-                  configuration: "cursor",
-                  id: `cursor:${cursorLink}`,
-                  kind: "symlink" as const,
-                  path: cursorLink,
-                  resolved_path: "/home/me/notes/scratch",
-                  scope: "user" as const,
-                },
+              placements: [
+                ...n.placements,
+                placementAt(
+                  cursorLink,
+                  "h-scratch",
+                  "symlink",
+                  "/home/me/notes/scratch"
+                ),
               ],
             }
           : n

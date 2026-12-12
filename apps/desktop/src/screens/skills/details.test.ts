@@ -31,16 +31,16 @@ const row: SkillRow = {
   kind: "source",
   modified: false,
   name: "pdf",
-  occurrences: [],
   pills: [],
   published: false,
+  sightings: [],
   universal: false,
 };
 
 const version = (time?: string, first?: boolean): SkillVersionEvent => ({
   commit: "9d8e7f6a5b4c",
   name: "pdf",
-  schema_version: 6,
+  schema_version: 7,
   type: "skill_version",
   ...(time === undefined ? {} : { time }),
   ...(first === undefined ? {} : { first }),

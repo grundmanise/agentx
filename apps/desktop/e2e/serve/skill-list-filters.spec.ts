@@ -5,6 +5,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import type { InventoryEvent } from "#/cli/events.gen.ts";
+import { sightingsOf } from "#/screens/skills/sightings.ts";
 
 import {
   agentx,
@@ -37,6 +38,7 @@ const shownRows = async (page: Page): Promise<string[][]> => {
 /** The rows `agentx scan --json` gives the list: the library's skills, the unmanaged ones, the plugins'. */
 const scanRows = (inventory: InventoryEvent) => {
   const library = new Set(inventory.library.map((skill) => skill.name));
+  const sightings = sightingsOf(inventory);
   return [
     ...inventory.library.map((skill) => ({
       agents: skill.placements.map((p) => p.configuration),
@@ -54,10 +56,12 @@ const scanRows = (inventory: InventoryEvent) => {
           all.findIndex((other) => other.name === skill.name) === i
       )
       .map((skill) => ({
-        agents: skill.occurrences.map((o) => o.configuration),
+        agents: (sightings.get(skill.physical_id) ?? []).map(
+          (o) => o.configuration
+        ),
         enabled: true,
         name: skill.name,
-        unmanaged: skill.occurrences.every((o) => o.plugin === undefined),
+        unmanaged: skill.origin.kind !== "plugin",
       })),
   ];
 };

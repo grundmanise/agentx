@@ -61,17 +61,17 @@ const linked = (detail: Detail, link: DetailLink | undefined): Detail =>
 const at = (source: string, subpath: string | undefined) =>
   subpath === undefined || subpath === "" ? source : `${source}/${subpath}`;
 
-/** The directory a hub skill is checked out in, as the library occurrence resolves. */
+/** The directory a hub skill is checked out in, as the library entry resolves. */
 const worktreeOf = (row: SkillRow): string | undefined => {
   const library = row.entry?.placements.find((p) => p.mode === "library");
-  const occurrence =
-    row.occurrences.find(
+  const sighting =
+    row.sightings.find(
       (o) =>
         library !== undefined &&
         o.configuration === library.configuration &&
         o.path === library.path
-    ) ?? row.occurrences[0];
-  return occurrence?.resolved_path;
+    ) ?? row.sightings[0];
+  return sighting?.resolved_path;
 };
 
 /**
@@ -163,7 +163,7 @@ const pluginDetails = (
   configurations: Configuration[]
 ): Detail[] => {
   const { plugin } = row;
-  const [first] = row.occurrences;
+  const [first] = row.sightings;
   if (plugin === undefined) {
     return [{ key: "Plugin", value: first?.plugin ?? "" }];
   }
@@ -180,8 +180,8 @@ const pluginDetails = (
 
 const diskDetails = (row: SkillRow): Detail[] => {
   const paths =
-    row.occurrences.length > 0
-      ? row.occurrences.map((o) => o.path)
+    row.sightings.length > 0
+      ? row.sightings.map((o) => o.path)
       : (row.entry?.placements.map((p) => p.path) ?? []);
   // Universal clients share the library directory: one place, not one per client.
   const places = [...new Set(paths)];

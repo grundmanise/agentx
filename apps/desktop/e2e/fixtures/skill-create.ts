@@ -7,10 +7,10 @@
 import type {
   LibraryEntry,
   LibraryPlacement,
-  Occurrence,
   SkillNode,
 } from "#/cli/events.gen.ts";
 
+import { placementAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { HUB, inventory, library, skills } from "./skills.ts";
 
@@ -53,30 +53,28 @@ export const created: LibraryEntry = {
   universal,
 };
 
-const resolved = `${WORKTREES}/${NEW_SKILL}/${NEW_SKILL}`;
+/** A skill placed like the new skill: a symlink in each direct agent, and the library entry. */
+const placedNode = (
+  name: string,
+  hash: string,
+  origin: SkillNode["origin"],
+  description: string,
+  resolved: string
+): SkillNode =>
+  skillNode(`skill:${hash}`, name, origin, description, [
+    ...direct.map((id) =>
+      placementAt(`/home/me/.${id}/skills/${name}`, hash, "symlink", resolved)
+    ),
+    placementAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
+  ]);
 
-const occurrence = (id: string): Occurrence => {
-  const path = universal.includes(id)
-    ? `${LIBRARY}/${NEW_SKILL}`
-    : `/home/me/.${id}/skills/${NEW_SKILL}`;
-  return {
-    configuration: id,
-    id: `${id}:${path}`,
-    kind: universal.includes(id) ? "directory" : "symlink",
-    path,
-    resolved_path: resolved,
-    scope: "user",
-  };
-};
-
-const node: SkillNode = {
-  content_hash: "h-standup",
-  description: NEW_DESCRIPTION,
-  logical_id: "skill:h-standup",
-  name: NEW_SKILL,
-  occurrences: [...direct, ...universal].map(occurrence),
-  physical_id: "skill:h-standup",
-};
+const node = placedNode(
+  NEW_SKILL,
+  "h-standup",
+  { kind: "hub" },
+  NEW_DESCRIPTION,
+  `${WORKTREES}/${NEW_SKILL}/${NEW_SKILL}`
+);
 
 /** The scan after `skill new`: the Skills fixture's machine with the new skill. */
 export const inventoryAfter = {
@@ -130,20 +128,14 @@ const addedEntry = (name: string): LibraryEntry => ({
 });
 
 /** The skill node of a managed skill of the source. */
-const addedNode = (name: string): SkillNode => ({
-  ...node,
-  content_hash: `h-${name}`,
-  description: descriptions[name] ?? "",
-  logical_id: `skill:h-${name}`,
-  name,
-  occurrences: node.occurrences.map((o) => ({
-    ...o,
-    id: o.id.replace(NEW_SKILL, name),
-    path: o.path.replace(NEW_SKILL, name),
-    resolved_path: `${LIBRARY}/${name}`,
-  })),
-  physical_id: `skill:h-${name}`,
-});
+const addedNode = (name: string): SkillNode =>
+  placedNode(
+    name,
+    `h-${name}`,
+    { kind: "source", source: ANTHROPIC },
+    descriptions[name] ?? "",
+    `${LIBRARY}/${name}`
+  );
 
 /** The Skills fixture's machine with these skills of the source installed. */
 const withAdded = (names: string[], scanCounter: number) => {

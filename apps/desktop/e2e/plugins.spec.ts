@@ -225,7 +225,13 @@ test("a skill's description renders its inline Markdown", async ({
     ...inventory,
     skills: inventory.skills.map((s) =>
       s.name === "commit-helper"
-        ? { ...s, description: "Write **commit messages** with `git commit`" }
+        ? {
+            ...s,
+            versions: s.versions.map((v) => ({
+              ...v,
+              description: "Write **commit messages** with `git commit`",
+            })),
+          }
         : s
     ),
   });

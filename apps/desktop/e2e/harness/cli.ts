@@ -37,7 +37,14 @@ import { test as base } from "@playwright/test";
 import type { Page, WebSocketRoute } from "@playwright/test";
 
 import { SCHEMA_VERSION } from "#/cli/events.gen.ts";
-import type { Configuration, ListedSkill, LogEvent } from "#/cli/events.gen.ts";
+import type {
+  Configuration,
+  ListedSkill,
+  LogEvent,
+  SkillNode,
+  SkillOrigin,
+  SkillPlacement,
+} from "#/cli/events.gen.ts";
 import type { ServeEvent } from "#/cli/transport.ts";
 
 import type { Door } from "../../scripts/agentx-serve.ts";
@@ -78,25 +85,71 @@ export interface ServeStart {
 /** The door of every serve child of the mock, as `serve_door` answers. */
 const door: Door = { token: "e2e-t0ken", url: "ws://127.0.0.1:4999/" };
 
+/** The library on the machine a passing launch reports. */
+export const libraryPath = "/home/me/.agents/skills";
+
 /**
  * A configuration as an inventory lists it, with `overrides` in place of the defaults: one that
- * reads the library places through it, any other by symlink.
+ * reads the library places through it, any other by symlink. It reads the skills folder in its
+ * own folder, and the library when it reads it.
  */
 export const configuration = (
   id: string,
   overrides: Partial<Configuration> = {}
-): Configuration => ({
-  client: id,
-  enabled: true,
-  id,
-  logical_id: id,
-  name: id,
-  path: `/home/me/.${id}`,
-  physical_id: id,
-  placement: overrides.reads_library === true ? "library" : "symlink",
-  reads_library: false,
-  ...overrides,
+): Configuration => {
+  const path = overrides.path ?? `/home/me/.${id}`;
+  const readsLibrary = overrides.reads_library === true;
+  return {
+    client: id,
+    enabled: true,
+    id,
+    logical_id: id,
+    name: id,
+    path,
+    physical_id: id,
+    placement: readsLibrary ? "library" : "symlink",
+    reads_library: false,
+    skill_dirs: [...(readsLibrary ? [libraryPath] : []), `${path}/skills`],
+    ...overrides,
+  };
+};
+
+/** A placement of a skill at `path`, of content `hash`, that leads to `resolved`. */
+export const placementAt = (
+  path: string,
+  hash: string,
+  kind: SkillPlacement["kind"] = "directory",
+  resolved = path
+): SkillPlacement => ({
+  content_hash: hash,
+  id: `placement:${path}`,
+  kind,
+  path,
+  resolved_path: resolved,
 });
+
+/**
+ * A skill node named `name` from `origin`, at `placements`, each version described as
+ * `description`; `id` is its logical and its physical id.
+ */
+export const skillNode = (
+  id: string,
+  name: string,
+  origin: SkillOrigin,
+  description: string,
+  placements: SkillPlacement[]
+): SkillNode => {
+  const hashes = [...new Set(placements.map((p) => p.content_hash))];
+  hashes.sort();
+  return {
+    logical_id: id,
+    name,
+    origin,
+    physical_id: id,
+    placements,
+    versions: hashes.map((hash) => ({ content_hash: hash, description })),
+  };
+};
 
 /** The label of the machine a passing launch reports. */
 export const machineLabel = "studio-mac";
@@ -161,9 +214,6 @@ export const passingDoctor: InlineEvent[] = [
     type: "doctor",
   },
 ];
-
-/** The library on the machine a passing launch reports. */
-export const libraryPath = "/home/me/.agents/skills";
 
 /** This machine, as the inventory of a passing launch lists it. */
 const thisMachine = {
