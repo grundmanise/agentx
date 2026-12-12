@@ -541,7 +541,7 @@
   --radius-hunk-pane: 10px;
   --radius-diff-segment: 4px;
   --radius-dialog: 24px;
-  /* The main panel's radius: the drop zone sits in the window as the panel does. */
+  /* The drop zone takes the main panel's radius. */
   --radius-drop: var(--radius-shell-panel);
   --radius-drop-tile: 18px;
   --radius-sheet: 20px;
@@ -623,8 +623,9 @@
   --height-command: 32px;
   --height-status: 30px;
   --margin-panel: 10px;
-  /* The drop zone's inset from every window edge: the main panel's. */
-  --padding-drop: var(--margin-panel);
+  /* The drop zone, centred in the window: 80% of its width and of its height. */
+  --width-drop-zone: 80%;
+  --height-drop-zone: 80%;
   --outline-width-focus: 2px;
   --outline-offset-focus: 2px;
 
