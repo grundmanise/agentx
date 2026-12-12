@@ -126,6 +126,9 @@ func (w *walker) walk(dir, rel string, stack []string) {
 		return
 	}
 	for _, e := range entries {
+		if strings.EqualFold(e.Name(), ".git") {
+			continue
+		}
 		path := filepath.Join(dir, e.Name())
 		childRel := e.Name()
 		if rel != "" {

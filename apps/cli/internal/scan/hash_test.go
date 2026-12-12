@@ -41,4 +41,16 @@ func TestContentHashCoversFilesOnly(t *testing.T) {
 	if got := contentHash(dir, nil, func(string) {}); got != wantHex {
 		t.Fatalf("contentHash = %s, want %s", got, wantHex)
 	}
+
+	for _, git := range []string{".git", filepath.Join("ref", ".GIT")} {
+		if err := os.MkdirAll(filepath.Join(dir, git), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, git, "HEAD"), []byte("ref: refs/heads/main\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := contentHash(dir, nil, func(string) {}); got != wantHex {
+		t.Fatalf("contentHash with .git folders = %s, want %s", got, wantHex)
+	}
 }
