@@ -156,9 +156,9 @@ const pluginRow = (name: string): SkillRow => ({
   kind: "plugin",
   modified: false,
   name,
-  occurrences: [],
   pills: [],
   published: false,
+  sightings: [],
   universal: false,
 });
 

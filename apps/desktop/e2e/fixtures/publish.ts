@@ -37,7 +37,6 @@ const hubSkill = (
   fields: Partial<LibraryEntry> = {}
 ): LibraryEntry => ({
   content_hash: `h-${name}`,
-  fork_id: `${name}-fork-id`,
   kind: "managed",
   name,
   placements: placements(name),
@@ -105,7 +104,7 @@ const diff = (
   name,
   patch: `diff --git a/${path} b/${path}\n`,
   path,
-  schema_version: 6,
+  schema_version: 7,
   status,
   type: "diff",
 });

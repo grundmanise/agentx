@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"sort"
-	"strings"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
@@ -12,10 +11,13 @@ import (
 )
 
 // The hub step brings a fork up to date with what another machine
-// published to the hub, by a plain Git merge on the ancestry the two
-// histories share: nothing when the hub holds nothing this machine lacks, a
-// fast-forward when this machine holds nothing the hub lacks, and otherwise
-// a merge of the two tips, git finding their merge base. It is the first
+// published to the hub, by a plain Git merge of the two histories: nothing
+// when the hub holds nothing this machine lacks, a fast-forward when this
+// machine holds nothing the hub lacks, and otherwise a merge of the two
+// tips, git finding their merge base. Two histories that share no commit,
+// as two machines that each created a skill of one name leave, are merged
+// with no merge base: a hub skill is named by its name, so the two are one
+// skill. It is the first
 // step of a fork's update, see updateRun.hubStep; a publish never takes
 // anything in. A clean merge is committed by the fork commit writer, with
 // the local tip and the remote tip as its parents and the base the two
@@ -23,10 +25,9 @@ import (
 // move to it in one journal, as an update's do. A merge that conflicts
 // becomes a pending merge in a checkout under agentx home, as an update's
 // does: the fork's worktree and branch stay as they are, and the next
-// update of the fork completes it once it is resolved there with git. The
-// hub step refuses a remote branch of the same name that is another
-// fork, by its fork id. It records the fork's unpublished edits before it
-// takes anything in, see recordFirst, so they are kept, still unpublished.
+// update of the fork completes it once it is resolved there with git. It
+// records the fork's unpublished edits before it takes anything in, see
+// recordFirst, so they are kept, still unpublished.
 
 // pullEvent is what the hub step did to one fork.
 type pullEvent struct {
@@ -49,10 +50,8 @@ const (
 
 // remoteForks is what the hub held of the forks a run covers,
 // as its fetch left the remote-tracking branches: each fork's remote tip,
-// by name, and the lineage of every remote tip the fork's own branch does
-// not hold already, read in one walk. For a fork renamed here whose own
-// name has no branch there, that is the branch of the name it was renamed
-// from, see publishedName.
+// by name, and the lineage of every remote tip of a fork's own name that
+// differs from its branch here, read in one walk.
 type remoteForks struct {
 	remote string // the hub's git remote, whose remote-tracking branches were read
 	tips   map[string]string
@@ -62,19 +61,11 @@ type remoteForks struct {
 // walkRemoteForks reads remoteForks for names from the hub's
 // remote-tracking branches, tips, by name, which the run read already. It
 // walks the remote tips of names that differ from the local ones, in one
-// git process; for a
-// renamed skill whose own name has no branch there, the tip of the old
-// name's, see publishedName, so that its fork id tells whether it is the
-// same skill.
+// git process.
 func (inv *invocation) walkRemoteForks(ctx context.Context, gitDir, remote string, tips map[string]string, records map[string]lineage.Record, names []string) (remoteForks, error) {
 	var walk []string
 	for _, n := range names {
-		rec := records[n]
-		tip := tips[n]
-		if tip == "" && rec.Fork != nil {
-			tip = tips[publishedName(n, rec.Fork.Renamed, tips)]
-		}
-		if tip != "" && tip != rec.Commit {
+		if tip := tips[n]; tip != "" && tip != records[n].Commit {
 			walk = append(walk, tip)
 		}
 	}
@@ -138,20 +129,18 @@ func (inv *invocation) syncFork(ctx context.Context, gitDir string, rec lineage.
 // gives it a fork with a merge pending: the update completes that one, see
 // judgeForkCompletion. In this order: a fork the hub holds no
 // branch of, or one that holds what the fork holds already, is left as it
-// is, up to date; a remote branch whose history names another fork id than
-// the fork's, or one of the two that names none, is refused, exit code 6,
-// since two forks of one name are never tangled; so are a remote branch
-// that shares no commit with the fork, a fork whose worktree git cannot
-// work in, see worktreeHealth, and one with a repository nested in it that
-// no ignore rule covers or what git cannot record, see recordFirst, exit
-// code 6, before anything is written. A fork the hub has
+// is, up to date; a fork whose worktree git cannot work in, see
+// worktreeHealth, and one with a repository nested in it that no ignore
+// rule covers or what git cannot record, see recordFirst, are refused,
+// exit code 6, before anything is written. A fork the hub has
 // nothing new for is up to date whatever its worktree holds. Then the
 // fork's unpublished edits are recorded, see recordFirst, and what follows
 // is judged on the tip that holds them.
 //
 // A fork whose tip the remote tip descends from is fast-forwarded to it.
-// Any other is merged with it by merge-tree, with git's own merge base: a
-// clean merge is committed here by the fork commit writer, with the local
+// Any other is merged with it by merge-tree, with git's own merge base, or
+// with none when the two histories share no commit: a clean merge is
+// committed here by the fork commit writer, with the local
 // tip and the remote tip as its parents and the base lineage.PickBase
 // chooses as its Agentx-Base; one that conflicts is left pending under the
 // lock, with that base in its MERGE_MSG.
@@ -163,16 +152,10 @@ func (inv *invocation) judgePull(ctx context.Context, gitDir string, rec lineage
 		return pullUpToDate, nil, nil
 	}
 	there := remote.walked[theirs]
-	if f := sameForkRefusal(rec, there, "updated"); f != nil {
-		return "", nil, f
-	}
-	out, status, err := inv.git.IsolatedStatus(ctx, gitDir, 1, "merge-base", rec.Commit, theirs)
-	base := strings.TrimSpace(out)
+	base, err := mergeBase(ctx, inv.git, gitDir, rec.Commit, theirs)
 	switch {
 	case err != nil:
 		return "", nil, failureOf(storeFailure(err))
-	case status != 0:
-		return "", nil, unrelatedHubRefusal(rec)
 	case base == theirs:
 		return pullUpToDate, nil, nil
 	}
@@ -249,37 +232,6 @@ func (inv *invocation) judgePull(ctx context.Context, gitDir string, rec lineage
 	return pullMerged, u, nil
 }
 
-// sameForkRefusal refuses to take in, or to publish over, a remote branch
-// whose history there says is not the fork rec: its nearest fork id is
-// another one, or one of the two names none, so nothing can tell that
-// they are one fork. Two forks of one name are never tangled; the way on
-// is to give this machine's another name, under which it publishes as a
-// fork of its own. nil when the ids agree.
-func sameForkRefusal(rec lineage.Record, there lineage.ForkLineage, doing string) *failure {
-	name := sanitised(rec.Name)
-	branch := strings.TrimPrefix(rec.Ref, "refs/heads/")
-	rename := "rename yours with '" + skillCommand("rename", rec.Name, "<new>") + "', then publish that one"
-	here := ""
-	if rec.Fork != nil {
-		here = rec.Fork.ID
-	}
-	switch {
-	case here != "" && there.ID != "" && here != there.ID:
-		return refuse(exitRefused, "the hub's "+branch+" is a different skill than "+name+" on this machine, so "+name+" cannot be "+doing, rename)
-	case here == "" || there.ID == "":
-		return refuse(exitRefused, "the history of "+name+" here or of the hub's "+branch+" records no fork id, so nothing tells that they are one skill and "+name+" cannot be "+doing, rename)
-	}
-	return nil
-}
-
-// unrelatedHubRefusal is the refusal of the hub step of the fork rec when
-// the hub's branch of it shares no commit with its own, which cannot be
-// merged. skill diff --update gives it too, see hubAheadOf.
-func unrelatedHubRefusal(rec lineage.Record) *failure {
-	return refuse(exitRefused, sanitised(rec.Name)+" and the hub's "+strings.TrimPrefix(rec.Ref, "refs/heads/")+" share no commit, so they cannot be merged",
-		"run '"+skillCommand("history", rec.Name)+"' to read the history of yours")
-}
-
 // hubMergeSubject is the subject of the commit that merges what the
 // hub holds of a fork into it, as in "pdf: merge the hub".
 func hubMergeSubject(name string) string {
@@ -323,25 +275,14 @@ func remoteSelection(records map[string]lineage.Record, remote remoteForks) (nam
 // branchOf is the name of the hub's branch that holds the fork
 // rec, as the fetch left it: its own name, or, for a skill renamed here and
 // not yet published under its new name, the nearest name its history
-// records it was renamed from, see publishedName, when that branch is the
-// same skill by its fork id, see walkRemoteForks. A tip equal to the
-// skill's own commit is the same skill without a walk, and the walk leaves
-// such a tip out. "" when it holds neither. Pure.
+// records it was renamed from, see publishedName. "" when it holds
+// neither. Pure.
 func (r remoteForks) branchOf(rec lineage.Record) string {
-	if r.tips[rec.Name] != "" {
-		return rec.Name
+	var renamed []string
+	if rec.Fork != nil {
+		renamed = rec.Fork.Renamed
 	}
-	if rec.Fork == nil || rec.Fork.ID == "" {
-		return ""
-	}
-	old := publishedName(rec.Name, rec.Fork.Renamed, r.tips)
-	switch {
-	case old == "":
-		return ""
-	case r.tips[old] == rec.Commit, r.walked[r.tips[old]].ID == rec.Fork.ID:
-		return old
-	}
-	return ""
+	return publishedName(rec.Name, renamed, r.tips)
 }
 
 // hubSkills is the names of hub skills records holds, those whose

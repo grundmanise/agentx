@@ -9,6 +9,7 @@ import type {
   InventoryEvent,
   LibraryEntry,
   SkillNode,
+  SkillOccurrence,
 } from "#/cli/events.gen.ts";
 import { detailsOf } from "#/screens/skills/details.ts";
 import { adoptArgs, importOf } from "#/screens/skills/placements.ts";
@@ -19,29 +20,39 @@ const recorded = (lists: Partial<Adoptable>): Adoptable[] => [
   { skills: [], tool: "vercel", ...lists },
 ];
 
-/** A skill node with one occurrence in Cursor: `fields` say its path, kind and scope. */
+/** A skill node of this machine with one occurrence in Cursor's folder: `fields` say its path and kind. */
 const inCursor = (
   name: string,
-  fields: Partial<SkillNode["occurrences"][number]>,
-  hash = `h-own-${name}`
+  fields: Partial<SkillOccurrence> = {}
 ): SkillNode => ({
-  content_hash: hash,
-  description: "",
-  logical_id: `skill:${hash}`,
+  logical_id: `skill:machine:${name}`,
   name,
   occurrences: [
     {
-      configuration: "cursor",
-      id: `cursor:${name}`,
+      content_hash: `h-own-${name}`,
+      id: `occurrence:${name}`,
       kind: "directory",
       path: `/home/me/.cursor/skills/${name}`,
       resolved_path: `/home/me/.cursor/skills/${name}`,
-      scope: "user",
       ...fields,
     },
   ],
-  physical_id: `skill:${hash}`,
+  origin: { kind: "machine" },
+  physical_id: `skill:machine:${name}`,
+  versions: [{ content_hash: `h-own-${name}`, description: "" }],
 });
+
+/** The acme-tools plugin, installed in Cursor, and its skill commit-helper. */
+const pluginPath = "/home/me/.cursor/plugins/acme-tools";
+const commitHelper: SkillNode = {
+  ...inCursor("commit-helper", {
+    path: `${pluginPath}/skills/commit-helper`,
+    resolved_path: `${pluginPath}/skills/commit-helper`,
+  }),
+  logical_id: "skill:plugin:commit-helper",
+  origin: { kind: "plugin", plugin: "plugin:acme-tools" },
+  physical_id: "skill:plugin:commit-helper",
+};
 
 /** A library skill: unmanaged, of a source when it names one, or a hub skill. */
 const libraryEntry = (
@@ -51,23 +62,27 @@ const libraryEntry = (
 ): LibraryEntry => ({
   content_hash: `h-${name}`,
   kind: source === undefined && !hub ? "unmanaged" : "managed",
-  ...(hub ? { fork_id: `${name}-fork-id` } : {}),
   name,
   placements: [],
   universal: [],
   ...(source === undefined ? {} : { source, subpath: name }),
 });
 
-const configuration = (id: string, name: string): Configuration => ({
+const configuration = (
+  id: string,
+  name: string,
+  pluginDirs: string[] = []
+): Configuration => ({
   client: id,
   enabled: true,
+  enabled_plugins: {},
   id,
-  logical_id: id,
   name,
   path: `/home/me/.${id}`,
-  physical_id: id,
   placement: "symlink",
+  plugin_dirs: pluginDirs,
   reads_library: false,
+  skill_dirs: [`/home/me/.${id}/skills`],
 });
 
 /**
@@ -77,7 +92,7 @@ const configuration = (id: string, name: string): Configuration => ({
 const inventory = {
   configurations: [
     configuration("claude-code", "Claude Code"),
-    configuration("cursor", "Cursor"),
+    configuration("cursor", "Cursor", [pluginPath]),
   ],
   library: [
     libraryEntry("scratch"),
@@ -85,62 +100,61 @@ const inventory = {
     libraryEntry("pdf", "https://github.com/acme/skills"),
     libraryEntry("journal", undefined, true),
   ],
-  plugins: [],
-  skills: [
-    inCursor("notes", {}, "h-notes"),
-    inCursor("commit-helper", { plugin: "acme-tools" }, "h-commit"),
+  plugins: [
+    {
+      logical_id: "plugin:acme-tools",
+      marketplace: "acme",
+      name: "acme-tools",
+      occurrences: [
+        {
+          hooks: [],
+          id: "occurrence:acme-tools:cursor",
+          path: pluginPath,
+          version: "1.0.0",
+        },
+      ],
+      physical_id: "plugin:acme-tools:machine-1",
+    },
   ],
+  skills: [inCursor("notes"), commitHelper],
 } satisfies Pick<
   InventoryEvent,
   "configurations" | "library" | "plugins" | "skills"
 >;
 
-/**
- * A directory two clients each hold, with the same content, whose frontmatter name is not the
- * directory's name.
- */
+/** A directory of one name that two clients each hold. */
 const meetingNotes: SkillNode = {
-  content_hash: "h-meeting",
-  description: "",
-  logical_id: "skill:h-meeting",
-  name: "Meeting Notes",
+  ...inCursor("meeting-notes"),
   occurrences: ["cursor", "claude-code"].map((id) => ({
-    configuration: id,
+    content_hash: "h-meeting",
     id: `${id}:meeting-notes`,
     kind: "directory" as const,
     path: `/home/me/.${id}/skills/meeting-notes`,
     resolved_path: `/home/me/.${id}/skills/meeting-notes`,
-    scope: "user" as const,
   })),
-  physical_id: "skill:h-meeting",
 };
 
 /** A symlink of the user's in Cursor's own skills directory. */
-const linked = inCursor(
-  "linked",
-  { kind: "symlink", resolved_path: "/home/me/work/linked" },
-  "h-linked"
-);
-
-/** Cursor's own directory called pdf, with other content than the library's skill of that name. */
-const ownPdf = inCursor("pdf", {});
-/** Cursor's own directory called journal, with other content than the library's hub skill. */
-const ownJournal = inCursor("journal", {});
-/** Cursor's own directory called scratch, with other content than the library's skill of that name. */
-const ownScratch = inCursor("scratch", {});
-/** A skill of a project Cursor is opened in. */
-const inProject = inCursor("project-notes", {
-  path: "/home/me/work/app/.cursor/skills/project-notes",
-  resolved_path: "/home/me/work/app/.cursor/skills/project-notes",
-  scope: "project",
+const linked = inCursor("linked", {
+  kind: "symlink",
+  resolved_path: "/home/me/work/linked",
 });
+
+/** Cursor's own directory called pdf, beside the library's skill of that name. */
+const ownPdf = inCursor("pdf");
+/** Cursor's own directory called journal, beside the library's hub skill. */
+const ownJournal = inCursor("journal");
+/** Cursor's own directory called scratch, beside the library's skill of that name. */
+const ownScratch = inCursor("scratch");
 /** Cursor's own directory whose name reads as a flag. */
-const dashed = inCursor("--all", {});
+const dashed = inCursor("--all");
 
 /** The row `key` names on the machine with `more` skills, where the inventory lists `adoptable`. */
 const rowOf = (key: string, adoptable: Adoptable[], more: SkillNode[] = []) => {
   const whole: InventoryEvent = {
-    edges: [],
+    edges: [
+      { from: "plugin:acme-tools:cursor", to: "skill:plugin:commit-helper" },
+    ],
     installs: [],
     instance_id: "instance-1",
     machine: {
@@ -153,7 +167,7 @@ const rowOf = (key: string, adoptable: Adoptable[], more: SkillNode[] = []) => {
     },
     mcp_servers: [],
     scan_counter: 1,
-    schema_version: 6,
+    schema_version: 7,
     settings: { ignore_system_files: true },
     sources: [],
     type: "inventory",
@@ -205,38 +219,38 @@ const table: [
   ],
   [
     "a directory in a client's own skills directory",
-    rowOf("skill:h-notes", []),
+    rowOf("skill:machine:notes", []),
     ["skill", "import", "notes"],
   ],
   [
-    "a directory whose name is not the skill's frontmatter name",
-    rowOf("skill:h-meeting", [], [meetingNotes]),
+    "a directory two clients hold",
+    rowOf("skill:machine:meeting-notes", [], [meetingNotes]),
     ["skill", "import", "meeting-notes"],
   ],
   [
     "a directory whose name starts with a dash, after --",
-    rowOf("skill:h-own---all", [], [dashed]),
+    rowOf("skill:machine:--all", [], [dashed]),
     ["skill", "import", "--", "--all"],
   ],
   [
     "a directory under the name of a skill agentx installed from a source",
-    rowOf("skill:h-own-pdf", [], [ownPdf]),
+    rowOf("skill:machine:pdf", [], [ownPdf]),
     ["skill", "import", "pdf"],
   ],
   [
     "a directory under the name of a hub skill",
-    rowOf("skill:h-own-journal", [], [ownJournal]),
+    rowOf("skill:machine:journal", [], [ownJournal]),
     "Rename this skill to import it",
   ],
   [
     "a directory under the name of another unmanaged library skill",
-    rowOf("skill:h-own-scratch", [], [ownScratch]),
+    rowOf("skill:machine:scratch", [], [ownScratch]),
     "Your library already has a skill named scratch",
   ],
   [
     "a directory under the name of a library skill another tool installed from a source",
     rowOf(
-      "skill:h-own-scratch",
+      "skill:machine:scratch",
       recorded({
         skills: ["scratch"],
         source: "https://github.com/acme/skills",
@@ -247,15 +261,10 @@ const table: [
   ],
   [
     "a symlink in a client's own skills directory",
-    rowOf("skill:h-linked", [], [linked]),
+    rowOf("skill:machine:linked", [], [linked]),
     "It's a link",
   ],
-  [
-    "a skill of a project",
-    rowOf("skill:h-own-project-notes", [], [inProject]),
-    "It's in a project's folder",
-  ],
-  ["a plugin's skill", rowOf("skill:h-commit", []), undefined],
+  ["a plugin's skill", rowOf("skill:plugin:commit-helper", []), undefined],
   ["a skill of a source", rowOf("pdf", []), undefined],
 ];
 
@@ -272,7 +281,7 @@ for (const [what, row, want] of table) {
 }
 
 test("importOf names the library skill in the way of a folder", () => {
-  assert.deepEqual(importOf(rowOf("skill:h-own-journal", [], [ownJournal])), {
+  assert.deepEqual(importOf(rowOf("skill:machine:journal", [], [ownJournal])), {
     inTheWay: "journal",
     why: "Your library already has a skill named journal. Rename this skill to import it",
   });
@@ -280,9 +289,11 @@ test("importOf names the library skill in the way of a folder", () => {
 
 test("a client's own folder named as a managed skill another tool recorded names that tool", () => {
   const source = "https://github.com/acme/skills";
-  const row = rowOf("skill:h-own-pdf", recorded({ managed: ["pdf"], source }), [
-    ownPdf,
-  ]);
+  const row = rowOf(
+    "skill:machine:pdf",
+    recorded({ managed: ["pdf"], source }),
+    [ownPdf]
+  );
   assert.equal(originOf(row), "Skills CLI");
   assert.deepEqual(detailsOf(row, inventory.configurations).at(-1), {
     key: "Installed by",

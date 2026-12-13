@@ -513,7 +513,7 @@ func cloudRemoval(name string, from []string, universal func(string) bool) error
 // machineEntry is the entry skill place writes for the skill called name:
 // one that follows the latest version, naming the skill as this machine's
 // library knows it, its source and subpath for a skill of a shared source,
-// the hub and its fork id for a hub skill, or, when this
+// the hub for a hub skill, or, when this
 // machine holds no such skill, as snap already lists it. Its placements
 // are left to placeInSnapshot. An unmanaged skill, which no machine can
 // install, is refused, exit code 6, and a hub skill the hub
@@ -533,9 +533,6 @@ func (inv *invocation) machineEntry(sc skillContext, snap snapshot, name string)
 		return snapshotSkill{}, inv.noLibrarySkill(name)
 	case rec.Kind == lineage.KindFork:
 		e := snapshotSkill{Name: name, Kind: lineage.KindManaged, Source: sc.hub, Placements: []string{}}
-		if rec.Fork != nil {
-			e.ForkID = rec.Fork.ID
-		}
 		if sc.publishedRead && sc.published[name] == "" {
 			inv.out.warn(name + " is not published to the hub, so the " + cloudMachine + " machine cannot install it until you run '" + publishCommand(name) + "'")
 		}
@@ -550,7 +547,7 @@ func (inv *invocation) machineEntry(sc skillContext, snap snapshot, name string)
 // following is e as an entry that follows the latest version: its version
 // and its upstream left out, which only an export writes.
 func following(e snapshotSkill) snapshotSkill {
-	return snapshotSkill{Name: e.Name, Kind: e.Kind, ForkID: e.ForkID, Source: e.Source, Subpath: e.Subpath, Placements: slices.Clone(e.Placements)}
+	return snapshotSkill{Name: e.Name, Kind: e.Kind, Source: e.Source, Subpath: e.Subpath, Placements: slices.Clone(e.Placements)}
 }
 
 // snapshotEntry is the entry of snap for the skill called name, nil when it

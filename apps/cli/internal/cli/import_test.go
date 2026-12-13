@@ -583,8 +583,6 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 			}
 			e["source"] = credentialed
 		}), "canonical URL of a source"},
-		{"a fork id on a shared source's entry", recordWith("fork_id", "0b3f6c9e-2d4a-4f1e-9a7b-1c2d3e4f5a6b"), "only hub skills have"},
-		{"a fork id that is not one", hubWith("fork_id", "nonsense"), "not one"},
 		{"a hub skill with a subpath", edited(func(doc map[string]any) {
 			delete(doc["skills"].([]any)[0].(map[string]any), "source")
 		}), "and hub skills have no subpath"},
@@ -793,7 +791,7 @@ func TestImportListsWhatTheStoreHas(t *testing.T) {
 	equal(t, "gamma's action", states["gamma"]["action"], importInstalled)
 	// beta's branch names alpha's version, which is no version of beta.
 	equal(t, "beta's action", states["beta"]["action"], importSkipped)
-	contains(t, "beta's reason", states["beta"]["reason"].(string), "beta on this machine comes from another source or folder than the one the snapshot names")
+	contains(t, "beta's reason", states["beta"]["reason"].(string), "beta on this machine is another skill than the one the snapshot names")
 	equal(t, "summary", h.one(out.stdout, "result")["summary"],
 		"snapshot applied: 1 skill added, 1 skill skipped, 1 skill already up to date")
 }

@@ -17,8 +17,7 @@ import (
 // TestSkillForkConvertsManagedSkills forks two managed skills in their
 // place, one as it was installed and one edited beside a file the system
 // file list names. Each import branch becomes the fork's: the tip is a
-// creation commit of its own, with a new fork id, whose parent is the
-// import and whose tree is the import's for the unedited skill and holds
+// creation commit of its own, whose parent is the import and whose tree is the import's for the unedited skill and holds
 // exactly the edit for the other. The library directory moved, the ignored
 // file with it, into the worktree, whose status is clean, and the library
 // holds a relative symlink to it; every placement is as it was, and the
@@ -54,7 +53,6 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 		}
 		tip := h.ref(lineage.ForkRef(name))
 		equal(t, name+": the parent", h.storeGit("rev-list", "--parents", "-1", tip), tip+" "+imports[name])
-		equal(t, name+": the fork id", ev["fork_id"], h.trailer(tip, lineage.TrailerForkID))
 		equal(t, name+": the subject", h.storeGit("log", "-1", "--format=%s", tip), "Fork "+name+" from "+s.url+"/skills/"+name+" at "+short(h.trailer(imports[name], lineage.TrailerHash)))
 		root := filepath.Join(h.agentx, "worktrees", name)
 		equal(t, name+": git status in the worktree", gitIn(t, h, root, "status", "--porcelain"), "")
@@ -66,10 +64,10 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 		}
 		// The skill of the source left the library and one of the user's
 		// own entered it.
-		if storedInstall(t, h, s.url, "skills/"+name, "").Removed == "" {
+		if storedInstall(t, h, home.SourceInstall(name, s.url, name)).Removed == "" {
 			t.Errorf("%s: no date it left the library as the source's skill", name)
 		}
-		if storedInstall(t, h, "", "", ev["fork_id"].(string)).Added == "" {
+		if storedInstall(t, h, home.HubInstall(name)).Added == "" {
 			t.Errorf("%s: no date it entered the library as a fork", name)
 		}
 	}
@@ -90,14 +88,12 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 
 // TestForksOfOneVersionShareTheImport forks one version of a skill on two
 // machines, in its place on one and beside it under a new name on the
-// other, where the skill also has a copy in one client. The forks have ids
-// of their own and the same import as their parent. The fork beside the
-// skill writes its name into SKILL.md, keeps the upstream's directory in
-// its branch and is placed as the skill is, the copy included, which
-// stays as it was. Forked in its place on the second machine too, the
-// skill is a third fork of the version, with an id of its own, though its
-// name is the first machine's: a publish of one over the other is refused,
-// see TestPublishRefusesADifferentFork.
+// other, where the skill also has a copy in one client. The forks have the
+// same import as their parent. The fork beside the skill writes its name
+// into SKILL.md, keeps the upstream's directory in its branch and is placed
+// as the skill is, the copy included, which stays as it was. Forked in its
+// place on the second machine too, the skill has the same import as its
+// parent, and is the first machine's skill by its name.
 func TestForksOfOneVersionShareTheImport(t *testing.T) {
 	t.Parallel()
 	a, s := installHarness(t)
@@ -112,9 +108,6 @@ func TestForksOfOneVersionShareTheImport(t *testing.T) {
 
 	tipA, tipB := a.ref(lineage.ForkRef("alpha")), b.ref(lineage.ForkRef("my-alpha"))
 	equal(t, "the shared import", b.storeGit("rev-parse", tipB+"^"), a.storeGit("rev-parse", tipA+"^"))
-	if idA, idB := a.trailer(tipA, lineage.TrailerForkID), b.trailer(tipB, lineage.TrailerForkID); idA == idB || idB == "" {
-		t.Errorf("the fork ids are %q and %q", idA, idB)
-	}
 	equal(t, "the original", b.ref(lineage.ManagedRef("alpha")), a.storeGit("rev-parse", tipA+"^"))
 	equal(t, "the renamed fork's directory", b.storeGit("ls-tree", "--name-only", tipB), "alpha")
 	equal(t, "what the rename changes", b.storeGit("diff-tree", "-r", "--name-status", tipB+"^", tipB), "M\talpha/SKILL.md")
@@ -142,9 +135,6 @@ func TestForksOfOneVersionShareTheImport(t *testing.T) {
 	b.mustRun("skill", "fork", "alpha")
 	tipB = b.ref(lineage.ForkRef("alpha"))
 	equal(t, "the import of b's alpha", b.storeGit("rev-parse", tipB+"^"), a.storeGit("rev-parse", tipA+"^"))
-	if idA, idB := a.trailer(tipA, lineage.TrailerForkID), b.trailer(tipB, lineage.TrailerForkID); idA == idB {
-		t.Errorf("both machines' alpha have the fork id %q", idA)
-	}
 }
 
 // pluginHome gives h's user a plugin called formatter, which provides a
@@ -269,9 +259,6 @@ func TestSkillForkOfAFork(t *testing.T) {
 	equal(t, "the edit in the fork", fileBody(t, filepath.Join(h.library, "alpha", "notes.md")), "edited\n")
 	equal(t, "the edit in the new fork", fileBody(t, filepath.Join(h.library, "alpha-two", "notes.md")), "edited\n")
 	equal(t, "the kept history", h.storeGit("rev-list", "--count", tip), "5")
-	if a, b := h.trailer(source+"^^", lineage.TrailerForkID), h.trailer(tip, lineage.TrailerForkID); a == b || b == "" {
-		t.Errorf("the fork ids are %q and %q", a, b)
-	}
 	equal(t, "the origin", h.trailer(tip, lineage.TrailerOriginSkill), "alpha")
 	equal(t, "what the creation commit changes", h.storeGit("diff-tree", "-r", "--name-status", source, tip), "D\tREADME.md\nM\talpha/SKILL.md")
 	contains(t, "SKILL.md", h.storeGit("cat-file", "blob", tip+":alpha/SKILL.md"), "name: alpha-two\n")
@@ -391,14 +378,41 @@ func TestRenameFrontmatter(t *testing.T) {
 // what a scan found, and finds no bare name, which is no plugin's.
 func TestPluginOccurrence(t *testing.T) {
 	t.Parallel()
-	occ := func(plugin, config, path, scope string) scan.Occurrence {
-		return scan.Occurrence{Plugin: plugin, Configuration: config, Path: path, ResolvedPath: path, Scope: scope}
+	inventory := scan.Inventory{Configurations: []scan.Configuration{{ID: "claude-code", SkillDirs: []string{"/u/skills"}}, {ID: "codex"}}}
+	plugin := func(name, config, path string) scan.Plugin {
+		for i, c := range inventory.Configurations {
+			if c.ID == config {
+				inventory.Configurations[i].PluginDirs = append(c.PluginDirs, path)
+			}
+		}
+		at := scan.PluginOccurrence{ID: "occurrence:" + path, Path: path}
+		for i, p := range inventory.Plugins {
+			if p.Name == name {
+				inventory.Plugins[i].Occurrences = append(inventory.Plugins[i].Occurrences, at)
+				return inventory.Plugins[i]
+			}
+		}
+		p := scan.Plugin{PhysicalID: "plugin:" + name, LogicalID: "plugin:" + name, Name: name, Occurrences: []scan.PluginOccurrence{at}}
+		inventory.Plugins = append(inventory.Plugins, p)
+		return p
 	}
-	inventory := scan.Inventory{Skills: []scan.Skill{
-		{Occurrences: []scan.Occurrence{occ("fmt", "codex", "/c/fmt/skills/format", "user"), occ("fmt", "claude-code", "/a/fmt/skills/format", "user")}},
-		{Occurrences: []scan.Occurrence{occ("lint", "claude-code", "/a/lint/skills/check", "user"), occ("", "claude-code", "/u/skills/check", "user")}},
-		{Occurrences: []scan.Occurrence{occ("style", "claude-code", "/a/style/skills/check", "user"), occ("proj", "claude-code", "/p/proj/skills/only", "project")}},
-	}}
+	skill := func(origin scan.SkillOrigin, paths []string, plugins ...scan.Plugin) {
+		node := scan.Skill{PhysicalID: "skill:" + paths[0], Origin: origin}
+		for _, path := range paths {
+			node.Occurrences = append(node.Occurrences, scan.SkillOccurrence{Path: path, ResolvedPath: path})
+		}
+		for _, p := range plugins {
+			inventory.Edges = append(inventory.Edges, scan.Edge{From: p.PhysicalID, To: node.PhysicalID})
+		}
+		inventory.Skills = append(inventory.Skills, node)
+	}
+	inPlugin := func(name string) scan.SkillOrigin {
+		return scan.SkillOrigin{Kind: scan.OriginPlugin, Plugin: "plugin:" + name}
+	}
+	skill(inPlugin("fmt"), []string{"/c/fmt/skills/format", "/a/fmt/skills/format"}, plugin("fmt", "codex", "/c/fmt"), plugin("fmt", "claude-code", "/a/fmt"))
+	skill(inPlugin("lint"), []string{"/a/lint/skills/check"}, plugin("lint", "claude-code", "/a/lint"))
+	skill(scan.SkillOrigin{Kind: scan.OriginMachine}, []string{"/u/skills/check"})
+	skill(inPlugin("style"), []string{"/a/style/skills/check"}, plugin("style", "claude-code", "/a/style"))
 	for _, tc := range []struct {
 		arg, path string
 		exit      int
@@ -408,8 +422,6 @@ func TestPluginOccurrence(t *testing.T) {
 		{"check", "", exitNotFound.exit},
 		{"lint:check", "/a/lint/skills/check", 0},
 		{"lint:format", "", exitNotFound.exit},
-		{"only", "", exitNotFound.exit},
-		{"proj:only", "", exitNotFound.exit},
 	} {
 		o, err := pluginOccurrence(inventory, tc.arg)
 		code := 0

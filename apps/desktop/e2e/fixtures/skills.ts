@@ -8,14 +8,13 @@ import type {
   HistoryEvent,
   LibraryEntry,
   LibraryPlacement,
-  Occurrence,
   Plugin,
   SkillFileEvent,
   SkillNode,
   SkillVersionEvent,
 } from "#/cli/events.gen.ts";
 
-import { configuration } from "../harness/cli.ts";
+import { configuration, occurrenceAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent, MockCli } from "../harness/cli.ts";
 import { reviewUpdateDiffs } from "./update-diffs.ts";
 
@@ -27,7 +26,10 @@ const WORKTREES = "/home/me/.agentx/worktrees";
 
 /** Two configurations that place skills in their own directories, two that read the library. */
 export const configurations: Configuration[] = [
-  configuration("claude-code", { name: "Claude Code" }),
+  configuration("claude-code", {
+    name: "Claude Code",
+    plugin_dirs: ["/home/me/.claude/plugins/acme-tools"],
+  }),
   configuration("codex", { name: "Codex", reads_library: true }),
   configuration("cursor", { name: "Cursor" }),
   configuration("gemini-cli", { name: "Gemini CLI", reads_library: true }),
@@ -57,7 +59,6 @@ export const library: LibraryEntry[] = [
   {
     content_hash: "h-draft",
     drift: ["not published"],
-    fork_id: "d4af7001c0ffee",
     kind: "managed",
     name: "draft",
     placements: libraryPlacements("draft"),
@@ -91,7 +92,6 @@ export const library: LibraryEntry[] = [
   },
   {
     content_hash: "h-letters",
-    fork_id: "f0f0f0f0f0f0",
     kind: "managed",
     name: "pdf-letters",
     placements: [
@@ -107,7 +107,6 @@ export const library: LibraryEntry[] = [
   },
   {
     content_hash: "h-rn",
-    fork_id: "a1b2c3d4e5f6",
     kind: "managed",
     name: "release-notes",
     placements: [
@@ -142,46 +141,31 @@ export const library: LibraryEntry[] = [
   },
 ];
 
-const occurrence = (
-  configurationId: string,
-  name: string,
-  kind: Occurrence["kind"],
-  resolved: string,
-  plugin?: string
-): Occurrence => {
-  const inPlugin = plugin === undefined ? "" : `plugins/${plugin}/`;
-  const path = universal.includes(configurationId)
-    ? `${LIBRARY}/${name}`
-    : `/home/me/.${configurationId}/${inPlugin}skills/${name}`;
-  return {
-    configuration: configurationId,
-    id: `${configurationId}:${path}`,
-    kind,
-    path,
-    resolved_path: resolved,
-    scope: "user",
-    ...(plugin === undefined ? {} : { plugin }),
-  };
+/** The origin a library skill's node has, by its library entry: its source, the hub, or this machine. */
+const originOf = (name: string): SkillNode["origin"] => {
+  const entry = library.find((e) => e.name === name);
+  if (entry?.kind === "unmanaged") {
+    return { kind: "machine" };
+  }
+  return entry?.subpath === undefined
+    ? { kind: "hub" }
+    : { kind: "source", source: entry.source ?? "" };
 };
 
-/** The node of a library skill as every client sees it: its placements and the library itself. */
+/** The node of a library skill: the library entry, and a symlink to it in each of `direct`. */
 const libraryNode = (
   name: string,
   hash: string,
   description: string,
   direct: string[],
   resolved = `${LIBRARY}/${name}`
-): SkillNode => ({
-  content_hash: hash,
-  description,
-  logical_id: `skill:${hash}`,
-  name,
-  occurrences: [
-    ...direct.map((id) => occurrence(id, name, "symlink", resolved)),
-    ...universal.map((id) => occurrence(id, name, "directory", resolved)),
-  ],
-  physical_id: `skill:${hash}`,
-});
+): SkillNode =>
+  skillNode(`skill:${hash}`, name, originOf(name), description, [
+    ...direct.map((id) =>
+      occurrenceAt(`/home/me/.${id}/skills/${name}`, hash, "symlink", resolved)
+    ),
+    occurrenceAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
+  ]);
 
 export const skills: SkillNode[] = [
   libraryNode(
@@ -213,49 +197,41 @@ export const skills: SkillNode[] = [
     "cursor",
   ]),
   libraryNode("scratch", "h-scratch", "Summarise a long thread into notes", []),
-  {
-    content_hash: "h-commit",
-    description: "Write commit messages the way the team does",
-    logical_id: "skill:h-commit",
-    name: "commit-helper",
-    occurrences: [
-      occurrence(
-        "claude-code",
-        "commit-helper",
-        "directory",
+  skillNode(
+    "skill:h-commit",
+    "commit-helper",
+    { kind: "plugin", plugin: "plugin:acme-tools" },
+    "Write commit messages the way the team does",
+    [
+      occurrenceAt(
         "/home/me/.claude/plugins/acme-tools/skills/commit-helper",
-        "acme-tools"
+        "h-commit"
       ),
-    ],
-    physical_id: "skill:h-commit",
-  },
-  {
-    content_hash: "h-notes",
-    description: "Take meeting notes and list the action items",
-    logical_id: "skill:h-notes",
-    name: "notes",
-    occurrences: [
-      occurrence(
-        "cursor",
-        "notes",
-        "directory",
-        "/home/me/.cursor/skills/notes"
-      ),
-    ],
-    physical_id: "skill:h-notes",
-  },
+    ]
+  ),
+  skillNode(
+    "skill:h-notes",
+    "notes",
+    { kind: "machine" },
+    "Take meeting notes and list the action items",
+    [occurrenceAt("/home/me/.cursor/skills/notes", "h-notes")]
+  ),
 ];
 
 export const plugins: Plugin[] = [
   {
-    configuration: "claude-code",
-    hooks: [],
     logical_id: "plugin:acme-tools",
     marketplace: "acme-marketplace",
     name: "acme-tools",
-    path: "/home/me/.claude/plugins/acme-tools",
+    occurrences: [
+      {
+        hooks: [],
+        id: "occurrence:/home/me/.claude/plugins/acme-tools",
+        path: "/home/me/.claude/plugins/acme-tools",
+        version: "1.4.0",
+      },
+    ],
     physical_id: "plugin:acme-tools",
-    version: "1.4.0",
   },
 ];
 
@@ -292,7 +268,7 @@ const historyEvent = (
   message: subject,
   name: "pdf-letters",
   parents: [],
-  schema_version: 6,
+  schema_version: 7,
   subject,
   time,
   type: "history",
@@ -365,7 +341,7 @@ const skillFile = (
   binary: false,
   name,
   path,
-  schema_version: 6,
+  schema_version: 7,
   size: 0,
   type: "skill_file",
   ...fields,
@@ -414,7 +390,7 @@ const diffEvent = (
   name,
   patch,
   path,
-  schema_version: 6,
+  schema_version: 7,
   status,
   type: "diff",
 });
@@ -502,7 +478,7 @@ export const pdfVersions: SkillVersionEvent[] = [
     commit: "9d8e7f6a5b4c",
     content_hash: "h-pdf",
     name: "pdf",
-    schema_version: 6,
+    schema_version: 7,
     time: "2026-10-02T09:00:00Z",
     type: "skill_version",
   },
@@ -511,7 +487,7 @@ export const pdfVersions: SkillVersionEvent[] = [
     content_hash: "h-pdf-first",
     first: true,
     name: "pdf",
-    schema_version: 6,
+    schema_version: 7,
     time: "2026-09-14T12:00:00Z",
     type: "skill_version",
   },
@@ -600,43 +576,35 @@ export const deletedWithFrontMatter: DiffEvent = diffEvent(
 );
 
 /**
- * A skill two clients each hold as a directory of their own, with the same content, whose
- * frontmatter name is not its directory's name: the CLI reads and the app shows the copy that
- * comes first by configuration, named by its directory.
+ * A skill two clients each hold as a directory of their own, with the same content: the CLI
+ * reads and the app shows the copy that comes first by configuration, named by its directory.
  */
-export const meetingNotes: SkillNode = {
-  content_hash: "h-meeting",
-  description: "Write up a meeting and its decisions",
-  logical_id: "skill:h-meeting",
-  name: "Meeting Notes",
-  occurrences: [
-    occurrence(
-      "cursor",
-      "meeting-notes",
-      "directory",
-      "/home/me/.cursor/skills/meeting-notes"
-    ),
-    occurrence(
-      "claude-code",
-      "meeting-notes",
-      "directory",
-      "/home/me/.claude-code/skills/meeting-notes"
-    ),
-  ],
-  physical_id: "skill:h-meeting",
-};
+export const meetingNotes: SkillNode = skillNode(
+  "skill:h-meeting",
+  "meeting-notes",
+  { kind: "machine" },
+  "Write up a meeting and its decisions",
+  [
+    occurrenceAt("/home/me/.cursor/skills/meeting-notes", "h-meeting"),
+    occurrenceAt("/home/me/.claude-code/skills/meeting-notes", "h-meeting"),
+  ]
+);
 
 /**
  * A skill a client's own skills directory holds as a symlink of the user's: there is no directory
  * of it for `skill import` to take.
  */
-export const linked: SkillNode = {
-  content_hash: "h-linked",
-  description: "Draft a weekly status update",
-  logical_id: "skill:h-linked",
-  name: "linked",
-  occurrences: [
-    occurrence("cursor", "linked", "symlink", "/home/me/work/linked"),
-  ],
-  physical_id: "skill:h-linked",
-};
+export const linked: SkillNode = skillNode(
+  "skill:h-linked",
+  "linked",
+  { kind: "machine" },
+  "Draft a weekly status update",
+  [
+    occurrenceAt(
+      "/home/me/.cursor/skills/linked",
+      "h-linked",
+      "symlink",
+      "/home/me/work/linked"
+    ),
+  ]
+);

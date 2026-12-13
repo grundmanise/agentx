@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
+	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/testshim"
 )
@@ -16,19 +17,19 @@ import (
 // machine b installed it. Every refusal of either step comes before
 // anything changes: a name outside the grammar, a name another skill has, a
 // skill that is not one of the hub's and a merge pending. The rename is
-// then a fork of the skill under the new name that keeps its fork id, with
-// the old branch's commits as its history and the edit a held recorded on
+// then a fork of the skill under the new name, with the old branch's
+// commits as its history and the edit a held recorded on
 // it, still unpublished, placed where the old one was with its copy mode,
 // even once that recorded edit left the copy behind; and the old skill's
-// removal. Until it is published, the renamed skill compares with the old
+// removal, which installs.json records as the old name leaving the library
+// and the new one entering it. Until it is published, the renamed skill compares with the old
 // branch on the hub, so its diff holds the edit and not what was published
 // under the old name. The hub keeps the old branch, which a, holding it
 // under the new name, neither lists as installable nor installs with --all.
 // The publish that creates the new name's branch deletes the old one there,
 // and no other publish does: a deletion the hub rejects warns, names the
 // removal that deletes it, and exits 0. Removed as the hint says, b keeps
-// its alpha and lists the renamed skill, with the same fork id, as
-// installable, and its publish of alpha, which renamed nothing, leaves the
+// its alpha and lists the renamed skill as installable, and its publish of alpha, which renamed nothing, leaves the
 // renamed skill's branch be and puts alpha's back, which a's later
 // publishes leave be too. An old branch b published to after a renamed it
 // holds changes the renamed skill lacks: a's bare publish, which covers the
@@ -38,7 +39,6 @@ import (
 func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	t.Parallel()
 	a, b, _, remote := twoHomes(t)
-	id := a.trailer(a.ref(lineage.ForkRef("alpha")), lineage.TrailerForkID)
 	writeFile(t, filepath.Join(a.forkDir("alpha", "alpha"), "published.md"), "published since its creation\n")
 	a.record("alpha")
 	a.mustRun("skill", "publish", "alpha")
@@ -82,14 +82,12 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	recorded := a.parents(renamed)
 	equal(t, "the recorded commit's parent", a.parents(recorded), published)
 	equal(t, "the rename's subject", a.storeGit("log", "-1", "--format=%s", renamed), "Rename alpha to renamed")
-	equal(t, "the rename's own fork id", a.trailer(renamed, lineage.TrailerForkID), "")
 	equal(t, "the renamed skill's edit", fileBody(t, filepath.Join(a.forkDir("renamed", "alpha"), "notes.md")), "edited after the copy\n")
 	listed := a.mustRun("--json", "skill", "list", "--remote")
 	shown := 0
 	for _, ev := range a.eventsOfType(listed.stdout, "library_skill") {
 		if ev["name"] == "renamed" {
 			shown++
-			equal(t, "the renamed skill's fork id", ev["fork_id"], id)
 			equal(t, "the renamed skill's state, its edit and name unpublished", ev["state"], stateModified)
 		}
 	}
@@ -108,6 +106,11 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	}
 	equal(t, "the old branch", a.ref(lineage.ForkRef("alpha")), "")
 	nothingAt(t, "the old library entry", filepath.Join(a.library, "alpha"))
+	// By its name the renamed skill is another skill: it entered the
+	// library, and the old one left it.
+	if storedInstall(t, a, home.HubInstall("renamed")).Added == "" || storedInstall(t, a, home.HubInstall("alpha")).Removed == "" {
+		t.Error("installs.json holds no add of renamed or no removal of alpha")
+	}
 	equal(t, "the remote's old branch", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/alpha"), published)
 
 	// The hub refuses the old branch's deletion: the publish
@@ -129,8 +132,8 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	equal(t, "the remote's alpha", remoteGit(t, a, remote, "for-each-ref", "--format=%(refname)", "refs/heads/skills/alpha"), "")
 	listed = b.mustRun("--json", "skill", "list", "--remote")
 	installable := b.eventsOfType(listed.stdout, "installable_skill")
-	if len(installable) != 1 || installable[0]["name"] != "renamed" || installable[0]["fork_id"] != id {
-		t.Errorf("b's installable skills = %v, want renamed with alpha's fork id", installable)
+	if len(installable) != 1 || installable[0]["name"] != "renamed" {
+		t.Errorf("b's installable skills = %v, want renamed", installable)
 	}
 	if b.ref(lineage.ForkRef("alpha")) == "" || !lexists(filepath.Join(b.library, "alpha", "SKILL.md")) {
 		t.Error("b lost its alpha")

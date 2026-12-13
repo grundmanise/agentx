@@ -97,10 +97,8 @@ const problemLine = (problem: Problem): CheckLine =>
 /** Hub skills and those from sources, as the library of the first inventory holds them. */
 const counts = (inventory: InventoryEvent) => {
   const managed = inventory.library.filter((s) => s.kind === "managed");
-  // Hub skills carry a fork id, or have no source while no hub is set.
-  const own = managed.filter(
-    (s) => s.fork_id !== undefined || s.source === undefined
-  ).length;
+  // Hub skills have no subpath; a skill of a source always has one.
+  const own = managed.filter((s) => s.subpath === undefined).length;
   return managed.length === 0
     ? "No skills yet"
     : `${plural(own, "hub skill", "hub skills")}, ${managed.length - own} from sources`;

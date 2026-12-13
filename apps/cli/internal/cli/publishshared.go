@@ -20,7 +20,7 @@ import (
 // it is installed from: one commit on what the branch holds, whose one
 // parent is the branch's tip and which changes the skill's folder alone,
 // written with the user's own git identity and no trailer of agentx's. No
-// fork branch, fork id or machine id ever reaches a shared source, and
+// fork branch or machine id ever reaches a shared source, and
 // only a publish that names the skill pushes there: a bare publish covers
 // hub skills alone. The hub is never needed, read or
 // fetched.

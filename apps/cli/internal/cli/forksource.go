@@ -107,8 +107,10 @@ func (inv *invocation) forkSourceOf(arg string, records map[string]lineage.Recor
 	}
 	src := forkSource{kind: kindPlugin, name: filepath.Base(o.Path), plugin: o.Plugin, dir: o.ResolvedPath}
 	for _, p := range inventory.Plugins {
-		if p.Name == o.Plugin && p.Configuration == o.Configuration && src.url == "" {
-			src.marketplace, src.url = p.Marketplace, p.URL
+		for _, at := range p.Occurrences {
+			if p.Name == o.Plugin && strings.HasPrefix(o.Path, at.Path+string(filepath.Separator)) {
+				src.marketplace, src.url = p.Marketplace, at.URL
+			}
 		}
 	}
 	return src, nil
@@ -142,18 +144,16 @@ func (src forkSource) origin() lineage.Origin {
 // plugin's, and a name no plugin provides is not found. The plugin's own
 // copies in several configurations are one skill, read from the first by
 // configuration. Pure.
-func pluginOccurrence(inventory scan.Inventory, arg string) (scan.Occurrence, error) {
+func pluginOccurrence(inventory scan.Inventory, arg string) (scan.Sighting, error) {
 	plugin, skill, qualified := strings.Cut(arg, ":")
-	var found []scan.Occurrence
-	for _, node := range inventory.Skills {
-		for _, o := range node.Occurrences {
-			if qualified && o.Plugin == plugin && o.Scope == "user" && filepath.Base(o.Path) == skill {
-				found = append(found, o)
-			}
+	var found []scan.Sighting
+	for _, o := range inventory.Sightings() {
+		if qualified && o.Plugin == plugin && filepath.Base(o.Path) == skill {
+			found = append(found, o)
 		}
 	}
 	if len(found) == 0 {
-		return scan.Occurrence{}, notHeld(arg)
+		return scan.Sighting{}, notHeld(arg)
 	}
 	sort.Slice(found, func(i, j int) bool {
 		if found[i].Configuration != found[j].Configuration {
@@ -170,18 +170,25 @@ func notHeld(arg string) error {
 		"run 'agentx skill list' to see what the library holds; name a plugin's skill as <plugin>:<skill>, which 'agentx scan' lists")
 }
 
-// pluginConfigurations are the configurations of the scan that have the
-// plugin and do not record it as turned off, sorted by id: the ones a fork
-// of one of its skills is placed into and noted for.
+// pluginConfigurations are the configurations of the scan that read a
+// folder of the plugin and do not record it as turned off, sorted by id:
+// the ones a fork of one of its skills is placed into and noted for.
 func pluginConfigurations(inventory scan.Inventory, plugin string) []string {
 	seen := map[string]bool{}
 	var ids []string
 	for _, p := range inventory.Plugins {
-		if p.Name != plugin || (p.Enabled != nil && !*p.Enabled) || seen[p.Configuration] {
+		if p.Name != plugin {
 			continue
 		}
-		seen[p.Configuration] = true
-		ids = append(ids, p.Configuration)
+		for _, at := range p.Occurrences {
+			for _, conf := range inventory.PluginReaders(at.Path) {
+				if conf.PluginOff(p.LogicalID) || seen[conf.ID] {
+					continue
+				}
+				seen[conf.ID] = true
+				ids = append(ids, conf.ID)
+			}
+		}
 	}
 	sort.Strings(ids)
 	return ids

@@ -84,11 +84,8 @@ const driftUpstreamRemoved = "upstream removed"
 // machine removed, and every one while no hub is set. It is
 // read from the remote-tracking branches and stored nowhere. A publish of
 // every skill leaves it out; publishing it by name creates the branch.
-// A former name's branch counts here whatever skill it holds, since a
-// listing walks no branch, while a bare publish, which walks it anyway,
-// counts it only when it carries the skill's fork id, see remoteSelection.
-// So a renamed skill whose former name's branch now holds another skill
-// does not read not published, while a bare publish leaves it out.
+// A former name's branch counts here as it counts for a bare publish, see
+// remoteSelection.
 const driftNotPublished = "not published"
 
 // updateAvailable is what the skill list row says of a managed skill the
@@ -195,32 +192,30 @@ func (inv *invocation) libraryPath(name string) string {
 }
 
 // placements maps a library skill to what an inventory found: every
-// occurrence that resolves to its library directory, and every copy of its
+// sighting that resolves to its library directory, and every copy of its
 // content placed under its name, which resolves to itself. Placements are
 // sorted by configuration, then path, so two listings of an unchanged
 // machine are byte-identical.
 func (inv *invocation) placements(inventory scan.Inventory, lib scan.LibrarySkill, copyMode map[string][]string) []placementEvent {
 	found := []placementEvent{}
 	atLibrary := libraryEntryOf(lib, inv.dirs.Library)
-	for _, node := range inventory.Skills {
-		for _, o := range node.Occurrences {
-			if o.Plugin != "" || o.Scope != "user" {
-				continue // a plugin's skill and a project's are not placements of the library
-			}
-			switch {
-			case o.ResolvedPath == lib.ResolvedPath:
-			case o.Kind == modeCopy && filepath.Base(o.Path) == lib.Name && node.ContentHash == lib.ContentHash:
-			default:
-				continue
-			}
-			entry := atLibrary(o)
-			found = append(found, placementEvent{
-				Configuration: o.Configuration,
-				Path:          o.Path,
-				Mode:          placementMode(o, lib, copyMode, entry),
-				Kind:          placementKind(o, entry),
-			})
+	for _, o := range inventory.Sightings() {
+		if o.Plugin != "" {
+			continue // a plugin's skill is not a placement of the library
 		}
+		switch {
+		case o.ResolvedPath == lib.ResolvedPath:
+		case o.Kind == modeCopy && filepath.Base(o.Path) == lib.Name && o.ContentHash == lib.ContentHash:
+		default:
+			continue
+		}
+		entry := atLibrary(o)
+		found = append(found, placementEvent{
+			Configuration: o.Configuration,
+			Path:          o.Path,
+			Mode:          placementMode(o, lib, copyMode, entry),
+			Kind:          placementKind(o, entry),
+		})
 	}
 	sortPlacements(found)
 	return found
@@ -230,7 +225,7 @@ func (inv *invocation) placements(inventory scan.Inventory, lib scan.LibrarySkil
 // entry for a client that reads the library, entry saying the occurrence is
 // that entry, see libraryEntryOf, a copy where the settings record one, a
 // symlink otherwise.
-func placementMode(o scan.Occurrence, lib scan.LibrarySkill, copyMode map[string][]string, entry bool) string {
+func placementMode(o scan.Sighting, lib scan.LibrarySkill, copyMode map[string][]string, entry bool) string {
 	if entry {
 		return modeLibrary
 	}
@@ -244,7 +239,7 @@ func placementMode(o scan.Occurrence, lib scan.LibrarySkill, copyMode map[string
 
 // placementKind is what the placement is on disk: the scan's own kinds, and
 // the library entry itself for a client that reads the library directly.
-func placementKind(o scan.Occurrence, entry bool) string {
+func placementKind(o scan.Sighting, entry bool) string {
 	if entry {
 		return modeLibrary
 	}
@@ -262,14 +257,14 @@ func placementKind(o scan.Occurrence, entry bool) string {
 // the user's, and stays one. The library and each skills directory are
 // resolved once for every occurrence the test is asked about, so a listing
 // pays for it once per skill, and it runs no git.
-func libraryEntryOf(lib scan.LibrarySkill, library string) func(scan.Occurrence) bool {
+func libraryEntryOf(lib scan.LibrarySkill, library string) func(scan.Sighting) bool {
 	library = filepath.Clean(library)
 	real, err := filepath.EvalSymlinks(library)
 	if err != nil {
 		real = ""
 	}
 	resolved := map[string]string{}
-	return func(o scan.Occurrence) bool {
+	return func(o scan.Sighting) bool {
 		dir := filepath.Dir(o.Path)
 		switch {
 		case dir == library:
@@ -346,14 +341,11 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 	// The version is the base version's: a managed skill's is the import
 	// commit its branch points at, and a fork's the import commit its
 	// history names, read by the walk, which a skill made by skill new has
-	// none of. A fork's logical identity is its fork id, which its
-	// creation commit carries, not its root commit. An import commit's
-	// date is ImportDate, which says nothing of when the version was made,
+	// none of. An import commit's date is ImportDate, which says nothing of when the version was made,
 	// so the version carries no time.
 	base, hasBase := rec.Import, rec.HasImport
 	if rec.Kind == lineage.KindFork && rec.Fork != nil {
 		base, hasBase = rec.Fork.Import, rec.Fork.Base != ""
-		ev.ForkID = rec.Fork.ID
 	}
 	if hasBase {
 		ev.SourceHash = base.Hash

@@ -80,7 +80,7 @@ type exportMachine struct {
 }
 
 // snapshotConfiguration is one agent configuration of the inventory,
-// without its path and its ids.
+// without its path.
 type snapshotConfiguration struct {
 	ID           string `json:"id"`
 	Client       string `json:"client"`
@@ -109,9 +109,8 @@ type snapshotConfiguration struct {
 // entry of a universal client included.
 type snapshotSkill struct {
 	Name            string   `json:"name"`
-	Kind            string   `json:"kind"`              // managed or unmanaged; an entry that leaves it out is managed
-	ForkID          string   `json:"fork_id,omitempty"` // a hub skill's permanent id
-	Commit          string   `json:"commit,omitempty"`  // what the branch points at; absent for an entry that follows
+	Kind            string   `json:"kind"`             // managed or unmanaged; an entry that leaves it out is managed
+	Commit          string   `json:"commit,omitempty"` // what the branch points at; absent for an entry that follows
 	Source          string   `json:"source,omitempty"`
 	Subpath         *string  `json:"subpath,omitempty"` // "" for a skill at the source's root
 	Upstream        string   `json:"upstream,omitempty"`
@@ -172,8 +171,10 @@ type snapshotServerOccurrence struct {
 	Enabled       *bool    `json:"enabled,omitempty"`
 }
 
-// snapshotPlugin is one plugin node of the inventory, without its ids and
-// its directory.
+// snapshotPlugin is one install of a plugin of the inventory, an
+// occurrence of its node as one configuration that reads its folder has it,
+// without their ids and its directory: whether that configuration's client
+// records it as on or off.
 type snapshotPlugin struct {
 	Name          string `json:"name"`
 	Marketplace   string `json:"marketplace"`
@@ -441,7 +442,7 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 		}
 		entry := skillFromLibrary(lib, rec, ok, sc.sources, sc.hub, inv.placements(inventory, lib, sc.modes), nil, observation{}).LibraryEntry
 		e := snapshotSkill{
-			Name: entry.Name, Kind: entry.Kind, ForkID: entry.ForkID,
+			Name: entry.Name, Kind: entry.Kind,
 			Source: entry.Source, Subpath: entry.Subpath, Upstream: entry.Upstream, UpstreamSubpath: entry.UpstreamSubpath,
 			SourceHash: entry.SourceHash,
 			Placements: placementIDs(entry.Placements),
@@ -464,7 +465,7 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 // "" when neither does.
 func (inv *invocation) sourceCommitOf(ctx context.Context, rec lineage.Record, installs []home.Install) string {
 	for _, in := range installs {
-		if in.Source == rec.Import.Source && in.Subpath != nil && *in.Subpath == rec.Import.Path &&
+		if in.Source == rec.Import.Source && in.Dir == rec.Import.Dir() &&
 			in.Hash == rec.Import.Hash && lineage.IsObjectID(in.SourceCommit) {
 			return in.SourceCommit
 		}
@@ -525,12 +526,21 @@ func snapshotServers(inventory scan.Inventory) []snapshotServer {
 	return servers
 }
 
-// snapshotPlugins are the inventory's plugins, sorted by name, then by
-// configuration, the inventory's order kept between those that tie.
+// snapshotPlugins are the installs of the inventory's plugins, one per
+// occurrence and configuration that reads its folder, sorted by name, then
+// by configuration, the inventory's order kept between those that tie.
 func snapshotPlugins(inventory scan.Inventory) []snapshotPlugin {
 	plugins := make([]snapshotPlugin, 0, len(inventory.Plugins))
 	for _, p := range inventory.Plugins {
-		plugins = append(plugins, snapshotPlugin{Name: p.Name, Marketplace: p.Marketplace, Version: p.Version, Configuration: p.Configuration, Enabled: p.Enabled})
+		for _, at := range p.Occurrences {
+			for _, conf := range inventory.PluginReaders(at.Path) {
+				entry := snapshotPlugin{Name: p.Name, Marketplace: p.Marketplace, Version: at.Version, Configuration: conf.ID}
+				if on, ok := conf.EnabledPlugins[p.LogicalID]; ok {
+					entry.Enabled = &on
+				}
+				plugins = append(plugins, entry)
+			}
+		}
 	}
 	sort.SliceStable(plugins, func(i, j int) bool {
 		if plugins[i].Name != plugins[j].Name {

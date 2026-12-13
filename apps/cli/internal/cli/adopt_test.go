@@ -561,8 +561,7 @@ func TestAdoptRefusesAName(t *testing.T) {
 // TestAdoptTakesOverAnUnmanagedSkill adopts, in one home, three skills
 // with their files as they are. One the library holds, which no tool
 // recorded, becomes a hub skill in its place: its content is the
-// first commit of a branch of its own, by the user and with a new fork id,
-// its directory moves into the worktree and the library holds a symlink to
+// first commit of a branch of its own, by the user, its directory moves into the worktree and the library holds a symlink to
 // it. One three clients hold the same directory of comes out of the first
 // client's skills directory: the library gets its symlink, the two clients
 // that do not read the library get a symlink to the library where their
@@ -590,7 +589,6 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 	}
 	ev := h.listed("notes")
 	equal(t, "kind", ev["kind"], lineage.KindManaged)
-	equal(t, "the fork id", ev["fork_id"], h.trailer(tip, lineage.TrailerForkID))
 
 	// A folder named as Skillshare names a skill of a group, owner__skill,
 	// whatever its SKILL.md calls it, is imported under the folder's name.

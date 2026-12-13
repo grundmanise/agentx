@@ -56,14 +56,14 @@ func TestForkCandidateIsJudgedAgainstTheBase(t *testing.T) {
 	fork := func(l *ForkLineage, c *Candidate) Record {
 		return Record{Name: "pdf", Kind: KindFork, Ref: ForkRef("pdf"), Commit: "tip", Tree: "tip-tree", Candidate: c, Fork: l}
 	}
-	read := &ForkLineage{ID: "id", Base: "import", BaseTree: "base-tree", Import: base}
+	read := &ForkLineage{Base: "import", BaseTree: "base-tree", Import: base}
 	for _, c := range []struct {
 		name   string
 		rec    Record
 		update bool
 	}{
 		{name: "a fork whose lineage was not read", rec: fork(nil, update)},
-		{name: "a skill made by skill new", rec: fork(&ForkLineage{ID: "id", NoUpstream: true}, update)},
+		{name: "a skill made by skill new", rec: fork(&ForkLineage{NoUpstream: true}, update)},
 		{name: "a history that does not say", rec: fork(&ForkLineage{Problem: "missing"}, update)},
 		{name: "a managed skill", rec: Record{Name: "pdf", Kind: KindManaged, Commit: "import", Import: base, HasImport: true, Candidate: update}},
 		{name: "no candidate", rec: fork(read, nil)},

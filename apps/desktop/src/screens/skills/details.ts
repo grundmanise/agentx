@@ -61,17 +61,17 @@ const linked = (detail: Detail, link: DetailLink | undefined): Detail =>
 const at = (source: string, subpath: string | undefined) =>
   subpath === undefined || subpath === "" ? source : `${source}/${subpath}`;
 
-/** The directory a hub skill is checked out in, as the library occurrence resolves. */
+/** The directory a hub skill is checked out in, as the library entry resolves. */
 const worktreeOf = (row: SkillRow): string | undefined => {
   const library = row.entry?.placements.find((p) => p.mode === "library");
-  const occurrence =
-    row.occurrences.find(
+  const sighting =
+    row.sightings.find(
       (o) =>
         library !== undefined &&
         o.configuration === library.configuration &&
         o.path === library.path
-    ) ?? row.occurrences[0];
-  return occurrence?.resolved_path;
+    ) ?? row.sightings[0];
+  return sighting?.resolved_path;
 };
 
 /**
@@ -152,9 +152,6 @@ const hubDetails = (row: SkillRow, entry: LibraryEntry): Detail[] => {
   if (files !== undefined) {
     details.push(linked({ key: "Files", value: files }, pathLink(files)));
   }
-  if (entry.fork_id !== undefined) {
-    details.push({ key: "Id", value: shortId(entry.fork_id) });
-  }
   return details;
 };
 
@@ -162,26 +159,33 @@ const pluginDetails = (
   row: SkillRow,
   configurations: Configuration[]
 ): Detail[] => {
-  const { plugin } = row;
-  const [first] = row.occurrences;
-  if (plugin === undefined) {
+  const { install, plugin } = row;
+  const [first] = row.sightings;
+  if (plugin === undefined || install === undefined) {
     return [{ key: "Plugin", value: first?.plugin ?? "" }];
   }
   const details: Detail[] = [
-    { key: "Plugin", value: `${plugin.name} ${plugin.version}`.trim() },
+    { key: "Plugin", value: `${plugin.name} ${install.version}`.trim() },
   ];
   if (plugin.marketplace !== "") {
     details.push({ key: "Marketplace", value: plugin.marketplace });
   }
-  const agent = configurations.find((c) => c.id === plugin.configuration);
-  details.push({ key: "Agent", value: agent?.name ?? plugin.configuration });
+  const readers = new Set(
+    row.sightings
+      .filter((o) => o.path.startsWith(`${install.path}/`))
+      .map((o) => o.configuration)
+  );
+  const agents = [...readers].map(
+    (id) => configurations.find((c) => c.id === id)?.name ?? id
+  );
+  details.push({ key: "Agent", value: agents.join(", ") });
   return details;
 };
 
 const diskDetails = (row: SkillRow): Detail[] => {
   const paths =
-    row.occurrences.length > 0
-      ? row.occurrences.map((o) => o.path)
+    row.sightings.length > 0
+      ? row.sightings.map((o) => o.path)
       : (row.entry?.placements.map((p) => p.path) ?? []);
   // Universal clients share the library directory: one place, not one per client.
   const places = [...new Set(paths)];

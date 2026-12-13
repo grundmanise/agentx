@@ -451,7 +451,7 @@ func (inv *invocation) indexedHub(ctx context.Context, gitDir string, sources []
 		}
 		installable := make(map[string]source.Installable, len(events))
 		for _, ev := range events {
-			installable[ev.Name] = source.Installable{ForkID: ev.ForkID, Upstream: ev.Upstream, UpstreamSubpath: ev.UpstreamSubpath}
+			installable[ev.Name] = source.Installable{Upstream: ev.Upstream, UpstreamSubpath: ev.UpstreamSubpath}
 		}
 		return source.Hub{URL: entry.URL, Tips: tips, Installable: installable}, nil
 	}

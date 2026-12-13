@@ -5,7 +5,7 @@
 
 // The output schema version this app reads. An event of another version is
 // refused.
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 // What every event starts with.
 export interface Envelope {
@@ -27,8 +27,8 @@ export type DriftState =
 export type PlacementMode = "symlink" | "copy" | "library";
 export type PlacementKind = "symlink" | "copy" | "directory" | "library";
 export type ConfigurationPlacement = "symlink" | "copy" | "library";
-export type OccurrenceKind = "symlink" | "copy" | "directory";
-export type OccurrenceScope = "user" | "project";
+export type SkillOccurrenceKind = "symlink" | "copy" | "directory";
+export type SkillOriginKind = "source" | "hub" | "plugin" | "agent" | "machine";
 export type Transport = "stdio" | "sse" | "streamable-http";
 export type ToolKind = "tool" | "prompt" | "resource" | "resource_template";
 export type HandshakeReason =
@@ -157,7 +157,6 @@ export interface Source {
 export interface LibraryEntry {
   name: string;
   kind: SkillKind;
-  fork_id?: string;
   source?: string;
   subpath?: string;
   upstream?: string;
@@ -201,7 +200,6 @@ export interface ConflictFile {
 export interface SnapshotSkill {
   name: string;
   kind: SkillKind;
-  fork_id?: string;
   commit?: string;
   source?: string;
   subpath?: string;
@@ -288,23 +286,24 @@ export interface Configuration {
   enabled: boolean;
   placement: ConfigurationPlacement;
   reads_library: boolean;
-  physical_id: string;
-  logical_id: string;
+  skill_dirs: string[];
+  plugin_dirs: string[];
+  enabled_plugins: Record<string, boolean>;
 }
 
 export interface SkillNode {
   physical_id: string;
   logical_id: string;
   name: string;
-  description: string;
-  content_hash: string;
-  occurrences: Occurrence[];
+  origin: SkillOrigin;
+  versions: SkillVersion[];
+  occurrences: SkillOccurrence[];
 }
 
 export interface Install {
   source?: string;
-  subpath?: string;
-  fork_id?: string;
+  dir?: string;
+  hub?: boolean;
   name: string;
   added?: string;
   removed?: string;
@@ -333,13 +332,8 @@ export interface Plugin {
   logical_id: string;
   name: string;
   marketplace: string;
-  version: string;
-  configuration: string;
-  path: string;
-  enabled?: boolean;
-  hooks: Hook[];
-  icon?: string;
-  url?: string;
+  built_in?: boolean;
+  occurrences: PluginOccurrence[];
 }
 
 export interface Edge {
@@ -348,21 +342,28 @@ export interface Edge {
 }
 
 export interface Installable {
-  fork_id: string;
   upstream?: string;
   upstream_subpath?: string;
 }
 
-export interface Occurrence {
+export interface SkillOrigin {
+  kind: SkillOriginKind;
+  source?: string;
+  plugin?: string;
+  configuration?: string;
+}
+
+export interface SkillVersion {
+  content_hash: string;
+  description: string;
+}
+
+export interface SkillOccurrence {
   id: string;
-  configuration: string;
   path: string;
   resolved_path: string;
-  kind: OccurrenceKind;
-  scope: OccurrenceScope;
-  plugin?: string;
-  built_in?: boolean;
-  also_at?: string[];
+  kind: SkillOccurrenceKind;
+  content_hash: string;
 }
 
 export interface RefusedAdoption {
@@ -396,9 +397,13 @@ export interface ServerOccurrence {
   enabled?: boolean;
 }
 
-export interface Hook {
-  event: string;
-  name: string;
+export interface PluginOccurrence {
+  id: string;
+  path: string;
+  version: string;
+  hooks: Hook[];
+  icon?: string;
+  url?: string;
 }
 
 export interface McpTool {
@@ -417,6 +422,11 @@ export interface HandshakeError {
   reason: HandshakeReason;
   message: string;
   hint: string;
+}
+
+export interface Hook {
+  event: string;
+  name: string;
 }
 
 // One type per event type.
@@ -622,7 +632,6 @@ export interface InstallableSkillEvent {
   type: "installable_skill";
   schema_version: number;
   name: string;
-  fork_id: string;
   commit: string;
   source: string;
   upstream?: string;

@@ -207,7 +207,15 @@ test("a commit id as the version shows its first seven characters, with the whol
   await openPlugins(cli, page, {
     ...inventory,
     plugins: inventory.plugins.map((p) =>
-      p.name === "acme-tools" ? { ...p, version: commit } : p
+      p.name === "acme-tools"
+        ? {
+            ...p,
+            occurrences: p.occurrences.map((at) => ({
+              ...at,
+              version: commit,
+            })),
+          }
+        : p
     ),
   });
   await expect(row(page, "acme-tools")).toHaveAccessibleDescription(
@@ -225,7 +233,13 @@ test("a skill's description renders its inline Markdown", async ({
     ...inventory,
     skills: inventory.skills.map((s) =>
       s.name === "commit-helper"
-        ? { ...s, description: "Write **commit messages** with `git commit`" }
+        ? {
+            ...s,
+            versions: s.versions.map((v) => ({
+              ...v,
+              description: "Write **commit messages** with `git commit`",
+            })),
+          }
         : s
     ),
   });
