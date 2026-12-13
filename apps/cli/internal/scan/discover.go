@@ -9,7 +9,7 @@ import (
 )
 
 // skillInfo is what one skill directory yields, cached by its real path so
-// a skill seen through several placements is read and hashed once. Its
+// a skill seen through several occurrences is read and hashed once. Its
 // content hash is computed beside the scan, see skill, and is read through
 // hash.
 type skillInfo struct {
@@ -25,8 +25,8 @@ func (i *skillInfo) hash() string {
 	return i.contentHash
 }
 
-// placement is one skill found in one skills directory.
-type placement struct {
+// occurrence is one skill found in one skills directory.
+type occurrence struct {
 	path     string // as the client sees it
 	resolved string // the real directory
 	symlink  bool
@@ -39,7 +39,7 @@ type scanner struct {
 	walkers  chan struct{}     // one slot per skill being hashed at once
 	canon    map[string]string // path to real path, "" when it does not resolve
 	skills   map[string]*skillInfo
-	listings map[string][]placement
+	listings map[string][]occurrence
 	warnings map[string]bool
 }
 
@@ -49,7 +49,7 @@ func newScanner(hashes *HashCache) *scanner {
 		walkers:  make(chan struct{}, hashWorkers),
 		canon:    map[string]string{},
 		skills:   map[string]*skillInfo{},
-		listings: map[string][]placement{},
+		listings: map[string][]occurrence{},
 		warnings: map[string]bool{},
 	}
 }
@@ -95,11 +95,11 @@ func (s *scanner) realPath(path string) string {
 // or symlink to one, that holds a SKILL.md. Hidden entries and node_modules
 // are skipped; the broken symlinks are one warning naming them. A missing
 // directory is empty.
-func (s *scanner) skillsIn(dir string) []placement {
+func (s *scanner) skillsIn(dir string) []occurrence {
 	if found, ok := s.listings[dir]; ok {
 		return found
 	}
-	var found []placement
+	var found []occurrence
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -132,7 +132,7 @@ func (s *scanner) skillsIn(dir string) []placement {
 		if info, err := os.Stat(filepath.Join(resolved, "SKILL.md")); err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		found = append(found, placement{path: path, resolved: resolved, symlink: symlink, info: s.skill(resolved)})
+		found = append(found, occurrence{path: path, resolved: resolved, symlink: symlink, info: s.skill(resolved)})
 	}
 	if len(broken) == 1 {
 		s.warn(filepath.Join(dir, broken[0]) + ": broken symlink, skipped")
@@ -146,14 +146,14 @@ func (s *scanner) skillsIn(dir string) []placement {
 // pluginSkills lists the skills at a path a plugin names: the path itself
 // when it holds a SKILL.md, as a manifest may name each skill, else the
 // skills directory it is.
-func (s *scanner) pluginSkills(dir string) []placement {
+func (s *scanner) pluginSkills(dir string) []occurrence {
 	if info, err := os.Stat(filepath.Join(dir, "SKILL.md")); err != nil || !info.Mode().IsRegular() {
 		return s.skillsIn(dir)
 	}
 	resolved := s.realPath(dir)
 	link, err := os.Lstat(dir)
 	symlink := err == nil && link.Mode()&os.ModeSymlink != 0
-	return []placement{{path: dir, resolved: resolved, symlink: symlink, info: s.skill(resolved)}}
+	return []occurrence{{path: dir, resolved: resolved, symlink: symlink, info: s.skill(resolved)}}
 }
 
 // hashSkill is the one way a scanner content-hashes a skill directory, so

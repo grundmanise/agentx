@@ -17,10 +17,10 @@ func newSkillRenameCommand(inv *invocation) *cobra.Command {
 		Short:       "Rename a hub skill",
 		Annotations: map[string]string{annotationSection: "skills"},
 		Long: "Rename the skill called <old>, a hub skill, to <new> on this machine,\n" +
-			"placed where <old> was. The renamed skill is the same skill: it keeps its id and\n" +
-			"its history, and a commit on top writes the new name into SKILL.md. Everything\n" +
-			"the rename needs is checked before anything changes, so a merge pending or a\n" +
-			"name that cannot be used change nothing.\n" +
+			"placed where <old> was. The renamed skill keeps the history of <old>, and a\n" +
+			"commit on top writes the new name into SKILL.md. Everything the rename needs\n" +
+			"is checked before anything changes, so a merge pending or a name that cannot\n" +
+			"be used change nothing.\n" +
 			"Unpublished edits are recorded on the old branch first, and the renamed skill\n" +
 			"keeps them, still unpublished. Files git ignores in the old worktree are deleted\n" +
 			"with it. The rename stays on this machine until <new> is first published, by\n" +
@@ -41,10 +41,11 @@ func newSkillRenameCommand(inv *invocation) *cobra.Command {
 
 // skillRename renames old, a hub skill, to newName on this
 // machine. It is the fork of a fork followed by the fork's removal, each
-// its own journaled mutation; the fork step writes no fork id, see
-// makeFork, so newName keeps old's, and the publish that creates
-// newName's branch on the hub deletes old's there, once it is
-// the same skill by that fork id, see dropRenamed. Before either step
+// its own journaled mutation; the fork step writes a rename's commit on
+// top of old's history, see makeFork, so newName's branch holds that
+// history, and the publish that creates newName's branch on the hub
+// deletes old's there once newName holds it, see dropRenamed. Before
+// either step
 // runs, everything either would refuse is asked: what skill fork refuses
 // of old and of newName, see planFork, an unmanaged skill, which is sent
 // to agentx skill import, among them, and what skill remove refuses of old, see

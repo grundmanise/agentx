@@ -106,7 +106,11 @@ test("every screen shows the machine as agentx scan reports it", async ({
   await open(page, "Plugins");
   const plugins = page.getByRole("region", { name: "Plugins list" });
   await expect(plugins.getByRole("listitem")).toHaveCount(
-    inventory.plugins.length
+    inventory.plugins
+      .flatMap((plugin) => plugin.occurrences)
+      .flatMap((at) =>
+        inventory.configurations.filter((c) => c.plugin_dirs.includes(at.path))
+      ).length
   );
   await allVisible(
     inventory.plugins.map((plugin) =>

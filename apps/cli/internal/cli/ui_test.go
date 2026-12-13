@@ -502,17 +502,18 @@ func TestHostileNamesAtEveryCallSite(t *testing.T) {
 			name: "scan",
 			setup: func(t *testing.T) (*harness, []string, []string) {
 				h := newHarness(t)
+				// A skill's name is its directory's.
 				h.build(t, fixture{files: map[string]string{
-					".claude/skills/nasty/SKILL.md": "---\n" + `name: "na\tsty \x1b[31mRED\x1b[0m"` + "\n" + `description: "two\nlines"` + "\n---\n",
+					".claude/skills/" + hostileDir + "/SKILL.md": "---\nname: nasty\n" + `description: "two\nlines"` + "\n---\n",
 				}})
-				return h, []string{"scan"}, []string{"na sty [31mRED [0m  directory  user  "}
+				return h, []string{"scan"}, []string{"two rows [31mRED [0m  directory  user  "}
 			},
 			event: func(t *testing.T, h *harness, _ []string) {
 				skills := h.inventory(t)["skills"].([]any)
 				if len(skills) != 1 {
 					t.Fatalf("skills = %v, want one", skills)
 				}
-				equal(t, "raw name", skills[0].(map[string]any)["name"], "na\tsty \x1b[31mRED\x1b[0m")
+				equal(t, "raw name", skills[0].(map[string]any)["name"], hostileDir)
 			},
 		},
 		{

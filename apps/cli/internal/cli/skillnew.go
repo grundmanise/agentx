@@ -53,8 +53,8 @@ const descriptionLimit = 1024
 
 // skillNew creates a hub skill from the template: a branch of
 // its own in the store, whose first commit holds the template
-// SKILL.md under a directory named after the skill and carries the skill's
-// new fork id, checked out as a worktree in agentx home, with the library's
+// SKILL.md under a directory named after the skill, checked out as a
+// worktree in agentx home, with the library's
 // symlink to the skill's directory and a placement in every enabled
 // configuration. All of it is one journaled mutation; the commit is written
 // before it, and nothing points at it until the journal moves the branch
@@ -101,8 +101,7 @@ func (inv *invocation) skillNew(ctx context.Context, name, description string) e
 	if err != nil {
 		return storeFailure(err)
 	}
-	id := lineage.NewForkID()
-	commit, err := w.commit(ctx, tree, nil, forkMessage{subject: creationSubject(name), trailers: lineage.ForkTrailers{ForkID: id}})
+	commit, err := w.commit(ctx, tree, nil, forkMessage{subject: creationSubject(name)})
 	if err != nil {
 		return storeFailure(err)
 	}
@@ -115,7 +114,7 @@ func (inv *invocation) skillNew(ctx context.Context, name, description string) e
 		if err := inv.createFork(ctx, gitDir, name, name, commit, name, targets, &done); err != nil {
 			return err
 		}
-		inv.recordInstalls([]home.Install{home.ForkInstall(name, id)}, nil)
+		inv.recordInstalls([]home.Install{home.HubInstall(name)}, nil)
 		return nil
 	})
 	if errors.Is(err, home.ErrMovedBeforeApply) {

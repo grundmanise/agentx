@@ -135,11 +135,11 @@ var valueLists = []valueList{
 	{name: "ConfigurationPlacement", values: []string{scan.PlacementSymlink, scan.PlacementCopy, scan.PlacementLibrary}, fields: []fieldRef{
 		{scan.Configuration{}, "Placement"},
 	}},
-	{name: "OccurrenceKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory}, fields: []fieldRef{
-		{scan.Occurrence{}, "Kind"},
+	{name: "SkillOccurrenceKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory}, fields: []fieldRef{
+		{scan.SkillOccurrence{}, "Kind"},
 	}},
-	{name: "OccurrenceScope", values: []string{scan.ScopeUser, scan.ScopeProject}, fields: []fieldRef{
-		{scan.Occurrence{}, "Scope"},
+	{name: "SkillOriginKind", values: []string{scan.OriginSource, scan.OriginHub, scan.OriginPlugin, scan.OriginAgent, scan.OriginMachine}, fields: []fieldRef{
+		{scan.SkillOrigin{}, "Kind"},
 	}},
 	{name: "Transport", values: []string{mcp.TransportStdio, mcp.TransportSSE, mcp.TransportStreamableHTTP}, fields: []fieldRef{
 		{scan.ServerOccurrence{}, "Transport"},

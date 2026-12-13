@@ -10,6 +10,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
+	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
 // conflictEvent is one skill whose edits and whose update conflict: the
@@ -124,6 +125,8 @@ func mergeTree(ctx context.Context, r *gitx.Runner, gitDir string, m lineage.Mer
 	args = append(args, "merge-tree", "--write-tree", "-z", "--no-messages")
 	if m.Base != "" {
 		args = append(args, "--merge-base="+m.Base)
+	} else {
+		args = append(args, "--allow-unrelated-histories")
 	}
 	out, status, err := r.IsolatedStatus(ctx, gitDir, 1, append(args, m.Mine, m.Theirs)...)
 	if err != nil {
@@ -220,13 +223,16 @@ func conflictFiles(stages []string, dir string) ([]conflictFile, error) {
 }
 
 // mergedFiles are the files under the upstream directory dir that the
-// update theirs changes since base and that
-// merged with no conflict, the paths of unmerged left out, each with the
+// update theirs changes since base, every file it holds when there is no
+// base, and that merged with no conflict, the paths of unmerged left out, each with the
 // blob of every version, as conflictFiles gives them, sorted by path. A
 // file mine holds exactly as theirs does has nothing to choose, and is
 // left out. Two git processes.
 func mergedFiles(ctx context.Context, r *gitx.Runner, gitDir, dir string, m lineage.Merge, unmerged []conflictFile) ([]conflictFile, error) {
 	base, mine, theirs := m.Base, m.Mine, m.Theirs
+	if base == "" {
+		base = treeid.EmptyTree
+	}
 	out, err := r.Isolated(ctx, gitDir, "diff-tree", "-r", "-z", "--no-renames", base, theirs, "--", dir)
 	if err != nil {
 		return nil, err
@@ -288,9 +294,20 @@ func pendingMergeOf(ctx context.Context, r *gitx.Runner, gitDir string, rec line
 		return m, err
 	}
 	if m.Base = walked[s.mine].Base; walked[s.theirs].Base != s.theirs {
-		m.Base, err = r.Isolated(ctx, gitDir, "merge-base", s.mine, s.theirs)
+		m.Base, err = mergeBase(ctx, r, gitDir, s.mine, s.theirs)
 	}
 	return m, err
+}
+
+// mergeBase is git's merge base of the commits a and b, "" when their
+// histories share no commit, as two machines that each created a hub skill
+// of one name leave.
+func mergeBase(ctx context.Context, r *gitx.Runner, gitDir, a, b string) (string, error) {
+	out, status, err := r.IsolatedStatus(ctx, gitDir, 1, "merge-base", a, b)
+	if err != nil || status != 0 {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
 }
 
 // withTexts fills in the content of mine and theirs of every file, read

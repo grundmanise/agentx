@@ -232,17 +232,20 @@ func TestPublishWhenTheRemoteMoved(t *testing.T) {
 	equal(t, "the remote's alpha, kept", remoteGit(t, b, remote, "rev-parse", "refs/heads/skills/alpha"), tip)
 }
 
-// TestPublishRefusesADifferentFork creates a skill of the same name on two
-// machines, which are two forks with two fork ids. The first publishes it;
-// the second's publish of it is refused, exit 6, and the hint names the
-// way out, a rename, and the remote keeps the first machine's branch; so
-// is the second's removal of it with --remote, which would delete the
-// first's. The refused publish records nothing of the edit the second
-// machine's skill holds. Renamed and published, the second's skill never
-// deletes the first's branch. Before the second machine exists, the first's
-// check-updates, with no shared source, checks its own skill against the
-// hub and counts it as one source.
-func TestPublishRefusesADifferentFork(t *testing.T) {
+// TestTwoMachinesSkillsOfOneNameAreOneSkill creates a skill of the same
+// name on two machines, with two descriptions, which are one skill, though
+// their histories share no commit. The first publishes it. The second's
+// publish is refused as any publish is while the hub holds what it lacks,
+// recording nothing of its edit; its check finds the hub's branch as an
+// update of every file, its diff --update compares it with an empty skill,
+// and its update merges the two histories, its edit recorded first: the
+// two SKILL.md conflict, and the merge is left pending like any other.
+// Resolved with --keep-remote, it applies, and the second publishes onto
+// the first's branch, which the first takes in by a fast-forward. Before
+// the second machine exists, the first's check-updates, with no shared
+// source, checks its own skill against the hub and counts it as one
+// source.
+func TestTwoMachinesSkillsOfOneNameAreOneSkill(t *testing.T) {
 	t.Parallel()
 	a, _, _, _ := forkHarness(t)
 	remote := newHubRemote(t, a)
@@ -252,29 +255,45 @@ func TestPublishRefusesADifferentFork(t *testing.T) {
 	equal(t, "summary", a.one(out.stdout, "result")["summary"], "published notes")
 	out = a.mustRun("--json", "skill", "check-updates")
 	equal(t, "the check of a machine with only its own skills", a.one(out.stdout, "result")["summary"], "checked 1 skill from 1 source: no update available")
+	aTip := a.ref(lineage.ForkRef("notes"))
 
-	b, _, _, _ := forkHarness(t)
+	b := newHarness(t)
+	b.build(t, fixture{dirs: []string{".claude"}})
+	b.mustRun("skill", "new", "notes", "--description", "Keep notes on b.")
 	b.setHub(remote)
 	bTip := b.ref(lineage.ForkRef("notes"))
 	writeFile(t, filepath.Join(b.forkDir("notes", "notes"), "draft.md"), "an edit\n")
 	out = b.run("--json", "skill", "publish", "notes")
 	equal(t, "publish: exit", out.exit, 6)
-	e := b.one(out.stdout, "error")
-	contains(t, "publish: message", e["message"].(string), "the hub's skills/notes is a different skill than notes on this machine")
-	contains(t, "publish: hint", e["hint"].(string), "rename yours with 'agentx skill rename notes <new>'")
+	equal(t, "publish: outcome", b.one(out.stdout, "publish")["outcome"], publishMoved)
 	equal(t, "b's notes, nothing recorded", b.ref(lineage.ForkRef("notes")), bTip)
-	// Nor does a removal of b's notes with --remote delete a's from the
-	// hub, or anything of b's; it names what does its work on b
-	// alone.
-	remove(t, filepath.Join(b.forkDir("notes", "notes"), "draft.md"))
-	out = b.run("--json", "skill", "remove", "notes", "--remote")
-	equal(t, "remove --remote: exit", out.exit, 6)
-	e = b.one(out.stdout, "error")
-	contains(t, "remove --remote: message", e["message"].(string), "the hub's skills/notes is a different skill than notes on this machine, so notes cannot be removed from the hub")
-	equal(t, "remove --remote: hint", e["hint"], "remove it from this machine alone with 'agentx skill remove notes'")
-	if b.ref(lineage.ForkRef("notes")) == "" || !lexists(b.forkDir("notes", "notes")) {
-		t.Error("a refused removal changed b's notes")
+	out = b.mustRun("--json", "skill", "check-updates")
+	update := b.one(out.stdout, "update_available")
+	equal(t, "the check's candidate", update["candidate"], aTip)
+	equal(t, "what it changes", fmt.Sprint(update["files"]), "[map[path:SKILL.md status:added]]")
+	out = b.mustRun("skill", "diff", "notes", "--update")
+	contains(t, "the diff of the update", out.stdout, "differs from an empty skill (the two share no commit) in 1 file")
+	out = b.run("--json", "skill", "update", "notes")
+	equal(t, "update: exit", out.exit, 4)
+	equal(t, "update: outcome", b.one(out.stdout, "pull")["outcome"], pullConflict)
+	conflict := b.one(out.stdout, "conflict")
+	equal(t, "the conflicted files", fmt.Sprint(conflict["files"].([]any)[0].(map[string]any)["path"]), "SKILL.md")
+	out = b.mustRun("--json", "skill", "update", "notes", "--keep-remote", "SKILL.md")
+	merged := b.ref(lineage.ForkRef("notes"))
+	parents := strings.Fields(b.storeGit("rev-list", "--parents", "-n", "1", merged))
+	if len(parents) != 3 || parents[2] != aTip {
+		t.Errorf("b's notes is at %v, want a merge of b's edit with a's %s", parents, aTip)
 	}
+	if !lexists(filepath.Join(b.forkDir("notes", "notes"), "draft.md")) {
+		t.Error("the merge lost b's edit")
+	}
+	out = b.mustRun("--json", "skill", "publish", "notes")
+	equal(t, "b's publish: outcome", b.one(out.stdout, "publish")["outcome"], publishPushed)
+	equal(t, "the remote's notes", remoteGit(t, b, remote, "rev-parse", "refs/heads/skills/notes"), merged)
+	out = a.mustRun("--json", "skill", "update", "notes")
+	equal(t, "a's update: outcome", a.one(out.stdout, "pull")["outcome"], pullFastForward)
+	equal(t, "a's notes", a.ref(lineage.ForkRef("notes")), merged)
+
 	// An export of a lists notes as a managed skill whose source is the
 	// hub, and a fresh machine that set the hub holds
 	// a's under skills/, present. Which state each mix of local and remote
@@ -297,13 +316,6 @@ func TestPublishRefusesADifferentFork(t *testing.T) {
 	ev = fresh.one(fresh.mustRun("--json", "snapshot", "apply", follows, "--yes").stdout, "import_skill")
 	equal(t, "the entry that follows", ev["action"], importUpdated)
 	equal(t, "the fresh machine's notes", fresh.ref(lineage.ForkRef("notes")), a.ref(lineage.ForkRef("notes")))
-
-	// The way out the hint names: b renames its notes and publishes that
-	// one, which never deletes a's notes, a different skill by its fork id.
-	b.mustRun("skill", "rename", "notes", "jottings")
-	b.mustRun("skill", "publish", "jottings")
-	equal(t, "the remote's jottings", remoteGit(t, b, remote, "rev-parse", "refs/heads/skills/jottings"), b.ref(lineage.ForkRef("jottings")))
-	equal(t, "the remote's notes", remoteGit(t, b, remote, "rev-parse", "refs/heads/skills/notes"), a.ref(lineage.ForkRef("notes")))
 }
 
 // sourceEntryOf is the settings entry of the source at url, as the file
@@ -574,85 +586,6 @@ func TestSkillUpdateOfEverySkillFailsAForkTheHubWasAheadOf(t *testing.T) {
 	equal(t, "the update of every skill: exit", out.exit, 3)
 	contains(t, "its error", b.one(out.stdout, "error")["message"].(string), "cannot reach the hub")
 	equal(t, "alpha's tip, left as it was", b.ref(lineage.ForkRef("alpha")), before)
-}
-
-// TestSkillDiffUpdateRefusesAHubBranchThatSharesNoCommit: the hub's
-// alpha is the same fork as b's by its id, but its history shares no
-// commit with b's, and upstream has a newer version. skill update refuses
-// the hub step, exit 6, and applies nothing from upstream, so skill diff
-// --update gives the same refusal and shows no update from upstream.
-func TestSkillDiffUpdateRefusesAHubBranchThatSharesNoCommit(t *testing.T) {
-	t.Parallel()
-	_, b, s, remote := twoHomes(t)
-	// The hub's history of alpha written again from another root commit,
-	// with the same trees and messages, the fork id among them.
-	const branch = "refs/heads/skills/alpha"
-	again := map[string]string{}
-	var tip string
-	for _, c := range strings.Fields(remoteGit(t, b, remote, "rev-list", "--reverse", "--topo-order", branch)) {
-		args := []string{"-c", "user.name=Hub", "-c", "user.email=hub@example.com", "commit-tree", c + "^{tree}"}
-		parents := strings.Fields(remoteGit(t, b, remote, "log", "-1", "--format=%P", c))
-		for _, p := range parents {
-			args = append(args, "-p", again[p])
-		}
-		message := remoteGit(t, b, remote, "log", "-1", "--format=%B", c)
-		if len(parents) == 0 {
-			message = "Another history\n\n" + message
-		}
-		tip = remoteGit(t, b, remote, append(args, "-m", message)...)
-		again[c] = tip
-	}
-	remoteGit(t, b, remote, "update-ref", branch, tip)
-	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream"))
-	s.commit("second version")
-	b.mustRun("skill", "check-updates")
-	if b.ref(lineage.CandidateRef("alpha")) == "" {
-		t.Fatal("the check found no update of alpha from upstream")
-	}
-	const refused = "alpha and the hub's skills/alpha share no commit, so they cannot be merged"
-	out := b.run("--json", "skill", "diff", "alpha", "--update")
-	equal(t, "the diff: exit", out.exit, 6)
-	equal(t, "its error", b.one(out.stdout, "error")["message"], refused)
-	equal(t, "its diffs", len(b.eventsOfType(out.stdout, "diff")), 0)
-	out = b.run("--json", "skill", "update", "alpha")
-	equal(t, "the update: exit", out.exit, 6)
-	equal(t, "its error", b.one(out.stdout, "error")["message"], refused)
-}
-
-// TestSameForkRefusal is when a remote branch is the same fork as the local
-// branch of its name: by their fork ids alone.
-func TestSameForkRefusal(t *testing.T) {
-	t.Parallel()
-	const one, two = "01234567-89ab-4def-8123-456789abcdef", "11234567-89ab-4def-8123-456789abcdef"
-	rec := func(id string) lineage.Record {
-		return lineage.Record{Name: "notes", Ref: lineage.ForkRef("notes"), Fork: &lineage.ForkLineage{ID: id}}
-	}
-	for _, tc := range []struct {
-		name  string
-		rec   lineage.Record
-		there lineage.ForkLineage
-		want  string // a word of the refusal, "" for none
-	}{
-		{"one id", rec(one), lineage.ForkLineage{ID: one}, ""},
-		{"two ids", rec(two), lineage.ForkLineage{ID: one}, "is a different skill than notes"},
-		{"none here", rec(""), lineage.ForkLineage{ID: one}, "records no fork id"},
-		{"none there", rec(one), lineage.ForkLineage{}, "records no fork id"},
-		{"history not read", lineage.Record{Name: "notes", Ref: lineage.ForkRef("notes")}, lineage.ForkLineage{ID: one}, "records no fork id"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			f := sameForkRefusal(tc.rec, tc.there, "updated")
-			switch {
-			case tc.want == "" && f != nil:
-				t.Errorf("refused: %s", f.message)
-			case tc.want != "" && f == nil:
-				t.Errorf("not refused, want %q", tc.want)
-			case f != nil:
-				contains(t, "the refusal", f.message, tc.want)
-				equal(t, "exit", f.status.exit, 6)
-			}
-		})
-	}
 }
 
 // TestReportSync is the line the hub step of an update prints for a

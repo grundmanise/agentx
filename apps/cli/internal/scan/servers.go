@@ -94,7 +94,7 @@ func (s *Scan) composeServers() map[string]home.Handshake {
 	fresh := map[string]home.Handshake{}
 	for _, d := range s.declared {
 		physical := id("server", d.logical, s.MachineID)
-		occurrence := id("occurrence", d.conf.PhysicalID, physical, s.portable(d.file), d.server.Name)
+		occurrence := id("occurrence", d.conf.ID, physical, s.portable(d.file), d.server.Name)
 		signature, tools, at, failed := NoSignature, []home.Tool(nil), "", d.failed
 		stored, _ := s.storedFor(occurrence, d.logical)
 		switch {
@@ -145,7 +145,7 @@ func (s *Scan) composeServers() map[string]home.Handshake {
 			s.seen[occ.ID] = true
 			node.Occurrences = append(node.Occurrences, occ)
 		}
-		s.edge(d.conf.PhysicalID, physical)
+		s.edge(d.conf.ID, physical)
 		if d.owner != "" {
 			s.edge(d.owner, physical)
 		}
@@ -249,37 +249,43 @@ func raw(canonical string) json.RawMessage {
 	return json.RawMessage(canonical)
 }
 
-// addPlugin records p inside conf with an edge from conf, then the skills
-// and servers it provides with an edge from the plugin to each.
+// pluginLogicalID is what the plugin is, whatever folder holds it: its
+// marketplace and its name.
+func pluginLogicalID(p InstalledPlugin) string { return id("plugin", p.Marketplace, p.Name) }
+
+// addPlugin records p as one occurrence of its plugin's node, then the
+// skills and servers it provides with an edge from the node to each. The
+// occurrence names no configuration: conf's plugin folders hold its path.
 func (s *Scan) addPlugin(conf Configuration, p InstalledPlugin) {
-	node := Plugin{
-		LogicalID:     id("plugin", p.Marketplace, p.Name),
-		Name:          p.Name,
-		Marketplace:   p.Marketplace,
-		Version:       p.Version,
-		Configuration: conf.ID,
-		Path:          p.Path,
-		Enabled:       p.Enabled,
-		Hooks:         p.Hooks,
-		Icon:          p.Icon,
-		URL:           p.URL,
+	logical := pluginLogicalID(p)
+	physical := id("plugin", logical, s.MachineID)
+	node, ok := s.plugins[physical]
+	if !ok {
+		node = &Plugin{PhysicalID: physical, LogicalID: logical, Name: p.Name, Marketplace: p.Marketplace, BuiltIn: p.BuiltIn}
+		s.plugins[physical] = node
 	}
-	if node.Hooks == nil {
-		node.Hooks = []Hook{}
+	occurrence := PluginOccurrence{
+		ID:      id("occurrence", physical, s.portable(p.Path)),
+		Path:    p.Path,
+		Version: p.Version,
+		Hooks:   p.Hooks,
+		Icon:    p.Icon,
+		URL:     p.URL,
 	}
-	node.PhysicalID = id("plugin", node.LogicalID, s.MachineID, conf.PhysicalID, p.Version)
-	if !s.plugins[node.PhysicalID] {
-		s.plugins[node.PhysicalID] = true
-		s.inventory.Plugins = append(s.inventory.Plugins, node)
+	if occurrence.Hooks == nil {
+		occurrence.Hooks = []Hook{}
 	}
-	s.edge(conf.PhysicalID, node.PhysicalID)
+	if !s.seen[occurrence.ID] {
+		s.seen[occurrence.ID] = true
+		node.Occurrences = append(node.Occurrences, occurrence)
+	}
 	for _, dir := range p.Skills {
-		for _, placement := range s.pluginSkills(dir) {
-			s.later(conf, placement, ScopeUser, p.Name, node.PhysicalID, p.BuiltIn)
+		for _, at := range s.pluginSkills(dir) {
+			s.later(pendingAdd{conf: conf, found: at, user: true, plugin: node})
 		}
 	}
 	if p.Servers.Root == "" {
 		p.Servers.Root = p.Path
 	}
-	s.addServers(conf, p.Servers, p.Name, node.PhysicalID, p.DisabledServers, p.Enabled != nil && !*p.Enabled)
+	s.addServers(conf, p.Servers, p.Name, physical, p.DisabledServers, p.Enabled != nil && !*p.Enabled)
 }

@@ -11,7 +11,7 @@ A product that runs an AI coding agent on a machine. Examples: Claude Code, Grok
 _Avoid_: harness, agent, client (accepted as aliases in conversation, never in code or docs)
 
 **Agent configuration**:
-One install of one agent client on one machine, identified by the client and its config path.
+One install of one agent client on one machine, identified by the client's id, such as `claude-code`, which a scan finds once. It records the skill directories and plugin folders its agent reads, and the plugins its client records as turned on or off.
 _Avoid_: config, profile, install
 
 **Skill**:
@@ -22,7 +22,7 @@ _Avoid_: prompt, command, rule
 One server declared in an agent configuration. What it exposed to a handshake, its tool signature, is one of its versions, recorded on it and never part of its identity.
 
 **Plugin**:
-A bundle of skills, MCP servers, hooks and subagents installed from a marketplace into an agent client. Identified across machines by its marketplace and plugin name.
+A bundle of skills, MCP servers, hooks and subagents installed from a marketplace into an agent client. Identified across machines by its marketplace and plugin name; on one machine it is one physical asset, however many agent configurations read it and in whichever versions, each folder it is installed in one of its occurrences. Whether a client installs it itself is the plugin's, from its marketplace; which agents read a folder, and whether each has the plugin turned on, are the agent configuration's ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
 _Avoid_: extension, package
 
 **Machine**:
@@ -40,14 +40,15 @@ _Avoid_: telemetry id, user id, distinct id
 ### Identity
 
 **Logical asset**:
-The identity of a skill or MCP server on every machine. For a skill its origin, a shared source, the hub, a plugin, the agent that installed it itself or this machine, and its directory name. For a server its address or package. Copies on any machine, in any version and at any path share one logical asset; a renamed skill is another one ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
-_Avoid_: skill id, key, fork id
+The identity of a skill, MCP server or plugin on every machine. For a skill its origin, a shared source, the hub, a plugin, the agent that installed it itself or this machine, and its directory name. For a server its address or package. For a plugin its marketplace and name. Copies on any machine, in any version and at any path share one logical asset; a renamed skill is another one ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
+_Avoid_: skill id, key
 
 **Physical asset**:
-One logical asset on one machine, whatever its versions: for a skill its placements, each with its content hash; for a server whatever it exposed, its versions, the tool signatures its declarations answered with, recorded on it. The unit drift is evaluated on and machine views count.
+One logical asset on one machine, whatever its versions: for a skill its occurrences, each with its content hash; for a server its occurrences and whatever it exposed, its versions, the tool signatures its declarations answered with, recorded on it; for a plugin its occurrences, each with its version. The unit drift is evaluated on and machine views count.
 
 **Occurrence**:
-One declaration of an MCP server inside one agent configuration.
+One place a physical asset is found on a machine, as a scan finds it: a skill folder, with the path, the real path behind it, its kind, directory, symlink or copy, and the content hash there; a plugin's install folder, with the version there and what that folder declares; or the declaration of an MCP server in a configuration file. A skill or plugin occurrence names no agent configuration: which agents see it is the join of its path with the skill directories or plugin folders each configuration reads. A server occurrence is one declaration in one agent configuration's file and names it.
+_Avoid_: placement (for what a scan finds)
 
 **Inventory**:
 The complete result of one scan of one machine: its agent configurations with their skills, MCP servers and plugins. Replaced whole on every rescan, never edited. A snapshot is an inventory saved with the machine settings, which, unlike a scan's, may be partial.
@@ -106,7 +107,7 @@ A managed skill whose subpath no longer holds a skill in its source, as the last
 _Avoid_: orphaned, dead
 
 **Not published**:
-A hub skill with no branch on the hub, under its name or a name it was renamed from, as the last fetch left the remote-tracking branches: a skill never published, one another machine removed, and every one while no hub is set. Derived on every read, never recorded. A former name's branch counts whatever skill it holds; only a bare publish checks that it holds the same skill, by its fork id, and leaves the skill out when it does not. A bare publish leaves it out and names it; publishing it by name creates the branch, which is how a skill is first published and how one another machine removed is put back.
+A hub skill with no branch on the hub, under its name or a name it was renamed from, as the last fetch left the remote-tracking branches: a skill never published, one another machine removed, and every one while no hub is set. Derived on every read, never recorded. A former name's branch counts, whatever its history holds. A bare publish leaves it out and names it; publishing it by name creates the branch, which is how a skill is first published and how one another machine removed is put back.
 _Avoid_: unpushed, orphaned
 
 **Source-removed skill**:
@@ -121,7 +122,7 @@ An action, not a kind: `agentx skill import` brings an unmanaged skill under age
 _Avoid_: migrate, claim, convert; import is fine for this action, but do not confuse it with applying a snapshot
 
 **Fork**:
-An action, not a kind: `agentx skill fork` makes a hub skill from another skill, a managed skill whose source is the hub and whose upstream is where it came from, keeping that skill's name unless given another. In the store and in this glossary, fork also names the branch and worktree that hold any hub skill, one made with `agentx skill new` or adopted as it is with `agentx skill import` included. A fork of a managed skill under its own name supersedes that skill in the agent configuration; a fork under a new name, and any fork of a plugin's skill or of a fork, sits beside the skill it came from instead, so an agent with the plugin turned on sees both under one name when the fork keeps it. Skills of a shared source, plugin-owned skills and forks can all be forked with `agentx skill fork`; an unmanaged skill is adopted instead, with `agentx skill import`. Renaming one with `agentx skill rename` keeps its fork id and history under the new name on this machine; its first publish under the new name creates the new name's branch on the hub and deletes the old one's when it is the same skill and the renamed skill holds all of it. Only that publish does: an old branch it keeps or cannot delete is never retried, and `agentx skill remove <old> --remote` deletes it. Its lineage record keeps the third-party upstream so later upstream versions can be merged in. Lives in the store; its edits stay on this machine until it is published; a publish, or an update, fork or rename of it, records them on its branch, and only a publish pushes them.
+An action, not a kind: `agentx skill fork` makes a hub skill from another skill, a managed skill whose source is the hub and whose upstream is where it came from, keeping that skill's name unless given another. In the store and in this glossary, fork also names the branch and worktree that hold any hub skill, one made with `agentx skill new` or adopted as it is with `agentx skill import` included. A fork of a managed skill under its own name supersedes that skill in the agent configuration; a fork under a new name, and any fork of a plugin's skill or of a fork, sits beside the skill it came from instead, so an agent with the plugin turned on sees both under one name when the fork keeps it. Skills of a shared source, plugin-owned skills and forks can all be forked with `agentx skill fork`; an unmanaged skill is adopted instead, with `agentx skill import`. Renaming one with `agentx skill rename` makes it another skill, which takes the old one's history with it under the new name on this machine; its first publish under the new name creates the new name's branch on the hub and deletes the old one's when the renamed skill holds all of it. Only that publish does: an old branch it keeps or cannot delete is never retried, and `agentx skill remove <old> --remote` deletes it. Its lineage record keeps the third-party upstream so later upstream versions can be merged in. Lives in the store; its edits stay on this machine until it is published; a publish, or an update, fork or rename of it, records them on its branch, and only a publish pushes them.
 _Avoid_: copy, variant, override (as names of the action or of the skill it makes; the files a fork starts from are still a copy)
 
 **Store**:
@@ -157,7 +158,7 @@ Whether this machine and the hub hold the same versions of hub skills, as of the
 _Avoid_: published, up to date
 
 **Installable skill**:
-A hub skill that the hub holds and this machine's store has no branch of, as the last fetch of the remote found it. Listed by `skill list --remote` and installed by `skill add` with no source, `--name <name>` or `--all`, which creates the local branch at the remote's commit: the same skill, with its fork id and its history. A managed copy of its upstream that still holds its base version gives way to it; any other directory of that name in the library is refused.
+A hub skill that the hub holds and this machine's store has no branch of, as the last fetch of the remote found it. Listed by `skill list --remote` and installed by `skill add` with no source, `--name <name>` or `--all`, which creates the local branch at the remote's commit: the same skill, with its history. A managed copy of its upstream that still holds its base version gives way to it; any other directory of that name in the library is refused.
 _Avoid_: remote skill, available fork, installable fork
 
 **Update check**:
@@ -169,7 +170,7 @@ The import commit of the newer upstream version an update check found for a mana
 _Avoid_: pending update, available version
 
 **Update**:
-Applying a managed skill's update candidate, only ever at the user's request: the import branch moves to the candidate, which becomes the skill's base version, the library directory takes the new content, keeping the files git ignores there, and copy placements that held the old version are refreshed while ones edited in place are kept. A skill that is not modified updates by replacement; a modified skill updates by a three-way merge of its edits with the candidate, over the base version, which applies when it is clean and leaves a pending merge when it conflicts; the next update applies a pending merge once it is resolved. The skill keeps its library name and its placements, whatever the newer version calls it. A fork always updates by a merge of its tip with the candidate, with its base version as the merge base, committed on its branch, whether or not it has commits of its own, its unpublished edits recorded on the branch first and kept, still unpublished. With a hub set, an update of a hub skill first takes in what another machine published of it there, its hub step: a plain Git merge of the two histories, a fast-forward when this machine has nothing of its own, whose conflict becomes a pending merge like any other; a branch of the same name that is another fork, by its fork id, is refused. For a skill with no upstream that is the whole update.
+Applying a managed skill's update candidate, only ever at the user's request: the import branch moves to the candidate, which becomes the skill's base version, the library directory takes the new content, keeping the files git ignores there, and copy placements that held the old version are refreshed while ones edited in place are kept. A skill that is not modified updates by replacement; a modified skill updates by a three-way merge of its edits with the candidate, over the base version, which applies when it is clean and leaves a pending merge when it conflicts; the next update applies a pending merge once it is resolved. The skill keeps its library name and its placements, whatever the newer version calls it. A fork always updates by a merge of its tip with the candidate, with its base version as the merge base, committed on its branch, whether or not it has commits of its own, its unpublished edits recorded on the branch first and kept, still unpublished. With a hub set, an update of a hub skill first takes in what another machine published of it there, its hub step: a plain Git merge of the two histories, a fast-forward when this machine has nothing of its own, whose conflict becomes a pending merge like any other. A branch of the same name is the same skill, made on another machine or not: two histories that share no commit are merged with no merge base. For a skill with no upstream that is the whole update.
 _Avoid_: upgrade, pull, sync
 
 **Pending merge**:
@@ -185,7 +186,7 @@ What ties a managed skill to its source or, for a forked one, its upstream, mean
 _Avoid_: metadata
 
 **Lineage trailers**:
-The `Agentx-` commit trailers in the store: source, path and content hash on every imported upstream version, the id of the current base on every merge agentx makes, the fork id on the commit that creates a fork, and the machine on every commit agentx writes on a fork's branch. On a machine's branch, the operation each commit made: its id, its kind, the skill and the configurations. How a fork's provenance reaches every clone by fetch, with no file in the branch tree.
+The `Agentx-` commit trailers in the store: source, path and content hash on every imported upstream version, the id of the current base on every merge agentx makes, the origin on the commit that creates a fork of a skill with no import commit, and the machine on every commit agentx writes on a fork's branch. On a machine's branch, the operation each commit made: its id, its kind, the skill and the configurations. How a fork's provenance reaches every clone by fetch, with no file in the branch tree.
 _Avoid_: manifest, metadata file, provenance file
 
 **Foreign commit**:
@@ -197,8 +198,8 @@ One machine's canonical directory for skills managed by agentx at ~/.agents/skil
 _Avoid_: cache, vault
 
 **Placement**:
-One path on a machine where a skill is: the path, the real path behind it, its kind, directory, symlink or copy, and the content hash there, as a scan finds it. It names no agent configuration: which agents see it follows from the skill directories each configuration reads. agentx keeps one placement of a library skill for each agent configuration, in its skills directory: the library entry itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one.
-_Avoid_: install, link, copy
+What agentx puts into an agent's folder so the agent sees a library skill. agentx keeps one placement of a library skill for each agent configuration, in its skills directory: the library entry itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one. Where a skill is found on disk, placed by agentx or not, is an occurrence.
+_Avoid_: install, link, copy; occurrence (for what agentx puts there)
 
 **Placement mode**:
 What agentx places into one agent configuration on this machine: a symlink to the library, the default, or a copy, chosen with `agentx config placement` and kept in the machine settings. It decides the placements made from then on and changes none already on disk. A universal client has none to choose: the library entry is its placement.

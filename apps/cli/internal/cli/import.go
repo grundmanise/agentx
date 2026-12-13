@@ -546,7 +546,7 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 			return refuse(why)
 		}
 		if e.Kind == lineage.KindUnmanaged {
-			if e.ForkID != "" || e.Commit != "" || e.Source != "" || e.Subpath != nil || e.Upstream != "" ||
+			if e.Commit != "" || e.Source != "" || e.Subpath != nil || e.Upstream != "" ||
 				e.UpstreamSubpath != nil || e.SourceHash != "" || e.SourceCommit != "" {
 				return refuse(e.Name + " is unmanaged, which has no source and no version")
 			}
@@ -558,10 +558,6 @@ func validEntries(path string, skills []snapshotSkill, hub string) error {
 			return refuse(e.Name + " is a hub skill, and hub skills have no subpath")
 		case !hubSkill && (e.Upstream != "" || e.UpstreamSubpath != nil):
 			return refuse(e.Name + " names an upstream, which only hub skills have")
-		case !hubSkill && e.ForkID != "":
-			return refuse(e.Name + " names a fork id, which only hub skills have")
-		case e.ForkID != "" && !lineage.IsForkID(e.ForkID):
-			return refuse(e.Name + " names a fork id that is not one")
 		case !hubSkill && e.Subpath == nil:
 			return refuse(e.Name + " names its source and not its folder in it, the subpath")
 		}

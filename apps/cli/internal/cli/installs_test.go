@@ -21,26 +21,26 @@ func installsOf(t *testing.T, h *harness) map[string]map[string]any {
 	return byName
 }
 
-// storedInstall is the entry installs.json holds of the logical asset
-// that source and subpath, or forkID, name, read without a scan.
-func storedInstall(t *testing.T, h *harness, source, subpath, forkID string) home.Install {
+// storedInstall is the entry installs.json holds of the logical asset want
+// names, read without a scan.
+func storedInstall(t *testing.T, h *harness, want home.Install) home.Install {
 	t.Helper()
 	list, err := home.LoadInstalls(h.agentx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range list {
-		if e.ForkID == forkID && e.Source == source && (e.Subpath == nil || *e.Subpath == subpath) {
+		if e.Hub == want.Hub && e.Source == want.Source && e.Dir == want.Dir && (!want.Hub || e.Name == want.Name) {
 			return e
 		}
 	}
-	t.Fatalf("installs.json holds no entry of %q %q %q: %+v", source, subpath, forkID, list)
+	t.Fatalf("installs.json holds no entry of %+v: %+v", want, list)
 	return home.Install{}
 }
 
 // TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary: skill add records
-// when a skill of a source entered the library, by its source and subpath,
-// and skill new when a hub skill did, by its fork id; installing
+// when a skill of a source entered the library, by its source and
+// directory name, and skill new when a hub skill did, by its name; installing
 // a skill the library already holds again adds nothing. A removal from
 // some configurations leaves the dates alone, and a removal of the whole
 // skill records when it left, keeping when it was added, which the next
@@ -53,10 +53,10 @@ func TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary(t *testing.T) {
 	installs := installsOf(t, h)
 	alpha, notes := installs["alpha"], installs["notes"]
 	equal(t, "the source", alpha["source"], s.url)
-	equal(t, "the subpath", alpha["subpath"], "skills/alpha")
-	equal(t, "a fork id of a skill of a source", alpha["fork_id"], nil)
-	if notes["fork_id"] == nil || notes["source"] != nil {
-		t.Errorf("notes = %v, want it by its fork id alone", notes)
+	equal(t, "the directory name", alpha["dir"], "alpha")
+	equal(t, "hub of a skill of a source", alpha["hub"], nil)
+	if notes["hub"] != true || notes["source"] != nil || notes["dir"] != nil {
+		t.Errorf("notes = %v, want it by hub and its name alone", notes)
 	}
 	for _, e := range []map[string]any{alpha, notes} {
 		if _, ok := e["added"].(string); !ok || e["removed"] != nil {

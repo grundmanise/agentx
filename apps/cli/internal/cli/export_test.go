@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"testing"
+
+	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 )
 
 // exportPath is a path for a snapshot file a test writes by hand, beside
@@ -351,4 +353,34 @@ func TestExportRefusesADirectoryWithAHintThatHelps(t *testing.T) {
 	equal(t, "the file", readText(t, file), "not an export\n")
 	equal(t, "with --force", h.run("snapshot", "save", "backup", "--force").exit, 0)
 	equal(t, "schema_version", h.readExportFile(file)["schema_version"], float64(4))
+}
+
+// TestSnapshotPluginsJoinOccurrencesWithConfigurations lists a plugin once
+// per occurrence and configuration whose plugin folders hold it: a folder
+// two configurations read is two entries, each with whether its own client
+// records the plugin as on or off, and none for a configuration that does
+// not read it.
+func TestSnapshotPluginsJoinOccurrencesWithConfigurations(t *testing.T) {
+	t.Parallel()
+	off := false
+	inventory := scan.Inventory{
+		Configurations: []scan.Configuration{
+			{ID: "claude-code", PluginDirs: []string{"/u/a"}, EnabledPlugins: map[string]bool{"plugin:fmt": false}},
+			{ID: "codex"},
+			{ID: "grok", PluginDirs: []string{"/u/a", "/u/b"}},
+		},
+		Plugins: []scan.Plugin{{
+			LogicalID: "plugin:fmt", Name: "fmt", Marketplace: "acme",
+			Occurrences: []scan.PluginOccurrence{{Path: "/u/a", Version: "1.0.0"}, {Path: "/u/b", Version: "2.0.0"}},
+		}},
+	}
+	got := snapshotPlugins(inventory)
+	want := []snapshotPlugin{
+		{Name: "fmt", Marketplace: "acme", Version: "1.0.0", Configuration: "claude-code", Enabled: &off},
+		{Name: "fmt", Marketplace: "acme", Version: "1.0.0", Configuration: "grok"},
+		{Name: "fmt", Marketplace: "acme", Version: "2.0.0", Configuration: "grok"},
+	}
+	g, _ := json.Marshal(got)
+	w, _ := json.Marshal(want)
+	equal(t, "the snapshot's plugins", string(g), string(w))
 }

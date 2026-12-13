@@ -143,7 +143,7 @@ func (inv *invocation) judgeForkUpdate(ctx context.Context, gitDir string, rec l
 	if !ok {
 		return nil, nil
 	}
-	if next.Import.Source != base.Import.Source || next.Import.Path != base.Import.Path {
+	if next.Import.Source != base.Import.Source || next.Import.Dir() != base.Import.Dir() {
 		return nil, refuse(exitStore, "the update candidate "+lineage.CandidateRef(name)+" holds "+sanitised(name)+" under another source or directory than its base version",
 			"run '"+checkUpdatesCommand+"' to pin the update again")
 	}
