@@ -1,6 +1,7 @@
 // What the Agents page says about each agent configuration, read from the inventory and nothing
-// else: its counts from the inventory's edges, and the library's path from an occurrence.
+// else: its counts from the inventory's edges and the skills it sees, and the library's path.
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
+import { sightingsOf } from "#/screens/skills/sightings.ts";
 
 export interface Counts {
   skills: number;
@@ -9,24 +10,26 @@ export interface Counts {
 }
 
 /**
- * How many skills, MCP servers and plugins the configuration has, counted from the edges that
- * leave its node: each edge points at a skill, a server or a plugin node.
+ * How many skills, MCP servers and plugins the configuration has: the skills it sees a placement
+ * of, and the servers and plugins the edges that leave its node point at.
  */
 export const countsOf = (
   inventory: InventoryEvent,
   c: Configuration
 ): Counts => {
-  const skills = new Set(inventory.skills.map((n) => n.physical_id));
   const servers = new Set(inventory.mcp_servers.map((n) => n.physical_id));
   const plugins = new Set(inventory.plugins.map((n) => n.physical_id));
   const counts: Counts = { plugins: 0, servers: 0, skills: 0 };
+  for (const sightings of sightingsOf(inventory).values()) {
+    if (sightings.some((s) => s.configuration === c.id)) {
+      counts.skills += 1;
+    }
+  }
   for (const edge of inventory.edges) {
     if (edge.from !== c.physical_id) {
       continue;
     }
-    if (skills.has(edge.to)) {
-      counts.skills += 1;
-    } else if (servers.has(edge.to)) {
+    if (servers.has(edge.to)) {
       counts.servers += 1;
     } else if (plugins.has(edge.to)) {
       counts.plugins += 1;
@@ -41,8 +44,8 @@ const dirname = (path: string) => {
 };
 
 /**
- * The library's path, from a library occurrence of the inventory in a configuration that reads
- * the library: a library-mode placement, or any occurrence. Undefined when the inventory shows
+ * The library's path, from a library placement of the inventory in a configuration that reads
+ * the library: a library-mode placement, or any sighting. Undefined when the inventory shows
  * none.
  */
 export const libraryPathOf = (
@@ -57,10 +60,10 @@ export const libraryPathOf = (
   if (placement !== undefined) {
     return dirname(placement.path);
   }
-  const occurrence = inventory.skills
-    .flatMap((n) => n.occurrences)
+  const sighting = [...sightingsOf(inventory).values()]
+    .flat()
     .find((o) => universal.has(o.configuration) && o.plugin === undefined);
-  return occurrence === undefined ? undefined : dirname(occurrence.path);
+  return sighting === undefined ? undefined : dirname(sighting.path);
 };
 
 /**

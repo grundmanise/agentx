@@ -198,7 +198,7 @@ test("long, emoji, right-to-left and HTML names stay inside the skills, agents, 
   const palette = page.getByRole("dialog", { name: "Command palette" });
   await page.keyboard.type("-");
   const found = palette.getByRole("option", {
-    name: new RegExp(`^${longName}`, "u"),
+    name: `${longName} intl-team/skills`,
   });
   await expect(found).toBeVisible();
   await inside(found, palette);

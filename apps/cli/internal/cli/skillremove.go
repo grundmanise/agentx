@@ -1012,21 +1012,16 @@ func (inv *invocation) warnStillSeen(inventory scan.Inventory, plan removalPlan,
 		owners = inv.detectedTargets()
 	}
 	var left []string
-	for _, node := range inventory.Skills {
-		if node.Name != plan.name {
+	for _, o := range inventory.Sightings() {
+		if o.Plugin != "" || filepath.Base(o.Path) != plan.name || said[o.Path] || !containsString(covered, o.Configuration) {
+			continue // a plugin's skill is not a placement of the library
+		}
+		if owner := placementOwner(owners, o.Configuration, o.Path, plan.name); owner != "" {
+			left = append(left, o.Configuration+" still sees "+plan.name+" through "+owner+"'s placement at "+o.Path+
+				"; remove it from "+owner+" to take it from both")
 			continue
 		}
-		for _, o := range node.Occurrences {
-			if o.Plugin != "" || o.Scope != "user" || said[o.Path] || !containsString(covered, o.Configuration) {
-				continue // a plugin's skill and a project's are not placements of the library
-			}
-			if owner := placementOwner(owners, o.Configuration, o.Path, plan.name); owner != "" {
-				left = append(left, o.Configuration+" still sees "+plan.name+" through "+owner+"'s placement at "+o.Path+
-					"; remove it from "+owner+" to take it from both")
-				continue
-			}
-			left = append(left, o.Configuration+" still sees "+plan.name+" at "+o.Path+", which agentx did not place there")
-		}
+		left = append(left, o.Configuration+" still sees "+plan.name+" at "+o.Path+", which agentx did not place there")
 	}
 	sort.Strings(left)
 	for _, message := range left {

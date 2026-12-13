@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import type { Configuration, Occurrence } from "#/cli/events.gen.ts";
+import type { Configuration } from "#/cli/events.gen.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import type { Sighting } from "#/screens/skills/sightings.ts";
 import { clashText, sightsOf, sightsTable } from "#/screens/skills/sights.ts";
 import type { NameSights, Place, PlaceKind } from "#/screens/skills/sights.ts";
 
@@ -21,6 +22,7 @@ const configuration = (
   physical_id: id,
   placement: "symlink",
   reads_library: false,
+  skill_dirs: [],
   ...fields,
 });
 
@@ -181,20 +183,20 @@ for (const c of cases) {
   });
 }
 
-/** An occurrence of a skill at `path`, seen by `id`. */
-const at = (id: string, path: string, plugin?: string): Occurrence => ({
+/** A sighting of a skill at `path` by `id`, of content h-review. */
+const at = (id: string, path: string, plugin?: string): Sighting => ({
   configuration: id,
-  id: `${id}:${path}`,
+  content_hash: "h-review",
+  id: `placement:${path}`,
   kind: "directory",
   path,
   resolved_path: path,
-  scope: "user",
   ...(plugin === undefined ? {} : { plugin }),
 });
 
 /** A row of the Skills list named review, as far as `sightsOf` reads it. */
 const row = (
-  occurrences: Occurrence[],
+  sightings: Sighting[],
   extra: Partial<SkillRow> = {}
 ): SkillRow => ({
   agents: [],
@@ -202,13 +204,13 @@ const row = (
   enabled: true,
   group: "",
   hasUpdate: false,
-  key: occurrences[0]?.path ?? "review",
+  key: sightings[0]?.path ?? "review",
   kind: "disk",
   modified: false,
   name: "review",
-  occurrences,
   pills: [],
   published: false,
+  sightings,
   universal: false,
   ...extra,
 });
@@ -218,26 +220,21 @@ const claudeAt = configuration("claude-code", {
   path: "/home/me/.claude/skills",
 });
 
-test("sightsOf: a fork with the plugin's content still shows the plugin's copy", () => {
+test("sightsOf: a fork of a plugin's skill under its name shows the plugin's copy beside it", () => {
   const plugin = "/home/me/.claude/plugins/cache/m/acme/1/skills/review";
-  const fork = row(
-    [
-      at("claude-code", "/home/me/.claude/skills/review"),
-      at("claude-code", plugin, "acme"),
-    ],
-    {
-      agents: ["claude-code"],
-      entry: {
-        content_hash: "",
-        kind: "managed",
-        name: "review",
-        placements: [],
-        universal: [],
-      },
-      kind: "hub",
-    }
-  );
-  const s = sightsOf(fork, [], [claudeAt]);
+  const fork = row([at("claude-code", "/home/me/.claude/skills/review")], {
+    agents: ["claude-code"],
+    entry: {
+      content_hash: "",
+      kind: "managed",
+      name: "review",
+      placements: [],
+      universal: [],
+    },
+    kind: "hub",
+  });
+  const ofPlugin = row([at("claude-code", plugin, "acme")], { kind: "plugin" });
+  const s = sightsOf(fork, [ofPlugin], [claudeAt]);
   assert.deepEqual(
     s.places.map((p) => p.key),
     ["library", "plugin:acme"]
@@ -254,8 +251,8 @@ test("sightsOf: an agent with only the plugin's copy does not see the library's"
     name: "Codex",
     reads_library: true,
   });
-  const fork = row([at("claude-code", plugin, "acme")], {
-    agents: ["claude-code", "codex"],
+  const fork = row([], {
+    agents: ["codex"],
     entry: {
       content_hash: "",
       kind: "managed",
@@ -265,7 +262,8 @@ test("sightsOf: an agent with only the plugin's copy does not see the library's"
     },
     kind: "hub",
   });
-  const s = sightsOf(fork, [], [claudeAt, codexReads]);
+  const ofPlugin = row([at("claude-code", plugin, "acme")], { kind: "plugin" });
+  const s = sightsOf(fork, [ofPlugin], [claudeAt, codexReads]);
   assert.deepEqual(
     s.places.map((p) => `${p.key}: ${p.agents.map((a) => a.id).join(",")}`),
     ["library: codex", "plugin:acme: claude-code"]
@@ -278,31 +276,23 @@ test("sightsOf: copies with the same content in several folders are one skill", 
     name: "Cursor",
     path: "/home/me/.cursor/skills",
   });
-  const copies = row(
-    [
-      at("claude-code", "/home/me/.claude/skills/review"),
-      at("cursor", "/home/me/.claude/skills/review"),
-      at("cursor", "/home/me/.cursor/skills/review"),
-    ],
-    {
-      node: {
-        content_hash: "h-review",
-        description: "",
-        logical_id: "skill:h-review",
-        name: "review",
-        occurrences: [],
-        physical_id: "skill:h-review",
-      },
-    }
-  );
+  const copies = row([
+    at("claude-code", "/home/me/.claude/skills/review"),
+    at("cursor", "/home/me/.claude/skills/review"),
+    at("cursor", "/home/me/.cursor/skills/review"),
+  ]);
   const s = sightsOf(copies, [], [claudeAt, cursorAt]);
   assert.equal(s.places.length, 2);
   assert.equal(clashText(s), undefined);
 });
 
 test("sightsOf: two directories in one agent's folder are two skills", () => {
-  const a = row([at("claude-code", "/home/me/.claude/skills/a")]);
-  const b = row([at("claude-code", "/home/me/.claude/skills/b")]);
+  const a = row([
+    { ...at("claude-code", "/home/me/.claude/skills/a"), content_hash: "h-a" },
+  ]);
+  const b = row([
+    { ...at("claude-code", "/home/me/.claude/skills/b"), content_hash: "h-b" },
+  ]);
   const s = sightsOf(a, [b], [claudeAt]);
   assert.equal(s.places.length, 2);
   assert.equal(clashText(s)?.title, "Found 2 skills named review");

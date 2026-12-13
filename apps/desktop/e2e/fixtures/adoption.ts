@@ -3,6 +3,7 @@
 // against.
 import type { LibraryEntry, SkillNode } from "#/cli/events.gen.ts";
 
+import { placementAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { inventory as skillsInventory } from "./skills.ts";
 
@@ -52,28 +53,22 @@ const more: LibraryEntry[] = [
   },
 ];
 
-/** A library skill as the clients that read the library see it: a folder, or a symlink to `linkedTo`. */
+/** A library skill from `origin`: a folder in the library, or a symlink to `linkedTo`. */
 const node = (
   name: string,
   hash: string,
   description: string,
+  origin: SkillNode["origin"],
   linkedTo?: string
-): SkillNode => ({
-  content_hash: hash,
-  description,
-  logical_id: `skill:${hash}`,
-  name,
-  occurrences: universal.map((id) => ({
-    configuration: id,
-    id: `${id}:${LIBRARY}/${name}`,
-    kind:
-      linkedTo === undefined ? ("directory" as const) : ("symlink" as const),
-    path: `${LIBRARY}/${name}`,
-    resolved_path: linkedTo ?? `${LIBRARY}/${name}`,
-    scope: "user" as const,
-  })),
-  physical_id: `skill:${hash}`,
-});
+): SkillNode =>
+  skillNode(`skill:${hash}`, name, origin, description, [
+    placementAt(
+      `${LIBRARY}/${name}`,
+      hash,
+      linkedTo === undefined ? "directory" : "symlink",
+      linkedTo ?? `${LIBRARY}/${name}`
+    ),
+  ]);
 
 /**
  * The serve child's first inventory on this machine. What `skill import` can adopt is the skill
@@ -94,11 +89,15 @@ export const inventory = {
   library: [...skillsInventory.library, ...more],
   skills: [
     ...skillsInventory.skills,
-    node("lint", "h-lint", "Lint a change before it lands"),
+    node("lint", "h-lint", "Lint a change before it lands", {
+      kind: "source",
+      source: OLD,
+    }),
     node(
       "legacy",
       "h-legacy",
       "Format a changelog from release tags",
+      { kind: "machine" },
       "/home/me/work/legacy"
     ),
   ],

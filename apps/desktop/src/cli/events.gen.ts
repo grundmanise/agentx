@@ -5,7 +5,7 @@
 
 // The output schema version this app reads. An event of another version is
 // refused.
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 // What every event starts with.
 export interface Envelope {
@@ -27,8 +27,8 @@ export type DriftState =
 export type PlacementMode = "symlink" | "copy" | "library";
 export type PlacementKind = "symlink" | "copy" | "directory" | "library";
 export type ConfigurationPlacement = "symlink" | "copy" | "library";
-export type OccurrenceKind = "symlink" | "copy" | "directory";
-export type OccurrenceScope = "user" | "project";
+export type SkillPlacementKind = "symlink" | "copy" | "directory";
+export type SkillOriginKind = "source" | "hub" | "plugin" | "agent" | "machine";
 export type Transport = "stdio" | "sse" | "streamable-http";
 export type ToolKind = "tool" | "prompt" | "resource" | "resource_template";
 export type HandshakeReason =
@@ -288,6 +288,7 @@ export interface Configuration {
   enabled: boolean;
   placement: ConfigurationPlacement;
   reads_library: boolean;
+  skill_dirs: string[];
   physical_id: string;
   logical_id: string;
 }
@@ -296,9 +297,9 @@ export interface SkillNode {
   physical_id: string;
   logical_id: string;
   name: string;
-  description: string;
-  content_hash: string;
-  occurrences: Occurrence[];
+  origin: SkillOrigin;
+  versions: SkillVersion[];
+  placements: SkillPlacement[];
 }
 
 export interface Install {
@@ -340,6 +341,7 @@ export interface Plugin {
   hooks: Hook[];
   icon?: string;
   url?: string;
+  built_in?: boolean;
 }
 
 export interface Edge {
@@ -353,16 +355,24 @@ export interface Installable {
   upstream_subpath?: string;
 }
 
-export interface Occurrence {
+export interface SkillOrigin {
+  kind: SkillOriginKind;
+  source?: string;
+  plugin?: string;
+  configuration?: string;
+}
+
+export interface SkillVersion {
+  content_hash: string;
+  description: string;
+}
+
+export interface SkillPlacement {
   id: string;
-  configuration: string;
   path: string;
   resolved_path: string;
-  kind: OccurrenceKind;
-  scope: OccurrenceScope;
-  plugin?: string;
-  built_in?: boolean;
-  also_at?: string[];
+  kind: SkillPlacementKind;
+  content_hash: string;
 }
 
 export interface RefusedAdoption {

@@ -12,6 +12,7 @@ import type {
   SkillNode,
 } from "#/cli/events.gen.ts";
 import { shortId } from "#/screens/skills/projection.ts";
+import { descriptionOf } from "#/screens/skills/sightings.ts";
 
 /** One row of a plugin's contents: a skill, a server or a hook. */
 export interface PluginItem {
@@ -77,7 +78,7 @@ const skillsOf = (provided: Set<string>, skills: SkillNode[]): PluginItem[] =>
       .filter((n) => provided.has(n.physical_id))
       .map((n) => ({
         key: n.physical_id,
-        meta: n.description,
+        meta: descriptionOf(n),
         name: n.name,
       })),
     compareNames

@@ -263,6 +263,7 @@ func (s *Scan) addPlugin(conf Configuration, p InstalledPlugin) {
 		Hooks:         p.Hooks,
 		Icon:          p.Icon,
 		URL:           p.URL,
+		BuiltIn:       p.BuiltIn,
 	}
 	if node.Hooks == nil {
 		node.Hooks = []Hook{}
@@ -275,7 +276,7 @@ func (s *Scan) addPlugin(conf Configuration, p InstalledPlugin) {
 	s.edge(conf.PhysicalID, node.PhysicalID)
 	for _, dir := range p.Skills {
 		for _, placement := range s.pluginSkills(dir) {
-			s.later(conf, placement, ScopeUser, p.Name, node.PhysicalID, p.BuiltIn)
+			s.later(pendingAdd{conf: conf, placement: placement, user: true, plugin: &node})
 		}
 	}
 	if p.Servers.Root == "" {

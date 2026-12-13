@@ -85,7 +85,7 @@ export const draftConflict: ConflictEvent = {
   ],
   mine: "m0",
   name: "draft",
-  schema_version: 6,
+  schema_version: 7,
   theirs: "t0",
   type: "conflict",
 };

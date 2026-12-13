@@ -7,7 +7,7 @@ import type { ErrorEvent } from "#/cli/events.gen.ts";
 import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
 import { SKILL_NAME_LIMIT } from "#/lib/skill-name.ts";
-import { directoryName, occurrenceOf } from "#/screens/skills/projection.ts";
+import { directoryName, sightingOf } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 
 /**
@@ -23,10 +23,10 @@ export const canFork = (row: SkillRow) =>
  * `<plugin>:<directory>`, which names that plugin's copy and nothing else.
  */
 export const forkTarget = (row: SkillRow): string => {
-  const occurrence = row.kind === "plugin" ? occurrenceOf(row) : undefined;
-  return occurrence?.plugin === undefined
+  const sighting = row.kind === "plugin" ? sightingOf(row) : undefined;
+  return sighting?.plugin === undefined
     ? row.name
-    : `${occurrence.plugin}:${directoryName(occurrence.path)}`;
+    : `${sighting.plugin}:${directoryName(sighting.path)}`;
 };
 
 /** `skill fork <target>`, with `--name <new>` for a fork under a new name. */
