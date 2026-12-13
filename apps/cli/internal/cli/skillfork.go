@@ -287,7 +287,7 @@ func (inv *invocation) makeFork(ctx context.Context, fk *forking) error {
 		if err := inv.applyFork(ctx, fk, &done); err != nil {
 			return err
 		}
-		inv.recordInstalls(fk.installs(message.trailers.ForkID))
+		inv.recordInstalls(fk.installs())
 		return nil
 	})
 	if errors.Is(err, home.ErrMovedBeforeApply) {
@@ -303,15 +303,11 @@ func (inv *invocation) makeFork(ctx context.Context, fk *forking) error {
 }
 
 // installs is what the applied fork fk did to the library, for the
-// installs file, id being the fork id its creation commit carries: the new
-// skill entered it, unless the commit carries no id, as skill rename's
-// does when the renamed skill keeps the one its history records, and a
-// managed skill forked in its own place left it, its source's skill
-// replaced by one of the user's own.
-func (fk *forking) installs(id string) (added, removed []home.Install) {
-	if id != "" {
-		added = append(added, home.ForkInstall(fk.target, id))
-	}
+// installs file: the new skill entered it, a renamed one included, which
+// is another skill by its name, and a managed skill forked in its own
+// place left it, its source's skill replaced by one of the user's own.
+func (fk *forking) installs() (added, removed []home.Install) {
+	added = append(added, home.HubInstall(fk.target))
 	if fk.inPlace && fk.src.kind == lineage.KindManaged {
 		removed = append(removed, recordedInstall(fk.src.rec))
 	}

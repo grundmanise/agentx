@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
+	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/testshim"
 )
@@ -20,7 +21,8 @@ import (
 // the old branch's commits as its history and the edit a held recorded on
 // it, still unpublished, placed where the old one was with its copy mode,
 // even once that recorded edit left the copy behind; and the old skill's
-// removal. Until it is published, the renamed skill compares with the old
+// removal, which installs.json records as the old name leaving the library
+// and the new one entering it. Until it is published, the renamed skill compares with the old
 // branch on the hub, so its diff holds the edit and not what was published
 // under the old name. The hub keeps the old branch, which a, holding it
 // under the new name, neither lists as installable nor installs with --all.
@@ -108,6 +110,11 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	}
 	equal(t, "the old branch", a.ref(lineage.ForkRef("alpha")), "")
 	nothingAt(t, "the old library entry", filepath.Join(a.library, "alpha"))
+	// By its name the renamed skill is another skill: it entered the
+	// library, and the old one left it.
+	if storedInstall(t, a, home.HubInstall("renamed")).Added == "" || storedInstall(t, a, home.HubInstall("alpha")).Removed == "" {
+		t.Error("installs.json holds no add of renamed or no removal of alpha")
+	}
 	equal(t, "the remote's old branch", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/alpha"), published)
 
 	// The hub refuses the old branch's deletion: the publish

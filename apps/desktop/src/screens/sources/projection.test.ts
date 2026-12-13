@@ -132,17 +132,23 @@ test("the page of a skill in its source", () => {
   );
 });
 
-test("the dates of a card's skill: a source's by its source and subpath, a hub skill's by its fork id", () => {
+test("the dates of a card's skill: a source's by its source and directory name, a hub skill's by its name", () => {
   const added = "2026-10-02T09:00:00Z";
   const installs: Install[] = [
-    { added, fork_id: "a1a1a1a1a1a1", name: "my-pdf" },
-    { added, name: "pdf", source: ZETA, subpath: "skills/pdf" },
-    { added, name: "pdf", source: ACME, subpath: "skills/pdf" },
-    { added, name: "docx", source: ACME, subpath: "docx" },
+    { added, hub: true, name: "my-pdf" },
+    { added, dir: "pdf", name: "pdf", source: ZETA },
+    { added, dir: "pdf", name: "pdf", source: ACME },
+    { added, dir: "docx", name: "docx", source: ACME },
+    { added, dir: "skills", name: "root", source: ACME },
   ];
   const cards = [
     ...listingCards(
-      [listed("skills/docx", "docx"), listed("skills/pdf", "pdf")],
+      [
+        listed("", "root"),
+        listed("plugins/office/docx", "docx"),
+        listed("skills/pdf", "pdf"),
+        listed("skills/xlsx", "xlsx"),
+      ],
       ACME,
       []
     ),
@@ -168,7 +174,9 @@ test("the dates of a card's skill: a source's by its source and subpath, a hub s
   };
   const cases: [string, number][] = [
     ["pdf", 2],
-    ["docx", -1],
+    ["docx", 3],
+    ["root", 4],
+    ["xlsx", -1],
     ["my-pdf", 0],
     ["release-notes", -1],
   ];

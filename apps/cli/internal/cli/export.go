@@ -464,7 +464,7 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 // "" when neither does.
 func (inv *invocation) sourceCommitOf(ctx context.Context, rec lineage.Record, installs []home.Install) string {
 	for _, in := range installs {
-		if in.Source == rec.Import.Source && in.Subpath != nil && *in.Subpath == rec.Import.Path &&
+		if in.Source == rec.Import.Source && in.Dir == rec.Import.Dir() &&
 			in.Hash == rec.Import.Hash && lineage.IsObjectID(in.SourceCommit) {
 			return in.SourceCommit
 		}

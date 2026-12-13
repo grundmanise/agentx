@@ -102,7 +102,7 @@ type verdict int
 const (
 	verdictCurrent verdict = iota // the source holds the base version, as an import would take it
 	verdictUpdate                 // the source holds another version, which the candidate pins
-	verdictRemoved                // the source holds no skill at the skill's subpath
+	verdictRemoved                // the source holds no skill at the skill's subpath, nor one of its directory name
 	verdictPresent                // the source holds the skill, but its newer version was not read or cannot be imported
 )
 
@@ -117,7 +117,7 @@ type finding struct {
 	verdict   verdict
 	v         *imported // verdictUpdate: the version the candidate is the import commit of
 	candidate string    // verdictUpdate: that commit
-	marker    string    // verdictRemoved: the source commit that holds no skill at the subpath
+	marker    string    // verdictRemoved: the source commit that holds no skill at the subpath, nor one of its directory name
 }
 
 // checkFailure is one thing a check could not check: a source it could not
@@ -795,9 +795,11 @@ type checkRun struct {
 // compare decides what the commit a fetch brought holds for every managed
 // skill of that source, by tree id and never by reading a file.
 //
-// A skill whose directory, or whose SKILL.md, the commit does not hold is
-// upstream removed. One whose directory's tree is the base version's, the
-// tree the import branch holds under the upstream's directory name, is
+// A skill is looked for where its source holds it now, see sourceSkill:
+// at its subpath, else in another directory of its name. A skill the
+// commit holds in neither is upstream removed. One whose directory's tree
+// is the base version's, the tree the import branch holds under the
+// upstream's directory name, is
 // current: the listing of the fetch carries every skill directory's tree,
 // and the lineage the tree of every branch, so this costs no git at all,
 // however many skills the source has.
@@ -815,17 +817,17 @@ func (c *checkRun) compare(ctx context.Context, res source.Result, recs []lineag
 	bySubpath := map[string][]lineage.Record{}
 	var differing []source.Skill
 	for _, rec := range recs {
-		tree, ok := listing.Trees[rec.Import.Path]
+		sk, ok := sourceSkill(listing, rec.Import)
 		switch {
 		case !ok:
 			c.found(rec, verdictRemoved, func(fd *finding) { fd.marker = listing.Commit })
-		case treeid.Wrap(rec.Import.Dir(), tree) == rec.Tree:
+		case treeid.Wrap(rec.Import.Dir(), sk.Tree) == rec.Tree:
 			c.found(rec, verdictCurrent, nil)
 		default:
-			if _, seen := bySubpath[rec.Import.Path]; !seen {
-				differing = append(differing, source.Skill{Subpath: rec.Import.Path, Name: rec.Name, Tree: tree})
+			if _, seen := bySubpath[sk.Subpath]; !seen {
+				differing = append(differing, source.Skill{Subpath: sk.Subpath, Name: rec.Name, Tree: sk.Tree})
 			}
-			bySubpath[rec.Import.Path] = append(bySubpath[rec.Import.Path], rec)
+			bySubpath[sk.Subpath] = append(bySubpath[sk.Subpath], rec)
 		}
 	}
 	if len(differing) == 0 {
@@ -897,6 +899,30 @@ func (c *checkRun) compare(ctx context.Context, res source.Result, recs []lineag
 		return
 	}
 	c.versions = append(c.versions, ready...)
+}
+
+// sourceSkill is the skill of listing that the import imp names: the one
+// at imp's subpath while a skill is there, else, when its source moved it,
+// the first skill of the listing, in its order, whose directory has the
+// name of imp's. Its Name is the listing's, and a skill found among the
+// listing's trees alone, under a directory a listing leaves out, has
+// none. found is false when the listing holds neither.
+func sourceSkill(listing source.Listing, imp lineage.Import) (sk source.Skill, found bool) {
+	for _, sk := range listing.Skills {
+		if sk.Subpath == imp.Path {
+			return sk, true
+		}
+	}
+	if tree, ok := listing.Trees[imp.Path]; ok {
+		return source.Skill{Subpath: imp.Path, Tree: tree}, true
+	}
+	dir := imp.Dir()
+	for _, sk := range listing.Skills {
+		if lineage.UpstreamDir(imp.Source, sk.Subpath) == dir {
+			return sk, true
+		}
+	}
+	return source.Skill{}, false
 }
 
 // found records the verdict for one skill against the tip it was compared

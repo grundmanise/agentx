@@ -304,8 +304,8 @@ export interface SkillNode {
 
 export interface Install {
   source?: string;
-  subpath?: string;
-  fork_id?: string;
+  dir?: string;
+  hub?: boolean;
   name: string;
   added?: string;
   removed?: string;
