@@ -109,9 +109,8 @@ type snapshotConfiguration struct {
 // entry of a universal client included.
 type snapshotSkill struct {
 	Name            string   `json:"name"`
-	Kind            string   `json:"kind"`              // managed or unmanaged; an entry that leaves it out is managed
-	ForkID          string   `json:"fork_id,omitempty"` // a hub skill's permanent id
-	Commit          string   `json:"commit,omitempty"`  // what the branch points at; absent for an entry that follows
+	Kind            string   `json:"kind"`             // managed or unmanaged; an entry that leaves it out is managed
+	Commit          string   `json:"commit,omitempty"` // what the branch points at; absent for an entry that follows
 	Source          string   `json:"source,omitempty"`
 	Subpath         *string  `json:"subpath,omitempty"` // "" for a skill at the source's root
 	Upstream        string   `json:"upstream,omitempty"`
@@ -441,7 +440,7 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 		}
 		entry := skillFromLibrary(lib, rec, ok, sc.sources, sc.hub, inv.placements(inventory, lib, sc.modes), nil, observation{}).LibraryEntry
 		e := snapshotSkill{
-			Name: entry.Name, Kind: entry.Kind, ForkID: entry.ForkID,
+			Name: entry.Name, Kind: entry.Kind,
 			Source: entry.Source, Subpath: entry.Subpath, Upstream: entry.Upstream, UpstreamSubpath: entry.UpstreamSubpath,
 			SourceHash: entry.SourceHash,
 			Placements: placementIDs(entry.Placements),

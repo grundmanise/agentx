@@ -134,7 +134,7 @@ func (inv *invocation) hubAhead(ctx context.Context, rec lineage.Record, remoteT
 		return false
 	}
 	base, ok := inv.hubMergeBase(ctx, rec, remoteTip)
-	return ok && base != "" && base != remoteTip
+	return ok && base != remoteTip
 }
 
 // hubMergeBase is the merge base of the fork rec's tip and remoteTip,

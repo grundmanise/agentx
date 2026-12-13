@@ -155,12 +155,11 @@ test("the dates of a card's skill: a source's by its source and directory name, 
     ...installableCards(
       [
         {
-          fork_id: "a1a1a1a1a1a1",
           name: "my-pdf",
           upstream: ACME,
           upstream_subpath: "skills/pdf",
         },
-        { fork_id: "b2b2b2b2b2b2", name: "release-notes" },
+        { name: "release-notes" },
       ],
       []
     ),

@@ -88,8 +88,6 @@ const (
 // agentx's do. Pure.
 func historyOrigin(t lineage.ForkTrailers, parent *lineage.Commit) *forkOrigin {
 	switch o := t.Origin; {
-	case t.ForkID == "":
-		return nil
 	case o.Plugin != "":
 		return &forkOrigin{Kind: originPlugin, Skill: o.Skill, Plugin: o.Plugin, Marketplace: o.Marketplace, URL: o.URL}
 	case o.Skill != "":

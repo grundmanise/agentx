@@ -17,7 +17,7 @@ func TestSkillOrigin(t *testing.T) {
 	t.Parallel()
 	const hub, shared, upstream = "https://github.com/me/skills", "https://github.com/example/skills", "https://github.com/example/tools"
 	imported := lineage.Import{Source: shared, Path: "skills/alpha", Hash: "h1"}
-	based := &lineage.ForkLineage{ID: "id", Base: "b1", Import: lineage.Import{Source: upstream, Path: "", Hash: "h2"}}
+	based := &lineage.ForkLineage{Base: "b1", Import: lineage.Import{Source: upstream, Path: "", Hash: "h2"}}
 	str := func(p *string) string {
 		if p == nil {
 			return "<absent>"
@@ -38,7 +38,7 @@ func TestSkillOrigin(t *testing.T) {
 			[5]string{"managed", hub, "<absent>", upstream, ""}},
 		{"forked, no hub", lineage.Record{Kind: lineage.KindFork, Fork: based}, "",
 			[5]string{"managed", "", "<absent>", upstream, ""}},
-		{"made by skill new", lineage.Record{Kind: lineage.KindFork, Fork: &lineage.ForkLineage{ID: "id", NoUpstream: true}}, hub,
+		{"made by skill new", lineage.Record{Kind: lineage.KindFork, Fork: &lineage.ForkLineage{NoUpstream: true}}, hub,
 			[5]string{"managed", hub, "<absent>", "", "<absent>"}},
 		{"the walk left unread", lineage.Record{Kind: lineage.KindFork, Import: imported, HasImport: true, Fork: &lineage.ForkLineage{}}, hub,
 			[5]string{"managed", hub, "<absent>", "", "<absent>"}},

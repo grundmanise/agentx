@@ -44,7 +44,6 @@ const placements: LibraryPlacement[] = [
 export const created: LibraryEntry = {
   content_hash: "h-standup",
   drift: ["not published"],
-  fork_id: "5a1d0c3e9b7f2468",
   kind: "managed",
   name: NEW_SKILL,
   placements,

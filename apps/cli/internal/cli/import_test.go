@@ -583,8 +583,6 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 			}
 			e["source"] = credentialed
 		}), "canonical URL of a source"},
-		{"a fork id on a shared source's entry", recordWith("fork_id", "0b3f6c9e-2d4a-4f1e-9a7b-1c2d3e4f5a6b"), "only hub skills have"},
-		{"a fork id that is not one", hubWith("fork_id", "nonsense"), "not one"},
 		{"a hub skill with a subpath", edited(func(doc map[string]any) {
 			delete(doc["skills"].([]any)[0].(map[string]any), "source")
 		}), "and hub skills have no subpath"},

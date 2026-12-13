@@ -7,7 +7,7 @@ export const recording = {
   listings: [
     {
       commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
-      instance_id: "91fbec3c6f72f844445d1bc0928c473e",
+      instance_id: "ca6b3c3f37088668dc9325c0d7d6bb66",
       skills: [
         {
           description: "Write reference docs for an HTTP API from its routes",
@@ -65,7 +65,7 @@ export const recording = {
     },
     {
       commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
-      instance_id: "91fbec3c6f72f844445d1bc0928c473e",
+      instance_id: "ca6b3c3f37088668dc9325c0d7d6bb66",
       skills: [
         {
           description: "Fix the lint errors in the changed files",
@@ -272,12 +272,12 @@ export const recording = {
       events: [
         {
           access: "writable",
-          access_checked: "2026-12-12T11:35:47Z",
-          added: "2026-12-12T11:35:47.856889804Z",
+          access_checked: "2026-12-12T11:45:59Z",
+          added: "2026-12-12T11:45:59.115264216Z",
           commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
           default_branch: "main",
           id: "165047049ccd1f36",
-          last_fetched: "2026-12-12T11:35:47Z",
+          last_fetched: "2026-12-12T11:45:59Z",
           schema_version: 7,
           skills: 2,
           type: "source",
@@ -309,12 +309,12 @@ export const recording = {
       events: [
         {
           access: "writable",
-          access_checked: "2026-12-12T11:35:47Z",
-          added: "2026-12-12T11:35:47.856889804Z",
+          access_checked: "2026-12-12T11:45:59Z",
+          added: "2026-12-12T11:45:59.115264216Z",
           commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
           default_branch: "main",
           id: "165047049ccd1f36",
-          last_fetched: "2026-12-12T11:35:47Z",
+          last_fetched: "2026-12-12T11:45:59Z",
           schema_version: 7,
           skills: 2,
           type: "source",
@@ -694,22 +694,22 @@ export const recording = {
       ],
       installs: [
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:57Z",
           hub: true,
           name: "changelog-house-style",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           hub: true,
           name: "release-notes",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           hub: true,
           name: "standup-summary",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           dir: "api-docs",
           hash: "3f310936c550f1a640cc7cb1fe89e6acea0b012928a5dcbc023695a3ad81c043",
           name: "api-docs",
@@ -717,7 +717,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           dir: "changelog-writer",
           hash: "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
           name: "changelog-writer",
@@ -725,7 +725,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           dir: "meeting-notes",
           hash: "d3fda47417f891382ca73770cbef3ee7e148811783af91a66885dd42a77c7a0c",
           name: "meeting-notes",
@@ -733,7 +733,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           dir: "pdf-forms",
           hash: "73467dde8d8504d9d355d467d081d688f98ade63cafb7fe9151d56cdef3ddb4a",
           name: "pdf-forms",
@@ -741,7 +741,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           dir: "slide-outline",
           hash: "472a8f936182103f972e1e8a34c0ff56901e97e1c715f9e739003c7635631498",
           name: "slide-outline",
@@ -749,7 +749,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           dir: "spreadsheet-cleanup",
           hash: "db8e791e2f3104778bfdec88f580a74335dd7f343d6a1c4d9ab5c28620836d05",
           name: "spreadsheet-cleanup",
@@ -757,7 +757,7 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           dir: "test-plan",
           hash: "d5a7af9524be4666381eacd4382c9f02f42c5c5adb55bb1f3381dd794ad0ad41",
           name: "test-plan",
@@ -765,16 +765,16 @@ export const recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T11:35:48Z",
+          added: "2026-12-12T11:45:59Z",
           dir: "pr-summary",
           hash: "2d2101b2a4bf3833772818a0e82b1c130b625bd7bf1bace5468b61452e3a8e75",
           name: "pr-summary",
-          removed: "2026-12-12T11:35:48Z",
+          removed: "2026-12-12T11:45:59Z",
           source: "https://github.com/northwind/skills",
           source_commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           dir: "code-review-checklist",
           hash: "1bcdd64e790aaa74ebb8451798247beeeb0ae05eed1a6e3c3c10c8ec732a9b2e",
           name: "code-review-checklist",
@@ -782,7 +782,7 @@ export const recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           dir: "commit-message",
           hash: "8e7e70fc47d3d09825bc08dfb1bd3dad38beccf72e591ad8b45a97d4b6a0be6f",
           name: "commit-message",
@@ -790,7 +790,7 @@ export const recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
         {
-          added: "2026-12-12T11:35:45Z",
+          added: "2026-12-12T11:45:56Z",
           dir: "dependency-audit",
           hash: "c40f9c451e435a860ade6a0dfe89ad9020147fa466b3945c4cc9025f5c078983",
           name: "dependency-audit",
@@ -798,7 +798,7 @@ export const recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
       ],
-      instance_id: "91fbec3c6f72f844445d1bc0928c473e",
+      instance_id: "ca6b3c3f37088668dc9325c0d7d6bb66",
       library: [
         {
           content_hash:
@@ -878,7 +878,6 @@ export const recording = {
           },
           content_hash:
             "8bb3e50e1f3c72264e1af55b7f2cc0765617e8c2288f25eca0480e77408ec345",
-          fork_id: "39123519-934a-42f8-90a4-d6f28e1ac004",
           kind: "managed",
           name: "changelog-house-style",
           placements: [
@@ -1527,7 +1526,6 @@ export const recording = {
         {
           content_hash:
             "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
-          fork_id: "92b903e4-9bb9-45fa-b2d7-9c2673f0973c",
           kind: "managed",
           name: "release-notes",
           placements: [
@@ -1760,7 +1758,6 @@ export const recording = {
         {
           content_hash:
             "9514aa58d4d1c835f37763f792e3ae7ce064a95b0020015e019ed1bb46ba9c1e",
-          fork_id: "98608025-e14c-4fcc-ad14-2401365ff50c",
           kind: "managed",
           name: "standup-summary",
           placements: [
@@ -2942,39 +2939,39 @@ export const recording = {
       sources: [
         {
           access: "writable",
-          access_checked: "2026-12-12T11:35:45Z",
-          added: "2026-12-12T11:35:44.960316026Z",
+          access_checked: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T11:45:56.459968026Z",
           commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
           default_branch: "main",
           id: "589e5cbf1b5b9694",
-          last_fetched: "2026-12-12T11:35:46Z",
+          last_fetched: "2026-12-12T11:45:57Z",
           skills: 8,
           url: "https://github.com/acme-labs/agent-skills",
         },
         {
           access: "writable",
-          access_checked: "2026-12-12T11:35:45Z",
-          added: "2026-12-12T11:35:45.402139614Z",
+          access_checked: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T11:45:56.846115339Z",
           hub: true,
           id: "67bd7c5771037eaa",
-          last_fetched: "2026-12-12T11:35:46Z",
+          last_fetched: "2026-12-12T11:45:57Z",
           skills: 3,
           url: "https://github.com/example-dev/agentx-hub",
         },
         {
           access: "writable",
-          access_checked: "2026-12-12T11:35:45Z",
-          added: "2026-12-12T11:35:45.242779244Z",
+          access_checked: "2026-12-12T11:45:56Z",
+          added: "2026-12-12T11:45:56.699251308Z",
           commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
           default_branch: "main",
           id: "a522f5c3730933f5",
-          last_fetched: "2026-12-12T11:35:46Z",
+          last_fetched: "2026-12-12T11:45:57Z",
           skills: 4,
           url: "https://github.com/paperplane-dev/skills",
         },
       ],
       type: "inventory",
-      updates_checked: "2026-12-12T11:35:46Z",
+      updates_checked: "2026-12-12T11:45:57Z",
       warnings: [],
     },
   ],

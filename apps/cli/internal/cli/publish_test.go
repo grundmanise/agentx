@@ -130,7 +130,7 @@ func TestSkillPublishRecordsEditsAndPushes(t *testing.T) {
 		says string
 	}{
 		{[]string{"notes", "-m", " "}, exitUsage, "-m needs a message"},
-		{[]string{"absent", "-m", "subject\n\nAgentx-Fork-ID: 11111111-2222-4333-8444-555555555555"}, exitUsage, "-m may not end in a trailer agentx writes itself"},
+		{[]string{"absent", "-m", "subject\n\nAgentx-Origin-Skill: notes"}, exitUsage, "-m may not end in a trailer agentx writes itself"},
 		{[]string{"absent"}, exitNotFound, `the library holds no skill called "absent"`},
 		{[]string{"mine"}, exitRefused, "mine is not managed, so it has no source to publish to"},
 		{[]string{"notes", "beta"}, exitUsage, "beta is installed from a shared source, which a skill is published to only when it is named alone"},
@@ -406,33 +406,24 @@ func TestPublishCommand(t *testing.T) {
 }
 
 // TestRemoteSelection: a bare publish covers hub skills whose branch
-// the hub holds, under their name or, renamed here, under an
-// old name whose branch is the same skill by its fork id or holds the
-// skill's own commit, and skips the other hub skills; a managed skill of a
-// shared source is neither.
+// the hub holds, under their name or, renamed here, under the nearest old
+// name their history records, and skips the other hub skills; a managed
+// skill of a shared source is neither.
 func TestRemoteSelection(t *testing.T) {
 	t.Parallel()
-	hub := func(name, id string, renamed ...string) lineage.Record {
-		return lineage.Record{Name: name, Kind: lineage.KindFork, Fork: &lineage.ForkLineage{ID: id, Renamed: renamed}}
+	hub := func(name string, renamed ...string) lineage.Record {
+		return lineage.Record{Name: name, Kind: lineage.KindFork, Fork: &lineage.ForkLineage{Renamed: renamed}}
 	}
 	records := map[string]lineage.Record{
-		"published": hub("published", "1"),
-		"renamed":   hub("renamed", "2", "was"),
-		"replaced":  hub("replaced", "3", "taken"),
-		"fresh":     hub("fresh", "4"),
-		"no-id":     hub("no-id", "", "gone"),
+		"published": hub("published"),
+		"renamed":   hub("renamed", "gone", "was"),
+		"fresh":     hub("fresh", "gone"),
 		"shared":    {Name: "shared", Kind: lineage.KindManaged},
 	}
-	same := hub("same", "5", "kept")
-	same.Commit = "k"
-	records["same"] = same
-	remote := remoteForks{
-		tips:   map[string]string{"published": "p", "was": "w", "taken": "t", "gone": "g", "kept": "k", "shared": "s"},
-		walked: map[string]lineage.ForkLineage{"w": {ID: "2"}, "t": {ID: "9"}, "g": {}},
-	}
+	remote := remoteForks{tips: map[string]string{"published": "p", "was": "w", "shared": "s"}}
 	names, skipped := remoteSelection(records, remote)
-	equal(t, "covered", strings.Join(names, " "), "published renamed same")
-	equal(t, "skipped", strings.Join(skipped, " "), "fresh no-id replaced")
+	equal(t, "covered", strings.Join(names, " "), "published renamed")
+	equal(t, "skipped", strings.Join(skipped, " "), "fresh")
 	equal(t, "the renamed skill's branch", remote.branchOf(records["renamed"]), "was")
 }
 

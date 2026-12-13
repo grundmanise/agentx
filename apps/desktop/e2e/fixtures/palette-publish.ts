@@ -36,7 +36,6 @@ const hubSkill = (
   fields: Partial<LibraryEntry> = {}
 ): LibraryEntry => ({
   content_hash: `h-${name}`,
-  fork_id: `${name}-fork-id`,
   kind: "managed",
   name,
   placements: placements(name),
