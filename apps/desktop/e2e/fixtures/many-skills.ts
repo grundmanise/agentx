@@ -2,7 +2,7 @@
 // generated plugin skills and unmanaged skills. The names sort in the order they are generated.
 import type { Plugin, SkillNode } from "#/cli/events.gen.ts";
 
-import { placementAt, skillNode } from "../harness/cli.ts";
+import { occurrenceAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import {
   showReads as baseShowReads,
@@ -24,15 +24,23 @@ export const unmanagedSkillName = (n: number) => `stray-skill-${padded(n)}`;
 const numbers = (count: number) =>
   Array.from({ length: count }, (_, i) => i + 1);
 
+/** The folder of the nth generated plugin, which Claude Code reads. */
+const pluginDir = (n: number) =>
+  `/home/me/.claude-code/plugins/${pluginName(n)}`;
+
 const plugins: Plugin[] = numbers(PLUGINS).map((n) => ({
-  configuration: "claude-code",
-  hooks: [],
   logical_id: `plugin:${pluginName(n)}`,
   marketplace: "acme-marketplace",
   name: pluginName(n),
-  path: `/home/me/.claude-code/plugins/${pluginName(n)}`,
+  occurrences: [
+    {
+      hooks: [],
+      id: `occurrence:${pluginDir(n)}`,
+      path: pluginDir(n),
+      version: "1.0.0",
+    },
+  ],
   physical_id: `plugin:${pluginName(n)}`,
-  version: "1.0.0",
 }));
 
 const pluginOf = (n: number) => pluginName(((n - 1) % PLUGINS) + 1);
@@ -62,7 +70,7 @@ const pluginSkills: SkillNode[] = numbers(PLUGIN_SKILLS).map((n) => {
     // Every third skill has no description, so the rows have both heights.
     n % 3 === 0 ? "" : `Do the work of ${name}`,
     [
-      placementAt(
+      occurrenceAt(
         `/home/me/.claude-code/plugins/${pluginOf(n)}/skills/${name}`,
         `h-${name}`
       ),
@@ -77,7 +85,7 @@ const unmanagedSkills: SkillNode[] = numbers(UNMANAGED_SKILLS).map((n) => {
     name,
     { kind: "machine" },
     `Do the work of ${name}`,
-    [placementAt(`/home/me/.cursor/skills/${name}`, `h-${name}`)]
+    [occurrenceAt(`/home/me/.cursor/skills/${name}`, `h-${name}`)]
   );
 });
 
@@ -92,6 +100,14 @@ export const UNMANAGED_SKILL_COUNT = UNMANAGED_SKILLS + 2;
 /** The serve child's first inventory on this machine. */
 export const inventory = {
   ...base,
+  configurations: base.configurations.map((c) =>
+    c.id === "claude-code"
+      ? {
+          ...c,
+          plugin_dirs: [...c.plugin_dirs, ...numbers(PLUGINS).map(pluginDir)],
+        }
+      : c
+  ),
   plugins: [...base.plugins, ...plugins],
   skills: [...base.skills, ...pluginSkills, ...unmanagedSkills],
 } satisfies InlineEvent;

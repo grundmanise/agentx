@@ -378,16 +378,28 @@ func TestRenameFrontmatter(t *testing.T) {
 // what a scan found, and finds no bare name, which is no plugin's.
 func TestPluginOccurrence(t *testing.T) {
 	t.Parallel()
-	inventory := scan.Inventory{Configurations: []scan.Configuration{{ID: "claude-code", SkillDirs: []string{"/u/skills"}}}}
+	inventory := scan.Inventory{Configurations: []scan.Configuration{{ID: "claude-code", SkillDirs: []string{"/u/skills"}}, {ID: "codex"}}}
 	plugin := func(name, config, path string) scan.Plugin {
-		p := scan.Plugin{PhysicalID: "plugin:" + config + ":" + name, LogicalID: "plugin:" + name, Name: name, Configuration: config, Path: path}
+		for i, c := range inventory.Configurations {
+			if c.ID == config {
+				inventory.Configurations[i].PluginDirs = append(c.PluginDirs, path)
+			}
+		}
+		at := scan.PluginOccurrence{ID: "occurrence:" + path, Path: path}
+		for i, p := range inventory.Plugins {
+			if p.Name == name {
+				inventory.Plugins[i].Occurrences = append(inventory.Plugins[i].Occurrences, at)
+				return inventory.Plugins[i]
+			}
+		}
+		p := scan.Plugin{PhysicalID: "plugin:" + name, LogicalID: "plugin:" + name, Name: name, Occurrences: []scan.PluginOccurrence{at}}
 		inventory.Plugins = append(inventory.Plugins, p)
 		return p
 	}
 	skill := func(origin scan.SkillOrigin, paths []string, plugins ...scan.Plugin) {
 		node := scan.Skill{PhysicalID: "skill:" + paths[0], Origin: origin}
 		for _, path := range paths {
-			node.Placements = append(node.Placements, scan.Placement{Path: path, ResolvedPath: path})
+			node.Occurrences = append(node.Occurrences, scan.SkillOccurrence{Path: path, ResolvedPath: path})
 		}
 		for _, p := range plugins {
 			inventory.Edges = append(inventory.Edges, scan.Edge{From: p.PhysicalID, To: node.PhysicalID})

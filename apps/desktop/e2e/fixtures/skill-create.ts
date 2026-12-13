@@ -10,7 +10,7 @@ import type {
   SkillNode,
 } from "#/cli/events.gen.ts";
 
-import { placementAt, skillNode } from "../harness/cli.ts";
+import { occurrenceAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { HUB, inventory, library, skills } from "./skills.ts";
 
@@ -62,9 +62,9 @@ const placedNode = (
 ): SkillNode =>
   skillNode(`skill:${hash}`, name, origin, description, [
     ...direct.map((id) =>
-      placementAt(`/home/me/.${id}/skills/${name}`, hash, "symlink", resolved)
+      occurrenceAt(`/home/me/.${id}/skills/${name}`, hash, "symlink", resolved)
     ),
-    placementAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
+    occurrenceAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
   ]);
 
 const node = placedNode(

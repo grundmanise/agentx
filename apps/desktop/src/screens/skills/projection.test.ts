@@ -7,28 +7,32 @@ import type {
   InventoryEvent,
   LibraryEntry,
   SkillNode,
+  SkillOccurrence,
   SkillOrigin,
-  SkillPlacement,
 } from "#/cli/events.gen.ts";
 import { locationsOf, projectRows } from "#/screens/skills/projection.ts";
 
 const libraryPath = "/home/me/.agents/skills";
 const source = "https://github.com/acme/skills";
 
-/** An agent's configuration, named `name`, that reads its own skills folder and maybe the library. */
+/**
+ * An agent's configuration, named `name`, that reads its own skills folder and maybe the library,
+ * and the plugin folders `pluginDirs`.
+ */
 const configuration = (
   id: string,
   name: string,
-  readsLibrary = false
+  readsLibrary = false,
+  pluginDirs: string[] = []
 ): Configuration => ({
   client: id,
   enabled: true,
+  enabled_plugins: {},
   id,
-  logical_id: id,
   name,
   path: `/home/me/.${id}`,
-  physical_id: id,
   placement: readsLibrary ? "library" : "symlink",
+  plugin_dirs: pluginDirs,
   reads_library: readsLibrary,
   skill_dirs: [
     ...(readsLibrary ? [libraryPath] : []),
@@ -36,35 +40,37 @@ const configuration = (
   ],
 });
 
-/** A placement of a skill at `path` of content `hash`, that leads to `resolved`. */
-const placement = (
+/** An occurrence of a skill at `path` of content `hash`, that leads to `resolved`. */
+const occurrence = (
   path: string,
-  kind: SkillPlacement["kind"],
+  kind: SkillOccurrence["kind"],
   hash: string,
   resolved = path
-): SkillPlacement => ({
+): SkillOccurrence => ({
   content_hash: hash,
-  id: `placement:${path}`,
+  id: `occurrence:${path}`,
   kind,
   path,
   resolved_path: resolved,
 });
 
-/** A skill node named `name` from `origin`, with `placements`. */
+/** A skill node named `name` from `origin`, with `occurrences`. */
 const node = (
   name: string,
   origin: SkillOrigin,
-  placements: SkillPlacement[]
+  occurrences: SkillOccurrence[]
 ): SkillNode => ({
   logical_id: `skill:${origin.kind}:${name}`,
   name,
+  occurrences,
   origin,
   physical_id: `skill:${origin.kind}:${name}:machine-1`,
-  placements,
-  versions: [...new Set(placements.map((p) => p.content_hash))].map((hash) => ({
-    content_hash: hash,
-    description: `version ${hash}`,
-  })),
+  versions: [...new Set(occurrences.map((p) => p.content_hash))].map(
+    (hash) => ({
+      content_hash: hash,
+      description: `version ${hash}`,
+    })
+  ),
 });
 
 /**
@@ -107,13 +113,17 @@ const librarySkill = (
     node: node(
       name,
       { kind: "source", source },
-      linkedTo === undefined ? [] : [placement(link, "symlink", hash, linkedTo)]
+      linkedTo === undefined
+        ? []
+        : [occurrence(link, "symlink", hash, linkedTo)]
     ),
   };
 };
 
+const pluginPath = "/home/me/.claude-code/plugins/acme-tools";
+
 const configurations = [
-  configuration("claude-code", "Claude Code"),
+  configuration("claude-code", "Claude Code", false, [pluginPath]),
   configuration("codex", "Codex", true),
   configuration("cursor", "Cursor"),
 ];
@@ -127,8 +137,6 @@ const inLibrary = [
   ),
   librarySkill("draft", "h-draft"),
 ];
-
-const pluginPath = "/home/me/.claude-code/plugins/acme-tools";
 
 const inventory: InventoryEvent = {
   adoptable: [],
@@ -153,14 +161,18 @@ const inventory: InventoryEvent = {
   mcp_servers: [],
   plugins: [
     {
-      configuration: "claude-code",
-      hooks: [],
       logical_id: "plugin:acme-tools",
       marketplace: "acme",
       name: "acme-tools",
-      path: pluginPath,
-      physical_id: "plugin:acme-tools:claude-code",
-      version: "1.0.0",
+      occurrences: [
+        {
+          hooks: [],
+          id: "occurrence:acme-tools:claude-code",
+          path: pluginPath,
+          version: "1.0.0",
+        },
+      ],
+      physical_id: "plugin:acme-tools:machine-1",
     },
   ],
   scan_counter: 1,
@@ -169,7 +181,7 @@ const inventory: InventoryEvent = {
   skills: [
     ...inLibrary.map((s) => s.node),
     node("commit-helper", { kind: "plugin", plugin: "plugin:acme-tools" }, [
-      placement(
+      occurrence(
         `${pluginPath}/skills/commit-helper`,
         "directory",
         "h-commit",
@@ -177,7 +189,7 @@ const inventory: InventoryEvent = {
       ),
     ]),
     node("notes", { kind: "machine" }, [
-      placement("/home/me/.cursor/skills/notes", "directory", "h-notes"),
+      occurrence("/home/me/.cursor/skills/notes", "directory", "h-notes"),
     ]),
   ],
   sources: [],
@@ -254,7 +266,7 @@ test("the places of a skill come from the inventory, the library first", () => {
     sightings: [
       ...pdf.sightings,
       ...cursorLinks.map((path) => ({
-        ...placement(path, "symlink", "h-pdf", `${libraryPath}/pdf`),
+        ...occurrence(path, "symlink", "h-pdf", `${libraryPath}/pdf`),
         configuration: "cursor",
       })),
     ],
@@ -298,13 +310,13 @@ test("the places of a skill come from the inventory, the library first", () => {
   assert.deepEqual(places("draft", null), []);
 });
 
-test("a library skill is its node by origin and name, whatever version a placement holds", () => {
-  const edited = placement(
+test("a library skill is its node by origin and name, whatever version an occurrence holds", () => {
+  const edited = occurrence(
     "/home/me/.claude-code/skills/pdf",
     "copy",
     "h-pdf-edited"
   );
-  const displaced = placement(
+  const displaced = occurrence(
     "/home/me/.cursor/skills/notes",
     "directory",
     "h-notes-mine"
@@ -345,7 +357,7 @@ test("a library skill is its node by origin and name, whatever version a placeme
       skills: [
         node("pdf", { kind: "source", source }, [edited]),
         node("notes", { kind: "machine" }, [
-          placement(`${libraryPath}/notes`, "directory", "h-notes"),
+          occurrence(`${libraryPath}/notes`, "directory", "h-notes"),
           displaced,
         ]),
       ],
@@ -373,8 +385,8 @@ test("a library skill is its node by origin and name, whatever version a placeme
 
 test("a folder of an agent's own under a library skill's name that holds its version shows on the library skill", () => {
   const [pdf] = inLibrary;
-  const own = placement("/home/me/.cursor/skills/pdf", "directory", "h-pdf");
-  const other = placement(
+  const own = occurrence("/home/me/.cursor/skills/pdf", "directory", "h-pdf");
+  const other = occurrence(
     "/home/me/.codex/skills/pdf",
     "directory",
     "h-pdf-mine"

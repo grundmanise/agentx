@@ -16,11 +16,11 @@ const configuration = (
 ): Configuration => ({
   client: id,
   enabled: true,
+  enabled_plugins: {},
   id,
-  logical_id: id,
   path: "",
-  physical_id: id,
   placement: "symlink",
+  plugin_dirs: [],
   reads_library: false,
   skill_dirs: [],
   ...fields,
@@ -187,7 +187,7 @@ for (const c of cases) {
 const at = (id: string, path: string, plugin?: string): Sighting => ({
   configuration: id,
   content_hash: "h-review",
-  id: `placement:${path}`,
+  id: `occurrence:${path}`,
   kind: "directory",
   path,
   resolved_path: path,

@@ -3,7 +3,7 @@
 // against.
 import type { LibraryEntry, SkillNode } from "#/cli/events.gen.ts";
 
-import { placementAt, skillNode } from "../harness/cli.ts";
+import { occurrenceAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { inventory as skillsInventory } from "./skills.ts";
 
@@ -62,7 +62,7 @@ const node = (
   linkedTo?: string
 ): SkillNode =>
   skillNode(`skill:${hash}`, name, origin, description, [
-    placementAt(
+    occurrenceAt(
       `${LIBRARY}/${name}`,
       hash,
       linkedTo === undefined ? "directory" : "symlink",

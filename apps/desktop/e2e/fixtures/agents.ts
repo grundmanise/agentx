@@ -66,8 +66,8 @@ type Nodes = Pick<
 
 /**
  * The edges an inventory carries for these nodes: the machine to each configuration, each
- * configuration to the servers it declares and the plugins it has, and each plugin to what it
- * provides; sorted by `from` then `to`, each pair once.
+ * configuration to the servers it declares, and each plugin to what it provides; sorted by `from`
+ * then `to`, each pair once.
  */
 export const edgesOf = (nodes: Nodes, machineId = "machine-1"): Edge[] => {
   const pairs = new Set<string>();
@@ -75,7 +75,7 @@ export const edgesOf = (nodes: Nodes, machineId = "machine-1"): Edge[] => {
     pairs.add(`${from}\u0000${to}`);
   };
   for (const c of nodes.configurations) {
-    add(machineId, c.physical_id);
+    add(machineId, c.id);
   }
   for (const skill of nodes.skills) {
     for (const p of nodes.plugins) {
@@ -91,9 +91,6 @@ export const edgesOf = (nodes: Nodes, machineId = "machine-1"): Edge[] => {
         add(`plugin:${o.plugin}`, s.physical_id);
       }
     }
-  }
-  for (const p of nodes.plugins) {
-    add(p.configuration, p.physical_id);
   }
   const edges = [...pairs].map((pair) => {
     const [from = "", to = ""] = pair.split("\u0000");

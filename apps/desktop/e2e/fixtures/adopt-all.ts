@@ -11,7 +11,7 @@ import type {
   SkillNode,
 } from "#/cli/events.gen.ts";
 
-import { placementAt, skillNode } from "../harness/cli.ts";
+import { occurrenceAt, skillNode } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { inventory as skillsInventory } from "./skills.ts";
 
@@ -67,7 +67,7 @@ const node = (name: string, source?: string): SkillNode =>
     name,
     source === undefined ? { kind: "machine" } : { kind: "source", source },
     `Use this skill to ${name.replace("__", " ")}`,
-    [placementAt(`${LIBRARY}/${name}`, `h-${name}`)]
+    [occurrenceAt(`${LIBRARY}/${name}`, `h-${name}`)]
   );
 
 /** The names this fixture adds to the Skills fixture's library; scratch is there already. */

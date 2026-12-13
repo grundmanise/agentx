@@ -135,8 +135,8 @@ var valueLists = []valueList{
 	{name: "ConfigurationPlacement", values: []string{scan.PlacementSymlink, scan.PlacementCopy, scan.PlacementLibrary}, fields: []fieldRef{
 		{scan.Configuration{}, "Placement"},
 	}},
-	{name: "SkillPlacementKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory}, fields: []fieldRef{
-		{scan.Placement{}, "Kind"},
+	{name: "SkillOccurrenceKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory}, fields: []fieldRef{
+		{scan.SkillOccurrence{}, "Kind"},
 	}},
 	{name: "SkillOriginKind", values: []string{scan.OriginSource, scan.OriginHub, scan.OriginPlugin, scan.OriginAgent, scan.OriginMachine}, fields: []fieldRef{
 		{scan.SkillOrigin{}, "Kind"},
@@ -228,14 +228,13 @@ var typeOverrides = []typeOverride{
 // typeNames names the structs whose Go name would read wrongly in the app or
 // collide with another.
 var typeNames = map[reflect.Type]string{
-	reflect.TypeFor[scan.Skill]():     "SkillNode",
-	reflect.TypeFor[scan.Placement](): "SkillPlacement",
-	reflect.TypeFor[scan.Server]():    "McpServer",
-	reflect.TypeFor[home.Tool]():      "McpTool",
-	reflect.TypeFor[home.Source]():    "SettingsSource",
-	reflect.TypeFor[scan.Settings]():  "InventorySettings",
-	reflect.TypeFor[source.Match]():   "SearchResult",
-	reflect.TypeFor[listedSkill]():    "ListedSkill",
+	reflect.TypeFor[scan.Skill]():    "SkillNode",
+	reflect.TypeFor[scan.Server]():   "McpServer",
+	reflect.TypeFor[home.Tool]():     "McpTool",
+	reflect.TypeFor[home.Source]():   "SettingsSource",
+	reflect.TypeFor[scan.Settings](): "InventorySettings",
+	reflect.TypeFor[source.Match]():  "SearchResult",
+	reflect.TypeFor[listedSkill]():   "ListedSkill",
 }
 
 // tsGen writes TypeScript declarations for Go structs by the rules

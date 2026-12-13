@@ -42,8 +42,8 @@ import type {
   ListedSkill,
   LogEvent,
   SkillNode,
+  SkillOccurrence,
   SkillOrigin,
-  SkillPlacement,
 } from "#/cli/events.gen.ts";
 import type { ServeEvent } from "#/cli/transport.ts";
 
@@ -91,7 +91,7 @@ export const libraryPath = "/home/me/.agents/skills";
 /**
  * A configuration as an inventory lists it, with `overrides` in place of the defaults: one that
  * reads the library places through it, any other by symlink. It reads the skills folder in its
- * own folder, and the library when it reads it.
+ * own folder, and the library when it reads it, and no plugin folder.
  */
 export const configuration = (
   id: string,
@@ -102,34 +102,34 @@ export const configuration = (
   return {
     client: id,
     enabled: true,
+    enabled_plugins: {},
     id,
-    logical_id: id,
     name: id,
     path,
-    physical_id: id,
     placement: readsLibrary ? "library" : "symlink",
+    plugin_dirs: [],
     reads_library: false,
     skill_dirs: [...(readsLibrary ? [libraryPath] : []), `${path}/skills`],
     ...overrides,
   };
 };
 
-/** A placement of a skill at `path`, of content `hash`, that leads to `resolved`. */
-export const placementAt = (
+/** An occurrence of a skill at `path`, of content `hash`, that leads to `resolved`. */
+export const occurrenceAt = (
   path: string,
   hash: string,
-  kind: SkillPlacement["kind"] = "directory",
+  kind: SkillOccurrence["kind"] = "directory",
   resolved = path
-): SkillPlacement => ({
+): SkillOccurrence => ({
   content_hash: hash,
-  id: `placement:${path}`,
+  id: `occurrence:${path}`,
   kind,
   path,
   resolved_path: resolved,
 });
 
 /**
- * A skill node named `name` from `origin`, at `placements`, each version described as
+ * A skill node named `name` from `origin`, at `occurrences`, each version described as
  * `description`; `id` is its logical and its physical id.
  */
 export const skillNode = (
@@ -137,16 +137,16 @@ export const skillNode = (
   name: string,
   origin: SkillOrigin,
   description: string,
-  placements: SkillPlacement[]
+  occurrences: SkillOccurrence[]
 ): SkillNode => {
-  const hashes = [...new Set(placements.map((p) => p.content_hash))];
+  const hashes = [...new Set(occurrences.map((p) => p.content_hash))];
   hashes.sort();
   return {
     logical_id: id,
     name,
+    occurrences,
     origin,
     physical_id: id,
-    placements,
     versions: hashes.map((hash) => ({ content_hash: hash, description })),
   };
 };

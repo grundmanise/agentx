@@ -9,7 +9,7 @@ import type {
   InventoryEvent,
   LibraryEntry,
   SkillNode,
-  SkillPlacement,
+  SkillOccurrence,
 } from "#/cli/events.gen.ts";
 import { detailsOf } from "#/screens/skills/details.ts";
 import { adoptArgs, importOf } from "#/screens/skills/placements.ts";
@@ -20,25 +20,25 @@ const recorded = (lists: Partial<Adoptable>): Adoptable[] => [
   { skills: [], tool: "vercel", ...lists },
 ];
 
-/** A skill node of this machine with one placement in Cursor's folder: `fields` say its path and kind. */
+/** A skill node of this machine with one occurrence in Cursor's folder: `fields` say its path and kind. */
 const inCursor = (
   name: string,
-  fields: Partial<SkillPlacement> = {}
+  fields: Partial<SkillOccurrence> = {}
 ): SkillNode => ({
   logical_id: `skill:machine:${name}`,
   name,
-  origin: { kind: "machine" },
-  physical_id: `skill:machine:${name}`,
-  placements: [
+  occurrences: [
     {
       content_hash: `h-own-${name}`,
-      id: `placement:${name}`,
+      id: `occurrence:${name}`,
       kind: "directory",
       path: `/home/me/.cursor/skills/${name}`,
       resolved_path: `/home/me/.cursor/skills/${name}`,
       ...fields,
     },
   ],
+  origin: { kind: "machine" },
+  physical_id: `skill:machine:${name}`,
   versions: [{ content_hash: `h-own-${name}`, description: "" }],
 });
 
@@ -68,15 +68,19 @@ const libraryEntry = (
   ...(source === undefined ? {} : { source, subpath: name }),
 });
 
-const configuration = (id: string, name: string): Configuration => ({
+const configuration = (
+  id: string,
+  name: string,
+  pluginDirs: string[] = []
+): Configuration => ({
   client: id,
   enabled: true,
+  enabled_plugins: {},
   id,
-  logical_id: id,
   name,
   path: `/home/me/.${id}`,
-  physical_id: id,
   placement: "symlink",
+  plugin_dirs: pluginDirs,
   reads_library: false,
   skill_dirs: [`/home/me/.${id}/skills`],
 });
@@ -88,7 +92,7 @@ const configuration = (id: string, name: string): Configuration => ({
 const inventory = {
   configurations: [
     configuration("claude-code", "Claude Code"),
-    configuration("cursor", "Cursor"),
+    configuration("cursor", "Cursor", [pluginPath]),
   ],
   library: [
     libraryEntry("scratch"),
@@ -98,14 +102,18 @@ const inventory = {
   ],
   plugins: [
     {
-      configuration: "cursor",
-      hooks: [],
       logical_id: "plugin:acme-tools",
       marketplace: "acme",
       name: "acme-tools",
-      path: pluginPath,
-      physical_id: "plugin:acme-tools:cursor",
-      version: "1.0.0",
+      occurrences: [
+        {
+          hooks: [],
+          id: "occurrence:acme-tools:cursor",
+          path: pluginPath,
+          version: "1.0.0",
+        },
+      ],
+      physical_id: "plugin:acme-tools:machine-1",
     },
   ],
   skills: [inCursor("notes"), commitHelper],
@@ -117,7 +125,7 @@ const inventory = {
 /** A directory of one name that two clients each hold. */
 const meetingNotes: SkillNode = {
   ...inCursor("meeting-notes"),
-  placements: ["cursor", "claude-code"].map((id) => ({
+  occurrences: ["cursor", "claude-code"].map((id) => ({
     content_hash: "h-meeting",
     id: `${id}:meeting-notes`,
     kind: "directory" as const,

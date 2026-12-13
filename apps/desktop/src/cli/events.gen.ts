@@ -27,7 +27,7 @@ export type DriftState =
 export type PlacementMode = "symlink" | "copy" | "library";
 export type PlacementKind = "symlink" | "copy" | "directory" | "library";
 export type ConfigurationPlacement = "symlink" | "copy" | "library";
-export type SkillPlacementKind = "symlink" | "copy" | "directory";
+export type SkillOccurrenceKind = "symlink" | "copy" | "directory";
 export type SkillOriginKind = "source" | "hub" | "plugin" | "agent" | "machine";
 export type Transport = "stdio" | "sse" | "streamable-http";
 export type ToolKind = "tool" | "prompt" | "resource" | "resource_template";
@@ -287,8 +287,8 @@ export interface Configuration {
   placement: ConfigurationPlacement;
   reads_library: boolean;
   skill_dirs: string[];
-  physical_id: string;
-  logical_id: string;
+  plugin_dirs: string[];
+  enabled_plugins: Record<string, boolean>;
 }
 
 export interface SkillNode {
@@ -297,7 +297,7 @@ export interface SkillNode {
   name: string;
   origin: SkillOrigin;
   versions: SkillVersion[];
-  placements: SkillPlacement[];
+  occurrences: SkillOccurrence[];
 }
 
 export interface Install {
@@ -332,14 +332,8 @@ export interface Plugin {
   logical_id: string;
   name: string;
   marketplace: string;
-  version: string;
-  configuration: string;
-  path: string;
-  enabled?: boolean;
-  hooks: Hook[];
-  icon?: string;
-  url?: string;
   built_in?: boolean;
+  occurrences: PluginOccurrence[];
 }
 
 export interface Edge {
@@ -364,11 +358,11 @@ export interface SkillVersion {
   description: string;
 }
 
-export interface SkillPlacement {
+export interface SkillOccurrence {
   id: string;
   path: string;
   resolved_path: string;
-  kind: SkillPlacementKind;
+  kind: SkillOccurrenceKind;
   content_hash: string;
 }
 
@@ -403,9 +397,13 @@ export interface ServerOccurrence {
   enabled?: boolean;
 }
 
-export interface Hook {
-  event: string;
-  name: string;
+export interface PluginOccurrence {
+  id: string;
+  path: string;
+  version: string;
+  hooks: Hook[];
+  icon?: string;
+  url?: string;
 }
 
 export interface McpTool {
@@ -424,6 +422,11 @@ export interface HandshakeError {
   reason: HandshakeReason;
   message: string;
   hint: string;
+}
+
+export interface Hook {
+  event: string;
+  name: string;
 }
 
 // One type per event type.

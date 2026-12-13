@@ -11,7 +11,7 @@ A product that runs an AI coding agent on a machine. Examples: Claude Code, Grok
 _Avoid_: harness, agent, client (accepted as aliases in conversation, never in code or docs)
 
 **Agent configuration**:
-One install of one agent client on one machine, identified by the client and its config path.
+One install of one agent client on one machine, identified by the client's id, such as `claude-code`, which a scan finds once. It records the skill directories and plugin folders its agent reads, and the plugins its client records as turned on or off.
 _Avoid_: config, profile, install
 
 **Skill**:
@@ -22,7 +22,7 @@ _Avoid_: prompt, command, rule
 One server declared in an agent configuration. What it exposed to a handshake, its tool signature, is one of its versions, recorded on it and never part of its identity.
 
 **Plugin**:
-A bundle of skills, MCP servers, hooks and subagents installed from a marketplace into an agent client. Identified across machines by its marketplace and plugin name.
+A bundle of skills, MCP servers, hooks and subagents installed from a marketplace into an agent client. Identified across machines by its marketplace and plugin name; on one machine it is one physical asset, however many agent configurations read it and in whichever versions, each folder it is installed in one of its occurrences. Whether a client installs it itself is the plugin's, from its marketplace; which agents read a folder, and whether each has the plugin turned on, are the agent configuration's ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
 _Avoid_: extension, package
 
 **Machine**:
@@ -40,14 +40,15 @@ _Avoid_: telemetry id, user id, distinct id
 ### Identity
 
 **Logical asset**:
-The identity of a skill or MCP server on every machine. For a skill its origin, a shared source, the hub, a plugin, the agent that installed it itself or this machine, and its directory name. For a server its address or package. Copies on any machine, in any version and at any path share one logical asset; a renamed skill is another one ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
+The identity of a skill, MCP server or plugin on every machine. For a skill its origin, a shared source, the hub, a plugin, the agent that installed it itself or this machine, and its directory name. For a server its address or package. For a plugin its marketplace and name. Copies on any machine, in any version and at any path share one logical asset; a renamed skill is another one ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
 _Avoid_: skill id, key
 
 **Physical asset**:
-One logical asset on one machine, whatever its versions: for a skill its placements, each with its content hash; for a server whatever it exposed, its versions, the tool signatures its declarations answered with, recorded on it. The unit drift is evaluated on and machine views count.
+One logical asset on one machine, whatever its versions: for a skill its occurrences, each with its content hash; for a server its occurrences and whatever it exposed, its versions, the tool signatures its declarations answered with, recorded on it; for a plugin its occurrences, each with its version. The unit drift is evaluated on and machine views count.
 
 **Occurrence**:
-One declaration of an MCP server inside one agent configuration.
+One place a physical asset is found on a machine, as a scan finds it: a skill folder, with the path, the real path behind it, its kind, directory, symlink or copy, and the content hash there; a plugin's install folder, with the version there and what that folder declares; or the declaration of an MCP server in a configuration file. A skill or plugin occurrence names no agent configuration: which agents see it is the join of its path with the skill directories or plugin folders each configuration reads. A server occurrence is one declaration in one agent configuration's file and names it.
+_Avoid_: placement (for what a scan finds)
 
 **Inventory**:
 The complete result of one scan of one machine: its agent configurations with their skills, MCP servers and plugins. Replaced whole on every rescan, never edited. A snapshot is an inventory saved with the machine settings, which, unlike a scan's, may be partial.
@@ -197,8 +198,8 @@ One machine's canonical directory for skills managed by agentx at ~/.agents/skil
 _Avoid_: cache, vault
 
 **Placement**:
-One path on a machine where a skill is: the path, the real path behind it, its kind, directory, symlink or copy, and the content hash there, as a scan finds it. It names no agent configuration: which agents see it follows from the skill directories each configuration reads. agentx keeps one placement of a library skill for each agent configuration, in its skills directory: the library entry itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one.
-_Avoid_: install, link, copy
+What agentx puts into an agent's folder so the agent sees a library skill. agentx keeps one placement of a library skill for each agent configuration, in its skills directory: the library entry itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one. Where a skill is found on disk, placed by agentx or not, is an occurrence.
+_Avoid_: install, link, copy; occurrence (for what agentx puts there)
 
 **Placement mode**:
 What agentx places into one agent configuration on this machine: a symlink to the library, the default, or a copy, chosen with `agentx config placement` and kept in the machine settings. It decides the placements made from then on and changes none already on disk. A universal client has none to choose: the library entry is its placement.
