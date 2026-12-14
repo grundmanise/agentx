@@ -35,15 +35,29 @@ const DialogClose = ({ ...props }: OwnProps<typeof DialogPrimitive.Close>) => (
  * `shell.scrim-strong` behind a dialog and the palette. It fades in and out with shadcn's classes
  * (DESIGN.md §8), and while it fades out, clicks go through it to what is under it.
  */
-const DIALOG_OVERLAY =
-  "bg-shell-scrim-strong data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 data-[state=closed]:pointer-events-none!";
+const dialogOverlayVariants = cva(
+  "data-[state=closed]:animate-out data-[state=closed]:fade-out-0 fixed inset-0 z-50 data-[state=closed]:pointer-events-none!",
+  {
+    defaultVariants: { overlay: "scrim" },
+    variants: {
+      overlay: {
+        // The drop overlay's blur and scrim, there at once: a drop's dialog takes over from it.
+        drop: "bg-drop-scrim backdrop-blur-drop",
+        scrim:
+          "bg-shell-scrim-strong data-[state=open]:animate-in data-[state=open]:fade-in-0",
+      },
+    },
+  }
+);
 
 const DialogOverlay = ({
+  overlay,
   ...props
-}: OwnProps<typeof DialogPrimitive.Overlay>) => (
+}: OwnProps<typeof DialogPrimitive.Overlay> &
+  VariantProps<typeof dialogOverlayVariants>) => (
   <DialogPrimitive.Overlay
     data-slot="dialog-overlay"
-    className={DIALOG_OVERLAY}
+    className={dialogOverlayVariants({ overlay })}
     {...props}
   />
 );
@@ -127,11 +141,13 @@ const DialogPopup = ({
 };
 
 const DialogContent = ({
+  overlay,
   ...props
 }: OwnProps<typeof DialogPrimitive.Content> &
-  VariantProps<typeof dialogContentVariants>) => (
+  VariantProps<typeof dialogContentVariants> &
+  VariantProps<typeof dialogOverlayVariants>) => (
   <DialogPortal>
-    <DialogOverlay />
+    <DialogOverlay overlay={overlay} />
     <DialogPopup {...props} />
   </DialogPortal>
 );
@@ -200,7 +216,7 @@ const DialogDescription = ({
 );
 
 export {
-  DIALOG_OVERLAY,
+  dialogOverlayVariants,
   Dialog,
   DialogClose,
   DialogContent,

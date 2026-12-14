@@ -4,10 +4,12 @@
 import type { ErrorEvent } from "#/cli/events.gen.ts";
 import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
+import { folderMissing } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 
-/** Whether `skill rename` takes `row`: a hub skill, which a fork branch holds. */
-export const canRename = (row: SkillRow) => row.kind === "hub";
+/** Whether `skill rename` takes `row`: a hub skill, which a fork branch holds, whose folder is there. */
+export const canRename = (row: SkillRow) =>
+  row.kind === "hub" && !folderMissing(row);
 
 /** `skill rename <old> <new>`. */
 export const renameArgs = (old: string, newName: string): string[] => [

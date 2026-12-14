@@ -1,0 +1,162 @@
+// The folders dropped on the window, as the import dialog shows them: their rows while the CLI
+// reads them, then what adding them would do, in the app's words.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { SCHEMA_VERSION } from "#/cli/events.gen.ts";
+import type { CliEvent, FolderImportEvent } from "#/cli/events.gen.ts";
+import {
+  baseName,
+  folderPlan,
+  parentFolder,
+  previewPlan,
+  refusalText,
+  tildePath,
+} from "#/screens/skills/dropped-folders.ts";
+
+test("a path's own name and the folder that holds it", () => {
+  for (const [path, name, parent] of [
+    ["/home/me/Code/skills/pdf", "pdf", "/home/me/Code/skills"],
+    ["/home/me/Code/skills/pdf/", "pdf", "/home/me/Code/skills"],
+    ["/pdf", "pdf", "/"],
+    ["pdf", "pdf", ""],
+  ] as const) {
+    assert.equal(baseName(path), name, path);
+    assert.equal(parentFolder(path), parent, path);
+  }
+});
+
+test("the rows while the CLI reads the folders dropped: each by name, in the folder it is in", () => {
+  assert.deepEqual(
+    folderPlan(["/home/me/Code/skills/pdf", "/home/me/Desktop/docx"]),
+    {
+      leftOut: [],
+      skills: [
+        { from: "/home/me/Code/skills", name: "pdf", origin: "folder" },
+        { from: "/home/me/Desktop", name: "docx", origin: "folder" },
+      ],
+    }
+  );
+});
+
+/** A `folder_import` event of the dry run. */
+const preview = (
+  fields: Omit<FolderImportEvent, "type" | "schema_version">
+): CliEvent => ({
+  ...fields,
+  schema_version: SCHEMA_VERSION,
+  type: "folder_import",
+});
+
+test("a path in the home folder shows with ~", () => {
+  for (const [path, home, shown] of [
+    ["/home/me/Code/skills", "/home/me", "~/Code/skills"],
+    ["/home/me", "/home/me", "~"],
+    ["/home/meg/skills", "/home/me", "/home/meg/skills"],
+    ["/srv/skills", undefined, "/srv/skills"],
+  ] as const) {
+    assert.equal(tildePath(path, home), shown, path);
+  }
+});
+
+test("the preview of dropped folders: what Add adds, by what becomes of each folder, and what it cannot", () => {
+  assert.deepEqual(
+    previewPlan(
+      [
+        preview({
+          action: "move",
+          folder: "/home/me/.claude/skills/jot",
+          name: "jot",
+          state: "candidate",
+          to: "/home/me/.agents/skills/jot",
+        }),
+        preview({
+          action: "keep",
+          folder: "/home/me/Code/skills/pdf",
+          name: "pdf",
+          state: "candidate",
+        }),
+        preview({
+          action: "install",
+          folder: "/home/me/.claude/skills/xlsx",
+          name: "xlsx",
+          source: "https://github.com/acme/skills",
+          state: "candidate",
+        }),
+        preview({
+          folder: "/home/me/notes.txt",
+          name: "notes.txt",
+          reason:
+            "/home/me/notes.txt is a file, and agentx imports folders only",
+          state: "refused",
+        }),
+      ],
+      "/home/me"
+    ),
+    {
+      leftOut: [
+        {
+          folder: "/home/me/notes.txt",
+          from: "~",
+          name: "notes.txt",
+          origin: "folder",
+          why: "Not a folder",
+        },
+      ],
+      skills: [
+        {
+          action: "move",
+          folder: "/home/me/.claude/skills/jot",
+          from: "~/.claude/skills",
+          how: "To ~/.agents/skills",
+          name: "jot",
+          origin: "folder",
+        },
+        {
+          action: "keep",
+          folder: "/home/me/Code/skills/pdf",
+          from: "~/Code/skills",
+          name: "pdf",
+          origin: "folder",
+        },
+        {
+          action: "install",
+          folder: "/home/me/.claude/skills/xlsx",
+          from: "~/.claude/skills",
+          how: "From acme/skills",
+          name: "xlsx",
+          origin: "folder",
+        },
+      ],
+    }
+  );
+});
+
+test("why a folder cannot be added, in the app's words, without the commands the CLI names", () => {
+  for (const [reason, why] of [
+    [
+      "/home/me/a and /home/me/b/a would both be imported as a",
+      "Another folder is also named a",
+    ],
+    [
+      "/home/me/x is inside the library, /home/me/.agents/skills",
+      "Already in the library",
+    ],
+    ["/home/me/x is already the folder of pdf", "Already the folder of pdf"],
+    [
+      "agentx already manages a skill called pdf, so /home/me/x/pdf cannot be imported under that name",
+      "A skill called pdf is already managed",
+    ],
+    ["agentx already manages it", "Already managed"],
+    [
+      "/home/me/.agents/skills/pdf is in the way: importing pdf puts the skill there",
+      "~/.agents/skills/pdf is in the way",
+    ],
+    [
+      "something else at /home/me/x; run 'agentx doctor' to see it",
+      "something else at ~/x",
+    ],
+  ] as const) {
+    assert.equal(refusalText(reason, "/home/me"), why, reason);
+  }
+});

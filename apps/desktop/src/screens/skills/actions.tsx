@@ -24,12 +24,14 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { pickFolder } from "#/lib/file-dialog.ts";
 import { revealIfThere, revealInFinder } from "#/lib/reveal.ts";
 import type { Tracked } from "#/lib/track.ts";
 // The buttons of the Skills detail pane's banners. Each runs exactly one command line and redraws from the inventory that
 // follows; a Reconnect the CLI refuses because the folder holds another version opens a confirm
 // dialog, whose Replace runs the same command with --force. Force update, on a pending merge,
 // asks first too. Show merge folder runs no command: it shows the merge folder in Finder.
+import { parentFolder } from "#/screens/skills/dropped-folders.ts";
 import { MergeDialog } from "#/screens/skills/merge-dialog.tsx";
 import { openSkill } from "#/screens/skills/open.ts";
 import {
@@ -390,6 +392,55 @@ export const AddSource = ({ source }: { source: string }) => {
           label: addSourceLabel(source),
           success: `Added ${shortSource(source)} source`,
         });
+      }}
+    />
+  );
+};
+
+/** What the toast after Relink says, from the result's summary: linked, or laid out again. */
+export const relinkedText = (
+  name: string,
+  folder: string,
+  events: readonly CliEvent[]
+) => {
+  const summary = events.find((e) => e.type === "result")?.summary ?? "";
+  if (summary.includes(" out at ")) {
+    return `Restored ${name} skill in ${folder}`;
+  }
+  if (summary.includes("is already")) {
+    return `${name} skill is already in ${folder}`;
+  }
+  return `Relinked ${name} skill to ${folder}`;
+};
+
+/**
+ * Relink…: picks the folder in the open dialog, starting beside where the folder was, then runs
+ * `skill relink <name> <folder>`. A refusal shows as an error toast.
+ */
+export const Relink = ({ row }: { row: SkillRow }) => {
+  const label = `relink ${row.key}`;
+  const pending = usePending(label);
+  const was = row.entry?.skill_folder;
+  return (
+    <ActionButton
+      track="skill-banner.relink"
+      label="Relink…"
+      pending={pending}
+      onClick={() => {
+        void (async () => {
+          const folder = await pickFolder(
+            `Relink ${row.name}`,
+            was === undefined ? undefined : parentFolder(was)
+          );
+          if (folder === null) {
+            return;
+          }
+          await agentx(["skill", "relink", row.name, folder], {
+            keep: [row.name],
+            label,
+            success: (events) => relinkedText(row.name, folder, events),
+          });
+        })();
       }}
     />
   );

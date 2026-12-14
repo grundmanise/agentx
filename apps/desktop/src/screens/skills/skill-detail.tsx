@@ -27,6 +27,7 @@ import { HistorySection } from "#/screens/skills/history.tsx";
 import { openSkill } from "#/screens/skills/open.ts";
 import { removeName } from "#/screens/skills/placements.ts";
 import {
+  folderMissing,
   glyphOf,
   glyphTitle,
   originOf,
@@ -209,7 +210,8 @@ const EditButton = ({ row }: { row: SkillRow }) => {
  * skill `skill remove` takes; the other actions come with the changes that add them); then the description. No
  * status pill: the banner is the status. One banner, with its button; AGENTS, whose rows add and
  * remove placements, and, when some agent sees more than one skill of this name, a notice whose
- * Details shows what each agent sees; FILES; then DETAILS and HISTORY side by side. Every control runs one
+ * Details shows what each agent sees; FILES; then DETAILS and HISTORY side by side. A hub skill
+ * whose folder is missing shows neither FILES nor HISTORY: its banner offers Relink…. Every control runs one
  * command and redraws from the inventory that follows.
  */
 export const SkillDetail = ({
@@ -261,6 +263,8 @@ export const SkillDetail = ({
   });
   const details = detailsOf(row, configurations, current?.versions);
   const sights = sightsOf(row, sameName, configurations);
+  // A hub skill whose folder is missing has no files to read, and no history read with them.
+  const missing = folderMissing(row);
   return (
     <article
       aria-label={row.name}
@@ -358,12 +362,14 @@ export const SkillDetail = ({
           onRemoved={onRemoved}
         />
       )}
-      <FilesSection
-        row={row}
-        read={read}
-        configurations={configurations}
-        heading={<Caption>Files</Caption>}
-      />
+      {!missing && (
+        <FilesSection
+          row={row}
+          read={read}
+          configurations={configurations}
+          heading={<Caption>Files</Caption>}
+        />
+      )}
       <div className="gap-detail-columns grid grid-cols-2">
         <section aria-label="Details" className="flex flex-col gap-3">
           <Caption>Details</Caption>
@@ -383,7 +389,7 @@ export const SkillDetail = ({
             ))}
           </dl>
         </section>
-        <History row={row} read={read} />
+        {!missing && <History row={row} read={read} />}
       </div>
     </article>
   );

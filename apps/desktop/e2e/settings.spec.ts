@@ -371,6 +371,64 @@ test("the switch runs config set ignore_system_files true, then false, each with
   ]);
 });
 
+test("Default skills folder: Choose… sets the folder picked, Use library goes back, and a refusal says why", async ({
+  cli,
+  page,
+}) => {
+  await openSettings(cli, page);
+  const row = section(page, "Skills")
+    .locator('[data-slot="item"]')
+    .filter({ hasText: "Default skills folder" });
+  await expect(row).toContainText(
+    "Where hub skills you create or install on this machine go."
+  );
+  await expect(row).toContainText("Library");
+
+  const folder = "/home/me/Code/skills";
+  cli.answerOpenDialog(folder);
+  cli.register(["config", "skills-folder", folder], {
+    events: [{ type: "settings" }],
+  });
+  await row.getByRole("button", { name: "Choose…" }).click();
+  await expect(
+    toasts(page).getByText(`New hub skills go in ${folder}`)
+  ).toBeVisible();
+  await scanned(cli, inventoryWith({ scanCounter: 2, skillsFolder: folder }));
+  await expect(row).toContainText(folder);
+
+  cli.register(["config", "skills-folder", "--library"], {
+    events: [{ type: "settings" }],
+  });
+  await row.getByRole("button", { name: "Use library" }).click();
+  await expect(
+    toasts(page).getByText("New hub skills go in the library")
+  ).toBeVisible();
+  await scanned(cli, inventoryWith({ scanCounter: 3 }));
+  await expect(row.getByRole("button", { name: "Use library" })).toHaveCount(0);
+
+  const inHome = "/home/me/.agentx/skills";
+  cli.answerOpenDialog(inHome);
+  cli.register(["config", "skills-folder", inHome], {
+    events: [
+      {
+        code: "refused",
+        message: `${inHome} is inside agentx home, /home/me/.agentx`,
+        type: "error",
+      },
+    ],
+    exitCode: 6,
+  });
+  await row.getByRole("button", { name: "Choose…" }).click();
+  await expect(
+    toasts(page).getByText(`${inHome} is inside agentx home, /home/me/.agentx.`)
+  ).toBeVisible();
+  expect(later(cli)).toEqual([
+    ["config", "skills-folder", folder, "--json"],
+    ["config", "skills-folder", "--library", "--json"],
+    ["config", "skills-folder", inHome, "--json"],
+  ]);
+});
+
 /** A library skill as an inventory lists it. */
 const librarySkill = (
   name: string,

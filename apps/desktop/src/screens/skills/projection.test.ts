@@ -10,7 +10,11 @@ import type {
   SkillOccurrence,
   SkillOrigin,
 } from "#/cli/events.gen.ts";
-import { locationsOf, projectRows } from "#/screens/skills/projection.ts";
+import {
+  locationsOf,
+  projectRows,
+  showArgsOf,
+} from "#/screens/skills/projection.ts";
 
 const libraryPath = "/home/me/.agents/skills";
 const source = "https://github.com/acme/skills";
@@ -412,4 +416,25 @@ test("a folder of an agent's own under a library skill's name that holds its ver
       ["skill:machine:pdf:machine-1", [`codex ${other.path}`]],
     ]
   );
+});
+
+test("a hub skill whose folder is missing: listed with its pill, and read for nothing", () => {
+  const missing: LibraryEntry = {
+    content_hash: "",
+    folder_missing: true,
+    kind: "managed",
+    name: "letters",
+    placements: [],
+    skill_folder: "/home/me/Code/skills/letters",
+    universal: [],
+  };
+  const rows = projectRows({
+    inventory: { ...inventory, library: [...inventory.library, missing] },
+  });
+  const row = rows.find((r) => r.name === "letters");
+  assert.equal(row?.kind, "hub");
+  assert.deepEqual(row?.pills, [
+    { kind: "folder-missing", label: "Folder missing" },
+  ]);
+  assert.equal(row === undefined ? "" : showArgsOf(row), undefined);
 });

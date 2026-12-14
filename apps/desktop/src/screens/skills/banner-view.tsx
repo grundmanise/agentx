@@ -3,7 +3,8 @@
 // What's new sheet), More (Show merge folder, Apply merge) and Resolve, which opens the merge dialog, on the amber one of a pending merge, Add to
 // agents on the gray "Not in any agent" banner, Reconnect on the amber one of a displaced skill,
 // Adopt, Open or Add source on the others, Publish or Settings on hub skills' banners, and
-// Publish to on an edited skill of a source this machine can write to. The banner of a skill gone
+// Publish to on an edited skill of a source this machine can write to, and Relink… on the red one
+// of a hub skill whose folder is missing. The banner of a skill gone
 // from its source has no button: Fork is in the action row. The buttons are in
 // src/screens/skills/actions.tsx, but Publish and Settings (src/screens/skills/publish-dialog.tsx).
 // The box itself is an Alert (src/components/ui/alert.tsx).
@@ -22,6 +23,7 @@ import {
   MergeMenu,
   OpenSkill,
   Reconnect,
+  Relink,
   SeeChanges,
   UpdateButton,
   ResolveMerge,
@@ -80,6 +82,9 @@ const BannerActions = ({ row, banner }: { row: SkillRow; banner: Banner }) => {
     }
     case "edited": {
       return <PublishButton row={row} label="Publish" />;
+    }
+    case "relink": {
+      return <Relink row={row} />;
     }
     case undefined: {
       return null;
