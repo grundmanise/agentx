@@ -249,12 +249,6 @@ func (inv *invocation) judgeFork(ctx context.Context, gitDir, dir string, v vers
 	return inv.judgeForkTree(ctx, gitDir, dir, t, v, wantIgnored)
 }
 
-// judgeTip compares the skill folder of f, read as t, with its tip, under
-// the rules judgeFork follows.
-func (inv *invocation) judgeTip(ctx context.Context, f forkSite, t treeid.Tree, wantIgnored bool) (forkJudged, error) {
-	return inv.judgeForkTree(ctx, f.gitDir, f.folder, t, f.version(), wantIgnored)
-}
-
 // judgeForkTree judges dir, read as t, against v: v's fast path on t
 // first, then git.
 func (inv *invocation) judgeForkTree(ctx context.Context, gitDir, dir string, t treeid.Tree, v version, wantIgnored bool) (forkJudged, error) {
@@ -401,6 +395,7 @@ type tipLaying struct {
 	lay    func(dest string) error
 	now    siteJudged // the skill folder as it was judged under the lock
 	kept   []string   // what git cannot record in it that is carried over all the same, see splitUnrecordable
+	held   bool       // the skill folder holds the commit already, and is left as it is
 	// placed is what a copy placement holds when it holds what the library
 	// held before the command, which is refreshed: it is read only when the
 	// skill has copy placements.
@@ -413,12 +408,13 @@ type tipLaying struct {
 // commit's skill directory into its skill folder, as an update writes a
 // managed skill's library directory: a ref step, which moves the branch,
 // so that recovery puts back the version the branch names and no other;
-// the removal of the folder, retained beside it until the mutation is
-// verified; the publish of the new content, staged beside the folder with
-// the files git ignores in it, a .git at its root and t.kept carried in,
-// but for a path the commit holds, whose file replaces the ignored one as
-// git checkout replaces it; and the refresh of every copy placement that
-// held what the library held. It returns the mutation, for the command to
+// unless the folder holds the commit already, t.held, the removal of the
+// folder, retained beside it until the mutation is verified, and the
+// publish of the new content, staged beside the folder with the files git
+// ignores in it, a .git at its root and t.kept carried in, but for a path
+// the commit holds, whose file replaces the ignored one as git checkout
+// replaces it; and the refresh of every copy placement that held what the
+// library held. It returns the mutation, for the command to
 // add steps of its own to and apply, and discard, which gives it up with
 // what it staged when the command fails before applying it.
 func (inv *invocation) layTipJournal(ctx context.Context, f forkSite, t tipLaying) (*home.Mutation, func(), error) {
@@ -439,22 +435,25 @@ func (inv *invocation) layTipJournal(ctx context.Context, f forkSite, t tipLayin
 	}
 	m := home.NewMutation(inv.dirs.Home)
 	m.Ref(f.gitDir, f.rec.Ref, f.rec.Commit, t.commit)
-	staged := m.Sibling(f.folder, "staged")
-	discard := func() {
-		_ = home.RemoveTree(staged)
-		m.Discard()
+	discard := m.Discard
+	if !t.held {
+		staged := m.Sibling(f.folder, "staged")
+		discard = func() {
+			_ = home.RemoveTree(staged)
+			m.Discard()
+		}
+		carried := append(slices.Clip(t.now.ignored), t.kept...)
+		if lexists(filepath.Join(f.folder, ".git")) {
+			carried = append(carried, ".git")
+		}
+		fingerprint, err := stageVersion(staged, t.lay, t.laid, f.folder, carried)
+		if err != nil {
+			discard()
+			return nil, nil, libraryFailure(parent, err)
+		}
+		m.Remove(f.folder, t.now.captured)
+		m.Publish(f.folder, staged, fingerprint)
 	}
-	carried := append(slices.Clip(t.now.ignored), t.kept...)
-	if lexists(filepath.Join(f.folder, ".git")) {
-		carried = append(carried, ".git")
-	}
-	fingerprint, err := stageVersion(staged, t.lay, t.laid, f.folder, carried)
-	if err != nil {
-		discard()
-		return nil, nil, libraryFailure(parent, err)
-	}
-	m.Remove(f.folder, t.now.captured)
-	m.Publish(f.folder, staged, fingerprint)
 	if len(recorded) > 0 {
 		placed, err := t.placed()
 		if err != nil {
