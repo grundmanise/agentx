@@ -644,7 +644,7 @@ func (inv *invocation) checkHub(ctx context.Context, gitDir string, ac *hubCheck
 		if base == "" { // no commit in common
 			base = treeid.EmptyTree
 		}
-		dir, err := inv.forkDir(ctx, gitDir, rec)
+		dir, _, err := inv.forkDir(ctx, gitDir, rec)
 		if err != nil {
 			if err := unchecked(rec, err); err != nil {
 				return err

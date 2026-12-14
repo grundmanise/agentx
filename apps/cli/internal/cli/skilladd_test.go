@@ -170,26 +170,6 @@ func TestSkillAddAdoptsTheLibraryDirectory(t *testing.T) {
 	}
 }
 
-// TestSkillAddTreatsADanglingWorktreeLinkAsAbsent replaces a library entry
-// that is a symlink into the agentx worktrees directory with nothing behind
-// it, which is what a fork whose worktree is gone leaves.
-func TestSkillAddTreatsADanglingWorktreeLinkAsAbsent(t *testing.T) {
-	t.Parallel()
-	h, s := installHarness(t)
-	if err := os.MkdirAll(h.library, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	gone := filepath.Join(h.agentx, "worktrees", "alpha")
-	if err := os.Symlink(gone, filepath.Join(h.library, "alpha")); err != nil {
-		t.Fatal(err)
-	}
-	equal(t, "exit", h.run("skill", "add", s.url, "--name", "alpha").exit, 0)
-	info, err := os.Lstat(filepath.Join(h.library, "alpha"))
-	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		t.Errorf("the library entry is not the installed directory: %v", err)
-	}
-}
-
 // TestSkillAddRefusesASecondVersion refuses to install another version over
 // a managed skill: that is an update, which this command does not do. The
 // library directory is gone, so the listing's warning offers the install

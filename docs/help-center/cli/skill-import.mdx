@@ -209,9 +209,8 @@ The skill keeps its folder's name, such as `mattpocock__tdd`, the name Skillshar
 
 agentx imports a skill in your library in its place:
 
-- The folder moves to `~/.agentx/worktrees/<name>`, and your library holds a symlink to it. See [Where your skills live](/cli/fork#where-your-skills-live).
+- The folder stays where it is and becomes the skill's folder. See [Where your skills live](/cli/fork#where-your-skills-live).
 - Every client that saw the skill still sees it.
-- A library symlink into `~/.agentx/worktrees/<name>` that no skill of yours records any more, as a skill of yours leaves when its history is gone, imports the folder it leads to. Its files stay as they are, and its history starts again.
 - A client's own skills folder that holds a copy of the skill, such as `~/.claude/skills/<name>`, follows the imported skill. For a client that gets symlinks, a symlink to your library takes the copy's place. For a client that gets copies (see [`agentx config placement`](/cli/config)), the copy stays and becomes agentx's copy, which updates refresh. A copy counts when it holds the same files, a system file such as `.DS_Store` aside. A folder that agentx cannot replace stops the import, and nothing changes. Fix it, then import again:
   - it contains files that differ from the skill: remove or rename it, or run `agentx skill import <name> --force` to replace it with the imported skill. The folder's own files are lost;
   - clients that get copies and clients that get symlinks share it: give them the same placement with [`agentx config placement`](/cli/config);
@@ -285,8 +284,7 @@ Some causes show only when agentx imports the skill. For one of these, `agentx s
 | Several clients hold a folder of that name with different files | Keep one, remove or rename the others. |
 | The folder holds another Git repository inside it | Add that folder to the skill's `.gitignore` to keep it on this machine only, or remove it. |
 | A client's skills folder holds a link, and no folder, under that name | Replace the link with the folder it points to. |
-| Something is in the way at `~/.agentx/worktrees/<name>`, where agentx keeps the skill | Move it somewhere else. |
-| The folder and `~/.agentx` are on different disks | Keep your library and `~/.agentx` on one disk. For a client's folder, move the folder into your library yourself, then import it. |
+| A client's folder is on a different disk than your library | Move the folder into your library yourself, then import it. |
 | agentx cannot write to the client's skills folder | Make the folder writable. |
 | A plugin provides the skill | [Fork the plugin's skill](/cli/fork#fork-a-plugin’s-skill). |
 | The skill changed while the command ran | Run the command again. |

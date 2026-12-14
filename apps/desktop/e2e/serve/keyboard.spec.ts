@@ -370,9 +370,9 @@ test("import the skills no tool manages", async ({ machine, page }) => {
   );
   await expect(importing).toBeHidden();
   expect(disk()).toEqual([
-    ["symlink", "symlink"],
-    ["symlink", "symlink"],
-    ["nothing", "symlink"],
+    ["symlink", "folder"],
+    ["symlink", "folder"],
+    ["nothing", "folder"],
   ]);
   expect(journal(machine)).toEqual([]);
   await toastsGone(page);

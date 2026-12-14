@@ -100,7 +100,7 @@ func (inv *invocation) keepCommands(ctx context.Context, gitDir, name, path stri
 	}
 	dir := rec.Import.Dir()
 	if rec.Kind == lineage.KindFork {
-		if dir, err = inv.forkDir(ctx, gitDir, rec); err != nil {
+		if dir, _, err = inv.forkDir(ctx, gitDir, rec); err != nil {
 			return nil, storeFailure(err)
 		}
 	}

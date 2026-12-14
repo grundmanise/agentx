@@ -571,15 +571,19 @@ func (d *placements) copiedAt(place plannedPlace) {
 // placeRecord is the library skill skill place works on, its lineage, and
 // whether an import branch manages it. It refuses a name the library does
 // not hold, and a managed skill whose library directory is gone, which has
-// no content to place. A fork is found by its branch alone, whatever its
-// library entry is: putting that entry back is part of placing it, see
-// placeFork.
+// no content to place. A fork is found by its branch: lib is empty when
+// its skill folder is missing, which placing it lays out again, see
+// restoreFork, and a folder that holds no SKILL.md is refused.
 func (inv *invocation) placeRecord(sc skillContext, name string) (lib scan.LibrarySkill, rec lineage.Record, managed bool, err error) {
 	rec, ok := sc.records[name]
-	if ok && rec.Kind == lineage.KindFork {
-		return lib, rec, false, nil
-	}
 	lib, held := librarySkill(inv.dirs.Library, name)
+	if ok && rec.Kind == lineage.KindFork {
+		if folder, present := skillFolder(inv.libraryPath(name)); present && !held {
+			err = fail(exitNotFound, sanitised(name)+"'s skill folder "+quotedPath(folder)+" holds no SKILL.md, so there is no skill to place",
+				"add a SKILL.md to it, then run '"+skillCommand("place", name)+"' again")
+		}
+		return lib, rec, false, err
+	}
 	managed = ok && rec.Kind == lineage.KindManaged
 	switch {
 	case !held && managed:
