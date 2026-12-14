@@ -63,8 +63,13 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 	}
 	forgetAccess(&doc.Settings)
 	keepHubRemote(&doc.Settings, here)
-	doc.Settings.Telemetry = here.Telemetry // consent is this machine's own
 	if err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+		now, err := inv.loadSettings()
+		if err != nil {
+			return err
+		}
+		doc.Settings.Telemetry = now.Telemetry       // consent is this machine's own
+		doc.Settings.SkillsFolder = now.SkillsFolder // a path of this machine's own
 		return home.SaveSettings(inv.dirs.Home, doc.Settings)
 	}); err != nil {
 		return mutationFailure(err)

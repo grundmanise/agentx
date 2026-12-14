@@ -86,10 +86,12 @@ const phaseFetch = "fetch"
 // but look, adopt the skills named, or adopt every one recorded, of one tool
 // or of both.
 type adoptSelection struct {
-	tool  string // the tool whose records are read: vercel, skillshare, or "" for both
-	names []string
-	all   bool
-	force bool // replace a client's folder of a named skill that holds other files
+	tool    string // the tool whose records are read: vercel, skillshare, or "" for both
+	names   []string
+	folders []string // the folders named, adopted in their place, see isFolderArg
+	all     bool
+	force   bool // replace a client's folder of a named skill that holds other files
+	dryRun  bool // say what importing the folders would do, and change nothing
 }
 
 // adoptTools maps the value of --from that names a tool to that tool.
@@ -121,15 +123,17 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 	var sel adoptSelection
 	var from string
 	cmd := &cobra.Command{
-		Use:         "import [<name>...] [--from skills-cli|skillshare]",
+		Use:         "import [<name>|<folder>...] [--from skills-cli|skillshare]",
 		Short:       "Import skills another tool installed, and unmanaged skills",
-		Annotations: map[string]string{annotationSection: "skills", annotationSynopsis: "[<name>...]"},
+		Annotations: map[string]string{annotationSection: "skills", annotationSynopsis: "[<name>|<folder>...]"},
 		Example: examples(
 			"agentx skill import", "preview what would be imported; nothing is written",
 			"agentx skill import --all", "import every unmanaged skill",
 			"agentx skill import --from skillshare --all", "import every skill Skillshare installed",
 			"agentx skill import pdf xlsx", "import two skills by name",
 			"agentx skill import notes", "import an unmanaged skill no tool installed",
+			"agentx skill import ~/Code/skills/pdf", "import a skill folder where it is",
+			"agentx skill import ~/Code/skills --dry-run", "see what importing a folder would do; nothing is written",
 		),
 		Long: "Import the unmanaged skills on this machine, so that agentx manages them: the\n" +
 			"skills the Vercel skills CLI or Skillshare installed, and those no tool installed.\n" +
@@ -151,8 +155,16 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"It is imported with its files as they are and becomes a hub skill: a\n" +
 			"branch of its own, skills/<name>, in the store, with its folder in the library\n" +
 			"as its skill folder. A folder in a client's skills directory moves into the\n" +
-			"library and a symlink to it takes its place, so every client that reads the\n" +
-			"library sees the skill too.\n\n" +
+			"default skills folder, see 'agentx config skills-folder', and a symlink to the\n" +
+			"library takes its place, so every client that reads the library sees the skill\n" +
+			"too.\n\n" +
+			"Name a folder, a path such as ~/Code/skills/pdf or ./pdf, to import it in its\n" +
+			"place: it stays where it is as the hub skill's skill folder, named after the\n" +
+			"folder, and its library entry is a symlink to it. A folder with no SKILL.md of\n" +
+			"its own imports each skill folder it holds. A folder in an agent client's skills\n" +
+			"directory is imported by its name. --dry-run says what importing the folders\n" +
+			"would do, skill by skill, and the ones it could not import with why; nothing\n" +
+			"is written.\n\n" +
 			"A skill in the library whose folder in an agent client's skills directory holds\n" +
 			"other files is not imported; --force replaces that folder with the imported\n" +
 			"skill.\n\n" +
@@ -167,29 +179,39 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 				}
 				sel.tool = tool
 			}
-			sel.names = args
+			sel.names, sel.folders = splitFolderArgs(args)
 			return inv.adopt(cmd.Context(), sel)
 		},
 	}
 	cmd.Flags().StringVar(&from, "from", "", "read the install records of this tool alone: skills-cli or skillshare")
 	cmd.Flags().BoolVar(&sel.all, "all", false, "import every unmanaged skill that can be imported; with --from, every skill that tool installed")
+	cmd.Flags().BoolVar(&sel.dryRun, "dry-run", false, "with folders, say what importing them would do; nothing is written")
 	cmd.Flags().BoolVar(&sel.force, "force", false, "with a skill named, replace an agent's folder of the skill that holds other files with the imported skill; its files are lost")
 	return cmd
 }
 
 // adopting reports whether the run was asked to change anything.
-func (s adoptSelection) adopting() bool { return s.all || len(s.names) > 0 }
+func (s adoptSelection) adopting() bool { return s.all || len(s.names) > 0 || len(s.folders) > 0 }
 
 // check refuses a combination of flags and arguments that asks for two
 // things at once.
 func (s adoptSelection) check() error {
-	if s.all && len(s.names) > 0 {
+	if s.all && (len(s.names) > 0 || len(s.folders) > 0) {
 		return fail(exitUsage, "--all and a skill name cannot both be given",
 			"--all imports every skill that can be imported; drop it to import the ones you name")
 	}
 	if s.force && len(s.names) == 0 {
 		return fail(exitUsage, "--force needs a skill name",
 			"name the skills whose agents' folders --force may replace")
+	}
+	switch {
+	case !s.dryRun:
+	case s.tool != "":
+		return fail(exitUsage, "--dry-run and --from cannot both be given", "")
+	case len(s.names) > 0:
+		return fail(exitUsage, "--dry-run and a skill name cannot both be given", "")
+	case len(s.folders) == 0:
+		return fail(exitUsage, "--dry-run needs a folder", "")
 	}
 	return nil
 }
@@ -213,6 +235,15 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 		return err
 	}
 	inv.adoptForce = sel.force
+	if sel.dryRun {
+		inv.adoptDryRun = true
+		return inv.previewFolders(ctx, sel.folders)
+	}
+	byName, folders, err := inv.sortFolders(sel.folders)
+	if err != nil {
+		return err
+	}
+	sel.names = append(sel.names, byName...)
 	records, err := inv.readRecords(sel.tool, inv.out.warn)
 	if err != nil {
 		return err
@@ -276,6 +307,11 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 		}
 		plans = append(plans, fk)
 	}
+	linked, err := inv.adoptFolders(ctx, folders, sel.names)
+	if err != nil {
+		return err
+	}
+	plans = append(plans, linked...)
 	var summaries []string
 	for _, fk := range plans {
 		if err := inv.makeFork(ctx, fk); err != nil {

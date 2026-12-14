@@ -21,9 +21,9 @@ import (
 // the fork name grammar is left out with a warning. Installing alpha
 // creates b's branch at a's commit, so the skill keeps its history,
 // where a publish of it before was exit 5 naming the install; lays its
-// skill directory out as its skill folder in the library, without the
-// README a commit made with git put beside it, and places it into the
-// enabled configuration. It adds the fork's
+// skill directory out as its skill folder in b's default skills folder,
+// without the README a commit made with git put beside it, and places it
+// into the enabled configuration. It adds the fork's
 // upstream source, which b lacked, so that b's update check finds the
 // source's next version for alpha. Listed again, the hub holds
 // two skills b has not installed. With an unmanaged directory at notes'
@@ -69,16 +69,19 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 	equal(t, "a publish of a fork not installed: exit", out.exit, 5)
 	contains(t, "its hint", b.one(out.stdout, "error")["hint"].(string), "install it with 'agentx skill add --name alpha'")
 
+	b.mustRun("config", "skills-folder", "~/Code/skills")
 	out = b.mustRun("--json", "skill", "add", "--name", "alpha")
+	b.mustRun("config", "skills-folder", "--library")
 	equal(t, "b's alpha", b.ref(lineage.ForkRef("alpha")), tip)
 	ev := b.librarySkill(out.stdout, "alpha")
+	equal(t, "alpha's skill folder, in the default skills folder", ev["skill_folder"], filepath.Join(b.home, "Code", "skills", "alpha"))
 	equal(t, "kind", ev["kind"], lineage.KindManaged)
 	equal(t, "state", ev["state"], stateCurrent)
 	equal(t, "source", ev["source"], "file://"+remote)
 	equal(t, "upstream", ev["upstream"], s.url)
 	equal(t, "upstream subpath", ev["upstream_subpath"], "skills/alpha")
 	equal(t, "the source it added", b.one(out.stdout, "source")["url"], s.url)
-	sameTree(t, "the skill folder", libraryTree(t, filepath.Join(b.library, "alpha")), libraryTree(t, filepath.Join(a.library, "alpha")))
+	sameTree(t, "the skill folder", libraryTree(t, filepath.Join(b.home, "Code", "skills", "alpha")), libraryTree(t, filepath.Join(a.library, "alpha")))
 	if target, _ := os.Readlink(filepath.Join(b.home, ".claude", "skills", "alpha")); target != filepath.Join(b.library, "alpha") {
 		t.Errorf("claude-code's placement points at %q", target)
 	}

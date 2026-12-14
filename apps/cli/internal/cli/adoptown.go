@@ -198,12 +198,16 @@ func adoptNestedRepoRefusal(name, exposed string) *failure {
 
 // differentDiskRefusal refuses an adoption of the skill called name out of
 // from, a folder in an agent client's skills directory on another disk than
-// the library, where it could only be copied, not moved.
-func (inv *invocation) differentDiskRefusal(name, from string) *failure {
-	library := "the library, " + quotedPath(inv.dirs.Library)
-	return refuse(exitRefused, sanitised(name)+" is on a different disk than "+library+", so it cannot be moved there",
-		"move "+quotedPath(from)+" into "+quotedPath(inv.dirs.Library)+" yourself, then run '"+adoptCommand(name)+"' again").
-		listed("on a different disk than " + library + ". To import it, move " + quotedPath(from) + " into " + quotedPath(inv.dirs.Library))
+// to, the default skills folder it moves to, where it could only be
+// copied, not moved.
+func (inv *invocation) differentDiskRefusal(name, from, to string) *failure {
+	where := "the library, " + quotedPath(inv.dirs.Library)
+	if to != inv.dirs.Library {
+		where = "the default skills folder, " + quotedPath(to)
+	}
+	return refuse(exitRefused, sanitised(name)+" is on a different disk than "+where+", so it cannot be moved there",
+		"move "+quotedPath(from)+" into "+quotedPath(to)+" yourself, then run '"+adoptCommand(name)+"' again").
+		listed("on a different disk than " + where + ". To import it, move " + quotedPath(from) + " into " + quotedPath(to))
 }
 
 // skillFolders are the names of the entries of dir that are a skill, as a
@@ -566,10 +570,11 @@ func (fk *forking) adoptTaken(records map[string]lineage.Record) error {
 // adoptClash refuses an adoption out of an agent client's own skills
 // directory whose name the hub already held a skill of at its
 // last fetch: adopted, it would be another skill of that name, which a
-// publish refuses. An adoption of a library entry is not asked, as a fork
-// in its place never was.
+// publish refuses, and the same of a folder linked in its place. An
+// adoption of a library entry is not asked, as a fork in its place never
+// was.
 func (inv *invocation) adoptClash(ctx context.Context, fk *forking) error {
-	if len(fk.places) == 0 {
+	if len(fk.places) == 0 && !fk.linked {
 		return nil
 	}
 	if _, remote, set, err := inv.hubSource(); err != nil || !set || !inv.remoteHolds(ctx, remote, fk.target) {
@@ -581,18 +586,34 @@ func (inv *invocation) adoptClash(ctx context.Context, fk *forking) error {
 }
 
 // adoptRoom refuses an adoption out of agent clients' own skills
-// directories that the library or one of those directories has no room
-// for: something at the library path, where the skill's symlink goes, and a
-// skills directory this machine cannot write, which the journal would stop
-// at with the skill half moved. Any other fork needs neither.
+// directories that the library, the default skills folder or one of those
+// directories has no room for: something at the library path or at the
+// skill folder it moves to, and a skills directory this machine cannot
+// write, which the journal would stop at with the skill half moved; and a
+// folder linked in its place whose library entry holds anything but
+// nothing or a symlink to it, see planFolderAdoption. Any other fork needs
+// none of it.
 func (inv *invocation) adoptRoom(fk *forking) error {
-	if len(fk.places) == 0 {
+	if len(fk.places) == 0 && !fk.linked {
 		return nil
 	}
-	if libPath := inv.libraryPath(fk.src.name); lexists(libPath) {
-		return refuse(exitRefused, quotedPath(libPath)+" is in the way: importing "+sanitised(fk.src.name)+" puts the skill there",
-			"move "+quotedPath(libPath)+" somewhere else, then "+fk.again()).
-			listed(quotedPath(libPath) + " is in the way. To import it, move " + quotedPath(libPath) + " somewhere else")
+	inWay := func(path string) error {
+		return refuse(exitRefused, quotedPath(path)+" is in the way: importing "+sanitised(fk.src.name)+" puts the skill there",
+			"move "+quotedPath(path)+" somewhere else, then "+fk.again()).
+			listed(quotedPath(path) + " is in the way. To import it, move " + quotedPath(path) + " somewhere else")
+	}
+	libPath := inv.libraryPath(fk.src.name)
+	if fk.linked {
+		if !home.IsAbsent(fk.libState) && !linksTo(fk.libState, libPath, fk.from) {
+			return inWay(libPath)
+		}
+		return nil
+	}
+	if lexists(libPath) {
+		return inWay(libPath)
+	}
+	if fk.folder != libPath && lexists(fk.folder) {
+		return inWay(fk.folder)
 	}
 	for _, p := range fk.places {
 		dir := filepath.Dir(p.path)
@@ -632,10 +653,11 @@ func (inv *invocation) readAdoptPlaces(fk *forking) error {
 }
 
 // adoptPlacesHold reports, under the lock, whether the machine still holds
-// what the adoption was planned from: nothing at the library path, and the
+// what the adoption was planned from: nothing at the library path or at
+// the skill folder it moves to, and the
 // same directories in the same configurations, each holding what it held.
 func (inv *invocation) adoptPlacesHold(fk *forking) bool {
-	if lexists(inv.libraryPath(fk.src.name)) {
+	if lexists(inv.libraryPath(fk.src.name)) || lexists(fk.folder) {
 		return false
 	}
 	now, _ := inv.adoptSites(fk.src.name)
@@ -916,8 +938,12 @@ func (inv *invocation) reportAdoptedOwn(ctx context.Context, fk *forking, done p
 	ev := sc.librarySkillEventFor(ctx, inv, inventory, lib, nil)
 	out.emit(ev)
 	if len(fk.places) == 0 && len(fk.copies) == 0 {
-		inv.summary = "imported " + name
-		out.done("imported " + out.paint(heading, name))
+		from := ""
+		if fk.linked {
+			from = " from " + quotedPath(fk.from)
+		}
+		inv.summary = "imported " + name + from
+		out.done("imported " + out.paint(heading, name) + from)
 		inv.noHubRemoteHint(ev)
 		return nil
 	}
