@@ -48,9 +48,9 @@ func TestParsePushPorcelain(t *testing.T) {
 }
 
 // TestUnsetRemoteTakesOutOnlyTheRemoteItNames: two remotes of fork
-// branches in one store, each with a fork branch tracking it and a
-// remote-tracking branch, and unsetting one leaves the other's
-// configuration, tracking and remote-tracking branch as they were.
+// branches in one store, each with a remote-tracking branch, and unsetting
+// one leaves the other's configuration and remote-tracking branch as they
+// were.
 func TestUnsetRemoteTakesOutOnlyTheRemoteItNames(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -76,9 +76,6 @@ func TestUnsetRemoteTakesOutOnlyTheRemoteItNames(t *testing.T) {
 		if err := r.SetRemote(ctx, gitDir, remote, "file:///srv/"+remote+".git"); err != nil {
 			t.Fatal(err)
 		}
-		if err := r.SetTracking(ctx, gitDir, remote, branch); err != nil {
-			t.Fatal(err)
-		}
 		if _, err := r.Isolated(ctx, gitDir, "update-ref", TrackingPrefix(remote)+branch, commit); err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +83,7 @@ func TestUnsetRemoteTakesOutOnlyTheRemoteItNames(t *testing.T) {
 	if err := r.UnsetRemote(ctx, gitDir, gone); err != nil {
 		t.Fatal(err)
 	}
-	config, err := r.Isolated(ctx, gitDir, "config", "--local", "--get-regexp", `^(remote|branch)\.`)
+	config, err := r.Isolated(ctx, gitDir, "config", "--local", "--get-regexp", `^remote\.`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,8 +91,6 @@ func TestUnsetRemoteTakesOutOnlyTheRemoteItNames(t *testing.T) {
 		"remote.origin.url file:///srv/origin.git",
 		"remote.origin.fetch " + ForkRefspec(kept),
 		"remote.origin.tagopt --no-tags",
-		"branch.skills/a.remote origin",
-		"branch.skills/a.merge refs/heads/skills/a",
 	}
 	if got := strings.Split(config, "\n"); !reflect.DeepEqual(got, want) {
 		t.Errorf("configuration after unsetting %s = %q, want %q", gone, got, want)

@@ -19,10 +19,10 @@ import (
 // older upstream text stays reverted, and what changed upstream alone comes
 // in clean. A clean merge is committed by the fork commit writer, with the
 // tip and the update as its parents and the update named as the fork's new
-// base, the branch moves to it and the worktree's skill directory is laid
-// out from it, all in one journal. A merge that conflicts becomes a
+// base, the branch moves to it and its skill directory is laid out from it
+// in the skill folder, all in one journal. A merge that conflicts becomes a
 // pending merge, as a managed skill's does, in a checkout under agentx
-// home: the fork's worktree and branch stay as they are until the merge is
+// home: the fork's skill folder and branch stay as they are until the merge is
 // resolved there with git and the next update of the fork completes it,
 // see judgeForkCompletion, or it is given up.
 //
@@ -113,12 +113,12 @@ func forkBaseRecord(rec lineage.Record) (lineage.Record, *failure) {
 // forkBaseRecord; one whose base came from a source removed from this
 // machine, exit code 5 as for a managed skill; a candidate that holds the
 // skill under another source or upstream directory than the base, which
-// the store's check never pins, exit code 8; a worktree git cannot
-// work in, see worktreeHealth; and a skill directory holding a repository
+// the store's check never pins, exit code 8; a skill folder that is
+// missing, see folderMissing; and a skill folder holding a repository
 // no ignore rule covers, or what git cannot record that the new layout
 // would discard, exit code 6. A fork with no candidate, or with its base
 // as its candidate, is up to date: u and f are then both nil. Then the
-// unpublished edits of the skill directory are recorded, see recordFirst,
+// unpublished edits of the skill folder are recorded, see recordFirst,
 // and the fork is updated from the tip that holds them.
 //
 // The merge is merge-tree's, as a managed skill's is, see mergeVersions:
@@ -227,7 +227,7 @@ func (inv *invocation) cleanSite(ctx context.Context, site forkSite, fork *forkU
 	return pre, nil
 }
 
-// unrecordable refuses the fork of site, whose skill directory holds lost,
+// unrecordable refuses the fork of site, whose skill folder holds lost,
 // what git cannot record and no ignore rule covers, which laying a new tip
 // out over it would discard, see unrecordableAt.
 func (f *forkUpdate) unrecordable(site forkSite, lost []string) *failure {
@@ -236,7 +236,7 @@ func (f *forkUpdate) unrecordable(site forkSite, lost []string) *failure {
 	if f.pull {
 		what = "updating it to the latest published version"
 	}
-	return unrecordableAt(site.name, site.skillDir, lost, what, command)
+	return unrecordableAt(site.name, site.folder, lost, what, command)
 }
 
 // layFork sets what u's fork is updated to: commit, its branch's new tip,
@@ -254,17 +254,17 @@ func (inv *invocation) layFork(ctx context.Context, u *updating, commit string) 
 // own, once everything it was judged from is read again: whether a merge
 // is pending, exit code 4, unless the update completes it; the branch,
 // which has to hold the tip the update was judged on, and the candidate;
-// the worktree, which git has to be able to work in; and the skill
-// directory, which has to hold no edits the update did not record, judged
+// and the skill folder, which has to be there and hold no edits the
+// update did not record, judged
 // again when it changed, exit code 6. A refusal drops the fork alone, as a managed
 // skill's does, and the run goes on.
 //
 // A merge that conflicts is left pending, see startMerge, with nothing
-// journaled: the fork's worktree and branch stay as they are. One that
+// journaled: the fork's skill folder and branch stay as they are. One that
 // completed a pending merge and conflicts with commits made meanwhile is
 // set up again in the same checkout, see remergeIn. Anything else is one
 // journal, see layTipJournal: the branch moved from the tip to the new
-// commit, the commit laid out in the worktree and every copy placement
+// commit, the commit laid out in the skill folder and every copy placement
 // that held the tip refreshed; then the checkout of a pending merge it
 // completes removed; and the candidate ref deleted, last, when it still
 // names the import the new commit records as the fork's base, or the
@@ -323,9 +323,6 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 		return refuse(exitRefused, "the hub's "+site.branch+" moved while "+sanitised(name)+" was being updated, so nothing was changed",
 			"run '"+skillCommand("update", name)+"' again to update it as it is now")
 	}
-	if err := worktreeHealth(name, site.root, site.branch); err != nil {
-		return err
-	}
 	now, err := inv.siteNow(ctx, site, u.fork.judged, "updated")
 	if err != nil {
 		return err
@@ -378,7 +375,7 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 	if now := values[candidate]; now != "" && (now == u.fork.base || now == u.fork.stale) {
 		m.Ref(gitDir, candidate, now, "")
 	}
-	back := reenterReplaced(site.skillDir)
+	back := reenterReplaced(site.folder)
 	err = m.Apply(inv.refs(ctx))
 	back()
 	if err != nil {
@@ -394,7 +391,7 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 
 // forkConflictFailure is how an update answers for a fork whose merge it
 // left pending, checkout being the merge's checkout: exit code 4, the
-// fork's worktree and branch left as they are, and the ways on from
+// fork's skill folder and branch left as they are, and the ways on from
 // there, as for a managed skill, see conflictFailure.
 func forkConflictFailure(u *updating, checkout string) *failure {
 	with := "its update"
@@ -405,7 +402,7 @@ func forkConflictFailure(u *updating, checkout string) *failure {
 		with = "the commits made while its merge was pending"
 	}
 	name := u.name
-	return refuse(exitPendingMerge, sanitised(name)+" conflicts with "+with+" in "+plural(len(u.conflict.Files), "file")+", so the merge is pending and "+sanitised(name)+"'s worktree and branch were left as they are",
+	return refuse(exitPendingMerge, sanitised(name)+" conflicts with "+with+" in "+plural(len(u.conflict.Files), "file")+", so the merge is pending and "+sanitised(name)+"'s skill folder and branch were left as they are",
 		conflictHintAt(name, filepath.Join(checkout, u.fork.site.dir)))
 }
 

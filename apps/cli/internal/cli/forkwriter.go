@@ -17,7 +17,7 @@ import (
 // such commit carries the same identity, the same trailers and the same
 // environment. A commit is written when a command is asked to write it,
 // never on a timer, and none is ever amended: a commit made with git
-// directly in a fork's worktree is left as it is.
+// directly on a fork's branch is left as it is.
 //
 // The commit is written in the isolated environment, as every object agentx
 // writes is, so nothing of the user's configuration applies to it but the

@@ -10,32 +10,27 @@ import (
 	"testing"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
-	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 )
 
 // TestSkillRemoveOfAFork takes a fork off machine a, which published it,
 // while machine b, which installed it, keeps it. A merge pending refuses
 // the removal, exit 4, and --remote beside --from is a usage error, both
-// changing nothing, as does a git running in the worktree, exit 6, which
-// could commit to the branch at any moment. Then the removal takes the
-// placements, the library symlink, the worktree with its uncommitted edit
-// and ignored file, the branch and the copy mode, and drops the worktree's
-// registration, leaving nothing hidden; the hub keeps its
-// branch. --remote then on beta removes it here, but for a directory of
-// the user's at its library path, which stays, and a push git cannot make
-// leaves its branch there, exit 3, and run again it deletes that branch
-// alone, as it does alpha's; asked again, neither holds it, exit 5. b
-// still has both forks, worktrees and all, after an update of every skill,
-// which reads them not published, and a bare publish leaves them out,
-// naming each; its removal of one drops the tracking configuration its
-// install from the hub wrote, and a publish of the other by name puts
-// it back. --remote of a skill of a shared source, or of one with no
-// source, is refused, exit 6, before the hub is fetched.
+// changing nothing. Then the removal takes the placements, the skill
+// folder, which is the library entry, with its unpublished edit and
+// ignored file, the branch and the copy mode, leaving nothing hidden; the
+// hub keeps its branch. --remote then on beta removes it here, but for its
+// skill folder outside the library, which the library entry links to and
+// which stays, and a push git cannot make leaves its branch there, exit 3,
+// and run again it deletes that branch alone, as it does alpha's; asked
+// again, neither holds it, exit 5. b still has both forks after an update
+// of every skill, which reads them not published, and a bare publish
+// leaves them out, naming each; after a removal of one, a publish of the
+// other by name puts it back. --remote of a skill of a shared source, or
+// of one with no source, is refused, exit 6, before the hub is fetched.
 func TestSkillRemoveOfAFork(t *testing.T) {
 	t.Parallel()
 	a, b, s, remote := twoHomes(t)
-	root := filepath.Join(a.agentx, "worktrees", "alpha")
 	lib := filepath.Join(a.library, "alpha")
 	claude := filepath.Join(a.home, ".claude", "skills", "alpha")
 	a.mustRun("skill", "place", "alpha", "--copy")
@@ -51,20 +46,10 @@ func TestSkillRemoveOfAFork(t *testing.T) {
 	out = a.run("skill", "remove", "alpha", "--remote", "--from", "claude-code")
 	equal(t, "--remote with --from: exit", out.exit, 1)
 	contains(t, "--remote with --from: stderr", out.stderr, "--remote and --from claude-code cannot both be given")
-	admin, _ := home.AdminDirOf(root)
-	lock := filepath.Join(admin, "index.lock")
-	writeFile(t, lock, "")
-	out = a.run("skill", "remove", "alpha")
-	equal(t, "git running: exit", out.exit, 6)
-	contains(t, "git running: stderr", out.stderr, "git is running in alpha's worktree")
-	remove(t, lock)
 	equal(t, "the branch, refused", a.ref(lineage.ForkRef("alpha")), tip)
-	if _, ok := isSymlink(t, lib); !ok {
-		t.Fatal("a refused removal took the library symlink")
-	}
 
-	writeFile(t, filepath.Join(root, "alpha", "notes.md"), "edited, never committed\n")
-	writeFile(t, filepath.Join(root, "alpha", ".DS_Store"), "ignored\n")
+	writeFile(t, filepath.Join(lib, "notes.md"), "edited, never committed\n")
+	writeFile(t, filepath.Join(lib, ".DS_Store"), "ignored\n")
 	// An update candidate a check pinned goes with its fork, and no other.
 	a.storeGit("update-ref", lineage.CandidateRef("alpha"), tip)
 	a.storeGit("update-ref", lineage.CandidateRef("beta"), tip)
@@ -75,16 +60,13 @@ func TestSkillRemoveOfAFork(t *testing.T) {
 	a.storeGit("update-ref", "-d", lineage.CandidateRef("beta"))
 	equal(t, "the text", out.stdout, "✓ removed alpha from the library: 1 placement\n"+
 		"  claude-code  copy  "+claude+"\n"+
-		"  deleted "+lib+", "+root+" and refs/heads/skills/alpha\n")
-	for what, path := range map[string]string{"the library symlink": lib, "the worktree": root, "the placement": claude} {
+		"  deleted "+lib+" and refs/heads/skills/alpha\n")
+	for what, path := range map[string]string{"the skill folder": lib, "the placement": claude} {
 		nothingAt(t, what, path)
 	}
 	equal(t, "the branch", a.ref(lineage.ForkRef("alpha")), "")
 	equal(t, "copy_mode", copyModeOf(t, a, "alpha"), "")
-	if list := a.storeGit("worktree", "list", "--porcelain"); strings.Contains(list, root) {
-		t.Errorf("the worktree is still registered:\n%s", list)
-	}
-	equal(t, "what is left in the worktrees directory", strings.Join(hiddenEntries(t, filepath.Dir(root)), " "), "")
+	equal(t, "what is left in the library", strings.Join(hiddenEntries(t, a.library), " "), "")
 	equal(t, "the remote's alpha", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/alpha"), tip)
 
 	// A push git cannot make leaves the hub's branch, and the
@@ -93,17 +75,19 @@ func TestSkillRemoveOfAFork(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A directory the user put where beta's library symlink was is theirs,
-	// as skill place says of it, and the removal leaves it.
-	betaLib := filepath.Join(a.library, "beta")
-	if err := os.Remove(betaLib); err != nil {
+	// beta's skill folder outside the library, which its library entry
+	// links to, is the user's, and the removal takes the link alone.
+	betaLib, betaFolder := filepath.Join(a.library, "beta"), filepath.Join(a.home, "folders", "beta")
+	if err := os.MkdirAll(filepath.Dir(betaFolder), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(betaLib, 0o755); err != nil {
+	if err := os.Rename(betaLib, betaFolder); err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(betaLib, "SKILL.md"), skill("beta", "Mine"))
-	writeFile(t, filepath.Join(betaLib, "precious.md"), "mine\n")
+	if err := os.Symlink(betaFolder, betaLib); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(betaFolder, "precious.md"), "mine\n")
 	path := a.env["PATH"]
 	stubGit(t, a, "#!/bin/sh\ncase \" $* \" in *\" push \"*) echo 'fatal: unable to access the remote' >&2; exit 128 ;; esac\nexec "+real+" \"$@\"\n")
 	out = a.run("--json", "skill", "remove", "beta", "--remote")
@@ -112,12 +96,9 @@ func TestSkillRemoveOfAFork(t *testing.T) {
 	e := a.one(out.stdout, "error")
 	equal(t, "its message", e["message"], "beta was removed from this machine, but the hub still holds skills/beta: git push: fatal: unable to access the remote")
 	contains(t, "its hint", e["hint"].(string), "then run 'agentx skill remove beta --remote' again")
-	contains(t, "the directory left", out.stderr, betaLib+" is a directory agentx did not place there and was left as it is")
-	if _, err := os.Stat(filepath.Join(betaLib, "precious.md")); err != nil {
-		t.Errorf("the user's directory at beta's library path: %v", err)
-	}
-	if err := os.RemoveAll(betaLib); err != nil {
-		t.Fatal(err)
+	nothingAt(t, "beta's library entry", betaLib)
+	if _, err := os.Stat(filepath.Join(betaFolder, "precious.md")); err != nil {
+		t.Errorf("beta's skill folder outside the library: %v", err)
 	}
 	equal(t, "beta's branch", a.ref(lineage.ForkRef("beta")), "")
 	for _, name := range []string{"alpha", "beta"} {
@@ -135,7 +116,7 @@ func TestSkillRemoveOfAFork(t *testing.T) {
 	b.mustRun("skill", "update", "--all")
 	for name, want := range bTips {
 		equal(t, "b's "+name, b.ref(lineage.ForkRef(name)), want)
-		if _, err := os.Stat(filepath.Join(b.forkDir(name, name), "SKILL.md")); err != nil {
+		if _, err := os.Stat(filepath.Join(b.forkDir(name), "SKILL.md")); err != nil {
 			t.Errorf("b's %s: %v", name, err)
 		}
 	}
@@ -157,14 +138,7 @@ func TestSkillRemoveOfAFork(t *testing.T) {
 		"alpha is not published: run 'agentx skill publish alpha' to publish it\n"+
 			"beta is not published: run 'agentx skill publish beta' to publish it")
 	equal(t, "the remote's branches after b's publish", remoteGit(t, a, remote, "for-each-ref", "--format=%(refname)"), "")
-	// b installed both from the hub, which made their branches track
-	// the hub's: a removal takes that tracking with the branch,
-	// so that a later fork of the name tracks nothing.
-	contains(t, "b's tracking", b.storeGit("config", "--get-regexp", `^branch\.`), "branch.skills/alpha.remote")
 	b.mustRun("skill", "remove", "alpha")
-	if tracking := b.storeGit("config", "--get-regexp", `^branch\.`); strings.Contains(tracking, "skills/alpha") || !strings.Contains(tracking, "skills/beta") {
-		t.Errorf("b's tracking after alpha's removal:\n%s", tracking)
-	}
 	// Published by name, beta is back on the hub.
 	b.mustRun("skill", "publish", "beta")
 	equal(t, "the remote's beta, published again", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/beta"), bTips["beta"])
@@ -188,11 +162,9 @@ func TestSkillRemoveOfAFork(t *testing.T) {
 // TestSkillRemoveOfAForkRecoversWhereItWasKilled kills a fork's removal
 // with SIGKILL at two of its durable boundaries: once its journal is on
 // disk and its paths are gone, at the read of the branch its deletion goes
-// last with, so the placement, the library symlink and the worktree are
-// gone and the branch is not; and right after that deletion, before the
-// journal was told and before the worktree's registration was dropped. The
-// next command finishes either one, and drops the registration, which no
-// fork's branch holds any more.
+// last with, so the placement and the skill folder are gone and the branch
+// is not; and right after that deletion, before the journal was told. The
+// next command finishes either one.
 func TestSkillRemoveOfAForkRecoversWhereItWasKilled(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -201,7 +173,7 @@ func TestSkillRemoveOfAForkRecoversWhereItWasKilled(t *testing.T) {
 	}{
 		{"once the journal is on disk", `
 for f in %MUTATIONS%/*.json; do
-	if [ -e "$f" ] && [ ! -L %LIB% ]; then
+	if [ -e "$f" ] && [ ! -e %LIB% ]; then
 		kill -9 $PPID
 		exit 1
 	fi
@@ -222,13 +194,12 @@ exec %GIT% "$@"
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			h, root, _, lib := forkHarness(t)
+			h, lib := forkHarness(t)
 			tip := h.ref(lineage.ForkRef("notes"))
 			out := killedChild(t, h, "TestRemoveChildProcess", removeChildEnv, "notes", strings.ReplaceAll(tc.script, "%LIB%", shellWord(lib)))
 			_, kinds := journalKinds(t, h)
-			equal(t, "the journal's steps", kinds, "ref, remove, remove, remove, ref")
-			nothingAt(t, "the library symlink", lib)
-			nothingAt(t, "the worktree", root)
+			equal(t, "the journal's steps", kinds, "ref, remove, remove, ref")
+			nothingAt(t, "the skill folder", lib)
 			want := ""
 			if tc.branch {
 				want = tip
@@ -240,10 +211,7 @@ exec %GIT% "$@"
 			}
 			equal(t, "journals after recovery", journalCount(t, h), 0)
 			equal(t, "the branch", h.ref(lineage.ForkRef("notes")), "")
-			if list := h.storeGit("worktree", "list", "--porcelain"); strings.Contains(list, root) {
-				t.Errorf("the worktree is still registered:\n%s", list)
-			}
-			equal(t, "what is left in the worktrees directory", strings.Join(hiddenEntries(t, filepath.Dir(root)), " "), "")
+			equal(t, "what is left in the library", strings.Join(hiddenEntries(t, h.library), " "), "")
 		})
 	}
 }
@@ -286,20 +254,20 @@ func TestRemoteDeleteRefusal(t *testing.T) {
 }
 
 // TestUniversalLibraryNamesWhatAForkLoses: the removal the refusal of a
-// universal client offers takes a fork's worktree and branch too, which
-// its hint says when the fork has a worktree here.
+// universal client offers takes a fork's branch too, and its skill folder
+// when that is the library entry, which its hint says.
 func TestUniversalLibraryNamesWhatAForkLoses(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name     string
-		worktree bool
-		hint     string
+		name  string
+		loses string
+		hint  string
 	}{
-		{"not a fork", false, "take pdf off the machine with 'agentx skill remove pdf --from universal', which removes it from claude-code, codex"},
-		{"a fork", true, "take pdf off the machine with 'agentx skill remove pdf --from universal', which removes it from claude-code, codex and deletes its worktree, with any unpublished edits, and its branch"},
+		{"not a fork", "", "take pdf off the machine with 'agentx skill remove pdf --from universal', which removes it from claude-code, codex"},
+		{"a fork", "its skill folder, with any unpublished edits, and its branch", "take pdf off the machine with 'agentx skill remove pdf --from universal', which removes it from claude-code, codex and deletes its skill folder, with any unpublished edits, and its branch"},
 	} {
 		var f *failure
-		if !errors.As(universalLibrary(universalRefusal([]string{"codex"}, "pdf"), "pdf", []string{"claude-code", "codex"}, tc.worktree), &f) {
+		if !errors.As(universalLibrary(universalRefusal([]string{"codex"}, "pdf"), "pdf", []string{"claude-code", "codex"}, tc.loses), &f) {
 			t.Fatalf("%s: not a failure", tc.name)
 		}
 		equal(t, tc.name+": hint", f.hint, tc.hint)

@@ -37,10 +37,8 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 			"anything else, the command stops and changes nothing: --force replaces the\n" +
 			"directory with the placement and deletes what it held. To keep that content,\n" +
 			"move the directory elsewhere first.\n\n" +
-			"For a hub skill, it first puts back what it needs on this machine:\n" +
-			"its worktree, checked out again from its branch, and its library symlink. A\n" +
-			"directory in the way of either stops the command: --force adopts it, keeping\n" +
-			"every file as an unpublished edit of the skill.\n\n" +
+			"For a hub skill whose skill folder is missing, it first lays the folder out\n" +
+			"again from its branch, as a directory in the library.\n\n" +
 			"With --machine cloud, place the skill on the cloud machine instead: the skill's\n" +
 			"entry, which follows the latest version, is committed to the branch\n" +
 			"machines/cloud of the hub and pushed, and nothing on this machine's\n" +
@@ -65,7 +63,7 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place the skill in, instead of every enabled one; give it again for each")
 	cmd.Flags().BoolVar(&asCopy, "copy", false, "place a copy instead of a symlink")
 	cmd.Flags().BoolVar(&force, "force", false,
-		"replace a displaced directory whose content differs from the library with the expected placement, deleting what the directory holds; for a hub skill, adopt what is in the way of its worktree or library symlink")
+		"replace a displaced directory whose content differs from the library with the expected placement, deleting what the directory holds")
 	return cmd
 }
 
@@ -233,9 +231,9 @@ func targetIDs(targets []placeTarget) []string {
 // they retain is dropped only when it still hashes to it, so a change made
 // while the mutation runs is kept as well.
 //
-// A fork is placed as it always was, its placements not judged against the
-// library's content, and what it needs to be placed on this machine is put
-// back first, see placeFork.
+// A fork whose skill folder is missing has it laid out again from its
+// branch first, see restoreFork; one whose folder is there is placed as
+// any other skill is.
 func (inv *invocation) skillPlace(ctx context.Context, name string, to []string, asCopy, force bool) error {
 	inv.forksWarned = true // the fork it places is put back rather than warned of
 	sc, err := inv.skillContext(ctx)
@@ -254,8 +252,8 @@ func (inv *invocation) skillPlace(ctx context.Context, name string, to []string,
 	if err != nil {
 		return err
 	}
-	if rec.Kind == lineage.KindFork {
-		return inv.placeFork(ctx, rec, targets, asCopy, force, flags)
+	if rec.Kind == lineage.KindFork && lib.Name == "" {
+		return inv.restoreFork(ctx, rec, targets, asCopy, flags)
 	}
 	plan, err := inv.planPlace(lib, sc.targets, targetIDs(targets), sc.modes[name], asCopy)
 	if err != nil {

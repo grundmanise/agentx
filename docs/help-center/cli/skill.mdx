@@ -325,7 +325,7 @@ If a directory changes while `skill place` runs, agentx stops with exit code 6 a
 
 ### When `skill place` stops
 
-A hub skill is placed as `skill add` places it. `skill place` also puts back its worktree and library symlink: see [Recover a hub skill](/cli/fork#recover-a-hub-skill). For a managed skill whose library directory is gone, `skill place` stops with exit code 6: see [A skill whose library directory is gone](#a-skill-whose-library-directory-is-gone).
+A hub skill is placed as `skill add` places it. If its skill folder is missing, `skill place` first lays it out again from its branch: see [Recover a hub skill](/cli/fork#recover-a-hub-skill). For a managed skill whose library directory is gone, `skill place` stops with exit code 6: see [A skill whose library directory is gone](#a-skill-whose-library-directory-is-gone).
 
 `skill place` stops with exit code 6 and changes nothing when symlinks join the paths it would change, for example a client's skills directory that links into the library or into another client's directory. The error names the paths. Remove the symlink that joins them, then run the command again.
 

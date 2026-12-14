@@ -206,9 +206,6 @@ exec git "$@"
 	}
 	p := h.serve(t, "--json")
 	c := dialDoor(t, p.listening(), "")
-	// Serve answers a run while it reconciles, which holds the lock, and
-	// source add gives up on a held lock before it runs any git. The first
-	// inventory comes once serve has reconciled.
 	p.next("inventory")
 	c.send(1, "run", map[string]any{"args": []string{"source", "add", "https://never.invalid/skills.git"}})
 	waitingGit()
@@ -229,7 +226,7 @@ exec git "$@"
 	equal(t, "the git the command waited for", syscall.Kill(git, 0), error(syscall.ESRCH))
 }
 
-// A door that cannot open ends serve before it reconciles, and says why.
+// A door that cannot open ends serve before it scans, and says why.
 // It swaps doorAddress, so it does not run in parallel.
 func TestServeFailsWhenTheDoorCannotOpen(t *testing.T) {
 	h := newHarness(t)
