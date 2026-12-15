@@ -22,7 +22,9 @@ import (
 // system than the library, is copied there and removed once the journal
 // is applied. Then the worktree's registration in the store, its .git file
 // and the worktree directory go, and last the worktrees directory, once
-// it is empty. A worktree in the middle of a git merge, a cherry-pick, a
+// it is empty. A worktree that holds only its .git file, its skill already
+// a directory at its library entry, is one whose journal was applied and
+// whose cleanup was not, and is dropped the same way. A worktree in the middle of a git merge, a cherry-pick, a
 // revert or a rebase keeps the user's files as they are, conflict markers
 // included, and the git command is given up, which a warning says. A
 // worktree that holds anything but its .git file and one directory, and
@@ -63,16 +65,20 @@ func (inv *invocation) moveWorktree(wt, name string, u home.RefUpdater) error {
 			dirs = append(dirs, e.Name())
 		}
 	}
-	if len(dirs) != 1 {
-		inv.out.warn(quotedPath(wt) + " holds " + plural(len(dirs), "directory") + " beside its .git file, not the one skill directory, so it was left where it is")
-		return nil
-	}
-	skillDir := filepath.Join(wt, dirs[0])
 	libPath := inv.libraryPath(name)
 	libState, err := home.State(libPath)
 	if err != nil {
 		return err
 	}
+	if len(dirs) == 0 && home.IsDir(libState) {
+		inv.dropWorktree(wt, name, libPath, worktreeAdmin(wt))
+		return nil
+	}
+	if len(dirs) != 1 {
+		inv.out.warn(quotedPath(wt) + " holds " + plural(len(dirs), "directory") + " beside its .git file, not the one skill directory, so it was left where it is")
+		return nil
+	}
+	skillDir := filepath.Join(wt, dirs[0])
 	if !home.IsAbsent(libState) && (!home.IsLink(libState) || !linksInto(libPath, wt)) {
 		inv.out.warn(quotedPath(libPath) + " is not " + sanitised(name) + "'s symlink into " + quotedPath(wt) + ", so its skill folder was left there")
 		return nil
@@ -122,17 +128,25 @@ func (inv *invocation) moveWorktree(wt, name string, u home.RefUpdater) error {
 			return err
 		}
 	}
+	if merging != "" {
+		inv.out.warn(sanitised(name) + " was in the middle of a git " + merging + " in " + quotedPath(wt) + "; its files were moved to " + quotedPath(libPath) + " as they were, conflict markers included, and the " + merging + " was given up")
+	}
+	inv.dropWorktree(wt, name, libPath, admin)
+	return nil
+}
+
+// dropWorktree drops the worktree wt once the skill folder of the hub
+// skill called name is at libPath: its registration admin in the store,
+// its .git file and the directory itself, which a warning names when it
+// holds other files.
+func (inv *invocation) dropWorktree(wt, name, libPath, admin string) {
 	if admin != "" {
 		_ = os.RemoveAll(admin)
 	}
 	_ = os.Remove(filepath.Join(wt, ".git"))
-	if merging != "" {
-		inv.out.warn(sanitised(name) + " was in the middle of a git " + merging + " in " + quotedPath(wt) + "; its files were moved to " + quotedPath(libPath) + " as they were, conflict markers included, and the " + merging + " was given up")
-	}
 	if err := os.Remove(wt); err != nil {
 		inv.out.warn(sanitised(name) + "'s skill folder was moved to " + quotedPath(libPath) + ", and " + quotedPath(wt) + " was left where it is, since it holds other files")
 	}
-	return nil
 }
 
 // linksInto reports whether the symlink at link leads into dir, a
