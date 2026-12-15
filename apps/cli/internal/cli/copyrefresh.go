@@ -80,6 +80,9 @@ func (inv *invocation) refreshCopy(ctx context.Context, m *home.Mutation, gitDir
 		return false
 	}
 	tree, err := treeid.Read(place)
+	if err == nil {
+		tree, err = withRootRepo(place, tree)
+	}
 	if err != nil {
 		inv.skipRefresh(done, place, err)
 		return false
