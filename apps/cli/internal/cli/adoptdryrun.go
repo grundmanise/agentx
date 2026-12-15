@@ -4,9 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
+	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
 // agentx skill import --dry-run <folder>... says what importing the
@@ -81,6 +85,9 @@ func (inv *invocation) previewFolders(ctx context.Context, args []string) error 
 		}
 		if err == nil {
 			_, err = inv.planFolderAdoption(ctx, folder)
+		}
+		if err == nil {
+			err = inv.nestedRepoPreview(ctx, name, folder)
 		}
 		if err != nil {
 			ev, err := refusedFolder(name, folder, err)
@@ -162,6 +169,9 @@ func (inv *invocation) previewByName(ctx context.Context, folders []namedFolder)
 				missing = adoptChanged(name)
 			}
 			fk, err := inv.planAdoption(ctx, name, missing)
+			if err == nil {
+				err = inv.nestedRepoPreview(ctx, name, f.real)
+			}
 			switch {
 			case err != nil:
 				if ev, err = refusedFolder(name, f.real, err); err != nil {
@@ -176,6 +186,51 @@ func (inv *invocation) previewByName(ctx context.Context, folders []namedFolder)
 		previews = append(previews, ev)
 	}
 	return previews, nil
+}
+
+// nestedRepoPreview refuses the folder of the skill called name, as an
+// import does once it writes the skill's first commit, when it holds a
+// Git repository below its root that no ignore rule covers, see
+// adoptNestedRepoRefusal. Git reads the folder's ignore rules over the
+// store, or over an empty repository in a temporary directory when there
+// is no store yet, and writes nothing.
+func (inv *invocation) nestedRepoPreview(ctx context.Context, name, folder string) error {
+	t, err := treeid.Read(folder)
+	if err != nil {
+		return err
+	}
+	repos := exposedRepos(t.Unrecordable, nil)
+	if len(repos) == 0 {
+		return nil
+	}
+	gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
+	if err != nil {
+		return storeFailure(err)
+	}
+	if !exists {
+		tmp, err := os.MkdirTemp("", "agentx-ignore-")
+		if err != nil {
+			return err
+		}
+		defer os.RemoveAll(tmp)
+		if _, err := inv.git.Isolated(ctx, tmp, "init", "--bare", "--quiet"); err != nil {
+			return err
+		}
+		gitDir = tmp
+	}
+	wt, err := inv.git.NewWorkTree(gitDir, folder, inv.excludesFile(ctx, gitDir))
+	if err != nil {
+		return err
+	}
+	defer wt.Close()
+	covered, err := wt.CheckIgnore(ctx, repos)
+	if err != nil {
+		return err
+	}
+	if exposed := exposedRepos(repos, covered); len(exposed) > 0 {
+		return adoptNestedRepoRefusal(name, exposed[0])
+	}
+	return nil
 }
 
 // refusedFolder is the event of the skill folder folder, which would be
