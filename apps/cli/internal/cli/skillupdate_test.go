@@ -699,6 +699,48 @@ func TestSkillUpdateSkipsACopyItCannotRead(t *testing.T) {
 	equal(t, "what is left beside the copy", strings.Join(hiddenEntries(t, filepath.Dir(cortex)), " "), "")
 }
 
+// TestSkillUpdateRefusesALibraryDirectoryThatIsARepository: a library
+// directory the user made a repository of its own, with git init, holds a
+// .git git cannot record, which the update would discard with the old
+// directory, so it is refused and the repository stays as it was.
+func TestSkillUpdateRefusesALibraryDirectoryThatIsARepository(t *testing.T) {
+	t.Parallel()
+	h, s, _ := updateHarness(t)
+	lib := filepath.Join(h.library, "alpha")
+	newVersion(t, s)
+	h.mustRun("skill", "check-updates")
+	gitIn(t, h, lib, "init", "--quiet")
+	head := fileBody(t, filepath.Join(lib, ".git", "HEAD"))
+
+	out := h.run("--json", "skill", "update", "alpha")
+	equal(t, "exit", out.exit, 6)
+	e := h.one(out.stdout, "error")
+	equal(t, "message", e["message"], "alpha holds "+filepath.Join(lib, ".git")+", which git cannot record")
+	equal(t, "hint", e["hint"], "an update would discard it with no record of it anywhere; move it out of the skill, then run 'agentx skill update alpha' again")
+	equal(t, "the repository's HEAD", fileBody(t, filepath.Join(lib, ".git", "HEAD")), head)
+	equal(t, "journals", journalCount(t, h), 0)
+}
+
+// TestSkillUpdateKeepsACopyThatIsARepository: a copy the user made a
+// repository of its own is kept byte for byte, its .git included, as an
+// edited copy is, while the library directory is updated.
+func TestSkillUpdateKeepsACopyThatIsARepository(t *testing.T) {
+	t.Parallel()
+	h, s, _ := updateHarness(t)
+	cortex := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
+	newVersion(t, s)
+	want := secondTree(t, s)
+	h.mustRun("skill", "check-updates")
+	gitIn(t, h, cortex, "init", "--quiet")
+	head := fileBody(t, filepath.Join(cortex, ".git", "HEAD"))
+
+	out := h.mustRun("--json", "skill", "update", "alpha")
+	sameTree(t, "the library directory", libraryTree(t, filepath.Join(h.library, "alpha")), want)
+	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), editedCopyWarning(cortex))
+	equal(t, "the repository's HEAD", fileBody(t, filepath.Join(cortex, ".git", "HEAD")), head)
+	equal(t, "journals", journalCount(t, h), 0)
+}
+
 // TestSkillUpdateRefreshesACopyTwoConfigurationsShareOnce updates a skill
 // one of whose copies two configurations reach. Augment's skills directory
 // is a symlink to AdaL's, and copy_mode records a copy for each; Cortex Code's

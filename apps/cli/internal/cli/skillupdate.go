@@ -821,6 +821,9 @@ func (inv *invocation) judgeUpdate(ctx context.Context, gitDir, name string, rec
 	if err != nil {
 		return nil, failureOf(err)
 	}
+	if tree, err = withRootRepo(lib.ResolvedPath, tree); err != nil {
+		return nil, failureOf(libraryFailure(inv.dirs.Library, err))
+	}
 	if len(tree.Unrecordable) > 0 {
 		return nil, unrecordableAt(name, libPath, tree.Unrecordable, "an update", skillCommand("update", name))
 	}
