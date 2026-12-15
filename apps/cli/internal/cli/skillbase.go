@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
@@ -77,6 +79,24 @@ func (inv *invocation) readLibraryTree(lib string) (treeid.Tree, error) {
 		return treeid.Tree{}, libraryFailure(inv.dirs.Library, err)
 	}
 	return tree, nil
+}
+
+// withRootRepo is t, read from the directory dir, with a .git at dir's
+// root, in any case, among what git cannot record: a directory replaced
+// whole, as a managed skill's library directory or a copy is, would drop
+// it, though treeid leaves it out without a word.
+func withRootRepo(dir string, t treeid.Tree) (treeid.Tree, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return treeid.Tree{}, err
+	}
+	for _, e := range entries {
+		if strings.EqualFold(e.Name(), ".git") {
+			t.Unrecordable = append(slices.Clone(t.Unrecordable), e.Name())
+			slices.Sort(t.Unrecordable)
+		}
+	}
+	return t, nil
 }
 
 // baseBlobs are the object ids of what a base version's files and symlinks
