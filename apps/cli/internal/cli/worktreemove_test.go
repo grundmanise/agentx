@@ -53,3 +53,30 @@ func TestTheFirstLockedCommandMovesWorktrees(t *testing.T) {
 	equal(t, "journals", journalCount(t, h), 0)
 	equal(t, "state", h.listed("notes")["state"], stateModified)
 }
+
+// TestAMoveWhoseCleanupWasCutShortIsFinished: a move whose journal was
+// applied, the skill directory at its library entry, but whose process
+// died before the worktree went, leaves a worktree holding only its .git
+// file. The next locked command drops its registration, its .git file and
+// the directory, with no warning.
+func TestAMoveWhoseCleanupWasCutShortIsFinished(t *testing.T) {
+	t.Parallel()
+	h, lib := forkHarness(t)
+	worktrees := filepath.Join(h.agentx, "worktrees")
+	root := filepath.Join(worktrees, "notes")
+	remove(t, lib)
+	h.storeGit("worktree", "add", "--quiet", "--lock", "--reason", "agentx fork", root, "skills/notes")
+	writeFile(t, filepath.Join(root, "notes", "notes.md"), "an edit of mine\n")
+	if err := os.Rename(filepath.Join(root, "notes"), lib); err != nil {
+		t.Fatal(err)
+	}
+
+	out := h.mustRun("--json", "config", "set", "label", "moved")
+	equal(t, "the warnings", strings.Join(warnings(h, out.stderr), "\n"), "")
+	equal(t, "the edit", fileBody(t, filepath.Join(lib, "notes.md")), "an edit of mine\n")
+	if _, err := os.Lstat(worktrees); !os.IsNotExist(err) {
+		t.Errorf("the worktrees directory is still there: %v", err)
+	}
+	equal(t, "the store's worktrees", strings.Count(h.storeGit("worktree", "list", "--porcelain"), "worktree "), 1)
+	equal(t, "journals", journalCount(t, h), 0)
+}
