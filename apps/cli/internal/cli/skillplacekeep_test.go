@@ -402,7 +402,7 @@ func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 	sameTree(t, "cortex's edited copy", libraryTree(t, cortex), edited)
 	nothingAt(t, "copilot's place", copilot)
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"),
-		claude+" is a link of your own and was left as it is; no placement was made for claude-code\n"+
+		claude+" is a link of your own and was kept; no placement was made for claude-code\n"+
 			keptCopyWarning(cortex, "alpha", "agentx skill remove alpha --from cortex", "agentx skill place alpha --to cortex --copy"))
 }
 

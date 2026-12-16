@@ -85,7 +85,7 @@ func folderMissingMessage(name, libPath string) string {
 
 // placeAgain is the way out of a skill folder that is missing.
 func placeAgain(name string) string {
-	return "run '" + skillCommand("place", name) + "' to lay it out again from its branch"
+	return "run '" + skillCommand("place", name) + "' to restore it"
 }
 
 // forkSiteOf finds the hub skill whose branch is rec on this machine,
@@ -544,7 +544,7 @@ func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targ
 		if home.IsAbsent(state) || home.IsLink(state) {
 			return nil
 		}
-		return fail(exitRefused, quotedPath(f.libPath)+" is neither a directory nor a symlink, so "+sanitised(f.name)+" cannot be placed", "move it aside, then "+again)
+		return fail(exitRefused, quotedPath(f.libPath)+" is a file, so "+sanitised(f.name)+" cannot be placed", "move it aside, then "+again)
 	}
 	state, err := home.State(f.libPath)
 	if err != nil {
@@ -619,7 +619,7 @@ func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targ
 	if err := inv.reportPlaced(ctx, rec.Name, targets, done); err != nil {
 		return err
 	}
-	what := "laid " + sanitised(rec.Name) + "'s skill folder out again from its branch"
+	what := "restored " + sanitised(rec.Name) + " in " + quotedPath(f.libPath)
 	inv.out.done(what)
 	inv.summary += "; " + what
 	return nil

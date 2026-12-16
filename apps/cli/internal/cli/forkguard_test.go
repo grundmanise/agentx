@@ -77,5 +77,5 @@ func TestForkGuardsRefuseEditsMadeMeanwhile(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused("a merge pending", guard(), exitPendingMerge,
-		"notes has a merge pending, so it cannot be merged until the merge is resolved or given up")
+		"notes has a merge pending, so it cannot be merged")
 }

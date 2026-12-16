@@ -34,7 +34,7 @@ func newSkillForkCommand(inv *invocation) *cobra.Command {
 			"source as its upstream, so newer versions can be merged in. An unmanaged skill\n" +
 			"is imported with 'agentx skill import <name>'.\n\n" +
 			"Without --name the fork takes the skill's place: its library directory becomes\n" +
-			"the fork's skill folder and every placement stays as it was. With --name <new>\n" +
+			"the fork's skill folder and its placements stay. With --name <new>\n" +
 			"the fork is made beside the skill, under the new name, which it also writes into\n" +
 			"SKILL.md, and placed into the configurations the skill is placed in; the skill\n" +
 			"stays as it was. A hub skill, and a plugin's skill, is always forked\n" +
@@ -451,7 +451,7 @@ func (inv *invocation) inPlaceRoom(fk *forking) error {
 		_, f := symlinkRefusal(name, from)
 		return f
 	case isLink:
-		return fail(exitRefused, fmt.Sprintf("%s is a symlink to %s; forking %s in its place keeps the skill in the library, which needs the library entry to be the directory itself", quotedPath(from), quotedPath(target), sanitised(name)),
+		return fail(exitRefused, fmt.Sprintf("%s is a symlink to %s; forking %s keeps the skill in the library, which needs the library entry to be the directory itself", quotedPath(from), quotedPath(target), sanitised(name)),
 			"replace the link with the directory it points to, then "+fk.again()+", or fork it under a new name with '"+skillCommand("fork", name, "--name", "<new>")+"'")
 	case !home.IsDir(state):
 		return fk.changed() // the directory the fork was planned from is gone

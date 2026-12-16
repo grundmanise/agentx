@@ -162,7 +162,7 @@ func TestPlacingAgainLeavesAnEditedCopyOfAnotherConfiguration(t *testing.T) {
 	sameTree(t, "the other copy", libraryTree(t, other), edited)
 	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "cortex")
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"),
-		editedCopyWarning(recorded)+"\n"+other+" is not this skill and was left as it is; no placement was made for github-copilot")
+		editedCopyWarning(recorded)+"\n"+other+" is not this skill and was kept; no placement was made for github-copilot")
 	contains(t, "the result", h.one(out.stdout, "result")["summary"].(string), ", 2 placements skipped")
 }
 
@@ -184,8 +184,8 @@ func TestPlacingAgainLeavesWhatReplacedARecordedCopy(t *testing.T) {
 		replace func()
 		warning string
 	}{
-		{"a link", func() { swapForLink(t, place, mine) }, " is a link of your own and was left as it is; no placement was made for cortex"},
-		{"a file", func() { restore(t, place, "mine\n") }, " is not this skill and was left as it is; no placement was made for cortex"},
+		{"a link", func() { swapForLink(t, place, mine) }, " is a link of your own and was kept; no placement was made for cortex"},
+		{"a file", func() { restore(t, place, "mine\n") }, " is not this skill and was kept; no placement was made for cortex"},
 	} {
 		c.replace()
 		before, err := os.Lstat(place)
@@ -438,7 +438,7 @@ func TestSkillPlaceLeavesALinkOfTheUsers(t *testing.T) {
 		t.Errorf("the user's symlink is %q (symlink %v), want %q", target, ok, mine)
 	}
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"),
-		foreign+" is a link of your own and was left as it is; no placement was made for github-copilot")
+		foreign+" is a link of your own and was kept; no placement was made for github-copilot")
 	contains(t, "the result", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 0 configurations, 1 placement skipped")
 	equal(t, "journals left behind", journalCount(t, h), 0)
 }

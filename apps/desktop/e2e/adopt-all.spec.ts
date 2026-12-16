@@ -104,7 +104,7 @@ const logsOf = (messages: string[]) =>
 
 /** A warning about a skill's placement, which names no skill of the dialog. */
 const placementWarning =
-  "/home/me/.claude/skills/deck-outline is a link of your own and was left as it is; no placement was made for claude-code";
+  "/home/me/.claude/skills/deck-outline is a link of your own and was kept; no placement was made for claude-code";
 
 /** Why legacy can't be imported, as its row says it. */
 const legacyRow =

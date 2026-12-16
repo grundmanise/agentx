@@ -429,7 +429,7 @@ func TestSkillRemoveRefusalNamesAClientLinkedThroughTheLibrary(t *testing.T) {
 			t.Errorf("%s still leads to a skill once the library entry is gone", place)
 		}
 		contains(t, "the warning", removed.stderr, place+" points at "+target+", not at ")
-		contains(t, "the warning", removed.stderr, "and was left as it is; it no longer leads to alpha\n")
+		contains(t, "the warning", removed.stderr, "and was kept; it no longer leads to alpha\n")
 	})
 
 	t.Run("a link in a universal client's own directory", func(t *testing.T) {
@@ -476,7 +476,7 @@ func TestSkillRemoveRefusalNamesAClientLinkedThroughTheLibrary(t *testing.T) {
 		equal(t, "exit of --from universal", removed.exit, 0)
 		contains(t, "the user's directory through their link",
 			fileBody(t, filepath.Join(h.home, ".claude", "skills", "alpha", "SKILL.md")), "description: mine")
-		contains(t, "the warning", removed.stderr, "and was left as it is; claude-code still sees it\n")
+		contains(t, "the warning", removed.stderr, "and was kept; claude-code still sees it\n")
 	})
 
 	t.Run("a chain of links through a library entry that is a link", func(t *testing.T) {
@@ -508,7 +508,7 @@ func TestSkillRemoveRefusalNamesAClientLinkedThroughTheLibrary(t *testing.T) {
 			t.Errorf("%s still leads to a skill once the library entry is gone", place)
 		}
 		contains(t, "the user's directory", fileBody(t, filepath.Join(dev, "SKILL.md")), "description: mine")
-		contains(t, "the warning", removed.stderr, "and was left as it is; it no longer leads to alpha\n")
+		contains(t, "the warning", removed.stderr, "and was kept; it no longer leads to alpha\n")
 	})
 }
 
