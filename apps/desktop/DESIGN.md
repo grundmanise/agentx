@@ -949,9 +949,9 @@ A client with no bundled logo shows two letters of its name, drawn as an image l
 
 The dot and fork glyphs say one thing: whether there is an action to take. `glyph.update` (the accent) when the skill has an update to apply, else `glyph.idle`. Whether a skill is enabled is not the glyph's to say: a row in no agent client is washed out (`row.off`) instead.
 
-- dot (filled) – a skill of a shared source.
+- dot (filled) – any other skill: one of a shared source, a hub skill made with Create or imported, an unmanaged one.
 - pencil – edited locally; `glyph.edited`.
-- fork – a hub skill.
+- fork – a hub skill forked from a skill of a source, which takes that source's updates.
 
 Sort toggle, at the right end of the filter row: the list always sorts by name within each group, whatever the state, and the toggle always shows it in `filter.sort-text` on `button.ghost-bg`, so it never reads as unselected. A-Z with the arrow at first; each click flips between A-Z and Z-A (the arrow turned). Disabled skills sort with the rest and read as washed out.
 

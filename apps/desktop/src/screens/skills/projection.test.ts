@@ -10,7 +10,11 @@ import type {
   SkillOccurrence,
   SkillOrigin,
 } from "#/cli/events.gen.ts";
-import { locationsOf, projectRows } from "#/screens/skills/projection.ts";
+import {
+  glyphOf,
+  locationsOf,
+  projectRows,
+} from "#/screens/skills/projection.ts";
 
 const libraryPath = "/home/me/.agents/skills";
 const source = "https://github.com/acme/skills";
@@ -411,5 +415,26 @@ test("a folder of an agent's own under a library skill's name that holds its ver
       ],
       ["skill:machine:pdf:machine-1", [`codex ${other.path}`]],
     ]
+  );
+});
+
+test("a hub skill shows the fork glyph only when it was forked from a skill of a source", () => {
+  const hub = (upstream?: string): LibraryEntry => ({
+    content_hash: "h",
+    kind: "managed",
+    name: "notes",
+    placements: [],
+    source,
+    universal: [],
+    ...(upstream === undefined ? {} : { upstream }),
+  });
+  assert.equal(
+    glyphOf({ entry: hub(source), kind: "hub", modified: false }),
+    "fork"
+  );
+  assert.equal(glyphOf({ entry: hub(), kind: "hub", modified: false }), "dot");
+  assert.equal(
+    glyphOf({ entry: hub(source), kind: "hub", modified: true }),
+    "pencil"
   );
 });
