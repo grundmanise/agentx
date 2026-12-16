@@ -46,9 +46,8 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 			"A managed skill whose library directory was deleted outside agentx can still be\n" +
 			"removed without --from: its import branch and the placements agentx made go.\n\n" +
 			"Removing a hub skill deletes its skill folder when the folder is in the library,\n" +
-			"with any unpublished edits. A skill folder outside the library is kept.\n" +
-			"--remote deletes\n" +
-			"its branch on the hub too, also when this machine no longer has it.\n" +
+			"with any unpublished edits. A skill folder outside the library is kept. --remote\n" +
+			"deletes its branch on the hub too, also when this machine no longer has it.\n" +
 			"Other machines keep it until it is removed there.\n\n" +
 			"With --machine cloud, remove the skill from the cloud machine instead: the\n" +
 			"configurations --from names are taken out of the skill's entry on the branch\n" +
