@@ -26,7 +26,7 @@ export const SkillDescription = ({ text }: { text: string }) => {
     };
     const overflows = () =>
       element !== null && element.scrollHeight > element.clientHeight;
-    const sizes = new ResizeObserver(() => {
+    const fit = () => {
       if (element === null || element.clientWidth === width) {
         return;
       }
@@ -47,12 +47,19 @@ export const SkillDescription = ({ text }: { text: string }) => {
         }
       }
       show(fits);
-    });
+    };
+    const sizes = new ResizeObserver(fit);
+    const refit = () => {
+      width = -1;
+      fit();
+    };
     if (!expanded && element !== null) {
       sizes.observe(element);
+      document.fonts.addEventListener("loadingdone", refit);
     }
     return () => {
       sizes.disconnect();
+      document.fonts.removeEventListener("loadingdone", refit);
     };
   }, [expanded, text]);
 
@@ -61,7 +68,7 @@ export const SkillDescription = ({ text }: { text: string }) => {
     <p
       ref={box}
       className={cn(
-        "type-detail-desc text-text-muted m-0 text-pretty select-text",
+        "type-detail-desc text-text-muted m-0 text-pretty wrap-break-word select-text",
         !expanded && "max-h-detail-desc overflow-hidden"
       )}
     >
