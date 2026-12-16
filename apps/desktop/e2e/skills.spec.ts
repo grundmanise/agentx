@@ -1197,7 +1197,7 @@ test.describe("the detail pane", () => {
     const box = await description.boundingBox();
     const button = await more.boundingBox();
     const lineHeight = await description.evaluate((el) =>
-      Number.parseFloat(getComputedStyle(el).lineHeight)
+      Number(getComputedStyle(el).lineHeight.replace("px", ""))
     );
     expect(box?.height).toBeCloseTo(lineHeight * 3, 0);
     // See more ends the third line.
@@ -1215,9 +1215,8 @@ test.describe("the detail pane", () => {
     await more.click();
     await expect(more).toBeHidden();
     await expect(description).toHaveText(long.replaceAll("`", ""));
-    expect((await description.boundingBox())?.height).toBeGreaterThan(
-      lineHeight * 3
-    );
+    const whole = await description.boundingBox();
+    expect(whole?.height).toBeGreaterThan(lineHeight * 3);
 
     // A description that fits has no See more.
     await row(page, "gone").click();
