@@ -1165,6 +1165,70 @@ test.describe("the detail pane", () => {
     );
   });
 
+  test("a description longer than three lines ends its third line with See more, which shows it whole", async ({
+    cli,
+    page,
+  }) => {
+    const long = Array.from(
+      { length: 12 },
+      (_, i) => `Sentence ${i + 1} of a long \`description\`.`
+    ).join(" ");
+    await openSkills(cli, page, "/#/skills", {
+      ...inventory,
+      skills: inventory.skills.map((node) =>
+        node.name === "notes"
+          ? {
+              ...node,
+              versions: node.versions.map((v) => ({ ...v, description: long })),
+            }
+          : node
+      ),
+    });
+    cli.register(["skill", "show", "notes", "--configuration", "cursor"], {
+      events: filesOf("notes"),
+    });
+    cli.register(["skill", "show", "gone"], { events: filesOf("gone") });
+    await row(page, "notes").click();
+    const description = pane(page, "notes")
+      .locator("header")
+      .getByRole("paragraph");
+    const more = description.getByRole("button", { name: "See more" });
+    await expect(more).toBeVisible();
+    const box = await description.boundingBox();
+    const button = await more.boundingBox();
+    const lineHeight = await description.evaluate((el) =>
+      Number.parseFloat(getComputedStyle(el).lineHeight)
+    );
+    expect(box?.height).toBeCloseTo(lineHeight * 3, 0);
+    // See more ends the third line.
+    expect(
+      (box?.y ?? 0) +
+        (box?.height ?? 0) -
+        ((button?.y ?? 0) + (button?.height ?? 0))
+    ).toBeLessThan(lineHeight / 2);
+    expect(
+      (box?.x ?? 0) +
+        (box?.width ?? 0) -
+        ((button?.x ?? 0) + (button?.width ?? 0))
+    ).toBeLessThan(1);
+
+    await more.click();
+    await expect(more).toBeHidden();
+    await expect(description).toHaveText(long.replaceAll("`", ""));
+    expect((await description.boundingBox())?.height).toBeGreaterThan(
+      lineHeight * 3
+    );
+
+    // A description that fits has no See more.
+    await row(page, "gone").click();
+    await expect(
+      pane(page, "gone").locator("header").getByRole("paragraph")
+    ).toHaveText("Lint SQL migrations before they run");
+    await expect(
+      pane(page, "gone").getByRole("button", { name: "See more" })
+    ).toHaveCount(0);
+  });
+
   test("a pending merge comes first: its banner in place of any other", async ({
     cli,
     page,
