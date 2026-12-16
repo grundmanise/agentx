@@ -1,29 +1,52 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { markdownText } from "#/lib/inline-markdown.ts";
 import { cn } from "#/lib/utils.ts";
 
 /**
- * The detail pane's description, at most three lines. A longer one ends its third line with See
- * more, which shows it whole; it stays whole until another skill opens.
+ * The detail pane's description, at most three lines. A longer one is cut where "… See more" just
+ * fits at the end of the third line; See more shows it whole until another skill opens.
  */
 export const SkillDescription = ({ text }: { text: string }) => {
   const [expanded, setExpanded] = useState(false);
-  const [clamped, setClamped] = useState(false);
+  const [length, setLength] = useState<number>();
   const box = useRef<HTMLParagraphElement>(null);
-  const more = useRef<HTMLSpanElement>(null);
 
   useLayoutEffect(() => {
     const element = box.current;
+    const total = markdownText(text).length;
+    let width = -1;
+    const show = (next?: number) => {
+      flushSync(() => {
+        setLength(next);
+      });
+    };
+    const overflows = () =>
+      element !== null && element.scrollHeight > element.clientHeight;
     const sizes = new ResizeObserver(() => {
-      if (element === null) {
+      if (element === null || element.clientWidth === width) {
         return;
       }
-      const button = more.current;
-      button?.style.setProperty("display", "none");
-      setClamped(element.scrollHeight > element.clientHeight);
-      button?.style.removeProperty("display");
+      ({ clientWidth: width } = element);
+      show();
+      if (!overflows()) {
+        return;
+      }
+      let fits = 0;
+      let over = total;
+      while (over - fits > 1) {
+        const middle = Math.floor((fits + over) / 2);
+        show(middle);
+        if (overflows()) {
+          over = middle;
+        } else {
+          fits = middle;
+        }
+      }
+      show(fits);
     });
     if (!expanded && element !== null) {
       sizes.observe(element);
@@ -31,8 +54,9 @@ export const SkillDescription = ({ text }: { text: string }) => {
     return () => {
       sizes.disconnect();
     };
-  }, [expanded]);
+  }, [expanded, text]);
 
+  const cut = !expanded && length !== undefined;
   return (
     <p
       ref={box}
@@ -41,25 +65,22 @@ export const SkillDescription = ({ text }: { text: string }) => {
         !expanded && "max-h-detail-desc overflow-hidden"
       )}
     >
-      {!expanded && clamped && (
-        <>
-          <span aria-hidden className="h-detail-desc-more float-right" />
-          <span ref={more} className="float-right clear-both select-none">
-            {"… "}
-            <Button
-              variant="accent"
-              size="inline"
-              track="skill-detail.see-more"
-              onClick={() => {
-                setExpanded(true);
-              }}
-            >
-              See more
-            </Button>
-          </span>
-        </>
+      <InlineMarkdown text={text} length={cut ? length : undefined} />
+      {cut && (
+        <span className="whitespace-nowrap">
+          {"… "}
+          <Button
+            variant="accent"
+            size="inline"
+            track="skill-detail.see-more"
+            onClick={() => {
+              setExpanded(true);
+            }}
+          >
+            See more
+          </Button>
+        </span>
       )}
-      <InlineMarkdown text={text} />
     </p>
   );
 };

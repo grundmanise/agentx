@@ -3,7 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { markdownText, parseInlineMarkdown } from "#/lib/inline-markdown.ts";
+import {
+  markdownText,
+  parseInlineMarkdown,
+  truncateInline,
+} from "#/lib/inline-markdown.ts";
 import type { InlineNode } from "#/lib/inline-markdown.ts";
 
 const code = (text: string): InlineNode => ({ kind: "code", text });
@@ -59,3 +63,19 @@ test("markdownText drops the Markdown", () => {
     "Run git status before a commit"
   );
 });
+
+const cuts: [string, number, InlineNode[]][] = [
+  ["Plain text", 4, ["Plai"]],
+  ["Plain text", 6, ["Plain"]],
+  ["Plain text", 99, ["Plain text"]],
+  ["Run `git status` first", 7, ["Run ", code("git")]],
+  ["Use **always** here", 6, ["Use ", strong("al")]],
+  ["Use **always** here", 4, ["Use"]],
+  ["*a **b** c*", 4, [em("a ", strong("b"))]],
+];
+
+for (const [text, length, nodes] of cuts) {
+  test(`truncateInline: ${length} of ${text}`, () => {
+    assert.deepEqual(truncateInline(parseInlineMarkdown(text), length), nodes);
+  });
+}

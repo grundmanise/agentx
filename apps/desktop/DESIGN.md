@@ -565,7 +565,6 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `detail.kv-gap` | 12 12 | `gap-detail-kv` | Details key/value grid (row, column) |
 | `detail.kv-key-width` | 96 | `w-detail-key` |  |
 | `detail.desc-max-height` | 3 lines | `max-h-detail-desc` | Description before See more |
-| `detail.desc-more-offset` | 2 lines | `h-detail-desc-more` | Drops See more to the description's third line |
 | `settings.max-width` | 760 | `max-w-settings` | Settings cards |
 | `settings.card-gap` | 16 | `gap-settings-cards` | Between two Settings cards |
 | `settings.card-padding` | 20 24 4 | `pt-settings-card-top px-settings-card-x pb-settings-card-bottom` | Settings card: its title, then its rows |
@@ -982,7 +981,7 @@ A banner's role is `note`, named by its title, not shadcn's `alert`: a screen re
 An alert banner (§6 "Alert").
 
 - The detail pane shows one banner, the first that applies in the ordered table in `src/screens/skills/banners.ts`, under the name row and above the description, after the warning of skills that share a name. The header shows no status pills: the banner is the status.
-- The description shows at most three lines (`detail.desc-max-height`). One that needs more ends its third line with an ellipsis and See more, an accent inline button (§6 "Buttons") floated to the line's right end, so the text wraps around it. See more shows the whole description, with no way back to three lines until another skill opens. A description that fits has no See more.
+- The description shows at most three lines (`detail.desc-max-height`). One that needs more is cut, to the character, where an ellipsis and See more, an accent inline button (§6 "Buttons"), just fit at the end of the third line, so no gap comes before the ellipsis; it is cut again when the pane's width changes. See more shows the whole description, with no way back to three lines until another skill opens. A description that fits has no See more.
 - A banner that says where the skill came from sets `coversOrigin`, and the header then leaves out the origin text beside the name. Today only the banner of a skill another tool added does.
 - The origin text beside the name of a source's skill, or of a fork of one, is a link when its source has an https page, the page Source or Forked from in Details opens: `text.caption`, `text.secondary` and underlined on hover, the URL as its tooltip.
 

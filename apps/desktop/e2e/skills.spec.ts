@@ -1206,11 +1206,13 @@ test.describe("the detail pane", () => {
         (box?.height ?? 0) -
         ((button?.y ?? 0) + (button?.height ?? 0))
     ).toBeLessThan(lineHeight / 2);
+    // The text is cut to the character, so no gap is left before the ellipsis.
     expect(
       (box?.x ?? 0) +
         (box?.width ?? 0) -
         ((button?.x ?? 0) + (button?.width ?? 0))
-    ).toBeLessThan(1);
+    ).toBeLessThan(lineHeight);
+    await expect(description).toContainText(/\S…\sSee more$/u);
 
     await more.click();
     await expect(more).toBeHidden();
