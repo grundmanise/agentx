@@ -132,8 +132,8 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"agentx skill import --from skillshare --all", "import every skill Skillshare installed",
 			"agentx skill import pdf xlsx", "import two skills by name",
 			"agentx skill import notes", "import an unmanaged skill no tool installed",
-			"agentx skill import ~/Code/skills/pdf", "import a skill folder where it is",
-			"agentx skill import ~/Code/skills --dry-run", "see what importing a folder would do; nothing is written",
+			"agentx skill import ~/Code/skills/pdf", "add a skill to your hub",
+			"agentx skill import ~/Code/skills --dry-run", "see what adding a skill would do",
 		),
 		Long: "Import the unmanaged skills on this machine, so that agentx manages them: the\n" +
 			"skills the Vercel skills CLI or Skillshare installed, and those no tool installed.\n" +
@@ -152,13 +152,6 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"over it.\n\n" +
 			"An unmanaged skill no tool installed is imported too, unless --from is given:\n" +
 			"one the library holds, or a folder in an agent client's own skills directory.\n\n" +
-			"Name a folder, a path such as ~/Code/skills/pdf or ./pdf, to import it in its\n" +
-			"place: it stays where it is as the hub skill's skill folder, named after the\n" +
-			"folder, and its library entry is a symlink to it. A folder with no SKILL.md of\n" +
-			"its own imports each skill folder it holds. A folder in an agent client's skills\n" +
-			"directory is imported by its name. --dry-run says what importing the folders\n" +
-			"would do, skill by skill, and the ones it could not import with why; nothing\n" +
-			"is written.\n\n" +
 			"A skill in the library whose folder in an agent client's skills directory holds\n" +
 			"other files is not imported; --force replaces that folder with the imported\n" +
 			"skill.\n\n" +
@@ -179,7 +172,7 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&from, "from", "", "read the install records of this tool alone: skills-cli or skillshare")
 	cmd.Flags().BoolVar(&sel.all, "all", false, "import every unmanaged skill that can be imported; with --from, every skill that tool installed")
-	cmd.Flags().BoolVar(&sel.dryRun, "dry-run", false, "with folders, say what importing them would do; nothing is written")
+	cmd.Flags().BoolVar(&sel.dryRun, "dry-run", false, "show what importing the folders would do")
 	cmd.Flags().BoolVar(&sel.force, "force", false, "with a skill named, replace an agent's folder of the skill that holds other files with the imported skill; its files are lost")
 	return cmd
 }
@@ -191,7 +184,11 @@ func (s adoptSelection) adopting() bool { return s.all || len(s.names) > 0 || le
 // things at once.
 func (s adoptSelection) check() error {
 	if s.all && (len(s.names) > 0 || len(s.folders) > 0) {
-		return fail(exitUsage, "--all and a skill name cannot be given at the same time",
+		what := "a skill name"
+		if len(s.names) == 0 {
+			what = "a folder"
+		}
+		return fail(exitUsage, "--all and "+what+" cannot be given at the same time",
 			"--all imports every skill that can be imported; drop it to import the ones you name")
 	}
 	if s.force && len(s.names) == 0 {
@@ -203,7 +200,7 @@ func (s adoptSelection) check() error {
 	case s.tool != "":
 		return fail(exitUsage, "--dry-run and --from cannot both be given", "")
 	case len(s.names) > 0:
-		return fail(exitUsage, "--dry-run and a skill name cannot both be given", "")
+		return fail(exitUsage, "--dry-run expects a skill folder, got a skill name", "")
 	case len(s.folders) == 0:
 		return fail(exitUsage, "--dry-run needs a folder", "")
 	}

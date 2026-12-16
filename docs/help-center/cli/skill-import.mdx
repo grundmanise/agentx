@@ -227,7 +227,7 @@ agentx skill import ~/Code/skills/pdf
 ```
 
 ```text
-✓ imported pdf from /home/me/Code/skills/pdf
+✓ imported pdf skill from /home/me/Code/skills/pdf
 No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish pdf' to publish it.
 ```
 
@@ -243,12 +243,12 @@ agentx cannot import a folder:
 
 | The message says | What to do |
 |---|---|
-| `<folder> is inside agentx home, ~/.agentx` | Move the folder out of `~/.agentx`. |
-| `<folder> is inside the library, ~/.agents/skills` | Import the skill by its name: `agentx skill import <name>`. |
-| `<folder> is inside <name>'s folder` or `<folder> holds <name>'s folder` | A skill's folder cannot hold another skill's folder. Move one of them. |
-| `<folder> is already the folder of <name>` | Nothing: the folder is already a skill in your library. |
+| `<folder> is inside agentx home` | Move the folder out of `~/.agentx`. |
+| `<folder> is inside the library` | Import the skill by its name: `agentx skill import <name>`. |
+| `<folder> is inside <name>'s skill folder` or `<folder> holds <name>'s skill folder` | A skill's folder cannot hold another skill's folder. Move one of them. |
+| `<folder> is already <name>'s skill folder` | Nothing: the folder is already a skill in your library. |
 | `agentx already manages a skill called <name>`, or `<path> is in the way` | Rename the folder, then import it under the new name. |
-| `<folder> has no SKILL.md file and holds no skill folders` | Add a `SKILL.md`, or name a folder that holds skills. |
+| `no skill found at <folder>` | Add a `SKILL.md`, or name a folder that holds skills. |
 
 If you move the folder later, point the skill at it with [`agentx skill relink`](/cli/fork#recover-a-hub-skill).
 
@@ -263,17 +263,17 @@ agentx skill import --dry-run ~/Code/skills ~/.claude/skills/jot ~/Downloads/not
 ```text
 Ready to import (3)
   jot    /home/me/.claude/skills/jot  moves to /home/me/.agents/skills/jot
-  pdf    /home/me/Code/skills/pdf     stays where it is
-  xlsx   /home/me/Code/skills/xlsx    stays where it is
+  pdf    /home/me/Code/skills/pdf
+  xlsx   /home/me/Code/skills/xlsx
 
 Cannot import (2)
-  notes.md  /home/me/Downloads/notes.md is a file, and agentx imports folders only
+  notes.md  /home/me/Downloads/notes.md is a file; use a skill folder
   scraper   agentx already manages a skill called scraper, so /home/me/Code/skills/scraper cannot be imported under that name
 
-3 to import, 2 that cannot be imported. Nothing was changed.
+3 to import, 2 that cannot be imported.
 ```
 
-- Each row names the skill, its folder and what happens to it: it stays where it is, it moves into your library or [default skills folder](/cli/fork#choose-where-new-skills-go), or another tool's record says where to install it from.
+- Each row names the skill and its folder. It also says when the folder moves into your library or [default skills folder](/cli/fork#choose-where-new-skills-go), or when another tool's record says where to install it from.
 - A folder agentx cannot import is listed under `Cannot import` with the reason, and the others are still listed. Import the folders under `Ready to import` by naming them without `--dry-run`.
 - `--dry-run` takes folders only, and exits with code 0 whatever it lists.
 

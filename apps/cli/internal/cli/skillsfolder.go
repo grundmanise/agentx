@@ -110,20 +110,20 @@ func (inv *invocation) libraryFolders() []libraryFolder {
 func (inv *invocation) placeRefusal(folder, name string, holding bool) error {
 	where := quotedPath(folder)
 	if agentxHome := realPath(inv.dirs.Home); within(folder, agentxHome) {
-		return fail(exitRefused, where+" is inside agentx home, "+quotedPath(inv.dirs.Home), "")
+		return fail(exitRefused, where+" is inside agentx home", "")
 	}
 	if library := realPath(inv.dirs.Library); within(folder, library) && (name == "" || folder != filepath.Join(library, name)) {
-		return fail(exitRefused, where+" is inside the library, "+quotedPath(inv.dirs.Library), "")
+		return fail(exitRefused, where+" is inside the library", "")
 	}
 	for _, f := range inv.libraryFolders() {
 		switch {
 		case f.name == name:
 		case folder == f.folder:
-			return fail(exitRefused, where+" is already the folder of "+sanitised(f.name), "")
+			return fail(exitRefused, where+" is already "+sanitised(f.name)+"'s skill folder", "")
 		case within(folder, f.folder):
-			return fail(exitRefused, where+" is inside "+sanitised(f.name)+"'s folder, "+quotedPath(f.folder), "")
+			return fail(exitRefused, where+" is inside "+sanitised(f.name)+"'s skill folder", "")
 		case !holding && within(f.folder, folder):
-			return fail(exitRefused, where+" holds "+sanitised(f.name)+"'s folder, "+quotedPath(f.folder), "")
+			return fail(exitRefused, where+" holds "+sanitised(f.name)+"'s skill folder", "")
 		}
 	}
 	return nil
@@ -165,7 +165,7 @@ func (inv *invocation) folderRoom(folder, libPath string) error {
 		return libraryFailure(filepath.Dir(folder), err)
 	}
 	if !home.IsAbsent(state) {
-		return fail(exitRefused, quotedPath(folder)+" already exists, so nothing was changed", "")
+		return fail(exitRefused, quotedPath(folder)+" already exists", "")
 	}
 	if err := os.MkdirAll(filepath.Dir(folder), 0o755); err != nil {
 		return libraryFailure(filepath.Dir(folder), err)
@@ -189,12 +189,10 @@ func newSkillsFolderCommand(inv *invocation) *cobra.Command {
 		Use:         "skills-folder <folder>|--library",
 		Short:       "Choose the folder new hub skills go in",
 		Annotations: map[string]string{annotationSection: "settings", annotationSynopsis: "<folder>"},
-		Long: "Choose the default skills folder: where a hub skill agentx creates or installs\n" +
-			"on this machine goes, with 'agentx skill new', 'agentx skill fork', an install\n" +
-			"from the hub, or an import of a skill in an agent's own skills folder. The skill\n" +
-			"goes in <folder>/<name>, and its library entry is a symlink to it. With --library,\n" +
-			"the default, the skill goes in the library itself. Skills already on this machine\n" +
-			"stay where they are.",
+		Long: "Choose where new hub skills go on this machine: the ones you create, fork,\n" +
+			"install from the hub or import from an agent's skills folder. A skill goes in\n" +
+			"<folder>/<name>. With --library, the default, it goes in the library. Skills\n" +
+			"already on this machine do not move.",
 		Args: cobra.MaximumNArgs(1),
 		Example: examples(
 			"agentx config skills-folder ~/Code/skills", "new hub skills go in ~/Code/skills",

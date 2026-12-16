@@ -57,7 +57,7 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	}
 	equal(t, "dry run: stays where it is", previews[1]["action"], folderKeep)
 	equal(t, "dry run: one name", previews[2]["reason"], realPath(twin)+" and "+realPath(notes)+" would both be imported as notes")
-	contains(t, "dry run: a file", previews[4]["reason"].(string), "is a file, and agentx imports folders only")
+	contains(t, "dry run: a file", previews[4]["reason"].(string), "is a file; use a skill folder")
 	equal(t, "dry run: a nested repository", previews[5]["reason"], "vendored holds a Git repository")
 	equal(t, "dry run: the summary", h.one(out.stdout, "result")["summary"], "3 to import, 3 that cannot be imported")
 	if lexists(filepath.Join(h.library, "pdf")) || lexists(filepath.Join(h.agentx, "store.git")) {
@@ -69,7 +69,7 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	out = h.mustRun("--json", "skill", "import", "~/Code/skills")
 	equal(t, "the adoption events", len(h.eventsOfType(out.stdout, "adoption")), 0)
 	equal(t, "the summary", h.one(out.stdout, "result")["summary"],
-		"imported notes from "+realPath(notes)+"; imported pdf from "+realPath(pdf))
+		"imported notes skill from "+realPath(notes)+"; imported pdf skill from "+realPath(pdf))
 	for _, folder := range []string{pdf, notes} {
 		name := filepath.Base(folder)
 		if target, _ := os.Readlink(filepath.Join(h.library, name)); target != realPath(folder) {
@@ -96,7 +96,7 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	contains(t, "moved: the row", h.mustRun("skill", "list").stdout, "folder missing")
 	out = h.run("--json", "skill", "relink", "notes", pdf)
 	equal(t, "pdf's missing folder: exit", out.exit, exitRefused.exit)
-	contains(t, "pdf's missing folder: the error", lastError(t, h.events(out.stdout))["message"].(string), "is already the folder of pdf")
+	contains(t, "pdf's missing folder: the error", lastError(t, h.events(out.stdout))["message"].(string), "is already pdf's skill folder")
 
 	out = h.mustRun("--json", "skill", "relink", "pdf", moved)
 	equal(t, "relinked: summary", h.one(out.stdout, "result")["summary"], "linked pdf to "+realPath(moved))
@@ -108,7 +108,7 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	restored := filepath.Join(h.home, "Restored", "pdf")
 	out = h.mustRun("--json", "skill", "relink", "pdf", restored)
 	equal(t, "restored: summary", h.one(out.stdout, "result")["summary"],
-		"laid pdf's skill folder out at "+realPath(restored)+" from its branch and linked it")
+		"restored pdf in "+realPath(restored))
 	equal(t, "restored: the file", fileBody(t, filepath.Join(restored, "forms.md")), "forms\n")
 	equal(t, "restored: state", h.librarySkill(out.stdout, "pdf")["state"], stateCurrent)
 
@@ -128,8 +128,8 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 		exit status
 		want string
 	}{
-		{[]string{"notes", other}, exitRefused, realPath(other) + " holds a SKILL.md that names another skill, xlsx"},
-		{[]string{"pdf", restored}, exitRefused, filepath.Join(h.library, "pdf") + " is pdf's skill folder, so it cannot become a link to " + realPath(restored)},
+		{[]string{"notes", other}, exitRefused, "SKILL.md in " + realPath(other) + " is named xlsx, not notes"},
+		{[]string{"pdf", restored}, exitRefused, filepath.Join(h.library, "pdf") + " already holds pdf's skill folder"},
 		{[]string{"loose", other}, exitNotFound, "no hub skill called loose is on this machine"},
 	} {
 		out := h.run(append([]string{"--json", "skill", "relink"}, c.args...)...)
@@ -144,7 +144,7 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	out = h.run("--json", "skill", "import", "~/Nest/outer", "~/Nest/outer/inner")
 	equal(t, "nested folders: exit", out.exit, exitRefused.exit)
 	contains(t, "nested folders: the error", lastError(t, h.events(out.stdout))["message"].(string),
-		realPath(outer)+" holds "+realPath(filepath.Join(outer, "inner")))
+		realPath(outer)+" holds inner's skill folder")
 	equal(t, "the refs after the nested folders", h.storeGit("for-each-ref"), refs)
 }
 
@@ -202,7 +202,7 @@ func TestDefaultSkillsFolder(t *testing.T) {
 	h.mustRun("skill", "import", "~/Mine")
 	out = h.run("--json", "skill", "new", "child")
 	equal(t, "inside a skill's folder: exit", out.exit, exitRefused.exit)
-	contains(t, "inside a skill's folder: the error", lastError(t, h.events(out.stdout))["message"].(string), "is inside Mine's folder")
+	contains(t, "inside a skill's folder: the error", lastError(t, h.events(out.stdout))["message"].(string), "is inside Mine's skill folder")
 	if lexists(filepath.Join(mine, "child")) {
 		t.Error("child was created inside Mine's folder")
 	}

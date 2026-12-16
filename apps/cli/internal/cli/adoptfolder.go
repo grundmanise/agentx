@@ -99,7 +99,7 @@ func (inv *invocation) sortFolder(real, shown string, clientDirs map[string]bool
 	case err != nil:
 		return refused(libraryFailure(filepath.Dir(real), err))
 	case !info.IsDir():
-		return refused(fail(exitRefused, quotedPath(shown)+" is a file, and agentx imports folders only", ""))
+		return refused(fail(exitRefused, quotedPath(shown)+" is a file; use a skill folder", ""))
 	}
 	if within(real, realPath(inv.dirs.Home)) || within(real, realPath(inv.dirs.Library)) {
 		return refused(inv.placeRefusal(real, "", false))
@@ -112,7 +112,7 @@ func (inv *invocation) sortFolder(real, shown string, clientDirs map[string]bool
 	}
 	children := skillFolders(real)
 	if len(children) == 0 {
-		return refused(fail(exitRefused, quotedPath(shown)+" has no SKILL.md file and holds no skill folders, so there is nothing to import", ""))
+		return refused(fail(exitRefused, "no skill found at "+quotedPath(shown), ""))
 	}
 	var read []namedFolder
 	for _, child := range children {
@@ -210,7 +210,7 @@ func byFolderName(folders []string) []string {
 func heldFolderRefusal(outer string, folders []string) error {
 	for _, inner := range folders {
 		if inner != outer && within(inner, outer) {
-			return fail(exitRefused, quotedPath(outer)+" holds "+quotedPath(inner)+", and one skill folder cannot hold another", "")
+			return fail(exitRefused, quotedPath(outer)+" holds "+sanitised(filepath.Base(inner))+"'s skill folder", "")
 		}
 	}
 	return nil

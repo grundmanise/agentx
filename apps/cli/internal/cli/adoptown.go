@@ -937,7 +937,7 @@ func (inv *invocation) reportAdoptedOwn(ctx context.Context, fk *forking, done p
 	if len(fk.places) == 0 && len(fk.copies) == 0 {
 		from := ""
 		if fk.linked {
-			from = " from " + quotedPath(fk.from)
+			from = " skill from " + quotedPath(fk.from)
 		}
 		inv.summary = "imported " + name + from
 		out.done("imported " + out.paint(heading, name) + from)
