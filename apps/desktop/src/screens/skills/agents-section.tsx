@@ -54,7 +54,7 @@ const stillSees = (logs: LogEvent[], id: string) =>
 
 /**
  * A warning of a placement or a removal that `id` was left out of, in the toast's shorter words:
- * the path and what it is, then "It was left as is." The CLI's own line goes on to say whether `id`
+ * the path and what it is, then "It was kept." The CLI's own line goes on to say whether `id`
  * still sees the skill, which the toast's title already says.
  */
 const shortWarning = (message: string, id: string): string => {
@@ -62,7 +62,7 @@ const shortWarning = (message: string, id: string): string => {
     `; ${id} still sees it`,
     `; no placement was made for ${id}`,
   ].find((e) => message.endsWith(e));
-  const left = " and was left as it is";
+  const left = " and was kept";
   const what = ending === undefined ? "" : message.slice(0, -ending.length);
   if (!what.endsWith(left)) {
     return message;
@@ -71,7 +71,7 @@ const shortWarning = (message: string, id: string): string => {
     .slice(0, -left.length)
     .replace(" did not place there", " didn't place")
     .replace(/ is not this skill$/u, " has other files");
-  return `${short}. It was left as is.`;
+  return `${short}. It was kept.`;
 };
 
 /**

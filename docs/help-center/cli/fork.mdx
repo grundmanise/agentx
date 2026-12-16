@@ -156,7 +156,7 @@ Publishing records your edits as one commit and pushes it to your hub. See [Publ
 
 `agentx skill update`, `agentx skill fork` and `agentx skill rename` keep your unpublished edits. They save the edits first, then run. The edits stay unpublished: `agentx skill list` shows the skill as `modified`, and `agentx skill diff` shows the edits. If you edit the skill while the command runs, it stops with exit code 6. Run it again. A new skill that `agentx skill fork` makes starts from those edits, so it shows as `current`.
 
-To discard your edits before you run such a command, delete the skill's folder and lay out its last commit again with [`agentx skill relink <name> <folder>`](#recover-a-hub-skill). Files Git ignores, such as a local `.env`, go with the folder. Copy the ones you want first.
+To discard your edits before you run such a command, delete the skill's folder and restore its last commit with [`agentx skill relink <name> <folder>`](#recover-a-hub-skill). Files Git ignores, such as a local `.env`, go with the folder. Copy the ones you want first.
 
 To drop edits that an update, fork or rename already recorded, move the skill's branch back to the commit `agentx skill diff <name>` compares with, such as its last published version, then delete the folder and place the skill again:
 
@@ -300,7 +300,7 @@ In the desktop app, open **Settings**. Under **Skills**, **Default skills folder
 
 agentx writes commits with your Git `user.name` and `user.email`. If you have not set them, it uses the machine label.
 
-Earlier versions of agentx kept each hub skill's files in `~/.agentx/worktrees/<name>`, with a symlink to them in your library. The first agentx command that changes anything moves those files into your library, unpublished edits and files Git ignores included, and removes `~/.agentx/worktrees`. If you were in the middle of a Git merge or rebase there, the files move as they are, conflict markers included, and agentx warns that the Git command was given up.
+Earlier versions of agentx kept each hub skill's files in `~/.agentx/worktrees/<name>`, with a symlink to them in your library. The first agentx command that changes anything moves those files into your library, unpublished edits and files Git ignores included, and removes `~/.agentx/worktrees`. If you were in the middle of a Git merge or rebase there, the files move as they are, conflict markers included, and the Git command ends.
 
 ### Files that stay local
 
@@ -323,12 +323,12 @@ agentx skill relink release-notes ~/Code/skills/release-notes
 - Your library entry becomes a symlink to the folder. To make the library entry the folder itself, name its path: `agentx skill relink release-notes ~/.agents/skills/release-notes`.
 - A folder that does not exist, or is empty, gets the skill's last commit on this machine. This is how you bring back a folder you deleted, wherever you want it.
 - A folder that holds the skill keeps its files. What differs from the skill's last commit shows as unpublished edits.
-- The folder the library entry led to before stays as it is.
+- The folder the library entry led to before is kept.
 - agentx refuses a folder whose `SKILL.md` names another skill, a folder inside `~/.agentx` or inside another skill's folder, and a folder that holds another skill's folder. It also refuses to replace a library entry that is the skill's folder itself: move that folder first.
 
 In the desktop app, the skill's row in **Skills** shows **Folder missing**. Open the skill and select **Relink…** on its banner, then pick the folder where the skill is now, or an empty folder to bring its files back there. **Details** shows the skill's **Folder** for every hub skill: select the path to show it in Finder or your file manager.
 
-You can also lay the skill out again in your library with `skill place`:
+You can also restore the skill in your library with `skill place`:
 
 ```sh
 agentx skill place release-notes
@@ -338,10 +338,10 @@ agentx skill place release-notes
 ✓ placed release-notes in 2 configurations
   claude-code  symlink  /home/me/.claude/skills/release-notes -> /home/me/.agents/skills/release-notes
   cursor       library  /home/me/.agents/skills/release-notes
-✓ laid release-notes's skill folder out again from its branch
+✓ restored release-notes in /home/me/.agents/skills/release-notes
 ```
 
-- The folder is laid out again in your library from the skill's last commit on this machine. A symlink that leads nowhere is replaced. Edits not yet recorded in a commit are gone with the deleted folder. Everything agentx or you committed comes back, published or not.
+- The folder is restored in your library from the skill's last commit on this machine. A symlink that leads nowhere is replaced. Edits not yet recorded in a commit are gone with the deleted folder. Everything agentx or you committed comes back, published or not.
 - If a file sits at the library entry, `skill place` stops with exit code 6 and changes nothing. Move it aside first.
 - If the skill's last commit has no `SKILL.md`, `skill place` stops with exit code 5 and changes nothing.
 

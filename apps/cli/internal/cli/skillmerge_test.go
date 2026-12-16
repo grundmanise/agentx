@@ -242,7 +242,7 @@ func TestSkillUpdateLeavesAConflictPending(t *testing.T) {
 	equal(t, "exit", out.exit, 4)
 	e := h.one(out.stdout, "error")
 	equal(t, "code", e["code"], "pending_merge")
-	equal(t, "message", e["message"], "alpha conflicts with its update in 1 file, so the merge is pending and the library directory was left as it is")
+	equal(t, "message", e["message"], "alpha conflicts with its update in 1 file, so the merge is pending")
 	equal(t, "hint", e["hint"], "resolve it with git in "+filepath.Join(pendingCheckout(h, "alpha"), "alpha-dir")+" ('git add' each file you resolved, or 'git checkout --ours|--theirs <file>' then 'git add'; 'git commit' is optional), "+
 		"then run 'agentx skill update alpha' again to apply it, or 'agentx skill update alpha --abort' to give it up")
 	equal(t, "conflictHint", conflictHint(h, "alpha", "alpha-dir"), e["hint"])
@@ -443,7 +443,7 @@ func TestSkillUpdateAbortGivesTheMergeUp(t *testing.T) {
 
 	out := h.run("--json", "skill", "update", "alpha", "--abort")
 	equal(t, "exit", out.exit, 0)
-	equal(t, "summary", h.one(out.stdout, "result")["summary"], "gave up the merge of alpha; the library directory is as it was")
+	equal(t, "summary", h.one(out.stdout, "result")["summary"], "gave up the merge of alpha; its files did not change")
 	if _, ok := h.one(out.stdout, "library_skill")["pending_merge"]; ok {
 		t.Error("the skill still carries pending_merge")
 	}
@@ -594,7 +594,7 @@ func TestSkillUpdateConflictsOfEveryKind(t *testing.T) {
 		"moved.md: both deleted\n"+
 		"notes.md: both modified\n")
 	equal(t, "stderr in text", text.stderr,
-		"error: kinds conflicts with its update in 7 files, so the merge is pending and the library directory was left as it is\n"+
+		"error: kinds conflicts with its update in 7 files, so the merge is pending\n"+
 			"hint: "+conflictHint(h, "kinds", "kinds-dir")+"\n")
 }
 
@@ -613,7 +613,7 @@ func TestAPendingMergeBlocksWhatWouldReplaceOrRemoveTheSkill(t *testing.T) {
 	pendingMerge(t, h, s)
 	head, mergeHead, _ := mergeState(t, h, "alpha")
 	was := h.unchangedHome()
-	hint := "run 'agentx skill update alpha --abort' to give the merge up; the library directory stays as it is"
+	hint := "run 'agentx skill update alpha --abort' to give the merge up"
 	for _, c := range []struct {
 		args []string
 		what string
@@ -625,7 +625,7 @@ func TestAPendingMergeBlocksWhatWouldReplaceOrRemoveTheSkill(t *testing.T) {
 		what := strings.Join(c.args, " ")
 		equal(t, what+": exit", out.exit, 4)
 		e := h.one(out.stdout, "error")
-		equal(t, what+": message", e["message"], "alpha has a merge with its update pending, so it cannot be "+c.what+" until the merge is resolved or given up")
+		equal(t, what+": message", e["message"], "alpha has a merge with its update pending, so it cannot be "+c.what+"")
 		equal(t, what+": hint", e["hint"], hint)
 		was.check(t, h, what, 0)
 	}
@@ -894,8 +894,8 @@ exec `+real+` "$@"
 	out := h.run("--json", "skill", "update", "alpha")
 	equal(t, "exit", out.exit, 4)
 	e := h.one(out.stdout, "error")
-	equal(t, "message", e["message"], "alpha has a merge with its update pending, so it cannot be updated until the merge is resolved or given up")
-	equal(t, "hint", e["hint"], "run 'agentx skill update alpha --abort' to give the merge up; the library directory stays as it is")
+	equal(t, "message", e["message"], "alpha has a merge with its update pending, so it cannot be updated")
+	equal(t, "hint", e["hint"], "run 'agentx skill update alpha --abort' to give the merge up")
 	if got := h.eventsOfType(out.stdout, "conflict"); len(got) != 0 {
 		t.Errorf("a refused update reported %v", got)
 	}

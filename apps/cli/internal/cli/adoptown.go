@@ -191,9 +191,9 @@ func adoptChanged(name string) *failure {
 // not as its files.
 func adoptNestedRepoRefusal(name, exposed string) *failure {
 	dir := strings.TrimSuffix(exposed, "/.git")
-	return refuse(exitRefused, sanitised(name)+" holds a Git repository of its own at "+quotedPath(dir)+", which agentx cannot import with the skill",
+	return refuse(exitRefused, sanitised(name)+" holds a Git repository",
 		"add "+quotedPath(dir)+" to the skill's .gitignore to keep it on this machine only, or remove it, then run '"+adoptCommand(name)+"' again").
-		listed("holds a Git repository of its own at " + quotedPath(dir) + ". To import it, add " + quotedPath(dir) + " to the skill's .gitignore, or remove it")
+		listed("holds a Git repository. To import it, add " + quotedPath(dir) + " to the skill's .gitignore, or remove it")
 }
 
 // differentDiskRefusal refuses an adoption of the skill called name out of
@@ -201,13 +201,10 @@ func adoptNestedRepoRefusal(name, exposed string) *failure {
 // to, the default skills folder it moves to, where it could only be
 // copied, not moved.
 func (inv *invocation) differentDiskRefusal(name, from, to string) *failure {
-	where := "the library, " + quotedPath(inv.dirs.Library)
-	if to != inv.dirs.Library {
-		where = "the default skills folder, " + quotedPath(to)
-	}
-	return refuse(exitRefused, sanitised(name)+" is on a different disk than "+where+", so it cannot be moved there",
-		"move "+quotedPath(from)+" into "+quotedPath(to)+" yourself, then run '"+adoptCommand(name)+"' again").
-		listed("on a different disk than " + where + ". To import it, move " + quotedPath(from) + " into " + quotedPath(to))
+	where := quotedPath(to)
+	return refuse(exitRefused, sanitised(name)+" is on a different disk than "+where,
+		"move "+quotedPath(from)+" into "+where+", then run '"+adoptCommand(name)+"' again").
+		listed("on a different disk than " + where + ". To import it, move " + quotedPath(from) + " into " + where)
 }
 
 // skillFolders are the names of the entries of dir that are a skill, as a
@@ -364,7 +361,7 @@ func (inv *invocation) asItIsRefusal(rec record, managed bool, sites siteFinder)
 		return symlink(libPath)
 	case err == nil && !info.IsDir():
 		return refused(refusedFile, "a file, and a skill is a folder. To import it, put the skill's folder at "+quotedPath(libPath),
-			shown+" is a file, and agentx imports folders only",
+			shown+" is a file; use a skill folder",
 			"put the skill's folder at "+quotedPath(libPath)+", then "+again)
 	case err == nil && !holdsSkillFile(libPath):
 		return refused(refusedNoSkillFile, "a folder with no SKILL.md file. To import it, add a SKILL.md to "+quotedPath(libPath),
@@ -580,7 +577,7 @@ func (inv *invocation) adoptClash(ctx context.Context, fk *forking) error {
 	if _, remote, set, err := inv.hubSource(); err != nil || !set || !inv.remoteHolds(ctx, remote, fk.target) {
 		return nil
 	}
-	return refuse(exitRefused, "you already published a skill called "+sanitised(fk.target)+", so "+quotedPath(fk.from)+" cannot be imported under that name",
+	return refuse(exitRefused, "a skill called "+sanitised(fk.target)+" is already published",
 		"install the published one with '"+hubAddCommand(fk.target)+"' once "+quotedPath(fk.from)+" is moved aside, or rename the folder and import it under the new name").
 		listed(quotedPath(fk.from) + " has the name of a skill you already published. To import it, rename that folder")
 }
@@ -940,7 +937,7 @@ func (inv *invocation) reportAdoptedOwn(ctx context.Context, fk *forking, done p
 	if len(fk.places) == 0 && len(fk.copies) == 0 {
 		from := ""
 		if fk.linked {
-			from = " from " + quotedPath(fk.from)
+			from = " skill from " + quotedPath(fk.from)
 		}
 		inv.summary = "imported " + name + from
 		out.done("imported " + out.paint(heading, name) + from)
@@ -950,7 +947,7 @@ func (inv *invocation) reportAdoptedOwn(ctx context.Context, fk *forking, done p
 	_, links := inv.adoptSites(fk.target)
 	for _, link := range links {
 		if !sameTarget(link, lib.Path) {
-			out.warn(quotedPath(link) + " is a link of your own and was left as it is")
+			out.warn(quotedPath(link) + " is a link of your own and was kept")
 		}
 	}
 	from := ""

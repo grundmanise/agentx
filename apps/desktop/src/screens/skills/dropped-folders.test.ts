@@ -86,8 +86,7 @@ test("the preview of dropped folders: what Add adds, by what becomes of each fol
         preview({
           folder: "/home/me/notes.txt",
           name: "notes.txt",
-          reason:
-            "/home/me/notes.txt is a file, and agentx imports folders only",
+          reason: "/home/me/notes.txt is a file; use a skill folder",
           state: "refused",
         }),
       ],
@@ -136,16 +135,19 @@ test("why a folder cannot be added, in the app's words, without the commands the
   for (const [reason, why] of [
     [
       "/home/me/a and /home/me/b/a would both be imported as a",
-      "Another folder is also named a",
+      "Duplicate skill name",
     ],
+    ["/home/me/x is inside the library", "Already in the library"],
+    ["/home/me/x is already pdf's skill folder", "Already linked to pdf skill"],
+    ["/home/me/x holds pdf's skill folder", "Holds pdf's skill folder"],
+    ["x holds a Git repository", "Holds a Git repository"],
     [
-      "/home/me/x is inside the library, /home/me/.agents/skills",
-      "Already in the library",
+      "a skill called pdf is already published",
+      "pdf skill is already present in the hub",
     ],
-    ["/home/me/x is already the folder of pdf", "Already the folder of pdf"],
     [
       "agentx already manages a skill called pdf, so /home/me/x/pdf cannot be imported under that name",
-      "A skill called pdf is already managed",
+      "pdf skill is already managed",
     ],
     ["agentx already manages it", "Already managed"],
     [

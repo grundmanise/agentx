@@ -163,7 +163,7 @@ const table: BannerRule[] = [
   {
     banner: () => ({
       action: { kind: "relink" },
-      text: "Relink it to where the folder is now, or pick an empty folder to restore its files.",
+      text: "Relink it, or pick an empty folder to restore its files.",
       title: "Folder missing",
       tone: "danger",
     }),

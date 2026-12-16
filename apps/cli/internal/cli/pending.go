@@ -245,17 +245,11 @@ func (inv *invocation) abortMerge(ctx context.Context, name string) error {
 	if err != nil {
 		return storeFailure(err)
 	}
-	fork := false
 	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
 		if !inv.mergePending(name) {
 			return refuse(exitRefused, name+" has no merge pending",
 				"a merge is left pending by '"+skillCommand("update", name)+"' when your edits conflict with the update; run 'agentx skill list' to see which skills have one")
 		}
-		values, err := inv.git.Refs(ctx).RefValues(gitDir, []string{lineage.ForkRef(name)})
-		if err != nil {
-			return storeFailure(err)
-		}
-		fork = values[lineage.ForkRef(name)] != ""
 		path := inv.checkoutPath(name)
 		inv.leaveCheckout(path)
 		if err := inv.git.RemoveCheckout(ctx, gitDir, path); err != nil {
@@ -266,11 +260,7 @@ func (inv *invocation) abortMerge(ctx context.Context, name string) error {
 	if err != nil {
 		return mutationFailure(err)
 	}
-	kept := "; the library directory is as it was"
-	if fork {
-		kept = "; its skill folder and branch are as they were"
-	}
-	inv.summary = "gave up the merge of " + name + kept
+	inv.summary = "gave up the merge of " + name + "; its files did not change"
 	if lib, ok := librarySkill(inv.dirs.Library, name); ok {
 		inventory, err := inv.scan(ctx, lockWait, "", false)
 		if err != nil {
@@ -282,7 +272,7 @@ func (inv *invocation) abortMerge(ctx context.Context, name string) error {
 		}
 		inv.out.emit(sc.librarySkillEventFor(ctx, inv, inventory, lib, nil))
 	}
-	inv.out.done("gave up the merge of " + inv.out.paint(heading, sanitised(name)) + kept)
+	inv.out.done("gave up the merge of " + inv.out.paint(heading, sanitised(name)) + "; its files did not change")
 	return nil
 }
 

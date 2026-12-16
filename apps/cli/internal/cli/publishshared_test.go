@@ -234,7 +234,7 @@ exec `+real+` "$@"
 		}
 		equal(t, "moved after the push: exit", out.exit, 0)
 		equal(t, "moved after the push: outcome", h.one(out.stdout, "publish")["outcome"], publishPushed)
-		contains(t, "moved after the push: warning", out.stderr, "alpha changed while it was being published, so its import branch was left as it is")
+		contains(t, "moved after the push: warning", out.stderr, "alpha changed while it was being published, so its import branch did not move")
 		equal(t, "moved after the push: the import branch", h.ref(lineage.ManagedRef("alpha")), installed)
 	}
 }

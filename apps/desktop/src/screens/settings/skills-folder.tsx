@@ -38,7 +38,7 @@ export const SkillsFolderRow = () => {
   return (
     <SettingsRow
       name="Default skills folder"
-      line="Where hub skills you create or install on this machine go."
+      line="Where skills you create or install on this machine go."
       control={
         <>
           <span

@@ -1320,7 +1320,7 @@ test.describe("a hub skill whose folder is missing", () => {
     const article = pane(page, "letters");
     const banner = article.getByRole("note", { name: "Folder missing" });
     await expect(banner).toContainText(
-      "Relink it to where the folder is now, or pick an empty folder to restore its files."
+      "Relink it, or pick an empty folder to restore its files."
     );
     // Where the folder was, as text: there is nothing to show in the file manager.
     const details = article.getByRole("region", { name: "Details" });
@@ -1380,7 +1380,7 @@ test.describe("a hub skill whose folder is missing", () => {
       events: [
         {
           code: "refused",
-          message: `${other} holds a SKILL.md that names another skill, pdf`,
+          message: `SKILL.md in ${other} is named pdf, not letters`,
           type: "error",
         },
       ],
@@ -1391,9 +1391,7 @@ test.describe("a hub skill whose folder is missing", () => {
     });
     await banner.getByRole("button", { name: "Relink…" }).click();
     await expect(
-      toasts(page).getByText(
-        `${other} holds a SKILL.md that names another skill, pdf.`
-      )
+      toasts(page).getByText(`SKILL.md in ${other} is named pdf, not letters.`)
     ).toBeVisible();
     await expect(banner).toBeVisible();
   });

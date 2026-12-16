@@ -41,7 +41,7 @@ func TestSkillRemoveOfAFork(t *testing.T) {
 	a.storeGit("worktree", "add", "--quiet", "--detach", "--lock", "--reason", pendingReason, pending, tip)
 	out := a.run("skill", "remove", "alpha")
 	equal(t, "a merge pending: exit", out.exit, 4)
-	contains(t, "a merge pending: stderr", out.stderr, "alpha has a merge pending, so it cannot be removed until the merge is resolved or given up")
+	contains(t, "a merge pending: stderr", out.stderr, "alpha has a merge pending, so it cannot be removed")
 	a.storeGit("worktree", "remove", "-f", "-f", pending)
 	out = a.run("skill", "remove", "alpha", "--remote", "--from", "claude-code")
 	equal(t, "--remote with --from: exit", out.exit, 1)
@@ -264,7 +264,7 @@ func TestUniversalLibraryNamesWhatAForkLoses(t *testing.T) {
 		hint  string
 	}{
 		{"not a fork", "", "take pdf off the machine with 'agentx skill remove pdf --from universal', which removes it from claude-code, codex"},
-		{"a fork", "its skill folder, with any unpublished edits, and its branch", "take pdf off the machine with 'agentx skill remove pdf --from universal', which removes it from claude-code, codex and deletes its skill folder, with any unpublished edits, and its branch"},
+		{"a fork", "its skill folder and unpublished edits", "take pdf off the machine with 'agentx skill remove pdf --from universal', which removes it from claude-code, codex and deletes its skill folder and unpublished edits"},
 	} {
 		var f *failure
 		if !errors.As(universalLibrary(universalRefusal([]string{"codex"}, "pdf"), "pdf", []string{"claude-code", "codex"}, tc.loses), &f) {

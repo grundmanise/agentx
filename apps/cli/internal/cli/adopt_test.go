@@ -288,7 +288,7 @@ func TestAdoptKeepsACopyThatHoldsALibrarySkill(t *testing.T) {
 	out := h.run("--json", "skill", "import", "alpha")
 	equal(t, "exit", out.exit, 0)
 	equal(t, "the warning", h.one(out.stderr, "log")["message"],
-		claude+" holds what the library entry "+filepath.Join(h.library, "beta")+" leads to and was left as it is; no placement was made for claude-code")
+		claude+" holds what the library entry "+filepath.Join(h.library, "beta")+" leads to and was kept; no placement was made for claude-code")
 	if _, err := os.Stat(filepath.Join(nested, "SKILL.md")); err != nil {
 		t.Errorf("beta's files: %v", err)
 	}
@@ -540,18 +540,18 @@ func TestAdoptRefusesAName(t *testing.T) {
 	}{
 		{filepath.Join(h.agentx, "kept"), exitRefused, "is inside agentx home"},
 		{filepath.Join(h.library, "shared"), exitRefused, "is inside the library"},
-		{filepath.Join(h.home, "elsewhere", "inner"), exitRefused, "is inside liblink's folder, " + realPath(filepath.Join(h.home, "elsewhere"))},
-		{filepath.Join(folders, "holder"), exitRefused, "holds held's folder"},
+		{filepath.Join(h.home, "elsewhere", "inner"), exitRefused, "is inside liblink's skill folder"},
+		{filepath.Join(folders, "holder"), exitRefused, "holds held's skill folder"},
 		{filepath.Join(folders, "mine"), exitRefused, "agentx already manages a skill called mine, so " + realPath(filepath.Join(folders, "mine")) + " cannot be imported under that name"},
-		{filepath.Join(folders, "deep"), exitRefused, "deep holds a Git repository of its own at vendor"},
-		{filepath.Join(folders, "empty"), exitRefused, "has no SKILL.md file and holds no skill folders"},
+		{filepath.Join(folders, "deep"), exitRefused, "deep holds a Git repository"},
+		{filepath.Join(folders, "empty"), exitRefused, "no skill found at " + realPath(filepath.Join(folders, "empty"))},
 		{filepath.Join(folders, "nowhere"), exitNotFound, "does not exist"},
 		{"nowhere", exitNotFound, `no skill called "nowhere" can be imported: no record names it`},
 		{"gone", exitNotFound, "this machine no longer holds it"},
 		{"shared", exitRefused, "shared is already managed by agentx"},
 		{"mine", exitRefused, "mine is already a hub skill"},
 		{"lost", exitRefused, "agentx already manages a skill called lost, so " + filepath.Join(claude, "lost") + " cannot be imported under that name"},
-		{"published", exitRefused, "you already published a skill called published, so " + filepath.Join(claude, "published") + " cannot be imported under that name"},
+		{"published", exitRefused, "a skill called published is already published"},
 		{"differs", exitRefused, "differs is in several agents' skills folders, with different files: " + filepath.Join(claude, "differs") + " (claude-code), " + filepath.Join(cortex, "differs") + " (cortex)"},
 		{"linked", exitRefused, "so there is no folder of linked to import"},
 		{"liblink", exitRefused, "liblink is a symlink to " + filepath.Join(h.home, "elsewhere") + ", and agentx imports folders only"},
@@ -1015,11 +1015,12 @@ func TestAdoptSelectionCheck(t *testing.T) {
 		{"every skill", adoptSelection{all: true}, ""},
 		{"two skills", adoptSelection{names: []string{"alpha", "beta"}}, ""},
 		{"every skill and one", adoptSelection{all: true, names: []string{"alpha"}}, "--all and a skill name"},
+		{"every skill and a folder", adoptSelection{all: true, folders: []string{"~/pdf"}}, "--all and a folder"},
 		{"one skill, forced", adoptSelection{names: []string{"alpha"}, force: true}, ""},
 		{"every skill, forced", adoptSelection{all: true, force: true}, "--force needs a skill name"},
 		{"a folder, dry", adoptSelection{folders: []string{"~/pdf"}, dryRun: true}, ""},
 		{"nothing, dry", adoptSelection{dryRun: true}, "--dry-run needs a folder"},
-		{"a skill, dry", adoptSelection{names: []string{"alpha"}, folders: []string{"~/pdf"}, dryRun: true}, "--dry-run and a skill name"},
+		{"a skill, dry", adoptSelection{names: []string{"alpha"}, folders: []string{"~/pdf"}, dryRun: true}, "--dry-run expects a skill folder, got a skill name"},
 		{"a tool's, dry", adoptSelection{tool: toolVercel, folders: []string{"~/pdf"}, dryRun: true}, "--dry-run and --from"},
 	} {
 		err := tc.sel.check()

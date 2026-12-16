@@ -67,55 +67,42 @@ const withoutCommands = (reason: string) =>
  */
 export const refusalText = (reason: string, home: string | undefined) => {
   const rules: [RegExp, (m: RegExpExecArray) => string][] = [
-    [/ is a file, and agentx imports folders only$/u, () => "Not a folder"],
+    [/ is a file; use a skill folder$/u, () => "Not a folder"],
     [/ does not exist$/u, () => "Not found"],
+    [/^no skill found at /u, () => "No SKILL.md found"],
+    [/ is inside agentx home$/u, () => "Inside agentx's folder"],
+    [/ is inside the library$/u, () => "Already in the library"],
     [
-      / has no SKILL\.md file and holds no skill folders/u,
-      () => "No SKILL.md in it or in its folders",
-    ],
-    [/ is inside agentx home, /u, () => "Inside agentx's own folder"],
-    [/ is inside the library, /u, () => "Already in the library"],
-    [
-      / is already the folder of (?<name>.+)$/u,
-      (m) => `Already the folder of ${m.groups?.name}`,
+      / is already (?<name>.+)'s skill folder$/u,
+      (m) => `Already linked to ${m.groups?.name} skill`,
     ],
     [
-      / is inside (?<name>.+)'s folder, /u,
-      (m) => `Inside ${m.groups?.name}'s folder`,
+      / is inside (?<name>.+)'s skill folder$/u,
+      (m) => `Inside ${m.groups?.name}'s skill folder`,
     ],
     [
-      / holds (?<name>.+)'s folder, /u,
-      (m) => `Holds ${m.groups?.name}'s folder`,
+      / holds (?<name>.+)'s skill folder$/u,
+      (m) => `Holds ${m.groups?.name}'s skill folder`,
     ],
-    [
-      / holds .+, and one skill folder cannot hold another$/u,
-      () => "Holds another folder you dropped",
-    ],
-    [
-      / would both be imported as (?<name>.+)$/u,
-      (m) => `Another folder is also named ${m.groups?.name}`,
-    ],
+    [/ would both be imported as .+$/u, () => "Duplicate skill name"],
     [
       /^agentx already manages a skill called (?<name>[^,]+)/u,
-      (m) => `A skill called ${m.groups?.name} is already managed`,
+      (m) => `${m.groups?.name} skill is already managed`,
     ],
     [
-      /^you already published a skill called (?<name>.+?), so /u,
-      (m) => `You already published a skill called ${m.groups?.name}`,
+      /^a skill called (?<name>.+) is already published$/u,
+      (m) => `${m.groups?.name} skill is already present in the hub`,
     ],
     [
       /^agentx already manages it$| is already managed by agentx$/u,
       () => "Already managed",
     ],
     [/ is already a hub skill$/u, () => "Already a hub skill"],
-    [/ is a Git repository of its own/u, () => "A Git repository of its own"],
-    [
-      / holds a Git repository of its own at (?<dir>.+), which /u,
-      (m) => `Holds a Git repository at ${m.groups?.dir}`,
-    ],
+    [/ is a Git repository of its own/u, () => "Is a Git repository"],
+    [/ holds a Git repository$/u, () => "Holds a Git repository"],
     [
       / is not a name the (?:library|store) can hold/u,
-      () => "Its name can't be used for a skill",
+      () => "Not a valid skill name",
     ],
     [
       /^(?<path>.+) is in the way: /u,

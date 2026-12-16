@@ -284,7 +284,7 @@ func (inv *invocation) reportFolderPreview(previews []folderImportEvent) {
 	inv.printNames("Already managed by agentx", managed, muted, printed)
 	inv.summary = folderPreviewSummary(len(ready.rows), len(refused.rows), len(managed))
 	out.print()
-	out.print(strings.ToUpper(inv.summary[:1]), inv.summary[1:], ". Nothing was changed.")
+	out.print(strings.ToUpper(inv.summary[:1]), inv.summary[1:], ".")
 }
 
 // folderActionText is what an import would do with the skill folder of ev,
@@ -296,9 +296,9 @@ func folderActionText(ev folderImportEvent) string {
 	case folderInstall:
 		return "installed from " + ev.Source
 	case folderPlace:
-		return "replaced by the skill agentx installed under its name"
+		return "replaced by the installed skill"
 	}
-	return "stays where it is"
+	return ""
 }
 
 // folderPreviewSummary is what the result event of a dry run says: how many

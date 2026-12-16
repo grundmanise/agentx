@@ -18,7 +18,7 @@ const followDrops = (setOver: (over: boolean) => void) => {
     onDrop: (paths) => {
       void (async () => {
         if (!(await previewFolders(paths))) {
-          notify("Didn't add the folders: another import is running");
+          notify("Another import is running");
         }
       })();
     },

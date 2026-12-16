@@ -180,6 +180,6 @@ export const refusedInPlace: InlineEvent = {
   code: "refused",
   hint: "replace the link with the directory it points to, then run 'agentx skill fork pdf' again, or fork it under a new name with 'agentx skill fork pdf --name <new>'",
   message:
-    "/home/me/.agents/skills/pdf is a symlink to /home/me/Code/pdf; forking pdf in its place keeps the skill in the library, which needs the library entry to be the directory itself",
+    "/home/me/.agents/skills/pdf is a symlink to /home/me/Code/pdf; forking pdf keeps the skill in the library, which needs the library entry to be the directory itself",
   type: "error",
 };

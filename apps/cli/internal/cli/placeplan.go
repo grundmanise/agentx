@@ -579,7 +579,7 @@ func (inv *invocation) placeRecord(sc skillContext, name string) (lib scan.Libra
 	lib, held := librarySkill(inv.dirs.Library, name)
 	if ok && rec.Kind == lineage.KindFork {
 		if folder, present := skillFolder(inv.libraryPath(name)); present && !held {
-			err = fail(exitNotFound, sanitised(name)+"'s skill folder "+quotedPath(folder)+" holds no SKILL.md, so there is no skill to place",
+			err = fail(exitNotFound, "no SKILL.md found at "+quotedPath(folder),
 				"add a SKILL.md to it, then run '"+skillCommand("place", name)+"' again")
 		}
 		return lib, rec, false, err
