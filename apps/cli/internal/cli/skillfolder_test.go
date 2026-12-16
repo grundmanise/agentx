@@ -46,7 +46,7 @@ func TestSkillPlaceLaysOutAMissingSkillFolder(t *testing.T) {
 	}
 	sameTree(t, "the skill folder", libraryTree(t, lib), tip)
 	linksToLibrary(t, "claude's placement", claude, lib)
-	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "; laid notes's skill folder out again from its branch")
+	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "; restored notes in "+lib)
 	equal(t, "state", h.listed("notes")["state"], stateCurrent)
 	cleanAfterPlace(t, h, h.library)
 }

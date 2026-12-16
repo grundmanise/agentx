@@ -235,7 +235,7 @@ func TestSkillRemoveDeletesOnlyWhatAgentxMade(t *testing.T) {
 	// And both were named, on stderr and in the summary.
 	contains(t, "stderr", out.stderr, unrecorded)
 	contains(t, "stderr", out.stderr, foreign)
-	contains(t, "stderr", out.stderr, "left as it is")
+	contains(t, "stderr", out.stderr, "was kept")
 	contains(t, "the result", out.stdout, "2 placements left in place")
 }
 

@@ -374,7 +374,7 @@ var errMovedWhileRemoved = errors.New("fork branch moved while it was being remo
 // libraryKept is the line a fork's removal reports a file at its library
 // path with: it is no skill folder, and it stays.
 func libraryKept(libPath, name string) string {
-	return libPath + " is not " + sanitised(name) + "'s skill folder and was left as it is"
+	return libPath + " is not " + sanitised(name) + "'s skill folder and was kept"
 }
 
 // deleteRemoteFork deletes the hub's branch of the fork r

@@ -147,7 +147,7 @@ test.describe("agent rows", () => {
   }) => {
     await openSkill(cli, page, "pdf");
     const warning =
-      "/home/me/.claude/skills/pdf is a directory agentx did not place there and was left as it is; claude-code still sees it";
+      "/home/me/.claude/skills/pdf is a directory agentx did not place there and was kept; claude-code still sees it";
     cli.register(["skill", "remove", "pdf", "--from", "claude-code"], {
       events: [
         {
@@ -165,7 +165,7 @@ test.describe("agent rows", () => {
       .getByRole("listitem")
       .filter({ hasText: "pdf skill wasn't removed from Claude Code" });
     await expect(toast).toContainText(
-      "/home/me/.claude/skills/pdf is a directory agentx didn't place. It was left as is."
+      "/home/me/.claude/skills/pdf is a directory agentx didn't place. It was kept."
     );
     await expect(toast).not.toContainText("still sees it");
     await expect(toast.getByRole("button", { name: "Undo" })).toHaveCount(0);
@@ -181,7 +181,7 @@ test.describe("agent rows", () => {
   }) => {
     await openSkill(cli, page, "pdf");
     const warning =
-      "/home/me/.config/devin/skills/pdf is not this skill and was left as it is; no placement was made for devin";
+      "/home/me/.config/devin/skills/pdf is not this skill and was kept; no placement was made for devin";
     cli.register(["skill", "place", "pdf", "--to", "devin"], {
       events: [
         {
@@ -198,7 +198,7 @@ test.describe("agent rows", () => {
       .getByRole("listitem")
       .filter({ hasText: "pdf skill wasn't added to Devin" });
     await expect(toast).toContainText(
-      "/home/me/.config/devin/skills/pdf has other files. It was left as is."
+      "/home/me/.config/devin/skills/pdf has other files. It was kept."
     );
     await expect(toast.getByRole("button", { name: "Undo" })).toHaveCount(0);
     await expect(toast.getByRole("button", { name: "Dismiss" })).toBeVisible();

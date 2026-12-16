@@ -151,13 +151,7 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"installed from a source, as an earlier import left it, gets that skill placed\n" +
 			"over it.\n\n" +
 			"An unmanaged skill no tool installed is imported too, unless --from is given:\n" +
-			"one the library holds, or a folder in an agent client's own skills directory.\n" +
-			"It is imported with its files as they are and becomes a hub skill: a\n" +
-			"branch of its own, skills/<name>, in the store, with its folder in the library\n" +
-			"as its skill folder. A folder in a client's skills directory moves into the\n" +
-			"default skills folder, see 'agentx config skills-folder', and a symlink to the\n" +
-			"library takes its place, so every client that reads the library sees the skill\n" +
-			"too.\n\n" +
+			"one the library holds, or a folder in an agent client's own skills directory.\n\n" +
 			"Name a folder, a path such as ~/Code/skills/pdf or ./pdf, to import it in its\n" +
 			"place: it stays where it is as the hub skill's skill folder, named after the\n" +
 			"folder, and its library entry is a symlink to it. A folder with no SKILL.md of\n" +
@@ -197,7 +191,7 @@ func (s adoptSelection) adopting() bool { return s.all || len(s.names) > 0 || le
 // things at once.
 func (s adoptSelection) check() error {
 	if s.all && (len(s.names) > 0 || len(s.folders) > 0) {
-		return fail(exitUsage, "--all and a skill name cannot both be given",
+		return fail(exitUsage, "--all and a skill name cannot be given at the same time",
 			"--all imports every skill that can be imported; drop it to import the ones you name")
 	}
 	if s.force && len(s.names) == 0 {

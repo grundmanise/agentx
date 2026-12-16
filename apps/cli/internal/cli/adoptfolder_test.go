@@ -58,7 +58,7 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	equal(t, "dry run: stays where it is", previews[1]["action"], folderKeep)
 	equal(t, "dry run: one name", previews[2]["reason"], realPath(twin)+" and "+realPath(notes)+" would both be imported as notes")
 	contains(t, "dry run: a file", previews[4]["reason"].(string), "is a file, and agentx imports folders only")
-	equal(t, "dry run: a nested repository", previews[5]["reason"], "vendored holds a Git repository of its own at lib, which agentx cannot import with the skill")
+	equal(t, "dry run: a nested repository", previews[5]["reason"], "vendored holds a Git repository")
 	equal(t, "dry run: the summary", h.one(out.stdout, "result")["summary"], "3 to import, 3 that cannot be imported")
 	if lexists(filepath.Join(h.library, "pdf")) || lexists(filepath.Join(h.agentx, "store.git")) {
 		t.Error("the dry run changed the machine")

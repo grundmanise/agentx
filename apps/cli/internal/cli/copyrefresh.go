@@ -126,7 +126,7 @@ func (inv *invocation) refreshCopy(ctx context.Context, m *home.Mutation, gitDir
 // the configuration keeps the copy it had.
 func (inv *invocation) skipRefresh(done *placements, place string, err error) {
 	done.skipped = append(done.skipped, place)
-	inv.out.warn("cannot refresh " + place + ": " + err.Error() + "; the copy was left as it is")
+	inv.out.warn("cannot refresh " + place + ": " + err.Error() + "; the copy was kept")
 }
 
 // copiesNote is what a command did to copy placements, as its line and its
