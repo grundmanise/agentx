@@ -571,7 +571,7 @@ func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targ
 		if home.IsAbsent(state) || home.IsLink(state) {
 			return nil
 		}
-		return fail(exitRefused, quotedPath(f.libPath)+" is neither a directory nor a symlink, so "+sanitised(f.name)+" cannot be placed", "move it aside, then "+again)
+		return fail(exitRefused, quotedPath(f.libPath)+" is a file, so "+sanitised(f.name)+" cannot be placed", "move it aside, then "+again)
 	}
 	state, err := home.State(f.libPath)
 	if err != nil {
@@ -646,7 +646,7 @@ func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targ
 	if err := inv.reportPlaced(ctx, rec.Name, targets, done); err != nil {
 		return err
 	}
-	what := "laid " + sanitised(rec.Name) + "'s skill folder out again from its branch"
+	what := "restored " + sanitised(rec.Name) + " in " + quotedPath(f.libPath)
 	inv.out.done(what)
 	inv.summary += "; " + what
 	return nil

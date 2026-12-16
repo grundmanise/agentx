@@ -76,7 +76,7 @@ func TestSkillRemoveLeavesALinkThatOnlyResolvesIntoTheLibrary(t *testing.T) {
 	contains(t, "the warning", out.stderr, place)
 	contains(t, "the warning", out.stderr, "points at "+target+", not at ")
 	// The library keeps the skill, so the link still leads to it.
-	contains(t, "the warning", out.stderr, "and was left as it is; claude-code still sees it")
+	contains(t, "the warning", out.stderr, "and was kept; claude-code still sees it")
 	contains(t, "the result", out.stdout, "removed alpha from claude-code: 0 placements, 1 placement left in place")
 }
 
@@ -103,7 +103,7 @@ func TestSkillRemoveSaysALinkThroughARemovedPlacementLeadsNowhere(t *testing.T) 
 	nothingAt(t, "the cortex placement", through)
 	stillTheirs(t, "after a removal", place, through)
 	contains(t, "the warning", out.stderr, place+" points at "+through+", not at ")
-	contains(t, "the warning", out.stderr, "and was left as it is; it no longer leads to alpha\n")
+	contains(t, "the warning", out.stderr, "and was kept; it no longer leads to alpha\n")
 }
 
 // TestSkillPlaceLeavesALinkThatOnlyResolvesIntoTheLibrary is the other side

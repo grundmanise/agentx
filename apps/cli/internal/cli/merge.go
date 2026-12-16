@@ -376,6 +376,6 @@ func (inv *invocation) printConflicts(ev conflictEvent, with string) {
 // Whether a merge is pending is whether the skill's checkout is there, see
 // mergePending.
 func pendingMergeRefusal(name, what string) *failure {
-	return refuse(exitPendingMerge, name+" has a merge with its update pending, so it cannot be "+what+" until the merge is resolved or given up",
-		"run '"+skillCommand("update", name, "--abort")+"' to give the merge up; the library directory stays as it is")
+	return refuse(exitPendingMerge, name+" has a merge with its update pending, so it cannot be "+what,
+		"run '"+skillCommand("update", name, "--abort")+"' to give the merge up")
 }

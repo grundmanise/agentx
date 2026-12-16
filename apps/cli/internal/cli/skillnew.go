@@ -29,8 +29,8 @@ func newSkillNewCommand(inv *invocation) *cobra.Command {
 			"and the description in its frontmatter. It is a managed skill whose source is\n" +
 			"your hub: 'agentx skill publish <name>' publishes it there, and no\n" +
 			"hub needs to be set until then. The skill gets its own branch,\n" +
-			"skills/<name>, in the store, and its skill folder is <name> in the default\n" +
-			"skills folder, the library unless 'agentx config skills-folder' names another.\n" +
+			"skills/<name>, in the store, and its skill folder goes in the default skills\n" +
+			"folder, see 'agentx config skills-folder'.\n" +
 			"It is placed into every enabled configuration,\n" +
 			"as an install places a skill, and listed as managed with no upstream.\n\n" +
 			"The name must be 1 to 64 lowercase letters, digits and hyphens, with no hyphen at\n" +

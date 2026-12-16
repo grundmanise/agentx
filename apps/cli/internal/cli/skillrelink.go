@@ -18,19 +18,13 @@ func newSkillRelinkCommand(inv *invocation) *cobra.Command {
 		Use:         "relink <name> <folder>",
 		Short:       "Point a hub skill at its skill folder",
 		Annotations: map[string]string{annotationSection: "skills"},
-		Long: "Point the hub skill called <name> at <folder>, its skill folder: its library\n" +
-			"entry becomes a symlink to the folder, or, for the library entry's own path, the\n" +
-			"folder itself. Use it when you moved the folder, or to choose where a skill whose\n" +
-			"folder is missing goes. A folder that does not exist, or is empty, gets the\n" +
-			"skill's files from its branch, its last commit on this machine: that is how a\n" +
-			"deleted folder comes back. A folder that holds the skill keeps its files, and\n" +
-			"what differs from the branch shows as unpublished edits.\n\n" +
-			"A folder whose SKILL.md names another skill is refused, and so is one inside\n" +
-			"agentx home or inside another skill's folder, or one that holds a skill's folder.\n" +
-			"The folder the library entry linked to before stays as it is.",
+		Long: "Point the hub skill <name> at <folder>. Use it when you moved the skill's folder,\n" +
+			"or when the folder is missing.\n\n" +
+			"A folder that holds the skill is linked. A folder that is empty, or does not\n" +
+			"exist, gets the skill's files.",
 		Example: examples(
 			"agentx skill relink pdf ~/Code/skills/pdf", "pdf's folder moved to ~/Code/skills/pdf",
-			"agentx skill relink pdf ~/.agents/skills/pdf", "lay pdf out again in the library",
+			"agentx skill relink pdf ~/.agents/skills/pdf", "restore pdf in the library",
 		),
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -121,11 +115,8 @@ func (inv *invocation) skillRelink(ctx context.Context, name, arg string) error 
 		return mutationFailure(err)
 	}
 	what := "linked " + sanitised(name) + " to " + quotedPath(r.folder)
-	switch {
-	case r.write && r.folder == f.libPath:
-		what = "laid " + sanitised(name) + "'s skill folder out at " + quotedPath(r.folder) + " from its branch"
-	case r.write:
-		what = "laid " + sanitised(name) + "'s skill folder out at " + quotedPath(r.folder) + " from its branch and linked it"
+	if r.write {
+		what = "restored " + sanitised(name) + " in " + quotedPath(r.folder)
 	}
 	return inv.reportRelinked(ctx, r, what)
 }
@@ -157,7 +148,7 @@ func (inv *invocation) planRelink(ctx context.Context, name, arg string) (relink
 	case !ok:
 		return relinking{}, fail(exitNotFound, "no hub skill called "+sanitised(name)+" is on this machine", "")
 	case rec.Kind != lineage.KindFork:
-		return relinking{}, fail(exitRefused, sanitised(name)+" is not a hub skill, so it has no skill folder to relink", "")
+		return relinking{}, fail(exitRefused, sanitised(name)+" is not a hub skill", "")
 	}
 	r := relinking{site: inv.forkPlace(gitDir, rec)}
 	f := &r.site
@@ -180,9 +171,9 @@ func (inv *invocation) planRelink(ctx context.Context, name, arg string) (relink
 	}
 	switch {
 	case !home.IsAbsent(r.libState) && !home.IsDir(r.libState) && !home.IsLink(r.libState):
-		return relinking{}, fail(exitRefused, quotedPath(f.libPath)+" is neither a directory nor a symlink, so "+sanitised(name)+" cannot be relinked", "")
+		return relinking{}, fail(exitRefused, quotedPath(f.libPath)+" is a file, so "+sanitised(name)+" cannot be relinked", "")
 	case r.folder != f.libPath && home.IsDir(r.libState):
-		return relinking{}, fail(exitRefused, quotedPath(f.libPath)+" is "+sanitised(name)+"'s skill folder, so it cannot become a link to "+quotedPath(r.folder), "")
+		return relinking{}, fail(exitRefused, quotedPath(f.libPath)+" already holds "+sanitised(name)+"'s skill folder", "")
 	}
 	if r.folderState, err = home.State(r.folder); err != nil {
 		return relinking{}, libraryFailure(filepath.Dir(r.folder), err)
@@ -197,10 +188,10 @@ func (inv *invocation) planRelink(ctx context.Context, name, arg string) (relink
 	case emptyFolder(r.folder):
 		r.write = true
 	case !holdsSkillFile(r.folder):
-		return relinking{}, fail(exitRefused, quotedPath(r.folder)+" holds files and no SKILL.md, so it is not "+sanitised(name)+"'s folder", "")
+		return relinking{}, fail(exitRefused, "no SKILL.md found at "+quotedPath(r.folder), "")
 	default:
 		if other := inv.otherSkillName(ctx, r); other != "" {
-			return relinking{}, fail(exitRefused, quotedPath(r.folder)+" holds a SKILL.md that names another skill, "+sanitised(other), "")
+			return relinking{}, fail(exitRefused, "SKILL.md in "+quotedPath(r.folder)+" is named "+sanitised(other)+", not "+sanitised(name), "")
 		}
 	}
 	return r, nil
