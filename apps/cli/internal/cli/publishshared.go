@@ -527,7 +527,7 @@ func (inv *invocation) finishShared(ctx context.Context, p *sharedPublish, outco
 	}
 	switch {
 	case errors.Is(err, home.ErrMovedBeforeApply):
-		inv.out.warnWith(sanitised(name)+" changed while it was being published, so its import branch was left as it is",
+		inv.out.warnWith(sanitised(name)+" changed while it was being published, so its import branch did not move",
 			"run '"+checkUpdatesCommand+"' and '"+skillCommand("update", name)+"' to take the published version in")
 	case errors.Is(err, home.ErrLocked), errors.Is(err, home.ErrRecovery):
 		inv.out.warnWith(shownURL(p.rec.Import.Source)+" holds what "+sanitised(name)+" published, but its import branch was not moved: "+err.Error(),

@@ -236,7 +236,7 @@ func TestSkillRemoveLeavesADirectoryThatLostItsSKILLmd(t *testing.T) {
 	}
 	contains(t, "the text", out.stdout, "✓ removed alpha, which the library no longer held: 2 placements\n")
 	contains(t, "the text", out.stdout, "\n  deleted refs/heads/managed/alpha\n")
-	equal(t, "the warning", out.stderr, "warning: "+lib+" holds no skill and was left as it is; move it aside before installing alpha again\n")
+	equal(t, "the warning", out.stderr, "warning: "+lib+" holds no skill and was kept; move it aside before installing alpha again\n")
 	sameTree(t, "the directory left", libraryTree(t, lib), left)
 	nothingAt(t, "claude-code's link", filepath.Join(h.home, ".claude", "skills", "alpha"))
 	nothingAt(t, "cortex's link", filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha"))

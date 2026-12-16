@@ -325,7 +325,7 @@ If a directory changes while `skill place` runs, agentx stops with exit code 6 a
 
 ### When `skill place` stops
 
-A hub skill is placed as `skill add` places it. If its skill folder is missing, `skill place` first lays it out again from its branch: see [Recover a hub skill](/cli/fork#recover-a-hub-skill). For a managed skill whose library directory is gone, `skill place` stops with exit code 6: see [A skill whose library directory is gone](#a-skill-whose-library-directory-is-gone).
+A hub skill is placed as `skill add` places it. If its skill folder is missing, `skill place` first restores it in the library: see [Recover a hub skill](/cli/fork#recover-a-hub-skill). For a managed skill whose library directory is gone, `skill place` stops with exit code 6: see [A skill whose library directory is gone](#a-skill-whose-library-directory-is-gone).
 
 `skill place` stops with exit code 6 and changes nothing when symlinks join the paths it would change, for example a client's skills directory that links into the library or into another client's directory. The error names the paths. Remove the symlink that joins them, then run the command again.
 
@@ -731,7 +731,7 @@ When your changes and the update change the same lines, agentx leaves your libra
 docx conflicts with its update from 3f2a9c1 to 8b1e0f4 in 2 files
 SKILL.md: both modified
 logo.png: both modified
-error: docx conflicts with its update in 2 files, so the merge is pending and the library directory was left as it is
+error: docx conflicts with its update in 2 files, so the merge is pending
 hint: resolve it with git in /home/me/.agentx/merges/docx/docx ('git add' each file you resolved, or 'git checkout --ours|--theirs <file>' then 'git add'; 'git commit' is optional), then run 'agentx skill update docx' again to apply it, or 'agentx skill update docx --abort' to give it up
 ```
 
@@ -811,7 +811,7 @@ agentx skill update docx --abort
 ```
 
 ```text
-✓ gave up the merge of docx; the library directory is as it was
+✓ gave up the merge of docx; its files did not change
 ```
 
 This removes the worktree and whatever you resolved in it. Your library directory, its placements and the update agentx found are left exactly as they were, so `agentx skill update docx` merges again from scratch.
@@ -983,8 +983,8 @@ A skill only in clients' own skills folders, with no library directory, is remov
 agentx deletes only a link that points straight at the library entry. A link of yours stays, even if it leads to the library through another link:
 
 ```text
-warning: /home/me/.claude/skills/pdf points at /home/me/mylinks/pdf, not at /home/me/.agents/skills/pdf and was left as it is; it no longer leads to pdf
-warning: /home/me/.kiro/skills/pdf is a directory agentx did not place there and was left as it is; kiro-cli still sees it
+warning: /home/me/.claude/skills/pdf points at /home/me/mylinks/pdf, not at /home/me/.agents/skills/pdf and was kept; it no longer leads to pdf
+warning: /home/me/.kiro/skills/pdf is a directory agentx did not place there and was kept; kiro-cli still sees it
 ✓ removed pdf from the library: 2 placements, 2 placements left in place
   ...
 ```

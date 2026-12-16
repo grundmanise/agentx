@@ -24,12 +24,13 @@ import (
 // and the worktree directory go, and last the worktrees directory, once
 // it is empty. A worktree that holds only its .git file, its skill already
 // a directory at its library entry, is one whose journal was applied and
-// whose cleanup was not, and is dropped the same way. A worktree in the middle of a git merge, a cherry-pick, a
-// revert or a rebase keeps the user's files as they are, conflict markers
-// included, and the git command is given up, which a warning says. A
-// worktree that holds anything but its .git file and one directory, and
-// one whose library entry is anything but a symlink into it or nothing,
-// is left where it is, with a warning.
+// whose cleanup was not, and is dropped the same way. A worktree in the
+// middle of a git merge, a cherry-pick, a revert or a rebase keeps the
+// user's files as they are, conflict markers included, and the git command
+// ends with the worktree. A worktree that holds anything but its .git file
+// and one directory, and one whose library entry is anything but a symlink
+// into it or nothing, stays, and so does one that cannot be moved: the
+// next command that takes the lock tries again.
 func (inv *invocation) moveWorktrees(u home.RefUpdater) error {
 	root := filepath.Join(inv.dirs.Home, "worktrees")
 	entries, err := os.ReadDir(root)
@@ -44,9 +45,7 @@ func (inv *invocation) moveWorktrees(u home.RefUpdater) error {
 		if strings.HasPrefix(e.Name(), ".") || !e.IsDir() {
 			continue
 		}
-		if err := inv.moveWorktree(filepath.Join(root, e.Name()), e.Name(), u); err != nil {
-			inv.out.warn(quotedPath(filepath.Join(root, e.Name())) + " could not be moved into the library: " + err.Error())
-		}
+		_ = inv.moveWorktree(filepath.Join(root, e.Name()), e.Name(), u)
 	}
 	_ = os.Remove(root)
 	return nil
@@ -71,16 +70,14 @@ func (inv *invocation) moveWorktree(wt, name string, u home.RefUpdater) error {
 		return err
 	}
 	if len(dirs) == 0 && home.IsDir(libState) {
-		inv.dropWorktree(wt, name, libPath, worktreeAdmin(wt))
+		dropWorktree(wt, worktreeAdmin(wt))
 		return nil
 	}
 	if len(dirs) != 1 {
-		inv.out.warn(quotedPath(wt) + " holds " + plural(len(dirs), "directory") + " beside its .git file, not the one skill directory, so it was left where it is")
 		return nil
 	}
 	skillDir := filepath.Join(wt, dirs[0])
 	if !home.IsAbsent(libState) && (!home.IsLink(libState) || !linksInto(libPath, wt)) {
-		inv.out.warn(quotedPath(libPath) + " is not " + sanitised(name) + "'s symlink into " + quotedPath(wt) + ", so its skill folder was left there")
 		return nil
 	}
 	state, err := home.State(skillDir)
@@ -92,7 +89,6 @@ func (inv *invocation) moveWorktree(wt, name string, u home.RefUpdater) error {
 		return nil
 	}
 	admin := worktreeAdmin(wt)
-	merging := gitInProgress(admin)
 	if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
 		return err
 	}
@@ -128,25 +124,19 @@ func (inv *invocation) moveWorktree(wt, name string, u home.RefUpdater) error {
 			return err
 		}
 	}
-	if merging != "" {
-		inv.out.warn(sanitised(name) + " was in the middle of a git " + merging + " in " + quotedPath(wt) + "; its files were moved to " + quotedPath(libPath) + " as they were, conflict markers included, and the " + merging + " was given up")
-	}
-	inv.dropWorktree(wt, name, libPath, admin)
+	dropWorktree(wt, admin)
 	return nil
 }
 
-// dropWorktree drops the worktree wt once the skill folder of the hub
-// skill called name is at libPath: its registration admin in the store,
-// its .git file and the directory itself, which a warning names when it
-// holds other files.
-func (inv *invocation) dropWorktree(wt, name, libPath, admin string) {
+// dropWorktree drops the worktree wt once its skill folder is at its
+// library entry: its registration admin in the store, its .git file and
+// the directory itself, which stays when it holds other files.
+func dropWorktree(wt, admin string) {
 	if admin != "" {
 		_ = os.RemoveAll(admin)
 	}
 	_ = os.Remove(filepath.Join(wt, ".git"))
-	if err := os.Remove(wt); err != nil {
-		inv.out.warn(sanitised(name) + "'s skill folder was moved to " + quotedPath(libPath) + ", and " + quotedPath(wt) + " was left where it is, since it holds other files")
-	}
+	_ = os.Remove(wt)
 }
 
 // linksInto reports whether the symlink at link leads into dir, a
@@ -180,24 +170,4 @@ func worktreeAdmin(wt string) string {
 		return ""
 	}
 	return admin
-}
-
-// gitInProgress names the git command a worktree whose git directory is
-// admin is in the middle of, "" for none.
-func gitInProgress(admin string) string {
-	if admin == "" {
-		return ""
-	}
-	for _, c := range []struct{ file, what string }{
-		{"MERGE_HEAD", "merge"},
-		{"CHERRY_PICK_HEAD", "cherry-pick"},
-		{"REVERT_HEAD", "revert"},
-		{"rebase-merge", "rebase"},
-		{"rebase-apply", "rebase"},
-	} {
-		if lexists(filepath.Join(admin, c.file)) {
-			return c.what
-		}
-	}
-	return ""
 }

@@ -122,7 +122,7 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 // see unadded, is added by the steps of source add, so that the user never
 // has to add a source of the settings again by hand.
 //
-// A skill the snapshot does not list is left as it is, and MCP servers and
+// A skill the snapshot does not list is kept, and MCP servers and
 // plugins are not applied.
 type applyRun struct {
 	inv     *invocation

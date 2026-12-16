@@ -35,7 +35,7 @@ func TestSkillPlaceLaysOutAMissingSkillFolder(t *testing.T) {
 	remove(t, folder)
 	list := h.mustRun("--json", "skill", "list")
 	contains(t, "skill list's warnings", strings.Join(warnings(h, list.stderr), "\n"),
-		"notes's skill folder "+folder+" is missing; run 'agentx skill place notes' to lay it out again from its branch")
+		"notes's skill folder "+folder+" is missing; run 'agentx skill place notes' to restore it")
 	out := h.run("--json", "skill", "diff", "notes")
 	equal(t, "skill diff: exit", out.exit, 6)
 	equal(t, "skill diff: message", h.one(out.stdout, "error")["message"], "notes's skill folder "+folder+" is missing")
@@ -46,7 +46,7 @@ func TestSkillPlaceLaysOutAMissingSkillFolder(t *testing.T) {
 	}
 	sameTree(t, "the skill folder", libraryTree(t, lib), tip)
 	linksToLibrary(t, "claude's placement", claude, lib)
-	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "; laid notes's skill folder out again from its branch")
+	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "; restored notes in "+lib)
 	equal(t, "state", h.listed("notes")["state"], stateCurrent)
 	cleanAfterPlace(t, h, h.library)
 }

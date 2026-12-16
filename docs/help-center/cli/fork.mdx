@@ -274,7 +274,7 @@ A conflict with what another machine published waits the same way. The first lin
 
 agentx writes commits with your Git `user.name` and `user.email`. If you have not set them, it uses the machine label.
 
-Earlier versions of agentx kept each hub skill's files in `~/.agentx/worktrees/<name>`, with a symlink to them in your library. The first agentx command that changes anything moves those files into your library, unpublished edits and files Git ignores included, and removes `~/.agentx/worktrees`. If you were in the middle of a Git merge or rebase there, the files move as they are, conflict markers included, and agentx warns that the Git command was given up.
+Earlier versions of agentx kept each hub skill's files in `~/.agentx/worktrees/<name>`, with a symlink to them in your library. The first agentx command that changes anything moves those files into your library, unpublished edits and files Git ignores included, and removes `~/.agentx/worktrees`. If you were in the middle of a Git merge or rebase there, the files move as they are, conflict markers included, and the Git command ends.
 
 ### Files that stay local
 
@@ -282,7 +282,7 @@ Publishing a hub skill records what Git would record in any repository: files yo
 
 ## Recover a hub skill
 
-A hub skill's folder is missing when its library entry is gone, or when the folder its symlink leads to is gone. `agentx skill list` names it, and so does the desktop app; any other `agentx skill` command warns about it once before its own output. Commands that need the skill's files, such as `skill diff`, `skill publish` and `skill update`, stop with exit code 6. agentx never looks for a folder you moved. Move it back, or lay the skill out again with `skill place`:
+A hub skill's folder is missing when its library entry is gone, or when the folder its symlink leads to is gone. `agentx skill list` names it, and so does the desktop app; any other `agentx skill` command warns about it once before its own output. Commands that need the skill's files, such as `skill diff`, `skill publish` and `skill update`, stop with exit code 6. agentx never looks for a folder you moved. Move it back, or restore the skill with `skill place`:
 
 ```sh
 agentx skill place release-notes
@@ -292,10 +292,10 @@ agentx skill place release-notes
 ✓ placed release-notes in 2 configurations
   claude-code  symlink  /home/me/.claude/skills/release-notes -> /home/me/.agents/skills/release-notes
   cursor       library  /home/me/.agents/skills/release-notes
-✓ laid release-notes's skill folder out again from its branch
+✓ restored release-notes in /home/me/.agents/skills/release-notes
 ```
 
-- The folder is laid out again in your library from the skill's last commit on this machine. A symlink that leads nowhere is replaced. Edits not yet recorded in a commit are gone with the deleted folder. Everything agentx or you committed comes back, published or not.
+- The folder is restored in your library from the skill's last commit on this machine. A symlink that leads nowhere is replaced. Edits not yet recorded in a commit are gone with the deleted folder. Everything agentx or you committed comes back, published or not.
 - If a file sits at the library entry, `skill place` stops with exit code 6 and changes nothing. Move it aside first.
 - If the skill's last commit has no `SKILL.md`, `skill place` stops with exit code 5 and changes nothing.
 

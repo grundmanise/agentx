@@ -37,8 +37,7 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 			"anything else, the command stops and changes nothing: --force replaces the\n" +
 			"directory with the placement and deletes what it held. To keep that content,\n" +
 			"move the directory elsewhere first.\n\n" +
-			"For a hub skill whose skill folder is missing, it first lays the folder out\n" +
-			"again from its branch, as a directory in the library.\n\n" +
+			"If a hub skill's folder is missing, its files are restored in the library first.\n\n" +
 			"With --machine cloud, place the skill on the cloud machine instead: the skill's\n" +
 			"entry, which follows the latest version, is committed to the branch\n" +
 			"machines/cloud of the hub and pushed, and nothing on this machine's\n" +
@@ -63,7 +62,7 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place the skill in, instead of every enabled one; give it again for each")
 	cmd.Flags().BoolVar(&asCopy, "copy", false, "place a copy instead of a symlink")
 	cmd.Flags().BoolVar(&force, "force", false,
-		"replace a displaced directory whose content differs from the library with the expected placement, deleting what the directory holds")
+		"replace a directory that holds other content with the placement; its files are deleted")
 	return cmd
 }
 
@@ -475,7 +474,7 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		}
 		if entry != "" {
 			done.skipped = append(done.skipped, placePath)
-			inv.out.warn(placePath + " holds what the library entry " + entry + " leads to and was left as it is; no placement was made for " + t.id)
+			inv.out.warn(placePath + " holds what the library entry " + entry + " leads to and was kept; no placement was made for " + t.id)
 			return
 		}
 		displace, replacing = true, real
@@ -484,9 +483,9 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		// may well resolve to this very version, and saying it is not this
 		// skill would be untrue and would send the user looking at the
 		// wrong thing. Anything else is refused for what it holds.
-		what := " is not this skill and was left as it is"
+		what := " is not this skill and was kept"
 		if home.IsLink(state) {
-			what = " is a link of your own and was left as it is"
+			what = " is a link of your own and was kept"
 		}
 		done.skipped = append(done.skipped, placePath)
 		inv.out.warn(placePath + what + "; no placement was made for " + t.id)

@@ -288,7 +288,7 @@ func TestAdoptKeepsACopyThatHoldsALibrarySkill(t *testing.T) {
 	out := h.run("--json", "skill", "import", "alpha")
 	equal(t, "exit", out.exit, 0)
 	equal(t, "the warning", h.one(out.stderr, "log")["message"],
-		claude+" holds what the library entry "+filepath.Join(h.library, "beta")+" leads to and was left as it is; no placement was made for claude-code")
+		claude+" holds what the library entry "+filepath.Join(h.library, "beta")+" leads to and was kept; no placement was made for claude-code")
 	if _, err := os.Stat(filepath.Join(nested, "SKILL.md")); err != nil {
 		t.Errorf("beta's files: %v", err)
 	}
@@ -521,7 +521,7 @@ func TestAdoptRefusesAName(t *testing.T) {
 		{"shared", exitRefused, "shared is already managed by agentx"},
 		{"mine", exitRefused, "mine is already a hub skill"},
 		{"lost", exitRefused, "agentx already manages a skill called lost, so " + filepath.Join(claude, "lost") + " cannot be imported under that name"},
-		{"published", exitRefused, "you already published a skill called published, so " + filepath.Join(claude, "published") + " cannot be imported under that name"},
+		{"published", exitRefused, "a skill called published is already published"},
 		{"differs", exitRefused, "differs is in several agents' skills folders, with different files: " + filepath.Join(claude, "differs") + " (claude-code), " + filepath.Join(cortex, "differs") + " (cortex)"},
 		{"linked", exitRefused, "so there is no folder of linked to import"},
 		{"liblink", exitRefused, "liblink is a symlink to " + filepath.Join(h.home, "elsewhere") + ", and agentx imports folders only"},

@@ -141,7 +141,7 @@ To place one skill at a time, use [`agentx skill place`](/cli/skill#place-a-skil
 agentx skips a placement when something of yours is already at the path, or when it cannot write to the client's skills directory. It prints a warning for each skipped path, places the other skills, and exits with code 0. The client is then enabled with only some of your skills:
 
 ```text
-warning: /home/me/.kiro/skills/pdf is not this skill and was left as it is; no placement was made for kiro-cli
+warning: /home/me/.kiro/skills/pdf is not this skill and was kept; no placement was made for kiro-cli
 ✓ kiro-cli is now enabled
 ✓ placed 1 skill in kiro-cli, 1 placement skipped
   xlsx  symlink  /home/me/.kiro/skills/xlsx -> /home/me/.agents/skills/xlsx
