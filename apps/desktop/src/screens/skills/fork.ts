@@ -104,7 +104,7 @@ const inPlaceHint = (
   target: string,
   form: ForkFields
 ): string | undefined => {
-  if (/^.+ is a symlink to .+; forking .+ keeps the skill in the library/u.test(message)) {
+  if (/^.+ is a symlink to .+; forking .+ keeps the skill /u.test(message)) {
     return orBeside(
       "replace the link with the directory it points to, then fork again",
       form
