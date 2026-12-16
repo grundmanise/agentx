@@ -467,7 +467,7 @@ const registerPreview = (cli: MockCli, hold = false) =>
     events: [
       previewed("docx", CODE),
       previewed("notes.txt", "/home/me", {
-        reason: `${NOTES} is a file, and agentx imports folders only`,
+        reason: `${NOTES} is a file; use a skill folder`,
         state: "refused",
       }),
       previewed("pdf", CODE),
@@ -500,7 +500,7 @@ test.describe("Folders dropped on the window", () => {
     const open = dialog(page);
     await preview.started;
     await expect(open).toHaveAccessibleName("Add to hub");
-    await expect(status(open)).toHaveText("Checking folders");
+    await expect(status(open)).toHaveText("Collecting skills");
     await expect(open.getByRole("button", { name: "Add" })).toBeDisabled();
     preview.release();
     await expect(headers(open)).toHaveText(["Can't be added1"]);
@@ -520,7 +520,7 @@ test.describe("Folders dropped on the window", () => {
           landed("pdf", CODE),
           {
             ok: true,
-            summary: `imported docx from ${CODE}/docx; imported pdf from ${CODE}/pdf`,
+            summary: `imported docx skill from ${CODE}/docx; imported pdf skill from ${CODE}/pdf`,
             type: "result",
           },
         ],
@@ -572,7 +572,7 @@ test.describe("Folders dropped on the window", () => {
     cli.register(["skill", "import", "--dry-run", folder], {
       events: [
         previewed("pdf", CODE, {
-          reason: `${folder} is already the folder of pdf`,
+          reason: `${folder} is already pdf's skill folder`,
           state: "refused",
         }),
         {
@@ -585,7 +585,7 @@ test.describe("Folders dropped on the window", () => {
     await cli.drop([folder]);
     const open = dialog(page);
     await expect(rows(open, "Can't be added")).toHaveText([
-      "pdf~/Code/skillsAlready the folder of pdf.",
+      "pdf~/Code/skillsAlready linked to pdf skill.",
     ]);
     await expect(open.getByRole("button")).toHaveText([
       "Can't be added1",

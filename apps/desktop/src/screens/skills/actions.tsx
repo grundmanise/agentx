@@ -397,14 +397,14 @@ export const AddSource = ({ source }: { source: string }) => {
   );
 };
 
-/** What the toast after Relink says, from the result's summary: linked, or laid out again. */
+/** What the toast after Relink says, from the result's summary: linked, or restored. */
 export const relinkedText = (
   name: string,
   folder: string,
   events: readonly CliEvent[]
 ) => {
   const summary = events.find((e) => e.type === "result")?.summary ?? "";
-  if (summary.includes(" out at ")) {
+  if (summary.startsWith("restored ")) {
     return `Restored ${name} skill in ${folder}`;
   }
   if (summary.includes("is already")) {

@@ -380,7 +380,7 @@ test("Default skills folder: Choose… sets the folder picked, Use library goes 
     .locator('[data-slot="item"]')
     .filter({ hasText: "Default skills folder" });
   await expect(row).toContainText(
-    "Where hub skills you create or install on this machine go."
+    "Where skills you create or install on this machine go."
   );
   await expect(row).toContainText("Library");
 
@@ -412,7 +412,7 @@ test("Default skills folder: Choose… sets the folder picked, Use library goes 
     events: [
       {
         code: "refused",
-        message: `${inHome} is inside agentx home, /home/me/.agentx`,
+        message: `${inHome} is inside agentx home`,
         type: "error",
       },
     ],
@@ -420,7 +420,7 @@ test("Default skills folder: Choose… sets the folder picked, Use library goes 
   });
   await row.getByRole("button", { name: "Choose…" }).click();
   await expect(
-    toasts(page).getByText(`${inHome} is inside agentx home, /home/me/.agentx.`)
+    toasts(page).getByText(`${inHome} is inside agentx home.`)
   ).toBeVisible();
   expect(later(cli)).toEqual([
     ["config", "skills-folder", folder, "--json"],

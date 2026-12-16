@@ -390,7 +390,7 @@ const DropFooter = ({ run, close }: { run: ImportRun; close: () => void }) => {
   const label = dropButtonOf(run, nothing);
   return (
     <DialogFooter>
-      {phase === "previewing" && <DialogStatus>Checking folders</DialogStatus>}
+      {phase === "previewing" && <DialogStatus>Collecting skills</DialogStatus>}
       {(phase === "running" || phase === "ended") && <RunStatus run={run} />}
       {asking && (
         <Button
