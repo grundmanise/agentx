@@ -401,14 +401,13 @@ export const previewFolders = async (paths: readonly string[]) => {
     return false;
   }
   const folders = [...new Set(paths)];
-  useAdoptRun.setState({
-    run: {
-      done: new Set(),
-      folders,
-      phase: "previewing",
-      plan: folderPlan(folders),
-    },
-  });
+  const started: ImportRun = {
+    done: new Set(),
+    folders,
+    phase: "previewing",
+    plan: folderPlan(folders),
+  };
+  useAdoptRun.setState({ run: started });
   const [home, outcome] = await Promise.all([
     homeFolder(),
     agentx(["skill", "import", "--dry-run", ...folders], {
@@ -417,7 +416,7 @@ export const previewFolders = async (paths: readonly string[]) => {
       sideEffect: false,
     }),
   ]);
-  if (useAdoptRun.getState().run?.phase !== "previewing") {
+  if (useAdoptRun.getState().run !== started) {
     return true;
   }
   const previewed = outcome.events.some((e) => e.type === "folder_import");

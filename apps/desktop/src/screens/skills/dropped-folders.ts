@@ -38,6 +38,7 @@ export const tildePath = (path: string, home: string | undefined) => {
 export const folderPlan = (folders: readonly string[]): ImportPlan => ({
   leftOut: [],
   skills: folders.map((folder) => ({
+    folder,
     from: parentFolder(folder),
     name: baseName(folder),
     origin: "folder",
