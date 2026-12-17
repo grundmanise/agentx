@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
+	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
@@ -172,6 +172,9 @@ func (inv *invocation) previewByName(ctx context.Context, folders []namedFolder)
 			if err == nil {
 				err = inv.nestedRepoPreview(ctx, name, f.real)
 			}
+			if err == nil && len(fk.places) > 0 {
+				err = inv.folderRoomRefusal(fk.folder, inv.libraryPath(name))
+			}
 			switch {
 			case err != nil:
 				if ev, err = refusedFolder(name, f.real, err); err != nil {
@@ -191,9 +194,9 @@ func (inv *invocation) previewByName(ctx context.Context, folders []namedFolder)
 // nestedRepoPreview refuses the folder of the skill called name, as an
 // import does once it writes the skill's first commit, when it holds a
 // Git repository below its root that no ignore rule covers, see
-// adoptNestedRepoRefusal. Git reads the folder's ignore rules over the
-// store, or over an empty repository in a temporary directory when there
-// is no store yet, and writes nothing.
+// adoptNestedRepoRefusal. Git reads the folder's ignore rules, with the
+// system files ignore_system_files names, over an empty repository in a
+// temporary directory, and the store is left as it is.
 func (inv *invocation) nestedRepoPreview(ctx context.Context, name, folder string) error {
 	t, err := treeid.Read(folder)
 	if err != nil {
@@ -203,20 +206,16 @@ func (inv *invocation) nestedRepoPreview(ctx context.Context, name, folder strin
 	if len(repos) == 0 {
 		return nil
 	}
-	gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
+	gitDir, err := os.MkdirTemp("", "agentx-ignore-")
 	if err != nil {
-		return storeFailure(err)
+		return err
 	}
-	if !exists {
-		tmp, err := os.MkdirTemp("", "agentx-ignore-")
-		if err != nil {
-			return err
-		}
-		defer os.RemoveAll(tmp)
-		if _, err := inv.git.Isolated(ctx, tmp, "init", "--bare", "--quiet"); err != nil {
-			return err
-		}
-		gitDir = tmp
+	defer os.RemoveAll(gitDir)
+	if _, err := inv.git.Isolated(ctx, gitDir, "init", "--bare", "--quiet"); err != nil {
+		return err
+	}
+	if err := home.SyncExclude(gitDir, inv.systemFilesIgnored()); err != nil {
+		return err
 	}
 	wt, err := inv.git.NewWorkTree(gitDir, folder, inv.excludesFile(ctx, gitDir))
 	if err != nil {

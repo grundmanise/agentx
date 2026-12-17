@@ -151,6 +151,18 @@ func (inv *invocation) newSkillFolder(name string) (string, error) {
 // nil for a folder that is the library entry, libPath, which newSkillRoom
 // judges.
 func (inv *invocation) folderRoom(folder, libPath string) error {
+	if err := inv.folderRoomRefusal(folder, libPath); err != nil || folder == libPath {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(folder), 0o755); err != nil {
+		return libraryFailure(filepath.Dir(folder), err)
+	}
+	return nil
+}
+
+// folderRoomRefusal is every refusal of folderRoom, which it asks with
+// nothing written.
+func (inv *invocation) folderRoomRefusal(folder, libPath string) error {
 	if folder == libPath {
 		return nil
 	}
@@ -166,9 +178,6 @@ func (inv *invocation) folderRoom(folder, libPath string) error {
 	}
 	if !home.IsAbsent(state) {
 		return fail(exitRefused, quotedPath(folder)+" already exists", "")
-	}
-	if err := os.MkdirAll(filepath.Dir(folder), 0o755); err != nil {
-		return libraryFailure(filepath.Dir(folder), err)
 	}
 	return nil
 }
@@ -266,10 +275,17 @@ func (inv *invocation) skillsFolderArg(arg string) (string, error) {
 // into, where a placement of each new skill would take the skill folder's
 // path. nil otherwise.
 func (inv *invocation) clientDirRefusal(dir string) error {
+	return inv.clientDirUse(dir, "be the default skills folder")
+}
+
+// clientDirUse refuses dir, for what use says it would do, when it is, by
+// its real path, the skills directory of an agent client agentx places
+// into. nil otherwise.
+func (inv *invocation) clientDirUse(dir, use string) error {
 	real := realPath(dir)
 	for _, t := range inv.detectedTargets() {
 		if !t.atLibrary && t.dir != "" && realPath(t.dir) == real {
-			return fail(exitRefused, quotedPath(dir)+" is "+t.name+"'s skills directory, so it cannot be the default skills folder", "")
+			return fail(exitRefused, quotedPath(dir)+" is "+t.name+"'s skills directory, so it cannot "+use, "")
 		}
 	}
 	return nil
