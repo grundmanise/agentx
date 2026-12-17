@@ -294,7 +294,7 @@ test("a skill folder the agent holds by hand stays when the skill is turned off 
     .getByRole("listitem")
     .filter({ hasText: "api-docs skill wasn't removed from Junie" });
   await expect(toast).toContainText(
-    `${own} is a directory agentx didn't place. It was left as is.`
+    `${own} is a directory agentx didn't place. It was kept.`
   );
   await holdToasts(page);
   await expect(junie).toBeChecked();

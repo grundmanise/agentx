@@ -113,7 +113,7 @@ func TestSkillUpdateContinueOfAFork(t *testing.T) {
 	t.Parallel()
 	h, s, _ := forkUpdateHarness(t)
 	h.mustRun("skill", "fork", "alpha")
-	alpha := h.forkDir("alpha", "alpha")
+	alpha := h.forkDir("alpha")
 	writeFile(t, filepath.Join(alpha, "notes.md"), forkNotes("seven", "seven, mine"))
 	h.record("alpha")
 	s.skill("skills/alpha", "alpha", "The first skill, revised", map[string]string{"notes.md": forkNotes("seven", "seven, upstream")})

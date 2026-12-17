@@ -133,7 +133,6 @@ func TestTheHubRemoteIsSetReplacedAndDetached(t *testing.T) {
 	contains(t, "source list", h.mustRun("source", "list").stdout, "  "+url+" (hub)  writable  skills/*  1 skill  ")
 	contains(t, "source fetch", h.mustRun("source", "fetch", "--all").stdout, "re-fetched "+url+": 1 skill\n")
 
-	h.storeGit("config", "branch.skills/notes.remote", name)
 	other := newHubRemote(t, h)
 	otherURL := "file://" + other
 	contains(t, "replaced", h.setHub(other).stdout, "the hub is now "+otherURL+"; it holds")
@@ -145,11 +144,10 @@ func TestTheHubRemoteIsSetReplacedAndDetached(t *testing.T) {
 	if got, err := h.storeGitErr("config", "--get-regexp", "^remote\\."+name+"\\."); err == nil {
 		t.Errorf("the first remote's configuration is still there: %s", got)
 	}
-	equal(t, "the fork's tracking", h.storeGit("config", "--get", "branch.skills/notes.remote"), source.RemoteName(source.ID(otherURL)))
 
 	contains(t, "source remove", h.mustRun("source", "remove", otherURL).stdout,
 		"the hub "+otherURL+" is no longer set; your skills on this machine are as they were")
-	if out, err := h.storeGitErr("config", "--get-regexp", "^(remote\\.|branch\\.)"); err == nil {
+	if out, err := h.storeGitErr("config", "--get-regexp", "^remote\\."); err == nil {
 		t.Errorf("source remove left configuration: %s", out)
 	}
 	equal(t, "remote-tracking branches", h.storeGit("for-each-ref", "refs/remotes/"), "")

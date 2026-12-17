@@ -143,7 +143,8 @@ func TestWithoutGivesTheIdGitGivesIgnoringTheList(t *testing.T) {
 }
 
 // TestReadNamesWhatGitCannotRecord: a repository nested in the directory
-// and a named pipe are named, and the id is that of what is left.
+// and a named pipe are named, a repository at its root is left out without
+// a word, as git leaves it out, and the id is that of what is left.
 func TestReadNamesWhatGitCannotRecord(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -153,7 +154,8 @@ func TestReadNamesWhatGitCannotRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, filepath.Join(dir, "vendored", ".git", "HEAD"), "ref: refs/heads/main\n", 0o644)
-	write(t, filepath.Join(dir, ".GIT"), "a file git refuses by name in any case\n", 0o644)
+	write(t, filepath.Join(dir, ".git", "HEAD"), "ref: refs/heads/main\n", 0o644)
+	write(t, filepath.Join(dir, "docs", ".GIT"), "a file git refuses by name in any case\n", 0o644)
 	if err := syscall.Mkfifo(filepath.Join(dir, "pipe"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +163,7 @@ func TestReadNamesWhatGitCannotRecord(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := []string{".GIT", "pipe", "vendored/.git"}; !reflect.DeepEqual(got.Unrecordable, want) {
+	if want := []string{"docs/.GIT", "pipe", "vendored/.git"}; !reflect.DeepEqual(got.Unrecordable, want) {
 		t.Errorf("unrecordable = %v, want %v", got.Unrecordable, want)
 	}
 	if got.ID != clean.ID {
