@@ -209,15 +209,81 @@ The skill keeps its folder's name, such as `mattpocock__tdd`, the name Skillshar
 
 agentx imports a skill in your library in its place:
 
-- The folder moves to `~/.agentx/worktrees/<name>`, and your library holds a symlink to it. See [Where your skills live](/cli/fork#where-your-skills-live).
+- The folder stays where it is and becomes the skill's folder. See [Where your skills live](/cli/fork#where-your-skills-live).
 - Every client that saw the skill still sees it.
-- A library symlink into `~/.agentx/worktrees/<name>` that no skill of yours records any more, as a skill of yours leaves when its history is gone, imports the folder it leads to. Its files stay as they are, and its history starts again.
 - A client's own skills folder that holds a copy of the skill, such as `~/.claude/skills/<name>`, follows the imported skill. For a client that gets symlinks, a symlink to your library takes the copy's place. For a client that gets copies (see [`agentx config placement`](/cli/config)), the copy stays and becomes agentx's copy, which updates refresh. A copy counts when it holds the same files, a system file such as `.DS_Store` aside. A folder that agentx cannot replace stops the import, and nothing changes. Fix it, then import again:
   - it contains files that differ from the skill: remove or rename it, or run `agentx skill import <name> --force` to replace it with the imported skill. The folder's own files are lost;
   - clients that get copies and clients that get symlinks share it: give them the same placement with [`agentx config placement`](/cli/config);
   - agentx cannot write to the folder it is in: let agentx write there;
   - agentx cannot read it: make it readable, or remove it.
 - To place the skill in your other clients, run [`agentx skill place <name>`](/cli/skill#place-a-skill-you-already-have).
+
+### Import a folder where it is
+
+Name a skill folder by its path to import it where it is:
+
+```sh
+agentx skill import ~/Code/skills/pdf
+```
+
+```text
+✓ imported pdf skill from /home/me/Code/skills/pdf
+No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish pdf' to publish it.
+```
+
+- An argument that contains `/`, or starts with `.` or `~`, is a path. Any other argument is a skill name.
+- The folder stays where it is and becomes the skill's folder. Your library gets a symlink to it, `~/.agents/skills/pdf`, so every client that sees your library sees the skill. See [Where your skills live](/cli/fork#where-your-skills-live).
+- The skill takes the folder's name.
+- A folder with no `SKILL.md` of its own imports each skill folder in it: `agentx skill import ~/Code/skills` imports `~/Code/skills/pdf` and every other skill there.
+- The folder may be a Git repository of its own, or be inside one. agentx never records the `.git` at its root. A Git repository deeper in the folder stops the import, as for any other skill.
+- A folder in a client's own skills folder, such as `~/.claude/skills/jot`, is imported as if you named the skill. See [Skills imported as they are](#skills-imported-as-they-are).
+- If agentx cannot import one of the folders you name, it imports none of them, and exits with code 6, or 5 for a folder that does not exist.
+
+agentx cannot import a folder:
+
+| The message says | What to do |
+|---|---|
+| `<folder> is inside agentx home` | Move the folder out of `~/.agentx`. |
+| `<folder> is inside the library` | Import the skill by its name: `agentx skill import <name>`. |
+| `<folder> is inside <name>'s skill folder` or `<folder> holds <name>'s skill folder` | A skill's folder cannot hold another skill's folder. Move one of them. |
+| `<folder> is already <name>'s skill folder` | Nothing: the folder is already a skill in your library. |
+| `agentx already manages a skill called <name>`, or `<path> already exists` | Rename the folder, then import it under the new name. |
+| `no skill found at <folder>` | Add a `SKILL.md`, or name a folder that holds skills. |
+
+If you move the folder later, point the skill at it with [`agentx skill relink`](/cli/fork#recover-a-hub-skill).
+
+#### Drop folders on the desktop app
+
+1. Drag one or more skill folders, or a folder of skills, from Finder or your file manager onto the desktop app's window. The window shows **Drop to add to hub**.
+2. Drop them. The **Add to hub** dialog shows each skill agentx would add, grouped by what happens to its folder, and each folder it can't add, with why. Nothing changes yet.
+3. Select **Add** to add the skills, or **Cancel** to add nothing.
+
+The dialog then shows each skill it added. Select **Done** to close it. A file you drop is listed under **Can't be added**. When agentx can't add any of the folders, the dialog only offers **Close**.
+
+### See what importing folders would do
+
+Add `--dry-run` to see what importing the folders would do, skill by skill. agentx checks each skill folder as an import does, and changes nothing:
+
+```sh
+agentx skill import --dry-run ~/Code/skills ~/.claude/skills/jot ~/Downloads/notes.md
+```
+
+```text
+Ready to import (3)
+  jot    /home/me/.claude/skills/jot  moves to /home/me/.agents/skills/jot
+  pdf    /home/me/Code/skills/pdf
+  xlsx   /home/me/Code/skills/xlsx
+
+Cannot import (2)
+  notes.md  /home/me/Downloads/notes.md is a file; use a skill folder
+  scraper   agentx already manages a skill called scraper, so /home/me/Code/skills/scraper cannot be imported under that name
+
+3 to import, 2 that cannot be imported.
+```
+
+- Each row names the skill and its folder. It also says when the folder moves into your library or [default skills folder](/cli/fork#choose-where-new-skills-go), or when another tool's record says where to install it from.
+- A folder agentx cannot import is listed under `Cannot import` with the reason, and the others are still listed. Import the folders under `Ready to import` by naming them without `--dry-run`.
+- `--dry-run` takes folders only, and exits with code 0 whatever it lists.
 
 ### From a client's folder
 
@@ -234,7 +300,7 @@ agentx skill import jot
 No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish jot' to publish it.
 ```
 
-- The folder moves into your library, and a symlink to the library takes its place. The client sees the skill as before.
+- The folder moves into your library, or into your [default skills folder](/cli/fork#choose-where-new-skills-go) if you chose one, and a symlink to the library takes its place. The client sees the skill as before.
 - Clients that read the library directly, such as Codex, Grok Build and Gemini CLI, now see the skill too. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill).
 - If several clients hold a folder of that name with the same files, agentx moves the first one and replaces each of the others with a symlink. A client that reads the library directly gets no symlink: it sees the skill in the library.
 - A client that held no folder of that name gets no placement. Run [`agentx skill place <name>`](/cli/skill#place-a-skill-you-already-have) to place the skill there.
@@ -258,7 +324,7 @@ The preview lists a skill under `Cannot import` with the reason and what to do. 
 | `a Git repository of its own. To import it, move <path>/.git out of the folder` | The skill's folder holds its own `.git`. Move the `.git` somewhere else |
 | `a name agentx cannot store a skill under. To import it, rename <folder>` | The folder's name has a character Git can't use in a branch name, such as a space or `?`. Rename the folder |
 | `<folder> has the name of a skill agentx already manages. To import it, rename that folder` | A client's skills folder holds a skill with the name of a skill agentx manages. A name that differs only by capital letters counts as the same |
-| `<path> is in the way and is not a skill. To import it, move <path> somewhere else` | The skill is in a client's skills folder, and your library holds something else under its name |
+| `<path> already exists and is not a skill. To import it, move <path> somewhere else` | The skill is in a client's skills folder, and your library holds something else under its name |
 | `only in <folder>, where no agent looks for skills. To import it, move that folder to <path>` | Another tool installed the skill from a place agentx cannot install from, and keeps it in a folder of its own. Move it into your library |
 | `a whole repository that Skillshare tracks. Add it with 'agentx source add <url>', then install its skills` | Skillshare tracks the whole repository, as a `_name` folder with skills inside. Add the repository with `agentx source add` and install its skills with `agentx skill add` |
 | `a file, and a skill is a folder. To import it, put the skill's folder at <path>` | Your library holds a file under the skill's name |
@@ -285,8 +351,7 @@ Some causes show only when agentx imports the skill. For one of these, `agentx s
 | Several clients hold a folder of that name with different files | Keep one, remove or rename the others. |
 | The folder holds another Git repository inside it | Add that folder to the skill's `.gitignore` to keep it on this machine only, or remove it. |
 | A client's skills folder holds a link, and no folder, under that name | Replace the link with the folder it points to. |
-| Something is in the way at `~/.agentx/worktrees/<name>`, where agentx keeps the skill | Move it somewhere else. |
-| The folder and `~/.agentx` are on different disks | Keep your library and `~/.agentx` on one disk. For a client's folder, move the folder into your library yourself, then import it. |
+| A client's folder is on a different disk than your library, or your default skills folder | Move the folder there yourself, then import it. |
 | agentx cannot write to the client's skills folder | Make the folder writable. |
 | A plugin provides the skill | [Fork the plugin's skill](/cli/fork#fork-a-plugin’s-skill). |
 | The skill changed while the command ran | Run the command again. |
@@ -355,8 +420,8 @@ For what each code means, see [Exit codes](/cli/output#exit-codes). These causes
 
 | Code | Cause | What to do |
 |---|---|---|
-| 0 | The preview ran; every skill you named was imported; `--all` imported every skill it could and listed the others; or there was nothing left to import. | Nothing, or do what each `Could not import` row says. |
-| 1 | `--all` is given with a skill name, or `--from` is not `skills-cli` or `skillshare`. | Fix the command line. |
+| 0 | The preview ran, or `--dry-run` listed the folders; every skill you named was imported; `--all` imported every skill it could and listed the others; or there was nothing left to import. | Nothing, or do what each `Could not import` row says. |
+| 1 | `--all` is given with a skill name, `--from` is not `skills-cli` or `skillshare`, or `--dry-run` is given without a folder, with a skill name or with `--from`. | Fix the command line. |
 | 3 | agentx cannot fetch a skill's source. | Check the URL and your credentials, then run the command again. |
 | 5 | A skill you named is not on this machine, or its source no longer holds it. | See [When a run stops](#when-a-run-stops). |
 | 6 | A skill you named cannot be imported. With several skills, the others are imported, and the code is 6 when the failures differ. If a skill you named that no tool installed is refused, the run stops and imports none. | Read the message, then see [Skills agentx cannot import](#skills-agentx-cannot-import). |

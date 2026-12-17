@@ -68,7 +68,7 @@ func (r *refusals) failure(selected, done int) *failure {
 // namedReason is message as a run over several skills names it for the
 // skill subject: prefixed with "<subject>: ", unless the message already
 // starts with the subject, as in "beta conflicts with ..." or "beta's
-// worktree ...", which would then name it twice. Pure.
+// skill folder ...", which would then name it twice. Pure.
 func namedReason(subject, message string) string {
 	if rest, ok := strings.CutPrefix(message, subject); ok && (strings.HasPrefix(rest, " ") || strings.HasPrefix(rest, "'s ")) {
 		return message

@@ -314,7 +314,7 @@ func TestSkillUpdateAllMergesEditsAndLeavesConflictsPending(t *testing.T) {
 	conflict := h.one(out.stdout, "conflict")
 	equal(t, "the conflict's skill", conflict["name"], "beta")
 	equal(t, "the conflict's files", conflictPaths(conflict), "notes.md")
-	refusal := "beta conflicts with its update in 1 file, so the merge is pending and the library directory was left as it is"
+	refusal := "beta conflicts with its update in 1 file, so the merge is pending"
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), refusal)
 	e := h.one(out.stdout, "error")
 	equal(t, "code", e["code"], "pending_merge")
@@ -398,7 +398,7 @@ func TestSkillUpdateAllReportsConflictsInNameOrder(t *testing.T) {
 		names = append(names, e["name"].(string))
 	}
 	equal(t, "the conflicts' skills", strings.Join(names, " "), "alpha beta")
-	refusal := " conflicts with its update in 1 file, so the merge is pending and the library directory was left as it is"
+	refusal := " conflicts with its update in 1 file, so the merge is pending"
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), "alpha"+refusal+"\nbeta"+refusal)
 }
 
@@ -418,7 +418,7 @@ func TestSkillUpdateOfSeveralNamesReportsEachSkill(t *testing.T) {
 	out := h.run("--json", "skill", "update", "delta", "beta", "alpha", "delta")
 	equal(t, "exit", out.exit, 4)
 	equal(t, "updated", updatedNames(h, out.stdout), "alpha")
-	refusal := "beta conflicts with its update in 1 file, so the merge is pending and the library directory was left as it is"
+	refusal := "beta conflicts with its update in 1 file, so the merge is pending"
 	var ended []string
 	seen := map[string]string{} // what the run said of each skill before it ended it
 	var runError jsonEvent
@@ -691,12 +691,54 @@ func TestSkillUpdateSkipsACopyItCannotRead(t *testing.T) {
 	}
 	sameTree(t, "the library directory", libraryTree(t, filepath.Join(h.library, "alpha")), want)
 	warned := warnings(h, out.stderr)
-	if len(warned) != 1 || !strings.HasPrefix(warned[0], "cannot refresh "+cortex+": ") || !strings.HasSuffix(warned[0], "; the copy was left as it is") {
+	if len(warned) != 1 || !strings.HasPrefix(warned[0], "cannot refresh "+cortex+": ") || !strings.HasSuffix(warned[0], "; the copy was kept") {
 		t.Errorf("the warnings = %q, want one that cannot refresh %s", warned, cortex)
 	}
 	contains(t, "the result", h.one(out.stdout, "result")["summary"].(string), ", 1 copy placement refreshed, 1 placement skipped")
 	equal(t, "journals", journalCount(t, h), 0)
 	equal(t, "what is left beside the copy", strings.Join(hiddenEntries(t, filepath.Dir(cortex)), " "), "")
+}
+
+// TestSkillUpdateRefusesALibraryDirectoryThatIsARepository: a library
+// directory the user made a repository of its own, with git init, holds a
+// .git git cannot record, which the update would discard with the old
+// directory, so it is refused and the repository stays as it was.
+func TestSkillUpdateRefusesALibraryDirectoryThatIsARepository(t *testing.T) {
+	t.Parallel()
+	h, s, _ := updateHarness(t)
+	lib := filepath.Join(h.library, "alpha")
+	newVersion(t, s)
+	h.mustRun("skill", "check-updates")
+	gitIn(t, h, lib, "init", "--quiet")
+	head := fileBody(t, filepath.Join(lib, ".git", "HEAD"))
+
+	out := h.run("--json", "skill", "update", "alpha")
+	equal(t, "exit", out.exit, 6)
+	e := h.one(out.stdout, "error")
+	equal(t, "message", e["message"], "alpha holds "+filepath.Join(lib, ".git")+", which git cannot record")
+	equal(t, "hint", e["hint"], "an update would discard it with no record of it anywhere; move it out of the skill, then run 'agentx skill update alpha' again")
+	equal(t, "the repository's HEAD", fileBody(t, filepath.Join(lib, ".git", "HEAD")), head)
+	equal(t, "journals", journalCount(t, h), 0)
+}
+
+// TestSkillUpdateKeepsACopyThatIsARepository: a copy the user made a
+// repository of its own is kept byte for byte, its .git included, as an
+// edited copy is, while the library directory is updated.
+func TestSkillUpdateKeepsACopyThatIsARepository(t *testing.T) {
+	t.Parallel()
+	h, s, _ := updateHarness(t)
+	cortex := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
+	newVersion(t, s)
+	want := secondTree(t, s)
+	h.mustRun("skill", "check-updates")
+	gitIn(t, h, cortex, "init", "--quiet")
+	head := fileBody(t, filepath.Join(cortex, ".git", "HEAD"))
+
+	out := h.mustRun("--json", "skill", "update", "alpha")
+	sameTree(t, "the library directory", libraryTree(t, filepath.Join(h.library, "alpha")), want)
+	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), editedCopyWarning(cortex))
+	equal(t, "the repository's HEAD", fileBody(t, filepath.Join(cortex, ".git", "HEAD")), head)
+	equal(t, "journals", journalCount(t, h), 0)
 }
 
 // TestSkillUpdateRefreshesACopyTwoConfigurationsShareOnce updates a skill
@@ -1059,8 +1101,8 @@ func TestRecheckUpdateRefusesWhatChangedSinceTheSkillWasJudged(t *testing.T) {
 	var (
 		moved = refuse(exitRefused, "the import branch refs/heads/managed/alpha moved while alpha was being updated, so nothing was changed",
 			"run 'agentx skill update alpha' again")
-		pending = refuse(exitPendingMerge, "alpha has a merge with its update pending, so it cannot be updated until the merge is resolved or given up",
-			"run 'agentx skill update alpha --abort' to give the merge up; the library directory stays as it is")
+		pending = refuse(exitPendingMerge, "alpha has a merge with its update pending, so it cannot be updated",
+			"run 'agentx skill update alpha --abort' to give the merge up")
 		sourceGone = refuse(exitNotFound, "alpha was installed from "+url+", which was removed from this machine, so it is not updated",
 			"run 'agentx source add "+url+"' to add it again")
 		upstreamGone = refuse(exitRefused, "the last update check found that the source of alpha no longer holds it, so it is kept as it is and never updated",

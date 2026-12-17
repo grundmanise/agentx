@@ -69,6 +69,7 @@ export type PublishOutcome =
   | "refused";
 export type PullOutcome = "fast-forward" | "merged" | "conflict" | "refused";
 export type AdoptionState = "candidate" | "adopted" | "managed" | "refused";
+export type FolderImportAction = "keep" | "move" | "install" | "place";
 export type AdoptionProblem = "removed" | "source";
 export type AdoptionTool = "vercel" | "skillshare";
 export type AdoptionRefusal =
@@ -126,6 +127,7 @@ export interface Settings {
   ignore_system_files: boolean;
   disabled_configurations: string[];
   copy_configurations: string[];
+  skills_folder?: string;
   sources: SettingsSource[];
   copy_mode: Record<string, string[]>;
 }
@@ -168,6 +170,8 @@ export interface LibraryEntry {
   candidate?: LibraryCandidate;
   hub_ahead?: LibraryHubAhead;
   pending_merge?: boolean;
+  skill_folder?: string;
+  folder_missing?: boolean;
   placements: LibraryPlacement[];
   universal: string[];
 }
@@ -274,6 +278,7 @@ export interface LibraryPlacement {
 
 export interface InventorySettings {
   ignore_system_files: boolean;
+  skills_folder?: string;
   telemetry?: string;
   anonymous_id?: string;
 }
@@ -690,6 +695,18 @@ export interface AdoptionEvent {
   problem?: AdoptionProblem;
 }
 
+export interface FolderImportEvent {
+  type: "folder_import";
+  schema_version: number;
+  name: string;
+  folder: string;
+  state: AdoptionState;
+  action?: FolderImportAction;
+  to?: string;
+  source?: string;
+  reason?: string;
+}
+
 export interface UpdateCheckEvent {
   type: "update_check";
   schema_version: number;
@@ -743,6 +760,7 @@ export type CliEvent =
   | InventoryEvent
   | DoctorEvent
   | AdoptionEvent
+  | FolderImportEvent
   | UpdateCheckEvent
   | ListeningEvent
   | OperationEvent

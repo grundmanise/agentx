@@ -98,7 +98,7 @@ func (inv *invocation) pendingConflictOf(ctx context.Context, gitDir string, rec
 	dir := rec.Import.Dir()
 	if rec.Kind == lineage.KindFork {
 		var err error
-		if dir, err = inv.forkDir(ctx, gitDir, rec); err != nil {
+		if dir, _, err = inv.forkDir(ctx, gitDir, rec); err != nil {
 			return refuse(exitRefused, "the fork "+name+" cannot be read: "+err.Error(), "")
 		}
 	}

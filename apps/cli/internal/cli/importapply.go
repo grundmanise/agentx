@@ -63,8 +63,13 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 	}
 	forgetAccess(&doc.Settings)
 	keepHubRemote(&doc.Settings, here)
-	doc.Settings.Telemetry = here.Telemetry // consent is this machine's own
 	if err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+		now, err := inv.loadSettings()
+		if err != nil {
+			return err
+		}
+		doc.Settings.Telemetry = now.Telemetry       // consent is this machine's own
+		doc.Settings.SkillsFolder = now.SkillsFolder // a path of this machine's own
 		return home.SaveSettings(inv.dirs.Home, doc.Settings)
 	}); err != nil {
 		return mutationFailure(err)
@@ -122,7 +127,7 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 // see unadded, is added by the steps of source add, so that the user never
 // has to add a source of the settings again by hand.
 //
-// A skill the snapshot does not list is left as it is, and MCP servers and
+// A skill the snapshot does not list is kept, and MCP servers and
 // plugins are not applied.
 type applyRun struct {
 	inv     *invocation
@@ -474,8 +479,8 @@ func skipped(ctx context.Context, err error) (*failure, bool) {
 }
 
 // gone skips an entry of a skill the store holds a branch of and the
-// library holds no skill directory of, its directory, or its fork's
-// worktree, deleted by hand: such a skill is not at its version and placed,
+// library holds no skill directory of, its directory or its fork's skill
+// folder, deleted by hand: such a skill is not at its version and placed,
 // so it is not kept, and the way back is the one skill list names. nil for
 // any other entry.
 func (r *applyRun) gone(e snapshotSkill) *failure {

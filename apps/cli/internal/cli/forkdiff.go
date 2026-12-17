@@ -10,20 +10,20 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
-// forkCommit is a commit of the store a fork's skill directory is
-// compared with or put back to, as a user named it: the commit, and the
-// tree of the fork's skill directory in it.
+// forkCommit is a commit of the store a hub skill's folder is compared
+// with or put back to, as a user named it: the commit, and the tree of the
+// skill's directory in it.
 type forkCommit struct {
 	id  string
+	dir string // the skill's directory
 	sub string // the tree of <id>:<dir>
 }
 
-// version is the skill directory c holds, as a version the fork's skill
-// directory is compared with in its worktree: git loads the commit's whole
-// tree, and a directory whose in-process tree id is the directory's tree
-// holds it with no git at all.
+// version is the skill directory c holds, as a version the skill folder is
+// compared with: git loads the directory's tree, and a folder whose
+// in-process tree id is that tree holds it with no git at all.
 func (c forkCommit) version() version {
-	return version{load: c.id, holds: func(id string) bool { return id == c.sub }}
+	return version{load: c.id + ":" + c.dir, holds: func(id string) bool { return id == c.sub }}
 }
 
 // resolveForkCommit finds the commit arg names, an id or anything else git
@@ -55,7 +55,7 @@ func (inv *invocation) resolveForkCommit(ctx context.Context, f forkSite, arg st
 	case commitType != "commit":
 		return forkCommit{}, unknown
 	}
-	c := forkCommit{id: commit}
+	c := forkCommit{id: commit, dir: f.dir}
 	sub, subType, _ := strings.Cut(lines[1], " ")
 	if subType != "tree" {
 		return forkCommit{}, fail(exitRefused, "commit "+short(c.id)+" holds no skill directory "+quotedPath(f.dir)+" to compare "+sanitised(f.name)+" with",
@@ -65,38 +65,30 @@ func (inv *invocation) resolveForkCommit(ctx context.Context, f forkSite, arg st
 	return c, nil
 }
 
-// forkDiff shows the unpublished edits of the fork whose branch is rec:
-// how its skill directory differs from its last published version, see
+// forkDiff shows the unpublished edits of the hub skill whose branch is
+// rec: how its skill folder differs from its last published version, see
 // publishedVersion, so edits an update, a fork or a failed push recorded
 // stay in the diff until they are published, or, when commit names one,
-// from that commit, any commit of the store whose tree holds the
-// fork's skill directory. Only the skill directory is compared, and every
-// path is relative to it.
+// from that commit, any commit of the store whose tree holds the skill's
+// directory. Every path is relative to the skill folder.
 //
-// The directory is compared as state compares it with the tip: its tree
-// id in process first, and a directory holding the version costs no git;
-// otherwise git runs in the skill directory with the worktree as its work
-// tree, over a throwaway index loaded from the commit's whole tree, so
-// every ignore rule of the fork applies, a .gitignore at the worktree's
-// root included, and a file git ignores is never in the diff. Nothing is
-// written to the worktree, its index included, so the diff needs nothing
-// of the worktree but its files: it reads a fork whose worktree is in the
-// middle of a git merge as well.
+// The folder is compared as state compares it with the tip: its tree id
+// in process first, and a folder holding the version costs no git;
+// otherwise git runs with the folder as its work tree, over a throwaway
+// index loaded from the commit's skill directory, so every ignore rule of
+// the skill applies, and a file git ignores is never in the diff. Nothing
+// is written to the folder.
 //
-// What git cannot record, a repository nested in the directory or a named
+// What git cannot record, a repository nested in the folder or a named
 // pipe, is left out with a warning, unless an ignore rule covers it, and
 // counted in the line, as for a managed skill.
 func (inv *invocation) forkDiff(ctx context.Context, gitDir string, rec lineage.Record, commit string) error {
-	f := inv.forkPlace(gitDir, rec)
-	if err := worktreeMissing(f.name, f.root); err != nil {
-		return err
-	}
-	if err := inv.findForkDir(ctx, &f); err != nil {
+	f, err := inv.forkSiteOf(ctx, gitDir, rec)
+	if err != nil {
 		return err
 	}
 	v, at, against := f.version(), commit, ""
 	if commit == "" {
-		var err error
 		if at, against, err = inv.publishedVersion(ctx, gitDir, rec); err != nil {
 			return err
 		}
@@ -111,12 +103,9 @@ func (inv *invocation) forkDiff(ctx context.Context, gitDir string, rec lineage.
 			against = "commit " + short(c.id)
 		}
 	}
-	if !lexists(f.skillDir) {
-		return skillDirMissing(f)
-	}
-	t, err := treeid.Read(f.skillDir)
+	t, err := treeid.Read(f.folder)
 	if err != nil {
-		return libraryFailure(f.root, err)
+		return libraryFailure(f.folder, err)
 	}
 	subject := diffSubject{plain: f.name, painted: inv.out.paint(heading, sanitised(f.name))}
 	if fastHolds(t, inv.systemFilesIgnored(), v) {
@@ -128,7 +117,7 @@ func (inv *invocation) forkDiff(ctx context.Context, gitDir string, rec lineage.
 		return storeFailure(err)
 	}
 	for _, p := range left {
-		inv.out.warn(quotedPath(filepath.Join(f.skillDir, filepath.FromSlash(p))) + " cannot be recorded by git and is left out of the diff")
+		inv.out.warn(quotedPath(filepath.Join(f.folder, filepath.FromSlash(p))) + " cannot be recorded by git and is left out of the diff")
 	}
 	inv.reportDiff(subject, f.name, "", against, files, len(left))
 	return nil
@@ -211,11 +200,11 @@ func (inv *invocation) remoteForkTip(ctx context.Context, gitDir, remote, name s
 	return values[ref], nil
 }
 
-// diffForkDir is the diff of the fork f's skill directory, read as t,
-// against v, and the paths of the directory git cannot record that no
-// ignore rule covers, which the diff leaves out.
+// diffForkDir is the diff of the skill folder of f, read as t, against v,
+// and the paths of the folder git cannot record that no ignore rule
+// covers, which the diff leaves out.
 func (inv *invocation) diffForkDir(ctx context.Context, f forkSite, t treeid.Tree, v version) ([]fileDiff, []string, error) {
-	wt, err := inv.openWorkTreeWithin(ctx, f.gitDir, f.root, f.skillDir)
+	wt, err := inv.openWorkTree(ctx, f.gitDir, f.folder)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -238,7 +227,7 @@ func (inv *invocation) diffForkDir(ctx context.Context, f forkSite, t treeid.Tre
 	if err := wt.AddAll(ctx); err != nil {
 		return nil, nil, err
 	}
-	status, patch, err := wt.DiffCachedHere(ctx, v.load)
+	status, patch, err := wt.DiffCached(ctx, v.load)
 	if err != nil {
 		return nil, nil, err
 	}

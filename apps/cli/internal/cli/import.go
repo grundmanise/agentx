@@ -68,9 +68,9 @@ func newSnapshotApplyCommand(inv *invocation) *cobra.Command {
 			"A skill of a source is installed from that source, and a hub skill from the\n" +
 			"hub. An entry with no version takes the latest one. A skill is only\n" +
 			"ever moved forward: one that is ahead is kept, and one that holds edits or\n" +
-			"whose history diverged is left as it is and reported, for 'agentx skill update'.\n" +
+			"whose history diverged is kept and reported, for 'agentx skill update'.\n" +
 			"A skill that cannot be installed, such as an unmanaged one, is skipped with\n" +
-			"the reason. A skill the snapshot does not list is left as it is, and MCP\n" +
+			"the reason. A skill the snapshot does not list is kept, and MCP\n" +
 			"servers and plugins are not applied. Settings whose hub is this\n" +
 			"machine's repository, by another URL, keep this machine's URL of it.\n\n" +
 			"Every source the settings name that this machine has not added, the hub\n" +

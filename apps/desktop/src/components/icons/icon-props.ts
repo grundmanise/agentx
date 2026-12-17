@@ -7,6 +7,7 @@ export const iconSizes = {
   lg: 18,
   md: 16,
   sm: 15,
+  xl: 28,
   xs: 14,
 } as const;
 

@@ -14,6 +14,7 @@ import {
   glyphOf,
   locationsOf,
   projectRows,
+  showArgsOf,
 } from "#/screens/skills/projection.ts";
 
 const libraryPath = "/home/me/.agents/skills";
@@ -211,7 +212,7 @@ test("the places of a skill come from the inventory, the library first", () => {
       library ?? undefined
     ).map((l) => [l.label, l.path, l.directory, l.symlink]);
   // A library skill: the library entry, then each placement in a client's own directory, which
-  // opens where it resolves; a hub skill resolves into its worktree.
+  // opens where it resolves; a hub skill resolves into its skill folder.
   assert.deepEqual(places("pdf", libraryPath), [
     ["Library", `${libraryPath}/pdf`, `${libraryPath}/pdf`, false],
     [
@@ -235,7 +236,7 @@ test("the places of a skill come from the inventory, the library first", () => {
       true,
     ],
   ]);
-  // A symlink into the library is called the library; one into a worktree is not.
+  // A symlink into the library is called the library; one into a skill folder elsewhere is not.
   const intoLibrary = (name: string) =>
     locationsOf(
       rows.find((r) => r.name === name) ?? rows[0],
@@ -416,6 +417,27 @@ test("a folder of an agent's own under a library skill's name that holds its ver
       ["skill:machine:pdf:machine-1", [`codex ${other.path}`]],
     ]
   );
+});
+
+test("a hub skill whose folder is missing: listed with its pill, and read for nothing", () => {
+  const missing: LibraryEntry = {
+    content_hash: "",
+    folder_missing: true,
+    kind: "managed",
+    name: "letters",
+    placements: [],
+    skill_folder: "/home/me/Code/skills/letters",
+    universal: [],
+  };
+  const rows = projectRows({
+    inventory: { ...inventory, library: [...inventory.library, missing] },
+  });
+  const row = rows.find((r) => r.name === "letters");
+  assert.equal(row?.kind, "hub");
+  assert.deepEqual(row?.pills, [
+    { kind: "folder-missing", label: "Folder missing" },
+  ]);
+  assert.equal(row === undefined ? "" : showArgsOf(row), undefined);
 });
 
 test("a hub skill shows the fork glyph only when it was forked from a skill of a source", () => {
