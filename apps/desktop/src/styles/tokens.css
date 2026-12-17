@@ -624,6 +624,7 @@
   --gap-detail-columns: 40px;
   --gap-detail-kv: 12px;
   --width-detail-key: 96px;
+  --max-height-detail-desc: 3lh;
 
   /* Lists and rows */
   --padding-row: 11px;
