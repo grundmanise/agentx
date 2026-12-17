@@ -919,11 +919,15 @@ export const glyphTitle = (row: SkillRow): string => {
 /** The glyph a row leads with. */
 export type Glyph = "dot" | "pencil" | "fork";
 
-export const glyphOf = (row: SkillRow): Glyph => {
+export const glyphOf = (
+  row: Pick<SkillRow, "modified" | "kind" | "entry">
+): Glyph => {
   if (row.modified) {
     return "pencil";
   }
-  return row.kind === "hub" ? "fork" : "dot";
+  return row.kind === "hub" && row.entry?.upstream !== undefined
+    ? "fork"
+    : "dot";
 };
 
 /**

@@ -564,6 +564,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `detail.columns-gap` | 40 | `gap-detail-columns` | Details ↔ History |
 | `detail.kv-gap` | 12 12 | `gap-detail-kv` | Details key/value grid (row, column) |
 | `detail.kv-key-width` | 96 | `w-detail-key` |  |
+| `detail.desc-max-height` | 3 lines | `max-h-detail-desc` | Description before See more |
 | `settings.max-width` | 760 | `max-w-settings` | Settings cards |
 | `settings.card-gap` | 16 | `gap-settings-cards` | Between two Settings cards |
 | `settings.card-padding` | 20 24 4 | `pt-settings-card-top px-settings-card-x pb-settings-card-bottom` | Settings card: its title, then its rows |
@@ -847,7 +848,7 @@ The value of a label/value pair (a `<dd>`: the skill's Details, a source's facts
 - **Ghost** – `button.ghost-height` / 0 `button.ghost-padding-x` / `button.ghost-bg`, `button.ghost-text` (or `text.muted`); hover `button.ghost-hover`, `text.primary`.
 - **Small, wrapping** – for a label that may wrap, such as Show all under HISTORY: at least 34 high, 6 `button.ghost-padding-x`, left-aligned; the label wraps in `timeline.line` lines and the button grows with them, never clipped or scrolled.
 - **Plain, inline** – no fill, no padding, no radius, as tall as its text; `button.ghost-text`, hover `text.primary`. For a line of text that expands, such as an entry of the History sheet; small (`sm`) with its padding, a toast's action (§6 "Toast action").
-- **Accent, inline** – the plain inline shape in `accent.primary`, 500, hover `accent.primary-hover`. Only for the call to action at the end of a list's group header, such as Import all, so it sits apart from the plain inline buttons.
+- **Accent, inline** – the plain inline shape in `accent.primary`, 500, hover `accent.primary-hover`. Only for the call to action at the end of a list's group header, such as Import all, so it sits apart from the plain inline buttons, and for See more at the end of a long description in the detail pane.
 - **Link, inline** – the plain inline shape in `text.secondary`, 500, hover `text.primary` and underlined. Only for a link-like action inside a line of text that opens something, such as See changes on a row of the Update skills dialog.
 - **Danger** – ghost in `button.danger-text` on `button.danger-bg`; hover `button.danger-hover`.
 - **Icon** – `button.icon-size` square, `button.radius` or `button.icon-radius`, `button.ghost-bg`; hover `button.ghost-hover`.
@@ -949,9 +950,9 @@ A client with no bundled logo shows two letters of its name, drawn as an image l
 
 The dot and fork glyphs say one thing: whether there is an action to take. `glyph.update` (the accent) when the skill has an update to apply, else `glyph.idle`. Whether a skill is enabled is not the glyph's to say: a row in no agent client is washed out (`row.off`) instead.
 
-- dot (filled) – a skill of a shared source.
+- dot (filled) – any other skill: one of a shared source, a hub skill made with Create or imported, an unmanaged one.
 - pencil – edited locally; `glyph.edited`.
-- fork – a hub skill.
+- fork – a hub skill forked from a skill of a source, which takes that source's updates.
 
 Sort toggle, at the right end of the filter row: the list always sorts by name within each group, whatever the state, and the toggle always shows it in `filter.sort-text` on `button.ghost-bg`, so it never reads as unselected. A-Z with the arrow at first; each click flips between A-Z and Z-A (the arrow turned). Disabled skills sort with the rest and read as washed out.
 
@@ -980,6 +981,7 @@ A banner's role is `note`, named by its title, not shadcn's `alert`: a screen re
 An alert banner (§6 "Alert").
 
 - The detail pane shows one banner, the first that applies in the ordered table in `src/screens/skills/banners.ts`, under the name row and above the description, after the warning of skills that share a name. The header shows no status pills: the banner is the status.
+- The description shows at most three lines (`detail.desc-max-height`). One that needs more is cut, to the character, where an ellipsis and See more, an accent inline button (§6 "Buttons"), just fit at the end of the third line, so no gap comes before the ellipsis; it is cut again when the pane's width changes. See more shows the whole description, with no way back to three lines until another skill opens. A description that fits has no See more.
 - A banner that says where the skill came from sets `coversOrigin`, and the header then leaves out the origin text beside the name. Today only the banner of a skill another tool added does.
 - The origin text beside the name of a source's skill, or of a fork of one, is a link when its source has an https page, the page Source or Forked from in Details opens: `text.caption`, `text.secondary` and underlined on hover, the URL as its tooltip.
 

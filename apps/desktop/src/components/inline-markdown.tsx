@@ -3,7 +3,7 @@
 // any truncation or line clamp.
 import type { ReactNode } from "react";
 
-import { parseInlineMarkdown } from "#/lib/inline-markdown.ts";
+import { parseInlineMarkdown, truncateInline } from "#/lib/inline-markdown.ts";
 import type { InlineNode } from "#/lib/inline-markdown.ts";
 
 const render = (nodes: InlineNode[]): ReactNode[] =>
@@ -43,6 +43,17 @@ const render = (nodes: InlineNode[]): ReactNode[] =>
     );
   });
 
-/** `text` with its inline Markdown rendered: code spans, strong, emphasis, strikethrough, link text. */
-export const InlineMarkdown = ({ text }: { text: string }) =>
-  render(parseInlineMarkdown(text));
+/**
+ * `text` with its inline Markdown rendered: code spans, strong, emphasis, strikethrough, link text.
+ * With `length`, only its first `length` characters.
+ */
+export const InlineMarkdown = ({
+  text,
+  length,
+}: {
+  text: string;
+  length?: number;
+}) => {
+  const nodes = parseInlineMarkdown(text);
+  return render(length === undefined ? nodes : truncateInline(nodes, length));
+};
