@@ -20,7 +20,7 @@ SKILLS
   skill place <name>                      Place a skill, or put its placements back
   skill remove <name>                     Remove a skill from a client or from the machine
   skill rename <old> <new>                Rename a hub skill
-  skill relink <name> <folder>            Point a hub skill at its skill folder
+  skill relink <name> <folder>            Tell agentx where a hub skill's folder moved to
   skill diff <name>                       Show unpublished edits, or what an update changes
   skill history <name>                    List the commits or installed versions of a skill
   skill files <name>                      Read every file of a skill, with its content
