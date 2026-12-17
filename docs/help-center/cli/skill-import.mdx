@@ -247,7 +247,7 @@ agentx cannot import a folder:
 | `<folder> is inside the library` | Import the skill by its name: `agentx skill import <name>`. |
 | `<folder> is inside <name>'s skill folder` or `<folder> holds <name>'s skill folder` | A skill's folder cannot hold another skill's folder. Move one of them. |
 | `<folder> is already <name>'s skill folder` | Nothing: the folder is already a skill in your library. |
-| `agentx already manages a skill called <name>`, or `<path> is in the way` | Rename the folder, then import it under the new name. |
+| `agentx already manages a skill called <name>`, or `<path> already exists` | Rename the folder, then import it under the new name. |
 | `no skill found at <folder>` | Add a `SKILL.md`, or name a folder that holds skills. |
 
 If you move the folder later, point the skill at it with [`agentx skill relink`](/cli/fork#recover-a-hub-skill).
