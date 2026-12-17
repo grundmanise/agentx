@@ -779,14 +779,13 @@ export const forksOf = (row: Pick<SkillRow, "name">, rows: SkillRow[]) =>
     compareNames
   );
 
-/** Which skills the list holds: the ones installed by hand or with agentx, or every one. */
-export type Scope = "mine" | "all";
-
-/** The rows `scope` holds: without the skills the agent clients installed themselves, or all. */
-export const scopeRows = (rows: SkillRow[], scope: Scope) =>
-  scope === "all" ? rows : rows.filter((row) => row.builtIn === undefined);
-
-export type Show = "all" | "hub" | "plugins" | "unmanaged" | "updates";
+export type Show =
+  | "all"
+  | "hub"
+  | "plugins"
+  | "unmanaged"
+  | "built-in"
+  | "updates";
 export type State = "all" | "enabled" | "disabled";
 /** The id of the Universal choice among the agent filters. */
 export const UNIVERSAL = "universal";
@@ -815,6 +814,7 @@ export const filterCount = (f: Filters) =>
 
 /** The group each SHOW choice keeps, for the choices that keep one group. */
 const showGroups: Partial<Record<Show, string>> = {
+  "built-in": GROUP_BUILT_IN,
   hub: GROUP_HUB,
   plugins: GROUP_PLUGINS,
   unmanaged: GROUP_DISK,
@@ -873,6 +873,7 @@ export const showCounts = (
   const count = (show: Show) => filterRows(rows, { ...f, show }).length;
   return {
     all: count("all"),
+    "built-in": count("built-in"),
     hub: count("hub"),
     plugins: count("plugins"),
     unmanaged: count("unmanaged"),
