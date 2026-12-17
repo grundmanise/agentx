@@ -971,11 +971,10 @@ test.describe("a pending merge", () => {
     page,
   }) => {
     await open(cli, page, "draft");
-    await expect(banner(page)).toBeVisible();
-    // No conflict event this session: the sentence without the count.
+    // draft's read has its pending merge's conflict, which counts the files.
     await expect(
       banner(page).getByText(
-        "Your edits and the update changed the same lines.",
+        "Your edits and the update changed the same lines in 2 files.",
         { exact: true }
       )
     ).toBeVisible();
@@ -1114,6 +1113,7 @@ test.describe("a pending merge", () => {
           files: [
             { base: "b1", mine: "m1", path: "SKILL.md", theirs: "t1" },
             { base: null, mine: "m2", path: "notes.md", theirs: "t2" },
+            { base: "b3", mine: "m3", path: "README.md", theirs: "t3" },
           ],
           kind: "managed",
           name: "draft",
@@ -1121,7 +1121,7 @@ test.describe("a pending merge", () => {
         },
         {
           code: "pending_merge",
-          message: "draft conflicts with its update in 2 files",
+          message: "draft conflicts with its update in 3 files",
           type: "error",
         },
       ],
@@ -1136,7 +1136,7 @@ test.describe("a pending merge", () => {
     ).toBeVisible();
     await expect(
       banner(page).getByText(
-        "Your edits and the update changed the same lines in 2 files.",
+        "Your edits and the update changed the same lines in 3 files.",
         { exact: true }
       )
     ).toBeVisible();
