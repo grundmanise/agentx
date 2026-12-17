@@ -161,8 +161,8 @@ test("why a folder cannot be added, in the app's words, without the commands the
     ],
     ["agentx already manages it", "Already managed"],
     [
-      "/home/me/.agents/skills/pdf is in the way: importing pdf puts the skill there",
-      "~/.agents/skills/pdf is in the way",
+      "/home/me/.agents/skills/pdf already exists",
+      "~/.agents/skills/pdf already exists",
     ],
     [
       "something else at /home/me/x; run 'agentx doctor' to see it",

@@ -202,7 +202,7 @@ interface ListGroup {
 /** What adding dropped folders does with them, each a group, in this order. */
 const ACTIONS: [FolderImportAction, string | undefined][] = [
   ["keep", undefined],
-  ["move", "Move to skills folder"],
+  ["move", "Move"],
   ["install", "Install from source"],
   ["place", "Replace with installed skill"],
 ];
