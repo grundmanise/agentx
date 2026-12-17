@@ -8,7 +8,6 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -17,7 +16,6 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
-	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
@@ -68,7 +66,6 @@ type updateAvailableEvent struct {
 	CandidateHash         string        `json:"candidate_hash"`
 	CandidateUpstreamTime string        `json:"candidate_upstream_time,omitempty"` // when another machine published the update, RFC 3339 in UTC: the hub tip's committer time; absent for a newer upstream version and for a hub tip that is an import commit
 	Files                 []changedFile `json:"files"`
-	UpstreamName          string        `json:"upstream_name,omitempty"` // present when the upstream names the skill otherwise than the base version did
 
 	local string // a hub update's: the commit the skill's branch holds here
 }
@@ -519,11 +516,6 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 	sort.Slice(rep.removed, func(i, j int) bool { return rep.removed[i].name < rep.removed[j].name })
 	if rep.updates, err = inv.describeCandidates(ctx, gitDir, hub.URL, announced); err != nil {
 		return rep, err
-	}
-	for _, ev := range rep.updates {
-		if ev.UpstreamName != "" && moved[ev.Name] {
-			rep.notes = append(rep.notes, renameWarning(ev.Name, ev.UpstreamName))
-		}
 	}
 	if acc.fetched && added[acc.entry.URL] {
 		for _, ev := range acc.updates {
@@ -1087,45 +1079,27 @@ func (inv *invocation) recordCheck(
 
 // describeCandidates builds the update_available event of every record,
 // each holding a candidate, in the order given: the two versions, and what
-// the candidate does to each file of the base version. Both reads cover
-// every candidate at once, so that a check that finds a hundred updates
-// costs what one that finds one costs: one diff-tree reading every pair of
-// trees from its standard input, each base version's against its
-// candidate's, and one cat-file of every candidate's SKILL.md and every
-// base version's, whose names tell whether the upstream renamed the skill.
+// the candidate does to each file of the base version. One diff-tree reads
+// every pair of trees from its standard input, each base version's against
+// its candidate's, so that a check that finds a hundred updates costs what
+// one that finds one costs.
 func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub string, recs []lineage.Record) ([]updateAvailableEvent, error) {
 	if len(recs) == 0 {
 		return nil, nil
 	}
-	var pairs, blobs strings.Builder
+	var pairs strings.Builder
 	seen := map[string]bool{}
 	for _, rec := range recs {
 		if pair := rec.Tree + " " + rec.Candidate.Tree; !seen[pair] {
 			seen[pair] = true
 			pairs.WriteString(pair + "\n")
 		}
-		blobs.WriteString(rec.Candidate.Commit + ":" + rec.Candidate.Import.Dir() + "/SKILL.md\n")
 	}
-	// A skill keeps its library name whatever its SKILL.md says, so the
-	// upstream renames it only when the candidate names it otherwise than
-	// the base version did: the base's SKILL.md is read in the same batch.
-	for _, rec := range recs {
-		blobs.WriteString(rec.Commit + ":" + rec.Import.Dir() + "/SKILL.md\n")
-	}
-	n := 2 * len(recs)
 	out, err := inv.git.IsolatedInput(ctx, gitDir, strings.NewReader(pairs.String()), "diff-tree", "--stdin", "-r", "-z", "--no-renames", "--name-status")
 	if err != nil {
 		return nil, storeFailure(err)
 	}
 	changes, err := parsePairDiffs(out)
-	if err != nil {
-		return nil, storeFailure(err)
-	}
-	out, err = inv.git.IsolatedInput(ctx, gitDir, strings.NewReader(blobs.String()), "cat-file", "--batch")
-	if err != nil {
-		return nil, storeFailure(err)
-	}
-	bodies, err := batchInOrder(out, n)
 	if err != nil {
 		return nil, storeFailure(err)
 	}
@@ -1143,42 +1117,9 @@ func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub strin
 			ev.Files = append(ev.Files, f)
 		}
 		sort.Slice(ev.Files, func(i, j int) bool { return ev.Files[i].Path < ev.Files[j].Path })
-		name, _, _ := scan.SkillFrontmatter(bodies[i])
-		was, _, _ := scan.SkillFrontmatter(bodies[len(recs)+i])
-		ev.UpstreamName = upstreamRename(nameOr(was, rec.Import.Dir()), name, c.Import.Dir())
 		events[i] = ev
 	}
 	return events, nil
-}
-
-// upstreamRename is the name a newer version gives a skill the base version
-// called was, when it is not was, and "" otherwise: the name the frontmatter
-// of the newer version's SKILL.md gives, else dir, the upstream's own
-// directory name. The skill keeps its library name, its branch and its
-// placements whatever either version calls it, and its SKILL.md is never
-// rewritten, so a library name that differed from the upstream's before
-// the update is no rename.
-func upstreamRename(was, frontmatter, dir string) string {
-	if name := nameOr(frontmatter, dir); name != was {
-		return name
-	}
-	return ""
-}
-
-// nameOr is the frontmatter name of a version, or dir, the upstream's own
-// directory name, when the frontmatter gives none.
-func nameOr(frontmatter, dir string) string {
-	if frontmatter == "" {
-		return dir
-	}
-	return frontmatter
-}
-
-// renameWarning is the warning for an update that names the skill called
-// name otherwise, upstream: the check gives it when it finds the update,
-// and the update once it applied it.
-func renameWarning(name, upstream string) string {
-	return fmt.Sprintf("%s: the source renamed it %q; it keeps its current name", name, upstream)
 }
 
 // parsePairDiffs reads what diff-tree --stdin -z --name-status prints for
@@ -1220,37 +1161,3 @@ func parsePairDiffs(out string) (map[string][]changedFile, error) {
 }
 
 func isHexDigit(b byte) bool { return b >= '0' && b <= '9' || b >= 'a' && b <= 'f' }
-
-// batchInOrder reads cat-file --batch output for n requests into their
-// bodies, in the order they were asked for: an object that is missing,
-// which names no object this request could find, has an empty body.
-func batchInOrder(out string, n int) ([]string, error) {
-	bodies := make([]string, 0, n)
-	for out != "" {
-		header, rest, ok := strings.Cut(out, "\n")
-		if !ok {
-			return nil, fmt.Errorf("git cat-file: truncated output at %q", header)
-		}
-		fields := strings.Fields(header)
-		size := -1
-		if len(fields) == 3 {
-			if v, err := strconv.Atoi(fields[2]); err == nil {
-				size = v
-			}
-		}
-		if size < 0 { // "<name> missing", or another answer that carries no object
-			bodies = append(bodies, "")
-			out = rest
-			continue
-		}
-		if size > len(rest) {
-			return nil, fmt.Errorf("git cat-file: truncated object %s", fields[0])
-		}
-		bodies = append(bodies, rest[:size])
-		out = strings.TrimPrefix(rest[size:], "\n")
-	}
-	if len(bodies) != n {
-		return nil, fmt.Errorf("git cat-file answered %d of %d requests", len(bodies), n)
-	}
-	return bodies, nil
-}

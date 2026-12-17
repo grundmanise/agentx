@@ -571,7 +571,6 @@ export interface UpdateAvailableEvent {
   candidate_hash: string;
   candidate_upstream_time?: string;
   files: ChangedFile[];
-  upstream_name?: string;
 }
 
 export interface ConflictEvent {

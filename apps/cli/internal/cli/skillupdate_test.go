@@ -1387,12 +1387,10 @@ exec `+realGit(t)+` "$@"
 }
 
 // TestSkillUpdateKeepsTheLocalNameThroughAnUpstreamRename: a newer version
-// whose SKILL.md names the skill otherwise is applied all the same. The
-// skill keeps its library name, its import branch and its placements, its
-// SKILL.md is laid out as the upstream wrote it, and the update says so in
-// the warning the check gave. The name is read from the candidate's
-// SKILL.md whether the update replaces the library directory, as here, or
-// merges edits into it.
+// whose SKILL.md names the skill otherwise is applied like any other, with
+// no warning: a skill is named by its folder. The skill keeps its library
+// name, its import branch and its placements, and its SKILL.md is laid out
+// as the upstream wrote it.
 func TestSkillUpdateKeepsTheLocalNameThroughAnUpstreamRename(t *testing.T) {
 	t.Parallel()
 	h, s, _ := updateHarness(t)
@@ -1402,8 +1400,7 @@ func TestSkillUpdateKeepsTheLocalNameThroughAnUpstreamRename(t *testing.T) {
 	candidate := h.ref(lineage.CandidateRef("alpha"))
 
 	out := h.mustRun("--json", "skill", "update", "alpha")
-	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"),
-		`alpha: the source renamed it "alpha-renamed"; it keeps its current name`)
+	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), "")
 	refs := h.refMap()
 	equal(t, "the import branch", refs[lineage.ManagedRef("alpha")], candidate)
 	equal(t, "a branch of the new name", refs[lineage.ManagedRef("alpha-renamed")], "")

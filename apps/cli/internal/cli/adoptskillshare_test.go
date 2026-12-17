@@ -231,9 +231,8 @@ func TestAdoptFindsSkillshareWhereItsConfigurationSays(t *testing.T) {
 
 // TestUpdateOfASkillImportedUnderSkillshareName: a skill Skillshare
 // installed in a group takes Skillshare's flat name in the library, which
-// its SKILL.md never gave it. An update that keeps the upstream's name is
-// no rename, so neither the check nor the update warns about it; one that
-// renames the skill upstream still does.
+// its SKILL.md never gave it. Its updates check and apply with no warning
+// about its name.
 func TestUpdateOfASkillImportedUnderSkillshareName(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -250,17 +249,9 @@ func TestUpdateOfASkillImportedUnderSkillshareName(t *testing.T) {
 	s.skill("skills/beta", "beta", "The second skill, revised", nil)
 	s.commit("beta revised")
 	out := h.mustRun("--json", "skill", "check-updates")
-	equal(t, "upstream_name", h.updateOf(out.stdout, "team__beta")["upstream_name"], nil)
+	h.updateOf(out.stdout, "team__beta")
 	equal(t, "the warnings of the check", strings.Join(warnings(h, out.stderr), "\n"), "")
 	out = h.mustRun("--json", "skill", "update", "team__beta")
 	equal(t, "the warnings of the update", strings.Join(warnings(h, out.stderr), "\n"), "")
-
-	s.skill("skills/beta", "beta-renamed", "The second skill, renamed", nil)
-	s.commit("beta renamed")
-	rename := `team__beta: the source renamed it "beta-renamed"; it keeps its current name`
-	out = h.mustRun("--json", "skill", "check-updates")
-	equal(t, "upstream_name of a rename", h.updateOf(out.stdout, "team__beta")["upstream_name"], "beta-renamed")
-	equal(t, "the warning of the check", strings.Join(warnings(h, out.stderr), "\n"), rename)
-	out = h.mustRun("--json", "skill", "update", "team__beta")
-	equal(t, "the warning of the update", strings.Join(warnings(h, out.stderr), "\n"), rename)
+	equal(t, "the updated skill", h.one(out.stdout, "library_skill")["name"], "team__beta")
 }
