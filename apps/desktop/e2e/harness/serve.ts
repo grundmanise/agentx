@@ -22,7 +22,7 @@
 // fails the test.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -142,28 +142,40 @@ export const scan = async (machine: Machine): Promise<InventoryEvent> => {
   return inventory;
 };
 
+/** When an update check of the machine last recorded that it ended, in ms; undefined before the first. */
+export const updatesCheckedAt = (machine: Machine): number | undefined => {
+  try {
+    return statSync(path.join(machine.home, ".agentx", "checks", "updates"))
+      .mtimeMs;
+  } catch {
+    return undefined;
+  }
+};
+
 /**
- * Waits for serve's update check at start to end, and returns the inventory that carries what it
+ * Waits for a serve's update check at start to end, and returns the inventory that carries what it
  * found. The check takes the home lock to save it, so a command that writes meanwhile can stop
- * with exit 7, and the updates it finds show only once it ends. A machine with no source runs none.
+ * with exit 7, and the updates it finds show only once it ends. With `after`, it waits for a check
+ * that ended later than that, as the check of a serve started since. A machine with no source runs
+ * none.
  */
 export const launchChecked = async (
-  machine: Machine
+  machine: Machine,
+  after = Number.NEGATIVE_INFINITY
 ): Promise<InventoryEvent> => {
-  let inventory = await scan(machine);
+  const inventory = await scan(machine);
   if (inventory.sources.length === 0) {
     return inventory;
   }
   await expect
     .poll(
-      async () => {
-        inventory = await scan(machine);
-        return inventory.updates_checked;
-      },
-      { timeout: 30_000 }
+      () => (updatesCheckedAt(machine) ?? Number.NEGATIVE_INFINITY) > after,
+      {
+        timeout: 30_000,
+      }
     )
-    .toBeDefined();
-  return inventory;
+    .toBe(true);
+  return await scan(machine);
 };
 
 /**

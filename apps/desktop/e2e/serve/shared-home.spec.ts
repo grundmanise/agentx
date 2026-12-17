@@ -25,6 +25,7 @@ import {
   scan,
   sourceRepo,
   toastGone,
+  updatesCheckedAt,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { openCreateSkillDialog } from "../harness/skills-header.ts";
@@ -183,10 +184,14 @@ test.describe("on a typical machine", () => {
     serve,
   }) => {
     cli.serveAt(serve);
-    const tab = await openPage(await machine.serve());
-    await Promise.all([app.goto("/#/sources"), tab.goto("/#/skills")]);
-    await Promise.all([launchPassed(app), launchPassed(tab)]);
+    await app.goto("/#/sources");
+    await launchPassed(app);
     await launchChecked(machine);
+    const appChecked = updatesCheckedAt(machine);
+    const tab = await openPage(await machine.serve());
+    await tab.goto("/#/skills");
+    await launchPassed(tab);
+    await launchChecked(machine, appChecked);
 
     await app
       .getByRole("group", { name: "Sources" })
