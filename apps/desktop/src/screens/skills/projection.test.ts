@@ -11,6 +11,7 @@ import type {
   SkillOrigin,
 } from "#/cli/events.gen.ts";
 import {
+  glyphOf,
   locationsOf,
   projectRows,
   showArgsOf,
@@ -437,4 +438,25 @@ test("a hub skill whose folder is missing: listed with its pill, and read for no
     { kind: "folder-missing", label: "Folder missing" },
   ]);
   assert.equal(row === undefined ? "" : showArgsOf(row), undefined);
+});
+
+test("a hub skill shows the fork glyph only when it was forked from a skill of a source", () => {
+  const hub = (upstream?: string): LibraryEntry => ({
+    content_hash: "h",
+    kind: "managed",
+    name: "notes",
+    placements: [],
+    source,
+    universal: [],
+    ...(upstream === undefined ? {} : { upstream }),
+  });
+  assert.equal(
+    glyphOf({ entry: hub(source), kind: "hub", modified: false }),
+    "fork"
+  );
+  assert.equal(glyphOf({ entry: hub(), kind: "hub", modified: false }), "dot");
+  assert.equal(
+    glyphOf({ entry: hub(source), kind: "hub", modified: true }),
+    "pencil"
+  );
 });
