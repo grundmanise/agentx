@@ -526,7 +526,7 @@ func TestAdoptRefusesAName(t *testing.T) {
 		{"linked", exitRefused, "so there is no folder of linked to import"},
 		{"liblink", exitRefused, "liblink is a symlink to " + filepath.Join(h.home, "elsewhere") + ", and agentx imports folders only"},
 		{"cloned", exitRefused, "cloned is a Git repository of its own, which agentx cannot import"},
-		{"occupied", exitRefused, filepath.Join(h.library, "occupied") + " is in the way: importing occupied puts the skill there"},
+		{"occupied", exitRefused, filepath.Join(h.library, "occupied") + " already exists"},
 		{"locked", exitRefused, "locked cannot be imported: agentx cannot write to " + gemini + " (permission denied)"},
 		{"who?", exitRefused, "is not a name the store can hold as a branch"},
 		{"tidy", exitNotFound, `no skill called "tidy" can be imported: no record names it`},
@@ -917,7 +917,7 @@ func TestLooseSkillReason(t *testing.T) {
 		{"a client's folder named as a managed skill", looseSkill{name: "pdf", path: "/claude/pdf", managed: true},
 			"/claude/pdf has the name of a skill agentx already manages. To import it, rename that folder"},
 		{"a client's folder whose library path is taken", looseSkill{name: "pdf", path: "/claude/pdf", blocked: "/lib/pdf"},
-			"/lib/pdf is in the way and is not a skill. To import it, move /lib/pdf somewhere else"},
+			"/lib/pdf already exists and is not a skill. To import it, move /lib/pdf somewhere else"},
 	} {
 		if got := tc.skill.reason(); got != tc.reason {
 			t.Errorf("%s: reason = %q, want %q", tc.name, got, tc.reason)
