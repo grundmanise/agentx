@@ -136,7 +136,7 @@ func (l looseSkill) reason() string {
 	case l.managed && !l.leftover:
 		return managedNameRow(l.path)
 	case l.blocked != "":
-		return quotedPath(l.blocked) + " is in the way and is not a skill. To import it, move " + quotedPath(l.blocked) + " somewhere else"
+		return quotedPath(l.blocked) + " already exists and is not a skill. To import it, move " + quotedPath(l.blocked) + " somewhere else"
 	case heldNameRefusal(l.name) != "":
 		return invalidNameRow(l.path)
 	case l.repo != "":
@@ -595,9 +595,9 @@ func (inv *invocation) adoptRoom(fk *forking) error {
 		return nil
 	}
 	inWay := func(path string) error {
-		return refuse(exitRefused, quotedPath(path)+" is in the way: importing "+sanitised(fk.src.name)+" puts the skill there",
+		return refuse(exitRefused, quotedPath(path)+" already exists",
 			"move "+quotedPath(path)+" somewhere else, then "+fk.again()).
-			listed(quotedPath(path) + " is in the way. To import it, move " + quotedPath(path) + " somewhere else")
+			listed(quotedPath(path) + " already exists. To import it, move " + quotedPath(path) + " somewhere else")
 	}
 	libPath := inv.libraryPath(fk.src.name)
 	if fk.linked {

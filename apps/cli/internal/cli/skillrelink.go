@@ -16,12 +16,9 @@ import (
 func newSkillRelinkCommand(inv *invocation) *cobra.Command {
 	return &cobra.Command{
 		Use:         "relink <name> <folder>",
-		Short:       "Point a hub skill at its skill folder",
+		Short:       "Tell agentx where a hub skill's folder moved to",
 		Annotations: map[string]string{annotationSection: "skills"},
-		Long: "Point the hub skill <name> at <folder>. Use it when you moved the skill's folder,\n" +
-			"or when the folder is missing.\n\n" +
-			"A folder that holds the skill is linked. A folder that is empty, or does not\n" +
-			"exist, gets the skill's files.",
+		Long:        "Tell agentx where a hub skill's folder moved to, or pick an empty folder to restore the skill's files there.",
 		Example: examples(
 			"agentx skill relink pdf ~/Code/skills/pdf", "pdf's folder moved to ~/Code/skills/pdf",
 			"agentx skill relink pdf ~/.agents/skills/pdf", "restore pdf in the library",
