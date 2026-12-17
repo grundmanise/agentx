@@ -143,6 +143,30 @@ export const scan = async (machine: Machine): Promise<InventoryEvent> => {
 };
 
 /**
+ * Waits for serve's update check at start to end, and returns the inventory that carries what it
+ * found. The check takes the home lock to save it, so a command that writes meanwhile can stop
+ * with exit 7, and the updates it finds show only once it ends. A machine with no source runs none.
+ */
+export const launchChecked = async (
+  machine: Machine
+): Promise<InventoryEvent> => {
+  let inventory = await scan(machine);
+  if (inventory.sources.length === 0) {
+    return inventory;
+  }
+  await expect
+    .poll(
+      async () => {
+        inventory = await scan(machine);
+        return inventory.updates_checked;
+      },
+      { timeout: 30_000 }
+    )
+    .toBeDefined();
+  return inventory;
+};
+
+/**
  * Makes a bare repo that stands in for github.com/<slug>, holding skills in one commit, and returns
  * its GitHub URL.
  */

@@ -20,6 +20,8 @@ import {
   expect,
   expectScreen,
   journal,
+  launchChecked,
+  launchPassed,
   scan,
   sourceRepo,
   toastGone,
@@ -183,6 +185,8 @@ test.describe("on a typical machine", () => {
     cli.serveAt(serve);
     const tab = await openPage(await machine.serve());
     await Promise.all([app.goto("/#/sources"), tab.goto("/#/skills")]);
+    await Promise.all([launchPassed(app), launchPassed(tab)]);
+    await launchChecked(machine);
 
     await app
       .getByRole("group", { name: "Sources" })
