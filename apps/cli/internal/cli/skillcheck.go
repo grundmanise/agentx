@@ -68,7 +68,7 @@ type updateAvailableEvent struct {
 	CandidateHash         string        `json:"candidate_hash"`
 	CandidateUpstreamTime string        `json:"candidate_upstream_time,omitempty"` // when another machine published the update, RFC 3339 in UTC: the hub tip's committer time; absent for a newer upstream version and for a hub tip that is an import commit
 	Files                 []changedFile `json:"files"`
-	UpstreamName          string        `json:"upstream_name,omitempty"` // present when the upstream names the skill otherwise
+	UpstreamName          string        `json:"upstream_name,omitempty"` // present when the upstream names the skill otherwise than the base version did
 
 	local string // a hub update's: the commit the skill's branch holds here
 }
@@ -1091,9 +1091,8 @@ func (inv *invocation) recordCheck(
 // every candidate at once, so that a check that finds a hundred updates
 // costs what one that finds one costs: one diff-tree reading every pair of
 // trees from its standard input, each base version's against its
-// candidate's, and one cat-file of every candidate's SKILL.md, whose name
-// is the one an install of that version would take, and of a fork's base
-// version's.
+// candidate's, and one cat-file of every candidate's SKILL.md and every
+// base version's, whose names tell whether the upstream renamed the skill.
 func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub string, recs []lineage.Record) ([]updateAvailableEvent, error) {
 	if len(recs) == 0 {
 		return nil, nil
@@ -1107,17 +1106,13 @@ func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub strin
 		}
 		blobs.WriteString(rec.Candidate.Commit + ":" + rec.Candidate.Import.Dir() + "/SKILL.md\n")
 	}
-	// A fork keeps the name it was forked under whatever its SKILL.md says,
-	// and its SKILL.md takes the upstream's through the merge, so the
+	// A skill keeps its library name whatever its SKILL.md says, so the
 	// upstream renames it only when the candidate names it otherwise than
 	// the base version did: the base's SKILL.md is read in the same batch.
-	baseAt, n := map[int]int{}, len(recs)
-	for i, rec := range recs {
-		if rec.Kind == lineage.KindFork {
-			blobs.WriteString(rec.Commit + ":" + rec.Import.Dir() + "/SKILL.md\n")
-			baseAt[i], n = n, n+1
-		}
+	for _, rec := range recs {
+		blobs.WriteString(rec.Commit + ":" + rec.Import.Dir() + "/SKILL.md\n")
 	}
+	n := 2 * len(recs)
 	out, err := inv.git.IsolatedInput(ctx, gitDir, strings.NewReader(pairs.String()), "diff-tree", "--stdin", "-r", "-z", "--no-renames", "--name-status")
 	if err != nil {
 		return nil, storeFailure(err)
@@ -1149,31 +1144,32 @@ func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub strin
 		}
 		sort.Slice(ev.Files, func(i, j int) bool { return ev.Files[i].Path < ev.Files[j].Path })
 		name, _, _ := scan.SkillFrontmatter(bodies[i])
-		was := rec.Name
-		if j, ok := baseAt[i]; ok {
-			was, _, _ = scan.SkillFrontmatter(bodies[j])
-			if was == "" {
-				was = rec.Import.Dir()
-			}
-		}
-		ev.UpstreamName = upstreamRename(was, name, c.Import.Dir())
+		was, _, _ := scan.SkillFrontmatter(bodies[len(recs)+i])
+		ev.UpstreamName = upstreamRename(nameOr(was, rec.Import.Dir()), name, c.Import.Dir())
 		events[i] = ev
 	}
 	return events, nil
 }
 
-// upstreamRename is the name an install of a newer version would give the
-// skill called name, when it is not name, and "" otherwise: the name the
-// frontmatter of the version's SKILL.md gives, else dir, the upstream's own
+// upstreamRename is the name a newer version gives a skill the base version
+// called was, when it is not was, and "" otherwise: the name the frontmatter
+// of the newer version's SKILL.md gives, else dir, the upstream's own
 // directory name. The skill keeps its library name, its branch and its
-// placements whatever the version calls it, and its SKILL.md is never
-// rewritten.
-func upstreamRename(name, frontmatter, dir string) string {
-	if frontmatter == "" {
-		frontmatter = dir
+// placements whatever either version calls it, and its SKILL.md is never
+// rewritten, so a library name that differed from the upstream's before
+// the update is no rename.
+func upstreamRename(was, frontmatter, dir string) string {
+	if name := nameOr(frontmatter, dir); name != was {
+		return name
 	}
-	if frontmatter == name {
-		return ""
+	return ""
+}
+
+// nameOr is the frontmatter name of a version, or dir, the upstream's own
+// directory name, when the frontmatter gives none.
+func nameOr(frontmatter, dir string) string {
+	if frontmatter == "" {
+		return dir
 	}
 	return frontmatter
 }
@@ -1182,7 +1178,7 @@ func upstreamRename(name, frontmatter, dir string) string {
 // name otherwise, upstream: the check gives it when it finds the update,
 // and the update once it applied it.
 func renameWarning(name, upstream string) string {
-	return fmt.Sprintf("%s: the update names the skill %q; updating it keeps the name %s", name, upstream, name)
+	return fmt.Sprintf("%s: the source renamed it %q; it keeps its current name", name, upstream)
 }
 
 // parsePairDiffs reads what diff-tree --stdin -z --name-status prints for

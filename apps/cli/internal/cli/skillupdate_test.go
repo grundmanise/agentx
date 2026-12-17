@@ -1403,7 +1403,7 @@ func TestSkillUpdateKeepsTheLocalNameThroughAnUpstreamRename(t *testing.T) {
 
 	out := h.mustRun("--json", "skill", "update", "alpha")
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"),
-		`alpha: the update names the skill "alpha-renamed"; updating it keeps the name alpha`)
+		`alpha: the source renamed it "alpha-renamed"; it keeps its current name`)
 	refs := h.refMap()
 	equal(t, "the import branch", refs[lineage.ManagedRef("alpha")], candidate)
 	equal(t, "a branch of the new name", refs[lineage.ManagedRef("alpha-renamed")], "")

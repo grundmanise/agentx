@@ -1251,7 +1251,7 @@ func TestSkillCheckNamesAnUpstreamRename(t *testing.T) {
 	out := h.mustRun("--json", "skill", "check-updates")
 	equal(t, "upstream_name", h.updateOf(out.stdout, "alpha")["upstream_name"], "alpha-renamed")
 	equal(t, "the warning", strings.Join(warnings(h, out.stderr), "\n"),
-		`alpha: the update names the skill "alpha-renamed"; updating it keeps the name alpha`)
+		`alpha: the source renamed it "alpha-renamed"; it keeps its current name`)
 	again := h.mustRun("--json", "skill", "check-updates")
 	equal(t, "upstream_name again", h.updateOf(again.stdout, "alpha")["upstream_name"], "alpha-renamed")
 	equal(t, "the warnings of a check that moved nothing", again.stderr, "")

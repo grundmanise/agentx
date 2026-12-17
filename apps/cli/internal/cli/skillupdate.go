@@ -937,8 +937,20 @@ func (r *updateRun) read(ctx context.Context) error {
 		return storeFailure(err)
 	}
 	r.bodies = bodies
+	var specs strings.Builder
 	for _, u := range ready {
-		u.upstreamName = upstreamNameOf(u, bodies)
+		specs.WriteString(u.rec.Commit + ":" + u.rec.Import.Dir() + "/SKILL.md\n")
+	}
+	out, err := r.inv.git.IsolatedInput(ctx, r.gitDir, strings.NewReader(specs.String()), "cat-file", "--batch")
+	if err != nil {
+		return storeFailure(err)
+	}
+	was, err := batchInOrder(out, len(ready))
+	if err != nil {
+		return storeFailure(err)
+	}
+	for i, u := range ready {
+		u.upstreamName = upstreamNameOf(u, was[i], bodies)
 	}
 	return nil
 }
@@ -1017,15 +1029,16 @@ func changedWhileUpdating(name string) *failure {
 		"run '"+skillCommand("update", name)+"' again to update it as it is now")
 }
 
-// upstreamNameOf is the name an install of the candidate's version would
-// give the skill, when it is not the skill's library name, and ""
+// upstreamNameOf is the name the candidate's version gives the skill, when
+// it is not the name base, the base version's SKILL.md, gives it, and ""
 // otherwise, see upstreamRename.
-func upstreamNameOf(u *updating, bodies map[string]string) string {
+func upstreamNameOf(u *updating, base string, bodies map[string]string) string {
+	was, _, _ := scan.SkillFrontmatter(base)
 	name := ""
 	if ids := skillFileBlob(u.theirs); len(ids) > 0 {
 		name, _, _ = scan.SkillFrontmatter(bodies[ids[0]])
 	}
-	return upstreamRename(u.name, name, u.next.Import.Dir())
+	return upstreamRename(nameOr(was, u.rec.Import.Dir()), name, u.next.Import.Dir())
 }
 
 // apply reads every skill's inputs again under the lock and applies the
