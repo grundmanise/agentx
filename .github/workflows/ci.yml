@@ -318,7 +318,7 @@ jobs:
   random-walk:
     name: Random walk
     needs: desktop-serve-image
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -374,7 +374,7 @@ jobs:
           path: apps/desktop/test-results/**/test-failed-*.png
 
       - name: Open an issue, or comment on the open one
-        if: failure() && steps.walk.outcome == 'failure' && github.event_name != 'pull_request'
+        if: failure() && steps.walk.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
           SEED: ${{ steps.seed.outputs.seed }}
