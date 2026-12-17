@@ -105,10 +105,6 @@ export const refusalText = (reason: string, home: string | undefined) => {
       / is not a name the (?:library|store) can hold/u,
       () => "Not a valid skill name",
     ],
-    [
-      /^(?<path>.+) is in the way: /u,
-      (m) => `${tildePath(m.groups?.path ?? "", home)} is in the way`,
-    ],
   ];
   for (const [pattern, words] of rules) {
     const match = pattern.exec(reason);

@@ -247,7 +247,7 @@ agentx cannot import a folder:
 | `<folder> is inside the library` | Import the skill by its name: `agentx skill import <name>`. |
 | `<folder> is inside <name>'s skill folder` or `<folder> holds <name>'s skill folder` | A skill's folder cannot hold another skill's folder. Move one of them. |
 | `<folder> is already <name>'s skill folder` | Nothing: the folder is already a skill in your library. |
-| `agentx already manages a skill called <name>`, or `<path> is in the way` | Rename the folder, then import it under the new name. |
+| `agentx already manages a skill called <name>`, or `<path> already exists` | Rename the folder, then import it under the new name. |
 | `no skill found at <folder>` | Add a `SKILL.md`, or name a folder that holds skills. |
 
 If you move the folder later, point the skill at it with [`agentx skill relink`](/cli/fork#recover-a-hub-skill).
@@ -324,7 +324,7 @@ The preview lists a skill under `Cannot import` with the reason and what to do. 
 | `a Git repository of its own. To import it, move <path>/.git out of the folder` | The skill's folder holds its own `.git`. Move the `.git` somewhere else |
 | `a name agentx cannot store a skill under. To import it, rename <folder>` | The folder's name has a character Git can't use in a branch name, such as a space or `?`. Rename the folder |
 | `<folder> has the name of a skill agentx already manages. To import it, rename that folder` | A client's skills folder holds a skill with the name of a skill agentx manages. A name that differs only by capital letters counts as the same |
-| `<path> is in the way and is not a skill. To import it, move <path> somewhere else` | The skill is in a client's skills folder, and your library holds something else under its name |
+| `<path> already exists and is not a skill. To import it, move <path> somewhere else` | The skill is in a client's skills folder, and your library holds something else under its name |
 | `only in <folder>, where no agent looks for skills. To import it, move that folder to <path>` | Another tool installed the skill from a place agentx cannot install from, and keeps it in a folder of its own. Move it into your library |
 | `a whole repository that Skillshare tracks. Add it with 'agentx source add <url>', then install its skills` | Skillshare tracks the whole repository, as a `_name` folder with skills inside. Add the repository with `agentx source add` and install its skills with `agentx skill add` |
 | `a file, and a skill is a folder. To import it, put the skill's folder at <path>` | Your library holds a file under the skill's name |
