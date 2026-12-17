@@ -18,6 +18,7 @@ import {
 } from "#/components/ui/popover.tsx";
 import {
   filterCount,
+  GROUP_BUILT_IN,
   GROUP_DISK,
   GROUP_PLUGINS,
   GROUP_HUB,
@@ -38,6 +39,7 @@ const shows: { value: Show; label: string }[] = [
   { label: groupName(GROUP_HUB), value: "hub" },
   { label: groupName(GROUP_PLUGINS), value: "plugins" },
   { label: groupName(GROUP_DISK), value: "unmanaged" },
+  { label: groupName(GROUP_BUILT_IN), value: "built-in" },
   { label: "Updates", value: "updates" },
 ];
 
