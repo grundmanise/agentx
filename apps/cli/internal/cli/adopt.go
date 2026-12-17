@@ -303,6 +303,9 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 		return err
 	}
 	plans = append(plans, linked...)
+	if err := plannedFolderRefusal(plans); err != nil {
+		return err
+	}
 	var summaries []string
 	for _, fk := range plans {
 		if err := inv.makeFork(ctx, fk); err != nil {

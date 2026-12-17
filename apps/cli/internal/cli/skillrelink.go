@@ -122,7 +122,8 @@ func (inv *invocation) skillRelink(ctx context.Context, name, arg string) error 
 // runs every refusal of the relink before anything is written: a name no
 // branch holds as a hub skill, a folder that is no folder, one inside
 // agentx home, the library or another library entry's folder, or holding
-// one, see placeRefusal, one holding a SKILL.md that names another skill
+// one, see placeRefusal, one in an agent client's own skills directory,
+// see clientDirUse, one holding a SKILL.md that names another skill
 // or no SKILL.md and other files, and a library entry that is the skill
 // folder itself, which a link elsewhere would replace, or neither a
 // directory nor a symlink.
@@ -160,6 +161,9 @@ func (inv *invocation) planRelink(ctx context.Context, name, arg string) (relink
 	if path != f.libPath {
 		r.folder = realPath(path)
 		if err := inv.placeRefusal(r.folder, name, false); err != nil {
+			return relinking{}, err
+		}
+		if err := inv.clientDirUse(filepath.Dir(r.folder), "hold "+sanitised(name)+"'s skill folder"); err != nil {
 			return relinking{}, err
 		}
 	}

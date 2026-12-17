@@ -165,7 +165,9 @@ func linksTo(state, libPath, folder string) bool {
 // name, or of a name that differs only by case, refuse the run, and so
 // does a folder named like one of names, the skills the run imports by
 // name: one name holds one skill. A folder inside another of folders
-// refuses it too: one skill folder never holds another.
+// refuses it too: one skill folder never holds another. So does a folder
+// holding a Git repository the import would refuse, see
+// nestedRepoPreview, before any folder is imported.
 func (inv *invocation) adoptFolders(ctx context.Context, folders, names []string) ([]*forking, error) {
 	folders = byFolderName(folders)
 	for _, outer := range folders {
@@ -184,6 +186,9 @@ func (inv *invocation) adoptFolders(ctx context.Context, folders, names []string
 		}
 		seen[strings.ToLower(filepath.Base(folder))] = quotedPath(folder)
 		fk, err := inv.planFolderAdoption(ctx, folder)
+		if err == nil {
+			err = inv.nestedRepoPreview(ctx, filepath.Base(folder), folder)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -211,6 +216,27 @@ func heldFolderRefusal(outer string, folders []string) error {
 	for _, inner := range folders {
 		if inner != outer && within(inner, outer) {
 			return fail(exitRefused, quotedPath(outer)+" holds "+sanitised(filepath.Base(inner))+"'s skill folder", "")
+		}
+	}
+	return nil
+}
+
+// plannedFolderRefusal refuses plans when the skill folder one of them
+// ends in, by its real path, holds the one another ends in: a linked
+// folder, or where an adoption out of an agent client's own skills
+// directory moves to. Nothing is written before it.
+func plannedFolderRefusal(plans []*forking) error {
+	folders := make([]string, 0, len(plans))
+	for _, fk := range plans {
+		folder := fk.from
+		if !fk.linked && fk.folder != "" {
+			folder = fk.folder
+		}
+		folders = append(folders, realPath(folder))
+	}
+	for _, outer := range folders {
+		if err := heldFolderRefusal(outer, folders); err != nil {
+			return err
 		}
 	}
 	return nil
