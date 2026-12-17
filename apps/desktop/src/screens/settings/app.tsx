@@ -1,6 +1,7 @@
 // App: the app's version, when it last checked, Release notes and All releases, and one button
 // that checks for updates and, once a check finds one, follows it as the title bar does
-// (`src/app/app-update-status.tsx`): Update, Installing, Restart to update. Then the update track
+// (`src/app/app-update-status.tsx`): Update, Installing, Restart to update. Beside Update, Check
+// for new updates checks again, and a newer update takes the place of the one found. Then the update track
 // (Stable or Nightly, a segmented control) and Automatic update checks, app preferences (ADR 0013,
 // ADR 0019), and on macOS the `agentx` command, which Install links into `PATH` on demand
 // (`src/app/cli-command.ts`). Release notes opens this version's release on GitHub, What's new
@@ -34,11 +35,17 @@ import {
 } from "#/app/cli-command.ts";
 import type { CliCommand } from "#/app/cli-command.ts";
 import { CountSlot } from "#/components/count-slot.tsx";
+import { RefreshIcon } from "#/components/icons/refresh.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group.tsx";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "#/components/ui/tooltip.tsx";
 import { WarningTip } from "#/components/warning-tip.tsx";
 import { useAppSettings } from "#/lib/app-settings.ts";
 import type { UpdateTrack } from "#/lib/app-settings.ts";
@@ -109,6 +116,32 @@ const updateAction = (
 };
 
 /**
+ * Check for new updates, a ghost icon button beside Update: checks again, and a newer update
+ * takes the place of the one found, in the title bar too. It never installs. While the check runs
+ * a `Spinner` takes the refresh icon's place, and Update waits for it.
+ */
+const CheckAgain = ({ checking }: { checking: boolean }) => (
+  <Tooltip>
+    <TooltipTrigger asChild>
+      <Button
+        track="settings.app-update-check-again"
+        variant="ghost"
+        size="icon-sm"
+        aria-label="Check for new updates"
+        aria-busy={checking ? true : undefined}
+        disabled={checking}
+        onClick={() => {
+          void checkAppUpdateNow();
+        }}
+      >
+        {checking ? <Spinner /> : <RefreshIcon />}
+      </Button>
+    </TooltipTrigger>
+    <TooltipContent>Check for new updates</TooltipContent>
+  </Tooltip>
+);
+
+/**
  * The button of the version row: Check for updates, or the update a check found. One button
  * through every phase, so its width and colours ease from one to the next. While installing it is
  * as wide as "Installing 100%" from 0% on, as the title bar's pill is. The download's progress
@@ -123,14 +156,15 @@ const UpdateButton = () => {
   );
   const busy = phase === "checking" || phase === "installing";
   return (
-    <span className="inline-flex tabular-nums">
+    <span className="gap-row-inline inline-flex items-center tabular-nums">
+      {phase === "available" && <CheckAgain checking={checking} />}
       <MorphButton
         morph={phase}
         variant={variant}
         size="sm"
         track={track}
         aria-busy={busy ? true : undefined}
-        disabled={phase === "checking"}
+        disabled={phase === "checking" || checking}
         onClick={onClick}
       >
         {phase === "checking" && <Spinner />}
