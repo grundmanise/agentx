@@ -99,6 +99,15 @@ const gatedSource = (machine: Machine, slug: string) => {
 };
 
 /**
+ * Whether an agentx command run with `args` runs now. A run that was stopped takes the home lock
+ * to clean up before it ends.
+ */
+const running = (args: string) =>
+  spawnSync("ps", ["-A", "-o", "args="], { encoding: "utf-8" })
+    .stdout.split("\n")
+    .some((line) => line.endsWith(`agentx ${args} --json`));
+
+/**
  * Holds agentx's home lock from a shell, as a long command would, until the process is killed:
  * flock runs the shell in its own process, which holds the lock, so killing it releases the lock.
  */
@@ -130,6 +139,29 @@ const runRefused = async (page: Page, door: Door) => {
     predicate: ({ payload }) => String(payload).includes('"exit_code":7'),
     timeout: 0,
   });
+};
+
+/**
+ * Opens the app at `appRoute`, then a tab on a serve of its own at `tabRoute`, and returns the tab
+ * once each serve's work at start has ended, see launchChecked: that work takes the home lock, so a
+ * run of either page meanwhile can stop with exit 7.
+ */
+const openBoth = async (
+  app: Page,
+  appRoute: string,
+  machine: Machine,
+  openPage: (door: Door) => Promise<Page>,
+  tabRoute: string
+) => {
+  await app.goto(appRoute);
+  await launchPassed(app);
+  await launchChecked(machine);
+  const appChecked = updatesCheckedAt(machine);
+  const tab = await openPage(await machine.serve());
+  await tab.goto(tabRoute);
+  await launchPassed(tab);
+  await launchChecked(machine, appChecked);
+  return tab;
 };
 
 const junieSwitch = (page: Page) =>
@@ -184,14 +216,13 @@ test.describe("on a typical machine", () => {
     serve,
   }) => {
     cli.serveAt(serve);
-    await app.goto("/#/sources");
-    await launchPassed(app);
-    await launchChecked(machine);
-    const appChecked = updatesCheckedAt(machine);
-    const tab = await openPage(await machine.serve());
-    await tab.goto("/#/skills");
-    await launchPassed(tab);
-    await launchChecked(machine, appChecked);
+    const tab = await openBoth(
+      app,
+      "/#/sources",
+      machine,
+      openPage,
+      "/#/skills"
+    );
 
     await app
       .getByRole("group", { name: "Sources" })
@@ -283,8 +314,13 @@ test.describe("on a typical machine", () => {
   }) => {
     cli.serveAt(serve);
     const slow = gatedSource(machine, "slowpoke/skills");
-    const tab = await openPage(await machine.serve());
-    await Promise.all([app.goto("/#/sources"), tab.goto("/#/agents")]);
+    const tab = await openBoth(
+      app,
+      "/#/sources",
+      machine,
+      openPage,
+      "/#/agents"
+    );
     await addSourceIn(app, "slowpoke/skills");
     await expect.poll(() => slow.waiting()).toBe(true);
 
@@ -401,15 +437,21 @@ test.describe("on a typical machine", () => {
     cli.serveAt(serve);
     const first = gatedSource(machine, "slowpoke/first");
     const second = gatedSource(machine, "slowpoke/second");
-    const tab = await openPage(await machine.serve());
-    await Promise.all([app.goto("/#/sources"), tab.goto("/#/sources")]);
+    const tab = await openBoth(
+      app,
+      "/#/sources",
+      machine,
+      openPage,
+      "/#/sources"
+    );
     await addSourceIn(app, "slowpoke/first");
     await addSourceIn(tab, "slowpoke/second");
     await expect.poll(() => first.waiting()).toBe(true);
     await expect.poll(() => second.waiting()).toBe(true);
 
     await tab.context().close();
-    await expect.poll(() => second.waiting()).toBe(false);
+    await expect.poll(() => running("source add slowpoke/second")).toBe(false);
+    expect(second.waiting()).toBe(false);
     expect(first.waiting()).toBe(true);
     first.open();
     second.open();

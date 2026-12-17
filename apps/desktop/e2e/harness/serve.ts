@@ -22,7 +22,14 @@
 // fails the test.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { lstatSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -153,11 +160,12 @@ export const updatesCheckedAt = (machine: Machine): number | undefined => {
 };
 
 /**
- * Waits for a serve's update check at start to end, and returns the inventory that carries what it
- * found. The check takes the home lock to save it, so a command that writes meanwhile can stop
- * with exit 7, and the updates it finds show only once it ends. With `after`, it waits for a check
- * that ended later than that, as the check of a serve started since. A machine with no source runs
- * none.
+ * Waits for a serve's update check at start to end, and for the maintenance of the store that
+ * follows it, and returns the inventory that carries what the check found. Both take the home lock
+ * to save what they did, so a command that writes meanwhile can stop with exit 7, and the updates
+ * the check finds show only once it ends. With `after`, it waits for a check that ended later than
+ * that, as the check of a serve started since. A machine with no source runs no check. The first
+ * serve on a machine maintains its store; one started within a day of it does not.
  */
 export const launchChecked = async (
   machine: Machine,
@@ -169,7 +177,9 @@ export const launchChecked = async (
   }
   await expect
     .poll(
-      () => (updatesCheckedAt(machine) ?? Number.NEGATIVE_INFINITY) > after,
+      () =>
+        (updatesCheckedAt(machine) ?? Number.NEGATIVE_INFINITY) > after &&
+        existsSync(path.join(machine.home, ".agentx", "maintained")),
       {
         timeout: 30_000,
       }
