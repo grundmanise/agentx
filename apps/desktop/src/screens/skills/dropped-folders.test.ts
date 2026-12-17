@@ -26,14 +26,24 @@ test("a path's own name and the folder that holds it", () => {
   }
 });
 
-test("the rows while the CLI reads the folders dropped: each by name, in the folder it is in", () => {
+test("the rows while the CLI reads the folders dropped: each by name, in the folder it is in, with its path", () => {
   assert.deepEqual(
-    folderPlan(["/home/me/Code/skills/pdf", "/home/me/Desktop/docx"]),
+    folderPlan(["/home/me/Code/skills/pdf", "/home/me/Desktop/pdf"]),
     {
       leftOut: [],
       skills: [
-        { from: "/home/me/Code/skills", name: "pdf", origin: "folder" },
-        { from: "/home/me/Desktop", name: "docx", origin: "folder" },
+        {
+          folder: "/home/me/Code/skills/pdf",
+          from: "/home/me/Code/skills",
+          name: "pdf",
+          origin: "folder",
+        },
+        {
+          folder: "/home/me/Desktop/pdf",
+          from: "/home/me/Desktop",
+          name: "pdf",
+          origin: "folder",
+        },
       ],
     }
   );

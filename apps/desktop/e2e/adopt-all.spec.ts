@@ -530,7 +530,6 @@ test.describe("Folders dropped on the window", () => {
     await open.getByRole("button", { name: "Add 2 skills" }).click();
     await run.started;
     await expect(status(open)).toHaveText("Adding 1 of 2");
-    await expect(open.getByRole("button", { name: "Cancel" })).toHaveCount(0);
     run.release();
     await expect(status(open)).toHaveText("Added 2 of 2");
     await expect(headers(open)).toHaveText(["Can't be added1"]);

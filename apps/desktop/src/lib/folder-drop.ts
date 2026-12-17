@@ -22,7 +22,11 @@ export const listenFolderDrops = (handlers: FolderDropHandlers) => {
       // A browser gives no paths, so it takes no drop.
     };
   }
+  let disposed = false;
   const stop = getCurrentWebview().onDragDropEvent(({ payload }) => {
+    if (disposed) {
+      return;
+    }
     switch (payload.type) {
       case "enter": {
         if (payload.paths.length > 0) {
@@ -50,6 +54,7 @@ export const listenFolderDrops = (handlers: FolderDropHandlers) => {
     }
   });
   return () => {
+    disposed = true;
     void (async () => {
       (await stop)();
     })();

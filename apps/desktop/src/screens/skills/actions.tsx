@@ -407,7 +407,7 @@ export const relinkedText = (
   if (summary.startsWith("restored ")) {
     return `Restored ${name} skill in ${folder}`;
   }
-  if (summary.includes("is already")) {
+  if (summary.startsWith(`${name}'s skill folder is already `)) {
     return `${name} skill is already in ${folder}`;
   }
   return `Relinked ${name} skill to ${folder}`;
