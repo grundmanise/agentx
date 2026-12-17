@@ -42,7 +42,7 @@ test("an update the check finds installs from the title bar, then restarts the a
 
   await offers(page, "0.4.0");
   await updateButton(page).click();
-  await expect(updateButton(page)).toHaveAccessibleName("Installing…");
+  await expect(updateButton(page)).toHaveAccessibleName("Installing 0%");
   await expect(updateButton(page)).toHaveAttribute("aria-busy", "true");
 
   await cli.appUpdateProgress(42, 100);
@@ -64,6 +64,9 @@ test("the pill keeps its width while the percent counts, and its rim stays drawn
   await page.goto("/#/skills");
 
   await updateButton(page).click();
+  await expect(updateButton(page)).toHaveAccessibleName("Installing 0%");
+  await settled(updateButton(page));
+  const waiting = await updateButton(page).boundingBox();
   await cli.appUpdateProgress(5, 100);
   await expect(updateButton(page)).toHaveAccessibleName("Installing 5%");
   const canvas = updateButton(page).locator("canvas[data-progress]");
@@ -100,6 +103,7 @@ test("the pill keeps its width while the percent counts, and its rim stays drawn
   });
   await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d*$/u);
   const before = await updateButton(page).boundingBox();
+  expect(before?.width).toBe(waiting?.width);
 
   await cli.appUpdateProgress(100, 100);
   await expect(updateButton(page)).toHaveAccessibleName("Installing 100%");
@@ -109,8 +113,9 @@ test("the pill keeps its width while the percent counts, and its rim stays drawn
 
   cli.endAppUpdateInstall();
   await expect(updateButton(page)).toHaveAccessibleName("Restart to update");
-  // The first count is the observer's own first call; the second, the resize the new label brings.
-  await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d* [1-9]\d*$/u);
+  // The first count is the observer's own first call; the rest, each frame of the ease to the new
+  // label's width.
+  await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d*(?: [1-9]\d*)+$/u);
 });
 
 test("in the narrowest window the command field stays centred and the update pill narrows beside it", async ({
@@ -331,7 +336,7 @@ test("an update a check finds opens its release from What's new and installs fro
     .getByRole("button", { exact: true, name: "Update" })
     .click();
   await expect(
-    section(page).getByRole("button", { name: "Installing…" })
+    section(page).getByRole("button", { name: "Installing 0%" })
   ).toHaveAttribute("aria-busy", "true");
   await cli.appUpdateProgress(42, 100);
   await expect(
@@ -407,12 +412,68 @@ test("the App button eases its width and colours from one phase to the next", as
   await recordEases(update);
 
   await update.click();
-  const installing = section(page).getByRole("button", { name: "Installing…" });
+  const installing = section(page).getByRole("button", {
+    name: "Installing 0%",
+  });
   await expect(installing).toBeVisible();
   await settled(installing);
   const to = await lookOf(installing);
   expect(from.width).not.toBe(to.width);
   expect(await easesOf(installing)).toEqual([
+    {
+      background: [from.background, to.background],
+      width: [from.width, to.width],
+    },
+  ]);
+});
+
+test("the App button keeps its width from 0% to 100%", async ({
+  cli,
+  page,
+}) => {
+  launch(cli, "synced");
+  cli.offerAppUpdate("0.4.0");
+  cli.holdAppUpdateInstall();
+  await page.goto("/#/settings");
+  await section(page)
+    .getByRole("button", { exact: true, name: "Update" })
+    .click();
+  const installing = section(page).getByRole("button", {
+    name: /^Installing/u,
+  });
+  await expect(installing).toHaveAccessibleName("Installing 0%");
+  await settled(installing);
+  const zero = await lookOf(installing);
+  await recordEases(installing);
+
+  await cli.appUpdateProgress(42, 100);
+  await expect(installing).toHaveAccessibleName("Installing 42%");
+  expect(await lookOf(installing)).toEqual(zero);
+  await cli.appUpdateProgress(100, 100);
+  await expect(installing).toHaveAccessibleName("Installing 100%");
+  expect(await lookOf(installing)).toEqual(zero);
+  expect(await easesOf(installing)).toEqual([]);
+});
+
+test("the title bar pill eases its width from one phase to the next", async ({
+  cli,
+  page,
+}) => {
+  launch(cli, "synced");
+  cli.offerAppUpdate("0.4.0");
+  cli.holdAppUpdateInstall();
+  await page.goto("/#/skills");
+  await expect(updateButton(page)).toHaveAccessibleName(latest);
+  await settled(updateButton(page));
+  const from = await lookOf(updateButton(page));
+  await recordEases(updateButton(page));
+
+  await updateButton(page).click();
+  await expect(updateButton(page)).toHaveAccessibleName("Installing 0%");
+  await settled(updateButton(page));
+  const to = await lookOf(updateButton(page));
+  expect(from.width).not.toBe(to.width);
+  expect(await easesOf(updateButton(page))).toEqual([
     {
       background: [from.background, to.background],
       width: [from.width, to.width],
@@ -437,7 +498,9 @@ test("with reduced motion, the App button changes phase at once", async ({
   await recordEases(update);
 
   await update.click();
-  const installing = section(page).getByRole("button", { name: "Installing…" });
+  const installing = section(page).getByRole("button", {
+    name: "Installing 0%",
+  });
   await expect(installing).toBeVisible();
   expect(await easesOf(installing)).toEqual([]);
 });
