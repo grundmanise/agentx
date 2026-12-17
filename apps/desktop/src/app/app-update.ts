@@ -76,8 +76,9 @@ export const updateTrack = ({
 }: AppSettings): UpdateTrack => preferences.update_track ?? byDefault;
 
 /**
- * Asks the Rust side for an update. An update already installing or installed stays as it is.
- * With `manual`, a toast says when there is none or the check failed; a background check is
+ * Asks the Rust side for an update. An update already installing or installed stays as it is,
+ * and a newer one replaces the update found before. With `manual`, a toast says when there is
+ * none, or none newer than the one found before, or the check failed; a background check is
  * silent.
  */
 const check = async (manual: boolean) => {
@@ -85,6 +86,7 @@ const check = async (manual: boolean) => {
   if (update !== undefined && update.phase !== "available") {
     return;
   }
+  const before = update?.version;
   try {
     const track = updateTrack(await appSettings());
     const found = await invoke<Available | null>("app_update_check", {
@@ -104,6 +106,8 @@ const check = async (manual: boolean) => {
     });
     if (manual && found === null) {
       notify("You're running the latest version");
+    } else if (manual && found?.version === before) {
+      notify(`agentx ${before} is still the latest version`);
     }
   } catch {
     if (manual) {
@@ -112,7 +116,10 @@ const check = async (manual: boolean) => {
   }
 };
 
-/** Check for updates, in Settings: checks at once, whatever the preference says. */
+/**
+ * Check for updates, in Settings, also beside an update found before: checks at once, whatever
+ * the preference says.
+ */
 export const checkAppUpdateNow = async () => {
   if (useAppUpdateStore.getState().checking) {
     return;

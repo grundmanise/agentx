@@ -1,8 +1,9 @@
 // The app's own updates: the check after the startup checks pass, the title bar's Update to,
 // Installing with the download's percent, Restart to update, the App card in Settings with the
-// version, when the app last checked, Check for updates, Release notes, the update track and the
-// Automatic update checks switch, the `agentx` command's Install and Remove, and the macOS app
-// menu's Settings… and Check for Updates…. The Rust side's updater is the mocked CLI's.
+// version, when the app last checked, Check for updates, Check for new updates, Release notes,
+// the update track and the Automatic update checks switch, the `agentx` command's Install and
+// Remove, and the macOS app menu's Settings… and Check for Updates…. The Rust side's updater is
+// the mocked CLI's.
 import type { Locator, Page } from "@playwright/test";
 
 import { launch } from "./fixtures/palette-publish.ts";
@@ -353,6 +354,55 @@ test("an update a check finds opens its release from What's new and installs fro
     .getByRole("button", { name: "Restart to update" })
     .click();
   await expect.poll(() => cli.restarts).toBe(1);
+});
+
+test("Check for new updates beside Update swaps in a newer update without installing it", async ({
+  cli,
+  page,
+}) => {
+  launch(cli, "synced");
+  await page.goto("/#/settings");
+
+  const again = section(page).getByRole("button", {
+    name: "Check for new updates",
+  });
+  await expect(
+    section(page).getByRole("button", { name: "Check for updates" })
+  ).toBeVisible();
+  await expect(again).toHaveCount(0);
+
+  cli.offerAppUpdate("0.4.0");
+  await section(page)
+    .getByRole("button", { name: "Check for updates" })
+    .click();
+  await expect(section(page)).toContainText("agentx 0.4.0 is available");
+  await again.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Check for new updates");
+
+  cli.offerAppUpdate("0.5.0");
+  await again.click();
+  await expect(section(page)).toContainText("agentx 0.5.0 is available");
+  await offers(page, "0.5.0");
+  await expect(
+    section(page).getByRole("button", { exact: true, name: "Update" })
+  ).toBeVisible();
+
+  await again.click();
+  await expect(toasts(page)).toContainText(
+    "agentx 0.5.0 is still the latest version"
+  );
+  await expect(section(page)).toContainText("agentx 0.5.0 is available");
+
+  cli.holdAppUpdateInstall();
+  await section(page)
+    .getByRole("button", { exact: true, name: "Update" })
+    .click();
+  await expect(
+    section(page).getByRole("button", { name: "Installing 0%" })
+  ).toBeVisible();
+  await expect(again).toHaveCount(0);
+  cli.endAppUpdateInstall();
+  await expect(updateButton(page)).toHaveAccessibleName("Restart to update");
 });
 
 /** Records each animation `button` runs when its label changes, for `easesOf`. */
