@@ -1,7 +1,8 @@
 // The app update in the title bar, left of the sync status (DESIGN.md §6 "App update (title
 // bar)"), while the last check found one (`app-update.ts`): "Update to latest version", whose
-// click installs it and whose tooltip names the version, then "Installing 42%" with the download on its rim, then "Restart to update",
-// whose click restarts the app into it. Nothing shows while there is no update.
+// click installs it and whose tooltip names the version, then "Installing…" until the download's
+// size is known and "Installing 42%" with the download on its rim, then "Restart to update", in the
+// accent, whose click restarts the app into it. Nothing shows while there is no update.
 import {
   installAppUpdate,
   restartApp,
@@ -32,11 +33,7 @@ const describe = (
   }
   if (update.phase === "installing") {
     return update.percent === undefined
-      ? {
-          count: { value: "", widest: "100%" },
-          label: "Installing…",
-          tooltip: [],
-        }
+      ? { label: "Installing…", tooltip: [] }
       : {
           count: { value: `${update.percent}%`, widest: "100%" },
           label: "Installing",
@@ -56,12 +53,19 @@ export const AppUpdateStatus = () => {
     return null;
   }
   const { label, count, tooltip } = describe(update);
+  const installed = update.phase === "installed";
   return (
     <>
       <StatusButton
         tone="none"
         icon={
-          <span className="text-accent-primary flex">
+          <span
+            className={
+              installed
+                ? "text-button-primary-text flex"
+                : "text-accent-primary flex"
+            }
+          >
             <ArrowUpIcon size="2xs" />
           </span>
         }
@@ -69,6 +73,7 @@ export const AppUpdateStatus = () => {
         tooltip={tooltip}
         busy={update.phase === "installing"}
         count={count}
+        primary={installed}
         narrows
         rim={rim}
         onRimSettled={settleAppUpdateRim}

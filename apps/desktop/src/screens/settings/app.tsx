@@ -33,6 +33,7 @@ import {
   useCliCommandBusy,
 } from "#/app/cli-command.ts";
 import type { CliCommand } from "#/app/cli-command.ts";
+import { CountSlot } from "#/components/count-slot.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
@@ -60,6 +61,7 @@ const updateAction = (
 ): {
   phase: string;
   label: string;
+  percent?: string;
   variant: "primary" | "secondary";
   track: string;
   onClick?: () => void;
@@ -77,10 +79,9 @@ const updateAction = (
   }
   if (update?.phase === "installing") {
     return {
-      label:
-        update.percent === undefined
-          ? "Installing…"
-          : `Installing ${update.percent}%`,
+      ...(update.percent === undefined
+        ? { label: "Installing…" }
+        : { label: "Installing", percent: `${update.percent}%` }),
       phase: "installing",
       track: "settings.app-update-installing",
       variant: "secondary",
@@ -110,13 +111,14 @@ const updateAction = (
 
 /**
  * The button of the version row: Check for updates, or the update a check found. One button
- * through every phase, so its width and colours ease from one to the next. The download's progress
- * shows on the title bar's pill alone.
+ * through every phase, so its width and colours ease from one to the next. Once the download's
+ * percent shows, it eases once to the width of "Installing 100%" and keeps it while the percent
+ * counts, as the title bar's pill does. The download's progress shows on the pill's rim alone.
  */
 const UpdateButton = () => {
   const update = useAppUpdate();
   const checking = useAppUpdateChecking();
-  const { phase, label, variant, track, onClick } = updateAction(
+  const { phase, label, percent, variant, track, onClick } = updateAction(
     update,
     checking
   );
@@ -124,7 +126,7 @@ const UpdateButton = () => {
   return (
     <span className="inline-flex tabular-nums">
       <MorphButton
-        morph={phase}
+        morph={percent === undefined ? phase : `${phase} percent`}
         variant={variant}
         size="sm"
         track={track}
@@ -133,7 +135,13 @@ const UpdateButton = () => {
         onClick={onClick}
       >
         {phase === "checking" && <Spinner />}
-        {label}
+        {percent === undefined ? (
+          label
+        ) : (
+          <span>
+            {label} <CountSlot value={percent} widest="100%" />
+          </span>
+        )}
       </MorphButton>
     </span>
   );

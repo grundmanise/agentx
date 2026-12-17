@@ -1,5 +1,5 @@
 // The app's own updates: the check after the startup checks pass, the title bar's Update to,
-// Installing with the download's percent, Restart to update, the App card in Settings with the
+// Installing with the download's percent, Restart to update in the accent, the App card in Settings with the
 // version, when the app last checked, Check for updates, Release notes, the update track and the
 // Automatic update checks switch, the `agentx` command's Install and Remove, and the macOS app
 // menu's Settings… and Check for Updates…. The Rust side's updater is the mocked CLI's.
@@ -64,6 +64,8 @@ test("the pill keeps its width while the percent counts, and its rim stays drawn
   await page.goto("/#/skills");
 
   await updateButton(page).click();
+  await expect(updateButton(page)).toHaveAccessibleName("Installing…");
+  const waiting = await updateButton(page).boundingBox();
   await cli.appUpdateProgress(5, 100);
   await expect(updateButton(page)).toHaveAccessibleName("Installing 5%");
   const canvas = updateButton(page).locator("canvas[data-progress]");
@@ -100,6 +102,7 @@ test("the pill keeps its width while the percent counts, and its rim stays drawn
   });
   await expect(canvas).toHaveAttribute("data-lit", /^[1-9]\d*$/u);
   const before = await updateButton(page).boundingBox();
+  expect(waiting?.width).toBeLessThan(before?.width ?? 0);
 
   await cli.appUpdateProgress(100, 100);
   await expect(updateButton(page)).toHaveAccessibleName("Installing 100%");
@@ -350,6 +353,38 @@ test("an update a check finds opens its release from What's new and installs fro
   await expect.poll(() => cli.restarts).toBe(1);
 });
 
+test("Restart to update fills the pill as a primary button", async ({
+  cli,
+  page,
+}) => {
+  launch(cli, "synced");
+  cli.offerAppUpdate("0.4.0");
+  await page.goto("/#/settings");
+  const ghost = await updateButton(page).evaluate(
+    (el) => getComputedStyle(el).backgroundColor
+  );
+
+  await updateButton(page).click();
+  await expect(updateButton(page)).toHaveAccessibleName("Restart to update");
+  const restart = section(page).getByRole("button", {
+    name: "Restart to update",
+  });
+  await settled(restart);
+  await page.mouse.move(0, 400);
+  const primary = await restart.evaluate(
+    (el) => getComputedStyle(el).backgroundColor
+  );
+  await expect
+    .poll(
+      async () =>
+        await updateButton(page).evaluate(
+          (el) => getComputedStyle(el).backgroundColor
+        )
+    )
+    .toBe(primary);
+  expect(primary).not.toBe(ghost);
+});
+
 /** Records each animation `button` runs when its label changes, for `easesOf`. */
 const recordEases = async (button: Locator) => {
   await button.evaluate((el) => {
@@ -418,6 +453,43 @@ test("the App button eases its width and colours from one phase to the next", as
       width: [from.width, to.width],
     },
   ]);
+});
+
+test("the App button eases once to its percent width, then keeps it while the percent counts", async ({
+  cli,
+  page,
+}) => {
+  launch(cli, "synced");
+  cli.offerAppUpdate("0.4.0");
+  cli.holdAppUpdateInstall();
+  await page.goto("/#/settings");
+  await section(page)
+    .getByRole("button", { exact: true, name: "Update" })
+    .click();
+  const installing = section(page).getByRole("button", {
+    name: /^Installing/u,
+  });
+  await expect(installing).toHaveAccessibleName("Installing…");
+  await settled(installing);
+  const from = await lookOf(installing);
+  await recordEases(installing);
+
+  await cli.appUpdateProgress(5, 100);
+  await expect(installing).toHaveAccessibleName("Installing 5%");
+  await settled(installing);
+  const to = await lookOf(installing);
+  expect(from.width).toBeLessThan(to.width);
+  expect(await easesOf(installing)).toEqual([
+    {
+      background: [from.background, to.background],
+      width: [from.width, to.width],
+    },
+  ]);
+
+  await cli.appUpdateProgress(100, 100);
+  await expect(installing).toHaveAccessibleName("Installing 100%");
+  expect(await lookOf(installing)).toEqual(to);
+  expect(await easesOf(installing)).toHaveLength(1);
 });
 
 test("with reduced motion, the App button changes phase at once", async ({
