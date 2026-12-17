@@ -11,6 +11,7 @@ saveExact: true
 overrides:
   "cross-spawn@<7.1.2": ^7.1.2
   "minimatch@>=11 <11.0.10": ^11.0.10
+  "semver@>=7 <7.8.6": ^7.8.6
 
 # Fail the install when a peer dependency is missing or out of range, instead of a warning.
 strictPeerDependencies: true
