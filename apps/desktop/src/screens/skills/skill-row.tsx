@@ -19,17 +19,22 @@ import type { PillKind, SkillRow } from "#/screens/skills/projection.ts";
 const MAX_LOGOS = 4;
 
 const pillTones: Record<PillKind, BadgeProps["tone"]> = {
+  "folder-missing": "folder-missing",
   "not-published": "neutral",
 };
 
-/** The banner title a row's alert triangle carries: only a banner that warns (attention or danger). */
+/**
+ * The banner title a row's alert triangle carries: only a banner that warns (attention or danger),
+ * and none that a pill of the row already says.
+ */
 const alertOf = (
   row: SkillRow,
   configurations: Configuration[],
   facts: BannerFacts
 ) => {
   const banner = bannerFor(row, configurations, facts);
-  return banner?.tone === "attention" || banner?.tone === "danger"
+  return (banner?.tone === "attention" || banner?.tone === "danger") &&
+    !row.pills.some((pill) => pill.label === banner.title)
     ? banner.title
     : undefined;
 };

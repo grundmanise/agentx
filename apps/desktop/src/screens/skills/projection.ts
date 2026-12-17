@@ -24,11 +24,15 @@ import {
 } from "#/screens/skills/sightings.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
 
+/** A hub skill whose skill folder is gone: its files cannot be read until it is relinked. */
+export const folderMissing = (row: { entry?: LibraryEntry }) =>
+  row.entry?.folder_missing === true;
+
 /** Where a skill comes from, which decides its group, glyph, origin and Details. */
 export type SkillKindName = "hub" | "source" | "plugin" | "disk";
 
-/** A row's one status pill: a hub skill not yet published. */
-export type PillKind = "not-published";
+/** A row's status pill: a hub skill not yet published, or one whose skill folder is missing. */
+export type PillKind = "not-published" | "folder-missing";
 
 export interface Pill {
   kind: PillKind;
@@ -329,6 +333,9 @@ const uniqueInOrder = (ids: string[], order: string[]) =>
 const pillsOf = (entry: LibraryEntry, kind: SkillKindName): Pill[] => {
   const drift = entry.drift ?? [];
   const pills: Pill[] = [];
+  if (entry.folder_missing === true) {
+    pills.push({ kind: "folder-missing", label: "Folder missing" });
+  }
   if (kind === "hub" && drift.includes("not published")) {
     pills.push({ kind: "not-published", label: "Not published" });
   }
@@ -521,7 +528,8 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
     pills: pillsOf(entry, kind),
     published: kind === "hub" && !drift.includes("not published"),
     sightings,
-    universal: true,
+    // A skill whose folder is missing is not in the library, so no agent that reads it sees it.
+    universal: scanned.folder_missing !== true,
   };
   if (node !== undefined) {
     row.node = node;
@@ -938,6 +946,9 @@ export const glyphOf = (
  * `sightingOf` chooses names it. Undefined when the CLI has no way to name it.
  */
 export const showArgsOf = (row: SkillRow): string[] | undefined => {
+  if (folderMissing(row)) {
+    return undefined;
+  }
   if (row.entry !== undefined && row.kind !== "plugin") {
     return [row.name];
   }

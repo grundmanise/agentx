@@ -8,7 +8,7 @@ import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
 import {
-  DIALOG_OVERLAY,
+  dialogOverlayVariants,
   dialogContentVariants,
   useReturnFocus,
 } from "#/components/ui/dialog.tsx";
@@ -38,7 +38,7 @@ const AlertDialogOverlay = ({
 }: OwnProps<typeof AlertDialogPrimitive.Overlay>) => (
   <AlertDialogPrimitive.Overlay
     data-slot="alert-dialog-overlay"
-    className={DIALOG_OVERLAY}
+    className={dialogOverlayVariants()}
     {...props}
   />
 );

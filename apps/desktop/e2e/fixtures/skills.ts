@@ -98,6 +98,7 @@ export const library: LibraryEntry[] = [
       placement("claude-code", "pdf-letters"),
       ...libraryPlacements("pdf-letters"),
     ],
+    skill_folder: "/home/me/Code/skills/pdf-letters",
     source: HUB,
     source_hash: "h-pdf",
     state: "current",
