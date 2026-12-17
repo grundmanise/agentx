@@ -87,3 +87,49 @@ const plain = (nodes: InlineNode[]): string =>
 
 /** The text of `text` without its Markdown, for an accessible name or a tooltip. */
 export const markdownText = (text: string) => plain(parseInlineMarkdown(text));
+
+/** The last piece of `nodes` without its trailing spaces, and dropped if nothing is left. */
+const trimEnd = (nodes: InlineNode[]): InlineNode[] => {
+  const last = nodes.at(-1);
+  if (last === undefined) {
+    return nodes;
+  }
+  const rest = nodes.slice(0, -1);
+  if (typeof last === "string") {
+    const text = last.trimEnd();
+    return text === "" ? trimEnd(rest) : [...rest, text];
+  }
+  if (last.kind === "code") {
+    return [...rest, last];
+  }
+  const children = trimEnd(last.children);
+  return children.length === 0
+    ? trimEnd(rest)
+    : [...rest, { ...last, children }];
+};
+
+const take = (nodes: InlineNode[], length: number): [InlineNode[], number] => {
+  const taken: InlineNode[] = [];
+  let left = length;
+  for (const node of nodes) {
+    if (left <= 0) {
+      break;
+    }
+    if (typeof node === "string") {
+      taken.push(node.slice(0, left));
+      left -= node.length;
+    } else if (node.kind === "code") {
+      taken.push({ ...node, text: node.text.slice(0, left) });
+      left -= node.text.length;
+    } else {
+      const [children, after] = take(node.children, left);
+      taken.push({ ...node, children });
+      left = after;
+    }
+  }
+  return [taken, left];
+};
+
+/** The first `length` characters of `nodes`, their Markdown kept, without trailing spaces. */
+export const truncateInline = (nodes: InlineNode[], length: number) =>
+  trimEnd(take(nodes, length)[0]);
