@@ -1,5 +1,6 @@
+import { useMergedRef } from "@mantine/hooks";
 import { cva } from "class-variance-authority";
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 
 import { CountSlot } from "#/components/count-slot.tsx";
 import { ProgressRim } from "#/components/progress-rim/progress-rim.tsx";
@@ -11,6 +12,7 @@ import {
 } from "#/components/ui/tooltip.tsx";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
+import { useMorph } from "#/lib/use-morph.ts";
 import { cn } from "#/lib/utils.ts";
 
 const dot = cva("rounded-shell-status-dot size-2 flex-none", {
@@ -38,8 +40,8 @@ export type StatusTone = "none" | "pending" | "synced";
  * marks it `aria-busy` while its command runs, and `rim` draws that run's progress on its edge
  * (§8 "Progress rim"), until the rim has faded. `count` follows the label, right-aligned in a
  * slot as wide as its `widest` value, so a count that changes never moves the label or resizes
- * the pill. `primary` fills it in the accent, as a primary button, for a call to act now, such as
- * Restart to update. `narrows` lets it shrink when the title bar is short of room, its label cut with an
+ * the pill. When `morph`, the state it shows, changes, its width eases to the new label's, as a
+ * morph button's does (§6 "Morph button"), its rim left whole. `narrows` lets it shrink when the title bar is short of room, its label cut with an
  * ellipsis; otherwise it keeps its width. As the trigger of the popover it opens, it takes what
  * the popover gives it (its state attributes, the click and the ref) and passes them to the
  * button; its accessible name stays the label.
@@ -53,9 +55,10 @@ export const StatusButton = ({
   rim,
   onRimSettled = noop,
   count,
-  primary = false,
+  morph = "",
   narrows = false,
   track,
+  ref,
   ...props
 }: Tracked & {
   tone: StatusTone;
@@ -66,51 +69,54 @@ export const StatusButton = ({
   rim?: RimRun;
   onRimSettled?: () => void;
   count?: { value: string; widest: string };
-  primary?: boolean;
+  morph?: string;
   narrows?: boolean;
+  ref?: Ref<HTMLButtonElement>;
   onClick?: () => void;
-}) => (
-  <Tooltip>
-    <TooltipTrigger asChild>
-      <button
-        type="button"
-        {...trackAttribute(track)}
-        aria-busy={busy ? true : undefined}
-        className={cn(
-          "rounded-shell-status type-status h-status relative flex items-center gap-2 px-3 tabular-nums",
-          primary
-            ? "bg-button-primary-bg text-button-primary-text hover:bg-button-primary-hover"
-            : "text-shell-topbar-text bg-button-ghost-bg hover:bg-button-ghost-hover hover:text-text-secondary",
-          narrows ? "min-w-0" : "flex-none"
-        )}
-        {...props}
-      >
-        <span className="flex size-4 flex-none items-center justify-center">
-          {icon ?? <span className={dot({ tone })} />}
-        </span>
-        <span className="truncate">
-          {count === undefined ? (
-            label
-          ) : (
-            <>
-              {label} <CountSlot value={count.value} widest={count.widest} />
-            </>
+}) => {
+  const own = useMorph<HTMLButtonElement>(morph, false);
+  const merged = useMergedRef(own, ref);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          {...trackAttribute(track)}
+          aria-busy={busy ? true : undefined}
+          className={cn(
+            "rounded-shell-status type-status text-shell-topbar-text bg-button-ghost-bg hover:bg-button-ghost-hover hover:text-text-secondary h-status relative flex items-center gap-2 px-3 tabular-nums",
+            narrows ? "min-w-0" : "flex-none"
           )}
-        </span>
-        <ProgressRim run={rim} onSettled={onRimSettled} size="sm" />
-      </button>
-    </TooltipTrigger>
-    {tooltip.length > 0 && (
-      <TooltipContent placement="above-end">
-        {tooltip.map((line) => (
-          <span key={line} className="block">
-            {line}
+          {...props}
+          ref={merged}
+        >
+          <span className="text-shell-topbar-text flex size-4 flex-none items-center justify-center">
+            {icon ?? <span className={dot({ tone })} />}
           </span>
-        ))}
-      </TooltipContent>
-    )}
-  </Tooltip>
-);
+          <span className="truncate">
+            {count === undefined ? (
+              label
+            ) : (
+              <>
+                {label} <CountSlot value={count.value} widest={count.widest} />
+              </>
+            )}
+          </span>
+          <ProgressRim run={rim} onSettled={onRimSettled} size="sm" />
+        </button>
+      </TooltipTrigger>
+      {tooltip.length > 0 && (
+        <TooltipContent placement="above-end">
+          {tooltip.map((line) => (
+            <span key={line} className="block">
+              {line}
+            </span>
+          ))}
+        </TooltipContent>
+      )}
+    </Tooltip>
+  );
+};
 
 /**
  * The sync status for a screen reader: a polite live region beside the button, never inside it,

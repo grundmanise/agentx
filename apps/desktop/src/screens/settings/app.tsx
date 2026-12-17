@@ -61,7 +61,7 @@ const updateAction = (
 ): {
   phase: string;
   label: string;
-  percent?: string;
+  percent?: number;
   variant: "primary" | "secondary";
   track: string;
   onClick?: () => void;
@@ -79,9 +79,8 @@ const updateAction = (
   }
   if (update?.phase === "installing") {
     return {
-      ...(update.percent === undefined
-        ? { label: "Installing…" }
-        : { label: "Installing", percent: `${update.percent}%` }),
+      label: "Installing",
+      percent: update.percent ?? 0,
       phase: "installing",
       track: "settings.app-update-installing",
       variant: "secondary",
@@ -111,9 +110,9 @@ const updateAction = (
 
 /**
  * The button of the version row: Check for updates, or the update a check found. One button
- * through every phase, so its width and colours ease from one to the next. Once the download's
- * percent shows, it eases once to the width of "Installing 100%" and keeps it while the percent
- * counts, as the title bar's pill does. The download's progress shows on the pill's rim alone.
+ * through every phase, so its width and colours ease from one to the next. While installing it is
+ * as wide as "Installing 100%" from 0% on, as the title bar's pill is. The download's progress
+ * shows on the pill's rim alone.
  */
 const UpdateButton = () => {
   const update = useAppUpdate();
@@ -126,7 +125,7 @@ const UpdateButton = () => {
   return (
     <span className="inline-flex tabular-nums">
       <MorphButton
-        morph={percent === undefined ? phase : `${phase} percent`}
+        morph={phase}
         variant={variant}
         size="sm"
         track={track}
@@ -139,7 +138,7 @@ const UpdateButton = () => {
           label
         ) : (
           <span>
-            {label} <CountSlot value={percent} widest="100%" />
+            {label} <CountSlot value={`${percent}%`} widest="100%" />
           </span>
         )}
       </MorphButton>
