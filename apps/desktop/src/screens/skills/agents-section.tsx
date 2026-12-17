@@ -16,6 +16,7 @@ import {
   AgentLogo,
   hasLogo,
   LogoStack,
+  RaisedLogo,
 } from "#/components/agent-logo.tsx";
 import { AgentToggle } from "#/components/agent-toggle.tsx";
 import { CaptionToggle } from "#/components/caption-toggle.tsx";
@@ -159,18 +160,6 @@ const DirectRow = ({ row, c }: { row: SkillRow; c: Configuration }) => {
 const MAX_LOGOS = 30;
 
 /**
- * A logo of the collapsed list. Pointed at, it rises above its neighbours, like an icon in the
- * Dock; the box that takes the pointer stays put, so the logo does not slip from under it.
- */
-const RaisedLogo = ({ client }: { client: Configuration }) => (
-  <span className="group/logo relative -mr-1.5 flex hover:z-10">
-    <span className="flex duration-150 group-hover/logo:-translate-y-1 motion-safe:transition-transform">
-      <AgentLogo client={client} size={20} ring />
-    </span>
-  </span>
-);
-
-/**
  * The logos of the clients that see the skill, each overlapping the one before it; past
  * MAX_LOGOS, a "+n" whose hover card lists the rest.
  */
@@ -185,7 +174,9 @@ const SeenBy = ({ clients }: { clients: Configuration[] }) => {
       )}
     >
       {shown.map((c) => (
-        <RaisedLogo key={c.id} client={c} />
+        <span key={c.id} className="-mr-1.5 flex">
+          <RaisedLogo client={c} size={20} ring />
+        </span>
       ))}
       {rest.length > 0 && (
         <AgentListCard clients={rest}>

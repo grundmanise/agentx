@@ -236,7 +236,7 @@ const stackVariants = cva("flex items-center", {
  * The "+n" after a stack that hides clients. It sits outside the stack, so the logos' overlap does
  * not pull it onto the last logo, and it grows with the logos.
  */
-const countVariants = cva("", {
+const countVariants = cva("cursor-default", {
   variants: {
     size: {
       16: "type-technical-sm text-text-hint ml-1",
@@ -257,8 +257,7 @@ export type AgentListPlacement = Extract<
 /**
  * The agents behind a trigger, such as a stack of logos: pointing at the trigger opens a hover
  * card (§6 "Hover card") that lists every client, a 16px logo beside each name, in two columns
- * that scroll past `agent-list.max-height` and run to the card's top and bottom edges. The trigger's own logos should then name no client
- * in a Tooltip of their own.
+ * that scroll past `agent-list.max-height` and run to the card's top and bottom edges.
  */
 export const AgentListCard = ({
   clients,
@@ -296,11 +295,25 @@ export const AgentListCard = ({
 );
 
 /**
- * Logos stacked with `logo.overlap`, each ringed in the parent's background, the first on top of
- * the next. `hidden` adds a "+n" count of the clients not drawn after the last logo
- * (`text.hint`), hidden from assistive tech with the logos when they are `decorative`. Then the
- * stack is an `AgentListCard` of every client, drawn and hidden, and its logos name no client in a
- * Tooltip of their own.
+ * A logo of a stack that names its client in a Tooltip. Pointed at, it rises above its neighbours,
+ * like an icon in the Dock; the box that takes the pointer stays put, so the logo does not slip
+ * from under it.
+ */
+export const RaisedLogo = (props: Omit<AgentLogoProps, "tooltip">) => (
+  <span className="group/logo relative flex hover:z-10">
+    <span className="flex duration-150 group-hover/logo:-translate-y-1 motion-safe:transition-transform">
+      <AgentLogo {...props} />
+    </span>
+  </span>
+);
+
+/**
+ * Logos stacked with `logo.overlap`, each ringed in the parent's background and raised, with its
+ * client's name in a Tooltip, when pointed at, unless `tooltip={false}`. `hidden` adds a "+n"
+ * count of the clients not drawn after the last logo (`text.hint`), hidden from assistive tech
+ * with the logos when they are `decorative`, whose `AgentListCard` lists those clients. In a menu
+ * (`listPlacement="left-start"`) the card opens to the menu's left, so the whole stack is its
+ * trigger, it lists every client, and the logos name none in a Tooltip of their own.
  */
 export const LogoStack = ({
   clients,
@@ -308,7 +321,7 @@ export const LogoStack = ({
   hidden,
   surface,
   decorative = false,
-  tooltip,
+  tooltip = true,
   listPlacement,
 }: {
   clients: Pick<Configuration, "client" | "name">[];
@@ -317,37 +330,64 @@ export const LogoStack = ({
   surface?: LogoSurface;
   decorative?: boolean;
   tooltip?: boolean;
-  /** Where the agent list card opens, when `hidden` adds one. */
+  /** Where the agent list card of `hidden` opens. */
   listPlacement?: AgentListPlacement;
 }) => {
   const listed = hidden !== undefined && hidden.length > 0;
+  const inMenu = listed && listPlacement === "left-start";
+  const named = tooltip && !inMenu;
   const stack = (
     <span className={stackVariants({ size })}>
-      {clients.map((c) => (
-        <AgentLogo
-          key={`${c.client} ${c.name}`}
-          client={c}
-          size={size}
-          ring
-          surface={surface}
-          decorative={decorative}
-          tooltip={listed ? false : tooltip}
-        />
-      ))}
+      {clients.map((c) =>
+        named ? (
+          <RaisedLogo
+            key={`${c.client} ${c.name}`}
+            client={c}
+            size={size}
+            ring
+            surface={surface}
+            decorative={decorative}
+          />
+        ) : (
+          <AgentLogo
+            key={`${c.client} ${c.name}`}
+            client={c}
+            size={size}
+            ring
+            surface={surface}
+            decorative={decorative}
+            tooltip={false}
+          />
+        )
+      )}
     </span>
   );
   if (!listed) {
     return stack;
   }
+  const count = (
+    <span
+      className={countVariants({ size })}
+      aria-hidden={decorative ? true : undefined}
+    >{`+${hidden.length}`}</span>
+  );
+  if (inMenu) {
+    return (
+      <AgentListCard
+        clients={[...clients, ...hidden]}
+        placement={listPlacement}
+      >
+        <span className="flex items-center">
+          {stack}
+          {count}
+        </span>
+      </AgentListCard>
+    );
+  }
   return (
-    <AgentListCard clients={[...clients, ...hidden]} placement={listPlacement}>
-      <span className="flex items-center">
-        {stack}
-        <span
-          className={countVariants({ size })}
-          aria-hidden={decorative ? true : undefined}
-        >{`+${hidden.length}`}</span>
-      </span>
-    </AgentListCard>
+    <span className="flex items-center">
+      {stack}
+      <AgentListCard clients={hidden}>{count}</AgentListCard>
+    </span>
   );
 };

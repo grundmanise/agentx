@@ -364,20 +364,24 @@ test.describe("the list", () => {
   });
 });
 
-test("a row with more agents than it draws lists them all, a logo beside each name, on hover", async ({
+test("a row with more agents than it draws names each logo in a tooltip and lists the rest, a logo beside each name, on the count", async ({
   cli,
   page,
 }) => {
   const ids = manyConfigurations.slice(0, 12).map((c) => c.id);
   await openSkills(cli, page, "/#/skills", manyAgentsInventory(ids));
-  const stack = rowItem(page, "pdf").getByText(/^\+\d+$/u);
-  await expect(stack).toBeVisible();
-  await stack.hover();
+  const item = rowItem(page, "pdf");
+  const logos = item.getByRole("img");
+  const drawn = await names(logos);
+  await logos.first().hover();
+  await expect(page.getByRole("tooltip")).toHaveText(drawn[0] ?? "");
+  const count = item.getByText(/^\+\d+$/u);
+  await count.hover();
   const listed = page.getByRole("list", { name: "Agents" });
   await expect(listed).toBeVisible();
-  const shown = await listed.getByRole("listitem").allTextContents();
-  expect(shown).toEqual(expect.arrayContaining(["Claude Code", "Cursor"]));
-  expect(shown.length).toBeGreaterThan(4);
+  const rest = await listed.getByRole("listitem").allTextContents();
+  await expect(count).toHaveText(`+${rest.length}`);
+  expect(rest).not.toEqual(expect.arrayContaining([drawn[0]]));
 });
 
 test.describe("filters", () => {
