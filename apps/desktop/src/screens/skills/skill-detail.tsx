@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { InfoTip } from "#/components/info-tip.tsx";
-import { InlineMarkdown } from "#/components/inline-markdown.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { PathsPopover } from "#/components/paths-popover.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
@@ -40,6 +39,7 @@ import { RenameButton } from "#/screens/skills/rename-dialog.tsx";
 import { canRename } from "#/screens/skills/rename.ts";
 import { SightsNotice } from "#/screens/skills/sights-view.tsx";
 import { sightsOf } from "#/screens/skills/sights.ts";
+import { SkillDescription } from "#/screens/skills/skill-description.tsx";
 import { VersionsSection } from "#/screens/skills/versions.tsx";
 import { loadSkill } from "#/store/loaders.ts";
 import { usePending } from "#/store/runner.ts";
@@ -334,11 +334,7 @@ export const SkillDetail = ({
         {/* Every notice sits under the name, above the description: the warning first. */}
         <SightsNotice sights={sights} />
         {banner !== undefined && <BannerView row={row} banner={banner} />}
-        {row.description !== "" && (
-          <p className="type-detail-desc text-text-muted m-0 text-pretty select-text">
-            <InlineMarkdown text={row.description} />
-          </p>
-        )}
+        {row.description !== "" && <SkillDescription text={row.description} />}
       </header>
       <section aria-label="Agents">
         <AgentsSection
