@@ -1,8 +1,6 @@
-// How the user set up the Skills list: whether it shows built-in skills, the search, the filters,
-// the sort order, the collapsed groups and the open plugin subgroups. Built-in skills on or off is
-// kept in localStorage, so the list opens on it after the app restarts. The rest is the screen's own state: the screen stays mounted
+// How the user set up the Skills list: the search, the filters, the sort order, the collapsed groups
+// and the open plugin subgroups. It is the screen's own state: the screen stays mounted
 // while another one shows (see app/kept-screens.tsx), so it stays until the app quits.
-import { useLocalStorage } from "@mantine/hooks";
 import { useState } from "react";
 
 import { noFilters } from "#/screens/skills/projection.ts";
@@ -21,11 +19,6 @@ const noKeys: ReadonlySet<string> = new Set<string>();
 
 /** The Skills list's setup, and the changes the list makes to it. */
 export const useSkillsView = () => {
-  const [builtIn, setBuiltIn] = useLocalStorage({
-    defaultValue: false,
-    getInitialValueInEffect: false,
-    key: "agentx.skills-built-in",
-  });
   const [filters, setFilters] = useState<Filters>(noFilters);
   const [order, setOrder] = useState<SortOrder>("asc");
   /** The keys of the collapsed groups; every other one is open. */
@@ -44,7 +37,6 @@ export const useSkillsView = () => {
         setExpanded((keys) => new Set([...keys, subgroup]));
       }
     },
-    setBuiltIn,
     setFilters,
     setOrder,
     /** Collapses exactly the groups with keys in `groups` and opens exactly the plugin subgroups with keys in `subgroups`. */
@@ -61,5 +53,5 @@ export const useSkillsView = () => {
       setExpanded((keys) => flipped(keys, key));
     },
   };
-  return { builtIn, collapsed, expanded, filters, order, ...actions };
+  return { collapsed, expanded, filters, order, ...actions };
 };

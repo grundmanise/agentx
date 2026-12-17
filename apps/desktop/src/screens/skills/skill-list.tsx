@@ -851,8 +851,6 @@ const AddSkills = () => {
  */
 export const SkillList = ({
   rows,
-  builtIn,
-  onBuiltIn,
   groups,
   configurations,
   filters,
@@ -866,11 +864,8 @@ export const SkillList = ({
   onToggle,
   onToggleAll,
 }: {
-  /** Every row the list holds, before the filters. */
+  /** Every row, before the filters. */
   rows: SkillRow[];
-  /** Whether the list holds the skills the agents installed themselves. */
-  builtIn: boolean;
-  onBuiltIn: (builtIn: boolean) => void;
   /** The rows that pass the filters, grouped. */
   groups: Group[];
   configurations: Configuration[];
@@ -931,8 +926,6 @@ export const SkillList = ({
         <div className="gap-split-filter flex min-w-0 items-center">
           <FilterPopover
             rows={rows}
-            builtIn={builtIn}
-            onBuiltIn={onBuiltIn}
             configurations={configurations}
             filters={filters}
             onChange={onFilters}

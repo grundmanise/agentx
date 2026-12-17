@@ -410,7 +410,7 @@ test.describe("filters", () => {
     await expect(list(page).getByText("No skills match")).toBeVisible();
   });
 
-  test("the list leaves out the skills the agents installed themselves until SHOW's Built-in skills lists them under BUILT IN, and the choice stays after a restart, without counting as a filter", async ({
+  test("the skills the agents installed themselves list under BUILT IN, last, and SHOW's Built in keeps only them", async ({
     cli,
     page,
   }) => {
@@ -455,22 +455,7 @@ test.describe("filters", () => {
       ],
     } satisfies InlineEvent;
     await openSkills(cli, page, "/#/skills", machine);
-    const filter = page.getByRole("button", { exact: true, name: "Filter" });
-    const showBuiltIn = filters(page).getByRole("checkbox", {
-      name: "Built-in skills",
-    });
-    await expect(page.getByLabel("9 skills")).toBeVisible();
-    await expect(row(page, "skill-creator")).toHaveCount(0);
-
-    await filter.click();
-    await expect(showBuiltIn).not.toBeChecked();
-    await showBuiltIn.click();
     await expect(page.getByLabel("11 skills")).toBeVisible();
-    await expect(filter).toBeVisible();
-    await expect(
-      filters(page).getByRole("button", { name: "Reset filters" })
-    ).toHaveCount(0);
-    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Collapse all" }).click();
     expect(await names(list(page).getByRole("region"))).toEqual([
       "HUB (3)",
@@ -480,17 +465,25 @@ test.describe("filters", () => {
       "UNMANAGED (2)",
       "BUILT IN (2)",
     ]);
-    await group(page, "BUILT IN (2)").getByText("BUILT IN").click();
+
+    cli.register(
+      ["skill", "show", "skill-creator", "--configuration", "codex"],
+      {
+        events: filesOf("skill-creator"),
+      }
+    );
+    await page.getByRole("button", { name: "Filter" }).click();
+    await filters(page)
+      .getByRole("group", { name: "Show" })
+      .getByRole("radio", { name: "Built in 2" })
+      .check();
+    expect(await names(list(page).getByRole("region"))).toEqual([
+      "BUILT IN (2)",
+    ]);
     expect(await rowNames(group(page, "BUILT IN (2)"))).toEqual([
       "skill-creator",
       "visualize",
     ]);
-
-    cli.restart();
-    await page.reload();
-    await expect(page.getByLabel("11 skills")).toBeVisible();
-    await filter.click();
-    await expect(showBuiltIn).toBeChecked();
   });
 
   test("SHOW keeps one group or the skills with an update, and Reset filters clears it", async ({
@@ -506,8 +499,8 @@ test.describe("filters", () => {
         - radio "Hub 3"
         - radio "Plugins 1"
         - radio "Unmanaged 2"
+        - radio "Built in 0"
         - radio "Updates 1"
-        - checkbox "Built-in skills"
     `);
     await show.getByRole("radio", { name: "Hub 3" }).check();
     expect(await rowNames(list(page))).toEqual([
