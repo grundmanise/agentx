@@ -410,7 +410,7 @@ test.describe("filters", () => {
     await expect(list(page).getByText("No skills match")).toBeVisible();
   });
 
-  test("Mine leaves out the skills the agents installed themselves, All lists them under BUILT IN, and the choice stays after a restart", async ({
+  test("the list leaves out the skills the agents installed themselves until SHOW's Built-in skills lists them under BUILT IN, and the choice stays after a restart, without counting as a filter", async ({
     cli,
     page,
   }) => {
@@ -455,14 +455,22 @@ test.describe("filters", () => {
       ],
     } satisfies InlineEvent;
     await openSkills(cli, page, "/#/skills", machine);
-    const mine = page.getByRole("radio", { name: "Mine" });
-    const all = page.getByRole("radio", { name: "All" });
-    await expect(mine).toBeChecked();
+    const filter = page.getByRole("button", { exact: true, name: "Filter" });
+    const showBuiltIn = filters(page).getByRole("checkbox", {
+      name: "Built-in skills",
+    });
     await expect(page.getByLabel("9 skills")).toBeVisible();
     await expect(row(page, "skill-creator")).toHaveCount(0);
 
-    await all.click();
+    await filter.click();
+    await expect(showBuiltIn).not.toBeChecked();
+    await showBuiltIn.click();
     await expect(page.getByLabel("11 skills")).toBeVisible();
+    await expect(filter).toBeVisible();
+    await expect(
+      filters(page).getByRole("button", { name: "Reset filters" })
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Collapse all" }).click();
     expect(await names(list(page).getByRole("region"))).toEqual([
       "HUB (3)",
@@ -481,7 +489,8 @@ test.describe("filters", () => {
     cli.restart();
     await page.reload();
     await expect(page.getByLabel("11 skills")).toBeVisible();
-    await expect(all).toBeChecked();
+    await filter.click();
+    await expect(showBuiltIn).toBeChecked();
   });
 
   test("SHOW keeps one group or the skills with an update, and Reset filters clears it", async ({
@@ -498,6 +507,7 @@ test.describe("filters", () => {
         - radio "Plugins 1"
         - radio "Unmanaged 2"
         - radio "Updates 1"
+        - checkbox "Built-in skills"
     `);
     await show.getByRole("radio", { name: "Hub 3" }).check();
     expect(await rowNames(list(page))).toEqual([

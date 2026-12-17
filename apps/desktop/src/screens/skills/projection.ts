@@ -779,12 +779,9 @@ export const forksOf = (row: Pick<SkillRow, "name">, rows: SkillRow[]) =>
     compareNames
   );
 
-/** Which skills the list holds: the ones installed by hand or with agentx, or every one. */
-export type Scope = "mine" | "all";
-
-/** The rows `scope` holds: without the skills the agent clients installed themselves, or all. */
-export const scopeRows = (rows: SkillRow[], scope: Scope) =>
-  scope === "all" ? rows : rows.filter((row) => row.builtIn === undefined);
+/** The rows the list holds: all of them with `builtIn`, else without the skills the agent clients installed themselves. */
+export const listedRows = (rows: SkillRow[], builtIn: boolean) =>
+  builtIn ? rows : rows.filter((row) => row.builtIn === undefined);
 
 export type Show = "all" | "hub" | "plugins" | "unmanaged" | "updates";
 export type State = "all" | "enabled" | "disabled";

@@ -15,7 +15,7 @@ import {
   inCollapsed,
   noFilters,
   projectRows,
-  scopeRows,
+  listedRows,
   subgroupKey,
 } from "#/screens/skills/projection.ts";
 import type { Sections, SkillRow } from "#/screens/skills/projection.ts";
@@ -79,11 +79,11 @@ export const SkillsScreen = () => {
     expanded,
     filters,
     openSections,
+    builtIn,
     order,
-    scope,
+    setBuiltIn,
     setFilters,
     setOrder,
-    setScope,
     setSections,
     toggleCollapsed,
     toggleExpanded,
@@ -94,7 +94,7 @@ export const SkillsScreen = () => {
   const sections = { collapsed, expanded };
 
   const rows = inventory === undefined ? none : projectRows({ inventory });
-  const listed = scopeRows(rows, scope);
+  const listed = listedRows(rows, builtIn);
   const groups = groupRows(filterRows(listed, filters), order);
   const flat = groups.flatMap((g) => g.rows);
   // Collapse all closes every group and every plugin's subgroup; Expand all opens every group and
@@ -196,8 +196,8 @@ export const SkillsScreen = () => {
     <div className="flex min-h-0 flex-1">
       <SkillList
         rows={listed}
-        scope={scope}
-        onScope={setScope}
+        builtIn={builtIn}
+        onBuiltIn={setBuiltIn}
         groups={groups}
         configurations={configurations}
         filters={filters}

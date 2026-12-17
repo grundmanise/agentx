@@ -172,18 +172,24 @@ export const AgentChoices = ({
 
 /**
  * The Filter button and its popover: SHOW (one of: every skill, one of the fixed groups, or the
- * skills with an update), STATE (one of), AGENTS (any of, Universal standing for every client
+ * skills with an update; and built-in skills or not), STATE (one of), AGENTS (any of, Universal standing for every client
  * that reads the library), and Reset filters while any is applied. It scrolls when the window has
  * no room for all of it.
  */
 export const FilterPopover = ({
   rows,
+  builtIn,
+  onBuiltIn,
   configurations,
   filters,
   onChange,
 }: {
   /** Every row, before the filters: the SHOW counts come from them. */
   rows: SkillRow[];
+  /** Whether the list holds the skills the agents installed themselves. Not a filter: it is
+   * remembered, and neither counts as applied nor goes with Reset filters. */
+  builtIn: boolean;
+  onBuiltIn: (builtIn: boolean) => void;
   configurations: Configuration[];
   filters: Filters;
   onChange: (filters: Filters) => void;
@@ -216,6 +222,15 @@ export const FilterPopover = ({
               onChange({ ...filters, show });
             }}
           />
+          <CheckOption
+            track="skills-filter.built-in"
+            checked={builtIn}
+            onChange={onBuiltIn}
+          >
+            <span className="type-secondary text-text-primary">
+              Built-in skills
+            </span>
+          </CheckOption>
         </ChoiceGroup>
         <ChoiceGroup caption="State">
           <Segmented
