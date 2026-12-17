@@ -429,7 +429,7 @@ For what each code means, see [Exit codes](/cli/output#exit-codes). For `agentx 
 | 6 | The name breaks the [naming rule](#choose-a-name), or a skill or folder already has it. | Choose another name. |
 | 6 | The skill cannot be forked, renamed, updated or removed as it is. For example: it is not a hub skill; agentx does not manage it, in which case [import it](/cli/skill-import#skills-imported-as-they-are) first; an installed skill is missing from the library, so there is nothing to fork; several plugins provide the name; the skill holds a Git repository its `.gitignore` does not cover; its [skill folder is missing](#recover-a-hub-skill); or the skill has no upstream and no hub is set. | Read the message, then see the section for that command. |
 | 6 | A file sits at the skill's library entry. | Move it aside, then run the command again. |
-| 6 | `skill relink` cannot use the folder: its `SKILL.md` names another skill, it is inside `~/.agentx` or another skill's folder, or the library entry is the skill's folder itself. | Read the message, then see [Recover a hub skill](#recover-a-hub-skill). |
+| 6 | `skill relink` cannot use the folder: its `SKILL.md` names another skill, it is inside `~/.agentx`, an agent's skills folder or another skill's folder, or the library entry is the skill's folder itself. | Read the message, then see [Recover a hub skill](#recover-a-hub-skill). |
 | 6 | The skill changed while the command ran. | Run the command again. |
 | 7 | Another agentx command is running. | Retry when it finishes. |
 | 8 | agentx cannot read or write the store, or a forked skill's history does not say which upstream version it is based on. | Run `agentx doctor`. |

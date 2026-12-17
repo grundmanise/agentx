@@ -780,6 +780,9 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 		if now, err := home.State(libPath); err != nil || now != fk.libState {
 			return changed
 		}
+		if err := inv.placeRefusal(fk.from, name, false); err != nil {
+			return err
+		}
 	}
 	if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
 		return libraryFailure(inv.dirs.Library, err)

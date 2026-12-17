@@ -131,6 +131,7 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 		{[]string{"notes", other}, exitRefused, "SKILL.md in " + realPath(other) + " is named xlsx, not notes"},
 		{[]string{"pdf", restored}, exitRefused, filepath.Join(h.library, "pdf") + " already holds pdf's skill folder"},
 		{[]string{"loose", other}, exitNotFound, "no hub skill called loose is on this machine"},
+		{[]string{"notes", "~/.claude/skills/notes-folder"}, exitRefused, "is Claude Code's skills directory, so it cannot hold notes's skill folder"},
 	} {
 		out := h.run(append([]string{"--json", "skill", "relink"}, c.args...)...)
 		equal(t, c.args[0]+": exit", out.exit, c.exit.exit)
@@ -206,12 +207,58 @@ func TestDefaultSkillsFolder(t *testing.T) {
 	if lexists(filepath.Join(mine, "child")) {
 		t.Error("child was created inside Mine's folder")
 	}
+	writeFile(t, mkdirs(t, filepath.Join(h.home, ".claude", "skills", "pad"), "SKILL.md"), skill("pad", "A scratch pad"))
+	preview = h.one(h.mustRun("--json", "skill", "import", "--dry-run", "~/.claude/skills/pad").stdout, "folder_import")
+	equal(t, "dry run into a skill's folder: state", preview["state"], adoptRefused)
+	contains(t, "dry run into a skill's folder: the reason", preview["reason"].(string), "is inside Mine's skill folder")
 
 	out = h.mustRun("--json", "config", "skills-folder", "--library")
 	if _, set := h.one(out.stdout, "settings")["settings"].(map[string]any)["skills_folder"]; set {
 		t.Error("the setting is still there")
 	}
 	equal(t, "kept where it was", strings.Join(skillFolders(folder), " "), "jot release-notes")
+}
+
+// TestAdoptFoldersRefusedBeforeAnyIsImported refuses a run whose skill
+// folders would hold one another once a skill out of an agent client's own
+// skills directory moves to the default skills folder, and one whose
+// folder holds a Git repository the import would refuse: no skill of the
+// run is imported.
+func TestAdoptFoldersRefusedBeforeAnyIsImported(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	outer := filepath.Join(h.home, "Code", "outer")
+	writeFile(t, mkdirs(t, outer, "SKILL.md"), skill("outer", "Holds the default folder"))
+	foo := filepath.Join(h.home, ".claude", "skills", "foo")
+	writeFile(t, mkdirs(t, foo, "SKILL.md"), skill("foo", "An agent's own skill"))
+	h.mustRun("config", "skills-folder", "~/Code/outer")
+	out := h.run("--json", "skill", "import", "foo", "~/Code/outer")
+	equal(t, "folders held: exit", out.exit, exitRefused.exit)
+	contains(t, "folders held: the error", lastError(t, h.events(out.stdout))["message"].(string), "holds foo's skill folder")
+
+	batch := filepath.Join(h.home, "Batch")
+	writeFile(t, mkdirs(t, filepath.Join(batch, "a"), "SKILL.md"), skill("a", "Fine"))
+	writeFile(t, mkdirs(t, filepath.Join(batch, "b"), "SKILL.md"), skill("b", "Vendors a library"))
+	writeFile(t, mkdirs(t, filepath.Join(batch, "b", "lib", ".git"), "HEAD"), "ref: refs/heads/main\n")
+	out = h.run("--json", "skill", "import", "~/Batch")
+	equal(t, "a nested repository: exit", out.exit, exitRefused.exit)
+	contains(t, "a nested repository: the error", lastError(t, h.events(out.stdout))["message"].(string), "b holds a Git repository")
+
+	for _, name := range []string{"foo", "outer", "a", "b"} {
+		if lexists(filepath.Join(h.library, name)) {
+			t.Errorf("%s was imported", name)
+		}
+	}
+	if !holdsSkillFile(foo) {
+		t.Error("foo left the agent's skills directory")
+	}
+}
+
+func TestRelinkAgain(t *testing.T) {
+	t.Parallel()
+	equal(t, "a name", relinkAgain("pdf"), "run 'agentx skill relink pdf <folder>' to point it at its folder")
+	equal(t, "a name with a dash", relinkAgain("-mine"), "run 'agentx skill relink -- -mine <folder>' to point it at its folder")
 }
 
 func TestIsFolderArg(t *testing.T) {

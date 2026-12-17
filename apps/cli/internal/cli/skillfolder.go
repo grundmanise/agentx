@@ -85,8 +85,13 @@ func folderMissingMessage(name, libPath string) string {
 }
 
 // relinkAgain is the way out of a skill folder that is missing.
+// A name that starts with a dash comes after "--", the folder after it.
 func relinkAgain(name string) string {
-	return "run '" + skillCommand("relink", name, "<folder>") + "' to point it at its folder"
+	command := skillCommand("relink", name, "<folder>")
+	if strings.HasPrefix(name, "-") {
+		command = "agentx skill relink -- " + shellWord(name) + " <folder>"
+	}
+	return "run '" + command + "' to point it at its folder"
 }
 
 // forkSiteOf finds the hub skill whose branch is rec on this machine,
