@@ -107,20 +107,68 @@ func withCopies(targets []placeTarget, ids []string) []placeTarget {
 }
 
 // dropSkill takes every copy mode of the skill away, for a removal that
-// takes the skill off the machine.
+// takes the skill off the machine, and every record of a placement that
+// turning a configuration off took out, since there is nothing left to put
+// back.
 func (e *settingsEdit) dropSkill(name string) {
 	if _, ok := e.modes[name]; ok {
 		delete(e.modes, name)
 		e.changed = true
 	}
+	for id, names := range e.s.DisabledPlacements {
+		if slices.Contains(names, name) {
+			e.setTakenOut(id, slices.DeleteFunc(slices.Clone(names), func(x string) bool { return x == name }))
+		}
+	}
 }
 
-// enable takes a configuration out of disabled_configurations. It is always
-// a write, as `config enable` on its own is: the user asked for the state,
-// and a command that reports it changed something rewrites the file.
+// disable puts configurations into disabled_configurations. It is always a
+// write, as enable is.
+func (e *settingsEdit) disable(ids []string) {
+	e.s.DisabledConfigurations = append(e.s.DisabledConfigurations, ids...)
+	slices.Sort(e.s.DisabledConfigurations)
+	e.s.DisabledConfigurations = slices.Compact(e.s.DisabledConfigurations)
+	e.changed = true
+}
+
+// takenOut are the skills whose placement turning the configuration off
+// took out, which turning it on puts back.
+func (e *settingsEdit) takenOut(id string) []string { return e.s.DisabledPlacements[id] }
+
+// addTakenOut records that turning the configuration off took out the
+// placement of the skill called name.
+func (e *settingsEdit) addTakenOut(id, name string) {
+	if !slices.Contains(e.takenOut(id), name) {
+		e.setTakenOut(id, append(slices.Clone(e.takenOut(id)), name))
+	}
+}
+
+// setTakenOut replaces what the settings record as taken out of the
+// configuration. A configuration with nothing taken out leaves no entry
+// behind.
+func (e *settingsEdit) setTakenOut(id string, names []string) {
+	e.changed = true
+	if len(names) == 0 {
+		delete(e.s.DisabledPlacements, id)
+		if len(e.s.DisabledPlacements) == 0 {
+			e.s.DisabledPlacements = nil
+		}
+		return
+	}
+	if e.s.DisabledPlacements == nil {
+		e.s.DisabledPlacements = map[string][]string{}
+	}
+	slices.Sort(names)
+	e.s.DisabledPlacements[id] = names
+}
+
+// enable takes a configuration out of disabled_configurations, and forgets
+// what turning it off took out, which the command puts back. It is always a
+// write: the user asked for the state, and a command that reports it
+// changed something rewrites the file.
 func (e *settingsEdit) enable(id string) {
 	e.s.DisabledConfigurations = slices.DeleteFunc(e.s.DisabledConfigurations, func(x string) bool { return x == id })
-	e.changed = true
+	e.setTakenOut(id, nil)
 }
 
 // setPlacement records whether the configuration places copies or
@@ -148,6 +196,10 @@ func (e *settingsEdit) dropConfiguration(id string) bool {
 			held = true
 		}
 		e.dropCopies(name, []string{id})
+	}
+	if _, ok := e.s.DisabledPlacements[id]; ok {
+		e.setTakenOut(id, nil)
+		held = true
 	}
 	return held
 }

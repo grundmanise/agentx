@@ -818,6 +818,7 @@ func TestSkillPlaceRefusesAPlaceInsideAnother(t *testing.T) {
 			// skills directory, beta's edited copy in it, is still inside
 			// Claude Code's displaced directory.
 			writeFile(t, mkdirs(t, filepath.Join(h.library, "beta"), "SKILL.md"), skill("beta", "A skill of my own"))
+			h.mustRun("config", "disable", "cortex")
 			h.mustRun("skill", "place", "beta", "--to", "cortex", "--copy")
 			skills := filepath.Dir(cortex)
 			writeFile(t, filepath.Join(skills, "beta", "mine.md"), "a file of my own, in Cortex Code's copy of beta\n")
@@ -827,7 +828,6 @@ func TestSkillPlaceRefusesAPlaceInsideAnother(t *testing.T) {
 				t.Fatal(err)
 			}
 			link(t, vendor, skills)
-			h.mustRun("config", "disable", "cortex")
 			return filepath.Join(vendor, "beta", "mine.md")
 		}},
 	} {

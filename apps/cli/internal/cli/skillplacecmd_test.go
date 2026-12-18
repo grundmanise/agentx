@@ -120,10 +120,6 @@ func TestPlacingAgainKeepsAnEditedCopy(t *testing.T) {
 		{"skill add", func(_ *testing.T, h *harness, s *sourceRepo, flags ...string) outcome {
 			return h.run(append(flags, "skill", "add", s.url, "--name", "alpha", "--to", "cortex")...)
 		}},
-		{"config enable --place-all", func(t *testing.T, h *harness, _ *sourceRepo, flags ...string) outcome {
-			equal(t, "disable", h.run("config", "disable", "cortex").exit, 0)
-			return h.run(append(flags, "config", "enable", "cortex", "--place-all")...)
-		}},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			t.Parallel()

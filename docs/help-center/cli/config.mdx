@@ -95,20 +95,30 @@ agentx config enable kiro-cli
 
 ```text
 ✓ kiro-cli is now disabled
+✓ took 2 skills out of kiro-cli, 1 edited copy set aside
+  pdf     symlink       /home/me/.kiro/skills/pdf
+  review  copy, edited  /home/me/.kiro/skills/review
 ✓ kiro-cli is now enabled
+✓ put 2 skills back in kiro-cli
+  pdf     symlink       /home/me/.kiro/skills/pdf
+  review  copy, edited  /home/me/.kiro/skills/review
 ```
 
 Name several ids to change them all at once, such as `agentx config disable kiro-cli cursor`.
 
-Every configuration `agentx scan` detects starts enabled. When you install or place a skill without `--to`, agentx places it only in enabled configurations. Disable a configuration to skip it. Enable it to include it again.
+Every configuration `agentx scan` detects starts enabled. When you install or place a skill without `--to`, agentx places it only in enabled configurations.
+
+Disable a configuration to take your skills out of it. agentx deletes every symlink and copy it placed there, and remembers which skills they were. A copy you edited is moved to `~/.agentx/set-aside/<id>/<name>`, so your edits stay. Skills you put there yourself stay too. A skills directory that another enabled client shares keeps its skills.
+
+Enable the configuration to put back exactly those skills. agentx places each one as the client places now, a symlink or a copy, and moves an edited copy back as it was. If something else is at a skill's path by then, agentx leaves it, keeps the edited copy set aside, and prints a warning.
 
 Use the id that `agentx scan` shows in parentheses. For an id that scan does not detect, agentx exits with code 5 and lists the detected ids.
 
-A universal client, such as Codex, sees what Universal holds whether you enable or disable it. Disable `universal` to keep new skills out of every universal client. To take a skill that is already there out of them, run `agentx skill remove <name> --from universal`, and `agentx skill place <name> --to universal` to put it back. See [Universal](/cli/skill#universal).
+A universal client, such as Codex, sees what Universal holds whether you enable or disable it. Disable `universal` to take your skills out of every universal client. To take a skill that is already there out of them, run `agentx skill remove <name> --from universal`, and `agentx skill place <name> --to universal` to put it back. See [Universal](/cli/skill#universal).
 
 ### Place the skills you already have
 
-Enabling a client changes only where later installs go. To also place every skill in your library in that client, add `--place-all` and name one client:
+Enabling a client puts back only the skills it had. To place every skill in your library in that client, add `--place-all` and name one client:
 
 ```sh
 agentx config enable kiro-cli --place-all
@@ -238,7 +248,7 @@ Delete /home/me/.adal and /home/me/.augment with everything in them? [y/N] y
   augment  /home/me/.augment
 ```
 
-agentx deletes each directory with everything in it: skills, MCP server declarations, plugins, settings and history. It also takes the client out of `disabled_configurations`, `copy_configurations` and `copy_mode`. `agentx scan` no longer detects the client.
+agentx deletes each directory with everything in it: skills, MCP server declarations, plugins, settings and history. It also takes the client out of `disabled_configurations`, `disabled_placements`, `copy_configurations` and `copy_mode`, and deletes the copies set aside for it. `agentx scan` no longer detects the client.
 
 Your library stays as it is, and so does a skills directory outside the configuration directory, such as the one Amp reads in `~/.config/agents/skills`.
 

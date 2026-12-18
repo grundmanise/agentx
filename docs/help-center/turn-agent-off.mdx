@@ -1,0 +1,36 @@
+---
+title: "Turn an agent off"
+description: "Turn an agent off on the Agents page of the desktop app to take your skills out of it, and on again to put them back."
+---
+
+Turn an agent off to take every skill agentx placed in it out of its skills folder. Turn it on again to put those skills back.
+
+This page uses the terms library, placement and Universal. See the [glossary](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md).
+
+## Turn an agent off or on
+
+1. Open **Agents**.
+2. On the agent's card, turn the **Enabled** switch off or on.
+
+To turn several agents off or on at once, select their cards, then select **Disable** or **Enable** in the bar at the bottom.
+
+## What turning off does
+
+- agentx deletes every symlink and copy it placed in the agent, and remembers which skills they were.
+- A copy you edited is moved to `~/.agentx/set-aside/<agent>/<skill>`, so your edits stay.
+- Skills you put in the agent's folder yourself stay.
+- New skills skip the agent while it is off.
+
+Turn **Universal** off to take your skills out of every agent that reads `~/.agents/skills`, such as Codex and Gemini CLI.
+
+## What turning on does
+
+agentx puts back exactly the skills the agent had. Each one comes back as the agent's **Placement** says, a symlink or a copy, and an edited copy comes back as it was.
+
+A skill you added while the agent was off is not placed. To place it, open the skill and turn the agent on under **Agents**.
+
+If something else is at a skill's path by then, agentx leaves it there and keeps the edited copy set aside.
+
+## From the command line
+
+`agentx config disable` and `agentx config enable` do the same. See [`agentx config`](/cli/config#enable-or-disable-a-configuration).

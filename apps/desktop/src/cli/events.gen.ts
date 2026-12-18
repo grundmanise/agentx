@@ -126,6 +126,7 @@ export interface Settings {
   accept_operations: boolean;
   ignore_system_files: boolean;
   disabled_configurations: string[];
+  disabled_placements?: Record<string, string[]>;
   copy_configurations: string[];
   skills_folder?: string;
   sources: SettingsSource[];

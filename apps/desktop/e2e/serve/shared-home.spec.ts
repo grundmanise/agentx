@@ -329,7 +329,7 @@ test.describe("on a typical machine", () => {
       .getByRole("switch", { name: "Enabled" });
     await junie.click();
     const disabled = toasts(tab).getByText(
-      "Junie disabled. New skills won't go there by default."
+      "Junie disabled. Its skills are out until you enable it."
     );
     await expect(disabled).toBeVisible();
     await expect(junie).not.toBeChecked();
@@ -413,7 +413,7 @@ test.describe("on a typical machine", () => {
     // Toasts stay while the pointer is over them, as it is after Retry.
     await page.mouse.move(0, 0);
     const disabled = toasts(page).getByText(
-      "Junie disabled. New skills won't go there by default."
+      "Junie disabled. Its skills are out until you enable it."
     );
     await expect(disabled).toBeVisible();
     await expect(junie).not.toBeChecked();

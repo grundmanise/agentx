@@ -80,13 +80,14 @@ const install = async (page: Page, slug: string, name: string) => {
   await toastGone(added);
 };
 
-test("an agent turned on gets copies, then turned off misses a new skill, then goes", async ({
+test("an agent turned off loses its skills, turned on gets them back and copies, then goes", async ({
   machine,
   page,
 }) => {
-  await agentx(machine, "config", "disable", "antigravity");
   const folder = path.join(machine.home, ".gemini", "config", "skills");
   const before = await placedIn(machine, "antigravity");
+  await agentx(machine, "config", "disable", "antigravity");
+  expect(await placedIn(machine, "antigravity")).toEqual({});
   await page.goto("/#/agents");
   const antigravity = card(page, "Antigravity");
   const enabled = antigravity.getByRole("switch", { name: "Enabled" });
@@ -97,6 +98,7 @@ test("an agent turned on gets copies, then turned off misses a new skill, then g
   await expect(enabled).toBeChecked();
   const turnedOn = await configuration(machine, "antigravity");
   expect(turnedOn?.enabled).toBe(true);
+  expect(await placedIn(machine, "antigravity")).toEqual(before);
 
   const placement = antigravity.getByRole("radiogroup", { name: "Placement" });
   await placement.getByRole("radio", { name: "Copy" }).click();
@@ -133,12 +135,13 @@ test("an agent turned on gets copies, then turned off misses a new skill, then g
   await enabled.click();
   await expect(
     toasts(page).getByText(
-      "Antigravity disabled. New skills won't go there by default."
+      "Antigravity disabled. Its skills are out until you enable it."
     )
   ).toBeVisible();
   await expect(enabled).not.toBeChecked();
   const turnedOff = await configuration(machine, "antigravity");
   expect(turnedOff?.enabled).toBe(false);
+  expect(skillsFolder(folder)).toEqual({});
 
   // A skill installed while the agent is off goes to every enabled agent, not to it.
   await install(page, "paperplane-dev/skills", "docker-compose-helper");
@@ -202,13 +205,14 @@ test("several agents selected at once turn off, on, and go together", async ({
     );
   };
 
+  const claude = await placedIn(machine, "claude-code");
   await select("Claude Code");
   await select("Junie");
   await expect(bar).toContainText("2 selected");
   await bar.getByRole("button", { exact: true, name: "Disable" }).click();
   await expect(
     toasts(page).getByText(
-      "Claude Code and Junie disabled. New skills won't go there by default."
+      "Claude Code and Junie disabled. Their skills are out until you enable them."
     )
   ).toBeVisible();
   await expect(bar).toBeHidden();
@@ -235,6 +239,7 @@ test("several agents selected at once turn off, on, and go together", async ({
     })
   );
   expect(await enabled()).toEqual({ "claude-code": true, junie: true });
+  expect(await placedIn(machine, "claude-code")).toEqual(claude);
 
   await select("Codex");
   await select("Junie");

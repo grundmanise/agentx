@@ -46,20 +46,20 @@ func TestACopyIsNotPublishedUnlessItHashesToTheVersion(t *testing.T) {
 }
 
 // TestRemovalCoversADisabledConfiguration: a removal covers every detected
-// configuration, whatever its enabled state. Enabling decides where later
-// installs go; it says nothing about what is already on disk, and a
-// configuration disabled after a skill was installed still holds that
-// skill's placement. Covering only the enabled ones would leave it behind
-// with nothing to say it was left.
+// configuration, whatever its enabled state. A skill placed by name into a
+// disabled configuration is there like any other placement, and covering
+// only the enabled ones would leave it behind with nothing to say it was
+// left.
 func TestRemovalCoversADisabledConfiguration(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
+	equal(t, "disable", h.run("config", "disable", "cortex").exit, 0)
 	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha").exit, 0)
+	h.mustRun("skill", "place", "alpha", "--to", "cortex")
 	place := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
 	if _, ok := isSymlink(t, place); !ok {
-		t.Fatalf("the install made no placement at %s", place)
+		t.Fatalf("skill place made no placement at %s", place)
 	}
-	equal(t, "disable", h.run("config", "disable", "cortex").exit, 0)
 
 	out := h.run("skill", "remove", "alpha")
 	equal(t, "exit", out.exit, 0)
