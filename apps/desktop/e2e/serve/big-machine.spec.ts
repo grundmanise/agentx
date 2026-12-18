@@ -60,18 +60,20 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   const scrollTop = async () => await list.evaluate((nav) => nav.scrollTop);
   // A wheel turn, up to where the list comes to rest: WebKit scrolls smoothly, over frames.
   const turn = async (deltaY: number) => {
-    const before = await scrollTop();
+    const rest = await list.evaluateHandle((nav) => ({
+      // oxlint-disable-next-line promise/avoid-new -- the list says it came to rest in an event alone
+      at: new Promise<number>((resolve) => {
+        nav.addEventListener(
+          "scrollend",
+          () => {
+            resolve(nav.scrollTop);
+          },
+          { once: true }
+        );
+      }),
+    }));
     await page.mouse.wheel(0, deltaY);
-    let last = before;
-    await expect
-      .poll(async () => {
-        const now = await scrollTop();
-        const rested = now !== before && now === last;
-        last = now;
-        return rested;
-      })
-      .toBe(true);
-    return last;
+    return await rest.evaluate(async ({ at }) => await at);
   };
   const atEnd = async () =>
     await list.evaluate(
