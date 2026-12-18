@@ -37,11 +37,11 @@ const isLaunch = (line: string[]) =>
 const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
 const sourcesRow = (page: Page) => page.getByRole("group", { name: "Sources" });
-/** A source's pill, by its label: its name is the label, then its count once known. */
+/** A source's pill, by its label: a dot's words, then the label, then its count once known. */
 const pill = (page: Page, label: string) =>
   sourcesRow(page).getByRole("button", {
     name: new RegExp(
-      `^${label.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?: \\d+)?$`,
+      `^(?:New skills )?${label.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?: \\d+)?$`,
       "u"
     ),
   });
@@ -133,7 +133,7 @@ const openSources = async (
 const commandLines = (cli: MockCli) =>
   later(cli).map((line) => line.slice(0, -1).join(" "));
 
-test("the sources row: one pill per shared source, Hub, the counts and the stale dots, and a source the inventory adds", async ({
+test("the sources row: one pill per shared source, Hub, the counts, and a source the inventory adds", async ({
   cli,
   page,
 }) => {
@@ -153,12 +153,6 @@ test("the sources row: one pill per shared source, Hub, the counts and the stale
   await expect(pill(page, "acme/skills")).toHaveAccessibleName("acme/skills 8");
   await expect(pill(page, "zeta/tools")).toHaveText("zeta/tools");
   await expect(pill(page, "Hub")).toHaveText("Hub2");
-  await expect(
-    pill(page, "acme/skills").getByTitle("Not checked in 3 days")
-  ).toBeAttached();
-  await expect(
-    pill(page, "zeta/tools").getByTitle("Not fetched yet")
-  ).toBeAttached();
   // A source added elsewhere, as in a terminal, comes with the next inventory alone.
   await cli.serveEmit([
     {
@@ -800,6 +794,78 @@ test("an Added skill shows when it was added, a removed one when it was removed,
   await expect(
     rowLine(page, "pdf").getByText("Added on Oct 2", { exact: true })
   ).toBeVisible();
+});
+
+test("new skills, of shared sources and the hub: a count on Sources, a dot on their sources until opened, a New badge until the app starts again", async ({
+  cli,
+  page,
+}) => {
+  const arrived = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const arrival = (source: string, subpath: string, name: string) => ({
+    dir: subpath.slice(subpath.lastIndexOf("/") + 1),
+    name,
+    source,
+    subpath,
+    time: arrived,
+  });
+  cli.onServeStart({
+    events: [
+      {
+        ...inventory,
+        arrivals: [
+          arrival(ACME, "skills/forms", "forms"),
+          arrival(ACME, "skills/slides", "slides"),
+          // Installed once it arrived: no longer new.
+          arrival(ACME, "skills/pdf", "pdf"),
+          arrival(ZETA, "lint", "lint"),
+          // Published on the hub from another machine.
+          arrival(HUB, "release-notes", "release-notes"),
+        ],
+        installs: [
+          {
+            added: new Date().toISOString(),
+            dir: "pdf",
+            name: "pdf",
+            source: ACME,
+          },
+        ],
+      },
+    ],
+  });
+  cli.serveListing(ACME, acmeSkills, acme.commit);
+  cli.serveListing(ZETA, [
+    { description: "Lint SQL", name: "lint", subpath: "lint", tree: "t-lint" },
+  ]);
+  cli.register(["skill", "list", "--remote"], { events: installable });
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const badge = (name: string) =>
+    rowLine(page, name).getByText("New", { exact: true });
+  const dot = (label: string) => pill(page, label).getByTitle("New skills");
+  await page.goto("/#/plugins");
+  await expect(nav.getByText("4 new", { exact: true })).toBeVisible();
+  // acme opens first, so its new skills are seen: its dot goes, zeta's stays.
+  await nav.getByRole("link", { name: /^Sources/u }).click();
+  await expect(row(page, "artifacts")).toBeVisible();
+  await expect(nav.getByText("2 new", { exact: true })).toBeVisible();
+  await expect(dot("acme/skills")).toHaveCount(0);
+  await expect(dot("zeta/tools")).toBeAttached();
+  await expect(dot("Hub")).toBeAttached();
+  await expect(badge("forms")).toBeVisible();
+  await expect(badge("slides")).toBeVisible();
+  await expect(row(page, "forms")).toHaveAccessibleDescription(/^New\./u);
+  await expect(badge("pdf")).toHaveCount(0);
+  await pill(page, "Hub").click();
+  await expect(badge("release-notes")).toBeVisible();
+  await expect(badge("my-pdf")).toHaveCount(0);
+  await pill(page, "zeta/tools").click();
+  await expect(badge("lint")).toBeVisible();
+  await expect(nav.getByText(/new$/u)).toHaveCount(0);
+  await expect(dot("zeta/tools")).toHaveCount(0);
+  // Seen before the app started again: no longer new.
+  await page.reload();
+  await pill(page, "zeta/tools").click();
+  await expect(row(page, "lint")).toBeVisible();
+  await expect(badge("lint")).toHaveCount(0);
 });
 
 test("many agents: five logos and +n, the agent picker toggles a target, two-letter monograms", async ({

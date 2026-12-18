@@ -494,6 +494,7 @@ export const recording: Recording = {
           tool: "vercel",
         },
       ],
+      arrivals: [],
       configurations: [
         {
           client: "antigravity",

@@ -94,11 +94,22 @@ type Skill struct {
 // blob batch anyway, and an update check reads a managed skill's directory
 // out of it however the skill was named when it was installed. List leaves
 // it nil.
+//
+// A fetch that moved the source ref from one commit to another also sets
+// Whole, every skill of the whole source at Commit, which is Skills when
+// the listing has no subpath, and Appeared, the skills of Whole whose
+// directory name, see SkillDir, no skill of the source at Previous had.
+// Appeared is empty when the store no longer holds the trees of Previous,
+// which maintenance drops once no ref reaches them, see
+// gitx.CompactSource. A first fetch, and one that left the ref where it
+// was, sets neither.
 type Listing struct {
 	Commit   string
 	Previous string
 	Skills   []Skill // sorted by subpath
 	Trees    map[string]string
+	Whole    []Skill // sorted by subpath
+	Appeared []Skill // sorted by subpath
 	// published is the object the fetch put on the source ref, and held
 	// the object the ref held before it, "" for none: what Unpublish takes
 	// back. Both are empty for a listing List built.
@@ -347,6 +358,16 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 	if err != nil {
 		return Listing{}, err
 	}
+	var whole, appeared []Skill
+	if previous != "" && previous != commit {
+		whole = skills
+		if s.Subpath != "" {
+			if whole, err = readSkills(ctx, r, gitDir, s.URL, filterSkipped(all)); err != nil {
+				return Listing{}, err
+			}
+		}
+		appeared = appearedSince(ctx, r, gitDir, s.URL, previous, whole)
+	}
 	// Whole at last: one update-ref publishes the fetch, and every reader
 	// goes from the previous complete commit to this one with nothing in
 	// between. The object read from the staging ref is used rather than the
@@ -355,7 +376,46 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 	if _, err := r.Isolated(ctx, gitDir, "update-ref", Ref(id), fetched); err != nil {
 		return Listing{}, err
 	}
-	return Listing{Commit: commit, Previous: previous, Skills: skills, Trees: trees, published: fetched, held: held}, nil
+	return Listing{Commit: commit, Previous: previous, Skills: skills, Trees: trees, Whole: whole, Appeared: appeared, published: fetched, held: held}, nil
+}
+
+// appearedSince is the skills of whole, a source's skills at the commit a
+// fetch brought, whose directory name, see SkillDir, no skill of the
+// source at previous had. The skills of previous are found as a listing of
+// the whole source finds them, from its trees alone, which the store keeps
+// until maintenance drops what no ref reaches: none appeared when they are
+// gone, since a fetch that cannot tell what is new says nothing is.
+func appearedSince(ctx context.Context, r *gitx.Runner, gitDir, canonical, previous string, whole []Skill) []Skill {
+	root, err := subtree(ctx, r, gitDir, previous, "")
+	if err != nil {
+		return nil
+	}
+	listed, err := ReadTree(ctx, r, gitDir, root)
+	if err != nil {
+		return nil
+	}
+	held := map[string]bool{}
+	for _, e := range entriesOf(listed, root, "", true) {
+		held[SkillDir(canonical, e.dir)] = true
+	}
+	var appeared []Skill
+	for _, sk := range whole {
+		if !held[SkillDir(canonical, sk.Subpath)] {
+			appeared = append(appeared, sk)
+		}
+	}
+	return appeared
+}
+
+// SkillDir is the directory name of the skill at subpath in the source at
+// canonical: the last segment of the subpath, and the repository's name for
+// a skill at the root. With the source, it names the skill wherever the
+// source moves it, see lineage.UpstreamDir.
+func SkillDir(canonical, subpath string) string {
+	if subpath == "" {
+		return RepoName(canonical)
+	}
+	return path.Base(subpath)
 }
 
 // Unpublish puts the source ref of s back to what it held before the fetch

@@ -91,6 +91,7 @@ const server: McpServer = {
  */
 const inventory: InventoryEvent = {
   adoptable: [],
+  arrivals: [],
   configurations: [
     configuration("claude-code", "Claude Code", { plugin_dirs: [CLAUDE_DIR] }),
     configuration("cursor", "Cursor", {

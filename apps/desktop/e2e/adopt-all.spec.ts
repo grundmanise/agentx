@@ -19,6 +19,9 @@ import {
   LOOSE,
   MOVED,
   nothingToImport,
+  RENAMED,
+  renamedInventory,
+  renamedRun,
   skillsCliNames,
   skillshareNames,
 } from "./fixtures/adopt-all.ts";
@@ -376,6 +379,34 @@ test.describe("Import all in the Unmanaged header", () => {
     expect(ran(cli)).toEqual([["skill", "import", "--all", "--json"]]);
   });
 
+  test("a skill its SKILL.md names otherwise says it will be renamed, then that it was", async ({
+    cli,
+    page,
+  }) => {
+    cli.onServeStart({ events: [renamedInventory] });
+    registerReads(cli);
+    await page.goto("/#/skills");
+    const run = cli.register(["skill", "import", "--all"], {
+      events: renamedRun,
+      logs: logsOf(allWarnings),
+    });
+    await unmanaged(page).getByRole("button", { name: "Import all" }).click();
+    const open = dialog(page);
+    await expect(rows(open, "Skillshare")).toHaveText([
+      "Custom edits to these skills will be lost.",
+      "api-docsteam/skills",
+      `frontend__uiteam/skillsSkill folder will be renamed to "${RENAMED}" to match its SKILL.md name`,
+    ]);
+    await open.getByRole("button", { exact: true, name: "Import" }).click();
+    await run.started;
+    await expect(status(open)).toHaveText("Imported 5 of 6");
+    await expect(groupMark(open, "Skillshare", "All imported")).toBeVisible();
+    await expect(rows(open, "Skillshare")).toHaveText([
+      "api-docsteam/skills",
+      `frontend__uiteam/skillsSkill folder renamed to "${RENAMED}" to match its SKILL.md name`,
+    ]);
+  });
+
   test("says why under each skill it failed", async ({ cli, page }) => {
     await openSkills(cli, page);
     cli.register(["skill", "import", "--all"], {
@@ -540,6 +571,52 @@ test.describe("Folders dropped on the window", () => {
     expect(ran(cli)).toEqual([
       ["skill", "import", "--dry-run", CODE, NOTES, "--json"],
       ["skill", "import", `${CODE}/docx`, `${CODE}/pdf`, "--json"],
+    ]);
+  });
+
+  test("a dropped folder that moves lists with the rest, and says so under it", async ({
+    cli,
+    page,
+  }) => {
+    await openSkills(cli, page);
+    const claude = "/home/me/.claude/skills";
+    const moved = "/home/me/Skills";
+    const jot = `${claude}/jot__pad`;
+    cli.register(["skill", "import", "--dry-run", CODE, jot], {
+      events: [
+        previewed("docs-kit", CODE, { as: "docs" }),
+        previewed("jot__pad", claude, {
+          action: "move",
+          as: "jot",
+          to: `${moved}/jot`,
+        }),
+        previewed("pdf", CODE),
+        { ok: true, summary: "3 to import", type: "result" },
+      ],
+    });
+    await cli.drop([CODE, jot]);
+    const open = dialog(page);
+    await expect(ungrouped(open)).toHaveText([
+      'docs-kit~/Code/skillsSkill folder will be renamed to "docs" to match its SKILL.md name',
+      'jot__pad~/.claude/skillsSkill folder will be moved to ~/SkillsSkill folder will be renamed to "jot" to match its SKILL.md name',
+      "pdf~/Code/skills",
+    ]);
+    await expect(headers(open)).toHaveCount(0);
+
+    cli.register(["skill", "import", `${CODE}/docs-kit`, jot, `${CODE}/pdf`], {
+      events: [
+        landed("docs", CODE),
+        landed("jot", moved),
+        landed("pdf", CODE),
+        { ok: true, summary: "imported 3 skills", type: "result" },
+      ],
+    });
+    await open.getByRole("button", { name: "Add 3 skills" }).click();
+    await expect(status(open)).toHaveText("Added 3 of 3");
+    await expect(ungrouped(open)).toHaveText([
+      'docs-kit~/Code/skillsSkill folder renamed to "docs" to match its SKILL.md name',
+      'jot__pad~/.claude/skillsSkill folder moved to ~/SkillsSkill folder renamed to "jot" to match its SKILL.md name',
+      "pdf~/Code/skills",
     ]);
   });
 

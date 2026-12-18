@@ -38,6 +38,7 @@ type Inventory struct {
 	Skills         []Skill         `json:"skills"`
 	Library        []LibraryEntry  `json:"library"`   // filled in by the caller, which reads the lineage
 	Installs       []home.Install  `json:"installs"`  // filled in by the caller, as installs.json holds them
+	Arrivals       []home.Arrival  `json:"arrivals"`  // filled in by the caller, as arrivals.json holds them
 	Adoptable      []Adoptable     `json:"adoptable"` // filled in by the caller, from the other tools' install records
 	MCPServers     []Server        `json:"mcp_servers"`
 	Plugins        []Plugin        `json:"plugins"`
@@ -149,7 +150,8 @@ type SkillOrigin struct {
 // SkillVersion is one content version of a skill found on this machine.
 type SkillVersion struct {
 	ContentHash string `json:"content_hash"`
-	Description string `json:"description"` // what its SKILL.md frontmatter says
+	Description string `json:"description"`    // what its SKILL.md frontmatter says
+	Name        string `json:"name,omitempty"` // the name its SKILL.md frontmatter gives, absent when it gives none
 }
 
 // Origin is where a library skill comes from, as its lineage says: what the
@@ -228,6 +230,7 @@ type Adoptable struct {
 	Skills  []string          `json:"skills"`            // the names of the skills an import can adopt, sorted
 	Managed []string          `json:"managed,omitempty"` // the names of the skills agentx manages already, sorted
 	Refused []RefusedAdoption `json:"refused,omitempty"` // the skills an import cannot adopt, sorted by name
+	As      map[string]string `json:"as,omitempty"`      // by the name of a skill above, the name an import gives it, the one its SKILL.md gives, when the tool named it otherwise
 }
 
 // RefusedAdoption is one skill another tool installed that agentx skill
@@ -369,6 +372,7 @@ func Read(o Options) *Scan {
 			Skills:         []Skill{},
 			Library:        []LibraryEntry{},
 			Installs:       []home.Install{},
+			Arrivals:       []home.Arrival{},
 			Adoptable:      []Adoptable{},
 			MCPServers:     []Server{},
 			Plugins:        []Plugin{},
@@ -525,7 +529,7 @@ func (s *Scan) add(a pendingAdd) *Skill {
 		s.nodes[physical] = node
 	}
 	if !slices.ContainsFunc(node.Versions, func(v SkillVersion) bool { return v.ContentHash == hash }) {
-		node.Versions = append(node.Versions, SkillVersion{ContentHash: hash, Description: p.info.description})
+		node.Versions = append(node.Versions, SkillVersion{ContentHash: hash, Description: p.info.description, Name: p.info.fileName})
 	}
 	occurrenceID := id("occurrence", physical, s.portable(p.path))
 	if !s.placed[occurrenceID] {

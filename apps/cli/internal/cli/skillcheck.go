@@ -445,7 +445,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 	}
 	timed := only == "" || hubOnly // a check of one shared source, which a publish to it runs, records no time
-	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, serving, timed, unreached, run.findings, fetched, stamps, records)
+	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, serving, timed, unreached, run.findings, results, fetched, stamps, records)
 	if !journaled || err == nil {
 		// Recovery of a journal that could not be finished needs the
 		// commits the staging refs hold; otherwise they are what the
@@ -989,13 +989,14 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 // rather than overwritten: an update of the skill's own, or a removal,
 // deletes the candidate with its value just the same. The settings get
 // last_fetched for every source that fetched, and the write bumps the
-// version file once. With timed, the time of a check that fetched a source
+// version file once; the skills that appeared in the shared sources of
+// results are recorded under the same hold, see recordArrivals. With timed, the time of a check that fetched a source
 // the settings still hold, and reached the hub when it set out to, is
 // written before the lock is released, see home.SetChecked, and returned
 // as recorded: unreached is the hub's URL when its fetch failed, and ""
 // otherwise.
 func (inv *invocation) recordCheck(
-	ctx context.Context, gitDir string, wait, timed bool, unreached string, findings []finding, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
+	ctx context.Context, gitDir string, wait, timed bool, unreached string, findings []finding, results []source.Result, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
 ) (
 	live, hubSkills map[string]lineage.Record, added, moved map[string]bool, recorded time.Time, journaled bool, err error,
 ) {
@@ -1020,6 +1021,7 @@ func (inv *invocation) recordCheck(
 		if err != nil {
 			return err
 		}
+		inv.recordArrivals(s, results)
 		at := time.Now()
 		m := home.NewMutation(inv.dirs.Home)
 		stamped := make(map[string]bool, len(fetched))

@@ -69,7 +69,7 @@ test("a path in the home folder shows with ~", () => {
   }
 });
 
-test("the preview of dropped folders: what Add adds, by what becomes of each folder, and what it cannot", () => {
+test("the preview of dropped folders: what Add adds, by what becomes of each folder and under which name, and what it cannot", () => {
   assert.deepEqual(
     previewPlan(
       [
@@ -82,6 +82,7 @@ test("the preview of dropped folders: what Add adds, by what becomes of each fol
         }),
         preview({
           action: "keep",
+          as: "pdf-tools",
           folder: "/home/me/Code/skills/pdf",
           name: "pdf",
           state: "candidate",
@@ -117,12 +118,13 @@ test("the preview of dropped folders: what Add adds, by what becomes of each fol
           action: "move",
           folder: "/home/me/.claude/skills/jot",
           from: "~/.claude/skills",
-          how: "To ~/.agentx/skills",
+          movesTo: "~/.agentx/skills",
           name: "jot",
           origin: "folder",
         },
         {
           action: "keep",
+          as: "pdf-tools",
           folder: "/home/me/Code/skills/pdf",
           from: "~/Code/skills",
           name: "pdf",

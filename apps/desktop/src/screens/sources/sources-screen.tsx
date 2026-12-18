@@ -26,6 +26,7 @@ import {
   useAddingSources,
 } from "#/screens/sources/add-source.ts";
 import { useAgentTargets } from "#/screens/sources/agent-targets.tsx";
+import { useUnseenSources } from "#/screens/sources/new-skills.ts";
 import { OpenSource } from "#/screens/sources/open-source.tsx";
 import {
   count,
@@ -311,6 +312,8 @@ export const SourcesScreen = () => {
   });
 
   useOpenListing(activePill?.key, active);
+
+  const unseenSources = useUnseenSources(activePill, query);
 
   /** Sets the query; an empty one shows the listing, and the next search starts from it. */
   const changeQuery = (text: string) => {
@@ -729,7 +732,7 @@ export const SourcesScreen = () => {
           adding={addingLinks}
           active={activeKey}
           matches={matches}
-          now={now}
+          unseen={unseenSources}
           onOpen={open}
           onStop={stopAddingSource}
         />
