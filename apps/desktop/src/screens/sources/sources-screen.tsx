@@ -15,6 +15,7 @@ import {
 } from "#/components/ui/input-group.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { problemSentence, skillNamesOf } from "#/lib/problem-text.ts";
+import { useRouteSource } from "#/lib/source-route.ts";
 import { cn } from "#/lib/utils.ts";
 import { FloatingActionBar } from "#/screens/sources/action-bar.tsx";
 import { addProblem } from "#/screens/sources/add-problem.ts";
@@ -333,6 +334,15 @@ export const SourcesScreen = () => {
       void loadInstallable();
     }
   };
+
+  // View source on a skill group opens its source's pill, in place of a search.
+  useRouteSource((url) => {
+    const pill = pills.find((p) => p.url === url);
+    if (pill !== undefined) {
+      changeQuery("");
+      open(pill.key);
+    }
+  });
 
   // A search answer replaces the listing. While the latest query waits for its answer, the last
   // answer stays, so the list and its Select all count change once, not back to the listing between.
