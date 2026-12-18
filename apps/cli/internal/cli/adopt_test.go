@@ -601,8 +601,8 @@ func TestAdoptRefusesAName(t *testing.T) {
 // same directory of comes out of the first client's skills directory into
 // the library: the two clients that keep placements of their own get a
 // symlink to the library where their directory was, and Codex, which sees
-// what Universal holds instead, keeps its directory. Neither run reports
-// an adoption event. One the Vercel skills CLI recorded as installed from
+// what Universal holds instead, loses its directory to a placement in
+// Universal. Neither run reports an adoption event. One the Vercel skills CLI recorded as installed from
 // no git repository comes out of Universal's skills folder the same way,
 // the user's edit included, by a run that names the tool: it reports the
 // record as adopted, that tool's file is left as it was, and the next run
@@ -640,7 +640,7 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 	equal(t, "from the clients: adoption events", len(h.eventsOfType(out.stdout, "adoption")), 0)
 	equal(t, "from the clients: kind", h.librarySkill(out.stdout, "owner__jot")["kind"], lineage.KindManaged)
 	equal(t, "from the clients: the summary", h.one(out.stdout, "result")["summary"],
-		"imported owner__jot from "+clients[".claude"]+" in 2 configurations")
+		"imported owner__jot from "+clients[".claude"]+" in 3 configurations")
 	equal(t, "from the clients: the tree", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("owner__jot"))), "owner__jot/SKILL.md\nowner__jot/pad.md")
 	equal(t, "from the clients: the moved file", fileBody(t, filepath.Join(h.library, "owner__jot", "pad.md")), "a pad\n")
 	for _, client := range []string{".claude", ".snowflake/cortex"} {
@@ -649,12 +649,11 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 		}
 		equal(t, "what is left in "+client, strings.Join(hiddenEntries(t, filepath.Dir(clients[client])), " "), "")
 	}
-	// Codex has no placement of its own, so its directory is no placement
-	// the import can take the place of: it is left as it was.
-	if info, err := os.Lstat(clients[".codex"]); err != nil || !info.IsDir() {
-		t.Errorf("from the clients: Codex's own directory is not left as it was: %v", err)
+	equal(t, "what is left in .codex", strings.Join(hiddenEntries(t, filepath.Dir(clients[".codex"])), " "), "")
+	nothingAt(t, "from the clients: Codex's own directory", clients[".codex"])
+	if target, _ := os.Readlink(filepath.Join(h.universal, "owner__jot")); target != filepath.Join(h.library, "owner__jot") {
+		t.Errorf("from the clients: Universal's placement points at %q", target)
 	}
-	equal(t, "from the clients: Codex's file", fileBody(t, filepath.Join(clients[".codex"], "pad.md")), "a pad\n")
 
 	vercelInstall(t, h, s, "skills/beta", "beta")
 	writeFile(t, filepath.Join(h.universal, "beta", "notes.md"), "an edit of mine\n")

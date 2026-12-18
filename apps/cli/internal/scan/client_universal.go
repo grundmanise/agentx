@@ -9,7 +9,8 @@ const UniversalID = "universal"
 // directory many agent clients read besides their own, see readsUniversal.
 // It is no agent of its own. agentx places skills there as it places them in
 // any agent's skills directory, and every client that reads it sees what is
-// placed there. It is detected when one of those clients is, see Detect.
+// placed there. It is detected when one of those clients is, or a client
+// whose skills directory is a link to it, see Detect.
 type universal struct{}
 
 func (universal) Slug() string                                      { return UniversalID }

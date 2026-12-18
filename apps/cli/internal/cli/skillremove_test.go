@@ -455,22 +455,27 @@ func TestSkillRemoveDeletesTheCopiesItCanTrace(t *testing.T) {
 }
 
 // TestSkillRemoveOfFoldersAlone takes off the machine a skill only the
-// clients' own skills directories hold, every folder of it at once, and
-// refuses when the folders hold different files, removing nothing.
+// clients' own skills directories hold, every folder of it at once, the
+// one in the own skills directory of Codex, which reads Universal's,
+// included, and refuses when the folders hold different files, removing
+// nothing.
 func TestSkillRemoveOfFoldersAlone(t *testing.T) {
 	t.Parallel()
 	h, _ := placementHarness(t)
 	body := skill("notes", "Take notes")
 	claude := filepath.Join(h.home, ".claude", "skills", "notes")
 	kiro := filepath.Join(h.home, ".kiro", "skills", "notes")
+	codex := filepath.Join(h.home, ".codex", "skills", "notes")
 	writeFile(t, mkdirs(t, claude, "SKILL.md"), body)
 	writeFile(t, mkdirs(t, kiro, "SKILL.md"), body)
+	writeFile(t, mkdirs(t, codex, "SKILL.md"), body)
 
 	out := h.run("skill", "remove", "notes")
 	equal(t, "exit", out.exit, 0)
 	nothingAt(t, "Claude Code's folder", claude)
 	nothingAt(t, "Kiro CLI's folder", kiro)
-	contains(t, "the result", out.stdout, "removed notes from the clients' skills directories: 2 placements")
+	nothingAt(t, "Codex's folder", codex)
+	contains(t, "the result", out.stdout, "removed notes from the clients' skills directories: 3 placements")
 
 	writeFile(t, mkdirs(t, claude, "SKILL.md"), body)
 	writeFile(t, mkdirs(t, kiro, "SKILL.md"), skill("notes", "Other notes"))

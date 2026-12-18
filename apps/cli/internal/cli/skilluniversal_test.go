@@ -107,6 +107,7 @@ func TestSkillAddPlacesIntoUniversal(t *testing.T) {
 				}
 			case modeCopy:
 				contains(t, "Universal's copy", fileBody(t, filepath.Join(place, "SKILL.md")), "name: alpha")
+				equal(t, "skills in the inventory", len(h.inventory(t)["skills"].([]any)), 1)
 			default:
 				nothingAt(t, "Universal's placement", place)
 			}
@@ -227,13 +228,14 @@ func TestReadersOfUniversalAreNoPlacementTargets(t *testing.T) {
 
 // TestAClientLinkedToUniversalIsAReader: a client whose own skills
 // directory is a symlink to ~/.agents/skills sees what Universal places
-// there as a client that reads it does: the event lists it at Universal's
-// placement, and naming it is refused the same way.
+// there as a client that reads it does: it makes Universal detected on its
+// own, the event lists it at Universal's placement, and naming it is
+// refused the same way.
 func TestAClientLinkedToUniversalIsAReader(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.build(t, fixture{
-		dirs:  []string{".codex", ".agents/skills", ".snowflake/cortex"},
+		dirs:  []string{".agents/skills", ".snowflake/cortex"},
 		links: map[string]string{".snowflake/cortex/skills": ".agents/skills"},
 	})
 	s, _, _ := h.standardSource(true)
@@ -242,7 +244,7 @@ func TestAClientLinkedToUniversalIsAReader(t *testing.T) {
 	out := h.run("--json", "skill", "add", s.url, "--name", "alpha")
 	equal(t, "exit", out.exit, 0)
 	equal(t, "placements", strings.Join(placementsOf(t, h.one(out.stdout, "library_skill")), ";"),
-		"codex universal universal;cortex universal universal;universal symlink symlink")
+		"cortex universal universal;universal symlink symlink")
 
 	refused := h.run("skill", "remove", "alpha", "--from", "cortex")
 	equal(t, "exit of --from cortex", refused.exit, 6)
@@ -258,7 +260,9 @@ func TestAClientLinkedToUniversalIsAReader(t *testing.T) {
 // configuration: the clients that read it lose the skill, while the other
 // placements, the library directory, the import branch, its candidate ref
 // and the copy modes of the other configurations stay, and the skill is
-// still listed. --from universal given twice is one request.
+// still listed. A link to the library in Codex's own skills directory is
+// no placement, so the listing has no row for Codex once Universal's
+// placement is gone. --from universal given twice is one request.
 func TestSkillRemoveFromUniversalKeepsTheSkill(t *testing.T) {
 	t.Parallel()
 	h, s := universalHarness(t)
@@ -266,6 +270,9 @@ func TestSkillRemoveFromUniversalKeepsTheSkill(t *testing.T) {
 	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code,universal")
 	head := strings.TrimSpace(h.storeGit("rev-parse", "refs/heads/managed/alpha"))
 	h.storeGit("update-ref", "refs/agentx/candidate/alpha", head)
+	if err := os.Symlink(filepath.Join(h.library, "alpha"), mkdirs(t, filepath.Join(h.home, ".codex", "skills"), "alpha")); err != nil {
+		t.Fatal(err)
+	}
 	before := mutationVersion(t, h)
 
 	out := h.run("--json", "skill", "remove", "alpha", "--from", "universal", "--from", "universal")

@@ -202,13 +202,16 @@ func (inv *invocation) libraryPath(name string) string {
 // sighting that resolves to its library directory, and every copy of its
 // content placed under its name, which resolves to itself. A client that
 // sees what Universal places has Universal's placement for its own, of
-// mode and kind universal. Placements are sorted by configuration, then
-// path, so two listings of an unchanged machine are byte-identical.
+// mode and kind universal, and no other: a client that reads Universal's
+// skills directory besides its own is listed only by what it sees there.
+// Placements are sorted by configuration, then path, so two listings of an
+// unchanged machine are byte-identical.
 func (inv *invocation) placements(inventory scan.Inventory, lib scan.LibrarySkill, copyMode map[string][]string) []placementEvent {
 	found := []placementEvent{}
-	viaUniversal := map[string]bool{}
+	viaUniversal, reads := map[string]bool{}, map[string]bool{}
 	for _, c := range inventory.Configurations {
 		viaUniversal[c.ID] = c.Placement == scan.PlacementUniversal
+		reads[c.ID] = c.ReadsUniversal
 	}
 	for _, o := range inventory.Sightings() {
 		if o.Plugin != "" {
@@ -218,6 +221,9 @@ func (inv *invocation) placements(inventory scan.Inventory, lib scan.LibrarySkil
 		case o.ResolvedPath == lib.ResolvedPath:
 		case o.Kind == modeCopy && filepath.Base(o.Path) == lib.Name && o.ContentHash == lib.ContentHash:
 		default:
+			continue
+		}
+		if reads[o.Configuration] && filepath.Dir(o.Path) != inventory.Machine.Universal {
 			continue
 		}
 		ev := placementEvent{Configuration: o.Configuration, Path: o.Path, Mode: modeUniversal, Kind: modeUniversal}

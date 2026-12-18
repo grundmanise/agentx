@@ -92,6 +92,9 @@ type forking struct {
 	copies   []adoptPlace
 	copiesOf string // what the library entry held when its copies were compared with it
 	left     []adoptPlace
+	// universal is Universal when the adoption places the skill there for
+	// the readers it takes a directory from, see universalPlace.
+	universal *placeTarget
 	// renamed reports a rename once its source is removed, in one line
 	// that names both names; reportForked sets it for a rename, in place
 	// of its own line.
@@ -777,6 +780,9 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 	if len(fk.places) > 0 && !inv.adoptPlacesHold(fk) || !adoptCopiesHold(fk) {
 		return changed
 	}
+	if fk.universal != nil && lexists(fk.universal.ownPlace(fk.target)) {
+		return changed
+	}
 	if fk.linked {
 		if now, err := home.State(libPath); err != nil || now != fk.libState {
 			return changed
@@ -811,6 +817,10 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 		}
 	}
 	stageAdoptPlaces(m, fk, libPath, done)
+	if u := fk.universal; u != nil {
+		m.Link(u.ownPlace(fk.target), libPath)
+		done.placed = append(done.placed, *u)
+	}
 	if err := inv.stageAdoptCopies(m, fk, libPath, done); err != nil {
 		m.Discard()
 		return err
