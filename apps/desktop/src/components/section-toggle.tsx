@@ -28,7 +28,7 @@ const toggleVariants = cva(
 );
 
 const rowVariants = cva(
-  "rounded-row hover:bg-subgroup-hover flex w-full items-center",
+  "group/section-row rounded-row hover:bg-subgroup-hover flex w-full items-center",
   {
     variants: {
       level: {
@@ -42,6 +42,16 @@ const rowVariants = cva(
 const labelVariants = cva("type-caption min-w-0 truncate", {
   variants: {
     level: { group: "text-group-label", subgroup: "text-subgroup-label" },
+  },
+});
+
+// A control shown only while its row is pointed at or holds the focus keeps its space while hidden.
+const actionVariants = cva("flex", {
+  variants: {
+    reveal: {
+      false: "",
+      true: "opacity-0 group-focus-within/section-row:opacity-100 group-hover/section-row:opacity-100",
+    },
   },
 });
 
@@ -59,9 +69,10 @@ const countVariants = cva("type-technical-sm", {
  * that holds it, which holds the open state: a click collapses or expands the section, which
  * `aria-expanded` reports, and the chevron follows the trigger's `data-state`. It is named by its
  * caption, count and detail. An action, such as a text button, sits at the row's right end,
- * beside the toggle, so that a click on it toggles nothing. A `group` header heads a top-level
- * group of a list, with the group's padding and colours; a `subgroup` header heads a section
- * inside one, such as a plugin's skills.
+ * beside the toggle, so that a click on it toggles nothing; it can show only while the row is
+ * pointed at or holds the focus. A `group` header heads a top-level group of a list, with the
+ * group's padding and colours; a `subgroup` header heads a section inside one, such as a plugin's
+ * skills. The caption's tooltip waits, so a pointer on its way to a row or the action opens none.
  */
 export const SectionToggle = ({
   label,
@@ -70,6 +81,7 @@ export const SectionToggle = ({
   count,
   detail,
   action,
+  revealAction = false,
   level = "subgroup",
   track,
 }: Tracked & {
@@ -77,7 +89,7 @@ export const SectionToggle = ({
   label: string;
   /** A small mark before the caption, such as an agent's logo. */
   icon?: ReactNode;
-  /** The caption's tooltip, such as a source's full URL. */
+  /** The caption's tooltip, such as a source's full URL. It opens after `tooltip.title-delay`. */
   title?: string;
   /** How many rows the section holds, or a share such as "2 of 3"; left out, the header shows no count. */
   count?: number | string;
@@ -89,6 +101,8 @@ export const SectionToggle = ({
   detail?: string;
   /** A control at the row's right end, outside the toggle. */
   action?: ReactNode;
+  /** Shows the action only while the row is pointed at or holds the focus. */
+  revealAction?: boolean;
   /** A top-level group's header, or a section's inside one. */
   level?: "group" | "subgroup";
 }) => {
@@ -110,7 +124,8 @@ export const SectionToggle = ({
         {title === undefined ? (
           caption
         ) : (
-          <Tooltip>
+          // tooltip.title-delay
+          <Tooltip delayDuration={2000}>
             <TooltipTrigger asChild>{caption}</TooltipTrigger>
             <TooltipContent placement="above-start">{title}</TooltipContent>
           </Tooltip>
@@ -135,7 +150,7 @@ export const SectionToggle = ({
   return (
     <div className={rowVariants({ level })}>
       {toggle}
-      <span className="flex">{action}</span>
+      <span className={actionVariants({ reveal: revealAction })}>{action}</span>
     </div>
   );
 };

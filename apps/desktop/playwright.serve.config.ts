@@ -26,9 +26,11 @@ export default defineConfig({
   snapshotPathTemplate:
     "{testDir}/__screenshots__/{testFilePath}/{arg}-{projectName}{ext}",
   testDir: "e2e/serve",
-  // The random walk runs nightly, each night with a new seed, and when WALK_SEED replays one.
+  // The property test runs nightly, each night with a new seed, and when PROPERTY_SEED replays one.
   testIgnore:
-    (process.env.WALK_SEED ?? "") === "" ? "random-walk.spec.ts" : undefined,
+    (process.env.PROPERTY_SEED ?? "") === ""
+      ? "screen-matches-scan.spec.ts"
+      : undefined,
   // Each test builds a home and starts serve before the page loads.
   timeout: 60_000,
   // Reduced motion, so that no screen is acted on or photographed mid-animation.
