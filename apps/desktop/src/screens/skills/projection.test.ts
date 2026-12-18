@@ -145,6 +145,7 @@ const inLibrary = [
 
 const inventory: InventoryEvent = {
   adoptable: [],
+  arrivals: [],
   configurations,
   edges: [
     {

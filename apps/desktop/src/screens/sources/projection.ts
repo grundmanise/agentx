@@ -554,7 +554,7 @@ export const addedName = (
  * The directory name of the skill at `subpath` of the source at `url`, by which installs keep a
  * skill of a source: the last segment of its subpath, or the repository's name at its root.
  */
-const sourceDir = (url: string, subpath: string): string => {
+export const sourceDir = (url: string, subpath: string): string => {
   if (subpath !== "") {
     return subpath.slice(subpath.lastIndexOf("/") + 1);
   }

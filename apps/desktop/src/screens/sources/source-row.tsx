@@ -18,9 +18,25 @@ const StaleDot = ({ title }: { title: string }) => (
   </span>
 );
 
+/** The accent dot at the end of a pill whose source holds new skills the user has not seen. */
+const NewDot = () => (
+  <span title="New skills" className="flex">
+    <svg
+      viewBox="0 0 6 6"
+      aria-hidden
+      focusable="false"
+      className="block size-1.5 flex-none"
+    >
+      <circle cx="3" cy="3" r="3" className="fill-tone-primary-fg" />
+    </svg>
+    <span className="sr-only">New skills</span>
+  </span>
+);
+
 /**
  * The sources row of the Sources screen: one pill per shared source and Hub, the active one
- * lit, each with its skill count once it is known and the attention dot when it is stale, and a
+ * lit, each with its skill count once it is known, the attention dot when it is stale and the
+ * accent dot after the count while it holds new skills the user has not seen, and a
  * Stop pill for each source being added, in the place its own pill will take. While a search
  * shows, each counts its matches instead.
  */
@@ -29,6 +45,7 @@ export const SourceRow = ({
   adding,
   active,
   matches,
+  unseen,
   now,
   onOpen,
   onStop,
@@ -40,6 +57,8 @@ export const SourceRow = ({
   active: string | undefined;
   /** Each pill's count of matches, by its key, while a search shows. */
   matches?: ReadonlyMap<string, number>;
+  /** The URLs of the sources that hold new skills the user has not seen. */
+  unseen: ReadonlySet<string>;
   /** Date.now(), for the stale dots. */
   now: number;
   onOpen: (key: string) => void;
@@ -90,6 +109,7 @@ export const SourceRow = ({
               {shown}
             </span>
           )}
+          {pill.url !== undefined && unseen.has(pill.url) && <NewDot />}
         </Toggle>
       );
     })}
