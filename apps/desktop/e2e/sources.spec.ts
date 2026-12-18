@@ -37,11 +37,11 @@ const isLaunch = (line: string[]) =>
 const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
 const sourcesRow = (page: Page) => page.getByRole("group", { name: "Sources" });
-/** A source's pill, by its label: its name is the label, its count once known, then a dot's words. */
+/** A source's pill, by its label: a dot's words, then the label, then its count once known. */
 const pill = (page: Page, label: string) =>
   sourcesRow(page).getByRole("button", {
     name: new RegExp(
-      `^${label.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?: \\d+)?(?: New skills)?$`,
+      `^(?:New skills )?${label.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?: \\d+)?$`,
       "u"
     ),
   });
@@ -133,7 +133,7 @@ const openSources = async (
 const commandLines = (cli: MockCli) =>
   later(cli).map((line) => line.slice(0, -1).join(" "));
 
-test("the sources row: one pill per shared source, Hub, the counts and the stale dots, and a source the inventory adds", async ({
+test("the sources row: one pill per shared source, Hub, the counts, and a source the inventory adds", async ({
   cli,
   page,
 }) => {
@@ -153,12 +153,6 @@ test("the sources row: one pill per shared source, Hub, the counts and the stale
   await expect(pill(page, "acme/skills")).toHaveAccessibleName("acme/skills 8");
   await expect(pill(page, "zeta/tools")).toHaveText("zeta/tools");
   await expect(pill(page, "Hub")).toHaveText("Hub2");
-  await expect(
-    pill(page, "acme/skills").getByTitle("Not checked in 3 days")
-  ).toBeAttached();
-  await expect(
-    pill(page, "zeta/tools").getByTitle("Not fetched yet")
-  ).toBeAttached();
   // A source added elsewhere, as in a terminal, comes with the next inventory alone.
   await cli.serveEmit([
     {

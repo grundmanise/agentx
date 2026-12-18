@@ -723,7 +723,6 @@ export const SourcesScreen = () => {
           active={activeKey}
           matches={matches}
           unseen={unseenSources}
-          now={now}
           onOpen={open}
           onStop={stopAddingSource}
         />
