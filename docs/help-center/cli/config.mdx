@@ -104,7 +104,7 @@ Every configuration `agentx scan` detects starts enabled. When you install or pl
 
 Use the id that `agentx scan` shows in parentheses. For an id that scan does not detect, agentx exits with code 5 and lists the detected ids.
 
-A universal client, such as Codex, sees what Universal holds whether you enable or disable it. To turn the skills off or on for every universal client, disable or enable `universal`. See [Universal](/cli/skill#universal).
+A universal client, such as Codex, sees what Universal holds whether you enable or disable it. Disable `universal` to keep new skills out of every universal client. To take a skill that is already there out of them, run `agentx skill remove <name> --from universal`, and `agentx skill place <name> --to universal` to put it back. See [Universal](/cli/skill#universal).
 
 ### Place the skills you already have
 
