@@ -24,7 +24,7 @@ export interface Sighting extends SkillOccurrence {
   plugin?: string;
   /** The agent installed it itself: in its built-in skills folder, or in a plugin it installed. */
   built_in?: true;
-  /** The configuration reads Universal and has no placement of its own, so agentx takes nothing from it. */
+  /** The configuration reads Universal and has no placement of its own. */
   reader?: true;
 }
 

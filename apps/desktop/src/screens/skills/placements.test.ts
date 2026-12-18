@@ -290,7 +290,7 @@ const table: [
   [
     "a directory in the own folder of an agent that reads Universal",
     rowOf("skill:machine:codex-notes", [], [inCodex]),
-    undefined,
+    ["skill", "import", "codex-notes"],
   ],
   [
     "a symlink in a client's own skills directory",
