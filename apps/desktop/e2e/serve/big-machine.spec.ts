@@ -123,8 +123,10 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   await open(page, "Agents");
   await expect(
     page.getByRole("button", { name: /^More actions for /u })
-  ).toHaveCount(41);
-  for (const { name } of inventory.configurations) {
+  ).toHaveCount(40);
+  for (const { name } of inventory.configurations.filter(
+    (c) => c.id !== "universal"
+  )) {
     // oxlint-disable-next-line no-await-in-loop -- one agent after another
     await expect(
       page.getByRole("button", {

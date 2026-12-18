@@ -1,13 +1,12 @@
-// The install targets of a `skill add` (DESIGN.md §6 "Agent picker"): the Universal stack, locked
-// on, then "Add to" and round logo toggles, at most five, the rest behind a "+n" button that opens
-// the agent picker. The Add skills bar of Sources shows it; `useAgentTargets` holds the choice, also
-// for the Add skill dialog's agent step, and starts as the enabled configurations, where `skill add`
-// installs when no agent is named.
+// The install targets of a `skill add` (DESIGN.md §6 "Agent picker"): Universal, a toggle of the
+// stacked logos of the agents that read its folder, then "Add to" and round logo toggles, at most
+// five, the rest behind a "+n" button that opens the agent picker. The Add skills bar of Sources
+// shows it; `useAgentTargets` holds the choice, also for the Add skill dialog's agent step, and
+// starts as the enabled configurations, where `skill add` installs when no agent is named.
 import { useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
-import { LockMark } from "#/components/check-mark.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Toggle } from "#/components/ui/toggle.tsx";
@@ -17,6 +16,7 @@ import {
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { andList } from "#/lib/plural.ts";
+import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import { AgentPickerDialog } from "#/screens/sources/agent-picker-dialog.tsx";
 import {
   directConfigurations,
@@ -32,8 +32,9 @@ const noConfigurations: Configuration[] = [];
 /**
  * The install targets the user chose, from the inventory's configurations: the enabled ones
  * that take a placement until the user changes them. `direct` are the configurations that take a
- * placement, `universal` those whose client reads the library, `chosen` the ids of the targets in
- * inventory order, and `enabled` the ids of the enabled ones, for `toFlags`. `choose` sets the targets at once.
+ * placement, Universal among them, `universal` those that read Universal's folder, `chosen` the
+ * ids of the targets in inventory order, and `enabled` the ids of the enabled ones, for `toFlags`.
+ * `choose` sets the targets at once.
  */
 export const useAgentTargets = () => {
   const configurations =
@@ -70,29 +71,40 @@ const targetOrder = (direct: Configuration[], targets: string[]) => [
   ...direct.filter((c) => !targets.includes(c.id)).map((c) => c.id),
 ];
 
-/** What the Universal stack means, in its tooltip. */
-const universalHint = "Skills are always added to universal agents";
+/** What the Universal toggle stands for, in its tooltip: the agents that read its folder. */
+const universalHint = (universal: Configuration[]) =>
+  `Universal, read by ${andList(universal.map((c) => c.name))}`;
 
 /**
- * The Universal stack: the clients that read the library, so every skill reaches them. Always
- * on and never a toggle: the chosen ring and a lock, then a divider before "Add to". A screen
- * reader hears the tooltip's text and the clients' names.
+ * The Universal toggle: the stacked logos of the agents that read Universal's folder, which get
+ * what is added there. A divider follows, before "Add to".
  */
-const UniversalMark = ({ universal }: { universal: Configuration[] }) => (
+const UniversalToggle = ({
+  universal,
+  pressed,
+  disabled,
+  onToggle,
+}: {
+  universal: Configuration[];
+  pressed: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+}) => (
   <>
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="rounded-pill ring-accent-primary ring-offset-overlay-bg relative flex flex-none ring-2 ring-offset-2">
+        <Toggle
+          kind="logo"
+          track="agent-targets.toggle-universal"
+          pressed={pressed}
+          disabled={disabled}
+          onPressedChange={onToggle}
+          aria-label="Universal"
+        >
           <LogoStack clients={universal} size={28} tooltip={false} decorative />
-          <span className="rounded-checkbox ring-overlay-bg absolute -right-1.5 -bottom-1.5 flex ring-2">
-            <LockMark />
-          </span>
-          <span className="sr-only">{`${universalHint}: ${andList(
-            universal.map((c) => c.name)
-          )}`}</span>
-        </span>
+        </Toggle>
       </TooltipTrigger>
-      <TooltipContent>{universalHint}</TooltipContent>
+      <TooltipContent>{universalHint(universal)}</TooltipContent>
     </Tooltip>
     <span aria-hidden className="bg-shell-divider h-6 w-px flex-none" />
   </>
@@ -125,9 +137,9 @@ const moreLabel = (hidden: number, chosen: number) =>
     : `${hidden} more agents, ${chosen} chosen`;
 
 /**
- * The Universal stack, then "Add to" and the targets as logo toggles, laid out by the parent's
- * flex row. The order is fixed when it mounts and when the agent picker closes, so a logo stays in
- * place while it is toggled.
+ * The Universal toggle, then "Add to" and the other targets as logo toggles, laid out by the
+ * parent's flex row. The order is fixed when it mounts and when the agent picker closes, so a
+ * logo stays in place while it is toggled.
  */
 export const AgentTargets = ({
   skills,
@@ -140,9 +152,9 @@ export const AgentTargets = ({
 }: {
   /** How many skills the install adds, for the agent picker's subtitle. */
   skills: number;
-  /** The configurations that take a placement, in inventory order. */
+  /** The configurations that take a placement, Universal among them, in inventory order. */
   direct: Configuration[];
-  /** The configurations whose client reads the library. */
+  /** The configurations that read Universal's folder. */
   universal: Configuration[];
   /** The ids of the chosen targets. */
   targets: string[];
@@ -153,7 +165,13 @@ export const AgentTargets = ({
 }) => {
   const [order, setOrder] = useState(() => targetOrder(direct, targets));
   const [picking, setPicking] = useState(false);
-  const { shown, hidden } = splitTargets(direct, order);
+  // Universal has its toggle of its own while agents read its folder.
+  const stacked =
+    universal.length > 0 && direct.some((c) => c.id === UNIVERSAL);
+  const { shown, hidden } = splitTargets(
+    stacked ? direct.filter((c) => c.id !== UNIVERSAL) : direct,
+    order
+  );
   const logoToggle = (c: Configuration) => (
     <Tooltip key={c.id}>
       <TooltipTrigger asChild>
@@ -176,7 +194,16 @@ export const AgentTargets = ({
   const hiddenChosen = hidden.filter((c) => targets.includes(c.id)).length;
   return (
     <>
-      {universal.length > 0 && <UniversalMark universal={universal} />}
+      {stacked && (
+        <UniversalToggle
+          universal={universal}
+          pressed={targets.includes(UNIVERSAL)}
+          disabled={disabled}
+          onToggle={() => {
+            onToggleTarget(UNIVERSAL);
+          }}
+        />
+      )}
       <span className="type-secondary text-text-muted whitespace-nowrap">
         Add to
       </span>

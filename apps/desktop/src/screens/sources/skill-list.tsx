@@ -92,7 +92,6 @@ const SourcesRemoveDialog = ({
       row={live ?? snapshot}
       configurations={configurations}
       open={open}
-      fromUniversal={false}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
     />

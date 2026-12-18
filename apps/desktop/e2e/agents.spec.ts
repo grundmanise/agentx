@@ -1,7 +1,7 @@
 // The Agents page: every configuration the scan detected, with its counts from the inventory's
-// edges, the Enabled switch, which runs `config enable|disable <id>`, the
-// Placement control, which runs `config placement <id> symlink|copy` and offers Convert, and Remove in the menu of a card and of a Universal column, which confirms and runs
-// `config remove <id> --yes`.
+// edges, the Enabled switch, which runs `config enable|disable <id>`, the Placement control, which
+// runs `config placement <id> symlink|copy` and offers Convert, and Remove in the menu of a card
+// and of each column of the Universal card, which confirms and runs `config remove <id> --yes`.
 import type { Locator, Page } from "@playwright/test";
 
 import {
@@ -10,7 +10,12 @@ import {
   manyConfigurations,
 } from "./fixtures/agents.ts";
 import { registerShowReads } from "./fixtures/skills.ts";
-import { expect, test, universalPath } from "./harness/cli.ts";
+import {
+  expect,
+  test,
+  universalConfiguration,
+  universalPath,
+} from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -78,9 +83,29 @@ test("lists the Universal card first, then the direct agents, with their counts"
   );
 
   const universal = card(page, "Universal");
-  await expect(universal).toContainText("Read one shared skills folder");
-  await expect(universal).toContainText(universalPath);
-  await expect(universal.getByRole("region")).toHaveCount(2);
+  await expect(
+    universal.getByRole("region", { exact: true, name: "Universal" })
+  ).toMatchAriaSnapshot(`
+    - region "Universal":
+      - switch "Enabled" [checked]
+      - heading "Universal" [level=2]
+      - link "${universalPath}"
+      - text: A skills folder other agents read
+      - paragraph:
+        - link "7 skills":
+          - /url: "#/skills"
+      - radiogroup "Placement":
+        - radio "Symlink" [checked]
+        - radio "Copy"
+  `);
+  // Universal's own column, then one per agent that reads its folder, with no switch or placement.
+  await expect(universal.getByRole("region")).toHaveCount(3);
+  await expect(
+    universal.getByRole("region", { name: "Codex" }).getByRole("switch")
+  ).toHaveCount(0);
+  await expect(
+    universal.getByRole("region", { name: "Codex" }).getByRole("radiogroup")
+  ).toHaveCount(0);
   await expect(universal.getByRole("region", { name: "Codex" })).toContainText(
     "7 skills · 1 server"
   );
@@ -95,20 +120,37 @@ test("lists the Universal card first, then the direct agents, with their counts"
   expect(universalBox?.y).toBeLessThan(gridBox?.y ?? 0);
 });
 
-test("the Universal card wraps many agents into rows and stacks five logos", async ({
+test("the Universal card wraps many agents into rows and stacks three logos", async ({
   cli,
   page,
 }) => {
-  const configurations = manyConfigurations.slice(0, 24).map((c, i) => ({
-    ...c,
-    placement: i >= 4 ? ("universal" as const) : ("symlink" as const),
-    reads_universal: i >= 4,
-  }));
+  const configurations = [
+    ...manyConfigurations
+      .filter((c) => c.id !== "universal")
+      .slice(0, 24)
+      .map((c, i) => ({
+        ...c,
+        placement: i >= 4 ? ("universal" as const) : ("symlink" as const),
+        reads_universal: i >= 4,
+      })),
+    universalConfiguration(),
+  ];
   cli.onServeStart({ events: [{ ...manyAgentsInventory(), configurations }] });
   await page.goto("/#/agents");
   const universal = card(page, "Universal");
-  await expect(universal.getByRole("region")).toHaveCount(20);
-  await expect(universal.getByText("+15", { exact: true })).toBeVisible();
+  // Universal's own column, then the 20 agents that read its folder.
+  await expect(universal.getByRole("region")).toHaveCount(21);
+  await expect(universal.getByText("+17", { exact: true })).toBeVisible();
+  // Universal's switch stays inside its own column.
+  const lead = await universal.getByRole("region").first().boundingBox();
+  const toggle = await universal
+    .getByRole("region")
+    .first()
+    .getByRole("switch")
+    .boundingBox();
+  expect((toggle?.x ?? 0) + (toggle?.width ?? 0)).toBeLessThanOrEqual(
+    (lead?.x ?? 0) + (lead?.width ?? 0)
+  );
   // The columns wrap into rows, and every column stays inside the card.
   const box = await universal.boundingBox();
   const first = await universal.getByRole("region").first().boundingBox();
@@ -260,6 +302,48 @@ const selectRemove = async (page: Page, within: Locator, name: string) => {
     .click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
 };
+
+test("Universal's switch and placement run config disable and config placement for Universal", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page);
+  const lead = card(page, "Universal").getByRole("region", {
+    exact: true,
+    name: "Universal",
+  });
+  cli.register(["config", "disable", "universal"], {
+    events: [{ type: "settings" }],
+  });
+  await lead.getByRole("switch", { name: "Enabled" }).click();
+  await expect(
+    toasts(page).getByText(
+      "Universal disabled. New skills won't go there by default."
+    )
+  ).toBeVisible();
+  await expect.poll(() => cli.serveRequests.length).toBe(1);
+  await cli.serveEmit(
+    answered(
+      cli,
+      inventory.configurations.map((c) =>
+        c.id === "universal" ? { ...c, enabled: false } : c
+      )
+    )
+  );
+  await expect(lead.getByRole("switch", { name: "Enabled" })).not.toBeChecked();
+
+  cli.register(["config", "placement", "universal", "copy"], {
+    events: [{ type: "settings" }],
+  });
+  await lead.getByRole("radio", { name: "Copy" }).click();
+  await expect(
+    toasts(page).getByText("Universal now gets copies of new skills")
+  ).toBeVisible();
+  expect(later(cli)).toEqual([
+    ["config", "disable", "universal", "--json"],
+    ["config", "placement", "universal", "copy", "--json"],
+  ]);
+});
 
 test("Remove on a card confirms with the directory and runs config remove", async ({
   cli,

@@ -226,13 +226,6 @@ export const toggleTitle = (
   return inertReason(row, c, state) ?? `Remove from ${c.name}`;
 };
 
-/** The Universal row's title: removal takes the skill from every agent that reads Universal. */
-export const universalTitle = (row: SkillRow): string =>
-  lockReason(row) ??
-  (row.universal
-    ? "Remove from every agent"
-    : "Not in Universal, so no agent that reads it sees it");
-
 /** The first placement whose kind on disk is not the one agentx keeps for it. */
 export const displacedPlacement = (
   row: SkillRow
