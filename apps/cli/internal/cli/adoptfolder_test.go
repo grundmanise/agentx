@@ -26,6 +26,8 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	writeFile(t, filepath.Join(pdf, "forms.md"), "forms\n")
 	writeFile(t, mkdirs(t, filepath.Join(pdf, ".git"), "HEAD"), "ref: refs/heads/main\n")
 	writeFile(t, mkdirs(t, notes, "SKILL.md"), skill("notes", "Take notes"))
+	kit := filepath.Join(skills, "docs-kit")
+	writeFile(t, mkdirs(t, kit, "SKILL.md"), skill("docs", "Write docs"))
 
 	// A dry run plans each skill folder as the import does, refuses one
 	// alone, and changes nothing. A Git repository nested in a skill folder
@@ -42,9 +44,10 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	writeFile(t, filepath.Join(covered, ".gitignore"), "lib/\n")
 	out := h.mustRun("--json", "skill", "import", "--dry-run", "~/Code/skills", "~/Twin/notes", "~/Code/readme.md", "~/Vendored")
 	previews := h.eventsOfType(out.stdout, "folder_import")
-	equal(t, "dry run: the skill folders", len(previews), 6)
+	equal(t, "dry run: the skill folders", len(previews), 7)
 	for i, want := range []struct{ name, folder, state string }{
 		{"covered", realPath(covered), adoptCandidate},
+		{"docs-kit", realPath(kit), adoptCandidate},
 		{"notes", realPath(notes), adoptCandidate},
 		{"notes", realPath(twin), adoptRefused},
 		{"pdf", realPath(pdf), adoptCandidate},
@@ -55,11 +58,12 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 		equal(t, want.name+": folder", previews[i]["folder"], want.folder)
 		equal(t, want.name+": state", previews[i]["state"], want.state)
 	}
-	equal(t, "dry run: stays where it is", previews[1]["action"], folderKeep)
-	equal(t, "dry run: one name", previews[2]["reason"], realPath(twin)+" and "+realPath(notes)+" would both be imported as notes")
-	contains(t, "dry run: a file", previews[4]["reason"].(string), "is a file; use a skill folder")
-	equal(t, "dry run: a nested repository", previews[5]["reason"], "vendored holds a Git repository")
-	equal(t, "dry run: the summary", h.one(out.stdout, "result")["summary"], "3 to import, 3 that cannot be imported")
+	equal(t, "dry run: the name its SKILL.md gives", previews[1]["as"], "docs")
+	equal(t, "dry run: stays where it is", previews[2]["action"], folderKeep)
+	equal(t, "dry run: one name", previews[3]["reason"], realPath(twin)+" and "+realPath(notes)+" would both be imported as notes")
+	contains(t, "dry run: a file", previews[5]["reason"].(string), "is a file; use a skill folder")
+	equal(t, "dry run: a nested repository", previews[6]["reason"], "vendored holds a Git repository")
+	equal(t, "dry run: the summary", h.one(out.stdout, "result")["summary"], "4 to import, 3 that cannot be imported")
 	if lexists(filepath.Join(h.library, "pdf")) || lexists(filepath.Join(h.agentx, "store.git")) {
 		t.Error("the dry run changed the machine")
 	}
@@ -68,9 +72,12 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 
 	out = h.mustRun("--json", "skill", "import", "~/Code/skills")
 	equal(t, "the adoption events", len(h.eventsOfType(out.stdout, "adoption")), 0)
+	docs := filepath.Join(skills, "docs")
+	contains(t, "the rename", out.stderr, "docs-kit: renamed to docs to match its SKILL.md")
+	nothingAt(t, "the renamed folder", kit)
 	equal(t, "the summary", h.one(out.stdout, "result")["summary"],
-		"imported notes skill from "+realPath(notes)+"; imported pdf skill from "+realPath(pdf))
-	for _, folder := range []string{pdf, notes} {
+		"imported docs skill from "+realPath(docs)+"; imported notes skill from "+realPath(notes)+"; imported pdf skill from "+realPath(pdf))
+	for _, folder := range []string{pdf, notes, docs} {
 		name := filepath.Base(folder)
 		if target, _ := os.Readlink(filepath.Join(h.library, name)); target != realPath(folder) {
 			t.Errorf("%s's library entry links to %q", name, target)

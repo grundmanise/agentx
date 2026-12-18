@@ -43,9 +43,10 @@ import {
 import { useOnNewKey } from "#/lib/new-key.ts";
 import { AddSkillDialog } from "#/screens/skills/add-skill-dialog.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
-import { importPlan, useAdoptRun } from "#/screens/skills/adopt.ts";
+import { useAdoptRun } from "#/screens/skills/adopt.ts";
 import { CreateSkillDialog } from "#/screens/skills/create-dialog.tsx";
 import { FilterPopover } from "#/screens/skills/filter-popover.tsx";
+import { importPlan } from "#/screens/skills/import-plan.ts";
 import {
   forksOf,
   GROUP_DISK,

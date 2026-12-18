@@ -19,6 +19,9 @@ import {
   LOOSE,
   MOVED,
   nothingToImport,
+  RENAMED,
+  renamedInventory,
+  renamedRun,
   skillsCliNames,
   skillshareNames,
 } from "./fixtures/adopt-all.ts";
@@ -374,6 +377,34 @@ test.describe("Import all in the Unmanaged header", () => {
     await open.getByRole("button", { name: "Done" }).click();
     await expect(open).toHaveCount(0);
     expect(ran(cli)).toEqual([["skill", "import", "--all", "--json"]]);
+  });
+
+  test("a skill its SKILL.md names otherwise says it will be renamed, then that it was", async ({
+    cli,
+    page,
+  }) => {
+    cli.onServeStart({ events: [renamedInventory] });
+    registerReads(cli);
+    await page.goto("/#/skills");
+    const run = cli.register(["skill", "import", "--all"], {
+      events: renamedRun,
+      logs: logsOf(allWarnings),
+    });
+    await unmanaged(page).getByRole("button", { name: "Import all" }).click();
+    const open = dialog(page);
+    await expect(rows(open, "Skillshare")).toHaveText([
+      "Custom edits to these skills will be lost.",
+      "api-docsteam/skills",
+      `frontend__uiteam/skillsWill be renamed to ${RENAMED} to match its SKILL.md`,
+    ]);
+    await open.getByRole("button", { exact: true, name: "Import" }).click();
+    await run.started;
+    await expect(status(open)).toHaveText("Imported 5 of 6");
+    await expect(groupMark(open, "Skillshare", "All imported")).toBeVisible();
+    await expect(rows(open, "Skillshare")).toHaveText([
+      "api-docsteam/skills",
+      `frontend__uiteam/skillsRenamed to ${RENAMED} to match its SKILL.md`,
+    ]);
   });
 
   test("says why under each skill it failed", async ({ cli, page }) => {

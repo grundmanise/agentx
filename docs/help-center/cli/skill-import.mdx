@@ -138,7 +138,6 @@ When another tool's record names a git source, agentx:
 
 The installed version replaces what the other tool left in the library: the folder the Vercel skills CLI copied, the symlink Skillshare puts in `~/.agents/skills`, and any edit you made in there.
 
-A skill Skillshare installed into a group, such as `frontend/ui`, is named by its own folder, `ui`, as the Agent Skills specification names a skill. agentx removes Skillshare's `frontend__ui` links and copies from the library and from each client's folder, so no client lists the skill twice. The skill keeps the name `frontend__ui` when `ui` is already taken by another skill, or when agentx already manages it under that name.
 
 ### Copies in a client's folder
 
@@ -408,13 +407,16 @@ agentx source add https://github.com/anthropics/skills#main
 agentx skill import --all
 ```
 
-## Grouped Skillshare skills
+## Names that differ from the SKILL.md
 
-Skillshare can install a skill into a group, such as `frontend/ui`. In every tool's skills folder it names that skill `frontend__ui`, with two underscores. agentx imports it under that name. To shorten it, rename the skill afterwards:
+The Agent Skills specification names a skill by its folder, and the `name` in its `SKILL.md` must match it. When they differ, agentx imports the skill under the name in its `SKILL.md` and renames the folder to match:
 
-```sh
-agentx skill rename frontend__ui ui
-```
+- A skill Skillshare installed into a group, such as `frontend/ui`, sits in every tool's skills folder as `frontend__ui`. agentx imports it as `ui` and removes Skillshare's `frontend__ui` links and copies, so no client lists the skill twice.
+- A skill no tool installed, or a folder you import where it is, is renamed in place: its library folder, its folders and links in each client's folder, or the folder you named.
+
+The preview lists these skills under `Renamed to match their SKILL.md`, and the run prints a warning for each one, such as `frontend__ui: renamed to ui to match its SKILL.md`. In the app, the import dialog shows "Will be renamed to ui to match its SKILL.md" under the skill.
+
+A skill keeps its folder's name when another skill already has the new name, or when agentx already manages it under the old one. The run then warns, for example: `notes-copy: its SKILL.md names it notes, which is taken, so it keeps the name notes-copy`.
 
 ## Exit codes
 

@@ -42,24 +42,26 @@ import { escapeControls } from "#/lib/control-chars.ts";
 import { plural } from "#/lib/plural.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import {
-  ORIGINS,
   addFolders,
   dismissAdoptRun,
   doneShare,
   importAll,
-  importPlan,
-  originName,
   progressText,
   stopAdoptRun,
   summaryText,
   useAdoptRun,
 } from "#/screens/skills/adopt.ts";
+import type { ImportRun } from "#/screens/skills/adopt.ts";
+import {
+  ORIGINS,
+  importPlan,
+  originName,
+} from "#/screens/skills/import-plan.ts";
 import type {
   Failed,
   ImportPlan,
-  ImportRun,
   ImportSkill,
-} from "#/screens/skills/adopt.ts";
+} from "#/screens/skills/import-plan.ts";
 import { useSkillRows } from "#/screens/skills/rows.ts";
 import { useAppStore } from "#/store/store.ts";
 
@@ -99,21 +101,32 @@ const whyOf = (failed: Failed) => {
   return failed.reason;
 };
 
+/** The note under a skill the import names after its SKILL.md: before it, or once it imported it. */
+const renameNote = (as: string, done: boolean) =>
+  `${done ? "Renamed" : "Will be renamed"} to ${escapeControls(as)} to match its SKILL.md`;
+
+/** What a row says under its name before the run ends: where a dropped folder goes, and its new name. */
+const plannedDetails = (skill: ImportSkill) => [
+  ...(skill.how === undefined ? [] : [skill.how]),
+  ...(skill.as === undefined ? [] : [renameNote(skill.as, false)]),
+];
+
 /**
  * One skill: its mark once the run ended, its name, where it is from at the right end, and under
- * them why it failed, or, before a run of dropped folders, where it goes.
+ * them why it failed, or the lines of `details`: where a dropped folder goes, and the name the
+ * import gives it.
  */
 const Row = ({
   skill,
   mark,
   why,
-  detail,
+  details,
   flat = false,
 }: {
   skill: ImportSkill;
   mark?: ReactNode;
   why?: string;
-  detail?: string;
+  details?: string[];
   /** In no group, so with no indent or guide line. */
   flat?: boolean;
 }) => (
@@ -137,11 +150,12 @@ const Row = ({
             {problemSentence({ message: why }, { keep: [skill.name] })}
           </span>
         )}
-        {why === undefined && detail !== undefined && (
-          <span className="type-secondary text-text-hint truncate">
-            {detail}
-          </span>
-        )}
+        {why === undefined &&
+          details?.map((line) => (
+            <span key={line} className="type-secondary text-text-hint truncate">
+              {line}
+            </span>
+          ))}
       </span>
     </span>
   </li>
@@ -254,7 +268,7 @@ const Skills = ({
           return null;
         }
         const flat = label === undefined;
-        const imported = new Set(results?.imported.map((s) => s.name));
+        const imported = new Map(results?.imported.map((s) => [s.name, s]));
         const failed = new Map(results?.failed.map((f) => [f.name, f]));
         const rows = skills.map((skill) => {
           if (results === undefined) {
@@ -263,7 +277,7 @@ const Skills = ({
                 key={keyOf(skill)}
                 skill={skill}
                 flat={flat}
-                {...(skill.how === undefined ? {} : { detail: skill.how })}
+                details={plannedDetails(skill)}
               />
             );
           }
@@ -279,12 +293,16 @@ const Skills = ({
               />
             );
           }
+          const landed = imported.get(skill.name);
           return (
             <Row
               key={keyOf(skill)}
               skill={skill}
               flat={flat}
-              mark={imported.has(skill.name) ? <Imported /> : undefined}
+              mark={landed === undefined ? undefined : <Imported />}
+              {...(landed?.as === undefined
+                ? {}
+                : { details: [renameNote(landed.as, true)] })}
             />
           );
         });

@@ -155,7 +155,9 @@ func TestAdoptInstallsWhatSkillshareInstalled(t *testing.T) {
 	contains(t, "stderr", out.stderr, "../escape")
 	states := map[string]string{}
 	reasons := map[string]string{}
+	as := map[string]any{}
 	for _, ev := range h.eventsOfType(out.stdout, "adoption") {
+		as[ev["name"].(string)] = ev["as"]
 		equal(t, ev["name"].(string)+" tool", ev["tool"], toolSkillshare)
 		equal(t, ev["name"].(string)+" file", ev["file"], filepath.Join(h.skillshareSkills(), skillshare.StoreName))
 		states[ev["name"].(string)] = ev["state"].(string)
@@ -163,7 +165,7 @@ func TestAdoptInstallsWhatSkillshareInstalled(t *testing.T) {
 	}
 	for _, c := range []struct{ name, state, reason string }{
 		{"alpha", adoptAdopted, ""},
-		{"beta", adoptAdopted, ""},
+		{"team__beta", adoptAdopted, ""},
 		{"_tracked", adoptRefused, "a whole repository that Skillshare tracks"},
 		{"local", adoptRefused, "only in " + filepath.Join(h.skillshareSkills(), "local") + ", where no agent looks for skills"},
 	} {
@@ -174,6 +176,8 @@ func TestAdoptInstallsWhatSkillshareInstalled(t *testing.T) {
 			t.Errorf("%s: reason %q, want one about %q", c.name, reasons[c.name], c.reason)
 		}
 	}
+	equal(t, "team__beta's new name", as["team__beta"], "beta")
+	contains(t, "the rename", out.stderr, "team__beta: renamed to beta to match its SKILL.md")
 	if _, reported := states["reviewer"]; reported {
 		t.Error("an agent was reported as a skill")
 	}

@@ -76,6 +76,7 @@ type adoptionEvent struct {
 	State   string  `json:"state"`             // candidate, adopted, managed or refused
 	Reason  string  `json:"reason,omitempty"`  // why it was refused, or what an adoption would still have to do
 	Problem string  `json:"problem,omitempty"` // for a record a run gave up on once it ran: removed or source
+	As      string  `json:"as,omitempty"`      // the name an import gives it, the one its SKILL.md gives, when the tool named it otherwise
 }
 
 // phaseFetch is the step a run reports for one source it fetches: the one
@@ -288,12 +289,15 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 	// as one that is imported already.
 	own = slices.DeleteFunc(own, func(name string) bool { return len(left[name]) > 0 })
 	if !sel.adopting() {
-		inv.previewAdoption(cands, loose, left, len(records), sel.tool)
+		inv.previewAdoption(cands, loose, left, len(records), sel.tool, lineage)
 		return nil
 	}
 	var plans []*forking
 	for _, name := range own {
 		fk, err := inv.planAdoption(ctx, name, notAdoptable(name, records))
+		if err == nil {
+			fk, err = inv.planAligned(ctx, fk, name)
+		}
 		if err != nil {
 			return err
 		}
@@ -302,6 +306,13 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 	linked, err := inv.adoptFolders(ctx, folders, sel.names)
 	if err != nil {
 		return err
+	}
+	if aligned, err := inv.alignFolders(ctx, folders); err != nil {
+		return err
+	} else if !slices.Equal(aligned, folders) {
+		if linked, err = inv.adoptFolders(ctx, aligned, sel.names); err != nil {
+			return err
+		}
 	}
 	plans = append(plans, linked...)
 	if err := plannedFolderRefusal(plans); err != nil {
@@ -383,7 +394,7 @@ type record struct {
 	file    string   // the file the record was read from
 	dir     string   // the directory that tool installed the skill into; "" for the library entry, built once the name is known safe
 	links   string   // the folder that tool keeps skills in and links into clients' folders, "" for a tool that links nothing
-	own     string   // the skill's own folder name, for a skill Skillshare grouped, whose name joins its group and that folder
+	own     string   // the skill's own name: the one its SKILL.md gives, else, for a skill Skillshare grouped, its own folder's
 	alias   string   // the name that tool gave the skill in the library and clients' folders, when the library takes the skill's own name
 	urls    []string // the forms the record names its source in, tried in order
 	ref     string   // the branch or tag it was installed from, "" for the default branch
@@ -574,22 +585,37 @@ func (inv *invocation) adoptCandidates(records []record, lineage map[string]line
 	return cands
 }
 
-// ownNames names each skill Skillshare grouped by its own folder, as the
-// Agent Skills specification names a skill, rather than by the name
-// Skillshare joins of its group and that folder: the joined name becomes
-// the record's alias, whose links and copies an import takes away. A skill
-// keeps the joined name when agentx already manages it under that name, or
-// when its own name is taken: by another record, or by a library entry or
-// a branch that is not this skill of the same source.
+// ownNames names each skill by the name its SKILL.md gives it, as the Agent
+// Skills specification names a skill, when the folder the tool installed it
+// into is called otherwise; a skill Skillshare grouped whose SKILL.md gives
+// no name takes its own folder's name rather than the one Skillshare joins
+// of its group and that folder. The tool's name becomes the record's alias,
+// whose links and copies an import takes away. A skill keeps the tool's
+// name when agentx already manages it under that name, or when the other
+// name is taken: by another record, or by a library entry or a branch that
+// is not this skill of the same source.
 func (inv *invocation) ownNames(records []record, managed map[string]lineage.Record) []record {
+	named := slices.Clone(records)
 	claims := map[string]int{}
-	for _, r := range records {
+	for i, r := range named {
 		claims[r.name]++
-		if r.own != "" {
-			claims[r.own]++
+		if nameRefusal(r.name) != "" {
+			continue
+		}
+		dir := r.dir
+		if dir == "" {
+			dir = inv.libraryPath(r.name)
+		}
+		if own := skillFileName(dir); own != "" {
+			named[i].own = own
+		}
+		if named[i].own == r.name {
+			named[i].own = ""
+		}
+		if named[i].own != "" {
+			claims[named[i].own]++
 		}
 	}
-	named := slices.Clone(records)
 	for i, r := range named {
 		if r.own == "" || claims[r.own] > 1 {
 			continue
@@ -604,6 +630,9 @@ func (inv *invocation) ownNames(records []record, managed map[string]lineage.Rec
 			if exists, err := entryExists(inv.libraryPath(r.own)); err != nil || exists {
 				continue
 			}
+		}
+		if r.dir == "" {
+			named[i].dir = inv.libraryPath(r.name)
 		}
 		named[i].name, named[i].alias = r.own, r.name
 	}
@@ -677,6 +706,9 @@ func (inv *invocation) judge(c *candidate, records map[string]lineage.Record, s 
 // as it is, and any other is refused for what is in the way of that, see
 // asItIsRefusal. managed says an import branch holds the name.
 func (inv *invocation) judgeAsItIs(c *candidate, managed bool, sites siteFinder) {
+	if c.rec.alias != "" {
+		c.rec.name, c.rec.alias = c.rec.alias, ""
+	}
 	listed, reason, f := inv.asItIsRefusal(c.rec, managed, sites)
 	if f == nil {
 		c.asItIs = true
@@ -711,13 +743,20 @@ func (inv *invocation) adoptable(lineage map[string]lineage.Record, s home.Setti
 		if i < 0 {
 			i, listed = len(listed), append(listed, scan.Adoptable{Tool: c.rec.tool, Source: c.src.URL, Skills: []string{}})
 		}
+		name := c.rec.listedName()
 		switch of := &listed[i]; c.state {
 		case adoptManaged:
-			of.Managed = append(of.Managed, c.rec.name)
+			of.Managed = append(of.Managed, name)
 		case adoptRefused:
 			of.Refused = append(of.Refused, c.listed)
 		default:
-			of.Skills = append(of.Skills, c.rec.name)
+			of.Skills = append(of.Skills, name)
+		}
+		if c.rec.alias != "" && c.state != adoptManaged {
+			if listed[i].As == nil {
+				listed[i].As = map[string]string{}
+			}
+			listed[i].As[c.rec.alias] = c.rec.name
 		}
 	}
 	slices.SortStableFunc(listed, func(a, b scan.Adoptable) int {
@@ -795,6 +834,9 @@ func (inv *invocation) chooseAdoptions(cands []*candidate, records []record, sel
 	byName := map[string]*candidate{}
 	for _, c := range cands {
 		byName[c.rec.name] = c
+		if c.rec.alias != "" {
+			byName[c.rec.alias] = c
+		}
 	}
 	seen := map[string]bool{}
 	for _, name := range sel.names {
@@ -1050,6 +1092,9 @@ func (inv *invocation) adoptAsItIs(ctx context.Context, b *batch, names []string
 	kept = map[string]bool{}
 	for _, name := range names {
 		fk, err := inv.planAdoption(ctx, name, adoptChanged(name))
+		if err == nil {
+			fk, err = inv.planAligned(ctx, fk, name)
+		}
 		if err == nil {
 			err = inv.makeFork(ctx, fk)
 		}
@@ -1411,13 +1456,19 @@ func (inv *invocation) reportAdopted(b *batch, covered []*candidate, kept map[st
 		case f != nil && f != c.fail:
 			c.refuse(f)
 		}
+		if c.state == adoptAdopted && c.rec.alias != "" {
+			inv.out.warn(renamedNote(c.rec.alias, c.rec.name))
+		}
 		inv.out.emit(c.eventOf())
 	}
 }
 
 // eventOf is the adoption event of one candidate.
 func (c *candidate) eventOf() adoptionEvent {
-	ev := adoptionEvent{event: newEvent("adoption"), Name: c.rec.name, Tool: c.rec.tool, File: c.rec.file, State: c.state, Reason: c.reason}
+	ev := adoptionEvent{event: newEvent("adoption"), Name: c.rec.listedName(), Tool: c.rec.tool, File: c.rec.file, State: c.state, Reason: c.reason}
+	if c.rec.alias != "" {
+		ev.As = c.rec.name
+	}
 	if c.state == adoptRefused && c.fail != nil {
 		ev.Problem = c.fail.problem
 	}
@@ -1436,18 +1487,22 @@ func (c *candidate) eventOf() adoptionEvent {
 // them. loose are the unmanaged skills no tool recorded, which are listed
 // with the recorded ones and have no adoption event. The first line counts
 // the unmanaged skills, the ones of the first two groups.
-func (inv *invocation) previewAdoption(cands []*candidate, loose []looseSkill, left map[string][]string, records int, tool string) {
+func (inv *invocation) previewAdoption(cands []*candidate, loose []looseSkill, left map[string][]string, records int, tool string, lineage map[string]lineage.Record) {
 	out := inv.out
 	var ready, managed []string
 	var refused [][]cell
 	for _, c := range cands {
 		out.emit(c.eventOf())
 	}
+	var renamed []string
 	mixed := len(toolsOf(cands)) > 1
 	for _, c := range cands {
 		switch c.state {
 		case adoptCandidate:
-			ready = append(ready, c.rec.name)
+			ready = append(ready, c.rec.listedName())
+			if c.rec.alias != "" {
+				renamed = append(renamed, c.rec.alias+" to "+c.rec.name)
+			}
 		case adoptRefused:
 			refused = append(refused, refusedRow(c.rec.name, c.rec.tool, c.reason, mixed))
 		case adoptManaged:
@@ -1464,9 +1519,13 @@ func (inv *invocation) previewAdoption(cands []*candidate, loose []looseSkill, l
 			refused = append(refused, refusedRow(l.name, "", reason, mixed))
 		} else {
 			ready = append(ready, l.name)
+			if to, _ := inv.fileNameOf(l.name, l.path, lineage); to != l.name {
+				renamed = append(renamed, l.name+" to "+to)
+			}
 		}
 	}
 	sort.Strings(ready)
+	sort.Strings(renamed)
 	sort.SliceStable(refused, func(i, j int) bool { return refused[i][0].text < refused[j][0].text })
 	inv.summary = previewSummary(len(ready), len(refused), len(managed), records-len(cands))
 
@@ -1479,6 +1538,7 @@ func (inv *invocation) previewAdoption(cands []*candidate, loose []looseSkill, l
 		out.print("Found ", out.paint(heading, plural(unmanaged, "unmanaged skill")), installed, ".")
 	}
 	inv.printNames("Ready to import", ready, plain, unmanaged > 0)
+	inv.printNames("Renamed to match their SKILL.md", renamed, muted, true)
 	if len(refused) > 0 {
 		out.print()
 		out.print(out.paint(heading, fmt.Sprintf("Cannot import (%d)", len(refused))))
