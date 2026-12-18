@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -382,6 +383,8 @@ type record struct {
 	file    string   // the file the record was read from
 	dir     string   // the directory that tool installed the skill into; "" for the library entry, built once the name is known safe
 	links   string   // the folder that tool keeps skills in and links into clients' folders, "" for a tool that links nothing
+	own     string   // the skill's own folder name, for a skill Skillshare grouped, whose name joins its group and that folder
+	alias   string   // the name that tool gave the skill in the library and clients' folders, when the library takes the skill's own name
 	urls    []string // the forms the record names its source in, tried in order
 	ref     string   // the branch or tag it was installed from, "" for the default branch
 	subpath string   // the skill's directory inside the source, "" for its root
@@ -490,6 +493,9 @@ func skillshareRecord(skills string, e skillshare.Entry) (record, string) {
 		dir: filepath.Join(skills, filepath.FromSlash(e.Name)), links: skills,
 		ref: e.Branch, subpath: e.Subdir, urls: nonEmpty(e.RepoURL, e.Source),
 	}
+	if own := path.Base(e.Name); own != e.Name {
+		r.own = own
+	}
 	switch kind := strings.TrimSuffix(e.Type, "-subdir"); {
 	case e.Tracked:
 		r.tracked = true
@@ -539,6 +545,7 @@ func (c *candidate) refuse(f *failure) {
 // record that is left out.
 func (inv *invocation) adoptCandidates(records []record, lineage map[string]lineage.Record, s home.Settings, warn func(string)) []*candidate {
 	sites := inv.siteFinder()
+	records = inv.ownNames(records, lineage)
 	var cands []*candidate
 	for _, r := range records {
 		if why := nameRefusal(r.name); why != "" {
@@ -565,6 +572,53 @@ func (inv *invocation) adoptCandidates(records []record, lineage map[string]line
 		cands = append(cands, c)
 	}
 	return cands
+}
+
+// ownNames names each skill Skillshare grouped by its own folder, as the
+// Agent Skills specification names a skill, rather than by the name
+// Skillshare joins of its group and that folder: the joined name becomes
+// the record's alias, whose links and copies an import takes away. A skill
+// keeps the joined name when agentx already manages it under that name, or
+// when its own name is taken: by another record, or by a library entry or
+// a branch that is not this skill of the same source.
+func (inv *invocation) ownNames(records []record, managed map[string]lineage.Record) []record {
+	claims := map[string]int{}
+	for _, r := range records {
+		claims[r.name]++
+		if r.own != "" {
+			claims[r.own]++
+		}
+	}
+	named := slices.Clone(records)
+	for i, r := range named {
+		if r.own == "" || claims[r.own] > 1 {
+			continue
+		}
+		if _, ok := managed[r.name]; ok {
+			continue
+		}
+		if rec, ok := managed[r.own]; ok && !sameSourceSkill(rec, r) {
+			continue
+		}
+		if _, ok := managed[r.own]; !ok {
+			if exists, err := entryExists(inv.libraryPath(r.own)); err != nil || exists {
+				continue
+			}
+		}
+		named[i].name, named[i].alias = r.own, r.name
+	}
+	sort.SliceStable(named, func(i, j int) bool { return named[i].name < named[j].name })
+	return named
+}
+
+// sameSourceSkill reports whether rec is the skill the record names: a
+// managed skill imported from the source the record names, at its subpath.
+func sameSourceSkill(rec lineage.Record, r record) bool {
+	if rec.Kind != lineage.KindManaged || !rec.HasImport || rec.Import.Path != r.subpath {
+		return false
+	}
+	src, f := adoptSource(r)
+	return f == nil && src.URL == rec.Import.Source
 }
 
 // judge decides what can be done with one candidate from what is on this
@@ -1134,7 +1188,7 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 			return nil, "", err
 		}
 		for i, v := range read {
-			v.fetched, v.replace, v.links = fetched, true, owners[i].rec.links
+			v.fetched, v.replace, v.links, v.alias = fetched, true, owners[i].rec.links, owners[i].rec.alias
 		}
 		versions = append(versions, read...)
 	}

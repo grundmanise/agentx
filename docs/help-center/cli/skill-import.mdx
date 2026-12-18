@@ -138,6 +138,8 @@ When another tool's record names a git source, agentx:
 
 The installed version replaces what the other tool left in the library: the folder the Vercel skills CLI copied, the symlink Skillshare puts in `~/.agents/skills`, and any edit you made in there.
 
+A skill Skillshare installed into a group, such as `frontend/ui`, is named by its own folder, `ui`, as the Agent Skills specification names a skill. agentx removes Skillshare's `frontend__ui` links and copies from the library and from each client's folder, so no client lists the skill twice. The skill keeps the name `frontend__ui` when `ui` is already taken by another skill, or when agentx already manages it under that name.
+
 ### Copies in a client's folder
 
 A tool set to copy skills, rather than link them, also leaves a copy in each client's own skills folder, such as `~/.claude/skills/pdf`. agentx replaces that copy with the imported skill, whatever version it holds and any edit you made in it. The client gets a symlink to your library, or a copy if it [gets copies](/cli/config). The output names each folder it replaced:
