@@ -1169,7 +1169,7 @@ func TestSkillPlaceSkipsAPlaceItCannotRead(t *testing.T) {
 	}
 	sameTree(t, "claude's directory", libraryTree(t, claude), libraryTree(t, lib))
 	linksToLibrary(t, "cortex's placement", cortex, lib)
-	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 3 configurations, 1 placement skipped;")
+	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 2 configurations, 1 placement skipped")
 	contains(t, "the text of a run that placed nothing", alone.stdout, "✓ placed alpha in 0 configurations, 1 placement skipped\n")
 	contains(t, "its warning", alone.stderr, "cannot place "+claude+": ")
 	cleanAfterPlace(t, h, h.library, filepath.Dir(claude), filepath.Dir(cortex))
@@ -1207,7 +1207,7 @@ func TestSkillPlaceSkipsAPlaceItCannotWrite(t *testing.T) {
 	}
 	sameTree(t, "claude's directory", libraryTree(t, claude), libraryTree(t, lib))
 	linksToLibrary(t, "cortex's placement", cortex, lib)
-	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 3 configurations, 1 placement skipped;")
+	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 2 configurations, 1 placement skipped")
 	cleanAfterPlace(t, h, h.library, skills, filepath.Dir(cortex))
 }
 

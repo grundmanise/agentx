@@ -500,12 +500,14 @@ func TestAdoptRefusesAName(t *testing.T) {
 	}
 	// A skills directory this machine cannot write, which root can all the
 	// same, so the row is left out for root.
-	gemini := filepath.Join(h.home, ".gemini", "skills")
-	writeFile(t, mkdirs(t, filepath.Join(gemini, "locked"), "SKILL.md"), skill("locked", "A skill"))
-	if err := os.Chmod(gemini, 0o555); err != nil {
+	if err := os.MkdirAll(filepath.Join(h.home, ".gemini"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = os.Chmod(gemini, 0o755) }) // so the temporary home can be removed
+	writeFile(t, mkdirs(t, filepath.Join(h.universal, "locked"), "SKILL.md"), skill("locked", "A skill"))
+	if err := os.Chmod(h.universal, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(h.universal, 0o755) }) // so the temporary home can be removed
 	// A plugin's skill, which only Claude Code's plugin provides: adopt, like
 	// every command, reads a bare name as no plugin's.
 	plugin := pluginHome(t, h)[0]
@@ -557,7 +559,7 @@ func TestAdoptRefusesAName(t *testing.T) {
 		{"liblink", exitRefused, "liblink is a symlink to " + filepath.Join(h.home, "elsewhere") + ", and agentx imports folders only"},
 		{"cloned", exitRefused, "cloned is a Git repository of its own, which agentx cannot import"},
 		{"occupied", exitRefused, filepath.Join(h.library, "occupied") + " already exists"},
-		{"locked", exitRefused, "locked cannot be imported: agentx cannot write to " + gemini + " (permission denied)"},
+		{"locked", exitRefused, "locked cannot be imported: agentx cannot write to " + h.universal + " (permission denied)"},
 		{"who?", exitRefused, "is not a name the store can hold as a branch"},
 		{"tidy", exitNotFound, `no skill called "tidy" can be imported: no record names it`},
 	} {
