@@ -217,6 +217,41 @@ func TestSourceFetchByURLByIDAndAll(t *testing.T) {
 	refetched(t, h, two.url)
 	equal(t, "ref of two", h.sourceRef(two.url), twoMoved)
 	equal(t, "version", readVersion(t, h), before+1) // one settings write again
+
+	// Each skill a fetch found that the commit before it did not hold has
+	// arrived, the one fetched by URL included; the skills the sources held
+	// when they were added have not.
+	got := arrivals(t, h)
+	if want := []string{one.url + " gamma skills/gamma gamma", two.url + " delta delta delta"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("arrivals = %v, want %v", got, want)
+	}
+
+	// A skill the source no longer holds has its arrival dropped.
+	if err := os.RemoveAll(filepath.Join(one.work, "skills", "gamma")); err != nil {
+		t.Fatal(err)
+	}
+	one.commit("third version")
+	if out := h.run("source", "fetch", one.url); out.exit != 0 {
+		t.Fatalf("source fetch: exit %d\n%s", out.exit, out.stderr)
+	}
+	if got, want := arrivals(t, h), []string{two.url + " delta delta delta"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("arrivals after the removal upstream = %v, want %v", got, want)
+	}
+}
+
+// arrivals is every entry of the inventory's arrivals, as its source, dir,
+// subpath and name, each checked to carry a time.
+func arrivals(t *testing.T, h *harness) []string {
+	t.Helper()
+	var got []string
+	for _, e := range h.inventory(t)["arrivals"].([]any) {
+		a := e.(map[string]any)
+		if _, err := time.Parse(time.RFC3339, a["time"].(string)); err != nil {
+			t.Errorf("arrival %v: %v", a, err)
+		}
+		got = append(got, fmt.Sprintf("%s %s %s %s", a["source"], a["dir"], a["subpath"], a["name"]))
+	}
+	return got
 }
 
 // TestSourceFetchWarnsOnAnUnreachableSourceAndFetchesTheRest: one source

@@ -282,6 +282,7 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 			if err != nil {
 				return err
 			}
+			inv.recordArrivals(s, results)
 			m := home.NewMutation(inv.dirs.Home)
 			if err := inv.stampFetched(ctx, m, gitDir, s, fetched, stamps, checked, now); err != nil {
 				m.Discard()
