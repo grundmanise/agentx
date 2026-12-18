@@ -296,15 +296,20 @@ export const AgentListCard = ({
 
 /**
  * A logo of a stack that names its client in a Tooltip. Pointed at, it rises above its neighbours,
- * like an icon in the Dock; the box that takes the pointer stays put, so the logo does not slip
- * from under it.
+ * like an icon in the Dock; the box that takes the pointer, and triggers the Tooltip, stays put,
+ * so the logo does not slip from under it.
  */
 export const RaisedLogo = (props: Omit<AgentLogoProps, "tooltip">) => (
-  <span className="group/logo relative flex hover:z-10">
-    <span className="flex duration-150 group-hover/logo:-translate-y-1 motion-safe:transition-transform">
-      <AgentLogo {...props} />
-    </span>
-  </span>
+  <Tooltip disableHoverableContent>
+    <TooltipTrigger asChild>
+      <span className="group/logo relative flex hover:z-10">
+        <span className="flex duration-150 group-hover/logo:-translate-y-1 motion-safe:transition-transform">
+          <AgentLogo {...props} tooltip={false} />
+        </span>
+      </span>
+    </TooltipTrigger>
+    <TooltipContent>{props.client.name}</TooltipContent>
+  </Tooltip>
 );
 
 /**
