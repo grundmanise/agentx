@@ -276,6 +276,17 @@ interface Note {
   tone: "attention" | "danger";
 }
 
+/** A warning the CLI logged for the skill `name`, as a sentence without the name the row already shows. */
+const rowWarning = (warning: string, name: string) =>
+  problemSentence(
+    {
+      message: warning.startsWith(`${name}: `)
+        ? warning.slice(name.length + 2)
+        : warning,
+    },
+    { keep: [name] }
+  );
+
 /**
  * The note under a row, one at most so that a row keeps to two lines: once its run ended, a
  * conflict or the CLI's reason, then the first warning the CLI logged for it, all of them in the
@@ -297,13 +308,12 @@ const noteOf = (
     );
     return { text, title: text, tone: "danger" };
   }
-  const [warning] = row.warnings ?? [];
+  const warnings = (row.warnings ?? []).map((w) =>
+    rowWarning(w, row.update.name)
+  );
+  const [warning] = warnings;
   if (!idle && warning !== undefined) {
-    return {
-      text: warning,
-      title: (row.warnings ?? []).join("\n"),
-      tone: "attention",
-    };
+    return { text: warning, title: warnings.join("\n"), tone: "attention" };
   }
   if (row.edited && !ended) {
     const text = "Skill has local changes; update merges with edits.";

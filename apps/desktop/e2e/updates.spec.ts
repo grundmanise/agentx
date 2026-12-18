@@ -764,8 +764,9 @@ test.describe("the Update skills dialog", () => {
     await expect(
       ended.getByRole("region", { name: "me/hub" }).getByLabel("All updated")
     ).toBeVisible();
+    // The warning under its row leaves out the name the row shows, as a sentence.
     await expect(endedAcme.getByRole("listitem")).toHaveText([
-      new RegExp(`pdf-letters.*${warning}`, "u"),
+      /pdf-letters[^:]*Skipped the copy in codex, which differs from the library\.$/u,
       /review/u,
     ]);
     // release-notes updated with no warning: its row says nothing more.

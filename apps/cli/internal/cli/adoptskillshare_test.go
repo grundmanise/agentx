@@ -228,3 +228,30 @@ func TestAdoptFindsSkillshareWhereItsConfigurationSays(t *testing.T) {
 	equal(t, "file", ev["file"], filepath.Join(moved, skillshare.StoreName))
 	contains(t, "stdout", out.stdout, "skillshare")
 }
+
+// TestUpdateOfASkillImportedUnderSkillshareName: a skill Skillshare
+// installed in a group takes Skillshare's flat name in the library, which
+// its SKILL.md never gave it. Its updates check and apply with no warning
+// about its name.
+func TestUpdateOfASkillImportedUnderSkillshareName(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	s := h.newSourceRepo("skills", true)
+	s.skill("skills/beta", "beta", "The second skill", nil)
+	s.commit("one skill")
+	skillshareInstall(t, h, s, "skills/beta", "team/beta")
+	h.writeStore(h.skillshareSkills(), map[string]storeEntry{
+		"team/beta": {Source: "github.com/owner/repo/skills/beta", Type: "github-subdir", RepoURL: s.url, Subdir: "skills/beta", Group: "team"},
+	})
+	h.mustRun("skill", "import", "--all")
+
+	s.skill("skills/beta", "beta", "The second skill, revised", nil)
+	s.commit("beta revised")
+	out := h.mustRun("--json", "skill", "check-updates")
+	h.updateOf(out.stdout, "team__beta")
+	equal(t, "the warnings of the check", strings.Join(warnings(h, out.stderr), "\n"), "")
+	out = h.mustRun("--json", "skill", "update", "team__beta")
+	equal(t, "the warnings of the update", strings.Join(warnings(h, out.stderr), "\n"), "")
+	equal(t, "the updated skill", h.one(out.stdout, "library_skill")["name"], "team__beta")
+}
