@@ -779,7 +779,7 @@ test("an Added skill shows when it was added, a removed one when it was removed,
   ).toBeVisible();
 });
 
-test("new skills: a count on Sources, a dot on their sources until opened, a New badge until the app starts again", async ({
+test("new skills, of shared sources and the hub: a count on Sources, a dot on their sources until opened, a New badge until the app starts again", async ({
   cli,
   page,
 }) => {
@@ -801,6 +801,8 @@ test("new skills: a count on Sources, a dot on their sources until opened, a New
           // Installed once it arrived: no longer new.
           arrival(ACME, "skills/pdf", "pdf"),
           arrival(ZETA, "lint", "lint"),
+          // Published on the hub from another machine.
+          arrival(HUB, "release-notes", "release-notes"),
         ],
         installs: [
           {
@@ -823,17 +825,21 @@ test("new skills: a count on Sources, a dot on their sources until opened, a New
     rowLine(page, name).getByText("New", { exact: true });
   const dot = (label: string) => pill(page, label).getByTitle("New skills");
   await page.goto("/#/plugins");
-  await expect(nav.getByText("3 new", { exact: true })).toBeVisible();
+  await expect(nav.getByText("4 new", { exact: true })).toBeVisible();
   // acme opens first, so its new skills are seen: its dot goes, zeta's stays.
   await nav.getByRole("link", { name: /^Sources/u }).click();
   await expect(row(page, "artifacts")).toBeVisible();
-  await expect(nav.getByText("1 new", { exact: true })).toBeVisible();
+  await expect(nav.getByText("2 new", { exact: true })).toBeVisible();
   await expect(dot("acme/skills")).toHaveCount(0);
   await expect(dot("zeta/tools")).toBeAttached();
+  await expect(dot("Hub")).toBeAttached();
   await expect(badge("forms")).toBeVisible();
   await expect(badge("slides")).toBeVisible();
   await expect(row(page, "forms")).toHaveAccessibleDescription(/^New\./u);
   await expect(badge("pdf")).toHaveCount(0);
+  await pill(page, "Hub").click();
+  await expect(badge("release-notes")).toBeVisible();
+  await expect(badge("my-pdf")).toHaveCount(0);
   await pill(page, "zeta/tools").click();
   await expect(badge("lint")).toBeVisible();
   await expect(nav.getByText(/new$/u)).toHaveCount(0);

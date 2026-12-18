@@ -745,3 +745,50 @@ func TestSourceRemoteFollowsThePin(t *testing.T) {
 	_, skills := sourceEvents(t, h.events(out.stdout))
 	equal(t, "skills", len(skills), 1) // gamma is on main alone
 }
+
+// TestHubArrivals checks that a fetch of the hub records a skill branch
+// another machine published since the last fetch, and none of those the
+// hub held when it was set.
+func TestHubArrivals(t *testing.T) {
+	t.Parallel()
+	a, b, _, remote := hubHomes(t)
+	b.mustRun("source", "fetch", "--all")
+	if got := arrivals(t, b); len(got) != 0 {
+		t.Errorf("arrivals once the hub is set = %v, want none", got)
+	}
+	a.mustRun("skill", "new", "notes")
+	pushOwn(a, remote, "notes")
+	b.mustRun("source", "fetch", "--all")
+	if got, want := arrivals(t, b), []string{"file://" + remote + " notes notes notes"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("arrivals after a publish elsewhere = %v, want %v", got, want)
+	}
+}
+
+func TestHubListing(t *testing.T) {
+	t.Parallel()
+	names := func(sks []source.Skill) []string {
+		var out []string
+		for _, sk := range sks {
+			out = append(out, sk.Name)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name          string
+		before, after []string
+		held          bool
+		whole, new    []string
+	}{
+		{"a branch added", []string{"a"}, []string{"a", "b"}, true, []string{"a", "b"}, []string{"b"}},
+		{"a branch gone", []string{"a", "b"}, []string{"b"}, true, []string{"b"}, nil},
+		{"not read before", nil, []string{"a"}, false, []string{"a"}, nil},
+	} {
+		l := hubListing(tc.before, tc.after, tc.held)
+		if got := names(l.Whole); !reflect.DeepEqual(got, tc.whole) {
+			t.Errorf("%s: whole = %v, want %v", tc.name, got, tc.whole)
+		}
+		if got := names(l.Appeared); !reflect.DeepEqual(got, tc.new) {
+			t.Errorf("%s: appeared = %v, want %v", tc.name, got, tc.new)
+		}
+	}
+}

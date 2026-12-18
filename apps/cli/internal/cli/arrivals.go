@@ -8,9 +8,10 @@ import (
 )
 
 // recordArrivals notes in arrivals.json the skills that appeared in each
-// shared source of results whose fetch moved its ref, see
-// home.RecordArrivals, now. A source s no longer holds is passed over, and
-// so is the hub, whose fetch lists no skill. Every command that fetches a
+// source of results whose fetch moved its ref, see home.RecordArrivals,
+// now: in a shared source, a skill folder; on the hub, a skill branch,
+// such as one another machine published, by its name. A source s no
+// longer holds is passed over. Every command that fetches a
 // shared source calls it under the exclusive lock it records the fetch
 // under, since the next fetch of the source starts from the commit this
 // one brought and could not tell what appeared on the way. The file is a
@@ -23,15 +24,20 @@ func (inv *invocation) recordArrivals(s home.Settings, results []source.Result) 
 		if res.Err != nil || res.Listing.Whole == nil {
 			continue
 		}
-		if i := s.FindSource(url); i < 0 || s.Sources[i].Hub {
+		i := s.FindSource(url)
+		if i < 0 {
 			continue
+		}
+		dir := func(sk source.Skill) string { return source.SkillDir(url, sk.Subpath) }
+		if s.Sources[i].Hub {
+			dir = func(sk source.Skill) string { return sk.Name }
 		}
 		f := home.FetchedSource{Source: url}
 		for _, sk := range res.Listing.Whole {
-			f.Skills = append(f.Skills, home.Arrival{Source: url, Dir: source.SkillDir(url, sk.Subpath), Subpath: sk.Subpath, Name: sk.Name})
+			f.Skills = append(f.Skills, home.Arrival{Source: url, Dir: dir(sk), Subpath: sk.Subpath, Name: sk.Name})
 		}
 		for _, sk := range res.Listing.Appeared {
-			f.Appeared = append(f.Appeared, source.SkillDir(url, sk.Subpath))
+			f.Appeared = append(f.Appeared, dir(sk))
 		}
 		fetched = append(fetched, f)
 	}

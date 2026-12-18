@@ -395,7 +395,7 @@ const SkillItemView = ({
     status = statusLabels[card.status];
   }
   const date = rowDate(card, install);
-  const fresh = useIsNew(card.source, subpath);
+  const fresh = useIsNew(card);
   const description = [
     fresh ? "New" : undefined,
     [status, date].filter((part) => part !== undefined).join(" "),

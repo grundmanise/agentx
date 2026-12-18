@@ -13,6 +13,7 @@ import (
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
+	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
 
@@ -187,10 +188,17 @@ func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets 
 	for k, i := range forks {
 		t := targets[i]
 		results[i] = source.Result{Source: t.src}
-		if err := inv.fetchForks(ctx, gitDir, source.RemoteName(t.src.ID()), false); err != nil {
+		remote := source.RemoteName(t.src.ID())
+		before, held := inv.hubSkillNames(ctx, gitDir, remote)
+		if err := inv.fetchForks(ctx, gitDir, remote, false); err != nil {
 			results[i].Err = fmt.Errorf("%w: %v", source.ErrUnreachable, err)
-		} else if then != nil {
-			then(i)
+		} else {
+			if after, ok := inv.hubSkillNames(ctx, gitDir, remote); ok {
+				results[i].Listing = hubListing(before, after, held)
+			}
+			if then != nil {
+				then(i)
+			}
 		}
 		if done != nil { // failed or not, as for a shared source
 			done(t.src, len(srcs)+k+1)
@@ -552,4 +560,41 @@ func sharedSources(sources []home.Source) []home.Source {
 // a fetch covers the source whatever part of it was named.
 func target(entry home.Source) fetchTarget {
 	return fetchTarget{src: source.Source{URL: entry.URL, Ref: entry.Pin}, entry: entry}
+}
+
+// hubSkillNames is the names of the skills the hub's remote-tracking
+// branches hold, sorted, and whether the last fetch of the hub left any
+// remote-tracking branch to read: false for a hub never fetched, or one
+// the store cannot list.
+func (inv *invocation) hubSkillNames(ctx context.Context, gitDir, remote string) ([]string, bool) {
+	if _, first := inv.unfetched.Load(remote); first {
+		return nil, false
+	}
+	tips, err := lineage.ListRemote(ctx, inv.git, gitDir, remote)
+	if err != nil {
+		inv.out.debugf("the hub's branches could not be listed: %v", err)
+		return nil, false
+	}
+	names := make([]string, 0, len(tips))
+	for name := range tips {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names, true
+}
+
+// hubListing is what a fetch of the hub found, for recordArrivals: every
+// skill of after, the hub's skills once fetched, in Whole, and in Appeared
+// those before did not hold. A hub not read before the fetch, held false,
+// has no skill that appeared. Pure.
+func hubListing(before, after []string, held bool) source.Listing {
+	var l source.Listing
+	for _, name := range after {
+		sk := source.Skill{Name: name, Subpath: name}
+		l.Whole = append(l.Whole, sk)
+		if held && !slices.Contains(before, name) {
+			l.Appeared = append(l.Appeared, sk)
+		}
+	}
+	return l
 }

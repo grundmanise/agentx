@@ -109,7 +109,7 @@ export const SourceRow = ({
               {shown}
             </span>
           )}
-          {pill.url !== undefined && unseen.has(pill.url) && <NewDot />}
+          {unseen.has(pill.source.url) && <NewDot />}
         </Toggle>
       );
     })}
