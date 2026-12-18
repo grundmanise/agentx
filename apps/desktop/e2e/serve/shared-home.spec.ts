@@ -160,7 +160,7 @@ const openBoth = async (
   const tab = await openPage(await machine.serve());
   await tab.goto(tabRoute);
   await launchPassed(tab);
-  await launchChecked(machine, appChecked);
+  await launchChecked(machine, { after: appChecked });
   return tab;
 };
 

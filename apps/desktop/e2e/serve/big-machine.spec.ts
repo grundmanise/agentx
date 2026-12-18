@@ -9,6 +9,7 @@ import {
   expect,
   expectScreen,
   journal,
+  launchChecked,
   onDisk,
   scan,
   sourcePill,
@@ -134,17 +135,9 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
     ).toHaveCount(1);
   }
 
-  // Serve's update check at start takes the home lock to save what it found, and an add that
-  // meets a held lock stops with exit 7.
-  await expect
-    .poll(
-      async () => {
-        const checked = await scan(machine);
-        return checked.updates_checked;
-      },
-      { timeout: 120_000 }
-    )
-    .toBeDefined();
+  // Serve's update check and store maintenance at start take the home lock, and an add that meets
+  // a held lock stops with exit 7.
+  await launchChecked(machine, { timeout: 120_000 });
   await open(page, "Sources");
   await sourcePill(page, "team-50/skills").click();
   await page

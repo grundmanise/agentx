@@ -165,11 +165,15 @@ export const updatesCheckedAt = (machine: Machine): number | undefined => {
  * to save what they did, so a command that writes meanwhile can stop with exit 7, and the updates
  * the check finds show only once it ends. With `after`, it waits for a check that ended later than
  * that, as the check of a serve started since. A machine with no source runs no check. The first
- * serve on a machine maintains its store; one started within a day of it does not.
+ * serve on a machine maintains its store; one started within a day of it does not. A machine with
+ * many sources takes longer than `timeout` allows by default.
  */
 export const launchChecked = async (
   machine: Machine,
-  after = Number.NEGATIVE_INFINITY
+  {
+    after = Number.NEGATIVE_INFINITY,
+    timeout = 30_000,
+  }: { after?: number; timeout?: number } = {}
 ): Promise<InventoryEvent> => {
   const inventory = await scan(machine);
   if (inventory.sources.length === 0) {
@@ -180,9 +184,7 @@ export const launchChecked = async (
       () =>
         (updatesCheckedAt(machine) ?? Number.NEGATIVE_INFINITY) > after &&
         existsSync(path.join(machine.home, ".agentx", "maintained")),
-      {
-        timeout: 30_000,
-      }
+      { timeout }
     )
     .toBe(true);
   return await scan(machine);
