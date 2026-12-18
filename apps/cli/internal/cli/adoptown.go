@@ -283,6 +283,9 @@ func (inv *invocation) looseSkills(cands []*candidate, records map[string]lineag
 	seen := map[string]bool{}
 	for _, c := range cands {
 		seen[c.rec.name] = true
+		if c.rec.alias != "" {
+			seen[c.rec.alias] = true
+		}
 	}
 	var loose []looseSkill
 	for _, name := range skillFolders(inv.dirs.Library) {

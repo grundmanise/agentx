@@ -45,4 +45,4 @@ Placements lead into agentx home. No agent reads agentx home as a skills folder;
 
 The library moves with agentx home. A machine that sets `AGENTX_HOME` to another folder has its library there too.
 
-A machine set up by an earlier version keeps its skills in `~/.agents/skills` until they are moved outside agentx. Until then agentx finds them there as unmanaged skills of Universal.
+A machine set up by an earlier version keeps its skills in `~/.agents/skills` until a one-off script, outside agentx, moves the ones agentx manages into agentx home. agentx has no migration code.

@@ -14,6 +14,7 @@ import (
 // hash.
 type skillInfo struct {
 	name, description string
+	fileName          string // the name its SKILL.md frontmatter gives, "" when it gives none
 	contentHash       string
 	done              chan struct{} // closed once contentHash and warnings are set
 	warnings          []string      // what hashing it warned of, for the scanner to take in
@@ -188,6 +189,7 @@ func (s *scanner) skill(dir string) *skillInfo {
 	}
 	info := &skillInfo{
 		name:        fm.name,
+		fileName:    fm.name,
 		description: fm.description,
 		done:        make(chan struct{}),
 	}

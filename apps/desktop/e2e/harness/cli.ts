@@ -769,6 +769,7 @@ export class MockCli {
               event.type === "inventory"
                 ? {
                     adoptable: [],
+                    arrivals: [],
                     configurations: [],
                     edges: [],
                     installs: [],
