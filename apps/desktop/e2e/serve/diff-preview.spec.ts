@@ -356,6 +356,7 @@ test("What's new shows each kind of change as git diff writes it, and a conflict
     await page.keyboard.press("Escape");
   }
 
+  await list.evaluate((nav) => nav.scrollTo(0, 0));
   await list.getByRole("button", { exact: true, name: conflicting }).click();
   const skill = pane.getByRole("article", { name: conflicting });
   await skill.getByRole("button", { exact: true, name: "Update" }).click();
