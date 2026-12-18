@@ -107,6 +107,7 @@ func TestSkillAddPlacesIntoUniversal(t *testing.T) {
 				}
 			case modeCopy:
 				contains(t, "Universal's copy", fileBody(t, filepath.Join(place, "SKILL.md")), "name: alpha")
+				equal(t, "skills in the inventory", len(h.inventory(t)["skills"].([]any)), 1)
 			default:
 				nothingAt(t, "Universal's placement", place)
 			}

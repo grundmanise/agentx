@@ -393,8 +393,9 @@ func Read(o Options) *Scan {
 			conf.Placement = PlacementCopy
 		}
 		for _, dir := range dirs {
+			inUniversal := dir == o.Dirs.Universal || sameDirectory(dir, o.Dirs.Universal)
 			for _, p := range b.skillsIn(dir) {
-				b.later(pendingAdd{conf: conf, found: p, user: true})
+				b.later(pendingAdd{conf: conf, found: p, user: true, universal: inUniversal})
 			}
 		}
 		conf.SkillDirs = slices.Clone(dirs)
@@ -478,11 +479,12 @@ type Scan struct {
 // scan has found every skill, so that they are hashed side by side rather
 // than one after another.
 type pendingAdd struct {
-	conf    Configuration // the configuration whose skill directory, or whose plugin, holds it
-	found   occurrence
-	user    bool    // in a user-scope skill directory of conf, not a project's
-	builtIn bool    // in the built-in skills directory of conf
-	plugin  *Plugin // the plugin that holds it, for an edge from the plugin
+	conf      Configuration // the configuration whose skill directory, or whose plugin, holds it
+	found     occurrence
+	user      bool    // in a user-scope skill directory of conf, not a project's
+	builtIn   bool    // in the built-in skills directory of conf
+	universal bool    // in Universal's skills directory, directly or through a link to it
+	plugin    *Plugin // the plugin that holds it, for an edge from the plugin
 }
 
 // later records a skill occurrence for add.
@@ -597,11 +599,18 @@ func (s *Scan) edge(from, to string) {
 	}
 }
 
+// kind is what an occurrence is: a symlink, a copy copy_mode records, or a
+// directory. A copy in Universal's skills directory is Universal's, whichever
+// configuration sees it there.
 func (s *Scan) kind(a pendingAdd) string {
+	holder := a.conf.ID
+	if a.universal {
+		holder = UniversalID
+	}
 	switch {
 	case a.found.symlink:
 		return KindSymlink
-	case a.user && !a.builtIn && slices.Contains(s.CopyMode[filepath.Base(a.found.path)], a.conf.ID):
+	case a.user && !a.builtIn && slices.Contains(s.CopyMode[filepath.Base(a.found.path)], holder):
 		return KindCopy
 	}
 	return KindDirectory
