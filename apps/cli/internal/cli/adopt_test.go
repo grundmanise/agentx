@@ -619,29 +619,50 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 	ev := h.listed("notes")
 	equal(t, "kind", ev["kind"], lineage.KindManaged)
 
-	// A folder named as Skillshare names a skill of a group, owner__skill,
-	// whatever its SKILL.md calls it, is imported under the folder's name.
+	// A SKILL.md that gives a name a skill already has keeps the folder's.
+	writeFile(t, mkdirs(t, filepath.Join(h.library, "more-notes"), "SKILL.md"), skill("notes", "More notes"))
+	taken := h.run("skill", "import", "more-notes")
+	equal(t, "a taken name: exit", taken.exit, 0)
+	contains(t, "a taken name: the warning", taken.stderr, "more-notes: its SKILL.md names it notes, which is taken, so it keeps the name more-notes")
+	equal(t, "a taken name: kind", h.listed("more-notes")["kind"], lineage.KindManaged)
+
+	// A folder whose SKILL.md names the skill otherwise, as Skillshare names
+	// a skill of a group, owner__skill, is renamed to that name and imported
+	// under it.
 	clients := map[string]string{}
 	for _, client := range []string{".claude", ".codex", ".snowflake/cortex"} {
 		clients[client] = filepath.Join(h.home, client, "skills", "owner__jot")
 		writeFile(t, mkdirs(t, clients[client], "SKILL.md"), skill("jot", "Jot things down"))
 		writeFile(t, filepath.Join(clients[client], "pad.md"), "a pad\n")
 	}
+	missing := h.run("skill", "import", "owner__jot", "zzz-missing")
+	equal(t, "with a name that is missing: exit", missing.exit, exitNotFound.exit)
+	for _, folder := range clients {
+		if !lexists(folder) {
+			t.Errorf("a refused run renamed %s", folder)
+		}
+	}
 	out := h.run("--json", "skill", "import", "owner__jot")
 	equal(t, "from the clients: exit", out.exit, 0)
 	equal(t, "from the clients: adoption events", len(h.eventsOfType(out.stdout, "adoption")), 0)
-	equal(t, "from the clients: kind", h.librarySkill(out.stdout, "owner__jot")["kind"], lineage.KindManaged)
+	contains(t, "from the clients: the rename", out.stderr, "owner__jot: renamed to jot to match its SKILL.md")
+	equal(t, "from the clients: kind", h.librarySkill(out.stdout, "jot")["kind"], lineage.KindManaged)
+	jot := map[string]string{}
+	for client, folder := range clients {
+		jot[client] = filepath.Join(filepath.Dir(folder), "jot")
+		nothingAt(t, "from the clients: the old folder", folder)
+	}
 	equal(t, "from the clients: the summary", h.one(out.stdout, "result")["summary"],
-		"imported owner__jot from "+clients[".claude"]+" in 3 configurations; always available to universal clients: codex, gemini-cli")
-	equal(t, "from the clients: the tree", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("owner__jot"))), "owner__jot/SKILL.md\nowner__jot/pad.md")
-	equal(t, "from the clients: the moved file", fileBody(t, filepath.Join(h.library, "owner__jot", "pad.md")), "a pad\n")
+		"imported jot from "+jot[".claude"]+" in 3 configurations; always available to universal clients: codex, gemini-cli")
+	equal(t, "from the clients: the tree", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("jot"))), "jot/SKILL.md\njot/pad.md")
+	equal(t, "from the clients: the moved file", fileBody(t, filepath.Join(h.library, "jot", "pad.md")), "a pad\n")
 	for _, client := range []string{".claude", ".snowflake/cortex"} {
-		if target, _ := os.Readlink(clients[client]); target != filepath.Join(h.library, "owner__jot") {
+		if target, _ := os.Readlink(jot[client]); target != filepath.Join(h.library, "jot") {
 			t.Errorf("from the clients: %s's placement points at %q", client, target)
 		}
 		equal(t, "what is left in "+client, strings.Join(hiddenEntries(t, filepath.Dir(clients[client])), " "), "")
 	}
-	if _, err := os.Lstat(clients[".codex"]); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Lstat(jot[".codex"]); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("from the clients: the directory of a client that reads the library is still there: %v", err)
 	}
 
@@ -1111,4 +1132,28 @@ func TestAdoptAddsItsSourcesTogetherInOrder(t *testing.T) {
 			t.Errorf("%s was added at %s, not after %s at %s", src.URL, src.Added, s.Sources[i-1].URL, s.Sources[i-1].Added)
 		}
 	}
+}
+
+// TestAdoptInstallsASkillsCLISkillUnderItsSkillMDName: a skill the Vercel
+// skills CLI installed under a folder name its SKILL.md does not give is
+// installed from its source under the SKILL.md's name, and the tool's
+// folder under the old name goes from the library, so no client lists the
+// skill twice; it is never taken as a skill no tool recorded.
+func TestAdoptInstallsASkillsCLISkillUnderItsSkillMDName(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	s := h.newSourceRepo("skills", true)
+	s.skill("skills/writer", "writer", "Writes", nil)
+	s.commit("one skill")
+	vercelInstall(t, h, s, "skills/writer", "old-writer")
+	h.writeLock(h.lockPath(), map[string]lockEntry{"old-writer": {
+		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/writer/SKILL.md",
+	}})
+
+	out := h.mustRun("--json", "skill", "import", "--all")
+	contains(t, "the rename", out.stderr, "old-writer: renamed to writer to match its SKILL.md")
+	equal(t, "kind", h.listed("writer")["kind"], lineage.KindManaged)
+	nothingAt(t, "the tool's folder", filepath.Join(h.library, "old-writer"))
+	nothingAt(t, "the tool's link", filepath.Join(h.home, ".claude", "skills", "old-writer"))
 }
