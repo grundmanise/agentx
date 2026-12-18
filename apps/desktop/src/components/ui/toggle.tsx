@@ -23,10 +23,6 @@ const toggleVariants = cva("inline-flex shrink-0 outline-none", {
       // divider and clear of the next one, which it fills and rings while selected.
       "agent-column":
         "rounded-agent-column hover:border-agent-card-hover-border aria-pressed:border-agent-card-selected-border aria-pressed:bg-agent-card-selected-bg focus-visible:outline-shell-focus-ring absolute -inset-y-1.5 -right-3 left-2 border border-transparent focus-visible:outline-2 focus-visible:outline-solid",
-      // Selects the lead column of the Universal card, Universal's own, which has no divider on
-      // its left: the same surface, from the card's padding to clear of the first column.
-      "agent-lead":
-        "rounded-agent-column hover:border-agent-card-hover-border aria-pressed:border-agent-card-selected-border aria-pressed:bg-agent-card-selected-bg focus-visible:outline-shell-focus-ring absolute -inset-x-3 -inset-y-1.5 border border-transparent focus-visible:outline-2 focus-visible:outline-solid",
       // The round check of a skill on the Sources list (DESIGN.md §6 "Round check"): a hit area
       // round the check its child draws, which draws its focus outline inside.
       check:

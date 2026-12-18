@@ -88,7 +88,6 @@ test("lists the Universal card first, then the direct agents, with their counts"
   ).toMatchAriaSnapshot(`
     - region "Universal":
       - switch "Enabled" [checked]
-      - button "More actions for Universal"
       - heading "Universal" [level=2]
       - link "${universalPath}"
       - text: A skills folder other agents read
@@ -142,15 +141,14 @@ test("the Universal card wraps many agents into rows and stacks three logos", as
   // Universal's own column, then the 20 agents that read its folder.
   await expect(universal.getByRole("region")).toHaveCount(21);
   await expect(universal.getByText("+17", { exact: true })).toBeVisible();
-  // Universal's switch and menu stay inside its own column.
+  // Universal's switch stays inside its own column.
   const lead = await universal.getByRole("region").first().boundingBox();
-  const menu = await universal
+  const toggle = await universal
     .getByRole("region")
     .first()
-    .getByRole("button")
-    .last()
+    .getByRole("switch")
     .boundingBox();
-  expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(
+  expect((toggle?.x ?? 0) + (toggle?.width ?? 0)).toBeLessThanOrEqual(
     (lead?.x ?? 0) + (lead?.width ?? 0)
   );
   // The columns wrap into rows, and every column stays inside the card.
@@ -341,15 +339,6 @@ test("Universal's switch and placement run config disable and config placement f
   await expect(
     toasts(page).getByText("Universal now gets copies of new skills")
   ).toBeVisible();
-
-  // A click on Universal's column selects it, as a click on a card does.
-  await lead.click({ position: { x: 100, y: 10 } });
-  await expect(
-    lead.getByRole("button", { name: "Select Universal" })
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(
-    page.getByRole("toolbar", { name: "Selected agents" })
-  ).toContainText("1 selected");
   expect(later(cli)).toEqual([
     ["config", "disable", "universal", "--json"],
     ["config", "placement", "universal", "copy", "--json"],

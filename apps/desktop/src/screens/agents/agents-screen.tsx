@@ -8,9 +8,11 @@
 // Convert on the toast converts them (`--convert`). Remove, in the menu of a card and of each
 // column of the Universal card, deletes the configuration's directory after one confirm dialog
 // (`config remove <id> --yes`): the user decides what goes, and the cards follow the inventory
-// that comes after the command. A click on a card, or a column of the Universal card, selects it;
-// the floating bar then enables, disables or removes every selected agent at once.
+// that comes after the command. Universal's own column has no menu and cannot be selected: the
+// CLI refuses to remove it. A click on a card, or a column of the Universal card, selects it; the
+// floating bar then enables, disables or removes every selected agent at once.
 import { useId, useState } from "react";
+import type { ReactNode } from "react";
 
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
@@ -272,13 +274,18 @@ const setEnabled = (c: Configuration, checked: boolean) => {
   }
 };
 
-/** The Enabled switch of a card, after a spinner while its command runs, then the card's menu. */
+/**
+ * The Enabled switch of a card, after a spinner while its command runs, then `children`: the
+ * card's menu, when it has one.
+ */
 const CardControls = ({
   c,
   pending,
+  children,
 }: {
   c: Configuration;
   pending: boolean;
+  children?: ReactNode;
 }) => (
   <span className="relative flex items-center gap-2">
     {pending && (
@@ -301,7 +308,7 @@ const CardControls = ({
         setEnabled(c, checked);
       }}
     />
-    <AgentMenu c={c} />
+    {children}
   </span>
 );
 
@@ -332,7 +339,9 @@ const AgentCard = ({
       />
       <div className="flex items-start justify-between gap-3">
         <AgentLogo client={c} size={44} decorative />
-        <CardControls c={c} pending={pending} />
+        <CardControls c={c} pending={pending}>
+          <AgentMenu c={c} />
+        </CardControls>
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="type-agent-card-name text-card-title m-0">{c.name}</h2>
@@ -377,17 +386,8 @@ const UniversalCard = ({
     >
       <section
         aria-label={agent.name}
-        className="w-universal-lead relative flex flex-none flex-col gap-4"
+        className="w-universal-lead flex flex-none flex-col gap-4"
       >
-        <Toggle
-          kind="agent-lead"
-          track="agents.card-select"
-          pressed={selected.has(agent.id)}
-          onPressedChange={() => {
-            onToggleSelect(agent);
-          }}
-          aria-label={`Select ${agent.name}`}
-        />
         <div className="flex items-start justify-between gap-3">
           <LogoStack
             clients={universal.slice(0, STACK_MAX)}
