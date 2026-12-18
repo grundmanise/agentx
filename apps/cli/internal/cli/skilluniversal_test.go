@@ -260,7 +260,9 @@ func TestAClientLinkedToUniversalIsAReader(t *testing.T) {
 // configuration: the clients that read it lose the skill, while the other
 // placements, the library directory, the import branch, its candidate ref
 // and the copy modes of the other configurations stay, and the skill is
-// still listed. --from universal given twice is one request.
+// still listed. A link to the library in Codex's own skills directory is
+// no placement, so the listing has no row for Codex once Universal's
+// placement is gone. --from universal given twice is one request.
 func TestSkillRemoveFromUniversalKeepsTheSkill(t *testing.T) {
 	t.Parallel()
 	h, s := universalHarness(t)
@@ -268,6 +270,9 @@ func TestSkillRemoveFromUniversalKeepsTheSkill(t *testing.T) {
 	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code,universal")
 	head := strings.TrimSpace(h.storeGit("rev-parse", "refs/heads/managed/alpha"))
 	h.storeGit("update-ref", "refs/agentx/candidate/alpha", head)
+	if err := os.Symlink(filepath.Join(h.library, "alpha"), mkdirs(t, filepath.Join(h.home, ".codex", "skills"), "alpha")); err != nil {
+		t.Fatal(err)
+	}
 	before := mutationVersion(t, h)
 
 	out := h.run("--json", "skill", "remove", "alpha", "--from", "universal", "--from", "universal")
