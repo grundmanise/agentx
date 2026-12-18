@@ -295,7 +295,7 @@ export const sourceRepo = (
 };
 
 /**
- * Installs skills the way the Vercel skills CLI does: a copy of each in the library, a relative
+ * Installs skills the way the Vercel skills CLI does: a copy of each in ~/.agents/skills, a relative
  * symlink in each agent's skills folder, and their entries in ~/.agents/.skill-lock.json.
  */
 export const skillsCliInstall = (
@@ -304,18 +304,18 @@ export const skillsCliInstall = (
   skills: Skill[],
   into: AgentId[]
 ): void => {
-  const library = path.join(m.home, ".agentx", "skills");
+  const universal = path.join(m.home, ".agents", "skills");
   const entries: Record<string, object> = {};
   for (const skill of skills) {
     const folder = skillFolder(skill);
-    cpSync(path.join(r.work, folder), path.join(library, skill.name), {
+    cpSync(path.join(r.work, folder), path.join(universal, skill.name), {
       recursive: true,
     });
     for (const id of into) {
       const dir = path.join(m.home, agents[id].skills);
       mkdirSync(dir, { recursive: true });
       symlinkSync(
-        path.relative(dir, path.join(library, skill.name)),
+        path.relative(dir, path.join(universal, skill.name)),
         path.join(dir, skill.name)
       );
     }
