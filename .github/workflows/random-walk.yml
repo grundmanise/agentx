@@ -37,7 +37,7 @@ jobs:
       - name: Build the test image
         uses: ./.github/actions/serve-image
         with:
-          # The walk runs on this runner, so the image goes into its Docker, not to the registry.
+          # Hands the image from the builder to this runner's Docker, where the walk starts it.
           load: true
           set: test.tags=agentx-agentx-test
 
