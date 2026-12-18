@@ -351,7 +351,7 @@ const AgentCard = ({
 };
 
 /** The Universal card's logo stack shows this many logos, then "+n". */
-const STACK_MAX = 5;
+const STACK_MAX = 3;
 
 const UniversalCard = ({
   agent,

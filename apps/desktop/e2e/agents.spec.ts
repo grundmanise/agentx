@@ -121,7 +121,7 @@ test("lists the Universal card first, then the direct agents, with their counts"
   expect(universalBox?.y).toBeLessThan(gridBox?.y ?? 0);
 });
 
-test("the Universal card wraps many agents into rows and stacks five logos", async ({
+test("the Universal card wraps many agents into rows and stacks three logos", async ({
   cli,
   page,
 }) => {
@@ -141,7 +141,18 @@ test("the Universal card wraps many agents into rows and stacks five logos", asy
   const universal = card(page, "Universal");
   // Universal's own column, then the 20 agents that read its folder.
   await expect(universal.getByRole("region")).toHaveCount(21);
-  await expect(universal.getByText("+15", { exact: true })).toBeVisible();
+  await expect(universal.getByText("+17", { exact: true })).toBeVisible();
+  // Universal's switch and menu stay inside its own column.
+  const lead = await universal.getByRole("region").first().boundingBox();
+  const menu = await universal
+    .getByRole("region")
+    .first()
+    .getByRole("button")
+    .last()
+    .boundingBox();
+  expect((menu?.x ?? 0) + (menu?.width ?? 0)).toBeLessThanOrEqual(
+    (lead?.x ?? 0) + (lead?.width ?? 0)
+  );
   // The columns wrap into rows, and every column stays inside the card.
   const box = await universal.boundingBox();
   const first = await universal.getByRole("region").first().boundingBox();
