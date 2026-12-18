@@ -130,14 +130,18 @@ func TestConfigEnablePlaceAllIntoAClientThatReadsUniversal(t *testing.T) {
 	equal(t, "mutations", mutationVersion(t, h), before)
 	equal(t, "disabled_configurations", len(readSettingsFile(t, h)["disabled_configurations"].([]any)), 2)
 
-	out = h.run("--json", "config", "enable", "universal", "--place-all")
+	out = h.run("config", "enable", "universal", "--place-all")
 	equal(t, "exit", out.exit, 0)
-	if target, ok := isSymlink(t, filepath.Join(h.universal, "alpha")); !ok || target != filepath.Join(h.library, "alpha") {
+	place := filepath.Join(h.universal, "alpha")
+	if target, ok := isSymlink(t, place); !ok || target != filepath.Join(h.library, "alpha") {
 		t.Errorf("alpha in Universal is %q (symlink %v), want a link to the library", target, ok)
 	}
-	equal(t, "placements", strings.Join(placementsOf(t, h.one(out.stdout, "library_skill")), ";"),
-		"codex universal universal;gemini-cli universal universal;universal symlink symlink")
-	contains(t, "the result", out.stdout, "universal is now enabled, 1 skill placed")
+	equal(t, "stdout", out.stdout, "✓ universal is now enabled\n✓ placed 1 skill in universal\n"+
+		"  alpha  symlink  "+place+" -> "+filepath.Join(h.library, "alpha")+"\n")
+	placements := strings.Join(placementsOf(t, h.listed("alpha")), ";")
+	for _, reader := range []string{"codex", "gemini-cli"} {
+		contains(t, "placements", placements, reader+" universal universal")
+	}
 }
 
 // TestConfigEnablePlaceAllOnAnEmptyLibrary places nothing and still enables

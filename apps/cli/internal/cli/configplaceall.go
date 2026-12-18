@@ -82,9 +82,13 @@ func (inv *invocation) enableAndPlaceAll(ctx context.Context, id string) error {
 
 // addOwnRows adds one row per placement of the skill at the configuration's
 // own place, its name, mode and path, as skill add and skill place print
-// theirs.
+// theirs. A reader of Universal has no placement of its own, and its row
+// would repeat Universal's under the same skill name.
 func (inv *invocation) addOwnRows(t *table, name string, targets []placeTarget, places []placementEvent) {
 	for _, p := range inv.ownPlacements(name, targets, places) {
+		if p.Mode == modeUniversal {
+			continue
+		}
 		path := quotedPath(p.Path)
 		if p.Kind == modeSymlink {
 			path += inv.out.paint(muted, " -> "+quotedPath(inv.libraryPath(name)))
