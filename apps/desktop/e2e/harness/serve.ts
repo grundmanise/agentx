@@ -22,7 +22,14 @@
 // fails the test.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -140,6 +147,45 @@ export const scan = async (machine: Machine): Promise<InventoryEvent> => {
     throw new Error("agentx scan --json reported no inventory");
   }
   return inventory;
+};
+
+/** When an update check of the machine last recorded that it ended, in ms; undefined before the first. */
+export const updatesCheckedAt = (machine: Machine): number | undefined => {
+  try {
+    return statSync(path.join(machine.home, ".agentx", "checks", "updates"))
+      .mtimeMs;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Waits for a serve's update check at start to end, and for the maintenance of the store that
+ * follows it, and returns the inventory that carries what the check found. Both take the home lock
+ * to save what they did, so a command that writes meanwhile can stop with exit 7, and the updates
+ * the check finds show only once it ends. With `after`, it waits for a check that ended later than
+ * that, as the check of a serve started since. A machine with no source runs no check. The first
+ * serve on a machine maintains its store; one started within a day of it does not.
+ */
+export const launchChecked = async (
+  machine: Machine,
+  after = Number.NEGATIVE_INFINITY
+): Promise<InventoryEvent> => {
+  const inventory = await scan(machine);
+  if (inventory.sources.length === 0) {
+    return inventory;
+  }
+  await expect
+    .poll(
+      () =>
+        (updatesCheckedAt(machine) ?? Number.NEGATIVE_INFINITY) > after &&
+        existsSync(path.join(machine.home, ".agentx", "maintained")),
+      {
+        timeout: 30_000,
+      }
+    )
+    .toBe(true);
+  return await scan(machine);
 };
 
 /**
