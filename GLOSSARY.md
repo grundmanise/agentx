@@ -253,7 +253,7 @@ The desktop app's list of every agentx command it ran since it opened, whoever s
 _Avoid_: debug log, console, command history, journal
 
 **Enabled configuration**:
-An agent configuration a placement goes to when no `--to` names one, Universal included. A universal client has no enabled state of its own: it follows Universal.
+An agent configuration a placement goes to when no `--to` names one, Universal included. Enabling or disabling a universal client changes nothing it sees: it follows Universal.
 _Avoid_: active, target, selected
 
 ### Sync

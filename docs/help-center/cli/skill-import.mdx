@@ -75,8 +75,11 @@ agentx skill import --all
 ✓ imported notes
 ✓ imported scraper
 ✓ imported pdf from https://github.com/anthropics/skills under skills/pdf: 2 placements
-  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
-  universal    symlink  /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
+  claude-code  symlink    /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
+  codex        universal  /home/me/.agents/skills/pdf
+  cursor       universal  /home/me/.agents/skills/pdf
+  gemini-cli   universal  /home/me/.agents/skills/pdf
+  universal    symlink    /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
 Imported skills stay on this machine until you publish them: run 'agentx source add <url> --hub', then 'agentx skill publish <name>'.
 
 Could not import (2)
@@ -115,12 +118,12 @@ agentx skill list
 ```text
 7 skills
   cloned    unmanaged  -                                (none)                                            2 placements
-  jot       managed    current, missing, not published  hub not set                            4 placements
+  jot       managed    current, missing, not published  hub not set                            1 placement
   notes     managed    current, missing, not published  hub not set                            2 placements
-  pdf       managed    current                          https://github.com/anthropics/skills/skills/pdf   4 placements
+  pdf       managed    current                          https://github.com/anthropics/skills/skills/pdf   2 placements
   scraper   managed    current, missing, not published  hub not set                            2 placements
   shortcut  unmanaged  -                                (none)                                            2 placements
-  xlsx      managed    current                          https://github.com/anthropics/skills/skills/xlsx  4 placements
+  xlsx      managed    current                          https://github.com/anthropics/skills/skills/xlsx  2 placements
 ```
 
 `missing` means that some of your clients do not have the skill yet: see [Skills imported as they are](#skills-imported-as-they-are).

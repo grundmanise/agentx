@@ -104,7 +104,7 @@ Every configuration `agentx scan` detects starts enabled. When you install or pl
 
 Use the id that `agentx scan` shows in parentheses. For an id that scan does not detect, agentx exits with code 5 and lists the detected ids.
 
-A universal client, such as Codex, has no enabled state of its own: enable or disable `universal`, which covers every universal client. See [Universal](/cli/skill#universal).
+A universal client, such as Codex, sees what Universal holds whether you enable or disable it. To turn the skills off or on for every universal client, disable or enable `universal`. See [Universal](/cli/skill#universal).
 
 ### Place the skills you already have
 
@@ -140,7 +140,12 @@ agentx config enable universal --place-all
   xlsx  symlink  /home/me/.agents/skills/xlsx -> /home/me/.agentx/skills/xlsx
 ```
 
-Naming one universal client, such as `codex`, stops with exit code 1. See [Universal](/cli/skill#universal).
+`--place-all` naming one universal client stops with exit code 6 and places nothing:
+
+```text
+error: Codex sees the skills placed in Universal and has no placement of its own
+hint: name universal instead
+```
 
 To place one skill at a time, use [`agentx skill place`](/cli/skill#place-a-skill-you-already-have).
 
@@ -187,7 +192,14 @@ The choice applies to every later placement in that client: `agentx skill add`, 
 
 The command changes nothing on disk. A skill already in the client keeps its placement until you place it again: `agentx skill place <name> --to kiro-cli` turns a symlink into a copy. To turn every symlink in the client into a copy at once, run `agentx config enable kiro-cli --place-all`. To turn a copy back into a symlink, run `agentx skill remove <name> --from kiro-cli`, then `agentx skill place <name> --to kiro-cli`.
 
-Universal takes a choice like any client: `agentx config placement universal copy`. A universal client, such as Codex, has no choice of its own: the command exits with code 1. In the desktop app, choose on the agent's card under **Agents**. See [Choose symlink or copy for an agent](/agent-placement).
+Universal takes a choice like any client: `agentx config placement universal copy`. A universal client, such as Codex, has no choice of its own, and the command exits with code 1:
+
+```text
+error: Codex sees the skills placed in Universal, so it has no placement mode of its own
+hint: choose symlink or copy for universal
+```
+
+In the desktop app, choose on the agent's card under **Agents**. See [Choose symlink or copy for an agent](/agent-placement).
 
 ## Choose where new hub skills go
 
@@ -256,8 +268,8 @@ If a later version of agentx wrote `settings.json`, every command that reads it 
 
 For what each code means, see [Exit codes](/cli/output#exit-codes). These causes are special to `agentx config`:
 
-- `1`: an invalid value, an unknown key, a key you cannot set, or `config placement` or `config enable --place-all` names an unknown mode or a universal client.
+- `1`: an invalid value, an unknown key, a key you cannot set, or `config placement` names an unknown mode or a universal client.
 - `5`: `config enable`, `config disable`, `config placement` or `config remove` names a configuration `agentx scan` does not detect.
-- `6`: `config remove` was not confirmed, or the directory holds your library, agentx home or your home directory. See [Remove a configuration](#remove-a-configuration). Or `config skills-folder` names a folder inside agentx home, your library or a skill's folder.
+- `6`: `config remove` was not confirmed, or the directory holds your library, agentx home or your home directory. See [Remove a configuration](#remove-a-configuration). Or `config skills-folder` names a folder inside agentx home, your library or a skill's folder. Or `config enable --place-all` names a universal client.
 - `7`: another agentx command is running. `set`, `enable`, `disable`, `placement`, `skills-folder` and `remove` stop at once.
 - `10`: agentx cannot parse `settings.json`, or a later version of agentx wrote it. See [Fix a broken file](#fix-a-broken-file).

@@ -34,11 +34,14 @@ agentx skill add anthropics/skills --name pdf
 ```text
 ✓ added source https://github.com/anthropics/skills: 17 skills
 ✓ installed pdf from https://github.com/anthropics/skills under skills/pdf: 2 placements
-  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
-  universal    symlink  /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
+  claude-code  symlink    /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
+  codex        universal  /home/me/.agents/skills/pdf
+  cursor       universal  /home/me/.agents/skills/pdf
+  gemini-cli   universal  /home/me/.agents/skills/pdf
+  universal    symlink    /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
 ```
 
-Each row is one configuration's placement. The `universal` row is what Codex, Gemini CLI and the other universal clients see. See [Universal](#universal).
+Each `symlink` or `copy` row is one configuration's placement, and the first line counts them. A `universal` row is a universal client, such as Codex or Gemini CLI, that sees the skill through Universal's placement in `~/.agents/skills`. It has no placement of its own, so the count leaves it out. See [Universal](#universal).
 
 If you have not added the source yet, `skill add` adds it first, as [`agentx source add`](/cli/source) does. The source stays added even if the install fails. Name a new source by its URL or as `owner/repo`. A source id works only for a source you already added.
 
@@ -89,7 +92,7 @@ If one skill cannot be installed, the rest still land. agentx names the one it s
 
 ```text
 warning: xlsx: the library already holds xlsx at /home/me/.agentx/skills
-✓ installed pdf from https://github.com/anthropics/skills under skills/pdf: 4 placements
+✓ installed pdf from https://github.com/anthropics/skills under skills/pdf: 2 placements
   ...
 error: 1 of 3 skills could not be installed: xlsx: the library already holds xlsx at /home/me/.agentx/skills
 hint: remove it with 'agentx skill remove xlsx', then install again; or, to keep it, import it with 'agentx skill import xlsx' and rename it with 'agentx skill rename xlsx <new>', then install again
@@ -121,9 +124,9 @@ agentx skill add owner/repo --name skills/pdf-v2
 
 ### Universal
 
-Some clients read one shared folder, `~/.agents/skills`: Codex, Grok Build, Gemini CLI, GitHub Copilot, OpenCode, Cline and Devin, among others. These are universal clients. GitHub Copilot reads it only while `COPILOT_HOME` is not set; with `COPILOT_HOME` set, it gets its own placement in `$COPILOT_HOME/skills`.
+Some clients read one shared folder, `~/.agents/skills`: Codex, Grok Build, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode, Cline and Devin. These are universal clients. GitHub Copilot reads it only while `COPILOT_HOME` is not set; with `COPILOT_HOME` set, it gets its own placement in `$COPILOT_HOME/skills`.
 
-agentx treats that folder as one configuration, **Universal**, with the id `universal`. Universal gets a placement like any other configuration: a link to the library, or a copy if you chose copy for it. Enable it, disable it and name it in `--to` and `--from` like any configuration. The universal clients see what Universal holds, and turn on and off together. You cannot name one of them in `--to` or `--from`.
+agentx treats that folder as one configuration, **Universal**, with the id `universal`. Universal gets a placement like any other configuration: a link to the library, or a copy if you chose copy for it. Enable it, disable it and name it in `--to` and `--from` like any configuration. agentx lists Universal while it detects at least one universal client. The universal clients see what Universal holds, and turn on and off together. You cannot name one of them in `--to` or `--from`. In the output of `skill add`, `skill place` and `skill list --json`, each of them has a row of mode `universal` at Universal's placement, which the placement counts leave out.
 
 A client whose skills folder is a symlink to `~/.agents/skills` shares Universal's folder. For example, if `~/.claude/skills` is a symlink to it, Claude Code sees what Universal holds.
 
@@ -184,7 +187,7 @@ agentx skill list --remote
 
 ```text
 1 skill
-  pdf  managed  current  https://github.com/anthropics/skills/skills/pdf  4 placements
+  pdf  managed  current  https://github.com/anthropics/skills/skills/pdf  2 placements
 2 installable skills on the hub
   release-notes  managed  installable  ssh://git@github.com/you/agentx-hub (hub)
   standup        managed  installable  ssh://git@github.com/you/agentx-hub (hub)
@@ -241,7 +244,7 @@ agentx skill place pdf --to kiro-cli
   kiro-cli  symlink  /home/me/.kiro/skills/pdf -> /home/me/.agentx/skills/pdf
 ```
 
-The first line counts the configurations you placed the skill in, and any placements agentx skipped. Each client you named gets one row. A client whose placement was skipped gets a row only if it sees the skill through another client's skills directory.
+The first line counts the configurations you placed the skill in, and any placements agentx skipped. Each client you named gets one row. A client whose placement was skipped gets a row only if it sees the skill through another client's skills directory. When you place in `universal`, each universal client gets a `universal` row too, which the count leaves out.
 
 Name each client with `--to`, once for each. Without `--to`, agentx places the skill into every enabled client and puts back what `agentx skill list` flags there; see [Put back placements](#put-back-placements). Add `--copy` for a client that cannot follow a symlink; agentx remembers the choice, as it does for `agentx skill add --copy`. To turn a recorded copy back into a symlink, take it away with `agentx skill remove pdf --from kiro-cli`, then place the skill again with `agentx skill place pdf --to kiro-cli`.
 
@@ -268,8 +271,11 @@ agentx skill place pdf
 
 ```text
 ✓ placed pdf in 2 configurations
-  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
-  universal    symlink  /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
+  claude-code  symlink    /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
+  codex        universal  /home/me/.agents/skills/pdf
+  cursor       universal  /home/me/.agents/skills/pdf
+  gemini-cli   universal  /home/me/.agents/skills/pdf
+  universal    symlink    /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
   adopted /home/me/.claude/skills/pdf
 ```
 
@@ -296,8 +302,11 @@ agentx skill place pdf --force
 
 ```text
 ✓ placed pdf in 2 configurations
-  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
-  universal    symlink  /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
+  claude-code  symlink    /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
+  codex        universal  /home/me/.agents/skills/pdf
+  cursor       universal  /home/me/.agents/skills/pdf
+  gemini-cli   universal  /home/me/.agents/skills/pdf
+  universal    symlink    /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
   discarded what /home/me/.claude/skills/pdf held
 ```
 
@@ -327,13 +336,13 @@ agentx skill list
 ```text
 5 skills
   docx    managed    modified, source removed  https://github.com/me/skills/docx                                                                        2 placements
-  my-pdf  managed    modified                  ssh://git@github.com/you/agentx-hub (hub), from https://github.com/anthropics/skills/skills/pdf  4 placements
-  notes   managed    current                   ssh://git@github.com/you/agentx-hub (hub)                                                        4 placements
-  pdf     managed    current                   https://github.com/anthropics/skills/skills/pdf                                                          4 placements
+  my-pdf  managed    modified                  ssh://git@github.com/you/agentx-hub (hub), from https://github.com/anthropics/skills/skills/pdf  2 placements
+  notes   managed    current                   ssh://git@github.com/you/agentx-hub (hub)                                                        2 placements
+  pdf     managed    current                   https://github.com/anthropics/skills/skills/pdf                                                          2 placements
   todo    unmanaged  -                         (none)                                                                                                   2 placements
 ```
 
-Each row shows the skill, its kind, whether it holds edits you have not published, its source and how many placements it has, one per client that sees it.
+Each row shows the skill, its kind, whether it holds edits you have not published, its source and how many placements it has, one per configuration it is placed in. Universal's placement counts once, however many universal clients see it.
 
 | Kind | What it means |
 |---|---|
@@ -527,7 +536,7 @@ Nothing is applied. Your library, your clients and your edits stay exactly as th
 
 ```text
 1 skill
-  pdf  managed  current, update available  https://github.com/anthropics/skills/skills/pdf  4 placements
+  pdf  managed  current, update available  https://github.com/anthropics/skills/skills/pdf  2 placements
 ```
 
 Each check lists every update available, including the ones an earlier check found.
@@ -989,7 +998,22 @@ agentx skill remove pdf --from universal
   universal  symlink  /home/me/.agents/skills/pdf
 ```
 
-The universal clients go on and off together. Naming one of them, such as `--from codex`, stops with exit code 6 and changes nothing. To turn the skill on for them again, run `agentx skill place pdf --to universal`.
+Only Universal's placement goes. The library keeps the skill, and so does every other client. To take the skill off the machine, leave `--from` out.
+
+A universal client that also holds the skill in its own skills folder, such as `~/.codex/skills/pdf`, still sees it. agentx warns for each one, here and when you remove the skill from the machine:
+
+```text
+warning: codex still sees pdf at /home/me/.codex/skills/pdf, which agentx did not place there
+```
+
+The universal clients go on and off together. Naming one of them in `--from` or `--to` stops with exit code 6 and changes nothing:
+
+```text
+error: Codex sees the skills placed in Universal and has no placement of its own
+hint: name universal instead
+```
+
+To turn the skill on for them again, run `agentx skill place pdf --to universal`.
 
 ### After a removal
 

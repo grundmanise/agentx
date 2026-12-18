@@ -15,14 +15,17 @@ agentx skill new release-notes --description "Write release notes from the merge
 
 ```text
 ✓ created release-notes in /home/me/.agentx/skills/release-notes: 2 placements
-  claude-code  symlink  /home/me/.claude/skills/release-notes -> /home/me/.agentx/skills/release-notes
-  universal    symlink  /home/me/.agents/skills/release-notes -> /home/me/.agentx/skills/release-notes
+  claude-code  symlink    /home/me/.claude/skills/release-notes -> /home/me/.agentx/skills/release-notes
+  codex        universal  /home/me/.agents/skills/release-notes
+  cursor       universal  /home/me/.agents/skills/release-notes
+  gemini-cli   universal  /home/me/.agents/skills/release-notes
+  universal    symlink    /home/me/.agents/skills/release-notes -> /home/me/.agentx/skills/release-notes
 No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish release-notes' to publish it.
 ```
 
 The skill starts from a template: a `SKILL.md` with the name and the description in its frontmatter and a line that asks for the instructions. Open `~/.agentx/skills/release-notes/SKILL.md` in your library and write the instructions. Leave out `--description` to fill it in later.
 
-agentx links the skill into every enabled client, as [`agentx skill add`](/cli/skill#install-a-skill) does. Each link is a placement. The `universal` row is the link in `~/.agents/skills`, which Codex, Gemini CLI and the other universal clients read. See [Universal](/cli/skill#universal).
+agentx links the skill into every enabled client, as [`agentx skill add`](/cli/skill#install-a-skill) does. Each link is a placement. The `universal` row is the link in `~/.agents/skills`, which Codex, Gemini CLI and the other universal clients read. Each of them gets a row of mode `universal`, which the count leaves out. See [Universal](/cli/skill#universal).
 
 To publish the skill:
 
@@ -85,8 +88,11 @@ agentx skill fork pdf --name my-pdf
 
 ```text
 ✓ forked pdf as my-pdf: 2 placements; pdf stays as it was
-  claude-code  symlink  /home/me/.claude/skills/my-pdf -> /home/me/.agentx/skills/my-pdf
-  universal    symlink  /home/me/.agents/skills/my-pdf -> /home/me/.agentx/skills/my-pdf
+  claude-code  symlink    /home/me/.claude/skills/my-pdf -> /home/me/.agentx/skills/my-pdf
+  codex        universal  /home/me/.agents/skills/my-pdf
+  cursor       universal  /home/me/.agents/skills/my-pdf
+  gemini-cli   universal  /home/me/.agents/skills/my-pdf
+  universal    symlink    /home/me/.agents/skills/my-pdf -> /home/me/.agentx/skills/my-pdf
 ```
 
 - The fork sits beside the skill, which stays exactly as it was.
@@ -315,7 +321,12 @@ agentx skill relink release-notes ~/Code/skills/release-notes
 - A folder that does not exist, or is empty, gets the skill's last commit on this machine. This is how you bring back a folder you deleted, wherever you want it.
 - A folder that holds the skill keeps its files. What differs from the skill's last commit shows as unpublished edits.
 - The folder the library entry led to before is kept.
-- agentx refuses a folder whose `SKILL.md` names another skill, a folder inside `~/.agentx` or inside another skill's folder, and a folder that holds another skill's folder. It also refuses to replace a library entry that is the skill's folder itself: move that folder first.
+- agentx refuses, with exit code 6, a folder whose `SKILL.md` names another skill, a folder inside `~/.agentx` or inside another skill's folder, and a folder that holds another skill's folder. The one folder inside `~/.agentx` it accepts is the skill's own library entry, such as `~/.agentx/skills/release-notes`. It also refuses to replace a library entry that is the skill's folder itself: move that folder first.
+
+```text
+error: /home/me/.agentx/skills/notes is inside the library
+error: /home/me/.agentx/old/release-notes is inside agentx home
+```
 
 In the desktop app, the skill's row in **Skills** shows **Folder missing**. Open the skill and select **Relink…** on its banner, then pick the folder where the skill is now, or an empty folder to bring its files back there. **Details** shows the skill's **Folder** for every hub skill: select the path to show it in Finder or your file manager.
 
@@ -327,8 +338,11 @@ agentx skill place release-notes
 
 ```text
 ✓ placed release-notes in 2 configurations
-  claude-code  symlink  /home/me/.claude/skills/release-notes -> /home/me/.agentx/skills/release-notes
-  universal    symlink  /home/me/.agents/skills/release-notes -> /home/me/.agentx/skills/release-notes
+  claude-code  symlink    /home/me/.claude/skills/release-notes -> /home/me/.agentx/skills/release-notes
+  codex        universal  /home/me/.agents/skills/release-notes
+  cursor       universal  /home/me/.agents/skills/release-notes
+  gemini-cli   universal  /home/me/.agents/skills/release-notes
+  universal    symlink    /home/me/.agents/skills/release-notes -> /home/me/.agentx/skills/release-notes
 ✓ restored release-notes in /home/me/.agentx/skills/release-notes
 ```
 

@@ -16,7 +16,7 @@ The library was `~/.agents/skills`, the folder that Codex, Grok Build, Gemini CL
 - A skills folder that is a symlink to `~/.agents/skills`, as `~/.claude/skills` can be, shares Universal's folder, so it has Universal's placements.
 - A directory another tool left in `~/.agents/skills`, such as one of the Vercel skills CLI, Rex or the Snyk installer, is an unmanaged skill of Universal, as a folder the user made in `~/.claude/skills` is one of Claude Code. `agentx skill import` moves it into the default skills folder and puts a placement in its place.
 - The default skills folder is still the library unless set.
-- In an inventory, `machine.library` is the new path and `machine.universal` is `~/.agents/skills`. A library entry has no `universal` field: who sees a skill through Universal is read from Universal's placement and the configurations with `reads_universal`.
+- In an inventory, `machine.library` is the new path and `machine.universal` is `~/.agents/skills`. A library entry has no `universal` field: while Universal holds a placement of a skill, each configuration with `reads_universal` is listed among the entry's placements at Universal's path, with mode and kind `universal`, and placement counts leave those rows out.
 - No command moves a library an earlier version kept in `~/.agents/skills`.
 
 ## Why

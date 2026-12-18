@@ -48,7 +48,7 @@ From a terminal, list every agent client on this machine and what each one sees:
 
 ```console
 $ agentx scan
-2 configurations, 3 skills, 2 servers, 1 plugin detected
+3 configurations, 3 skills, 2 servers, 1 plugin detected
 
 Claude Code (claude-code)  /home/me/.claude  enabled  3 skills, 1 plugin
   skills:
@@ -65,6 +65,9 @@ Grok Build (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers
   servers:
     context7  stdio            npx -y @upstash/context7-mcp
     stripe    streamable-http  https://mcp.stripe.com
+
+Universal (universal)  /home/me/.agents/skills  enabled
+  no skills, servers or plugins
 ```
 
 See [`agentx scan`](/cli/scan) for how to read the output.
@@ -77,11 +80,14 @@ Install a skill once, and agentx links it into each client:
 $ agentx skill add anthropics/skills --name pdf
 ✓ added source https://github.com/anthropics/skills: 17 skills
 ✓ installed pdf from https://github.com/anthropics/skills under skills/pdf: 2 placements
-  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
-  universal    symlink  /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
+  claude-code  symlink    /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
+  codex        universal  /home/me/.agents/skills/pdf
+  cursor       universal  /home/me/.agents/skills/pdf
+  gemini-cli   universal  /home/me/.agents/skills/pdf
+  universal    symlink    /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
 ```
 
-agentx adds the source, installs the skill into the library and links it into each client. Codex, Grok Build and Gemini CLI read `~/.agents/skills`, so they get the `universal` link (see [Universal](/cli/skill#universal)). See [`agentx skill`](/cli/skill) to place, update and remove skills.
+agentx adds the source, installs the skill into the library and links it into each client. Codex, Grok Build and Gemini CLI read `~/.agents/skills`, so they see the skill through the `universal` link, and their rows say `universal` (see [Universal](/cli/skill#universal)). See [`agentx skill`](/cli/skill) to place, update and remove skills.
 
 ## Get help
 

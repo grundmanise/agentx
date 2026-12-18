@@ -42,7 +42,7 @@ Grok Build (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers, 1 plugin
   plugins:
     thermos  9f86d081884c7d659a2feaa0c55ad015a3bf4f1b
 
-Universal (universal)  /home/me/.agents  enabled  1 skill
+Universal (universal)  /home/me/.agents/skills  enabled  1 skill
   skills:
     commit  symlink    user  /home/me/.agents/skills/commit -> /home/me/.agentx/skills/commit
 ```
@@ -69,7 +69,7 @@ The first scan in a terminal then asks once whether to send anonymous usage data
 
 ## See who reads what
 
-Each client is listed with the skills in its own directory. No client reads the library. Some clients, such as Codex, Grok Build, Devin, Gemini CLI, GitHub Copilot, OpenCode and Cline, also read `~/.agents/skills`, the folder of [Universal](/cli/skill#universal), so what Universal holds appears under them too. Universal is listed as a configuration of its own. GitHub Copilot stops reading `~/.agents/skills` when `COPILOT_HOME` is set, and then keeps its skills in `$COPILOT_HOME/skills`. Cline also reads its own `~/.cline/skills`. When a client reaches one skill folder through both its own directory and `~/.agents/skills`, agentx lists the skill once under that client. See [Where skills live](/cli/skill#where-skills-live).
+Each client is listed with the skills in its own directory. No client reads the library. Some clients, such as Codex, Grok Build, Devin, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode and Cline, also read `~/.agents/skills`, the folder of [Universal](/cli/skill#universal), so what Universal holds appears under them too. Universal is listed as a configuration of its own, with `~/.agents/skills` as its directory, while agentx detects at least one of those clients. GitHub Copilot stops reading `~/.agents/skills` when `COPILOT_HOME` is set, and then keeps its skills in `$COPILOT_HOME/skills`. Cline also reads its own `~/.cline/skills`. When a client reaches one skill folder through both its own directory and `~/.agents/skills`, agentx lists the skill once under that client. See [Where skills live](/cli/skill#where-skills-live).
 
 ## Skills the agents install
 
