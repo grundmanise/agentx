@@ -81,13 +81,16 @@ func (d *serveDoor) own(ev any) {
 	// The inventory is the first thing a client that connects later is
 	// sent, and a problem serve reported since, such as a first scan that
 	// failed, follows it: a client that connects after serve failed to scan
-	// still learns why no inventory comes.
+	// still learns why no inventory comes. The startup_done comes last, so
+	// a client that connects after serve's work at start ended learns it.
 	keep := rpc.Passing
 	switch ev.(type) {
 	case inventoryEvent:
 		keep = rpc.Retained
 	case errorEvent:
 		keep = rpc.Note
+	case startupDoneEvent:
+		keep = rpc.Lasting
 	}
 	d.rpc.Notify("event", eventParams{Stream: stream, Event: ev}, keep)
 }

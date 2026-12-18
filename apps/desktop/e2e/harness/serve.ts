@@ -22,14 +22,7 @@
 // fails the test.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readdirSync,
-  rmSync,
-  statSync,
-} from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -130,10 +123,24 @@ export const agentx = async (
   ...args: string[]
 ): Promise<string> => await attempt(machine, args, lockedTries);
 
-const isInventory = (event: unknown): event is InventoryEvent =>
+const isEvent = (event: unknown, type: string): boolean =>
   typeof event === "object" &&
   event !== null &&
-  Reflect.get(event, "type") === "inventory";
+  Reflect.get(event, "type") === type;
+
+const isInventory = (event: unknown): event is InventoryEvent =>
+  isEvent(event, "inventory");
+
+/** The event a message of the door carries, as an `event` notification of serve's holds it. */
+const eventOf = (message: unknown): unknown => {
+  const params: unknown =
+    typeof message === "object" && message !== null
+      ? Reflect.get(message, "params")
+      : undefined;
+  return typeof params === "object" && params !== null
+    ? Reflect.get(params, "event")
+    : undefined;
+};
 
 /** The machine's inventory, as `agentx scan --json` reports it now. */
 export const scan = async (machine: Machine): Promise<InventoryEvent> => {
@@ -149,45 +156,38 @@ export const scan = async (machine: Machine): Promise<InventoryEvent> => {
   return inventory;
 };
 
-/** When an update check of the machine last recorded that it ended, in ms; undefined before the first. */
-export const updatesCheckedAt = (machine: Machine): number | undefined => {
-  try {
-    return statSync(path.join(machine.home, ".agentx", "checks", "updates"))
-      .mtimeMs;
-  } catch {
-    return undefined;
-  }
-};
+/** The inventory a page had from its serve when that serve's work at start ended, once it did. */
+interface Startup {
+  inventory?: InventoryEvent;
+  ended: EventTarget;
+}
+
+const startupOf = new WeakMap<Page, Startup>();
 
 /**
- * Waits for a serve's update check at start to end, and for the maintenance of the store that
- * follows it, and returns the inventory that carries what the check found. Both take the home lock
- * to save what they did, so a command that writes meanwhile can stop with exit 7, and the updates
- * the check finds show only once it ends. With `after`, it waits for a check that ended later than
- * that, as the check of a serve started since. A machine with no source runs no check. The first
- * serve on a machine maintains its store; one started within a day of it does not. A machine with
- * many sources takes longer than `timeout` allows by default.
+ * Waits for the page's serve to say that its work at start has ended, with `startup_done`, and
+ * returns the inventory the page had then: the update check, which takes the home lock to save what
+ * it found, then the maintenance of the store, which takes it for its last step. A command that
+ * writes meanwhile can stop with exit 7, and the updates the check finds show only once it ends. A
+ * machine with many sources takes longer than `timeout` allows by default.
  */
-export const launchChecked = async (
-  machine: Machine,
-  {
-    after = Number.NEGATIVE_INFINITY,
-    timeout = 30_000,
-  }: { after?: number; timeout?: number } = {}
+export const startupDone = async (
+  page: Page,
+  { timeout = 30_000 }: { timeout?: number } = {}
 ): Promise<InventoryEvent> => {
-  const inventory = await scan(machine);
-  if (inventory.sources.length === 0) {
-    return inventory;
+  const startup = startupOf.get(page);
+  if (startup === undefined) {
+    throw new Error("the page is not on a serve of the harness");
   }
-  await expect
-    .poll(
-      () =>
-        (updatesCheckedAt(machine) ?? Number.NEGATIVE_INFINITY) > after &&
-        existsSync(path.join(machine.home, ".agentx", "maintained")),
-      { timeout }
-    )
-    .toBe(true);
-  return await scan(machine);
+  if (startup.inventory === undefined) {
+    await once(startup.ended, "ended", {
+      signal: AbortSignal.timeout(timeout),
+    });
+  }
+  if (startup.inventory === undefined) {
+    throw new Error("serve said startup_done before any inventory");
+  }
+  return startup.inventory;
 };
 
 /**
@@ -336,11 +336,28 @@ export const expectScreen = async (
 };
 
 /**
- * Answers the page's /agentx-serve.json with door, and collects its console errors. A browser asks
- * for /favicon.ico, which the app has none of.
+ * Answers the page's /agentx-serve.json with door, keeps what startupDone waits for, and collects
+ * the page's console errors. A browser asks for /favicon.ico, which the app has none of.
  */
 const wire = async (page: Page, door: Door): Promise<string[]> => {
   const errors: string[] = [];
+  const startup: Startup = { ended: new EventTarget() };
+  startupOf.set(page, startup);
+  let last: InventoryEvent | undefined;
+  page.on("websocket", (socket) => {
+    socket.on("framereceived", ({ payload }) => {
+      if (typeof payload !== "string") {
+        return;
+      }
+      const event = eventOf(JSON.parse(payload));
+      if (isInventory(event)) {
+        last = event;
+      } else if (isEvent(event, "startup_done") && last !== undefined) {
+        startup.inventory ??= last;
+        startup.ended.dispatchEvent(new Event("ended"));
+      }
+    });
+  });
   page.on("console", (message) => {
     if (message.type() === "error") {
       errors.push(message.text());

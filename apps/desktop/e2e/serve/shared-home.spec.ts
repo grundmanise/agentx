@@ -20,12 +20,11 @@ import {
   expect,
   expectScreen,
   journal,
-  launchChecked,
+  startupDone,
   launchPassed,
   scan,
   sourceRepo,
   toastGone,
-  updatesCheckedAt,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { openCreateSkillDialog } from "../harness/skills-header.ts";
@@ -143,7 +142,7 @@ const runRefused = async (page: Page, door: Door) => {
 
 /**
  * Opens the app at `appRoute`, then a tab on a serve of its own at `tabRoute`, and returns the tab
- * once each serve's work at start has ended, see launchChecked: that work takes the home lock, so a
+ * once each serve's work at start has ended, see startupDone: that work takes the home lock, so a
  * run of either page meanwhile can stop with exit 7.
  */
 const openBoth = async (
@@ -155,12 +154,11 @@ const openBoth = async (
 ) => {
   await app.goto(appRoute);
   await launchPassed(app);
-  await launchChecked(machine);
-  const appChecked = updatesCheckedAt(machine);
+  await startupDone(app);
   const tab = await openPage(await machine.serve());
   await tab.goto(tabRoute);
   await launchPassed(tab);
-  await launchChecked(machine, { after: appChecked });
+  await startupDone(tab);
   return tab;
 };
 

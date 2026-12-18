@@ -9,7 +9,7 @@ import {
   expect,
   expectScreen,
   journal,
-  launchChecked,
+  startupDone,
   onDisk,
   scan,
   sourcePill,
@@ -137,7 +137,7 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
 
   // Serve's update check and store maintenance at start take the home lock, and an add that meets
   // a held lock stops with exit 7.
-  await launchChecked(machine, { timeout: 120_000 });
+  await startupDone(page, { timeout: 120_000 });
   await open(page, "Sources");
   await sourcePill(page, "team-50/skills").click();
   await page

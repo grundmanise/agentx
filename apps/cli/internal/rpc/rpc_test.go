@@ -289,6 +289,21 @@ func TestANoteFollowsTheRetainedNotificationUntilTheNext(t *testing.T) {
 	third.want(`{"jsonrpc":"2.0","method":"event","params":{"n":5}}`)
 }
 
+// A lasting notification reaches every later client after the retained one
+// and the note, and a new retained one does not drop it.
+func TestALastingNotificationReachesEveryLaterClient(t *testing.T) {
+	t.Parallel()
+	d := open(t, nil)
+	d.Notify("event", map[string]int{"n": 1}, Retained)
+	d.Notify("event", map[string]int{"n": 2}, Lasting)
+	d.Notify("event", map[string]int{"n": 3}, Retained)
+	d.Notify("event", map[string]int{"n": 4}, Note)
+	late := d.dial(t)
+	late.want(`{"jsonrpc":"2.0","method":"event","params":{"n":3}}`)
+	late.want(`{"jsonrpc":"2.0","method":"event","params":{"n":4}}`)
+	late.want(`{"jsonrpc":"2.0","method":"event","params":{"n":2}}`)
+}
+
 // A client that reads nothing is disconnected once its queue is full, and
 // the others are not held up by it.
 func TestAClientThatFallsBehindIsDisconnected(t *testing.T) {
