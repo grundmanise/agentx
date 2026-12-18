@@ -232,7 +232,7 @@ const AdoptAll = ({ onOpen }: { onOpen: () => void }) => {
 const ViewSource = ({ url }: { url: string }) => (
   <Button
     track="skills.view-source"
-    variant="accent"
+    variant="link"
     size="inline"
     onClick={() => {
       openSource(url);
