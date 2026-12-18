@@ -85,6 +85,9 @@ const buttonVariants = cva(
           "text-filter-sort-text bg-button-ghost-bg hover:bg-button-ghost-hover hover:text-text-primary font-medium",
         ghost:
           "text-button-ghost-text bg-button-ghost-bg hover:bg-button-ghost-hover hover:text-text-primary font-medium",
+        // The plain inline shape in a list group's caption colour: an action that a group header
+        // shows on hover, such as View source.
+        "group-label": "text-group-label hover:text-text-primary font-medium",
         // A link inside a line of text that opens something, such as See changes on a row of the
         // Update skills dialog: underlined on hover.
         link: "text-text-secondary hover:text-text-primary font-medium hover:underline",
