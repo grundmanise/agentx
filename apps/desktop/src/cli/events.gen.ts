@@ -331,6 +331,7 @@ export interface Adoptable {
   skills: string[];
   managed?: string[];
   refused?: RefusedAdoption[];
+  as?: Record<string, string>;
 }
 
 export interface McpServer {
@@ -370,6 +371,7 @@ export interface SkillOrigin {
 export interface SkillVersion {
   content_hash: string;
   description: string;
+  name?: string;
 }
 
 export interface SkillOccurrence {
@@ -702,6 +704,7 @@ export interface AdoptionEvent {
   state: AdoptionState;
   reason?: string;
   problem?: AdoptionProblem;
+  as?: string;
 }
 
 export interface FolderImportEvent {
@@ -714,6 +717,7 @@ export interface FolderImportEvent {
   to?: string;
   source?: string;
   reason?: string;
+  as?: string;
 }
 
 export interface UpdateCheckEvent {
