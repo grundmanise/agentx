@@ -228,13 +228,14 @@ func TestReadersOfUniversalAreNoPlacementTargets(t *testing.T) {
 
 // TestAClientLinkedToUniversalIsAReader: a client whose own skills
 // directory is a symlink to ~/.agents/skills sees what Universal places
-// there as a client that reads it does: the event lists it at Universal's
-// placement, and naming it is refused the same way.
+// there as a client that reads it does: it makes Universal detected on its
+// own, the event lists it at Universal's placement, and naming it is
+// refused the same way.
 func TestAClientLinkedToUniversalIsAReader(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.build(t, fixture{
-		dirs:  []string{".codex", ".agents/skills", ".snowflake/cortex"},
+		dirs:  []string{".agents/skills", ".snowflake/cortex"},
 		links: map[string]string{".snowflake/cortex/skills": ".agents/skills"},
 	})
 	s, _, _ := h.standardSource(true)
@@ -243,7 +244,7 @@ func TestAClientLinkedToUniversalIsAReader(t *testing.T) {
 	out := h.run("--json", "skill", "add", s.url, "--name", "alpha")
 	equal(t, "exit", out.exit, 0)
 	equal(t, "placements", strings.Join(placementsOf(t, h.one(out.stdout, "library_skill")), ";"),
-		"codex universal universal;cortex universal universal;universal symlink symlink")
+		"cortex universal universal;universal symlink symlink")
 
 	refused := h.run("skill", "remove", "alpha", "--from", "cortex")
 	equal(t, "exit of --from cortex", refused.exit, 6)

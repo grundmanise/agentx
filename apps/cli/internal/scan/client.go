@@ -83,20 +83,20 @@ type InstalledPlugin struct {
 
 // Detect returns the registered clients whose configuration directory
 // exists, sorted by slug, and the Universal configuration when one of them
-// reads its skills directory.
+// uses its skills directory, see UsesUniversal.
 func Detect(d home.Dirs) []Client {
 	var detected []Client
-	reader := false
+	uses := false
 	for _, c := range registry {
 		if c.Slug() == UniversalID {
 			continue
 		}
 		if info, err := os.Stat(c.ConfigDir(d)); err == nil && info.IsDir() {
 			detected = append(detected, c)
-			reader = reader || ReadsUniversal(c, d)
+			uses = uses || UsesUniversal(c, d)
 		}
 	}
-	if reader {
+	if uses {
 		detected = append(detected, universal{})
 	}
 	sort.Slice(detected, func(i, j int) bool { return detected[i].Slug() < detected[j].Slug() })
