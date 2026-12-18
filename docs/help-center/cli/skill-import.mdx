@@ -300,6 +300,7 @@ No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish j
 
 - The folder moves into your library, or into your [default skills folder](/cli/fork#choose-where-new-skills-go) if you chose one, and a symlink to the library takes its place. The client sees the skill as before.
 - A folder in `~/.agents/skills` is imported the same way: it moves, and Universal's placement takes its place. Codex, Gemini CLI and the other universal clients see the skill as before. See [Universal](/cli/skill#universal).
+- A folder in a universal client's own skills folder, such as `~/.cursor/skills`, moves or goes too, and gets no symlink: the client has no placement of its own. If Universal is enabled and holds nothing of that name, agentx places the skill in Universal, where the client sees it.
 - If several clients hold a folder of that name with the same files, agentx moves the first one and replaces each of the others with a symlink.
 - A client that held no folder of that name gets no placement. Run [`agentx skill place <name>`](/cli/skill#place-a-skill-you-already-have) to place the skill there.
 - agentx reads each client's own skills folder for your user, enabled or not. The folder must hold a `SKILL.md`. A skill inside a project is left alone, and so is a plugin's skill: [fork a plugin's skill](/cli/fork#fork-a-plugin’s-skill) instead.
