@@ -172,7 +172,10 @@ export const startAppUpdateChecks = (): (() => void) => {
   };
 };
 
-/** Downloads and installs the update found; the rim shows the download. */
+/**
+ * Downloads and installs the newest update the checks found, which can be newer than the one the
+ * title bar offered; the rim shows the download.
+ */
 export const installAppUpdate = async () => {
   const { update } = useAppUpdateStore.getState();
   if (update?.phase !== "available") {
@@ -199,27 +202,10 @@ export const installAppUpdate = async () => {
         },
       });
     });
-    const newer = await invoke<string | null>("app_update_install", {
-      version,
-    });
-    if (newer !== null) {
-      // A check found a newer update meanwhile: nothing was installed, and the title bar offers it.
-      useAppUpdateStore.setState({
-        rim: { fraction: 0, state: "stopped" },
-        update: { phase: "available", version: newer },
-      });
-      notifyFailure(`Update failed. agentx ${newer} is available`, {
-        label: "Update",
-        onClick: () => {
-          void installAppUpdate();
-        },
-        track: "toast.app-update",
-      });
-      return;
-    }
+    const installed = await invoke<string>("app_update_install");
     useAppUpdateStore.setState({
       rim: { fraction: 1, state: "done" },
-      update: { phase: "installed", version },
+      update: { phase: "installed", version: installed },
     });
   } catch {
     useAppUpdateStore.setState({
