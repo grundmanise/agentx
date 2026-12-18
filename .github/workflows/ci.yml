@@ -225,29 +225,14 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - if: steps.changed.outputs.changed == 'true'
-        uses: docker/setup-buildx-action@v4
-        with:
-          buildkitd-flags: --allow-insecure-entitlement network.host
-
-      - if: steps.changed.outputs.changed == 'true'
-        id: day
-        run: echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
-
-      - if: steps.changed.outputs.changed == 'true'
         name: Build and push the test image, its layers cached in the registry
-        uses: docker/bake-action@v7
-        env:
-          PRESETS_DAY: ${{ steps.day.outputs.day }}
+        uses: ./.github/actions/serve-image
         with:
-          source: .
-          files: apps/desktop/container/compose.yaml
-          targets: test
-          allow: network.host
+          # The shard jobs run on other runners and pull this image from the registry.
           push: true
+          # cache-to saves the build steps' layers, so the next build reuses them instead of starting over.
           set: |
-            test.context=.
             test.tags=${{ env.SERVE_IMAGE }}:${{ github.run_id }}
-            test.cache-from=type=registry,ref=${{ env.SERVE_IMAGE }}:cache
             test.cache-to=type=registry,ref=${{ env.SERVE_IMAGE }}:cache,mode=max,image-manifest=true,oci-mediatypes=true
 
   desktop-serve:

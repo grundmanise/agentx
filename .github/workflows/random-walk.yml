@@ -15,6 +15,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
   issues: write
 
 jobs:
@@ -26,6 +27,19 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the test image
+        uses: ./.github/actions/serve-image
+        with:
+          # Hands the image from the builder to this runner's Docker, where the walk starts it.
+          load: true
+          set: test.tags=agentx-agentx-test
 
       - name: Pick the seed
         id: seed
@@ -43,7 +57,7 @@ jobs:
         id: walk
         env:
           WALK_SEED: ${{ steps.seed.outputs.seed }}
-        run: make test-desktop ARGS="--project=chromium e2e/serve/random-walk.spec.ts"
+        run: make test-desktop DESKTOP_BUILD= ARGS="--project=chromium e2e/serve/random-walk.spec.ts"
 
       - name: Upload the trace
         id: trace
@@ -70,7 +84,7 @@ jobs:
           SCREENSHOT: ${{ steps.screenshot.outputs.artifact-url }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          walk=$(find apps/desktop/test-results -name walk.md -print -quit)
+          walk=$(find apps/desktop/test-results -name walk.md -print -quit 2> /dev/null || true)
           {
             echo "The nightly random walk failed with seed \`$SEED\` ([run]($RUN))."
             echo
