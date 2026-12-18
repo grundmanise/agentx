@@ -896,32 +896,23 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
       "--to",
       "cursor",
       "--to",
-      "universal",
-      "--to",
       "zed",
     ],
     { events: [{ name: "docx", type: "library_skill" }] }
   );
   await check(page, "docx").click();
-  // The chosen agents first, then the rest, five in all; the other four behind +4, last.
+  // The chosen agents first, then the rest, five in all; the other three behind +3, last.
   expect(await names(bar(page).getByRole("group", { name: "Add to" }))).toEqual(
-    [
-      "Claude Code",
-      "Cursor",
-      "Universal",
-      "Devin",
-      "Kilo Code",
-      "4 more agents",
-    ]
+    ["Claude Code", "Cursor", "Devin", "Kilo Code", "Aider", "3 more agents"]
   );
   // A client with no bundled logo draws two letters: its initials, or a one-word name's first two.
   await expect(target(page, "Kilo Code").locator("img")).toHaveAttribute(
     "src",
     /%3EKC%3C/u
   );
-  await expect(target(page, "Universal").locator("img")).toHaveAttribute(
+  await expect(target(page, "Aider").locator("img")).toHaveAttribute(
     "src",
-    /%3EUn%3C/u
+    /%3EAi%3C/u
   );
   // Universal comes first, its agents' logos stacked, chosen as it is enabled; a click leaves it out.
   const universal = bar(page).getByRole("button", {
@@ -938,7 +929,7 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   await target(page, "Kilo Code").hover();
   await expect(page.getByRole("tooltip")).toHaveText("Kilo Code");
 
-  await target(page, "4 more agents").click();
+  await target(page, "3 more agents").click();
   const picker = page.getByRole("dialog", { name: "Where to install" });
   await expect(picker).toHaveAccessibleDescription(
     "Choose agents to add the skill to. Universal agents get it through Universal."
