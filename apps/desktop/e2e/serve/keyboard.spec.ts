@@ -332,7 +332,8 @@ test("create a skill from the command palette and publish it", async ({
 
 test("import the skills no tool manages", async ({ machine, page }) => {
   // Each skill in Claude Code's folder moves to the library, and the folder links to it. Cursor
-  // sees what Universal holds and has no placement of its own, so nothing is taken from its folder.
+  // sees what Universal holds and has no placement of its own, so its folder goes and Universal
+  // links to the library instead.
   const imported = [
     ["claude-code", "git-bisect-helper"],
     ["claude-code", "team-conventions"],
@@ -372,7 +373,7 @@ test("import the skills no tool manages", async ({ machine, page }) => {
   expect(disk()).toEqual([
     ["symlink", "folder"],
     ["symlink", "folder"],
-    ["folder", "nothing"],
+    ["nothing", "folder"],
   ]);
   expect(journal(machine)).toEqual([]);
   await toastsGone(page);
