@@ -105,10 +105,27 @@ const whyOf = (failed: Failed) => {
 const renameNote = (as: string, done: boolean) =>
   `Skill folder ${done ? "renamed" : "will be renamed"} to "${escapeControls(as)}" to match its SKILL.md name`;
 
-/** What a row says under its name before the run ends: where a dropped folder goes, and its new name. */
+/** The note under a skill whose SKILL.md gives a name another skill has. */
+const takenNote = (taken: string) =>
+  `Keeps its folder name: "${escapeControls(taken)}" is already taken`;
+
+/** The note under a skill whose folder moves into `to`: before it, or once it moved. */
+const moveNote = (to: string, done: boolean) =>
+  `Skill folder ${done ? "moved" : "will be moved"} to ${escapeControls(to)}`;
+
+/** The notes under a skill about its folder and its name, once the run imported it, or before. */
+const folderNotes = (skill: ImportSkill, done: boolean) => [
+  ...(skill.movesTo === undefined ? [] : [moveNote(skill.movesTo, done)]),
+  ...(skill.as === undefined ? [] : [renameNote(skill.as, done)]),
+  ...(skill.as === undefined && skill.taken !== undefined
+    ? [takenNote(skill.taken)]
+    : []),
+];
+
+/** What a row says under its name before the run ends: where it installs from, its folder and name. */
 const plannedDetails = (skill: ImportSkill) => [
   ...(skill.how === undefined ? [] : [skill.how]),
-  ...(skill.as === undefined ? [] : [renameNote(skill.as, false)]),
+  ...folderNotes(skill, false),
 ];
 
 /**
@@ -213,12 +230,11 @@ interface ListGroup {
   editsLost?: boolean;
 }
 
-/** What adding dropped folders does with them, each a group, in this order. */
-const ACTIONS: [FolderImportAction, string | undefined][] = [
-  ["keep", undefined],
-  ["move", "Move"],
-  ["install", "Install from source"],
-  ["place", "Replace with installed skill"],
+/** What adding dropped folders does with them, each a group, in this order: the first, no header. */
+const ACTIONS: [FolderImportAction[], string | undefined][] = [
+  [["keep", "move"], undefined],
+  [["install"], "Install from source"],
+  [["place"], "Replace with installed skill"],
 ];
 
 /**
@@ -237,9 +253,11 @@ const groupsOf = (plan: ImportPlan, dropped: boolean): ListGroup[] => {
   if (plan.skills.some((s) => s.action === undefined)) {
     return [{ key: "folders", skills: plan.skills }];
   }
-  return ACTIONS.map(([action, label]) => ({
-    key: action,
-    skills: plan.skills.filter((s) => s.action === action),
+  return ACTIONS.map(([actions, label]) => ({
+    key: actions.join(","),
+    skills: plan.skills.filter(
+      (s) => s.action !== undefined && actions.includes(s.action)
+    ),
     ...(label === undefined ? {} : { label }),
   }));
 };
@@ -300,9 +318,9 @@ const Skills = ({
               skill={skill}
               flat={flat}
               mark={landed === undefined ? undefined : <Imported />}
-              {...(landed?.as === undefined
+              {...(landed === undefined
                 ? {}
-                : { details: [renameNote(landed.as, true)] })}
+                : { details: folderNotes(landed, true) })}
             />
           );
         });

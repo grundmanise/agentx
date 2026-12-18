@@ -118,7 +118,7 @@ test("the preview of dropped folders: what Add adds, by what becomes of each fol
           action: "move",
           folder: "/home/me/.claude/skills/jot",
           from: "~/.claude/skills",
-          how: "To ~/.agents/skills",
+          movesTo: "~/.agents/skills",
           name: "jot",
           origin: "folder",
         },

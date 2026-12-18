@@ -396,6 +396,7 @@ type record struct {
 	links   string   // the folder that tool keeps skills in and links into clients' folders, "" for a tool that links nothing
 	own     string   // the skill's own name: the one its SKILL.md gives, else, for a skill Skillshare grouped, its own folder's
 	alias   string   // the name that tool gave the skill in the library and clients' folders, when the library takes the skill's own name
+	taken   string   // the skill's own name, when another skill holds it, so the skill keeps the name that tool gave it
 	urls    []string // the forms the record names its source in, tried in order
 	ref     string   // the branch or tag it was installed from, "" for the default branch
 	subpath string   // the skill's directory inside the source, "" for its root
@@ -617,17 +618,23 @@ func (inv *invocation) ownNames(records []record, managed map[string]lineage.Rec
 		}
 	}
 	for i, r := range named {
-		if r.own == "" || claims[r.own] > 1 {
+		if r.own == "" {
 			continue
 		}
 		if _, ok := managed[r.name]; ok {
 			continue
 		}
+		if claims[r.own] > 1 {
+			named[i].taken = r.own
+			continue
+		}
 		if rec, ok := managed[r.own]; ok && !sameSourceSkill(rec, r) {
+			named[i].taken = r.own
 			continue
 		}
 		if _, ok := managed[r.own]; !ok {
 			if exists, err := entryExists(inv.libraryPath(r.own)); err != nil || exists {
+				named[i].taken = r.own
 				continue
 			}
 		}
@@ -757,6 +764,12 @@ func (inv *invocation) adoptable(lineage map[string]lineage.Record, s home.Setti
 				listed[i].As = map[string]string{}
 			}
 			listed[i].As[c.rec.alias] = c.rec.name
+		}
+		if c.rec.taken != "" && c.state != adoptManaged {
+			if listed[i].Taken == nil {
+				listed[i].Taken = map[string]string{}
+			}
+			listed[i].Taken[name] = c.rec.taken
 		}
 	}
 	slices.SortStableFunc(listed, func(a, b scan.Adoptable) int {
@@ -1458,6 +1471,9 @@ func (inv *invocation) reportAdopted(b *batch, covered []*candidate, kept map[st
 		}
 		if c.state == adoptAdopted && c.rec.alias != "" {
 			inv.out.warn(renamedNote(c.rec.alias, c.rec.name))
+		}
+		if c.state == adoptAdopted && c.rec.taken != "" {
+			inv.out.warn(keptNote(c.rec.name, c.rec.taken))
 		}
 		inv.out.emit(c.eventOf())
 	}

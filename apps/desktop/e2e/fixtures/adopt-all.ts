@@ -249,12 +249,19 @@ export const allRun: InlineEvent[] = [
 /** The name frontend__ui's SKILL.md gives it, which `skill import` gives it too. */
 export const RENAMED = "ui";
 
-/** The machine where frontend__ui's SKILL.md names it ui. */
+/** The name api-docs's SKILL.md gives it, which another skill has. */
+export const TAKEN = "docs";
+
+/** The machine where frontend__ui's SKILL.md names it ui, and api-docs's names it docs, which is taken. */
 export const renamedInventory = {
   ...inventoryWith(),
   adoptable: adoptableWith([]).map((records) =>
     records.tool === "skillshare"
-      ? { ...records, as: { frontend__ui: RENAMED } }
+      ? {
+          ...records,
+          as: { frontend__ui: RENAMED },
+          taken: { "api-docs": TAKEN },
+        }
       : records
   ),
 } satisfies InlineEvent;

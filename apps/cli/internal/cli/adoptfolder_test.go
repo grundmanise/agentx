@@ -89,6 +89,16 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	equal(t, "pdf's first commit", h.storeGit("ls-tree", "-r", "--name-only", h.ref(lineage.ForkRef("pdf"))), "pdf/SKILL.md\npdf/forms.md")
 	equal(t, "pdf's subject", h.storeGit("log", "-1", "--format=%s", h.ref(lineage.ForkRef("pdf"))), "Adopt pdf")
 
+	// A folder whose SKILL.md gives a name another skill holds keeps its name.
+	old := filepath.Join(h.home, "Old", "pdf-old")
+	writeFile(t, mkdirs(t, old, "SKILL.md"), skill("pdf", "Read old PDFs"))
+	out = h.mustRun("--json", "skill", "import", "--dry-run", "~/Old/pdf-old")
+	taken := h.one(out.stdout, "folder_import")
+	equal(t, "taken: no new name", taken["as"], nil)
+	equal(t, "taken: the name its SKILL.md gives", taken["taken"], "pdf")
+	contains(t, "taken: the dry run's words", h.mustRun("skill", "import", "--dry-run", "~/Old/pdf-old").stdout, "keeps its name, since pdf is taken")
+	remove(t, filepath.Dir(old))
+
 	moved := filepath.Join(h.home, "Moved", "pdf")
 	if err := os.MkdirAll(filepath.Dir(moved), 0o755); err != nil {
 		t.Fatal(err)

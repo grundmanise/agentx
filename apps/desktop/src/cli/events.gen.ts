@@ -323,6 +323,7 @@ export interface Adoptable {
   managed?: string[];
   refused?: RefusedAdoption[];
   as?: Record<string, string>;
+  taken?: Record<string, string>;
 }
 
 export interface McpServer {
@@ -709,6 +710,7 @@ export interface FolderImportEvent {
   source?: string;
   reason?: string;
   as?: string;
+  taken?: string;
 }
 
 export interface UpdateCheckEvent {

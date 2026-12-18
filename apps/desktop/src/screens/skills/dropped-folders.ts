@@ -131,12 +131,14 @@ const skillOf = (
     origin: "folder",
   };
   if (event.action === "move" && event.to !== undefined) {
-    skill.how = `To ${tildePath(parentFolder(event.to), home)}`;
+    skill.movesTo = tildePath(parentFolder(event.to), home);
   } else if (event.action === "install" && event.source !== undefined) {
     skill.how = `From ${shortSource(event.source)}`;
   }
   if (event.as !== undefined && event.as !== event.name) {
     skill.as = event.as;
+  } else if (event.taken !== undefined) {
+    skill.taken = event.taken;
   }
   return skill;
 };
