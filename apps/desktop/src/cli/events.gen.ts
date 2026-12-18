@@ -225,6 +225,7 @@ export interface Inventory {
   skills: SkillNode[];
   library: LibraryEntry[];
   installs: Install[];
+  arrivals: Arrival[];
   adoptable: Adoptable[];
   mcp_servers: McpServer[];
   plugins: Plugin[];
@@ -314,6 +315,14 @@ export interface Install {
   removed?: string;
   hash?: string;
   source_commit?: string;
+}
+
+export interface Arrival {
+  source: string;
+  dir: string;
+  subpath: string;
+  name: string;
+  time: string;
 }
 
 export interface Adoptable {

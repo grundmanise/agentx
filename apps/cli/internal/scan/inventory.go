@@ -38,6 +38,7 @@ type Inventory struct {
 	Skills         []Skill         `json:"skills"`
 	Library        []LibraryEntry  `json:"library"`   // filled in by the caller, which reads the lineage
 	Installs       []home.Install  `json:"installs"`  // filled in by the caller, as installs.json holds them
+	Arrivals       []home.Arrival  `json:"arrivals"`  // filled in by the caller, as arrivals.json holds them
 	Adoptable      []Adoptable     `json:"adoptable"` // filled in by the caller, from the other tools' install records
 	MCPServers     []Server        `json:"mcp_servers"`
 	Plugins        []Plugin        `json:"plugins"`
@@ -370,6 +371,7 @@ func Read(o Options) *Scan {
 			Skills:         []Skill{},
 			Library:        []LibraryEntry{},
 			Installs:       []home.Install{},
+			Arrivals:       []home.Arrival{},
 			Adoptable:      []Adoptable{},
 			MCPServers:     []Server{},
 			Plugins:        []Plugin{},

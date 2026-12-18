@@ -71,6 +71,7 @@ const machine = (
 ) => {
   const inventory: InventoryEvent = {
     adoptable,
+    arrivals: [],
     configurations: [
       {
         client: "cursor",
