@@ -224,6 +224,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # The shards run on other runners, which share no Docker with this one: they pull the image from
+      # the registry. This job also writes the layer cache that every build reads.
       - if: steps.changed.outputs.changed == 'true'
         name: Build and push the test image, its layers cached in the registry
         uses: ./.github/actions/serve-image
