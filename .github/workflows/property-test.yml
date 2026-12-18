@@ -5,7 +5,6 @@ name: Property test
 # opens an issue, or comments on the one still open, with its seed, its steps, the command that
 # replays it, and links to its trace and its screenshot.
 on:
-  pull_request:
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
@@ -77,7 +76,7 @@ jobs:
           path: apps/desktop/test-results/**/test-failed-*.png
 
       - name: Open an issue, or comment on the open one
-        if: failure() && steps.test.outcome == 'failure' && github.event_name != 'pull_request'
+        if: failure() && steps.test.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
           SEED: ${{ steps.seed.outputs.seed }}
