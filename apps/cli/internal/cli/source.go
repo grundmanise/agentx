@@ -449,6 +449,9 @@ func (a *adding) finish(ctx context.Context) (listing source.Listing, entry home
 		if err := home.SaveSettings(inv.dirs.Home, s); err != nil {
 			return left(err, revert())
 		}
+		if !added {
+			inv.recordArrivals(s, []source.Result{{Source: src, Listing: listing}})
+		}
 		return nil
 	})
 	if err != nil {
@@ -790,7 +793,11 @@ func (inv *invocation) sourceRemove(ctx context.Context, arg string) error {
 			return err
 		}
 		s.RemoveSource(url)
-		return home.SaveSettings(inv.dirs.Home, s)
+		if err := home.SaveSettings(inv.dirs.Home, s); err != nil {
+			return err
+		}
+		inv.dropArrivals(url)
+		return nil
 	})
 	if err != nil {
 		return err

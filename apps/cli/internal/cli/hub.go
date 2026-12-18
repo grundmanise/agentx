@@ -353,6 +353,7 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 		// What the settings no longer name goes now, under the same hold:
 		// the remote of the hub replaced.
 		if replaced.URL != "" {
+			inv.dropArrivals(replaced.URL)
 			old := source.RemoteName(source.ID(replaced.URL))
 			if err := inv.git.UnsetRemote(ctx, gitDir, old); err != nil {
 				return storeFailure(err)
@@ -410,7 +411,11 @@ func (inv *invocation) removeHub(ctx context.Context, entry home.Source) error {
 			return err
 		}
 		s.RemoveSource(entry.URL)
-		return home.SaveSettings(inv.dirs.Home, s)
+		if err := home.SaveSettings(inv.dirs.Home, s); err != nil {
+			return err
+		}
+		inv.dropArrivals(entry.URL)
+		return nil
 	}); err != nil {
 		return mutationFailure(err)
 	}
