@@ -360,6 +360,28 @@ test("the name of the skill that holds a Name taken card's name opens it in Skil
   await expect(page).toHaveURL(/#\/skills\/xlsx$/u);
 });
 
+test("View source on a source's group in Skills opens Sources on that source", async ({
+  cli,
+  page,
+}) => {
+  cli.onServeStart({ events: [inventory] });
+  cli.serveListing(ACME, acmeSkills, acme.commit);
+  cli.serveListing(ZETA, []);
+  cli.register(["skill", "show", "letters"], { events: filesOf("letters") });
+  await page.goto("/#/skills");
+  const zeta = page.getByRole("region", { name: "ZETA/TOOLS (1)" });
+  await zeta.getByRole("button", { name: /^ZETA\/TOOLS/u }).hover();
+  await zeta.getByRole("button", { exact: true, name: "View source" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Sources" })
+  ).toBeVisible();
+  await expect(pill(page, "zeta/tools")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  await expect(fact(page, "Skills")).toBeVisible();
+});
+
 test("a skill the library holds a fork of under another name can be selected and added", async ({
   cli,
   page,
