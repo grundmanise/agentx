@@ -391,63 +391,41 @@ func TestPlaceACopyOnTheCloudMachineAndImportIt(t *testing.T) {
 	equal(t, "copy_mode after remove --from", fmt.Sprint(doc["settings"].(map[string]any)["copy_mode"]), "map[]")
 }
 
-// TestCloudUniversal: a client is universal on the cloud machine when it
-// reads the library on a fresh home, as codex does and claude-code does
-// not, whatever links this machine's disk holds: a skills directory linked
-// to the library here makes no client universal there.
-func TestCloudUniversal(t *testing.T) {
+// TestCloudReader: a client that reads Universal's skills directory on a
+// fresh home, as codex does and claude-code does not, is refused on the
+// cloud machine, whatever links this machine's disk holds: a skills
+// directory linked to Universal's here makes no client a reader there.
+func TestCloudReader(t *testing.T) {
 	t.Parallel()
 	user := t.TempDir()
-	fresh := home.Dirs{User: user, Library: filepath.Join(user, ".agents", "skills")}
+	fresh := home.Dirs{User: user, Universal: filepath.Join(user, ".agents", "skills")}
 	for _, id := range scan.Slugs() {
 		c, _ := scan.Lookup(id)
-		equal(t, id, cloudUniversal(id), scan.ReadsLibrary(c, fresh))
+		equal(t, id, cloudReader(id) != nil, scan.ReadsUniversal(c, fresh))
 	}
-	equal(t, "codex", cloudUniversal("codex"), true)
-	equal(t, "claude-code", cloudUniversal("claude-code"), false)
-	equal(t, "an id the registry does not know", cloudUniversal("nope"), false)
+	var f *failure
+	if !errors.As(cloudReader("codex"), &f) {
+		t.Fatal("codex is not refused on the cloud machine")
+	}
+	equal(t, "codex refusal", f.status.exit, 6)
+	equal(t, "universal", cloudReader("universal"), error(nil))
+	equal(t, "claude-code", cloudReader("claude-code"), error(nil))
+	equal(t, "an id the registry does not know", cloudReader("nope"), error(nil))
 
 	linked := t.TempDir()
-	here := home.Dirs{User: linked, Library: filepath.Join(linked, ".agents", "skills")}
-	if err := os.MkdirAll(here.Library, 0o755); err != nil {
+	here := home.Dirs{User: linked, Universal: filepath.Join(linked, ".agents", "skills")}
+	if err := os.MkdirAll(here.Universal, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(filepath.Join(linked, ".claude"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(here.Library, filepath.Join(linked, ".claude", "skills")); err != nil {
+	if err := os.Symlink(here.Universal, filepath.Join(linked, ".claude", "skills")); err != nil {
 		t.Fatal(err)
 	}
 	c, _ := scan.Lookup("claude-code")
-	equal(t, "claude-code linked to the library here", scan.LinksToLibrary(c, here), true)
-	equal(t, "claude-code on the cloud machine", cloudUniversal("claude-code"), false)
-}
-
-// TestCloudRemoval: --from naming a universal client is refused whatever
-// else it names, and --from universal beside a configuration is a usage
-// error; anything else is a removal.
-func TestCloudRemoval(t *testing.T) {
-	t.Parallel()
-	universal := func(id string) bool { return id == "codex" || id == "gemini-cli" }
-	for _, tc := range []struct {
-		from []string
-		exit int // 0 for a removal
-	}{
-		{nil, 0},
-		{[]string{"universal"}, 0},
-		{[]string{"claude-code", "cursor"}, 0},
-		{[]string{"claude-code", "codex"}, 6},
-		{[]string{"universal", "gemini-cli"}, 6},
-		{[]string{"universal", "claude-code"}, 1},
-	} {
-		err := cloudRemoval("pdf", tc.from, universal)
-		got := 0
-		var f *failure
-		if errors.As(err, &f) {
-			got = f.status.exit
-		}
-		equal(t, fmt.Sprint(tc.from), got, tc.exit)
-	}
+	equal(t, "claude-code linked to Universal's here", scan.LinksToUniversal(c, here), true)
+	equal(t, "claude-code on the cloud machine", cloudReader("claude-code"), error(nil))
 }
 
 // TestPlaceAndRemoveInASnapshot: a place adds its configurations to those

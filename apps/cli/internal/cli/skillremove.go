@@ -25,13 +25,12 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 		Use:         "remove <name> [--remote]",
 		Short:       "Remove a skill from a client or from the machine",
 		Annotations: map[string]string{annotationSection: "skills", annotationSynopsis: "<name>"},
-		Long: "Remove a skill from the configurations --from names, or, with --from universal or\n" +
-			"without --from, take it off the machine: every placement, the library directory,\n" +
-			"the import branch and what the settings recorded about it.\n\n" +
-			"A universal client, such as Codex, Grok Build or Gemini CLI, reads the library\n" +
-			"directly and sees the skill through the library entry, so it cannot lose the\n" +
-			"skill on its own: --from naming one is refused, and --from universal removes the\n" +
-			"skill from every client.\n\n" +
+		Long: "Remove a skill from the configurations --from names, or, without --from, take\n" +
+			"it off the machine: every placement, the library directory, the import branch\n" +
+			"and what the settings recorded about it.\n\n" +
+			"A client that reads ~/.agents/skills, such as Codex, Grok Build or Gemini CLI,\n" +
+			"sees what is placed in Universal: --from universal removes the skill from every\n" +
+			"one of them, and --from naming one of them is refused.\n\n" +
 			"A placement is deleted when it is a symlink into the library or a copy this\n" +
 			"machine recorded. Taking the skill off the machine also deletes every folder of\n" +
 			"it in a client's own skills directory that holds the library's files. Anything\n" +
@@ -51,12 +50,12 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 			"Other machines keep it until it is removed there.\n\n" +
 			"With --machine cloud, remove the skill from the cloud machine instead: the\n" +
 			"configurations --from names are taken out of the skill's entry on the branch\n" +
-			"machines/cloud of the hub, or, with --from universal or without\n" +
-			"--from, the entry is deleted, and the commit is pushed. Nothing on this\n" +
+			"machines/cloud of the hub, or, without --from, the entry is deleted, and the commit is pushed. Nothing on this\n" +
 			"machine's disk changes.",
 		Example: examples(
 			"agentx skill remove pdf", "take the skill off this machine",
-			"agentx skill remove pdf --from devin", "remove only its placement in one client",
+			"agentx skill remove pdf --from claude-code", "remove only its placement in one client",
+			"agentx skill remove pdf --from universal", "remove it from every client that reads ~/.agents/skills",
 			"agentx skill remove release-notes --remote", "also delete its branch on the hub",
 			"agentx skill remove pdf --machine cloud", "remove it from the cloud machine",
 		),
@@ -70,25 +69,20 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&machine, "machine", "", "remove the skill from this machine instead, by its branch on the hub; only cloud is accepted")
 	cmd.Flags().StringArrayVar(&from, "from", nil,
-		"remove only the placement in this configuration, or give universal to take the skill off the machine; give it again for each")
+		"remove only the placement in this configuration; give it again for each")
 	cmd.Flags().BoolVar(&remote, "remote", false, "remove a hub skill from the hub too")
 	return cmd
 }
 
-// fromUniversal is the --from value that names the universal clients
-// together. They can only lose a skill together: each one reads the library
-// entry itself, so removing the skill from them is removing that entry,
-// which takes it from every client and is the removal without --from. No
-// configuration can be called this, since the registry leaves the skills
-// CLI's universal pseudo-agent out and a test holds it to that.
-const fromUniversal = "universal"
+// stepLibrary is the mode of a removal step at the library entry itself.
+const stepLibrary = "library"
 
 // removalStep is what a removal does at one placement path: delete what
 // agentx put there, or leave what it did not and say why.
 type removalStep struct {
 	id    string // the configuration the placement belongs to
 	path  string
-	mode  string // symlink, copy, or library for a client that reads the library
+	mode  string // symlink, copy, or library for the library entry
 	state string // what the path holds now, in the words the journal records
 	why   string // why the path was left alone; empty when the step deletes it
 }
@@ -98,11 +92,10 @@ type removalStep struct {
 // follows the mutation.
 type removalPlan struct {
 	name    string
-	whole   bool     // no --from, or --from universal: the skill comes off the machine
+	whole   bool     // no --from: the skill comes off the machine
 	from    []string // the configurations the removal covers, in detection order
 	deleted []removalStep
 	kept    []removalStep
-	library []string // the configurations that saw the skill through the library entry
 	managed string   // the commit the import branch held; empty when there was none
 	dropped []string // the configurations taken out of copy_mode
 	absent  bool     // the library held no directory for the skill, only its import branch was left
@@ -120,10 +113,8 @@ type removalPlan struct {
 }
 
 // skillRemove takes a skill out of the configurations --from names, or off
-// the machine when --from is absent or universal: every placement, the
-// library directory, the import branch, its candidate ref and its copy
-// modes. --from universal is not a second way to do that but the same run:
-// it only names the removal by what it does to the universal clients. A
+// the machine when --from is absent: every placement, the library
+// directory, the import branch, its candidate ref and its copy modes. A
 // fork taken off the machine is removed by removeFork, which with remote
 // deletes its branch on the hub too.
 //
@@ -135,12 +126,11 @@ type removalPlan struct {
 // symlink pointed somewhere else and a file are left exactly where they
 // are and named in the output.
 func (inv *invocation) skillRemove(ctx context.Context, name string, from []string, remote bool) error {
-	named := namedConfigurations(from)
-	if len(named) > 0 && remote {
-		return fail(exitUsage, "--remote and --from "+named[0]+" cannot both be given",
+	if len(from) > 0 && remote {
+		return fail(exitUsage, "--remote and --from "+from[0]+" cannot both be given",
 			"--remote removes a hub skill from the machine and from the hub; drop --from to remove it whole, or --remote to remove only the placements you name")
 	}
-	if len(named) == 0 {
+	if len(from) == 0 {
 		if handled, err := inv.removeFork(ctx, name, remote); handled {
 			return err
 		}
@@ -148,7 +138,7 @@ func (inv *invocation) skillRemove(ctx context.Context, name string, from []stri
 	if _, ok := librarySkill(inv.dirs.Library, name); !ok {
 		return inv.removeAbsent(ctx, name, from)
 	}
-	targets, whole, err := inv.removalTargets(ctx, name, from)
+	targets, whole, err := inv.removalTargets(from)
 	if err != nil {
 		return err
 	}
@@ -195,7 +185,7 @@ func (inv *invocation) skillRemove(ctx context.Context, name string, from []stri
 			return err
 		}
 		m := home.NewMutation(inv.dirs.Home)
-		plan.deleted, plan.kept, plan.library, plan.dropped = nil, nil, nil, nil
+		plan.deleted, plan.kept, plan.dropped = nil, nil, nil
 		// What the run deletes is known before its first step, so that the
 		// warning for a link it leaves can say whether that link still leads
 		// anywhere, whichever target the link leads through.
@@ -257,11 +247,7 @@ func (inv *invocation) skillRemove(ctx context.Context, name string, from []stri
 
 // stageRemovals plans, into m, what the removal does at the placement of
 // each of targets, as planRemoval decides it, and records each step in
-// plan. A client that reads the library has no placement to delete: the
-// library entry is the occurrence, and removing the entry takes the skill
-// from that client too, which is why --from refused this configuration.
-// When the library holds no entry for the skill, such a client saw nothing
-// and is not named.
+// plan.
 //
 // traced are the copies of the skill a whole removal deletes too, see
 // tracedCopies, keyed as canonicalPath writes their paths: one at a
@@ -271,12 +257,6 @@ func (inv *invocation) skillRemove(ctx context.Context, name string, from []stri
 func (inv *invocation) stageRemovals(m *home.Mutation, plan *removalPlan, targets []placeTarget, libPath string, judge copyJudge, copies []string, gone map[string]bool, traced map[string]adoptPlace) error {
 	staged := map[string]bool{}
 	for _, t := range targets {
-		if t.atLibrary {
-			if !plan.absent {
-				plan.library = append(plan.library, t.id)
-			}
-			continue
-		}
 		if c, ok := traced[canonicalPath(filepath.Join(t.dir, plan.name))]; ok {
 			key := canonicalPath(c.path)
 			if !staged[key] {
@@ -363,11 +343,9 @@ func (inv *invocation) removeFolders(ctx context.Context, name string, from []st
 	if dirs, _ := inv.adoptSites(name); len(dirs) == 0 {
 		return inv.noLibrarySkill(name)
 	}
-	for _, id := range from {
-		if id != fromUniversal {
-			return fail(exitRefused, fmt.Sprintf("the library holds no skill directory for %s, so it cannot be removed from %s alone", name, id),
-				"take it off the machine with '"+skillCommand("remove", name)+"'")
-		}
+	if len(from) > 0 {
+		return fail(exitRefused, fmt.Sprintf("the library holds no skill directory for %s, so it cannot be removed from %s alone", name, from[0]),
+			"take it off the machine with '"+skillCommand("remove", name)+"'")
 	}
 	targets := inv.detectedTargets()
 	plan := removalPlan{name: name, whole: true, absent: true, folders: true, from: targetIDs(targets)}
@@ -467,11 +445,9 @@ func (inv *invocation) removeAbsent(ctx context.Context, name string, from []str
 	if commit == "" {
 		return inv.removeFolders(ctx, name, from)
 	}
-	for _, id := range from {
-		if id != fromUniversal {
-			return fail(exitRefused, fmt.Sprintf("the library holds no skill directory for %s, so it cannot be removed from %s alone", name, id),
-				"take what is left of it off the machine with '"+skillCommand("remove", name)+"'")
-		}
+	if len(from) > 0 {
+		return fail(exitRefused, fmt.Sprintf("the library holds no skill directory for %s, so it cannot be removed from %s alone", name, from[0]),
+			"take what is left of it off the machine with '"+skillCommand("remove", name)+"'")
 	}
 	targets := inv.detectedTargets()
 	plan := removalPlan{name: name, whole: true, absent: true, from: targetIDs(targets)}
@@ -527,7 +503,7 @@ func (inv *invocation) removeAbsent(ctx context.Context, name string, from []str
 			return err
 		}
 		m := home.NewMutation(inv.dirs.Home)
-		plan.deleted, plan.kept, plan.library, plan.dropped = nil, nil, nil, nil
+		plan.deleted, plan.kept, plan.dropped = nil, nil, nil
 		gone := removalDeletes(targets, name, libPath, edit.copiesOf(name), false)
 		if err := inv.stageRemovals(m, &plan, targets, libPath, judge, edit.copiesOf(name), gone, nil); err != nil {
 			m.Discard()
@@ -556,130 +532,24 @@ func (inv *invocation) removeAbsent(ctx context.Context, name string, from []str
 	return inv.reportRemoved(ctx, plan, targets)
 }
 
-// namedConfigurations are the --from values that name a configuration,
-// every one but universal.
-func namedConfigurations(from []string) []string {
-	var named []string
-	for _, id := range from {
-		if id != fromUniversal {
-			named = append(named, id)
-		}
-	}
-	return named
-}
-
 // removalTargets are the configurations the removal covers, and whether it
-// takes the skill off the machine: those --from names, or, with --from
-// universal or without --from, every detected one, whatever their enabled
-// state, since a disabled configuration can still hold a placement made
-// before it was disabled. --from universal given more than once is one
-// request.
+// takes the skill off the machine: those --from names, or, without --from,
+// every detected one, whatever their enabled state, since a disabled
+// configuration can still hold a placement made before it was disabled.
 //
-// Every other --from value is looked up among the detected configurations
-// first, since what the request means turns on which clients they are. A
-// --from naming a universal client refuses the whole request here, before
-// the command takes the lock, writes a journal or plans a single deletion,
-// whatever else --from names, universal included: a run cannot half do what
-// it cannot do at all, and the refusal changes nothing a later command has
-// to recover from.
-//
-// Only then is --from universal beside a client that is not universal
-// refused, the way --all beside --name is: the whole removal already takes
-// the skill from every configuration, so a list next to it can only mean the
-// user expected it to do less than it does, and a removal is not a command
-// to guess at. The hint says which removal --from universal asks for, not
-// what that removal does, since it is decided before anything is read.
-func (inv *invocation) removalTargets(ctx context.Context, name string, from []string) ([]placeTarget, bool, error) {
-	named := namedConfigurations(from)
-	if len(named) == 0 {
+// Every --from value is looked up among the detected configurations, and a
+// client that sees what Universal places refuses the whole request here,
+// before the command takes the lock, writes a journal or plans a single
+// deletion: a run cannot half do what it cannot do at all.
+func (inv *invocation) removalTargets(from []string) ([]placeTarget, bool, error) {
+	if len(from) == 0 {
 		return inv.detectedTargets(), true, nil
 	}
-	targets, err := inv.placementTargets(named)
+	targets, err := inv.placementTargets(from)
 	if err != nil {
 		return nil, false, err
 	}
-	var universal []placeTarget
-	for _, t := range targets {
-		if t.atLibrary {
-			universal = append(universal, t)
-		}
-	}
-	if len(universal) > 0 {
-		return nil, false, inv.refuseUniversal(ctx, universal, name)
-	}
-	if len(named) < len(from) {
-		return nil, false, fail(exitUsage, "--from universal and --from "+named[0]+" cannot both be given",
-			"--from universal asks for the removal without --from; drop it to remove only the placements you name")
-	}
 	return targets, false, nil
-}
-
-// refuseUniversal answers a --from naming configurations whose placement is
-// the library entry, the universal clients and those whose skills
-// directory links to the library. What it offers instead is the removal
-// --from universal asks for, with every configuration that removal would
-// take the skill from, a fork's included.
-func (inv *invocation) refuseUniversal(ctx context.Context, named []placeTarget, name string) error {
-	reach, err := inv.wholeRemovalReach(name)
-	if err != nil {
-		return err
-	}
-	loses := ""
-	ref := lineage.ForkRef(name)
-	if values, err := inv.git.Refs(ctx).RefValues(gitx.StorePath(inv.dirs.Home), []string{ref}); err == nil && values[ref] != "" {
-		if state, err := home.State(inv.libraryPath(name)); err == nil && home.IsDir(state) {
-			loses = "its skill folder and unpublished edits"
-		}
-	}
-	return universalLibrary(libraryRefusal(named, name), name, reach, loses)
-}
-
-// wholeRemovalReach names every configuration the whole removal would take
-// the skill from, sorted by id as detection is: every detected client that
-// sees the skill through a path the removal deletes. Those paths are the
-// library entry, which every universal client reads whatever its enabled
-// state, and each placement the removal would delete by the rule
-// planRemoval deletes by, a symlink into the library or a recorded copy,
-// as removalDeletes finds them for the removal itself.
-//
-// A client is named by the directories it reads, not by whose directory the
-// path is in. A client whose skills directory is a symlink to Claude Code's
-// loses a link agentx made there along with Claude Code, while a directory
-// of the user's that the removal would leave takes the skill from nobody. A universal client with a directory of its own under the
-// name is named all the same: it loses the library skill, and the removal
-// says which directory of its own it still sees.
-//
-// A link of the user's is counted when following it leads through one of
-// those paths, the library entry or a placement the removal deletes. The
-// removal leaves the link where it is, since agentx did not make it, but
-// the link no longer leads anywhere, so its client loses the skill all the
-// same. A link that reaches the skill's files some other way is not
-// counted: when the library entry is itself a link, to a directory of the
-// user's say, a link straight to that directory keeps working once the
-// entry is gone.
-//
-// It changes nothing and takes no lock, since it only words the refusal of
-// a request that never takes it.
-func (inv *invocation) wholeRemovalReach(name string) ([]string, error) {
-	s, err := inv.loadSettings()
-	if err != nil {
-		return nil, err
-	}
-	modes, err := inv.copyModes(s)
-	if err != nil {
-		return nil, err
-	}
-	gone := removalDeletes(inv.detectedTargets(), name, inv.libraryPath(name), modes[name], true)
-	var ids []string
-	for _, c := range scan.Detect(inv.dirs) {
-		for _, dir := range scan.SkillsDirs(c, inv.dirs) {
-			if leadsInto(filepath.Join(dir, name), gone) {
-				ids = append(ids, c.Slug())
-				break
-			}
-		}
-	}
-	return ids, nil
 }
 
 // removalDeletes is every path a removal of name that covers targets
@@ -695,9 +565,6 @@ func removalDeletes(targets []placeTarget, name, libPath string, copies []string
 		gone[canonicalPath(libPath)] = true
 	}
 	for _, t := range targets {
-		if t.atLibrary {
-			continue // the library entry is its placement, and it goes only when the removal is whole
-		}
 		path := filepath.Join(t.dir, name)
 		state, err := home.State(path)
 		if err != nil || home.IsAbsent(state) || agentxPlacement(t, path, state, libPath, copies) == "" {
@@ -890,74 +757,6 @@ func (inv *invocation) whyKept(path, state, libPath, id, name string, gone map[s
 	return path + " is not a placement agentx made and was kept"
 }
 
-// universalLibrary answers a request to remove a skill from universal
-// clients on their own. There is no placement of theirs to delete: the
-// library entry is what each of them reads, and taking it away takes the
-// skill from every client that sees it, which is the removal --from
-// universal asks for by name. The hint offers that removal and names every
-// configuration it would take the skill from, reach, so the user sees what
-// the request that can be done costs before making it. For a fork whose
-// skill folder is the library entry, that removal deletes what loses
-// names too, which the hint says.
-func universalLibrary(refusal, name string, reach []string, loses string) error {
-	hint := "take " + name + " off the machine with 'agentx skill remove " + name + " --from " + fromUniversal + "', which removes it from " +
-		strings.Join(reach, ", ")
-	if loses != "" {
-		hint += " and deletes " + loses
-	}
-	return fail(exitRefused, refusal, hint)
-}
-
-// universalRefusal is what a --from naming universal clients is refused
-// with, the universal clients it named in id order.
-func universalRefusal(named []string, name string) string {
-	return libraryReason(named, nil) + " so " + name + " cannot be removed from " + itOrThem(len(named)) + " alone"
-}
-
-// libraryRefusal is what a --from naming configurations whose placement is
-// the library entry is refused with: the universal clients it named, then
-// those whose skills directory links to the library, each in id order.
-func libraryRefusal(named []placeTarget, name string) string {
-	var reads, linked []string
-	for _, t := range named {
-		if t.linked {
-			linked = append(linked, t.id)
-		} else {
-			reads = append(reads, t.id)
-		}
-	}
-	return libraryReason(reads, linked) + " so " + name + " cannot be removed from " + itOrThem(len(named)) + " alone"
-}
-
-// libraryReason says why the library entry is the placement of reads, the
-// universal clients, and of linked, those whose skills directory links to
-// the library, ending in a comma.
-func libraryReason(reads, linked []string) string {
-	var parts []string
-	switch len(reads) {
-	case 0:
-	case 1:
-		parts = append(parts, reads[0]+" reads the library directly")
-	default:
-		parts = append(parts, strings.Join(reads, ", ")+" read the library directly")
-	}
-	switch len(linked) {
-	case 0:
-	case 1:
-		parts = append(parts, linked[0]+"'s skills directory links to the library")
-	default:
-		parts = append(parts, "the skills directories of "+strings.Join(linked, ", ")+" link to the library")
-	}
-	return strings.Join(parts, " and ") + ","
-}
-
-func itOrThem(n int) string {
-	if n > 1 {
-		return "them"
-	}
-	return "it"
-}
-
 // reportRemoved reads the configurations this command covered again and
 // reports what is there now, the way an install does: the rescan is what
 // the report is read from, not what the command meant to do.
@@ -993,14 +792,12 @@ func (inv *invocation) reportRemoved(ctx context.Context, plan removalPlan, targ
 // warnStillSeen names every configuration the removal covered that still
 // has a skill of this name once the run is over.
 //
-// A removal that takes the skill off the machine, without --from or with
-// --from universal, reports each covered configuration as having lost the
-// skill, and for a client that reads the library that claim rests on the
-// library entry alone: the removal never looks at a directory of that
-// client's own, since it deletes only what agentx placed. A leftover
-// directory there leaves the client seeing the skill a second after the run
-// said it did not, and a whole removal emits no skill event, so nothing
-// else would ever correct the claim.
+// A removal that takes the skill off the machine, without --from, reports
+// each covered configuration as having lost the skill, and deletes only
+// what agentx placed. A leftover directory of the client's own leaves it
+// seeing the skill a second after the run said it did not, and a whole
+// removal emits no skill event, so nothing else would ever correct the
+// claim.
 //
 // A removal with --from takes only the covered configurations' own
 // placements, and a client whose skills directory is a symlink to another
@@ -1040,12 +837,10 @@ func (inv *invocation) warnStillSeen(inventory scan.Inventory, plan removalPlan,
 
 // placementOwner is the configuration other than id among targets whose
 // own skills directory holds path as the placement of the skill called
-// name, and "" when there is none. A client that reads the library owns no
-// such path: its placement is the library entry, which a removal with
-// --from leaves.
+// name, and "" when there is none.
 func placementOwner(targets []placeTarget, id, path, name string) string {
 	for _, t := range targets {
-		if t.id == id || t.atLibrary || t.dir == "" {
+		if t.id == id || t.dir == "" {
 			continue
 		}
 		if own := filepath.Join(t.dir, name); own == filepath.Clean(path) || canonicalPath(own) == canonicalPath(path) {
@@ -1069,7 +864,7 @@ func (inv *invocation) warnSharedPlaces(plan removalPlan, covered []string) {
 	}
 	var left []string
 	for _, t := range inv.detectedTargets() {
-		if t.atLibrary || t.dir == "" || containsString(covered, t.id) {
+		if t.dir == "" || containsString(covered, t.id) {
 			continue
 		}
 		own := canonicalPath(filepath.Join(t.dir, plan.name))
@@ -1091,17 +886,15 @@ func (inv *invocation) warnSharedPlaces(plan removalPlan, covered []string) {
 // holds, a directory or a file that is not the fork's symlink.
 func (plan removalPlan) keptLibrary() bool {
 	for _, s := range plan.kept {
-		if s.mode == modeLibrary {
+		if s.mode == stepLibrary {
 			return true
 		}
 	}
 	return false
 }
 
-// removedPlacements is how many ways of seeing the skill the removal took
-// away: the placements it deleted and, when the skill left the library, the
-// library entry every client that reads it directly saw it through.
-func (plan removalPlan) removedPlacements() int { return len(plan.deleted) + len(plan.library) }
+// removedPlacements is how many placements the removal deleted.
+func (plan removalPlan) removedPlacements() int { return len(plan.deleted) }
 
 // printRemoved writes the confirmation and one row per placement removed.
 // The name is a library directory's, which whoever made it chose, so it is
@@ -1129,9 +922,6 @@ func (inv *invocation) printRemoved(plan removalPlan) {
 	t := &table{}
 	for _, s := range plan.deleted {
 		t.add(c("  "+s.id, label), c(s.mode, muted), c(quotedPath(s.path), plain))
-	}
-	for _, id := range plan.library {
-		t.add(c("  "+id, label), c(modeLibrary, muted), c(quotedPath(inv.libraryPath(plan.name)), plain))
 	}
 	out.render(t, "")
 	if plan.whole {

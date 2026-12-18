@@ -1045,7 +1045,7 @@ func TestSkillPlaceJudgesAPlaceSpelledInAnotherCaseOnce(t *testing.T) {
 			link(t, filepath.Join(inAnotherCase(filepath.Join(h.home, ".claude")), "skills"), filepath.Dir(cortex))
 			c.arrange(t, lib, claude)
 			targets := []placeTarget{{id: "claude-code", dir: filepath.Dir(claude)}, {id: "cortex", dir: filepath.Dir(cortex)}}
-			equal(t, "places", len(ownPlaces(targets, h.library, "alpha", nil, nil)), 1)
+			equal(t, "places", len(ownPlaces(targets, "alpha", nil, nil)), 1)
 			equal(t, "drift before skill place", drift(h.listed("alpha")), c.drift)
 
 			adopted := ""

@@ -54,11 +54,9 @@ type adoptPlace struct {
 func (p adoptPlace) ids() []string { return targetIDs(p.targets) }
 
 // linked reports whether the place gets the library's symlink once its
-// directory is gone: one of its configurations does not read the library.
-// A client that reads it sees the skill there, and a link in its own
-// skills directory would list the skill twice.
+// directory is gone: a configuration's own skills directory holds it.
 func (p adoptPlace) linked() bool {
-	return slices.ContainsFunc(p.targets, func(t placeTarget) bool { return !t.atLibrary })
+	return len(p.targets) > 0
 }
 
 // same reports whether p holds what o holds: the tree git would record
@@ -430,17 +428,16 @@ func (inv *invocation) adoptSourceOf(fk *forking, name string, records map[strin
 		}
 		if len(dirs) > 0 {
 			// The way out names the configuration a placement of the library's
-			// skill can take the directory's place in. One whose client reads
-			// the library has that skill already, and a hub skill is
-			// never placed over a directory.
+			// skill can take the directory's place in. A hub skill is never
+			// placed over a directory.
 			hint := "rename the folder and import it under the new name, or "
-			switch i := slices.IndexFunc(dirs[0].targets, func(t placeTarget) bool { return !t.atLibrary }); {
-			case i < 0:
+			switch {
+			case len(dirs[0].targets) == 0:
 				hint += "remove it"
 			case hubSkill:
-				hint += "remove it and place yours with '" + skillCommand("place", name, "--to", dirs[0].targets[i].id) + "'"
+				hint += "remove it and place yours with '" + skillCommand("place", name, "--to", dirs[0].targets[0].id) + "'"
 			default:
-				hint += "replace it with '" + skillCommand("place", name, "--to", dirs[0].targets[i].id, "--force") + "', which discards what it holds"
+				hint += "replace it with '" + skillCommand("place", name, "--to", dirs[0].targets[0].id, "--force") + "', which discards what it holds"
 			}
 			return forkSource{}, refuse(exitRefused, fmt.Sprintf("the library already holds a skill called %s, %s, so %s cannot be imported under that name", shown, what, quotedPath(dirs[0].path)), hint).
 				listed(managedNameRow(dirs[0].path))
@@ -957,8 +954,7 @@ func (inv *invocation) reportAdoptedOwn(ctx context.Context, fk *forking, done p
 	rows := inv.ownPlacements(fk.target, done.placed, filterPlacements(ev.Placements, targetIDs(done.placed)))
 	out.done("imported " + out.paint(heading, name) + from + ": " + out.paint(noteStyle, plural(len(rows), "placement")))
 	inv.printPlacementRows(fk.target, rows)
-	inv.printUniversal(ev.Universal)
 	inv.noHubRemoteHint(ev)
-	inv.summary = "imported " + name + from + " in " + plural(len(done.placed), "configuration") + universalClause(ev.Universal)
+	inv.summary = "imported " + name + from + " in " + plural(len(done.placed), "configuration")
 	return nil
 }

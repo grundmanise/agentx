@@ -3,6 +3,7 @@ package cli
 import (
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -32,12 +33,12 @@ type librarySkillEvent struct {
 // agentx keeps for it, kind is what is on disk now.
 type placementEvent = scan.LibraryPlacement
 
-// The placement modes and the kind of a placement that is the library entry
-// itself, for a client that reads the library as its own skills directory.
+// The placement modes, and the mode and kind of the placement of a client
+// that sees what Universal places, see scan.UsesUniversal.
 const (
-	modeSymlink = "symlink"
-	modeCopy    = "copy"
-	modeLibrary = "library"
+	modeSymlink   = "symlink"
+	modeCopy      = "copy"
+	modeUniversal = scan.PlacementUniversal
 )
 
 // The two states a managed skill is listed with: its library directory
@@ -199,12 +200,16 @@ func (inv *invocation) libraryPath(name string) string {
 
 // placements maps a library skill to what an inventory found: every
 // sighting that resolves to its library directory, and every copy of its
-// content placed under its name, which resolves to itself. Placements are
-// sorted by configuration, then path, so two listings of an unchanged
-// machine are byte-identical.
+// content placed under its name, which resolves to itself. A client that
+// sees what Universal places has Universal's placement for its own, of
+// mode and kind universal. Placements are sorted by configuration, then
+// path, so two listings of an unchanged machine are byte-identical.
 func (inv *invocation) placements(inventory scan.Inventory, lib scan.LibrarySkill, copyMode map[string][]string) []placementEvent {
 	found := []placementEvent{}
-	atLibrary := libraryEntryOf(lib, inv.dirs.Library)
+	viaUniversal := map[string]bool{}
+	for _, c := range inventory.Configurations {
+		viaUniversal[c.ID] = c.Placement == scan.PlacementUniversal
+	}
 	for _, o := range inventory.Sightings() {
 		if o.Plugin != "" {
 			continue // a plugin's skill is not a placement of the library
@@ -215,82 +220,23 @@ func (inv *invocation) placements(inventory scan.Inventory, lib scan.LibrarySkil
 		default:
 			continue
 		}
-		entry := atLibrary(o)
-		found = append(found, placementEvent{
-			Configuration: o.Configuration,
-			Path:          o.Path,
-			Mode:          placementMode(o, lib, copyMode, entry),
-			Kind:          placementKind(o, entry),
-		})
+		ev := placementEvent{Configuration: o.Configuration, Path: o.Path, Mode: modeUniversal, Kind: modeUniversal}
+		if !viaUniversal[o.Configuration] {
+			ev.Mode, ev.Kind = placementMode(o, lib, copyMode), o.Kind
+		}
+		found = append(found, ev)
 	}
 	sortPlacements(found)
 	return found
 }
 
-// placementMode is what agentx keeps for this configuration: the library
-// entry for a client that reads the library, entry saying the occurrence is
-// that entry, see libraryEntryOf, a copy where the settings record one, a
-// symlink otherwise.
-func placementMode(o scan.Sighting, lib scan.LibrarySkill, copyMode map[string][]string, entry bool) string {
-	if entry {
-		return modeLibrary
-	}
-	for _, id := range copyMode[lib.Name] {
-		if id == o.Configuration {
-			return modeCopy
-		}
+// placementMode is what agentx keeps for this configuration: a copy where
+// the settings record one, a symlink otherwise.
+func placementMode(o scan.Sighting, lib scan.LibrarySkill, copyMode map[string][]string) string {
+	if slices.Contains(copyMode[lib.Name], o.Configuration) {
+		return modeCopy
 	}
 	return modeSymlink
-}
-
-// placementKind is what the placement is on disk: the scan's own kinds, and
-// the library entry itself for a client that reads the library directly.
-func placementKind(o scan.Sighting, entry bool) string {
-	if entry {
-		return modeLibrary
-	}
-	return o.Kind
-}
-
-// libraryEntryOf is the test of whether an occurrence of lib is the
-// library entry itself, which is the placement of every client that reads
-// the library directly: an entry of the library directory, named by its
-// path or by a skills directory that leads to the library through a
-// symlink, either way round, see scan.LinksToLibrary, or
-// the real directory the library entry, itself a symlink into a client's
-// skills directory, leads to, see isLibraryDirectory. A symlink elsewhere
-// that leads to the library entry is a placement of its own, agentx's or
-// the user's, and stays one. The library and each skills directory are
-// resolved once for every occurrence the test is asked about, so a listing
-// pays for it once per skill, and it runs no git.
-func libraryEntryOf(lib scan.LibrarySkill, library string) func(scan.Sighting) bool {
-	library = filepath.Clean(library)
-	real, err := filepath.EvalSymlinks(library)
-	if err != nil {
-		real = ""
-	}
-	resolved := map[string]string{}
-	return func(o scan.Sighting) bool {
-		dir := filepath.Dir(o.Path)
-		switch {
-		case dir == library:
-			return true
-		case o.Kind != modeSymlink && o.ResolvedPath == lib.ResolvedPath:
-			// A real directory that resolves to the library directory is
-			// that directory, whichever way it was reached.
-			return true
-		case real == "":
-			return false
-		}
-		r, ok := resolved[dir]
-		if !ok {
-			if r, err = filepath.EvalSymlinks(dir); err != nil {
-				r = ""
-			}
-			resolved[dir] = r
-		}
-		return r == real
-	}
 }
 
 // sortPlacements orders placements by configuration and then path, so that
@@ -304,29 +250,10 @@ func sortPlacements(p []placementEvent) {
 	})
 }
 
-// universalClients are the configurations of the scan whose client reads the
-// library as one of its own skills directories, reads_library in the
-// inventory, sorted by id as the inventory sorts them. Every one of them sees
-// every skill of the library, enabled or not and whatever --to named, since
-// the library entry is its placement: no command that places a skill can
-// keep it from them, and a command that places one says who they are. A
-// client that is not installed sees nothing and is not named, and a machine
-// with none names none.
-func universalClients(inventory scan.Inventory) []string {
-	ids := []string{}
-	for _, c := range inventory.Configurations {
-		if c.ReadsLibrary {
-			ids = append(ids, c.ID)
-		}
-	}
-	return ids
-}
-
 // skillFromLibrary builds the event of one library skill from its lineage
 // record, the canonical URLs of the sources the settings hold, the hub's,
-// "" when none is set, the placements a scan found, the universal clients
-// that scan detected and what was observed of its directory and of its
-// places.
+// "" when none is set, the placements a scan found and what was observed
+// of its directory and of its places.
 //
 // Every state is derived here, on every read, and nothing is ever written
 // for one: the lineage says where the skill came from and the settings say
@@ -335,9 +262,9 @@ func universalClients(inventory scan.Inventory) []string {
 // a source is gone is its settings entry and not its ref in the home
 // repo: an entry whose ref is missing is a source this machine still has
 // and has not fetched, which is what an import leaves.
-func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, sources map[string]bool, hub string, places []placementEvent, universal []string, obs observation) librarySkillEvent {
+func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, sources map[string]bool, hub string, places []placementEvent, obs observation) librarySkillEvent {
 	ev := librarySkillEvent{event: newEvent("library_skill"), LibraryEntry: scan.LibraryEntry{
-		Name: lib.Name, Kind: lineage.KindUnmanaged, ContentHash: lib.ContentHash, Placements: places, Universal: universal,
+		Name: lib.Name, Kind: lineage.KindUnmanaged, ContentHash: lib.ContentHash, Placements: places,
 	}}
 	if !ok {
 		return ev

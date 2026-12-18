@@ -47,8 +47,6 @@ func skill(name, description string) string {
 
 func (h *harness) build(t *testing.T, f fixture) {
 	t.Helper()
-	h.library = filepath.Join(h.home, ".agents", "skills")
-	h.env["AGENTX_LIBRARY"] = h.library
 	h.config = filepath.Join(h.home, ".config")
 	h.env["XDG_CONFIG_HOME"] = h.config
 	for _, dir := range f.dirs {

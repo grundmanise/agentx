@@ -117,8 +117,7 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 //   - Then its placements are set to the recorded ones in the
 //     configurations detected here, by skill place and skill remove --from.
 //     A configuration of the snapshot this machine has not detected is
-//     passed over, and so is a client that reads the library, which sees
-//     every library skill.
+//     passed over, and so is a client that sees what Universal places.
 //   - An unmanaged skill has no source to install it from: one the library
 //     holds is placed, and any other is skipped.
 //
@@ -805,7 +804,7 @@ func (r *applyRun) place(ctx context.Context, e snapshotSkill, did string) (stri
 	own := map[string]bool{} // the configurations whose own place holds the skill
 	for _, t := range r.targets {
 		for _, p := range ev.Placements {
-			if p.Configuration == t.id && p.Path == t.ownPlace(inv.dirs.Library, e.Name) {
+			if p.Configuration == t.id && p.Path == t.ownPlace(e.Name) {
 				own[t.id] = true
 			}
 		}
@@ -817,7 +816,7 @@ func (r *applyRun) place(ctx context.Context, e snapshotSkill, did string) (stri
 		}
 	}
 	for _, t := range r.targets {
-		if !t.atLibrary && own[t.id] && !slices.Contains(e.Placements, t.id) {
+		if own[t.id] && !slices.Contains(e.Placements, t.id) {
 			drop = append(drop, t.id)
 		}
 	}
@@ -843,16 +842,16 @@ func (r *applyRun) place(ctx context.Context, e snapshotSkill, did string) (stri
 
 // placeInto is the configurations a skill is placed in for want, the ones a
 // snapshot records: each detected one want names, but a client that reads
-// the library, which sees every library skill, and a client that reads the
-// skills directory of another one want names, which sees the skill there.
+// the skills directory of another one want names, which sees the skill
+// there.
 func (r *applyRun) placeInto(want []string) []placeTarget {
 	var into []placeTarget
 	for _, t := range r.targets {
-		if t.atLibrary || !slices.Contains(want, t.id) {
+		if !slices.Contains(want, t.id) {
 			continue
 		}
 		seen := slices.ContainsFunc(r.targets, func(o placeTarget) bool {
-			return o.id != t.id && !o.atLibrary && slices.Contains(want, o.id) && slices.Contains(r.reads[t.id], o.dir)
+			return o.id != t.id && slices.Contains(want, o.id) && slices.Contains(r.reads[t.id], o.dir)
 		})
 		if !seen {
 			into = append(into, t)

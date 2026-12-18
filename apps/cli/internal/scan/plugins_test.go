@@ -144,8 +144,9 @@ func TestAPluginIsOneNodePerMachine(t *testing.T) {
 	d := home.Dirs{
 		User:    user,
 		Home:    filepath.Join(user, ".agentx"),
-		Library: filepath.Join(user, ".agents", "skills"),
-		Config:  filepath.Join(user, ".config"),
+		Library:   filepath.Join(user, ".agentx", "skills"),
+		Universal: filepath.Join(user, ".agents", "skills"),
+		Config:    filepath.Join(user, ".config"),
 	}
 	claude := filepath.Join(user, ".claude")
 	codex := filepath.Join(user, ".codex")

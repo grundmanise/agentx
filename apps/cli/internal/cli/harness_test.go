@@ -72,8 +72,11 @@ type harness struct {
 	env     map[string]string
 	home    string // the user's HOME
 	agentx  string // AGENTX_HOME
-	library string // AGENTX_LIBRARY
-	config  string // XDG_CONFIG_HOME
+	library string // <AGENTX_HOME>/skills
+	// universal is ~/.agents/skills, the Universal configuration's skills
+	// directory, made by a test that detects a client reading it.
+	universal string
+	config    string // XDG_CONFIG_HOME
 	// maintain lets serve maintain the store when it starts. Serve
 	// does once a day, and a test's serve is told the home was maintained
 	// just now unless the test is about maintenance, so that the git
@@ -90,11 +93,12 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	h := &harness{
-		t:       t,
-		home:    filepath.Join(root, "home"),
-		agentx:  filepath.Join(root, "agentx"),
-		library: filepath.Join(root, "library"),
-		config:  filepath.Join(root, "config"),
+		t:         t,
+		home:      filepath.Join(root, "home"),
+		agentx:    filepath.Join(root, "agentx"),
+		library:   filepath.Join(root, "agentx", "skills"),
+		universal: filepath.Join(root, "home", ".agents", "skills"),
+		config:    filepath.Join(root, "config"),
 	}
 	for _, dir := range []string{h.home, h.agentx, h.library, h.config} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -107,9 +111,8 @@ func newHarness(t *testing.T) *harness {
 		"PATH":            os.Getenv("PATH"),
 		"HOME":            h.home,
 		"AGENTX_HOME":     h.agentx,
-		"AGENTX_LIBRARY":  h.library,
 		"XDG_CONFIG_HOME": h.config,
-		// Copilot reads the library unless COPILOT_HOME is set: set to the
+		// Copilot reads ~/.agents/skills unless COPILOT_HOME is set: set to the
 		// directory it uses by default, Copilot keeps a placement of its own,
 		// a client beside Claude Code that agentx places into.
 		"COPILOT_HOME":       filepath.Join(h.home, ".copilot"),

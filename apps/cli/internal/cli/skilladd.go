@@ -924,9 +924,7 @@ func (inv *invocation) install(ctx context.Context, b *batch, gitDir string, ver
 		}
 		sweepStaged(inv.dirs.Library)
 		for _, t := range targets {
-			if !t.atLibrary {
-				sweepStaged(t.dir)
-			}
+			sweepStaged(t.dir)
 		}
 		records, err := inv.listLineage(ctx, gitDir)
 		if err != nil {
@@ -1297,10 +1295,6 @@ func (inv *invocation) reportInstalled(ctx context.Context, b *batch, dones []*i
 	// batch of n skills n hashes of the whole library: a run of forty was
 	// measured a third slower than one read.
 	library := librarySkills(inv.dirs.Library)
-	// Every universal client sees every skill of the run through the
-	// library, whatever the targets were, so the run names them all, the
-	// disabled ones and those --to left out included.
-	universal := universalClients(inventory)
 	for _, done := range dones {
 		lib, found := library[done.v.name]
 		if !found {
@@ -1312,7 +1306,7 @@ func (inv *invocation) reportInstalled(ctx context.Context, b *batch, dones []*i
 		inv.out.emit(ev)
 		inv.printInstalled(done, ev)
 	}
-	inv.summary = installSummary(dones, b.skipped) + universalClause(universal)
+	inv.summary = installSummary(dones, b.skipped)
 	return nil
 }
 
@@ -1410,5 +1404,4 @@ func (inv *invocation) printInstalled(done *installed, ev librarySkillEvent) {
 	inv.printPlacementRows(v.name, rows)
 	inv.printAdoptions(done.adoptions)
 	inv.printReplaced(done.replaced)
-	inv.printUniversal(ev.Universal)
 }

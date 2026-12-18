@@ -120,7 +120,7 @@ func TestForksOfOneVersionShareTheImport(t *testing.T) {
 		place := p.(map[string]any)
 		modes[place["configuration"].(string)] = place["mode"].(string)
 	}
-	equal(t, "the renamed fork's placements", fmt.Sprint(modes), fmt.Sprint(map[string]string{"claude-code": modeSymlink, "cortex": modeCopy, "codex": modeLibrary, "gemini-cli": modeLibrary}))
+	equal(t, "the renamed fork's placements", fmt.Sprint(modes), fmt.Sprint(map[string]string{"claude-code": modeSymlink, "cortex": modeCopy, "codex": modeUniversal, "gemini-cli": modeUniversal}))
 	if info, err := os.Lstat(filepath.Join(b.home, ".snowflake/cortex", "skills", "alpha")); err != nil || !info.IsDir() {
 		t.Errorf("the original's copy is not as it was: %v", err)
 	}

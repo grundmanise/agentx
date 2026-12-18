@@ -38,20 +38,19 @@ func (p plannedPlace) removed() bool {
 // the library directory holds, and every place of the configurations the
 // run covers, in the order the configurations were detected.
 type placePlan struct {
-	lib       scan.LibrarySkill
-	rec       lineage.Record // the skill's branch, the zero record for a skill agentx does not manage
-	managed   bool           // the skill is managed by an import branch
-	asCopy    bool           // --copy was given
-	asked     []string       // the configurations the run covers, sorted
-	flags     []string       // the --to and --copy the run was given, for the commands a refusal names
-	library   string         // the library, as this machine names it
-	libState  string         // the library entry, in the words a journal records, read only beside a displaced directory
-	libTree   treeid.Tree    // what the library directory holds, as git would record it, read only beside a displaced directory
-	libBytes  string         // what the library directory holds byte for byte, read only when git cannot record all of it
-	copies    []string       // the configurations copy_mode records a copy of the skill for
-	sites     []string       // every detected configuration's own place of the skill, covered or not, but a universal client's
-	universal []placeTarget  // the covered configurations whose client reads the library, whose library entry is the placement
-	places    []plannedPlace
+	lib      scan.LibrarySkill
+	rec      lineage.Record // the skill's branch, the zero record for a skill agentx does not manage
+	managed  bool           // the skill is managed by an import branch
+	asCopy   bool           // --copy was given
+	asked    []string       // the configurations the run covers, sorted
+	flags    []string       // the --to and --copy the run was given, for the commands a refusal names
+	library  string         // the library, as this machine names it
+	libState string         // the library entry, in the words a journal records, read only beside a displaced directory
+	libTree  treeid.Tree    // what the library directory holds, as git would record it, read only beside a displaced directory
+	libBytes string         // what the library directory holds byte for byte, read only when git cannot record all of it
+	copies   []string       // the configurations copy_mode records a copy of the skill for
+	sites    []string       // every detected configuration's own place of the skill, covered or not
+	places   []plannedPlace
 }
 
 // planPlace judges the library skill lib and its places against the
@@ -66,14 +65,11 @@ type placePlan struct {
 // covered configuration whose own place it is places copies, see
 // withCopies, so the library's symlink there is replaced by one.
 //
-// A place that is the library directory itself is planned as it is, with
-// no drift: one a skills directory made a symlink to the library, or the
-// library made one to a skills directory, makes of it, and one the library
-// entry, itself a symlink into a client's skills directory, leads to. The
-// client reads the library there, and replacing that directory with the
-// symlink would replace the skill's only content with a link to itself.
-// Detection counts the library entry as the placement of a client of the
-// first two, see scan.LinksToLibrary, and drift finds nothing at the third, see
+// A place that is the library directory itself, which the library entry,
+// a symlink into a client's skills directory, leads to, is planned as it
+// is, with no drift: the client reads the skill's own content there, and
+// replacing that directory with the symlink would replace the skill's only
+// content with a link to itself. Drift finds nothing there, see
 // isLibraryDirectory, so placing it counts it as placed and writes nothing.
 // Every other overlap of the library and the places is planned as it is
 // and refused, see overlap.
@@ -90,11 +86,9 @@ func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, 
 	for _, t := range detected {
 		if !slices.Contains(asked, t.id) {
 			notAsked = append(notAsked, t.id)
-		} else if t.atLibrary {
-			plan.universal = append(plan.universal, t)
 		}
 	}
-	for _, p := range ownPlaces(detected, inv.dirs.Library, lib.Name, notAsked, copies) {
+	for _, p := range ownPlaces(detected, lib.Name, notAsked, copies) {
 		if !p.asked() {
 			continue
 		}
@@ -107,9 +101,7 @@ func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, 
 		plan.places = append(plan.places, place)
 	}
 	for _, t := range detected {
-		if !t.atLibrary {
-			plan.sites = append(plan.sites, t.ownPlace(inv.dirs.Library, lib.Name))
-		}
+		plan.sites = append(plan.sites, t.ownPlace(lib.Name))
 	}
 	if !slices.ContainsFunc(plan.places, plannedPlace.removed) {
 		return plan, nil
@@ -447,12 +439,9 @@ func inside(inner, outer string) bool {
 }
 
 // stagePlace plans, into m, the whole of a place plan the lock-time read
-// agreed with. A covered configuration whose client reads the library has
-// its placement already, the library entry, and each place is then planned
-// on its own, see stagePlaceAt.
+// agreed with, each place on its own, see stagePlaceAt.
 func (inv *invocation) stagePlace(m *home.Mutation, plan placePlan, force bool, done *placements) {
 	p := libraryPlaceable(plan.lib)
-	done.placed = append(done.placed, plan.universal...)
 	for _, place := range plan.places {
 		inv.stagePlaceAt(m, p, place, plan.lib.Path, plan.copies, force, done)
 	}

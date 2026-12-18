@@ -284,7 +284,7 @@ func (inv *invocation) clientDirRefusal(dir string) error {
 func (inv *invocation) clientDirUse(dir, use string) error {
 	real := realPath(dir)
 	for _, t := range inv.detectedTargets() {
-		if !t.atLibrary && t.dir != "" && realPath(t.dir) == real {
+		if t.dir != "" && realPath(t.dir) == real {
 			return fail(exitRefused, quotedPath(dir)+" is "+t.name+"'s skills directory, so it cannot "+use, "")
 		}
 	}

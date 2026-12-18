@@ -48,7 +48,8 @@ type Inventory struct {
 }
 
 // Machine is this machine: its id and label, and where agentx keeps its
-// files on it, as AGENTX_HOME and AGENTX_LIBRARY resolved them.
+// files on it, as AGENTX_HOME resolved them, and the Universal
+// configuration's skills directory.
 type Machine struct {
 	ID           string `json:"id"`
 	Label        string `json:"label"`
@@ -56,6 +57,7 @@ type Machine struct {
 	Home         string `json:"home"`
 	SettingsFile string `json:"settings_file"`
 	Library      string `json:"library"`
+	Universal    string `json:"universal"`
 }
 
 // Settings are the machine settings no other field of the inventory
@@ -97,9 +99,9 @@ type Configuration struct {
 	Name           string          `json:"name"`
 	Path           string          `json:"path"`
 	Enabled        bool            `json:"enabled"`
-	Placement      string          `json:"placement"` // what agentx places there: symlink, copy, or library for a client that reads the library or whose skills directory links to it
-	ReadsLibrary   bool            `json:"reads_library"`
-	SkillDirs      []string        `json:"skill_dirs"`      // the skill directories its agent reads, absolute and sorted: its own, the library when it reads it, its built-in skills directory, and a project's under scan --project
+	Placement      string          `json:"placement"` // what agentx places there: symlink, copy, or universal for a client that reads Universal's skills directory or whose skills directory links to it
+	ReadsUniversal bool            `json:"reads_universal"`
+	SkillDirs      []string        `json:"skill_dirs"`      // the skill directories its agent reads, absolute and sorted: its own, Universal's when it reads it, its built-in skills directory, and a project's under scan --project
 	PluginDirs     []string        `json:"plugin_dirs"`     // the plugin folders its agent reads, absolute and sorted: the folder of each plugin its client installed or finds
 	EnabledPlugins map[string]bool `json:"enabled_plugins"` // by plugin logical id, whether its client records the plugin as turned on or off; a plugin it records neither for is absent
 }
@@ -169,12 +171,12 @@ const (
 
 // The placement modes of a configuration: what agentx places into it. A
 // configuration copy_configurations lists gets copies, any other a symlink
-// to the library, and one whose client reads the library has the library
-// entry for its placement.
+// to the library, and one whose client reads Universal's skills directory,
+// or whose own links to it, has Universal's placement for its own.
 const (
-	PlacementSymlink = "symlink"
-	PlacementCopy    = "copy"
-	PlacementLibrary = "library"
+	PlacementSymlink   = "symlink"
+	PlacementCopy      = "copy"
+	PlacementUniversal = "universal"
 )
 
 // SkillOccurrence is one path on this machine where a skill is. It names
@@ -213,7 +215,6 @@ type LibraryEntry struct {
 	SkillFolder     string             `json:"skill_folder,omitempty"`     // a hub skill's skill folder as its library entry names it: the absolute path the entry is a symlink to, or the entry itself; while folder_missing, the path it expected
 	FolderMissing   bool               `json:"folder_missing,omitempty"`   // a hub skill whose skill folder is gone: its library entry, or the folder the entry is a symlink to
 	Placements      []LibraryPlacement `json:"placements"`
-	Universal       []string           `json:"universal"` // every detected universal client, which sees the skill whatever its placements
 }
 
 // Adoptable is what one other tool installed on this machine from one
@@ -260,8 +261,8 @@ type LibraryHubAhead struct {
 type LibraryPlacement struct {
 	Configuration string `json:"configuration"`
 	Path          string `json:"path"`
-	Mode          string `json:"mode"` // symlink, copy or library
-	Kind          string `json:"kind"` // symlink, copy, directory or library
+	Mode          string `json:"mode"` // symlink, copy or universal
+	Kind          string `json:"kind"` // symlink, copy, directory or universal
 }
 
 // Server is one MCP server on this machine, whatever it exposed: the same
@@ -362,7 +363,7 @@ func Read(o Options) *Scan {
 			joined:         &joined{},
 			InstanceID:     o.InstanceID,
 			ScanCounter:    1,
-			Machine:        Machine{ID: o.MachineID, Label: o.Label, Library: o.Dirs.Library},
+			Machine:        Machine{ID: o.MachineID, Label: o.Label, Library: o.Dirs.Library, Universal: o.Dirs.Universal},
 			Sources:        []Source{},
 			Configurations: []Configuration{},
 			Skills:         []Skill{},
@@ -377,17 +378,17 @@ func Read(o Options) *Scan {
 	for _, c := range Detect(o.Dirs) {
 		dirs := SkillsDirs(c, o.Dirs)
 		conf := Configuration{
-			ID:           c.Slug(),
-			Client:       c.Slug(),
-			Name:         c.Name(),
-			Path:         c.ConfigDir(o.Dirs),
-			Enabled:      !slices.Contains(o.Disabled, c.Slug()),
-			Placement:    PlacementSymlink,
-			ReadsLibrary: ReadsLibrary(c, o.Dirs),
+			ID:             c.Slug(),
+			Client:         c.Slug(),
+			Name:           c.Name(),
+			Path:           c.ConfigDir(o.Dirs),
+			Enabled:        !slices.Contains(o.Disabled, c.Slug()),
+			Placement:      PlacementSymlink,
+			ReadsUniversal: ReadsUniversal(c, o.Dirs),
 		}
 		switch {
-		case conf.ReadsLibrary, LinksToLibrary(c, o.Dirs):
-			conf.Placement = PlacementLibrary
+		case conf.ReadsUniversal, LinksToUniversal(c, o.Dirs):
+			conf.Placement = PlacementUniversal
 		case slices.Contains(o.Copies, conf.ID):
 			conf.Placement = PlacementCopy
 		}
@@ -433,6 +434,11 @@ func Read(o Options) *Scan {
 		for _, p := range plugins {
 			b.addPlugin(conf, p)
 		}
+	}
+	// The library's own directories are where its skills are, whether or
+	// not any agent sees them: an occurrence no configuration reads.
+	for _, p := range b.skillsIn(o.Dirs.Library) {
+		b.later(pendingAdd{found: p, user: true})
 	}
 	for _, a := range b.adds {
 		skill := b.add(a)

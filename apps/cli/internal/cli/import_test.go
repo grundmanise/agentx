@@ -371,22 +371,22 @@ exec %GIT% "$@"
 
 // TestPlaceInto: an import places a skill in each detected configuration
 // the snapshot names, but in none whose client sees it already: one that
-// reads the library, and one that reads the skills directory of another
-// configuration it is placed in, as a client may read Claude Code's.
+// reads the skills directory of another configuration it is placed in, as a
+// client may read Claude Code's.
 func TestPlaceInto(t *testing.T) {
 	t.Parallel()
 	claude, cursor := placeTarget{id: "claude-code", dir: "/h/.claude/skills"}, placeTarget{id: "cursor", dir: "/h/.cursor/skills"}
-	codex := placeTarget{id: "codex", dir: "/h/.agents/skills", atLibrary: true}
+	universal := placeTarget{id: "universal", dir: "/h/.agents/skills"}
 	r := &applyRun{
-		targets: []placeTarget{claude, codex, cursor},
-		reads:   map[string][]string{"cursor": {cursor.dir, claude.dir}, "claude-code": {claude.dir}, "codex": {codex.dir}},
+		targets: []placeTarget{claude, cursor, universal},
+		reads:   map[string][]string{"cursor": {cursor.dir, claude.dir}, "claude-code": {claude.dir}, "universal": {universal.dir}},
 	}
 	for _, tc := range []struct {
 		want []string
 		into string
 	}{
-		{[]string{"claude-code", "codex", "cursor"}, "claude-code"},
-		{[]string{"codex", "cursor"}, "cursor"},
+		{[]string{"claude-code", "cursor", "universal"}, "claude-code,universal"},
+		{[]string{"cursor", "universal"}, "cursor,universal"},
 		{[]string{"claude-code", "gemini-cli"}, "claude-code"},
 		{[]string{"codex"}, ""},
 		{[]string{}, ""},

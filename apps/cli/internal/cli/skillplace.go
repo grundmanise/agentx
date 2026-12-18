@@ -66,25 +66,21 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 	return cmd
 }
 
-// placeTarget is one configuration a placement is made in.
+// placeTarget is one configuration a placement is made in. A client that
+// reads Universal's skills directory, or whose own links to it, is none:
+// Universal's placement is its placement, see universalReader.
 type placeTarget struct {
-	id        string
-	name      string // the configuration's name, such as Claude Code
-	dir       string // the client's own skills directory
-	atLibrary bool   // the library entry is the placement: the client reads the library, or its skills directory links to it
-	linked    bool   // the placement is the library entry only because the client's skills directory links to the library
-	copies    bool   // copy_configurations lists it, so a placement made there is a copy, see withCopies
+	id     string
+	name   string // the configuration's name, such as Claude Code
+	dir    string // the client's own skills directory
+	copies bool   // copy_configurations lists it, so a placement made there is a copy, see withCopies
 }
 
 // ownPlace is where this configuration's placement of the skill called name
-// is: the library entry for a client that reads the library, which is its
-// placement, and the skill's directory in the client's own skills directory
-// for any other. A path the client sees the skill through in another
-// client's skills directory is that other client's placement, not this one.
-func (t placeTarget) ownPlace(library, name string) string {
-	if t.atLibrary {
-		return filepath.Join(library, name)
-	}
+// is: the skill's directory in the client's own skills directory. A path
+// the client sees the skill through in another client's skills directory
+// is that other client's placement, not this one.
+func (t placeTarget) ownPlace(name string) string {
 	return filepath.Join(t.dir, name)
 }
 
@@ -123,19 +119,35 @@ type placeable struct {
 }
 
 // detectedTargets is every detected configuration a placement can be made
-// in, whatever its enabled state, sorted by id as detection is.
+// in, whatever its enabled state, sorted by id as detection is. A client
+// whose placement is Universal's is left out, see universalReader.
 func (inv *invocation) detectedTargets() []placeTarget {
 	var targets []placeTarget
 	for _, c := range scan.Detect(inv.dirs) {
-		reads := scan.ReadsLibrary(c, inv.dirs)
-		linked := !reads && scan.LinksToLibrary(c, inv.dirs)
-		t := placeTarget{id: c.Slug(), name: c.Name(), dir: scan.PlacementDir(c, inv.dirs), atLibrary: reads || linked, linked: linked}
-		if t.dir == "" && !t.atLibrary {
+		if scan.UsesUniversal(c, inv.dirs) {
+			continue
+		}
+		t := placeTarget{id: c.Slug(), name: c.Name(), dir: scan.PlacementDir(c, inv.dirs)}
+		if t.dir == "" {
 			continue // a client the registry gives no skills directory has nowhere to place into
 		}
 		targets = append(targets, t)
 	}
 	return targets
+}
+
+// universalReader refuses a command that names id where only a
+// configuration with a placement of its own can be named: a client that
+// reads Universal's skills directory, or whose own links to it, sees what
+// Universal places and has none. It returns nil for any other id.
+func (inv *invocation) universalReader(id string) error {
+	for _, c := range scan.Detect(inv.dirs) {
+		if c.Slug() == id && scan.UsesUniversal(c, inv.dirs) {
+			return fail(exitRefused, c.Name()+" sees the skills placed in Universal and has no placement of its own",
+				"name universal instead")
+		}
+	}
+	return nil
 }
 
 // placementTargets are the configurations a command places into: every
@@ -165,6 +177,9 @@ func (inv *invocation) placementTargets(to []string) ([]placeTarget, error) {
 	for _, id := range to {
 		if !hasTarget(targets, id) {
 			if err := inv.detectedConfiguration(id); err != nil {
+				return nil, err
+			}
+			if err := inv.universalReader(id); err != nil {
 				return nil, err
 			}
 			// Detected, but the registry gives its client no skills directory,
@@ -312,7 +327,7 @@ func (inv *invocation) skillPlace(ctx context.Context, name string, to []string,
 		// staged, since a sweep of a directory two configurations share would
 		// take a sibling this plan staged a moment earlier.
 		for _, t := range detected {
-			if !t.atLibrary && containsString(asked, t.id) {
+			if containsString(asked, t.id) {
 				sweepStaged(t.dir)
 			}
 		}
@@ -364,9 +379,7 @@ func (inv *invocation) noLibrarySkill(name string) error {
 		"run 'agentx skill list' to see what the library holds")
 }
 
-// stagePlacement plans one configuration's placement. A configuration whose
-// client reads the library needs none: the library entry is the placement,
-// and a second entry would make that client list the skill twice.
+// stagePlacement plans one configuration's placement.
 //
 // A configuration copy_configurations lists gets a copy, as if --copy were
 // given for it alone, see withCopies.
@@ -386,13 +399,9 @@ func (inv *invocation) noLibrarySkill(name string) error {
 // the library, the branch and every other placement undone, and a run that
 // aborted here would leave a journal no later command could finish.
 func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarget, libPath string, asCopy bool, recordedCopies []string, done *placements) {
-	if t.atLibrary {
-		done.placed = append(done.placed, t)
-		return
-	}
 	recorded := containsString(recordedCopies, t.id)
 	asCopy = asCopy || recorded || t.copies
-	placePath := t.ownPlace(inv.dirs.Library, p.name)
+	placePath := t.ownPlace(p.name)
 	state, err := home.State(placePath)
 	if err != nil {
 		inv.skipPlacement(done, t, placePath, err)
@@ -414,9 +423,8 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		displace = true
 	case home.IsDir(state) && isLibraryDirectory(placePath, libPath):
 		// The library directory itself, which the library entry, a symlink
-		// to this path, leads to: the client already reads the library's
-		// own content here, as a client that reads the library does, so
-		// there is nothing to place and nothing a copy would add. Adopting
+		// to this path, leads to: the client already reads the skill's own
+		// content here, so there is nothing to place and nothing a copy would add. Adopting
 		// it would replace the skill's only content with a link to itself.
 		done.placed = append(done.placed, t)
 		return
@@ -755,7 +763,7 @@ func (inv *invocation) reportPlaced(ctx context.Context, name string, targets []
 	ev := sc.librarySkillEventFor(ctx, inv, inventory, lib, targetIDs(targets))
 	inv.out.emit(ev)
 	inv.printPlaced(lib, targets, done, ev)
-	inv.summary = placeSummary(name, done) + universalClause(ev.Universal)
+	inv.summary = placeSummary(name, done)
 	return nil
 }
 
@@ -803,16 +811,14 @@ func (inv *invocation) skillContext(ctx context.Context) (skillContext, error) {
 // librarySkillEventFor builds the library_skill event of one library directory from the
 // lineage the store holds and the placements the rescan found in the
 // configurations the command covered. A nil covered reports every placement,
-// which is what a listing of the whole library does. The universal clients
-// are every one the rescan detected, covered or not: they see the skill
-// through the library whatever the command covered.
+// which is what a listing of the whole library does.
 func (sc skillContext) librarySkillEventFor(ctx context.Context, inv *invocation, inventory scan.Inventory, lib scan.LibrarySkill, covered []string) librarySkillEvent {
 	places := inv.placements(inventory, lib, sc.modes)
 	if covered != nil {
 		places = filterPlacements(places, covered)
 	}
 	rec, managed := sc.records[lib.Name]
-	return skillFromLibrary(lib, rec, managed, sc.sources, sc.hub, places, universalClients(inventory), sc.observationOf(ctx, inv, lib))
+	return skillFromLibrary(lib, rec, managed, sc.sources, sc.hub, places, sc.observationOf(ctx, inv, lib))
 }
 
 // lineageRecords are the branches of the store by skill name, a
@@ -842,12 +848,13 @@ func (inv *invocation) lineageRecords(ctx context.Context) (map[string]lineage.R
 }
 
 // filterPlacements keeps the placements of the configurations the command
-// covered, which is what a targeted rescan reports on; the library entry of
-// a client that reads the library is one of them.
+// covered, which is what a targeted rescan reports on, and, when Universal
+// is one of them, those of every client that sees what it places.
 func filterPlacements(places []placementEvent, covered []string) []placementEvent {
+	universal := containsString(covered, scan.UniversalID)
 	kept := []placementEvent{}
 	for _, p := range places {
-		if containsString(covered, p.Configuration) {
+		if containsString(covered, p.Configuration) || universal && p.Mode == modeUniversal {
 			kept = append(kept, p)
 		}
 	}
@@ -895,37 +902,6 @@ func (inv *invocation) printPlaced(lib scan.LibrarySkill, targets []placeTarget,
 	for _, p := range done.discarded {
 		out.print("  ", out.paint(muted, "discarded what "+quotedPath(p)+" held"))
 	}
-	inv.printUniversal(ev.Universal)
-}
-
-// availableToUniversal is how a command that placed a skill names the
-// universal clients: every one detected, whether or not the command placed
-// into it, since it sees the skill through the library whatever the command
-// was told. "Always" is the point of the line: neither --to nor a disabled
-// configuration keeps the skill from a client that reads the library. The
-// list comes last, so the commas that separate the ids cannot be read as
-// the ones that separate the clauses of a summary.
-const availableToUniversal = "always available to universal clients: "
-
-// printUniversal writes the line that names the universal clients, when the
-// machine has any. They are named even when the rows above show one of
-// them, so the line always answers the same question: who has this skill
-// whatever the placements.
-func (inv *invocation) printUniversal(ids []string) {
-	if len(ids) == 0 {
-		return
-	}
-	inv.out.print("  ", inv.out.paint(muted, availableToUniversal+strings.Join(ids, ", ")))
-}
-
-// universalClause is what the result event of a command that placed a
-// skill adds about the universal clients, the same words the text output
-// ends with, and nothing when the machine has none.
-func universalClause(ids []string) string {
-	if len(ids) == 0 {
-		return ""
-	}
-	return "; " + availableToUniversal + strings.Join(ids, ", ")
 }
 
 // printAdoptions writes the line that names the directories a run adopted
@@ -981,7 +957,7 @@ func (inv *invocation) printReplaced(replaced []string) {
 func (inv *invocation) ownPlacements(name string, targets []placeTarget, places []placementEvent) []placementEvent {
 	own := make(map[string]string, len(targets))
 	for _, t := range targets {
-		own[t.id] = t.ownPlace(inv.dirs.Library, name)
+		own[t.id] = t.ownPlace(name)
 	}
 	atOwn := map[string]bool{} // the configurations the rescan found at their own place
 	for _, p := range places {
