@@ -77,17 +77,18 @@ test("Import all takes every skill, and places a library skill over the folder a
   const at = (...parts: string[]) => onDisk(path.join(machine.home, ...parts));
   await page.goto("/#/skills");
   const dialog = await importAll(page);
-  await expect(dialog).toHaveAccessibleName("Import 4 skills");
+  await expect(dialog).toHaveAccessibleName("Import 5 skills");
   await expect(rows(dialog, "Other")).toHaveText([
     "git-bisect-helperClaude Code",
     "pdf-formsJunie",
+    "tailwind-tokensGrok Build",
     "team-conventionsClaude Code",
   ]);
 
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
+  await expect(dialog.getByRole("status")).toHaveText("Imported 5 of 5");
   await expect(
-    dialog.getByRole("button", { name: "All imported Other 3 of 3" })
+    dialog.getByRole("button", { name: "All imported Other 4 of 4" })
   ).toBeVisible();
   expect({
     cursor: at(".cursor", "skills", "tailwind-tokens"),
@@ -95,8 +96,7 @@ test("Import all takes every skill, and places a library skill over the folder a
     junie: onDisk(copy),
     teamConventions: at(".claude", "skills", "team-conventions"),
   }).toEqual({
-    // Cursor reads Universal and has no placement of its own, so nothing is taken from its folder.
-    cursor: "folder",
+    cursor: "nothing",
     gitBisect: "symlink",
     junie: "symlink",
     teamConventions: "symlink",
@@ -111,6 +111,7 @@ test("Import all takes every skill, and places a library skill over the folder a
   ).toEqual({
     "git-bisect-helper": "managed",
     "readme-polish": "managed",
+    "tailwind-tokens": "managed",
     "team-conventions": "managed",
   });
   expect(journal(machine)).toEqual([]);
@@ -154,13 +155,13 @@ test("Import all replaces the copy an agent holds of a skill the Skills CLI inst
   );
   await page.goto("/#/skills");
   const dialog = await importAll(page);
-  await expect(dialog).toHaveAccessibleName("Import 3 skills");
+  await expect(dialog).toHaveAccessibleName("Import 4 skills");
   await expect(rows(dialog, "Skills CLI")).toHaveText([
     "Custom edits to these skills will be lost.",
     "readme-polishorbit-tools/skills",
   ]);
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Imported 3 of 3");
+  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
   expect(onDisk(claude)).toBe("symlink");
   expect(await library(machine, ["readme-polish"])).toEqual({
     "readme-polish": "managed",
@@ -177,17 +178,18 @@ test("Import in Settings takes every skill it can, from its source or as it is",
     .getByRole("button", { exact: true, name: "Import" })
     .click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toHaveAccessibleName("Import 3 skills");
+  await expect(dialog).toHaveAccessibleName("Import 4 skills");
   await expect(rows(dialog, "Skills CLI")).toHaveText([
     "Custom edits to these skills will be lost.",
     "readme-polishorbit-tools/skills",
   ]);
   await expect(rows(dialog, "Other")).toHaveText([
     "git-bisect-helperClaude Code",
+    "tailwind-tokensGrok Build",
     "team-conventionsClaude Code",
   ]);
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Imported 3 of 3");
+  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
   const inventory = await scan(machine);
   expect(
     inventory.library.find((skill) => skill.name === "readme-polish")?.source
@@ -203,6 +205,7 @@ test("Import in Settings takes every skill it can, from its source or as it is",
   ).toEqual({
     "git-bisect-helper": "managed",
     "readme-polish": "managed",
+    "tailwind-tokens": "managed",
     "team-conventions": "managed",
   });
   expect(
@@ -231,10 +234,11 @@ test("Import all says which skills it could not read, and imports the rest", asy
     await page.goto("/#/skills");
     const dialog = await importAll(page);
     await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-    await expect(dialog.getByRole("status")).toHaveText("Imported 3 of 4");
+    await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 5");
     await expect(rows(dialog, "Other")).toHaveText([
       "git-bisect-helperClaude Code",
       /^private-notesClaude Code.+permission denied/u,
+      "tailwind-tokensGrok Build",
       "team-conventionsClaude Code",
     ]);
     expect(onDisk(path.join(secret, "SKILL.md"))).toBe("file");
