@@ -1148,7 +1148,7 @@ export class MockCli {
         return this.appUpdate;
       }
       case "app_update_install": {
-        return this.installAppUpdate(field(args, "version"));
+        return this.installAppUpdate();
       }
       case "app_restart": {
         this.restarts += 1;
@@ -1186,22 +1186,19 @@ export class MockCli {
     return null;
   }
 
-  private async installAppUpdate(version: unknown) {
-    if (this.appUpdate === null) {
-      throw new Error("no update was found to install");
-    }
+  private async installAppUpdate() {
     // Held, a test can offer a newer update meanwhile, as a check that ends before the install
     // starts does.
     if (this.holdingInstall && this.installEnded === undefined) {
       await nextDetail(this.installSignals, "end");
     }
-    if (this.appUpdate.version !== version) {
-      return this.appUpdate.version;
+    if (this.appUpdate === null) {
+      throw new Error("no update was found to install");
     }
     if (this.installEnded === true) {
       throw new Error("signature does not match");
     }
-    return null;
+    return this.appUpdate.version;
   }
 
   /** Reads one JSON-RPC message the page sent on `childId`'s door, as serve does. */

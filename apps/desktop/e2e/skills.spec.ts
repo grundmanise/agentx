@@ -382,6 +382,32 @@ test("a row with more agents than it draws names each logo in a tooltip and list
   expect(rest).not.toEqual(expect.arrayContaining([drawn[0]]));
 });
 
+test("a logo pointed at from below keeps its name in a tooltip after it rises off the pointer", async ({
+  cli,
+  page,
+}) => {
+  const ids = manyConfigurations.slice(0, 12).map((c) => c.id);
+  await openSkills(cli, page, "/#/skills", manyAgentsInventory(ids));
+  const logo = rowItem(page, "pdf").getByRole("img").first();
+  const [name = ""] = await names(rowItem(page, "pdf").getByRole("img"));
+  const rest = await logo.boundingBox();
+  if (rest === null) {
+    throw new Error("the logo is not drawn");
+  }
+  const x = rest.x + rest.width / 2;
+  const y = rest.y + rest.height - 1;
+  await page.mouse.move(x, y);
+  await expect(page.getByRole("tooltip")).toHaveText(name);
+  await expect
+    .poll(async () => {
+      const raised = await logo.boundingBox();
+      return raised?.y;
+    })
+    .toBeLessThan(rest.y - 3);
+  await page.mouse.move(x + 1, y);
+  await expect(page.getByRole("tooltip")).toHaveText(name);
+});
+
 test.describe("filters", () => {
   test("the name filter matches a substring, whatever the case, and stays while another screen shows", async ({
     cli,
