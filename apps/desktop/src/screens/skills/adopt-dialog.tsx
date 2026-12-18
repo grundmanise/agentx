@@ -19,7 +19,6 @@ import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
 import { CheckIcon } from "#/components/icons/check.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
 import { InfoIcon } from "#/components/icons/info.tsx";
-import { InfoTip } from "#/components/info-tip.tsx";
 import { LIST_GUIDE } from "#/components/list-guide.ts";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
@@ -102,52 +101,32 @@ const whyOf = (failed: Failed) => {
   return failed.reason;
 };
 
-/**
- * The note under a skill the import names after its SKILL.md, before it or once it imported it,
- * with an info icon whose tooltip says why.
- */
-const RenameNote = ({
-  name,
-  as,
-  done,
-}: {
-  name: string;
-  as: string;
-  done: boolean;
-}) => (
-  <span className="type-secondary text-text-hint flex min-w-0 items-center gap-2">
-    <InfoTip
-      name="the new name"
-      track="adopt-dialog.rename-tip"
-      shown="always"
-      tip={`Its folder "${escapeControls(name)}" doesn't match the name in its SKILL.md. The Agent Skills standard requires them to match, so the folder ${done ? "was" : "will be"} renamed.`}
-    />
-    <span className="truncate">
-      {`${done ? "Renamed" : "Will be renamed"} to "${escapeControls(as)}" to match its SKILL.md`}
-    </span>
-  </span>
-);
+/** The note under a skill the import names after its SKILL.md: before it, or once it imported it. */
+const renameNote = (as: string, done: boolean) =>
+  `Skill folder ${done ? "renamed" : "will be renamed"} to "${escapeControls(as)}" to match its SKILL.md name`;
+
+/** What a row says under its name before the run ends: where a dropped folder goes, and its new name. */
+const plannedDetails = (skill: ImportSkill) => [
+  ...(skill.how === undefined ? [] : [skill.how]),
+  ...(skill.as === undefined ? [] : [renameNote(skill.as, false)]),
+];
 
 /**
  * One skill: its mark once the run ended, its name, where it is from at the right end, and under
- * them why it failed, or where a dropped folder goes and the name the import gives it, `as`,
- * before the run or once it imported the skill (`renamed`).
+ * them why it failed, or the lines of `details`: where a dropped folder goes, and the name the
+ * import gives it.
  */
 const Row = ({
   skill,
   mark,
   why,
-  how,
-  as,
-  renamed = false,
+  details,
   flat = false,
 }: {
   skill: ImportSkill;
   mark?: ReactNode;
   why?: string;
-  how?: string;
-  as?: string;
-  renamed?: boolean;
+  details?: string[];
   /** In no group, so with no indent or guide line. */
   flat?: boolean;
 }) => (
@@ -171,12 +150,12 @@ const Row = ({
             {problemSentence({ message: why }, { keep: [skill.name] })}
           </span>
         )}
-        {why === undefined && how !== undefined && (
-          <span className="type-secondary text-text-hint truncate">{how}</span>
-        )}
-        {why === undefined && as !== undefined && (
-          <RenameNote name={skill.name} as={as} done={renamed} />
-        )}
+        {why === undefined &&
+          details?.map((line) => (
+            <span key={line} className="type-secondary text-text-hint truncate">
+              {line}
+            </span>
+          ))}
       </span>
     </span>
   </li>
@@ -298,8 +277,7 @@ const Skills = ({
                 key={keyOf(skill)}
                 skill={skill}
                 flat={flat}
-                {...(skill.how === undefined ? {} : { how: skill.how })}
-                {...(skill.as === undefined ? {} : { as: skill.as })}
+                details={plannedDetails(skill)}
               />
             );
           }
@@ -324,7 +302,7 @@ const Skills = ({
               mark={landed === undefined ? undefined : <Imported />}
               {...(landed?.as === undefined
                 ? {}
-                : { as: landed.as, renamed: true })}
+                : { details: [renameNote(landed.as, true)] })}
             />
           );
         });

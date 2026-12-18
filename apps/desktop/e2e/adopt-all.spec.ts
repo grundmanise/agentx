@@ -395,7 +395,7 @@ test.describe("Import all in the Unmanaged header", () => {
     await expect(rows(open, "Skillshare")).toHaveText([
       "Custom edits to these skills will be lost.",
       "api-docsteam/skills",
-      `frontend__uiteam/skillsWill be renamed to "${RENAMED}" to match its SKILL.md`,
+      `frontend__uiteam/skillsSkill folder will be renamed to "${RENAMED}" to match its SKILL.md name`,
     ]);
     await open.getByRole("button", { exact: true, name: "Import" }).click();
     await run.started;
@@ -403,7 +403,7 @@ test.describe("Import all in the Unmanaged header", () => {
     await expect(groupMark(open, "Skillshare", "All imported")).toBeVisible();
     await expect(rows(open, "Skillshare")).toHaveText([
       "api-docsteam/skills",
-      `frontend__uiteam/skillsRenamed to "${RENAMED}" to match its SKILL.md`,
+      `frontend__uiteam/skillsSkill folder renamed to "${RENAMED}" to match its SKILL.md name`,
     ]);
   });
 
