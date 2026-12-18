@@ -34,11 +34,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The walk runs on this runner, so the image is loaded into its Docker, not pushed. The build
-      # reads the layer cache CI writes and leaves it as it is.
       - name: Build the test image
         uses: ./.github/actions/serve-image
         with:
+          # The walk runs on this runner, so the image goes into its Docker, not to the registry.
           load: true
           set: test.tags=agentx-agentx-test
 

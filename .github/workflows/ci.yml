@@ -224,13 +224,13 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The shards run on other runners, which share no Docker with this one: they pull the image from
-      # the registry. This job also writes the layer cache that every build reads.
       - if: steps.changed.outputs.changed == 'true'
         name: Build and push the test image, its layers cached in the registry
         uses: ./.github/actions/serve-image
         with:
+          # The shards run on other runners, which share no Docker with this one: they pull it.
           push: true
+          # cache-to: this job writes the layer cache that every build reads.
           set: |
             test.tags=${{ env.SERVE_IMAGE }}:${{ github.run_id }}
             test.cache-to=type=registry,ref=${{ env.SERVE_IMAGE }}:cache,mode=max,image-manifest=true,oci-mediatypes=true
