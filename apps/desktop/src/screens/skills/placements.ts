@@ -53,8 +53,7 @@ const adoptLine = (name: string): string[] =>
 /**
  * What Import does for an unmanaged skill: the command line of `adoptArgs`, or why `skill import`
  * cannot take it, with the library skill in the way when that is why. Undefined for a skill agentx
- * manages, for a plugin's skill, and for one only an agent that reads Universal holds, in its own
- * folder, which `skill import` does not look in.
+ * manages and for a plugin's skill.
  */
 export type Importability =
   | { args: string[] }
@@ -121,9 +120,6 @@ export const importOf = (row: SkillRow): Importability | undefined => {
   const sighting = sightingOf(row);
   if (sighting === undefined) {
     return { why: "It's in a project's folder, so it can't be imported" };
-  }
-  if (sighting.reader === true) {
-    return undefined;
   }
   if (sighting.kind !== "directory") {
     return { why: "It's a link, so it can't be imported" };
