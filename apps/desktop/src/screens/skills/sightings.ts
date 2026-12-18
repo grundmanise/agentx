@@ -163,7 +163,14 @@ export const sightingsOf = (
   return sightings;
 };
 
+/** The version of `node` whose content hash is `hash`, else its first. */
+const versionOf = (node: SkillNode, hash?: string) =>
+  node.versions.find((v) => v.content_hash === hash) ?? node.versions[0];
+
 /** The description of the version of `node` whose content hash is `hash`, else of its first. */
 export const descriptionOf = (node: SkillNode, hash?: string) =>
-  (node.versions.find((v) => v.content_hash === hash) ?? node.versions[0])
-    ?.description ?? "";
+  versionOf(node, hash)?.description ?? "";
+
+/** The name the SKILL.md of that version gives, when it gives one. */
+export const skillFileNameOf = (node: SkillNode, hash?: string) =>
+  versionOf(node, hash)?.name;

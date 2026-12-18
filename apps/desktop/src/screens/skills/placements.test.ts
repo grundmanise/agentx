@@ -174,6 +174,7 @@ const inUniversal = inCursor("shared-notes", {
 /** The row `key` names on the machine with `more` skills, where the inventory lists `adoptable`. */
 const rowOf = (key: string, adoptable: Adoptable[], more: SkillNode[] = []) => {
   const whole: InventoryEvent = {
+    arrivals: [],
     edges: [
       { from: "plugin:acme-tools:cursor", to: "skill:plugin:commit-helper" },
     ],

@@ -247,6 +247,8 @@ export interface Recorded {
   managed?: true;
   /** What is in the way when `skill import` cannot take it. */
   refusal?: Refusal;
+  /** The name `skill import` gives it, when its SKILL.md names it otherwise than its folder. */
+  as?: string;
 }
 
 /** A tool that installs skills, as the product calls it. */
@@ -277,7 +279,8 @@ const recordedOf = ({ adoptable, machine }: InventoryEvent) => {
     const from: Recorded =
       entry.source === undefined ? { tool } : { source: entry.source, tool };
     for (const name of entry.skills) {
-      record(name, from);
+      const as = entry.as?.[name];
+      record(name, as === undefined ? from : { ...from, as });
     }
     for (const name of entry.managed ?? []) {
       record(name, { ...from, managed: true });

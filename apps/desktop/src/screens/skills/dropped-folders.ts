@@ -6,7 +6,7 @@ import type {
   ImportPlan,
   ImportSkill,
   LeftOut,
-} from "#/screens/skills/adopt.ts";
+} from "#/screens/skills/import-plan.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
 
 /** The last component of `path`: the folder's own name. Pure. */
@@ -131,9 +131,12 @@ const skillOf = (
     origin: "folder",
   };
   if (event.action === "move" && event.to !== undefined) {
-    skill.how = `To ${tildePath(parentFolder(event.to), home)}`;
+    skill.movesTo = tildePath(parentFolder(event.to), home);
   } else if (event.action === "install" && event.source !== undefined) {
     skill.how = `From ${shortSource(event.source)}`;
+  }
+  if (event.as !== undefined && event.as !== event.name) {
+    skill.as = event.as;
   }
   return skill;
 };

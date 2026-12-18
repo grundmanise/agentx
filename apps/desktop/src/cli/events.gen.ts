@@ -226,6 +226,7 @@ export interface Inventory {
   skills: SkillNode[];
   library: LibraryEntry[];
   installs: Install[];
+  arrivals: Arrival[];
   adoptable: Adoptable[];
   mcp_servers: McpServer[];
   plugins: Plugin[];
@@ -317,12 +318,21 @@ export interface Install {
   source_commit?: string;
 }
 
+export interface Arrival {
+  source: string;
+  dir: string;
+  subpath: string;
+  name: string;
+  time: string;
+}
+
 export interface Adoptable {
   tool: AdoptionTool;
   source?: string;
   skills: string[];
   managed?: string[];
   refused?: RefusedAdoption[];
+  as?: Record<string, string>;
 }
 
 export interface McpServer {
@@ -362,6 +372,7 @@ export interface SkillOrigin {
 export interface SkillVersion {
   content_hash: string;
   description: string;
+  name?: string;
 }
 
 export interface SkillOccurrence {
@@ -694,6 +705,7 @@ export interface AdoptionEvent {
   state: AdoptionState;
   reason?: string;
   problem?: AdoptionProblem;
+  as?: string;
 }
 
 export interface FolderImportEvent {
@@ -706,6 +718,7 @@ export interface FolderImportEvent {
   to?: string;
   source?: string;
   reason?: string;
+  as?: string;
 }
 
 export interface UpdateCheckEvent {

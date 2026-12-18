@@ -249,6 +249,34 @@ export const allRun: InlineEvent[] = [
   ...skillshareNames.map((name) => record(name, "skillshare", "adopted")),
 ];
 
+/** The name frontend__ui's SKILL.md gives it, which `skill import` gives it too. */
+export const RENAMED = "ui";
+
+/** The machine where frontend__ui's SKILL.md names it ui. */
+export const renamedInventory = {
+  ...inventoryWith(),
+  adoptable: adoptableWith([]).map((records) =>
+    records.tool === "skillshare"
+      ? { ...records, as: { frontend__ui: RENAMED } }
+      : records
+  ),
+} satisfies InlineEvent;
+
+/** `skill import --all` on that machine: it installs frontend__ui as ui. */
+export const renamedRun: InlineEvent[] = allRun.map((event) => {
+  if (event.type === "adoption" && event.name === "frontend__ui") {
+    return { ...event, as: RENAMED };
+  }
+  if (event.type === "library_skill" && event.name === "frontend__ui") {
+    return { ...event, name: RENAMED };
+  }
+  return event.type === "progress" &&
+    event.phase === "install" &&
+    event.subject === "frontend__ui"
+    ? { ...event, subject: RENAMED }
+    : event;
+});
+
 /** The warnings that run logs once it ends, in name order. */
 export const allWarnings = [
   `commit-style could not be imported: ${movedReason}`,

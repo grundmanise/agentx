@@ -156,6 +156,7 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 	var sc *scan.Scan
 	var listing *skillContext // what the library entries are built from, read with the rest; nil lists none
 	var installs []home.Install
+	var arrivals []home.Arrival
 	var machine scan.Machine       // this machine and where agentx keeps its files, when listed
 	var settings scan.Settings     // the settings nothing else in the inventory carries, when listed
 	var sources []scan.Source      // the sources of the settings, when listed
@@ -219,6 +220,12 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 				sc.Warn(err.Error() + ", ignored")
 				installs = []home.Install{}
 			}
+			// The skills that appeared in the sources, as the fetches
+			// recorded them, read the same way.
+			if arrivals, err = home.LoadArrivals(inv.dirs.Home); err != nil {
+				sc.Warn(err.Error() + ", ignored")
+				arrivals = []home.Arrival{}
+			}
 			if !inv.forksWarned {
 				// Read, not written, under serve, where the update check
 				// reads it at the same time.
@@ -273,6 +280,9 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 	inventory, fresh := sc.Inventory()
 	if installs != nil {
 		inventory.Installs = installs
+	}
+	if arrivals != nil {
+		inventory.Arrivals = arrivals
 	}
 	if listed {
 		inventory.Machine, inventory.Settings, inventory.Sources, inventory.UpdatesChecked = machine, settings, sources, checked
