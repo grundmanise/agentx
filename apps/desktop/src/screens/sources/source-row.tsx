@@ -4,8 +4,11 @@ import { cn } from "#/lib/utils.ts";
 import { rowPills } from "#/screens/sources/projection.ts";
 import type { SourcePill } from "#/screens/sources/projection.ts";
 
-/** The accent dot at the start of a pill whose source holds new skills the user has not seen. */
-const NewDot = () => (
+/**
+ * The dot at the start of a pill whose source holds new skills the user has not seen: the accent,
+ * or the pill's own text colour on the lit pill, where the accent would not show.
+ */
+const NewDot = ({ pressed }: { pressed: boolean }) => (
   <span title="New skills" className="flex">
     <svg
       viewBox="0 0 6 6"
@@ -13,7 +16,12 @@ const NewDot = () => (
       focusable="false"
       className="block size-1.5 flex-none"
     >
-      <circle cx="3" cy="3" r="3" className="fill-tone-primary-fg" />
+      <circle
+        cx="3"
+        cy="3"
+        r="3"
+        className={pressed ? "fill-current" : "fill-tone-primary-fg"}
+      />
     </svg>
     <span className="sr-only">New skills</span>
   </span>
@@ -76,7 +84,7 @@ export const SourceRow = ({
             onOpen(pill.key);
           }}
         >
-          {unseen.has(pill.source.url) && <NewDot />}
+          {unseen.has(pill.source.url) && <NewDot pressed={pressed} />}
           {pill.label}
           {shown !== undefined && (
             <span

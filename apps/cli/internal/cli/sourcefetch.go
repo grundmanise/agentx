@@ -588,7 +588,7 @@ func (inv *invocation) hubSkillNames(ctx context.Context, gitDir, remote string)
 // those before did not hold. A hub not read before the fetch, held false,
 // has no skill that appeared. Pure.
 func hubListing(before, after []string, held bool) source.Listing {
-	var l source.Listing
+	l := source.Listing{Whole: []source.Skill{}}
 	for _, name := range after {
 		sk := source.Skill{Name: name, Subpath: name}
 		l.Whole = append(l.Whole, sk)

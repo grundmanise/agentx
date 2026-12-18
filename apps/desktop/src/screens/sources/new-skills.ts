@@ -176,19 +176,27 @@ export const useIsNew = (card: SkillCard) => {
 
 /**
  * The URLs of the sources that hold new skills the user has not seen. The open pill's source,
- * whose list shows while no search does, has its new skills seen.
+ * once its list shows while no search does, has its new skills seen.
  */
 export const useUnseenSources = (
   pill: SourcePill | undefined,
   query: string
 ) => {
   const open = query.trim() === "" ? pill?.source.url : undefined;
+  const listed = useAppStore((s) => {
+    if (pill === undefined) {
+      return false;
+    }
+    return pill.key === HUB_SKILLS
+      ? s.installable !== undefined
+      : s.listings[pill.key] !== undefined;
+  });
   const unseen = useUnseenSkills();
   const sources = useMemo(() => new Set(unseen.map((a) => a.source)), [unseen]);
   useEffect(() => {
-    if (open !== undefined && sources.has(open)) {
+    if (open !== undefined && listed && sources.has(open)) {
       seeSource(open);
     }
-  }, [open, sources]);
+  }, [open, listed, sources]);
   return sources;
 };

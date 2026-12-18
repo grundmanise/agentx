@@ -782,8 +782,12 @@ func TestHubListing(t *testing.T) {
 		{"a branch added", []string{"a"}, []string{"a", "b"}, true, []string{"a", "b"}, []string{"b"}},
 		{"a branch gone", []string{"a", "b"}, []string{"b"}, true, []string{"b"}, nil},
 		{"not read before", nil, []string{"a"}, false, []string{"a"}, nil},
+		{"the last branch gone", []string{"a"}, []string{}, true, nil, nil},
 	} {
 		l := hubListing(tc.before, tc.after, tc.held)
+		if l.Whole == nil {
+			t.Errorf("%s: whole is nil, want the hub's skills, none included", tc.name)
+		}
 		if got := names(l.Whole); !reflect.DeepEqual(got, tc.whole) {
 			t.Errorf("%s: whole = %v, want %v", tc.name, got, tc.whole)
 		}

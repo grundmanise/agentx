@@ -449,7 +449,9 @@ func (a *adding) finish(ctx context.Context) (listing source.Listing, entry home
 		if err := home.SaveSettings(inv.dirs.Home, s); err != nil {
 			return left(err, revert())
 		}
-		inv.recordArrivals(s, []source.Result{{Source: src, Listing: listing}})
+		if !added {
+			inv.recordArrivals(s, []source.Result{{Source: src, Listing: listing}})
+		}
 		return nil
 	})
 	if err != nil {
