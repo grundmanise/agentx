@@ -107,14 +107,14 @@ export const BulkBar = ({
   const enable = () => {
     void agentx(["config", "enable", ...toEnable.map((c) => c.id)], {
       label: BULK_LABEL,
-      success: `${namesOf(toEnable)} enabled`,
+      success: `${namesOf(toEnable)} enabled. ${toEnable.length === 1 ? "Its" : "Their"} skills are back.`,
     });
     onClear();
   };
   const disable = () => {
     void agentx(["config", "disable", ...toDisable.map((c) => c.id)], {
       label: BULK_LABEL,
-      success: `${namesOf(toDisable)} disabled. New skills won't go there by default.`,
+      success: `${namesOf(toDisable)} disabled. ${toDisable.length === 1 ? "Its skills are out until you enable it" : "Their skills are out until you enable them"}.`,
     });
     onClear();
   };

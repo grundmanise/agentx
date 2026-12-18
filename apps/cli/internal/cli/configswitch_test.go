@@ -37,7 +37,7 @@ func TestConfigDisableTakesSkillsOutAndEnablePutsThemBack(t *testing.T) {
 	equal(t, "disabled_placements", len(taken), 2)
 	equal(t, "copy_mode", copyModeOf(t, h, "beta"), "")
 	equal(t, "summary", h.one(out.stdout, "result")["summary"].(string),
-		"cortex is now disabled, took out 2 skills, 1 edited copy set aside")
+		"cortex is now disabled, 2 skills taken out, 1 edited copy set aside")
 
 	out = h.run("config", "enable", "cortex")
 	equal(t, "exit", out.exit, 0)
@@ -50,7 +50,7 @@ func TestConfigDisableTakesSkillsOutAndEnablePutsThemBack(t *testing.T) {
 	if _, ok := readSettingsFile(t, h)["disabled_placements"]; ok {
 		t.Error("disabled_placements still records what was put back")
 	}
-	equal(t, "stdout", out.stdout, "✓ cortex is now enabled\n✓ put back 2 skills in cortex\n"+
+	equal(t, "stdout", out.stdout, "✓ cortex is now enabled\n✓ put 2 skills back in cortex\n"+
 		"  alpha  symlink       "+filepath.Join(skills, "alpha")+"\n"+
 		"  beta   copy, edited  "+filepath.Join(skills, "beta")+"\n")
 }

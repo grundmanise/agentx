@@ -75,11 +75,11 @@ test("lists the Universal card first, then the direct agents, with their counts"
   await expect(card(page, "Devin").getByRole("switch")).not.toBeChecked();
   await expect(card(page, "Devin").getByRole("switch")).toHaveAttribute(
     "title",
-    "Disabled · skipped by default"
+    "Disabled · skills taken out"
   );
   await expect(card(page, "Claude Code").getByRole("switch")).toHaveAttribute(
     "title",
-    "Enabled · new skills go here by default"
+    "Enabled · has your skills"
   );
 
   const universal = card(page, "Universal");
@@ -183,7 +183,7 @@ test("turning an agent on runs config enable, with no action on the toast", asyn
   enable.release();
   const toast = toasts(page)
     .getByRole("listitem")
-    .filter({ hasText: "Devin enabled" });
+    .filter({ hasText: "Devin enabled. Its skills are back." });
   await expect(toast).toBeVisible();
   await expect(toast.getByRole("button")).toHaveCount(0);
   await expect.poll(() => cli.serveRequests.length).toBe(1);
@@ -318,7 +318,7 @@ test("Universal's switch and placement run config disable and config placement f
   await lead.getByRole("switch", { name: "Enabled" }).click();
   await expect(
     toasts(page).getByText(
-      "Universal disabled. New skills won't go there by default."
+      "Universal disabled. Its skills are out until you enable it."
     )
   ).toBeVisible();
   await expect.poll(() => cli.serveRequests.length).toBe(1);
@@ -453,7 +453,9 @@ test("a click on cards selects them, and the bar enables, disables or removes th
     events: [{ type: "settings" }],
   });
   await bar.getByRole("button", { name: "Enable" }).click();
-  await expect(toasts(page).getByText("Devin enabled")).toBeVisible();
+  await expect(
+    toasts(page).getByText("Devin enabled. Its skills are back.")
+  ).toBeVisible();
   await expect(bar).toBeHidden();
   await expect.poll(() => cli.serveRequests.length).toBe(1);
   await cli.serveEmit(
@@ -473,7 +475,7 @@ test("a click on cards selects them, and the bar enables, disables or removes th
   await bar.getByRole("button", { name: "Disable" }).click();
   await expect(
     toasts(page).getByText(
-      "Cursor disabled. New skills won't go there by default."
+      "Cursor disabled. Its skills are out until you enable it."
     )
   ).toBeVisible();
   await expect.poll(() => cli.serveRequests.length).toBe(2);

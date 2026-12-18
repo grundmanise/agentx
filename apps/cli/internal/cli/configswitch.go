@@ -327,9 +327,9 @@ func (inv *invocation) detectedTargetsNamed(ids []string) []placeTarget {
 // named them, that it is now enabled or disabled and how many skills the
 // run put back into it or took out of it, with one row per placement.
 func (inv *invocation) reportSwitched(ids []string, enabled bool, done switched) {
-	verb := "took out"
+	verb, past, back, into := "took", "taken", "out", " of "
 	if enabled {
-		verb = "put back"
+		verb, past, back, into = "put", "put", "back", " in "
 	}
 	var summaries []string
 	for _, id := range ids {
@@ -352,8 +352,8 @@ func (inv *invocation) reportSwitched(ids []string, enabled bool, done switched)
 			}
 			t.add(c("  "+sanitised(p.name), heading), c(mode, muted), c(quotedPath(p.path), plain))
 		}
-		line := verb + " " + inv.out.paint(noteStyle, plural(n, "skill")) + " in " + inv.out.paint(heading, id)
-		summary := id + " is now " + enabledWord(enabled) + ", " + verb + " " + plural(n, "skill")
+		line := verb + " " + inv.out.paint(noteStyle, plural(n, "skill")) + " " + back + into + inv.out.paint(heading, id)
+		summary := id + " is now " + enabledWord(enabled) + ", " + plural(n, "skill") + " " + past + " " + back
 		if aside > 0 && !enabled {
 			tail := ", " + plural(aside, "edited copy") + " set aside"
 			line += tail

@@ -264,12 +264,12 @@ const setEnabled = (c: Configuration, checked: boolean) => {
   if (checked) {
     void agentx(["config", "enable", c.id], {
       label: switchLabel(c),
-      success: `${c.name} enabled`,
+      success: `${c.name} enabled. Its skills are back.`,
     });
   } else {
     void agentx(["config", "disable", c.id], {
       label: switchLabel(c),
-      success: `${c.name} disabled. New skills won't go there by default.`,
+      success: `${c.name} disabled. Its skills are out until you enable it.`,
     });
   }
 };
@@ -297,9 +297,7 @@ const CardControls = ({
       track="agents.card-enable"
       aria-label="Enabled"
       title={
-        c.enabled
-          ? "Enabled · new skills go here by default"
-          : "Disabled · skipped by default"
+        c.enabled ? "Enabled · has your skills" : "Disabled · skills taken out"
       }
       checked={c.enabled}
       disabled={pending}
