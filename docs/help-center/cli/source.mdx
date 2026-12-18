@@ -130,6 +130,8 @@ agentx source fetch anthropics/skills
 
 A fetch updates what agentx knows about a source: the commit it holds, the skills inside it, and whether you may write to it. Run it to see what changed in the source.
 
+When a fetch brings a skill the source did not hold before, or a skill another machine published to your hub, agentx records when it found it. `agentx scan --json` lists these skills under `arrivals`. The skills a source holds when you add it are not among them.
+
 You often do not need to. [`agentx skill check-updates`](/cli/skill#check-for-updates) fetches the sources your managed skills came from on its own. With a hub set, it also fetches the hub whenever a hub skill is placed on this machine. When the desktop app opens, its [background process](/cli/serve#update-checks) fetches every source you added, once, including the ones you have not installed anything from yet.
 
 Name several sources to fetch them together, by URL or by id, or fetch every source on this machine:
