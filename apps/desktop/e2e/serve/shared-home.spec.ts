@@ -105,7 +105,7 @@ const gatedSource = (machine: Machine, slug: string) => {
 const running = (args: string) =>
   spawnSync("ps", ["-A", "-o", "args="], { encoding: "utf-8" })
     .stdout.split("\n")
-    .some((line) => line.endsWith(`agentx ${args} --json`));
+    .some((line) => line.endsWith(` ${args} --json`));
 
 /**
  * Holds agentx's home lock from a shell, as a long command would, until the process is killed:
@@ -451,7 +451,7 @@ test.describe("on a typical machine", () => {
 
     await tab.context().close();
     await expect.poll(() => running("source add slowpoke/second")).toBe(false);
-    expect(second.waiting()).toBe(false);
+    await expect.poll(() => second.waiting()).toBe(false);
     expect(first.waiting()).toBe(true);
     first.open();
     second.open();
