@@ -7,7 +7,7 @@ export const recording: Recording = {
   listings: [
     {
       commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
-      instance_id: "6a9825f35e3c5ff4b87beb79494552c4",
+      instance_id: "7198ecc2d785d8d75f762a426ce0402f",
       skills: [
         {
           description: "Write reference docs for an HTTP API from its routes",
@@ -65,7 +65,7 @@ export const recording: Recording = {
     },
     {
       commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
-      instance_id: "6a9825f35e3c5ff4b87beb79494552c4",
+      instance_id: "7198ecc2d785d8d75f762a426ce0402f",
       skills: [
         {
           description: "Fix the lint errors in the changed files",
@@ -89,12 +89,12 @@ export const recording: Recording = {
       events: [
         {
           cli_version: "dev",
-          schema_version: 7,
+          schema_version: 8,
           type: "version",
         },
         {
           ok: true,
-          schema_version: 7,
+          schema_version: 8,
           type: "result",
         },
       ],
@@ -107,160 +107,167 @@ export const recording: Recording = {
         {
           check: "git",
           detail: "git 2.43.0",
-          schema_version: 7,
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "fork_merges",
           detail: "upstream changes can be merged into hub skills",
-          schema_version: 7,
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "commit_identity",
           detail: "commits get the same id on every machine",
-          schema_version: 7,
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "home",
           detail: "/home/me/.agentx is writable",
-          schema_version: 7,
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "lock",
-          detail: "no other agentx command is running",
-          schema_version: 7,
+          detail: "held by the agentx serve that runs this check",
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "mutations",
           detail: "no interrupted changes",
-          schema_version: 7,
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "settings",
           detail: "/home/me/.agentx/settings.json is valid",
-          schema_version: 7,
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "store",
           detail: "/home/me/.agentx/store.git opens",
-          schema_version: 7,
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "source_remotes",
           detail: "3 source remotes the settings name",
-          schema_version: 7,
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "staged_imports",
           detail: "no import is left staged",
-          schema_version: 7,
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "library",
-          detail: "/home/me/.agents/skills is writable",
-          schema_version: 7,
+          detail: "/home/me/.agentx/skills is writable",
+          schema_version: 8,
           status: "ok",
           type: "doctor",
         },
         {
           check: "client:antigravity",
           detail: "Antigravity: /home/me/.gemini/antigravity",
-          schema_version: 7,
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:claude-code",
           detail: "Claude Code: /home/me/.claude",
-          schema_version: 7,
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:cline",
           detail: "Cline: /home/me/.cline",
-          schema_version: 7,
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:codex",
           detail: "Codex: /home/me/.codex",
-          schema_version: 7,
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:cursor",
           detail: "Grok Build: /home/me/.cursor",
-          schema_version: 7,
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:devin",
           detail: "Devin: /home/me/.config/devin",
-          schema_version: 7,
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:gemini-cli",
           detail: "Gemini CLI: /home/me/.gemini",
-          schema_version: 7,
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:github-copilot",
           detail: "GitHub Copilot: /home/me/.copilot",
-          schema_version: 7,
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:junie",
           detail: "Junie: /home/me/.junie",
-          schema_version: 7,
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:opencode",
           detail: "OpenCode: /home/me/.config/opencode",
-          schema_version: 7,
+          schema_version: 8,
+          status: "info",
+          type: "doctor",
+        },
+        {
+          check: "client:universal",
+          detail: "Universal: /home/me/.agents/skills",
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           check: "clients",
-          detail: "10 of 73 registered clients detected",
-          schema_version: 7,
+          detail: "11 of 74 registered clients detected",
+          schema_version: 8,
           status: "info",
           type: "doctor",
         },
         {
           ok: true,
-          schema_version: 7,
+          schema_version: 8,
           type: "result",
         },
       ],
@@ -272,20 +279,20 @@ export const recording: Recording = {
       events: [
         {
           access: "writable",
-          access_checked: "2026-12-12T14:30:02Z",
-          added: "2026-12-12T14:30:02.624425485Z",
+          access_checked: "2026-12-18T10:29:09Z",
+          added: "2026-12-18T10:29:09.251290197Z",
           commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
           default_branch: "main",
           id: "165047049ccd1f36",
-          last_fetched: "2026-12-12T14:30:02Z",
-          schema_version: 7,
+          last_fetched: "2026-12-18T10:29:09Z",
+          schema_version: 8,
           skills: 2,
           type: "source",
           url: "https://github.com/northwind/skills",
         },
         {
           ok: true,
-          schema_version: 7,
+          schema_version: 8,
           type: "result",
         },
       ],
@@ -304,18 +311,20 @@ export const recording: Recording = {
         "claude-code",
         "--to",
         "junie",
+        "--to",
+        "universal",
         "--json",
       ],
       events: [
         {
           access: "writable",
-          access_checked: "2026-12-12T14:30:02Z",
-          added: "2026-12-12T14:30:02.624425485Z",
+          access_checked: "2026-12-18T10:29:09Z",
+          added: "2026-12-18T10:29:09.251290197Z",
           commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
           default_branch: "main",
           id: "165047049ccd1f36",
-          last_fetched: "2026-12-12T14:30:02Z",
-          schema_version: 7,
+          last_fetched: "2026-12-18T10:29:09Z",
+          schema_version: 8,
           skills: 2,
           type: "source",
           url: "https://github.com/northwind/skills",
@@ -323,7 +332,7 @@ export const recording: Recording = {
         {
           current: 1,
           phase: "blobs",
-          schema_version: 7,
+          schema_version: 8,
           subject: "pr-summary",
           total: 4,
           type: "progress",
@@ -331,7 +340,7 @@ export const recording: Recording = {
         {
           current: 2,
           phase: "import",
-          schema_version: 7,
+          schema_version: 8,
           subject: "pr-summary",
           total: 4,
           type: "progress",
@@ -339,7 +348,7 @@ export const recording: Recording = {
         {
           current: 3,
           phase: "install",
-          schema_version: 7,
+          schema_version: 8,
           subject: "pr-summary",
           total: 4,
           type: "progress",
@@ -347,7 +356,7 @@ export const recording: Recording = {
         {
           current: 4,
           phase: "rescan",
-          schema_version: 7,
+          schema_version: 8,
           total: 4,
           type: "progress",
         },
@@ -365,34 +374,73 @@ export const recording: Recording = {
               path: "/home/me/.claude/skills/pr-summary",
             },
             {
+              configuration: "cline",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/pr-summary",
+            },
+            {
+              configuration: "codex",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/pr-summary",
+            },
+            {
+              configuration: "cursor",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/pr-summary",
+            },
+            {
+              configuration: "devin",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/pr-summary",
+            },
+            {
+              configuration: "gemini-cli",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/pr-summary",
+            },
+            {
+              configuration: "github-copilot",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/pr-summary",
+            },
+            {
               configuration: "junie",
               kind: "copy",
               mode: "copy",
               path: "/home/me/.junie/skills/pr-summary",
             },
+            {
+              configuration: "opencode",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/pr-summary",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
+              path: "/home/me/.agents/skills/pr-summary",
+            },
           ],
-          schema_version: 7,
+          schema_version: 8,
           source: "https://github.com/northwind/skills",
           source_hash:
             "2d2101b2a4bf3833772818a0e82b1c130b625bd7bf1bace5468b61452e3a8e75",
           state: "current",
           subpath: "skills/pr-summary",
           type: "library_skill",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           ok: true,
-          schema_version: 7,
+          schema_version: 8,
           summary:
-            "installed pr-summary from https://github.com/northwind/skills under skills/pr-summary in 2 configurations, 1 placement as copy; always available to universal clients: cline, codex, cursor, devin, gemini-cli, github-copilot, opencode",
+            "installed pr-summary from https://github.com/northwind/skills under skills/pr-summary in 3 configurations, 1 placement as copy",
           type: "result",
         },
       ],
@@ -404,9 +452,9 @@ export const recording: Recording = {
       events: [
         {
           ok: true,
-          schema_version: 7,
+          schema_version: 8,
           summary:
-            "removed pr-summary from the library, 9 placements and its import branch",
+            "removed pr-summary from the library, 3 placements and its import branch",
           type: "result",
         },
       ],
@@ -423,13 +471,13 @@ export const recording: Recording = {
       events: [
         {
           id: "165047049ccd1f36",
-          schema_version: 7,
+          schema_version: 8,
           type: "source",
           url: "https://github.com/northwind/skills",
         },
         {
           ok: true,
-          schema_version: 7,
+          schema_version: 8,
           type: "result",
         },
       ],
@@ -457,7 +505,7 @@ export const recording: Recording = {
           path: "/home/me/.gemini/antigravity",
           placement: "symlink",
           plugin_dirs: [],
-          reads_library: false,
+          reads_universal: false,
           skill_dirs: ["/home/me/.gemini/config/skills"],
         },
         {
@@ -473,7 +521,7 @@ export const recording: Recording = {
           plugin_dirs: [
             "/home/me/.claude/plugins/cache/acme-labs/release-kit/1.3.0",
           ],
-          reads_library: false,
+          reads_universal: false,
           skill_dirs: ["/home/me/.claude/skills"],
         },
         {
@@ -483,9 +531,9 @@ export const recording: Recording = {
           id: "cline",
           name: "Cline",
           path: "/home/me/.cline",
-          placement: "library",
+          placement: "universal",
           plugin_dirs: [],
-          reads_library: true,
+          reads_universal: true,
           skill_dirs: ["/home/me/.agents/skills", "/home/me/.cline/skills"],
         },
         {
@@ -495,9 +543,9 @@ export const recording: Recording = {
           id: "codex",
           name: "Codex",
           path: "/home/me/.codex",
-          placement: "library",
+          placement: "universal",
           plugin_dirs: [],
-          reads_library: true,
+          reads_universal: true,
           skill_dirs: [
             "/home/me/.agents/skills",
             "/home/me/.codex/skills",
@@ -511,9 +559,9 @@ export const recording: Recording = {
           id: "cursor",
           name: "Grok Build",
           path: "/home/me/.cursor",
-          placement: "library",
+          placement: "universal",
           plugin_dirs: [],
-          reads_library: true,
+          reads_universal: true,
           skill_dirs: [
             "/home/me/.agents/skills",
             "/home/me/.cursor/skills",
@@ -527,9 +575,9 @@ export const recording: Recording = {
           id: "devin",
           name: "Devin",
           path: "/home/me/.config/devin",
-          placement: "library",
+          placement: "universal",
           plugin_dirs: [],
-          reads_library: true,
+          reads_universal: true,
           skill_dirs: [
             "/home/me/.agents/skills",
             "/home/me/.config/devin/skills",
@@ -542,9 +590,9 @@ export const recording: Recording = {
           id: "gemini-cli",
           name: "Gemini CLI",
           path: "/home/me/.gemini",
-          placement: "library",
+          placement: "universal",
           plugin_dirs: [],
-          reads_library: true,
+          reads_universal: true,
           skill_dirs: ["/home/me/.agents/skills", "/home/me/.gemini/skills"],
         },
         {
@@ -554,9 +602,9 @@ export const recording: Recording = {
           id: "github-copilot",
           name: "GitHub Copilot",
           path: "/home/me/.copilot",
-          placement: "library",
+          placement: "universal",
           plugin_dirs: [],
-          reads_library: true,
+          reads_universal: true,
           skill_dirs: ["/home/me/.agents/skills", "/home/me/.copilot/skills"],
         },
         {
@@ -568,7 +616,7 @@ export const recording: Recording = {
           path: "/home/me/.junie",
           placement: "copy",
           plugin_dirs: [],
-          reads_library: false,
+          reads_universal: false,
           skill_dirs: ["/home/me/.junie/skills"],
         },
         {
@@ -578,13 +626,25 @@ export const recording: Recording = {
           id: "opencode",
           name: "OpenCode",
           path: "/home/me/.config/opencode",
-          placement: "library",
+          placement: "universal",
           plugin_dirs: [],
-          reads_library: true,
+          reads_universal: true,
           skill_dirs: [
             "/home/me/.agents/skills",
             "/home/me/.config/opencode/skills",
           ],
+        },
+        {
+          client: "universal",
+          enabled: true,
+          enabled_plugins: {},
+          id: "universal",
+          name: "Universal",
+          path: "/home/me/.agents/skills",
+          placement: "symlink",
+          plugin_dirs: [],
+          reads_universal: false,
+          skill_dirs: ["/home/me/.agents/skills"],
         },
       ],
       edges: [
@@ -661,6 +721,10 @@ export const recording: Recording = {
           to: "opencode",
         },
         {
+          from: "dca9a6158c920b7187d65b914641f4fa",
+          to: "universal",
+        },
+        {
           from: "plugin:8abdf957f5408cd3d60b9e73d2144b67d232a33ba7e393783aff8b92fbcabbd8",
           to: "server:868f740bc48e52c370ba948aabfefa0f644c3c6f9fdb9eb047145e6e6dc2bda4",
         },
@@ -675,22 +739,22 @@ export const recording: Recording = {
       ],
       installs: [
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:04Z",
           hub: true,
           name: "changelog-house-style",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:04Z",
           hub: true,
           name: "release-notes",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:04Z",
           hub: true,
           name: "standup-summary",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:03Z",
           dir: "api-docs",
           hash: "3f310936c550f1a640cc7cb1fe89e6acea0b012928a5dcbc023695a3ad81c043",
           name: "api-docs",
@@ -698,7 +762,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:02Z",
           dir: "changelog-writer",
           hash: "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
           name: "changelog-writer",
@@ -706,7 +770,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:02Z",
           dir: "meeting-notes",
           hash: "d3fda47417f891382ca73770cbef3ee7e148811783af91a66885dd42a77c7a0c",
           name: "meeting-notes",
@@ -714,7 +778,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:02Z",
           dir: "pdf-forms",
           hash: "73467dde8d8504d9d355d467d081d688f98ade63cafb7fe9151d56cdef3ddb4a",
           name: "pdf-forms",
@@ -722,7 +786,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:03Z",
           dir: "slide-outline",
           hash: "472a8f936182103f972e1e8a34c0ff56901e97e1c715f9e739003c7635631498",
           name: "slide-outline",
@@ -730,7 +794,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:02Z",
           dir: "spreadsheet-cleanup",
           hash: "db8e791e2f3104778bfdec88f580a74335dd7f343d6a1c4d9ab5c28620836d05",
           name: "spreadsheet-cleanup",
@@ -738,7 +802,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:03Z",
           dir: "test-plan",
           hash: "d5a7af9524be4666381eacd4382c9f02f42c5c5adb55bb1f3381dd794ad0ad41",
           name: "test-plan",
@@ -746,16 +810,16 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-12T14:30:03Z",
+          added: "2026-12-18T10:29:12Z",
           dir: "pr-summary",
           hash: "2d2101b2a4bf3833772818a0e82b1c130b625bd7bf1bace5468b61452e3a8e75",
           name: "pr-summary",
-          removed: "2026-12-12T14:30:03Z",
+          removed: "2026-12-18T10:29:13Z",
           source: "https://github.com/northwind/skills",
           source_commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:03Z",
           dir: "code-review-checklist",
           hash: "1bcdd64e790aaa74ebb8451798247beeeb0ae05eed1a6e3c3c10c8ec732a9b2e",
           name: "code-review-checklist",
@@ -763,7 +827,7 @@ export const recording: Recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:03Z",
           dir: "commit-message",
           hash: "8e7e70fc47d3d09825bc08dfb1bd3dad38beccf72e591ad8b45a97d4b6a0be6f",
           name: "commit-message",
@@ -771,7 +835,7 @@ export const recording: Recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
         {
-          added: "2026-12-12T14:30:00Z",
+          added: "2026-12-18T10:29:03Z",
           dir: "dependency-audit",
           hash: "c40f9c451e435a860ade6a0dfe89ad9020147fa466b3945c4cc9025f5c078983",
           name: "dependency-audit",
@@ -779,7 +843,7 @@ export const recording: Recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
       ],
-      instance_id: "6a9825f35e3c5ff4b87beb79494552c4",
+      instance_id: "7198ecc2d785d8d75f762a426ce0402f",
       library: [
         {
           content_hash:
@@ -796,44 +860,50 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/api-docs",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/api-docs",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/api-docs",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/api-docs",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/api-docs",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/api-docs",
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/api-docs",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/api-docs",
             },
           ],
@@ -842,15 +912,6 @@ export const recording: Recording = {
             "3f310936c550f1a640cc7cb1fe89e6acea0b012928a5dcbc023695a3ad81c043",
           state: "current",
           subpath: "skills/api-docs",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           candidate: {
@@ -876,38 +937,38 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-house-style",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-house-style",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-house-style",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-house-style",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-house-style",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-house-style",
             },
             {
@@ -918,24 +979,22 @@ export const recording: Recording = {
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/changelog-house-style",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/changelog-house-style",
             },
           ],
+          skill_folder: "/home/me/.agentx/skills/changelog-house-style",
           source: "https://github.com/example-dev/agentx-hub",
           source_hash:
             "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
           state: "current",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
           upstream: "https://github.com/acme-labs/agent-skills",
           upstream_subpath: "skills/changelog-writer",
         },
@@ -963,38 +1022,38 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-writer",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-writer",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-writer",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-writer",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-writer",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/changelog-writer",
             },
             {
@@ -1005,8 +1064,14 @@ export const recording: Recording = {
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/changelog-writer",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/changelog-writer",
             },
           ],
@@ -1015,15 +1080,6 @@ export const recording: Recording = {
             "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
           state: "current",
           subpath: "skills/changelog-writer",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           content_hash:
@@ -1045,38 +1101,38 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/code-review-checklist",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/code-review-checklist",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/code-review-checklist",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/code-review-checklist",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/code-review-checklist",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/code-review-checklist",
             },
             {
@@ -1087,8 +1143,14 @@ export const recording: Recording = {
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/code-review-checklist",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/code-review-checklist",
             },
           ],
@@ -1097,15 +1159,6 @@ export const recording: Recording = {
             "1bcdd64e790aaa74ebb8451798247beeeb0ae05eed1a6e3c3c10c8ec732a9b2e",
           state: "current",
           subpath: "skills/code-review-checklist",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           content_hash:
@@ -1127,38 +1180,38 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/commit-message",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/commit-message",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/commit-message",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/commit-message",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/commit-message",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/commit-message",
             },
             {
@@ -1169,8 +1222,14 @@ export const recording: Recording = {
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/commit-message",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/commit-message",
             },
           ],
@@ -1179,15 +1238,6 @@ export const recording: Recording = {
             "8e7e70fc47d3d09825bc08dfb1bd3dad38beccf72e591ad8b45a97d4b6a0be6f",
           state: "current",
           subpath: "skills/commit-message",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           content_hash:
@@ -1209,38 +1259,38 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/dependency-audit",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/dependency-audit",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/dependency-audit",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/dependency-audit",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/dependency-audit",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/dependency-audit",
             },
             {
@@ -1251,8 +1301,14 @@ export const recording: Recording = {
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/dependency-audit",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/dependency-audit",
             },
           ],
@@ -1261,15 +1317,6 @@ export const recording: Recording = {
             "c40f9c451e435a860ade6a0dfe89ad9020147fa466b3945c4cc9025f5c078983",
           state: "current",
           subpath: "skills/dependency-audit",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           content_hash:
@@ -1291,38 +1338,38 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/meeting-notes",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/meeting-notes",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/meeting-notes",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/meeting-notes",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/meeting-notes",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/meeting-notes",
             },
             {
@@ -1333,8 +1380,14 @@ export const recording: Recording = {
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/meeting-notes",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/meeting-notes",
             },
           ],
@@ -1343,15 +1396,6 @@ export const recording: Recording = {
             "d3fda47417f891382ca73770cbef3ee7e148811783af91a66885dd42a77c7a0c",
           state: "current",
           subpath: "skills/meeting-notes",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           candidate: {
@@ -1377,38 +1421,38 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/pdf-forms",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/pdf-forms",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/pdf-forms",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/pdf-forms",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/pdf-forms",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/pdf-forms",
             },
             {
@@ -1419,8 +1463,14 @@ export const recording: Recording = {
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/pdf-forms",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/pdf-forms",
             },
           ],
@@ -1429,15 +1479,6 @@ export const recording: Recording = {
             "73467dde8d8504d9d355d467d081d688f98ade63cafb7fe9151d56cdef3ddb4a",
           state: "current",
           subpath: "skills/pdf-forms",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           content_hash:
@@ -1452,56 +1493,11 @@ export const recording: Recording = {
               path: "/home/me/.claude/skills/readme-polish",
             },
             {
-              configuration: "cline",
-              kind: "library",
-              mode: "library",
-              path: "/home/me/.agents/skills/readme-polish",
-            },
-            {
-              configuration: "codex",
-              kind: "library",
-              mode: "library",
-              path: "/home/me/.agents/skills/readme-polish",
-            },
-            {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
-              path: "/home/me/.agents/skills/readme-polish",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.cursor/skills/readme-polish",
             },
-            {
-              configuration: "devin",
-              kind: "library",
-              mode: "library",
-              path: "/home/me/.agents/skills/readme-polish",
-            },
-            {
-              configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
-              path: "/home/me/.agents/skills/readme-polish",
-            },
-            {
-              configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
-              path: "/home/me/.agents/skills/readme-polish",
-            },
-            {
-              configuration: "opencode",
-              kind: "library",
-              mode: "library",
-              path: "/home/me/.agents/skills/readme-polish",
-            },
-          ],
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
           ],
         },
         {
@@ -1524,38 +1520,38 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/release-notes",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/release-notes",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/release-notes",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/release-notes",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/release-notes",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/release-notes",
             },
             {
@@ -1566,22 +1562,20 @@ export const recording: Recording = {
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/release-notes",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/release-notes",
             },
           ],
+          skill_folder: "/home/me/.agentx/skills/release-notes",
           source: "https://github.com/example-dev/agentx-hub",
           state: "current",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           content_hash:
@@ -1598,44 +1592,50 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/slide-outline",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/slide-outline",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/slide-outline",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/slide-outline",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/slide-outline",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/slide-outline",
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/slide-outline",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/slide-outline",
             },
           ],
@@ -1644,15 +1644,6 @@ export const recording: Recording = {
             "472a8f936182103f972e1e8a34c0ff56901e97e1c715f9e739003c7635631498",
           state: "current",
           subpath: "skills/slide-outline",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           content_hash:
@@ -1674,38 +1665,38 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/spreadsheet-cleanup",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/spreadsheet-cleanup",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/spreadsheet-cleanup",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/spreadsheet-cleanup",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/spreadsheet-cleanup",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/spreadsheet-cleanup",
             },
             {
@@ -1716,8 +1707,14 @@ export const recording: Recording = {
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/spreadsheet-cleanup",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/spreadsheet-cleanup",
             },
           ],
@@ -1726,15 +1723,6 @@ export const recording: Recording = {
             "db8e791e2f3104778bfdec88f580a74335dd7f343d6a1c4d9ab5c28620836d05",
           state: "current",
           subpath: "skills/spreadsheet-cleanup",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           content_hash:
@@ -1756,38 +1744,38 @@ export const recording: Recording = {
             },
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/standup-summary",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/standup-summary",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/standup-summary",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/standup-summary",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/standup-summary",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/standup-summary",
             },
             {
@@ -1798,22 +1786,20 @@ export const recording: Recording = {
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/standup-summary",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/standup-summary",
             },
           ],
+          skill_folder: "/home/me/.agentx/skills/standup-summary",
           source: "https://github.com/example-dev/agentx-hub",
           state: "modified",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
         {
           content_hash:
@@ -1824,44 +1810,50 @@ export const recording: Recording = {
           placements: [
             {
               configuration: "cline",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/test-plan",
             },
             {
               configuration: "codex",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/test-plan",
             },
             {
               configuration: "cursor",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/test-plan",
             },
             {
               configuration: "devin",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/test-plan",
             },
             {
               configuration: "gemini-cli",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/test-plan",
             },
             {
               configuration: "github-copilot",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
               path: "/home/me/.agents/skills/test-plan",
             },
             {
               configuration: "opencode",
-              kind: "library",
-              mode: "library",
+              kind: "universal",
+              mode: "universal",
+              path: "/home/me/.agents/skills/test-plan",
+            },
+            {
+              configuration: "universal",
+              kind: "symlink",
+              mode: "symlink",
               path: "/home/me/.agents/skills/test-plan",
             },
           ],
@@ -1870,15 +1862,6 @@ export const recording: Recording = {
             "d5a7af9524be4666381eacd4382c9f02f42c5c5adb55bb1f3381dd794ad0ad41",
           state: "current",
           subpath: "skills/test-plan",
-          universal: [
-            "cline",
-            "codex",
-            "cursor",
-            "devin",
-            "gemini-cli",
-            "github-copilot",
-            "opencode",
-          ],
         },
       ],
       machine: {
@@ -1886,8 +1869,9 @@ export const recording: Recording = {
         home: "/home/me/.agentx",
         id: "dca9a6158c920b7187d65b914641f4fa",
         label: "laptop",
-        library: "/home/me/.agents/skills",
+        library: "/home/me/.agentx/skills",
         settings_file: "/home/me/.agentx/settings.json",
+        universal: "/home/me/.agents/skills",
       },
       mcp_servers: [
         {
@@ -2093,8 +2077,8 @@ export const recording: Recording = {
             "plugin:8abdf957f5408cd3d60b9e73d2144b67d232a33ba7e393783aff8b92fbcabbd8",
         },
       ],
-      scan_counter: 6,
-      schema_version: 7,
+      scan_counter: 7,
+      schema_version: 8,
       settings: {
         ignore_system_files: true,
         telemetry: "off",
@@ -2111,7 +2095,7 @@ export const recording: Recording = {
               id: "occurrence:25a92ae86e1ff3fb7b8425dcb32f4fd9cf0f599801e774e4837360e85deadfc1",
               kind: "symlink",
               path: "/home/me/.junie/skills/code-review-checklist",
-              resolved_path: "/home/me/.agents/skills/code-review-checklist",
+              resolved_path: "/home/me/.agentx/skills/code-review-checklist",
             },
             {
               content_hash:
@@ -2119,7 +2103,7 @@ export const recording: Recording = {
               id: "occurrence:2850444c378601f6704236ffae558341ae186bd967d25266d0e908f9e91d2492",
               kind: "symlink",
               path: "/home/me/.claude/skills/code-review-checklist",
-              resolved_path: "/home/me/.agents/skills/code-review-checklist",
+              resolved_path: "/home/me/.agentx/skills/code-review-checklist",
             },
             {
               content_hash:
@@ -2127,15 +2111,23 @@ export const recording: Recording = {
               id: "occurrence:498c48ff77e7d6ff842dc843b055b637aae1a2881429608f34b3d12048231b16",
               kind: "symlink",
               path: "/home/me/.gemini/config/skills/code-review-checklist",
-              resolved_path: "/home/me/.agents/skills/code-review-checklist",
+              resolved_path: "/home/me/.agentx/skills/code-review-checklist",
+            },
+            {
+              content_hash:
+                "1bcdd64e790aaa74ebb8451798247beeeb0ae05eed1a6e3c3c10c8ec732a9b2e",
+              id: "occurrence:7077d6bf317a4b8062572196cdfbbe1e5390e53dcb0304ba69e91a3178506a96",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/code-review-checklist",
+              resolved_path: "/home/me/.agentx/skills/code-review-checklist",
             },
             {
               content_hash:
                 "1bcdd64e790aaa74ebb8451798247beeeb0ae05eed1a6e3c3c10c8ec732a9b2e",
               id: "occurrence:fcc8400b1015a47a0b56e35195cfc824b07995588c047054ad3de189b79c84e6",
-              kind: "directory",
+              kind: "symlink",
               path: "/home/me/.agents/skills/code-review-checklist",
-              resolved_path: "/home/me/.agents/skills/code-review-checklist",
+              resolved_path: "/home/me/.agentx/skills/code-review-checklist",
             },
           ],
           origin: {
@@ -2163,15 +2155,23 @@ export const recording: Recording = {
               id: "occurrence:0ed0f3e800b8bb8324db7acfb124d53e1e32c2510234dc7ad7b96c47a12c0aa1",
               kind: "symlink",
               path: "/home/me/.junie/skills/spreadsheet-cleanup",
-              resolved_path: "/home/me/.agents/skills/spreadsheet-cleanup",
+              resolved_path: "/home/me/.agentx/skills/spreadsheet-cleanup",
+            },
+            {
+              content_hash:
+                "db8e791e2f3104778bfdec88f580a74335dd7f343d6a1c4d9ab5c28620836d05",
+              id: "occurrence:13c479a57f80020b34035cce16399f6d1972ebd94c0f2dcad20325875077950b",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/spreadsheet-cleanup",
+              resolved_path: "/home/me/.agentx/skills/spreadsheet-cleanup",
             },
             {
               content_hash:
                 "db8e791e2f3104778bfdec88f580a74335dd7f343d6a1c4d9ab5c28620836d05",
               id: "occurrence:ac1f91b20167b4e217408042e8fc9824835cd023a4d010031e99e706aa82d028",
-              kind: "directory",
+              kind: "symlink",
               path: "/home/me/.agents/skills/spreadsheet-cleanup",
-              resolved_path: "/home/me/.agents/skills/spreadsheet-cleanup",
+              resolved_path: "/home/me/.agentx/skills/spreadsheet-cleanup",
             },
             {
               content_hash:
@@ -2179,7 +2179,7 @@ export const recording: Recording = {
               id: "occurrence:c60aece3118d38008b5a0482f5c240221fbc37cf131fa87f07f80c67929479bb",
               kind: "symlink",
               path: "/home/me/.claude/skills/spreadsheet-cleanup",
-              resolved_path: "/home/me/.agents/skills/spreadsheet-cleanup",
+              resolved_path: "/home/me/.agentx/skills/spreadsheet-cleanup",
             },
             {
               content_hash:
@@ -2187,7 +2187,7 @@ export const recording: Recording = {
               id: "occurrence:e7480eb7e5154f044131127f579691d6a0eec91a93a6290764d9b7c0953cd2b1",
               kind: "symlink",
               path: "/home/me/.gemini/config/skills/spreadsheet-cleanup",
-              resolved_path: "/home/me/.agents/skills/spreadsheet-cleanup",
+              resolved_path: "/home/me/.agentx/skills/spreadsheet-cleanup",
             },
           ],
           origin: {
@@ -2216,7 +2216,15 @@ export const recording: Recording = {
               id: "occurrence:3f8711d899da3d8a2dd0a8eacd6240425fbdb6455b885ab0ae27ab96a07263b4",
               kind: "symlink",
               path: "/home/me/.gemini/config/skills/pdf-forms",
-              resolved_path: "/home/me/.agents/skills/pdf-forms",
+              resolved_path: "/home/me/.agentx/skills/pdf-forms",
+            },
+            {
+              content_hash:
+                "73467dde8d8504d9d355d467d081d688f98ade63cafb7fe9151d56cdef3ddb4a",
+              id: "occurrence:63349765cb7b69c2aead6dd19b91a003e1a723fc6b01c8aa017d32c74863f10d",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/pdf-forms",
+              resolved_path: "/home/me/.agentx/skills/pdf-forms",
             },
             {
               content_hash:
@@ -2224,15 +2232,15 @@ export const recording: Recording = {
               id: "occurrence:85420c739213c600c76f3966874aa0626235b177c0784fd8da87a6b99f049207",
               kind: "symlink",
               path: "/home/me/.claude/skills/pdf-forms",
-              resolved_path: "/home/me/.agents/skills/pdf-forms",
+              resolved_path: "/home/me/.agentx/skills/pdf-forms",
             },
             {
               content_hash:
                 "73467dde8d8504d9d355d467d081d688f98ade63cafb7fe9151d56cdef3ddb4a",
               id: "occurrence:aa0dd77431428cf3cc71eb38f9ebb51dd82ffdc9f001f4d6a23fd3e697309b02",
-              kind: "directory",
+              kind: "symlink",
               path: "/home/me/.agents/skills/pdf-forms",
-              resolved_path: "/home/me/.agents/skills/pdf-forms",
+              resolved_path: "/home/me/.agentx/skills/pdf-forms",
             },
             {
               content_hash:
@@ -2240,7 +2248,7 @@ export const recording: Recording = {
               id: "occurrence:ff96b25c441f83c528316a5916b6198b8df994ed72fe30ce91b9e33957adfc67",
               kind: "symlink",
               path: "/home/me/.junie/skills/pdf-forms",
-              resolved_path: "/home/me/.agents/skills/pdf-forms",
+              resolved_path: "/home/me/.agentx/skills/pdf-forms",
             },
           ],
           origin: {
@@ -2265,11 +2273,18 @@ export const recording: Recording = {
             {
               content_hash:
                 "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
+              id: "occurrence:12aa2e15a83bb789cb542c97b0f4a57010f634191ca9eb58da826bc68e3c7b65",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/release-notes",
+              resolved_path: "/home/me/.agentx/skills/release-notes",
+            },
+            {
+              content_hash:
+                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
               id: "occurrence:277d9b632d215e98aa7aed1fcc4624b552db09693655367420ff0a72dda76812",
               kind: "symlink",
               path: "/home/me/.agents/skills/release-notes",
-              resolved_path:
-                "/home/me/.agentx/worktrees/release-notes/release-notes",
+              resolved_path: "/home/me/.agentx/skills/release-notes",
             },
             {
               content_hash:
@@ -2277,8 +2292,7 @@ export const recording: Recording = {
               id: "occurrence:655ee885fee7d42063e16a0617d2a56d7871a13facc44f1522fb6f95d5089dff",
               kind: "symlink",
               path: "/home/me/.gemini/config/skills/release-notes",
-              resolved_path:
-                "/home/me/.agentx/worktrees/release-notes/release-notes",
+              resolved_path: "/home/me/.agentx/skills/release-notes",
             },
             {
               content_hash:
@@ -2286,8 +2300,7 @@ export const recording: Recording = {
               id: "occurrence:78e814e7933b311d3a9c75e5d4844d844d1413a8127ac1ea301c060828b49d5a",
               kind: "symlink",
               path: "/home/me/.junie/skills/release-notes",
-              resolved_path:
-                "/home/me/.agentx/worktrees/release-notes/release-notes",
+              resolved_path: "/home/me/.agentx/skills/release-notes",
             },
             {
               content_hash:
@@ -2295,8 +2308,7 @@ export const recording: Recording = {
               id: "occurrence:b543289fdc2e5f5dae509cc65cff5fc802b11e3f14bb880c67f4afd3cb80d6f7",
               kind: "symlink",
               path: "/home/me/.claude/skills/release-notes",
-              resolved_path:
-                "/home/me/.agentx/worktrees/release-notes/release-notes",
+              resolved_path: "/home/me/.agentx/skills/release-notes",
             },
           ],
           origin: {
@@ -2323,8 +2335,7 @@ export const recording: Recording = {
               id: "occurrence:6be0664b2d17875ffcdbf7f03d10cf7349fccdf5775e0a05c6ca7cf4e493b508",
               kind: "symlink",
               path: "/home/me/.agents/skills/changelog-house-style",
-              resolved_path:
-                "/home/me/.agentx/worktrees/changelog-house-style/changelog-writer",
+              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
             },
             {
               content_hash:
@@ -2332,8 +2343,15 @@ export const recording: Recording = {
               id: "occurrence:715c0170b97374399af17e698c32836d5a8aa56ea565b6bdac5c7a0752e63b34",
               kind: "symlink",
               path: "/home/me/.gemini/config/skills/changelog-house-style",
-              resolved_path:
-                "/home/me/.agentx/worktrees/changelog-house-style/changelog-writer",
+              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
+            },
+            {
+              content_hash:
+                "8bb3e50e1f3c72264e1af55b7f2cc0765617e8c2288f25eca0480e77408ec345",
+              id: "occurrence:9d50a4b83c451e42781bc5421c83f874c53b6235700e93bab0a66fe102cfe1af",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/changelog-house-style",
+              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
             },
             {
               content_hash:
@@ -2341,8 +2359,7 @@ export const recording: Recording = {
               id: "occurrence:a2f2808c8640f111e09e5d8f9a23bdaa495745494330322d386c2e98b4e7daa3",
               kind: "symlink",
               path: "/home/me/.junie/skills/changelog-house-style",
-              resolved_path:
-                "/home/me/.agentx/worktrees/changelog-house-style/changelog-writer",
+              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
             },
             {
               content_hash:
@@ -2350,8 +2367,7 @@ export const recording: Recording = {
               id: "occurrence:c45dd773e0fdff264330c2fe3e261a29280d629f2de21c1ec1983cbe82793ff9",
               kind: "symlink",
               path: "/home/me/.claude/skills/changelog-house-style",
-              resolved_path:
-                "/home/me/.agentx/worktrees/changelog-house-style/changelog-writer",
+              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
             },
           ],
           origin: {
@@ -2375,11 +2391,18 @@ export const recording: Recording = {
             {
               content_hash:
                 "9514aa58d4d1c835f37763f792e3ae7ce064a95b0020015e019ed1bb46ba9c1e",
+              id: "occurrence:53ecc6f51aef116df0e59c3df7378531e04f1002fad3ce90c35533a3d82c0141",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/standup-summary",
+              resolved_path: "/home/me/.agentx/skills/standup-summary",
+            },
+            {
+              content_hash:
+                "9514aa58d4d1c835f37763f792e3ae7ce064a95b0020015e019ed1bb46ba9c1e",
               id: "occurrence:55233c88f20ae38e1ca50adf830cf00dafd59951b7008ee5df87e54534804528",
               kind: "symlink",
               path: "/home/me/.claude/skills/standup-summary",
-              resolved_path:
-                "/home/me/.agentx/worktrees/standup-summary/standup-summary",
+              resolved_path: "/home/me/.agentx/skills/standup-summary",
             },
             {
               content_hash:
@@ -2387,8 +2410,7 @@ export const recording: Recording = {
               id: "occurrence:bd53d18257b4da8eced6a023042261edb9911041c58db5376bf19ea2f1d4a9b5",
               kind: "symlink",
               path: "/home/me/.agents/skills/standup-summary",
-              resolved_path:
-                "/home/me/.agentx/worktrees/standup-summary/standup-summary",
+              resolved_path: "/home/me/.agentx/skills/standup-summary",
             },
             {
               content_hash:
@@ -2396,8 +2418,7 @@ export const recording: Recording = {
               id: "occurrence:cd04b06a9b67d4c4c2ea54cfbc3b73a47b310665f8688fa8032c468571b86e1a",
               kind: "symlink",
               path: "/home/me/.junie/skills/standup-summary",
-              resolved_path:
-                "/home/me/.agentx/worktrees/standup-summary/standup-summary",
+              resolved_path: "/home/me/.agentx/skills/standup-summary",
             },
             {
               content_hash:
@@ -2405,8 +2426,7 @@ export const recording: Recording = {
               id: "occurrence:e03e34fceb1c4f08be87e61da08b18af4bd7daf646349b3a88f94f859c6a3cd8",
               kind: "symlink",
               path: "/home/me/.gemini/config/skills/standup-summary",
-              resolved_path:
-                "/home/me/.agentx/worktrees/standup-summary/standup-summary",
+              resolved_path: "/home/me/.agentx/skills/standup-summary",
             },
           ],
           origin: {
@@ -2457,10 +2477,18 @@ export const recording: Recording = {
             {
               content_hash:
                 "d5a7af9524be4666381eacd4382c9f02f42c5c5adb55bb1f3381dd794ad0ad41",
-              id: "occurrence:ed927dcefc4a50f901beacbd11c4c83cb74a1253c2878a106e786335afcf90a0",
+              id: "occurrence:14a9a49209680302fbe7620a669b68df379644ee4098bf5f0bac507bd49c0c3a",
               kind: "directory",
+              path: "/home/me/.agentx/skills/test-plan",
+              resolved_path: "/home/me/.agentx/skills/test-plan",
+            },
+            {
+              content_hash:
+                "d5a7af9524be4666381eacd4382c9f02f42c5c5adb55bb1f3381dd794ad0ad41",
+              id: "occurrence:ed927dcefc4a50f901beacbd11c4c83cb74a1253c2878a106e786335afcf90a0",
+              kind: "symlink",
               path: "/home/me/.agents/skills/test-plan",
-              resolved_path: "/home/me/.agents/skills/test-plan",
+              resolved_path: "/home/me/.agentx/skills/test-plan",
             },
           ],
           origin: {
@@ -2518,7 +2546,15 @@ export const recording: Recording = {
               id: "occurrence:24c88315c8fdbb4db867b5e58a8bd96a167d67bd1b9b553fdfbd1ef7a1429ab3",
               kind: "symlink",
               path: "/home/me/.gemini/config/skills/meeting-notes",
-              resolved_path: "/home/me/.agents/skills/meeting-notes",
+              resolved_path: "/home/me/.agentx/skills/meeting-notes",
+            },
+            {
+              content_hash:
+                "d3fda47417f891382ca73770cbef3ee7e148811783af91a66885dd42a77c7a0c",
+              id: "occurrence:760972382c331a9f859b2bb5251480606867db2cfd890ed7b6b5da80d011e7a1",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/meeting-notes",
+              resolved_path: "/home/me/.agentx/skills/meeting-notes",
             },
             {
               content_hash:
@@ -2526,15 +2562,15 @@ export const recording: Recording = {
               id: "occurrence:7706227a6924661d62779ab7f8f5549e0a158328aab7e8df0b781f00559481ea",
               kind: "symlink",
               path: "/home/me/.claude/skills/meeting-notes",
-              resolved_path: "/home/me/.agents/skills/meeting-notes",
+              resolved_path: "/home/me/.agentx/skills/meeting-notes",
             },
             {
               content_hash:
                 "d3fda47417f891382ca73770cbef3ee7e148811783af91a66885dd42a77c7a0c",
               id: "occurrence:ae9ea56be8573fa20918888343845a1a9bba520c0beedcdec8ec3f639c2965b0",
-              kind: "directory",
+              kind: "symlink",
               path: "/home/me/.agents/skills/meeting-notes",
-              resolved_path: "/home/me/.agents/skills/meeting-notes",
+              resolved_path: "/home/me/.agentx/skills/meeting-notes",
             },
             {
               content_hash:
@@ -2542,7 +2578,7 @@ export const recording: Recording = {
               id: "occurrence:d447d1262fc663d5405938c0801d50527f0f90d25d05f67557c9967ac54c2a6d",
               kind: "symlink",
               path: "/home/me/.junie/skills/meeting-notes",
-              resolved_path: "/home/me/.agents/skills/meeting-notes",
+              resolved_path: "/home/me/.agentx/skills/meeting-notes",
             },
           ],
           origin: {
@@ -2569,9 +2605,9 @@ export const recording: Recording = {
               content_hash:
                 "8e7e70fc47d3d09825bc08dfb1bd3dad38beccf72e591ad8b45a97d4b6a0be6f",
               id: "occurrence:384551cb7304c63f2cbf8d9365d537487b0590ab45819bb597ed6bc0b2980af1",
-              kind: "directory",
+              kind: "symlink",
               path: "/home/me/.agents/skills/commit-message",
-              resolved_path: "/home/me/.agents/skills/commit-message",
+              resolved_path: "/home/me/.agentx/skills/commit-message",
             },
             {
               content_hash:
@@ -2579,7 +2615,7 @@ export const recording: Recording = {
               id: "occurrence:3c7c34ab7ea4c29900d38f37158131e6cf1a0bc580b1f177839c1ce7f25a354b",
               kind: "symlink",
               path: "/home/me/.gemini/config/skills/commit-message",
-              resolved_path: "/home/me/.agents/skills/commit-message",
+              resolved_path: "/home/me/.agentx/skills/commit-message",
             },
             {
               content_hash:
@@ -2587,7 +2623,15 @@ export const recording: Recording = {
               id: "occurrence:3da6e7d2a6e5e2fe818d1269ebdcf7fcc55a07d8d427d35f2b68769533f6e3cf",
               kind: "symlink",
               path: "/home/me/.claude/skills/commit-message",
-              resolved_path: "/home/me/.agents/skills/commit-message",
+              resolved_path: "/home/me/.agentx/skills/commit-message",
+            },
+            {
+              content_hash:
+                "8e7e70fc47d3d09825bc08dfb1bd3dad38beccf72e591ad8b45a97d4b6a0be6f",
+              id: "occurrence:5cec23932de2dea0408f3b741bb33f428ab04d3de95daee1485d583ec56717c9",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/commit-message",
+              resolved_path: "/home/me/.agentx/skills/commit-message",
             },
             {
               content_hash:
@@ -2595,7 +2639,7 @@ export const recording: Recording = {
               id: "occurrence:bb41a62770ca750119bca5f4f00f8593c664897b4af2a2781e75e439a07a462b",
               kind: "symlink",
               path: "/home/me/.junie/skills/commit-message",
-              resolved_path: "/home/me/.agents/skills/commit-message",
+              resolved_path: "/home/me/.agentx/skills/commit-message",
             },
           ],
           origin: {
@@ -2648,18 +2692,18 @@ export const recording: Recording = {
             {
               content_hash:
                 "8b996ebb9065d904eaef4e64b414ec0ff802de5818b4f557888caa8d83d6e2d9",
-              id: "occurrence:529a738c2ae04a1d6ea02a058d4652c92646d2f10ca1c866fc23cf84653baf78",
-              kind: "directory",
-              path: "/home/me/.agents/skills/readme-polish",
-              resolved_path: "/home/me/.agents/skills/readme-polish",
+              id: "occurrence:56e268a238ef9a8f5382610adfdb0ed255c227421c8ee444fed715bc5b7cfb9e",
+              kind: "symlink",
+              path: "/home/me/.claude/skills/readme-polish",
+              resolved_path: "/home/me/.agentx/skills/readme-polish",
             },
             {
               content_hash:
                 "8b996ebb9065d904eaef4e64b414ec0ff802de5818b4f557888caa8d83d6e2d9",
-              id: "occurrence:56e268a238ef9a8f5382610adfdb0ed255c227421c8ee444fed715bc5b7cfb9e",
-              kind: "symlink",
-              path: "/home/me/.claude/skills/readme-polish",
-              resolved_path: "/home/me/.agents/skills/readme-polish",
+              id: "occurrence:c29fdb3e6da3d50203f974aecb2d918835ba09ee8a0ffeb484c8af8954c55430",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/readme-polish",
+              resolved_path: "/home/me/.agentx/skills/readme-polish",
             },
             {
               content_hash:
@@ -2667,7 +2711,7 @@ export const recording: Recording = {
               id: "occurrence:d6f351987fed7db3c6db739e2efdc74c44f33aeb82aada2d657f980dfc15f3e8",
               kind: "symlink",
               path: "/home/me/.cursor/skills/readme-polish",
-              resolved_path: "/home/me/.agents/skills/readme-polish",
+              resolved_path: "/home/me/.agentx/skills/readme-polish",
             },
           ],
           origin: {
@@ -2694,7 +2738,7 @@ export const recording: Recording = {
               id: "occurrence:0becb31c04c2cc1ea9dcbab359dd2abb9456ece31456aeee167678f648dca888",
               kind: "symlink",
               path: "/home/me/.junie/skills/changelog-writer",
-              resolved_path: "/home/me/.agents/skills/changelog-writer",
+              resolved_path: "/home/me/.agentx/skills/changelog-writer",
             },
             {
               content_hash:
@@ -2702,15 +2746,23 @@ export const recording: Recording = {
               id: "occurrence:1b7fb73204e1cabdcf8fb0200c50119aec776a4b658a910030cad4397ba173c3",
               kind: "symlink",
               path: "/home/me/.claude/skills/changelog-writer",
-              resolved_path: "/home/me/.agents/skills/changelog-writer",
+              resolved_path: "/home/me/.agentx/skills/changelog-writer",
             },
             {
               content_hash:
                 "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
               id: "occurrence:1fb78b0140307b4194f5e27d1eb48fc0243236e922302858cb1982775b0209e8",
-              kind: "directory",
+              kind: "symlink",
               path: "/home/me/.agents/skills/changelog-writer",
-              resolved_path: "/home/me/.agents/skills/changelog-writer",
+              resolved_path: "/home/me/.agentx/skills/changelog-writer",
+            },
+            {
+              content_hash:
+                "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
+              id: "occurrence:99ee058d4f8949aaba85d99d8df7f39fd6cd8d82b6ecaa2c83570e77f1a45ce4",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/changelog-writer",
+              resolved_path: "/home/me/.agentx/skills/changelog-writer",
             },
             {
               content_hash:
@@ -2718,7 +2770,7 @@ export const recording: Recording = {
               id: "occurrence:fcc9a70ce7d9ce0d51648707bad2cba31649570f35092a9e8814837f3a929e62",
               kind: "symlink",
               path: "/home/me/.gemini/config/skills/changelog-writer",
-              resolved_path: "/home/me/.agents/skills/changelog-writer",
+              resolved_path: "/home/me/.agentx/skills/changelog-writer",
             },
           ],
           origin: {
@@ -2746,15 +2798,23 @@ export const recording: Recording = {
               id: "occurrence:71802b0a9f87f3365a002856961b024431f2521bf5f5d8a084427234217b2d84",
               kind: "symlink",
               path: "/home/me/.claude/skills/api-docs",
-              resolved_path: "/home/me/.agents/skills/api-docs",
+              resolved_path: "/home/me/.agentx/skills/api-docs",
             },
             {
               content_hash:
                 "3f310936c550f1a640cc7cb1fe89e6acea0b012928a5dcbc023695a3ad81c043",
               id: "occurrence:f93d121a6ef38cc7cf7c38df8a1f65e0a42e95a32265c30f79c8ef97a7a8f40f",
-              kind: "directory",
+              kind: "symlink",
               path: "/home/me/.agents/skills/api-docs",
-              resolved_path: "/home/me/.agents/skills/api-docs",
+              resolved_path: "/home/me/.agentx/skills/api-docs",
+            },
+            {
+              content_hash:
+                "3f310936c550f1a640cc7cb1fe89e6acea0b012928a5dcbc023695a3ad81c043",
+              id: "occurrence:fc7ef73f23baa20507458c4006e6cd968959bd5b78fa83c6e123da229da900e8",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/api-docs",
+              resolved_path: "/home/me/.agentx/skills/api-docs",
             },
           ],
           origin: {
@@ -2783,15 +2843,23 @@ export const recording: Recording = {
               id: "occurrence:51eb50260abde2a3a50a4c65f89530c83480e7dd8e815d0761786f2326f74989",
               kind: "symlink",
               path: "/home/me/.junie/skills/dependency-audit",
-              resolved_path: "/home/me/.agents/skills/dependency-audit",
+              resolved_path: "/home/me/.agentx/skills/dependency-audit",
+            },
+            {
+              content_hash:
+                "c40f9c451e435a860ade6a0dfe89ad9020147fa466b3945c4cc9025f5c078983",
+              id: "occurrence:d17de36dbcbe48ed489f82ebc87d9072cc13e98c6da8aa2678368c9be3aa9a71",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/dependency-audit",
+              resolved_path: "/home/me/.agentx/skills/dependency-audit",
             },
             {
               content_hash:
                 "c40f9c451e435a860ade6a0dfe89ad9020147fa466b3945c4cc9025f5c078983",
               id: "occurrence:e1538fb184491da95877fb4c7d16f21300bb72fc7899b827fbe1c2e563e86f51",
-              kind: "directory",
+              kind: "symlink",
               path: "/home/me/.agents/skills/dependency-audit",
-              resolved_path: "/home/me/.agents/skills/dependency-audit",
+              resolved_path: "/home/me/.agentx/skills/dependency-audit",
             },
             {
               content_hash:
@@ -2799,7 +2867,7 @@ export const recording: Recording = {
               id: "occurrence:f079dbf5db20ee473e5600ee63b2f7f711f424a7696caeeec6d3a02aa667a20b",
               kind: "symlink",
               path: "/home/me/.gemini/config/skills/dependency-audit",
-              resolved_path: "/home/me/.agents/skills/dependency-audit",
+              resolved_path: "/home/me/.agentx/skills/dependency-audit",
             },
             {
               content_hash:
@@ -2807,7 +2875,7 @@ export const recording: Recording = {
               id: "occurrence:f8582660d211448152ca29d1157ae71f306535a4b75d5ec064d1a2e138c86b4f",
               kind: "symlink",
               path: "/home/me/.claude/skills/dependency-audit",
-              resolved_path: "/home/me/.agents/skills/dependency-audit",
+              resolved_path: "/home/me/.agentx/skills/dependency-audit",
             },
           ],
           origin: {
@@ -2836,15 +2904,23 @@ export const recording: Recording = {
               id: "occurrence:2d21d596a46e43b07418dfaa51cf5111d6d6bc3c9d974ae4131a97eca980b1ca",
               kind: "symlink",
               path: "/home/me/.claude/skills/slide-outline",
-              resolved_path: "/home/me/.agents/skills/slide-outline",
+              resolved_path: "/home/me/.agentx/skills/slide-outline",
+            },
+            {
+              content_hash:
+                "472a8f936182103f972e1e8a34c0ff56901e97e1c715f9e739003c7635631498",
+              id: "occurrence:8cd1e0214596ec06cc57b20127a3d85556a5216ff3709f4cbe148087a19679ae",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/slide-outline",
+              resolved_path: "/home/me/.agentx/skills/slide-outline",
             },
             {
               content_hash:
                 "472a8f936182103f972e1e8a34c0ff56901e97e1c715f9e739003c7635631498",
               id: "occurrence:a16885368e2ee3c625789a53116218b41808ff86b8d77d632fa51882e5bc37a3",
-              kind: "directory",
+              kind: "symlink",
               path: "/home/me/.agents/skills/slide-outline",
-              resolved_path: "/home/me/.agents/skills/slide-outline",
+              resolved_path: "/home/me/.agentx/skills/slide-outline",
             },
           ],
           origin: {
@@ -2923,39 +2999,39 @@ export const recording: Recording = {
       sources: [
         {
           access: "writable",
-          access_checked: "2026-12-12T14:30:00Z",
-          added: "2026-12-12T14:30:00.226916580Z",
+          access_checked: "2026-12-18T10:29:02Z",
+          added: "2026-12-18T10:29:02.392889374Z",
           commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
           default_branch: "main",
           id: "589e5cbf1b5b9694",
-          last_fetched: "2026-12-12T14:30:01Z",
+          last_fetched: "2026-12-18T10:29:07Z",
           skills: 8,
           url: "https://github.com/acme-labs/agent-skills",
         },
         {
           access: "writable",
-          access_checked: "2026-12-12T14:30:00Z",
-          added: "2026-12-12T14:30:00.647808218Z",
+          access_checked: "2026-12-18T10:29:03Z",
+          added: "2026-12-18T10:29:03.969289304Z",
           hub: true,
           id: "67bd7c5771037eaa",
-          last_fetched: "2026-12-12T14:30:01Z",
+          last_fetched: "2026-12-18T10:29:07Z",
           skills: 3,
           url: "https://github.com/example-dev/agentx-hub",
         },
         {
           access: "writable",
-          access_checked: "2026-12-12T14:30:00Z",
-          added: "2026-12-12T14:30:00.497275254Z",
+          access_checked: "2026-12-18T10:29:03Z",
+          added: "2026-12-18T10:29:03.469632097Z",
           commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
           default_branch: "main",
           id: "a522f5c3730933f5",
-          last_fetched: "2026-12-12T14:30:01Z",
+          last_fetched: "2026-12-18T10:29:07Z",
           skills: 4,
           url: "https://github.com/paperplane-dev/skills",
         },
       ],
       type: "inventory",
-      updates_checked: "2026-12-12T14:30:01Z",
+      updates_checked: "2026-12-18T10:29:07Z",
       warnings: [],
     },
   ],

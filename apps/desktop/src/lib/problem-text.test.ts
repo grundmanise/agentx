@@ -63,10 +63,10 @@ const keepTable: [Problem, readonly string[], string][] = [
     {
       hint: "move .git out of the skill, or fork it under a new name with --name <new>",
       message:
-        "scratch has a Git repository at /home/me/.agents/skills/scratch/.git",
+        "scratch has a Git repository at /home/me/.agentx/skills/scratch/.git",
     },
     ["scratch"],
-    "scratch has a Git repository at /home/me/.agents/skills/scratch/.git. Move .git out of the skill, or fork it under a new name with --name <new>.",
+    "scratch has a Git repository at /home/me/.agentx/skills/scratch/.git. Move .git out of the skill, or fork it under a new name with --name <new>.",
   ],
   [
     {
@@ -95,9 +95,9 @@ const keepTable: [Problem, readonly string[], string][] = [
     "github.com/acme/skills is unreachable.",
   ],
   [
-    { message: "~/.agents/skills/scratch is not a directory" },
+    { message: "~/.agentx/skills/scratch is not a directory" },
     ["scratch"],
-    "~/.agents/skills/scratch is not a directory.",
+    "~/.agentx/skills/scratch is not a directory.",
   ],
   [
     { hint: "choose another name", message: "release-notes is taken" },

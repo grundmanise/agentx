@@ -315,6 +315,8 @@ test("Add skill finds the skills under a link, and installs the two picked in th
       "xlsx",
       "--to",
       "claude-code",
+      "--to",
+      "universal",
     ],
     { events: addedEvents, holdAfter: 0 }
   );
@@ -341,6 +343,8 @@ test("Add skill finds the skills under a link, and installs the two picked in th
       "xlsx",
       "--to",
       "claude-code",
+      "--to",
+      "universal",
       "--json",
     ],
   ]);

@@ -11,10 +11,10 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 )
 
-// absentHarness installs alpha with a link in Claude Code and a copy in
-// Cortex Code, which copy_mode records, then deletes its library directory the
-// way something outside agentx would: the import branch and the two
-// placements are what is left of the skill.
+// absentHarness installs alpha with links in Claude Code and Universal and
+// a copy in Cortex Code, which copy_mode records, then deletes its library
+// directory the way something outside agentx would: the import branch and
+// the three placements are what is left of the skill.
 func absentHarness(t *testing.T) (h *harness, claude, cortex string) {
 	t.Helper()
 	h, _, _ = absentHome.copy(t)
@@ -50,36 +50,43 @@ func refValue(t *testing.T, h *harness, ref string) string {
 // TestSkillRemoveTakesAwayWhatIsLeftOfASkillTheLibraryNoLongerHolds: the
 // listing warns about a managed skill whose library directory is gone until
 // it is installed again or removed, and the removal always works, whatever
-// the source holds by now. It deletes the import branch, the link into the
+// the source holds by now. It deletes the import branch, the links into the
 // library, dangling now, and the copy this machine recorded, with its copy
-// mode. --from is refused: with no library entry there is no skill for one
-// configuration to keep while another loses it.
+// mode. --from is refused, Universal's included: with no library entry
+// there is no skill for one configuration to keep while another loses it.
 func TestSkillRemoveTakesAwayWhatIsLeftOfASkillTheLibraryNoLongerHolds(t *testing.T) {
 	t.Parallel()
 	h, claude, cortex := absentHarness(t)
+	universal := filepath.Join(h.universal, "alpha")
 
-	one := h.run("--json", "skill", "remove", "alpha", "--from", "cortex")
-	equal(t, "exit of --from", one.exit, 6)
-	e := h.one(one.stdout, "error")
-	equal(t, "message", e["message"], "the library holds no skill directory for alpha, so it cannot be removed from cortex alone")
-	equal(t, "hint", e["hint"], "take what is left of it off the machine with 'agentx skill remove alpha'")
+	for _, from := range []string{"cortex", "universal"} {
+		one := h.run("--json", "skill", "remove", "alpha", "--from", from)
+		equal(t, "exit of --from "+from, one.exit, 6)
+		e := h.one(one.stdout, "error")
+		equal(t, "message", e["message"], "the library holds no skill directory for alpha, so it cannot be removed from "+from+" alone")
+		equal(t, "hint", e["hint"], "take what is left of it off the machine with 'agentx skill remove alpha'")
+	}
 	if _, err := os.Lstat(cortex); err != nil {
 		t.Errorf("the refused removal took cortex's copy: %v", err)
 	}
+	if _, ok := isSymlink(t, universal); !ok {
+		t.Error("the refused removal took Universal's link")
+	}
 	equal(t, "copy_mode after the refusal", copyModeOf(t, h, "alpha"), "cortex")
 
-	out := h.run("--json", "skill", "remove", "alpha", "--from", "universal")
+	out := h.run("--json", "skill", "remove", "alpha")
 	if out.exit != 0 {
 		t.Fatalf("remove: exit %d\n%s", out.exit, out.stderr)
 	}
 	nothingAt(t, "claude-code's link", claude)
 	nothingAt(t, "cortex's copy", cortex)
+	nothingAt(t, "Universal's link", universal)
 	equal(t, "the import branch", refValue(t, h, "refs/heads/managed/alpha"), "")
 	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "")
-	equal(t, "summary", h.one(out.stdout, "result")["summary"], "removed alpha, which the library no longer held: its import branch and 2 placements")
+	equal(t, "summary", h.one(out.stdout, "result")["summary"], "removed alpha, which the library no longer held: its import branch and 3 placements")
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), "")
 	equal(t, "journals", journalCount(t, h), 0)
-	for _, dir := range []string{h.library, filepath.Dir(claude), filepath.Dir(cortex)} {
+	for _, dir := range []string{h.library, filepath.Dir(claude), filepath.Dir(cortex), h.universal} {
 		equal(t, "what is left beside "+dir, strings.Join(hiddenEntries(t, dir), " "), "")
 	}
 	equal(t, "the listing's warnings", strings.Join(warnings(h, h.mustRun("--json", "skill", "list").stderr), "\n"), "")
@@ -109,7 +116,7 @@ func TestSkillRemoveOfAnAbsentSkillSaysAnEditedCopyWent(t *testing.T) {
 	nothingAt(t, "claude-code's link", claude)
 	nothingAt(t, "cortex's copy", cortex)
 	equal(t, "the import branch", refValue(t, h, "refs/heads/managed/alpha"), "")
-	equal(t, "summary", h.one(out.stdout, "result")["summary"], "removed alpha, which the library no longer held: its import branch and 2 placements")
+	equal(t, "summary", h.one(out.stdout, "result")["summary"], "removed alpha, which the library no longer held: its import branch and 3 placements")
 }
 
 // TestSkillRemoveOfAnAbsentSkillWithNoLineageSaysEveryCopyWent: an import
@@ -234,12 +241,13 @@ func TestSkillRemoveLeavesADirectoryThatLostItsSKILLmd(t *testing.T) {
 	if out.exit != 0 {
 		t.Fatalf("remove: exit %d\n%s", out.exit, out.stderr)
 	}
-	contains(t, "the text", out.stdout, "✓ removed alpha, which the library no longer held: 2 placements\n")
+	contains(t, "the text", out.stdout, "✓ removed alpha, which the library no longer held: 3 placements\n")
 	contains(t, "the text", out.stdout, "\n  deleted refs/heads/managed/alpha\n")
 	equal(t, "the warning", out.stderr, "warning: "+lib+" holds no skill and was kept; move it aside before installing alpha again\n")
 	sameTree(t, "the directory left", libraryTree(t, lib), left)
 	nothingAt(t, "claude-code's link", filepath.Join(h.home, ".claude", "skills", "alpha"))
 	nothingAt(t, "cortex's link", filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha"))
+	nothingAt(t, "Universal's link", filepath.Join(h.universal, "alpha"))
 	equal(t, "the import branch", refValue(t, h, "refs/heads/managed/alpha"), "")
 	equal(t, "the listing's warnings", strings.Join(warnings(h, h.mustRun("--json", "skill", "list").stderr), "\n"), "")
 }

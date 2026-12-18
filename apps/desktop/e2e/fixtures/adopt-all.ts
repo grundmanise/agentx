@@ -11,16 +11,21 @@ import type {
   SkillNode,
 } from "#/cli/events.gen.ts";
 
-import { occurrenceAt, skillNode } from "../harness/cli.ts";
+import {
+  libraryPath,
+  occurrenceAt,
+  skillNode,
+  universalPath,
+  universalPlacements,
+} from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { inventory as skillsInventory } from "./skills.ts";
 
 export const VERCEL = "https://github.com/vercel/skills";
 export const TEAM = "https://github.com/team/skills";
-const LIBRARY = "/home/me/.agents/skills";
+const LIBRARY = libraryPath;
 const LOCK = "/home/me/.agents/.skill-lock.json";
 const STORE = "/home/me/.config/skillshare/skills/.metadata.json";
-const universal = ["codex", "gemini-cli"];
 
 /** The Skills CLI's skills to adopt, in name order. */
 export const skillsCliNames = ["commit-style", "deck-outline", "scratch"];
@@ -30,21 +35,12 @@ export const skillshareNames = ["api-docs", "frontend__ui"];
 export const MOVED = "commit-style";
 export const movedReason = `${VERCEL} holds no skill at commit-style now`;
 
-const libraryPlacements = (name: string) =>
-  universal.map((id) => ({
-    configuration: id,
-    kind: "library" as const,
-    mode: "library" as const,
-    path: `${LIBRARY}/${name}`,
-  }));
-
 /** A library directory another tool installed, which agentx does not manage yet. */
 const unmanaged = (name: string): LibraryEntry => ({
   content_hash: `h-${name}`,
   kind: "unmanaged",
   name,
-  placements: libraryPlacements(name),
-  universal,
+  placements: universalPlacements(name),
 });
 
 /** The same directory once adopted: a skill of the source the tool installed it from. */
@@ -52,12 +48,11 @@ const adopted = (name: string, source: string): LibraryEntry => ({
   content_hash: `h-${name}`,
   kind: "managed",
   name,
-  placements: libraryPlacements(name),
+  placements: universalPlacements(name),
   source,
   source_hash: `h-${name}`,
   state: "current",
   subpath: name,
-  universal,
 });
 
 /** The node of a library skill, of this machine, or of `source` once it is adopted from there. */
@@ -67,7 +62,15 @@ const node = (name: string, source?: string): SkillNode =>
     name,
     source === undefined ? { kind: "machine" } : { kind: "source", source },
     `Use this skill to ${name.replace("__", " ")}`,
-    [occurrenceAt(`${LIBRARY}/${name}`, `h-${name}`)]
+    [
+      occurrenceAt(
+        `${universalPath}/${name}`,
+        `h-${name}`,
+        "symlink",
+        `${LIBRARY}/${name}`
+      ),
+      occurrenceAt(`${LIBRARY}/${name}`, `h-${name}`),
+    ]
   );
 
 /** The names this fixture adds to the Skills fixture's library; scratch is there already. */
@@ -143,7 +146,7 @@ const record = (
 ): AdoptionEvent => ({
   file: tool === "vercel" ? LOCK : STORE,
   name,
-  schema_version: 7,
+  schema_version: 8,
   source: tool === "vercel" ? VERCEL : TEAM,
   state,
   subpath: name,
@@ -164,7 +167,7 @@ const legacyRecord: AdoptionEvent = {
   file: LOCK,
   name: "legacy",
   reason: legacyReason,
-  schema_version: 7,
+  schema_version: 8,
   state: "refused",
   tool: "vercel",
   type: "adoption",

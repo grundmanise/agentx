@@ -57,7 +57,11 @@ func TestSkillListReportsManagedAndUnmanaged(t *testing.T) {
 	// source its source's URL and directory; a hub skill, made by skill
 	// new or skill fork, the hub, marked as source list marks
 	// it, and a forked one the upstream it came from too; an unmanaged one
-	// none. Neither command publishes, so both read not published.
+	// none. Neither command publishes, so both read not published. A
+	// skill is placed in Claude Code, Cortex Code and Universal, and the
+	// clients that see what Universal places are not counted again; the
+	// one put in the library by hand is placed nowhere, since no client
+	// reads the library.
 	remote := newHubRemote(t, h)
 	h.setHub(remote)
 	hub := "file://" + remote
@@ -71,9 +75,9 @@ func TestSkillListReportsManagedAndUnmanaged(t *testing.T) {
 		cells[fields[0]] = fields[1:]
 	}
 	equal(t, "alpha's row", cells["alpha"][0]+"|"+cells["alpha"][2], "managed|"+upstream)
-	equal(t, "gamma's row", strings.Join(cells["gamma"], "|"), "managed|current, not published|"+hub+" (hub)|4 placements")
-	equal(t, "delta's row", strings.Join(cells["delta"], "|"), "managed|current, not published|"+hub+" (hub), from "+upstream+"|4 placements")
-	equal(t, "mine's row", strings.Join(cells["mine"], "|"), "unmanaged|-|(none)|2 placements")
+	equal(t, "gamma's row", strings.Join(cells["gamma"], "|"), "managed|current, not published|"+hub+" (hub)|3 placements")
+	equal(t, "delta's row", strings.Join(cells["delta"], "|"), "managed|current, not published|"+hub+" (hub), from "+upstream+"|3 placements")
+	equal(t, "mine's row", strings.Join(cells["mine"], "|"), "unmanaged|-|(none)|0 placements")
 }
 
 // TestSkillListReadsLineageFromTheBranchesAlone is the criterion that keeps

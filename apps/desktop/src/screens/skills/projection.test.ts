@@ -17,17 +17,18 @@ import {
   showArgsOf,
 } from "#/screens/skills/projection.ts";
 
-const libraryPath = "/home/me/.agents/skills";
+const libraryPath = "/home/me/.agentx/skills";
+const universalPath = "/home/me/.agents/skills";
 const source = "https://github.com/acme/skills";
 
 /**
- * An agent's configuration, named `name`, that reads its own skills folder and maybe the library,
+ * An agent's configuration, named `name`, that reads its own skills folder and maybe Universal's,
  * and the plugin folders `pluginDirs`.
  */
 const configuration = (
   id: string,
   name: string,
-  readsLibrary = false,
+  readsUniversal = false,
   pluginDirs: string[] = []
 ): Configuration => ({
   client: id,
@@ -36,14 +37,37 @@ const configuration = (
   id,
   name,
   path: `/home/me/.${id}`,
-  placement: readsLibrary ? "library" : "symlink",
+  placement: readsUniversal ? "universal" : "symlink",
   plugin_dirs: pluginDirs,
-  reads_library: readsLibrary,
+  reads_universal: readsUniversal,
   skill_dirs: [
-    ...(readsLibrary ? [libraryPath] : []),
+    ...(readsUniversal ? [universalPath] : []),
     `/home/me/.${id}/skills`,
   ],
 });
+
+/** The Universal configuration, whose skills folder Codex reads. */
+const universal: Configuration = {
+  ...configuration("universal", "Universal"),
+  path: universalPath,
+  skill_dirs: [universalPath],
+};
+
+/** Universal's link to a library skill, and Codex's sight of it, at `path`. */
+const universalPlacements = (path: string) => [
+  {
+    configuration: "codex",
+    kind: "universal" as const,
+    mode: "universal" as const,
+    path,
+  },
+  {
+    configuration: "universal",
+    kind: "symlink" as const,
+    mode: "symlink" as const,
+    path,
+  },
+];
 
 /** An occurrence of a skill at `path` of content `hash`, that leads to `resolved`. */
 const occurrence = (
@@ -79,8 +103,8 @@ const node = (
 });
 
 /**
- * A library skill of content `hash`: in the library, which Codex reads, and linked from Claude
- * Code's own folder when `linkedTo` says where the link leads.
+ * A library skill of content `hash`: in the library, linked from Universal's folder, which Codex
+ * reads, and from Claude Code's own folder when `linkedTo` says where the links lead.
  */
 const librarySkill = (
   name: string,
@@ -88,6 +112,7 @@ const librarySkill = (
   linkedTo?: string
 ): { entry: LibraryEntry; node: SkillNode } => {
   const link = `/home/me/.claude-code/skills/${name}`;
+  const shared = `${universalPath}/${name}`;
   return {
     entry: {
       content_hash: hash,
@@ -104,23 +129,20 @@ const librarySkill = (
                 path: link,
               },
             ]),
-        {
-          configuration: "codex",
-          kind: "library",
-          mode: "library",
-          path: `${libraryPath}/${name}`,
-        },
+        ...universalPlacements(shared),
       ],
       source,
       subpath: `skills/${name}`,
-      universal: ["codex"],
     },
     node: node(
       name,
       { kind: "source", source },
       linkedTo === undefined
         ? []
-        : [occurrence(link, "symlink", hash, linkedTo)]
+        : [
+            occurrence(link, "symlink", hash, linkedTo),
+            occurrence(shared, "symlink", hash, linkedTo),
+          ]
     ),
   };
 };
@@ -131,6 +153,7 @@ const configurations = [
   configuration("claude-code", "Claude Code", false, [pluginPath]),
   configuration("codex", "Codex", true),
   configuration("cursor", "Cursor"),
+  universal,
 ];
 
 const inLibrary = [
@@ -163,6 +186,7 @@ const inventory: InventoryEvent = {
     label: "studio-mac",
     library: libraryPath,
     settings_file: "/home/me/.agentx/settings.json",
+    universal: universalPath,
   },
   mcp_servers: [],
   plugins: [
@@ -182,7 +206,7 @@ const inventory: InventoryEvent = {
     },
   ],
   scan_counter: 1,
-  schema_version: 7,
+  schema_version: 8,
   settings: { ignore_system_files: true },
   skills: [
     ...inLibrary.map((s) => s.node),
@@ -212,12 +236,13 @@ test("the places of a skill come from the inventory, the library first", () => {
       inventory.configurations,
       library ?? undefined
     ).map((l) => [l.label, l.path, l.directory, l.symlink]);
-  // A library skill: the library entry, then each placement in a client's own directory, which
-  // opens where it resolves; a hub skill resolves into its skill folder.
+  // A library skill: the library entry, then each placement in a skills folder, which opens
+  // where it resolves, Universal's for the agents that read it; a hub skill resolves into its
+  // skill folder.
   assert.deepEqual(places("pdf", libraryPath), [
     ["Library", `${libraryPath}/pdf`, `${libraryPath}/pdf`, false],
     [
-      "Claude Code",
+      "Claude Code, Universal",
       "/home/me/.claude-code/skills/pdf",
       `${libraryPath}/pdf`,
       true,
@@ -231,7 +256,7 @@ test("the places of a skill come from the inventory, the library first", () => {
       false,
     ],
     [
-      "Claude Code",
+      "Claude Code, Universal",
       "/home/me/.claude-code/skills/pdf-letters",
       "/home/me/.agentx/worktrees/pdf-letters/pdf-letters",
       true,
@@ -284,7 +309,7 @@ test("the places of a skill come from the inventory, the library first", () => {
     ]),
     [
       ["Library", `${libraryPath}/pdf`],
-      ["Claude Code, Cursor", "/home/me/.claude-code/skills/pdf"],
+      ["Claude Code, Universal, Cursor", "/home/me/.claude-code/skills/pdf"],
     ]
   );
   // A plugin's skill and a skill a client holds on its own: each sighting, named by its agent.
@@ -307,13 +332,15 @@ test("the places of a skill come from the inventory, the library first", () => {
   // While the library's path is unknown, a library skill's placements are all it has.
   assert.deepEqual(places("pdf", null), [
     [
-      "Claude Code",
+      "Claude Code, Universal",
       "/home/me/.claude-code/skills/pdf",
       `${libraryPath}/pdf`,
       true,
     ],
   ]);
-  assert.deepEqual(places("draft", null), []);
+  assert.deepEqual(places("draft", null), [
+    ["Universal", `${universalPath}/draft`, `${universalPath}/draft`, true],
+  ]);
 });
 
 test("a library skill is its node by origin and name, whatever version an occurrence holds", () => {
@@ -331,15 +358,7 @@ test("a library skill is its node by origin and name, whatever version an occurr
     content_hash: "h-notes",
     kind: "unmanaged",
     name: "notes",
-    placements: [
-      {
-        configuration: "codex",
-        kind: "library",
-        mode: "library",
-        path: `${libraryPath}/notes`,
-      },
-    ],
-    universal: ["codex"],
+    placements: universalPlacements(`${universalPath}/notes`),
   };
   const [pdf] = inLibrary;
   const rows = projectRows({
@@ -364,6 +383,12 @@ test("a library skill is its node by origin and name, whatever version an occurr
         node("pdf", { kind: "source", source }, [edited]),
         node("notes", { kind: "machine" }, [
           occurrence(`${libraryPath}/notes`, "directory", "h-notes"),
+          occurrence(
+            `${universalPath}/notes`,
+            "symlink",
+            "h-notes",
+            `${libraryPath}/notes`
+          ),
           displaced,
         ]),
       ],
@@ -379,7 +404,11 @@ test("a library skill is its node by origin and name, whatever version an occurr
     ]),
     [
       ["pdf", "version h-pdf-edited", [`claude-code ${edited.path}`]],
-      ["notes", "version h-notes", [`codex ${libraryPath}/notes`]],
+      [
+        "notes",
+        "version h-notes",
+        [`codex ${universalPath}/notes`, `universal ${universalPath}/notes`],
+      ],
       [
         "skill:machine:notes:machine-1",
         "version h-notes-mine",
@@ -413,7 +442,12 @@ test("a folder of an agent's own under a library skill's name that holds its ver
     [
       [
         "pdf",
-        [`claude-code /home/me/.claude-code/skills/pdf`, `cursor ${own.path}`],
+        [
+          `claude-code /home/me/.claude-code/skills/pdf`,
+          `codex ${universalPath}/pdf`,
+          `cursor ${own.path}`,
+          `universal ${universalPath}/pdf`,
+        ],
       ],
       ["skill:machine:pdf:machine-1", [`codex ${other.path}`]],
     ]
@@ -428,7 +462,6 @@ test("a hub skill whose folder is missing: listed with its pill, and read for no
     name: "letters",
     placements: [],
     skill_folder: "/home/me/Code/skills/letters",
-    universal: [],
   };
   const rows = projectRows({
     inventory: { ...inventory, library: [...inventory.library, missing] },
@@ -448,7 +481,6 @@ test("a hub skill shows the fork glyph only when it was forked from a skill of a
     name: "notes",
     placements: [],
     source,
-    universal: [],
     ...(upstream === undefined ? {} : { upstream }),
   });
   assert.equal(

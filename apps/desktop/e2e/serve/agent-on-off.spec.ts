@@ -273,7 +273,7 @@ test("a skill folder the agent holds by hand stays when the skill is turned off 
   // Junie takes copies, so a folder agentx did not copy there is the agent's own.
   await agentx(machine, "config", "placement", "junie", "copy");
   const own = path.join(machine.home, ".junie", "skills", "api-docs");
-  cpSync(path.join(machine.home, ".agents", "skills", "api-docs"), own, {
+  cpSync(path.join(machine.home, ".agentx", "skills", "api-docs"), own, {
     recursive: true,
   });
   await page.goto("/#/skills");

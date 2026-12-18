@@ -6,12 +6,11 @@ import type { Locator, Page } from "@playwright/test";
 
 import {
   inventory,
-  LIBRARY,
   manyAgentsInventory,
   manyConfigurations,
 } from "./fixtures/agents.ts";
 import { registerShowReads } from "./fixtures/skills.ts";
-import { expect, test } from "./harness/cli.ts";
+import { expect, test, universalPath } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
 const launchLines = [
@@ -79,8 +78,8 @@ test("lists the Universal card first, then the direct agents, with their counts"
   );
 
   const universal = card(page, "Universal");
-  await expect(universal).toContainText("Read your shared library");
-  await expect(universal).toContainText(LIBRARY);
+  await expect(universal).toContainText("Read one shared skills folder");
+  await expect(universal).toContainText(universalPath);
   await expect(universal.getByRole("region")).toHaveCount(2);
   await expect(universal.getByRole("region", { name: "Codex" })).toContainText(
     "7 skills · 1 server"
@@ -100,9 +99,11 @@ test("the Universal card wraps many agents into rows and stacks five logos", asy
   cli,
   page,
 }) => {
-  const configurations = manyConfigurations
-    .slice(0, 24)
-    .map((c, i) => ({ ...c, reads_library: i >= 4 }));
+  const configurations = manyConfigurations.slice(0, 24).map((c, i) => ({
+    ...c,
+    placement: i >= 4 ? ("universal" as const) : ("symlink" as const),
+    reads_universal: i >= 4,
+  }));
   cli.onServeStart({ events: [{ ...manyAgentsInventory(), configurations }] });
   await page.goto("/#/agents");
   const universal = card(page, "Universal");
@@ -504,7 +505,7 @@ test("a count opens its screen filtered to that agent, without selecting the car
   await expect(servers.getByRole("row", { name: "github" })).toBeVisible();
 });
 
-test("an agent whose skills folder links to the library: a direct agent whose placement is fixed", async ({
+test("an agent whose skills folder links to Universal's: a column of the Universal card, with no placement of its own", async ({
   cli,
   page,
 }) => {
@@ -513,17 +514,20 @@ test("an agent whose skills folder links to the library: a direct agent whose pl
       {
         ...inventory,
         configurations: inventory.configurations.map((c) =>
-          c.id === "claude-code" ? { ...c, placement: "library" as const } : c
+          c.id === "claude-code" ? { ...c, placement: "universal" as const } : c
         ),
       },
     ],
   });
   await page.goto("/#/agents");
-  const claude = page
-    .getByRole("region", { name: "Direct agents" })
-    .getByRole("article", { exact: true, name: "Claude Code" });
-  await expect(claude).toBeVisible();
-  const control = claude.getByRole("radiogroup", { name: "Placement" });
-  await expect(control.getByRole("radio", { name: "Symlink" })).toBeChecked();
-  await expect(control.getByRole("radio", { name: "Copy" })).toBeDisabled();
+  await expect(
+    page
+      .getByRole("article", { exact: true, name: "Universal" })
+      .getByRole("region", { exact: true, name: "Claude Code" })
+  ).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Direct agents" })
+      .getByRole("article", { exact: true, name: "Claude Code" })
+  ).toHaveCount(0);
 });

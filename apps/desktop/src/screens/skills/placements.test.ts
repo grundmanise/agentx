@@ -64,7 +64,6 @@ const libraryEntry = (
   kind: source === undefined && !hub ? "unmanaged" : "managed",
   name,
   placements: [],
-  universal: [],
   ...(source === undefined ? {} : { source, subpath: name }),
 });
 
@@ -81,9 +80,11 @@ const configuration = (
   path: `/home/me/.${id}`,
   placement: "symlink",
   plugin_dirs: pluginDirs,
-  reads_library: false,
+  reads_universal: false,
   skill_dirs: [`/home/me/.${id}/skills`],
 });
+
+const universalPath = "/home/me/.agents/skills";
 
 /**
  * The machine: a library with an unmanaged skill, one the Skills CLI's record refuses and pdf of a
@@ -93,6 +94,17 @@ const inventory = {
   configurations: [
     configuration("claude-code", "Claude Code"),
     configuration("cursor", "Cursor", [pluginPath]),
+    {
+      ...configuration("universal", "Universal"),
+      path: universalPath,
+      skill_dirs: [universalPath],
+    },
+    {
+      ...configuration("codex", "Codex"),
+      placement: "universal",
+      reads_universal: true,
+      skill_dirs: [universalPath, "/home/me/.codex/skills"],
+    },
   ],
   library: [
     libraryEntry("scratch"),
@@ -148,6 +160,16 @@ const ownJournal = inCursor("journal");
 const ownScratch = inCursor("scratch");
 /** Cursor's own directory whose name reads as a flag. */
 const dashed = inCursor("--all");
+/** A directory in Codex's own skills directory: Codex reads Universal and places nothing. */
+const inCodex = inCursor("codex-notes", {
+  path: "/home/me/.codex/skills/codex-notes",
+  resolved_path: "/home/me/.codex/skills/codex-notes",
+});
+/** A directory in Universal's folder, which Codex sees too. */
+const inUniversal = inCursor("shared-notes", {
+  path: `${universalPath}/shared-notes`,
+  resolved_path: `${universalPath}/shared-notes`,
+});
 
 /** The row `key` names on the machine with `more` skills, where the inventory lists `adoptable`. */
 const rowOf = (key: string, adoptable: Adoptable[], more: SkillNode[] = []) => {
@@ -163,12 +185,13 @@ const rowOf = (key: string, adoptable: Adoptable[], more: SkillNode[] = []) => {
       home: "/home/me/.agentx",
       id: "machine-1",
       label: "studio-mac",
-      library: "/home/me/.agents/skills",
+      library: "/home/me/.agentx/skills",
       settings_file: "/home/me/.agentx/settings.json",
+      universal: "/home/me/.agents/skills",
     },
     mcp_servers: [],
     scan_counter: 1,
-    schema_version: 7,
+    schema_version: 8,
     settings: { ignore_system_files: true },
     sources: [],
     type: "inventory",
@@ -259,6 +282,16 @@ const table: [
       [ownScratch]
     ),
     ["skill", "import", "scratch"],
+  ],
+  [
+    "a directory in Universal's folder, which an agent that reads it sees too",
+    rowOf("skill:machine:shared-notes", [], [inUniversal]),
+    ["skill", "import", "shared-notes"],
+  ],
+  [
+    "a directory in the own folder of an agent that reads Universal",
+    rowOf("skill:machine:codex-notes", [], [inCodex]),
+    ["skill", "import", "codex-notes"],
   ],
   [
     "a symlink in a client's own skills directory",

@@ -1,6 +1,5 @@
 // What the Agents page says about each agent configuration, read from the inventory and nothing
-// else: its counts from the inventory's edges, the skills it sees and the plugin folders it reads,
-// and the library's path.
+// else: its counts from the inventory's edges, the skills it sees and the plugin folders it reads.
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { sightingsOf } from "#/screens/skills/sightings.ts";
 
@@ -36,34 +35,6 @@ export const countsOf = (
     ).length;
   }
   return counts;
-};
-
-const dirname = (path: string) => {
-  const at = path.lastIndexOf("/");
-  return at <= 0 ? path : path.slice(0, at);
-};
-
-/**
- * The library's path, from a library placement of the inventory in a configuration that reads
- * the library: a library-mode placement, or any sighting. Undefined when the inventory shows
- * none.
- */
-export const libraryPathOf = (
-  inventory: InventoryEvent
-): string | undefined => {
-  const universal = new Set(
-    inventory.configurations.filter((c) => c.reads_library).map((c) => c.id)
-  );
-  const placement = inventory.library
-    .flatMap((e) => e.placements)
-    .find((p) => p.mode === "library" && universal.has(p.configuration));
-  if (placement !== undefined) {
-    return dirname(placement.path);
-  }
-  const sighting = [...sightingsOf(inventory).values()]
-    .flat()
-    .find((o) => universal.has(o.configuration) && o.plugin === undefined);
-  return sighting === undefined ? undefined : dirname(sighting.path);
 };
 
 /**

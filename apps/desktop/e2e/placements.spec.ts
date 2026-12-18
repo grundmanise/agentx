@@ -550,7 +550,7 @@ test.describe("banners", () => {
           name: "scratch",
           problem: "removed",
           reason: `${source} holds no skill at skills/scratch now`,
-          schema_version: 7,
+          schema_version: 8,
           state: "refused",
           tool: "vercel",
           type: "adoption",
@@ -615,17 +615,15 @@ test.describe("banners", () => {
     page,
   }) => {
     await openSkill(cli, page, "draft");
-    // With no client that reads the library, a skill placed nowhere is in no agent.
+    // Out of Universal, a skill placed nowhere is in no agent.
     await cli.serveEmit([
       {
         ...inventory,
-        configurations: inventory.configurations.filter(
-          (c) => !c.reads_library
-        ),
         library: inventory.library.map((e) => ({
           ...e,
-          placements: e.placements.filter((p) => p.mode !== "library"),
-          universal: [],
+          placements: e.placements.filter(
+            (p) => p.mode !== "universal" && p.configuration !== "universal"
+          ),
         })),
         scan_counter: 2,
       },

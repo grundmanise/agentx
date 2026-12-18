@@ -281,8 +281,8 @@ type machineSkillEvent struct {
 // branch the hub does not hold yet is born with this machine's hub, as a
 // snapshot always holds the settings an apply needs. With asCopy, the
 // configurations it places the skill in are recorded in the snapshot's
-// copy_mode, as skill place --copy records them in this machine's, but for
-// a universal client, which holds no copy.
+// copy_mode, as skill place --copy records them in this machine's. A client
+// that sees what Universal places is refused, see cloudReader.
 func (inv *invocation) placeOnMachine(ctx context.Context, id, name string, to []string, asCopy, force bool) error {
 	if err := cloudOnly(id); err != nil {
 		return err
@@ -296,12 +296,14 @@ func (inv *invocation) placeOnMachine(ctx context.Context, id, name string, to [
 			return fail(exitUsage, clipped(sanitised(c))+" is not a configuration id", "give a configuration id, such as claude-code")
 		}
 		// The cloud machine's configurations are not detected here, so an id
-		// is held to the registry instead: a typo, or the reserved
-		// universal, would otherwise be pushed as a placement no client
-		// ever reads.
+		// is held to the registry instead: a typo would otherwise be pushed
+		// as a placement no client ever reads.
 		if _, ok := scan.Lookup(c); !ok {
 			return fail(exitNotFound, fmt.Sprintf("configuration %q is not one agentx knows", c),
 				"give the configuration id of an agent client, such as claude-code")
+		}
+		if err := cloudReader(c); err != nil {
+			return err
 		}
 	}
 	if why := nameRefusal(name); why != "" {
@@ -347,7 +349,7 @@ func (inv *invocation) placeOnMachine(ctx context.Context, id, name string, to [
 	placeInSnapshot(&snap, entry, ids)
 	if asCopy {
 		if err := editCopies(&snap, func(e *settingsEdit) {
-			e.addCopies(name, slices.DeleteFunc(slices.Clone(ids), cloudUniversal))
+			e.addCopies(name, ids)
 		}); err != nil {
 			return err
 		}
@@ -366,11 +368,10 @@ func (inv *invocation) placeOnMachine(ctx context.Context, id, name string, to [
 
 // removeFromMachine is skill remove naming the cloud machine: it takes the
 // configurations from names out of the skill's entry in the cloud
-// machine's snapshot, and out of its copy_mode, or, without from or with
-// --from universal, deletes the entry and its copy_mode, and changes
-// nothing on this machine's disk. A universal
-// client named in from is refused, as on a computer: it sees every skill
-// the snapshot lists, so it cannot lose one alone.
+// machine's snapshot, and out of its copy_mode, or, without from, deletes
+// the entry and its copy_mode, and changes nothing on this machine's disk.
+// A client that sees what Universal places is refused, as on a computer,
+// see cloudReader.
 func (inv *invocation) removeFromMachine(ctx context.Context, id, name string, from []string, remote bool) error {
 	if err := cloudOnly(id); err != nil {
 		return err
@@ -379,13 +380,13 @@ func (inv *invocation) removeFromMachine(ctx context.Context, id, name string, f
 		return fail(exitUsage, "--remote and --machine cannot both be given",
 			"--remote deletes a hub skill's branches on the hub; drop it to change the "+cloudMachine+" machine")
 	}
-	for _, c := range namedConfigurations(from) {
+	for _, c := range from {
 		if !configurationID(c) {
 			return fail(exitUsage, clipped(sanitised(c))+" is not a configuration id", "give a configuration id, such as claude-code, or universal")
 		}
-	}
-	if err := cloudRemoval(name, from, cloudUniversal); err != nil {
-		return err
+		if err := cloudReader(c); err != nil {
+			return err
+		}
 	}
 	b, err := inv.readMachineBranch(ctx, id)
 	if err != nil {
@@ -395,7 +396,7 @@ func (inv *invocation) removeFromMachine(ctx context.Context, id, name string, f
 	if err != nil {
 		return err
 	}
-	whole, ok := removeFromSnapshot(&snap, name, namedConfigurations(from))
+	whole, ok := removeFromSnapshot(&snap, name, from)
 	if !ok {
 		return fail(exitNotFound, "the "+id+" machine has no skill called "+sanitised(name),
 			"the "+id+" machine has the skills its snapshot on "+b.name()+" lists")
@@ -404,7 +405,7 @@ func (inv *invocation) removeFromMachine(ctx context.Context, id, name string, f
 		if whole {
 			e.dropSkill(name)
 		} else {
-			e.dropCopies(name, namedConfigurations(from))
+			e.dropCopies(name, from)
 		}
 	}); err != nil {
 		return err
@@ -413,10 +414,10 @@ func (inv *invocation) removeFromMachine(ctx context.Context, id, name string, f
 	placements := []string{}
 	op := lineage.OperationTrailers{Operation: lineage.OperationRemove, Skill: name}
 	if !whole {
-		named := strings.Join(namedConfigurations(from), ", ")
+		named := strings.Join(from, ", ")
 		subject, done = "Remove "+name+" from "+named, "removed "+name+" from "+named+" on the "+id+" machine"
 		placements = snapshotEntry(snap, name).Placements
-		op.Configurations = slices.Compact(slices.Sorted(slices.Values(namedConfigurations(from))))
+		op.Configurations = slices.Compact(slices.Sorted(slices.Values(from)))
 	}
 	command := skillCommand("remove", name, append(fromFlags(from), "--machine", id)...)
 	commit, pushed, err := inv.pushSnapshot(ctx, b, snap, subject, op, command)
@@ -465,50 +466,28 @@ func fromFlags(from []string) []string {
 	return flags
 }
 
-// cloudUniversal reports whether the configuration id names a client that
-// reads the library on the cloud machine, which sees every skill the
-// library holds. The cloud machine's disk is not this one's, so the answer
-// is the registry's alone: a client whose skills directories name the
-// library, at the default place, of a home made fresh. A symlink or an
-// AGENTX_LIBRARY on this machine changes nothing. A client the registry
-// does not know is not one.
-func cloudUniversal(id string) bool {
+// cloudReader refuses the configuration id on the cloud machine when its
+// client sees what Universal places there and has no placement of its own.
+// The cloud machine's disk is not this one's, so the answer is the
+// registry's alone, for a home made fresh: a client whose skills
+// directories name Universal's. A client the registry does not know is not
+// one.
+func cloudReader(id string) error {
 	c, ok := scan.Lookup(id)
 	if !ok {
-		return false
+		return nil
 	}
-	d := home.Dirs{User: cloudUser, Library: filepath.Join(cloudUser, ".agents", "skills")}
-	return slices.Contains(scan.SkillsDirs(c, d), d.Library)
+	d := home.Dirs{User: cloudUser, Universal: filepath.Join(cloudUser, ".agents", "skills")}
+	if !scan.ReadsUniversal(c, d) {
+		return nil
+	}
+	return fail(exitRefused, c.Name()+" sees the skills placed in Universal and has no placement of its own",
+		"name universal instead")
 }
 
-// cloudUser is the home cloudUniversal reads the registry in: any path
-// will do, since only where the library is beside it matters.
+// cloudUser is the home cloudReader reads the registry in: any path will
+// do, since only where Universal's skills directory is beside it matters.
 const cloudUser = "/home/cloud"
-
-// cloudRemoval refuses a removal from the cloud machine that cannot be
-// made, before anything is read: --from naming a universal client, which
-// sees every skill the snapshot lists and cannot lose one alone, and
-// --from universal beside a configuration, as on a computer, see
-// removalTargets. Pure but for universal.
-func cloudRemoval(name string, from []string, universal func(string) bool) error {
-	named := namedConfigurations(from)
-	var reads []string
-	for _, id := range named {
-		if universal(id) && !slices.Contains(reads, id) {
-			reads = append(reads, id)
-		}
-	}
-	sort.Strings(reads)
-	if len(reads) > 0 {
-		return fail(exitRefused, universalRefusal(reads, name),
-			"take "+name+" off the "+cloudMachine+" machine with '"+skillCommand("remove", name, "--machine", cloudMachine)+"'")
-	}
-	if len(named) > 0 && len(named) < len(from) {
-		return fail(exitUsage, "--from universal and --from "+named[0]+" cannot both be given",
-			"--from universal asks for the removal without --from; drop it to remove only the configurations you name")
-	}
-	return nil
-}
 
 // machineEntry is the entry skill place writes for the skill called name:
 // one that follows the latest version, naming the skill as this machine's

@@ -22,8 +22,8 @@ import (
 var update = flag.Bool("update", false, "rewrite the golden inventory files from the current output")
 
 // fixture builds one machine under the harness's HOME. Paths are relative to
-// HOME, link targets too. The library is moved under HOME so that every path
-// in the inventory starts with it.
+// HOME, link targets too, except one that starts with $AGENTX_HOME/, which is
+// relative to agentx home: the library is <agentx home>/skills.
 type fixture struct {
 	files    map[string]string
 	links    map[string]string
@@ -47,8 +47,6 @@ func skill(name, description string) string {
 
 func (h *harness) build(t *testing.T, f fixture) {
 	t.Helper()
-	h.library = filepath.Join(h.home, ".agents", "skills")
-	h.env["AGENTX_LIBRARY"] = h.library
 	h.config = filepath.Join(h.home, ".config")
 	h.env["XDG_CONFIG_HOME"] = h.config
 	for _, dir := range f.dirs {
@@ -57,7 +55,7 @@ func (h *harness) build(t *testing.T, f fixture) {
 		}
 	}
 	for path, content := range f.files {
-		full := filepath.Join(h.home, path)
+		full := h.fixturePath(path)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -67,11 +65,11 @@ func (h *harness) build(t *testing.T, f fixture) {
 		}
 	}
 	for path, target := range f.links {
-		full := filepath.Join(h.home, path)
+		full := h.fixturePath(path)
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(filepath.Join(h.home, target), full); err != nil {
+		if err := os.Symlink(h.fixturePath(target), full); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -88,14 +86,37 @@ func (h *harness) build(t *testing.T, f fixture) {
 	h.env["AGENTX_INSTANCE_ID"] = "instance-test"
 }
 
-// portable replaces HOME with ~, and agentx home with $AGENTX_HOME, so
+// fixturePath is where a fixture's path is: under agentx home for one that
+// starts with $AGENTX_HOME/, and under HOME for any other.
+func (h *harness) fixturePath(path string) string {
+	if rest, ok := strings.CutPrefix(path, "$AGENTX_HOME/"); ok {
+		return filepath.Join(h.agentx, rest)
+	}
+	return filepath.Join(h.home, path)
+}
+
+// agentxInHome moves agentx home, and the library with it, under HOME, as
+// it is by default: the scan names a path under HOME by ~, so the ids it
+// derives from the path of a library skill are the same in every temporary
+// directory.
+func (h *harness) agentxInHome() {
+	h.t.Helper()
+	h.agentx = filepath.Join(h.home, ".agentx")
+	h.library = filepath.Join(h.agentx, "skills")
+	h.env["AGENTX_HOME"] = h.agentx
+	if err := os.MkdirAll(h.library, 0o755); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+// portable replaces agentx home with $AGENTX_HOME, and then HOME with ~, so
 // output compares across temporary directories.
 func (h *harness) portable(text string) string {
-	for dir, name := range map[string]string{h.home: "~", h.agentx: "$AGENTX_HOME"} {
-		if real, err := filepath.EvalSymlinks(dir); err == nil && real != dir {
-			text = strings.ReplaceAll(text, real, name)
+	for _, r := range []struct{ dir, name string }{{h.agentx, "$AGENTX_HOME"}, {h.home, "~"}} {
+		if real, err := filepath.EvalSymlinks(r.dir); err == nil && real != r.dir {
+			text = strings.ReplaceAll(text, real, r.name)
 		}
-		text = strings.ReplaceAll(text, dir, name)
+		text = strings.ReplaceAll(text, r.dir, r.name)
 	}
 	return text
 }
@@ -150,22 +171,27 @@ var fixtures = map[string]fixture{
 			".claude/skills/lost": ".agents/skills/missing",
 		},
 	},
-	// No client here reads the library, so a warning about a directory of
-	// it can only come from the scan's own read of the library, the one
-	// the inventory's library entries are built from.
+	// No agent reads the library, so a warning about a directory of it can
+	// only come from the scan's own read of the library, the one the
+	// inventory's library entries are built from.
 	"library-broken-symlink": {
 		files: map[string]string{
-			".claude/skills/commit/SKILL.md": skill("commit", "Write a commit message"),
-			".agents/skills/real/SKILL.md":   skill("real", "A library skill"),
+			".claude/skills/commit/SKILL.md":    skill("commit", "Write a commit message"),
+			"$AGENTX_HOME/skills/real/SKILL.md": skill("real", "A library skill"),
 		},
 		links: map[string]string{
-			".agents/skills/dangling": ".agents/skills/missing",
+			"$AGENTX_HOME/skills/dangling": "$AGENTX_HOME/skills/missing",
 		},
 	},
+	// A library skill placed in Universal, which Codex, disabled, Gemini CLI
+	// and Cursor read.
 	"library-read-by-codex": {
 		dirs: []string{".codex", ".gemini", ".cursor"},
 		files: map[string]string{
-			".agents/skills/commit/SKILL.md": skill("commit", "Write a commit message"),
+			"$AGENTX_HOME/skills/commit/SKILL.md": skill("commit", "Write a commit message"),
+		},
+		links: map[string]string{
+			".agents/skills/commit": "$AGENTX_HOME/skills/commit",
 		},
 		settings: `{"schema_version":1,"disabled_configurations":["codex"]}`,
 	},
@@ -479,6 +505,7 @@ func TestScanGolden(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := newHarness(t)
+			h.agentxInHome()
 			h.build(t, f)
 			args := scanArgs(h, f)
 
@@ -600,7 +627,7 @@ func TestScanConfigurationFlag(t *testing.T) {
 	events := h.events(out.stdout)
 	equal(t, "error.code", events[0]["code"], "not_found")
 	equal(t, "error.message", events[0]["message"], `configuration "codex" is not detected`)
-	equal(t, "error.hint", events[0]["hint"], "detected configurations: claude-code, cursor")
+	equal(t, "error.hint", events[0]["hint"], "detected configurations: claude-code, cursor, universal")
 }
 
 func TestScanHoldsSharedLock(t *testing.T) {
@@ -610,7 +637,7 @@ func TestScanHoldsSharedLock(t *testing.T) {
 
 	out := h.run("--json", "scan")
 	equal(t, "exit", out.exit, 0)
-	equal(t, "home entries", listDir(t, h.agentx), "cache lock machine.json mutations ops")
+	equal(t, "home entries", listDir(t, h.agentx), "cache lock machine.json mutations ops skills")
 
 	holdLock(t, h)
 	out = h.run("--json", "scan")
@@ -632,7 +659,7 @@ func TestConfigEnableDisable(t *testing.T) {
 		}
 		return m
 	}
-	if got, want := enabled(h.inventory(t)), (map[string]bool{"claude-code": true, "cursor": true}); !reflect.DeepEqual(got, want) {
+	if got, want := enabled(h.inventory(t)), (map[string]bool{"claude-code": true, "cursor": true, "universal": true}); !reflect.DeepEqual(got, want) {
 		t.Errorf("enabled = %v, want %v", got, want)
 	}
 
@@ -650,7 +677,7 @@ func TestConfigEnableDisable(t *testing.T) {
 	if got, want := readSettingsFile(t, h)["disabled_configurations"], []any{"cursor"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("disabled_configurations = %v, want %v", got, want)
 	}
-	if got, want := enabled(h.inventory(t)), (map[string]bool{"claude-code": true, "cursor": false}); !reflect.DeepEqual(got, want) {
+	if got, want := enabled(h.inventory(t)), (map[string]bool{"claude-code": true, "cursor": false, "universal": true}); !reflect.DeepEqual(got, want) {
 		t.Errorf("enabled = %v, want %v", got, want)
 	}
 	out = h.run("config", "list")
@@ -677,7 +704,7 @@ func TestConfigEnableDisable(t *testing.T) {
 		equal(t, "exit", out.exit, 5)
 		events = h.events(out.stdout)
 		equal(t, "error.code", events[0]["code"], "not_found")
-		equal(t, "error.hint", events[0]["hint"], "detected configurations: claude-code, cursor")
+		equal(t, "error.hint", events[0]["hint"], "detected configurations: claude-code, cursor, universal")
 	}
 	for _, args := range [][]string{{"config", "enable"}, {"config", "enable", "claude-code", "cursor", "--place-all"}} {
 		equal(t, "exit", h.run(args...).exit, 1)
@@ -692,9 +719,9 @@ func TestScanSpawnBudget(t *testing.T) {
 	f := fixture{dirs: []string{".codex", ".gemini", ".cursor"}, files: map[string]string{}, links: map[string]string{}}
 	for i := 0; i < 100; i++ {
 		name := fmt.Sprintf("skill-%03d", i)
-		f.files[".agents/skills/"+name+"/SKILL.md"] = skill(name, "Skill number "+name)
-		f.files[".agents/skills/"+name+"/notes.md"] = strings.Repeat("notes\n", i)
-		f.links[".claude/skills/"+name] = ".agents/skills/" + name
+		f.files["$AGENTX_HOME/skills/"+name+"/SKILL.md"] = skill(name, "Skill number "+name)
+		f.files["$AGENTX_HOME/skills/"+name+"/notes.md"] = strings.Repeat("notes\n", i)
+		f.links[".claude/skills/"+name] = "$AGENTX_HOME/skills/" + name
 	}
 	h.build(t, f)
 
@@ -829,7 +856,7 @@ func TestScanListsNoLibraryWhenTheStoreCannotBeRead(t *testing.T) {
 	writeFile(t, filepath.Join(store, "HEAD"), "garbage\n")
 
 	inventory := h.inventory(t)
-	equal(t, "configurations", len(inventory["configurations"].([]any)), 4)
+	equal(t, "configurations", len(inventory["configurations"].([]any)), 5)
 	equal(t, "skills", strings.Join(skillNames(inventory), " "), "alpha")
 	equal(t, "library", len(inventory["library"].([]any)), 0)
 	warnings := inventory["warnings"].([]any)
@@ -840,7 +867,7 @@ func TestScanListsNoLibraryWhenTheStoreCannotBeRead(t *testing.T) {
 	// A text scan reads no lineage, and inventories the machine all the same.
 	text := h.run("scan")
 	equal(t, "text exit", text.exit, 0)
-	contains(t, "text scan", text.stdout, "4 configurations, 1 skill, 0 servers, 0 plugins detected")
+	contains(t, "text scan", text.stdout, "5 configurations, 1 skill, 0 servers, 0 plugins detected")
 
 	list := h.run("--json", "skill", "list")
 	equal(t, "skill list exit", list.exit, 8)
@@ -903,7 +930,7 @@ func TestScanPrintsWhatTheInventoryHolds(t *testing.T) {
 	}{
 		{fixture: "broken-symlink", warnings: []string{"~/.claude/skills/gone: broken symlink, skipped"}},
 		{fixture: "broken-symlinks", warnings: []string{"~/.claude/skills: 2 broken symlinks (gone, lost), skipped"}},
-		{fixture: "library-broken-symlink", warnings: []string{"~/.agents/skills/dangling: broken symlink, skipped"}},
+		{fixture: "library-broken-symlink", warnings: []string{"$AGENTX_HOME/skills/dangling: broken symlink, skipped"}},
 		{fixture: "unparsable-frontmatter", warnings: []string{
 			"~/.claude/skills/broken/SKILL.md: unparsable frontmatter at line 3: non-map value is specified, using the directory name",
 			"~/.claude/skills/nameless/SKILL.md: frontmatter has no name, using the directory name",

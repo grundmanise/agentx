@@ -174,9 +174,7 @@ func (inv *invocation) createFork(ctx context.Context, gitDir, name, dir, commit
 	// directory a copy was staged in.
 	sweepStaged(filepath.Dir(folder))
 	for _, t := range targets {
-		if !t.atLibrary {
-			sweepStaged(t.dir)
-		}
+		sweepStaged(t.dir)
 	}
 	edit, err := inv.beginSettings()
 	if err != nil {
@@ -225,19 +223,17 @@ func (inv *invocation) reportCreated(ctx context.Context, name string, targets [
 	inv.out.emit(ev)
 	out := inv.out
 	rows := inv.ownPlacements(name, done.placed, ev.Placements)
-	line := "created " + out.paint(heading, name) + " in " + quotedPath(entryFolder(inv.libraryPath(name))) + ": " + out.paint(noteStyle, plural(len(rows), "placement"))
+	line := "created " + out.paint(heading, name) + " in " + quotedPath(entryFolder(inv.libraryPath(name))) + ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
 	if n := len(done.skipped); n > 0 {
 		line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
 	}
 	out.done(line)
 	inv.printPlacementRows(name, rows)
-	inv.printUniversal(ev.Universal)
 	inv.noHubRemoteHint(ev)
 	inv.summary = "created " + name + " in " + plural(len(done.placed), "configuration")
 	if n := len(done.skipped); n > 0 {
 		inv.summary += ", " + plural(n, "placement") + " skipped"
 	}
-	inv.summary += universalClause(ev.Universal)
 	return nil
 }
 
