@@ -37,7 +37,6 @@ type folderImportEvent struct {
 	Source string `json:"source,omitempty"` // for install: the canonical URL of the source
 	Reason string `json:"reason,omitempty"` // for managed and refused: why it would not be imported
 	As     string `json:"as,omitempty"`     // for a candidate: the name an import gives it, the one its SKILL.md gives, when its folder is called otherwise
-	Taken  string `json:"taken,omitempty"`  // for a candidate: the name its SKILL.md gives, when another skill holds that name, so the folder keeps its name
 }
 
 // previewFolders reports what agentx skill import of the folders args
@@ -102,10 +101,7 @@ func (inv *invocation) previewFolders(ctx context.Context, args []string) error 
 		seen[strings.ToLower(name)] = quotedPath(folder)
 		ev := folderImportEvent{event: newEvent("folder_import"), Name: name, Folder: folder, State: adoptCandidate, Action: folderKeep}
 		if lin, err := inv.lineageRecords(ctx); err == nil {
-			switch to, taken := inv.fileNameOf(name, folder, lin); {
-			case taken || to != name && lexists(filepath.Join(filepath.Dir(folder), to)):
-				ev.Taken = skillFileName(folder)
-			case to != name:
+			if to, _ := inv.fileNameOf(name, folder, lin); to != name && !lexists(filepath.Join(filepath.Dir(folder), to)) {
 				ev.As = to
 			}
 		}
@@ -177,7 +173,6 @@ func (inv *invocation) previewByName(ctx context.Context, folders []namedFolder)
 			if c.rec.alias != "" {
 				ev.As = c.rec.name
 			}
-			ev.Taken = c.rec.taken
 		default:
 			missing := notAdoptable(name, records)
 			if ok {
@@ -200,11 +195,7 @@ func (inv *invocation) previewByName(ctx context.Context, folders []namedFolder)
 			default:
 				ev.Action = folderKeep
 			}
-			switch to, taken := inv.fileNameOf(name, f.real, lin); {
-			case ev.State != adoptCandidate:
-			case taken:
-				ev.Taken = skillFileName(f.real)
-			case to != name:
+			if to, _ := inv.fileNameOf(name, f.real, lin); ev.State == adoptCandidate && to != name {
 				ev.As = to
 				if ev.To != "" {
 					ev.To = filepath.Join(filepath.Dir(ev.To), to)
@@ -323,17 +314,14 @@ func folderActionText(ev folderImportEvent) string {
 	case folderPlace:
 		text = "replaced by the installed skill"
 	}
-	note := ""
-	switch {
-	case ev.As != "":
-		note = "renamed to " + sanitised(ev.As) + " to match its SKILL.md"
-	case ev.Taken != "":
-		note = "keeps its name, since " + sanitised(ev.Taken) + " is taken"
+	if ev.As != "" {
+		renamed := "renamed to " + sanitised(ev.As) + " to match its SKILL.md"
+		if text == "" {
+			return renamed
+		}
+		return text + ", " + renamed
 	}
-	if note == "" || text == "" {
-		return text + note
-	}
-	return text + ", " + note
+	return text
 }
 
 // folderPreviewSummary is what the result event of a dry run says: how many

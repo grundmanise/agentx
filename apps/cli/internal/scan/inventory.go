@@ -229,7 +229,6 @@ type Adoptable struct {
 	Managed []string          `json:"managed,omitempty"` // the names of the skills agentx manages already, sorted
 	Refused []RefusedAdoption `json:"refused,omitempty"` // the skills an import cannot adopt, sorted by name
 	As      map[string]string `json:"as,omitempty"`      // by the name of a skill above, the name an import gives it, the one its SKILL.md gives, when the tool named it otherwise
-	Taken   map[string]string `json:"taken,omitempty"`   // by the name of a skill above, the name its SKILL.md gives, when another skill holds that name, so the skill keeps its own
 }
 
 // RefusedAdoption is one skill another tool installed that agentx skill

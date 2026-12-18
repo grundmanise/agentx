@@ -110,27 +110,23 @@ const machine = (
   return { inventory, rows: projectRows({ inventory }) };
 };
 
-test("a skill no tool recorded takes the name its SKILL.md gives, when the library can hold it, and keeps its own when something has that name", () => {
-  // [what its SKILL.md names it, what has a name already, what the import does with its name]
-  const table: [string | undefined, string[], object][] = [
-    ["writer", [], { as: "writer" }],
-    ["draft", [], {}],
-    [undefined, [], {}],
-    ["", [], {}],
-    [".hidden", [], {}],
-    ["team/writer", [], {}],
-    ["team\\writer", [], {}],
-    ["writer", ["writer"], { taken: "writer" }],
+test("a skill no tool recorded takes the name its SKILL.md gives, when the library can hold it and nothing has it", () => {
+  // [what its SKILL.md names it, what has a name already, the name it gets]
+  const table: [string | undefined, string[], string | undefined][] = [
+    ["writer", [], "writer"],
+    ["draft", [], undefined],
+    [undefined, [], undefined],
+    ["", [], undefined],
+    [".hidden", [], undefined],
+    ["team/writer", [], undefined],
+    ["team\\writer", [], undefined],
+    ["writer", ["writer"], undefined],
   ];
-  for (const [named, taken, want] of table) {
+  for (const [named, taken, as] of table) {
     const { rows } = machine([unmanaged("draft", named)]);
     const [row] = rows;
     assert.ok(row !== undefined);
-    assert.deepEqual(
-      renameOf(row, "draft", new Set(taken)),
-      want,
-      String(named)
-    );
+    assert.equal(renameOf(row, "draft", new Set(taken)), as, String(named));
   }
 });
 
@@ -154,9 +150,9 @@ test("the plan names each skill as the import will: from the inventory for a rec
   const plan = importPlan(rows, inventory);
   assert.deepEqual(plan.leftOut, []);
   assert.deepEqual(plan.skills, [
-    { from: "Library", name: "copy", origin: "other", taken: "draft" },
+    { from: "Library", name: "copy", origin: "other" },
     { as: "writer", from: "Library", name: "draft", origin: "other" },
-    { from: "Cursor", name: "loose", origin: "other", taken: "beta" },
+    { from: "Cursor", name: "loose", origin: "other" },
     { from: "Library", name: "plain", origin: "other" },
     { as: "beta", from: "Library", name: "team__beta", origin: "skillshare" },
   ]);

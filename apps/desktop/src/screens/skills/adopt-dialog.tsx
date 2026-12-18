@@ -105,10 +105,6 @@ const whyOf = (failed: Failed) => {
 const renameNote = (as: string, done: boolean) =>
   `Skill folder ${done ? "renamed" : "will be renamed"} to "${escapeControls(as)}" to match its SKILL.md name`;
 
-/** The note under a skill whose SKILL.md gives a name another skill has. */
-const takenNote = (taken: string) =>
-  `Keeps its folder name: "${escapeControls(taken)}" is already taken`;
-
 /** The note under a skill whose folder moves into `to`: before it, or once it moved. */
 const moveNote = (to: string, done: boolean) =>
   `Skill folder ${done ? "moved" : "will be moved"} to ${escapeControls(to)}`;
@@ -117,9 +113,6 @@ const moveNote = (to: string, done: boolean) =>
 const folderNotes = (skill: ImportSkill, done: boolean) => [
   ...(skill.movesTo === undefined ? [] : [moveNote(skill.movesTo, done)]),
   ...(skill.as === undefined ? [] : [renameNote(skill.as, done)]),
-  ...(skill.as === undefined && skill.taken !== undefined
-    ? [takenNote(skill.taken)]
-    : []),
 ];
 
 /** What a row says under its name before the run ends: where it installs from, its folder and name. */

@@ -137,8 +137,6 @@ const skillOf = (
   }
   if (event.as !== undefined && event.as !== event.name) {
     skill.as = event.as;
-  } else if (event.taken !== undefined) {
-    skill.taken = event.taken;
   }
   return skill;
 };

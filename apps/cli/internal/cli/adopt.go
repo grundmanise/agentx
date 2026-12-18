@@ -765,12 +765,6 @@ func (inv *invocation) adoptable(lineage map[string]lineage.Record, s home.Setti
 			}
 			listed[i].As[c.rec.alias] = c.rec.name
 		}
-		if c.rec.taken != "" && c.state != adoptManaged {
-			if listed[i].Taken == nil {
-				listed[i].Taken = map[string]string{}
-			}
-			listed[i].Taken[name] = c.rec.taken
-		}
 	}
 	slices.SortStableFunc(listed, func(a, b scan.Adoptable) int {
 		return cmp.Or(cmp.Compare(toolOrder(a.Tool), toolOrder(b.Tool)), cmp.Compare(a.Source, b.Source))

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -266,13 +265,6 @@ func TestAdoptKeepsSkillshareNameWhenItsOwnIsTaken(t *testing.T) {
 		"team/lint": {Source: "github.com/owner/repo/skills/lint", Type: "github-subdir", RepoURL: s.url, Subdir: "skills/lint", Group: "team"},
 	})
 
-	var taken any
-	for _, of := range h.inventory(t)["adoptable"].([]any) {
-		if of := of.(map[string]any); of["tool"] == toolSkillshare {
-			taken = of["taken"]
-		}
-	}
-	equal(t, "the names taken", fmt.Sprint(taken), "map[a__review:review b__review:review team__lint:lint]")
 	out := h.mustRun("skill", "import", "--all")
 	contains(t, "the warning", out.stderr, "team__lint: its SKILL.md names it lint, which is taken, so it keeps the name team__lint")
 	kinds := map[string]any{}

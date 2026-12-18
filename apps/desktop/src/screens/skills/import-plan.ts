@@ -56,8 +56,6 @@ export interface ImportSkill {
   movesTo?: string;
   /** The name the import gives it, when its SKILL.md names it otherwise than `name`. */
   as?: string;
-  /** The name its SKILL.md gives, when another skill has it, so the import keeps `name`. */
-  taken?: string;
 }
 
 /** An unmanaged skill `skill import` cannot take, and why. */
@@ -95,23 +93,25 @@ const storable = (name: string) =>
   !name.startsWith(".");
 
 /**
- * What `skill import` does with the name of `row`, a skill no tool recorded that the plan lists as
- * `name`, when its SKILL.md names it otherwise and the library can hold that name: `as` that name,
- * or `taken` that name when `taken` has it. Pure.
+ * The name `skill import` gives `row`, a skill no tool recorded that the plan lists as `name`,
+ * when its SKILL.md names it otherwise: that name, unless the library can't hold it or `taken`
+ * has it. Pure.
  */
 export const renameOf = (
   row: SkillRow,
   name: string,
   taken: ReadonlySet<string>
-): Pick<ImportSkill, "as" | "taken"> => {
+): string | undefined => {
   const named =
     row.node === undefined
       ? undefined
       : skillFileNameOf(row.node, contentHashOf(row));
-  if (named === undefined || named === name || !storable(named)) {
-    return {};
-  }
-  return taken.has(named) ? { taken: named } : { as: named };
+  return named !== undefined &&
+    named !== name &&
+    storable(named) &&
+    !taken.has(named)
+    ? named
+    : undefined;
 };
 
 /**
@@ -137,14 +137,11 @@ export const importPlan = (
         const name = result.args.at(-1) ?? row.name;
         if (!skills.some((s) => s.name === name)) {
           const as = row.recorded?.as;
-          const kept = row.recorded?.taken;
-          skills.push({
-            from,
-            name,
-            origin,
-            ...(as === undefined || as === name ? {} : { as }),
-            ...(kept === undefined ? {} : { taken: kept }),
-          });
+          skills.push(
+            as === undefined || as === name
+              ? { from, name, origin }
+              : { as, from, name, origin }
+          );
           if (origin === "other") {
             others.set(name, row);
           }
@@ -161,10 +158,10 @@ export const importPlan = (
   ]);
   for (const skill of inOrder) {
     const row = others.get(skill.name);
-    const named = row === undefined ? {} : renameOf(row, skill.name, taken);
-    Object.assign(skill, named);
-    if (named.as !== undefined) {
-      taken.add(named.as);
+    const as = row === undefined ? undefined : renameOf(row, skill.name, taken);
+    if (as !== undefined) {
+      skill.as = as;
+      taken.add(as);
     }
   }
   return { leftOut: sorted(leftOut, byName), skills: inOrder };
@@ -253,11 +250,8 @@ const landedName = (
 
 /** `skill` as the run imported it under `name`: with `as` only when that is not its own. */
 const importedAs = (skill: ImportSkill, name: string): ImportSkill => {
-  const { as: _planned, taken, ...rest } = skill;
-  if (name !== skill.name) {
-    return { ...rest, as: name };
-  }
-  return taken === undefined ? rest : { ...rest, taken };
+  const { as: _planned, ...rest } = skill;
+  return name === skill.name ? rest : { ...rest, as: name };
 };
 
 /**
