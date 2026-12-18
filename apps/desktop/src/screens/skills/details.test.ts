@@ -43,7 +43,7 @@ const row: SkillRow = {
 const version = (time?: string, first?: boolean): SkillVersionEvent => ({
   commit: "9d8e7f6a5b4c",
   name: "pdf",
-  schema_version: 7,
+  schema_version: 8,
   type: "skill_version",
   ...(time === undefined ? {} : { time }),
   ...(first === undefined ? {} : { first }),

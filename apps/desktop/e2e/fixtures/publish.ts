@@ -95,7 +95,7 @@ const diff = (
   name,
   patch: `diff --git a/${path} b/${path}\n`,
   path,
-  schema_version: 7,
+  schema_version: 8,
   status,
   type: "diff",
 });
