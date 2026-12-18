@@ -15,6 +15,7 @@ import {
   occurrenceAt,
   skillNode,
   test,
+  universalPath,
 } from "./harness/cli.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
@@ -138,6 +139,66 @@ test.describe("agent rows", () => {
     expect(later(cli)).toEqual([
       ["skill", "remove", "pdf", "--from", "claude-code", "--json"],
       ["skill", "place", "pdf", "--to", "claude-code", "--json"],
+    ]);
+  });
+
+  test("Universal: off takes the skill out of Universal only, and its agents with it; Undo places it back", async ({
+    cli,
+    page,
+  }) => {
+    await openSkill(cli, page, "pdf");
+    const article = pane(page, "pdf");
+    const universal = chip(article, "Universal");
+    await expect(universal).toBeChecked();
+    await expect(universal).toHaveAttribute("title", "Remove from Universal");
+    // The agents that read Universal have no row of their own.
+    await expect(chip(article, "Codex")).toHaveCount(0);
+    await expect(
+      article.getByRole("button", { name: "Agents 3 of 6" })
+    ).toBeVisible();
+    cli.register(["skill", "remove", "pdf", "--from", "universal"]);
+
+    await universal.click();
+    await expect(
+      toasts(page).getByText("Removed pdf skill from Universal")
+    ).toBeVisible();
+    await expect.poll(() => cli.serveRequests.length).toBe(1);
+    await cli.serveEmit([
+      {
+        ...inventory,
+        library: inventory.library.map((entry) =>
+          entry.name === "pdf"
+            ? {
+                ...entry,
+                placements: entry.placements.filter(
+                  (p) => p.configuration === "claude-code"
+                ),
+              }
+            : entry
+        ),
+        scan_counter: 2,
+        skills: inventory.skills.map((node) => ({
+          ...node,
+          occurrences: node.occurrences.filter(
+            (o) => !o.path.startsWith(`${universalPath}/`)
+          ),
+        })),
+      },
+    ]);
+    await expect(universal).not.toBeChecked();
+    await expect(universal).toHaveAttribute("title", "Add to Universal");
+    await expect(
+      article.getByRole("button", { name: "Agents 1 of 6" })
+    ).toBeVisible();
+
+    cli.register(["skill", "place", "pdf", "--to", "universal"]);
+    await toasts(page).getByRole("button", { name: "Undo" }).click();
+    await expect(
+      toasts(page).getByText("Added pdf skill to Universal")
+    ).toBeVisible();
+    expect(later(cli)).toEqual([
+      ["skill", "remove", "pdf", "--from", "universal", "--json"],
+      ["skill", "place", "pdf", "--to", "universal", "--json"],
     ]);
   });
 
@@ -790,12 +851,8 @@ test.describe("Remove", () => {
       name: "Remove pdf-letters from this machine?",
     });
 
-    // The Universal row, on, is the removal: a client that reads the library loses a skill
-    // only with the library.
-    await chip(article, "Universal").click();
-    await expect(dialog).toContainText(
-      "Removing it from universal agents will also remove it from your library. It will be removed from:"
-    );
+    await article.getByRole("button", { name: "Remove" }).click();
+    await expect(dialog).toContainText("Removes it from:");
     await expect(
       dialog
         .getByRole("list", { name: "Agents that see it" })

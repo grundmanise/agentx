@@ -303,6 +303,12 @@ test("Add skill finds the skills under a link, and installs the two picked in th
   await expect(agent(page, "Claude Code")).toBeChecked();
   await agent(page, "Cursor").click();
   await expect(agent(page, "Cursor")).not.toBeChecked();
+  // Universal is an agent like the others; the agents that read it, pinned under the list, follow it.
+  await expect(agent(page, "Universal")).toBeChecked();
+  await expect(
+    addDialog(page).getByText("Get what you add to Universal")
+  ).toBeVisible();
+  await expect(addDialog(page).getByText("On with Universal")).toBeAttached();
 
   const add = cli.register(
     [

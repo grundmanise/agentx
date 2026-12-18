@@ -172,7 +172,7 @@ const choices = (
   const toFork = pick(fromSources);
   // An agent that reads Universal sees what Universal places, and has no switch of its own.
   const own = inventory.configurations.filter(
-    (c) => c.placement !== "universal" && c.id !== "universal"
+    (c) => c.placement !== "universal"
   );
   const agent = pick(own);
   const toEdit = pick(inventory.library);

@@ -1,12 +1,13 @@
 // AGENTS in the detail pane, a section that collapses. Collapsed, a line under its header shows
-// the logos of the agent clients that see the skill: Universal's bundled logos first, then the
-// other bundled logos, then monograms, each by name, up to MAX_LOGOS and a "+n" for the others;
-// they wrap in a narrow pane. Open, it lists every agent client by name, Universal first, each a row that toggles the
-// skill. The order is the same for every skill, whatever is on. A row runs one command and shows
-// pending until the command ends and the next inventory arrives; the inventory then says what the
-// row shows. A locked row runs nothing and toasts why; the toast of an unmanaged skill offers
-// Import when the CLI can import it. A displaced row runs nothing: its switch is disabled, and its
-// Tooltip says why.
+// the logos of the agent clients that see the skill: the logos of the clients that read Universal
+// first, then the other bundled logos, then monograms, each by name, up to MAX_LOGOS and a "+n"
+// for the others; they wrap in a narrow pane. Open, it lists Universal, then every other agent
+// client by name, each a row that toggles the skill; the clients that read Universal have no row
+// of their own, as they see what Universal holds. The order is the same for every skill, whatever
+// is on. A row runs one command and shows pending until the command ends and the next inventory
+// arrives; the inventory then says what the row shows. A locked row runs nothing and toasts why;
+// the toast of an unmanaged skill offers Import when the CLI can import it. A displaced row runs
+// nothing: its switch is disabled, and its Tooltip says why.
 import { useState } from "react";
 import type { ReactNode } from "react";
 
@@ -36,7 +37,6 @@ import {
   toggleLabel,
   toggleStateOf,
   toggleTitle,
-  universalTitle,
 } from "#/screens/skills/placements.ts";
 import type { Lock } from "#/screens/skills/placements.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
@@ -132,14 +132,27 @@ const notifyLocked = (row: SkillRow, lock: Lock) => {
   notify(lock.reason, unlockAction(row, lock));
 };
 
-const DirectRow = ({ row, c }: { row: SkillRow; c: Configuration }) => {
+const DirectRow = ({
+  row,
+  c,
+  logo,
+  track = "skill-agents.toggle-agent",
+}: {
+  row: SkillRow;
+  c: Configuration;
+  /** The row's logo, when not the client's own. */
+  logo?: ReactNode;
+  track?: string;
+}) => {
   const state = toggleStateOf(row, c);
   const locked = lockOf(row);
   const pending = usePending(toggleLabel(row, c));
   return (
     <AgentToggle
-      track="skill-agents.toggle-agent"
-      logo={<AgentLogo client={c} size={16} tooltip={false} decorative />}
+      track={track}
+      logo={
+        logo ?? <AgentLogo client={c} size={16} tooltip={false} decorative />
+      }
       name={c.name}
       state={state}
       title={toggleTitle(row, c, state)}
@@ -207,54 +220,45 @@ const byRank = (a: Configuration, b: Configuration) =>
 export const AgentsSection = ({
   row,
   configurations,
-  onRemove,
 }: {
   row: SkillRow;
   configurations: Configuration[];
-  /** Opens the Remove dialog: the Universal row, on, removes the skill from the machine. */
-  onRemove: () => void;
 }) => {
   const [open, setOpen] = useState(false);
+  const agent = configurations.find((c) => c.id === UNIVERSAL);
   const direct = configurations.filter(
     (c) => c.id !== UNIVERSAL && !seesUniversal(c)
   );
   direct.sort(byName);
   const universal = configurations.filter(seesUniversal);
   universal.sort(byName);
-  const locked = lockOf(row);
 
   const rows: ReactNode[] = direct.map((c) => (
     <DirectRow key={c.id} row={row} c={c} />
   ));
-  if (universal.length > 0) {
+  if (agent !== undefined) {
     rows.unshift(
-      <AgentToggle
-        key="universal"
+      <DirectRow
+        key={agent.id}
+        row={row}
+        c={agent}
         track="skill-agents.toggle-universal"
         logo={
-          <LogoStack
-            clients={universal.slice(0, 3)}
-            size={16}
-            tooltip={false}
-            decorative
-          />
+          universal.length > 0 ? (
+            <LogoStack
+              clients={universal.slice(0, 3)}
+              size={16}
+              tooltip={false}
+              decorative
+            />
+          ) : undefined
         }
-        name="Universal"
-        state={row.universal ? "on" : "off"}
-        title={universalTitle(row)}
-        locked={locked !== undefined || !row.universal}
-        onClick={() => {
-          if (locked !== undefined) {
-            notifyLocked(row, locked);
-          } else if (row.universal) {
-            onRemove();
-          }
-        }}
       />
     );
   }
-  const seen = direct.filter((c) => toggleStateOf(row, c) !== "off");
-  const seenBy = [...(row.universal ? universal : []), ...seen];
+  const seenBy = [...universal, ...direct].filter(
+    (c) => toggleStateOf(row, c) !== "off"
+  );
   seenBy.sort(byRank);
 
   return (
