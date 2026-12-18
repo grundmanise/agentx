@@ -97,7 +97,7 @@ func newMachineCommand(inv *invocation) *cobra.Command {
 
 // mutateMachine runs fn as a mutation and then reports the machine as it now is.
 func (inv *invocation) mutateMachine(ctx context.Context, fn func() error) (machineEvent, error) {
-	if err := home.Mutate(inv.dirs.Home, inv.refs(ctx), fn); err != nil {
+	if err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), fn); err != nil {
 		return machineEvent{}, err
 	}
 	m, err := inv.machine(ctx)
@@ -133,7 +133,7 @@ func (inv *invocation) machine(ctx context.Context) (machineEvent, error) {
 	if err != nil {
 		return machineEvent{}, err
 	}
-	id, derivation, err := home.MachineID(inv.dirs.Home, inv.env, inv.refs(ctx))
+	id, derivation, err := home.MachineID(ctx, inv.dirs.Home, inv.env, inv.refs(ctx))
 	if err != nil {
 		return machineEvent{}, err
 	}

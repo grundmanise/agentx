@@ -62,9 +62,8 @@ func TestTheLockIsFreeOnceItsHolderFinishes(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	holders := map[string]func(dir string, fn func() error) error{
-		"a mutation":       func(dir string, fn func() error) error { return Mutate(dir, nil, fn) },
-		"a quiet mutation": func(dir string, fn func() error) error { return MutateQuiet(dir, nil, fn) },
-		"a take-back":      func(dir string, fn func() error) error { return MutateQuietWaiting(ctx, dir, nil, fn) },
+		"a mutation":       func(dir string, fn func() error) error { return Mutate(ctx, dir, nil, fn) },
+		"a quiet mutation": func(dir string, fn func() error) error { return MutateQuiet(ctx, dir, nil, fn) },
 		"a scan's reads":   func(dir string, fn func() error) error { return ReadLocked(ctx, dir, fn) },
 	}
 	for name, hold := range holders {
@@ -74,11 +73,11 @@ func TestTheLockIsFreeOnceItsHolderFinishes(t *testing.T) {
 			if err := hold(dir, func() error { shareLock(t, LockPath(dir)); return nil }); err != nil {
 				t.Fatal(err)
 			}
-			lock, err := takeLock(dir)
-			if err != nil {
+			next, cancel := context.WithTimeout(ctx, time.Second)
+			defer cancel()
+			if err := Mutate(next, dir, nil, func() error { return nil }); err != nil {
 				t.Fatalf("the next command: %v", err)
 			}
-			Unlock(lock)
 			if held, _, err := LockHeld(dir); err != nil || held {
 				t.Errorf("doctor reports the lock held: %v, %v", held, err)
 			}
@@ -86,10 +85,10 @@ func TestTheLockIsFreeOnceItsHolderFinishes(t *testing.T) {
 	}
 }
 
-// TestAMutationWaitsForReadersAndNotForWriters: a lock only readers hold is
-// waited for until they let go, and one another mutation holds is refused
-// after the quick retries. It measures time, so it does not run in parallel.
-func TestAMutationWaitsForReadersAndNotForWriters(t *testing.T) {
+// TestAMutationWaitsForTheLock: a lock another command holds, a reader or
+// another mutation, is waited for until it lets go, and until ctx is done
+// at most. It measures time, so it does not run in parallel.
+func TestAMutationWaitsForTheLock(t *testing.T) {
 	for _, tt := range []struct {
 		name  string
 		how   int           // the lock the other command holds
@@ -97,7 +96,8 @@ func TestAMutationWaitsForReadersAndNotForWriters(t *testing.T) {
 		want  error
 	}{
 		{"a reader that lets go", syscall.LOCK_SH, 200 * time.Millisecond, nil},
-		{"a writer", syscall.LOCK_EX, 0, ErrLocked},
+		{"a writer that lets go", syscall.LOCK_EX, 200 * time.Millisecond, nil},
+		{"a writer that outlasts ctx", syscall.LOCK_EX, 0, context.DeadlineExceeded},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -115,17 +115,15 @@ func TestAMutationWaitsForReadersAndNotForWriters(t *testing.T) {
 				time.AfterFunc(tt.letGo, release)
 			}
 
-			start := time.Now()
-			f, err := takeLock(dir)
-			took := time.Since(start)
-			if f != nil {
-				Unlock(f)
-			}
+			ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+			defer cancel()
+			ran := false
+			err = Mutate(ctx, dir, nil, func() error { ran = true; return nil })
 			if !errors.Is(err, tt.want) || (tt.want == nil) != (err == nil) {
-				t.Fatalf("err = %v after %s, want %v", err, took, tt.want)
+				t.Fatalf("err = %v, want %v", err, tt.want)
 			}
-			if tt.how == syscall.LOCK_EX && took > time.Second {
-				t.Errorf("refused after %s: a writer is not waited for", took)
+			if ran != (tt.want == nil) {
+				t.Errorf("ran = %v, want %v", ran, tt.want == nil)
 			}
 		})
 	}

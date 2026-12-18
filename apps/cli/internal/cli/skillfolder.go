@@ -588,7 +588,7 @@ func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targ
 		return err
 	}
 	var done placements
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		values, err := inv.git.Refs(ctx).RefValues(gitDir, []string{rec.Ref})
 		if err != nil {
 			return storeFailure(err)

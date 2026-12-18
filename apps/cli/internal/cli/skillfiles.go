@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -161,7 +160,7 @@ func (inv *invocation) readSkillFiles(ctx context.Context, arg, configuration st
 		if err := inv.detectedConfiguration(configuration); err != nil {
 			return skillFilesRead{}, err
 		}
-		inventory, err := inv.scan(ctx, lockWait, "", false)
+		inventory, err := inv.scan(ctx, "", false)
 		if err != nil {
 			return skillFilesRead{}, err
 		}
@@ -176,7 +175,7 @@ func (inv *invocation) readSkillFiles(ctx context.Context, arg, configuration st
 		return skillFilesRead{name: arg, subject: sanitised(arg) + " in " + configuration, dir: o.ResolvedPath, files: files}, nil
 	}
 	read := skillFilesRead{name: arg, subject: sanitised(arg)}
-	err := inv.readLocked(ctx, lockWait, func() error {
+	err := inv.readLocked(ctx, func() error {
 		lib, ok := librarySkill(inv.dirs.Library, arg)
 		if !ok {
 			return nil
@@ -193,7 +192,7 @@ func (inv *invocation) readSkillFiles(ctx context.Context, arg, configuration st
 	if err != nil || read.library {
 		return read, err
 	}
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return skillFilesRead{}, err
 	}
@@ -211,15 +210,13 @@ func (inv *invocation) readSkillFiles(ctx context.Context, arg, configuration st
 
 // readLocked runs read, a command's local reads, under the shared lock of
 // agentx home as a scan runs its own, waiting for a mutation in progress
-// for wait. An unfinished mutation journal found under the shared lock is
+// as a scan waits. An unfinished mutation journal found under the shared lock is
 // recovered under the exclusive one and the reads start over, so nothing
 // is read from half-applied state.
-func (inv *invocation) readLocked(ctx context.Context, wait time.Duration, read func() error) error {
-	lockCtx, cancel := context.WithTimeout(ctx, wait)
-	defer cancel()
+func (inv *invocation) readLocked(ctx context.Context, read func() error) error {
 	for {
 		var journals []string
-		err := home.ReadLocked(lockCtx, inv.dirs.Home, func() error {
+		err := home.ReadLocked(ctx, inv.dirs.Home, func() error {
 			var err error
 			if journals, err = home.Journals(inv.dirs.Home); err != nil || len(journals) > 0 {
 				return err
@@ -233,7 +230,7 @@ func (inv *invocation) readLocked(ctx context.Context, wait time.Duration, read 
 			return nil
 		}
 		inv.out.debugf("recovering %s", strings.Join(journals, ", "))
-		if err := home.Recover(lockCtx, inv.dirs.Home, inv.refs(ctx)); err != nil {
+		if err := home.Recover(ctx, inv.dirs.Home, inv.refs(ctx)); err != nil {
 			return err
 		}
 	}

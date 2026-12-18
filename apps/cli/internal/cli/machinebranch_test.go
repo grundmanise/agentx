@@ -46,7 +46,7 @@ func machineOperation(t *testing.T, h *harness, remote, tip string) lineage.Oper
 	if !lineage.IsOperationID(op.ID) {
 		t.Errorf("the operation id of %s is %q, not a ULID", short(tip), op.ID)
 	}
-	if machine, _, err := home.MachineID(h.agentx, h.env, nil); err != nil || op.Machine != machine {
+	if machine, _, err := home.MachineID(t.Context(), h.agentx, h.env, nil); err != nil || op.Machine != machine {
 		t.Errorf("the machine of %s is %q, want %q (%v)", short(tip), op.Machine, machine, err)
 	}
 	op.ID, op.Machine = "", ""

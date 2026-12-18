@@ -8,6 +8,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 )
 
 func readVersion(t *testing.T, h *harness) int {
@@ -102,45 +103,37 @@ func holdLockAs(t *testing.T, h *harness, how int) (release func()) {
 	return release
 }
 
-func TestHeldLockExits7(t *testing.T) {
+// runHeld runs args while the lock is held, lets it go with release once the
+// command has waited for it a while, and returns the command's outcome. A
+// command that ends while the lock is still held fails the test.
+func runHeld(t *testing.T, h *harness, release func(), args ...string) outcome {
+	t.Helper()
+	done := make(chan outcome, 1)
+	go func() { done <- h.run(args...) }()
+	select {
+	case out := <-done:
+		t.Fatalf("%v ended while the lock was held: exit %d, stderr %q", args, out.exit, out.stderr)
+	case <-time.After(300 * time.Millisecond):
+	}
+	release()
+	return <-done
+}
+
+func TestAHeldLockIsWaitedFor(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	lock := filepath.Join(h.agentx, "lock")
-	f, err := os.OpenFile(lock, os.O_CREATE|os.O_RDWR, 0o644)
-	if err != nil {
-		t.Fatal(err)
+	for i, args := range [][]string{{"config", "set", "label", "waited"}, {"machine", "rename", "waited"}, {"machine", "reset-id"}} {
+		release := holdLock(t, h)
+		// Reads are not blocked by the mutation lock.
+		if i == 0 {
+			out := h.run("config", "get", "label")
+			equal(t, "exit", out.exit, 0)
+			equal(t, "stdout", out.stdout, "test-host\n")
+		}
+		out := runHeld(t, h, release, append([]string{"--json"}, args...)...)
+		equal(t, args[0]+" "+args[1]+" exit", out.exit, 0)
 	}
-	defer f.Close()
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
-		t.Fatal(err)
-	}
-
-	for _, args := range [][]string{{"config", "set", "label", "blocked"}, {"machine", "rename", "blocked"}, {"machine", "reset-id"}} {
-		out := h.run(append([]string{"--json"}, args...)...)
-		equal(t, "exit", out.exit, 7)
-		events := h.events(out.stdout)
-		equal(t, "error.code", events[0]["code"], "locked")
-		contains(t, "error.hint", events[0]["hint"].(string), lock)
-	}
-	out := h.run("config", "set", "label", "blocked")
-	equal(t, "exit", out.exit, 7)
-	contains(t, "stderr", out.stderr, lock)
-
-	// Reads are not blocked by the mutation lock.
-	out = h.run("config", "get", "label")
-	equal(t, "exit", out.exit, 0)
-	equal(t, "stdout", out.stdout, "test-host\n")
-	if _, err := os.Stat(filepath.Join(h.agentx, "version")); !os.IsNotExist(err) {
-		t.Errorf("a locked-out write bumped the version file: %v", err)
-	}
-
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_UN); err != nil {
-		t.Fatal(err)
-	}
-	out = h.run("config", "set", "label", "free")
-	equal(t, "exit", out.exit, 0)
-	equal(t, "label", readSettingsFile(t, h)["label"], "free")
-	equal(t, "version", readVersion(t, h), 1)
+	equal(t, "label", readSettingsFile(t, h)["label"], "waited")
 }
 
 func TestConcurrentConfigWrites(t *testing.T) {
@@ -177,7 +170,6 @@ func TestConcurrentConfigWrites(t *testing.T) {
 		switch w.out.exit {
 		case 0:
 			succeeded[w.key] = append(succeeded[w.key], w.value)
-		case 7:
 		default:
 			t.Errorf("config set %s %s: exit %d, stderr %q", w.key, w.value, w.out.exit, w.out.stderr)
 		}

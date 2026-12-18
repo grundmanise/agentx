@@ -84,7 +84,7 @@ func (inv *invocation) serveMaintenance(ctx context.Context) error {
 		}
 	}
 	if err == nil {
-		err = home.MutateQuietWaiting(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
+		err = home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 			if err := inv.git.PackRefs(ctx, gitDir); err != nil {
 				return err
 			}
@@ -110,7 +110,7 @@ func (inv *invocation) clearLeftLocks(ctx context.Context, gitDir string) error 
 	if len(gitx.LeftLocks(gitDir, time.Now().Add(-maintenanceLeft))) == 0 {
 		return nil
 	}
-	return home.MutateQuietWaiting(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
+	return home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		for _, lock := range gitx.LeftLocks(gitDir, time.Now().Add(-maintenanceLeft)) {
 			if err := os.Remove(lock); err != nil && !os.IsNotExist(err) {
 				return err

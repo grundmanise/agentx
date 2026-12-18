@@ -680,7 +680,7 @@ func (inv *invocation) finishJournals(ctx context.Context) error {
 		return mutationFailure(err)
 	case len(journals) > 0:
 		inv.out.debugf("recovering %s", strings.Join(journals, ", "))
-		if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error { return nil }); err != nil {
+		if err := home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error { return nil }); err != nil {
 			return mutationFailure(err)
 		}
 	}
@@ -1047,7 +1047,7 @@ func (r *updateRun) apply(ctx context.Context) error {
 		refs = append(refs, lineage.ManagedRef(u.name), lineage.ForkRef(u.name), lineage.CandidateRef(u.name), lineage.UpstreamRemovedRef(u.name))
 	}
 	var staged, pending []*updating
-	err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		values, err := inv.git.Refs(ctx).RefValues(r.gitDir, refs)
 		if err != nil {
 			return storeFailure(err)
@@ -1308,7 +1308,7 @@ func conflictHintAt(name, path string) string {
 func (r *updateRun) reportApplied(ctx context.Context) error {
 	inv := r.inv
 	slices.SortFunc(r.applied, func(a, b *updating) int { return strings.Compare(a.name, b.name) })
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

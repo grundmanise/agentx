@@ -146,7 +146,7 @@ func TestServeFetchesASourceTheStoreLostWhileAnotherMoves(t *testing.T) {
 	if err := source.RemoveRepo(h.agentx, source.ID(two.url)); err != nil {
 		t.Fatal(err)
 	}
-	err := home.Mutate(h.agentx, nil, func() error {
+	err := home.Mutate(t.Context(), h.agentx, nil, func() error {
 		settings, err := home.LoadSettings(h.agentx)
 		if err != nil {
 			return err

@@ -184,7 +184,7 @@ func TestSourceRemovedIsReadFromTheSettings(t *testing.T) {
 	entry := settings.Sources[settings.FindSource(s.url)]
 	editSettings := func(edit func(*home.Settings)) {
 		t.Helper()
-		err := home.Mutate(h.agentx, nil, func() error {
+		err := home.Mutate(t.Context(), h.agentx, nil, func() error {
 			st, err := home.LoadSettings(h.agentx)
 			if err != nil {
 				return err

@@ -19,52 +19,25 @@ var ErrLocked = errors.New("another agentx command holds the lock")
 func LockPath(dir string) string { return filepath.Join(dir, "lock") }
 
 // Mutate runs fn while holding the lock of agentx home dir, then rewrites the
-// version file as the change signal and releases the lock. A failing fn
-// leaves the version file alone. u finishes the ref steps of an unfinished
-// journal of an earlier install; every command that can run git passes one.
-func Mutate(dir string, u RefUpdater, fn func() error) error {
-	return mutate(dir, u, quick(dir), true, fn)
+// version file as the change signal and releases the lock. A lock another
+// command holds is waited for until it lets go or ctx is done; then the error
+// is ErrLocked wrapping ctx's error. A failing fn leaves the version file
+// alone. u finishes the ref steps of an unfinished journal of an earlier
+// install; every command that can run git passes one.
+func Mutate(ctx context.Context, dir string, u RefUpdater, fn func() error) error {
+	return mutate(ctx, dir, u, true, fn)
 }
 
 // MutateQuiet is Mutate without the change signal, for a step that nothing
-// watching agentx home needs to see because the mutation that completes the
-// command follows it. It still serialises against every other mutation, so
-// two commands cannot write the same file at once.
-func MutateQuiet(dir string, u RefUpdater, fn func() error) error {
-	return mutate(dir, u, quick(dir), false, fn)
+// watching agentx home needs to see: because the mutation that completes the
+// command follows it, because it takes back a change an earlier hold made,
+// which leaves agentx home as the last signalled version describes it, or
+// because what it writes is derived state no other command rescans for. It
+// still serialises against every other mutation, so two commands cannot
+// write the same file at once.
+func MutateQuiet(ctx context.Context, dir string, u RefUpdater, fn func() error) error {
+	return mutate(ctx, dir, u, false, fn)
 }
-
-// MutateQuietWaiting is MutateQuiet for a mutation that may not give up:
-// one command taking back what an earlier hold of the lock already wrote.
-// It waits for a held lock until ctx is done rather than reporting it held,
-// because the lock is exactly what such a command needs to clean up after
-// itself, and losing it is often what made the command fail in the first
-// place. Everything else is MutateQuiet: the same journal recovery, and no
-// change signal, since taking a change back leaves agentx home as the last
-// signalled version already describes it. The update check of the serve
-// child takes its hold before the network this way too, for the reason
-// MutateWaiting gives.
-func MutateQuietWaiting(ctx context.Context, dir string, u RefUpdater, fn func() error) error {
-	return mutate(dir, u, func() (*os.File, error) { return waitLock(ctx, dir, syscall.LOCK_EX) }, false, fn)
-}
-
-// MutateWaiting is Mutate for the update check of the serve child, which
-// runs in the background once at start: it waits for a held lock until ctx is
-// done rather than giving up, since a command that happens to hold the lock
-// at that moment is no reason to drop what the check fetched, and nobody is
-// there to run it again. Waiting blocks nobody else: every other command
-// still gives up on a lock it finds held rather than queueing behind this.
-// A publish to a shared source finishes this way too, bounded: the source
-// took its commit already, so a held lock is no reason to drop recording it.
-func MutateWaiting(ctx context.Context, dir string, u RefUpdater, fn func() error) error {
-	return mutate(dir, u, func() (*os.File, error) { return waitLock(ctx, dir, syscall.LOCK_EX) }, true, fn)
-}
-
-// acquire takes the exclusive lock of agentx home, either way a mutation
-// can ask for it: without waiting, or waiting for the holder.
-type acquire func() (*os.File, error)
-
-func quick(dir string) acquire { return func() (*os.File, error) { return takeLock(dir) } }
 
 // Pruner removes what an interrupted command left outside every journal,
 // once the journals are finished: the pending merges of agentx home that
@@ -74,11 +47,11 @@ type Pruner interface {
 	Prune() error
 }
 
-// mutate takes the exclusive lock the way take asks for it, recovers the
-// unfinished journals of earlier mutations, prunes what u prunes, runs fn
-// and, with bump, rewrites the version file.
-func mutate(dir string, u RefUpdater, take acquire, bump bool, fn func() error) error {
-	lock, err := take()
+// mutate takes the exclusive lock, recovers the unfinished journals of
+// earlier mutations, prunes what u prunes, runs fn and, with bump, rewrites
+// the version file.
+func mutate(ctx context.Context, dir string, u RefUpdater, bump bool, fn func() error) error {
+	lock, err := waitLock(ctx, dir, syscall.LOCK_EX)
 	if err != nil {
 		return err
 	}
@@ -113,61 +86,15 @@ func ReadLocked(ctx context.Context, dir string, fn func() error) error {
 	return fn()
 }
 
-// takeLock takes the exclusive advisory lock of agentx home; a lock another
-// mutation holds is ErrLocked after a few quick retries, and one that only
-// readers hold is waited for until they let go. A holder that finishes frees
-// the lock at once through Unlock; the retries cover one killed while a
-// child process it had forked was not yet exec'd, which keeps the lock
-// until its exec. It creates agentx home, mutations and ops directories
-// included, on first use, since the lock file lives there.
-//
-// Readers are waited for because a scan only reads and lets go on its own,
-// and the serve child scans on every change it sees, a mutation's own git
-// writes in the store among them: a fetch that deletes its staging
-// ref touches the store's directory, and the rescan that sets off
-// holds the shared lock about when the command comes to record the fetch.
-// A command that gave up on readers would be run again, write again and
-// set off the same rescan, so a machine slow enough to lose that race once
-// lost it every time.
-func takeLock(dir string) (*os.File, error) {
-	if err := createHome(dir); err != nil {
-		return nil, err
-	}
-	for attempt := 1; ; attempt++ {
-		f, err := flock(LockPath(dir), syscall.LOCK_EX)
-		if !errors.Is(err, ErrLocked) {
-			return f, err
-		}
-		if attempt >= lockAttempts && !readersOnly(dir) {
-			return nil, err
-		}
-		time.Sleep(lockRetry)
-	}
-}
-
-// readersOnly reports whether the lock of agentx home dir is held by readers
-// alone: the shared lock can be taken while no mutation holds the exclusive
-// one. The shared lock is let go at once, so a command waiting for readers
-// never holds the lock while it waits.
-func readersOnly(dir string) bool {
-	f, err := flock(LockPath(dir), syscall.LOCK_SH)
-	if err != nil {
-		return false
-	}
-	Unlock(f)
-	return true
-}
-
-// A lock another mutation holds is reported after lockAttempts tries
-// lockRetry apart; one only readers hold is tried again every lockRetry.
+// LockHeld confirms a held lock after lockAttempts tries lockRetry apart.
 const (
 	lockAttempts = 5
 	lockRetry    = 10 * time.Millisecond
 )
 
-// waitLock takes the advisory lock how (shared for a scan's reads,
-// exclusive for recovery and for a take-back), retrying every 50 ms while
-// it is held, until ctx is done.
+// waitLock takes the advisory lock how, shared for a scan's reads and
+// exclusive for a mutation, retrying every 50 ms while it is held, until ctx
+// is done.
 func waitLock(ctx context.Context, dir string, how int) (*os.File, error) {
 	if err := createHome(dir); err != nil {
 		return nil, err
@@ -251,9 +178,9 @@ func bumpVersion(dir string) error {
 
 // LockHeld reports whether another command holds the lock, and the pid that
 // command wrote into the lock file. It creates nothing: a lock file that does
-// not exist is free. A held lock is confirmed after the same few quick
-// retries as takeLock, so the instant a killed holder's child keeps the lock
-// is not mistaken for a holder.
+// not exist is free. A held lock is confirmed after a few quick retries, so
+// the instant a killed holder's child keeps the lock is not mistaken for a
+// holder.
 func LockHeld(dir string) (held bool, pid string, err error) {
 	path := LockPath(dir)
 	f, err := os.Open(path)

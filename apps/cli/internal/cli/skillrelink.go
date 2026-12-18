@@ -55,7 +55,7 @@ func (inv *invocation) skillRelink(ctx context.Context, name, arg string) error 
 	if !r.write && r.folder != f.libPath && linksTo(r.libState, f.libPath, r.folder) || r.folder == f.libPath && !r.write && home.IsDir(r.libState) {
 		return inv.reportRelinked(ctx, r, sanitised(name)+"'s skill folder is already "+quotedPath(r.folder))
 	}
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		values, err := inv.git.Refs(ctx).RefValues(f.gitDir, []string{f.rec.Ref})
 		if err != nil {
 			return storeFailure(err)
@@ -240,7 +240,7 @@ func (inv *invocation) otherSkillName(ctx context.Context, r relinking) string {
 // its library_skill event and what was done, which is the result's summary
 // too.
 func (inv *invocation) reportRelinked(ctx context.Context, r relinking, what string) error {
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}
