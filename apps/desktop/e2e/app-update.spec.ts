@@ -167,7 +167,7 @@ test("a failed install says so and offers the update again", async ({
   expect(cli.restarts).toBe(0);
 });
 
-test("a newer update found during an install installs nothing and offers the newer one", async ({
+test("a newer update a check found before the install starts is the one installed, with no toast", async ({
   cli,
   page,
 }) => {
@@ -179,13 +179,29 @@ test("a newer update found during an install installs nothing and offers the new
   await updateButton(page).click();
   cli.offerAppUpdate("0.5.0");
   cli.endAppUpdateInstall();
-  await expect(toasts(page)).toContainText(
-    "Update failed. agentx 0.5.0 is available"
-  );
-  await offers(page, "0.5.0");
-
-  await toasts(page).getByRole("button", { name: "Update" }).click();
   await expect(updateButton(page)).toHaveAccessibleName("Restart to update");
+  await page.mouse.move(0, 0);
+  await updateButton(page).hover();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "Restart agentx to finish the update"
+  );
+  await expect(toasts(page)).not.toContainText("agentx");
+});
+
+test("a check that finds a newer update replaces the one offered", async ({
+  cli,
+  page,
+}) => {
+  launch(cli, "synced");
+  cli.offerAppUpdate("0.4.0");
+  await page.goto("/#/settings");
+  await offers(page, "0.4.0");
+  await expect(section(page)).toContainText("agentx 0.4.0 is available");
+
+  cli.offerAppUpdate("0.5.0");
+  await cli.clickAppMenu("check-updates");
+  await offers(page, "0.5.0");
+  await expect(section(page)).toContainText("agentx 0.5.0 is available");
 });
 
 test("with no update, the title bar shows nothing for it", async ({

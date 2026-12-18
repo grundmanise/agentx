@@ -138,24 +138,17 @@ pub async fn app_update_check(
 }
 
 /// Downloads the update the last check found, checks its signature and installs it in place of
-/// the app, sending `app-update-progress` as it downloads. The app runs the new version once it
-/// restarts. `version` is the version the title bar shows: when a later check found a newer one,
-/// nothing is installed and this returns the newer version, which the title bar then offers.
+/// the app, sending `app-update-progress` as it downloads, and returns its version. The app runs
+/// the new version once it restarts.
 #[tauri::command(rename_all = "snake_case")]
-pub async fn app_update_install(
-    app: AppHandle,
-    found: State<'_, Found>,
-    version: String,
-) -> Result<Option<String>, String> {
+pub async fn app_update_install(app: AppHandle, found: State<'_, Found>) -> Result<String, String> {
     let mut update = found
         .0
         .lock()
         .unwrap_or_else(|err| err.into_inner())
         .clone()
         .ok_or("no update was found to install")?;
-    if update.version != version {
-        return Ok(Some(update.version));
-    }
+    let version = update.version.clone();
     // The update does not take the check's timeout.
     update.timeout = Some(DOWNLOAD_TIMEOUT);
     let mut downloaded: u64 = 0;
@@ -175,7 +168,7 @@ pub async fn app_update_install(
         )
         .await
         .map_err(|err| err.to_string())?;
-    Ok(None)
+    Ok(version)
 }
 
 /// Quits and opens the app again, so the installed update runs. The exit stops the serve child
