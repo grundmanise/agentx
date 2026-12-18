@@ -146,7 +146,7 @@ func TestServeFetchesASourceTheStoreLostWhileAnotherMoves(t *testing.T) {
 	if err := source.RemoveRepo(h.agentx, source.ID(two.url)); err != nil {
 		t.Fatal(err)
 	}
-	err := home.Mutate(h.agentx, nil, func() error {
+	err := home.Mutate(t.Context(), h.agentx, nil, func() error {
 		settings, err := home.LoadSettings(h.agentx)
 		if err != nil {
 			return err
@@ -166,7 +166,7 @@ func TestServeFetchesASourceTheStoreLostWhileAnotherMoves(t *testing.T) {
 	h.awaitWrite(t, before) // the check at launch, which fetched both
 	one.skill("skills/delta", "delta", "A skill added upstream", nil)
 	one.commit("delta")
-	h.runBesideServe("source", "fetch", one.url)
+	h.mustRun("source", "fetch", one.url)
 	found := []string{one.url + " skills/delta delta"}
 	searches := 0
 	awaitTrue(t, fmt.Sprintf("a search after one moved finds %q", found), func() bool {

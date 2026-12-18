@@ -67,7 +67,7 @@ func (inv *invocation) skillList(ctx context.Context, remote bool) error {
 		}
 		gitDir, hub = dir, entry
 	}
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

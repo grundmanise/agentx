@@ -211,7 +211,7 @@ func TestServeReindexesWhenSourcesChange(t *testing.T) {
 	s := h.newSourceRepo("skills", true)
 	s.skill("commit", "commit", "Write a commit message", nil)
 	s.commit("first")
-	h.runBesideServe("source", "add", s.url)
+	h.mustRun("source", "add", s.url)
 	// A refresh is satisfied by a scan begun after it, which follows the add.
 	p.refreshed("added")
 	if got, want := p.search("s1", "commit"), []string{s.url + " commit commit"}; !reflect.DeepEqual(got, want) {
@@ -220,7 +220,7 @@ func TestServeReindexesWhenSourcesChange(t *testing.T) {
 
 	s.skill("release", "release", "Cut a release commit", nil)
 	second := s.commit("second")
-	h.runBesideServe("source", "add", s.url)
+	h.mustRun("source", "add", s.url)
 	p.refreshed("fetched")
 	want := []string{s.url + " commit commit", s.url + " release release"}
 	if got := p.search("s2", "commit"); !reflect.DeepEqual(got, want) {
@@ -235,14 +235,14 @@ func TestServeReindexesWhenSourcesChange(t *testing.T) {
 	// so the index follows it without the source being added again.
 	s.skill("hotfix", "hotfix", "Commit a hotfix", nil)
 	s.commit("third")
-	h.runBesideServe("source", "fetch", s.url)
+	h.mustRun("source", "fetch", s.url)
 	p.refreshed("refetched")
 	want = []string{s.url + " commit commit", s.url + " hotfix hotfix", s.url + " release release"}
 	if got := p.search("s3", "commit"); !reflect.DeepEqual(got, want) {
 		t.Errorf("results after the fetch = %q, want %q", got, want)
 	}
 
-	h.runBesideServe("source", "remove", s.url)
+	h.mustRun("source", "remove", s.url)
 	p.refreshed("removed")
 	if got := p.search("s4", "commit"); len(got) != 0 {
 		t.Errorf("results after the removal = %q", got)
@@ -287,7 +287,7 @@ func TestSourceRefNeverShowsAnIncompleteFetch(t *testing.T) {
 	second := s.commit("second")
 	reached, release := arm()
 	done := make(chan outcome, 1)
-	go func() { done <- h.besideServe("source", "add", s.url) }()
+	go func() { done <- h.run("source", "add", s.url) }()
 	reached()
 
 	// Mid-fetch. The source ref still names the commit whose blobs are all
@@ -355,7 +355,7 @@ func TestServeSearchesTheHubsForks(t *testing.T) {
 		t.Errorf("results on the hub = %v, want alpha alone", got)
 	}
 
-	b.runBesideServe("skill", "add", "--name", "alpha")
+	b.mustRun("skill", "add", "--name", "alpha")
 	p.refreshed("installed")
 	for _, name := range []string{"alpha", "beta"} {
 		got := onHub("held-"+name, name)

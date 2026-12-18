@@ -31,7 +31,7 @@ func (inv *invocation) enableAndPlaceAll(ctx context.Context, id string) error {
 	var s home.Settings
 	var done placements
 	var names []string
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		skills, warnings := readLibrary(inv.dirs.Library)
 		for _, w := range warnings {
 			inv.out.warn(w)
@@ -109,7 +109,7 @@ func (inv *invocation) reportPlacedAll(ctx context.Context, id string, targets [
 	for i, name := range names {
 		inv.progress(phasePlace, name, i+1, total)
 	}
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}
@@ -206,7 +206,7 @@ func (inv *invocation) setPlacementAndConvert(ctx context.Context, id string, co
 	}
 	var s home.Settings
 	var done converted
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		skills, warnings := readLibrary(inv.dirs.Library)
 		for _, w := range warnings {
 			inv.out.warn(w)
@@ -308,7 +308,7 @@ func (inv *invocation) reportConverted(ctx context.Context, id string, copies bo
 	}
 	t := &table{}
 	if len(done.names) > 0 {
-		inventory, err := inv.scan(ctx, lockWait, "", false)
+		inventory, err := inv.scan(ctx, "", false)
 		if err != nil {
 			return err
 		}

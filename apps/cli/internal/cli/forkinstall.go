@@ -350,7 +350,7 @@ func (inv *invocation) installOne(ctx context.Context, gitDir, remote, name stri
 	}
 	inv.addForkSource(ctx, name, in.there)
 	var done placements
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		if err := inv.applyHubInstall(ctx, in, targets, asCopy, &done); err != nil {
 			return err
 		}
@@ -673,7 +673,7 @@ func noHubSkill(f forkSite) error {
 // per configuration it was placed in.
 func (inv *invocation) reportHubInstall(ctx context.Context, in *hubInstall, done placements) error {
 	f := in.site
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

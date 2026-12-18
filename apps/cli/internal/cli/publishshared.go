@@ -506,7 +506,7 @@ func (inv *invocation) finishShared(ctx context.Context, p *sharedPublish, outco
 	waiting, cancel := context.WithTimeout(undo, takeBackBound(ctx))
 	defer cancel()
 	journaled := false
-	err := home.MutateWaiting(waiting, inv.dirs.Home, inv.refs(undo), func() error {
+	err := home.Mutate(waiting, inv.dirs.Home, inv.refs(undo), func() error {
 		candidate, err := inv.git.Refs(undo).RefValues(p.gitDir, []string{lineage.CandidateRef(name)})
 		if err != nil {
 			return storeFailure(err)

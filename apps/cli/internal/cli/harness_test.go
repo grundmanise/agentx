@@ -881,7 +881,7 @@ func applySteps(t *testing.T, steps []journalStep, n int) {
 // lock of the home, as a command's write takes it.
 func editSettings(t *testing.T, h *harness, edit func(*home.Settings)) {
 	t.Helper()
-	if err := home.Mutate(h.agentx, nil, func() error {
+	if err := home.Mutate(t.Context(), h.agentx, nil, func() error {
 		s, err := home.LoadSettings(h.agentx)
 		if err != nil {
 			return err

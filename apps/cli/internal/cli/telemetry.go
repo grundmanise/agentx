@@ -143,7 +143,7 @@ func (inv *invocation) offerTelemetry(ctx context.Context, in io.Reader) error {
 	case "y", "yes":
 		value = telemetryOn
 	}
-	err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		s, err := inv.loadSettings()
 		if err != nil {
 			return err
@@ -184,7 +184,7 @@ func (inv *invocation) settingsAnonymousID(s home.Settings) string {
 func (inv *invocation) anonymousIDNow(ctx context.Context) (string, error) {
 	id, err := home.KnownMachineID(inv.dirs.Home, inv.env)
 	if err == nil && id == "" {
-		id, _, err = home.MachineID(inv.dirs.Home, inv.env, inv.refs(ctx))
+		id, _, err = home.MachineID(ctx, inv.dirs.Home, inv.env, inv.refs(ctx))
 	}
 	if err != nil {
 		return "", err
