@@ -20,6 +20,7 @@ import {
   expect,
   expectScreen,
   journal,
+  launchPassed,
   scan,
   sourceRepo,
   test,
@@ -125,6 +126,7 @@ const publish = async (page: Page, name: string, banner: string) => {
 
 /** Points the hub at github.com/<slug> from Settings, on a machine with none set. */
 const linkHub = async (page: Page, slug: string) => {
+  await launchPassed(page);
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { exact: true, name: "Settings" })
