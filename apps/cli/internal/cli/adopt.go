@@ -364,7 +364,7 @@ func (inv *invocation) leftovers(names []string, records map[string]lineage.Reco
 		}
 		dirs, _ := inv.adoptSites(name)
 		for _, d := range dirs {
-			for _, id := range d.ids() {
+			for _, id := range targetIDs(d.placed()) {
 				if !slices.Contains(modes[name], id) && !slices.Contains(s.DisabledConfigurations, id) && !slices.Contains(left[name], id) {
 					left[name] = append(left[name], id)
 				}

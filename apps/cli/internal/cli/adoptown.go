@@ -54,9 +54,17 @@ type adoptPlace struct {
 func (p adoptPlace) ids() []string { return targetIDs(p.targets) }
 
 // linked reports whether the place gets the library's symlink once its
-// directory is gone: a configuration's own skills directory holds it.
+// directory is gone: the own skills directory of a configuration with a
+// placement of its own holds it. A reader sees Universal's placement
+// instead, see universalPlace.
 func (p adoptPlace) linked() bool {
-	return len(p.targets) > 0
+	return slices.ContainsFunc(p.targets, func(t placeTarget) bool { return !t.reader })
+}
+
+// placed are the configurations that see the skill at the place once an
+// adoption is done: those with a placement of their own there.
+func (p adoptPlace) placed() []placeTarget {
+	return slices.DeleteFunc(slices.Clone(p.targets), func(t placeTarget) bool { return t.reader })
 }
 
 // same reports whether p holds what o holds: the tree git would record
@@ -101,7 +109,37 @@ func (inv *invocation) planAdoption(ctx context.Context, name string, missing er
 	if err := adoptLeftRefusal(fk); err != nil {
 		return nil, err
 	}
+	if fk.universal, err = inv.universalPlace(fk); err != nil {
+		return nil, err
+	}
 	return fk, nil
+}
+
+// universalPlace is Universal, as the configuration that gets a placement
+// of the skill for the readers an adoption takes a directory of it from,
+// see adoptPlace.linked: they see the skill through Universal's placement
+// from then on. It is nil when no reader loses a directory, while Universal
+// is disabled, and while its place holds anything, a directory the
+// adoption takes included, which gets the library's symlink with the
+// others.
+func (inv *invocation) universalPlace(fk *forking) (*placeTarget, error) {
+	lost := func(p adoptPlace) bool { return !p.linked() && !p.asCopy }
+	if !slices.ContainsFunc(fk.places, lost) && !slices.ContainsFunc(fk.copies, lost) {
+		return nil, nil
+	}
+	s, err := inv.loadSettings()
+	if err != nil {
+		return nil, err
+	}
+	if slices.Contains(s.DisabledConfigurations, scan.UniversalID) {
+		return nil, nil
+	}
+	for _, t := range inv.detectedTargets() {
+		if t.id == scan.UniversalID && !lexists(t.ownPlace(fk.target)) {
+			return &t, nil
+		}
+	}
+	return nil, nil
 }
 
 // looseSkill is one unmanaged skill no tool recorded, as a preview lists
@@ -260,10 +298,7 @@ func (inv *invocation) looseSkills(cands []*candidate, records map[string]lineag
 		}
 		loose = append(loose, l)
 	}
-	for _, t := range inv.detectedTargets() {
-		if t.dir == "" {
-			continue
-		}
+	for _, t := range inv.ownFolders() {
 		for _, name := range skillFolders(t.dir) {
 			if seen[name] {
 				continue
@@ -431,13 +466,13 @@ func (inv *invocation) adoptSourceOf(fk *forking, name string, records map[strin
 			// skill can take the directory's place in. A hub skill is never
 			// placed over a directory.
 			hint := "rename the folder and import it under the new name, or "
-			switch {
-			case len(dirs[0].targets) == 0:
+			switch placed := dirs[0].placed(); {
+			case len(placed) == 0:
 				hint += "remove it"
 			case hubSkill:
-				hint += "remove it and place yours with '" + skillCommand("place", name, "--to", dirs[0].targets[0].id) + "'"
+				hint += "remove it and place yours with '" + skillCommand("place", name, "--to", placed[0].id) + "'"
 			default:
-				hint += "replace it with '" + skillCommand("place", name, "--to", dirs[0].targets[0].id, "--force") + "', which discards what it holds"
+				hint += "replace it with '" + skillCommand("place", name, "--to", placed[0].id, "--force") + "', which discards what it holds"
 			}
 			return forkSource{}, refuse(exitRefused, fmt.Sprintf("the library already holds a skill called %s, %s, so %s cannot be imported under that name", shown, what, quotedPath(dirs[0].path)), hint).
 				listed(managedNameRow(dirs[0].path))
@@ -470,7 +505,7 @@ func (inv *invocation) adoptSourceOf(fk *forking, name string, records map[strin
 // directories are read, so a project's skill and a plugin's are no part of
 // it, and a configuration counts whether or not it is enabled.
 func (inv *invocation) adoptSites(name string) (dirs []adoptPlace, links []string) {
-	return inv.adoptSitesIn(inv.detectedTargets(), name)
+	return inv.adoptSitesIn(inv.ownFolders(), name)
 }
 
 // siteFinder is adoptSites for a run that asks about many names.
@@ -483,7 +518,7 @@ func (inv *invocation) siteFinder() siteFinder {
 	detected := false
 	return func(name string) ([]adoptPlace, []string) {
 		if !detected {
-			targets, detected = inv.detectedTargets(), true
+			targets, detected = inv.ownFolders(), true
 		}
 		return inv.adoptSitesIn(targets, name)
 	}
@@ -685,7 +720,7 @@ func stageAdoptPlaces(m *home.Mutation, fk *forking, libPath string, done *place
 		if p.linked() {
 			m.Link(p.path, libPath)
 		}
-		done.placed = append(done.placed, p.targets...)
+		done.placed = append(done.placed, p.placed()...)
 	}
 }
 
@@ -863,7 +898,7 @@ func adoptCopiesHold(fk *forking) bool {
 // records the configurations that see the skill there.
 func (inv *invocation) stageAdoptCopies(m *home.Mutation, fk *forking, libPath string, done *placements) error {
 	for _, p := range fk.copies {
-		done.placed = append(done.placed, p.targets...)
+		done.placed = append(done.placed, p.placed()...)
 		if p.asCopy {
 			if p.replace {
 				if err := inv.stageAdoptReplacement(m, fk, p); err != nil {

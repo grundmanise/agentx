@@ -68,12 +68,15 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 
 // placeTarget is one configuration a placement is made in. A client that
 // reads Universal's skills directory, or whose own links to it, is none:
-// Universal's placement is its placement, see universalReader.
+// Universal's placement is its placement, see universalReader. A client
+// that reads it is a reader, see ownFolders, where its own skills
+// directory is still looked in.
 type placeTarget struct {
 	id     string
 	name   string // the configuration's name, such as Claude Code
 	dir    string // the client's own skills directory
 	copies bool   // copy_configurations lists it, so a placement made there is a copy, see withCopies
+	reader bool   // it sees Universal's placement and gets none of its own
 }
 
 // ownPlace is where this configuration's placement of the skill called name
@@ -122,14 +125,26 @@ type placeable struct {
 // in, whatever its enabled state, sorted by id as detection is. A client
 // whose placement is Universal's is left out, see universalReader.
 func (inv *invocation) detectedTargets() []placeTarget {
+	return slices.DeleteFunc(inv.ownFolders(), func(t placeTarget) bool { return t.reader })
+}
+
+// ownFolders are the detected configurations' own skills directories,
+// sorted by id as detection is: every placement target's, and each reader's,
+// the client that reads Universal's skills directory besides its own. A
+// client whose own skills directory is Universal's, or links to it, adds
+// none: Universal's is listed already.
+func (inv *invocation) ownFolders() []placeTarget {
 	var targets []placeTarget
 	for _, c := range scan.Detect(inv.dirs) {
-		if scan.UsesUniversal(c, inv.dirs) {
-			continue
-		}
 		t := placeTarget{id: c.Slug(), name: c.Name(), dir: scan.PlacementDir(c, inv.dirs)}
 		if t.dir == "" {
 			continue // a client the registry gives no skills directory has nowhere to place into
+		}
+		if scan.UsesUniversal(c, inv.dirs) {
+			if t.dir == inv.dirs.Universal || scan.LinksToUniversal(c, inv.dirs) {
+				continue
+			}
+			t.reader = true
 		}
 		targets = append(targets, t)
 	}
