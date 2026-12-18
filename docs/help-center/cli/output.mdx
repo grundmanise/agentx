@@ -92,10 +92,9 @@ If the run had already done everything you asked, it exits `0` and reports what 
 
 | Variable | Default | Use |
 |---|---|---|
-| `AGENTX_HOME` | `~/.agentx` | Where agentx keeps its own state. |
-| `AGENTX_LIBRARY` | `~/.agents/skills` | The library of skills agentx manages. |
+| `AGENTX_HOME` | `~/.agentx` | Where agentx keeps its own state and your library, `skills` in it. |
 
-Set either variable to move that directory. agentx needs `HOME`, and reads `XDG_CONFIG_HOME` (default `~/.config`) to find your agent clients. [`agentx update --nightly`](/cli/update) reads `GITHUB_TOKEN`, if set, to list the releases on GitHub.
+Set it to move that directory. agentx needs `HOME`, and reads `XDG_CONFIG_HOME` (default `~/.config`) to find your agent clients. [`agentx update --nightly`](/cli/update) reads `GITHUB_TOKEN`, if set, to list the releases on GitHub.
 
 ## JSON output
 

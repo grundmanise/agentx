@@ -39,8 +39,8 @@ With no arguments, the command only shows what it found. It writes nothing and m
 The preview lists every unmanaged skill on this machine:
 
 - the skills the Vercel skills CLI and Skillshare installed, such as `pdf` from GitHub and `scraper` from a local folder above;
-- the skills in your library, `~/.agents/skills`, that agentx does not manage, such as `notes`;
-- the folders with a `SKILL.md` in a client's own skills folder, such as `jot` in `~/.claude/skills`.
+- the skills in your library, `~/.agentx/skills`, that agentx does not manage, such as `notes`;
+- the folders with a `SKILL.md` in a client's own skills folder, such as `jot` in `~/.claude/skills`, or in `~/.agents/skills`, the folder of [Universal](/cli/skill#universal).
 
 The first line counts the skills in the first two groups:
 
@@ -71,16 +71,12 @@ agentx skill import --all
 
 ```text
 ✓ imported jot from /home/me/.claude/skills/jot: 1 placement
-  claude-code  symlink  /home/me/.claude/skills/jot -> /home/me/.agents/skills/jot
-  always available to universal clients: codex, cursor, gemini-cli
+  claude-code  symlink  /home/me/.claude/skills/jot -> /home/me/.agentx/skills/jot
 ✓ imported notes
 ✓ imported scraper
-✓ imported pdf from https://github.com/anthropics/skills under skills/pdf: 4 placements
-  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agents/skills/pdf
-  codex        library  /home/me/.agents/skills/pdf
-  cursor       library  /home/me/.agents/skills/pdf
-  gemini-cli   library  /home/me/.agents/skills/pdf
-  always available to universal clients: codex, cursor, gemini-cli
+✓ imported pdf from https://github.com/anthropics/skills under skills/pdf: 2 placements
+  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
+  universal    symlink  /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
 Imported skills stay on this machine until you publish them: run 'agentx source add <url> --hub', then 'agentx skill publish <name>'.
 
 Could not import (2)
@@ -136,15 +132,15 @@ When another tool's record names a git source, agentx:
 1. Adds the source if you do not have it yet, as [`agentx source add`](/cli/source#pin-a-source) does, pinned to the ref the record names. This also brings back a source you removed.
 2. Installs the skill from that source at the version the source holds now, and places it in every enabled client, as `agentx skill add` does.
 
-The installed version replaces what the other tool left in the library: the folder the Vercel skills CLI copied, the symlink Skillshare puts in `~/.agents/skills`, and any edit you made in there.
+The installed version goes into your library. What the other tool left in `~/.agents/skills`, the folder the Vercel skills CLI copied or the symlink Skillshare puts there, gives way to Universal's placement, and any edit you made in there goes with it.
 
 ### Copies in a client's folder
 
 A tool set to copy skills, rather than link them, also leaves a copy in each client's own skills folder, such as `~/.claude/skills/pdf`. agentx replaces that copy with the imported skill, whatever version it holds and any edit you made in it. The client gets a symlink to your library, or a copy if it [gets copies](/cli/config). The output names each folder it replaced:
 
 ```text
-✓ imported pdf from https://github.com/anthropics/skills under skills/pdf: 4 placements
-  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agents/skills/pdf
+✓ imported pdf from https://github.com/anthropics/skills under skills/pdf: 2 placements
+  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
   ...
   replaced the copy at /home/me/.claude/skills/pdf
 ```
@@ -153,13 +149,13 @@ A folder that is still in an enabled client's own skills folder under the name o
 
 ```text
 ✓ placed pdf in 1 configuration
-  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agents/skills/pdf
+  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
   discarded what /home/me/.claude/skills/pdf held
 ```
 
 ### Keep an edit
 
-agentx has no flag that keeps an edit. To keep one, copy the skill under a new name before you import it. This works when the library entry is a folder, as the Vercel skills CLI leaves it:
+agentx has no flag that keeps an edit. To keep one, copy the skill under a new name before you import it. This works when the skill in `~/.agents/skills` is a folder, as the Vercel skills CLI leaves it:
 
 1. Copy the folder: `cp -R ~/.agents/skills/pdf ~/.agents/skills/my-pdf`.
 2. Set `name` in `~/.agents/skills/my-pdf/SKILL.md` to `my-pdf`. agentx imports the copy without this step too, but `agentx scan` then lists both skills as `pdf`.
@@ -232,7 +228,7 @@ No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish p
 ```
 
 - An argument that contains `/`, or starts with `.` or `~`, is a path. Any other argument is a skill name.
-- The folder stays where it is and becomes the skill's folder. Your library gets a symlink to it, `~/.agents/skills/pdf`, so every client that sees your library sees the skill. See [Where your skills live](/cli/fork#where-your-skills-live).
+- The folder stays where it is and becomes the skill's folder. Your library gets a symlink to it, `~/.agentx/skills/pdf`, and every placement links to that. See [Where your skills live](/cli/fork#where-your-skills-live).
 - The skill takes the folder's name.
 - A folder with no `SKILL.md` of its own imports each skill folder in it: `agentx skill import ~/Code/skills` imports `~/Code/skills/pdf` and every other skill there.
 - The folder may be a Git repository of its own, or be inside one. agentx never records the `.git` at its root. A Git repository deeper in the folder stops the import, as for any other skill.
@@ -270,7 +266,7 @@ agentx skill import --dry-run ~/Code/skills ~/.claude/skills/jot ~/Downloads/not
 
 ```text
 Ready to import (3)
-  jot    /home/me/.claude/skills/jot  moves to /home/me/.agents/skills/jot
+  jot    /home/me/.claude/skills/jot  moves to /home/me/.agentx/skills/jot
   pdf    /home/me/Code/skills/pdf
   xlsx   /home/me/Code/skills/xlsx
 
@@ -295,14 +291,13 @@ agentx skill import jot
 
 ```text
 ✓ imported jot from /home/me/.claude/skills/jot: 1 placement
-  claude-code  symlink  /home/me/.claude/skills/jot -> /home/me/.agents/skills/jot
-  always available to universal clients: codex, cursor, gemini-cli
+  claude-code  symlink  /home/me/.claude/skills/jot -> /home/me/.agentx/skills/jot
 No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish jot' to publish it.
 ```
 
 - The folder moves into your library, or into your [default skills folder](/cli/fork#choose-where-new-skills-go) if you chose one, and a symlink to the library takes its place. The client sees the skill as before.
-- Clients that read the library directly, such as Codex, Grok Build and Gemini CLI, now see the skill too. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill).
-- If several clients hold a folder of that name with the same files, agentx moves the first one and replaces each of the others with a symlink. A client that reads the library directly gets no symlink: it sees the skill in the library.
+- A folder in `~/.agents/skills` is imported the same way: it moves, and Universal's placement takes its place. Codex, Gemini CLI and the other universal clients see the skill as before. See [Universal](/cli/skill#universal).
+- If several clients hold a folder of that name with the same files, agentx moves the first one and replaces each of the others with a symlink.
 - A client that held no folder of that name gets no placement. Run [`agentx skill place <name>`](/cli/skill#place-a-skill-you-already-have) to place the skill there.
 - agentx reads each client's own skills folder for your user, enabled or not. The folder must hold a `SKILL.md`. A skill inside a project is left alone, and so is a plugin's skill: [fork a plugin's skill](/cli/fork#fork-a-plugin’s-skill) instead.
 
@@ -383,7 +378,7 @@ If another skill already has the name, agentx cannot import the skill. A run tha
 
 ## After importing from the Vercel skills CLI
 
-The Vercel skills CLI installs into `~/.agents/skills`, the library itself, and links your clients' folders to it, so after importing nothing else moves: the library directory is agentx's, and the links are the placements. Stop using that CLI for the imported skills. Good to know: `skills update` rewrites the library directory with the newest upstream version, which agentx then shows as `modified` against the version it installed; `skills remove` deletes the directory and its lock entry, and `agentx skill list` then names the `agentx skill add` command that installs the skill again.
+The Vercel skills CLI installs into `~/.agents/skills`, the folder of [Universal](/cli/skill#universal), and links your clients' folders to it. After importing, the skill is in your library, and `~/.agents/skills` holds Universal's placement of it, so the CLI's links in your clients' folders still lead to the skill. Stop using that CLI for the imported skills: `skills update` and `skills remove` change what is in `~/.agents/skills`, and `agentx skill list` then shows the placement as changed or missing.
 
 ## After importing from Skillshare
 
