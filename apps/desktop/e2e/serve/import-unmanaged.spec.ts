@@ -122,16 +122,16 @@ test("Import all replaces the copy an agent holds of a skill the Skills CLI inst
   page,
 }) => {
   // Claude Code holds a copy of the version the Skills CLI installed, and the source and the
-  // library have moved on since, so the copy is a skill of its own, named like the library's.
-  const inLibrary = path.join(
+  // Skills CLI's folder have moved on since, so the copy is a skill of its own.
+  const installed = path.join(
     machine.home,
-    ".agentx",
+    ".agents",
     "skills",
     "readme-polish"
   );
   const claude = path.join(machine.home, ".claude", "skills", "readme-polish");
   rmSync(claude);
-  cpSync(inLibrary, claude, { recursive: true });
+  cpSync(installed, claude, { recursive: true });
   pushToSource(machine, "orbit-tools/skills", {
     skills: [
       {
@@ -149,7 +149,7 @@ test("Import all replaces the copy an agent holds of a skill the Skills CLI inst
       "skills",
       "readme-polish"
     ),
-    inLibrary,
+    installed,
     { force: true, recursive: true }
   );
   await page.goto("/#/skills");
