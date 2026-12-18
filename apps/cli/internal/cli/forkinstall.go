@@ -699,7 +699,7 @@ func (inv *invocation) reportHubInstall(ctx context.Context, in *hubInstall, don
 		return nil
 	}
 	rows := inv.ownPlacements(f.name, done.placed, ev.Placements)
-	line += ": " + out.paint(noteStyle, plural(len(rows), "placement"))
+	line += ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
 	inv.summary += " in " + plural(len(done.placed), "configuration")
 	if n := len(done.skipped); n > 0 {
 		line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")

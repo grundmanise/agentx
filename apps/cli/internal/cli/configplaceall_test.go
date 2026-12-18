@@ -106,26 +106,38 @@ func TestConfigEnablePlaceAllSkipsWhatIsInTheWay(t *testing.T) {
 	equal(t, "disabled_configurations", len(readSettingsFile(t, h)["disabled_configurations"].([]any)), 0)
 }
 
-// TestConfigEnablePlaceAllIntoAClientThatReadsTheLibrary: that client
-// already sees every library skill, the library entry being its placement,
-// and the run says so.
-func TestConfigEnablePlaceAllIntoAClientThatReadsTheLibrary(t *testing.T) {
+// TestConfigEnablePlaceAllIntoAClientThatReadsUniversal: such a client has
+// no placement of its own, so --place-all refuses it, changing nothing,
+// and points at Universal, whose placements are the ones it sees. Enabled
+// with --place-all, Universal gets every library skill, and the clients
+// that read it see each one there.
+func TestConfigEnablePlaceAllIntoAClientThatReadsUniversal(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
-	equal(t, "disable", h.run("config", "disable", "codex").exit, 0)
+	equal(t, "disable codex", h.run("config", "disable", "codex").exit, 0)
+	equal(t, "disable universal", h.run("config", "disable", "universal").exit, 0)
 	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha").exit, 0)
+	if _, err := os.Lstat(filepath.Join(h.universal, "alpha")); err == nil {
+		t.Fatal("a disabled Universal got a placement")
+	}
+	before := mutationVersion(t, h)
 
 	out := h.run("--json", "config", "enable", "codex", "--place-all")
-	equal(t, "exit", out.exit, 0)
-	equal(t, "placements", strings.Join(placementsOf(t, h.one(out.stdout, "library_skill")), ";"), "codex library library")
-	contains(t, "the result", out.stdout, "codex is now enabled and already sees 1 skill through the library")
+	equal(t, "exit", out.exit, exitRefused.exit)
+	failed := h.one(out.stdout, "error")
+	equal(t, "message", failed["message"], "Codex sees the skills placed in Universal and has no placement of its own")
+	equal(t, "hint", failed["hint"], "name universal instead")
+	equal(t, "mutations", mutationVersion(t, h), before)
+	equal(t, "disabled_configurations", len(readSettingsFile(t, h)["disabled_configurations"].([]any)), 2)
 
-	text := h.run("config", "disable", "codex")
-	equal(t, "disable again", text.exit, 0)
-	again := h.run("config", "enable", "codex", "--place-all")
-	equal(t, "exit", again.exit, 0)
-	contains(t, "the output", again.stdout, "codex reads the library and already sees 1 skill; nothing was placed")
-	contains(t, "the row", again.stdout, "alpha")
+	out = h.run("--json", "config", "enable", "universal", "--place-all")
+	equal(t, "exit", out.exit, 0)
+	if target, ok := isSymlink(t, filepath.Join(h.universal, "alpha")); !ok || target != filepath.Join(h.library, "alpha") {
+		t.Errorf("alpha in Universal is %q (symlink %v), want a link to the library", target, ok)
+	}
+	equal(t, "placements", strings.Join(placementsOf(t, h.one(out.stdout, "library_skill")), ";"),
+		"codex universal universal;gemini-cli universal universal;universal symlink symlink")
+	contains(t, "the result", out.stdout, "universal is now enabled, 1 skill placed")
 }
 
 // TestConfigEnablePlaceAllOnAnEmptyLibrary places nothing and still enables

@@ -16,8 +16,8 @@ import (
 )
 
 // everywhereHarness is installHarness with alpha installed everywhere: a
-// symlink from Claude Code's skills directory and from Cortex Code's, and the
-// library entry itself for Codex and Gemini CLI.
+// symlink from Claude Code's skills directory, from Cortex Code's and from
+// Universal's, which Codex and Gemini CLI see it through.
 func everywhereHarness(t *testing.T) (h *harness, lib, claude, cortex string) {
 	t.Helper()
 	h, _, _ = everywhereHome.copy(t)
@@ -61,17 +61,15 @@ func linksToLibrary(t *testing.T, what, place, lib string) {
 
 // everyRow is the text skill place prints for alpha in everywhereHarness
 // once every placement is the library's symlink, below its first line:
-// one row per configuration and the universal clients.
-func everyRow(lib, claude, cortex string) string {
-	return "  claude-code  symlink  " + claude + " -> " + lib + "\n" +
-		"  codex        library  " + lib + "\n" +
-		"  cortex       symlink  " + cortex + " -> " + lib + "\n" +
-		"  gemini-cli   library  " + lib + "\n"
+// one row per configuration, the clients that see Universal's placement
+// included, universal being that placement's path.
+func everyRow(lib, claude, cortex, universal string) string {
+	return "  claude-code  symlink    " + claude + " -> " + lib + "\n" +
+		"  codex        universal  " + universal + "\n" +
+		"  cortex       symlink    " + cortex + " -> " + lib + "\n" +
+		"  gemini-cli   universal  " + universal + "\n" +
+		"  universal    symlink    " + universal + " -> " + lib + "\n"
 }
-
-// universalLine is the line that ends the text of skill place in
-// everywhereHarness and placementHarness, naming the universal clients.
-const universalLine = "  always available to universal clients: codex, gemini-cli\n"
 
 // cleanAfterPlace holds a run of skill place to what it leaves behind: no
 // journal and nothing staged or retained beside any of dirs.
@@ -109,7 +107,7 @@ func placesNothing(t *testing.T, h *harness, args ...string) string {
 func TestSkillPlacePutsBackMissingPlacements(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
-	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code", "--to", "cortex", "--to", "kiro-cli")
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code", "--to", "cortex", "--to", "kiro-cli", "--to", "universal")
 	h.mustRun("skill", "place", "alpha", "--to", "github-copilot", "--copy")
 	lib := filepath.Join(h.library, "alpha")
 	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
@@ -142,14 +140,14 @@ func TestSkillPlacePutsBackMissingPlacements(t *testing.T) {
 	equal(t, "drift", drift(ev), "")
 	equal(t, "state", ev["state"], stateCurrent)
 	equal(t, "placements", strings.Join(placementsOf(t, ev), ";"),
-		"claude-code symlink symlink;codex library library;cortex symlink symlink;gemini-cli library library;github-copilot copy copy;kiro-cli symlink symlink")
-	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 6 configurations, 1 placement as copy;")
+		"claude-code symlink symlink;codex universal universal;cortex symlink symlink;gemini-cli universal universal;github-copilot copy copy;kiro-cli symlink symlink;universal symlink symlink")
+	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 5 configurations, 1 placement as copy")
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), "")
 	equal(t, "one mutation", mutationVersion(t, h), version+1)
 	cleanAfterPlace(t, h, h.library, filepath.Dir(claude), filepath.Dir(copilot))
 
 	equal(t, "drift after skill place", drift(h.listed("alpha")), "")
-	contains(t, "placing again", placesNothing(t, h, "alpha"), "✓ placed alpha in 6 configurations\n")
+	contains(t, "placing again", placesNothing(t, h, "alpha"), "✓ placed alpha in 5 configurations\n")
 }
 
 // TestSkillPlaceAdoptsADirectoryHoldingTheLibrarysContent: a directory
@@ -157,7 +155,7 @@ func TestSkillPlacePutsBackMissingPlacements(t *testing.T) {
 // nothing to the symlink, so no flag is needed: it is adopted, as an
 // install adopts it, and Cortex Code's missing symlink is placed beside it. It
 // is the test of the whole text skill place prints: a row per
-// configuration, what it adopted, and the universal clients.
+// configuration and what it adopted.
 func TestSkillPlaceAdoptsADirectoryHoldingTheLibrarysContent(t *testing.T) {
 	t.Parallel()
 	h, lib, claude, cortex := everywhereHarness(t)
@@ -165,8 +163,8 @@ func TestSkillPlaceAdoptsADirectoryHoldingTheLibrarysContent(t *testing.T) {
 	remove(t, cortex)
 
 	out := h.mustRun("skill", "place", "alpha")
-	equal(t, "the text", out.stdout, "✓ placed alpha in 4 configurations\n"+everyRow(lib, claude, cortex)+
-		"  adopted "+claude+"\n"+universalLine)
+	equal(t, "the text", out.stdout, "✓ placed alpha in 3 configurations\n"+everyRow(lib, claude, cortex, filepath.Join(h.universal, "alpha"))+
+		"  adopted "+claude+"\n")
 	equal(t, "stderr", out.stderr, "")
 	linksToLibrary(t, "claude's placement", claude, lib)
 	linksToLibrary(t, "cortex's placement", cortex, lib)
@@ -264,7 +262,7 @@ func TestSkillPlaceForceDiscardsTheDirectory(t *testing.T) {
 	ev := h.one(out.stdout, "library_skill")
 	equal(t, "drift", drift(ev), "")
 	equal(t, "state", ev["state"], stateCurrent)
-	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "; discarded what "+claude+" held;")
+	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "; discarded what "+claude+" held")
 	cleanAfterPlace(t, h, h.library, filepath.Dir(claude))
 }
 
@@ -284,7 +282,7 @@ func TestSkillPlaceWithoutToCoversEveryEnabledConfiguration(t *testing.T) {
 	out := h.mustRun("--json", "skill", "place", "alpha")
 	linksToLibrary(t, "claude's placement", claude, lib)
 	sameTree(t, "cortex's directory", libraryTree(t, cortex), held)
-	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 3 configurations;")
+	equal(t, "summary", h.one(out.stdout, "result")["summary"], "placed alpha in 2 configurations")
 	cleanAfterPlace(t, h, h.library, filepath.Dir(claude), filepath.Dir(cortex))
 }
 
@@ -348,12 +346,12 @@ func TestSkillPlaceReplacesTheLibrarysLinkWithACopy(t *testing.T) {
 	link(t, lib, cortex)
 
 	out := h.mustRun("skill", "place", "alpha")
-	contains(t, "the text", out.stdout, "\n  cortex       copy     "+cortex+"\n")
+	contains(t, "the text", out.stdout, "\n  cortex       copy       "+cortex+"\n")
 	if _, ok := isSymlink(t, cortex); ok {
 		t.Fatal("cortex's placement is still a symlink")
 	}
 	sameTree(t, "cortex's copy", libraryTree(t, cortex), libraryTree(t, lib))
-	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code,cortex")
+	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code,cortex,universal")
 	cleanAfterPlace(t, h, h.library, filepath.Dir(cortex))
 }
 
@@ -367,7 +365,7 @@ func TestSkillPlaceReplacesTheLibrarysLinkWithACopy(t *testing.T) {
 func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
-	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code", "--to", "kiro-cli", "--to", "github-copilot")
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code", "--to", "kiro-cli", "--to", "github-copilot", "--to", "universal")
 	h.mustRun("skill", "place", "alpha", "--to", "cortex", "--copy")
 	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
 	cortex := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
@@ -388,7 +386,7 @@ func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 		if flag != "" {
 			args = append(args, flag)
 		}
-		contains(t, "skill place "+flag, placesNothing(t, h, args...), "✓ placed alpha in 3 configurations, 2 placements skipped\n")
+		contains(t, "skill place "+flag, placesNothing(t, h, args...), "✓ placed alpha in 2 configurations, 2 placements skipped\n")
 	}
 	linksToLibrary(t, "claude's own link", claude, mine)
 	sameTree(t, "cortex's edited copy", libraryTree(t, cortex), edited)
@@ -396,7 +394,7 @@ func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 
 	remove(t, kiro)
 	out := h.mustRun("--json", "skill", "place", "alpha")
-	contains(t, "summary", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 3 configurations, 2 placements skipped;")
+	equal(t, "summary", h.one(out.stdout, "result")["summary"], "placed alpha in 2 configurations, 2 placements skipped")
 	linksToLibrary(t, "kiro-cli's placement", kiro, filepath.Join(h.library, "alpha"))
 	linksToLibrary(t, "claude's own link", claude, mine)
 	sameTree(t, "cortex's edited copy", libraryTree(t, cortex), edited)
@@ -406,25 +404,26 @@ func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 			keptCopyWarning(cortex, "alpha", "agentx skill remove alpha --from cortex", "agentx skill place alpha --to cortex --copy"))
 }
 
-// TestSkillPlaceLeavesTheLibraryAClientReadsThroughALink: a client whose
-// skills directory is a symlink to the library, or the library a symlink
-// to it, still reads its own directory and is no universal client, but the
-// skill's directory there is the library directory itself, not a directory
-// displacing a placement. Drift names nothing there, the listing and a
-// placement in Claude Code report the skill there as the library entry,
-// and skill place, whatever flag it is given, leaves the library directory
-// as it is, an edit of it included: replacing that directory with the
-// symlink would replace the library with a link to itself. Removing the
-// skill from Claude Code alone is refused, since it would delete the
-// library entry. A placement that went missing elsewhere is still put back.
-func TestSkillPlaceLeavesTheLibraryAClientReadsThroughALink(t *testing.T) {
+// TestSkillPlaceLeavesUniversalAClientReadsThroughALink: a client whose
+// skills directory is a symlink to Universal's, or Universal's a symlink to
+// it, still reads its own directory, but what it sees there is what
+// Universal places: the skill's entry there is Universal's placement, not a
+// placement of its own, and not a directory displacing one. Drift names
+// nothing there, the listing reports the client at Universal's placement,
+// and skill place, whatever flag it is given, leaves that placement as it
+// is: making one for the client there would replace Universal's with a
+// link to itself. Placing the skill in Claude Code, removing it from
+// Claude Code and choosing Claude Code's placement mode are refused, each
+// pointing at Universal. A placement that went missing elsewhere is still
+// put back.
+func TestSkillPlaceLeavesUniversalAClientReadsThroughALink(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name    string
-		reverse bool // the library is the link, to Claude Code's skills directory
+		reverse bool // Universal's skills directory is the link, to Claude Code's
 	}{
-		{"a skills directory linked to the library", false},
-		{"a library linked to a skills directory", true},
+		{"a skills directory linked to Universal's", false},
+		{"Universal's skills directory linked to a client's", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -432,73 +431,64 @@ func TestSkillPlaceLeavesTheLibraryAClientReadsThroughALink(t *testing.T) {
 			h.mustRun("skill", "add", s.url, "--name", "alpha")
 			lib := filepath.Join(h.library, "alpha")
 			skills := filepath.Join(h.home, ".claude", "skills")
+			universal := filepath.Join(h.universal, "alpha")
 			cortex := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
 			kiro := filepath.Join(h.home, ".kiro", "skills", "alpha")
 			remove(t, skills)
 			if c.reverse {
-				if err := os.Rename(h.library, skills); err != nil {
+				if err := os.Rename(h.universal, skills); err != nil {
 					t.Fatal(err)
 				}
-				link(t, skills, h.library)
+				link(t, skills, h.universal)
 			} else {
-				link(t, h.library, skills)
+				link(t, h.universal, skills)
 			}
-			writeFile(t, filepath.Join(lib, "notes.md"), "alpha notes, edited in the library\n")
 			held := libraryTree(t, lib)
 			ev := h.listed("alpha")
 			equal(t, "drift", drift(ev), "")
-			equal(t, "universal clients", fmt.Sprint(ev["universal"]), "[codex gemini-cli]")
 			equal(t, "placements", strings.Join(placementsOf(t, ev), ";"),
-				"claude-code library library;codex library library;cortex symlink symlink;"+
-					"gemini-cli library library;github-copilot symlink symlink;kiro-cli symlink symlink")
+				"claude-code universal universal;codex universal universal;cortex symlink symlink;"+
+					"gemini-cli universal universal;github-copilot symlink symlink;kiro-cli symlink symlink;universal symlink symlink")
 
 			for _, flag := range []string{"", "--force"} {
 				args := []string{"alpha"}
 				if flag != "" {
 					args = append(args, flag)
 				}
-				contains(t, "skill place "+flag, placesNothing(t, h, args...), "✓ placed alpha in 6 configurations\n")
+				contains(t, "skill place "+flag, placesNothing(t, h, args...), "✓ placed alpha in 4 configurations\n")
 			}
-			info, err := os.Lstat(lib)
-			if err != nil || !info.IsDir() {
-				t.Fatalf("the library directory is no longer a directory: %v", err)
-			}
+			linksToLibrary(t, "Universal's link", universal, lib)
 			sameTree(t, "the library directory", libraryTree(t, lib), held)
 			linksToLibrary(t, "cortex's link", cortex, lib)
 			cleanAfterPlace(t, h, h.library, skills)
 
-			// Placing the skill in Claude Code names the library entry too.
-			equal(t, "the text of a placement", h.mustRun("skill", "place", "alpha", "--to", "claude-code").stdout,
-				"✓ placed alpha in 1 configuration\n"+
-					"  claude-code  library  "+filepath.Join(skills, "alpha")+"\n"+
-					"  always available to universal clients: codex, gemini-cli\n")
-			sameTree(t, "the library directory after a placement", libraryTree(t, lib), held)
-			cleanAfterPlace(t, h, h.library, skills)
-
+			const refusal = "Claude Code sees the skills placed in Universal and has no placement of its own"
+			placement := h.run("--json", "skill", "place", "alpha", "--to", "claude-code")
+			equal(t, "exit of a placement in claude-code", placement.exit, exitRefused.exit)
+			equal(t, "the placement's refusal", h.one(placement.stdout, "error")["message"], refusal)
+			equal(t, "the placement's hint", h.one(placement.stdout, "error")["hint"], "name universal instead")
 			removal := h.run("--json", "skill", "remove", "alpha", "--from", "claude-code")
-			equal(t, "exit of a removal from claude-code", removal.exit, 6)
-			equal(t, "the refusal", h.one(removal.stdout, "error")["message"], "claude-code's skills directory links to the library, so alpha cannot be removed from it alone")
-			removal = h.run("--json", "skill", "remove", "alpha", "--from", "claude-code", "--from", "codex")
-			equal(t, "the refusal of two", h.one(removal.stdout, "error")["message"],
-				"codex reads the library directly and claude-code's skills directory links to the library, so alpha cannot be removed from them alone")
-			sameTree(t, "the library directory after a refused removal", libraryTree(t, lib), held)
+			equal(t, "exit of a removal from claude-code", removal.exit, exitRefused.exit)
+			equal(t, "the removal's refusal", h.one(removal.stdout, "error")["message"], refusal)
+			linksToLibrary(t, "Universal's link after the refusals", universal, lib)
 
 			refused := h.run("--json", "config", "placement", "claude-code", "copy")
 			equal(t, "exit of config placement", refused.exit, 1)
-			equal(t, "the placement refusal", h.one(refused.stdout, "error")["message"],
-				"claude-code's skills directory links to the library, so its placement is the library entry")
+			equal(t, "the placement mode's refusal", h.one(refused.stdout, "error")["message"],
+				"Claude Code sees the skills placed in Universal, so it has no placement mode of its own")
 			for _, c := range h.inventory(t)["configurations"].([]any) {
 				if conf := c.(map[string]any); conf["id"] == "claude-code" {
-					equal(t, "claude-code reads the library", conf["reads_library"], any(false))
-					equal(t, "claude-code's placement", conf["placement"], any("library"))
+					equal(t, "claude-code reads Universal", conf["reads_universal"], any(false))
+					equal(t, "claude-code's placement", conf["placement"], any("universal"))
 				}
 			}
 
 			remove(t, kiro)
 			text := h.mustRun("skill", "place", "alpha").stdout
-			contains(t, "the text", text, "✓ placed alpha in 6 configurations\n")
-			contains(t, "the text", text, "\n  kiro-cli        symlink  "+kiro+" -> "+lib+"\n")
+			contains(t, "the text", text, "✓ placed alpha in 4 configurations\n")
+			contains(t, "the text", text, "\n  kiro-cli        symlink    "+kiro+" -> "+lib+"\n")
 			linksToLibrary(t, "kiro-cli's placement", kiro, lib)
+			linksToLibrary(t, "Universal's link after putting kiro-cli's back", universal, lib)
 			sameTree(t, "the library directory after putting it back", libraryTree(t, lib), held)
 			cleanAfterPlace(t, h, h.library, skills, filepath.Dir(kiro))
 		})
@@ -508,8 +498,8 @@ func TestSkillPlaceLeavesTheLibraryAClientReadsThroughALink(t *testing.T) {
 // TestSkillPlaceLeavesALibraryEntryThatLinksIntoAClient: a library entry
 // made a symlink to a client's skill directory, here Claude Code's, makes
 // that directory the library's own. It is no directory displacing a
-// placement: drift names nothing there, the listing reports it as the
-// library entry, and skill place, whatever flag it is given, leaves it and
+// placement: drift names nothing there, the listing reports it as Claude
+// Code's placement, and skill place, whatever flag it is given, leaves it and
 // the link as they are, and so does placing the skill in Claude Code alone,
 // as a symlink or as a copy. Replacing the directory with the library's symlink
 // would leave a link to a link to itself and the skill's content gone.
@@ -526,7 +516,7 @@ func TestSkillPlaceLeavesALibraryEntryThatLinksIntoAClient(t *testing.T) {
 	equal(t, "drift", drift(ev), "")
 	equal(t, "state", ev["state"], stateCurrent)
 	equal(t, "placements", strings.Join(placementsOf(t, ev), ";"),
-		"claude-code library library;codex library library;cortex symlink symlink;gemini-cli library library")
+		"claude-code symlink directory;codex universal universal;cortex symlink symlink;gemini-cli universal universal;universal symlink symlink")
 	untouched := func(what string) {
 		t.Helper()
 		linksToLibrary(t, what+": the library entry", lib, claude)
@@ -543,14 +533,13 @@ func TestSkillPlaceLeavesALibraryEntryThatLinksIntoAClient(t *testing.T) {
 		if flag != "" {
 			args = append(args, flag)
 		}
-		contains(t, "skill place "+flag, placesNothing(t, h, args...), "✓ placed alpha in 4 configurations\n")
+		contains(t, "skill place "+flag, placesNothing(t, h, args...), "✓ placed alpha in 3 configurations\n")
 	}
 	untouched("after placing everywhere")
 
 	equal(t, "the text of a placement", h.mustRun("skill", "place", "alpha", "--to", "claude-code").stdout,
 		"✓ placed alpha in 1 configuration\n"+
-			"  claude-code  library  "+claude+"\n"+
-			"  always available to universal clients: codex, gemini-cli\n")
+			"  claude-code  symlink  "+claude+"\n")
 	h.mustRun("skill", "place", "alpha", "--to", "claude-code", "--copy")
 	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "")
 	untouched("after the placements")
@@ -689,9 +678,10 @@ func TestSkillPlaceRefusesALibraryEntryThatIsASymlink(t *testing.T) {
 		remove(t, cortex)
 		held := onDisk(t, dev)
 
-		contains(t, "skill place", h.mustRun("skill", "place", "alpha").stdout, "✓ placed alpha in 4 configurations\n")
+		contains(t, "skill place", h.mustRun("skill", "place", "alpha").stdout, "✓ placed alpha in 3 configurations\n")
 		linksToLibrary(t, "cortex's placement", cortex, lib)
 		linksToLibrary(t, "claude's placement", claude, lib)
+		linksToLibrary(t, "Universal's placement", filepath.Join(h.universal, "alpha"), lib)
 		linksToLibrary(t, "the library entry", lib, dev)
 		equal(t, "what the entry leads to", onDisk(t, dev), held)
 		cleanAfterPlace(t, h, h.library, filepath.Dir(cortex))
@@ -988,10 +978,9 @@ func TestSkillPlaceJudgesALinkedSkillsDirectoryOnce(t *testing.T) {
 		if c.flag != "" {
 			args = append(args, c.flag)
 		}
-		equal(t, "the text "+c.flag, h.mustRun(args...).stdout, "✓ placed alpha in 4 configurations\n"+
-			everyRow(lib, claude, cortex)+
-			"  "+fmt.Sprintf(c.last, claude)+"\n"+
-			universalLine)
+		equal(t, "the text "+c.flag, h.mustRun(args...).stdout, "✓ placed alpha in 3 configurations\n"+
+			everyRow(lib, claude, cortex, filepath.Join(h.universal, "alpha"))+
+			"  "+fmt.Sprintf(c.last, claude)+"\n")
 		linksToLibrary(t, "the placement both read", claude, lib)
 		sameTree(t, "the library directory", libraryTree(t, lib), want)
 		cleanAfterPlace(t, h, h.library, filepath.Dir(claude))
@@ -1052,8 +1041,8 @@ func TestSkillPlaceJudgesAPlaceSpelledInAnotherCaseOnce(t *testing.T) {
 			if c.adopted {
 				adopted = "  adopted " + claude + "\n"
 			}
-			equal(t, "the text", h.mustRun("skill", "place", "alpha").stdout, "✓ placed alpha in 4 configurations\n"+
-				everyRow(lib, claude, cortex)+adopted+universalLine)
+			equal(t, "the text", h.mustRun("skill", "place", "alpha").stdout, "✓ placed alpha in 3 configurations\n"+
+				everyRow(lib, claude, cortex, filepath.Join(h.universal, "alpha"))+adopted)
 			linksToLibrary(t, "the placement both read", claude, lib)
 			equal(t, "drift after skill place", drift(h.listed("alpha")), "")
 			cleanAfterPlace(t, h, h.library, filepath.Dir(claude))
@@ -1566,7 +1555,7 @@ func TestSkillPlaceRecoversACopyWhenKilled(t *testing.T) {
 		t.Run(fmt.Sprintf("after %d steps", stop), func(t *testing.T) {
 			t.Parallel()
 			h, s := placementHarness(t)
-			h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code", "--to", "cortex")
+			h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code", "--to", "cortex", "--to", "universal")
 			h.mustRun("skill", "place", "alpha", "--to", "kiro-cli", "--to", "github-copilot", "--copy")
 			lib := filepath.Join(h.library, "alpha")
 			claude := filepath.Join(h.home, ".claude", "skills", "alpha")

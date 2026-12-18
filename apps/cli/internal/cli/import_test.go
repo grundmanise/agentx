@@ -171,7 +171,7 @@ func TestImportRestoresAMachine(t *testing.T) {
 	equal(t, "alpha", actions["alpha"]["action"], importInstalled)
 	equal(t, "alpha's state before", actions["alpha"]["state"], restoreMissing)
 	equal(t, "beta", actions["beta"]["action"], importInstalled)
-	equal(t, "beta's placements", fmt.Sprint(actions["beta"]["placements"]), "[codex cortex gemini-cli]")
+	equal(t, "beta's placements", fmt.Sprint(actions["beta"]["placements"]), "[cortex universal]")
 	equal(t, "mine", actions["mine"]["action"], importSkipped)
 	contains(t, "mine's reason", actions["mine"]["reason"].(string), "mine was created by hand, so there is no source to install it from")
 	equal(t, "summary", h.one(out.stdout, "result")["summary"], "snapshot applied: 2 skills added, 1 skill skipped")
@@ -188,9 +188,8 @@ func TestImportRestoresAMachine(t *testing.T) {
 	contains(t, "stdout", text.stdout, "Skills skipped (1)\n  mine  was created by hand, so there is no source to install it from\n")
 	contains(t, "stdout", text.stdout, "\n2 skills already up to date\n")
 
-	// Placements changed: alpha out of Claude Code and kept in Cortex Code,
-	// and beta out of every configuration but the clients that read the
-	// library, which see it there whatever the snapshot says.
+	// Placements changed: alpha out of Claude Code and Universal and kept in
+	// Cortex Code, and beta out of every configuration.
 	moved := editedExport(t, h, first, "moved.json", func(doc map[string]any) {
 		skills := doc["skills"].([]any)
 		skills[0].(map[string]any)["placements"] = []any{"cortex"}
@@ -200,8 +199,8 @@ func TestImportRestoresAMachine(t *testing.T) {
 	for _, e := range h.eventsOfType(out.stdout, "import_skill") {
 		actions[e["name"].(string)] = e
 	}
-	equal(t, "alpha moved", fmt.Sprint(actions["alpha"]["action"], " ", actions["alpha"]["placements"]), "unplaced [codex cortex gemini-cli]")
-	equal(t, "beta taken out", fmt.Sprint(actions["beta"]["action"], " ", actions["beta"]["placements"]), "unplaced [codex gemini-cli]")
+	equal(t, "alpha moved", fmt.Sprint(actions["alpha"]["action"], " ", actions["alpha"]["placements"]), "unplaced [cortex]")
+	equal(t, "beta taken out", fmt.Sprint(actions["beta"]["action"], " ", actions["beta"]["placements"]), "unplaced []")
 
 	// A skill whose library directory was deleted by hand is not kept as
 	// though it were there: it is skipped, with the way back.
@@ -268,8 +267,8 @@ func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 	writeFile(t, filepath.Join(h.library, "beta", "draft.md"), "an edit\n")
 	follow := h.exportPath("follow.json")
 	writeFile(t, follow, `{"schema_version": 2, "settings": {"schema_version": 1}, "skills": [
-		{"name": "alpha", "source": "`+s.url+`", "subpath": "skills/alpha", "placements": ["claude-code", "cortex"]},
-		{"name": "beta", "source": "`+s.url+`", "subpath": "skills/beta", "placements": ["claude-code", "cortex"]}]}`)
+		{"name": "alpha", "source": "`+s.url+`", "subpath": "skills/alpha", "placements": ["claude-code", "cortex", "universal"]},
+		{"name": "beta", "source": "`+s.url+`", "subpath": "skills/beta", "placements": ["claude-code", "cortex", "universal"]}]}`)
 
 	out := h.mustRun("--json", "snapshot", "apply", follow, "--yes")
 	did := map[string]jsonEvent{}
@@ -358,7 +357,7 @@ exec %GIT% "$@"
 		t.Fatalf("the killed import got as far as the library of alpha:\n%s", out)
 	}
 	_, kinds := journalKinds(t, h)
-	equal(t, "the journal of alpha's install", kinds, "ref, publish, link, link")
+	equal(t, "the journal of alpha's install", kinds, "ref, publish, link, link, link")
 
 	h.mustRun("config", "set", "label", "recovered")
 	equal(t, "journals after recovery", journalCount(t, h), 0)
@@ -447,7 +446,7 @@ func TestImportOfAPartialSnapshot(t *testing.T) {
 		" and installs, updates and places the skills of "+file+", and there is no terminal to confirm at")
 
 	out := to.mustRun("snapshot", "apply", file, "--yes")
-	contains(t, "stdout", out.stdout, "Skills added (1)\n  alpha  Claude Code, Codex, Gemini CLI\n")
+	contains(t, "stdout", out.stdout, "Skills added (1)\n  alpha  Claude Code\n")
 	equal(t, "the label", strings.TrimSpace(to.mustRun("config", "get", "label").stdout), "new-label")
 }
 
@@ -457,7 +456,7 @@ const soundSnapshot = `{"schema_version": 2,
  "machine": {"id": "0123456789abcdef0123456789abcdef", "label": "first-laptop"},
  "settings": {"schema_version": 1, "label": "first-laptop", "accept_operations": false,
   "ignore_system_files": true, "disabled_configurations": [], "sources": [], "copy_mode": {}},
- "configurations": [{"id": "claude-code", "client": "claude-code", "name": "Claude Code", "enabled": true, "reads_library": false}],
+ "configurations": [{"id": "claude-code", "client": "claude-code", "name": "Claude Code", "enabled": true, "reads_universal": false}],
  "skills": [{"name": "alpha", "kind": "managed", "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "source": "https://github.com/example/skills", "subpath": "skills/alpha",
   "source_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "placements": ["claude-code"]}],

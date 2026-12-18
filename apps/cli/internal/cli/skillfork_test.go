@@ -100,7 +100,7 @@ func TestForksOfOneVersionShareTheImport(t *testing.T) {
 	b.mustRun("skill", "place", "alpha", "--to", "cortex", "--copy")
 	a.mustRun("skill", "fork", "alpha")
 	out := b.mustRun("skill", "fork", "alpha", "--name", "my-alpha")
-	contains(t, "the text output", out.stdout, "✓ forked alpha as my-alpha: 4 placements; alpha stays as it was\n")
+	contains(t, "the text output", out.stdout, "✓ forked alpha as my-alpha: 3 placements; alpha stays as it was\n")
 
 	tipA, tipB := a.ref(lineage.ForkRef("alpha")), b.ref(lineage.ForkRef("my-alpha"))
 	equal(t, "the shared import", b.storeGit("rev-parse", tipB+"^"), a.storeGit("rev-parse", tipA+"^"))
@@ -120,7 +120,7 @@ func TestForksOfOneVersionShareTheImport(t *testing.T) {
 		place := p.(map[string]any)
 		modes[place["configuration"].(string)] = place["mode"].(string)
 	}
-	equal(t, "the renamed fork's placements", fmt.Sprint(modes), fmt.Sprint(map[string]string{"claude-code": modeSymlink, "cortex": modeCopy, "codex": modeUniversal, "gemini-cli": modeUniversal}))
+	equal(t, "the renamed fork's placements", fmt.Sprint(modes), fmt.Sprint(map[string]string{"claude-code": modeSymlink, "cortex": modeCopy, "codex": modeUniversal, "gemini-cli": modeUniversal, "universal": modeSymlink}))
 	if info, err := os.Lstat(filepath.Join(b.home, ".snowflake/cortex", "skills", "alpha")); err != nil || !info.IsDir() {
 		t.Errorf("the original's copy is not as it was: %v", err)
 	}
@@ -166,9 +166,11 @@ func pluginHome(t *testing.T, h *harness) []string {
 // <plugin>:<skill> alone.
 // The fork is a branch of its own, placed into the configuration that
 // has the plugin, and the text output names the configurations that now
-// see more than one skill of the name: those with the plugin that have the fork,
-// placed or read through the library. With the one configuration that
-// has the plugin disabled, the fork has no placement. Every plugin
+// see more than one skill of the name: those with the plugin that see the
+// fork. Codex has the plugin too, but sees only what Universal places, and
+// the fork is not placed there, since Universal does not have the plugin.
+// With the one configuration that has the plugin disabled, the fork has no
+// placement. Every plugin
 // directory is left byte for byte as it was. The history of each fork
 // says where it came from: the plugin, its marketplace, the original
 // skill's name under a new name too, and the URL of the plugin's
@@ -187,7 +189,7 @@ func TestSkillForkOfAPluginSkill(t *testing.T) {
 
 	out = h.run("skill", "fork", "formatter:format")
 	equal(t, "exit", out.exit, 0)
-	contains(t, "the text output", out.stdout, "• claude-code, codex now see more than one skill named format; rename the fork with 'agentx skill rename format <new>' to keep them apart\n")
+	contains(t, "the text output", out.stdout, "• claude-code now see more than one skill named format; rename the fork with 'agentx skill rename format <new>' to keep them apart\n")
 	tip := h.ref(lineage.ForkRef("format"))
 	equal(t, "the history", h.storeGit("rev-list", lineage.ForkRef("format")), tip)
 	equal(t, "the subject", h.storeGit("log", "-1", "--format=%s", tip), "Fork format from plugin formatter")

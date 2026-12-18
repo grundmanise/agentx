@@ -75,7 +75,7 @@ func TestExportToAMachineAndImportFromIt(t *testing.T) {
 	const token = "ghp-token-in-an-argument-5d1c"
 	a.mustRun("config", "set", "label", "first-laptop")
 	testshim.Write(t, filepath.Join(a.home, ".claude.json"), `{"mcpServers": {"github": {"command": "npx", "args": ["--token", "`+token+`"]}}}`)
-	a.mustRun("skill", "add", s.url, "--all", "--to", "claude-code")
+	a.mustRun("skill", "add", s.url, "--all", "--to", "claude-code", "--to", "universal")
 	a.mustRun("skill", "fork", "alpha")
 	remote := newHubRemote(t, a)
 	a.reachAs(remote, "ssh://git@example.com/me/agentx-hub")
@@ -106,7 +106,7 @@ func TestExportToAMachineAndImportFromIt(t *testing.T) {
 	equal(t, "its MCP servers and plugins", fmt.Sprint(doc["mcp_servers"], doc["plugins"]), "[] []")
 	equal(t, "the commit's subject", remoteGit(t, a, remote, "log", "-1", "--format=%s", tip), "Save cloud snapshot")
 	equal(t, "the commit's trailers", fmt.Sprintf("%+v", machineOperation(t, a, remote, tip)), fmt.Sprintf("%+v", lineage.OperationTrailers{Operation: "export"}))
-	equal(t, "alpha's placements", fmt.Sprint(doc["skills"].([]any)[0].(map[string]any)["placements"]), "[claude-code codex gemini-cli]")
+	equal(t, "alpha's placements", fmt.Sprint(doc["skills"].([]any)[0].(map[string]any)["placements"]), "[claude-code universal]")
 
 	again := a.run("snapshot", "save", "--machine", "cloud")
 	equal(t, "export --machine again: exit", again.exit, 0)
@@ -247,8 +247,9 @@ func TestABranchWithNoSettingsIsRefused(t *testing.T) {
 // settings of a fresh home and this machine's hub by its URL alone; remove
 // --from takes one out, and remove without --from deletes the entry; each
 // event names the commit pushed, and nothing on this machine's disk
-// changes. --from naming a universal client is refused, and so are a
-// computer's id, --force, a --to no client of the registry has, --remote
+// changes. --to or --from naming a client that sees what Universal places
+// is refused, and so are a computer's id, --force, a --to no client of the
+// registry has, --remote
 // beside --machine, a file or --force beside export's, and a push over a
 // branch another writer moved since it was read, with a hint to run it
 // again.
@@ -274,15 +275,15 @@ func TestSkillPlaceAndRemoveOnTheCloudMachine(t *testing.T) {
 	ev := h.one(out.stdout, "machine_skill")
 	tip, doc, _ := machineSnapshot(t, h, remote, "cloud")
 	equal(t, "machine_skill.commit", ev["commit"], tip)
-	equal(t, "machine_skill.placements", fmt.Sprint(ev["placements"]), "[claude-code codex cortex gemini-cli]")
+	equal(t, "machine_skill.placements", fmt.Sprint(ev["placements"]), "[claude-code cortex universal]")
 	skills := doc["skills"].([]any)
 	equal(t, "the snapshot's skills", len(skills), 1)
 	entry := skills[0].(map[string]any)
 	equal(t, "the entry's fields", keysOf(entry), "kind,name,placements,source,subpath")
 	equal(t, "the entry's source", entry["source"], s.url)
-	equal(t, "the commit's subject", remoteGit(t, h, remote, "log", "-1", "--format=%s", tip), "Place alpha in claude-code, codex, cortex, gemini-cli")
+	equal(t, "the commit's subject", remoteGit(t, h, remote, "log", "-1", "--format=%s", tip), "Place alpha in claude-code, cortex, universal")
 	equal(t, "the commit's trailers", fmt.Sprintf("%+v", machineOperation(t, h, remote, tip)),
-		fmt.Sprintf("%+v", lineage.OperationTrailers{Operation: "place", Skill: "alpha", Configurations: []string{"claude-code", "codex", "cortex", "gemini-cli"}}))
+		fmt.Sprintf("%+v", lineage.OperationTrailers{Operation: "place", Skill: "alpha", Configurations: []string{"claude-code", "cortex", "universal"}}))
 	here, err := home.LoadSettings(h.agentx)
 	if err != nil {
 		t.Fatal(err)
@@ -299,14 +300,14 @@ func TestSkillPlaceAndRemoveOnTheCloudMachine(t *testing.T) {
 	equal(t, "remove --from: exit", text.exit, 0)
 	tip, doc, _ = machineSnapshot(t, h, remote, "cloud")
 	contains(t, "remove --from", text.stdout, "removed alpha from cortex on the cloud machine: pushed "+short(tip)+" to machines/cloud")
-	equal(t, "the placements left", fmt.Sprint(doc["skills"].([]any)[0].(map[string]any)["placements"]), "[claude-code codex gemini-cli]")
+	equal(t, "the placements left", fmt.Sprint(doc["skills"].([]any)[0].(map[string]any)["placements"]), "[claude-code universal]")
 	equal(t, "the remove's trailers", fmt.Sprintf("%+v", machineOperation(t, h, remote, tip)),
 		fmt.Sprintf("%+v", lineage.OperationTrailers{Operation: "remove", Skill: "alpha", Configurations: []string{"cortex"}}))
 
 	refused := h.run("skill", "remove", "alpha", "--machine", "cloud", "--from", "codex")
-	equal(t, "remove --from a universal client: exit", refused.exit, 6)
-	contains(t, "its error", refused.stderr, "codex reads the library directly, so alpha cannot be removed from it alone")
-	contains(t, "its hint", refused.stderr, "agentx skill remove alpha --machine cloud")
+	equal(t, "remove --from a client that reads Universal's directory: exit", refused.exit, 6)
+	equal(t, "its stderr", refused.stderr, "error: Codex sees the skills placed in Universal and has no placement of its own\n"+
+		"hint: name universal instead\n")
 
 	for _, tc := range []struct {
 		args []string
@@ -315,7 +316,8 @@ func TestSkillPlaceAndRemoveOnTheCloudMachine(t *testing.T) {
 		{[]string{"skill", "place", "alpha", "--machine", strings.Repeat("a", 32)}, 1},
 		{[]string{"snapshot", "save", "--machine", strings.Repeat("a", 32)}, 1},
 		{[]string{"skill", "place", "alpha", "--machine", "cloud", "--force"}, 1},
-		{[]string{"skill", "place", "alpha", "--machine", "cloud", "--to", "universal"}, 5},
+		{[]string{"skill", "place", "alpha", "--machine", "cloud", "--to", "nowhere"}, 5},
+		{[]string{"skill", "place", "alpha", "--machine", "cloud", "--to", "gemini-cli"}, 6},
 		{[]string{"skill", "remove", "alpha", "--machine", "cloud", "--remote"}, 1},
 		{[]string{"snapshot", "save", "cloud", "--machine", "cloud"}, 1},
 		{[]string{"snapshot", "save", "--machine", "cloud", "--force"}, 1},

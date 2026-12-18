@@ -780,7 +780,7 @@ func (inv *invocation) reportRemoved(ctx context.Context, plan removalPlan, targ
 		}
 		inv.out.emit(sc.librarySkillEventFor(ctx, inv, inventory, lib, targetIDs(targets)))
 	}
-	inv.warnStillSeen(inventory, plan, targetIDs(targets))
+	inv.warnStillSeen(inventory, plan, seeing(inventory, targetIDs(targets)))
 	inv.warnSharedPlaces(plan, targetIDs(targets))
 	if !plan.quiet {
 		inv.printRemoved(plan)
@@ -790,7 +790,8 @@ func (inv *invocation) reportRemoved(ctx context.Context, plan removalPlan, targ
 }
 
 // warnStillSeen names every configuration the removal covered that still
-// has a skill of this name once the run is over.
+// has a skill of this name once the run is over. A removal from Universal
+// covers the clients that read it too.
 //
 // A removal that takes the skill off the machine, without --from, reports
 // each covered configuration as having lost the skill, and deletes only

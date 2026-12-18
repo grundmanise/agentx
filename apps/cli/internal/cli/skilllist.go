@@ -184,9 +184,10 @@ func row(out *writer, ev librarySkillEvent, hub string) []cell {
 // placedIn counts the configurations among the placements, each once
 // however many paths it sees the skill through. A client whose skills
 // directory is a symlink to another client's sees a skill placed in both
-// twice, and counting paths would give it a placement nobody made for it. Counted this way the column agrees with the rows an install
-// prints, one per configuration, and the event above still carries every
-// path.
+// twice, and counting paths would give it a placement nobody made for it.
+// The clients that see the skill through Universal's placement are not
+// counted, as an install does not count them, and the event above still
+// carries every path.
 func placedIn(places []placementEvent) int {
 	return len(placementIDs(places))
 }

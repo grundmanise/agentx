@@ -974,6 +974,18 @@ func (inv *invocation) ownPlacements(name string, targets []placeTarget, places 
 	return rows
 }
 
+// placedRows counts the rows that are placements, leaving out the clients
+// that see the skill through Universal's.
+func placedRows(rows []placementEvent) int {
+	n := 0
+	for _, p := range rows {
+		if p.Mode != modeUniversal {
+			n++
+		}
+	}
+	return n
+}
+
 // printPlacementRows writes one indented row per placement, a symlink
 // ending in the library directory it points at. Both paths carry the
 // skill's name, so they are quoted the way config enable --place-all and

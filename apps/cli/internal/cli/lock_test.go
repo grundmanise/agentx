@@ -26,7 +26,7 @@ func readVersion(t *testing.T, h *harness) int {
 func TestMutationBumpsVersionAndCreatesOps(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	if err := os.Remove(h.agentx); err != nil {
+	if err := os.RemoveAll(h.agentx); err != nil {
 		t.Fatal(err)
 	}
 

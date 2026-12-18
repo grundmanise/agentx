@@ -128,7 +128,7 @@ func TestDoctorPassesAndChangesNothing(t *testing.T) {
 	store := filepath.Join(h.agentx, "store.git")
 
 	// A fresh machine: agentx home does not exist and doctor leaves it so.
-	if err := os.Remove(h.agentx); err != nil {
+	if err := os.RemoveAll(h.agentx); err != nil {
 		t.Fatal(err)
 	}
 	out := h.run("--json", "doctor")
@@ -154,11 +154,12 @@ func TestDoctorPassesAndChangesNothing(t *testing.T) {
 	equal(t, "lock.detail", rows["lock"]["detail"], "no other agentx command is running")
 	contains(t, "settings.detail", rows["settings"]["detail"].(string), "defaults")
 	equal(t, "store.detail", rows["store"]["detail"], "not created yet: "+store)
-	equal(t, "library.detail", rows["library"]["detail"], h.library+" is writable")
+	equal(t, "library.detail", rows["library"]["detail"], "not created yet: "+h.library+"; the first install creates it")
 	gone(t, "agentx home", h.agentx)
 
-	// With a home and a store in place doctor reads both and writes nothing.
-	if err := os.MkdirAll(h.agentx, 0o755); err != nil {
+	// With a home, a library and a store in place doctor reads them and
+	// writes nothing.
+	if err := os.MkdirAll(h.library, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if out, err := exec.Command("git", "init", "--bare", "--quiet", store).CombinedOutput(); err != nil {
@@ -183,7 +184,7 @@ func TestDoctorPassesAndChangesNothing(t *testing.T) {
 	} {
 		contains(t, "stdout", out.stdout, line)
 	}
-	equal(t, "home entries", listDir(t, h.agentx), "store.git")
+	equal(t, "home entries", listDir(t, h.agentx), "skills store.git")
 }
 
 func TestDoctorReportsDetectedClients(t *testing.T) {
@@ -196,19 +197,23 @@ func TestDoctorReportsDetectedClients(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	summary := "2 of " + strconv.Itoa(scan.Registered()) + " registered clients detected"
+	// Cursor reads ~/.agents/skills, so the Universal configuration is
+	// detected beside it.
+	summary := "3 of " + strconv.Itoa(scan.Registered()) + " registered clients detected"
 
 	out := h.run("--json", "doctor")
 	equal(t, "exit", out.exit, 0)
 	events := h.events(out.stdout)
 	rows, order := doctorRows(t, events)
-	if got, want := order[len(order)-4:], []string{"library", "client:claude-code", "client:cursor", "clients"}; !reflect.DeepEqual(got, want) {
+	if got, want := order[len(order)-5:], []string{"library", "client:claude-code", "client:cursor", "client:universal", "clients"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("last checks = %v, want %v", got, want)
 	}
 	equal(t, "client:claude-code.status", rows["client:claude-code"]["status"], "info")
 	equal(t, "client:claude-code.detail", rows["client:claude-code"]["detail"], "Claude Code: "+claude)
 	equal(t, "client:cursor.status", rows["client:cursor"]["status"], "info")
 	equal(t, "client:cursor.detail", rows["client:cursor"]["detail"], "Grok Build: "+cursor)
+	equal(t, "client:universal.status", rows["client:universal"]["status"], "info")
+	equal(t, "client:universal.detail", rows["client:universal"]["detail"], "Universal: "+h.universal)
 	equal(t, "clients.status", rows["clients"]["status"], "info")
 	equal(t, "clients.detail", rows["clients"]["detail"], summary)
 	if _, ok := rows["clients"]["hint"]; ok {
@@ -220,7 +225,8 @@ func TestDoctorReportsDetectedClients(t *testing.T) {
 	equal(t, "exit", out.exit, 0)
 	for _, line := range []string{
 		"\nClients  " + summary + "\n  • client:claude-code  info  Claude Code: " + claude + "\n",
-		"  • client:cursor       info  Grok Build: " + cursor + "\n\n✓ No issues detected\n",
+		"  • client:cursor       info  Grok Build: " + cursor + "\n",
+		"  • client:universal    info  Universal: " + h.universal + "\n\n✓ No issues detected\n",
 	} {
 		contains(t, "stdout", out.stdout, line)
 	}

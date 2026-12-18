@@ -861,7 +861,7 @@ func (inv *invocation) reportForked(ctx context.Context, fk *forking, done place
 		// The rename is one step to the user: the source's removal comes
 		// next, and the line that names both names follows it.
 		fk.renamed = func() {
-			line := "renamed " + out.paint(heading, name) + " to " + out.paint(heading, sanitised(fk.target)) + ": " + out.paint(noteStyle, plural(len(rows), "placement"))
+			line := "renamed " + out.paint(heading, name) + " to " + out.paint(heading, sanitised(fk.target)) + ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
 			inv.summary = "renamed " + name + " to " + sanitised(fk.target) + " in " + plural(len(done.placed), "configuration")
 			if n := len(done.skipped); n > 0 {
 				line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
@@ -872,7 +872,7 @@ func (inv *invocation) reportForked(ctx context.Context, fk *forking, done place
 		}
 		return nil
 	}
-	line := "forked " + out.paint(heading, what) + " as " + out.paint(heading, fk.target) + ": " + out.paint(noteStyle, plural(len(rows), "placement"))
+	line := "forked " + out.paint(heading, what) + " as " + out.paint(heading, fk.target) + ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
 	inv.summary = "forked " + what + " as " + fk.target + " in " + plural(len(done.placed), "configuration")
 	if n := len(done.skipped); n > 0 {
 		line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")

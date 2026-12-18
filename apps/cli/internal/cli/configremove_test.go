@@ -103,11 +103,14 @@ func TestConfigRemoveDeletesTheNamedDirectories(t *testing.T) {
 func TestConfigRemoveRefusals(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	h.build(t, fixture{
-		dirs:  []string{".adal/skills", ".bob/skills"},
-		links: map[string]string{".agents/skills": ".bob/skills"},
-	})
+	h.build(t, fixture{dirs: []string{".adal/skills", ".bob/skills"}})
 	adal, bob := filepath.Join(h.home, ".adal"), filepath.Join(h.home, ".bob")
+	if err := os.Remove(h.library); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(bob, "skills"), h.library); err != nil {
+		t.Fatal(err)
+	}
 	before := mutationVersion(t, h)
 
 	// Neither stream is a terminal here, which is every script and the

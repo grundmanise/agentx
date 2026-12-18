@@ -109,11 +109,12 @@ func (inv *invocation) libraryFolders() []libraryFolder {
 // is allowed, holding one. nil when there is none of them.
 func (inv *invocation) placeRefusal(folder, name string, holding bool) error {
 	where := quotedPath(folder)
-	if agentxHome := realPath(inv.dirs.Home); within(folder, agentxHome) {
+	if library := realPath(inv.dirs.Library); within(folder, library) {
+		if name == "" || folder != filepath.Join(library, name) {
+			return fail(exitRefused, where+" is inside the library", "")
+		}
+	} else if agentxHome := realPath(inv.dirs.Home); within(folder, agentxHome) {
 		return fail(exitRefused, where+" is inside agentx home", "")
-	}
-	if library := realPath(inv.dirs.Library); within(folder, library) && (name == "" || folder != filepath.Join(library, name)) {
-		return fail(exitRefused, where+" is inside the library", "")
 	}
 	for _, f := range inv.libraryFolders() {
 		switch {

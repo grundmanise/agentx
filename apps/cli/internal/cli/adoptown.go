@@ -952,7 +952,7 @@ func (inv *invocation) reportAdoptedOwn(ctx context.Context, fk *forking, done p
 		from = " from " + quotedPath(fk.from)
 	}
 	rows := inv.ownPlacements(fk.target, done.placed, filterPlacements(ev.Placements, targetIDs(done.placed)))
-	out.done("imported " + out.paint(heading, name) + from + ": " + out.paint(noteStyle, plural(len(rows), "placement")))
+	out.done("imported " + out.paint(heading, name) + from + ": " + out.paint(noteStyle, plural(placedRows(rows), "placement")))
 	inv.printPlacementRows(fk.target, rows)
 	inv.noHubRemoteHint(ev)
 	inv.summary = "imported " + name + from + " in " + plural(len(done.placed), "configuration")

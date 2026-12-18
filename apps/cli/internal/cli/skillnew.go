@@ -223,7 +223,7 @@ func (inv *invocation) reportCreated(ctx context.Context, name string, targets [
 	inv.out.emit(ev)
 	out := inv.out
 	rows := inv.ownPlacements(name, done.placed, ev.Placements)
-	line := "created " + out.paint(heading, name) + " in " + quotedPath(entryFolder(inv.libraryPath(name))) + ": " + out.paint(noteStyle, plural(len(rows), "placement"))
+	line := "created " + out.paint(heading, name) + " in " + quotedPath(entryFolder(inv.libraryPath(name))) + ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
 	if n := len(done.skipped); n > 0 {
 		line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
 	}

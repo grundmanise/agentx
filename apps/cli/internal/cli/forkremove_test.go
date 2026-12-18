@@ -251,4 +251,3 @@ func TestRemoteDeleteRefusal(t *testing.T) {
 		equal(t, tc.name+": hint", f.hint, tc.hint)
 	}
 }
-

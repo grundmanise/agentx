@@ -1396,7 +1396,7 @@ func (inv *invocation) printInstalled(done *installed, ev librarySkillEvent) {
 		what = "imported"
 	}
 	line := what + " " + out.paint(heading, sanitised(v.name)) + " from " + out.paint(heading, v.imp.Source) + underShown(v.imp.Path) +
-		": " + out.paint(noteStyle, plural(len(rows), "placement"))
+		": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
 	if n := len(done.skipped); n > 0 {
 		line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
 	}
