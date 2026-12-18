@@ -183,7 +183,7 @@ test("a newer update a check found before the install starts is the one installe
   await page.mouse.move(0, 0);
   await updateButton(page).hover();
   await expect(page.getByRole("tooltip")).toHaveText(
-    "Restart agentx to run 0.5.0"
+    "Restart agentx to finish the update"
   );
   await expect(toasts(page)).not.toContainText("agentx");
 });
