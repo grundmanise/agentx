@@ -295,9 +295,6 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 	var plans []*forking
 	for _, name := range own {
 		fk, err := inv.planAdoption(ctx, name, notAdoptable(name, records))
-		if err == nil {
-			fk, err = inv.planAligned(ctx, fk, name)
-		}
 		if err != nil {
 			return err
 		}
@@ -307,7 +304,15 @@ func (inv *invocation) adopt(ctx context.Context, sel adoptSelection) error {
 	if err != nil {
 		return err
 	}
-	if aligned, err := inv.alignFolders(ctx, folders); err != nil {
+	if err := plannedFolderRefusal(append(slices.Clone(plans), linked...)); err != nil {
+		return err
+	}
+	for i, name := range own {
+		if plans[i], err = inv.planAligned(ctx, plans[i], name); err != nil {
+			return err
+		}
+	}
+	if aligned, err := inv.alignFolders(ctx, folders, sel.names); err != nil {
 		return err
 	} else if !slices.Equal(aligned, folders) {
 		if linked, err = inv.adoptFolders(ctx, aligned, sel.names); err != nil {
@@ -1093,10 +1098,10 @@ func (inv *invocation) reportUnadopted(left []unadopted, adopted int, mixed bool
 // planAdoption: the folder this machine holds of it becomes a hub skill.
 // Each is reported as it lands. One that is refused is dropped from the
 // batch with its refusal, and takes no step of the batch's budget, which
-// counts the steps of an install. It returns the names that landed and what
-// the result says of each.
-func (inv *invocation) adoptAsItIs(ctx context.Context, b *batch, names []string) (kept map[string]bool, summaries []string, err error) {
-	kept = map[string]bool{}
+// counts the steps of an install. It returns the names that landed, each
+// with the name it landed under, and what the result says of each.
+func (inv *invocation) adoptAsItIs(ctx context.Context, b *batch, names []string) (kept map[string]string, summaries []string, err error) {
+	kept = map[string]string{}
 	for _, name := range names {
 		fk, err := inv.planAdoption(ctx, name, adoptChanged(name))
 		if err == nil {
@@ -1109,7 +1114,7 @@ func (inv *invocation) adoptAsItIs(ctx context.Context, b *batch, names []string
 		switch {
 		case err == nil:
 			b.total -= stepsPerSkill
-			kept[name] = true
+			kept[name] = fk.target
 			summaries = append(summaries, inv.summary)
 		case errors.As(err, &f):
 			b.drop(name, stepsPerSkill, f)
@@ -1445,7 +1450,7 @@ func pinNames(refs []string) []string {
 // run gave up on, which is the reason the candidate was judged with when
 // that is why; managed for one it never acted on. The skills that landed
 // were reported as an install or an adoption as it is reports them already.
-func (inv *invocation) reportAdopted(b *batch, covered []*candidate, kept map[string]bool) {
+func (inv *invocation) reportAdopted(b *batch, covered []*candidate, kept map[string]string) {
 	landed := map[string]bool{}
 	refused := map[string]*failure{}
 	if b != nil {
@@ -1457,16 +1462,21 @@ func (inv *invocation) reportAdopted(b *batch, covered []*candidate, kept map[st
 		}
 	}
 	for _, c := range covered {
+		as, asItIs := kept[c.rec.name]
 		switch f := refused[c.rec.name]; {
-		case landed[c.rec.name], kept[c.rec.name]:
+		case landed[c.rec.name], asItIs:
 			c.state, c.reason = adoptAdopted, ""
 		case f != nil && f != c.fail:
 			c.refuse(f)
 		}
-		if c.state == adoptAdopted && c.rec.alias != "" {
+		switch {
+		case asItIs:
+			if as != c.rec.name {
+				c.rec.name, c.rec.alias = as, c.rec.name
+			}
+		case c.state == adoptAdopted && c.rec.alias != "":
 			inv.out.warn(renamedNote(c.rec.alias, c.rec.name))
-		}
-		if c.state == adoptAdopted && c.rec.taken != "" {
+		case c.state == adoptAdopted && c.rec.taken != "":
 			inv.out.warn(keptNote(c.rec.name, c.rec.taken))
 		}
 		inv.out.emit(c.eventOf())

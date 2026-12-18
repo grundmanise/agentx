@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -78,6 +79,10 @@ func (inv *invocation) previewFolders(ctx context.Context, args []string) error 
 		}
 	}
 	folders = byFolderName(folders)
+	claimed := folderClaims(folders, nil)
+	for _, ev := range named {
+		claimed[strings.ToLower(cmp.Or(ev.As, ev.Name))] = ""
+	}
 	for _, folder := range folders {
 		name := filepath.Base(folder)
 		err := heldFolderRefusal(folder, folders)
@@ -101,8 +106,9 @@ func (inv *invocation) previewFolders(ctx context.Context, args []string) error 
 		seen[strings.ToLower(name)] = quotedPath(folder)
 		ev := folderImportEvent{event: newEvent("folder_import"), Name: name, Folder: folder, State: adoptCandidate, Action: folderKeep}
 		if lin, err := inv.lineageRecords(ctx); err == nil {
-			if to, _ := inv.fileNameOf(name, folder, lin); to != name && !lexists(filepath.Join(filepath.Dir(folder), to)) {
+			if to, _ := inv.fileNameOf(name, folder, lin); to != name && !lexists(filepath.Join(filepath.Dir(folder), to)) && !claimedElsewhere(claimed, to, folder) {
 				ev.As = to
+				claimed[strings.ToLower(to)] = folder
 			}
 		}
 		previews = append(previews, ev)

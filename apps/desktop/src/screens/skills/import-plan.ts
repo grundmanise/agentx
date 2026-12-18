@@ -85,12 +85,15 @@ const fromOf = (row: SkillRow, inventory: InventoryEvent) => {
   return inventory.configurations.find((c) => c.id === id)?.name ?? "";
 };
 
-/** Whether the library can hold a skill named `name`. */
+/** Whether the library can hold a skill named `name` as a folder, and the store as a branch. Pure. */
 const storable = (name: string) =>
-  name !== "" &&
-  !name.includes("/") &&
-  !name.includes("\\") &&
-  !name.startsWith(".");
+  /^[^./\\\0][^/\\\0]*$/u.test(name) &&
+  name !== "@" &&
+  !name.includes("..") &&
+  !name.includes("@{") &&
+  !name.endsWith(".") &&
+  !name.endsWith(".lock") &&
+  !/[\0- \u007F~^:?*[\\]/u.test(name);
 
 /**
  * The name `skill import` gives `row`, a skill no tool recorded that the plan lists as `name`,

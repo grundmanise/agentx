@@ -1058,14 +1058,16 @@ func (inv *invocation) stageSkill(m *home.Mutation, gitDir string, v *imported, 
 
 // stageAliasRemoval takes away what the tool an import adopts from left
 // under the alias it gave the skill, in the library and in each client's
-// own skills directory: a link into that tool's folder, and a copy that
-// holds no library entry's files. Anything else there is the user's and is
+// own skills directory: the tool's folder in the library, a link into that
+// tool's folder or to that library folder, and a copy that holds no
+// library entry's files. Anything else there is the user's and is
 // kept. A folder two configurations share is judged once.
 func (inv *invocation) stageAliasRemoval(m *home.Mutation, v *imported, targets []placeTarget) {
 	if v.alias == "" {
 		return
 	}
-	paths := []string{inv.libraryPath(v.alias)}
+	lib := inv.libraryPath(v.alias)
+	paths := []string{lib}
 	for _, t := range targets {
 		if !t.atLibrary {
 			paths = append(paths, t.ownPlace(inv.dirs.Library, v.alias))
@@ -1083,7 +1085,8 @@ func (inv *invocation) stageAliasRemoval(m *home.Mutation, v *imported, targets 
 			continue
 		}
 		switch {
-		case home.IsLink(state) && linkInto(p, v.links):
+		case home.IsLink(state) && (v.links != "" && linkInto(p, v.links) || p != lib && linkInto(p, lib)):
+		case home.IsDir(state) && p == lib:
 		case home.IsDir(state):
 			real, err := filepath.EvalSymlinks(p)
 			if err != nil {

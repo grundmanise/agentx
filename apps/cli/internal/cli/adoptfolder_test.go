@@ -302,3 +302,28 @@ func TestWithin(t *testing.T) {
 		equal(t, c.path+" in "+c.dir, within(c.path, c.dir), c.want)
 	}
 }
+
+// TestAdoptRenamesOneFolderToAName: two folders whose SKILL.md give one
+// name, in two parents, cannot both take it. The dry run promises the
+// name to the first alone, and the import renames that one and keeps the
+// other's name.
+func TestAdoptRenamesOneFolderToAName(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	one, two := filepath.Join(h.home, "One", "a"), filepath.Join(h.home, "Two", "b")
+	for _, folder := range []string{one, two} {
+		writeFile(t, mkdirs(t, folder, "SKILL.md"), skill("x", "One name"))
+	}
+	out := h.mustRun("--json", "skill", "import", "--dry-run", "~/One/a", "~/Two/b")
+	previews := h.eventsOfType(out.stdout, "folder_import")
+	equal(t, "dry run: the skill folders", len(previews), 2)
+	equal(t, "dry run: the first takes the name", previews[0]["as"], "x")
+	equal(t, "dry run: the second keeps its own", previews[1]["as"], nil)
+
+	out = h.mustRun("--json", "skill", "import", "~/One/a", "~/Two/b")
+	contains(t, "the rename", out.stderr, "a: renamed to x to match its SKILL.md")
+	contains(t, "the name kept", out.stderr, "b: its SKILL.md names it x, which is taken, so it keeps the name b")
+	equal(t, "x", h.librarySkill(out.stdout, "x")["skill_folder"], realPath(filepath.Join(h.home, "One", "x")))
+	equal(t, "b", h.librarySkill(out.stdout, "b")["skill_folder"], realPath(two))
+}

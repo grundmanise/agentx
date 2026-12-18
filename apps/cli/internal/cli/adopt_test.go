@@ -635,6 +635,13 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 		writeFile(t, mkdirs(t, clients[client], "SKILL.md"), skill("jot", "Jot things down"))
 		writeFile(t, filepath.Join(clients[client], "pad.md"), "a pad\n")
 	}
+	missing := h.run("skill", "import", "owner__jot", "zzz-missing")
+	equal(t, "with a name that is missing: exit", missing.exit, exitNotFound.exit)
+	for _, folder := range clients {
+		if !lexists(folder) {
+			t.Errorf("a refused run renamed %s", folder)
+		}
+	}
 	out := h.run("--json", "skill", "import", "owner__jot")
 	equal(t, "from the clients: exit", out.exit, 0)
 	equal(t, "from the clients: adoption events", len(h.eventsOfType(out.stdout, "adoption")), 0)
@@ -1125,4 +1132,28 @@ func TestAdoptAddsItsSourcesTogetherInOrder(t *testing.T) {
 			t.Errorf("%s was added at %s, not after %s at %s", src.URL, src.Added, s.Sources[i-1].URL, s.Sources[i-1].Added)
 		}
 	}
+}
+
+// TestAdoptInstallsASkillsCLISkillUnderItsSkillMDName: a skill the Vercel
+// skills CLI installed under a folder name its SKILL.md does not give is
+// installed from its source under the SKILL.md's name, and the tool's
+// folder under the old name goes from the library, so no client lists the
+// skill twice; it is never taken as a skill no tool recorded.
+func TestAdoptInstallsASkillsCLISkillUnderItsSkillMDName(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	s := h.newSourceRepo("skills", true)
+	s.skill("skills/writer", "writer", "Writes", nil)
+	s.commit("one skill")
+	vercelInstall(t, h, s, "skills/writer", "old-writer")
+	h.writeLock(h.lockPath(), map[string]lockEntry{"old-writer": {
+		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/writer/SKILL.md",
+	}})
+
+	out := h.mustRun("--json", "skill", "import", "--all")
+	contains(t, "the rename", out.stderr, "old-writer: renamed to writer to match its SKILL.md")
+	equal(t, "kind", h.listed("writer")["kind"], lineage.KindManaged)
+	nothingAt(t, "the tool's folder", filepath.Join(h.library, "old-writer"))
+	nothingAt(t, "the tool's link", filepath.Join(h.home, ".claude", "skills", "old-writer"))
 }

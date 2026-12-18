@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
@@ -155,7 +156,7 @@ func (inv *invocation) alignLoose(ctx context.Context, name string) (string, err
 // differs, and returns where the folder is after it. A library entry that
 // links to it follows it. A name that is taken is said in a warning and
 // the folder keeps its name.
-func (inv *invocation) alignFolder(ctx context.Context, folder string) (string, error) {
+func (inv *invocation) alignFolder(ctx context.Context, folder string, claimed map[string]string) (string, error) {
 	name := filepath.Base(folder)
 	records, err := inv.lineageRecords(ctx)
 	if err != nil {
@@ -163,7 +164,7 @@ func (inv *invocation) alignFolder(ctx context.Context, folder string) (string, 
 	}
 	to, taken := inv.fileNameOf(name, folder, records)
 	renamed := filepath.Join(filepath.Dir(folder), to)
-	if !taken && to != name && lexists(renamed) {
+	if !taken && to != name && (lexists(renamed) || claimedElsewhere(claimed, to, folder)) {
 		taken = true
 	}
 	if taken {
@@ -213,6 +214,11 @@ func renameStep(m *home.Mutation, from, to string) error {
 // its folders carry the name its SKILL.md gives, planned again under that
 // name when alignLoose renamed them.
 func (inv *invocation) planAligned(ctx context.Context, fk *forking, name string) (*forking, error) {
+	if folder := inv.looseFolder(name); folder != "" && skillFileName(folder) != "" && skillFileName(folder) != name {
+		if err := inv.nestedRepoPreview(ctx, name, folder); err != nil {
+			return fk, err
+		}
+	}
 	as, err := inv.alignLoose(ctx, name)
 	if err != nil || as == name {
 		return fk, err
@@ -220,14 +226,39 @@ func (inv *invocation) planAligned(ctx context.Context, fk *forking, name string
 	return inv.planAdoption(ctx, as, adoptChanged(as))
 }
 
-// alignFolders is folders, each renamed by alignFolder.
-func (inv *invocation) alignFolders(ctx context.Context, folders []string) ([]string, error) {
+// alignFolders is folders, each renamed by alignFolder, one name claimed
+// by one skill of the run: a folder keeps its name when another folder, a
+// folder renamed before it or a skill of names, the ones the run imports
+// by name, has the one its SKILL.md gives.
+func (inv *invocation) alignFolders(ctx context.Context, folders, names []string) ([]string, error) {
+	claimed := folderClaims(folders, names)
 	aligned := slices.Clone(folders)
 	for i, folder := range aligned {
 		var err error
-		if aligned[i], err = inv.alignFolder(ctx, folder); err != nil {
+		if aligned[i], err = inv.alignFolder(ctx, folder, claimed); err != nil {
 			return nil, err
 		}
+		claimed[strings.ToLower(filepath.Base(aligned[i]))] = folder
 	}
 	return aligned, nil
+}
+
+// folderClaims is the names of folders and names, by their lower case, each
+// with the folder that has it, "" for a name of names. Pure.
+func folderClaims(folders, names []string) map[string]string {
+	claimed := map[string]string{}
+	for _, name := range names {
+		claimed[strings.ToLower(name)] = ""
+	}
+	for _, folder := range folders {
+		claimed[strings.ToLower(filepath.Base(folder))] = folder
+	}
+	return claimed
+}
+
+// claimedElsewhere reports whether claimed gives name, in any case, to
+// something other than folder. Pure.
+func claimedElsewhere(claimed map[string]string, name, folder string) bool {
+	holder, ok := claimed[strings.ToLower(name)]
+	return ok && holder != folder
 }

@@ -121,6 +121,9 @@ test("a skill no tool recorded takes the name its SKILL.md gives, when the libra
     ["team/writer", [], undefined],
     ["team\\writer", [], undefined],
     ["writer", ["writer"], undefined],
+    ["who?", [], undefined],
+    ["a b", [], undefined],
+    ["draft.lock", [], undefined],
   ];
   for (const [named, taken, as] of table) {
     const { rows } = machine([unmanaged("draft", named)]);
