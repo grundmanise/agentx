@@ -5,6 +5,14 @@
 // it, and serve has no command left running. Each night runs a new seed; the suite of a pull
 // request runs none (playwright.serve.config.ts).
 //
+//   seed ──▶ random()                                   one list of numbers per seed
+//   listings()                                          what each source offers, once
+//   30 times:
+//     scan ──▶ choices()     a target per kind of step from the state; none, left out
+//          ──▶ pick one      written to steps.md
+//          ──▶ step.run()    acts in the app, returns what it touched: skill, chip, agent
+//          ──▶ matchesScan() the screen shows what scan reports for what it touched
+//
 //   PROPERTY_SEED=1234 pnpm test:serve --project=chromium e2e/serve/screen-matches-scan.spec.ts
 //
 // replays the steps of seed 1234. A run that fails leaves steps.md, its seed and its steps, and
