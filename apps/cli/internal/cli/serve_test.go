@@ -371,7 +371,7 @@ func TestServeWatchesAClientSkillsDirectory(t *testing.T) {
 func TestServeWatchesAToolsInstallRecords(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
-	h.addLibrarySkill(t, "commit")
+	h.addSkill(t, h.universal, "commit")
 	if err := os.MkdirAll(filepath.Dir(h.lockPath()), 0o755); err != nil {
 		t.Fatal(err)
 	}
