@@ -11,14 +11,15 @@ import type {
   ServerVersion,
 } from "#/cli/events.gen.ts";
 
-import { configuration } from "../harness/cli.ts";
+import { configuration, universalConfiguration } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 
 export const configurations: Configuration[] = [
   configuration("claude-code", { name: "Claude Code" }),
-  configuration("codex", { name: "Codex", reads_library: true }),
+  configuration("codex", { name: "Codex", reads_universal: true }),
   configuration("cursor", { name: "Cursor" }),
-  configuration("gemini-cli", { name: "Gemini CLI", reads_library: true }),
+  configuration("gemini-cli", { name: "Gemini CLI", reads_universal: true }),
+  universalConfiguration(),
 ];
 
 const configFiles: Record<string, string> = {

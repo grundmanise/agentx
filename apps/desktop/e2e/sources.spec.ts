@@ -627,6 +627,8 @@ test("names and targets: two cards and one enabled agent turned off", async ({
       "docx",
       "--to",
       "claude-code",
+      "--to",
+      "universal",
     ],
     {
       events: [
@@ -683,7 +685,6 @@ test("names and targets: two cards and one enabled agent turned off", async ({
           source: ACME,
           state: "current",
           subpath: "skills/docx",
-          universal: [],
         },
       ],
       scan_counter: 2,
@@ -695,7 +696,7 @@ test("names and targets: two cards and one enabled agent turned off", async ({
   // An added skill keeps its place.
   expect(await skillNames(grid(page, "acme/skills"))).toEqual(acmeNames);
   expect(commandLines(cli)).toContain(
-    `skill add ${ACME} --name artifacts --name docx --to claude-code`
+    `skill add ${ACME} --name artifacts --name docx --to claude-code --to universal`
   );
 });
 
@@ -807,28 +808,37 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
       "--to",
       "cursor",
       "--to",
+      "universal",
+      "--to",
       "zed",
     ],
     { events: [{ name: "docx", type: "library_skill" }] }
   );
   await check(page, "docx").click();
-  // The chosen agents first, then the rest, five in all; the other three behind +3, last.
+  // The chosen agents first, then the rest, five in all; the other four behind +4, last.
   expect(await names(bar(page).getByRole("group", { name: "Add to" }))).toEqual(
-    ["Claude Code", "Cursor", "Devin", "Kilo Code", "Aider", "3 more agents"]
+    [
+      "Claude Code",
+      "Cursor",
+      "Universal",
+      "Devin",
+      "Kilo Code",
+      "4 more agents",
+    ]
   );
   // A client with no bundled logo draws two letters: its initials, or a one-word name's first two.
   await expect(target(page, "Kilo Code").locator("img")).toHaveAttribute(
     "src",
     /%3EKC%3C/u
   );
-  await expect(target(page, "Aider").locator("img")).toHaveAttribute(
+  await expect(target(page, "Universal").locator("img")).toHaveAttribute(
     "src",
-    /%3EAi%3C/u
+    /%3EUn%3C/u
   );
   await target(page, "Kilo Code").hover();
   await expect(page.getByRole("tooltip")).toHaveText("Kilo Code");
 
-  await target(page, "3 more agents").click();
+  await target(page, "4 more agents").click();
   const picker = page.getByRole("dialog", { name: "Where to install" });
   await expect(picker).toHaveAccessibleDescription(
     "Choose agents to add the skill to. It is always available to universal agents."
@@ -850,6 +860,7 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
     /^Devin/u,
     "Gemini CLIUniversal/home/me/.gemini-cliAlways on",
     /^Kilo Code/u,
+    /^Universal/u,
     /^Zed/u,
   ]);
   // The Universal pill says the same, from the keyboard too.
@@ -870,6 +881,7 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
     "Cursor",
     "Devin",
     "Kilo Code",
+    "Universal",
     "Zed",
   ]);
   const search = picker.getByRole("searchbox", { name: "Search agents" });

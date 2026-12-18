@@ -14,7 +14,11 @@ import type {
   Source,
 } from "#/cli/events.gen.ts";
 
-import { configuration } from "../harness/cli.ts";
+import {
+  configuration,
+  universalConfiguration,
+  universalPlacements,
+} from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 
 export const ACME = "https://github.com/acme/skills";
@@ -76,16 +80,15 @@ export const acmeSkills: ListedSkill[] = [
   listed("skills/xlsx", "xlsx", "Read and write spreadsheets"),
 ];
 
-/** Three configurations that take a placement, devin disabled, and two that read the library. */
+/** Four configurations that take a placement, devin disabled, Universal among them, and two that read Universal. */
 export const configurations: Configuration[] = [
   configuration("claude-code", { name: "Claude Code" }),
-  configuration("codex", { name: "Codex", reads_library: true }),
+  configuration("codex", { name: "Codex", reads_universal: true }),
   configuration("cursor", { name: "Cursor" }),
   configuration("devin", { enabled: false, name: "Devin" }),
-  configuration("gemini-cli", { name: "Gemini CLI", reads_library: true }),
+  configuration("gemini-cli", { name: "Gemini CLI", reads_universal: true }),
+  universalConfiguration(),
 ];
-
-const universal = ["codex", "gemini-cli"];
 
 /**
  * The library: pdf installed from acme (Added), acme's letters forked under its own name (Name taken),
@@ -96,11 +99,10 @@ export const library: LibraryEntry[] = [
     content_hash: "h-my-letters",
     kind: "managed",
     name: "letters",
-    placements: [],
+    placements: universalPlacements("letters"),
     source: HUB,
     source_hash: "h-letters",
     state: "current",
-    universal,
     upstream: ACME,
     upstream_subpath: "skills/letters",
   },
@@ -108,30 +110,27 @@ export const library: LibraryEntry[] = [
     content_hash: "h-pdf",
     kind: "managed",
     name: "pdf",
-    placements: [],
+    placements: universalPlacements("pdf"),
     source: ACME,
     source_hash: "h-pdf",
     state: "current",
     subpath: "skills/pdf",
-    universal,
   },
   {
     content_hash: "h-scratch",
     kind: "unmanaged",
     name: "scratch",
-    placements: [],
-    universal,
+    placements: universalPlacements("scratch"),
   },
   {
     content_hash: "h-xlsx",
     kind: "managed",
     name: "xlsx",
-    placements: [],
+    placements: universalPlacements("xlsx"),
     source: ZETA,
     source_hash: "h-xlsx",
     state: "current",
     subpath: "xlsx",
-    universal,
   },
 ];
 

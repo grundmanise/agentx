@@ -46,12 +46,7 @@ import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
 import { importPlan, useAdoptRun } from "#/screens/skills/adopt.ts";
 import { CreateSkillDialog } from "#/screens/skills/create-dialog.tsx";
 import { FilterPopover } from "#/screens/skills/filter-popover.tsx";
-import {
-  forksOf,
-  GROUP_DISK,
-  nextOrder,
-  UNIVERSAL,
-} from "#/screens/skills/projection.ts";
+import { forksOf, GROUP_DISK, nextOrder } from "#/screens/skills/projection.ts";
 import type {
   Filters,
   Group,
@@ -67,6 +62,7 @@ import {
   sizeRails,
   useRailHeader,
 } from "#/screens/skills/section-rails.ts";
+import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
 import { SkillRowItem } from "#/screens/skills/skill-row.tsx";
 import { checkUpdates, useCheckingUpdates } from "#/screens/skills/updates.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
@@ -103,7 +99,7 @@ export const AgentFilterChip = ({
   /** Takes one agent, a configuration id or `UNIVERSAL`, off the filter. */
   onRemove: (agent: string) => void;
 }) => {
-  const universal = configurations.filter((c) => c.reads_library);
+  const universal = configurations.filter(seesUniversal);
   const chosen = agents
     .flatMap((id) =>
       id === UNIVERSAL ? universal : configurations.filter((c) => c.id === id)

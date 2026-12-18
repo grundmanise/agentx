@@ -286,7 +286,7 @@ test("What's new shows each kind of change as git diff writes it, and a conflict
   await agentx(machine, "skill", "add", url, "--all");
 
   writeFileSync(
-    path.join(machine.home, ".agents", "skills", conflicting, "SKILL.md"),
+    path.join(machine.home, ".agentx", "skills", conflicting, "SKILL.md"),
     skillMd(conflicting, "Step: read twice.")
   );
   write(work, {

@@ -298,7 +298,7 @@ test("a page of another site cannot open serve's door, nor reach the launcher or
     );
 
     expect(await libraryNames(machine)).not.toContain("pwned");
-    expect(onDisk(path.join(machine.home, ".agents", "skills", "pwned"))).toBe(
+    expect(onDisk(path.join(machine.home, ".agentx", "skills", "pwned"))).toBe(
       "nothing"
     );
     expect(journal(machine)).toEqual([]);

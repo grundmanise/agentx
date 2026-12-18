@@ -304,7 +304,7 @@ export const skillsCliInstall = (
   skills: Skill[],
   into: AgentId[]
 ): void => {
-  const library = path.join(m.home, ".agents", "skills");
+  const library = path.join(m.home, ".agentx", "skills");
   const entries: Record<string, object> = {};
   for (const skill of skills) {
     const folder = skillFolder(skill);
@@ -439,7 +439,7 @@ export const claudePlugins = (m: Machine, plugins: ClaudePlugin[]): void => {
 /** Overwrites the SKILL.md of a skill in the library, as a person editing it does. */
 export const editSkill = (m: Machine, skill: Skill): void => {
   writeText(
-    path.join(m.home, ".agents", "skills", skill.name, "SKILL.md"),
+    path.join(m.home, ".agentx", "skills", skill.name, "SKILL.md"),
     skillMd(skill)
   );
 };

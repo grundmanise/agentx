@@ -3,7 +3,6 @@ import type { Locator, Page } from "@playwright/test";
 import { inventory as statesInventory, OLD } from "./fixtures/adoption.ts";
 import { manyAgentsInventory, manyConfigurations } from "./fixtures/agents.ts";
 import {
-  configurations,
   filesOf,
   inventory,
   registerShowReads,
@@ -285,20 +284,20 @@ test.describe("the list", () => {
     ]);
   });
 
-  test("an agent whose skills folder links to the library: the row and the AGENTS list show it with the universal agents", async ({
+  test("an agent whose skills folder links to Universal's: the row shows it, and the AGENTS list with the agents that read Universal", async ({
     cli,
     page,
   }) => {
     await openSkills(cli, page, "/#/skills/pdf", {
       ...inventory,
       configurations: inventory.configurations.map((c) =>
-        c.id === "claude-code" ? { ...c, placement: "library" as const } : c
+        c.id === "claude-code" ? { ...c, placement: "universal" as const } : c
       ),
       library: inventory.library.map((e) => ({
         ...e,
         placements: e.placements.map((p) =>
           p.configuration === "claude-code"
-            ? { ...p, kind: "library" as const, mode: "library" as const }
+            ? { ...p, kind: "universal" as const, mode: "universal" as const }
             : p
         ),
       })),
@@ -312,7 +311,7 @@ test.describe("the list", () => {
     await agents.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
     await expect(
       agents.getByRole("switch", { exact: true, name: "Claude Code" })
-    ).toBeChecked();
+    ).toHaveCount(0);
     await expect(
       agents.getByRole("switch", { exact: true, name: "Universal" })
     ).toBeChecked();
@@ -343,7 +342,6 @@ test.describe("the list", () => {
                   path: "/home/me/.zed/skills/scratch",
                 },
               ],
-              universal: [],
             },
           ],
         },
@@ -655,14 +653,14 @@ test.describe("filters", () => {
     cli,
     page,
   }) => {
-    // With no universal client, draft is placed nowhere: disabled.
+    // Out of Universal, draft is placed nowhere: disabled.
     await openSkills(cli, page, "/#/skills", {
       ...inventory,
-      configurations: configurations.filter((c) => !c.reads_library),
       library: inventory.library.map((e) => ({
         ...e,
-        placements: e.placements.filter((p) => p.mode !== "library"),
-        universal: [],
+        placements: e.placements.filter(
+          (p) => p.mode !== "universal" && p.configuration !== "universal"
+        ),
       })),
     });
     const personal = group(page, "HUB (3)");

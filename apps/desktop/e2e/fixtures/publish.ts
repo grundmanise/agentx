@@ -10,13 +10,11 @@ import type {
   Source,
 } from "#/cli/events.gen.ts";
 
+import { universalPlacements } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { HUB, ACME, configurations, filesOf, ZETA } from "./skills.ts";
 
-const LIBRARY = "/home/me/.agents/skills";
-const universal = ["codex", "gemini-cli"];
-
-/** Placed in Claude Code, and seen by the two clients that read the library. */
+/** Placed in Claude Code and in Universal, and seen by the two clients that read it. */
 const placements = (name: string): LibraryPlacement[] => [
   {
     configuration: "claude-code",
@@ -24,12 +22,7 @@ const placements = (name: string): LibraryPlacement[] => [
     mode: "symlink",
     path: `/home/me/.claude-code/skills/${name}`,
   },
-  ...universal.map((id): LibraryPlacement => ({
-    configuration: id,
-    kind: "library",
-    mode: "library",
-    path: `${LIBRARY}/${name}`,
-  })),
+  ...universalPlacements(name),
 ];
 
 const hubSkill = (
@@ -42,7 +35,6 @@ const hubSkill = (
   placements: placements(name),
   source: HUB,
   state: "current",
-  universal,
   ...fields,
 });
 
@@ -59,7 +51,6 @@ const ofSource = (
   source_hash: `h-${name}-base`,
   state,
   subpath: name,
-  universal,
 });
 
 export const library: LibraryEntry[] = [

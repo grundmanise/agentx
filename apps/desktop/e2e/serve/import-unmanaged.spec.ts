@@ -1,9 +1,9 @@
 // Import the skills no tool manages, against the real serve: Import all of the Unmanaged group,
 // and Import in Settings. An imported skill moves into the library and its agent's folder links
 // to it, and a folder an agent holds under the name of a library skill gives way to that skill;
-// the dialog lists each skill under how it ended, with the refusals the CLI really makes: a file
-// agentx cannot read, a skills folder it cannot write to. The permission refusals need a user that
-// permissions bind, so they run only when the tests do not run as root, as in the container.
+// the dialog lists each skill under how it ended, with the refusal the CLI really makes for a file
+// agentx cannot read. That refusal needs a user that permissions bind, so it runs only when the
+// tests do not run as root, as in the container.
 import {
   appendFileSync,
   chmodSync,
@@ -39,7 +39,7 @@ const rows = (dialog: Locator, group: string) =>
 const editedCopyInJunie = (machine: Machine) => {
   const copy = path.join(machine.home, ".junie", "skills", "pdf-forms");
   rmSync(copy);
-  cpSync(path.join(machine.home, ".agents", "skills", "pdf-forms"), copy, {
+  cpSync(path.join(machine.home, ".agentx", "skills", "pdf-forms"), copy, {
     recursive: true,
   });
   appendFileSync(path.join(copy, "SKILL.md"), "\nKeep the original file.\n");
@@ -77,18 +77,17 @@ test("Import all takes every skill, and places a library skill over the folder a
   const at = (...parts: string[]) => onDisk(path.join(machine.home, ...parts));
   await page.goto("/#/skills");
   const dialog = await importAll(page);
-  await expect(dialog).toHaveAccessibleName("Import 5 skills");
+  await expect(dialog).toHaveAccessibleName("Import 4 skills");
   await expect(rows(dialog, "Other")).toHaveText([
     "git-bisect-helperClaude Code",
     "pdf-formsJunie",
-    "tailwind-tokensGrok Build",
     "team-conventionsClaude Code",
   ]);
 
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Imported 5 of 5");
+  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
   await expect(
-    dialog.getByRole("button", { name: "All imported Other 4 of 4" })
+    dialog.getByRole("button", { name: "All imported Other 3 of 3" })
   ).toBeVisible();
   expect({
     cursor: at(".cursor", "skills", "tailwind-tokens"),
@@ -96,8 +95,8 @@ test("Import all takes every skill, and places a library skill over the folder a
     junie: onDisk(copy),
     teamConventions: at(".claude", "skills", "team-conventions"),
   }).toEqual({
-    // Grok Build reads the library, so its own folder no longer holds the skill.
-    cursor: "nothing",
+    // Cursor reads Universal and has no placement of its own, so nothing is taken from its folder.
+    cursor: "folder",
     gitBisect: "symlink",
     junie: "symlink",
     teamConventions: "symlink",
@@ -112,7 +111,6 @@ test("Import all takes every skill, and places a library skill over the folder a
   ).toEqual({
     "git-bisect-helper": "managed",
     "readme-polish": "managed",
-    "tailwind-tokens": "managed",
     "team-conventions": "managed",
   });
   expect(journal(machine)).toEqual([]);
@@ -127,7 +125,7 @@ test("Import all replaces the copy an agent holds of a skill the Skills CLI inst
   // library have moved on since, so the copy is a skill of its own, named like the library's.
   const inLibrary = path.join(
     machine.home,
-    ".agents",
+    ".agentx",
     "skills",
     "readme-polish"
   );
@@ -156,13 +154,13 @@ test("Import all replaces the copy an agent holds of a skill the Skills CLI inst
   );
   await page.goto("/#/skills");
   const dialog = await importAll(page);
-  await expect(dialog).toHaveAccessibleName("Import 4 skills");
+  await expect(dialog).toHaveAccessibleName("Import 3 skills");
   await expect(rows(dialog, "Skills CLI")).toHaveText([
     "Custom edits to these skills will be lost.",
     "readme-polishorbit-tools/skills",
   ]);
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
+  await expect(dialog.getByRole("status")).toHaveText("Imported 3 of 3");
   expect(onDisk(claude)).toBe("symlink");
   expect(await library(machine, ["readme-polish"])).toEqual({
     "readme-polish": "managed",
@@ -179,18 +177,17 @@ test("Import in Settings takes every skill it can, from its source or as it is",
     .getByRole("button", { exact: true, name: "Import" })
     .click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toHaveAccessibleName("Import 4 skills");
+  await expect(dialog).toHaveAccessibleName("Import 3 skills");
   await expect(rows(dialog, "Skills CLI")).toHaveText([
     "Custom edits to these skills will be lost.",
     "readme-polishorbit-tools/skills",
   ]);
   await expect(rows(dialog, "Other")).toHaveText([
     "git-bisect-helperClaude Code",
-    "tailwind-tokensGrok Build",
     "team-conventionsClaude Code",
   ]);
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-  await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 4");
+  await expect(dialog.getByRole("status")).toHaveText("Imported 3 of 3");
   const inventory = await scan(machine);
   expect(
     inventory.library.find((skill) => skill.name === "readme-polish")?.source
@@ -206,7 +203,6 @@ test("Import in Settings takes every skill it can, from its source or as it is",
   ).toEqual({
     "git-bisect-helper": "managed",
     "readme-polish": "managed",
-    "tailwind-tokens": "managed",
     "team-conventions": "managed",
   });
   expect(
@@ -216,13 +212,13 @@ test("Import in Settings takes every skill it can, from its source or as it is",
   await expectScreen(page, machine, "import-settings.png");
 });
 
-test("Import all says which skills it could not read or move, and imports the rest", async ({
+test("Import all says which skills it could not read, and imports the rest", async ({
   machine,
   page,
 }) => {
   test.skip(
     process.getuid?.() === 0,
-    "root reads and writes every file, so these refusals need another user"
+    "root reads every file, so this refusal needs another user"
   );
   const secret = path.join(machine.home, ".claude", "skills", "private-notes");
   mkdirSync(secret);
@@ -231,28 +227,21 @@ test("Import all says which skills it could not read or move, and imports the re
     "---\nname: private-notes\ndescription: Notes only I may read\n---\n"
   );
   chmodSync(path.join(secret, "SKILL.md"), 0o000);
-  const cursor = path.join(machine.home, ".cursor", "skills");
-  chmodSync(cursor, 0o555);
   try {
     await page.goto("/#/skills");
     const dialog = await importAll(page);
     await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-    await expect(dialog.getByRole("status")).toHaveText("Imported 3 of 5");
+    await expect(dialog.getByRole("status")).toHaveText("Imported 3 of 4");
     await expect(rows(dialog, "Other")).toHaveText([
       "git-bisect-helperClaude Code",
       /^private-notesClaude Code.+permission denied/u,
-      /^tailwind-tokensGrok Build.+cannot write to/u,
       "team-conventionsClaude Code",
     ]);
     expect(onDisk(path.join(secret, "SKILL.md"))).toBe("file");
-    expect(onDisk(path.join(cursor, "tailwind-tokens"))).toBe("folder");
-    expect(
-      await library(machine, ["private-notes", "tailwind-tokens"])
-    ).toEqual({});
+    expect(await library(machine, ["private-notes"])).toEqual({});
     expect(journal(machine)).toEqual([]);
     await expectScreen(page, machine, "import-refused.png");
   } finally {
-    chmodSync(cursor, 0o755);
     chmodSync(path.join(secret, "SKILL.md"), 0o644);
   }
 });

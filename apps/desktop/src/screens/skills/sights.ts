@@ -7,6 +7,7 @@ import type { Configuration } from "#/cli/events.gen.ts";
 import { byPopularity } from "#/lib/agent-popularity.ts";
 import { contentHashOf } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
 
 /** Where a skill of the name is: your library, a plugin or an agent's own folder. */
@@ -64,8 +65,8 @@ const placeOf = (
 };
 
 /**
- * The agents that see a library skill: each agent that reads the library and sees it, and each
- * other agent that has it, through a link or a copy outside a plugin.
+ * The agents that see a library skill: each agent that has it, through a placement, Universal's
+ * included, or through a link or a copy outside a plugin.
  */
 const libraryAgents = (
   row: SkillRow,
@@ -73,12 +74,6 @@ const libraryAgents = (
 ): Configuration[] => {
   const byId = new Map(configurations.map((c) => [c.id, c]));
   const seen = new Map<string, Configuration>();
-  for (const id of row.agents) {
-    const c = byId.get(id);
-    if (c?.reads_library === true) {
-      seen.set(id, c);
-    }
-  }
   // A plugin's copy is a place of its own, see sightsOf, so an agent that has only that does not
   // see the library's.
   for (const o of row.sightings) {
@@ -120,6 +115,9 @@ export const sightsOf = (
     agent: Configuration,
     mine: boolean
   ) => {
+    if (agent.id === UNIVERSAL) {
+      return;
+    }
     const { key } = place;
     const kept = places.get(key) ?? {
       ...place,

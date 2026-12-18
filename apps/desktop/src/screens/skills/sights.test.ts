@@ -9,7 +9,7 @@ import type { Sighting } from "#/screens/skills/sightings.ts";
 import { clashText, sightsOf, sightsTable } from "#/screens/skills/sights.ts";
 import type { NameSights, Place, PlaceKind } from "#/screens/skills/sights.ts";
 
-/** An agent's configuration: `fields` set its name, its folder and whether it reads the library. */
+/** An agent's configuration: `fields` set its name, its folder and whether it reads Universal. */
 const configuration = (
   id: string,
   fields: Pick<Configuration, "name"> & Partial<Configuration>
@@ -21,7 +21,7 @@ const configuration = (
   path: "",
   placement: "symlink",
   plugin_dirs: [],
-  reads_library: false,
+  reads_universal: false,
   skill_dirs: [],
   ...fields,
 });
@@ -229,7 +229,6 @@ test("sightsOf: a fork of a plugin's skill under its name shows the plugin's cop
       kind: "managed",
       name: "review",
       placements: [],
-      universal: [],
     },
     kind: "hub",
   });
@@ -249,7 +248,8 @@ test("sightsOf: an agent with only the plugin's copy does not see the library's"
   const plugin = "/home/me/.claude/plugins/cache/m/acme/1/skills/review";
   const codexReads = configuration("codex", {
     name: "Codex",
-    reads_library: true,
+    placement: "universal",
+    reads_universal: true,
   });
   const fork = row([], {
     agents: ["codex"],
@@ -257,8 +257,14 @@ test("sightsOf: an agent with only the plugin's copy does not see the library's"
       content_hash: "",
       kind: "managed",
       name: "review",
-      placements: [],
-      universal: [],
+      placements: [
+        {
+          configuration: "codex",
+          kind: "universal",
+          mode: "universal",
+          path: "/home/me/.agents/skills/review",
+        },
+      ],
     },
     kind: "hub",
   });

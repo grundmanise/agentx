@@ -36,7 +36,7 @@ const configuration = (
   path: `/home/me/.${id}`,
   placement: "symlink",
   plugin_dirs: [],
-  reads_library: false,
+  reads_universal: false,
   skill_dirs: [`/home/me/.${id}/skills`],
   ...fields,
 });
@@ -111,8 +111,9 @@ const inventory: InventoryEvent = {
     home: "/home/me/.agentx",
     id: "machine-1",
     label: "studio-mac",
-    library: "/home/me/.agents/skills",
+    library: "/home/me/.agentx/skills",
     settings_file: "/home/me/.agentx/settings.json",
+    universal: "/home/me/.agents/skills",
   },
   mcp_servers: [server],
   plugins: [

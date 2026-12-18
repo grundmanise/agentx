@@ -40,6 +40,7 @@ import {
 } from "#/screens/skills/placements.ts";
 import type { Lock } from "#/screens/skills/placements.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
 import { agentx, usePending } from "#/store/runner.ts";
 
 /**
@@ -194,7 +195,7 @@ const rank = (c: Configuration) => {
   if (!hasLogo(c)) {
     return 2;
   }
-  return c.reads_library ? 0 : 1;
+  return seesUniversal(c) ? 0 : 1;
 };
 
 const byName = (a: Configuration, b: Configuration) =>
@@ -214,9 +215,11 @@ export const AgentsSection = ({
   onRemove: () => void;
 }) => {
   const [open, setOpen] = useState(false);
-  const direct = configurations.filter((c) => !c.reads_library);
+  const direct = configurations.filter(
+    (c) => c.id !== UNIVERSAL && !seesUniversal(c)
+  );
   direct.sort(byName);
-  const universal = configurations.filter((c) => c.reads_library);
+  const universal = configurations.filter(seesUniversal);
   universal.sort(byName);
   const locked = lockOf(row);
 
@@ -260,7 +263,7 @@ export const AgentsSection = ({
         <CaptionToggle
           track="skill-agents.expand"
           label="Agents"
-          count={`${seenBy.length} of ${configurations.length}`}
+          count={`${seenBy.length} of ${direct.length + universal.length}`}
         />
       </div>
       {!open && seenBy.length > 0 && <SeenBy clients={seenBy} />}

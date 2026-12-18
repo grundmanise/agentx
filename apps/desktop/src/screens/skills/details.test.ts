@@ -21,7 +21,6 @@ const entry: LibraryEntry = {
   source_hash: "7c0cb44400ae1f0b81f9ac2d9d85e7d0",
   state: "current",
   subpath: "pdf",
-  universal: [],
 };
 
 const row: SkillRow = {
@@ -92,7 +91,6 @@ test("a hub skill: its Folder, shown in Finder while it is there", () => {
     name: "pdf",
     placements: [],
     skill_folder: "/home/me/Code/skills/pdf",
-    universal: [],
   };
   assert.deepEqual(folderOf(hub), {
     key: "Folder",

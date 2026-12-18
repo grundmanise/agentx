@@ -119,7 +119,7 @@ const placementWarning =
 
 /** Why legacy can't be imported, as its row says it. */
 const legacyRow =
-  "legacyLibraryA symlink to /home/me/work/legacy. To import it, move that folder to /home/me/.agents/skills/legacy.";
+  "legacyLibraryA symlink to /home/me/work/legacy. To import it, move that folder to /home/me/.agentx/skills/legacy.";
 
 test.describe("Import in the Skills card of Settings", () => {
   test("lists every unmanaged skill by origin, open, the one it can't take with why, and Escape closes it", async ({
@@ -458,7 +458,6 @@ const landed = (name: string, folder: string): InlineEvent => ({
   skill_folder: `${folder}/${name}`,
   state: "current",
   type: "library_skill",
-  universal: [],
 });
 /** The dry run of the drop of `CODE` and a file: two skills it would add, and the file it would not. */
 const NOTES = "/home/me/notes.txt";
