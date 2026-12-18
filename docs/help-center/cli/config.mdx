@@ -246,6 +246,8 @@ Some clients share a directory. Antigravity's directory is inside Gemini CLI's. 
 
 agentx refuses to delete a directory that is, or holds, your library, agentx home or your home directory, and exits with code 6.
 
+You cannot remove `universal`: `~/.agents/skills` is the folder other agents read, and other tools install skills there too. The command exits with code 6. To stop placing skills there, run `agentx config disable universal`.
+
 If the run stops part way, the next agentx command finishes it.
 
 ### Confirm without a terminal
@@ -270,6 +272,6 @@ For what each code means, see [Exit codes](/cli/output#exit-codes). These causes
 
 - `1`: an invalid value, an unknown key, a key you cannot set, or `config placement` names an unknown mode or a universal client.
 - `5`: `config enable`, `config disable`, `config placement` or `config remove` names a configuration `agentx scan` does not detect.
-- `6`: `config remove` was not confirmed, or the directory holds your library, agentx home or your home directory. See [Remove a configuration](#remove-a-configuration). Or `config skills-folder` names a folder inside agentx home, your library or a skill's folder. Or `config enable --place-all` names a universal client.
+- `6`: `config remove` was not confirmed, names `universal`, or the directory holds your library, agentx home or your home directory. See [Remove a configuration](#remove-a-configuration). Or `config skills-folder` names a folder inside agentx home, your library or a skill's folder. Or `config enable --place-all` names a universal client.
 - `7`: another agentx command is running. `set`, `enable`, `disable`, `placement`, `skills-folder` and `remove` stop at once.
 - `10`: agentx cannot parse `settings.json`, or a later version of agentx wrote it. See [Fix a broken file](#fix-a-broken-file).
