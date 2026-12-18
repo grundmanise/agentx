@@ -166,7 +166,7 @@ func TestServeFetchesASourceTheStoreLostWhileAnotherMoves(t *testing.T) {
 	h.awaitWrite(t, before) // the check at launch, which fetched both
 	one.skill("skills/delta", "delta", "A skill added upstream", nil)
 	one.commit("delta")
-	h.runBesideServe("source", "fetch", one.url)
+	h.mustRun("source", "fetch", one.url)
 	found := []string{one.url + " skills/delta delta"}
 	searches := 0
 	awaitTrue(t, fmt.Sprintf("a search after one moved finds %q", found), func() bool {

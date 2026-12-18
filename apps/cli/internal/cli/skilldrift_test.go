@@ -442,13 +442,13 @@ func TestServeInventoriesFollowEachTransition(t *testing.T) {
 		"managed "+stateModified+" [displaced,missing]")
 	equal(t, "restored", change("restored", func() { replaceFile(t, notes, installed) }),
 		"managed "+stateCurrent+" [displaced,missing]")
-	equal(t, "source removed", change("source-removed", func() { h.runBesideServe("source", "remove", s.url) }),
+	equal(t, "source removed", change("source-removed", func() { h.mustRun("source", "remove", s.url) }),
 		"managed "+stateCurrent+" [displaced,missing,source removed]")
-	equal(t, "source added", change("source-added", func() { h.runBesideServe("source", "add", s.url) }),
+	equal(t, "source added", change("source-added", func() { h.mustRun("source", "add", s.url) }),
 		"managed "+stateCurrent+" [displaced,missing]")
 
 	// A skill that arrives in the library is in the next inventory.
-	h.runBesideServe("skill", "add", s.url, "--name", "beta")
+	h.mustRun("skill", "add", s.url, "--name", "beta")
 	var arrived jsonEvent
 	for _, e := range p.until("arrived") {
 		if e["type"] == "inventory" {
@@ -647,12 +647,12 @@ func TestServeReportsForkDrift(t *testing.T) {
 	replaceFile(t, filepath.Join(h.library, "notes", "SKILL.md"), skill("notes", "Edited in an editor"))
 	expect("an edit", stateModified, driftNotPublished)
 	equal(t, "the branch while serve runs", h.ref(lineage.ForkRef("notes")), tip) // serve never records an edit
-	h.runBesideServe("skill", "publish", "notes")
+	h.mustRun("skill", "publish", "notes")
 	expect("skill publish", stateCurrent)
 	replaceFile(t, filepath.Join(h.library, "notes", "SKILL.md"), skill("notes", "Edited again"))
 	expect("another edit", stateModified)
 	commitWithGit(t, h, "notes", map[string]string{"notes/SKILL.md": skill("notes", "Edited again")}, "By hand")
-	h.runBesideServe("skill", "publish", "notes")
+	h.mustRun("skill", "publish", "notes")
 	expect("a commit made with git, then published", stateCurrent)
 	equal(t, "exit", p.close(), 0)
 }
