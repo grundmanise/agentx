@@ -104,7 +104,7 @@ Every configuration `agentx scan` detects starts enabled. When you install or pl
 
 Use the id that `agentx scan` shows in parentheses. For an id that scan does not detect, agentx exits with code 5 and lists the detected ids.
 
-A client that reads the library directly, such as Codex, still sees every skill when you disable it. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill).
+A universal client, such as Codex, sees what Universal holds whether you enable or disable it. Disable `universal` to keep new skills out of every universal client. To take a skill that is already there out of them, run `agentx skill remove <name> --from universal`, and `agentx skill place <name> --to universal` to put it back. See [Universal](/cli/skill#universal).
 
 ### Place the skills you already have
 
@@ -117,8 +117,8 @@ agentx config enable kiro-cli --place-all
 ```text
 ✓ kiro-cli is now enabled
 ✓ placed 2 skills in kiro-cli
-  pdf   symlink  /home/me/.kiro/skills/pdf -> /home/me/.agents/skills/pdf
-  xlsx  symlink  /home/me/.kiro/skills/xlsx -> /home/me/.agents/skills/xlsx
+  pdf   symlink  /home/me/.kiro/skills/pdf -> /home/me/.agentx/skills/pdf
+  xlsx  symlink  /home/me/.kiro/skills/xlsx -> /home/me/.agentx/skills/xlsx
 ```
 
 The output has one row for each skill, with its path in Kiro CLI's skills directory.
@@ -127,13 +127,24 @@ agentx places each skill as a symlink. If agentx already keeps a copy of a skill
 
 If the run stops part way, the next agentx command finishes it.
 
-A client that reads the library directly, such as Codex, already sees every skill. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill). For such a client, `--place-all` places nothing and lists what the client sees:
+To place every skill for the universal clients, such as Codex, name `universal`:
+
+```sh
+agentx config enable universal --place-all
+```
 
 ```text
-✓ codex is now enabled
-✓ codex reads the library and already sees 2 skills; nothing was placed
-  pdf   library  /home/me/.agents/skills/pdf
-  xlsx  library  /home/me/.agents/skills/xlsx
+✓ universal is now enabled
+✓ placed 2 skills in universal
+  pdf   symlink  /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
+  xlsx  symlink  /home/me/.agents/skills/xlsx -> /home/me/.agentx/skills/xlsx
+```
+
+`--place-all` naming one universal client stops with exit code 6 and places nothing:
+
+```text
+error: Codex sees the skills placed in Universal and has no placement of its own
+hint: name universal instead
 ```
 
 To place one skill at a time, use [`agentx skill place`](/cli/skill#place-a-skill-you-already-have).
@@ -146,7 +157,7 @@ agentx skips a placement when something of yours is already at the path, or when
 warning: /home/me/.kiro/skills/pdf is not this skill and was kept; no placement was made for kiro-cli
 ✓ kiro-cli is now enabled
 ✓ placed 1 skill in kiro-cli, 1 placement skipped
-  xlsx  symlink  /home/me/.kiro/skills/xlsx -> /home/me/.agents/skills/xlsx
+  xlsx  symlink  /home/me/.kiro/skills/xlsx -> /home/me/.agentx/skills/xlsx
 ```
 
 Kiro CLI does not see pdf, so pdf has no row.
@@ -158,7 +169,7 @@ warning: kiro-cli's copy of pdf is different from the library, so it was left un
   to replace it with the library version: agentx skill remove pdf --from kiro-cli && agentx skill place pdf --to kiro-cli --copy
 ✓ kiro-cli is now enabled
 ✓ placed 1 skill in kiro-cli, 1 placement skipped
-  xlsx  symlink  /home/me/.kiro/skills/xlsx -> /home/me/.agents/skills/xlsx
+  xlsx  symlink  /home/me/.kiro/skills/xlsx -> /home/me/.agentx/skills/xlsx
 ```
 
 See [A copy that differs from the library](/cli/skill#a-copy-that-differs-from-the-library).
@@ -181,7 +192,14 @@ The choice applies to every later placement in that client: `agentx skill add`, 
 
 The command changes nothing on disk. A skill already in the client keeps its placement until you place it again: `agentx skill place <name> --to kiro-cli` turns a symlink into a copy. To turn every symlink in the client into a copy at once, run `agentx config enable kiro-cli --place-all`. To turn a copy back into a symlink, run `agentx skill remove <name> --from kiro-cli`, then `agentx skill place <name> --to kiro-cli`.
 
-A client that reads the library directly, such as Codex, has no choice to make: the command exits with code 1. In the desktop app, choose on the agent's card under **Agents**. See [Choose symlink or copy for an agent](/agent-placement).
+Universal takes a choice like any client: `agentx config placement universal copy`. A universal client, such as Codex, has no choice of its own, and the command exits with code 1:
+
+```text
+error: Codex sees the skills placed in Universal, so it has no placement mode of its own
+hint: choose symlink or copy for universal
+```
+
+In the desktop app, choose on the agent's card under **Agents**. See [Choose symlink or copy for an agent](/agent-placement).
 
 ## Choose where new hub skills go
 
@@ -228,6 +246,8 @@ Some clients share a directory. Antigravity's directory is inside Gemini CLI's. 
 
 agentx refuses to delete a directory that is, or holds, your library, agentx home or your home directory, and exits with code 6.
 
+You cannot remove `universal`: `~/.agents/skills` is the folder other agents read, and other tools install skills there too. The command exits with code 6. To stop placing skills there, run `agentx config disable universal`.
+
 If the run stops part way, the next agentx command finishes it.
 
 ### Confirm without a terminal
@@ -250,8 +270,8 @@ If a later version of agentx wrote `settings.json`, every command that reads it 
 
 For what each code means, see [Exit codes](/cli/output#exit-codes). These causes are special to `agentx config`:
 
-- `1`: an invalid value, an unknown key, a key you cannot set, or `config placement` names an unknown mode or a client that reads the library.
+- `1`: an invalid value, an unknown key, a key you cannot set, or `config placement` names an unknown mode or a universal client.
 - `5`: `config enable`, `config disable`, `config placement` or `config remove` names a configuration `agentx scan` does not detect.
-- `6`: `config remove` was not confirmed, or the directory holds your library, agentx home or your home directory. See [Remove a configuration](#remove-a-configuration). Or `config skills-folder` names a folder inside agentx home, your library or a skill's folder.
+- `6`: `config remove` was not confirmed, names `universal`, or the directory holds your library, agentx home or your home directory. See [Remove a configuration](#remove-a-configuration). Or `config skills-folder` names a folder inside agentx home, your library or a skill's folder. Or `config enable --place-all` names a universal client.
 - `7`: another agentx command is running. `set`, `enable`, `disable`, `placement`, `skills-folder` and `remove` stop at once.
 - `10`: agentx cannot parse `settings.json`, or a later version of agentx wrote it. See [Fix a broken file](#fix-a-broken-file).
