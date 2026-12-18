@@ -9,7 +9,7 @@ description: "The inventory manager for your agents. See the skills, MCP servers
 ## Highlights
 
 - Supports 73 agent clients. For Claude Code, Codex, Grok Build, Grok Build CLI and Gemini CLI, agentx reads skills, MCP servers and plugins. For Antigravity, Devin, GitHub Copilot and OpenCode, it reads skills and MCP servers. For the others, it reads skills only.
-- Installs skills from any git repository into one library, `~/.agents/skills`, and links them into each agent client, so one update reaches every client.
+- Installs skills from any git repository into one library, `~/.agentx/skills`, and links them into each agent client, so one update reaches every client.
 - Shows what you changed in a skill, and keeps your edits when you update it.
 - Imports the skills already on this machine: the ones the Vercel skills CLI or Skillshare installed, and the ones you put there yourself.
 - Copies this machine's settings to another machine, with a list of the skills to bring back.
@@ -48,11 +48,11 @@ From a terminal, list every agent client on this machine and what each one sees:
 
 ```console
 $ agentx scan
-2 configurations, 3 skills, 2 servers, 1 plugin detected
+3 configurations, 3 skills, 2 servers, 1 plugin detected
 
 Claude Code (claude-code)  /home/me/.claude  enabled  3 skills, 1 plugin
   skills:
-    commit  symlink    user  /home/me/.claude/skills/commit -> /home/me/.agents/skills/commit
+    commit  symlink    user  /home/me/.claude/skills/commit -> /home/me/.agentx/skills/commit
     format  directory  user  /home/me/.claude/plugins/cache/acme-tools/formatter/1.2.0/skills/format  (plugin formatter)
     review  directory  user  /home/me/.claude/skills/review
   plugins:
@@ -60,11 +60,14 @@ Claude Code (claude-code)  /home/me/.claude  enabled  3 skills, 1 plugin
 
 Grok Build (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers
   skills:
-    commit  symlink    user  /home/me/.claude/skills/commit -> /home/me/.agents/skills/commit
+    commit  symlink    user  /home/me/.claude/skills/commit -> /home/me/.agentx/skills/commit
     review  directory  user  /home/me/.claude/skills/review
   servers:
     context7  stdio            npx -y @upstash/context7-mcp
     stripe    streamable-http  https://mcp.stripe.com
+
+Universal (universal)  /home/me/.agents/skills  enabled
+  no skills, servers or plugins
 ```
 
 See [`agentx scan`](/cli/scan) for how to read the output.
@@ -76,15 +79,15 @@ Install a skill once, and agentx links it into each client:
 ```console
 $ agentx skill add anthropics/skills --name pdf
 ✓ added source https://github.com/anthropics/skills: 17 skills
-✓ installed pdf from https://github.com/anthropics/skills under skills/pdf: 4 placements
-  claude-code  symlink  /home/me/.claude/skills/pdf -> /home/me/.agents/skills/pdf
-  codex        library  /home/me/.agents/skills/pdf
-  cursor       library  /home/me/.agents/skills/pdf
-  gemini-cli   library  /home/me/.agents/skills/pdf
-  always available to universal clients: codex, cursor, gemini-cli
+✓ installed pdf from https://github.com/anthropics/skills under skills/pdf: 2 placements
+  claude-code  symlink    /home/me/.claude/skills/pdf -> /home/me/.agentx/skills/pdf
+  codex        universal  /home/me/.agents/skills/pdf
+  cursor       universal  /home/me/.agents/skills/pdf
+  gemini-cli   universal  /home/me/.agents/skills/pdf
+  universal    symlink    /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
 ```
 
-agentx adds the source, installs the skill into the library and links it into each client. Codex, Grok Build and Gemini CLI read the library directly, so they need no link (see [Clients that see every skill](/cli/skill#clients-that-see-every-skill)). See [`agentx skill`](/cli/skill) to place, update and remove skills.
+agentx adds the source, installs the skill into the library and links it into each client. Codex, Grok Build and Gemini CLI read `~/.agents/skills`, so they see the skill through the `universal` link, and their rows say `universal` (see [Universal](/cli/skill#universal)). See [`agentx skill`](/cli/skill) to place, update and remove skills.
 
 ## Get help
 

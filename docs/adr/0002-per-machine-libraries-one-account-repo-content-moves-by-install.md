@@ -35,3 +35,4 @@ _Amendment, 2026-10-03:_ sources have no layout. The account remote is the sourc
 
 _Amendment, 2026-11-15:_ an unmanaged skill is no longer forked before it is published. `agentx adopt --skill <name>` makes it one of the user's own skills, which the user then publishes, see [ADR 0014](0014-adopt-takes-over-an-unmanaged-skill-as-one-of-the-users-own.md).
 
+_Amendment, 2026-12-18:_ the library is no longer `~/.agents/skills`. It is `~/.agentx/skills`, in agentx home, and `~/.agents/skills` is the skills folder of the Universal configuration, see [ADR 0028](0028-the-library-lives-in-agentx-home-and-universal-is-an-agent.md).

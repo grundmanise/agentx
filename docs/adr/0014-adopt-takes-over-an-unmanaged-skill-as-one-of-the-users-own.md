@@ -34,3 +34,5 @@ A folder that holds a `.git` of its own is listed under `Cannot adopt`: moved in
 An unmanaged skill whose name breaks the Agent Skills name grammar is listed under `Cannot adopt`: adopt has no flag to give it another name, so the user renames the directory by hand first. `agentx skill fork <name> --name <new>` used to do that for a library entry.
 
 An adoption out of an agent client's own skills directory that is interrupted after the directory moved leaves that client without the skill until the journal is recovered, which the next agentx command that changes anything does.
+
+_Amendment, 2026-12-18:_ `~/.agents/skills` is no longer the library: it is the skills folder of the Universal configuration. A directory there is an unmanaged skill of Universal, and adopting it moves it into the default skills folder and puts a placement in its place, as in any other agent's folder. A skill adopted out of an agent's folder reaches the universal clients only through Universal's placement. See [ADR 0028](0028-the-library-lives-in-agentx-home-and-universal-is-an-agent.md).

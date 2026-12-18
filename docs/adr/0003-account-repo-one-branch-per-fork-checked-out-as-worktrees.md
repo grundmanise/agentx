@@ -84,3 +84,7 @@ An import commit no longer records or is dated by the upstream commit: it carrie
 ## Amendment, 2026-12-09
 
 A hub skill is no longer checked out as a worktree. Its files are its skill folder, the library entry or a folder of the user's that the library entry links to, and agentx records them on the branch with git on a temporary index, as it does a managed skill's library directory. See [ADR 0026](0026-a-hub-skill-lives-in-a-folder-of-the-users-choosing.md). The branch per skill, its fork id, its trailers and its tree stay as described above; where the text above names a fork's worktree, read its skill folder.
+
+## Amendment, 2026-12-18
+
+The library is `~/.agentx/skills`, and no agent client reads it. `~/.agents/skills`, which Codex and Gemini CLI read, is the skills folder of the Universal configuration, which gets a placement of a skill like any other configuration. An install reaches those clients only through Universal's placement, which enabled configurations and `--to` decide, as they decide every placement. See [ADR 0028](0028-the-library-lives-in-agentx-home-and-universal-is-an-agent.md).
