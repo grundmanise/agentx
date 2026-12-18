@@ -70,6 +70,17 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 		}
 		doc.Settings.Telemetry = now.Telemetry       // consent is this machine's own
 		doc.Settings.SkillsFolder = now.SkillsFolder // a path of this machine's own
+		// What turning a configuration off took out on this machine, for
+		// the configurations the snapshot keeps off.
+		doc.Settings.DisabledPlacements = nil
+		for id, names := range now.DisabledPlacements {
+			if slices.Contains(doc.Settings.DisabledConfigurations, id) {
+				if doc.Settings.DisabledPlacements == nil {
+					doc.Settings.DisabledPlacements = map[string][]string{}
+				}
+				doc.Settings.DisabledPlacements[id] = names
+			}
+		}
 		return home.SaveSettings(inv.dirs.Home, doc.Settings)
 	}); err != nil {
 		return mutationFailure(err)

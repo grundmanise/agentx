@@ -1049,6 +1049,7 @@ func TestValidSettingsCoversEveryFieldOfTheSettings(t *testing.T) {
 		"Settings.IgnoreSystemFiles":      "a bool: the JSON type is the whole domain",
 		"Settings.Telemetry":              "never imported: snapshot apply keeps this machine's own value",
 		"Settings.DisabledConfigurations": "badDisabledConfigurations",
+		"Settings.DisabledPlacements":     "never imported: snapshot apply keeps this machine's own value",
 		"Settings.CopyConfigurations":     "badCopyConfigurations",
 		"Settings.SkillsFolder":           "never imported: snapshot apply keeps this machine's own value",
 		"Settings.Sources":                "badSources",

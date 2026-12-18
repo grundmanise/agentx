@@ -140,6 +140,12 @@ func (inv *invocation) configRemove(cmd *cobra.Command, ids []string, yes bool) 
 		}
 		for _, ev := range events {
 			edit.dropConfiguration(ev.ID)
+			// The copies turning it off set aside go with the rest of its
+			// skills.
+			aside := filepath.Dir(home.SetAsidePath(inv.dirs.Home, ev.ID, "x"))
+			if state, err := home.State(aside); err == nil && home.IsDir(state) {
+				m.Remove(aside, state)
+			}
 		}
 		if err := edit.stage(m, inv.dirs.Home); err != nil {
 			m.Discard()

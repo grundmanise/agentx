@@ -36,7 +36,7 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 		Example: examples(
 			"agentx config list", "every setting",
 			`agentx config set label "work laptop"`, "name this machine",
-			"agentx config disable cursor", "keep new skills out of one client",
+			"agentx config disable cursor", "take every skill out of one client",
 			"agentx config enable cursor --place-all", "enable a client and place every skill in it",
 			"agentx config placement cursor copy", "place copies in one client instead of symlinks",
 			"agentx config skills-folder ~/Code/skills", "put new hub skills in a folder of your own",
@@ -125,8 +125,8 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 			return nil
 		},
 	})
-	cmd.AddCommand(newEnableCommand(inv, "enable", "Select a client for placements by default"))
-	cmd.AddCommand(newEnableCommand(inv, "disable", "Leave a client out of placements by default"))
+	cmd.AddCommand(newEnableCommand(inv, "enable", "Turn a client on and put back its skills"))
+	cmd.AddCommand(newEnableCommand(inv, "disable", "Turn a client off and take out its skills"))
 	cmd.AddCommand(newPlacementCommand(inv))
 	cmd.AddCommand(newSkillsFolderCommand(inv))
 	cmd.AddCommand(newConfigRemoveCommand(inv))
@@ -135,21 +135,22 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 
 // newEnableCommand builds config enable or config disable: both edit the
 // disabled_configurations list in one write for every configuration named,
-// and each must be detected. Enabling takes --place-all for one
-// configuration, which also places every skill the library holds into it;
-// without it, enabling only decides where future installs go.
+// and each must be detected. Disabling also takes out every skill agentx
+// placed in them, see disableAndTakeOut, and enabling puts those back, see
+// enableAndPutBack. Enabling takes --place-all for one configuration, which
+// also places every skill the library holds into it.
 func newEnableCommand(inv *invocation, use, short string) *cobra.Command {
 	disable := use == "disable"
 	var placeAll bool
 	example := examples(
-		"agentx config enable cursor", "new installs also go to Grok Build",
-		"agentx config enable cursor devin", "new installs also go to Grok Build and Devin",
+		"agentx config enable cursor", "put back the skills Grok Build had, and send new installs there",
+		"agentx config enable cursor devin", "the same for Grok Build and Devin",
 		"agentx config enable cursor --place-all", "and place every skill the library holds in it now",
 	)
 	if disable {
 		example = examples(
-			"agentx config disable cursor", "new installs skip Grok Build",
-			"agentx config disable cursor devin", "new installs skip Grok Build and Devin",
+			"agentx config disable cursor", "take every skill out of Grok Build, and skip it for new installs",
+			"agentx config disable cursor devin", "the same for Grok Build and Devin",
 		)
 	}
 	cmd := &cobra.Command{
@@ -168,30 +169,14 @@ func newEnableCommand(inv *invocation, use, short string) *cobra.Command {
 				}
 			}
 			if placeAll {
-				return inv.enableAndPlaceAll(cmd.Context(), args[0])
-			}
-			var s home.Settings
-			err := home.Mutate(inv.dirs.Home, inv.refs(cmd.Context()), func() error {
-				var err error
-				if s, err = inv.loadSettings(); err != nil {
+				if _, err := inv.placementTargets(args); err != nil {
 					return err
 				}
-				s.DisabledConfigurations = slices.DeleteFunc(s.DisabledConfigurations, func(id string) bool { return slices.Contains(args, id) })
-				if disable {
-					s.DisabledConfigurations = append(s.DisabledConfigurations, args...)
-					slices.Sort(s.DisabledConfigurations)
-					s.DisabledConfigurations = slices.Compact(s.DisabledConfigurations)
-				}
-				return home.SaveSettings(inv.dirs.Home, s)
-			})
-			if err != nil {
-				return err
 			}
-			inv.emitSettings(s)
-			for _, id := range args {
-				inv.printEnabled(id, !disable)
+			if disable {
+				return inv.disableAndTakeOut(cmd.Context(), args)
 			}
-			return nil
+			return inv.enableAndPutBack(cmd.Context(), args, placeAll)
 		},
 	}
 	if !disable {
