@@ -10,7 +10,7 @@ import {
   useState,
 } from "react";
 
-import type { Configuration } from "#/cli/events.gen.ts";
+import type { Configuration, Source } from "#/cli/events.gen.ts";
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
 import {
   ExpandToggle,
@@ -41,6 +41,7 @@ import {
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { useOnNewKey } from "#/lib/new-key.ts";
+import { openSource } from "#/lib/source-route.ts";
 import { AddSkillDialog } from "#/screens/skills/add-skill-dialog.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
 import { importPlan, useAdoptRun } from "#/screens/skills/adopt.ts";
@@ -227,9 +228,34 @@ const AdoptAll = ({ onOpen }: { onOpen: () => void }) => {
   );
 };
 
+/** View source, which opens the group's source on the Sources screen. */
+const ViewSource = ({ url }: { url: string }) => (
+  <Button
+    track="skills.view-source"
+    variant="group-label"
+    size="inline"
+    onClick={() => {
+      openSource(url);
+    }}
+  >
+    <span className="type-button-sm">View source</span>
+  </Button>
+);
+
 /** The control at the right end of a group's header, if the group has one. */
-const groupAction = (group: Group, onAdoptAll: () => void) =>
-  group.key === GROUP_DISK ? <AdoptAll onOpen={onAdoptAll} /> : null;
+const groupAction = (
+  group: Group,
+  sources: readonly Source[],
+  onAdoptAll: () => void
+) => {
+  if (group.key === GROUP_DISK) {
+    return <AdoptAll onOpen={onAdoptAll} />;
+  }
+  const url = group.source;
+  return url !== undefined && sources.some((s) => s.url === url) ? (
+    <ViewSource url={url} />
+  ) : null;
+};
 
 /**
  * One thing the list places at its own offset: the space above a group or a plugin, a group's
@@ -714,7 +740,8 @@ const SkillGroups = ({
                           label={group.label}
                           title={group.source}
                           count={group.rows.length}
-                          action={groupAction(group, onAdoptAll)}
+                          action={groupAction(group, sources, onAdoptAll)}
+                          revealAction={group.key !== GROUP_DISK}
                         />
                       </div>
                     </div>
