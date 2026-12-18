@@ -217,6 +217,41 @@ func TestSourceFetchByURLByIDAndAll(t *testing.T) {
 	refetched(t, h, two.url)
 	equal(t, "ref of two", h.sourceRef(two.url), twoMoved)
 	equal(t, "version", readVersion(t, h), before+1) // one settings write again
+
+	// Each skill a fetch found that the commit before it did not hold has
+	// arrived, the one fetched by URL included; the skills the sources held
+	// when they were added have not.
+	got := arrivals(t, h)
+	if want := []string{one.url + " gamma skills/gamma gamma", two.url + " delta delta delta"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("arrivals = %v, want %v", got, want)
+	}
+
+	// A skill the source no longer holds has its arrival dropped.
+	if err := os.RemoveAll(filepath.Join(one.work, "skills", "gamma")); err != nil {
+		t.Fatal(err)
+	}
+	one.commit("third version")
+	if out := h.run("source", "fetch", one.url); out.exit != 0 {
+		t.Fatalf("source fetch: exit %d\n%s", out.exit, out.stderr)
+	}
+	if got, want := arrivals(t, h), []string{two.url + " delta delta delta"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("arrivals after the removal upstream = %v, want %v", got, want)
+	}
+}
+
+// arrivals is every entry of the inventory's arrivals, as its source, dir,
+// subpath and name, each checked to carry a time.
+func arrivals(t *testing.T, h *harness) []string {
+	t.Helper()
+	var got []string
+	for _, e := range h.inventory(t)["arrivals"].([]any) {
+		a := e.(map[string]any)
+		if _, err := time.Parse(time.RFC3339, a["time"].(string)); err != nil {
+			t.Errorf("arrival %v: %v", a, err)
+		}
+		got = append(got, fmt.Sprintf("%s %s %s %s", a["source"], a["dir"], a["subpath"], a["name"]))
+	}
+	return got
 }
 
 // TestSourceFetchWarnsOnAnUnreachableSourceAndFetchesTheRest: one source
@@ -709,4 +744,55 @@ func TestSourceRemoteFollowsThePin(t *testing.T) {
 	equal(t, "source skills", out.exit, 0)
 	_, skills := sourceEvents(t, h.events(out.stdout))
 	equal(t, "skills", len(skills), 1) // gamma is on main alone
+}
+
+// TestHubArrivals checks that a fetch of the hub records a skill branch
+// another machine published since the last fetch, and none of those the
+// hub held when it was set.
+func TestHubArrivals(t *testing.T) {
+	t.Parallel()
+	a, b, _, remote := hubHomes(t)
+	b.mustRun("source", "fetch", "--all")
+	if got := arrivals(t, b); len(got) != 0 {
+		t.Errorf("arrivals once the hub is set = %v, want none", got)
+	}
+	a.mustRun("skill", "new", "notes")
+	pushOwn(a, remote, "notes")
+	b.mustRun("source", "fetch", "--all")
+	if got, want := arrivals(t, b), []string{"file://" + remote + " notes notes notes"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("arrivals after a publish elsewhere = %v, want %v", got, want)
+	}
+}
+
+func TestHubListing(t *testing.T) {
+	t.Parallel()
+	names := func(sks []source.Skill) []string {
+		var out []string
+		for _, sk := range sks {
+			out = append(out, sk.Name)
+		}
+		return out
+	}
+	for _, tc := range []struct {
+		name          string
+		before, after []string
+		held          bool
+		whole, new    []string
+	}{
+		{"a branch added", []string{"a"}, []string{"a", "b"}, true, []string{"a", "b"}, []string{"b"}},
+		{"a branch gone", []string{"a", "b"}, []string{"b"}, true, []string{"b"}, nil},
+		{"not read before", nil, []string{"a"}, false, []string{"a"}, nil},
+		{"the last branch gone", []string{"a"}, []string{}, true, nil, nil},
+	} {
+		l := hubListing(tc.before, tc.after, tc.held)
+		if l.Whole == nil {
+			t.Errorf("%s: whole is nil, want the hub's skills, none included", tc.name)
+		}
+		if got := names(l.Whole); !reflect.DeepEqual(got, tc.whole) {
+			t.Errorf("%s: whole = %v, want %v", tc.name, got, tc.whole)
+		}
+		if got := names(l.Appeared); !reflect.DeepEqual(got, tc.new) {
+			t.Errorf("%s: appeared = %v, want %v", tc.name, got, tc.new)
+		}
+	}
 }

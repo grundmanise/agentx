@@ -1,27 +1,36 @@
 import { StopPill } from "#/components/stop-pill.tsx";
 import { Toggle } from "#/components/ui/toggle.tsx";
 import { cn } from "#/lib/utils.ts";
-import { rowPills, staleTitle } from "#/screens/sources/projection.ts";
+import { rowPills } from "#/screens/sources/projection.ts";
 import type { SourcePill } from "#/screens/sources/projection.ts";
 
-/** The `tone.attention.fg` dot on a pill whose source was not fetched for two days, or never. */
-const StaleDot = ({ title }: { title: string }) => (
-  <span title={title} className="flex">
+/**
+ * The dot at the start of a pill whose source holds new skills the user has not seen: the accent,
+ * or the pill's own text colour on the lit pill, where the accent would not show.
+ */
+const NewDot = ({ pressed }: { pressed: boolean }) => (
+  <span title="New skills" className="flex">
     <svg
       viewBox="0 0 6 6"
       aria-hidden
       focusable="false"
       className="block size-1.5 flex-none"
     >
-      <circle cx="3" cy="3" r="3" className="fill-tone-attention-fg" />
+      <circle
+        cx="3"
+        cy="3"
+        r="3"
+        className={pressed ? "fill-current" : "fill-tone-primary-fg"}
+      />
     </svg>
+    <span className="sr-only">New skills</span>
   </span>
 );
 
 /**
  * The sources row of the Sources screen: one pill per shared source and Hub, the active one
- * lit, each with its skill count once it is known and the attention dot when it is stale, and a
- * Stop pill for each source being added, in the place its own pill will take. While a search
+ * lit, each with the accent dot before its name while it holds new skills the user has not
+ * seen and its skill count once it is known, and a Stop pill for each source being added, in the place its own pill will take. While a search
  * shows, each counts its matches instead.
  */
 export const SourceRow = ({
@@ -29,7 +38,7 @@ export const SourceRow = ({
   adding,
   active,
   matches,
-  now,
+  unseen,
   onOpen,
   onStop,
 }: {
@@ -40,8 +49,8 @@ export const SourceRow = ({
   active: string | undefined;
   /** Each pill's count of matches, by its key, while a search shows. */
   matches?: ReadonlyMap<string, number>;
-  /** Date.now(), for the stale dots. */
-  now: number;
+  /** The URLs of the sources that hold new skills the user has not seen. */
+  unseen: ReadonlySet<string>;
   onOpen: (key: string) => void;
   /** Stops the add of a link. */
   onStop: (link: string) => void;
@@ -63,7 +72,6 @@ export const SourceRow = ({
         );
       }
       const { pill } = entry;
-      const stale = staleTitle(pill.lastFetched, now);
       const pressed = pill.key === active;
       const shown = matches === undefined ? pill.skills : matches.get(pill.key);
       return (
@@ -76,7 +84,7 @@ export const SourceRow = ({
             onOpen(pill.key);
           }}
         >
-          {stale !== undefined && <StaleDot title={stale} />}
+          {unseen.has(pill.source.url) && <NewDot pressed={pressed} />}
           {pill.label}
           {shown !== undefined && (
             <span
