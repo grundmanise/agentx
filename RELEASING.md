@@ -85,16 +85,17 @@ them a release still publishes, but the step that needs them shows a warning and
 
 PostHog needs no secret. The macOS and Linux app jobs log in to PostHog with their OIDC token
 (`id-token: write`), which uploads the app's source maps and the macOS app's debug symbols. Set it up
-once, logged in with `hog auth login`, from this repository:
+once, logged in with `hog auth login`, from this repository. The jobs run in the `release` environment,
+which only `main` may deploy to, because a scheduled or manual run is no push to a branch:
 
 ```sh
-hog ci setup --scope error_tracking:write   # choose a run policy with --preset
+hog ci setup --scope error_tracking:write --preset environment=release
 hog ci setup --wait                         # after a PostHog organization admin approves
 ```
 
-Without the approval, those steps fail with a warning and the release still publishes: a crash of the
-app or the web UI shows in the built JavaScript, and a panic of the Rust side shows function names but
-no file or line.
+Without the approval, the upload steps fail and so does the release, as a release without its source maps
+can't be symbolicated afterwards. Add the `release` environment's rules before the first run: GitHub
+creates a missing environment without any.
 
 To make the Apple secrets, with a membership of the Apple Developer Program:
 
