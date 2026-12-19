@@ -346,9 +346,9 @@ jobs:
       # The frontend is built with source maps, and hog injects a
       # chunk id and the release into each chunk, uploads the maps to PostHog Error Tracking and
       # deletes them, so a crash of the app or the web UI shows in its own source and the app ships
-      # no map. hog logs in with the job's OIDC token, which the frontend build never sees.
+      # no map. hog logs in with the job's OIDC token, which the frontend build never sees. A failed
+      # upload fails the job, so no release goes out without its maps.
       - name: Upload the source maps
-        continue-on-error: true
         working-directory: apps/desktop
         run: |
           # The maps never ship, even when the upload fails.
@@ -436,7 +436,6 @@ jobs:
       # line (panic_reports.rs). The Linux packages carry no line tables, so a panic there shows
       # function names only.
       - name: Upload the debug symbols
-        continue-on-error: true
         run: |
           mkdir "$RUNNER_TEMP/symbols"
           cp -R "apps/desktop/src-tauri/target/$TARGET/release/agentx-desktop.dSYM" "$RUNNER_TEMP/symbols/"
@@ -524,7 +523,6 @@ jobs:
 
       # As for the macOS app: each build of the frontend has its own chunks.
       - name: Upload the source maps
-        continue-on-error: true
         working-directory: apps/desktop
         run: |
           # The maps never ship, even when the upload fails.
