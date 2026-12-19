@@ -346,8 +346,9 @@ jobs:
       # The frontend is built with source maps, and hog injects a
       # chunk id and the release into each chunk, uploads the maps to PostHog Error Tracking and
       # deletes them, so a crash of the app or the web UI shows in its own source and the app ships
-      # no map. hog logs in with the job's OIDC token, which the frontend build never sees. A failed
-      # upload fails the job, so no release goes out without its maps.
+      # no map. hog logs in with the job's OIDC token, which every step of the job can request, the
+      # dependency scripts of pnpm install included: it can only write error tracking of the one
+      # project. A failed upload fails the job, so no release goes out without its maps.
       - name: Upload the source maps
         working-directory: apps/desktop
         run: |
