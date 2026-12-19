@@ -378,9 +378,10 @@ jobs:
           APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          # Line tables for the Rust side's debug symbols. On macOS they go to a separate
-          # agentx-desktop.dSYM, so the app itself does not grow.
+          # Line tables for the Rust side's debug symbols. On macOS, packed puts them in a separate
+          # agentx-desktop.dSYM, so the app itself does not grow. Without it, cargo writes no .dSYM.
           CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
+          CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO: packed
         run: |
           if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$APPLE_CERTIFICATE_PASSWORD" ]; then
             echo "::warning title=App not signed::add the APPLE_CERTIFICATE secrets, see RELEASING.md"
