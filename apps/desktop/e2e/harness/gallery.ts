@@ -8,8 +8,7 @@ import path from "node:path";
 import type { Locator, Page } from "@playwright/test";
 
 import type { PresetName } from "../presets/index.ts";
-import { expect, launchChecked } from "./serve.ts";
-import type { Machine } from "./serve.ts";
+import { expect, startupDone } from "./serve.ts";
 import { openCreateSkillDialog, skillsHeader } from "./skills-header.ts";
 
 export interface State {
@@ -56,9 +55,9 @@ export const windowSizes: WindowSize[] = [
 
 export const gallery: PresetName[] = ["empty", "typical", "heavy"];
 
-/** Waits for the page's first inventory and serve's update check at start, with the updates it found. */
-export const launched = async (page: Page, machine: Machine) => {
-  const inventory = await launchChecked(machine);
+/** Waits for serve's work at start to end, and for the page to show the updates it found. */
+export const launched = async (page: Page) => {
+  const inventory = await startupDone(page);
   const nav = page.getByRole("navigation", { name: "Main" });
   await expect(nav).toBeVisible();
   const updates = inventory.library.filter(

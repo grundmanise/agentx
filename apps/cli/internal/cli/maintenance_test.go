@@ -25,7 +25,8 @@ import (
 // never git
 // maintenance start. When a run is due is maintenanceDue's, see
 // TestMaintenanceIsDueOnceADay; every other serve of the tests finds a
-// fresh record and runs none.
+// fresh record and runs none. Its startup_done comes once the run is
+// recorded.
 func TestServeRunsMaintenance(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -81,11 +82,10 @@ exec `+real+` "$@"
 	}
 	since := time.Now()
 	p := h.serve(t, "--json")
-	p.next("inventory")
-	awaitTrue(t, "maintenance", func() bool {
-		last, ok := home.Maintained(h.agentx)
-		return ok && !last.Before(since.Truncate(time.Second))
-	})
+	p.startedUp()
+	if last, ok := home.Maintained(h.agentx); !ok || last.Before(since.Truncate(time.Second)) {
+		t.Errorf("startup_done came before the maintenance recorded its run: maintained %v, %v", last, ok)
+	}
 	equal(t, "exit", p.close(), 0)
 	if lexists(lock) {
 		t.Error("the lock a killed maintenance left behind is still there")
