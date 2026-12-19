@@ -43,11 +43,11 @@ permissions:
 env:
   GIT_CLIFF_VERSION: 2.14.2
   GIT_CLIFF_SHA512: 26d1f7c8ea2400f2ccb0b2e7f321635f600b583bf4cd1f7afaa5e8c24068ad1088a2504e0a4d9f4333d4bb20a80329327d9462634343ee3af91e1a7fbdc6f18a
-  # The PostHog project the apps send to (docs/help-center/telemetry.mdx), and the posthog-cli that
-  # uploads the app's source maps and debug symbols to it.
-  POSTHOG_PROJECT_ID: "366960"
-  POSTHOG_HOST: https://eu.posthog.com
-  POSTHOG_CLI_VERSION: 0.20.1
+  # The PostHog project the apps send to (docs/help-center/telemetry.mdx), and the hog that
+  # uploads the app's source maps and debug symbols to it. hog logs in with the job's OIDC token,
+  # set up once by `hog ci setup`, so no key is stored.
+  HOG_PROJECT_ID: "366960"
+  HOG_HOST: https://eu.posthog.com
 
 jobs:
   plan:
@@ -285,6 +285,9 @@ jobs:
     name: Build the macOS app
     needs: [plan, build]
     runs-on: macos-latest
+    permissions:
+      contents: read
+      id-token: write # hog trades the OIDC token for a PostHog token
     outputs:
       notarized: ${{ steps.app.outputs.notarized }}
     env:
@@ -328,29 +331,29 @@ jobs:
       # pnpm check: the plan job releases only a commit whose CI passed, and CI runs it.
       - name: Build the frontend
         working-directory: apps/desktop
-        env:
-          SOURCEMAPS: ${{ secrets.POSTHOG_CLI_API_KEY != '' && 'true' || '' }}
-        run: pnpm build ${SOURCEMAPS:+--sourcemap}
+        run: pnpm build --sourcemap
 
-      # With the PostHog key, the frontend is built with source maps, and posthog-cli injects a
+      # hog 1.3.4, checked against the SHA-256 of its archive on each runner: macOS arm64, Linux
+      # amd64 and Linux arm64, from the SHA256SUMS of its release.
+      - uses: PostHog/setup-hog@e31a1c5c2685a85f04962b72063ac704c4f65948 # v1.0.1
+        with:
+          version: 1.3.4
+          sha256: |
+            5d8d6d86d5345b71a4cb1ed2ce93bcf2d65554f1aceeb18824f4fc81a842ff72
+            373ff05b60ccc6d57c5a4f78bfe59570366ab86aed8bc252f983f7d52ba23a4c
+            3317cd6594995044719d79beb50a6dd5fa0464a0a5f0eaf20f1ed2751240c4ca
+
+      # The frontend is built with source maps, and hog injects a
       # chunk id and the release into each chunk, uploads the maps to PostHog Error Tracking and
       # deletes them, so a crash of the app or the web UI shows in its own source and the app ships
-      # no map. The key stays out of the frontend build. A run without it builds as before.
+      # no map. hog logs in with the job's OIDC token, which the frontend build never sees.
       - name: Upload the source maps
         continue-on-error: true
         working-directory: apps/desktop
-        env:
-          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
-          POSTHOG_CLI_PROJECT_ID: ${{ env.POSTHOG_PROJECT_ID }}
-          POSTHOG_CLI_HOST: ${{ env.POSTHOG_HOST }}
         run: |
-          if [ -z "$POSTHOG_CLI_API_KEY" ]; then
-            echo "::warning title=No source maps::add the POSTHOG_CLI_API_KEY secret, see RELEASING.md"
-            exit 0
-          fi
           # The maps never ship, even when the upload fails.
           status=0
-          npx --yes "@posthog/cli@$POSTHOG_CLI_VERSION" sourcemap process --directory dist \
+          hog error-tracking process dist --kind js \
             --release-name agentx-desktop --release-version "$VERSION" --delete-after || status=$?
           find dist -name '*.map' -delete
           exit "$status"
@@ -434,18 +437,10 @@ jobs:
       # function names only.
       - name: Upload the debug symbols
         continue-on-error: true
-        env:
-          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
-          POSTHOG_CLI_PROJECT_ID: ${{ env.POSTHOG_PROJECT_ID }}
-          POSTHOG_CLI_HOST: ${{ env.POSTHOG_HOST }}
         run: |
-          if [ -z "$POSTHOG_CLI_API_KEY" ]; then
-            echo "::warning title=No debug symbols::add the POSTHOG_CLI_API_KEY secret, see RELEASING.md"
-            exit 0
-          fi
           mkdir "$RUNNER_TEMP/symbols"
           cp -R "apps/desktop/src-tauri/target/$TARGET/release/agentx-desktop.dSYM" "$RUNNER_TEMP/symbols/"
-          npx --yes "@posthog/cli@$POSTHOG_CLI_VERSION" symbol-sets upload --directory "$RUNNER_TEMP/symbols" \
+          hog error-tracking upload "$RUNNER_TEMP/symbols" \
             --release-name agentx-desktop --release-version "$VERSION"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -466,6 +461,9 @@ jobs:
           - { goarch: amd64, runner: ubuntu-22.04, target: x86_64-unknown-linux-gnu }
           - { goarch: arm64, runner: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu }
     runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      id-token: write # hog trades the OIDC token for a PostHog token
     env:
       VERSION: ${{ needs.plan.outputs.version }}
       TARGET: ${{ matrix.target }}
@@ -512,26 +510,26 @@ jobs:
       # No pnpm check, as for the macOS app.
       - name: Build the frontend
         working-directory: apps/desktop
-        env:
-          SOURCEMAPS: ${{ secrets.POSTHOG_CLI_API_KEY != '' && 'true' || '' }}
-        run: pnpm build ${SOURCEMAPS:+--sourcemap}
+        run: pnpm build --sourcemap
+
+      # hog 1.3.4, checked against the SHA-256 of its archive on each runner: macOS arm64, Linux
+      # amd64 and Linux arm64, from the SHA256SUMS of its release.
+      - uses: PostHog/setup-hog@e31a1c5c2685a85f04962b72063ac704c4f65948 # v1.0.1
+        with:
+          version: 1.3.4
+          sha256: |
+            5d8d6d86d5345b71a4cb1ed2ce93bcf2d65554f1aceeb18824f4fc81a842ff72
+            373ff05b60ccc6d57c5a4f78bfe59570366ab86aed8bc252f983f7d52ba23a4c
+            3317cd6594995044719d79beb50a6dd5fa0464a0a5f0eaf20f1ed2751240c4ca
 
       # As for the macOS app: each build of the frontend has its own chunks.
       - name: Upload the source maps
         continue-on-error: true
         working-directory: apps/desktop
-        env:
-          POSTHOG_CLI_API_KEY: ${{ secrets.POSTHOG_CLI_API_KEY }}
-          POSTHOG_CLI_PROJECT_ID: ${{ env.POSTHOG_PROJECT_ID }}
-          POSTHOG_CLI_HOST: ${{ env.POSTHOG_HOST }}
         run: |
-          if [ -z "$POSTHOG_CLI_API_KEY" ]; then
-            echo "::warning title=No source maps::add the POSTHOG_CLI_API_KEY secret, see RELEASING.md"
-            exit 0
-          fi
           # The maps never ship, even when the upload fails.
           status=0
-          npx --yes "@posthog/cli@$POSTHOG_CLI_VERSION" sourcemap process --directory dist \
+          hog error-tracking process dist --kind js \
             --release-name agentx-desktop --release-version "$VERSION" --delete-after || status=$?
           find dist -name '*.map' -delete
           exit "$status"
