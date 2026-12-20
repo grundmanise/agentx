@@ -119,10 +119,6 @@ const failureOf = (outcome: Outcome): Problem => {
     : { hint, message: error.message };
 };
 
-/** Whether a run ended in a way the runner answers itself: the lock or a cancel. */
-const answeredByRunner = (outcome: Outcome) =>
-  outcome.exitCode === EXIT_CODES.locked || outcome.cancelled;
-
 /** Whether the run said how it went for any skill. */
 const reported = (outcome: Outcome) =>
   outcome.events.some(
@@ -131,15 +127,9 @@ const reported = (outcome: Outcome) =>
 
 /**
  * Runs `args`, the import of the run that is `running`, and ends the run with how each skill went.
- * A run stopped, which closed the dialog, is forgotten. One the runner answered before it
- * reported a skill, as when another command holds the lock, goes back to `before`, so the dialog
- * is as it was and its button can run again.
+ * A run stopped, which closed the dialog, is forgotten.
  */
-const runImport = async (
-  args: readonly string[],
-  label: string,
-  before?: ImportRun
-) => {
+const runImport = async (args: readonly string[], label: string) => {
   const outcome = await asOneUpdate(
     async () =>
       await agentx(args, {
@@ -155,10 +145,6 @@ const runImport = async (
     return;
   }
   if (!reported(outcome) && outcome.exitCode !== EXIT_CODES.ok) {
-    if (answeredByRunner(outcome)) {
-      useAdoptRun.setState({ run: before });
-      return;
-    }
     update((run) => ({ ...run, failure: failureOf(outcome), phase: "failed" }));
     return;
   }
@@ -178,8 +164,7 @@ const runImport = async (
 
 /**
  * Imports every skill of `plan` in one run. The inventory follows the run. A run
- * stopped, which closed the dialog, is forgotten; one the runner answered before it reported a
- * skill leaves the dialog as it was before, so Import can run again.
+ * stopped, which closed the dialog, is forgotten.
  */
 export const importAll = async (plan: ImportPlan) => {
   if (useAdoptRun.getState().run !== undefined) {
@@ -197,8 +182,7 @@ export const importAll = async (plan: ImportPlan) => {
 
 /**
  * Asks the CLI what adding the folders `paths`, dropped on the window, would do, and shows it in
- * the dialog: `skill import --dry-run`, which changes nothing. A preview the runner answered
- * itself, or one stopped, is forgotten. False when it did not start, as another import runs.
+ * the dialog: `skill import --dry-run`, which changes nothing. A preview stopped is forgotten. False when it did not start, as another import runs.
  */
 export const previewFolders = async (paths: readonly string[]) => {
   if (useAdoptRun.getState().run !== undefined) {
@@ -224,7 +208,7 @@ export const previewFolders = async (paths: readonly string[]) => {
     return true;
   }
   const previewed = outcome.events.some((e) => e.type === "folder_import");
-  if (outcome.cancelled || (!previewed && answeredByRunner(outcome))) {
+  if (outcome.cancelled) {
     useAdoptRun.setState({ run: undefined });
     return true;
   }
@@ -240,7 +224,7 @@ export const previewFolders = async (paths: readonly string[]) => {
 /**
  * Adds the skills the preview of dropped folders would add, in one run of
  * `skill import <folder>...` over their skill folders, which the dialog follows as it follows
- * Import all. A run the runner answered before it reported a skill goes back to the preview.
+ * Import all.
  */
 export const addFolders = async () => {
   const previewed = useAdoptRun.getState().run;
@@ -251,5 +235,5 @@ export const addFolders = async () => {
     ...new Set(previewed.plan.skills.map((s) => s.folder ?? s.name)),
   ];
   useAdoptRun.setState({ run: { ...previewed, phase: "running" } });
-  await runImport(["skill", "import", ...folders], FOLDERS_LABEL, previewed);
+  await runImport(["skill", "import", ...folders], FOLDERS_LABEL);
 };

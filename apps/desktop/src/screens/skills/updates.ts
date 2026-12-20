@@ -492,10 +492,6 @@ const rowChange = (
   ...(warnings.length > 0 ? { warnings } : {}),
 });
 
-/** Whether a command ended in a way the runner answers itself: the lock or a cancel. */
-const answeredByRunner = (outcome: Outcome) =>
-  outcome.exitCode === EXIT_CODES.locked || outcome.cancelled;
-
 /** A command that did not settle every skill: the CLI's error, or why it could not start or stopped. */
 const stoppedProblem = (outcome: Outcome): Problem => {
   const error = outcome.events.find((e) => e.type === "error");
@@ -515,7 +511,7 @@ const stoppedProblem = (outcome: Outcome): Problem => {
  * done with its skill, then once more from the whole outcome when the command ended, since a
  * warning on stderr may come after. A merge that conflicts stays on its row and opens no skill;
  * the dialog shows the result, so no toast does. A command that ends in a way the runner answers
- * (the lock, the store, a cancel) puts the dialog back as it was before the run, with the
+ * (the store, a cancel) puts the dialog back as it was before the run, with the
  * skills already updated gone from it; one that ends with no word from the CLI stops the run with
  * its problem, the skills it never reached waiting again.
  */
@@ -562,12 +558,9 @@ export const updateSkills = async (rows: UpdateRunRow[]) => {
       }
     },
     ownFailure: true,
-    retry: () => {
-      openUpdateDialog();
-    },
     stayOnConflict: true,
   });
-  if (answeredByRunner(outcome)) {
+  if (outcome.cancelled) {
     useUpdateRun.setState({ run: undefined });
     return;
   }
