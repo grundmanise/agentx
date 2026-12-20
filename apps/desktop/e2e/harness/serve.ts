@@ -62,11 +62,6 @@ export interface Machine {
   pidOf: (door: Door) => number;
 }
 
-/** Exit code 7: another command holds the home lock, such as one the page's serve runs. */
-const locked = 7;
-/** How often, 100 ms apart, a command runs again while the home is locked: 3 s in all. */
-const lockedTries = 30;
-
 /** How agentx ended: its exit code, null when a signal ended it, and its output. */
 interface Ran {
   status: number | null;
@@ -95,33 +90,19 @@ const ran = async (machine: Machine, args: string[]): Promise<Ran> => {
   return { status: child.exitCode, stderr, stdout };
 };
 
-const attempt = async (
+/** Runs agentx on the machine and returns its standard output; it throws when agentx fails. */
+export const agentx = async (
   machine: Machine,
-  args: string[],
-  triesLeft: number
+  ...args: string[]
 ): Promise<string> => {
   const { status, stdout, stderr } = await ran(machine, args);
-  if (status === locked && triesLeft > 0) {
-    await setTimeout(100);
-    return await attempt(machine, args, triesLeft - 1);
-  }
   if (status !== 0) {
-    const still = status === locked ? ", the home locked for 3 s" : "";
     throw new Error(
-      `agentx ${args.join(" ")} exited ${status}${still}\n${stdout}${stderr}`
+      `agentx ${args.join(" ")} exited ${status}\n${stdout}${stderr}`
     );
   }
   return stdout;
 };
-
-/**
- * Runs agentx on the machine and returns its standard output. Like a person, it runs the command
- * again while another holds the home lock, for a few seconds; it throws when agentx fails.
- */
-export const agentx = async (
-  machine: Machine,
-  ...args: string[]
-): Promise<string> => await attempt(machine, args, lockedTries);
 
 const isEvent = (event: unknown, type: string): boolean =>
   typeof event === "object" &&

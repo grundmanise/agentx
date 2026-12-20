@@ -28,31 +28,21 @@ import { agentx } from "#/store/runner.ts";
 export const removeSourceLabel = (id: string) => `remove source ${id}`;
 
 /**
- * Removes `skills`, then the source, as one update: the toast names what went, `total` skills in
- * all. When another agentx command holds the lock, Retry resumes from the step that met it.
+ * Removes `skills`, then the source, as one update: the toast names what went.
  */
-const removeSource = async (
-  source: Source,
-  skills: string[],
-  total = skills.length
-) => {
+const removeSource = async (source: Source, skills: string[]) => {
   const label = removeSourceLabel(source.id);
   await asOneUpdate(async () => {
-    for (const [i, name] of skills.entries()) {
+    for (const name of skills) {
       // oxlint-disable-next-line no-await-in-loop -- one command at a time, in order
-      const outcome = await agentx(["skill", "remove", name], {
-        label,
-        retry: () => {
-          void removeSource(source, skills.slice(i), total);
-        },
-      });
+      const outcome = await agentx(["skill", "remove", name], { label });
       if (outcome.exitCode !== 0) {
         return;
       }
     }
     await agentx(["source", "remove", source.url], {
       label,
-      success: removedText(total),
+      success: removedText(skills.length),
     });
   });
 };

@@ -200,8 +200,7 @@ const ForkForm = ({ row }: { row: SkillRow }) => {
       closeFork();
       return;
     }
-    // Another command holds the lock: the runner's toast says so, with Retry.
-    if (outcome.exitCode === EXIT_CODES.locked || outcome.cancelled) {
+    if (outcome.cancelled) {
       return;
     }
     setRefusal(

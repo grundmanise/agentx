@@ -1174,7 +1174,7 @@ Its kind (`ToastKind` in `src/components/toast.tsx`) sets its icon and its tint,
 | --- | --- | --- | --- |
 | Success | `CircleCheckIcon` | `toast.success-*` | A command that succeeded, such as "Added 2 skills" |
 | Error | `CircleXIcon` | `toast.error-*` | A command that failed, or something the app tried that failed, such as "Couldn't open …" |
-| Warning | `AlertTriangleIcon` | `toast.warning-*` | A command that succeeded with warnings, or one that needs the user first, such as "Another agentx command is running" with Retry |
+| Warning | `AlertTriangleIcon` | `toast.warning-*` | A command that succeeded with warnings, or one that needs the user first |
 | Progress | `Spinner` | plain | A command that runs, with its Cancel |
 | Plain | none | plain | A report with no outcome, such as Stopped, or an action that did nothing |
 
