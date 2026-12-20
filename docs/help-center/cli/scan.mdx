@@ -16,7 +16,7 @@ agentx scan
 ```text
 4 configurations, 4 skills, 2 servers, 4 plugins detected
 
-Claude Code (claude-code)  /home/me/.claude  enabled  3 skills, 1 plugin
+Claude Code (claude-code)  /home/me/.claude  3 skills, 1 plugin
   skills:
     commit  symlink    user  /home/me/.claude/skills/commit -> /home/me/.agentx/skills/commit
     format  directory  user  /home/me/.claude/plugins/cache/acme-tools/formatter/1.2.0/skills/format  (plugin formatter)
@@ -24,7 +24,7 @@ Claude Code (claude-code)  /home/me/.claude  enabled  3 skills, 1 plugin
   plugins:
     formatter  1.2.0  1 skill
 
-Codex (codex)  /home/me/.codex  enabled  2 skills, 2 plugins
+Codex (codex)  /home/me/.codex  2 skills, 2 plugins
   skills:
     commit  symlink    user  /home/me/.agents/skills/commit -> /home/me/.agentx/skills/commit
     sales   directory  user  /home/me/.codex/plugins/cache/acme-tools/sales/1.0.8/skills/sales  (plugin sales)
@@ -32,7 +32,7 @@ Codex (codex)  /home/me/.codex  enabled  2 skills, 2 plugins
     notes  local  (disabled)
     sales  1.0.8  1 skill
 
-Grok Build (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers, 1 plugin
+Grok Build (cursor)  /home/me/.cursor  2 skills, 2 servers, 1 plugin
   skills:
     commit  symlink    user  /home/me/.claude/skills/commit -> /home/me/.agentx/skills/commit
     review  directory  user  /home/me/.claude/skills/review
@@ -42,7 +42,7 @@ Grok Build (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers, 1 plugin
   plugins:
     thermos  9f86d081884c7d659a2feaa0c55ad015a3bf4f1b
 
-Universal (universal)  /home/me/.agents/skills  enabled  1 skill
+Universal (universal)  /home/me/.agents/skills  1 skill
   skills:
     commit  symlink    user  /home/me/.agents/skills/commit -> /home/me/.agentx/skills/commit
 ```
@@ -50,7 +50,7 @@ Universal (universal)  /home/me/.agents/skills  enabled  1 skill
 How to read it:
 
 - The first line counts the whole machine. A skill in several configurations counts once, whatever version each holds, and so does a server declared in several. A plugin counts once too, however many configurations it is installed in and whatever version each holds.
-- Each agent configuration then gets a section. Its first line shows the client name, its id, its configuration directory, `enabled` or `disabled`, and how many skills, servers and plugins it has. An enabled configuration gets new skills by default; see [Enable or disable a configuration](/cli/config#enable-or-disable-a-configuration).
+- Each agent configuration then gets a section. Its first line shows the client name, its id, its configuration directory, and how many skills, servers and plugins it has.
 - `skills:` lists every skill the configuration can see, one per line: the skill's name, which is its folder name, its [kind](#read-the-kind), its scope (`user`, or `project` with [`--project`](#include-a-project)) and the path the client reads. A skill from a plugin ends with `(plugin <name>)`, and a skill the client installed itself ends with `(built in)`; see [Skills the agents install](#skills-the-agents-install).
 - `servers:` appears when the configuration declares MCP servers, one per line: the name, the transport (`stdio`, `sse` or `streamable-http`) and the command line or URL. A server from a plugin ends with `(plugin <name>)`, and a server turned off in its client shows `(disabled)`. After a [handshake](#handshake-the-servers), the row also shows a count or why the handshake failed.
 - `plugins:` appears when the configuration has plugins, one per folder the client reads a plugin from, so a plugin installed in two versions shows twice: the name, the version, how many skills and servers the plugin provides here, and `(disabled)` when the client has turned it off. A plugin folder two clients read shows under both.

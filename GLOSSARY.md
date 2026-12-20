@@ -218,7 +218,7 @@ A placement whose kind on disk is not the one agentx keeps for it: a real direct
 _Avoid_: broken link, overwritten
 
 **Missing placement**:
-A placement a library skill lacks in an enabled configuration: nothing is at that configuration's own placement path, whether the skill was never placed there or the placement went. Reported as drift, for information only; `skill place` places it again when the user asks. A universal client and a disabled configuration never have one.
+A placement a library skill lacks in a configuration: nothing is at that configuration's own placement path, whether the skill was never placed there or the placement went. Reported as drift, for information only; `skill place` places it again when the user asks. A universal client never has one.
 _Avoid_: unplaced, orphaned
 
 **Folder missing**:
@@ -226,7 +226,7 @@ A hub skill whose skill folder is gone: its library entry, or the folder the ent
 _Avoid_: missing fork, broken fork
 
 **Universal**:
-The agent configuration, id `universal`, whose skills directory is `~/.agents/skills`, the folder the universal clients read. Detected when any universal client is. It gets a placement of each skill like any other configuration, a symlink to the library entry or a copy where its placement mode is copy, and is enabled, disabled, named in `--to` and `--from` like one. Taking a skill out of it takes it from every universal client and keeps it on the machine. A directory another tool left in its folder, such as the Vercel skills CLI, is an unmanaged skill of Universal. A skills directory that is a symlink to its folder, as `~/.claude/skills` can be, shares its placements ([ADR 0028](docs/adr/0028-the-library-lives-in-agentx-home-and-universal-is-an-agent.md)).
+The agent configuration, id `universal`, whose skills directory is `~/.agents/skills`, the folder the universal clients read. Detected when any universal client is. It gets a placement of each skill like any other configuration, a symlink to the library entry or a copy where its placement mode is copy, and is named in `--to` and `--from` like one. It cannot be removed. Taking a skill out of it takes it from every universal client and keeps it on the machine. A directory another tool left in its folder, such as the Vercel skills CLI, is an unmanaged skill of Universal. A skills directory that is a symlink to its folder, as `~/.claude/skills` can be, shares its placements ([ADR 0028](docs/adr/0028-the-library-lives-in-agentx-home-and-universal-is-an-agent.md)).
 _Avoid_: library, universal location, shared library
 
 **Universal client**:
@@ -241,7 +241,7 @@ _Avoid_: original, parent, snapshot
 The ~/.agentx directory holding the library, the store, the machine settings, local mutation journals and in-flight operation records. There is no database. No agent reads it as a skills folder: agents reach a library entry through a placement.
 
 **Machine settings**:
-The one file in agentx home holding what only this machine decides: its label, enabled configurations, the placement mode of each configuration, the default skills folder, sources and their pins, copy modes, and whether to send usage data. Leaves the machine only inside a snapshot file, without the answer about usage data.
+The one file in agentx home holding what only this machine decides: its label, the placement mode of each configuration, the default skills folder, sources and their pins, copy modes, and whether to send usage data. Leaves the machine only inside a snapshot file, without the answer about usage data.
 _Avoid_: config, preferences, local state
 
 **App preference**:
@@ -251,10 +251,6 @@ _Avoid_: app setting, machine setting
 **Activity log**:
 The desktop app's list of every agentx command it ran since it opened, whoever started it, a click or the app itself, each with its command line, start time, duration, exit code and output, and of what the serve child reported. Kept in memory, newest first, and gone when the app quits. It never holds a credential or an inventory's content.
 _Avoid_: debug log, console, command history, journal
-
-**Enabled configuration**:
-An agent configuration a placement goes to when no `--to` names one, Universal included. Enabling or disabling a universal client changes nothing it sees: it follows Universal.
-_Avoid_: active, target, selected
 
 ### Sync
 

@@ -133,7 +133,7 @@ agentx skill list
 When another tool's record names a git source, agentx:
 
 1. Adds the source if you do not have it yet, as [`agentx source add`](/cli/source#pin-a-source) does, pinned to the ref the record names. This also brings back a source you removed.
-2. Installs the skill from that source at the version the source holds now, and places it in every enabled client, as `agentx skill add` does.
+2. Installs the skill from that source at the version the source holds now, and places it in every client, as `agentx skill add` does.
 
 The installed version goes into your library. What the other tool left in `~/.agents/skills`, the folder the Vercel skills CLI copied or the symlink Skillshare puts there, gives way to Universal's placement, and any edit you made in there goes with it.
 
@@ -149,7 +149,7 @@ A tool set to copy skills, rather than link them, also leaves a copy in each cli
   replaced the copy at /home/me/.claude/skills/pdf
 ```
 
-A folder that is still in an enabled client's own skills folder under the name of a skill agentx installed from a source, such as a copy an earlier import left there, gets the same treatment. A copy agentx placed there itself stays as it is. `agentx skill import` lists it as ready, and `agentx skill import --all` places the skill over it:
+A folder that is still in a client's own skills folder under the name of a skill agentx installed from a source, such as a copy an earlier import left there, gets the same treatment. A copy agentx placed there itself stays as it is. `agentx skill import` lists it as ready, and `agentx skill import --all` places the skill over it:
 
 ```text
 ✓ placed pdf in 1 configuration
@@ -301,10 +301,10 @@ No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish j
 
 - The folder moves into your library, or into your [default skills folder](/cli/fork#choose-where-new-skills-go) if you chose one, and a symlink to the library takes its place. The client sees the skill as before.
 - A folder in `~/.agents/skills` is imported the same way: it moves, and Universal's placement takes its place. Codex, Gemini CLI and the other universal clients see the skill as before. See [Universal](/cli/skill#universal).
-- A folder in a universal client's own skills folder, such as `~/.cursor/skills`, moves or goes too, and gets no symlink: the client has no placement of its own. If Universal is enabled and holds nothing of that name, agentx places the skill in Universal, where the client sees it.
+- A folder in a universal client's own skills folder, such as `~/.cursor/skills`, moves or goes too, and gets no symlink: the client has no placement of its own. If Universal holds nothing of that name, agentx places the skill in Universal, where the client sees it.
 - If several clients hold a folder of that name with the same files, agentx moves the first one and replaces each of the others with a symlink.
 - A client that held no folder of that name gets no placement. Run [`agentx skill place <name>`](/cli/skill#place-a-skill-you-already-have) to place the skill there.
-- agentx reads each client's own skills folder for your user, enabled or not. The folder must hold a `SKILL.md`. A skill inside a project is left alone, and so is a plugin's skill: [fork a plugin's skill](/cli/fork#fork-a-plugin’s-skill) instead.
+- agentx reads each client's own skills folder for your user. The folder must hold a `SKILL.md`. A skill inside a project is left alone, and so is a plugin's skill: [fork a plugin's skill](/cli/fork#fork-a-plugin’s-skill) instead.
 
 ### Publish an imported skill
 
