@@ -44,9 +44,9 @@ for (const preset of gallery) {
     test.use({ preset });
     test.slow(preset === "heavy", "a heavy machine shows 300 skills");
     for (const state of states.filter((s) => s.presets.includes(preset))) {
-      test(state.name, async ({ machine, page }) => {
+      test(state.name, async ({ page }) => {
         await page.goto(`/#/${state.route}`);
-        await launched(page, machine);
+        await launched(page);
         await state.open(page, preset);
         expect.soft(await findings(page), "reduced motion").toEqual({});
         await page.emulateMedia({ reducedMotion: "no-preference" });

@@ -16,7 +16,7 @@ for (const preset of gallery) {
     for (const state of states.filter((s) => s.presets.includes(preset))) {
       test(state.name, async ({ machine, page }) => {
         await page.goto(`/#/${state.route}`);
-        await launched(page, machine);
+        await launched(page);
         await state.open(page, preset);
         for (const size of windowSizes) {
           // oxlint-disable-next-line no-await-in-loop -- one window size at a time
@@ -37,11 +37,10 @@ test.describe("heavy", () => {
   test.use({ preset: "heavy" });
 
   test("a click reaches the button that opens Where to install", async ({
-    machine,
     page,
   }) => {
     await page.goto("/#/sources");
-    await launched(page, machine);
+    await launched(page);
     await selectUninstalled(page);
     const reached = await moreAgents(page).evaluate((button) => {
       const box = button.getBoundingClientRect();

@@ -20,12 +20,11 @@ import {
   expect,
   expectScreen,
   journal,
-  launchChecked,
+  startupDone,
   launchPassed,
   scan,
   sourceRepo,
   toastGone,
-  updatesCheckedAt,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { openCreateSkillDialog } from "../harness/skills-header.ts";
@@ -128,7 +127,7 @@ const holdLock = async (machine: Machine): Promise<ChildProcess> => {
 
 /**
  * Opens the app at `appRoute`, then a tab on a serve of its own at `tabRoute`, and returns the tab
- * once each serve's work at start has ended, see launchChecked.
+ * once each serve's work at start has ended, see startupDone.
  */
 const openBoth = async (
   app: Page,
@@ -139,12 +138,11 @@ const openBoth = async (
 ) => {
   await app.goto(appRoute);
   await launchPassed(app);
-  await launchChecked(machine);
-  const appChecked = updatesCheckedAt(machine);
+  await startupDone(app);
   const tab = await openPage(await machine.serve());
   await tab.goto(tabRoute);
   await launchPassed(tab);
-  await launchChecked(machine, appChecked);
+  await startupDone(tab);
   return tab;
 };
 

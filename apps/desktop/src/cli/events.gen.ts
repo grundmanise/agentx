@@ -726,6 +726,11 @@ export interface UpdateCheckEvent {
   ok: boolean;
 }
 
+export interface StartupDoneEvent {
+  type: "startup_done";
+  schema_version: number;
+}
+
 export interface ListeningEvent {
   type: "listening";
   schema_version: number;
@@ -774,6 +779,7 @@ export type CliEvent =
   | AdoptionEvent
   | FolderImportEvent
   | UpdateCheckEvent
+  | StartupDoneEvent
   | ListeningEvent
   | OperationEvent
   | FleetEvent;

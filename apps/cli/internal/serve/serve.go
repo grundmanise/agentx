@@ -59,6 +59,12 @@ type Options struct {
 	// beside the check. git's maintenance removes the object directories it
 	// empties, and a git writing an object into one just then fails to.
 	Jobs []Job
+	// StartupDone is called on the loop's goroutine once the work serve
+	// runs at start has ended: once the report of Check and that of each
+	// of Jobs are made, or after the first inventory when there is none.
+	// From then on nothing serve runs at start holds agentx's lock. nil
+	// calls nothing.
+	StartupDone func()
 
 	Inventory func(scan.Inventory) // a changed whole inventory, counter set
 	// Fail reports what goes wrong that serve goes on from: the initial
@@ -234,6 +240,22 @@ func Run(ctx context.Context, o Options) (err error) {
 	}
 	var recheckC <-chan time.Time
 	jobsStarted, othersStarted := false, false
+	// starting counts the work at start that has not reported yet: the
+	// update check, and each job. Once none is left, StartupDone says so.
+	checkStarting, starting := o.Check != nil, 0
+	if checkStarting {
+		starting++
+	}
+	for _, job := range o.Jobs {
+		if job != nil {
+			starting++
+		}
+	}
+	startupDone := func() {
+		if o.StartupDone != nil {
+			o.StartupDone()
+		}
+	}
 	startOthers := func() {
 		if othersStarted {
 			return
@@ -250,6 +272,9 @@ func Run(ctx context.Context, o Options) (err error) {
 			return
 		}
 		jobsStarted = true
+		if starting == 0 {
+			startupDone()
+		}
 		switch {
 		case o.Check != nil:
 			start(o.Check, checked)
@@ -295,6 +320,12 @@ func Run(ctx context.Context, o Options) (err error) {
 		}
 		startJobs()
 	}
+	// reported counts one piece of the work at start as ended.
+	reported := func() {
+		if starting--; starting == 0 {
+			startupDone()
+		}
+	}
 	for {
 		select {
 		case <-ctx.Done():
@@ -324,6 +355,7 @@ func Run(ctx context.Context, o Options) (err error) {
 			if report != nil {
 				report()
 			}
+			reported()
 		case report := <-checked:
 			if report != nil {
 				report()
@@ -331,6 +363,10 @@ func Run(ctx context.Context, o Options) (err error) {
 			startOthers()
 			if o.Recheck != nil {
 				recheckC = time.After(o.RecheckEvery)
+			}
+			if checkStarting {
+				checkStarting = false
+				reported()
 			}
 		case <-recheckC:
 			recheckC = nil
