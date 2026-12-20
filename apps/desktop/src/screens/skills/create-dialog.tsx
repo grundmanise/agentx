@@ -149,8 +149,7 @@ const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
       success: (events) => `Created ${createdName(events, name)} skill`,
     });
     if (outcome.exitCode !== EXIT_CODES.ok) {
-      // Another command holding the lock is the runner's toast, with its Retry.
-      if (outcome.exitCode !== EXIT_CODES.locked && !outcome.cancelled) {
+      if (!outcome.cancelled) {
         setRefusal(refusalOf(outcome, name));
       }
       return;

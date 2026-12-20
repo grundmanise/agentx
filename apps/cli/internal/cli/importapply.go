@@ -63,7 +63,7 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 	}
 	forgetAccess(&doc.Settings)
 	keepHubRemote(&doc.Settings, here)
-	if err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	if err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		now, err := inv.loadSettings()
 		if err != nil {
 			return err
@@ -211,7 +211,7 @@ func (r *applyRun) apply(ctx context.Context, states []importSkillEvent) error {
 	}
 	// The placements each event reports are the ones the machine has now,
 	// read by one scan of it, as an export reads them.
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}
@@ -243,7 +243,7 @@ func (r *applyRun) read(ctx context.Context, states []importSkillEvent) error {
 	if err != nil {
 		return err
 	}
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}
@@ -766,7 +766,7 @@ func (r *applyRun) pinCandidate(ctx context.Context, src source.Source, rec line
 			return nil
 		}
 		journaled := false
-		err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+		err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 			m := home.NewMutation(inv.dirs.Home)
 			m.Ref(r.gitDir, lineage.CandidateRef(rec.Name), rec.CandidateCommit(), commit)
 			err := m.Apply(inv.refs(ctx))

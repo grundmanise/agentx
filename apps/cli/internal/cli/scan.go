@@ -47,7 +47,7 @@ func newScanCommand(inv *invocation) *cobra.Command {
 					return err
 				}
 			}
-			inventory, err := inv.inventory(cmd.Context(), lockWait, project, handshake)
+			inventory, err := inv.inventory(cmd.Context(), project, handshake)
 			if err != nil {
 				return err
 			}
@@ -69,12 +69,8 @@ func newScanCommand(inv *invocation) *cobra.Command {
 // AGENTX_HANDSHAKE_TIMEOUT, a duration such as 500ms, for tests and diagnosis.
 const handshakeTimeout = 10 * time.Second
 
-// lockWait is how long a one-shot scan waits for a mutation to finish; a
-// longer wait is exit code 7. Serve passes 0 and waits until its context ends.
-const lockWait = time.Second
-
 // scan inventories the machine under the shared lock, waiting for a mutation
-// in progress for wait (or until ctx is done when wait is 0), then, with
+// in progress until it ends or ctx is done, then, with
 // handshake, connects to every declared server outside the lock and stores
 // what each exposed. The machine id is read first: storing a random one takes
 // the exclusive lock. An unfinished mutation journal found under the shared
@@ -87,8 +83,8 @@ const lockWait = time.Second
 // list or export. Each of those commands takes the lineage it needs itself,
 // once, if it needs any. The inventory a scan or serve emits is inventory's,
 // which lists the library too.
-func (inv *invocation) scan(ctx context.Context, wait time.Duration, project string, handshake bool) (scan.Inventory, error) {
-	return inv.scanMachine(ctx, wait, project, handshake, false)
+func (inv *invocation) scan(ctx context.Context, project string, handshake bool) (scan.Inventory, error) {
+	return inv.scanMachine(ctx, project, handshake, false)
 }
 
 // inventory is the scan that is emitted, by agentx scan and by
@@ -118,12 +114,12 @@ func (inv *invocation) scan(ctx context.Context, wait time.Duration, project str
 // branch whose commit is gone. Listing the library without its lineage
 // instead would call every managed skill unmanaged, which is not true.
 // skill list, which exists to report the lineage, still fails on it.
-func (inv *invocation) inventory(ctx context.Context, wait time.Duration, project string, handshake bool) (scan.Inventory, error) {
-	return inv.scanMachine(ctx, wait, project, handshake, true)
+func (inv *invocation) inventory(ctx context.Context, project string, handshake bool) (scan.Inventory, error) {
+	return inv.scanMachine(ctx, project, handshake, true)
 }
 
 // scanMachine is scan and inventory, the library read when library says so.
-func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, project string, handshake, library bool) (scan.Inventory, error) {
+func (inv *invocation) scanMachine(ctx context.Context, project string, handshake, library bool) (scan.Inventory, error) {
 	timeout := handshakeTimeout
 	if v := inv.env["AGENTX_HANDSHAKE_TIMEOUT"]; handshake && v != "" {
 		d, err := time.ParseDuration(v)
@@ -142,15 +138,9 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 		}
 		project = abs
 	}
-	machineID, derivation, err := home.MachineID(inv.dirs.Home, inv.env, inv.refs(ctx))
+	machineID, derivation, err := home.MachineID(ctx, inv.dirs.Home, inv.env, inv.refs(ctx))
 	if err != nil {
 		return scan.Inventory{}, err
-	}
-	lockCtx := ctx
-	if wait > 0 {
-		var cancel context.CancelFunc
-		lockCtx, cancel = context.WithTimeout(ctx, wait)
-		defer cancel()
 	}
 	listed := library && inv.out.json // whether the inventory's library entries are built and emitted
 	var sc *scan.Scan
@@ -164,7 +154,7 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 	var adoptable []scan.Adoptable // the skills the other tools installed, when the lineage was read
 	for sc == nil {
 		var journals []string
-		err = home.ReadLocked(lockCtx, inv.dirs.Home, func() error {
+		err = home.ReadLocked(ctx, inv.dirs.Home, func() error {
 			var err error
 			if journals, err = home.Journals(inv.dirs.Home); err != nil || len(journals) > 0 {
 				return err
@@ -267,7 +257,7 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 		})
 		if err == nil && len(journals) > 0 {
 			inv.out.debugf("recovering %s", strings.Join(journals, ", "))
-			err = home.Recover(lockCtx, inv.dirs.Home, inv.refs(ctx))
+			err = home.Recover(ctx, inv.dirs.Home, inv.refs(ctx))
 		}
 		if err != nil {
 			return scan.Inventory{}, err
@@ -299,7 +289,7 @@ func (inv *invocation) scanMachine(ctx context.Context, wait time.Duration, proj
 		slices.SortStableFunc(inventory.Library, func(a, b scan.LibraryEntry) int { return strings.Compare(a.Name, b.Name) })
 	}
 	if len(fresh) > 0 {
-		if err := home.SaveHandshakes(inv.dirs.Home, inv.refs(ctx), fresh); err != nil {
+		if err := home.SaveHandshakes(ctx, inv.dirs.Home, inv.refs(ctx), fresh); err != nil {
 			return scan.Inventory{}, err
 		}
 	}

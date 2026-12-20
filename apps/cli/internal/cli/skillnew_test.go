@@ -51,7 +51,7 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 		equal(t, "the branch's history", h.storeGit("rev-list", "--parents", "refs/heads/skills/notes"), tip)
 		equal(t, "the branch's tree", h.storeGit("ls-tree", "-r", "--name-only", tip), "notes/SKILL.md")
 		equal(t, "SKILL.md", h.storeGit("cat-file", "blob", tip+":notes/SKILL.md")+"\n", string(skillTemplate("notes", "Keep notes for the user.")))
-		machine, _, err := home.MachineID(h.agentx, h.env, nil)
+		machine, _, err := home.MachineID(t.Context(), h.agentx, h.env, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

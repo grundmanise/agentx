@@ -284,7 +284,7 @@ func (inv *invocation) skillPlace(ctx context.Context, name string, to []string,
 	gitDir := gitx.StorePath(inv.dirs.Home)
 	again := "run " + plan.command() + " again"
 	var done placements
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		// Every input is read again under the lock: the branch the skill is
 		// managed by, the settings the places are judged against, and every
 		// path the run would change.
@@ -752,7 +752,7 @@ func isLibraryDirectory(path, libPath string) bool {
 // placements in the event are what the rescan found, not what the command
 // meant to make.
 func (inv *invocation) reportPlaced(ctx context.Context, name string, targets []placeTarget, done placements) error {
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

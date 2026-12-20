@@ -66,7 +66,7 @@ You can set `label`, `accept_operations`, `ignore_system_files` and `telemetry`:
 
 agentx exits with code 1 for an invalid value, an unknown key, or a key you cannot set. For a key, the error lists the keys you can set.
 
-If another agentx command is running, the command stops with exit code 7. Run it again when the other command finishes.
+If another agentx command is running, the command waits for it to finish.
 
 ## Choose symlink or copy
 
@@ -187,5 +187,4 @@ For what each code means, see [Exit codes](/cli/output#exit-codes). These causes
 - `1`: an invalid value, an unknown key, a key you cannot set, or `config placement` names an unknown mode or a universal client.
 - `5`: `config placement` or `config remove` names a configuration `agentx scan` does not detect.
 - `6`: `config remove` was not confirmed, names `universal`, or the directory holds your library, agentx home or your home directory. See [Remove a configuration](#remove-a-configuration). Or `config skills-folder` names a folder inside agentx home, your library or a skill's folder.
-- `7`: another agentx command is running. `set`, `placement`, `skills-folder` and `remove` stop at once.
 - `10`: agentx cannot parse `settings.json`, or a later version of agentx wrote it. See [Fix a broken file](#fix-a-broken-file).

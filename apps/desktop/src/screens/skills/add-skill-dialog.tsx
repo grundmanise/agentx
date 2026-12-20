@@ -194,9 +194,8 @@ const UniversalAgents = ({
   </div>
 );
 
-/** Whether the refusal is the field's to show: not a lock, whose toast has Retry, nor a cancel. */
-const showsUnderField = (outcome: Outcome) =>
-  outcome.exitCode !== EXIT_CODES.locked && !outcome.cancelled;
+/** Whether the refusal is the field's to show: not a cancel. */
+const showsUnderField = (outcome: Outcome) => !outcome.cancelled;
 
 /**
  * The skills found: the select-all row and the search when several can be picked, then the rows.
@@ -434,9 +433,6 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
     const listed = await agentx(["source", "skills", typed], {
       label: FIND_SKILLS_LABEL,
       ownFailure: true,
-      retry: () => {
-        void lookUp(typed);
-      },
       sideEffect: false,
     });
     // The link changed while it was looked up: what was found is not under it.

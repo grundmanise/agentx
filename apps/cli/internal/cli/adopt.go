@@ -1178,7 +1178,7 @@ func (inv *invocation) adoptVersions(ctx context.Context, b *batch, ready []*can
 	// The lock is taken and released before the network, as an install
 	// takes it: it recovers an unfinished journal and refuses a run that
 	// could not finish anyway.
-	if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error { return nil }); err != nil {
+	if err := home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error { return nil }); err != nil {
 		return nil, "", err
 	}
 	var urls []string

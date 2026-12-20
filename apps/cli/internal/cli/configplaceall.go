@@ -62,7 +62,7 @@ func (inv *invocation) setPlacementAndConvert(ctx context.Context, id string, co
 	}
 	var s home.Settings
 	var done converted
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		skills, warnings := readLibrary(inv.dirs.Library)
 		for _, w := range warnings {
 			inv.out.warn(w)
@@ -164,7 +164,7 @@ func (inv *invocation) reportConverted(ctx context.Context, id string, copies bo
 	}
 	t := &table{}
 	if len(done.names) > 0 {
-		inventory, err := inv.scan(ctx, lockWait, "", false)
+		inventory, err := inv.scan(ctx, "", false)
 		if err != nil {
 			return err
 		}

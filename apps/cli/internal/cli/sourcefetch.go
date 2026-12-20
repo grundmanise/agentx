@@ -80,7 +80,7 @@ func (inv *invocation) sourceFetch(ctx context.Context, args []string, all bool)
 	// it: a fetch the user asked for is the moment to find out whether
 	// what this machine may do there has changed.
 	checks := make([]sourceCheck, len(targets))
-	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, false, true, func(i int) {
+	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, true, func(i int) {
 		checks[i] = inv.checkSource(ctx, targets[i].entry)
 	}, nil)
 	if err != nil {
@@ -108,8 +108,7 @@ func (inv *invocation) sourceFetch(ctx context.Context, args []string, all bool)
 // take or a journal it could not recover; a source that could not be
 // fetched is its result's error, and turning that into a refusal is the
 // caller's, so that the serve child, which never exits for one, runs the
-// same fetch. wait takes the lock as the serve child does, waiting for a
-// holder rather than giving up, and progress reports one progress event
+// same fetch. progress reports one progress event
 // with current 0 before the first fetch starts, then one per source as its
 // fetch ends. then, when it is not nil, runs in the worker of
 // each target that fetched, with its index, before its progress event, see
@@ -133,9 +132,9 @@ func (inv *invocation) sourceFetch(ctx context.Context, args []string, all bool)
 // are returned by source id, so that the end of the run, finding a source
 // removed meanwhile, removes the repository it fetched into and not one an
 // add of the same source made since.
-func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets []fetchTarget, wait, progress bool, then func(i int), beforeHub func([]source.Result) error) ([]source.Result, map[string]os.FileInfo, error) {
+func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets []fetchTarget, progress bool, then func(i int), beforeHub func([]source.Result) error) ([]source.Result, map[string]os.FileInfo, error) {
 	stamps := map[string]os.FileInfo{}
-	if err := inv.holdLock(ctx, wait, false, func() error {
+	if err := inv.holdLock(ctx, false, func() error {
 		if err := inv.alignRemotes(ctx, gitDir, targets); err != nil {
 			return err
 		}
@@ -207,22 +206,13 @@ func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets 
 	return results, stamps, nil
 }
 
-// holdLock runs fn under the exclusive lock of agentx home, the way the
-// command asked for it: signal rewrites the version file afterwards, as the
-// last step of a mutation does, and wait waits for a holder until ctx is
-// done rather than giving up at once, which is the serve child's way and
-// no command's.
-func (inv *invocation) holdLock(ctx context.Context, wait, signal bool, fn func() error) error {
-	u := inv.refs(ctx)
-	switch {
-	case wait && signal:
-		return home.MutateWaiting(ctx, inv.dirs.Home, u, fn)
-	case wait:
-		return home.MutateQuietWaiting(ctx, inv.dirs.Home, u, fn)
-	case signal:
-		return home.Mutate(inv.dirs.Home, u, fn)
+// holdLock runs fn under the exclusive lock of agentx home; signal
+// rewrites the version file afterwards, as the last step of a mutation does.
+func (inv *invocation) holdLock(ctx context.Context, signal bool, fn func() error) error {
+	if signal {
+		return home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), fn)
 	}
-	return home.MutateQuiet(inv.dirs.Home, u, fn)
+	return home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), fn)
 }
 
 // alignRemotes rewrites the remote of every target that is not the one its
@@ -285,7 +275,7 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 	if len(fetched) > 0 {
 		// One write for the whole run, under the lock, on the settings as
 		// they are now; see stampFetched.
-		if err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+		if err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 			s, err := inv.loadSettings()
 			if err != nil {
 				return err
@@ -322,7 +312,7 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 		}
 		failed = kept
 		if len(gone) > 0 {
-			if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error {
+			if err := home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 				s, err := inv.loadSettings()
 				if err != nil {
 					return err

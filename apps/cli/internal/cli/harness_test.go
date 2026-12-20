@@ -615,7 +615,7 @@ func (p *serveProc) response(id any) (result, rpcError jsonEvent) {
 			if err := json.Unmarshal([]byte(line), &m); err != nil {
 				p.t.Fatalf("not a JSON message: %q: %v", line, err)
 			}
-			if m["jsonrpc"] == nil && (m["type"] == "update_check" || p.passInventories && m["type"] == "inventory") {
+			if m["jsonrpc"] == nil && (m["type"] == "update_check" || m["type"] == "startup_done" || p.passInventories && m["type"] == "inventory") {
 				continue
 			}
 			if m["jsonrpc"] != "2.0" || m["id"] != id {
@@ -651,8 +651,9 @@ func (p *serveProc) answered(id any) jsonEvent {
 
 // next returns the next event of serve's own, which must be of type typ. The
 // update_check that ends an update check of serve no inventory follows,
-// whenever that check ends, is passed over unless typ asks for one: most
-// tests are about what comes around them.
+// whenever that check ends, and the startup_done that ends serve's work at
+// start are passed over unless typ asks for one: most tests are about what
+// comes around them.
 func (p *serveProc) next(typ string) jsonEvent {
 	p.t.Helper()
 	deadline := time.After(serveDeadline)
@@ -670,7 +671,7 @@ func (p *serveProc) next(typ string) jsonEvent {
 			if e["schema_version"] != float64(schemaVersion) {
 				p.t.Errorf("event %v: schema_version = %v, want %d", e, e["schema_version"], schemaVersion)
 			}
-			if e["type"] == "update_check" && e["type"] != typ {
+			if (e["type"] == "update_check" || e["type"] == "startup_done") && e["type"] != typ {
 				continue
 			}
 			if e["type"] != typ {
@@ -679,6 +680,27 @@ func (p *serveProc) next(typ string) jsonEvent {
 			return e
 		case <-deadline:
 			p.t.Fatalf("no %s event within %s", typ, serveDeadline)
+		}
+	}
+}
+
+// startedUp reads serve's messages up to its startup_done, passing over
+// every other.
+func (p *serveProc) startedUp() {
+	p.t.Helper()
+	deadline := time.After(serveDeadline)
+	for {
+		select {
+		case line, ok := <-p.lines:
+			if !ok {
+				p.t.Fatal("serve ended before its startup_done")
+			}
+			var e jsonEvent
+			if json.Unmarshal([]byte(line), &e) == nil && e["type"] == "startup_done" {
+				return
+			}
+		case <-deadline:
+			p.t.Fatalf("no startup_done within %s", serveDeadline)
 		}
 	}
 }
@@ -884,7 +906,7 @@ func applySteps(t *testing.T, steps []journalStep, n int) {
 // lock of the home, as a command's write takes it.
 func editSettings(t *testing.T, h *harness, edit func(*home.Settings)) {
 	t.Helper()
-	if err := home.Mutate(h.agentx, nil, func() error {
+	if err := home.Mutate(t.Context(), h.agentx, nil, func() error {
 		s, err := home.LoadSettings(h.agentx)
 		if err != nil {
 			return err

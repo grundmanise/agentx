@@ -100,7 +100,7 @@ func TestSkillPublishRecordsEditsAndPushes(t *testing.T) {
 
 	remote := newHubRemote(t, h)
 	h.setHub(remote)
-	machine, _, err := home.MachineID(h.agentx, h.env, nil)
+	machine, _, err := home.MachineID(t.Context(), h.agentx, h.env, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
