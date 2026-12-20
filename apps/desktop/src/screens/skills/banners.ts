@@ -269,7 +269,7 @@ const table: BannerRule[] = [
         tone: "neutral",
       };
     },
-    // A copy of a library skill that an agent sees beside it has the notice of the name, with Remove copy, instead.
+    // A copy of a library skill that an agent sees beside it has the notice of the name, with Remove duplicate, instead.
     when: (row, _facts, configurations) => {
       const result = importOf(row);
       return (

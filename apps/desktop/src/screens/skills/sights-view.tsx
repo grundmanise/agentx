@@ -3,7 +3,7 @@
 // on it opens a hover card: a table with a column for each place that holds a skill of the name
 // and a row for each agent that sees more than one, highlighted, then a row for the agents that
 // see the same one (`sightsTable`). The notice is an Alert, as the detail pane's banner is; its one
-// button, Remove copy, shows when a copy agentx does not manage is in the way of a skill it does.
+// button, Remove duplicate, shows when a copy agentx does not manage is in the way of a skill it does.
 import { useId, useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
@@ -101,8 +101,8 @@ const SightsBody = ({ table }: { table: SightsTable }) => {
 /**
  * The notice while some agent sees more than one skill of the name, an alert: how
  * many skills of the name there are, then Details, which opens the table on hover. When one of
- * them is a copy agentx does not manage beside a skill it does, Remove copy opens the Remove
- * dialog of that copy, and on the copy itself Remove this copy opens the pane's own.
+ * them is a copy agentx does not manage beside a skill it does, Remove duplicate opens the
+ * Remove dialog of that copy, and on the copy itself the pane's own.
  */
 export const SightsNotice = ({
   row,
@@ -114,7 +114,7 @@ export const SightsNotice = ({
   /** The other skills an agent knows by this skill's name. */
   sameName: SkillRow[];
   configurations: Configuration[];
-  /** Opens the pane's Remove dialog, for Remove this copy. */
+  /** Opens the pane's Remove dialog, for Remove duplicate on the copy itself. */
   onRemoveSelf: () => void;
 }) => {
   const [copyOpen, setCopyOpen] = useState(false);
@@ -158,7 +158,7 @@ export const SightsNotice = ({
                   }
             }
           >
-            {copy === row ? "Remove this copy" : "Remove copy"}
+            Remove duplicate
           </Button>
           {copy !== row && (
             <RemoveDialog
