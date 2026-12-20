@@ -72,7 +72,7 @@ test("a skill installs from a new source as a link and as a copy, then goes, and
   await expect(toasts(page).getByText(`Added ${url}: 2 skills`)).toBeVisible();
   expect(await sourceUrls(machine)).toContain(url);
 
-  // A new source opens with all its skills selected, for every enabled agent.
+  // A new source opens with all its skills selected, for every agent.
   await page
     .getByRole("button", { exact: true, name: "Select lint-fix" })
     .click();

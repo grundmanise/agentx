@@ -1,6 +1,8 @@
 import { test as base } from "@playwright/test";
 import type { Page, WebSocketRoute } from "@playwright/test";
 
+import { SCHEMA_VERSION } from "#/cli/events.gen.ts";
+
 import { expect, test } from "./harness/cli.ts";
 
 // The transport on serve's WebSocket door, in what e2e/serve cannot make a real serve do: end
@@ -222,7 +224,7 @@ const inventory = (counter: number) => ({
   mcp_servers: [],
   plugins: [],
   scan_counter: counter,
-  schema_version: 8,
+  schema_version: SCHEMA_VERSION,
   skills: [],
   type: "inventory",
 });
@@ -304,7 +306,7 @@ base.describe("in a browser", () => {
         event: {
           instance_id: "i1",
           request_id: "l1",
-          schema_version: 8,
+          schema_version: SCHEMA_VERSION,
           source: "https://github.com/acme/none",
           type: "listing",
         },
@@ -346,7 +348,7 @@ base.describe("in a browser", () => {
           instance_id: "i1",
           ok: false,
           request_id: "r1",
-          schema_version: 8,
+          schema_version: SCHEMA_VERSION,
           type: "refresh_complete",
         },
         kind: "event",

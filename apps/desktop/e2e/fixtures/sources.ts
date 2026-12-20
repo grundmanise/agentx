@@ -1,7 +1,7 @@
 // The machine the Sources tests run against: two shared sources (one pinned and read-only here,
 // fetched three days ago, one never fetched) and a hub; the listing of the first source; a library that puts one of
-// its skills in each state a card can be in; three configurations that take placements (two
-// enabled) and two universal ones; your skills on the hub; a search answer; and the
+// its skills in each state a card can be in; three configurations that take placements
+// and two universal ones; your skills on the hub; a search answer; and the
 // SKILL.md `source read` gives for a skill.
 // Inline events with only the fields the tests check, typed by the generated event types.
 import type {
@@ -80,12 +80,12 @@ export const acmeSkills: ListedSkill[] = [
   listed("skills/xlsx", "xlsx", "Read and write spreadsheets"),
 ];
 
-/** Four configurations that take a placement, devin disabled, Universal among them, and two that read Universal. */
+/** Four configurations that take a placement, Universal among them, and two that read Universal. */
 export const configurations: Configuration[] = [
   configuration("claude-code", { name: "Claude Code" }),
   configuration("codex", { name: "Codex", reads_universal: true }),
   configuration("cursor", { name: "Cursor" }),
-  configuration("devin", { enabled: false, name: "Devin" }),
+  configuration("devin", { name: "Devin" }),
   configuration("gemini-cli", { name: "Gemini CLI", reads_universal: true }),
   universalConfiguration(),
 ];
@@ -148,7 +148,7 @@ export const installable: InstallableSkillEvent[] = [
   {
     commit: "4c2e9a1bbbb",
     name: "my-pdf",
-    schema_version: 8,
+    schema_version: 9,
     source: HUB,
     source_hash: "h-pdf",
     type: "installable_skill",
@@ -158,7 +158,7 @@ export const installable: InstallableSkillEvent[] = [
   {
     commit: "9b41c07aaaa",
     name: "release-notes",
-    schema_version: 8,
+    schema_version: 9,
     source: HUB,
     type: "installable_skill",
   },

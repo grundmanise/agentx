@@ -1,6 +1,7 @@
-// Turn an agent on and off on the Agents screen, against the real serve: the switch, the
-// placement and its conversion, Remove, and the same for several agents at once. Each step lands
-// in the agent's skills folder and in `agentx scan --json`, and shows with no reload.
+// The Agents screen and a skill's AGENTS chips, against the real serve: an agent's placement and
+// its conversion, Remove, also for several agents at once, a folder the agent holds by hand, and
+// Universal's row. Each step lands in the agent's skills folder and in `agentx scan --json`, and
+// shows with no reload.
 import { cpSync, readdirSync } from "node:fs";
 import path from "node:path";
 
@@ -80,23 +81,14 @@ const install = async (page: Page, slug: string, name: string) => {
   await toastGone(added);
 };
 
-test("an agent turned on gets copies, then turned off misses a new skill, then goes", async ({
+test("an agent gets copies, converts the skills it holds and a new one, then goes", async ({
   machine,
   page,
 }) => {
-  await agentx(machine, "config", "disable", "antigravity");
   const folder = path.join(machine.home, ".gemini", "config", "skills");
   const before = await placedIn(machine, "antigravity");
   await page.goto("/#/agents");
   const antigravity = card(page, "Antigravity");
-  const enabled = antigravity.getByRole("switch", { name: "Enabled" });
-  await expect(enabled).not.toBeChecked();
-
-  await enabled.click();
-  await expect(toasts(page).getByText("Antigravity enabled")).toBeVisible();
-  await expect(enabled).toBeChecked();
-  const turnedOn = await configuration(machine, "antigravity");
-  expect(turnedOn?.enabled).toBe(true);
 
   const placement = antigravity.getByRole("radiogroup", { name: "Placement" });
   await placement.getByRole("radio", { name: "Copy" }).click();
@@ -122,35 +114,12 @@ test("an agent turned on gets copies, then turned off misses a new skill, then g
     Object.fromEntries(Object.keys(before).map((name) => [name, "copy"]))
   );
 
-  // A skill installed while it is on goes to it, as a copy.
+  // A skill installed now goes to it as a copy, and to Claude Code as a link.
   await install(page, "acme-labs/agent-skills", "sql-review");
   expect(onDisk(path.join(folder, "sql-review"))).toBe("folder");
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { exact: true, name: "Agents" })
-    .click();
-
-  await enabled.click();
-  await expect(
-    toasts(page).getByText(
-      "Antigravity disabled. New skills won't go there by default."
-    )
-  ).toBeVisible();
-  await expect(enabled).not.toBeChecked();
-  const turnedOff = await configuration(machine, "antigravity");
-  expect(turnedOff?.enabled).toBe(false);
-
-  // A skill installed while the agent is off goes to every enabled agent, not to it.
-  await install(page, "paperplane-dev/skills", "docker-compose-helper");
-  expect(onDisk(path.join(folder, "docker-compose-helper"))).toBe("nothing");
   expect(
-    onDisk(
-      path.join(machine.home, ".claude", "skills", "docker-compose-helper")
-    )
+    onDisk(path.join(machine.home, ".claude", "skills", "sql-review"))
   ).toBe("symlink");
-  expect(await placedIn(machine, "antigravity")).not.toHaveProperty(
-    "docker-compose-helper"
-  );
 
   await page
     .getByRole("navigation", { name: "Main" })
@@ -176,7 +145,7 @@ test("an agent turned on gets copies, then turned off misses a new skill, then g
   await expectScreen(page, machine, "agent-removed.png");
 });
 
-test("several agents selected at once turn off, on, and go together", async ({
+test("several agents selected at once go together", async ({
   machine,
   page,
 }) => {
@@ -193,51 +162,10 @@ test("several agents selected at once turn off, on, and go together", async ({
       })
       .click({ position: { x: 100, y: 10 } });
   };
-  const enabled = async () => {
-    const inventory = await scan(machine);
-    return Object.fromEntries(
-      inventory.configurations
-        .filter((c) => ["claude-code", "junie"].includes(c.id))
-        .map((c) => [c.id, c.enabled])
-    );
-  };
-
-  await select("Claude Code");
-  await select("Junie");
-  await expect(bar).toContainText("2 selected");
-  await bar.getByRole("button", { exact: true, name: "Disable" }).click();
-  await expect(
-    toasts(page).getByText(
-      "Claude Code and Junie disabled. New skills won't go there by default."
-    )
-  ).toBeVisible();
-  await expect(bar).toBeHidden();
-  await Promise.all(
-    ["Claude Code", "Junie"].map(async (name) => {
-      await expect(
-        card(page, name).getByRole("switch", { name: "Enabled" })
-      ).not.toBeChecked();
-    })
-  );
-  expect(await enabled()).toEqual({ "claude-code": false, junie: false });
-
-  await select("Claude Code");
-  await select("Junie");
-  await bar.getByRole("button", { exact: true, name: "Enable" }).click();
-  await expect(
-    toasts(page).getByText("Claude Code and Junie enabled")
-  ).toBeVisible();
-  await Promise.all(
-    ["Claude Code", "Junie"].map(async (name) => {
-      await expect(
-        card(page, name).getByRole("switch", { name: "Enabled" })
-      ).toBeChecked();
-    })
-  );
-  expect(await enabled()).toEqual({ "claude-code": true, junie: true });
 
   await select("Codex");
   await select("Junie");
+  await expect(bar).toContainText("2 selected");
   await bar.getByRole("button", { exact: true, name: "Remove" }).click();
   const dialog = page.getByRole("alertdialog", { name: "Remove 2 agents?" });
   await expect(dialog.getByRole("listitem")).toHaveText([

@@ -627,7 +627,7 @@ test("the bar leaves once nothing is selected, and comes back if selected again 
   await expect(bar(page)).toBeVisible();
 });
 
-test("names and targets: two cards and one enabled agent turned off", async ({
+test("names and targets: two cards and two agents left out, which the next install leaves out too", async ({
   cli,
   page,
 }) => {
@@ -658,15 +658,17 @@ test("names and targets: two cards and one enabled agent turned off", async ({
   await expect(
     bar(page).getByRole("button", { exact: true, name: "Add 2" })
   ).toBeVisible();
-  // The enabled agents are preselected; the disabled one is off.
+  // Every agent is preselected.
   await expect(target(page, "Claude Code")).toHaveAttribute(
     "aria-pressed",
     "true"
   );
   await expect(target(page, "Cursor")).toHaveAttribute("aria-pressed", "true");
-  await expect(target(page, "Devin")).toHaveAttribute("aria-pressed", "false");
+  await expect(target(page, "Devin")).toHaveAttribute("aria-pressed", "true");
   await target(page, "Cursor").click();
+  await target(page, "Devin").click();
   await expect(target(page, "Cursor")).toHaveAttribute("aria-pressed", "false");
+  await expect(target(page, "Devin")).toHaveAttribute("aria-pressed", "false");
 
   // Watched in the page from before the run, so the short sweep cannot slip by unseen.
   const swept = page.waitForFunction(
@@ -714,6 +716,19 @@ test("names and targets: two cards and one enabled agent turned off", async ({
   expect(commandLines(cli)).toContain(
     `skill add ${ACME} --name artifacts --name docx --to claude-code --to universal`
   );
+
+  // The app keeps the agents left out, and the next picker starts without them.
+  expect(
+    await page.evaluate(() => localStorage.getItem("agentx.install-left-out"))
+  ).toBe(JSON.stringify(["cursor", "devin"]));
+  await page.reload();
+  await check(page, "artifacts").click();
+  await expect(target(page, "Claude Code")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  await expect(target(page, "Cursor")).toHaveAttribute("aria-pressed", "false");
+  await expect(target(page, "Devin")).toHaveAttribute("aria-pressed", "false");
 });
 
 test("Remove on an Added skill confirms, then runs skill remove for every agent", async ({
@@ -872,16 +887,15 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   cli,
   page,
 }) => {
-  const off = { enabled: false };
   await openSources(cli, page, {
     ...inventory,
     configurations: [
       ...configurations,
-      configuration("kilo", { ...off, name: "Kilo Code" }),
-      configuration("aider", { ...off, name: "Aider" }),
-      configuration("amp", { ...off, name: "Amp" }),
-      configuration("cline", { ...off, name: "Cline" }),
-      configuration("zed", { ...off, name: "Zed" }),
+      configuration("kilo", { name: "Kilo Code" }),
+      configuration("aider", { name: "Aider" }),
+      configuration("amp", { name: "Amp" }),
+      configuration("cline", { name: "Cline" }),
+      configuration("zed", { name: "Zed" }),
     ],
   });
   const add = cli.register(
@@ -896,14 +910,29 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
       "--to",
       "cursor",
       "--to",
-      "zed",
+      "devin",
+      "--to",
+      "kilo",
+      "--to",
+      "aider",
+      "--to",
+      "amp",
+      "--to",
+      "cline",
     ],
     { events: [{ name: "docx", type: "library_skill" }] }
   );
   await check(page, "docx").click();
-  // The chosen agents first, then the rest, five in all; the other three behind +3, last.
+  // Five agents, the other three behind +3, last.
   expect(await names(bar(page).getByRole("group", { name: "Add to" }))).toEqual(
-    ["Claude Code", "Cursor", "Devin", "Kilo Code", "Aider", "3 more agents"]
+    [
+      "Claude Code",
+      "Cursor",
+      "Devin",
+      "Kilo Code",
+      "Aider",
+      "3 more agents, 3 chosen",
+    ]
   );
   // A client with no bundled logo draws two letters: its initials, or a one-word name's first two.
   await expect(target(page, "Kilo Code").locator("img")).toHaveAttribute(
@@ -914,7 +943,7 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
     "src",
     /%3EAi%3C/u
   );
-  // Universal comes first, its agents' logos stacked, chosen as it is enabled; a click leaves it out.
+  // Universal comes first, its agents' logos stacked, chosen like every agent; a click leaves it out.
   const universal = bar(page).getByRole("button", {
     exact: true,
     name: "Universal",
@@ -929,7 +958,7 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   await target(page, "Kilo Code").hover();
   await expect(page.getByRole("tooltip")).toHaveText("Kilo Code");
 
-  await target(page, "3 more agents").click();
+  await target(page, "3 more agents, 3 chosen").click();
   const picker = page.getByRole("dialog", { name: "Where to install" });
   await expect(picker).toHaveAccessibleDescription(
     "Choose agents to add the skill to. Universal agents get it through Universal."
@@ -986,18 +1015,18 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   ]);
   await search.fill("ze");
   await agents.getByText("Zed", { exact: true }).click();
-  await expect(agents.getByRole("checkbox", { name: "Zed" })).toBeChecked();
+  await expect(agents.getByRole("checkbox", { name: "Zed" })).not.toBeChecked();
   await picker.getByRole("button", { name: "Done" }).click();
   await expect(picker).toHaveCount(0);
 
-  // Zed is chosen, so it moves into the bar.
-  await expect(target(page, "Zed")).toHaveAttribute("aria-pressed", "true");
+  // Zed is left out, behind +3.
+  await expect(target(page, "3 more agents, 2 chosen")).toBeVisible();
   await bar(page).getByRole("button", { name: "Add 1" }).click();
   await add.started;
   await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();
 });
 
-test("Select all, two deselected, agents as enabled: --all with --except and no --to", async ({
+test("Select all, two deselected, every agent chosen: --all with --except and no --to", async ({
   cli,
   page,
 }) => {
@@ -1040,7 +1069,7 @@ test("Select all, two deselected, agents as enabled: --all with --except and no 
   ).toBeVisible();
   await expect(selectAll(page)).toHaveAccessibleName("2 of 4 selected");
   await expect(selectAll(page)).toHaveAttribute("aria-checked", "mixed");
-  // Universal is a target like the others, chosen while it is enabled.
+  // Universal is a target like the others, chosen with them.
   await expect(
     bar(page).getByRole("button", { exact: true, name: "Universal" })
   ).toHaveAttribute("aria-pressed", "true");

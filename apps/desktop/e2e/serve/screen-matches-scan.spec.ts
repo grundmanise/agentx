@@ -178,7 +178,7 @@ const choices = (
   );
   const toRemove = pick(fromSources);
   const toFork = pick(fromSources);
-  // An agent that reads Universal sees what Universal places, and has no switch of its own.
+  // An agent that reads Universal sees what Universal places, and has no placement of its own.
   const own = inventory.configurations.filter(
     (c) => c.placement !== "universal"
   );
@@ -188,7 +188,7 @@ const choices = (
   const toPlace = pick(
     inventory.library.filter((skill) => skill.kind === "managed")
   );
-  const placeIn = pick(own.filter((c) => c.enabled));
+  const placeIn = pick(own);
   const toRefresh = pick(inventory.sources.filter((s) => s.hub !== true));
   return [
     toInstall && {
@@ -260,11 +260,13 @@ const choices = (
         await open(page, "Agents");
         await page
           .getByRole("article", { exact: true, name: agent.name })
-          .getByRole("switch", { name: "Enabled" })
+          .getByRole("radio", {
+            name: agent.placement === "copy" ? "Symlink" : "Copy",
+          })
           .click();
         return { agent: agent.name };
       },
-      says: `turn ${agent.name} ${agent.enabled ? "off" : "on"}`,
+      says: `give ${agent.name} ${agent.placement === "copy" ? "symlinks" : "copies"} of new skills`,
     },
     toPlace &&
       placeIn && {
@@ -365,8 +367,8 @@ const matchesScan = async (page: Page, machine: Machine, subject: Subject) => {
       await expect(
         page
           .getByRole("article", { exact: true, name: subject.agent })
-          .getByRole("switch", { name: "Enabled" })
-      ).toBeChecked({ checked: agent?.enabled === true, timeout: 1000 });
+          .getByRole("radio", { name: "Copy" })
+      ).toBeChecked({ checked: agent?.placement === "copy", timeout: 1000 });
       return;
     }
     await open(page, "Skills");

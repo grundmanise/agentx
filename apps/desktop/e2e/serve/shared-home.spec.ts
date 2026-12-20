@@ -164,10 +164,13 @@ const openBoth = async (
   return tab;
 };
 
-const junieSwitch = (page: Page) =>
+/** Copy in the Placement control of Junie's card. */
+const junieCopy = (page: Page) =>
   page
     .getByRole("article", { exact: true, name: "Junie" })
-    .getByRole("switch", { name: "Enabled" });
+    .getByRole("radio", { name: "Copy" });
+
+const copiesToJunie = "Junie now gets copies of new skills";
 
 /** Creates a skill with the Create skill dialog of the Skills header. */
 const createSkill = async (page: Page, name: string) => {
@@ -324,15 +327,10 @@ test.describe("on a typical machine", () => {
     await addSourceIn(app, "slowpoke/skills");
     await expect.poll(() => slow.waiting()).toBe(true);
 
-    const junie = tab
-      .getByRole("article", { exact: true, name: "Junie" })
-      .getByRole("switch", { name: "Enabled" });
-    await junie.click();
-    const disabled = toasts(tab).getByText(
-      "Junie disabled. New skills won't go there by default."
-    );
-    await expect(disabled).toBeVisible();
-    await expect(junie).not.toBeChecked();
+    await junieCopy(tab).click();
+    const copies = toasts(tab).getByText(copiesToJunie);
+    await expect(copies).toBeVisible();
+    await expect(junieCopy(tab)).toBeChecked();
     expect(slow.waiting()).toBe(true);
 
     slow.open();
@@ -343,11 +341,7 @@ test.describe("on a typical machine", () => {
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { exact: true, name: "Agents" })
       .click();
-    await expect(
-      app
-        .getByRole("article", { exact: true, name: "Junie" })
-        .getByRole("switch", { name: "Enabled" })
-    ).not.toBeChecked();
+    await expect(junieCopy(app)).toBeChecked();
     await tab
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { exact: true, name: "Sources" })
@@ -362,11 +356,11 @@ test.describe("on a typical machine", () => {
       "https://github.com/slowpoke/skills"
     );
     expect(
-      inventory.configurations.find((c) => c.id === "junie")?.enabled
-    ).toBe(false);
+      inventory.configurations.find((c) => c.id === "junie")?.placement
+    ).toBe("copy");
     expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
-    await toastGone(disabled);
+    await toastGone(copies);
     await expectScreen(tab, machine, "long-run-beside.png");
   });
 
@@ -381,7 +375,7 @@ test.describe("on a typical machine", () => {
     await page.goto("/#/agents");
     const shell = await holdLock(machine);
     try {
-      await junieSwitch(page).click();
+      await junieCopy(page).click();
       await refused;
       await expect(
         toasts(page).getByText("Another agentx command is running")
@@ -400,8 +394,8 @@ test.describe("on a typical machine", () => {
     cli.serveAt(serve);
     const refused = runRefused(page, serve);
     await page.goto("/#/agents");
-    const junie = junieSwitch(page);
-    await expect(junie).toBeChecked();
+    const junie = junieCopy(page);
+    await expect(junie).not.toBeChecked();
     const shell = await holdLock(machine);
     await junie.click();
     await refused;
@@ -412,18 +406,16 @@ test.describe("on a typical machine", () => {
     await toasts(page).getByRole("button", { name: "Retry" }).click();
     // Toasts stay while the pointer is over them, as it is after Retry.
     await page.mouse.move(0, 0);
-    const disabled = toasts(page).getByText(
-      "Junie disabled. New skills won't go there by default."
-    );
-    await expect(disabled).toBeVisible();
-    await expect(junie).not.toBeChecked();
+    const copies = toasts(page).getByText(copiesToJunie);
+    await expect(copies).toBeVisible();
+    await expect(junie).toBeChecked();
     const inventory = await scan(machine);
     expect(
-      inventory.configurations.find((c) => c.id === "junie")?.enabled
-    ).toBe(false);
+      inventory.configurations.find((c) => c.id === "junie")?.placement
+    ).toBe("copy");
     expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
-    await toastGone(disabled);
+    await toastGone(copies);
     await expectScreen(page, machine, "locked-retry.png");
   });
 

@@ -176,7 +176,7 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
     const enabled = kotlin.filter((r) => r.enabled);
     await expectRows(page, enabled, "asc");
 
-    // Roo Code is off, and still has the skills installed into it by name, but one.
+    // Roo Code holds the skills installed into it, but not the one taken out of it.
     const agents = filters(page).getByRole("group", { name: "Agents" });
     await agents.getByRole("button", { name: /^Show \d+ more$/u }).click();
     await agents.getByRole("checkbox", { name: "Roo Code" }).check();

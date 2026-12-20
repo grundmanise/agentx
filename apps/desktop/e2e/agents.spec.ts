@@ -1,7 +1,7 @@
 // The Agents page: every configuration the scan detected, with its counts from the inventory's
-// edges, the Enabled switch, which runs `config enable|disable <id>`, the Placement control, which
-// runs `config placement <id> symlink|copy` and offers Convert, and Remove in the menu of a card
-// and of each column of the Universal card, which confirms and runs `config remove <id> --yes`.
+// edges, the Placement control, which runs `config placement <id> symlink|copy` and offers
+// Convert, and Remove in the menu of a card and of each column of the Universal card, which
+// confirms and runs `config remove <id> --yes`.
 import type { Locator, Page } from "@playwright/test";
 
 import {
@@ -50,7 +50,6 @@ test("lists the Universal card first, then the direct agents, with their counts"
   ).toHaveCount(4);
   await expect(card(page, "Claude Code")).toMatchAriaSnapshot(`
     - article "Claude Code":
-      - switch "Enabled" [checked]
       - heading "Claude Code" [level=2]
       - link "/home/me/.claude-code"
       - paragraph:
@@ -72,22 +71,12 @@ test("lists the Universal card first, then the direct agents, with their counts"
   await expect(card(page, "GitHub Copilot")).toContainText(
     "0 skills · 0 servers · 0 plugins"
   );
-  await expect(card(page, "Devin").getByRole("switch")).not.toBeChecked();
-  await expect(card(page, "Devin").getByRole("switch")).toHaveAttribute(
-    "title",
-    "Disabled · skipped by default"
-  );
-  await expect(card(page, "Claude Code").getByRole("switch")).toHaveAttribute(
-    "title",
-    "Enabled · new skills go here by default"
-  );
 
   const universal = card(page, "Universal");
   await expect(
     universal.getByRole("region", { exact: true, name: "Universal" })
   ).toMatchAriaSnapshot(`
     - region "Universal":
-      - switch "Enabled" [checked]
       - heading "Universal" [level=2]
       - link "${universalPath}"
       - text: A skills folder other agents read
@@ -98,11 +87,8 @@ test("lists the Universal card first, then the direct agents, with their counts"
         - radio "Symlink" [checked]
         - radio "Copy"
   `);
-  // Universal's own column, then one per agent that reads its folder, with no switch or placement.
+  // Universal's own column, then one per agent that reads its folder, with no placement.
   await expect(universal.getByRole("region")).toHaveCount(3);
-  await expect(
-    universal.getByRole("region", { name: "Codex" }).getByRole("switch")
-  ).toHaveCount(0);
   await expect(
     universal.getByRole("region", { name: "Codex" }).getByRole("radiogroup")
   ).toHaveCount(0);
@@ -141,16 +127,6 @@ test("the Universal card wraps many agents into rows and stacks three logos", as
   // Universal's own column, then the 20 agents that read its folder.
   await expect(universal.getByRole("region")).toHaveCount(21);
   await expect(universal.getByText("+17", { exact: true })).toBeVisible();
-  // Universal's switch stays inside its own column.
-  const lead = await universal.getByRole("region").first().boundingBox();
-  const toggle = await universal
-    .getByRole("region")
-    .first()
-    .getByRole("switch")
-    .boundingBox();
-  expect((toggle?.x ?? 0) + (toggle?.width ?? 0)).toBeLessThanOrEqual(
-    (lead?.x ?? 0) + (lead?.width ?? 0)
-  );
   // The columns wrap into rows, and every column stays inside the card.
   const box = await universal.boundingBox();
   const first = await universal.getByRole("region").first().boundingBox();
@@ -159,47 +135,6 @@ test("the Universal card wraps many agents into rows and stacks three logos", as
     (box?.x ?? 0) + (box?.width ?? 0)
   );
   expect(last?.y).toBeGreaterThan(first?.y ?? 0);
-});
-
-test("turning an agent on runs config enable, with no action on the toast", async ({
-  cli,
-  page,
-}) => {
-  await openAgents(cli, page);
-  const toggle = card(page, "Devin").getByRole("switch", {
-    name: "Enabled",
-  });
-  const enable = cli.register(["config", "enable", "devin"], {
-    events: [{ type: "settings" }],
-    holdAfter: 0,
-  });
-
-  await toggle.click();
-  await enable.started;
-  await expect(toggle).toHaveAttribute("aria-busy", "true");
-  await expect(toggle).toBeDisabled();
-  // The switch shows the inventory's state until the next inventory arrives.
-  await expect(toggle).not.toBeChecked();
-  enable.release();
-  const toast = toasts(page)
-    .getByRole("listitem")
-    .filter({ hasText: "Devin enabled" });
-  await expect(toast).toBeVisible();
-  await expect(toast.getByRole("button")).toHaveCount(0);
-  await expect.poll(() => cli.serveRequests.length).toBe(1);
-  await cli.serveEmit([
-    {
-      ...inventory,
-      configurations: inventory.configurations.map((c) =>
-        c.id === "devin" ? { ...c, enabled: true } : c
-      ),
-      scan_counter: 2,
-    },
-  ]);
-  await expect(toggle).toBeChecked();
-  await expect(toggle).not.toHaveAttribute("aria-busy");
-
-  expect(later(cli)).toEqual([["config", "enable", "devin", "--json"]]);
 });
 
 test("choosing Copy on a card runs config placement, the control follows the next inventory, and Convert converts the skills already there", async ({
@@ -303,7 +238,7 @@ const selectRemove = async (page: Page, within: Locator, name: string) => {
   await page.getByRole("menuitem", { name: "Remove" }).click();
 };
 
-test("Universal's switch and placement run config disable and config placement for Universal", async ({
+test("Universal's placement runs config placement for Universal", async ({
   cli,
   page,
 }) => {
@@ -312,26 +247,6 @@ test("Universal's switch and placement run config disable and config placement f
     exact: true,
     name: "Universal",
   });
-  cli.register(["config", "disable", "universal"], {
-    events: [{ type: "settings" }],
-  });
-  await lead.getByRole("switch", { name: "Enabled" }).click();
-  await expect(
-    toasts(page).getByText(
-      "Universal disabled. New skills won't go there by default."
-    )
-  ).toBeVisible();
-  await expect.poll(() => cli.serveRequests.length).toBe(1);
-  await cli.serveEmit(
-    answered(
-      cli,
-      inventory.configurations.map((c) =>
-        c.id === "universal" ? { ...c, enabled: false } : c
-      )
-    )
-  );
-  await expect(lead.getByRole("switch", { name: "Enabled" })).not.toBeChecked();
-
   cli.register(["config", "placement", "universal", "copy"], {
     events: [{ type: "settings" }],
   });
@@ -340,7 +255,6 @@ test("Universal's switch and placement run config disable and config placement f
     toasts(page).getByText("Universal now gets copies of new skills")
   ).toBeVisible();
   expect(later(cli)).toEqual([
-    ["config", "disable", "universal", "--json"],
     ["config", "placement", "universal", "copy", "--json"],
   ]);
 });
@@ -435,7 +349,7 @@ const select = async (within: Locator) => {
   await within.click({ position: { x: 100, y: 10 } });
 };
 
-test("a click on cards selects them, and the bar enables, disables or removes them in one command", async ({
+test("a click on cards selects them, and the bar removes them in one command", async ({
   cli,
   page,
 }) => {
@@ -443,44 +357,14 @@ test("a click on cards selects them, and the bar enables, disables or removes th
   const bar = page.getByRole("toolbar", { name: "Selected agents" });
   const universal = card(page, "Universal");
 
-  await select(card(page, "Devin"));
-  await select(card(page, "Cursor"));
-  await expect(
-    card(page, "Cursor").getByRole("button", { name: "Select Cursor" })
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(bar).toContainText("2 selected");
-  cli.register(["config", "enable", "devin"], {
-    events: [{ type: "settings" }],
-  });
-  await bar.getByRole("button", { name: "Enable" }).click();
-  await expect(toasts(page).getByText("Devin enabled")).toBeVisible();
-  await expect(bar).toBeHidden();
-  await expect.poll(() => cli.serveRequests.length).toBe(1);
-  await cli.serveEmit(
-    answered(
-      cli,
-      inventory.configurations.map((c) =>
-        c.id === "devin" ? { ...c, enabled: true } : c
-      )
-    )
-  );
-
-  await select(card(page, "Cursor"));
-  await select(universal.getByRole("region", { name: "Codex" }));
-  cli.register(["config", "disable", "cursor"], {
-    events: [{ type: "settings" }],
-  });
-  await bar.getByRole("button", { name: "Disable" }).click();
-  await expect(
-    toasts(page).getByText(
-      "Cursor disabled. New skills won't go there by default."
-    )
-  ).toBeVisible();
-  await expect.poll(() => cli.serveRequests.length).toBe(2);
-  await cli.serveEmit(answered(cli, inventory.configurations));
-
   await select(card(page, "GitHub Copilot"));
+  await expect(
+    card(page, "GitHub Copilot").getByRole("button", {
+      name: "Select GitHub Copilot",
+    })
+  ).toHaveAttribute("aria-pressed", "true");
   await select(universal.getByRole("region", { name: "Codex" }));
+  await expect(bar).toContainText("2 selected");
   await bar.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("alertdialog")).toMatchAriaSnapshot(`
     - alertdialog "Remove 2 agents?":
@@ -506,8 +390,6 @@ test("a click on cards selects them, and the bar enables, disables or removes th
     toasts(page).getByText("Removed Codex and GitHub Copilot")
   ).toBeVisible();
   expect(later(cli)).toEqual([
-    ["config", "enable", "devin", "--json"],
-    ["config", "disable", "cursor", "--json"],
     ["config", "remove", "codex", "github-copilot", "--yes", "--json"],
   ]);
 });

@@ -29,7 +29,7 @@ const byId = (list: Configuration[]) => {
 /** Sorted by id, as an inventory lists them: four direct, Universal and two reading it. */
 export const configurations: Configuration[] = byId([
   ...four,
-  configuration("devin", { enabled: false, name: "Devin" }),
+  configuration("devin", { name: "Devin" }),
   configuration("github-copilot", { name: "GitHub Copilot" }),
 ]);
 

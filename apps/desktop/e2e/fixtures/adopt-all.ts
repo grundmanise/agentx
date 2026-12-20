@@ -146,7 +146,7 @@ const record = (
 ): AdoptionEvent => ({
   file: tool === "vercel" ? LOCK : STORE,
   name,
-  schema_version: 8,
+  schema_version: 9,
   source: tool === "vercel" ? VERCEL : TEAM,
   state,
   subpath: name,
@@ -167,7 +167,7 @@ const legacyRecord: AdoptionEvent = {
   file: LOCK,
   name: "legacy",
   reason: legacyReason,
-  schema_version: 8,
+  schema_version: 9,
   state: "refused",
   tool: "vercel",
   type: "adoption",
