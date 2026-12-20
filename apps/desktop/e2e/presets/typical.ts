@@ -225,7 +225,6 @@ export const typical = (m: Machine): void => {
     },
   ]);
 
-  agentx(m, "config", "disable", "cline");
   agentx(
     m,
     "skill",

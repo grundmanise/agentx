@@ -23,7 +23,7 @@ import (
 // where a publish of it before was exit 5 naming the install; lays its
 // skill directory out as its skill folder in b's default skills folder,
 // without the README a commit made with git put beside it, and places it
-// into the enabled configuration. It adds the fork's
+// into the detected configuration. It adds the fork's
 // upstream source, which b lacked, so that b's update check finds the
 // source's next version for alpha. Listed again, the hub holds
 // two skills b has not installed. With an unmanaged directory at notes'

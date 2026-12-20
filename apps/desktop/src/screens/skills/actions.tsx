@@ -208,7 +208,7 @@ const ActionButton = ({
   </MorphButton>
 );
 
-/** Add to agents: `skill place <name>`, into every enabled agent. */
+/** Add to agents: `skill place <name>`, into every agent. */
 export const AddToAgents = ({ row }: { row: SkillRow }) => {
   const label = `place ${row.key}`;
   const pending = usePending(label);

@@ -180,7 +180,6 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 				Label:      inv.label(s),
 				InstanceID: inv.instanceID(),
 				Project:    project,
-				Disabled:   s.DisabledConfigurations,
 				Copies:     s.CopyConfigurations,
 				CopyMode:   copyMode,
 				Origins:    origins(records),
@@ -440,11 +439,7 @@ func (inv *invocation) printInventory(inventory scan.Inventory, project string) 
 		plural(len(inventory.Skills), "skill")+", "+plural(len(inventory.MCPServers), "server")+", "+plural(len(inventory.Plugins), "plugin")+" detected"))
 	for _, conf := range inventory.Configurations {
 		out.print("")
-		state := out.paint(okStyle, "enabled")
-		if !conf.Enabled {
-			state = out.paint(warnStyle, "disabled")
-		}
-		line := []string{out.paint(heading, conf.Name), " ", out.paint(muted, "("+conf.ID+")"), "  ", conf.Path, "  ", state}
+		line := []string{out.paint(heading, conf.Name), " ", out.paint(muted, "("+conf.ID+")"), "  ", conf.Path}
 		if has := counts(nSkills[conf.ID], "skill", nServers[conf.ID], "server", nPlugins[conf.ID], "plugin"); has != "" {
 			line = append(line, "  ", out.paint(noteStyle, has))
 		}

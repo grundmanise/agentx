@@ -1,8 +1,6 @@
 // The Agents page (DESIGN.md §6 "Agent client card" and "Universal card"): every agent
-// configuration the scan detected, with its counts. A card's switch decides only where later
-// installs and creations go when no agent is named: `config enable <id>` and `config disable
-// <id>`. Universal leads its own card, with the clients that read its skills folder beside it in
-// columns with no switch: they see what is placed there whatever their setting. A card's
+// configuration the scan detected, with its counts. Universal leads its own card, with the
+// clients that read its skills folder beside it in columns: they see what is placed there. A card's
 // Placement control decides how later placements there are made, as a symlink to the library or as
 // a copy (`config placement <id> symlink|copy`); skills already placed keep their kind, unless
 // Convert on the toast converts them (`--convert`). Remove, in the menu of a card and of each
@@ -10,9 +8,8 @@
 // (`config remove <id> --yes`): the user decides what goes, and the cards follow the inventory
 // that comes after the command. Universal's own column has no menu and cannot be selected: the
 // CLI refuses to remove it. A click on a card, or a column of the Universal card, selects it; the
-// floating bar then enables, disables or removes every selected agent at once.
+// floating bar then removes every selected agent at once.
 import { useId, useState } from "react";
-import type { ReactNode } from "react";
 
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
@@ -27,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { Switch } from "#/components/ui/switch.tsx";
 import { Toggle } from "#/components/ui/toggle.tsx";
 import { openForAgent } from "#/lib/agent-route.ts";
 import { plural } from "#/lib/plural.ts";
@@ -82,9 +78,6 @@ const Count = ({
   );
 };
 
-/** The label of a configuration's switch: the runner's name for it. */
-const switchLabel = (c: Configuration) => `enable ${c.id}`;
-
 /** The label of a configuration's Placement control: the runner's name for it. */
 const placementLabel = (c: Configuration) => `placement ${c.id}`;
 
@@ -118,11 +111,9 @@ const convert = (c: Configuration, mode: Placement) => {
 const PlacementControl = ({
   c,
   inventory,
-  disabled,
 }: {
   c: Configuration;
   inventory: InventoryEvent;
-  disabled: boolean;
 }) => {
   const id = useId();
   const pending = usePending(placementLabel(c));
@@ -168,7 +159,6 @@ const PlacementControl = ({
         labelledBy={id}
         title={placementTitle(c)}
         surface="card"
-        disabled={disabled}
         busy={pending}
       />
     </div>
@@ -259,59 +249,6 @@ const AgentPath = ({ path }: { path: string }) => (
   </span>
 );
 
-/** Turns `c` on or off: `config enable <id>` or `config disable <id>`. */
-const setEnabled = (c: Configuration, checked: boolean) => {
-  if (checked) {
-    void agentx(["config", "enable", c.id], {
-      label: switchLabel(c),
-      success: `${c.name} enabled`,
-    });
-  } else {
-    void agentx(["config", "disable", c.id], {
-      label: switchLabel(c),
-      success: `${c.name} disabled. New skills won't go there by default.`,
-    });
-  }
-};
-
-/**
- * The Enabled switch of a card, after a spinner while its command runs, then `children`: the
- * card's menu, when it has one.
- */
-const CardControls = ({
-  c,
-  pending,
-  children,
-}: {
-  c: Configuration;
-  pending: boolean;
-  children?: ReactNode;
-}) => (
-  <span className="relative flex items-center gap-2">
-    {pending && (
-      <span className="text-text-hint flex">
-        <Spinner />
-      </span>
-    )}
-    <Switch
-      track="agents.card-enable"
-      aria-label="Enabled"
-      title={
-        c.enabled
-          ? "Enabled · new skills go here by default"
-          : "Disabled · skipped by default"
-      }
-      checked={c.enabled}
-      disabled={pending}
-      aria-busy={pending ? true : undefined}
-      onCheckedChange={(checked) => {
-        setEnabled(c, checked);
-      }}
-    />
-    {children}
-  </span>
-);
-
 const AgentCard = ({
   c,
   inventory,
@@ -321,7 +258,6 @@ const AgentCard = ({
   inventory: InventoryEvent;
 }) => {
   const counts = countsOf(inventory, c);
-  const pending = usePending(switchLabel(c));
   return (
     <article
       aria-label={c.name}
@@ -339,9 +275,9 @@ const AgentCard = ({
       />
       <div className="flex items-start justify-between gap-3">
         <AgentLogo client={c} size={44} decorative />
-        <CardControls c={c} pending={pending}>
+        <span className="relative flex">
           <AgentMenu c={c} />
-        </CardControls>
+        </span>
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="type-agent-card-name text-card-title m-0">{c.name}</h2>
@@ -354,7 +290,7 @@ const AgentCard = ({
         {" · "}
         <Count n={counts.plugins} noun="plugin" path="/plugins" agent={c.id} />
       </p>
-      <PlacementControl c={c} inventory={inventory} disabled={pending} />
+      <PlacementControl c={c} inventory={inventory} />
     </article>
   );
 };
@@ -377,95 +313,91 @@ const UniversalCard = ({
   /** The ids of the selected agents. */
   selected: ReadonlySet<string>;
   onToggleSelect: (c: Configuration) => void;
-}) => {
-  const pending = usePending(switchLabel(agent));
-  return (
-    <article
-      aria-label="Universal"
-      className="rounded-agent-card border-card-border bg-card-bg p-agent-card flex border"
+}) => (
+  <article
+    aria-label="Universal"
+    className="rounded-agent-card border-card-border bg-card-bg p-agent-card flex border"
+  >
+    <section
+      aria-label={agent.name}
+      className="w-universal-lead flex flex-none flex-col gap-4"
     >
-      <section
-        aria-label={agent.name}
-        className="w-universal-lead flex flex-none flex-col gap-4"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <LogoStack
-            clients={universal.slice(0, STACK_MAX)}
-            hidden={universal.slice(STACK_MAX)}
-            size={44}
-            surface="card"
-            decorative
-          />
-          <CardControls c={agent} pending={pending} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="type-agent-card-name text-card-title m-0">
-            {agent.name}
-          </h2>
-          <AgentPath path={agent.path} />
-          <span className="type-secondary text-card-text">
-            A skills folder other agents read
-          </span>
-        </div>
-        <p className="type-secondary text-card-text m-0">
-          <Count
-            n={countsOf(inventory, agent).skills}
-            noun="skill"
-            path="/skills"
-            agent={UNIVERSAL}
-          />
-        </p>
-        <PlacementControl c={agent} inventory={inventory} disabled={pending} />
-      </section>
-      <div className="grid-cols-universal grid min-w-0 flex-1 gap-y-5">
-        {universal.map((c) => {
-          const counts = countsOf(inventory, c);
-          return (
-            <section
-              key={c.id}
-              aria-label={c.name}
-              className="border-shell-divider relative ml-5 flex min-w-0 flex-col gap-1 border-l pl-5"
-            >
-              <Toggle
-                kind="agent-column"
-                track="agents.card-select"
-                pressed={selected.has(c.id)}
-                onPressedChange={() => {
-                  onToggleSelect(c);
-                }}
-                aria-label={`Select ${c.name}`}
-              />
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="type-agent-card-name text-card-title m-0">
-                  {c.name}
-                </h3>
-                <span className="relative flex">
-                  <AgentMenu c={c} />
-                </span>
-              </div>
-              <AgentPath path={c.path} />
-              <p className="type-secondary text-card-text m-0 pt-1">
-                <Count
-                  n={counts.skills}
-                  noun="skill"
-                  path="/skills"
-                  agent={UNIVERSAL}
-                />
-                {" · "}
-                <Count
-                  n={counts.servers}
-                  noun="server"
-                  path="/servers"
-                  agent={c.id}
-                />
-              </p>
-            </section>
-          );
-        })}
+      <div className="flex items-start justify-between gap-3">
+        <LogoStack
+          clients={universal.slice(0, STACK_MAX)}
+          hidden={universal.slice(STACK_MAX)}
+          size={44}
+          surface="card"
+          decorative
+        />
       </div>
-    </article>
-  );
-};
+      <div className="flex min-w-0 flex-col gap-1">
+        <h2 className="type-agent-card-name text-card-title m-0">
+          {agent.name}
+        </h2>
+        <AgentPath path={agent.path} />
+        <span className="type-secondary text-card-text">
+          A skills folder other agents read
+        </span>
+      </div>
+      <p className="type-secondary text-card-text m-0">
+        <Count
+          n={countsOf(inventory, agent).skills}
+          noun="skill"
+          path="/skills"
+          agent={UNIVERSAL}
+        />
+      </p>
+      <PlacementControl c={agent} inventory={inventory} />
+    </section>
+    <div className="grid-cols-universal grid min-w-0 flex-1 gap-y-5">
+      {universal.map((c) => {
+        const counts = countsOf(inventory, c);
+        return (
+          <section
+            key={c.id}
+            aria-label={c.name}
+            className="border-shell-divider relative ml-5 flex min-w-0 flex-col gap-1 border-l pl-5"
+          >
+            <Toggle
+              kind="agent-column"
+              track="agents.card-select"
+              pressed={selected.has(c.id)}
+              onPressedChange={() => {
+                onToggleSelect(c);
+              }}
+              aria-label={`Select ${c.name}`}
+            />
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="type-agent-card-name text-card-title m-0">
+                {c.name}
+              </h3>
+              <span className="relative flex">
+                <AgentMenu c={c} />
+              </span>
+            </div>
+            <AgentPath path={c.path} />
+            <p className="type-secondary text-card-text m-0 pt-1">
+              <Count
+                n={counts.skills}
+                noun="skill"
+                path="/skills"
+                agent={UNIVERSAL}
+              />
+              {" · "}
+              <Count
+                n={counts.servers}
+                noun="server"
+                path="/servers"
+                agent={c.id}
+              />
+            </p>
+          </section>
+        );
+      })}
+    </div>
+  </article>
+);
 
 const noIds: ReadonlySet<string> = new Set();
 

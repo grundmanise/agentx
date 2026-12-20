@@ -534,8 +534,7 @@ func (inv *invocation) removeAbsent(ctx context.Context, name string, from []str
 
 // removalTargets are the configurations the removal covers, and whether it
 // takes the skill off the machine: those --from names, or, without --from,
-// every detected one, whatever their enabled state, since a disabled
-// configuration can still hold a placement made before it was disabled.
+// every detected one.
 //
 // Every --from value is looked up among the detected configurations, and a
 // client that sees what Universal places refuses the whole request here,

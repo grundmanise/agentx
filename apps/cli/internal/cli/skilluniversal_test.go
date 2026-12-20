@@ -65,35 +65,27 @@ func TestUniversalIsDetectedWithAClientThatReadsIt(t *testing.T) {
 }
 
 // TestSkillAddPlacesIntoUniversal: Universal is a configuration like any
-// other, enabled once detected, so an install places into it unless it is
-// disabled or --to leaves it out, as a symlink or, with --copy, a copy that
-// copy_mode records. The clients that read its skills directory see the
-// skill exactly when it is placed there, whatever their own enabled state,
-// and the event lists them at Universal's placement.
+// other once detected, so an install places into it unless --to leaves it
+// out, as a symlink or, with --copy, a copy that copy_mode records. The
+// clients that read its skills directory see the skill exactly when it is
+// placed there, and the event lists them at Universal's placement.
 func TestSkillAddPlacesIntoUniversal(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		what       string
-		disable    string
 		args       []string
 		placements string
-		universal  string // what Universal's placement is: symlink, copy, or "" for none
+		universal  string // what Universal's placement is: symlink or copy
 		copyMode   string
 	}{
-		{what: "every enabled configuration",
+		{what: "every configuration",
 			placements: "claude-code symlink symlink;" + readersOf + ";universal symlink symlink", universal: modeSymlink},
-		{what: "a disabled reader", disable: "codex",
-			placements: "claude-code symlink symlink;" + readersOf + ";universal symlink symlink", universal: modeSymlink},
-		{what: "Universal disabled", disable: "universal", placements: "claude-code symlink symlink"},
 		{what: "copies", args: []string{"--copy"},
 			placements: "claude-code copy copy;" + readersOf + ";universal copy copy", universal: modeCopy, copyMode: "claude-code,universal"},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			t.Parallel()
 			h, s := universalHarness(t)
-			if c.disable != "" {
-				equal(t, "disable", h.run("config", "disable", c.disable).exit, 0)
-			}
 			out := h.run(append([]string{"--json", "skill", "add", s.url, "--name", "alpha"}, c.args...)...)
 			equal(t, "exit", out.exit, 0)
 			ev := h.one(out.stdout, "library_skill")
@@ -108,8 +100,6 @@ func TestSkillAddPlacesIntoUniversal(t *testing.T) {
 			case modeCopy:
 				contains(t, "Universal's copy", fileBody(t, filepath.Join(place, "SKILL.md")), "name: alpha")
 				equal(t, "skills in the inventory", len(h.inventory(t)["skills"].([]any)), 1)
-			default:
-				nothingAt(t, "Universal's placement", place)
 			}
 		})
 	}
@@ -170,9 +160,8 @@ func TestSkillPlaceIntoUniversal(t *testing.T) {
 // ~/.agents/skills has no placement of its own, so naming it where a
 // placement is made, removed or given a mode is refused, with the hint to
 // name Universal, whose placement it sees: --to of skill add and skill
-// place, --from of skill remove, alone, beside another configuration,
-// beside universal and while it is disabled, and config placement, which
-// is a usage error.
+// place, --from of skill remove, alone, beside another configuration and
+// beside universal, and config placement, which is a usage error.
 //
 // The refusal is decided before the lock, the journal and any placement:
 // it is given while another command holds the lock, and afterwards the
@@ -210,11 +199,6 @@ func TestReadersOfUniversalAreNoPlacementTargets(t *testing.T) {
 	check("skill remove --from codex", "skill", "remove", "alpha", "--from", "codex")
 	check("skill remove --from codex beside claude-code", "skill", "remove", "alpha", "--from", "claude-code", "--from", "codex")
 	check("skill remove --from codex beside universal", "skill", "remove", "alpha", "--from", "universal", "--from", "codex")
-
-	equal(t, "disable", h.run("config", "disable", "codex").exit, 0)
-	settings = fileBody(t, filepath.Join(h.agentx, "settings.json"))
-	before = mutationVersion(t, h)
-	check("skill remove --from codex while it is disabled", "skill", "remove", "alpha", "--from", "codex")
 
 	mode := h.run("config", "placement", "codex", "copy")
 	equal(t, "exit of config placement", mode.exit, 1)
@@ -451,32 +435,6 @@ func TestWholeRemovalSaysWhereALinkThroughTheLibraryLeads(t *testing.T) {
 		contains(t, "the user's directory", fileBody(t, filepath.Join(dev, "SKILL.md")), "description: mine")
 		contains(t, "the warning", removed.stderr, "and was kept; it no longer leads to alpha\n")
 	})
-}
-
-// TestSkillListAndPlaceAllShowTheReadersOfUniversal: every library_skill
-// event lists the clients that read Universal at its placement, whichever
-// command emits it, the listing included, and a disabled reader with the
-// others. The placements of --place-all stay those of the configuration it
-// enabled.
-func TestSkillListAndPlaceAllShowTheReadersOfUniversal(t *testing.T) {
-	t.Parallel()
-	h, s := universalHarness(t)
-	equal(t, "disable codex", h.run("config", "disable", "codex").exit, 0)
-	equal(t, "disable claude-code", h.run("config", "disable", "claude-code").exit, 0)
-	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha").exit, 0)
-
-	list := h.run("--json", "skill", "list")
-	equal(t, "exit of skill list", list.exit, 0)
-	ev := h.one(list.stdout, "library_skill")
-	equal(t, "placements of skill list", strings.Join(placementsOf(t, ev), ";"), readersOf+";universal symlink symlink")
-	for _, p := range ev["placements"].([]any) {
-		equal(t, "path of "+p.(map[string]any)["configuration"].(string), p.(map[string]any)["path"], filepath.Join(h.universal, "alpha"))
-	}
-
-	out := h.run("--json", "config", "enable", "claude-code", "--place-all")
-	equal(t, "exit of --place-all", out.exit, 0)
-	ev = h.one(out.stdout, "library_skill")
-	equal(t, "placements of --place-all", strings.Join(placementsOf(t, ev), ";"), "claude-code symlink symlink")
 }
 
 // TestEveryClientReadingUniversalSeesItsPlacement: Codex and Gemini CLI are

@@ -5,40 +5,22 @@ import { FloatingBar, FloatingBarDivider } from "#/components/floating-bar.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { andList, plural } from "#/lib/plural.ts";
+import { plural } from "#/lib/plural.ts";
 import { removedText, removeFailure } from "#/screens/agents/remove.ts";
 import { Confirm } from "#/screens/settings/confirm.tsx";
-import { seesUniversal } from "#/screens/skills/sightings.ts";
 import { agentx, usePending } from "#/store/runner.ts";
 
 /** The runner's name for a command the bar runs. */
 const BULK_LABEL = "selected agents";
 
-const namesOf = (chosen: Configuration[]) => andList(chosen.map((c) => c.name));
-
 interface BarValues {
   count: number;
-  /** Some selected agent takes a placement and is disabled. */
-  canEnable: boolean;
-  /** Some selected agent takes a placement and is enabled. */
-  canDisable: boolean;
   busy: boolean;
-  onEnable: () => void;
-  onDisable: () => void;
   onRemove: () => void;
   onClear: () => void;
 }
 
-const Bar = ({
-  count,
-  canEnable,
-  canDisable,
-  busy,
-  onEnable,
-  onDisable,
-  onRemove,
-  onClear,
-}: BarValues) => (
+const Bar = ({ count, busy, onRemove, onClear }: BarValues) => (
   <>
     <span className="type-secondary text-text-muted flex items-center gap-2 whitespace-nowrap">
       {busy && <Spinner />}
@@ -46,22 +28,6 @@ const Bar = ({
     </span>
     <FloatingBarDivider />
     <span className="gap-button flex items-center">
-      <Button
-        size="sm"
-        track="agents.bulk-enable"
-        disabled={busy || !canEnable}
-        onClick={onEnable}
-      >
-        Enable
-      </Button>
-      <Button
-        size="sm"
-        track="agents.bulk-disable"
-        disabled={busy || !canDisable}
-        onClick={onDisable}
-      >
-        Disable
-      </Button>
       <Button
         size="sm"
         variant="danger"
@@ -85,10 +51,9 @@ const Bar = ({
 );
 
 /**
- * The floating bar of the Agents page while any agent is selected: Enable and Disable, which
- * change the selected agents that take a placement (`config enable|disable <id>...`), and Remove,
- * which deletes every selected agent's configuration directory after one confirm dialog
- * (`config remove <id>... --yes`). Each clears the selection.
+ * The floating bar of the Agents page while any agent is selected: Remove, which deletes every
+ * selected agent's configuration directory after one confirm dialog (`config remove <id>...
+ * --yes`), and clears the selection.
  */
 export const BulkBar = ({
   chosen,
@@ -100,24 +65,6 @@ export const BulkBar = ({
 }) => {
   const [confirming, setConfirming] = useState<Configuration[]>();
   const busy = usePending(BULK_LABEL);
-  const direct = chosen.filter((c) => !seesUniversal(c));
-  const toEnable = direct.filter((c) => !c.enabled);
-  const toDisable = direct.filter((c) => c.enabled);
-
-  const enable = () => {
-    void agentx(["config", "enable", ...toEnable.map((c) => c.id)], {
-      label: BULK_LABEL,
-      success: `${namesOf(toEnable)} enabled`,
-    });
-    onClear();
-  };
-  const disable = () => {
-    void agentx(["config", "disable", ...toDisable.map((c) => c.id)], {
-      label: BULK_LABEL,
-      success: `${namesOf(toDisable)} disabled. New skills won't go there by default.`,
-    });
-    onClear();
-  };
   const remove = (gone: Configuration[]) => {
     void agentx(["config", "remove", ...gone.map((c) => c.id), "--yes"], {
       failure: removeFailure,
@@ -135,12 +82,8 @@ export const BulkBar = ({
         label="Selected agents"
         values={{
           busy,
-          canDisable: toDisable.length > 0,
-          canEnable: toEnable.length > 0,
           count: chosen.length,
           onClear,
-          onDisable: disable,
-          onEnable: enable,
           onRemove: () => {
             setConfirming(chosen);
           },

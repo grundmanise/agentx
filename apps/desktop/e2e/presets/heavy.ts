@@ -1,5 +1,5 @@
 // A big machine for the list views and their speed: 40 agents, 300 skills in four sources, most
-// of them installed into every enabled agent, hub skills, and many MCP servers.
+// of them installed into every agent, hub skills, and many MCP servers.
 import { agentIds } from "./agents.ts";
 import {
   addAgents,
@@ -118,7 +118,6 @@ export const heavy = (m: Machine): void => {
     )
   );
 
-  agentx(m, "config", "disable", ...agentIds.slice(30));
   agentx(m, "skill", "add", big.url, "--all");
   agentx(
     m,
@@ -139,7 +138,7 @@ export const heavy = (m: Machine): void => {
     ops.url,
     ...catalog.slice(270, 290).flatMap((skill) => ["--name", skill.name])
   );
-  m.made.push("installed 290 skills from them; the last 10 agents disabled");
+  m.made.push("installed 290 skills from them");
   addedMinutesApart(m, [big.url, dev.url, data.url, ops.url]);
 
   hub(m, "example-dev/agentx-hub");

@@ -20,7 +20,6 @@ const configuration = (
   fields: Pick<Configuration, "name"> & Partial<Configuration>
 ): Configuration => ({
   client: id,
-  enabled: true,
   enabled_plugins: {},
   id,
   path: "",

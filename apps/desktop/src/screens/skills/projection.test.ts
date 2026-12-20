@@ -34,7 +34,6 @@ const configuration = (
   pluginDirs: string[] = []
 ): Configuration => ({
   client: id,
-  enabled: true,
   enabled_plugins: {},
   id,
   name,

@@ -239,7 +239,7 @@ test("the Add skill dialog picks skills, then the two agents ticked, and install
 
   await expect(dialog).toHaveAccessibleName("Where to install");
   await insideWindow(page, dialog);
-  // The enabled agents, here every one, start chosen; the box above them clears them.
+  // Every agent starts chosen; the box above them clears them.
   await dialog.getByRole("checkbox", { name: "All 33 selected" }).click();
   await expect(
     dialog.getByRole("checkbox", { name: "Select all 33" })

@@ -141,7 +141,7 @@ var fixtures = map[string]fixture{
 			".config/devin/skills/deploy/SKILL.md":     skill("deploy", "Deploy the service"),
 			".copilot/skills/test/SKILL.md":            skill("test", "Write tests"),
 		},
-		settings: `{"schema_version":1,"disabled_configurations":["devin"],"copy_mode":{"review":["cursor"]}}`,
+		settings: `{"schema_version":1,"copy_mode":{"review":["cursor"]}}`,
 	},
 	"symlink-chain": {
 		dirs: []string{".codex"},
@@ -183,8 +183,8 @@ var fixtures = map[string]fixture{
 			"$AGENTX_HOME/skills/dangling": "$AGENTX_HOME/skills/missing",
 		},
 	},
-	// A library skill placed in Universal, which Codex, disabled, Gemini CLI
-	// and Cursor read.
+	// A library skill placed in Universal, which Codex, Gemini CLI and
+	// Cursor read.
 	"library-read-by-codex": {
 		dirs: []string{".codex", ".gemini", ".cursor"},
 		files: map[string]string{
@@ -193,7 +193,6 @@ var fixtures = map[string]fixture{
 		links: map[string]string{
 			".agents/skills/commit": "$AGENTX_HOME/skills/commit",
 		},
-		settings: `{"schema_version":1,"disabled_configurations":["codex"]}`,
 	},
 	"unparsable-frontmatter": {
 		files: map[string]string{
@@ -576,7 +575,7 @@ func TestScanCursorReadsOnlyItsOwnFolderAndTheLibrary(t *testing.T) {
 	equal(t, "stderr", out.stderr, "")
 	contains(t, "stdout", out.stdout, "Claude Code (claude-code)")
 	contains(t, "stdout", out.stdout, "Grok Build (cursor)")
-	contains(t, "stdout", out.stdout, "Claude Code (claude-code)  "+filepath.Join(h.home, ".claude")+"  enabled")
+	contains(t, "stdout", out.stdout, "Claude Code (claude-code)  "+filepath.Join(h.home, ".claude")+"  1 skill")
 	contains(t, "stdout", out.stdout, "commit  directory  user  "+filepath.Join(h.home, ".claude/skills/commit"))
 	equal(t, "commit rows", strings.Count(out.stdout, "commit  directory  user"), 1)
 }
@@ -587,7 +586,7 @@ func TestScanSymlinkChainAndLibrary(t *testing.T) {
 	h.build(t, fixtures["symlink-chain"])
 
 	out := h.run("scan")
-	contains(t, "stdout", out.stdout, "Grok Build (cursor)  "+filepath.Join(h.home, ".cursor")+"  enabled  1 skill\n")
+	contains(t, "stdout", out.stdout, "Grok Build (cursor)  "+filepath.Join(h.home, ".cursor")+"  1 skill\n")
 }
 
 func TestScanProjectScope(t *testing.T) {
@@ -641,71 +640,6 @@ func TestScanHoldsSharedLock(t *testing.T) {
 
 	out = runHeld(t, h, holdLock(t, h), "--json", "scan")
 	equal(t, "exit", out.exit, 0)
-}
-
-func TestConfigEnableDisable(t *testing.T) {
-	t.Parallel()
-	h := newHarness(t)
-	h.build(t, fixtures["claude-skill-beside-cursor"])
-
-	enabled := func(inventory jsonEvent) map[string]bool {
-		m := map[string]bool{}
-		for _, c := range inventory["configurations"].([]any) {
-			conf := c.(map[string]any)
-			m[conf["id"].(string)] = conf["enabled"].(bool)
-		}
-		return m
-	}
-	if got, want := enabled(h.inventory(t)), (map[string]bool{"claude-code": true, "cursor": true, "universal": true}); !reflect.DeepEqual(got, want) {
-		t.Errorf("enabled = %v, want %v", got, want)
-	}
-
-	out := h.run("--json", "config", "disable", "cursor")
-	equal(t, "exit", out.exit, 0)
-	events := h.events(out.stdout)
-	if got, want := h.types(events), []string{"settings", "result"}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("event types = %v, want %v", got, want)
-	}
-	if got, want := events[0]["settings"].(map[string]any)["disabled_configurations"], []any{"cursor"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("disabled_configurations = %v, want %v", got, want)
-	}
-	out = h.run("config", "disable", "cursor") // twice is a no-op
-	equal(t, "exit", out.exit, 0)
-	if got, want := readSettingsFile(t, h)["disabled_configurations"], []any{"cursor"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("disabled_configurations = %v, want %v", got, want)
-	}
-	if got, want := enabled(h.inventory(t)), (map[string]bool{"claude-code": true, "cursor": false, "universal": true}); !reflect.DeepEqual(got, want) {
-		t.Errorf("enabled = %v, want %v", got, want)
-	}
-	out = h.run("config", "list")
-	contains(t, "stdout", out.stdout, "disabled_configurations  cursor")
-
-	out = h.run("config", "enable", "cursor")
-	equal(t, "exit", out.exit, 0)
-	equal(t, "stdout", out.stdout, "✓ cursor is now enabled\n")
-	if got, want := readSettingsFile(t, h)["disabled_configurations"], []any{}; !reflect.DeepEqual(got, want) {
-		t.Errorf("disabled_configurations = %v, want %v", got, want)
-	}
-	equal(t, "version", readVersion(t, h), 3)
-
-	equal(t, "disable both", h.run("config", "disable", "cursor", "claude-code").exit, 0)
-	if got, want := readSettingsFile(t, h)["disabled_configurations"], []any{"claude-code", "cursor"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("disabled_configurations = %v, want %v", got, want)
-	}
-	out = h.run("config", "enable", "claude-code", "cursor")
-	equal(t, "stdout", out.stdout, "✓ claude-code is now enabled\n✓ cursor is now enabled\n")
-	equal(t, "version", readVersion(t, h), 5)
-
-	for _, args := range [][]string{{"config", "enable", "codex"}, {"config", "disable", "cursor", "codex"}} {
-		out = h.run(append([]string{"--json"}, args...)...)
-		equal(t, "exit", out.exit, 5)
-		events = h.events(out.stdout)
-		equal(t, "error.code", events[0]["code"], "not_found")
-		equal(t, "error.hint", events[0]["hint"], "detected configurations: claude-code, cursor, universal")
-	}
-	for _, args := range [][]string{{"config", "enable"}, {"config", "enable", "claude-code", "cursor", "--place-all"}} {
-		equal(t, "exit", h.run(args...).exit, 1)
-	}
 }
 
 // TestScanSpawnBudget puts a counting git on PATH and scans a 100-skill library.

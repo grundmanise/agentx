@@ -11,16 +11,14 @@ import (
 )
 
 // TestSkillAddToOverridesTheTargets places into the configurations --to
-// names and no others, a disabled one included, since naming a
-// configuration is asking for it. A --to naming no detected configuration
-// is refused, and names the ones there are.
+// names and no others. A --to naming no detected configuration is
+// refused, and names the ones there are.
 func TestSkillAddToOverridesTheTargets(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
 	unknown := h.run("skill", "add", s.url, "--name", "alpha", "--to", "nowhere")
 	equal(t, "exit of an unknown configuration", unknown.exit, 5)
 	contains(t, "stderr of an unknown configuration", unknown.stderr, "detected configurations:")
-	equal(t, "exit", h.run("config", "disable", "cortex").exit, 0)
 
 	out := h.run("--json", "skill", "add", s.url, "--name", "alpha", "--to", "cortex")
 	equal(t, "exit", out.exit, 0)
@@ -34,21 +32,6 @@ func TestSkillAddToOverridesTheTargets(t *testing.T) {
 		if !strings.Contains(p, "cortex") {
 			t.Errorf("placement %q, want the --to configuration alone", p)
 		}
-	}
-}
-
-// TestSkillAddSkipsDisabledConfigurations leaves a disabled configuration
-// out of the default targets.
-func TestSkillAddSkipsDisabledConfigurations(t *testing.T) {
-	t.Parallel()
-	h, s := installHarness(t)
-	equal(t, "exit", h.run("config", "disable", "claude-code").exit, 0)
-	equal(t, "exit", h.run("skill", "add", s.url, "--name", "alpha").exit, 0)
-	if _, err := os.Lstat(filepath.Join(h.home, ".claude", "skills", "alpha")); err == nil {
-		t.Error("a disabled configuration was placed into")
-	}
-	if _, err := os.Lstat(filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")); err != nil {
-		t.Errorf("an enabled configuration has no placement: %v", err)
 	}
 }
 

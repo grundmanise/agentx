@@ -137,7 +137,7 @@ type forking struct {
 // from the commit as a skill folder of its own in the library and placed
 // as createFork places a new skill, into
 // the configurations the source is placed in, or, for a plugin's skill,
-// into the enabled configurations that have the plugin.
+// into the configurations that have the plugin.
 func (inv *invocation) skillFork(ctx context.Context, arg, newName string) error {
 	fk, err := inv.planFork(ctx, arg, newName, modeFork)
 	if err != nil {
@@ -676,11 +676,7 @@ func (inv *invocation) planBeside(fk *forking, inventory scan.Inventory) error {
 		for _, id := range pluginConfigurations(inventory, src.plugin) {
 			ids[id] = true
 		}
-		enabled, err := inv.placementTargets(nil)
-		if err != nil {
-			return err
-		}
-		for _, t := range enabled {
+		for _, t := range inv.detectedTargets() {
 			if ids[t.id] {
 				fk.targets = append(fk.targets, t)
 			}

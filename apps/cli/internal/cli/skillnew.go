@@ -31,12 +31,12 @@ func newSkillNewCommand(inv *invocation) *cobra.Command {
 			"hub needs to be set until then. The skill gets its own branch,\n" +
 			"skills/<name>, in the store, and its skill folder goes in the default skills\n" +
 			"folder, see 'agentx config skills-folder'.\n" +
-			"It is placed into every enabled configuration,\n" +
+			"It is placed into every configuration,\n" +
 			"as an install places a skill, and listed as managed with no upstream.\n\n" +
 			"The name must be 1 to 64 lowercase letters, digits and hyphens, with no hyphen at\n" +
 			"the start or end and no two in a row.",
 		Example: examples(
-			"agentx skill new release-notes", "create it and place it in every enabled client",
+			"agentx skill new release-notes", "create it and place it in every client",
 			"agentx skill new release-notes --description \"Draft release notes\"", "set its description",
 		),
 		Args: cobra.ExactArgs(1),
@@ -55,7 +55,7 @@ const descriptionLimit = 1024
 // skillNew creates a hub skill from the template: a branch of
 // its own in the store, whose first commit holds the template
 // SKILL.md under a directory named after the skill, laid out as its skill
-// folder, a directory in the library, with a placement in every enabled
+// folder, a directory in the library, with a placement in every
 // configuration. All of it is one journaled mutation; the commit is written
 // before it, and nothing points at it until the journal moves the branch
 // there.

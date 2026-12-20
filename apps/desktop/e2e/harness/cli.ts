@@ -108,7 +108,6 @@ export const configuration = (
   const readsUniversal = overrides.reads_universal === true;
   return {
     client: id,
-    enabled: true,
     enabled_plugins: {},
     id,
     name: id,

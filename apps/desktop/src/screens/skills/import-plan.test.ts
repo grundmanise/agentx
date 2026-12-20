@@ -74,7 +74,6 @@ const machine = (
     configurations: [
       {
         client: "cursor",
-        enabled: true,
         enabled_plugins: {},
         id: "cursor",
         name: "Cursor",

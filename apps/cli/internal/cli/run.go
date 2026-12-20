@@ -181,7 +181,7 @@ func newRoot(inv *invocation) *cobra.Command {
 		Short:       "Inventory agent clients, skills, MCP servers and plugins",
 		Annotations: map[string]string{annotationGroup: "true"},
 		Example: examples(
-			"agentx skill add anthropics/skills --name pdf", "install one skill into every enabled client",
+			"agentx skill add anthropics/skills --name pdf", "install one skill into every client",
 			"agentx skill new release-notes", "create a hub skill",
 			"agentx skill check-updates", "see what changed upstream before you update",
 			"agentx snapshot save --machine cloud", "seed the cloud machine with this one's skills",

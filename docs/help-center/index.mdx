@@ -50,7 +50,7 @@ From a terminal, list every agent client on this machine and what each one sees:
 $ agentx scan
 3 configurations, 3 skills, 2 servers, 1 plugin detected
 
-Claude Code (claude-code)  /home/me/.claude  enabled  3 skills, 1 plugin
+Claude Code (claude-code)  /home/me/.claude  3 skills, 1 plugin
   skills:
     commit  symlink    user  /home/me/.claude/skills/commit -> /home/me/.agentx/skills/commit
     format  directory  user  /home/me/.claude/plugins/cache/acme-tools/formatter/1.2.0/skills/format  (plugin formatter)
@@ -58,7 +58,7 @@ Claude Code (claude-code)  /home/me/.claude  enabled  3 skills, 1 plugin
   plugins:
     formatter  1.2.0  1 skill
 
-Grok Build (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers
+Grok Build (cursor)  /home/me/.cursor  2 skills, 2 servers
   skills:
     commit  symlink    user  /home/me/.claude/skills/commit -> /home/me/.agentx/skills/commit
     review  directory  user  /home/me/.claude/skills/review
@@ -66,7 +66,7 @@ Grok Build (cursor)  /home/me/.cursor  enabled  2 skills, 2 servers
     context7  stdio            npx -y @upstash/context7-mcp
     stripe    streamable-http  https://mcp.stripe.com
 
-Universal (universal)  /home/me/.agents/skills  enabled
+Universal (universal)  /home/me/.agents/skills
   no skills, servers or plugins
 ```
 
@@ -122,7 +122,7 @@ See the [glossary](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md) 
 ### This machine
 
 - [`agentx machine`](/cli/machine): show this machine's id and label, rename it or reset the id.
-- [`agentx config`](/cli/config): list, get and set this machine's settings, and enable or disable a configuration.
+- [`agentx config`](/cli/config): list, get and set this machine's settings, choose symlink or copy for a client, and remove a configuration.
 - [`agentx snapshot save` and `agentx snapshot apply`](/cli/snapshot): save a snapshot of this machine, and apply it to another machine: its settings, its skills and where each one is placed.
 - [`agentx doctor`](/cli/doctor): check that this machine can run agentx.
 - [`agentx update`](/cli/update): update agentx to the latest release, or check whether one is out.

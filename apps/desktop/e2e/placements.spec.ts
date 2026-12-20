@@ -611,7 +611,7 @@ test.describe("banners", () => {
           name: "scratch",
           problem: "removed",
           reason: `${source} holds no skill at skills/scratch now`,
-          schema_version: 8,
+          schema_version: 9,
           state: "refused",
           tool: "vercel",
           type: "adoption",
@@ -671,7 +671,7 @@ test.describe("banners", () => {
     );
   });
 
-  test("Not in any agent: Add to agents places the skill in every enabled agent", async ({
+  test("Not in any agent: Add to agents places the skill in every agent", async ({
     cli,
     page,
   }) => {

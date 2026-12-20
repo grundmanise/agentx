@@ -82,9 +82,8 @@ func TestSkillPlaceAddsAPlacementLater(t *testing.T) {
 // the skill keeps its copy when the skill is placed there again without
 // --copy, since its client may not follow a symlink. Otherwise copy_mode
 // would name a copy where a symlink stands, and a directory the user later
-// put at that path would be one a removal deletes. skill add and config
-// enable --place-all place by the same staging, see
-// TestPlacingAgainKeepsAnEditedCopy.
+// put at that path would be one a removal deletes. skill add places by the
+// same staging, see TestPlacingAgainKeepsAnEditedCopy.
 func TestPlacingAgainKeepsARecordedCopy(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
@@ -119,10 +118,6 @@ func TestPlacingAgainKeepsAnEditedCopy(t *testing.T) {
 		}},
 		{"skill add", func(_ *testing.T, h *harness, s *sourceRepo, flags ...string) outcome {
 			return h.run(append(flags, "skill", "add", s.url, "--name", "alpha", "--to", "cortex")...)
-		}},
-		{"config enable --place-all", func(t *testing.T, h *harness, _ *sourceRepo, flags ...string) outcome {
-			equal(t, "disable", h.run("config", "disable", "cortex").exit, 0)
-			return h.run(append(flags, "config", "enable", "cortex", "--place-all")...)
 		}},
 	} {
 		t.Run(c.what, func(t *testing.T) {

@@ -292,7 +292,7 @@ test("Add skill finds the skills under a link, and installs the two picked in th
   await search.fill("");
   await expect(addDialog(page).getByText("2 of 3 selected")).toBeVisible();
 
-  // Next shows the agents: the enabled ones are chosen; Cursor is turned off.
+  // Next shows the agents, every one chosen; Cursor is turned off.
   await nextButton(page).click();
   await expect(
     page.getByRole("dialog", { name: "Where to install" })

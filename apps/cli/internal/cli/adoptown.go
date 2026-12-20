@@ -118,20 +118,12 @@ func (inv *invocation) planAdoption(ctx context.Context, name string, missing er
 // universalPlace is Universal, as the configuration that gets a placement
 // of the skill for the readers an adoption takes a directory of it from,
 // see adoptPlace.linked: they see the skill through Universal's placement
-// from then on. It is nil when no reader loses a directory, while Universal
-// is disabled, and while its place holds anything, a directory the
-// adoption takes included, which gets the library's symlink with the
-// others.
+// from then on. It is nil when no reader loses a directory, and while its
+// place holds anything, a directory the adoption takes included, which
+// gets the library's symlink with the others.
 func (inv *invocation) universalPlace(fk *forking) (*placeTarget, error) {
 	lost := func(p adoptPlace) bool { return !p.linked() && !p.asCopy }
 	if !slices.ContainsFunc(fk.places, lost) && !slices.ContainsFunc(fk.copies, lost) {
-		return nil, nil
-	}
-	s, err := inv.loadSettings()
-	if err != nil {
-		return nil, err
-	}
-	if slices.Contains(s.DisabledConfigurations, scan.UniversalID) {
 		return nil, nil
 	}
 	for _, t := range inv.detectedTargets() {
@@ -506,7 +498,7 @@ func (inv *invocation) adoptSourceOf(fk *forking, name string, records map[strin
 // that are a skill, and links, the symlinks. The library entry is neither,
 // by whatever path a client reads it. Only hub skills
 // directories are read, so a project's skill and a plugin's are no part of
-// it, and a configuration counts whether or not it is enabled.
+// it.
 func (inv *invocation) adoptSites(name string) (dirs []adoptPlace, links []string) {
 	return inv.adoptSitesIn(inv.ownFolders(), name)
 }

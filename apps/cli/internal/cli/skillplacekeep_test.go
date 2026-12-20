@@ -102,7 +102,7 @@ func placesNothing(t *testing.T, h *harness, args ...string) string {
 // Claude Code's symlink and the copy copy_mode records for Copilot. skill
 // place without --to makes both again as they were, a symlink and a copy of
 // the library, leaves the settings as they are and every other placement
-// alone, and reports on every enabled configuration. Placing again then
+// alone, and reports on every configuration. Placing again then
 // changes nothing.
 func TestSkillPlacePutsBackMissingPlacements(t *testing.T) {
 	t.Parallel()
@@ -266,26 +266,6 @@ func TestSkillPlaceForceDiscardsTheDirectory(t *testing.T) {
 	cleanAfterPlace(t, h, h.library, filepath.Dir(claude))
 }
 
-// TestSkillPlaceWithoutToCoversEveryEnabledConfiguration: with no --to,
-// skill place covers every enabled configuration and no other. Claude
-// Code's missing placement is made, and Cortex Code, disabled, is left as it
-// is, a directory there that differs from the library included, which
-// stops nothing.
-func TestSkillPlaceWithoutToCoversEveryEnabledConfiguration(t *testing.T) {
-	t.Parallel()
-	h, lib, claude, cortex := everywhereHarness(t)
-	equal(t, "disable", h.run("config", "disable", "cortex").exit, 0)
-	remove(t, claude)
-	displace(t, lib, cortex, true)
-	held := libraryTree(t, cortex)
-
-	out := h.mustRun("--json", "skill", "place", "alpha")
-	linksToLibrary(t, "claude's placement", claude, lib)
-	sameTree(t, "cortex's directory", libraryTree(t, cortex), held)
-	equal(t, "summary", h.one(out.stdout, "result")["summary"], "placed alpha in 2 configurations")
-	cleanAfterPlace(t, h, h.library, filepath.Dir(claude), filepath.Dir(cortex))
-}
-
 // TestSkillPlaceForceCombinesWithTo: --to narrows skill place to the
 // configurations it names, --force included. A directory that differs in
 // a configuration not named is not judged, the refusal and its hint name
@@ -356,12 +336,11 @@ func TestSkillPlaceReplacesTheLibrarysLinkWithACopy(t *testing.T) {
 }
 
 // TestSkillPlaceLeavesWhatIsNotDrift: a symlink of the user's to a
-// directory of their own, a copy edited where it is and a disabled
-// configuration's empty place are no drift, and skill place never touches
-// them, whatever flag it is given: the link and the copy are named in a
-// warning and counted as skipped, as an install skips them, and a disabled
-// configuration is not placed into without --to. Where a missing placement
-// is put back beside them, they are still left alone.
+// directory of their own and a copy edited where it is are no drift, and
+// skill place never touches them, whatever flag it is given: the link and
+// the copy are named in a warning and counted as skipped, as an install
+// skips them. Where a missing placement is put back beside them, they are
+// still left alone.
 func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
@@ -370,15 +349,12 @@ func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
 	cortex := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
 	kiro := filepath.Join(h.home, ".kiro", "skills", "alpha")
-	copilot := filepath.Join(h.home, ".copilot", "skills", "alpha")
 	mine := filepath.Join(h.home, "my-alpha")
 	copyTree(t, filepath.Join(h.library, "alpha"), mine)
 	remove(t, claude)
 	link(t, mine, claude)
 	editCopy(t, cortex)
 	edited := libraryTree(t, cortex)
-	remove(t, copilot)
-	h.mustRun("config", "disable", "github-copilot")
 	equal(t, "drift", drift(h.listed("alpha")), "")
 
 	for _, flag := range []string{"", "--force"} {
@@ -386,19 +362,17 @@ func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 		if flag != "" {
 			args = append(args, flag)
 		}
-		contains(t, "skill place "+flag, placesNothing(t, h, args...), "✓ placed alpha in 2 configurations, 2 placements skipped\n")
+		contains(t, "skill place "+flag, placesNothing(t, h, args...), "✓ placed alpha in 3 configurations, 2 placements skipped\n")
 	}
 	linksToLibrary(t, "claude's own link", claude, mine)
 	sameTree(t, "cortex's edited copy", libraryTree(t, cortex), edited)
-	nothingAt(t, "copilot's place", copilot)
 
 	remove(t, kiro)
 	out := h.mustRun("--json", "skill", "place", "alpha")
-	equal(t, "summary", h.one(out.stdout, "result")["summary"], "placed alpha in 2 configurations, 2 placements skipped")
+	equal(t, "summary", h.one(out.stdout, "result")["summary"], "placed alpha in 3 configurations, 2 placements skipped")
 	linksToLibrary(t, "kiro-cli's placement", kiro, filepath.Join(h.library, "alpha"))
 	linksToLibrary(t, "claude's own link", claude, mine)
 	sameTree(t, "cortex's edited copy", libraryTree(t, cortex), edited)
-	nothingAt(t, "copilot's place", copilot)
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"),
 		claude+" is a link of your own and was kept; no placement was made for claude-code\n"+
 			keptCopyWarning(cortex, "alpha", "agentx skill remove alpha --from cortex", "agentx skill place alpha --to cortex --copy"))
@@ -790,9 +764,8 @@ func TestSkillPlaceRefusesAPathThatOverlapsTheLibrary(t *testing.T) {
 // the inner place resolves into the library, and placing it would change
 // the library; placed first, it would change what the outer directory was
 // judged to hold. A place the run does not write goes with the outer
-// directory all the same, whatever it holds, a disabled client's skills
-// directory included, which skill place without --to never places into
-// but still must not delete. skill place refuses each whatever it is told,
+// directory all the same, whatever it holds, and skill place must not
+// delete it either. skill place refuses each whatever it is told,
 // names both paths and changes nothing. What else can lie inside the
 // directory is judged in TestPlacePlanRefusals.
 func TestSkillPlaceRefusesAPlaceInsideAnother(t *testing.T) {
@@ -813,10 +786,10 @@ func TestSkillPlaceRefusesAPlaceInsideAnother(t *testing.T) {
 			link(t, filepath.Join(claude, "sub"), skills)
 			return filepath.Join(lib, "sub", "alpha", "x.md")
 		}},
-		{"a disabled client's skills directory inside the directory", func(t *testing.T, h *harness, lib, claude, cortex string) string {
-			// Cortex Code is disabled, so skill place never places into it, but its
-			// skills directory, beta's edited copy in it, is still inside
-			// Claude Code's displaced directory.
+		{"a client's skills directory the run does not write inside the directory", func(t *testing.T, h *harness, lib, claude, cortex string) string {
+			// Cortex Code's placement of alpha is already right, so skill place
+			// does not write it, but its skills directory, beta's edited copy
+			// in it, is inside Claude Code's displaced directory.
 			writeFile(t, mkdirs(t, filepath.Join(h.library, "beta"), "SKILL.md"), skill("beta", "A skill of my own"))
 			h.mustRun("skill", "place", "beta", "--to", "cortex", "--copy")
 			skills := filepath.Dir(cortex)
@@ -827,7 +800,6 @@ func TestSkillPlaceRefusesAPlaceInsideAnother(t *testing.T) {
 				t.Fatal(err)
 			}
 			link(t, vendor, skills)
-			h.mustRun("config", "disable", "cortex")
 			return filepath.Join(vendor, "beta", "mine.md")
 		}},
 	} {
@@ -1095,7 +1067,7 @@ func TestSkillPlaceRefusesAnOverlapSpelledInAnotherCase(t *testing.T) {
 // directory, Augment's a symlink to AdaL's, and copy_mode records a copy
 // for Augment alone. The place both read is put back once, as a copy,
 // since a copy placed for Augment is the one AdaL reads, and counted for both configurations,
-// whether skill place names the two or covers every enabled configuration;
+// whether skill place names the two or covers every configuration;
 // copy_mode is left as it is.
 func TestSkillPlaceJudgesASharedPlaceOnce(t *testing.T) {
 	t.Parallel()
@@ -1283,9 +1255,9 @@ func TestSkillPlaceForceOnWhatItCannotJudge(t *testing.T) {
 // the same content, which every run that replaces a directory refuses,
 // another skill's library entry comes to lead into the displaced
 // directory, which the overlap read again under the lock refuses by name,
-// or the settings disable the configuration. The run then refuses before
-// it writes a journal and changes nothing, and the change is there
-// afterwards.
+// or the settings make the configuration place copies. The run then
+// refuses before it writes a journal and changes nothing, and the change
+// is there afterwards.
 func TestSkillPlaceRefusesWhenItsInputsChange(t *testing.T) {
 	t.Parallel()
 	moved := "the import branch refs/heads/managed/alpha moved while alpha was being placed, so nothing was changed"
@@ -1362,7 +1334,7 @@ func TestSkillPlaceRefusesWhenItsInputsChange(t *testing.T) {
 		{"the settings change", "--force", changed, "", "", func(t *testing.T, h *harness, _, _, _ string) (string, func(*testing.T)) {
 			settings := filepath.Join(h.agentx, "settings.json")
 			edited := readSettingsFile(t, h)
-			edited["disabled_configurations"] = []any{"claude-code"}
+			edited["copy_configurations"] = []any{"claude-code"}
 			b, err := json.Marshal(edited)
 			if err != nil {
 				t.Fatal(err)

@@ -29,8 +29,8 @@ Text output is coloured when it goes to a terminal. Each colour has one meaning:
 
 | Colour | Meaning |
 |---|---|
-| Green | OK, enabled |
-| Yellow | Warning, hint, disabled |
+| Green | OK |
+| Yellow | Warning, hint, turned off |
 | Red | Failure, error |
 | Blue | Information |
 | Cyan | A key, a command or flag name, or a count |
@@ -100,4 +100,4 @@ Set it to move that directory. agentx needs `HOME`, and reads `XDG_CONFIG_HOME` 
 
 Add `--json` to any command to print one JSON object per line. The agentx desktop app reads this output. From a terminal, the text output is all you need.
 
-Each object carries its `type` and the output `schema_version`, which [`agentx version`](/cli/version) prints. Schema version `2` names the result of a scan `inventory`, emitted by `agentx scan` and `agentx serve`; version `1` called it `snapshot`. If a script reads `snapshot` events, change it to read `inventory` events. Schema version `6` names the content hash of the source version a skill is based on `source_hash`; version `5` called it `base_hash`. Schema version `7` names each skill of an `inventory` by where it comes from and its name, lists its versions and the paths it is at, and keys each entry of its `installs` by `source` and `dir`, the skill's folder name in its source, or by `hub` and `name`, and drops `fork_id` from every event; version `6` listed one skill per content hash, with the configurations that see each path, and keyed `installs` by `source` and `subpath`, or by `fork_id`. Schema version `8` keeps the library in agentx home and makes Universal, `~/.agents/skills`, a configuration of its own: `reads_library` is now `reads_universal`, the placement `library` is now `universal`, and `library_skill` no longer lists the universal clients.
+Each object carries its `type` and the output `schema_version`, which [`agentx version`](/cli/version) prints. Schema version `2` names the result of a scan `inventory`, emitted by `agentx scan` and `agentx serve`; version `1` called it `snapshot`. If a script reads `snapshot` events, change it to read `inventory` events. Schema version `6` names the content hash of the source version a skill is based on `source_hash`; version `5` called it `base_hash`. Schema version `7` names each skill of an `inventory` by where it comes from and its name, lists its versions and the paths it is at, and keys each entry of its `installs` by `source` and `dir`, the skill's folder name in its source, or by `hub` and `name`, and drops `fork_id` from every event; version `6` listed one skill per content hash, with the configurations that see each path, and keyed `installs` by `source` and `subpath`, or by `fork_id`. Schema version `8` keeps the library in agentx home and makes Universal, `~/.agents/skills`, a configuration of its own: `reads_library` is now `reads_universal`, the placement `library` is now `universal`, and `library_skill` no longer lists the universal clients. Schema version `9` drops `enabled` from each configuration of an `inventory`: every configuration agentx detects gets a skill you install or place without `--to`.

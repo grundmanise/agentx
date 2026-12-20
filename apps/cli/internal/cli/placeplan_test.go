@@ -19,12 +19,12 @@ import (
 // refusal turns on is a case here, and the end-to-end tests keep one run
 // per refusal message.
 type placeRig struct {
-	t                *testing.T
-	user             string // the user's HOME
-	library, lib     string // the library, and alpha's directory in it
-	claude, cursor   string // alpha's place in Claude Code's and Cursor's skills directories
-	copies, disabled []string
-	flags            []string // the --to and --copy a hint repeats
+	t              *testing.T
+	user           string   // the user's HOME
+	library, lib   string   // the library, and alpha's directory in it
+	claude, cursor string   // alpha's place in Claude Code's and Cursor's skills directories
+	copies, left   []string // the configurations whose placement copies, and those --to leaves out
+	flags          []string // the --to and --copy a hint repeats
 }
 
 func newPlaceRig(t *testing.T) *placeRig {
@@ -59,7 +59,7 @@ func (r *placeRig) judge() (plain, forced string) {
 	}
 	var asked []string
 	for _, t := range detected {
-		if !slices.Contains(r.disabled, t.id) {
+		if !slices.Contains(r.left, t.id) {
 			asked = append(asked, t.id)
 		}
 	}
@@ -190,9 +190,9 @@ func TestPlacePlanRefusals(t *testing.T) {
 			r.flags = placeFlags([]string{"claude-code"}, true)
 			return strings.Replace(differs(r), "alpha --force", "alpha --to claude-code --copy --force", 1), ""
 		}},
-		{"a directory that differs, of a disabled configuration", func(t *testing.T, r *placeRig) (string, string) {
+		{"a directory that differs, of a configuration --to leaves out", func(t *testing.T, r *placeRig) (string, string) {
 			displace(t, r.lib, r.cursor, true)
-			r.disabled = []string{"cursor"}
+			r.left = []string{"cursor"}
 			return "", ""
 		}},
 
@@ -386,8 +386,8 @@ func TestPlacePlanRefusals(t *testing.T) {
 			m := overlap(nestedOverlap(r.cursor, r.claude))
 			return m, m
 		}},
-		{"a disabled client's skills directory inside the directory", func(t *testing.T, r *placeRig) (string, string) {
-			r.disabled = []string{"cursor"}
+		{"the skills directory of a client --to leaves out inside the directory", func(t *testing.T, r *placeRig) (string, string) {
+			r.left = []string{"cursor"}
 			displace(t, r.lib, r.claude, true)
 			vendor := filepath.Join(r.claude, "vendor")
 			if err := os.Rename(filepath.Dir(r.cursor), vendor); err != nil {

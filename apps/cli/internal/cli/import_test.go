@@ -64,13 +64,12 @@ func (h *harness) offline() {
 }
 
 // exportedFrom builds a machine with settings worth restoring and exports
-// it: a label, a disabled configuration, two sources one of which is
-// pinned, two skills and a copy mode.
+// it: a label, two sources one of which is pinned, two skills and a copy
+// mode.
 func exportedFrom(t *testing.T) (*harness, string) {
 	t.Helper()
 	h, s := installHarness(t)
 	equal(t, "label", h.run("config", "set", "label", "first-laptop").exit, 0)
-	equal(t, "disable", h.run("config", "disable", "gemini-cli").exit, 0)
 	equal(t, "add", h.run("skill", "add", s.url, "--all", "--to", "cortex", "--copy").exit, 0)
 	other := h.newSourceRepo("other", true)
 	other.skill("tools/gamma", "gamma", "The third skill", nil)
@@ -266,7 +265,7 @@ func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 	third := s.commit("third version")
 	writeFile(t, filepath.Join(h.library, "beta", "draft.md"), "an edit\n")
 	follow := h.exportPath("follow.json")
-	writeFile(t, follow, `{"schema_version": 2, "settings": {"schema_version": 1}, "skills": [
+	writeFile(t, follow, `{"schema_version": 5, "settings": {"schema_version": 1}, "skills": [
 		{"name": "alpha", "source": "`+s.url+`", "subpath": "skills/alpha", "placements": ["claude-code", "cortex", "universal"]},
 		{"name": "beta", "source": "`+s.url+`", "subpath": "skills/beta", "placements": ["claude-code", "cortex", "universal"]}]}`)
 
@@ -437,7 +436,7 @@ func TestImportOfAPartialSnapshot(t *testing.T) {
 	to, s := installHarness(t)
 	to.mustRun("config", "set", "label", "old-label")
 	file := to.exportPath("partial.json")
-	writeFile(t, file, `{"schema_version": 2, "settings": {"schema_version": 1, "label": "new-label"}, "skills": [{"name": "alpha",
+	writeFile(t, file, `{"schema_version": 5, "settings": {"schema_version": 1, "label": "new-label"}, "skills": [{"name": "alpha",
 		"source": "`+s.url+`", "subpath": "skills/alpha", "placements": ["claude-code"]}]}`)
 
 	refused := to.run("snapshot", "apply", file)
@@ -452,11 +451,11 @@ func TestImportOfAPartialSnapshot(t *testing.T) {
 
 // soundSnapshot is a snapshot agentx would write, with one sound entry,
 // which each case of the refusal tests below changes in one place.
-const soundSnapshot = `{"schema_version": 2,
+const soundSnapshot = `{"schema_version": 5,
  "machine": {"id": "0123456789abcdef0123456789abcdef", "label": "first-laptop"},
  "settings": {"schema_version": 1, "label": "first-laptop", "accept_operations": false,
-  "ignore_system_files": true, "disabled_configurations": [], "sources": [], "copy_mode": {}},
- "configurations": [{"id": "claude-code", "client": "claude-code", "name": "Claude Code", "enabled": true, "reads_universal": false}],
+  "ignore_system_files": true, "sources": [], "copy_mode": {}},
+ "configurations": [{"id": "claude-code", "client": "claude-code", "name": "Claude Code", "reads_universal": false}],
  "skills": [{"name": "alpha", "kind": "managed", "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   "source": "https://github.com/example/skills", "subpath": "skills/alpha",
   "source_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", "placements": ["claude-code"]}],
@@ -501,7 +500,7 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 	}
 	for name, content := range map[string]string{
 		"sound": soundSnapshot,
-		"partial": `{"schema_version": 2, "settings": {"schema_version": 1}, "skills": [
+		"partial": `{"schema_version": 5, "settings": {"schema_version": 1}, "skills": [
 			{"name": "alpha", "source": "https://github.com/example/skills", "subpath": "skills/alpha", "placements": ["claude-code", "cursor"]},
 			{"name": "notes", "placements": []},
 			{"name": "mine", "kind": "unmanaged", "placements": ["claude-code"]}]}`,
@@ -550,8 +549,8 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 		{"trailing rubbish", soundSnapshot + "}", "not an agentx snapshot"},
 		{"no version", `{"settings":{},"skills":[]}`, "carries no schema_version"},
 		{"settings of JSON null", edited(func(doc map[string]any) { doc["settings"] = nil }), "carries no settings"},
-		{"a later version", edited(func(doc map[string]any) { doc["schema_version"] = 5 }), "schema version 5, and this agentx reads version 4"},
-		{"the export document of version 1", edited(func(doc map[string]any) { doc["schema_version"] = 1 }), "schema version 1, and this agentx reads version 4"},
+		{"a later version", edited(func(doc map[string]any) { doc["schema_version"] = 6 }), "schema version 6, and this agentx reads version 5"},
+		{"the export document of version 1", edited(func(doc map[string]any) { doc["schema_version"] = 1 }), "schema version 1, and this agentx reads version 5"},
 		{"a field agentx does not know", edited(func(doc map[string]any) { doc["inventory"] = map[string]any{} }), "not an agentx snapshot"},
 		{"a server field agentx does not know", edited(func(doc map[string]any) {
 			doc["mcp_servers"] = []any{map[string]any{"name": "s", "physical_id": "x"}}
@@ -639,22 +638,16 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 			map[string]any{"url": "https://github.com/example/alpha"},
 		}), "sorted by url"},
 
-		// disabled_configurations holds ids config disable wrote, which
-		// are slugs of the client registry and nothing else.
-		{"a disabled configuration carrying an escape", settingsWith("disabled_configurations",
-			[]any{"\u001b[31mcursor"}), "not a configuration id"},
-		{"a disabled configuration of ten thousand characters", settingsWith("disabled_configurations",
-			[]any{strings.Repeat("a", 10000)}), "not a configuration id"},
-		{"a configuration disabled twice", settingsWith("disabled_configurations",
-			[]any{"cursor", "cursor"}), "disabled twice"},
-		{"disabled configurations out of order", settingsWith("disabled_configurations",
-			[]any{"cursor", "codex"}), "must be sorted"},
-		// copy_configurations, which config placement writes, is held to the
-		// same rule.
+		// copy_configurations holds ids config placement wrote, which are
+		// slugs of the client registry and nothing else.
 		{"a copy configuration carrying an escape", settingsWith("copy_configurations",
-			[]any{"\u001b[31mcursor"}), "copy_configurations holds"},
+			[]any{"\u001b[31mcursor"}), "not a configuration id"},
+		{"a copy configuration of ten thousand characters", settingsWith("copy_configurations",
+			[]any{strings.Repeat("a", 10000)}), "not a configuration id"},
 		{"a configuration that places copies twice", settingsWith("copy_configurations",
 			[]any{"cursor", "cursor"}), "places copies twice"},
+		{"copy configurations out of order", settingsWith("copy_configurations",
+			[]any{"cursor", "codex"}), "must be sorted"},
 
 		// copy_mode is kept as raw JSON so that a write never loses it,
 		// which is also why a spelling agentx would not write is kept for
@@ -989,17 +982,16 @@ func TestImportFillsInWhatADocumentLeavesOut(t *testing.T) {
 	to := newHarness(t)
 	to.build(t, fixture{dirs: []string{".claude"}})
 	file := to.exportPath("minimal.json")
-	writeFile(t, file, `{"schema_version":2,"machine":{"id":"0123456789abcdef0123456789abcdef","label":"other"},`+
+	writeFile(t, file, `{"schema_version":5,"machine":{"id":"0123456789abcdef0123456789abcdef","label":"other"},`+
 		`"settings":{"schema_version":1},"skills":[]}`)
 
 	out := to.run("snapshot", "apply", file, "--yes")
 	equal(t, "exit", out.exit, 0)
-	contains(t, "stdout", out.stdout, "✓ Snapshot applied\n\nAgents enabled\n")
+	equal(t, "stdout", out.stdout, "✓ Snapshot applied\n")
 	equal(t, "the settings", readText(t, home.SettingsPath(to.agentx)), `{
   "schema_version": 1,
   "accept_operations": false,
   "ignore_system_files": true,
-  "disabled_configurations": [],
   "copy_configurations": [],
   "sources": [],
   "copy_mode": {}
@@ -1020,7 +1012,7 @@ func TestImportSaysWhyWithoutEchoingTheDocument(t *testing.T) {
 	h := newHarness(t)
 	h.build(t, fixture{dirs: []string{".claude"}})
 	file := h.exportPath("evil.json")
-	writeFile(t, file, "{\"schema_version\": 2, \"\\u001b[31mred\\r\": 1}")
+	writeFile(t, file, "{\"schema_version\": 5, \"\\u001b[31mred\\r\": 1}")
 
 	out := h.run("snapshot", "apply", file, "--yes")
 	equal(t, "exit", out.exit, 6)
@@ -1043,25 +1035,24 @@ func TestValidSettingsCoversEveryFieldOfTheSettings(t *testing.T) {
 	// it to what agentx would write. A bool is its own whole domain: the
 	// decoder refuses anything else, so there is nothing left to check.
 	covered := map[string]string{
-		"Settings.SchemaVersion":          "badSchemaVersion",
-		"Settings.Label":                  "badLabel (validLabel, as config set label is)",
-		"Settings.AcceptOperations":       "a bool: the JSON type is the whole domain",
-		"Settings.IgnoreSystemFiles":      "a bool: the JSON type is the whole domain",
-		"Settings.Telemetry":              "never imported: snapshot apply keeps this machine's own value",
-		"Settings.DisabledConfigurations": "badDisabledConfigurations",
-		"Settings.CopyConfigurations":     "badCopyConfigurations",
-		"Settings.SkillsFolder":           "never imported: snapshot apply keeps this machine's own value",
-		"Settings.Sources":                "badSources",
-		"Settings.CopyMode":               "badCopyMode",
-		"Source.URL":                      "sourceRefusal, through badSourceURL",
-		"Source.Alias":                    "sourceRefusal, through badSourceURL",
-		"Source.Hub":                      "sourcesRefusal: on one entry at most, no shared source of its repository",
-		"Source.Pin":                      "sourceRefusal, through source.ValidRef",
-		"Source.Access":                   "sourceRefusal: writable, read-only or absent; an import then forgets it",
-		"Source.AccessChecked":            "sourceRefusal, through fetchTime; an import then forgets it",
-		"Source.DefaultBranch":            "sourceRefusal, through source.ValidRef",
-		"Source.LastFetched":              "sourceRefusal, through fetchTime",
-		"Source.Added":                    "sourceRefusal, through addedTime",
+		"Settings.SchemaVersion":      "badSchemaVersion",
+		"Settings.Label":              "badLabel (validLabel, as config set label is)",
+		"Settings.AcceptOperations":   "a bool: the JSON type is the whole domain",
+		"Settings.IgnoreSystemFiles":  "a bool: the JSON type is the whole domain",
+		"Settings.Telemetry":          "never imported: snapshot apply keeps this machine's own value",
+		"Settings.CopyConfigurations": "badCopyConfigurations",
+		"Settings.SkillsFolder":       "never imported: snapshot apply keeps this machine's own value",
+		"Settings.Sources":            "badSources",
+		"Settings.CopyMode":           "badCopyMode",
+		"Source.URL":                  "sourceRefusal, through badSourceURL",
+		"Source.Alias":                "sourceRefusal, through badSourceURL",
+		"Source.Hub":                  "sourcesRefusal: on one entry at most, no shared source of its repository",
+		"Source.Pin":                  "sourceRefusal, through source.ValidRef",
+		"Source.Access":               "sourceRefusal: writable, read-only or absent; an import then forgets it",
+		"Source.AccessChecked":        "sourceRefusal, through fetchTime; an import then forgets it",
+		"Source.DefaultBranch":        "sourceRefusal, through source.ValidRef",
+		"Source.LastFetched":          "sourceRefusal, through fetchTime",
+		"Source.Added":                "sourceRefusal, through addedTime",
 	}
 	for _, spec := range []struct {
 		kind string
@@ -1098,7 +1089,7 @@ func TestImportRefusesADocumentNoMachineWrote(t *testing.T) {
 	before := readText(t, home.SettingsPath(h.agentx))
 
 	file := h.exportPath("enormous.json")
-	head := `{"schema_version":2,"machine":{"id":"0123456789abcdef0123456789abcdef","label":"a"},` +
+	head := `{"schema_version":5,"machine":{"id":"0123456789abcdef0123456789abcdef","label":"a"},` +
 		`"settings":{"schema_version":1,"label":"`
 	writeFile(t, file, head+strings.Repeat("L", documentLimit)+`"},"skills":[]}`)
 
@@ -1230,8 +1221,7 @@ func TestImportGoesOnWhenASourceCannotBeAdded(t *testing.T) {
 		"Sources added (2)\n  "+other.url+"\n  "+s.url+"\n\n"+
 		"Sources not added (2)\n"+
 		"  agentx source add "+hub+" --hub\n"+
-		"  agentx source add "+shared+"#v1\n\n"+
-		"Agents enabled\n  Claude Code\n")
+		"  agentx source add "+shared+"#v1\n")
 	contains(t, "stderr", out.stderr, "warning: could not add a source of the imported settings: "+shared+": git ")
 	contains(t, "stderr", out.stderr, "warning: could not add a source of the imported settings: cannot reach the hub "+hub+": ")
 	if !lexists(filepath.Join(to.home, ".claude", "skills", "alpha")) {
@@ -1458,36 +1448,5 @@ func TestImportWithNoSkillsStillAddsTheSources(t *testing.T) {
 	}
 	if !reflect.DeepEqual(notAdded, want) {
 		t.Errorf("the imported sources not added are\n %+v\nwant\n %+v", notAdded, want)
-	}
-}
-
-// A version 3 snapshot holds one signature and its tools on a server; a
-// reader moves them into the server's one version, which each of its
-// declarations answered with, and one never handshaken has no version.
-func TestDecodeSnapshotMovesAServerSignatureIntoItsVersion(t *testing.T) {
-	t.Parallel()
-	doc := `{"schema_version": 3, "settings": {"schema_version": 1}, "mcp_servers": [
-  {"logical_id": "server:a", "name": "github", "signature": "` + strings.Repeat("a", 64) + `",
-   "tools": [{"id": "tool:x", "kind": "tool", "name": "search", "description": "Search", "hash": "1", "schema_hash": "2"}],
-   "occurrences": [{"configuration": "claude-code", "command": "npx", "args": [], "env_keys": [], "url": "", "header_keys": [], "transport": "stdio"}]},
-  {"name": "never", "signature": "none", "occurrences": [{"configuration": "cursor", "command": "x", "args": [], "env_keys": [], "url": "", "header_keys": [], "transport": "stdio"}]}]}`
-	snap, err := decodeSnapshot("snapshot.json", []byte(doc))
-	if err != nil {
-		t.Fatal(err)
-	}
-	github, never := snap.MCPServers[0], snap.MCPServers[1]
-	equal(t, "versions", len(github.Versions), 1)
-	equal(t, "signature", github.Versions[0].Signature, strings.Repeat("a", 64))
-	equal(t, "tools", fmt.Sprint(github.Versions[0].Tools), "[{tool:x tool search  Search 1 2}]")
-	equal(t, "occurrence signature", github.Occurrences[0].Signature, strings.Repeat("a", 64))
-	equal(t, "legacy cleared", github.LegacySignature+fmt.Sprint(github.LegacyTools), "[]")
-	equal(t, "never versions", len(never.Versions), 0)
-	equal(t, "never occurrence signature", never.Occurrences[0].Signature, "none")
-	b, err := json.Marshal(snap.MCPServers)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(b), `"tools":[{"id":"tool:x"`) && !strings.Contains(string(b), `"versions":[{"signature"`) {
-		t.Errorf("written again with its tools outside a version: %s", b)
 	}
 }

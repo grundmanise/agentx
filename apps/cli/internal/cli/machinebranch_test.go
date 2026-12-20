@@ -465,7 +465,6 @@ func TestCloudSnapshot(t *testing.T) {
 	t.Parallel()
 	settings := home.DefaultSettings()
 	settings.Label, settings.Telemetry, settings.AcceptOperations = "work-laptop", "on", true
-	settings.DisabledConfigurations = []string{"cursor"}
 	settings.CopyConfigurations = []string{"claude-code"}
 	settings.CopyMode = json.RawMessage(`{"pdf":["codex"]}`)
 	settings.SetSource(home.Source{URL: "https://github.com/example/skills", Pin: "v1", Access: home.AccessReadOnly})
@@ -476,7 +475,7 @@ func TestCloudSnapshot(t *testing.T) {
 		SchemaVersion:  snapshotSchemaVersion,
 		Machine:        &exportMachine{ID: strings.Repeat("a", 32), Label: "work-laptop"},
 		Settings:       settings,
-		Configurations: []snapshotConfiguration{{ID: "claude-code", Client: "claude-code", Name: "Claude Code", Enabled: true}},
+		Configurations: []snapshotConfiguration{{ID: "claude-code", Client: "claude-code", Name: "Claude Code"}},
 		Skills:         []snapshotSkill{{Name: "pdf", Kind: "managed", Source: "https://github.com/example/skills", Subpath: ptr("pdf"), Placements: []string{"codex"}}},
 		MCPServers:     []snapshotServer{{Name: "github", Occurrences: []snapshotServerOccurrence{{Configuration: "claude-code", Command: "npx", Args: []string{"secret"}}}}},
 		Plugins:        []snapshotPlugin{{Name: "tool", Marketplace: "market", Configuration: "claude-code"}},
@@ -485,8 +484,8 @@ func TestCloudSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	equal(t, "the cloud snapshot", string(b), `{"schema_version":4,`+
-		`"settings":{"schema_version":1,"accept_operations":false,"ignore_system_files":true,"disabled_configurations":[],"copy_configurations":["claude-code"],`+
+	equal(t, "the cloud snapshot", string(b), `{"schema_version":5,`+
+		`"settings":{"schema_version":1,"accept_operations":false,"ignore_system_files":true,"copy_configurations":["claude-code"],`+
 		`"sources":[{"url":"https://github.com/example/skills","pin":"v1"},{"url":"https://github.com/me/agentx-hub","hub":true}],"copy_mode":{"pdf":["codex"]}},`+
 		`"configurations":[],"skills":[{"name":"pdf","kind":"managed","source":"https://github.com/example/skills","subpath":"pdf","placements":["codex"]}],`+
 		`"mcp_servers":[],"plugins":[]}`)

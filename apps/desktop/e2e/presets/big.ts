@@ -1,6 +1,5 @@
 // A big machine for the lists at scale: 2,000 skills from 50 sources, installed into Claude Code,
-// and 40 agents, all but Claude Code disabled. The last source holds one skill more, which
-// nothing installed.
+// and 40 agents. The last source holds one skill more, which nothing installed.
 import { agentIds } from "./agents.ts";
 import { addAgents, agentx, sourceRepo } from "./kit.ts";
 import type { Machine, Skill } from "./kit.ts";
@@ -46,12 +45,6 @@ export const extra = skill(sources * perSource);
 
 export const big = (m: Machine): void => {
   addAgents(m, agentIds);
-  agentx(
-    m,
-    "config",
-    "disable",
-    ...agentIds.filter((id) => id !== "claude-code")
-  );
   for (let i = 0; i < sources; i += 1) {
     const skills = Array.from({ length: perSource }, (_, j) =>
       skill(i * perSource + j)
@@ -67,7 +60,9 @@ export const big = (m: Machine): void => {
       "skill",
       "add",
       url,
-      ...(last ? skills.flatMap(({ name }) => ["--name", name]) : ["--all"])
+      ...(last ? skills.flatMap(({ name }) => ["--name", name]) : ["--all"]),
+      "--to",
+      "claude-code"
     );
   }
 };

@@ -209,7 +209,7 @@ agentx skill remove <name> --machine cloud --from claude-code
 agentx skill remove <name> --machine cloud
 ```
 
-- `skill place` without `--to` places the skill in every configuration your computer detects and enables. Sessions then take the skill's latest version.
+- `skill place` without `--to` places the skill in every configuration agentx detects on this machine. Sessions then take the skill's latest version.
 - Add `--copy` to `skill place` for a client that cannot follow a symlink. Sessions then give that client a copy of the skill.
 - `skill remove` with `--from` takes the skill out of those configurations and keeps it on the cloud machine. Without `--from`, it takes the skill off the cloud machine.
 - Each command commits to `machines/cloud` on your hub, pushes, and changes nothing on your computer.

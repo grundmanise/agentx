@@ -50,8 +50,6 @@ SETTINGS
   config list                             Print every setting
   config get <key>                        Print one setting
   config set <key> <value>                Change one setting
-  config enable <id>...                   Select a client for placements by default
-  config disable <id>...                  Leave a client out of placements by default
   config placement <id> <mode>            Choose whether a client gets symlinks or copies
   config skills-folder <folder>           Choose the folder new hub skills go in
   config remove <id>...                   Delete the configuration directory of a client
@@ -64,7 +62,7 @@ INVENTORY AND DIAGNOSTICS
   update                                  Update agentx to the latest release, or check for one
 
 Examples:
-  agentx skill add anthropics/skills --name pdf  install one skill into every enabled client
+  agentx skill add anthropics/skills --name pdf  install one skill into every client
   agentx skill new release-notes                 create a hub skill
   agentx skill check-updates                     see what changed upstream before you update
   agentx snapshot save --machine cloud           seed the cloud machine with this one's skills

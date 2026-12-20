@@ -29,7 +29,7 @@ const (
 	// which is what an installer that copies over links leaves, or the
 	// library's own link where copy_mode records a copy.
 	driftDisplaced = "displaced"
-	// driftMissing is an enabled configuration with nothing at its place:
+	// driftMissing is a configuration with nothing at its place:
 	// the skill is not placed there, whether it never was or the placement
 	// went. It says what is not placed and asks for nothing.
 	driftMissing = "missing"
@@ -210,14 +210,11 @@ func (sc skillContext) observationOf(ctx context.Context, inv *invocation, lib s
 // about, see ownPlaces and placeSite.drift, each once, sorted.
 //
 // The rule is literal: a skill placed with --to, or taken out of one
-// configuration with --from, is missing from every other enabled one, which
-// is what the word is there to say. It is information and never a failure.
+// configuration with --from, is missing from every other one, which is
+// what the word is there to say. It is information and never a failure.
 func (sc skillContext) placementDrift(inv *invocation, lib scan.LibrarySkill) []string {
 	var drift []string
-	for _, p := range ownPlaces(sc.targets, lib.Name, sc.disabled, sc.modes[lib.Name]) {
-		if !p.asked() {
-			continue
-		}
+	for _, p := range ownPlaces(sc.targets, lib.Name, nil, sc.modes[lib.Name]) {
 		if word := p.drift(lib.Path); word != "" && !slices.Contains(drift, word) {
 			drift = append(drift, word)
 		}
@@ -233,24 +230,24 @@ type placeSite struct {
 	path    string        // the place, as the first of targets names it
 	targets []placeTarget // the configurations whose own place it is, in detection order
 	paths   []string      // the place as each of targets names it, in the same order
-	enabled []string      // the ids of those of them the settings do not disable
+	covered []string      // the ids of those of them the command covers
 	copied  bool          // copy_mode records a copy for one of them, so the place is to hold a copy
 }
 
-// asked reports whether drift asks what the place holds: whether one of
-// the configurations whose own place it is is enabled.
-func (p placeSite) asked() bool { return len(p.enabled) > 0 }
+// asked reports whether the command covers the place: whether it covers one
+// of the configurations whose own place it is.
+func (p placeSite) asked() bool { return len(p.covered) > 0 }
 
 // ownPlaces are the places of the skill called name, one per path, in the
 // order the configurations were detected, judged against the configurations
-// the settings disable and the ones copy_mode records a copy of the skill
-// for. Drift reads them, and skill place puts back what drift finds there.
+// left out, which skill place --to leaves out, and the ones copy_mode
+// records a copy of the skill for. Drift reads them, and skill place puts
+// back what drift finds there.
 //
-// Only an enabled configuration is asked about: a disabled one is one the
-// user chose not to place into. A path two configurations share, one of
-// their skills directories a symlink to the other's, is one place and is
-// judged once, as refreshCopies plans it once: it is asked about when
-// either configuration is enabled, and it is to hold a copy when copy_mode
+// A path two configurations share, one of their skills directories a
+// symlink to the other's, is one place and is judged once, as
+// refreshCopies plans it once: it is covered when either configuration is,
+// and it is to hold a copy when copy_mode
 // records one for either of them, since a copy placed for one is the copy
 // the other reads. Judged for each configuration on its own, the copy
 // agentx placed for one would read as a directory displacing the other's
@@ -259,7 +256,7 @@ func (p placeSite) asked() bool { return len(p.enabled) > 0 }
 // The link's own spelling in another case is included: places are told
 // apart as placeKey tells them, and each configuration keeps its own
 // spelling in paths.
-func ownPlaces(targets []placeTarget, name string, disabled, copies []string) []placeSite {
+func ownPlaces(targets []placeTarget, name string, left, copies []string) []placeSite {
 	var places []placeSite
 	var keys []placeKey // the key of each of places, in the same order
 	for _, t := range targets {
@@ -274,8 +271,8 @@ func ownPlaces(targets []placeTarget, name string, disabled, copies []string) []
 		p := &places[i]
 		p.targets = append(p.targets, t)
 		p.paths = append(p.paths, path)
-		if !slices.Contains(disabled, t.id) {
-			p.enabled = append(p.enabled, t.id)
+		if !slices.Contains(left, t.id) {
+			p.covered = append(p.covered, t.id)
 		}
 		p.copied = p.copied || slices.Contains(copies, t.id)
 	}
@@ -459,7 +456,6 @@ func newSkillContext(ctx context.Context, inv *invocation, records map[string]li
 		modes:         modes,
 		sources:       sourceURLs(s),
 		hub:           hub.URL,
-		disabled:      s.DisabledConfigurations,
 		targets:       withCopies(inv.detectedTargets(), s.CopyConfigurations),
 		merges:        merges,
 		published:     published,

@@ -391,7 +391,7 @@ const AgentsStep = ({
  */
 const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
   const library = useAppStore((s) => s.inventory?.library) ?? noEntries;
-  const { chosen, choose, direct, enabled, universal } = useAgentTargets();
+  const { chosen, choose, direct, remember, universal } = useAgentTargets();
   const [step, setStep] = useState<"skills" | "agents">("skills");
   const [link, setLink] = useState("");
   // The field as it stands, for a lookup that ends after the link changed.
@@ -473,8 +473,9 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
       return;
     }
     setProblem(undefined);
+    remember();
     const plan = linkAdd({
-      enabled,
+      every: direct.map((c) => c.id),
       link: found.link,
       selected,
       targets: chosen,

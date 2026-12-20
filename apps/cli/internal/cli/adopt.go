@@ -143,7 +143,7 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"other tool's files are never touched. With --from skills-cli or --from\n" +
 			"skillshare, look at the skills of that tool alone.\n\n" +
 			"Importing a skill installs it from its source, as 'agentx skill add' does, at\n" +
-			"the version the source holds now, and places it in every enabled configuration.\n" +
+			"the version the source holds now, and places it in every configuration.\n" +
 			"Whatever the library holds under the skill's name gives way to that version, so\n" +
 			"an edit made to the other tool's copy is gone, and so does the copy that tool\n" +
 			"made in an agent client's skills directory. A skill installed from a place\n" +
@@ -363,7 +363,7 @@ func fromSource(rec lineage.Record) bool { return rec.Kind == lineage.KindManage
 
 // leftovers are the folders in agent clients' own skills directories under
 // the names of skills agentx installed from a source, among names, that are
-// no placement of them, by skill name, as the enabled configurations whose
+// no placement of them, by skill name, as the configurations whose
 // directories hold them. They are the copies another tool made, which an
 // import that did not replace them yet left behind, or a folder of the
 // user's under the name: either way the client reads that folder and not
@@ -382,7 +382,7 @@ func (inv *invocation) leftovers(names []string, records map[string]lineage.Reco
 		dirs, _ := inv.adoptSites(name)
 		for _, d := range dirs {
 			for _, id := range targetIDs(d.placed()) {
-				if !slices.Contains(modes[name], id) && !slices.Contains(s.DisabledConfigurations, id) && !slices.Contains(left[name], id) {
+				if !slices.Contains(modes[name], id) && !slices.Contains(left[name], id) {
 					left[name] = append(left[name], id)
 				}
 			}

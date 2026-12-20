@@ -128,7 +128,7 @@ agentx skill add owner/repo --name skills/pdf-v2
 
 Some clients read one shared folder, `~/.agents/skills`: Codex, Grok Build, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode, Cline and Devin. These are universal clients. GitHub Copilot reads it only while `COPILOT_HOME` is not set; with `COPILOT_HOME` set, it gets its own placement in `$COPILOT_HOME/skills`.
 
-agentx treats that folder as one configuration, **Universal**, with the id `universal`. Universal gets a placement like any other configuration: a link to the library, or a copy if you chose copy for it. Enable it, disable it and name it in `--to` and `--from` like any configuration. agentx lists Universal while it detects at least one universal client, or a client whose skills folder is a link to `~/.agents/skills`. The universal clients see what Universal holds, and turn on and off together. You cannot name one of them in `--to` or `--from`. In the output of `skill add`, `skill place` and `skill list --json`, each of them has a row of mode `universal` at Universal's placement, which the placement counts leave out.
+agentx treats that folder as one configuration, **Universal**, with the id `universal`. Universal gets a placement like any other configuration: a link to the library, or a copy if you chose copy for it. Name it in `--to` and `--from` like any configuration. agentx lists Universal while it detects at least one universal client, or a client whose skills folder is a link to `~/.agents/skills`. The universal clients see what Universal holds, all of them together. You cannot name one of them in `--to` or `--from`. In the output of `skill add`, `skill place` and `skill list --json`, each of them has a row of mode `universal` at Universal's placement, which the placement counts leave out.
 
 A client whose skills folder is a symlink to `~/.agents/skills` shares Universal's folder. For example, if `~/.claude/skills` is a symlink to it, Claude Code sees what Universal holds.
 
@@ -136,13 +136,13 @@ To turn a skill off for the universal clients and keep it on the machine, see [R
 
 ### Choose where it goes
 
-By default a skill is placed in every enabled configuration. To choose, name the configurations with `--to`:
+By default a skill is placed in every configuration `agentx scan` detects. To choose, name the configurations with `--to`:
 
 ```sh
 agentx skill add anthropics/skills --name pdf --to claude-code --to kiro-cli
 ```
 
-`--to` names the configurations for this install, in place of every enabled one. You can name a configuration you disabled. Name `universal` for the universal clients.
+`--to` names the configurations for this install, in place of every one. Name `universal` for the universal clients. To keep a skill out of a client later, run `agentx skill remove <name> --from <client>`.
 
 ### Copy instead of link
 
@@ -170,7 +170,7 @@ agentx installs only regular files and directories. It leaves out a symlink or a
 
 ### A copy that differs from the library
 
-A copy agentx placed stops matching the library when you edit the copy or when the skill in the library changes. `agentx skill place` and `agentx config enable --place-all` keep that copy exactly as it is and skip it, with a warning:
+A copy agentx placed stops matching the library when you edit the copy or when the skill in the library changes. `agentx skill place` keeps that copy exactly as it is and skip it, with a warning:
 
 ```text
 warning: kiro-cli's copy of pdf is different from the library, so it was left unchanged (/home/me/.kiro/skills/pdf)
@@ -248,7 +248,7 @@ agentx skill place pdf --to kiro-cli
 
 The first line counts the configurations you placed the skill in, and any placements agentx skipped. Each client you named gets one row. A client whose placement was skipped gets a row only if it sees the skill through another client's skills directory. When you place in `universal`, each universal client gets a `universal` row too, which the count leaves out.
 
-Name each client with `--to`, once for each. Without `--to`, agentx places the skill into every enabled client and puts back what `agentx skill list` flags there; see [Put back placements](#put-back-placements). Add `--copy` for a client that cannot follow a symlink; agentx remembers the choice, as it does for `agentx skill add --copy`. To turn a recorded copy back into a symlink, take it away with `agentx skill remove pdf --from kiro-cli`, then place the skill again with `agentx skill place pdf --to kiro-cli`.
+Name each client with `--to`, once for each. Without `--to`, agentx places the skill into every client and puts back what `agentx skill list` flags there; see [Put back placements](#put-back-placements). Add `--copy` for a client that cannot follow a symlink; agentx remembers the choice, as it does for `agentx skill add --copy`. To turn a recorded copy back into a symlink, take it away with `agentx skill remove pdf --from kiro-cli`, then place the skill again with `agentx skill place pdf --to kiro-cli`.
 
 What is already at the path decides what happens, as for an install (see [If something is already there](#if-something-is-already-there)), with one difference: a directory that holds other content stops the command, unless you add `--force`. See [When the directory differs from the library](#when-the-directory-differs-from-the-library).
 
@@ -265,7 +265,7 @@ The hint keeps the `--to` and `--copy` you gave. If the argument is a source URL
 
 ### Put back placements
 
-Put back the placements `agentx skill list` shows as `missing` or `displaced`, in every enabled client:
+Put back the placements `agentx skill list` shows as `missing` or `displaced`, in every client:
 
 ```sh
 agentx skill place pdf
@@ -285,7 +285,7 @@ agentx skill place pdf
 - A link to the library where you placed a copy is replaced with a copy.
 - A real directory where the link belongs is replaced with the link when it holds exactly what the library holds, and named as adopted: nothing is lost.
 
-Add `--to` to put back only the clients you name. agentx leaves your own links, copies you edited and disabled clients as they are.
+Add `--to` to put back only the clients you name. agentx leaves your own links and copies you edited as they are.
 
 ### When the directory differs from the library
 
@@ -363,7 +363,7 @@ The state column shows:
 |---|---|---|
 | `current` or `modified` | Whether the skill has edits you have not published. agentx compares a skill from a shared source with its base version. It compares a hub skill with the version you last published to your hub. Any change counts, except [files that do not count](#files-that-do-not-count). | See the changes with [`agentx skill diff`](#see-what-you-changed). |
 | `displaced` | The client has the wrong kind of placement: a real directory where agentx keeps a symlink, or a symlink where you placed a copy. Another installer often causes this. | Fix it with [`agentx skill place <name>`](#put-back-placements). |
-| `missing` | An enabled client has nothing of the skill in its own skills directory: you placed the skill with `--to`, removed it with `--from`, or the placement was deleted. A disabled client or a universal client is never missing a skill. Universal can be. | Place it in one client with `agentx skill place <name> --to <client>`, or in every client it is missing from with [`agentx skill place <name>`](#put-back-placements). |
+| `missing` | A client has nothing of the skill in its own skills directory: you placed the skill with `--to`, removed it with `--from`, or the placement was deleted. A universal client is never missing a skill. Universal can be. | Place it in one client with `agentx skill place <name> --to <client>`, or in every client it is missing from with [`agentx skill place <name>`](#put-back-placements). |
 | `source removed` | The source the skill came from is no longer added on this machine. The skill keeps working. | Add the source again. See [Bring back a removed source](#bring-back-a-removed-source). |
 | `upstream removed` | The last [update check](#check-for-updates) found no folder of the skill's name in its source. The skill stays as it is, and agentx does not update it. | Nothing. The next check that finds it in the source clears the state. |
 | `not published` | A hub skill that is not on your hub. | Publish it with `agentx skill publish <name>`. If another machine removed it, you can remove it here too with `agentx skill remove <name>`. |
@@ -1055,7 +1055,7 @@ agentx skill place pdf --machine cloud
 ✓ placed pdf on the cloud machine in claude-code, codex: pushed 4c2e9a1 to machines/cloud
 ```
 
-Without `--to`, agentx places the skill in every configuration this machine enables. Name configurations with `--to`, once for each:
+Without `--to`, agentx places the skill in every configuration this machine detects. Name configurations with `--to`, once for each:
 
 ```sh
 agentx skill place pdf --machine cloud --to claude-code

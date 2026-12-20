@@ -91,7 +91,7 @@ func (inv *invocation) configRemove(cmd *cobra.Command, ids []string, yes bool) 
 			return err
 		}
 		if id == scan.UniversalID {
-			return fail(exitRefused, "Universal cannot be removed: it is the folder other agents read. Disable it with 'agentx config disable universal'", "")
+			return fail(exitRefused, "Universal cannot be removed: it is the folder other agents read", "")
 		}
 		c, _ := scan.Lookup(id)
 		named = append(named, filepath.Clean(c.ConfigDir(inv.dirs)))

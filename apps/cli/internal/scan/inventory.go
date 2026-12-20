@@ -17,7 +17,6 @@ type Options struct {
 	Label      string
 	InstanceID string
 	Project    string              // absolute project root; empty scans user scope only
-	Disabled   []string            // configuration ids the user disabled
 	Copies     []string            // configuration ids whose new placements are copies
 	CopyMode   map[string][]string // skill directory name to the configuration ids holding a copy
 	Origins    map[string]Origin   // library skill name to where it comes from, for the managed skills and the hub skills
@@ -63,8 +62,7 @@ type Machine struct {
 
 // Settings are the machine settings no other field of the inventory
 // carries: the label is the machine's, the sources are the inventory's
-// own, the configuration lists are each configuration's enabled and
-// placement, and copy_mode is each library placement's mode.
+// own, copy_configurations is each configuration's placement, and copy_mode is each library placement's mode.
 type Settings struct {
 	IgnoreSystemFiles bool   `json:"ignore_system_files"`
 	SkillsFolder      string `json:"skills_folder,omitempty"` // the default skills folder, absent while it is the library
@@ -99,7 +97,6 @@ type Configuration struct {
 	Client         string          `json:"client"`
 	Name           string          `json:"name"`
 	Path           string          `json:"path"`
-	Enabled        bool            `json:"enabled"`
 	Placement      string          `json:"placement"` // what agentx places there: symlink, copy, or universal for a client that reads Universal's skills directory or whose skills directory links to it
 	ReadsUniversal bool            `json:"reads_universal"`
 	SkillDirs      []string        `json:"skill_dirs"`      // the skill directories its agent reads, absolute and sorted: its own, Universal's when it reads it, its built-in skills directory, and a project's under scan --project
@@ -386,7 +383,6 @@ func Read(o Options) *Scan {
 			Client:         c.Slug(),
 			Name:           c.Name(),
 			Path:           c.ConfigDir(o.Dirs),
-			Enabled:        !slices.Contains(o.Disabled, c.Slug()),
 			Placement:      PlacementSymlink,
 			ReadsUniversal: ReadsUniversal(c, o.Dirs),
 		}

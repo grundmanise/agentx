@@ -11,7 +11,8 @@ import (
 // a mutation stages the file once however many things the command changed.
 // Two replacements of one path in one journal would build the second from
 // the content the first displaced and lose it, which is what a command that
-// both enables a configuration and records copy modes would do.
+// both changes a configuration's placement mode and records copy modes would
+// do.
 type settingsEdit struct {
 	s       home.Settings
 	modes   map[string][]string
@@ -115,14 +116,6 @@ func (e *settingsEdit) dropSkill(name string) {
 	}
 }
 
-// enable takes a configuration out of disabled_configurations. It is always
-// a write, as `config enable` on its own is: the user asked for the state,
-// and a command that reports it changed something rewrites the file.
-func (e *settingsEdit) enable(id string) {
-	e.s.DisabledConfigurations = slices.DeleteFunc(e.s.DisabledConfigurations, func(x string) bool { return x == id })
-	e.changed = true
-}
-
 // setPlacement records whether the configuration places copies or
 // symlinks from now on. It is always a write, as config placement on its
 // own is.
@@ -132,16 +125,14 @@ func (e *settingsEdit) setPlacement(id string, copies bool) {
 }
 
 // dropConfiguration takes a configuration that left the machine out of the
-// settings: out of disabled_configurations and copy_configurations, and out
+// settings: out of copy_configurations, and out
 // of the copy modes of every skill, since the copies went with its
 // directory. It reports whether the settings held anything of it.
 func (e *settingsEdit) dropConfiguration(id string) bool {
 	held := false
-	for _, list := range []*[]string{&e.s.DisabledConfigurations, &e.s.CopyConfigurations} {
-		if slices.Contains(*list, id) {
-			*list = slices.DeleteFunc(*list, func(x string) bool { return x == id })
-			e.changed, held = true, true
-		}
+	if slices.Contains(e.s.CopyConfigurations, id) {
+		e.s.CopyConfigurations = slices.DeleteFunc(e.s.CopyConfigurations, func(x string) bool { return x == id })
+		e.changed, held = true, true
 	}
 	for name, ids := range e.modes {
 		if slices.Contains(ids, id) {
