@@ -57,7 +57,12 @@ const adoptLine = (name: string): string[] =>
  */
 export type Importability =
   | { args: string[] }
-  | { why: string; inTheWay?: string };
+  | {
+      why: string;
+      inTheWay?: string;
+      /** The library skill this skill is a copy of, by the name its SKILL.md gives. */
+      copyOf?: string;
+    };
 
 /**
  * Why `skill import` cannot take a skill another tool installed, and what to do about it, from
@@ -116,6 +121,15 @@ export const importOf = (row: SkillRow): Importability | undefined => {
     return recorded === undefined
       ? { args: adoptLine(row.name) }
       : { why: "agentx already manages it" };
+  }
+  const kept = row.sameName?.find(
+    (r) => r.entry !== undefined && r.kind !== "disk"
+  );
+  if (kept !== undefined && row.nameInLibrary === undefined) {
+    return {
+      copyOf: kept.name,
+      why: `Your library already has ${kept.name}. Remove this copy instead`,
+    };
   }
   const sighting = sightingOf(row);
   if (sighting === undefined) {

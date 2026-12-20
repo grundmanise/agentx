@@ -38,7 +38,6 @@ import { RemoveDialog, removeLabel } from "#/screens/skills/remove-dialog.tsx";
 import { RenameButton } from "#/screens/skills/rename-dialog.tsx";
 import { canRename } from "#/screens/skills/rename.ts";
 import { SightsNotice } from "#/screens/skills/sights-view.tsx";
-import { sightsOf } from "#/screens/skills/sights.ts";
 import { SkillDescription } from "#/screens/skills/skill-description.tsx";
 import { VersionsSection } from "#/screens/skills/versions.tsx";
 import { loadSkill } from "#/store/loaders.ts";
@@ -259,7 +258,6 @@ export const SkillDetail = ({
         : [...new Set(current.update.map((d) => d.path))],
   });
   const details = detailsOf(row, configurations, current?.versions);
-  const sights = sightsOf(row, sameName, configurations);
   // A hub skill whose folder is missing has no files to read, and no history read with them.
   const missing = folderMissing(row);
   return (
@@ -328,7 +326,14 @@ export const SkillDetail = ({
           </div>
         </div>
         {/* Every notice sits under the name, above the description: the warning first. */}
-        <SightsNotice sights={sights} />
+        <SightsNotice
+          row={row}
+          sameName={sameName}
+          configurations={configurations}
+          onRemoveSelf={() => {
+            setRemoveOpen(true);
+          }}
+        />
         {banner !== undefined && <BannerView row={row} banner={banner} />}
         {row.description !== "" && <SkillDescription text={row.description} />}
       </header>

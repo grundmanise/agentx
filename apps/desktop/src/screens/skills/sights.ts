@@ -5,7 +5,8 @@
 // the table's words are templates filled from those facts.
 import type { Configuration } from "#/cli/events.gen.ts";
 import { byPopularity } from "#/lib/agent-popularity.ts";
-import { contentHashOf } from "#/screens/skills/projection.ts";
+import { removeName } from "#/screens/skills/placements.ts";
+import { agentNameOf, contentHashOf } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
@@ -157,7 +158,7 @@ export const sightsOf = (
   for (const place of kept) {
     place.agents.sort(byPopularity);
   }
-  return { name: row.name, own: [...own], places: kept };
+  return { name: agentNameOf(row), own: [...own], places: kept };
 };
 
 /** The places each agent sees, by the agent's id. */
@@ -346,4 +347,24 @@ export const sightsTable = (sights: NameSights): SightsTable => {
     table.footer = lines.join(" ");
   }
   return table;
+};
+
+/**
+ * The one copy whose removal ends the clash of `row` and `others`: a skill only agents' own
+ * folders hold, beside a skill agentx manages under the same name. Undefined when there is no
+ * such skill, or more than one such copy.
+ */
+export const removableCopy = (
+  row: SkillRow,
+  others: SkillRow[]
+): SkillRow | undefined => {
+  const all = [row, ...others];
+  if (!all.some((r) => r.entry !== undefined && r.kind !== "disk")) {
+    return undefined;
+  }
+  const copies = all.filter(
+    (r) =>
+      r.entry === undefined && r.kind === "disk" && removeName(r) !== undefined
+  );
+  return copies.length === 1 ? copies[0] : undefined;
 };

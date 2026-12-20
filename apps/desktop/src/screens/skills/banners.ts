@@ -264,9 +264,12 @@ const table: BannerRule[] = [
         tone: "neutral",
       };
     },
+    // A copy of a library skill has the notice of the name, with Remove copy, instead.
     when: (row) => {
       const result = importOf(row);
-      return result !== undefined && "why" in result;
+      return (
+        result !== undefined && "why" in result && result.copyOf === undefined
+      );
     },
   },
   {

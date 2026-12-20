@@ -218,9 +218,7 @@ export const SkillsScreen = () => {
             key={selected.key}
             row={selected}
             forks={forksOf(selected, rows)}
-            sameName={rows.filter(
-              (r) => r.name === selected.name && r.key !== selected.key
-            )}
+            sameName={selected.sameName ?? []}
             configurations={configurations}
             onRemoved={() => {
               const at = flat.findIndex((r) => r.key === selected.key);

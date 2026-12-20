@@ -10,12 +10,14 @@ import type {
   SkillOccurrence,
   SkillOrigin,
 } from "#/cli/events.gen.ts";
+import { importOf } from "#/screens/skills/placements.ts";
 import {
   glyphOf,
   locationsOf,
   projectRows,
   showArgsOf,
 } from "#/screens/skills/projection.ts";
+import { clashText, removableCopy, sightsOf } from "#/screens/skills/sights.ts";
 
 const libraryPath = "/home/me/.agentx/skills";
 const universalPath = "/home/me/.agents/skills";
@@ -492,4 +494,46 @@ test("a hub skill shows the fork glyph only when it was forked from a skill of a
     glyphOf({ entry: hub(source), kind: "hub", modified: true }),
     "pencil"
   );
+});
+
+test("a folder under another name whose SKILL.md gives a library skill's name is a copy to remove", () => {
+  const [pdf] = inLibrary;
+  const copy = occurrence(
+    "/home/me/.claude-code/skills/acme__pdf",
+    "directory",
+    "h-pdf-old"
+  );
+  const old = node("acme__pdf", { kind: "machine" }, [copy]);
+  const rows = projectRows({
+    inventory: {
+      ...inventory,
+      library: [pdf.entry],
+      skills: [
+        pdf.node,
+        {
+          ...old,
+          versions: old.versions.map((v) => ({ ...v, name: "pdf" })),
+        },
+      ],
+    },
+  });
+  const [library, folder] = rows;
+  assert.deepEqual(
+    rows.map((r) => [r.key, (r.sameName ?? []).map((o) => o.key)]),
+    [
+      ["pdf", [old.physical_id]],
+      [old.physical_id, ["pdf"]],
+    ]
+  );
+  assert.ok(library !== undefined && folder !== undefined);
+  assert.equal(
+    clashText(sightsOf(library, library.sameName ?? [], configurations))?.title,
+    "Found 2 skills named pdf"
+  );
+  assert.equal(removableCopy(library, library.sameName ?? []), folder);
+  assert.equal(removableCopy(folder, folder.sameName ?? []), folder);
+  assert.deepEqual(importOf(folder), {
+    copyOf: "pdf",
+    why: "Your library already has pdf. Remove this copy instead",
+  });
 });
