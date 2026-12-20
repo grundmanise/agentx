@@ -1,6 +1,6 @@
 // The machine the placement and Agents tests run against: the Skills fixture's library and skills
-// on four configurations that place skills in their own directories and two that read the
-// library, with MCP servers and the inventory's edges, which the Agents page counts from, and an
+// on four configurations that place skills in their own directories, Universal and two that read
+// it, with MCP servers and the inventory's edges, which the Agents page counts from, and an
 // hub among the sources.
 import type {
   Configuration,
@@ -11,7 +11,7 @@ import type {
   Source,
 } from "#/cli/events.gen.ts";
 
-import { configuration } from "../harness/cli.ts";
+import { configuration, universalConfiguration } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import {
   HUB,
@@ -19,13 +19,19 @@ import {
   inventory as skillsInventory,
 } from "./skills.ts";
 
-/** Sorted by id, as an inventory lists them: four direct, two reading the library. */
-export const configurations: Configuration[] = [
-  ...four.filter((c) => c.id < "devin"),
+/** `list` sorted by id, as an inventory lists configurations. */
+const byId = (list: Configuration[]) => {
+  const sorted = [...list];
+  sorted.sort((a, b) => a.id.localeCompare(b.id));
+  return sorted;
+};
+
+/** Sorted by id, as an inventory lists them: four direct, Universal and two reading it. */
+export const configurations: Configuration[] = byId([
+  ...four,
   configuration("devin", { enabled: false, name: "Devin" }),
-  ...four.filter((c) => c.id > "devin"),
   configuration("github-copilot", { name: "GitHub Copilot" }),
-];
+]);
 
 const serverOccurrence = (
   configurationId: string,
@@ -53,7 +59,7 @@ const server = (name: string, inConfigurations: string[]): McpServer => ({
   versions: [],
 });
 
-/** One server two direct clients share, one declared by a client that reads the library. */
+/** One server two direct clients share, one declared by a client that reads Universal. */
 export const servers: McpServer[] = [
   server("filesystem", ["claude-code", "cursor"]),
   server("github", ["codex"]),
@@ -124,7 +130,7 @@ export const inventory = {
   sources,
 } satisfies InlineEvent;
 
-const many: [id: string, name: string, readsLibrary?: boolean][] = [
+const many: [id: string, name: string, readsUniversal?: boolean][] = [
   ["adal", "AdaL"],
   ["augment", "Augment"],
   ["bob", "IBM Bob"],
@@ -159,12 +165,14 @@ const many: [id: string, name: string, readsLibrary?: boolean][] = [
 
 /**
  * A machine where other tools left skills in many agent clients: 25 configurations that place
- * skills in their own directories and five that read the library, sorted by id.
+ * skills in their own directories, Universal and five that read it, sorted by id.
  */
-export const manyConfigurations: Configuration[] = many.map(
-  ([id, name, readsLibrary = false]) =>
-    configuration(id, { name, reads_library: readsLibrary })
-);
+export const manyConfigurations: Configuration[] = byId([
+  ...many.map(([id, name, readsUniversal = false]) =>
+    configuration(id, { name, reads_universal: readsUniversal })
+  ),
+  universalConfiguration(),
+]);
 
 /** The inventory of that machine, with the pdf skill also placed in `pdfIn`. */
 export const manyAgentsInventory = (pdfIn: string[] = []) =>
@@ -184,13 +192,10 @@ export const manyAgentsInventory = (pdfIn: string[] = []) =>
                 path: `/home/me/.${id}/skills/pdf`,
               })),
             ],
-            universal: manyConfigurations
-              .filter((c) => c.reads_library)
-              .map((c) => c.id),
           }
         : entry
     ),
   }) satisfies InlineEvent;
 
-/** The library's path on this machine, as its placements show it. */
-export const LIBRARY = "/home/me/.agents/skills";
+/** The library's path on this machine. */
+export const LIBRARY = "/home/me/.agentx/skills";

@@ -273,7 +273,7 @@ test("a skill folder the agent holds by hand stays when the skill is turned off 
   // Junie takes copies, so a folder agentx did not copy there is the agent's own.
   await agentx(machine, "config", "placement", "junie", "copy");
   const own = path.join(machine.home, ".junie", "skills", "api-docs");
-  cpSync(path.join(machine.home, ".agents", "skills", "api-docs"), own, {
+  cpSync(path.join(machine.home, ".agentx", "skills", "api-docs"), own, {
     recursive: true,
   });
   await page.goto("/#/skills");
@@ -312,4 +312,44 @@ test("a skill folder the agent holds by hand stays when the skill is turned off 
   ).toBe(true);
   expect(journal(machine)).toEqual([]);
   await expectScreen(page, machine, "kept-folder.png");
+});
+
+test("a skill's Universal row takes it out of Universal and puts it back, and it stays in the library", async ({
+  machine,
+  page,
+}) => {
+  const shared = path.join(machine.home, ".agents", "skills", "test-plan");
+  const library = path.join(machine.home, ".agentx", "skills", "test-plan");
+  expect([onDisk(shared), onDisk(library)]).toEqual(["symlink", "folder"]);
+  await page.goto("/#/skills/test-plan");
+  const agents = page
+    .getByRole("region", { name: "Skill details" })
+    .getByRole("article", { name: "test-plan" })
+    .getByRole("region", { name: "Agents" });
+  await agents.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
+  const universal = agents.getByRole("switch", {
+    exact: true,
+    name: "Universal",
+  });
+  await expect(universal).toBeChecked();
+
+  await universal.click();
+  await expect(
+    toasts(page).getByText("Removed test-plan skill from Universal")
+  ).toBeVisible();
+  await expect(universal).not.toBeChecked();
+  expect([onDisk(shared), onDisk(library)]).toEqual(["nothing", "folder"]);
+  expect(await placedIn(machine, "universal")).not.toHaveProperty("test-plan");
+  expect(await placedIn(machine, "codex")).not.toHaveProperty("test-plan");
+
+  await universal.click();
+  await expect(
+    toasts(page).getByText("Added test-plan skill to Universal")
+  ).toBeVisible();
+  await expect(universal).toBeChecked();
+  expect([onDisk(shared), onDisk(library)]).toEqual(["symlink", "folder"]);
+  expect(await placedIn(machine, "codex")).toEqual(
+    expect.objectContaining({ "test-plan": "universal" })
+  );
+  expect(journal(machine)).toEqual([]);
 });

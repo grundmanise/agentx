@@ -230,9 +230,6 @@ export const SkillDetail = ({
   /** Runs once Remove removed the skill, in the same update as the list without it. */
   onRemoved?: () => void;
 }) => {
-  // Which control opened the Remove dialog: the Universal row says why the skill leaves every agent.
-  // What opened the Remove dialog. It stays while the dialog closes, so its text does not change.
-  const [removing, setRemoving] = useState<"button" | "universal">("button");
   const [removeOpen, setRemoveOpen] = useState(false);
   const sources = useAppStore(sourcesOf);
   const conflicts = useAppStore((s) => s.conflicts);
@@ -324,7 +321,6 @@ export const SkillDetail = ({
               <RemoveButton
                 row={row}
                 onClick={() => {
-                  setRemoving("button");
                   setRemoveOpen(true);
                 }}
               />
@@ -337,21 +333,13 @@ export const SkillDetail = ({
         {row.description !== "" && <SkillDescription text={row.description} />}
       </header>
       <section aria-label="Agents">
-        <AgentsSection
-          row={row}
-          configurations={configurations}
-          onRemove={() => {
-            setRemoving("universal");
-            setRemoveOpen(true);
-          }}
-        />
+        <AgentsSection row={row} configurations={configurations} />
       </section>
       {removeName(row) !== undefined && (
         <RemoveDialog
           row={row}
           configurations={configurations}
           open={removeOpen}
-          fromUniversal={removing === "universal"}
           onClose={() => {
             setRemoveOpen(false);
           }}

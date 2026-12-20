@@ -59,21 +59,10 @@ const Consequence = ({ row }: { row: SkillRow }) => {
   return null;
 };
 
-/** The line under the title: why every agent loses the skill when the Universal row opened the dialog, and what comes next. */
-const descriptionOf = (fromUniversal: boolean, losing: boolean) => {
-  if (!losing) {
-    return "Removes it from your library.";
-  }
-  return fromUniversal
-    ? "Removing it from universal agents will also remove it from your library. It will be removed from:"
-    : "Removes it from:";
-};
-
 export const RemoveDialog = ({
   row,
   configurations,
   open,
-  fromUniversal,
   onClose,
   onCloseAutoFocus,
   onRemoved,
@@ -81,8 +70,6 @@ export const RemoveDialog = ({
   row: SkillRow;
   configurations: Configuration[];
   open: boolean;
-  /** Whether the Universal row opened it: the dialog then says why every agent loses the skill. */
-  fromUniversal: boolean;
   onClose: () => void;
   /** Moves focus when the dialog closes, when it has no trigger to return to; `removed` is true after Remove. */
   onCloseAutoFocus?: (event: Event, removed: boolean) => void;
@@ -151,7 +138,9 @@ export const RemoveDialog = ({
         <AlertDialogHeader>
           <AlertDialogTitle>{`Remove ${row.name} from this machine?`}</AlertDialogTitle>
           <AlertDialogDescription>
-            {descriptionOf(fromUniversal, losing.length > 0)}
+            {losing.length > 0
+              ? "Removes it from:"
+              : "Removes it from your library."}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {/* The one block that scrolls: past the dialog's height, the header, the consequence and

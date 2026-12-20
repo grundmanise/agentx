@@ -122,7 +122,7 @@ func TestSkillPlaceLeavesALinkThatOnlyResolvesIntoTheLibrary(t *testing.T) {
 		t.Run(c.what, func(t *testing.T) {
 			t.Parallel()
 			h, s := placementHarness(t)
-			equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha", "--to", "codex").exit, 0)
+			equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha", "--to", "universal").exit, 0)
 			place, target := userLink(t, h, ".snowflake/cortex", "alpha")
 
 			out := h.run(append([]string{"skill", "place", "alpha", "--to", "cortex"}, c.args...)...)
@@ -142,7 +142,7 @@ func TestSkillPlaceLeavesALinkThatOnlyResolvesIntoTheLibrary(t *testing.T) {
 func TestSkillAddLeavesALinkThatOnlyResolvesIntoTheLibrary(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
-	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha", "--to", "codex").exit, 0)
+	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha", "--to", "universal").exit, 0)
 	place, target := userLink(t, h, ".snowflake/cortex", "alpha")
 
 	out := h.run("skill", "add", s.url, "--name", "alpha", "--to", "cortex")

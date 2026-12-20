@@ -15,6 +15,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "#/components/ui/accordion.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { Toggle } from "#/components/ui/toggle.tsx";
 import {
@@ -34,6 +35,7 @@ import { shortSource } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { RemoveDialog } from "#/screens/skills/remove-dialog.tsx";
 import { currentRows, useSkillRows } from "#/screens/skills/rows.ts";
+import { useIsNew } from "#/screens/sources/new-skills.ts";
 import {
   addedName,
   installOf,
@@ -90,7 +92,6 @@ const SourcesRemoveDialog = ({
       row={live ?? snapshot}
       configurations={configurations}
       open={open}
-      fromUniversal={false}
       onClose={onClose}
       onCloseAutoFocus={onCloseAutoFocus}
     />
@@ -393,7 +394,9 @@ const SkillItemView = ({
     status = statusLabels[card.status];
   }
   const date = rowDate(card, install);
+  const fresh = useIsNew(card);
   const description = [
+    fresh ? "New" : undefined,
     [status, date].filter((part) => part !== undefined).join(" "),
     markdownText(card.description),
   ]
@@ -433,6 +436,11 @@ const SkillItemView = ({
       >
         {/* The name and the path share a baseline, as their sizes differ. */}
         <span className="flex min-w-0 flex-initial items-baseline gap-3">
+          {fresh && (
+            <span aria-hidden className="flex flex-none self-center">
+              <Badge tone="update">New</Badge>
+            </span>
+          )}
           <span
             aria-hidden
             className={cn(

@@ -18,7 +18,7 @@ import type {
   SourceSkillEvent,
 } from "#/cli/events.gen.ts";
 import { LogoStack } from "#/components/agent-logo.tsx";
-import { LockMark } from "#/components/check-mark.tsx";
+import { CheckMark } from "#/components/check-mark.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
@@ -43,11 +43,15 @@ import { doctorRule } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
 import { openSkill } from "#/screens/skills/open.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
+import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import {
   addSourceHintRules,
   linkProblem,
 } from "#/screens/sources/add-source.ts";
-import { AgentRow } from "#/screens/sources/agent-picker-dialog.tsx";
+import {
+  AgentRow,
+  universalLogo,
+} from "#/screens/sources/agent-picker-dialog.tsx";
 import { useAgentTargets } from "#/screens/sources/agent-targets.tsx";
 import {
   count,
@@ -159,10 +163,18 @@ const SearchField = ({
 );
 
 /**
- * The universal agents, pinned under the agent list: they read the library, so every skill
- * reaches them. Three logos and "+n", the lock where a row has its checkbox. No control.
+ * The universal agents, pinned under the agent list: they read Universal's folder, so they get the
+ * skills added to Universal. Three logos and "+n", and where a row has its checkbox, a check mark
+ * that follows Universal's. No control.
  */
-const UniversalAgents = ({ universal }: { universal: Configuration[] }) => (
+const UniversalAgents = ({
+  universal,
+  checked,
+}: {
+  universal: Configuration[];
+  /** Whether Universal is chosen. */
+  checked: boolean;
+}) => (
   <div className="border-shell-divider flex items-center gap-3 border-t px-3 pt-3">
     <LogoStack
       clients={universal.slice(0, 3)}
@@ -171,10 +183,14 @@ const UniversalAgents = ({ universal }: { universal: Configuration[] }) => (
     />
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="type-body text-text-primary">Universal agents</span>
-      <span className="type-secondary text-text-muted">Always included</span>
+      <span className="type-secondary text-text-muted">
+        Get what you add to Universal
+      </span>
     </span>
-    <LockMark />
-    <span className="sr-only">Always on</span>
+    <CheckMark checked={checked} />
+    <span className="sr-only">
+      {checked ? "On with Universal" : "Off with Universal"}
+    </span>
   </div>
 );
 
@@ -290,9 +306,9 @@ const AgentsStep = ({
   disabled,
   children,
 }: {
-  /** The configurations that take a placement. */
+  /** The configurations that take a placement, Universal among them. */
   direct: Configuration[];
-  /** The configurations whose client reads the library. */
+  /** The configurations that read Universal's folder. */
   universal: Configuration[];
   /** The ids of the chosen targets. */
   chosen: string[];
@@ -344,6 +360,7 @@ const AgentsStep = ({
               <AgentRow
                 key={c.id}
                 configuration={c}
+                logo={c.id === UNIVERSAL ? universalLogo(universal) : undefined}
                 checked={chosen.includes(c.id)}
                 disabled={disabled}
                 onToggle={() => {
@@ -357,7 +374,12 @@ const AgentsStep = ({
             ))}
           </ul>
         )}
-        {universal.length > 0 && <UniversalAgents universal={universal} />}
+        {universal.length > 0 && (
+          <UniversalAgents
+            universal={universal}
+            checked={chosen.includes(UNIVERSAL)}
+          />
+        )}
       </div>
       {children}
     </div>

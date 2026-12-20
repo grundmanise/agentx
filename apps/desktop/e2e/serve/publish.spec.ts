@@ -66,7 +66,7 @@ const hubCommits = (machine: Machine, hub: string, name: string) =>
   Number(git(machine, hub, "rev-list", "--count", `skills/${name}`));
 
 const skillDir = (machine: Machine, name: string) =>
-  path.join(machine.home, ".agents", "skills", name);
+  path.join(machine.home, ".agentx", "skills", name);
 
 /** The files of the library's skill `name`, by path inside it. */
 const inLibrary = (machine: Machine, name: string) => {
@@ -249,7 +249,7 @@ test.describe("on a machine with a hub", () => {
     await agentx(secondMachine, "skill", "add", "--name", "release-notes");
     const theirs = path.join(
       secondMachine.home,
-      ".agents",
+      ".agentx",
       "skills",
       "release-notes",
       "SKILL.md"

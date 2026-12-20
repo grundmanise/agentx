@@ -11,7 +11,7 @@ A product that runs an AI coding agent on a machine. Examples: Claude Code, Grok
 _Avoid_: harness, agent, client (accepted as aliases in conversation, never in code or docs)
 
 **Agent configuration**:
-One install of one agent client on one machine, identified by the client's id, such as `claude-code`, which a scan finds once. It records the skill directories and plugin folders its agent reads, and the plugins its client records as turned on or off.
+One install of one agent client on one machine, identified by the client's id, such as `claude-code`, which a scan finds once. It records the skill directories and plugin folders its agent reads, and the plugins its client records as turned on or off. Universal is one too: the folder the universal clients share, with no client of its own.
 _Avoid_: config, profile, install
 
 **Skill**:
@@ -115,10 +115,10 @@ A skill whose source is gone from this machine. For a managed skill, the canonic
 _Avoid_: orphaned, detached
 
 **Unmanaged skill**:
-A skill found on disk that agentx keeps no branch of, so it knows neither a source nor an upstream for it: a library entry no branch records, or a directory in an agent client's own skills directory. Inventoried, never updated. `agentx skill import` adopts it: from its source when another tool recorded one agentx can install from, and otherwise as a hub skill.
+A skill found on disk that agentx keeps no branch of, so it knows neither a source nor an upstream for it: a library entry no branch records, or a directory in an agent configuration's own skills directory, Universal's `~/.agents/skills` included, such as one another tool left there. Inventoried, never updated. `agentx skill import` adopts it: from its source when another tool recorded one agentx can install from, and otherwise as a hub skill.
 
 **Adopt**:
-An action, not a kind: `agentx skill import` brings an unmanaged skill under agentx's management, in one of two ways, which the skill decides and no flag does. A skill another tool recorded as installed from a source agentx can install from is installed from that source, at the version it holds now, and becomes a managed skill of that shared source; what the tool left in the library gives way to that version, an edit included. Any other unmanaged skill, one no tool recorded or one whose record names nowhere agentx can install it from, such as a local folder, becomes a hub skill with its files as they are: a fork with no upstream, whose first commit holds them. One in the library, or a folder elsewhere named to `agentx skill import <folder>` or dropped on the desktop app, is adopted in its place and becomes the skill folder; a directory in an agent client's own skills directory moves into the default skills folder, and a symlink to the library takes its place. A skill that cannot be adopted, such as a symlink, a folder inside agentx home or one holding a `.git` below its root, stays unmanaged, and agentx says why and what to do. An adoption makes a new managed skill, where an adopt candidate is taken into a fork that already exists; the `candidate` state of an `adoption` event, a record that can be adopted, is not an adopt candidate either. The CLI (`agentx skill import`) and the desktop app (Import skills, Import all, Imported) call the action import, the word users know; this glossary and the spec keep Adopt as the name of the concept.
+An action, not a kind: `agentx skill import` brings an unmanaged skill under agentx's management, in one of two ways, which the skill decides and no flag does. A skill another tool recorded as installed from a source agentx can install from is installed from that source, at the version it holds now, and becomes a managed skill of that shared source; what the tool left in Universal's folder, or in another agent's, gives way to a placement of that version, an edit included. Any other unmanaged skill, one no tool recorded or one whose record names nowhere agentx can install it from, such as a local folder, becomes a hub skill with its files as they are: a fork with no upstream, whose first commit holds them. One in the library, or a folder elsewhere named to `agentx skill import <folder>` or dropped on the desktop app, is adopted in its place and becomes the skill folder; a directory in an agent configuration's own skills directory, Universal's included, moves into the default skills folder, and a placement takes its place. A skill that cannot be adopted, such as a symlink, a folder inside agentx home or one holding a `.git` below its root, stays unmanaged, and agentx says why and what to do. An adoption makes a new managed skill, where an adopt candidate is taken into a fork that already exists; the `candidate` state of an `adoption` event, a record that can be adopted, is not an adopt candidate either. The CLI (`agentx skill import`) and the desktop app (Import skills, Import all, Imported) call the action import, the word users know; this glossary and the spec keep Adopt as the name of the concept.
 _Avoid_: migrate, claim, convert; import is fine for this action, but do not confuse it with applying a snapshot
 
 **Fork**:
@@ -194,8 +194,8 @@ A commit on a fork's branch that agentx did not write: one made with git directl
 _Avoid_: external commit, manual commit
 
 **Library**:
-One machine's canonical directory for skills managed by agentx at ~/.agents/skills. Installing there makes a skill available to every agent client that reads this universal location, regardless of placement choices.
-_Avoid_: cache, vault
+One machine's canonical directory of skills managed by agentx, `<agentx home>/skills`, `~/.agentx/skills` by default. No agent reads it: an agent sees a library skill through a placement in its own folder ([ADR 0028](docs/adr/0028-the-library-lives-in-agentx-home-and-universal-is-an-agent.md)).
+_Avoid_: cache, vault, universal location
 
 **Skill folder**:
 The directory that holds a hub skill's files on this machine: its library entry, or the folder the library entry is a symlink to, anywhere on the machine. The library entry is the only record of where it is, and the path never leaves the machine. agentx records it on the skill's branch when a command needs it and writes an update into it; removing the skill keeps a folder outside the library.
@@ -206,11 +206,11 @@ Where agentx puts a hub skill it creates or installs on this machine: the librar
 _Avoid_: skills root, workspace
 
 **Placement**:
-What agentx puts into an agent's folder so the agent sees a library skill. agentx keeps one placement of a library skill for each agent configuration, in its skills directory: the library entry itself for a universal client; otherwise a symlink, or a copy where the configuration's placement mode is copy or `--copy` asks for one. Where a skill is found on disk, placed by agentx or not, is an occurrence.
+What agentx puts into an agent's folder so the agent sees a library skill. agentx keeps one placement of a library skill for each agent configuration, Universal included, in its skills directory: a symlink to the library entry, or a copy where the configuration's placement mode is copy or `--copy` asks for one. A hub skill in a folder of the user's is placed the same way, so a relink changes no placement. A universal client has none of its own: it sees Universal's. Where a skill is found on disk, placed by agentx or not, is an occurrence.
 _Avoid_: install, link, copy; occurrence (for what agentx puts there)
 
 **Placement mode**:
-What agentx places into one agent configuration on this machine: a symlink to the library, the default, or a copy, chosen with `agentx config placement` and kept in the machine settings. It decides the placements made from then on and changes none already on disk. A universal client has none to choose: the library entry is its placement.
+What agentx places into one agent configuration on this machine: a symlink to the library entry, the default, or a copy, chosen with `agentx config placement` and kept in the machine settings. It decides the placements made from then on and changes none already on disk. Universal has one like any configuration. A universal client has none to choose: its placement is `universal`, and it sees what Universal's mode places.
 _Avoid_: copy mode (the per-skill record of copies), link mode
 
 **Displaced placement**:
@@ -225,8 +225,12 @@ _Avoid_: unplaced, orphaned
 A hub skill whose skill folder is gone: its library entry, or the folder the entry links to. agentx never looks for it; `agentx skill relink` points the entry at a folder, writing the branch tip into one that is missing or empty. Not a missing placement, which is a configuration's absent place.
 _Avoid_: missing fork, broken fork
 
+**Universal**:
+The agent configuration, id `universal`, whose skills directory is `~/.agents/skills`, the folder the universal clients read. Detected when any universal client is. It gets a placement of each skill like any other configuration, a symlink to the library entry or a copy where its placement mode is copy, and is enabled, disabled, named in `--to` and `--from` like one. Taking a skill out of it takes it from every universal client and keeps it on the machine. A directory another tool left in its folder, such as the Vercel skills CLI, is an unmanaged skill of Universal. A skills directory that is a symlink to its folder, as `~/.claude/skills` can be, shares its placements ([ADR 0028](docs/adr/0028-the-library-lives-in-agentx-home-and-universal-is-an-agent.md)).
+_Avoid_: library, universal location, shared library
+
 **Universal client**:
-An agent client that reads the library as one of its own skills directories, such as Codex, Grok Build, Gemini CLI, GitHub Copilot (while `COPILOT_HOME` is not set), Grok Build CLI, OpenCode and Cline, or one of whose skills directories is the library through a symlink: Claude Code is one once its skills directory is linked to the library. It sees every library skill whether or not its agent configuration is enabled and whatever the placements, since the library entry is its placement. A skill leaves it only by leaving the library, which takes the skill from every agent client.
+An agent client that reads `~/.agents/skills`, Universal's folder, as one of its own skills directories, such as Codex, Grok Build, Gemini CLI, GitHub Copilot (while `COPILOT_HOME` is not set), OpenCode, Cline and Devin, `reads_universal` in an inventory. It has no placement of its own and is never named in `--to` or `--from`: it sees Universal's placements, and turns on and off with Universal, together with every other universal client.
 _Avoid_: library client, library reader
 
 **Base version**:
@@ -234,7 +238,7 @@ The upstream content a skill was installed, forked, last updated from, or, for a
 _Avoid_: original, parent, snapshot
 
 **Agentx home**:
-The ~/.agentx directory holding the store, the machine settings, local mutation journals and in-flight operation records. There is no database. Agents read nothing in it.
+The ~/.agentx directory holding the library, the store, the machine settings, local mutation journals and in-flight operation records. There is no database. No agent reads it as a skills folder: agents reach a library entry through a placement.
 
 **Machine settings**:
 The one file in agentx home holding what only this machine decides: its label, enabled configurations, the placement mode of each configuration, the default skills folder, sources and their pins, copy modes, and whether to send usage data. Leaves the machine only inside a snapshot file, without the answer about usage data.
@@ -249,7 +253,7 @@ The desktop app's list of every agentx command it ran since it opened, whoever s
 _Avoid_: debug log, console, command history, journal
 
 **Enabled configuration**:
-An agent configuration selected by default for explicit placements. This choice does not disable an agent client's own discovery of the universal library.
+An agent configuration a placement goes to when no `--to` names one, Universal included. Enabling or disabling a universal client changes nothing it sees: it follows Universal.
 _Avoid_: active, target, selected
 
 ### Sync

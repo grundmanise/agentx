@@ -2,7 +2,12 @@
 // inventory lists them, and its `machine` event with the store and its size, which Storage reads.
 import type { Machine, MachineEvent } from "#/cli/events.gen.ts";
 
-import { firstInventory, libraryPath, machineLabel } from "../harness/cli.ts";
+import {
+  firstInventory,
+  libraryPath,
+  machineLabel,
+  universalPath,
+} from "../harness/cli.ts";
 import type { InlineEvent, MockCli } from "../harness/cli.ts";
 
 export const HOME = "/home/me/.agentx";
@@ -17,6 +22,7 @@ const thisMachine = (label = machineLabel): Machine => ({
   label,
   library: libraryPath,
   settings_file: `${HOME}/settings.json`,
+  universal: universalPath,
 });
 
 /**

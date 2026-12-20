@@ -8,6 +8,7 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { andList, plural } from "#/lib/plural.ts";
 import { removedText, removeFailure } from "#/screens/agents/remove.ts";
 import { Confirm } from "#/screens/settings/confirm.tsx";
+import { seesUniversal } from "#/screens/skills/sightings.ts";
 import { agentx, usePending } from "#/store/runner.ts";
 
 /** The runner's name for a command the bar runs. */
@@ -99,7 +100,7 @@ export const BulkBar = ({
 }) => {
   const [confirming, setConfirming] = useState<Configuration[]>();
   const busy = usePending(BULK_LABEL);
-  const direct = chosen.filter((c) => !c.reads_library);
+  const direct = chosen.filter((c) => !seesUniversal(c));
   const toEnable = direct.filter((c) => !c.enabled);
   const toDisable = direct.filter((c) => c.enabled);
 

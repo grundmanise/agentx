@@ -786,7 +786,7 @@ func TestSourceAddRefusesBeforeWriting(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	const forks = "https://example.invalid/me/forks"
-	err := home.Mutate(h.agentx, nil, func() error {
+	err := home.Mutate(t.Context(), h.agentx, nil, func() error {
 		settings, err := home.LoadSettings(h.agentx)
 		if err != nil {
 			return err
@@ -835,24 +835,24 @@ func TestSourceAddRefusesBeforeWriting(t *testing.T) {
 	}
 }
 
-func TestSourceCommandsRespectTheLock(t *testing.T) {
+func TestSourceCommandsWaitForTheLock(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	s, _, _ := h.standardSource(true)
 	equal(t, "exit", h.run("source", "add", s.url).exit, 0)
 
-	holdLock(t, h)
-	for _, args := range [][]string{{"source", "add", s.url}, {"source", "fetch", "--all"}, {"source", "remove", s.url}} {
-		out := h.run(append([]string{"--json"}, args...)...)
-		equal(t, "exit", out.exit, 7)
-		equal(t, "error.code", h.events(out.stdout)[0]["code"], "locked")
+	for i, args := range [][]string{{"source", "add", s.url}, {"source", "fetch", "--all"}, {"source", "remove", s.url}} {
+		release := holdLock(t, h)
+		if i == 0 {
+			// Reads are not blocked.
+			for _, read := range [][]string{{"source", "list"}, {"source", "skills", s.url}} {
+				equal(t, strings.Join(read, " "), h.run(read...).exit, 0)
+			}
+		}
+		out := runHeld(t, h, release, append([]string{"--json"}, args...)...)
+		equal(t, strings.Join(args, " ")+": exit", out.exit, 0)
 	}
-	// Reads are not blocked.
-	for _, args := range [][]string{{"source", "list"}, {"source", "skills", s.url}} {
-		equal(t, strings.Join(args, " "), h.run(args...).exit, 0)
-	}
-	equal(t, "version", readVersion(t, h), 2)
-	equal(t, "sources", len(readSettingsFile(t, h)["sources"].([]any)), 1)
+	equal(t, "sources", len(readSettingsFile(t, h)["sources"].([]any)), 0)
 }
 
 func TestSourceHelpAndUsage(t *testing.T) {
@@ -910,7 +910,7 @@ func TestSourceRemoveKeepsTheEntryWhenGitFails(t *testing.T) {
 	// An orphan the other way round: git state with no entry, which only
 	// remove can reach.
 	equal(t, "add", h.run("source", "add", s.url).exit, 0)
-	err := home.Mutate(h.agentx, nil, func() error {
+	err := home.Mutate(t.Context(), h.agentx, nil, func() error {
 		settings, err := home.LoadSettings(h.agentx)
 		if err != nil {
 			return err
@@ -1090,89 +1090,37 @@ fi
 // run is past that point without sleeping for it.
 func sourceAddTakeBack(id string) string { return "taking back the remote " + source.RemoteName(id) }
 
-// TestSourceAddTakesBackItsRemoteWhenTheLockIsHeld forces the race
-// TestConcurrentSourceAdds can run into: a run that wrote its remote and
-// then fails, on its fetch or on the lock its settings write needs, must
-// take the remote back, since no command would ever name it again, and so
-// must wait for the lock rather than give up on it. The gate parks the run
-// between the remote and the entry, and the test holds the lock from then
-// until past the point where the run says it is taking the remote back.
+// TestSourceAddTakesBackItsRemoteWhenTheLockIsHeld: a run that wrote its
+// remote and then fails on its fetch must take the remote back, since no
+// command would ever name it again, and so waits for a lock another command
+// holds. The gate parks the run between the remote and the entry, and the
+// test holds the lock from then until past the point where the run says it
+// is taking the remote back.
 func TestSourceAddTakesBackItsRemoteWhenTheLockIsHeld(t *testing.T) {
-	t.Parallel()
-	for _, tt := range []struct {
-		name string
-		gate func(*testing.T, *harness) func() (reached, release func())
-		exit int
-	}{
-		// The fetch fails with the remote written: the run has nothing to
-		// record and must leave nothing behind.
-		{"the fetch fails", gateFailedFetch, 3},
-		// The fetch lands and the settings write loses the lock, which is
-		// the race TestConcurrentSourceAdds runs into on a busy machine.
-		{"the settings write loses the lock", gatePublish, 7},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			h := newHarness(t)
-			s := h.newSourceRepo("skills", true)
-			s.skill("skills/alpha", "alpha", "The first skill", nil)
-			s.commit("first version")
-			id := source.ID(s.url)
-
-			reached, release := tt.gate(t, h)()
-			p := h.start(sourceAddTakeBack(id), "--verbose", "source", "add", s.url)
-			reached() // the remote is written and the entry is not
-			unlock := holdLock(t, h)
-			release() // the run runs on into the hold it will lose
-			p.await() // it lost it and has started taking the remote back
-			// The one duration here: a take-back that gives up does so after
-			// the lock's 50 ms, so only a lock held longer tells it from one
-			// that waits. A tenth of takeBackWait is ten times that budget
-			// and leaves a take-back that waits nine tenths of its bound. Do
-			// not shorten it to make the test quicker.
-			time.Sleep(takeBackWait / 10)
-			unlock()
-
-			out := p.wait()
-			equal(t, "exit", out.exit, tt.exit)
-			// assertNoSource proves the invariant; this names the way it was
-			// lost when it is.
-			if strings.Contains(out.stderr, "could not be taken back") {
-				t.Errorf("the take-back gave up on the lock instead of waiting for it:\n%s", out.stderr)
-			}
-			assertNoSource(t, h, id, out)
-		})
-	}
-}
-
-// TestAReAddAtTheSamePinThatLosesTheLockKeepsItsFetch: an add of a known
-// source at the pin the settings hold publishes a later commit of the
-// branch they follow, then loses the lock for its settings write to
-// another command. Its take-back puts the remote back and leaves the
-// source ref on that commit, so that the add run again finds the ref where
-// it is: moving it again would have serve list the source again under the
-// shared lock just as that run wants the lock.
-func TestAReAddAtTheSamePinThatLosesTheLockKeepsItsFetch(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	s := h.newSourceRepo("skills", true)
 	s.skill("skills/alpha", "alpha", "The first skill", nil)
 	s.commit("first version")
-	h.mustRun("source", "add", s.url)
 	id := source.ID(s.url)
-	s.skill("skills/beta", "beta", "The second skill", nil)
-	second := s.commit("second version")
 
-	reached, release := gatePublish(t, h)()
+	reached, release := gateFailedFetch(t, h)()
 	p := h.start(sourceAddTakeBack(id), "--verbose", "source", "add", s.url)
-	reached() // the fetch is in and not yet published
+	reached() // the remote is written and the entry is not
 	unlock := holdLock(t, h)
-	release() // the run publishes, checks access and loses the lock
-	p.await() // it has started taking the remote back
+	release() // the fetch fails
+	p.await() // the run has started taking the remote back
+	// The take-back waits for the lock however long another command holds
+	// it, up to its bound; a tenth of takeBackWait is well past any retry.
+	time.Sleep(takeBackWait / 10)
 	unlock()
 
-	equal(t, "exit", p.wait().exit, 7)
-	equal(t, "the source ref after the refused re-add", h.sourceGit(s.url, "rev-parse", source.Ref(id)), second)
+	out := p.wait()
+	equal(t, "exit", out.exit, 3)
+	if strings.Contains(out.stderr, "could not be taken back") {
+		t.Errorf("the take-back gave up on the lock instead of waiting for it:\n%s", out.stderr)
+	}
+	assertNoSource(t, h, id, out)
 }
 
 // runTakingBackWithin is h.run for a source add whose take-back waits for
@@ -1186,47 +1134,33 @@ func (h *harness) runTakingBackWithin(wait time.Duration, args ...string) outcom
 }
 
 // TestSourceAddReportsTheRemoteItCouldNotTakeBack covers the one case the
-// bounded wait cannot answer: the lock stays held for longer than the run
-// may wait, and the remote is left behind. The run keeps the exit code of
-// what stopped it, a lost lock is still 7, names what was left and the repair,
-// and the repair works: adding the source again writes the entry this run
-// failed to write. The run waits a tenth of takeBackWait, which is still
-// ten times the lock's 50 ms, so it gives up after a wait and not at once.
+// bounded wait cannot answer: the fetch fails, the lock stays held for
+// longer than the take-back may wait, and the remote is left behind. The
+// run keeps the exit code of what stopped it, the failed fetch, and names
+// what was left and the repair.
 func TestSourceAddReportsTheRemoteItCouldNotTakeBack(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	s := h.newSourceRepo("skills", true)
 	s.skill("skills/alpha", "alpha", "The first skill", nil)
-	head := s.commit("first version")
+	s.commit("first version")
 	id := source.ID(s.url)
 
-	reached, release := gatePublish(t, h)()
+	reached, release := gateFailedFetch(t, h)()
 	done := make(chan outcome, 1)
 	go func() { done <- h.runTakingBackWithin(takeBackWait/10, "--json", "source", "add", s.url) }()
 	reached()
 	unlock := holdLock(t, h)
-	release() // the settings write loses the lock, and the take-back loses it too
+	defer unlock()
+	release() // the fetch fails, and the take-back waits out its bound
 
 	out := <-done
-	equal(t, "exit", out.exit, 7)
+	equal(t, "exit", out.exit, 3)
 	e := lastError(t, h.events(out.stdout))
-	equal(t, "error.code", e["code"], "locked")
 	contains(t, "error.message", e["message"].(string), "the repository of the source in agentx home was left behind")
 	contains(t, "error.hint", e["hint"].(string), "agentx source add "+s.url)
 	contains(t, "error.hint", e["hint"].(string), "agentx source remove "+id)
 	contains(t, "the remote is still configured", h.sourceGit(s.url, "config", "--list", "--local"), "remote."+source.RemoteName(id)+".url")
-
-	// The hint is true: adding the source again finishes the job.
-	unlock()
-	equal(t, "add again", h.run("source", "add", s.url).exit, 0)
-	equal(t, "ref", h.sourceGit(s.url, "rev-parse", source.Ref(id)), head)
-	settings, err := home.LoadSettings(h.agentx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if i := settings.FindSource(s.url); i < 0 {
-		t.Errorf("the repaired add wrote no settings entry: %+v", settings.Sources)
-	}
 }
 
 // assertNoSource checks that nothing of a source is left on the machine:

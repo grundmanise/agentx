@@ -599,9 +599,8 @@ func TestSkillUpdateConflictsOfEveryKind(t *testing.T) {
 }
 
 // TestAPendingMergeBlocksWhatWouldReplaceOrRemoveTheSkill: while a merge
-// is pending, a removal of the whole skill, with no --from
-// or with --from universal, exit 4 with the hint that gives the merge up,
-// and change nothing; so does the removal of what is left of the skill
+// is pending, a removal of the whole skill, with no --from, exits 4 with
+// the hint that gives the merge up, and changes nothing; so does the removal of what is left of the skill
 // once its library directory is gone, while a removal of it from one
 // configuration is refused as it is for any skill whose library directory
 // is gone. Taking one placement away and putting placements back, with
@@ -614,21 +613,12 @@ func TestAPendingMergeBlocksWhatWouldReplaceOrRemoveTheSkill(t *testing.T) {
 	head, mergeHead, _ := mergeState(t, h, "alpha")
 	was := h.unchangedHome()
 	hint := "run 'agentx skill update alpha --abort' to give the merge up"
-	for _, c := range []struct {
-		args []string
-		what string
-	}{
-		{[]string{"skill", "remove", "alpha"}, "removed"},
-		{[]string{"skill", "remove", "alpha", "--from", "universal"}, "removed"},
-	} {
-		out := h.run(append([]string{"--json"}, c.args...)...)
-		what := strings.Join(c.args, " ")
-		equal(t, what+": exit", out.exit, 4)
-		e := h.one(out.stdout, "error")
-		equal(t, what+": message", e["message"], "alpha has a merge with its update pending, so it cannot be "+c.what+"")
-		equal(t, what+": hint", e["hint"], hint)
-		was.check(t, h, what, 0)
-	}
+	whole := h.run("--json", "skill", "remove", "alpha")
+	equal(t, "exit of the whole removal", whole.exit, 4)
+	e := h.one(whole.stdout, "error")
+	equal(t, "message of the whole removal", e["message"], "alpha has a merge with its update pending, so it cannot be removed")
+	equal(t, "hint of the whole removal", e["hint"], hint)
+	was.check(t, h, "skill remove alpha", 0)
 
 	h.mustRun("skill", "remove", "alpha", "--from", "cortex")
 	h.mustRun("skill", "place", "alpha")

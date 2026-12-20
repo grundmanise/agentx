@@ -69,7 +69,7 @@ test("a path in the home folder shows with ~", () => {
   }
 });
 
-test("the preview of dropped folders: what Add adds, by what becomes of each folder, and what it cannot", () => {
+test("the preview of dropped folders: what Add adds, by what becomes of each folder and under which name, and what it cannot", () => {
   assert.deepEqual(
     previewPlan(
       [
@@ -78,10 +78,11 @@ test("the preview of dropped folders: what Add adds, by what becomes of each fol
           folder: "/home/me/.claude/skills/jot",
           name: "jot",
           state: "candidate",
-          to: "/home/me/.agents/skills/jot",
+          to: "/home/me/.agentx/skills/jot",
         }),
         preview({
           action: "keep",
+          as: "pdf-tools",
           folder: "/home/me/Code/skills/pdf",
           name: "pdf",
           state: "candidate",
@@ -117,12 +118,13 @@ test("the preview of dropped folders: what Add adds, by what becomes of each fol
           action: "move",
           folder: "/home/me/.claude/skills/jot",
           from: "~/.claude/skills",
-          how: "To ~/.agents/skills",
+          movesTo: "~/.agentx/skills",
           name: "jot",
           origin: "folder",
         },
         {
           action: "keep",
+          as: "pdf-tools",
           folder: "/home/me/Code/skills/pdf",
           from: "~/Code/skills",
           name: "pdf",
@@ -161,8 +163,8 @@ test("why a folder cannot be added, in the app's words, without the commands the
     ],
     ["agentx already manages it", "Already managed"],
     [
-      "/home/me/.agents/skills/pdf already exists",
-      "~/.agents/skills/pdf already exists",
+      "/home/me/.agentx/skills/pdf already exists",
+      "~/.agentx/skills/pdf already exists",
     ],
     [
       "something else at /home/me/x; run 'agentx doctor' to see it",

@@ -109,7 +109,7 @@ func (inv *invocation) syncFork(ctx context.Context, gitDir string, rec lineage.
 	if s.u == nil {
 		return s
 	}
-	err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error { return inv.applyForkUpdate(ctx, gitDir, s.u) })
+	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error { return inv.applyForkUpdate(ctx, gitDir, s.u) })
 	var f *failure
 	switch {
 	case errors.Is(err, home.ErrMovedBeforeApply):
@@ -371,7 +371,7 @@ func (inv *invocation) reportForks(ctx context.Context, names []string) error {
 	if len(names) == 0 {
 		return nil
 	}
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

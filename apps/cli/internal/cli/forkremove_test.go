@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -249,27 +248,6 @@ func TestRemoteDeleteRefusal(t *testing.T) {
 		f := remoteDeleteRefusal("pdf", tc.done, tc.status)
 		equal(t, tc.name+": status", f.status, exitSource)
 		equal(t, tc.name+": message", f.message, tc.message)
-		equal(t, tc.name+": hint", f.hint, tc.hint)
-	}
-}
-
-// TestUniversalLibraryNamesWhatAForkLoses: the removal the refusal of a
-// universal client offers takes a fork's branch too, and its skill folder
-// when that is the library entry, which its hint says.
-func TestUniversalLibraryNamesWhatAForkLoses(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name  string
-		loses string
-		hint  string
-	}{
-		{"not a fork", "", "take pdf off the machine with 'agentx skill remove pdf --from universal', which removes it from claude-code, codex"},
-		{"a fork", "its skill folder and unpublished edits", "take pdf off the machine with 'agentx skill remove pdf --from universal', which removes it from claude-code, codex and deletes its skill folder and unpublished edits"},
-	} {
-		var f *failure
-		if !errors.As(universalLibrary(universalRefusal([]string{"codex"}, "pdf"), "pdf", []string{"claude-code", "codex"}, tc.loses), &f) {
-			t.Fatalf("%s: not a failure", tc.name)
-		}
 		equal(t, tc.name+": hint", f.hint, tc.hint)
 	}
 }
