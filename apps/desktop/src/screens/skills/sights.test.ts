@@ -6,7 +6,12 @@ import { test } from "node:test";
 import type { Configuration } from "#/cli/events.gen.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
-import { clashText, sightsOf, sightsTable } from "#/screens/skills/sights.ts";
+import {
+  clashText,
+  seenTwice,
+  sightsOf,
+  sightsTable,
+} from "#/screens/skills/sights.ts";
 import type { NameSights, Place, PlaceKind } from "#/screens/skills/sights.ts";
 
 /** An agent's configuration: `fields` set its name, its folder and whether it reads Universal. */
@@ -301,4 +306,31 @@ test("sightsOf: two directories in one agent's folder are two skills", () => {
   const s = sightsOf(a, [b], [claudeAt]);
   assert.equal(s.places.length, 2);
   assert.equal(clashText(s)?.title, "Found 2 skills named review");
+});
+
+/** A library skill of `name` that Claude Code sees. */
+const libraryRow = (name: string): Partial<SkillRow> => ({
+  agents: ["claude-code"],
+  entry: { content_hash: name, kind: "managed", name, placements: [] },
+  kind: "hub",
+  name,
+});
+
+test("sightsOf: two library skills whose SKILL.md gives one name are two places, and each is seen twice", () => {
+  const review = row(
+    [at("claude-code", "/home/me/.claude/skills/review")],
+    libraryRow("review")
+  );
+  const old = row(
+    [at("claude-code", "/home/me/.claude/skills/old-review")],
+    libraryRow("old-review")
+  );
+  const s = sightsOf(review, [old], [claudeAt]);
+  assert.deepEqual(
+    s.places.map((p) => p.key),
+    ["library", "library:old-review"]
+  );
+  assert.equal(clashText(s)?.title, "Found 2 skills named review");
+  assert.ok(seenTwice(s));
+  assert.ok(seenTwice(sightsOf(old, [review], [claudeAt])));
 });

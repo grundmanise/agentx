@@ -23,6 +23,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { andList } from "#/lib/plural.ts";
 import {
+  importOf,
   removalOf,
   removeArgs,
   removeName,
@@ -85,6 +86,10 @@ export const RemoveDialog = ({
     sourcesOf(s).some((source) => source.hub === true)
   );
   const { losing, keeping } = removalOf(row, configurations);
+  // A copy of a library skill: the library skill stays.
+  const result = importOf(row);
+  const kept =
+    result !== undefined && "copyOf" in result ? result.copyOf : undefined;
   // Whether this close is the confirmation, for `onCloseAutoFocus`.
   const removed = useRef(false);
   // A published hub skill, when a hub is set, can leave that too.
@@ -131,11 +136,18 @@ export const RemoveDialog = ({
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>{`Remove ${row.name} from this machine?`}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {kept === undefined
+              ? `Remove ${row.name} from this machine?`
+              : "Remove duplicate?"}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {losing.length > 0
-              ? "Removes it from:"
-              : "Removes it from your library."}
+            {kept !== undefined &&
+              `This will keep the ${kept} skill in your library, but remove the duplicate skill from:`}
+            {kept === undefined &&
+              (losing.length > 0
+                ? "Removes it from:"
+                : "Removes it from your library.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {/* The one block that scrolls: past the dialog's height, the header, the consequence and

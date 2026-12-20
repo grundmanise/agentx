@@ -143,7 +143,7 @@ test.describe("Import in the Skills card of Settings", () => {
     ]);
     // Every group starts open; the warning on edits shows in a tool's group.
     await expect(rows(open, "Skills CLI")).toHaveText([
-      "Custom edits to these skills will be lost.",
+      "Imports the latest versions. Custom edits will be lost.",
       "commit-stylevercel/skills",
       "deck-outlinevercel/skills",
       "scratchvercel/skills",
@@ -393,7 +393,7 @@ test.describe("Import all in the Unmanaged header", () => {
     await unmanaged(page).getByRole("button", { name: "Import all" }).click();
     const open = dialog(page);
     await expect(rows(open, "Skillshare")).toHaveText([
-      "Custom edits to these skills will be lost.",
+      "Imports the latest versions. Custom edits will be lost.",
       "api-docsteam/skills",
       `frontend__uiteam/skillsSkill folder will be renamed to "${RENAMED}" to match its SKILL.md name`,
     ]);

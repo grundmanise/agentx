@@ -331,7 +331,7 @@ const Skills = ({
                 <li className={ROW}>
                   <span className="type-secondary text-text-hint pl-row-left flex items-center gap-2">
                     <InfoIcon size="sm" />
-                    Custom edits to these skills will be lost.
+                    Imports the latest versions. Custom edits will be lost.
                   </span>
                 </li>
               )}
