@@ -86,6 +86,7 @@ type Server struct {
 	conns    map[*socket]struct{}
 	retained []byte // the notification every new client is sent first
 	note     []byte // the one sent after it, until the next retained one
+	lasting  []byte // the one sent after both, for as long as the server runs
 	closed   bool
 	serving  sync.WaitGroup // one per connection
 	queue    int            // messages that may wait for one client
@@ -161,7 +162,7 @@ func (s *Server) add(c *socket) bool {
 	}
 	s.conns[c] = struct{}{}
 	s.serving.Add(1)
-	for _, b := range [][]byte{s.retained, s.note} {
+	for _, b := range [][]byte{s.retained, s.note, s.lasting} {
 		if b != nil {
 			c.offer(b)
 		}
@@ -183,6 +184,10 @@ const (
 	// another note or another retained notification replaces it: a problem
 	// that a client connecting late must still learn of.
 	Note
+	// Lasting is sent to every later client after the retained one and the
+	// note, until another lasting one replaces it: a state that holds for
+	// as long as the server runs.
+	Lasting
 )
 
 // Notify sends a notification to every client. It never waits: a client
@@ -197,6 +202,8 @@ func (s *Server) Notify(method string, params any, keep Keep) {
 		s.retained, s.note = b, nil
 	case Note:
 		s.note = b
+	case Lasting:
+		s.lasting = b
 	case Passing:
 	}
 	for c := range s.conns {
