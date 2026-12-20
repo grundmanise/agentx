@@ -100,15 +100,11 @@ const saveHintRules: HintRule[] = [
   },
 ];
 
-/** What went wrong with Save, as the CLI said it; undefined when the runner shows it itself. */
+/** What went wrong with Save, as the CLI said it. */
 const saveProblem = (
   typed: string,
   outcome: Awaited<ReturnType<typeof agentx>>
-): Problem | undefined => {
-  // Exit 7 is the runner's "Another agentx command is running" with its Retry.
-  if (outcome.exitCode === EXIT_CODES.locked) {
-    return undefined;
-  }
+): Problem => {
   const error = outcome.events.find((e) => e.type === "error");
   const message =
     outcome.exitCode === EXIT_CODES.source
