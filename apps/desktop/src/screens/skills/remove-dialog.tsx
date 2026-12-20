@@ -144,12 +144,15 @@ export const RemoveDialog = ({
           <AlertDialogTitle>
             {kept === undefined
               ? `Remove ${row.name} from this machine?`
-              : "Remove duplicate from this machine?"}
+              : "Remove duplicate?"}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {losing.length > 0
-              ? `Removes ${kept === undefined ? "it" : row.name} from:`
-              : "Removes it from your library."}
+            {kept !== undefined &&
+              `This will keep the ${kept} skill, but remove this duplicate skill from:`}
+            {kept === undefined &&
+              (losing.length > 0
+                ? "Removes it from:"
+                : "Removes it from your library.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {/* The one block that scrolls: past the dialog's height, the header, the consequence and
@@ -166,11 +169,6 @@ export const RemoveDialog = ({
               </li>
             ))}
           </ul>
-        )}
-        {kept !== undefined && (
-          <p className="type-body text-text-secondary m-0">
-            {`Keeps ${kept}, the skill in your library.`}
-          </p>
         )}
         <Kept keeping={keeping} />
         <Consequence row={row} />
