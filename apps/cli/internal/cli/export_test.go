@@ -111,12 +111,12 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 
 	doc := h.readExportFile(file)
 	equal(t, "the snapshot's fields", keysOf(doc), "configurations,machine,mcp_servers,plugins,schema_version,settings,skills")
-	equal(t, "schema_version", doc["schema_version"], float64(4))
+	equal(t, "schema_version", doc["schema_version"], float64(5))
 	equal(t, "machine.label", doc["machine"].(map[string]any)["label"], "test-host")
 	confs := doc["configurations"].([]any)
 	// Codex reads ~/.agents/skills, so Universal is detected beside it.
 	equal(t, "configurations", len(confs), 3)
-	equal(t, "a configuration's fields", keysOf(confs[0].(map[string]any)), "client,enabled,id,name,reads_universal")
+	equal(t, "a configuration's fields", keysOf(confs[0].(map[string]any)), "client,id,name,reads_universal")
 	skills := doc["skills"].([]any)
 	if len(skills) != 1 {
 		t.Fatalf("%d records, want 1:\n%s", len(skills), raw)
@@ -353,7 +353,7 @@ func TestExportRefusesADirectoryWithAHintThatHelps(t *testing.T) {
 	contains(t, "stderr", again.stderr, "pass --force to overwrite it")
 	equal(t, "the file", readText(t, file), "not an export\n")
 	equal(t, "with --force", h.run("snapshot", "save", "backup", "--force").exit, 0)
-	equal(t, "schema_version", h.readExportFile(file)["schema_version"], float64(4))
+	equal(t, "schema_version", h.readExportFile(file)["schema_version"], float64(5))
 }
 
 // TestSnapshotPluginsJoinOccurrencesWithConfigurations lists a plugin once

@@ -169,8 +169,7 @@ func pluginHome(t *testing.T, h *harness) []string {
 // see more than one skill of the name: those with the plugin that see the
 // fork. Codex has the plugin too, but sees only what Universal places, and
 // the fork is not placed there, since Universal does not have the plugin.
-// With the one configuration that has the plugin disabled, the fork has no
-// placement. Every plugin
+// Every plugin
 // directory is left byte for byte as it was. The history of each fork
 // says where it came from: the plugin, its marketplace, the original
 // skill's name under a new name too, and the URL of the plugin's
@@ -201,9 +200,8 @@ func TestSkillForkOfAPluginSkill(t *testing.T) {
 			t.Errorf("the plugin directory %s changed", dir)
 		}
 	}
-	h.mustRun("config", "disable", "claude-code")
 	text := h.mustRun("skill", "fork", "linter:format", "--name", "lint-format")
-	contains(t, "the text output", text.stdout, "✓ forked format from plugin linter as lint-format: 0 placements; the plugin's copy stays as it was\n")
+	contains(t, "the text output", text.stdout, "✓ forked format from plugin linter as lint-format: 1 placement; the plugin's copy stays as it was\n")
 	for name, want := range map[string]map[string]any{
 		"format":      {"kind": "plugin", "skill": "format", "plugin": "formatter", "marketplace": "acme", "url": "https://github.com/acme/formatter"},
 		"lint-format": {"kind": "plugin", "skill": "format", "plugin": "linter", "marketplace": "acme", "url": "https://github.com/acme/plugins"},

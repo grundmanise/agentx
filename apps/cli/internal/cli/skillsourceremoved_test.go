@@ -406,12 +406,12 @@ func TestUnreadableLineageLeavesTheRefusalOfAnId(t *testing.T) {
 }
 
 // TestPlacementEventsCarryTheDrift places a skill, takes it out of one
-// configuration and enables that configuration with the whole library,
-// before its source is removed and after. Every command that reports on a
-// library skill reports the same object skill list does, so each event
-// carries the drift the skill is in, and none when it is in none, with the
-// coordinates as they were. Taking the skill out of an enabled
-// configuration leaves it missing there until it is placed again.
+// configuration and places it there again, before its source is removed
+// and after. Every command that reports on a library skill reports the
+// same object skill list does, so each event carries the drift the skill
+// is in, and none when it is in none, with the coordinates as they were.
+// Taking the skill out of a configuration leaves it missing there until it
+// is placed again.
 func TestPlacementEventsCarryTheDrift(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -432,15 +432,6 @@ func TestPlacementEventsCarryTheDrift(t *testing.T) {
 			for _, field := range coordinates {
 				equal(t, what+" "+field, ev[field], before[field])
 			}
-		}
-		// Enabling a configuration with --place-all reports every library
-		// skill, alpha among them, which is already placed there and so is
-		// left as it is and reported all the same.
-		h.mustRun("config", "disable", "cortex")
-		ev := h.librarySkill(h.mustRun("--json", "config", "enable", "cortex", "--place-all").stdout, "alpha")
-		equal(t, "config enable --place-all drift", drift(ev), want)
-		for _, field := range coordinates {
-			equal(t, "config enable --place-all "+field, ev[field], before[field])
 		}
 	}
 	report("")

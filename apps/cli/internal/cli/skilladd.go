@@ -42,7 +42,7 @@ func newSkillAddCommand(inv *invocation) *cobra.Command {
 		Use:         "add [<source>[/<subpath>]] [--name <name>]... [--all [--except <name>]...]",
 		Short:       "Install skills from a source and place them",
 		Annotations: map[string]string{annotationSection: "skills", annotationSynopsis: "<source>"},
-		Long: "Install skills from a source into the library and place them in every enabled\n" +
+		Long: "Install skills from a source into the library and place them in every\n" +
 			"configuration. A source URL this machine has not added yet is added first, as\n" +
 			"'agentx source add' would; an added source is installed from as it was last\n" +
 			"fetched, unless --fetch fetches it again. Name the skills with --name, once for\n" +
@@ -80,7 +80,7 @@ func newSkillAddCommand(inv *invocation) *cobra.Command {
 	cmd.Flags().StringArrayVar(&sel.names, "name", nil, "the skill to install, by its name in the source or on the hub, or by its directory in the source; give it again for each")
 	cmd.Flags().BoolVar(&sel.all, "all", false, "install every skill the source holds, or with no source every hub skill this machine lacks")
 	cmd.Flags().StringArrayVar(&sel.except, "except", nil, "with --all, a skill to leave out, by its name or its directory; give it again for each")
-	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place them in, instead of every enabled one")
+	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place them in, instead of every one")
 	cmd.Flags().BoolVar(&asCopy, "copy", false, "place copies instead of symlinks")
 	cmd.Flags().BoolVar(&fetch, "fetch", false, "fetch an added source again before installing")
 	return cmd
@@ -245,7 +245,7 @@ func (inv *invocation) installSkills(ctx context.Context, gitDir string, src sou
 // place, not the forms a source takes. The refusal keeps the exit code of
 // every other argument that is no source, and its hint is the skill place
 // command with the --to and --copy that were given, which places into
-// every enabled configuration when no --to was, as skill add would have.
+// every configuration when no --to was, as skill add would have.
 // A source form is a source whatever the library holds: an argument that
 // parses as one, or that is a source id, is installed from as today even
 // when a library directory has that name. It reads the library alone, so

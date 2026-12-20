@@ -215,7 +215,7 @@ var valueLists = []valueList{
 		{scan.Source{}, "Access"}, {home.Source{}, "Access"},
 	}},
 	{name: "ProgressPhase", values: []string{
-		phaseFetch, phasePublish, phaseBlobs, phaseImport, phaseInstall, phasePlace, phaseRescan, phaseUpdate,
+		phaseFetch, phasePublish, phaseBlobs, phaseImport, phaseInstall, phaseRescan, phaseUpdate,
 	}, fields: []fieldRef{
 		{progressEvent{}, "Phase"},
 	}},

@@ -32,15 +32,14 @@ func TestConfigListDefaults(t *testing.T) {
 	equal(t, "exit", out.exit, 0)
 	equal(t, "stderr", out.stderr, "")
 	for _, row := range []string{
-		"schema_version           1",
-		"label                    test-host",
-		"accept_operations        false",
-		"ignore_system_files      true",
-		"telemetry                unset",
-		"disabled_configurations  (none)",
-		"copy_configurations      (none)",
-		"sources                  []",
-		"copy_mode                {}",
+		"schema_version       1",
+		"label                test-host",
+		"accept_operations    false",
+		"ignore_system_files  true",
+		"telemetry            unset",
+		"copy_configurations  (none)",
+		"sources              []",
+		"copy_mode            {}",
 	} {
 		contains(t, "stdout", out.stdout, row)
 	}
@@ -58,14 +57,13 @@ func TestConfigListDefaults(t *testing.T) {
 		t.Fatalf("event types = %v, want %v", got, want)
 	}
 	want := map[string]any{
-		"schema_version":          float64(1),
-		"label":                   "test-host",
-		"accept_operations":       false,
-		"ignore_system_files":     true,
-		"disabled_configurations": []any{},
-		"copy_configurations":     []any{},
-		"sources":                 []any{},
-		"copy_mode":               map[string]any{},
+		"schema_version":      float64(1),
+		"label":               "test-host",
+		"accept_operations":   false,
+		"ignore_system_files": true,
+		"copy_configurations": []any{},
+		"sources":             []any{},
+		"copy_mode":           map[string]any{},
 	}
 	if got := events[0]["settings"]; !reflect.DeepEqual(got, want) {
 		t.Errorf("settings = %#v, want %#v", got, want)
@@ -113,8 +111,8 @@ func TestConfigSetAndGet(t *testing.T) {
 	out = h.run("config", "get", "accept_operations")
 	equal(t, "stdout", out.stdout, "true\n")
 	out = h.run("config", "list")
-	contains(t, "stdout", out.stdout, "label                    work laptop")
-	contains(t, "stdout", out.stdout, "accept_operations        true")
+	contains(t, "stdout", out.stdout, "label                work laptop")
+	contains(t, "stdout", out.stdout, "accept_operations    true")
 }
 
 func TestConfigSetKeepsUnknownCollections(t *testing.T) {
@@ -124,7 +122,7 @@ func TestConfigSetKeepsUnknownCollections(t *testing.T) {
 		`"access":"writable","access_checked":"2026-10-02T10:00:00Z","default_branch":"main"}`
 	// A key this agentx does not know is read past, not refused, and the
 	// next write drops it.
-	file := `{"schema_version":1,"some_future_key":true,"disabled_configurations":["cursor"],"sources":[` + source + `],"copy_mode":{"my-skill":["cursor"]}}`
+	file := `{"schema_version":1,"some_future_key":true,"copy_configurations":["cursor"],"sources":[` + source + `],"copy_mode":{"my-skill":["cursor"]}}`
 	if err := os.WriteFile(filepath.Join(h.agentx, "settings.json"), []byte(file), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -137,8 +135,8 @@ func TestConfigSetKeepsUnknownCollections(t *testing.T) {
 	if _, ok := got["some_future_key"]; ok {
 		t.Error("the unknown key was written back")
 	}
-	if want := []any{"cursor"}; !reflect.DeepEqual(got["disabled_configurations"], want) {
-		t.Errorf("disabled_configurations = %#v, want %#v", got["disabled_configurations"], want)
+	if want := []any{"cursor"}; !reflect.DeepEqual(got["copy_configurations"], want) {
+		t.Errorf("copy_configurations = %#v, want %#v", got["copy_configurations"], want)
 	}
 	var entry any
 	if err := json.Unmarshal([]byte(source), &entry); err != nil {
@@ -152,10 +150,10 @@ func TestConfigSetKeepsUnknownCollections(t *testing.T) {
 	}
 
 	out = h.run("config", "list")
-	contains(t, "stdout", out.stdout, "disabled_configurations  cursor")
-	contains(t, "stdout", out.stdout, `sources                  [`+source+`]`)
-	contains(t, "stdout", out.stdout, `copy_mode                {"my-skill":["cursor"]}`)
-	contains(t, "stdout", out.stdout, "ignore_system_files      true")
+	contains(t, "stdout", out.stdout, "copy_configurations  cursor")
+	contains(t, "stdout", out.stdout, `sources              [`+source+`]`)
+	contains(t, "stdout", out.stdout, `copy_mode            {"my-skill":["cursor"]}`)
+	contains(t, "stdout", out.stdout, "ignore_system_files  true")
 }
 
 // TestSettingsOfALaterVersionAreRefused: a settings file a later agentx

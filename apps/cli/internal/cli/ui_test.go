@@ -180,7 +180,7 @@ func TestHelpSections(t *testing.T) {
 	for _, s := range []string{
 		"Read and change the settings\n\nUsage:\n  agentx config <command> [arguments]\n\nSETTINGS\n  list ",
 		"  get <key>  ",
-		"  disable <id>...         Leave a client out of placements by default\n",
+		"  placement <id> <mode>   Choose whether a client gets symlinks or copies\n",
 		"\nExamples:\n  agentx config list  ",
 		"\nGlobal flags: --json, --verbose, --color (see 'agentx --help')\n\nRun 'agentx config <command> --help' for the details, flags and examples of a command.\n",
 	} {
@@ -197,7 +197,7 @@ func TestHelpSections(t *testing.T) {
 		"\nSETTINGS\n  config list  ",
 		"\nINVENTORY AND DIAGNOSTICS\n  scan  ",
 		"\nExamples:\n" +
-			"  agentx skill add anthropics/skills --name pdf  install one skill into every enabled client\n" +
+			"  agentx skill add anthropics/skills --name pdf  install one skill into every client\n" +
 			"  agentx skill new release-notes                 create a hub skill\n" +
 			"  agentx skill check-updates                     see what changed upstream before you update\n" +
 			"  agentx snapshot save --machine cloud           seed the cloud machine with this one's skills\n" +
@@ -442,17 +442,6 @@ func TestHostileNamesAtEveryCallSite(t *testing.T) {
 		event func(t *testing.T, h *harness, args []string)        // checks the event of the JSON run
 		paint bool                                                 // whether painting the text is checked
 	}{
-		{
-			name: "config enable --place-all",
-			setup: func(t *testing.T) (*harness, []string, []string) {
-				h := placeHome(t)
-				equal(t, "disable", h.run("config", "disable", "cortex").exit, 0)
-				hostileLibrarySkill(t, h)
-				return h, []string{"config", "enable", "cortex", "--place-all"},
-					[]string{"\n  two rows [31mRED [0m  symlink  " + cortexSkills(h) + " -> " + library(h) + "\n"}
-			},
-			lines: 3,
-		},
 		{
 			// Cortex Code already holds a copy of the skill, so the
 			// placement adopts it and names it on a line of its own.

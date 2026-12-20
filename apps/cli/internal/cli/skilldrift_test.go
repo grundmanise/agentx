@@ -130,8 +130,8 @@ func TestARootSkillIsComparedUnderTheRepositoryName(t *testing.T) {
 }
 
 // TestPlacementDriftIsReadAtEachConfigurationsOwnPlace: displaced and
-// missing are read at the path each enabled configuration's placement of
-// the skill is made at, and nowhere else.
+// missing are read at the path each configuration's placement of the
+// skill is made at, and nowhere else.
 func TestPlacementDriftIsReadAtEachConfigurationsOwnPlace(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -157,14 +157,10 @@ func TestPlacementDriftIsReadAtEachConfigurationsOwnPlace(t *testing.T) {
 	link(t, lib, claude)
 	expect("the link put back", "")
 
-	// Nothing at the place is missing, but only for an enabled
-	// configuration, and a link of the user's there takes the place.
+	// Nothing at the place is missing, and a link of the user's there
+	// takes the place.
 	remove(t, cortex)
 	expect("the placement gone", "missing")
-	h.mustRun("config", "disable", "cortex")
-	expect("the configuration disabled", "")
-	h.mustRun("config", "enable", "cortex")
-	expect("the configuration enabled again", "missing")
 	link(t, filepath.Join(h.home, "mine"), cortex)
 	expect("a link of the user's", "")
 	remove(t, cortex)

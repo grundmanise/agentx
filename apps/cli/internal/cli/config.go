@@ -36,8 +36,6 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 		Example: examples(
 			"agentx config list", "every setting",
 			`agentx config set label "work laptop"`, "name this machine",
-			"agentx config disable cursor", "keep new skills out of one client",
-			"agentx config enable cursor --place-all", "enable a client and place every skill in it",
 			"agentx config placement cursor copy", "place copies in one client instead of symlinks",
 			"agentx config skills-folder ~/Code/skills", "put new hub skills in a folder of your own",
 			"agentx config remove adal", "delete the configuration directory of a client, after confirming",
@@ -80,7 +78,7 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 					return nil
 				}
 			}
-			return fail(exitUsage, fmt.Sprintf("unknown setting %q", args[0]), "keys: schema_version, "+settableKeys+", disabled_configurations, copy_configurations, skills_folder, sources, copy_mode")
+			return fail(exitUsage, fmt.Sprintf("unknown setting %q", args[0]), "keys: schema_version, "+settableKeys+", copy_configurations, skills_folder, sources, copy_mode")
 		},
 	})
 	cmd.AddCommand(&cobra.Command{
@@ -125,88 +123,10 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 			return nil
 		},
 	})
-	cmd.AddCommand(newEnableCommand(inv, "enable", "Select a client for placements by default"))
-	cmd.AddCommand(newEnableCommand(inv, "disable", "Leave a client out of placements by default"))
 	cmd.AddCommand(newPlacementCommand(inv))
 	cmd.AddCommand(newSkillsFolderCommand(inv))
 	cmd.AddCommand(newConfigRemoveCommand(inv))
 	return cmd
-}
-
-// newEnableCommand builds config enable or config disable: both edit the
-// disabled_configurations list in one write for every configuration named,
-// and each must be detected. Enabling takes --place-all for one
-// configuration, which also places every skill the library holds into it;
-// without it, enabling only decides where future installs go.
-func newEnableCommand(inv *invocation, use, short string) *cobra.Command {
-	disable := use == "disable"
-	var placeAll bool
-	example := examples(
-		"agentx config enable cursor", "new installs also go to Grok Build",
-		"agentx config enable cursor devin", "new installs also go to Grok Build and Devin",
-		"agentx config enable cursor --place-all", "and place every skill the library holds in it now",
-	)
-	if disable {
-		example = examples(
-			"agentx config disable cursor", "new installs skip Grok Build",
-			"agentx config disable cursor devin", "new installs skip Grok Build and Devin",
-		)
-	}
-	cmd := &cobra.Command{
-		Use:         use + " <configuration>...",
-		Short:       short,
-		Annotations: map[string]string{annotationSection: "settings", annotationSynopsis: "<id>..."},
-		Args:        cobra.MinimumNArgs(1),
-		Example:     example,
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if placeAll && len(args) > 1 {
-				return fail(exitUsage, "--place-all takes one configuration", "")
-			}
-			for _, id := range args {
-				if err := inv.detectedConfiguration(id); err != nil {
-					return err
-				}
-			}
-			if placeAll {
-				return inv.enableAndPlaceAll(cmd.Context(), args[0])
-			}
-			var s home.Settings
-			err := home.Mutate(inv.dirs.Home, inv.refs(cmd.Context()), func() error {
-				var err error
-				if s, err = inv.loadSettings(); err != nil {
-					return err
-				}
-				s.DisabledConfigurations = slices.DeleteFunc(s.DisabledConfigurations, func(id string) bool { return slices.Contains(args, id) })
-				if disable {
-					s.DisabledConfigurations = append(s.DisabledConfigurations, args...)
-					slices.Sort(s.DisabledConfigurations)
-					s.DisabledConfigurations = slices.Compact(s.DisabledConfigurations)
-				}
-				return home.SaveSettings(inv.dirs.Home, s)
-			})
-			if err != nil {
-				return err
-			}
-			inv.emitSettings(s)
-			for _, id := range args {
-				inv.printEnabled(id, !disable)
-			}
-			return nil
-		},
-	}
-	if !disable {
-		cmd.Flags().BoolVar(&placeAll, "place-all", false, "also place every skill the library holds into the configuration")
-	}
-	return cmd
-}
-
-// printEnabled writes the one confirmation line of config enable or disable.
-func (inv *invocation) printEnabled(id string, enabled bool) {
-	state := inv.out.paint(warnStyle, "disabled")
-	if enabled {
-		state = inv.out.paint(okStyle, "enabled")
-	}
-	inv.out.done(inv.out.paint(label, id) + " is now " + state)
 }
 
 // newPlacementCommand builds config placement, which chooses what agentx
@@ -326,7 +246,7 @@ func settingSetter(key, value string) (func(*home.Settings), error) {
 			return nil, fail(exitUsage, fmt.Sprintf("telemetry must be on or off, not %q", value), "")
 		}
 		return func(s *home.Settings) { s.Telemetry = value }, nil
-	case "schema_version", "disabled_configurations", "copy_configurations", "skills_folder", "sources", "copy_mode":
+	case "schema_version", "copy_configurations", "skills_folder", "sources", "copy_mode":
 		return nil, fail(exitUsage, key+" cannot be changed with config set", "settable keys: "+settableKeys)
 	}
 	return nil, fail(exitUsage, fmt.Sprintf("unknown setting %q", key), "settable keys: "+settableKeys)
@@ -451,7 +371,6 @@ func (inv *invocation) settingRows(s home.Settings) []settingRow {
 		{"accept_operations", strconv.FormatBool(s.AcceptOperations)},
 		{"ignore_system_files", strconv.FormatBool(s.IgnoreSystemFiles)},
 		{"telemetry", telemetryValue(s)},
-		{"disabled_configurations", strings.Join(s.DisabledConfigurations, ", ")},
 		{"copy_configurations", strings.Join(s.CopyConfigurations, ", ")},
 		{"skills_folder", s.SkillsFolder},
 		{"sources", compactValue(s.Sources)},

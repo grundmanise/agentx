@@ -205,7 +205,7 @@ func decodeSnapshot(path string, b []byte) (snapshot, error) {
 	switch {
 	case envelope.SchemaVersion == nil:
 		return snapshot{}, notAnExport(path, "it carries no schema_version")
-	case *envelope.SchemaVersion != snapshotSchemaVersion && !slices.Contains(readableSnapshotVersions, *envelope.SchemaVersion):
+	case *envelope.SchemaVersion != snapshotSchemaVersion:
 		return snapshot{}, fail(exitRefused,
 			fmt.Sprintf("%s is a snapshot of schema version %d, and this agentx reads version %d", path, *envelope.SchemaVersion, snapshotSchemaVersion),
 			"save it again on that machine with this version of agentx, or upgrade agentx here")
@@ -227,30 +227,7 @@ func decodeSnapshot(path string, b []byte) (snapshot, error) {
 			snap.Skills[i].Kind = lineage.KindManaged
 		}
 	}
-	for i := range snap.MCPServers {
-		upgradeServer(&snap.MCPServers[i])
-	}
 	return snap, nil
-}
-
-// upgradeServer moves the one signature and tools a version 2 or 3 snapshot
-// holds on a server into its one version, which each of its declarations
-// answered with, so that the snapshot is written again as this version
-// writes it.
-func upgradeServer(srv *snapshotServer) {
-	legacy := srv.LegacySignature
-	if legacy == "" {
-		return
-	}
-	if legacy != scan.NoSignature && len(srv.Versions) == 0 {
-		srv.Versions = []snapshotVersion{{Signature: legacy, Tools: srv.LegacyTools}}
-	}
-	for i := range srv.Occurrences {
-		if srv.Occurrences[i].Signature == "" {
-			srv.Occurrences[i].Signature = legacy
-		}
-	}
-	srv.LegacySignature, srv.LegacyTools = "", nil
 }
 
 // decodeStrictly decodes b into v, refusing a field v does not know, since
@@ -289,7 +266,7 @@ const notAnExportHint = "give the path of a snapshot 'agentx snapshot save' wrot
 // import may not be the one that puts one there.
 func validSettings(path string, s home.Settings) error {
 	for _, check := range []func(home.Settings) string{
-		badSchemaVersion, badLabel, badDisabledConfigurations, badCopyConfigurations, badSources, badCopyMode,
+		badSchemaVersion, badLabel, badCopyConfigurations, badSources, badCopyMode,
 	} {
 		if why := check(s); why != "" {
 			return fail(exitRefused, path+" holds settings agentx cannot write: "+sanitised(why),
@@ -322,17 +299,11 @@ func badLabel(s home.Settings) string {
 	return ""
 }
 
-// badDisabledConfigurations: config disable writes a detected
-// configuration id and keeps the list sorted. Membership of the registry
-// is not what is checked – a document written on a machine with a client
-// this build has no entry for names a configuration that is real there –
-// but the shape and the order are.
-func badDisabledConfigurations(s home.Settings) string {
-	return badConfigurationList("disabled_configurations", s.DisabledConfigurations, "is disabled twice")
-}
-
-// badCopyConfigurations holds copy_configurations, which config placement
-// writes, to the rule of disabled_configurations.
+// badCopyConfigurations: config placement writes a detected configuration
+// id and keeps the list sorted. Membership of the registry is not what is
+// checked – a document written on a machine with a client this build has
+// no entry for names a configuration that is real there – but the shape
+// and the order are.
 func badCopyConfigurations(s home.Settings) string {
 	return badConfigurationList("copy_configurations", s.CopyConfigurations, "places copies twice")
 }
@@ -728,8 +699,8 @@ func (inv *invocation) askToImport(path string, doc snapshot, in io.Reader) erro
 // when it has items: the skills added, updated, whose placements changed
 // and skipped, each by its name with the agents it is placed in now or the
 // reason of the skip; the sources added, and those that could not be added
-// with the source add of each; then the agents enabled, and last how many skills
-// were up to date already. Every value the snapshot supplies is sanitised:
+// with the source add of each; and last how many skills were up to date
+// already. Every value the snapshot supplies is sanitised:
 // agentx did not write it, and a file handed from another machine may hold
 // anything. settings are the settings the import wrote, and run what it did
 // with their sources.
@@ -737,12 +708,8 @@ func (inv *invocation) printImported(states []importSkillEvent, settings home.Se
 	out := inv.out
 	out.done("Snapshot applied")
 	names := map[string]string{}
-	var enabled []string
 	for _, c := range scan.Detect(inv.dirs) {
 		names[c.Slug()] = c.Name()
-		if !containsString(settings.DisabledConfigurations, c.Slug()) {
-			enabled = append(enabled, c.Name())
-		}
 	}
 	by := map[string][]importSkillEvent{}
 	for _, st := range states {
@@ -787,13 +754,6 @@ func (inv *invocation) printImported(states []importSkillEvent, settings home.Se
 		for _, src := range failed {
 			out.print("  ", out.paint(label, sourceAddLine(src)))
 		}
-	}
-	out.print()
-	out.print(out.paint(heading, "Agents enabled"))
-	if len(enabled) == 0 {
-		out.print("  ", out.paint(muted, "none"))
-	} else {
-		out.print("  ", strings.Join(enabled, ", "))
 	}
 	if kept := len(by[importKept]); kept > 0 {
 		out.print()

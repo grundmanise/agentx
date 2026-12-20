@@ -15,10 +15,6 @@ export const GLOBAL_FLAGS: CliFlags = {
 // Every command that runs something, by its words, such as "skill add",
 // with its own flags.
 export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
-  "config disable": {},
-  "config enable": {
-    "place-all": false,
-  },
   "config get": {},
   "config list": {},
   "config placement": {

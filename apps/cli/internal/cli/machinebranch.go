@@ -316,12 +316,10 @@ func (inv *invocation) placeOnMachine(ctx context.Context, id, name string, to [
 	ids := slices.Clone(to)
 	if len(ids) == 0 {
 		for _, t := range inv.detectedTargets() {
-			if !containsString(here.DisabledConfigurations, t.id) {
-				ids = append(ids, t.id)
-			}
+			ids = append(ids, t.id)
 		}
 		if len(ids) == 0 {
-			return fail(exitRefused, "no configuration is enabled on this machine, so there is none to place "+name+" in",
+			return fail(exitRefused, "no configuration is detected on this machine, so there is none to place "+name+" in",
 				"name the configurations with --to")
 		}
 	}

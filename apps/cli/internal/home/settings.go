@@ -14,16 +14,15 @@ import (
 // CopyMode is kept as raw JSON: the commands that read it parse it, and a
 // write must not lose it.
 type Settings struct {
-	SchemaVersion          int             `json:"schema_version"`
-	Label                  string          `json:"label,omitempty"`     // empty until set; the hostname stands in
-	Telemetry              string          `json:"telemetry,omitempty"` // on or off; empty until answered
-	AcceptOperations       bool            `json:"accept_operations"`
-	IgnoreSystemFiles      bool            `json:"ignore_system_files"` // a file without the key reads true; see SystemFiles
-	DisabledConfigurations []string        `json:"disabled_configurations"`
-	CopyConfigurations     []string        `json:"copy_configurations"`     // the configurations whose new placements are copies, sorted
-	SkillsFolder           string          `json:"skills_folder,omitempty"` // the default skills folder, an absolute path; absent for the library
-	Sources                []Source        `json:"sources"`
-	CopyMode               json.RawMessage `json:"copy_mode"`
+	SchemaVersion      int             `json:"schema_version"`
+	Label              string          `json:"label,omitempty"`     // empty until set; the hostname stands in
+	Telemetry          string          `json:"telemetry,omitempty"` // on or off; empty until answered
+	AcceptOperations   bool            `json:"accept_operations"`
+	IgnoreSystemFiles  bool            `json:"ignore_system_files"`     // a file without the key reads true; see SystemFiles
+	CopyConfigurations []string        `json:"copy_configurations"`     // the configurations whose new placements are copies, sorted
+	SkillsFolder       string          `json:"skills_folder,omitempty"` // the default skills folder, an absolute path; absent for the library
+	Sources            []Source        `json:"sources"`
+	CopyMode           json.RawMessage `json:"copy_mode"`
 }
 
 // Source is one entry of the sources list: a source by its canonical URL,
@@ -213,9 +212,6 @@ func LoadSettings(dir string) (Settings, error) {
 // else, as an import's does, is brought to it before it is written, so that
 // every settings file on disk reads the same way.
 func Normalise(s *Settings) {
-	if s.DisabledConfigurations == nil {
-		s.DisabledConfigurations = []string{}
-	}
 	if s.CopyConfigurations == nil {
 		s.CopyConfigurations = []string{}
 	}

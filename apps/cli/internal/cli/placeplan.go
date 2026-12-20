@@ -94,7 +94,7 @@ func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, 
 		}
 		place := plannedPlace{placeSite: p, word: p.drift(lib.Path)}
 		place.copy = asCopy || slices.ContainsFunc(p.targets, func(t placeTarget) bool {
-			return t.copies && slices.Contains(p.enabled, t.id)
+			return t.copies && slices.Contains(p.covered, t.id)
 		})
 		place.writes = place.word != "" || place.copy && sameTarget(p.path, lib.Path)
 		place.state, place.err = home.State(p.path)
@@ -150,7 +150,7 @@ func (plan placePlan) signature() string {
 		strings.Join(plan.copies, ","), strings.Join(plan.sites, ","))
 	for _, p := range plan.places {
 		fmt.Fprintf(&b, "%s\x00%s\x00%t\x00%t\x00%s\x00%s\x00%t\x00%t\x00%t\x00%s\x00%s\n",
-			p.path, p.word, p.writes, p.copy, p.state, p.tree, p.same, p.copied, p.err != nil, strings.Join(p.enabled, ","), strings.Join(p.paths, ","))
+			p.path, p.word, p.writes, p.copy, p.state, p.tree, p.same, p.copied, p.err != nil, strings.Join(p.covered, ","), strings.Join(p.paths, ","))
 	}
 	return b.String()
 }
@@ -522,7 +522,7 @@ func (inv *invocation) stagePlaceAt(m *home.Mutation, p placeable, place planned
 func (p plannedPlace) representative(copies []string) placeTarget {
 	var first *placeTarget
 	for i, t := range p.targets {
-		if !slices.Contains(p.enabled, t.id) {
+		if !slices.Contains(p.covered, t.id) {
 			continue
 		}
 		if slices.Contains(copies, t.id) {
@@ -539,7 +539,7 @@ func (p plannedPlace) representative(copies []string) placeTarget {
 // configuration the run covers whose own place it is.
 func (d *placements) placedAt(place plannedPlace) {
 	for _, t := range place.targets {
-		if slices.Contains(place.enabled, t.id) {
+		if slices.Contains(place.covered, t.id) {
 			d.placed = append(d.placed, t)
 		}
 	}
@@ -551,7 +551,7 @@ func (d *placements) placedAt(place plannedPlace) {
 // records it.
 func (d *placements) copiedAt(place plannedPlace) {
 	for _, t := range place.targets {
-		if slices.Contains(place.enabled, t.id) {
+		if slices.Contains(place.covered, t.id) {
 			d.copies = append(d.copies, t.id)
 		}
 	}

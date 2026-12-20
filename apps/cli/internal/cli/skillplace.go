@@ -26,7 +26,7 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 		Use:         "place <name>",
 		Short:       "Place a skill, or put its placements back",
 		Annotations: map[string]string{annotationSection: "skills"},
-		Long: "Place a skill the library already holds into every enabled agent configuration,\n" +
+		Long: "Place a skill the library already holds into every agent configuration,\n" +
 			"or into those named with --to. This is the placement half of 'agentx skill add'\n" +
 			"on its own, and it puts back the placements 'agentx skill list' shows as missing\n" +
 			"or displaced: a copy where copy_mode records one, where the configuration\n" +
@@ -45,7 +45,7 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 			"enables. With --copy, the snapshot's copy_mode records a copy in those\n" +
 			"configurations, so the cloud machine places a copy there. --force is refused.",
 		Example: examples(
-			"agentx skill place pdf", "put back its placements in every enabled client",
+			"agentx skill place pdf", "put back its placements in every client",
 			"agentx skill place pdf --to cursor", "place it in one client",
 			"agentx skill place pdf --force", "replace a directory that holds other content",
 			"agentx skill place pdf --machine cloud --to claude-code", "place it on the cloud machine",
@@ -59,7 +59,7 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&machine, "machine", "", "place the skill on this machine instead, by its branch on the hub; only cloud is accepted")
-	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place the skill in, instead of every enabled one; give it again for each")
+	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place the skill in, instead of every one; give it again for each")
 	cmd.Flags().BoolVar(&asCopy, "copy", false, "place a copy instead of a symlink")
 	cmd.Flags().BoolVar(&force, "force", false,
 		"replace a directory that holds other content with the placement; its files are deleted")
@@ -122,7 +122,7 @@ type placeable struct {
 }
 
 // detectedTargets is every detected configuration a placement can be made
-// in, whatever its enabled state, sorted by id as detection is. A client
+// in, sorted by id as detection is. A client
 // whose placement is Universal's is left out, see universalReader.
 func (inv *invocation) detectedTargets() []placeTarget {
 	return slices.DeleteFunc(inv.ownFolders(), func(t placeTarget) bool { return t.reader })
@@ -166,22 +166,11 @@ func (inv *invocation) universalReader(id string) error {
 }
 
 // placementTargets are the configurations a command places into: every
-// enabled one, or exactly those named, whatever their enabled state, since
-// naming one is asking for it.
+// detected one, or exactly those named.
 func (inv *invocation) placementTargets(to []string) ([]placeTarget, error) {
 	detected := inv.detectedTargets()
 	if len(to) == 0 {
-		s, err := inv.loadSettings()
-		if err != nil {
-			return nil, err
-		}
-		var targets []placeTarget
-		for _, t := range detected {
-			if !containsString(s.DisabledConfigurations, t.id) {
-				targets = append(targets, t)
-			}
-		}
-		return targets, nil
+		return detected, nil
 	}
 	var targets []placeTarget
 	for _, t := range detected {
@@ -227,7 +216,7 @@ func targetIDs(targets []placeTarget) []string {
 }
 
 // skillPlace places a skill the library already holds into the
-// configurations to names, or every enabled one when it names none. It is
+// configurations to names, or every one when it names none. It is
 // the placement half of an install on its own: the same targets and the
 // same copy_mode write, so a placement made later is the placement an
 // install would have made. It also puts back what drift finds wrong at the places
@@ -320,7 +309,7 @@ func (inv *invocation) skillPlace(ctx context.Context, name string, to []string,
 		detected := edit.placing(inv.detectedTargets())
 		var asked []string
 		for _, t := range detected {
-			if len(to) > 0 && containsString(to, t.id) || len(to) == 0 && !containsString(edit.s.DisabledConfigurations, t.id) {
+			if len(to) == 0 || containsString(to, t.id) {
 				asked = append(asked, t.id)
 			}
 		}
@@ -783,8 +772,8 @@ func (inv *invocation) reportPlaced(ctx context.Context, name string, targets []
 }
 
 // skillContext is what a report about library skills reads once: the
-// lineage branches of the store, the copy modes, the sources and the
-// disabled configurations of the settings, and the configurations detected.
+// lineage branches of the store, the copy modes and the sources of the
+// settings, and the configurations detected.
 // Reading them per skill would cost a git process per skill, which a run
 // over the whole library may not.
 type skillContext struct {
@@ -792,7 +781,6 @@ type skillContext struct {
 	modes    map[string][]string
 	sources  map[string]bool        // the canonical URL of every source the settings hold
 	hub      string                 // the hub's URL, "" when none is set
-	disabled []string               // the configurations the settings disable
 	targets  []placeTarget          // every detected configuration a placement can be made in
 	observed map[string]observation // read ahead of the report, by skill name; see observeAll
 	merges   map[string]bool        // the skills an update left a merge pending for, see pendingMerges
@@ -958,7 +946,7 @@ func (inv *invocation) printReplaced(replaced []string) {
 //
 // A configuration with nothing of the skill at its own place keeps every
 // row the rescan found for it, so that a client that sees the skill is
-// never left without one. skill place and config enable --place-all report
+// never left without one. skill place reports
 // on every configuration they were asked for, one whose placement was
 // skipped included, and that one can still see the skill through another
 // client's skills directory: its row says so, below the warning that says
@@ -1003,7 +991,7 @@ func placedRows(rows []placementEvent) int {
 
 // printPlacementRows writes one indented row per placement, a symlink
 // ending in the library directory it points at. Both paths carry the
-// skill's name, so they are quoted the way config enable --place-all and
+// skill's name, so they are quoted the way
 // scan quote a placement's path.
 func (inv *invocation) printPlacementRows(name string, places []placementEvent) {
 	t := &table{}

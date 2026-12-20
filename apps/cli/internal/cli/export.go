@@ -22,17 +22,8 @@ import (
 // snapshotSchemaVersion is the version of the snapshot agentx snapshot save
 // writes. It is the version of that document alone: the settings object
 // inside it carries the settings schema version, and an event carries the
-// output schema version. Version 1 was the export document of lineage
-// records an earlier agentx wrote, and a reader refuses it like any other
-// version but this one and readableSnapshotVersions.
-const snapshotSchemaVersion = 4
-
-// readableSnapshotVersions are the earlier versions a reader takes as well.
-// They differ only in their servers, which an import never reads: version
-// 2 lacks a server's logical id and a tool's id and hashes, which version 3
-// added, and both hold one signature and its tools on a server where
-// version 4 holds its versions, so a reader moves those into one version.
-var readableSnapshotVersions = []int{2, 3}
+// output schema version. A reader refuses every other version.
+const snapshotSchemaVersion = 5
 
 // settingsSchemaVersion is the version of the machine settings file this
 // CLI writes, which is what an import may restore.
@@ -85,7 +76,6 @@ type snapshotConfiguration struct {
 	ID             string `json:"id"`
 	Client         string `json:"client"`
 	Name           string `json:"name"`
-	Enabled        bool   `json:"enabled"`
 	ReadsUniversal bool   `json:"reads_universal"`
 }
 
@@ -123,15 +113,10 @@ type snapshotSkill struct {
 // snapshotServer is one MCP server node of the inventory, without its
 // physical id and when its versions were taken.
 type snapshotServer struct {
-	LogicalID   string                     `json:"logical_id,omitempty"` // absent from a version 2 snapshot
+	LogicalID   string                     `json:"logical_id,omitempty"`
 	Name        string                     `json:"name"`
 	Versions    []snapshotVersion          `json:"versions,omitempty"`
 	Occurrences []snapshotServerOccurrence `json:"occurrences"`
-
-	// What a version 2 or 3 snapshot holds in place of versions, which a
-	// reader moves into them; never written.
-	LegacySignature string         `json:"signature,omitempty"`
-	LegacyTools     []snapshotTool `json:"tools,omitempty"`
 }
 
 // snapshotVersion is one version of a server: its signature and what it
@@ -492,7 +477,7 @@ func placementIDs(places []placementEvent) []string {
 func snapshotConfigurations(inventory scan.Inventory) []snapshotConfiguration {
 	confs := make([]snapshotConfiguration, 0, len(inventory.Configurations))
 	for _, c := range inventory.Configurations {
-		confs = append(confs, snapshotConfiguration{ID: c.ID, Client: c.Client, Name: c.Name, Enabled: c.Enabled, ReadsUniversal: c.ReadsUniversal})
+		confs = append(confs, snapshotConfiguration{ID: c.ID, Client: c.Client, Name: c.Name, ReadsUniversal: c.ReadsUniversal})
 	}
 	return confs
 }

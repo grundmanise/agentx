@@ -45,28 +45,6 @@ func TestACopyIsNotPublishedUnlessItHashesToTheVersion(t *testing.T) {
 	equal(t, "copy_mode", copyModeOf(t, h, "mine"), "")
 }
 
-// TestRemovalCoversADisabledConfiguration: a removal covers every detected
-// configuration, whatever its enabled state. Enabling decides where later
-// installs go; it says nothing about what is already on disk, and a
-// configuration disabled after a skill was installed still holds that
-// skill's placement. Covering only the enabled ones would leave it behind
-// with nothing to say it was left.
-func TestRemovalCoversADisabledConfiguration(t *testing.T) {
-	t.Parallel()
-	h, s := placementHarness(t)
-	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha").exit, 0)
-	place := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
-	if _, ok := isSymlink(t, place); !ok {
-		t.Fatalf("the install made no placement at %s", place)
-	}
-	equal(t, "disable", h.run("config", "disable", "cortex").exit, 0)
-
-	out := h.run("skill", "remove", "alpha")
-	equal(t, "exit", out.exit, 0)
-	nothingAt(t, "the placement of a disabled configuration", place)
-	contains(t, "the output", out.stdout, "cortex")
-}
-
 // TestRemovalFailsWhenTheLibraryStillHoldsTheName is the check that the
 // report is read from the machine and not from the plan. A removal without
 // --from answers for the skill being gone, and the rescan it ends with is

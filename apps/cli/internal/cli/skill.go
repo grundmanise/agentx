@@ -117,7 +117,7 @@ func newSkillCommand(inv *invocation) *cobra.Command {
 		Short:       "Install, create, fork, update, publish and remove skills",
 		Annotations: map[string]string{annotationGroup: "true", annotationSection: "skills"},
 		Example: examples(
-			"agentx skill add anthropics/skills --name pdf", "install one skill into every enabled client",
+			"agentx skill add anthropics/skills --name pdf", "install one skill into every client",
 			"agentx skill list --remote", "also list your skills not installed here",
 			"agentx skill fork pdf --name my-pdf", "fork a skill beside the original",
 			"agentx skill check-updates", "find updates, then update <name> or --all",

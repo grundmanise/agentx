@@ -5,7 +5,7 @@
 
 // The output schema version this app reads. An event of another version is
 // refused.
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 // What every event starts with.
 export interface Envelope {
@@ -98,7 +98,6 @@ export type ProgressPhase =
   | "blobs"
   | "import"
   | "install"
-  | "place"
   | "rescan"
   | "update";
 
@@ -125,7 +124,6 @@ export interface Settings {
   telemetry?: string;
   accept_operations: boolean;
   ignore_system_files: boolean;
-  disabled_configurations: string[];
   copy_configurations: string[];
   skills_folder?: string;
   sources: SettingsSource[];
@@ -289,7 +287,6 @@ export interface Configuration {
   client: string;
   name: string;
   path: string;
-  enabled: boolean;
   placement: ConfigurationPlacement;
   reads_universal: boolean;
   skill_dirs: string[];
