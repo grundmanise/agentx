@@ -39,6 +39,13 @@ type updateCheckEvent struct {
 	OK        bool   `json:"ok"`         // whether the check ended well, see home.SetChecked, which then holds checked_at
 }
 
+// startupDoneEvent says that the work the serve child runs at start has
+// ended: the update check at start and the maintenance after it. From then
+// on nothing it runs at start holds the lock.
+type startupDoneEvent struct {
+	event
+}
+
 // hubCheckInterval is how long the serve child waits, once the report
 // of one check is made, before it checks the hub again, see
 // serveChecks.hub. hubCheckEvery is what serve waits, which a test
@@ -147,9 +154,12 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 		Recheck:      checks.hub,
 		RecheckEvery: hubCheckEvery,
 		Jobs:         []serve.Job{inv.maintenanceJob},
-		Inventory:    inv.inventoryReporter(),
-		Fail:         inv.serveFailed,
-		Warn:         inv.out.warn,
+		StartupDone: func() {
+			inv.out.emit(startupDoneEvent{event: newEvent("startup_done")})
+		},
+		Inventory: inv.inventoryReporter(),
+		Fail:      inv.serveFailed,
+		Warn:      inv.out.warn,
 	})
 }
 

@@ -78,7 +78,8 @@ func (c *doorClient) next() jsonEvent {
 
 // answer reads up to the response to the request with id. It returns the
 // response's result, or its error, the events of the request's run and the
-// events serve sent on its own meanwhile, each in the order it came.
+// events serve sent on its own meanwhile, each in the order it came, but for
+// the startup_done, which comes whenever serve's work at start ends.
 func (c *doorClient) answer(id float64) (result, rpcError jsonEvent, run, own []jsonEvent) {
 	c.t.Helper()
 	for {
@@ -95,6 +96,9 @@ func (c *doorClient) answer(id float64) (result, rpcError jsonEvent, run, own []
 			c.t.Fatalf("a line that is no event: %v", params)
 		}
 		checkEvent(c.t, ev)
+		if ev["type"] == "startup_done" {
+			continue
+		}
 		if params["id"] == id {
 			run = append(run, ev)
 		} else {

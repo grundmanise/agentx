@@ -169,3 +169,48 @@ func TestAPanicInAJobEndsServe(t *testing.T) {
 		})
 	}
 }
+
+// TestServeSaysWhenTheWorkAtStartEnded drives Run with a check and a job
+// at start: StartupDone is called once both have reported, the job's report
+// last. A serve with no work at start calls it once its first inventory is
+// out.
+func TestServeSaysWhenTheWorkAtStartEnded(t *testing.T) {
+	t.Parallel()
+	release := make(chan struct{})
+	var jobReported atomic.Bool
+	done := make(chan bool, 1)
+	start(t, Options{
+		Scan:  func(context.Context) (scan.Inventory, error) { return scan.Inventory{}, nil },
+		Check: func(context.Context) func() { return nil },
+		Jobs: []Job{func(context.Context) func() {
+			<-release
+			return func() { jobReported.Store(true) }
+		}},
+		StartupDone: func() { done <- jobReported.Load() },
+	})
+	close(release)
+	select {
+	case reported := <-done:
+		if !reported {
+			t.Error("StartupDone was called before the job's report was made")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("StartupDone was not called within 10s of the job's end")
+	}
+
+	inventories := make(chan struct{}, 1)
+	idle := make(chan bool, 1)
+	start(t, Options{
+		Scan:        func(context.Context) (scan.Inventory, error) { return scan.Inventory{}, nil },
+		Inventory:   func(scan.Inventory) { inventories <- struct{}{} },
+		StartupDone: func() { idle <- len(inventories) == 1 },
+	})
+	select {
+	case afterInventory := <-idle:
+		if !afterInventory {
+			t.Error("StartupDone was called before the first inventory was out")
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("a serve with no work at start never called StartupDone")
+	}
+}
