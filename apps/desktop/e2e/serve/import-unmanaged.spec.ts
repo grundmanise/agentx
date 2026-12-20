@@ -157,7 +157,7 @@ test("Import all replaces the copy an agent holds of a skill the Skills CLI inst
   const dialog = await importAll(page);
   await expect(dialog).toHaveAccessibleName("Import 4 skills");
   await expect(rows(dialog, "Skills CLI")).toHaveText([
-    "Custom edits to these skills will be lost.",
+    "Imports the latest versions. Custom edits will be lost.",
     "readme-polishorbit-tools/skills",
   ]);
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
@@ -180,7 +180,7 @@ test("Import in Settings takes every skill it can, from its source or as it is",
   const dialog = page.getByRole("dialog");
   await expect(dialog).toHaveAccessibleName("Import 4 skills");
   await expect(rows(dialog, "Skills CLI")).toHaveText([
-    "Custom edits to these skills will be lost.",
+    "Imports the latest versions. Custom edits will be lost.",
     "readme-polishorbit-tools/skills",
   ]);
   await expect(rows(dialog, "Other")).toHaveText([

@@ -18,6 +18,7 @@ import {
   toolName,
 } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import { clashText, sightsOf } from "#/screens/skills/sights.ts";
 
 export type BannerTone =
   | "danger"
@@ -94,7 +95,11 @@ export interface BannerFacts {
 }
 
 interface BannerRule {
-  when: (row: SkillRow, facts: BannerFacts) => boolean;
+  when: (
+    row: SkillRow,
+    facts: BannerFacts,
+    configurations: Configuration[]
+  ) => boolean;
   banner: (
     row: SkillRow,
     configurations: Configuration[],
@@ -264,9 +269,16 @@ const table: BannerRule[] = [
         tone: "neutral",
       };
     },
-    when: (row) => {
+    // A copy of a library skill that an agent sees beside it has the notice of the name, with Remove duplicate, instead.
+    when: (row, _facts, configurations) => {
       const result = importOf(row);
-      return result !== undefined && "why" in result;
+      return (
+        result !== undefined &&
+        "why" in result &&
+        (result.copyOf === undefined ||
+          clashText(sightsOf(row, row.sameName ?? [], configurations)) ===
+            undefined)
+      );
     },
   },
   {
@@ -363,5 +375,5 @@ export const bannerFor = (
   facts: BannerFacts
 ): Banner | undefined =>
   table
-    .find((rule) => rule.when(row, facts))
+    .find((rule) => rule.when(row, facts, configurations))
     ?.banner(row, configurations, facts);

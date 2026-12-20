@@ -22,6 +22,7 @@ import {
   installOf,
   seesUniversal,
   sightingsOf,
+  skillFileNameOf,
   UNIVERSAL,
 } from "#/screens/skills/sightings.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
@@ -93,6 +94,8 @@ export interface SkillRow {
    * of that directory, the one `sightingOf` chooses, when it holds a skill there.
    */
   nameInLibrary?: NameInLibrary;
+  /** The other skills an agent knows by the same name, see `agentNameOf`. */
+  sameName?: SkillRow[];
 }
 
 /**
@@ -658,6 +661,30 @@ const nodeRow = (
   return row;
 };
 
+/** The name an agent knows the skill of `row` by: the one its SKILL.md gives, else its folder's. */
+export const agentNameOf = (row: SkillRow) =>
+  (row.node === undefined
+    ? undefined
+    : skillFileNameOf(row.node, contentHashOf(row))) ?? row.name;
+
+/** `rows`, each with the others an agent knows by the same name, see `agentNameOf`. */
+const withSameName = (rows: SkillRow[]): SkillRow[] => {
+  const byName = new Map<string, SkillRow[]>();
+  for (const row of rows) {
+    const name = agentNameOf(row);
+    byName.set(name, [...(byName.get(name) ?? []), row]);
+  }
+  for (const named of byName.values()) {
+    for (const row of named) {
+      const others = named.filter((other) => other !== row);
+      if (others.length > 0) {
+        row.sameName = others;
+      }
+    }
+  }
+  return rows;
+};
+
 /** Every skill on the machine as a row, in inventory order and ungrouped. */
 export const projectRows = (input: ProjectionInput): SkillRow[] => {
   const { inventory } = input;
@@ -686,7 +713,7 @@ export const projectRows = (input: ProjectionInput): SkillRow[] => {
       nodes.push(nodeRow(node, left, c));
     }
   }
-  return [...rows, ...nodes];
+  return withSameName([...rows, ...nodes]);
 };
 
 const compareNames = (a: SkillRow, b: SkillRow) =>
