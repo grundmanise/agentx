@@ -42,24 +42,26 @@ import { escapeControls } from "#/lib/control-chars.ts";
 import { plural } from "#/lib/plural.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import {
-  ORIGINS,
   addFolders,
   dismissAdoptRun,
   doneShare,
   importAll,
-  importPlan,
-  originName,
   progressText,
   stopAdoptRun,
   summaryText,
   useAdoptRun,
 } from "#/screens/skills/adopt.ts";
+import type { ImportRun } from "#/screens/skills/adopt.ts";
+import {
+  ORIGINS,
+  importPlan,
+  originName,
+} from "#/screens/skills/import-plan.ts";
 import type {
   Failed,
   ImportPlan,
-  ImportRun,
   ImportSkill,
-} from "#/screens/skills/adopt.ts";
+} from "#/screens/skills/import-plan.ts";
 import { useSkillRows } from "#/screens/skills/rows.ts";
 import { useAppStore } from "#/store/store.ts";
 
@@ -99,21 +101,42 @@ const whyOf = (failed: Failed) => {
   return failed.reason;
 };
 
+/** The note under a skill the import names after its SKILL.md: before it, or once it imported it. */
+const renameNote = (as: string, done: boolean) =>
+  `Skill folder ${done ? "renamed" : "will be renamed"} to "${escapeControls(as)}" to match its SKILL.md name`;
+
+/** The note under a skill whose folder moves into `to`: before it, or once it moved. */
+const moveNote = (to: string, done: boolean) =>
+  `Skill folder ${done ? "moved" : "will be moved"} to ${escapeControls(to)}`;
+
+/** The notes under a skill about its folder and its name, once the run imported it, or before. */
+const folderNotes = (skill: ImportSkill, done: boolean) => [
+  ...(skill.movesTo === undefined ? [] : [moveNote(skill.movesTo, done)]),
+  ...(skill.as === undefined ? [] : [renameNote(skill.as, done)]),
+];
+
+/** What a row says under its name before the run ends: where it installs from, its folder and name. */
+const plannedDetails = (skill: ImportSkill) => [
+  ...(skill.how === undefined ? [] : [skill.how]),
+  ...folderNotes(skill, false),
+];
+
 /**
  * One skill: its mark once the run ended, its name, where it is from at the right end, and under
- * them why it failed, or, before a run of dropped folders, where it goes.
+ * them why it failed, or the lines of `details`: where a dropped folder goes, and the name the
+ * import gives it.
  */
 const Row = ({
   skill,
   mark,
   why,
-  detail,
+  details,
   flat = false,
 }: {
   skill: ImportSkill;
   mark?: ReactNode;
   why?: string;
-  detail?: string;
+  details?: string[];
   /** In no group, so with no indent or guide line. */
   flat?: boolean;
 }) => (
@@ -137,11 +160,12 @@ const Row = ({
             {problemSentence({ message: why }, { keep: [skill.name] })}
           </span>
         )}
-        {why === undefined && detail !== undefined && (
-          <span className="type-secondary text-text-hint truncate">
-            {detail}
-          </span>
-        )}
+        {why === undefined &&
+          details?.map((line) => (
+            <span key={line} className="type-secondary text-text-hint truncate">
+              {line}
+            </span>
+          ))}
       </span>
     </span>
   </li>
@@ -199,12 +223,11 @@ interface ListGroup {
   editsLost?: boolean;
 }
 
-/** What adding dropped folders does with them, each a group, in this order. */
-const ACTIONS: [FolderImportAction, string | undefined][] = [
-  ["keep", undefined],
-  ["move", "Move"],
-  ["install", "Install from source"],
-  ["place", "Replace with installed skill"],
+/** What adding dropped folders does with them, each a group, in this order: the first, no header. */
+const ACTIONS: [FolderImportAction[], string | undefined][] = [
+  [["keep", "move"], undefined],
+  [["install"], "Install from source"],
+  [["place"], "Replace with installed skill"],
 ];
 
 /**
@@ -223,9 +246,11 @@ const groupsOf = (plan: ImportPlan, dropped: boolean): ListGroup[] => {
   if (plan.skills.some((s) => s.action === undefined)) {
     return [{ key: "folders", skills: plan.skills }];
   }
-  return ACTIONS.map(([action, label]) => ({
-    key: action,
-    skills: plan.skills.filter((s) => s.action === action),
+  return ACTIONS.map(([actions, label]) => ({
+    key: actions.join(","),
+    skills: plan.skills.filter(
+      (s) => s.action !== undefined && actions.includes(s.action)
+    ),
     ...(label === undefined ? {} : { label }),
   }));
 };
@@ -254,7 +279,7 @@ const Skills = ({
           return null;
         }
         const flat = label === undefined;
-        const imported = new Set(results?.imported.map((s) => s.name));
+        const imported = new Map(results?.imported.map((s) => [s.name, s]));
         const failed = new Map(results?.failed.map((f) => [f.name, f]));
         const rows = skills.map((skill) => {
           if (results === undefined) {
@@ -263,7 +288,7 @@ const Skills = ({
                 key={keyOf(skill)}
                 skill={skill}
                 flat={flat}
-                {...(skill.how === undefined ? {} : { detail: skill.how })}
+                details={plannedDetails(skill)}
               />
             );
           }
@@ -279,12 +304,16 @@ const Skills = ({
               />
             );
           }
+          const landed = imported.get(skill.name);
           return (
             <Row
               key={keyOf(skill)}
               skill={skill}
               flat={flat}
-              mark={imported.has(skill.name) ? <Imported /> : undefined}
+              mark={landed === undefined ? undefined : <Imported />}
+              {...(landed === undefined
+                ? {}
+                : { details: folderNotes(landed, true) })}
             />
           );
         });

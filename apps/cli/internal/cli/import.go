@@ -56,7 +56,7 @@ func newSnapshotApplyCommand(inv *invocation) *cobra.Command {
 		Short:       "Apply a snapshot: settings, skills and placements",
 		Annotations: map[string]string{annotationSection: "machines", annotationSynopsis: "<file>|--machine cloud"},
 		Example: examples(
-			"agentx snapshot apply ~/.agents/skills/snapshot.json", "apply a snapshot file, after confirming",
+			"agentx snapshot apply ~/Downloads/snapshot.json", "apply a snapshot file, after confirming",
 			"agentx snapshot apply --machine cloud", "apply the cloud machine's snapshot",
 			"agentx snapshot apply snapshot.json --yes", "apply without asking, for a script",
 		),

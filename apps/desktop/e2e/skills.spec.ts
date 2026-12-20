@@ -3,7 +3,6 @@ import type { Locator, Page } from "@playwright/test";
 import { inventory as statesInventory, OLD } from "./fixtures/adoption.ts";
 import { manyAgentsInventory, manyConfigurations } from "./fixtures/agents.ts";
 import {
-  configurations,
   filesOf,
   inventory,
   registerShowReads,
@@ -285,20 +284,20 @@ test.describe("the list", () => {
     ]);
   });
 
-  test("an agent whose skills folder links to the library: the row and the AGENTS list show it with the universal agents", async ({
+  test("an agent whose skills folder links to Universal's: the row shows it, and the AGENTS list with the agents that read Universal", async ({
     cli,
     page,
   }) => {
     await openSkills(cli, page, "/#/skills/pdf", {
       ...inventory,
       configurations: inventory.configurations.map((c) =>
-        c.id === "claude-code" ? { ...c, placement: "library" as const } : c
+        c.id === "claude-code" ? { ...c, placement: "universal" as const } : c
       ),
       library: inventory.library.map((e) => ({
         ...e,
         placements: e.placements.map((p) =>
           p.configuration === "claude-code"
-            ? { ...p, kind: "library" as const, mode: "library" as const }
+            ? { ...p, kind: "universal" as const, mode: "universal" as const }
             : p
         ),
       })),
@@ -312,7 +311,7 @@ test.describe("the list", () => {
     await agents.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
     await expect(
       agents.getByRole("switch", { exact: true, name: "Claude Code" })
-    ).toBeChecked();
+    ).toHaveCount(0);
     await expect(
       agents.getByRole("switch", { exact: true, name: "Universal" })
     ).toBeChecked();
@@ -343,7 +342,6 @@ test.describe("the list", () => {
                   path: "/home/me/.zed/skills/scratch",
                 },
               ],
-              universal: [],
             },
           ],
         },
@@ -382,6 +380,32 @@ test("a row with more agents than it draws names each logo in a tooltip and list
   const rest = await listed.getByRole("listitem").allTextContents();
   await expect(count).toHaveText(`+${rest.length}`);
   expect(rest).not.toEqual(expect.arrayContaining([drawn[0]]));
+});
+
+test("a logo pointed at from below keeps its name in a tooltip after it rises off the pointer", async ({
+  cli,
+  page,
+}) => {
+  const ids = manyConfigurations.slice(0, 12).map((c) => c.id);
+  await openSkills(cli, page, "/#/skills", manyAgentsInventory(ids));
+  const logo = rowItem(page, "pdf").getByRole("img").first();
+  const [name = ""] = await names(rowItem(page, "pdf").getByRole("img"));
+  const rest = await logo.boundingBox();
+  if (rest === null) {
+    throw new Error("the logo is not drawn");
+  }
+  const x = rest.x + rest.width / 2;
+  const y = rest.y + rest.height - 1;
+  await page.mouse.move(x, y);
+  await expect(page.getByRole("tooltip")).toHaveText(name);
+  await expect
+    .poll(async () => {
+      const raised = await logo.boundingBox();
+      return raised?.y;
+    })
+    .toBeLessThan(rest.y - 3);
+  await page.mouse.move(x + 1, y);
+  await expect(page.getByRole("tooltip")).toHaveText(name);
 });
 
 test.describe("filters", () => {
@@ -655,14 +679,14 @@ test.describe("filters", () => {
     cli,
     page,
   }) => {
-    // With no universal client, draft is placed nowhere: disabled.
+    // Out of Universal, draft is placed nowhere: disabled.
     await openSkills(cli, page, "/#/skills", {
       ...inventory,
-      configurations: configurations.filter((c) => !c.reads_library),
       library: inventory.library.map((e) => ({
         ...e,
-        placements: e.placements.filter((p) => p.mode !== "library"),
-        universal: [],
+        placements: e.placements.filter(
+          (p) => p.mode !== "universal" && p.configuration !== "universal"
+        ),
       })),
     });
     const personal = group(page, "HUB (3)");

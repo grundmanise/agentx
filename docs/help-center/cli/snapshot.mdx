@@ -9,7 +9,7 @@ A snapshot is the whole state of one machine, so it always holds that machine's 
 
 ## Move to a new machine
 
-1. On the old machine, run `agentx snapshot save`. It writes `snapshot.json` to your library, `~/.agents/skills` by default.
+1. On the old machine, run `agentx snapshot save`. It writes `snapshot.json` to your library, `~/.agentx/skills` by default.
 2. Copy the file to the new machine, for example to `~/snapshot.json`.
 3. On the new machine, run `agentx snapshot apply ~/snapshot.json`, and answer `y`.
 
@@ -22,17 +22,17 @@ agentx snapshot save
 ```
 
 ```text
-✓ saved the snapshot of the settings and 12 skills to /home/me/.agents/skills/snapshot.json
+✓ saved the snapshot of the settings and 12 skills to /home/me/.agentx/skills/snapshot.json
 ```
 
-Save writes the file to your [library](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md), next to your skills, where every agent that reads the library leaves it alone. Without a name, the file is `snapshot.json`. Give a name to keep more than one snapshot:
+Save writes the file to your [library](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md), next to your skills. No agent reads the library. Without a name, the file is `snapshot.json`. Give a name to keep more than one snapshot:
 
 ```sh
 agentx snapshot save work-laptop
 ```
 
 ```text
-✓ saved the snapshot of the settings and 12 skills to /home/me/.agents/skills/work-laptop.json
+✓ saved the snapshot of the settings and 12 skills to /home/me/.agentx/skills/work-laptop.json
 ```
 
 The name is a file name without an extension. Save adds `.json`. A name with an extension, a slash, or a leading dot stops save with exit code 1. `agentx snapshot save --help` prints the path of the file save writes.
@@ -77,7 +77,7 @@ Replace the settings in /home/me/.agentx/settings.json with those of my-laptop f
 ✓ Snapshot applied
 
 Skills added (1)
-  pdf   Claude Code, Codex
+  pdf   Claude Code, Universal
 
 Skills updated (1)
   xlsx  Claude Code
@@ -90,7 +90,7 @@ Sources added (2)
   https://github.com/example/tools
 
 Agents enabled
-  Claude Code, Codex
+  Claude Code, Universal
 
 1 skill already up to date
 ```
@@ -117,7 +117,7 @@ Apply only moves a skill forward:
 - A skill you edited and did not publish stays as it is. Apply skips it and tells you to run [`agentx skill update <name>`](/cli/skill#a-skill-you-edited), which merges your edits with the newer version.
 - A skill whose history went another way on this machine is skipped too. Run `agentx skill update <name>` to merge it.
 
-Clients that read your library, such as Codex, Grok Build and Gemini CLI, see every skill in it, whatever the snapshot says.
+Codex, Grok Build, Gemini CLI and the other universal clients see what the snapshot places in `universal`. See [Universal](/cli/skill#universal).
 
 To install your hub skills, apply needs your hub. The snapshot's settings bring it along.
 

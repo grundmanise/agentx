@@ -177,11 +177,11 @@ func takeBackBound(ctx context.Context) time.Duration {
 // could not record the source and could not take the remote back either. A
 // remote the settings do not name is not a source: `source fetch` and
 // `source skills` both answer from the settings, so nothing would ever
-// name it again. The run keeps the exit code of whatever stopped it – a
-// lost lock is still exit 7 – and says what stayed behind and how to clear
-// it: adding the source again rewrites the remote and records it, which is
-// the state this run failed to reach, and removing it by id takes it away.
-// add is the command that adds it again.
+// name it again. The run keeps the exit code of whatever stopped it and
+// says what stayed behind and how to clear it: adding the source again
+// rewrites the remote and records it, which is the state this run failed
+// to reach, and removing it by id takes it away. add is the command that
+// adds it again.
 func leftBehind(cause error, id, add, left string) error {
 	f := &failure{status: exitInternal, cause: cause}
 	var already *failure
@@ -304,7 +304,7 @@ func (inv *invocation) beginAdd(ctx context.Context, src source.Source) (*adding
 	// runs outside the lock, so that the network never blocks a scan. This
 	// hold may give up: a run that loses it has written nothing and has
 	// nothing to take back.
-	if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error {
+	if err := home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		if _, err := source.OpenRepo(ctx, inv.git, inv.dirs.Home, src.ID()); err != nil {
 			return err
 		}
@@ -401,7 +401,7 @@ func (a *adding) finish(ctx context.Context) (listing source.Listing, entry home
 		inv.out.debugf("taking back the remote %s of %s: %v", remote, src.URL, cause)
 		waiting, cancel := context.WithTimeout(undo, takeBackBound(ctx))
 		defer cancel()
-		return left(cause, home.MutateQuietWaiting(waiting, inv.dirs.Home, inv.refs(ctx), revert))
+		return left(cause, home.MutateQuiet(waiting, inv.dirs.Home, inv.refs(ctx), revert))
 	}
 	if a.fetchErr != nil {
 		return listing, entry, takeBack(sourceFailure(a.fetchErr, src))
@@ -432,7 +432,7 @@ func (a *adding) finish(ctx context.Context) (listing source.Listing, entry home
 	// earlier mutation's recovery refused first – has a remote left to take
 	// back out here, and that one has to wait for the lock to do it.
 	added, settled := true, false
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		settled = true
 		s, err := inv.loadSettings()
 		if err != nil {
@@ -448,6 +448,9 @@ func (a *adding) finish(ctx context.Context) (listing source.Listing, entry home
 		s.SetSource(entry)
 		if err := home.SaveSettings(inv.dirs.Home, s); err != nil {
 			return left(err, revert())
+		}
+		if !added {
+			inv.recordArrivals(s, []source.Result{{Source: src, Listing: listing}})
 		}
 		return nil
 	})
@@ -771,7 +774,7 @@ func (inv *invocation) sourceRemove(ctx context.Context, arg string) error {
 	} else if i := s.FindSource(url); i >= 0 && s.Sources[i].Hub {
 		return inv.removeHub(ctx, s.Sources[i])
 	}
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		if err := source.RemoveRepo(inv.dirs.Home, id); err != nil {
 			return storeFailure(err)
 		}
@@ -790,7 +793,11 @@ func (inv *invocation) sourceRemove(ctx context.Context, arg string) error {
 			return err
 		}
 		s.RemoveSource(url)
-		return home.SaveSettings(inv.dirs.Home, s)
+		if err := home.SaveSettings(inv.dirs.Home, s); err != nil {
+			return err
+		}
+		inv.dropArrivals(url)
+		return nil
 	})
 	if err != nil {
 		return err

@@ -20,6 +20,7 @@ import {
   expect,
   expectScreen,
   journal,
+  launchPassed,
   scan,
   sourceRepo,
   test,
@@ -65,7 +66,7 @@ const hubCommits = (machine: Machine, hub: string, name: string) =>
   Number(git(machine, hub, "rev-list", "--count", `skills/${name}`));
 
 const skillDir = (machine: Machine, name: string) =>
-  path.join(machine.home, ".agents", "skills", name);
+  path.join(machine.home, ".agentx", "skills", name);
 
 /** The files of the library's skill `name`, by path inside it. */
 const inLibrary = (machine: Machine, name: string) => {
@@ -125,6 +126,7 @@ const publish = async (page: Page, name: string, banner: string) => {
 
 /** Points the hub at github.com/<slug> from Settings, on a machine with none set. */
 const linkHub = async (page: Page, slug: string) => {
+  await launchPassed(page);
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { exact: true, name: "Settings" })
@@ -247,7 +249,7 @@ test.describe("on a machine with a hub", () => {
     await agentx(secondMachine, "skill", "add", "--name", "release-notes");
     const theirs = path.join(
       secondMachine.home,
-      ".agents",
+      ".agentx",
       "skills",
       "release-notes",
       "SKILL.md"

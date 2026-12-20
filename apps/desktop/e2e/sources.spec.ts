@@ -37,11 +37,11 @@ const isLaunch = (line: string[]) =>
 const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
 const sourcesRow = (page: Page) => page.getByRole("group", { name: "Sources" });
-/** A source's pill, by its label: its name is the label, then its count once known. */
+/** A source's pill, by its label: a dot's words, then the label, then its count once known. */
 const pill = (page: Page, label: string) =>
   sourcesRow(page).getByRole("button", {
     name: new RegExp(
-      `^${label.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?: \\d+)?$`,
+      `^(?:New skills )?${label.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`)}(?: \\d+)?$`,
       "u"
     ),
   });
@@ -133,7 +133,7 @@ const openSources = async (
 const commandLines = (cli: MockCli) =>
   later(cli).map((line) => line.slice(0, -1).join(" "));
 
-test("the sources row: one pill per shared source, Hub, the counts and the stale dots, and a source the inventory adds", async ({
+test("the sources row: one pill per shared source, Hub, the counts, and a source the inventory adds", async ({
   cli,
   page,
 }) => {
@@ -153,12 +153,6 @@ test("the sources row: one pill per shared source, Hub, the counts and the stale
   await expect(pill(page, "acme/skills")).toHaveAccessibleName("acme/skills 8");
   await expect(pill(page, "zeta/tools")).toHaveText("zeta/tools");
   await expect(pill(page, "Hub")).toHaveText("Hub2");
-  await expect(
-    pill(page, "acme/skills").getByTitle("Not checked in 3 days")
-  ).toBeAttached();
-  await expect(
-    pill(page, "zeta/tools").getByTitle("Not fetched yet")
-  ).toBeAttached();
   // A source added elsewhere, as in a terminal, comes with the next inventory alone.
   await cli.serveEmit([
     {
@@ -358,6 +352,28 @@ test("the name of the skill that holds a Name taken card's name opens it in Skil
     .getByRole("link", { exact: true, name: "xlsx" })
     .click();
   await expect(page).toHaveURL(/#\/skills\/xlsx$/u);
+});
+
+test("View source on a source's group in Skills opens Sources on that source", async ({
+  cli,
+  page,
+}) => {
+  cli.onServeStart({ events: [inventory] });
+  cli.serveListing(ACME, acmeSkills, acme.commit);
+  cli.serveListing(ZETA, []);
+  cli.register(["skill", "show", "letters"], { events: filesOf("letters") });
+  await page.goto("/#/skills");
+  const zeta = page.getByRole("region", { name: "ZETA/TOOLS (1)" });
+  await zeta.getByRole("button", { name: /^ZETA\/TOOLS/u }).hover();
+  await zeta.getByRole("button", { exact: true, name: "View source" }).click();
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Sources" })
+  ).toBeVisible();
+  await expect(pill(page, "zeta/tools")).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  await expect(fact(page, "Skills")).toBeVisible();
 });
 
 test("a skill the library holds a fork of under another name can be selected and added", async ({
@@ -627,6 +643,8 @@ test("names and targets: two cards and one enabled agent turned off", async ({
       "docx",
       "--to",
       "claude-code",
+      "--to",
+      "universal",
     ],
     {
       events: [
@@ -683,7 +701,6 @@ test("names and targets: two cards and one enabled agent turned off", async ({
           source: ACME,
           state: "current",
           subpath: "skills/docx",
-          universal: [],
         },
       ],
       scan_counter: 2,
@@ -695,7 +712,7 @@ test("names and targets: two cards and one enabled agent turned off", async ({
   // An added skill keeps its place.
   expect(await skillNames(grid(page, "acme/skills"))).toEqual(acmeNames);
   expect(commandLines(cli)).toContain(
-    `skill add ${ACME} --name artifacts --name docx --to claude-code`
+    `skill add ${ACME} --name artifacts --name docx --to claude-code --to universal`
   );
 });
 
@@ -779,6 +796,78 @@ test("an Added skill shows when it was added, a removed one when it was removed,
   ).toBeVisible();
 });
 
+test("new skills, of shared sources and the hub: a count on Sources, a dot on their sources until opened, a New badge until the app starts again", async ({
+  cli,
+  page,
+}) => {
+  const arrived = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  const arrival = (source: string, subpath: string, name: string) => ({
+    dir: subpath.slice(subpath.lastIndexOf("/") + 1),
+    name,
+    source,
+    subpath,
+    time: arrived,
+  });
+  cli.onServeStart({
+    events: [
+      {
+        ...inventory,
+        arrivals: [
+          arrival(ACME, "skills/forms", "forms"),
+          arrival(ACME, "skills/slides", "slides"),
+          // Installed once it arrived: no longer new.
+          arrival(ACME, "skills/pdf", "pdf"),
+          arrival(ZETA, "lint", "lint"),
+          // Published on the hub from another machine.
+          arrival(HUB, "release-notes", "release-notes"),
+        ],
+        installs: [
+          {
+            added: new Date().toISOString(),
+            dir: "pdf",
+            name: "pdf",
+            source: ACME,
+          },
+        ],
+      },
+    ],
+  });
+  cli.serveListing(ACME, acmeSkills, acme.commit);
+  cli.serveListing(ZETA, [
+    { description: "Lint SQL", name: "lint", subpath: "lint", tree: "t-lint" },
+  ]);
+  cli.register(["skill", "list", "--remote"], { events: installable });
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const badge = (name: string) =>
+    rowLine(page, name).getByText("New", { exact: true });
+  const dot = (label: string) => pill(page, label).getByTitle("New skills");
+  await page.goto("/#/plugins");
+  await expect(nav.getByText("4 new", { exact: true })).toBeVisible();
+  // acme opens first, so its new skills are seen: its dot goes, zeta's stays.
+  await nav.getByRole("link", { name: /^Sources/u }).click();
+  await expect(row(page, "artifacts")).toBeVisible();
+  await expect(nav.getByText("2 new", { exact: true })).toBeVisible();
+  await expect(dot("acme/skills")).toHaveCount(0);
+  await expect(dot("zeta/tools")).toBeAttached();
+  await expect(dot("Hub")).toBeAttached();
+  await expect(badge("forms")).toBeVisible();
+  await expect(badge("slides")).toBeVisible();
+  await expect(row(page, "forms")).toHaveAccessibleDescription(/^New\./u);
+  await expect(badge("pdf")).toHaveCount(0);
+  await pill(page, "Hub").click();
+  await expect(badge("release-notes")).toBeVisible();
+  await expect(badge("my-pdf")).toHaveCount(0);
+  await pill(page, "zeta/tools").click();
+  await expect(badge("lint")).toBeVisible();
+  await expect(nav.getByText(/new$/u)).toHaveCount(0);
+  await expect(dot("zeta/tools")).toHaveCount(0);
+  // Seen before the app started again: no longer new.
+  await page.reload();
+  await pill(page, "zeta/tools").click();
+  await expect(row(page, "lint")).toBeVisible();
+  await expect(badge("lint")).toHaveCount(0);
+});
+
 test("many agents: five logos and +n, the agent picker toggles a target, two-letter monograms", async ({
   cli,
   page,
@@ -825,38 +914,55 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
     "src",
     /%3EAi%3C/u
   );
+  // Universal comes first, its agents' logos stacked, chosen as it is enabled; a click leaves it out.
+  const universal = bar(page).getByRole("button", {
+    exact: true,
+    name: "Universal",
+  });
+  await expect(universal).toHaveAttribute("aria-pressed", "true");
+  await universal.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "Universal, read by Codex and Gemini CLI"
+  );
+  await universal.click();
+  await expect(universal).toHaveAttribute("aria-pressed", "false");
   await target(page, "Kilo Code").hover();
   await expect(page.getByRole("tooltip")).toHaveText("Kilo Code");
 
   await target(page, "3 more agents").click();
   const picker = page.getByRole("dialog", { name: "Where to install" });
   await expect(picker).toHaveAccessibleDescription(
-    "Choose agents to add the skill to. It is always available to universal agents."
+    "Choose agents to add the skill to. Universal agents get it through Universal."
   );
   // The term explains itself on hover.
-  await picker.getByRole("button", { name: "universal agents" }).hover();
+  await picker.getByRole("button", { name: "Universal agents" }).hover();
   await expect(page.getByRole("tooltip")).toHaveText(
-    "Universal agents read your skills library, ~/.agents/skills, so every skill you add reaches them."
+    "Universal agents read Universal's skills folder, ~/.agents/skills, so they get every skill you add to Universal."
   );
-  // Every agent by name, the universal ones among them, locked on with the Universal pill.
+  // Every agent by name, Universal and the agents that read it among them: those have the
+  // Universal pill and a check that follows Universal's.
   const agents = picker.getByRole("list", { name: "Agents" });
   await expect(agents.getByRole("listitem")).toHaveText([
     /^Aider/u,
     /^Amp/u,
     /^Claude Code/u,
     /^Cline/u,
-    "CodexUniversal/home/me/.codexAlways on",
+    "CodexUniversal/home/me/.codexOff with Universal",
     /^Cursor/u,
     /^Devin/u,
-    "Gemini CLIUniversal/home/me/.gemini-cliAlways on",
+    "Gemini CLIUniversal/home/me/.gemini-cliOff with Universal",
     /^Kilo Code/u,
+    /^Universal/u,
     /^Zed/u,
   ]);
-  // The Universal pill says the same, from the keyboard too.
+  await expect(
+    agents.getByRole("checkbox", { name: "Universal" })
+  ).not.toBeChecked();
+  // The Universal pill says what universal agents are, from the keyboard too.
   await page.mouse.move(0, 0);
   await agents.getByRole("button", { name: "Universal" }).first().focus();
   await expect(page.getByRole("tooltip")).toContainText(
-    "Universal agents read your skills library"
+    "Universal agents read Universal's skills folder"
   );
   expect(
     await agents
@@ -870,12 +976,13 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
     "Cursor",
     "Devin",
     "Kilo Code",
+    "Universal",
     "Zed",
   ]);
   const search = picker.getByRole("searchbox", { name: "Search agents" });
   await search.fill("gem");
   await expect(agents.getByRole("listitem")).toHaveText([
-    "Gemini CLIUniversal/home/me/.gemini-cliAlways on",
+    "Gemini CLIUniversal/home/me/.gemini-cliOff with Universal",
   ]);
   await search.fill("ze");
   await agents.getByText("Zed", { exact: true }).click();
@@ -933,10 +1040,10 @@ test("Select all, two deselected, agents as enabled: --all with --except and no 
   ).toBeVisible();
   await expect(selectAll(page)).toHaveAccessibleName("2 of 4 selected");
   await expect(selectAll(page)).toHaveAttribute("aria-checked", "mixed");
-  // The Universal stack is always on: a locked mark, not a toggle.
-  await expect(bar(page)).toContainText(
-    "Skills are always added to universal agents: Codex and Gemini CLI"
-  );
+  // Universal is a target like the others, chosen while it is enabled.
+  await expect(
+    bar(page).getByRole("button", { exact: true, name: "Universal" })
+  ).toHaveAttribute("aria-pressed", "true");
   await bar(page).getByRole("button", { name: "Add 2" }).click();
   await add.started;
   await expect(toasts(page).getByText("Added 2 skills")).toBeVisible();

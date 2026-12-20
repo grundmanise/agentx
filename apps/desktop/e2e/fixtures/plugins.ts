@@ -29,7 +29,7 @@ export const configurations: Configuration[] = [
     enabled_plugins: { "plugin:codex-review": false },
     name: "Codex",
     plugin_dirs: [REVIEW_DIR],
-    reads_library: true,
+    reads_universal: true,
   }),
   configuration("cursor", { name: "Cursor", plugin_dirs: [NOTES_DIR] }),
 ];

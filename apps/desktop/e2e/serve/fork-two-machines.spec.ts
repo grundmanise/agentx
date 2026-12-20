@@ -25,7 +25,7 @@ const hub = "https://github.com/example-dev/agentx-hub";
 const fork = "meeting-minutes";
 
 const skillMd = (machine: Machine) =>
-  path.join(machine.home, ".agents", "skills", fork, "SKILL.md");
+  path.join(machine.home, ".agentx", "skills", fork, "SKILL.md");
 const read = (machine: Machine) => readFileSync(skillMd(machine), "utf-8");
 const append = (machine: Machine, text: string) => {
   writeFileSync(skillMd(machine), `${read(machine)}${text}`);

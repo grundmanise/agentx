@@ -1,7 +1,7 @@
 // The app and a browser tab on one agentx home at once (ADR 0022), each on its own real
 // `agentx serve`, as each surface starts its own: a skill created, installed, removed or placed in
-// one shows in the other; a mutation in one goes on beside a long run of the other, or is refused
-// with exit 7 while a command holds the home lock; closing one stops only its own runs. The app's page runs under the mocked Rust shell, whose `serve_door` names the app's serve;
+// one shows in the other; a mutation in one goes on beside a long run of the other, or waits while a
+// command holds the home lock; closing one stops only its own runs. The app's page runs under the mocked Rust shell, whose `serve_door` names the app's serve;
 // the tab is a page of its own browser context, answered at /agentx-serve.json with the tab's
 // serve.
 import { spawn, spawnSync } from "node:child_process";
@@ -20,9 +20,12 @@ import {
   expect,
   expectScreen,
   journal,
+  launchChecked,
+  launchPassed,
   scan,
   sourceRepo,
   toastGone,
+  updatesCheckedAt,
 } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { openCreateSkillDialog } from "../harness/skills-header.ts";
@@ -96,6 +99,15 @@ const gatedSource = (machine: Machine, slug: string) => {
 };
 
 /**
+ * Whether an agentx command run with `args` runs now. A run that was stopped takes the home lock
+ * to clean up before it ends.
+ */
+const running = (args: string) =>
+  spawnSync("ps", ["-A", "-o", "args="], { encoding: "utf-8" })
+    .stdout.split("\n")
+    .some((line) => line.endsWith(` ${args} --json`));
+
+/**
  * Holds agentx's home lock from a shell, as a long command would, until the process is killed:
  * flock runs the shell in its own process, which holds the lock, so killing it releases the lock.
  */
@@ -115,18 +127,25 @@ const holdLock = async (machine: Machine): Promise<ChildProcess> => {
 };
 
 /**
- * Resolves once the serve at `door` answers a run of the page with exit code 7, the home locked: what the CLI did,
- * whatever the page shows of it. Set it up before the page loads, so that it sees the page's socket.
+ * Opens the app at `appRoute`, then a tab on a serve of its own at `tabRoute`, and returns the tab
+ * once each serve's work at start has ended, see launchChecked.
  */
-const runRefused = async (page: Page, door: Door) => {
-  const socket = await page.waitForEvent("websocket", {
-    predicate: (opened) => opened.url().startsWith(door.url),
-    timeout: 0,
-  });
-  await socket.waitForEvent("framereceived", {
-    predicate: ({ payload }) => String(payload).includes('"exit_code":7'),
-    timeout: 0,
-  });
+const openBoth = async (
+  app: Page,
+  appRoute: string,
+  machine: Machine,
+  openPage: (door: Door) => Promise<Page>,
+  tabRoute: string
+) => {
+  await app.goto(appRoute);
+  await launchPassed(app);
+  await launchChecked(machine);
+  const appChecked = updatesCheckedAt(machine);
+  const tab = await openPage(await machine.serve());
+  await tab.goto(tabRoute);
+  await launchPassed(tab);
+  await launchChecked(machine, appChecked);
+  return tab;
 };
 
 const junieSwitch = (page: Page) =>
@@ -181,8 +200,13 @@ test.describe("on a typical machine", () => {
     serve,
   }) => {
     cli.serveAt(serve);
-    const tab = await openPage(await machine.serve());
-    await Promise.all([app.goto("/#/sources"), tab.goto("/#/skills")]);
+    const tab = await openBoth(
+      app,
+      "/#/sources",
+      machine,
+      openPage,
+      "/#/skills"
+    );
 
     await app
       .getByRole("group", { name: "Sources" })
@@ -274,8 +298,13 @@ test.describe("on a typical machine", () => {
   }) => {
     cli.serveAt(serve);
     const slow = gatedSource(machine, "slowpoke/skills");
-    const tab = await openPage(await machine.serve());
-    await Promise.all([app.goto("/#/sources"), tab.goto("/#/agents")]);
+    const tab = await openBoth(
+      app,
+      "/#/sources",
+      machine,
+      openPage,
+      "/#/agents"
+    );
     await addSourceIn(app, "slowpoke/skills");
     await expect.poll(() => slow.waiting()).toBe(true);
 
@@ -325,61 +354,39 @@ test.describe("on a typical machine", () => {
     await expectScreen(tab, machine, "long-run-beside.png");
   });
 
-  test("a mutation refused while a command holds the home lock says so at once", async ({
+  test("a mutation while a command holds the home lock waits for it, then finishes", async ({
     cli,
     machine,
     page,
     serve,
   }) => {
     cli.serveAt(serve);
-    const refused = runRefused(page, serve);
-    await page.goto("/#/agents");
-    const shell = await holdLock(machine);
-    try {
-      await junieSwitch(page).click();
-      await refused;
-      await expect(
-        toasts(page).getByText("Another agentx command is running")
-      ).toBeVisible();
-    } finally {
-      shell.kill();
-    }
-  });
-
-  test("a mutation refused while a command held the home lock says so once it ends, and Retry runs it", async ({
-    cli,
-    machine,
-    page,
-    serve,
-  }) => {
-    cli.serveAt(serve);
-    const refused = runRefused(page, serve);
     await page.goto("/#/agents");
     const junie = junieSwitch(page);
     await expect(junie).toBeChecked();
     const shell = await holdLock(machine);
-    await junie.click();
-    await refused;
-    shell.kill();
-    await once(shell, "exit");
-    const locked = toasts(page).getByText("Another agentx command is running");
-    await expect(locked).toBeVisible();
-    await toasts(page).getByRole("button", { name: "Retry" }).click();
-    // Toasts stay while the pointer is over them, as it is after Retry.
-    await page.mouse.move(0, 0);
+    try {
+      await junie.click();
+      await expect.poll(() => running("config disable junie")).toBe(true);
+      await page.waitForTimeout(2000);
+      expect(running("config disable junie")).toBe(true);
+    } finally {
+      shell.kill();
+    }
     const disabled = toasts(page).getByText(
       "Junie disabled. New skills won't go there by default."
     );
     await expect(disabled).toBeVisible();
     await expect(junie).not.toBeChecked();
+    await expect(
+      toasts(page).getByText("Another agentx command is running")
+    ).toHaveCount(0);
     const inventory = await scan(machine);
     expect(
       inventory.configurations.find((c) => c.id === "junie")?.enabled
     ).toBe(false);
     expect(cli.commands).toEqual([]);
     expect(journal(machine)).toEqual([]);
-    await toastGone(disabled);
-    await expectScreen(page, machine, "locked-retry.png");
   });
 
   test("closing the tab stops the tab's run and leaves the app's to finish", async ({
@@ -392,14 +399,20 @@ test.describe("on a typical machine", () => {
     cli.serveAt(serve);
     const first = gatedSource(machine, "slowpoke/first");
     const second = gatedSource(machine, "slowpoke/second");
-    const tab = await openPage(await machine.serve());
-    await Promise.all([app.goto("/#/sources"), tab.goto("/#/sources")]);
+    const tab = await openBoth(
+      app,
+      "/#/sources",
+      machine,
+      openPage,
+      "/#/sources"
+    );
     await addSourceIn(app, "slowpoke/first");
     await addSourceIn(tab, "slowpoke/second");
     await expect.poll(() => first.waiting()).toBe(true);
     await expect.poll(() => second.waiting()).toBe(true);
 
     await tab.context().close();
+    await expect.poll(() => running("source add slowpoke/second")).toBe(false);
     await expect.poll(() => second.waiting()).toBe(false);
     expect(first.waiting()).toBe(true);
     first.open();

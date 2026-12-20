@@ -41,6 +41,7 @@ import type { Page, WebSocketRoute } from "@playwright/test";
 import { SCHEMA_VERSION } from "#/cli/events.gen.ts";
 import type {
   Configuration,
+  LibraryPlacement,
   ListedSkill,
   LogEvent,
   SkillNode,
@@ -88,19 +89,23 @@ export interface ServeStart {
 const door: Door = { token: "e2e-t0ken", url: "ws://127.0.0.1:4999/" };
 
 /** The library on the machine a passing launch reports. */
-export const libraryPath = "/home/me/.agents/skills";
+export const libraryPath = "/home/me/.agentx/skills";
+
+/** The skills folder of the Universal configuration on that machine. */
+export const universalPath = "/home/me/.agents/skills";
 
 /**
  * A configuration as an inventory lists it, with `overrides` in place of the defaults: one that
- * reads the library places through it, any other by symlink. It reads the skills folder in its
- * own folder, and the library when it reads it, and no plugin folder.
+ * reads Universal's skills folder sees what Universal places, any other places by symlink. It
+ * reads the skills folder in its own folder, and Universal's when it reads it, and no plugin
+ * folder.
  */
 export const configuration = (
   id: string,
   overrides: Partial<Configuration> = {}
 ): Configuration => {
   const path = overrides.path ?? `/home/me/.${id}`;
-  const readsLibrary = overrides.reads_library === true;
+  const readsUniversal = overrides.reads_universal === true;
   return {
     client: id,
     enabled: true,
@@ -108,13 +113,49 @@ export const configuration = (
     id,
     name: id,
     path,
-    placement: readsLibrary ? "library" : "symlink",
+    placement: readsUniversal ? "universal" : "symlink",
     plugin_dirs: [],
-    reads_library: false,
-    skill_dirs: [...(readsLibrary ? [libraryPath] : []), `${path}/skills`],
+    reads_universal: false,
+    skill_dirs: [...(readsUniversal ? [universalPath] : []), `${path}/skills`],
     ...overrides,
   };
 };
+
+/** The Universal configuration, which a machine has when an agent there reads its folder. */
+export const universalConfiguration = (
+  overrides: Partial<Configuration> = {}
+): Configuration =>
+  configuration("universal", {
+    name: "Universal",
+    path: universalPath,
+    skill_dirs: [universalPath],
+    ...overrides,
+  });
+
+/** The configurations of the fixtures that read Universal's skills folder. */
+export const universalReaders = ["codex", "gemini-cli"];
+
+/**
+ * Universal's link to the library skill `name`, and what each of `readers` sees through it, as a
+ * library entry lists them.
+ */
+export const universalPlacements = (
+  name: string,
+  readers = universalReaders
+): LibraryPlacement[] => [
+  ...readers.map((id): LibraryPlacement => ({
+    configuration: id,
+    kind: "universal",
+    mode: "universal",
+    path: `${universalPath}/${name}`,
+  })),
+  {
+    configuration: "universal",
+    kind: "symlink",
+    mode: "symlink",
+    path: `${universalPath}/${name}`,
+  },
+];
 
 /** An occurrence of a skill at `path`, of content `hash`, that leads to `resolved`. */
 export const occurrenceAt = (
@@ -205,7 +246,7 @@ export const passingDoctor: InlineEvent[] = [
   },
   {
     check: "library",
-    detail: "/home/me/.agents/skills",
+    detail: "/home/me/.agentx/skills",
     status: "ok",
     type: "doctor",
   },
@@ -225,6 +266,7 @@ const thisMachine = {
   label: machineLabel,
   library: libraryPath,
   settings_file: "/home/me/.agentx/settings.json",
+  universal: universalPath,
 } as const;
 
 /** The serve log file on the machine a passing launch reports. */
@@ -727,6 +769,7 @@ export class MockCli {
               event.type === "inventory"
                 ? {
                     adoptable: [],
+                    arrivals: [],
                     configurations: [],
                     edges: [],
                     installs: [],
@@ -1106,7 +1149,7 @@ export class MockCli {
         return this.appUpdate;
       }
       case "app_update_install": {
-        return this.installAppUpdate(field(args, "version"));
+        return this.installAppUpdate();
       }
       case "app_restart": {
         this.restarts += 1;
@@ -1144,22 +1187,19 @@ export class MockCli {
     return null;
   }
 
-  private async installAppUpdate(version: unknown) {
-    if (this.appUpdate === null) {
-      throw new Error("no update was found to install");
-    }
+  private async installAppUpdate() {
     // Held, a test can offer a newer update meanwhile, as a check that ends before the install
     // starts does.
     if (this.holdingInstall && this.installEnded === undefined) {
       await nextDetail(this.installSignals, "end");
     }
-    if (this.appUpdate.version !== version) {
-      return this.appUpdate.version;
+    if (this.appUpdate === null) {
+      throw new Error("no update was found to install");
     }
     if (this.installEnded === true) {
       throw new Error("signature does not match");
     }
-    return null;
+    return this.appUpdate.version;
   }
 
   /** Reads one JSON-RPC message the page sent on `childId`'s door, as serve does. */

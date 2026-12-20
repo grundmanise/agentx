@@ -99,15 +99,19 @@ func TestConfigRemoveDeletesTheNamedDirectories(t *testing.T) {
 
 // TestConfigRemoveRefusals are the removals that change nothing: one that
 // cannot ask and was not told --yes, one that names no configuration or
-// one that is not detected, and one whose directory holds the library.
+// one that is not detected, one that names Universal, whose folder other
+// agents read, and one whose directory holds the library.
 func TestConfigRemoveRefusals(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
-	h.build(t, fixture{
-		dirs:  []string{".adal/skills", ".bob/skills"},
-		links: map[string]string{".agents/skills": ".bob/skills"},
-	})
+	h.build(t, fixture{dirs: []string{".adal/skills", ".bob/skills", ".codex"}})
 	adal, bob := filepath.Join(h.home, ".adal"), filepath.Join(h.home, ".bob")
+	if err := os.Remove(h.library); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(bob, "skills"), h.library); err != nil {
+		t.Fatal(err)
+	}
 	before := mutationVersion(t, h)
 
 	// Neither stream is a terminal here, which is every script and the
@@ -127,6 +131,11 @@ func TestConfigRemoveRefusals(t *testing.T) {
 	out = h.run("config", "remove", "adal", "zed", "--yes")
 	equal(t, "not detected: exit", out.exit, 5)
 	contains(t, "not detected: stderr", out.stderr, `configuration "zed" is not detected`)
+
+	out = h.run("config", "remove", "adal", "universal", "--yes")
+	equal(t, "Universal: exit", out.exit, 6)
+	equal(t, "Universal: stderr", out.stderr,
+		"error: Universal cannot be removed: it is the folder other agents read. Disable it with 'agentx config disable universal'\n")
 
 	// The library is a symlink into IBM Bob's directory.
 	out = h.run("config", "remove", "adal", "bob", "--yes")

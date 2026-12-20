@@ -1,6 +1,7 @@
 package home
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -68,8 +69,8 @@ func LoadHandshakes(dir string) (map[string]Handshake, error) {
 // SaveHandshakes replaces the entries in fresh under the exclusive lock as a
 // journaled mutation. The file is derived state, so the version file is not
 // touched: no other command needs to rescan for it.
-func SaveHandshakes(dir string, u RefUpdater, fresh map[string]Handshake) error {
-	return mutate(dir, u, quick(dir), false, func() error {
+func SaveHandshakes(ctx context.Context, dir string, u RefUpdater, fresh map[string]Handshake) error {
+	return mutate(ctx, dir, u, false, func() error {
 		stored, err := LoadHandshakes(dir)
 		if err != nil {
 			stored = map[string]Handshake{} // an unreadable file is replaced

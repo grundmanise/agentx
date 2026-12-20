@@ -2,7 +2,8 @@
 // bar)"), while the last check found one (`app-update.ts`): "Update to latest version", whose
 // click installs it and whose tooltip names the version, then "Installing 42%" (0% until the
 // download's size is known) with the download on its rim, then "Restart to update", whose click
-// restarts the app into it. Nothing shows while there is no update.
+// restarts the app into it and whose tooltip says that finishes the update. Nothing shows while
+// there is no update.
 import {
   installAppUpdate,
   restartApp,
@@ -40,7 +41,7 @@ const describe = (
   }
   return {
     label: "Restart to update",
-    tooltip: [`Restart agentx to run ${update.version}`],
+    tooltip: ["Restart agentx to finish the update"],
   };
 };
 

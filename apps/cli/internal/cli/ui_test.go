@@ -463,10 +463,9 @@ func TestHostileNamesAtEveryCallSite(t *testing.T) {
 				copyTree(t, filepath.Join(h.library, hostileDir), filepath.Join(h.home, ".snowflake/cortex", "skills", hostileDir))
 				return h, []string{"skill", "place", hostileDir, "--to", "cortex"}, []string{"✓ placed two rows [31mRED [0m in 1 configuration\n" +
 					"  cortex  symlink  " + cortexSkills(h) + " -> " + library(h) + "\n" +
-					"  adopted " + cortexSkills(h) + "\n" +
-					"  always available to universal clients: codex, gemini-cli\n"}
+					"  adopted " + cortexSkills(h) + "\n"}
 			},
-			lines: 4,
+			lines: 3,
 		},
 		{
 			name: "skill remove",

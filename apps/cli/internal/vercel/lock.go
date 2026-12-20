@@ -43,7 +43,7 @@ var ErrLock = errors.New("not a skill lock file")
 // carried so that a caller can look for a tree of the source that has that
 // id, which is what ties the entry to one upstream version.
 type Entry struct {
-	Name       string // the map key: the library directory the skill was installed into
+	Name       string // the map key: the directory under ~/.agents/skills the skill was installed into
 	Source     string // the normalised source identifier, owner/repo for github
 	SourceType string // github, git, gitlab, well-known, ...
 	SourceURL  string // the URL the skill was installed from

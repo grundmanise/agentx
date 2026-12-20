@@ -126,7 +126,7 @@ export const heavy = (m: Machine): void => {
     "add",
     dev.url,
     "--all",
-    ...["claude-code", "cursor", "codex", "junie", "roo"].flatMap((id) => [
+    ...["claude-code", "universal", "junie", "roo"].flatMap((id) => [
       "--to",
       id,
     ])

@@ -160,11 +160,10 @@ remote=${HUB_URL%/}
 remote=${remote%.git}
 repo=${REPOSITORY%/}
 [ -d "$repo/.git" ] || { echo "$repo is not a repository"; exit 1; }
-export AGENTX_HOME=/workspace/.agentx-home
-export AGENTX_LIBRARY="$repo/.agents/skills"
-mkdir -p /workspace/.agentx-bin "$AGENTX_HOME" "$AGENTX_LIBRARY"
-grep -qxF '/.agents/skills/*' "$repo/.git/info/exclude" 2> /dev/null ||
-	echo '/.agents/skills/*' >> "$repo/.git/info/exclude"
+export AGENTX_HOME="$repo/.agentx-home"
+mkdir -p /workspace/.agentx-bin "$AGENTX_HOME"
+grep -qxF '/.agentx-home/' "$repo/.git/info/exclude" 2> /dev/null ||
+	echo '/.agentx-home/' >> "$repo/.git/info/exclude"
 curl -fsSL https://raw.githubusercontent.com/grundmanise/agentx/main/scripts/install.sh |
 	sh -s -- --nightly --dir /workspace/.agentx-bin
 export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="credential.$remote.helper"
@@ -173,7 +172,7 @@ export GIT_CONFIG_VALUE_0='!f() { echo username=x-access-token; echo "password=$
 /workspace/.agentx-bin/agentx snapshot apply --machine cloud --yes
 
 Step 2. Use the Plugin Creator skills. Make the bundled skills of my personal
-plugin "agentx-hub" equal the folders in /workspace/your-repository/.agents/skills.
+plugin "agentx-hub" equal the folders in /workspace/your-repository/.agentx-home/skills.
 Create the plugin if it does not exist. Add each missing skill, update each
 changed one, and remove each one that is gone. Copy every file without changes.
 Do not commit, and do not change a file that the repository tracks.
@@ -183,7 +182,7 @@ skill or file that was left out, with the reason.
 
 The script does this:
 
-1. Keeps agentx and its own files in the workspace, because a task cannot write to the home folder. The library is the repository's `.agents/skills` folder, kept out of Git by a line in `.git/info/exclude`.
+1. Keeps agentx and its own files in the workspace, because a task cannot write to the home folder. agentx home is the repository's `.agentx-home` folder, kept out of Git by a line in `.git/info/exclude`. The library is its `skills` folder.
 2. Installs the newest [nightly build](/install#try-a-nightly-build) of agentx. For the latest release, remove `--nightly`.
 3. Gives the token to Git for the hub, for this run alone. The token is written to no file.
 4. Adds the hub and applies the cloud machine's snapshot.
@@ -198,7 +197,6 @@ No step runs at the start of a Codex cloud task. To bring a change to your tasks
 - A skill's name is `agentx-hub:<name>`, where `<name>` is the `name` in its `SKILL.md`, not the name of its folder.
 - A skill with `disable-model-invocation: true` in its `SKILL.md` is in the plugin, but not in the list the agent sees. Pick it yourself in the task's skill picker.
 - Every skill of the cloud machine goes into the plugin. The placements in the snapshot have no effect.
-- Skills that the repository tracks in `.agents/skills` are copied too.
 
 ## Change the cloud machine's skills
 

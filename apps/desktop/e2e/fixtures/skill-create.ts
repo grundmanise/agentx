@@ -1,6 +1,6 @@
 // The Create skill tests: the Skills fixture's machine before `skill new`, and the inventory the
 // scan after it reports, with the new hub skill in the library, placed in every enabled
-// agent: a symlink in Claude Code and Cursor, the library itself for the two that read it. And the
+// agent: a symlink in Claude Code, Cursor and Universal, which the two that read it see. And the
 // Add skill tests: a folder of a source not added that holds four skills, one of them installed
 // already and kept when its source was removed, what Find skills reads of it, and the machine
 // after two more are installed.
@@ -10,11 +10,17 @@ import type {
   SkillNode,
 } from "#/cli/events.gen.ts";
 
-import { occurrenceAt, skillNode } from "../harness/cli.ts";
+import {
+  libraryPath,
+  occurrenceAt,
+  skillNode,
+  universalPath,
+  universalPlacements,
+} from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { HUB, inventory, library, skills } from "./skills.ts";
 
-const LIBRARY = "/home/me/.agents/skills";
+const LIBRARY = libraryPath;
 const WORKTREES = "/home/me/.agentx/worktrees";
 
 /** The skill the tests create, and the description they give it. */
@@ -23,7 +29,6 @@ export const NEW_DESCRIPTION =
   "Write the daily standup from yesterday's commits";
 
 const direct = ["claude-code", "cursor"];
-const universal = ["codex", "gemini-cli"];
 
 const placements: LibraryPlacement[] = [
   ...direct.map((id): LibraryPlacement => ({
@@ -32,12 +37,7 @@ const placements: LibraryPlacement[] = [
     mode: "symlink",
     path: `/home/me/.${id}/skills/${NEW_SKILL}`,
   })),
-  ...universal.map((id): LibraryPlacement => ({
-    configuration: id,
-    kind: "library",
-    mode: "library",
-    path: `${LIBRARY}/${NEW_SKILL}`,
-  })),
+  ...universalPlacements(NEW_SKILL),
 ];
 
 /** The library entry `skill new` made: a hub skill, never published. */
@@ -49,10 +49,9 @@ export const created: LibraryEntry = {
   placements,
   source: HUB,
   state: "current",
-  universal,
 };
 
-/** A skill placed like the new skill: a symlink in each direct agent, and the library entry. */
+/** A skill placed like the new skill: a symlink in each direct agent and in Universal, and the library entry. */
 const placedNode = (
   name: string,
   hash: string,
@@ -64,6 +63,7 @@ const placedNode = (
     ...direct.map((id) =>
       occurrenceAt(`/home/me/.${id}/skills/${name}`, hash, "symlink", resolved)
     ),
+    occurrenceAt(`${universalPath}/${name}`, hash, "symlink", resolved),
     occurrenceAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
   ]);
 
@@ -123,7 +123,6 @@ const addedEntry = (name: string): LibraryEntry => ({
   source_hash: `h-${name}`,
   state: "current",
   subpath: `skills/${name}`,
-  universal,
 });
 
 /** The skill node of a managed skill of the source. */

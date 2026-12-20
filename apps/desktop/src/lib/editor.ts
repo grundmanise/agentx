@@ -1,8 +1,8 @@
 // The editor a skill opens in (ADR 0013): the one way a screen saves the Editor preference and
 // opens a skill's file. The system's default application is the opener plugin's open, scoped to
-// the library and agentx home; an editor the app found and a command line the user typed are the
-// Rust side's `editor_open`, which takes only the file, opens it with the editor the preferences
-// hold, refuses a file outside the library and agentx home, and runs no shell. The preference is
+// agentx home, which holds the library; an editor the app found and a command line the user typed
+// are the Rust side's `editor_open`, which takes only the file, opens it with the editor the
+// preferences hold, refuses a file outside agentx home, and runs no shell. The preference is
 // the app's own, in its config directory, never a machine setting: it comes with the app's
 // settings (`app-settings.ts`), as the editors found on this machine do. A browser can open no
 // editor and keeps no preferences, so there opening a file copies its path, and saving the editor

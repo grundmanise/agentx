@@ -5,7 +5,7 @@
 
 // The output schema version this app reads. An event of another version is
 // refused.
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 // What every event starts with.
 export interface Envelope {
@@ -24,9 +24,9 @@ export type DriftState =
   | "upstream removed"
   | "not published"
   | (string & Record<never, never>);
-export type PlacementMode = "symlink" | "copy" | "library";
-export type PlacementKind = "symlink" | "copy" | "directory" | "library";
-export type ConfigurationPlacement = "symlink" | "copy" | "library";
+export type PlacementMode = "symlink" | "copy" | "universal";
+export type PlacementKind = "symlink" | "copy" | "directory" | "universal";
+export type ConfigurationPlacement = "symlink" | "copy" | "universal";
 export type SkillOccurrenceKind = "symlink" | "copy" | "directory";
 export type SkillOriginKind = "source" | "hub" | "plugin" | "agent" | "machine";
 export type Transport = "stdio" | "sse" | "streamable-http";
@@ -139,6 +139,7 @@ export interface Machine {
   home: string;
   settings_file: string;
   library: string;
+  universal: string;
 }
 
 export interface Source {
@@ -173,7 +174,6 @@ export interface LibraryEntry {
   skill_folder?: string;
   folder_missing?: boolean;
   placements: LibraryPlacement[];
-  universal: string[];
 }
 
 export interface ChangedFile {
@@ -225,6 +225,7 @@ export interface Inventory {
   skills: SkillNode[];
   library: LibraryEntry[];
   installs: Install[];
+  arrivals: Arrival[];
   adoptable: Adoptable[];
   mcp_servers: McpServer[];
   plugins: Plugin[];
@@ -290,7 +291,7 @@ export interface Configuration {
   path: string;
   enabled: boolean;
   placement: ConfigurationPlacement;
-  reads_library: boolean;
+  reads_universal: boolean;
   skill_dirs: string[];
   plugin_dirs: string[];
   enabled_plugins: Record<string, boolean>;
@@ -316,12 +317,21 @@ export interface Install {
   source_commit?: string;
 }
 
+export interface Arrival {
+  source: string;
+  dir: string;
+  subpath: string;
+  name: string;
+  time: string;
+}
+
 export interface Adoptable {
   tool: AdoptionTool;
   source?: string;
   skills: string[];
   managed?: string[];
   refused?: RefusedAdoption[];
+  as?: Record<string, string>;
 }
 
 export interface McpServer {
@@ -361,6 +371,7 @@ export interface SkillOrigin {
 export interface SkillVersion {
   content_hash: string;
   description: string;
+  name?: string;
 }
 
 export interface SkillOccurrence {
@@ -692,6 +703,7 @@ export interface AdoptionEvent {
   state: AdoptionState;
   reason?: string;
   problem?: AdoptionProblem;
+  as?: string;
 }
 
 export interface FolderImportEvent {
@@ -704,6 +716,7 @@ export interface FolderImportEvent {
   to?: string;
   source?: string;
   reason?: string;
+  as?: string;
 }
 
 export interface UpdateCheckEvent {

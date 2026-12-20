@@ -714,7 +714,7 @@ func (inv *invocation) writeCommits(ctx context.Context, w *forkWriter, gitDir s
 // and the run records nothing.
 func (inv *invocation) applyCommits(ctx context.Context, gitDir string, ready []*committing, words recordWords, drop func(string, *failure)) ([]*committing, error) {
 	var applied []*committing
-	err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		refs := make([]string, 0, len(ready))
 		for _, c := range ready {
 			refs = append(refs, c.site.rec.Ref)
@@ -924,7 +924,7 @@ func (inv *invocation) reportRecorded(ctx context.Context, names []string) error
 		return nil
 	}
 	sort.Strings(names)
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

@@ -53,10 +53,10 @@ func (inv *invocation) refreshCopies(ctx context.Context, m *home.Mutation, gitD
 	}
 	var seen []seenPlace // every path judged
 	for _, t := range inv.detectedTargets() {
-		if t.atLibrary || !slices.Contains(recorded, t.id) {
+		if !slices.Contains(recorded, t.id) {
 			continue
 		}
-		place := t.ownPlace(inv.dirs.Library, name)
+		place := t.ownPlace(name)
 		key := keyOf(place)
 		if i := slices.IndexFunc(seen, func(s seenPlace) bool { return s.key.is(key) }); i >= 0 {
 			if seen[i].fresh {

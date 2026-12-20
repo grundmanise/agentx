@@ -434,7 +434,7 @@ func (inv *invocation) layTipJournal(ctx context.Context, f forkSite, t tipLayin
 	parent := filepath.Dir(f.folder)
 	sweepStaged(parent)
 	for _, target := range inv.detectedTargets() {
-		if !target.atLibrary && slices.Contains(recorded, target.id) {
+		if slices.Contains(recorded, target.id) {
 			sweepStaged(target.dir)
 		}
 	}
@@ -508,7 +508,7 @@ func (sc skillContext) folderMissingEntries(inv *invocation, listed []scan.Libra
 		if _, ok := skillFolder(libPath); ok {
 			continue
 		}
-		ev := skillFromLibrary(scan.LibrarySkill{Name: name, Path: libPath}, rec, true, sc.sources, sc.hub, []placementEvent{}, []string{}, observation{})
+		ev := skillFromLibrary(scan.LibrarySkill{Name: name, Path: libPath}, rec, true, sc.sources, sc.hub, []placementEvent{}, observation{})
 		ev.FolderMissing = true
 		events = append(events, ev)
 	}
@@ -588,7 +588,7 @@ func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targ
 		return err
 	}
 	var done placements
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		values, err := inv.git.Refs(ctx).RefValues(gitDir, []string{rec.Ref})
 		if err != nil {
 			return storeFailure(err)
@@ -605,9 +605,7 @@ func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targ
 		}
 		sweepStaged(inv.dirs.Library)
 		for _, t := range targets {
-			if !t.atLibrary {
-				sweepStaged(t.dir)
-			}
+			sweepStaged(t.dir)
 		}
 		m := home.NewMutation(inv.dirs.Home)
 		// The branch does not move: the step holds the journal to the tip

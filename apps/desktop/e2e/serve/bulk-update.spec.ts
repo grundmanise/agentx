@@ -38,7 +38,7 @@ const clean = ["api-style", "commit-style", "docs-style"];
 
 const library = (machine: Machine, name: string) =>
   readFileSync(
-    path.join(machine.home, ".agents", "skills", name, "SKILL.md"),
+    path.join(machine.home, ".agentx", "skills", name, "SKILL.md"),
     "utf-8"
   );
 
@@ -72,7 +72,7 @@ test("Update with one skill unticked: the clean ones update, the edited one wait
     "--all"
   );
   writeFileSync(
-    path.join(machine.home, ".agents", "skills", "test-style", "SKILL.md"),
+    path.join(machine.home, ".agentx", "skills", "test-style", "SKILL.md"),
     skillMd("test-style", edited)
   );
   pushToSource(machine, northwind, {
