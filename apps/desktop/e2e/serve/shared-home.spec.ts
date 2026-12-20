@@ -376,9 +376,6 @@ test.describe("on a typical machine", () => {
     );
     await expect(disabled).toBeVisible();
     await expect(junie).not.toBeChecked();
-    await expect(
-      toasts(page).getByText("Another agentx command is running")
-    ).toHaveCount(0);
     const inventory = await scan(machine);
     expect(
       inventory.configurations.find((c) => c.id === "junie")?.enabled

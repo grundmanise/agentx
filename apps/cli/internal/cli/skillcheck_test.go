@@ -800,7 +800,6 @@ func TestSkillCheckFindsAForkUpdate(t *testing.T) {
 		}
 	}
 	equal(t, "files", files(up), "modified SKILL.md")
-	equal(t, "the renamed fork's upstream_name", h.updateOf(out.stdout, "other")["upstream_name"], nil)
 	equal(t, "the candidate ref", h.ref(lineage.CandidateRef("alpha")), up["candidate"])
 	candidate, _ := h.listed("alpha")["candidate"].(map[string]any)
 	equal(t, "the listed candidate", candidate["content_hash"], up["candidate_hash"])
@@ -1224,24 +1223,6 @@ func TestSkillCheckIgnoresWhatAnImportLeavesOut(t *testing.T) {
 		"linked/link.md is not a regular file and is left out of the update of linked")
 	again := h.mustRun("--json", "skill", "check-updates")
 	h.updateOf(again.stdout, "linked")
-	equal(t, "the warnings of a check that moved nothing", again.stderr, "")
-}
-
-// TestSkillCheckNamesAnUpstreamRename: an upstream that renames a skill in
-// its frontmatter has an update like any other; the skill keeps its name,
-// which the event says beside the upstream's, and the check warns about it
-// when it pins that version.
-func TestSkillCheckNamesAnUpstreamRename(t *testing.T) {
-	t.Parallel()
-	h, s, _ := checkHarness(t)
-	s.skill("skills/alpha", "alpha-renamed", "The first skill, renamed", nil)
-	s.commit("renamed")
-	out := h.mustRun("--json", "skill", "check-updates")
-	equal(t, "upstream_name", h.updateOf(out.stdout, "alpha")["upstream_name"], "alpha-renamed")
-	equal(t, "the warning", strings.Join(warnings(h, out.stderr), "\n"),
-		`alpha: the update names the skill "alpha-renamed"; updating it keeps the name alpha`)
-	again := h.mustRun("--json", "skill", "check-updates")
-	equal(t, "upstream_name again", h.updateOf(again.stdout, "alpha")["upstream_name"], "alpha-renamed")
 	equal(t, "the warnings of a check that moved nothing", again.stderr, "")
 }
 

@@ -699,7 +699,7 @@ test.describe("the Update skills dialog", () => {
     await expect(acme.getByRole("listitem")).toHaveCount(3);
 
     const warning =
-      "pdf-letters: skipped the copy in codex, which differs from the library";
+      "pdf-letters: skipped the copy in codex, which differs from the library\nto replace it with the library version: agentx skill place pdf-letters --to codex --copy";
     // One command for the selection, in the dialog's order: each skill's outcome, then its progress.
     const run = cli.register(
       ["skill", "update", "pdf-letters", "review", "release-notes"],
@@ -764,8 +764,9 @@ test.describe("the Update skills dialog", () => {
     await expect(
       ended.getByRole("region", { name: "me/hub" }).getByLabel("All updated")
     ).toBeVisible();
+    // The warning under its row leaves out the name the row shows, as a sentence.
     await expect(endedAcme.getByRole("listitem")).toHaveText([
-      new RegExp(`pdf-letters.*${warning}`, "u"),
+      /pdf-letters[^:]*Skipped the copy in codex, which differs from the library\.$/u,
       /review/u,
     ]);
     // release-notes updated with no warning: its row says nothing more.

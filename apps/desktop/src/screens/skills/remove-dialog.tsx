@@ -103,15 +103,10 @@ export const RemoveDialog = ({
   const remove = () => {
     const base = removeArgs(removeName(row) ?? row.name);
     const args = offersRemote && remote ? [...base, "--remote"] : base;
-    // Retry, after another command held the lock, also keeps Remove pending until the inventory
-    // after it arrives.
     const place = window.location.hash;
     const run = async () => {
       const outcome = await agentx(args, {
         label: removeLabel(row),
-        retry: () => {
-          void run();
-        },
         success: `Removed ${row.name} skill`,
       });
       if (

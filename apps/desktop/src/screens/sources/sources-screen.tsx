@@ -492,14 +492,13 @@ export const SourcesScreen = () => {
    * that ended with exit code 0, and whether one did not; `before` of `of` plans having ended.
    * The toast once every plan has ended with exit code 0 counts the skills of them all, its
    * warnings each once, since one toast replaces another. True when every plan ran to the end
-   * with exit code 0. Retry after the lock runs `retry` with the plan.
+   * with exit code 0.
    */
   const runPlans = async (
     plans: AddPlan[],
     so: { added: number; warnings: string[]; failed: boolean },
     before: number,
-    of: number,
-    retry: (plan: AddPlan) => void
+    of: number
   ): Promise<boolean> => {
     const [plan, ...rest] = plans;
     if (plan === undefined) {
@@ -519,9 +518,6 @@ export const SourcesScreen = () => {
             ? 0
             : event.current / event.total;
         setRim({ fraction: (before + steps) / of, state: "running" });
-      },
-      retry: () => {
-        retry(plan);
       },
       // A plan with more after it, or after one that failed, leaves the toast to the last one.
       success: () =>
@@ -600,8 +596,7 @@ export const SourcesScreen = () => {
           : so.warnings,
       },
       before + 1,
-      of,
-      retry
+      of
     );
     return ok && restOk;
   };
@@ -612,17 +607,13 @@ export const SourcesScreen = () => {
    */
   const install = async (plans: AddPlan[]) => {
     setRim({ fraction: 0, state: "running" });
-    // Retry after the lock runs the plan as an install of its own, so its rim ends too.
     const ok = await asOneUpdate(
       async () =>
         await runPlans(
           plans,
           { added: 0, failed: false, warnings: [] },
           0,
-          plans.length,
-          (plan) => {
-            void install([plan]);
-          }
+          plans.length
         )
     );
     // The rim fills and fades, or drains, before the bar may close (DESIGN.md §8 "Progress rim").
