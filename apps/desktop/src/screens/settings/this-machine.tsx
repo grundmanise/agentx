@@ -65,12 +65,8 @@ const LabelField = ({ label }: { label: string }) => {
       ownFailure: true,
       success: "Label saved",
     });
-    // A busy lock and a stop are the runner's to report; anything else shows under the field.
-    if (
-      outcome.exitCode !== EXIT_CODES.ok &&
-      outcome.exitCode !== EXIT_CODES.locked &&
-      !outcome.cancelled
-    ) {
+    // A stop is the runner's to report; anything else shows under the field.
+    if (outcome.exitCode !== EXIT_CODES.ok && !outcome.cancelled) {
       setProblem(problemOf(outcome));
     }
   };

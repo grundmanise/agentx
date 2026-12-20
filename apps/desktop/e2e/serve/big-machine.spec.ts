@@ -9,6 +9,7 @@ import {
   expect,
   expectScreen,
   journal,
+  startupDone,
   onDisk,
   scan,
   sourcePill,
@@ -40,7 +41,7 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
     inventory.skills.length,
     inventory.sources.length,
     inventory.configurations.length,
-  ]).toEqual([2000, 50, 40]);
+  ]).toEqual([2000, 50, 41]);
 
   const page = await openPage(await machine.serve());
   await page.goto("/#/skills");
@@ -60,18 +61,20 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   const scrollTop = async () => await list.evaluate((nav) => nav.scrollTop);
   // A wheel turn, up to where the list comes to rest: WebKit scrolls smoothly, over frames.
   const turn = async (deltaY: number) => {
-    const before = await scrollTop();
+    const rest = await list.evaluateHandle((nav) => ({
+      // oxlint-disable-next-line promise/avoid-new -- the list says it came to rest in an event alone
+      at: new Promise<number>((resolve) => {
+        nav.addEventListener(
+          "scrollend",
+          () => {
+            resolve(nav.scrollTop);
+          },
+          { once: true }
+        );
+      }),
+    }));
     await page.mouse.wheel(0, deltaY);
-    let last = before;
-    await expect
-      .poll(async () => {
-        const now = await scrollTop();
-        const rested = now !== before && now === last;
-        last = now;
-        return rested;
-      })
-      .toBe(true);
-    return last;
+    return await rest.evaluate(async ({ at }) => await at);
   };
   const atEnd = async () =>
     await list.evaluate(
@@ -124,7 +127,9 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   await expect(
     page.getByRole("button", { name: /^More actions for /u })
   ).toHaveCount(40);
-  for (const { name } of inventory.configurations) {
+  for (const { name } of inventory.configurations.filter(
+    (c) => c.id !== "universal"
+  )) {
     // oxlint-disable-next-line no-await-in-loop -- one agent after another
     await expect(
       page.getByRole("button", {
@@ -134,17 +139,9 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
     ).toHaveCount(1);
   }
 
-  // Serve's update check at start takes the home lock to save what it found, and an add that
-  // meets a held lock stops with exit 7.
-  await expect
-    .poll(
-      async () => {
-        const checked = await scan(machine);
-        return checked.updates_checked;
-      },
-      { timeout: 120_000 }
-    )
-    .toBeDefined();
+  // Serve's update check and store maintenance at start hold the home lock for long on this machine,
+  // and an add waits for them.
+  await startupDone(page, { timeout: 120_000 });
   await open(page, "Sources");
   await sourcePill(page, "team-50/skills").click();
   await page
@@ -158,7 +155,7 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
     .getByRole("region", { name: /^Messages/u })
     .getByText("Added 1 skill");
   await expect(added).toBeVisible({ timeout: 60_000 });
-  expect(onDisk(path.join(machine.home, ".agents", "skills", extra.name))).toBe(
+  expect(onDisk(path.join(machine.home, ".agentx", "skills", extra.name))).toBe(
     "folder"
   );
   expect(onDisk(path.join(machine.home, ".claude", "skills", extra.name))).toBe(

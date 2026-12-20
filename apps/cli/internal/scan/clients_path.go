@@ -9,8 +9,8 @@ import (
 
 // pathClient is a client known by its paths alone. config and skills are
 // relative to the user's HOME, or to the XDG config home with an "xdg/"
-// prefix; skills may be "library" for a client that reads the library as its
-// user skills directory.
+// prefix; skills may be "universal" for a client that reads the Universal
+// configuration's skills directory as its user skills directory.
 type pathClient struct {
 	slug, name, config, skills, project string
 }
@@ -26,8 +26,8 @@ func (pathClient) MCPConfigs(home.Dirs) []MCPConfig                  { return ni
 func (pathClient) Plugins(home.Dirs, func(string)) []InstalledPlugin { return nil }
 
 func (pathClient) at(d home.Dirs, spec string) string {
-	if spec == "library" {
-		return d.Library
+	if spec == "universal" {
+		return d.Universal
 	}
 	if rel, ok := strings.CutPrefix(spec, "xdg/"); ok {
 		return filepath.Join(d.Config, rel)
@@ -62,7 +62,7 @@ var pathClients = []Client{
 	pathClient{"cortex", "Cortex Code", ".snowflake/cortex", ".snowflake/cortex/skills", ".cortex/skills"},
 	pathClient{"crush", "Crush", ".config/crush", ".config/crush/skills", ".crush/skills"},
 	pathClient{"deepagents", "Deep Agents", ".deepagents", ".deepagents/agent/skills", ".agents/skills"},
-	pathClient{"dexto", "Dexto", ".dexto", "library", ".agents/skills"},
+	pathClient{"dexto", "Dexto", ".dexto", "universal", ".agents/skills"},
 	pathClient{"droid", "Droid", ".factory", ".factory/skills", ".agents/skills"},
 	pathClient{"firebender", "Firebender", ".firebender", ".firebender/skills", ".agents/skills"},
 	pathClient{"forgecode", "ForgeCode", ".forge", ".forge/skills", ".forge/skills"},
@@ -76,11 +76,11 @@ var pathClients = []Client{
 	pathClient{"junie", "Junie", ".junie", ".junie/skills", ".junie/skills"},
 	pathClient{"kilo", "Kilo Code", ".kilo", ".kilo/skills", ".agents/skills"},
 	pathClient{"kimchi", "Kimchi", ".config/kimchi", ".config/kimchi/harness/skills", ".kimchi/skills"},
-	pathClient{"kimi-code-cli", "Kimi Code CLI", ".kimi-code", "library", ".agents/skills"},
+	pathClient{"kimi-code-cli", "Kimi Code CLI", ".kimi-code", "universal", ".agents/skills"},
 	pathClient{"kiro-cli", "Kiro CLI", ".kiro", ".kiro/skills", ".kiro/skills"},
 	pathClient{"kode", "Kode", ".kode", ".kode/skills", ".kode/skills"},
 	pathClient{"lingma", "Lingma", ".lingma", ".lingma/skills", ".lingma/skills"},
-	pathClient{"loaf", "Loaf", ".loaf", "library", ".agents/skills"},
+	pathClient{"loaf", "Loaf", ".loaf", "universal", ".agents/skills"},
 	pathClient{"mcpjam", "MCPJam", ".mcpjam", ".mcpjam/skills", ".mcpjam/skills"},
 	pathClient{"minimax-code", "MiniMax Code", ".minimax", ".minimax/skills", ".minimax/skills"},
 	pathClient{"mistral-vibe", "Mistral Vibe", ".vibe", ".vibe/skills", ".vibe/skills"},
@@ -99,14 +99,14 @@ var pathClients = []Client{
 	pathClient{"reasonix", "Reasonix", ".reasonix", ".reasonix/skills", ".reasonix/skills"},
 	pathClient{"roo", "Roo Code", ".roo", ".roo/skills", ".roo/skills"},
 	pathClient{"rovodev", "Rovo Dev", ".rovodev", ".rovodev/skills", ".rovodev/skills"},
-	pathClient{"sarvam-code", "Sarvam Code", ".sarvam", "library", ".agents/skills"},
+	pathClient{"sarvam-code", "Sarvam Code", ".sarvam", "universal", ".agents/skills"},
 	pathClient{"tabnine-cli", "Tabnine CLI", ".tabnine", ".tabnine/agent/skills", ".tabnine/agent/skills"},
 	pathClient{"terramind", "Terramind", ".terramind", ".terramind/skills", ".terramind/skills"},
 	pathClient{"tinycloud", "Tinycloud", ".tinycloud", ".tinycloud/skills", ".tinycloud/skills"},
 	pathClient{"trae", "Trae", ".trae", ".trae/skills", ".trae/skills"},
 	pathClient{"trae-cn", "Trae CN", ".trae-cn", ".trae-cn/skills", ".trae/skills"},
-	pathClient{"warp", "Warp", ".warp", "library", ".agents/skills"},
+	pathClient{"warp", "Warp", ".warp", "universal", ".agents/skills"},
 	pathClient{"zcode", "ZCode", ".zcode", ".zcode/skills", ".zcode/skills"},
-	pathClient{"zed", "Zed", "xdg/zed", "library", ".agents/skills"},
+	pathClient{"zed", "Zed", "xdg/zed", "universal", ".agents/skills"},
 	pathClient{"zencoder", "Zencoder", ".zencoder", ".zencoder/skills", ".zencoder/skills"},
 }

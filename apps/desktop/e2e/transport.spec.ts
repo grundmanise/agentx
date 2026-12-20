@@ -222,7 +222,7 @@ const inventory = (counter: number) => ({
   mcp_servers: [],
   plugins: [],
   scan_counter: counter,
-  schema_version: 7,
+  schema_version: 8,
   skills: [],
   type: "inventory",
 });
@@ -304,7 +304,7 @@ base.describe("in a browser", () => {
         event: {
           instance_id: "i1",
           request_id: "l1",
-          schema_version: 7,
+          schema_version: 8,
           source: "https://github.com/acme/none",
           type: "listing",
         },
@@ -346,7 +346,7 @@ base.describe("in a browser", () => {
           instance_id: "i1",
           ok: false,
           request_id: "r1",
-          schema_version: 7,
+          schema_version: 8,
           type: "refresh_complete",
         },
         kind: "event",

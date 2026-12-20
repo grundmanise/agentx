@@ -20,7 +20,7 @@ const beside =
   "fork it under a new name with 'agentx skill fork pdf --name <new>'";
 
 const symlink = refused(
-  "/home/me/.agents/skills/pdf is a symlink to /home/me/work/pdf; forking pdf keeps the skill in the library, which needs the library entry to be the directory itself",
+  "/home/me/.agentx/skills/pdf is a symlink to /home/me/work/pdf; forking pdf keeps the skill in the library, which needs the library entry to be the directory itself",
   `replace the link with the directory it points to, then run 'agentx skill fork pdf' again, or ${beside}`
 );
 
@@ -126,7 +126,7 @@ for (const [exitCode, renaming, name, want] of formTable) {
 test("forkHint tells a refusal by exit 6 and the code refused, not by the message alone", () => {
   const error = {
     ...refused(
-      "pdf has a Git repository at /home/me/.agents/skills/pdf/.git",
+      "pdf has a Git repository at /home/me/.agentx/skills/pdf/.git",
       "move .git out of the skill"
     ),
     code: "internal",

@@ -14,6 +14,7 @@ import { bannerFor } from "#/screens/skills/banners.ts";
 import type { BannerFacts } from "#/screens/skills/banners.ts";
 import { glyphOf, glyphTitle } from "#/screens/skills/projection.ts";
 import type { PillKind, SkillRow } from "#/screens/skills/projection.ts";
+import { seenTwice, sightsOf } from "#/screens/skills/sights.ts";
 
 /** How many agent client logos a row shows before "+n". */
 const MAX_LOGOS = 4;
@@ -68,9 +69,13 @@ const SkillRowView = ({
     .filter((c) => c !== undefined);
   const shown = clients.slice(0, MAX_LOGOS);
   const alert = alertOf(row, configurations, facts);
+  const duplicate =
+    row.sameName !== undefined &&
+    seenTwice(sightsOf(row, row.sameName, configurations));
   const description = [
     glyphTitle(row),
     ...row.pills.map((pill) => pill.label),
+    duplicate ? "Duplicate" : "",
     alert ?? "",
     ...forks.map((fork) => `Forked as ${fork.name}`),
     markdownText(row.description),
@@ -116,6 +121,7 @@ const SkillRowView = ({
                   {pill.label}
                 </Badge>
               ))}
+              {duplicate && <Badge tone="neutral">Duplicate</Badge>}
               {alert !== undefined && (
                 <span
                   aria-label={alert}
@@ -137,7 +143,7 @@ const SkillRowView = ({
               ))}
               <span className="flex-1" />
               {shown.length > 0 && (
-                <span className="relative flex">
+                <span className="relative flex flex-none">
                   <LogoStack
                     clients={shown}
                     size={20}

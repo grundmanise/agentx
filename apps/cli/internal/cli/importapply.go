@@ -63,7 +63,7 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 	}
 	forgetAccess(&doc.Settings)
 	keepHubRemote(&doc.Settings, here)
-	if err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	if err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		now, err := inv.loadSettings()
 		if err != nil {
 			return err
@@ -117,8 +117,7 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 //   - Then its placements are set to the recorded ones in the
 //     configurations detected here, by skill place and skill remove --from.
 //     A configuration of the snapshot this machine has not detected is
-//     passed over, and so is a client that reads the library, which sees
-//     every library skill.
+//     passed over, and so is a client that sees what Universal places.
 //   - An unmanaged skill has no source to install it from: one the library
 //     holds is placed, and any other is skipped.
 //
@@ -212,7 +211,7 @@ func (r *applyRun) apply(ctx context.Context, states []importSkillEvent) error {
 	}
 	// The placements each event reports are the ones the machine has now,
 	// read by one scan of it, as an export reads them.
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}
@@ -244,7 +243,7 @@ func (r *applyRun) read(ctx context.Context, states []importSkillEvent) error {
 	if err != nil {
 		return err
 	}
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}
@@ -767,7 +766,7 @@ func (r *applyRun) pinCandidate(ctx context.Context, src source.Source, rec line
 			return nil
 		}
 		journaled := false
-		err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+		err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 			m := home.NewMutation(inv.dirs.Home)
 			m.Ref(r.gitDir, lineage.CandidateRef(rec.Name), rec.CandidateCommit(), commit)
 			err := m.Apply(inv.refs(ctx))
@@ -805,7 +804,7 @@ func (r *applyRun) place(ctx context.Context, e snapshotSkill, did string) (stri
 	own := map[string]bool{} // the configurations whose own place holds the skill
 	for _, t := range r.targets {
 		for _, p := range ev.Placements {
-			if p.Configuration == t.id && p.Path == t.ownPlace(inv.dirs.Library, e.Name) {
+			if p.Configuration == t.id && p.Path == t.ownPlace(e.Name) {
 				own[t.id] = true
 			}
 		}
@@ -817,7 +816,7 @@ func (r *applyRun) place(ctx context.Context, e snapshotSkill, did string) (stri
 		}
 	}
 	for _, t := range r.targets {
-		if !t.atLibrary && own[t.id] && !slices.Contains(e.Placements, t.id) {
+		if own[t.id] && !slices.Contains(e.Placements, t.id) {
 			drop = append(drop, t.id)
 		}
 	}
@@ -843,16 +842,16 @@ func (r *applyRun) place(ctx context.Context, e snapshotSkill, did string) (stri
 
 // placeInto is the configurations a skill is placed in for want, the ones a
 // snapshot records: each detected one want names, but a client that reads
-// the library, which sees every library skill, and a client that reads the
-// skills directory of another one want names, which sees the skill there.
+// the skills directory of another one want names, which sees the skill
+// there.
 func (r *applyRun) placeInto(want []string) []placeTarget {
 	var into []placeTarget
 	for _, t := range r.targets {
-		if t.atLibrary || !slices.Contains(want, t.id) {
+		if !slices.Contains(want, t.id) {
 			continue
 		}
 		seen := slices.ContainsFunc(r.targets, func(o placeTarget) bool {
-			return o.id != t.id && !o.atLibrary && slices.Contains(want, o.id) && slices.Contains(r.reads[t.id], o.dir)
+			return o.id != t.id && slices.Contains(want, o.id) && slices.Contains(r.reads[t.id], o.dir)
 		})
 		if !seen {
 			into = append(into, t)

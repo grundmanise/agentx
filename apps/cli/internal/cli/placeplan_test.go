@@ -48,14 +48,13 @@ func newPlaceRig(t *testing.T) *placeRig {
 }
 
 // judge is what skill place of alpha decides before the lock, over Claude
-// Code, Codex, which reads the library, and Cursor: the refusal without
+// Code and Cursor: the refusal without
 // --force and with it, each as its message and hint on two lines, "" where
 // the run goes ahead.
 func (r *placeRig) judge() (plain, forced string) {
 	r.t.Helper()
 	detected := []placeTarget{
 		{id: "claude-code", dir: filepath.Dir(r.claude)},
-		{id: "codex", atLibrary: true},
 		{id: "cursor", dir: filepath.Dir(r.cursor)},
 	}
 	var asked []string
@@ -608,24 +607,21 @@ func TestLinkedEntries(t *testing.T) {
 
 // TestPlaceSummary is the result's summary of skill place, which the
 // end-to-end tests check a part of each: the counts, then what --force
-// discarded, then the universal clients.
+// discarded.
 func TestPlaceSummary(t *testing.T) {
 	t.Parallel()
 	targets := func(n int) []placeTarget { return make([]placeTarget, n) }
 	for _, c := range []struct {
-		done      placements
-		universal []string
-		want      string
+		done placements
+		want string
 	}{
-		{placements{placed: targets(1)}, nil, "placed alpha in 1 configuration"},
-		{placements{skipped: []string{"/a"}}, nil, "placed alpha in 0 configurations, 1 placement skipped"},
-		{placements{placed: targets(6), copies: []string{"github-copilot"}}, []string{"codex", "gemini-cli"},
-			"placed alpha in 6 configurations, 1 placement as copy; always available to universal clients: codex, gemini-cli"},
-		{placements{placed: targets(3), copies: []string{"a", "b"}, adoptions: []string{"/a"}, skipped: []string{"/b", "/c"}}, nil,
+		{placements{placed: targets(1)}, "placed alpha in 1 configuration"},
+		{placements{skipped: []string{"/a"}}, "placed alpha in 0 configurations, 1 placement skipped"},
+		{placements{placed: targets(6), copies: []string{"github-copilot"}}, "placed alpha in 6 configurations, 1 placement as copy"},
+		{placements{placed: targets(3), copies: []string{"a", "b"}, adoptions: []string{"/a"}, skipped: []string{"/b", "/c"}},
 			"placed alpha in 3 configurations, 2 placements as copy, 1 placement adopted, 2 placements skipped"},
-		{placements{placed: targets(4), discarded: []string{"/a", "/b"}}, []string{"codex"},
-			"placed alpha in 4 configurations; discarded what /a, /b held; always available to universal clients: codex"},
+		{placements{placed: targets(4), discarded: []string{"/a", "/b"}}, "placed alpha in 4 configurations; discarded what /a, /b held"},
 	} {
-		equal(t, "the summary", placeSummary("alpha", c.done)+universalClause(c.universal), c.want)
+		equal(t, "the summary", placeSummary("alpha", c.done), c.want)
 	}
 }

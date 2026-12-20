@@ -3,7 +3,6 @@ package lineage
 import (
 	"context"
 	"fmt"
-	"path"
 	"strings"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
@@ -17,12 +16,7 @@ import (
 // library directory name, which the frontmatter decides. Every writer of an
 // import commit and every reader of one takes it from here, so that a base
 // version is always found where it was put.
-func UpstreamDir(sourceURL, subpath string) string {
-	if subpath == "" {
-		return source.RepoName(sourceURL)
-	}
-	return path.Base(subpath)
-}
+func UpstreamDir(sourceURL, subpath string) string { return source.SkillDir(sourceURL, subpath) }
 
 // Dir is the upstream directory the import commit of i holds its version
 // under.

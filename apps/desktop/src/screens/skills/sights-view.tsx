@@ -2,18 +2,21 @@
 // the name, a notice that ends with Details, a word with a dashed underline. Hover
 // on it opens a hover card: a table with a column for each place that holds a skill of the name
 // and a row for each agent that sees more than one, highlighted, then a row for the agents that
-// see the same one (`sightsTable`). The notice is an Alert, as the detail pane's banner is, with
-// no button; the hover card only explains.
-import { useId } from "react";
+// see the same one (`sightsTable`). The notice is an Alert, as the detail pane's banner is; its one
+// button, Remove duplicate, shows when a copy agentx does not manage is in the way of a skill it does.
+import { useId, useState } from "react";
 
+import type { Configuration } from "#/cli/events.gen.ts";
 import { CheckIcon } from "#/components/icons/check.tsx";
 import {
   Alert,
+  AlertAction,
   AlertContent,
   AlertDescription,
   AlertTile,
   AlertTitle,
 } from "#/components/ui/alert.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import {
   HoverCard,
   HoverCardContent,
@@ -27,8 +30,15 @@ import {
   TableHeader,
   TableRow,
 } from "#/components/ui/table.tsx";
-import { clashText, sightsTable } from "#/screens/skills/sights.ts";
-import type { NameSights, SightsTable } from "#/screens/skills/sights.ts";
+import type { SkillRow } from "#/screens/skills/projection.ts";
+import { RemoveDialog } from "#/screens/skills/remove-dialog.tsx";
+import {
+  clashText,
+  removableCopy,
+  sightsOf,
+  sightsTable,
+} from "#/screens/skills/sights.ts";
+import type { SightsTable } from "#/screens/skills/sights.ts";
 
 /** ✓ or –, with the words a screen reader says for each. */
 const Sees = ({ sees }: { sees: boolean }) =>
@@ -90,14 +100,31 @@ const SightsBody = ({ table }: { table: SightsTable }) => {
 
 /**
  * The notice while some agent sees more than one skill of the name, an alert: how
- * many skills of the name there are, then Details, which opens the table on hover.
+ * many skills of the name there are, then Details, which opens the table on hover. When one of
+ * them is a copy agentx does not manage beside a skill it does, Remove duplicate opens the
+ * Remove dialog of that copy, and on the copy itself the pane's own.
  */
-export const SightsNotice = ({ sights }: { sights: NameSights }) => {
+export const SightsNotice = ({
+  row,
+  sameName,
+  configurations,
+  onRemoveSelf,
+}: {
+  row: SkillRow;
+  /** The other skills an agent knows by this skill's name. */
+  sameName: SkillRow[];
+  configurations: Configuration[];
+  /** Opens the pane's Remove dialog, for Remove duplicate on the copy itself. */
+  onRemoveSelf: () => void;
+}) => {
+  const [copyOpen, setCopyOpen] = useState(false);
+  const sights = sightsOf(row, sameName, configurations);
   const clash = clashText(sights);
   if (clash === undefined) {
     return null;
   }
   const table = sightsTable(sights);
+  const copy = removableCopy(row, sameName);
   return (
     <Alert tone="attention" aria-label="Skills of the same name">
       <AlertTile tone="attention" />
@@ -117,6 +144,34 @@ export const SightsNotice = ({ sights }: { sights: NameSights }) => {
           </HoverCard>
         </AlertDescription>
       </AlertContent>
+      {copy !== undefined && (
+        <AlertAction>
+          <Button
+            track="skill-notice.remove-copy"
+            variant="ghost"
+            size="sm"
+            onClick={
+              copy === row
+                ? onRemoveSelf
+                : () => {
+                    setCopyOpen(true);
+                  }
+            }
+          >
+            Remove duplicate
+          </Button>
+          {copy !== row && (
+            <RemoveDialog
+              row={copy}
+              configurations={configurations}
+              open={copyOpen}
+              onClose={() => {
+                setCopyOpen(false);
+              }}
+            />
+          )}
+        </AlertAction>
+      )}
     </Alert>
   );
 };

@@ -116,8 +116,8 @@ func (inv *invocation) keepCopies(fk *forking) error {
 	}
 	var targets []placeTarget
 	for _, t := range inv.detectedTargets() {
-		if !planned[t.id] && !t.atLibrary && slices.Contains(modes[fk.src.name], t.id) {
-			_, err := os.Lstat(t.ownPlace(inv.dirs.Library, fk.src.name))
+		if !planned[t.id] && slices.Contains(modes[fk.src.name], t.id) {
+			_, err := os.Lstat(t.ownPlace(fk.src.name))
 			planned[t.id] = err == nil
 		}
 		if planned[t.id] {

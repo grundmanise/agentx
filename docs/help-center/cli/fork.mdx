@@ -14,18 +14,18 @@ agentx skill new release-notes --description "Write release notes from the merge
 ```
 
 ```text
-✓ created release-notes in /home/me/.agents/skills/release-notes: 4 placements
-  claude-code  symlink  /home/me/.claude/skills/release-notes -> /home/me/.agents/skills/release-notes
-  codex        library  /home/me/.agents/skills/release-notes
-  cursor       library  /home/me/.agents/skills/release-notes
-  gemini-cli   library  /home/me/.agents/skills/release-notes
-  always available to universal clients: codex, cursor, gemini-cli
+✓ created release-notes in /home/me/.agentx/skills/release-notes: 2 placements
+  claude-code  symlink    /home/me/.claude/skills/release-notes -> /home/me/.agentx/skills/release-notes
+  codex        universal  /home/me/.agents/skills/release-notes
+  cursor       universal  /home/me/.agents/skills/release-notes
+  gemini-cli   universal  /home/me/.agents/skills/release-notes
+  universal    symlink    /home/me/.agents/skills/release-notes -> /home/me/.agentx/skills/release-notes
 No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish release-notes' to publish it.
 ```
 
-The skill starts from a template: a `SKILL.md` with the name and the description in its frontmatter and a line that asks for the instructions. Open `~/.agents/skills/release-notes/SKILL.md` in your library and write the instructions. Leave out `--description` to fill it in later.
+The skill starts from a template: a `SKILL.md` with the name and the description in its frontmatter and a line that asks for the instructions. Open `~/.agentx/skills/release-notes/SKILL.md` in your library and write the instructions. Leave out `--description` to fill it in later.
 
-agentx links the skill into every enabled client, as [`agentx skill add`](/cli/skill#install-a-skill) does. Each link is a placement. Clients that read the library directly, such as Codex, Grok Build and Gemini CLI, need no link. See [Clients that see every skill](/cli/skill#clients-that-see-every-skill).
+agentx links the skill into every enabled client, as [`agentx skill add`](/cli/skill#install-a-skill) does. Each link is a placement. The `universal` row is the link in `~/.agents/skills`, which Codex, Gemini CLI and the other universal clients read. Each of them gets a row of mode `universal`, which the count leaves out. See [Universal](/cli/skill#universal).
 
 To publish the skill:
 
@@ -58,7 +58,7 @@ agentx skill fork pdf
 ✓ forked pdf; the fork replaces it wherever it was
 ```
 
-- The fork takes the skill's place in your library, under the same name. Each client that reads the library, or has a link to the skill, now sees the fork. See [What each client sees after a fork](#what-each-client-sees-after-a-fork).
+- The fork takes the skill's place in your library, under the same name. Each client that has a link to the skill, Universal's included, now sees the fork. See [What each client sees after a fork](#what-each-client-sees-after-a-fork).
 - The fork keeps the skill's files as they are now, your edits included.
 - The fork is a hub skill. [Publish it](#create-a-skill) as you publish a skill you create.
 - A fork of an installed skill remembers the version it came from, so `agentx skill list` shows its upstream after `from`, and you can update it to newer versions later.
@@ -76,8 +76,7 @@ Importing makes it a hub skill, with its files as they are. See [Skills imported
 agentx cannot fork a skill in its place, and stops with exit code 6, when:
 
 - the library entry is a symlink you made;
-- the skill folder holds its own `.git`;
-- the library and `~/.agentx` are on different file systems.
+- the skill folder holds its own `.git`.
 
 Fork it [under a new name](#fork-under-a-new-name) instead. For a `.git` folder, you can also move it out of the skill first.
 
@@ -88,12 +87,12 @@ agentx skill fork pdf --name my-pdf
 ```
 
 ```text
-✓ forked pdf as my-pdf: 4 placements; pdf stays as it was
-  claude-code  symlink  /home/me/.claude/skills/my-pdf -> /home/me/.agents/skills/my-pdf
-  codex        library  /home/me/.agents/skills/my-pdf
-  cursor       library  /home/me/.agents/skills/my-pdf
-  gemini-cli   library  /home/me/.agents/skills/my-pdf
-  always available to universal clients: codex, cursor, gemini-cli
+✓ forked pdf as my-pdf: 2 placements; pdf stays as it was
+  claude-code  symlink    /home/me/.claude/skills/my-pdf -> /home/me/.agentx/skills/my-pdf
+  codex        universal  /home/me/.agents/skills/my-pdf
+  cursor       universal  /home/me/.agents/skills/my-pdf
+  gemini-cli   universal  /home/me/.agents/skills/my-pdf
+  universal    symlink    /home/me/.agents/skills/my-pdf -> /home/me/.agentx/skills/my-pdf
 ```
 
 - The fork sits beside the skill, which stays exactly as it was.
@@ -116,15 +115,13 @@ agentx skill fork formatter:format
 ```
 
 ```text
-✓ forked format from plugin formatter as format: 2 placements; the plugin's copy stays as it was
-  claude-code  symlink  /home/me/.claude/skills/format -> /home/me/.agents/skills/format
-  codex        library  /home/me/.agents/skills/format
-  always available to universal clients: codex, cursor, gemini-cli
-• claude-code, codex now see more than one skill named format; rename the fork with 'agentx skill rename format <new>' to keep them apart
+✓ forked format from plugin formatter as format: 1 placement; the plugin's copy stays as it was
+  claude-code  symlink  /home/me/.claude/skills/format -> /home/me/.agentx/skills/format
+• claude-code now sees more than one skill named format; rename the fork with 'agentx skill rename format <new>' to keep them apart
 ```
 
 - The plugin keeps its skill. agentx cannot change or remove it.
-- The fork goes into your library and into the enabled clients that have the plugin. A client where you turned the plugin off gets no placement. Clients that read the library also see it.
+- The fork goes into your library and into the enabled clients that have the plugin. A client where you turned the plugin off gets no placement.
 - A client that has the plugin and sees the fork has more than one skill named `format`. The client decides which one it uses. The last line names those clients.
 - To avoid two skills with the same name, fork it under a new name: `agentx skill fork formatter:format --name my-format`. In the desktop app, **Use a different name** starts on for a plugin's skill.
 - The skill's name alone, `agentx skill fork format`, names a skill of your library, never a plugin's.
@@ -135,7 +132,7 @@ A client sees every skill in every folder it reads. A fork changes your library,
 
 | You run | Your library | What each client sees |
 |---|---|---|
-| `agentx skill fork pdf`, for an installed skill | The fork takes the place of `pdf`. | A client that reads the library, or has a link to `pdf`, sees the fork. A client with a copy of `pdf` keeps its copy: your edits to the fork do not reach it. A `pdf` folder of a client's own stays as it is. |
+| `agentx skill fork pdf`, for an installed skill | The fork takes the place of `pdf`. | A client that has a link to `pdf`, Universal's included, sees the fork. A client with a copy of `pdf` keeps its copy: your edits to the fork do not reach it. A `pdf` folder of a client's own stays as it is. |
 | `agentx skill fork pdf --name my-pdf` | The fork sits beside `pdf`. | A client that has `pdf` also gets `my-pdf`, so it sees both skills, under two names. |
 | `agentx skill fork formatter:format`, for a plugin's skill | The fork goes in as `format`. The plugin keeps its own `format`. | A client that has the plugin and sees the fork has more than one skill named `format`. The client decides which one it uses. |
 | `agentx skill rename my-pdf pdf-letters` | The skill moves to the new name. | One skill, under the new name, where the old one was. |
@@ -162,7 +159,7 @@ To drop edits that an update, fork or rename already recorded, move the skill's 
 
 ```sh
 git --git-dir ~/.agentx/store.git branch -f skills/<name> <commit>
-rm -rf ~/.agents/skills/<name>
+rm -rf ~/.agentx/skills/<name>
 agentx skill place <name>
 ```
 
@@ -265,7 +262,7 @@ A conflict with what another machine published waits the same way. The first lin
 
 ```text
 ~/.agentx/store.git                  the store, with the branch skills/release-notes
-~/.agents/skills/release-notes/      the skill folder
+~/.agentx/skills/release-notes/      the skill folder
 ```
 
 - The branch is `skills/<name>` in the store. Plain `git` reads it: `git --git-dir ~/.agentx/store.git log skills/release-notes`.
@@ -288,7 +285,7 @@ From then on, `agentx skill new`, `agentx skill fork`, an install from your hub 
 
 ```text
 ~/Code/skills/release-notes/         the skill folder
-~/.agents/skills/release-notes       a symlink to it
+~/.agentx/skills/release-notes       a symlink to it
 ```
 
 - Skills already on this machine stay where they are.
@@ -320,11 +317,16 @@ agentx skill relink release-notes ~/Code/skills/release-notes
 ✓ linked release-notes to /home/me/Code/skills/release-notes
 ```
 
-- Your library entry becomes a symlink to the folder. To make the library entry the folder itself, name its path: `agentx skill relink release-notes ~/.agents/skills/release-notes`.
+- Your library entry becomes a symlink to the folder. To make the library entry the folder itself, name its path: `agentx skill relink release-notes ~/.agentx/skills/release-notes`.
 - A folder that does not exist, or is empty, gets the skill's last commit on this machine. This is how you bring back a folder you deleted, wherever you want it.
 - A folder that holds the skill keeps its files. What differs from the skill's last commit shows as unpublished edits.
 - The folder the library entry led to before is kept.
-- agentx refuses a folder whose `SKILL.md` names another skill, a folder inside `~/.agentx` or inside another skill's folder, and a folder that holds another skill's folder. It also refuses to replace a library entry that is the skill's folder itself: move that folder first.
+- agentx refuses, with exit code 6, a folder whose `SKILL.md` names another skill, a folder inside `~/.agentx` or inside another skill's folder, and a folder that holds another skill's folder. The one folder inside `~/.agentx` it accepts is the skill's own library entry, such as `~/.agentx/skills/release-notes`. It also refuses to replace a library entry that is the skill's folder itself: move that folder first.
+
+```text
+error: /home/me/.agentx/skills/notes is inside the library
+error: /home/me/.agentx/old/release-notes is inside agentx home
+```
 
 In the desktop app, the skill's row in **Skills** shows **Folder missing**. Open the skill and select **Relink…** on its banner, then pick the folder where the skill is now, or an empty folder to bring its files back there. **Details** shows the skill's **Folder** for every hub skill: select the path to show it in Finder or your file manager.
 
@@ -336,9 +338,12 @@ agentx skill place release-notes
 
 ```text
 ✓ placed release-notes in 2 configurations
-  claude-code  symlink  /home/me/.claude/skills/release-notes -> /home/me/.agents/skills/release-notes
-  cursor       library  /home/me/.agents/skills/release-notes
-✓ restored release-notes in /home/me/.agents/skills/release-notes
+  claude-code  symlink    /home/me/.claude/skills/release-notes -> /home/me/.agentx/skills/release-notes
+  codex        universal  /home/me/.agents/skills/release-notes
+  cursor       universal  /home/me/.agents/skills/release-notes
+  gemini-cli   universal  /home/me/.agents/skills/release-notes
+  universal    symlink    /home/me/.agents/skills/release-notes -> /home/me/.agentx/skills/release-notes
+✓ restored release-notes in /home/me/.agentx/skills/release-notes
 ```
 
 - The folder is restored in your library from the skill's last commit on this machine. A symlink that leads nowhere is replaced. Edits not yet recorded in a commit are gone with the deleted folder. Everything agentx or you committed comes back, published or not.
@@ -355,7 +360,7 @@ agentx skill rename release-notes changelog
 
 ```text
 ✓ renamed release-notes to changelog: 1 placement
-  claude-code  symlink  /home/me/.claude/skills/changelog -> /home/me/.agents/skills/changelog
+  claude-code  symlink  /home/me/.claude/skills/changelog -> /home/me/.agentx/skills/changelog
 ```
 
 A rename works on this machine alone. The old name's skill folder and branch go, and the skill carries on under the new name.
@@ -435,5 +440,4 @@ For what each code means, see [Exit codes](/cli/output#exit-codes). For `agentx 
 | 6 | A file sits at the skill's library entry. | Move it aside, then run the command again. |
 | 6 | `skill relink` cannot use the folder: its `SKILL.md` names another skill, it is inside `~/.agentx`, an agent's skills folder or another skill's folder, or the library entry is the skill's folder itself. | Read the message, then see [Recover a hub skill](#recover-a-hub-skill). |
 | 6 | The skill changed while the command ran. | Run the command again. |
-| 7 | Another agentx command is running. | Retry when it finishes. |
 | 8 | agentx cannot read or write the store, or a forked skill's history does not say which upstream version it is based on. | Run `agentx doctor`. |

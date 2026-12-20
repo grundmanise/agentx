@@ -1,9 +1,9 @@
 // Import the skills no tool manages, against the real serve: Import all of the Unmanaged group,
 // and Import in Settings. An imported skill moves into the library and its agent's folder links
 // to it, and a folder an agent holds under the name of a library skill gives way to that skill;
-// the dialog lists each skill under how it ended, with the refusals the CLI really makes: a file
-// agentx cannot read, a skills folder it cannot write to. The permission refusals need a user that
-// permissions bind, so they run only when the tests do not run as root, as in the container.
+// the dialog lists each skill under how it ended, with the refusal the CLI really makes for a file
+// agentx cannot read. That refusal needs a user that permissions bind, so it runs only when the
+// tests do not run as root, as in the container.
 import {
   appendFileSync,
   chmodSync,
@@ -39,7 +39,7 @@ const rows = (dialog: Locator, group: string) =>
 const editedCopyInJunie = (machine: Machine) => {
   const copy = path.join(machine.home, ".junie", "skills", "pdf-forms");
   rmSync(copy);
-  cpSync(path.join(machine.home, ".agents", "skills", "pdf-forms"), copy, {
+  cpSync(path.join(machine.home, ".agentx", "skills", "pdf-forms"), copy, {
     recursive: true,
   });
   appendFileSync(path.join(copy, "SKILL.md"), "\nKeep the original file.\n");
@@ -96,7 +96,6 @@ test("Import all takes every skill, and places a library skill over the folder a
     junie: onDisk(copy),
     teamConventions: at(".claude", "skills", "team-conventions"),
   }).toEqual({
-    // Grok Build reads the library, so its own folder no longer holds the skill.
     cursor: "nothing",
     gitBisect: "symlink",
     junie: "symlink",
@@ -124,8 +123,8 @@ test("Import all replaces the copy an agent holds of a skill the Skills CLI inst
   page,
 }) => {
   // Claude Code holds a copy of the version the Skills CLI installed, and the source and the
-  // library have moved on since, so the copy is a skill of its own, named like the library's.
-  const inLibrary = path.join(
+  // Skills CLI's folder have moved on since, so the copy is a skill of its own.
+  const installed = path.join(
     machine.home,
     ".agents",
     "skills",
@@ -133,7 +132,7 @@ test("Import all replaces the copy an agent holds of a skill the Skills CLI inst
   );
   const claude = path.join(machine.home, ".claude", "skills", "readme-polish");
   rmSync(claude);
-  cpSync(inLibrary, claude, { recursive: true });
+  cpSync(installed, claude, { recursive: true });
   pushToSource(machine, "orbit-tools/skills", {
     skills: [
       {
@@ -151,14 +150,14 @@ test("Import all replaces the copy an agent holds of a skill the Skills CLI inst
       "skills",
       "readme-polish"
     ),
-    inLibrary,
+    installed,
     { force: true, recursive: true }
   );
   await page.goto("/#/skills");
   const dialog = await importAll(page);
   await expect(dialog).toHaveAccessibleName("Import 4 skills");
   await expect(rows(dialog, "Skills CLI")).toHaveText([
-    "Custom edits to these skills will be lost.",
+    "Imports the latest versions. Custom edits will be lost.",
     "readme-polishorbit-tools/skills",
   ]);
   await dialog.getByRole("button", { exact: true, name: "Import" }).click();
@@ -181,7 +180,7 @@ test("Import in Settings takes every skill it can, from its source or as it is",
   const dialog = page.getByRole("dialog");
   await expect(dialog).toHaveAccessibleName("Import 4 skills");
   await expect(rows(dialog, "Skills CLI")).toHaveText([
-    "Custom edits to these skills will be lost.",
+    "Imports the latest versions. Custom edits will be lost.",
     "readme-polishorbit-tools/skills",
   ]);
   await expect(rows(dialog, "Other")).toHaveText([
@@ -216,13 +215,13 @@ test("Import in Settings takes every skill it can, from its source or as it is",
   await expectScreen(page, machine, "import-settings.png");
 });
 
-test("Import all says which skills it could not read or move, and imports the rest", async ({
+test("Import all says which skills it could not read, and imports the rest", async ({
   machine,
   page,
 }) => {
   test.skip(
     process.getuid?.() === 0,
-    "root reads and writes every file, so these refusals need another user"
+    "root reads every file, so this refusal needs another user"
   );
   const secret = path.join(machine.home, ".claude", "skills", "private-notes");
   mkdirSync(secret);
@@ -231,28 +230,22 @@ test("Import all says which skills it could not read or move, and imports the re
     "---\nname: private-notes\ndescription: Notes only I may read\n---\n"
   );
   chmodSync(path.join(secret, "SKILL.md"), 0o000);
-  const cursor = path.join(machine.home, ".cursor", "skills");
-  chmodSync(cursor, 0o555);
   try {
     await page.goto("/#/skills");
     const dialog = await importAll(page);
     await dialog.getByRole("button", { exact: true, name: "Import" }).click();
-    await expect(dialog.getByRole("status")).toHaveText("Imported 3 of 5");
+    await expect(dialog.getByRole("status")).toHaveText("Imported 4 of 5");
     await expect(rows(dialog, "Other")).toHaveText([
       "git-bisect-helperClaude Code",
       /^private-notesClaude Code.+permission denied/u,
-      /^tailwind-tokensGrok Build.+cannot write to/u,
+      "tailwind-tokensGrok Build",
       "team-conventionsClaude Code",
     ]);
     expect(onDisk(path.join(secret, "SKILL.md"))).toBe("file");
-    expect(onDisk(path.join(cursor, "tailwind-tokens"))).toBe("folder");
-    expect(
-      await library(machine, ["private-notes", "tailwind-tokens"])
-    ).toEqual({});
+    expect(await library(machine, ["private-notes"])).toEqual({});
     expect(journal(machine)).toEqual([]);
     await expectScreen(page, machine, "import-refused.png");
   } finally {
-    chmodSync(cursor, 0o755);
     chmodSync(path.join(secret, "SKILL.md"), 0o644);
   }
 });

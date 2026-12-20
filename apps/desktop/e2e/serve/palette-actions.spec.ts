@@ -132,7 +132,7 @@ test("every palette action does what it says, from the keyboard alone", async ({
   await expect(where).toHaveCount(0);
   // The skill installed first is the one shown.
   await expect(page).toHaveURL(/#\/skills\/lint-fix$/u);
-  expect(onDisk(path.join(machine.home, ".agents", "skills", "lint-fix"))).toBe(
+  expect(onDisk(path.join(machine.home, ".agentx", "skills", "lint-fix"))).toBe(
     "folder"
   );
 
@@ -144,7 +144,7 @@ test("every palette action does what it says, from the keyboard alone", async ({
   await expect(create).toHaveCount(0);
   expect(
     onDisk(
-      path.join(machine.home, ".agents", "skills", "standup-agenda", "SKILL.md")
+      path.join(machine.home, ".agentx", "skills", "standup-agenda", "SKILL.md")
     )
   ).toBe("file");
 

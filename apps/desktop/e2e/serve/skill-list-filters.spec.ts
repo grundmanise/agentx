@@ -42,9 +42,7 @@ const scanRows = (inventory: InventoryEvent) => {
   return [
     ...inventory.library.map((skill) => ({
       agents: skill.placements.map((p) => p.configuration),
-      enabled:
-        skill.placements.some((p) => p.mode !== "library") ||
-        skill.universal.length > 0,
+      enabled: skill.placements.length > 0,
       name: skill.name,
       unmanaged: false,
     })),
@@ -111,15 +109,10 @@ const skillsOf = async (machine: Machine, url: string) => {
 
 /**
  * Makes the first library skill whose name holds `needle` one no agent sees, and the second one Roo
- * Code does not hold. Every universal client sees every library skill, so they go first: a skill
- * then placed nowhere is disabled.
+ * Code does not hold: a skill placed nowhere, Universal included, is disabled.
  */
 const narrow = async (machine: Machine, needle: string) => {
   const inventory = await scan(machine);
-  const universal = inventory.configurations
-    .filter((c) => c.reads_library)
-    .map((c) => c.id);
-  await agentx(machine, "config", "remove", "--yes", ...universal);
   const [off, notInRoo] = inventory.library.filter((skill) =>
     skill.name.includes(needle)
   );
@@ -134,7 +127,7 @@ const narrow = async (machine: Machine, needle: string) => {
     "remove",
     off.name,
     ...off.placements.flatMap((p) =>
-      p.mode === "library" ? [] : ["--from", p.configuration]
+      p.mode === "universal" ? [] : ["--from", p.configuration]
     )
   );
   await agentx(machine, "skill", "remove", notInRoo.name, "--from", "roo");

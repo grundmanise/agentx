@@ -43,7 +43,7 @@ interface ApplyResult {
 const addMissingSources = async (sources: readonly Source[]) => {
   const unreachable: string[] = [];
   for (const source of notFetched(sources)) {
-    // One after another: each source add takes the lock, so a second would wait or fail.
+    // One after another: each source add takes the lock, so a second would wait.
     // oxlint-disable-next-line no-await-in-loop
     const outcome = await agentx(sourceAddArgs(source), {
       label: ADD_SOURCES_LABEL,

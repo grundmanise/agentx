@@ -163,7 +163,7 @@ func TestSkillRemoveTakesTheSkillOffTheMachine(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
 	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha", "--copy").exit, 0)
-	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code,cortex,github-copilot,kiro-cli")
+	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code,cortex,github-copilot,kiro-cli,universal")
 	// A candidate ref, which a later spec writes and this command deletes.
 	head := h.storeGit("rev-parse", "refs/heads/managed/alpha")
 	h.storeGit("update-ref", "refs/agentx/candidate/alpha", strings.TrimSpace(head))
@@ -171,7 +171,7 @@ func TestSkillRemoveTakesTheSkillOffTheMachine(t *testing.T) {
 
 	out := h.run("--json", "skill", "remove", "alpha")
 	equal(t, "exit", out.exit, 0)
-	for _, rel := range []string{".claude/skills/alpha", ".snowflake/cortex/skills/alpha", ".kiro/skills/alpha", ".copilot/skills/alpha"} {
+	for _, rel := range []string{".claude/skills/alpha", ".snowflake/cortex/skills/alpha", ".kiro/skills/alpha", ".copilot/skills/alpha", ".agents/skills/alpha"} {
 		nothingAt(t, "the placement", filepath.Join(h.home, filepath.FromSlash(rel)))
 	}
 	nothingAt(t, "the library directory", filepath.Join(h.library, "alpha"))
@@ -183,7 +183,7 @@ func TestSkillRemoveTakesTheSkillOffTheMachine(t *testing.T) {
 	equal(t, "mutations", mutationVersion(t, h), before+1)
 	equal(t, "journals left behind", journalCount(t, h), 0)
 	equal(t, "library_skill events", len(h.eventsOfType(out.stdout, "library_skill")), 0)
-	contains(t, "the result", out.stdout, "removed alpha from the library, 6 placements and its import branch")
+	contains(t, "the result", out.stdout, "removed alpha from the library, 5 placements and its import branch")
 }
 
 // TestSkillRemoveDeletesOnlyWhatAgentxMade is the rule of the whole
@@ -245,9 +245,9 @@ func TestSkillRemoveDeletesOnlyWhatAgentxMade(t *testing.T) {
 func TestSkillRemoveLeavesAFileAndAHandMadeDirectory(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
-	// Install into a client that reads the library, so no placement of
-	// agentx's own is made in the four directories that have one.
-	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha", "--to", "codex").exit, 0)
+	// Install into Universal alone, so no placement is made in the four
+	// directories of the clients that keep their own.
+	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha", "--to", "universal").exit, 0)
 
 	aFile := filepath.Join(h.home, ".claude", "skills", "alpha")
 	if err := os.MkdirAll(filepath.Dir(aFile), 0o755); err != nil {
@@ -277,25 +277,24 @@ func TestSkillRemoveLeavesAFileAndAHandMadeDirectory(t *testing.T) {
 }
 
 // TestWholeRemovalSaysWhoStillSeesTheSkill covers what a removal without
-// --from claims. It reports every covered configuration as having lost the
-// skill, and for a client that reads the library that claim rests on the
-// library entry alone: the removal never looks at a directory of that
-// client's own, because it deletes only what agentx placed. So a leftover
-// directory under the same name leaves the client seeing the skill a second
-// after the run said it did not, and a whole removal emits no skill event
-// for anything to correct the claim with. The run has to say it itself.
+// --from claims. It takes the skill from every client that sees what
+// Universal places, Codex among them, by deleting Universal's placement, and
+// it deletes only what agentx placed: it never looks at a directory of
+// Codex's own, since Codex has no placement there. So a leftover directory
+// under the same name leaves Codex seeing the skill a second after the run
+// took it from Universal, and a whole removal emits no skill event for
+// anything to correct the claim with. The run has to say it itself.
 func TestWholeRemovalSaysWhoStillSeesTheSkill(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
 	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha").exit, 0)
 
-	// Codex reads the library, so the removal never examines its own skills
-	// directory, and Codex keeps the skill after the library entry goes.
 	leftover := filepath.Join(h.home, ".codex", "skills", "alpha")
 	writeFile(t, mkdirs(t, leftover, "SKILL.md"), skill("alpha", "A leftover of mine"))
 
 	out := h.run("skill", "remove", "alpha")
 	equal(t, "exit", out.exit, 0)
+	nothingAt(t, "Universal's placement", filepath.Join(h.universal, "alpha"))
 	contains(t, "the warning", out.stderr, "codex still sees alpha at "+leftover)
 
 	// What a scan says a moment later is what the run said, not the
@@ -311,11 +310,11 @@ func TestSkillRemoveDropsTheCopyModeOfWhatItRemoved(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
 	equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha", "--copy").exit, 0)
-	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code,cortex,github-copilot,kiro-cli")
+	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code,cortex,github-copilot,kiro-cli,universal")
 
 	out := h.run("skill", "remove", "alpha", "--from", "cortex")
 	equal(t, "exit", out.exit, 0)
-	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code,github-copilot,kiro-cli")
+	equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "claude-code,github-copilot,kiro-cli,universal")
 	nothingAt(t, "the copy", filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha"))
 	if _, err := os.Stat(filepath.Join(h.home, ".claude", "skills", "alpha", "SKILL.md")); err != nil {
 		t.Errorf("another configuration's copy was removed: %v", err)
@@ -326,7 +325,7 @@ func TestSkillRemoveDropsTheCopyModeOfWhatItRemoved(t *testing.T) {
 // is removed as asked whatever it holds, and the run says what went rather
 // than letting it go quietly, worded like the warning for a copy a placement
 // leaves unchanged. It says so whichever removal deletes the copy: from
-// that configuration, from the universal clients, or off the machine.
+// that configuration, Universal's included, or off the machine.
 //
 // What it says is only what agentx can see. Nothing records how the
 // directory came to differ from the library's version: the user may have
@@ -347,24 +346,28 @@ func TestSkillRemoveSaysACopyWasNotTheLibraryVersion(t *testing.T) {
 	// difference take one path, so each removal is run once.
 	for _, c := range []struct {
 		what  string
+		to    string // the configuration that holds the copy
 		build func(t *testing.T, place string)
 		args  []string // after skill remove alpha
 	}{
-		{"a copy the user edited, from cortex", edit, []string{"--from", "cortex"}},
-		{"a copy the user replaced, from universal with --json", replace, []string{"--from", "universal", "--json"}},
-		{"a copy the user replaced, off the machine", replace, nil},
+		{"a copy the user edited, from cortex", "cortex", edit, []string{"--from", "cortex"}},
+		{"a copy the user replaced, from universal with --json", "universal", replace, []string{"--from", "universal", "--json"}},
+		{"a copy the user replaced, off the machine", "cortex", replace, nil},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			t.Parallel()
 			h, s := placementHarness(t)
-			equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha", "--to", "cortex", "--copy").exit, 0)
+			equal(t, "add", h.run("skill", "add", s.url, "--name", "alpha", "--to", c.to, "--copy").exit, 0)
 			place := filepath.Join(h.home, ".snowflake/cortex", "skills", "alpha")
+			if c.to == "universal" {
+				place = filepath.Join(h.universal, "alpha")
+			}
 			c.build(t, place)
 
 			out := h.run(append([]string{"skill", "remove", "alpha"}, c.args...)...)
 			equal(t, "exit", out.exit, 0)
 			nothingAt(t, "the copy", place)
-			warning := removedCopyWarning(place, "alpha")
+			warning := removedCopyWarning(c.to, place, "alpha")
 			if slices.Contains(c.args, "--json") {
 				equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"), warning)
 			} else {
@@ -374,11 +377,12 @@ func TestSkillRemoveSaysACopyWasNotTheLibraryVersion(t *testing.T) {
 	}
 }
 
-// removedCopyWarning is the warning a removal gives for Cortex Code's copy of
-// name at place when that copy did not hold the library's version: the
-// message of its log event, and the text line after "warning: ".
-func removedCopyWarning(place, name string) string {
-	return "cortex's copy of " + name + " was different from the library; removing it deleted those changes (" + place + ")"
+// removedCopyWarning is the warning a removal gives for the copy of name the
+// configuration id held at place when that copy did not hold the library's
+// version: the message of its log event, and the text line after
+// "warning: ".
+func removedCopyWarning(id, place, name string) string {
+	return id + "'s copy of " + name + " was different from the library; removing it deleted those changes (" + place + ")"
 }
 
 // TestSkillRemoveRefusesWhatItCannotFind answers for a skill the library
@@ -427,49 +431,54 @@ func TestSkillRemoveHandlesAPlacementThatIsNotThere(t *testing.T) {
 
 // TestSkillRemoveDeletesTheCopiesItCanTrace takes an unmanaged library
 // skill off the machine with the folders of it the clients' own skills
-// directories hold with the same files, a client that reads the library
-// included, and leaves one that holds other files, saying so.
+// directories hold with the same files, and leaves one that holds other
+// files, saying so.
 func TestSkillRemoveDeletesTheCopiesItCanTrace(t *testing.T) {
 	t.Parallel()
 	h, _ := placementHarness(t)
 	body := skill("notes", "Take notes")
 	writeFile(t, mkdirs(t, filepath.Join(h.library, "notes"), "SKILL.md"), body)
 	claude := filepath.Join(h.home, ".claude", "skills", "notes")
-	codex := filepath.Join(h.home, ".codex", "skills", "notes")
+	kiro := filepath.Join(h.home, ".kiro", "skills", "notes")
 	edited := filepath.Join(h.home, ".snowflake/cortex", "skills", "notes")
 	writeFile(t, mkdirs(t, claude, "SKILL.md"), body)
-	writeFile(t, mkdirs(t, codex, "SKILL.md"), body)
+	writeFile(t, mkdirs(t, kiro, "SKILL.md"), body)
 	writeFile(t, mkdirs(t, edited, "SKILL.md"), skill("notes", "My own notes"))
 
 	out := h.run("skill", "remove", "notes")
 	equal(t, "exit", out.exit, 0)
 	nothingAt(t, "the library directory", filepath.Join(h.library, "notes"))
 	nothingAt(t, "Claude Code's copy", claude)
-	nothingAt(t, "Codex's copy", codex)
+	nothingAt(t, "Kiro CLI's copy", kiro)
 	contains(t, "the folder with other files", fileBody(t, filepath.Join(edited, "SKILL.md")), "My own notes")
 	contains(t, "stderr", out.stderr, edited+" is a directory agentx did not place there")
 }
 
 // TestSkillRemoveOfFoldersAlone takes off the machine a skill only the
-// clients' own skills directories hold, every folder of it at once, and
-// refuses when the folders hold different files, removing nothing.
+// clients' own skills directories hold, every folder of it at once, the
+// one in the own skills directory of Codex, which reads Universal's,
+// included, and refuses when the folders hold different files, removing
+// nothing.
 func TestSkillRemoveOfFoldersAlone(t *testing.T) {
 	t.Parallel()
 	h, _ := placementHarness(t)
 	body := skill("notes", "Take notes")
 	claude := filepath.Join(h.home, ".claude", "skills", "notes")
+	kiro := filepath.Join(h.home, ".kiro", "skills", "notes")
 	codex := filepath.Join(h.home, ".codex", "skills", "notes")
 	writeFile(t, mkdirs(t, claude, "SKILL.md"), body)
+	writeFile(t, mkdirs(t, kiro, "SKILL.md"), body)
 	writeFile(t, mkdirs(t, codex, "SKILL.md"), body)
 
 	out := h.run("skill", "remove", "notes")
 	equal(t, "exit", out.exit, 0)
 	nothingAt(t, "Claude Code's folder", claude)
+	nothingAt(t, "Kiro CLI's folder", kiro)
 	nothingAt(t, "Codex's folder", codex)
-	contains(t, "the result", out.stdout, "removed notes from the clients' skills directories: 2 placements")
+	contains(t, "the result", out.stdout, "removed notes from the clients' skills directories: 3 placements")
 
 	writeFile(t, mkdirs(t, claude, "SKILL.md"), body)
-	writeFile(t, mkdirs(t, codex, "SKILL.md"), skill("notes", "Other notes"))
+	writeFile(t, mkdirs(t, kiro, "SKILL.md"), skill("notes", "Other notes"))
 	differ := h.run("skill", "remove", "notes")
 	equal(t, "exit", differ.exit, exitRefused.exit)
 	contains(t, "stderr", differ.stderr, "the folders of notes hold different files, so nothing was removed")

@@ -64,9 +64,9 @@ func TestMachineFromPlatformID(t *testing.T) {
 	contains(t, "stdout", out.stdout, "Derivation  platform")
 }
 
-// The machine event says where agentx keeps its files, as AGENTX_HOME and
-// AGENTX_LIBRARY resolve them, and names the store with its size once
-// it exists.
+// The machine event says where agentx keeps its files, as AGENTX_HOME
+// resolves them, and the Universal configuration's skills directory, and
+// names the store with its size once it exists.
 func TestMachinePaths(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -75,6 +75,7 @@ func TestMachinePaths(t *testing.T) {
 	equal(t, "home", before["home"], h.agentx)
 	equal(t, "settings_file", before["settings_file"], filepath.Join(h.agentx, "settings.json"))
 	equal(t, "library", before["library"], h.library)
+	equal(t, "universal", before["universal"], h.universal)
 	for _, key := range []string{"store", "store_bytes"} {
 		if v, ok := before[key]; ok {
 			t.Errorf("%s = %v before the store exists", key, v)
@@ -166,7 +167,7 @@ func TestMachineRandomFallback(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.env["AGENTX_PLATFORM_ID"] = ""
-	if err := os.Remove(h.agentx); err != nil {
+	if err := os.RemoveAll(h.agentx); err != nil {
 		t.Fatal(err)
 	}
 

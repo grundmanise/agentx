@@ -10,10 +10,10 @@ import (
 	"testing"
 )
 
-// bulkHarness is a machine with four configurations and one source holding
+// bulkHarness is a machine with five configurations and one source holding
 // three skills, none of them installed: the starting point of the bulk
-// tests. Claude Code and Cortex Code keep their own skills directories; Codex
-// and Gemini CLI read the library itself.
+// tests. Claude Code, Cortex Code and Universal keep their own skills
+// directories; Codex and Gemini CLI read Universal's.
 func bulkHarness(t *testing.T) (*harness, *sourceRepo) {
 	t.Helper()
 	h, s, _ := bulkHome.copy(t)
@@ -77,7 +77,7 @@ func TestSkillAddAllSelectsEverySkill(t *testing.T) {
 		if h.storeGit("rev-parse", "refs/heads/managed/"+name) == "" {
 			t.Errorf("%s has no import branch", name)
 		}
-		for _, rel := range []string{".claude/skills/", ".snowflake/cortex/skills/"} {
+		for _, rel := range []string{".claude/skills/", ".snowflake/cortex/skills/", ".agents/skills/"} {
 			if _, err := os.Readlink(filepath.Join(h.home, rel+name)); err != nil {
 				t.Errorf("%s%s: %v", rel, name, err)
 			}
@@ -85,8 +85,7 @@ func TestSkillAddAllSelectsEverySkill(t *testing.T) {
 	}
 	result := h.one(out.stdout, "result")
 	equal(t, "ok", result["ok"], true)
-	equal(t, "summary", result["summary"], "installed alpha, beta, gamma from "+s.url+" in 4 configurations"+
-		"; always available to universal clients: codex, gemini-cli")
+	equal(t, "summary", result["summary"], "installed alpha, beta, gamma from "+s.url+" in 3 configurations")
 
 	var got []string
 	for i, ev := range h.eventsOfType(out.stdout, "progress") {
@@ -453,7 +452,7 @@ func TestSkillAddCopyRecordsEverySkillInOneWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range bulkSkills {
-		equal(t, "copy_mode of "+name, strings.Join(settings.CopyMode[name], ","), "claude-code,cortex")
+		equal(t, "copy_mode of "+name, strings.Join(settings.CopyMode[name], ","), "claude-code,cortex,universal")
 		place := filepath.Join(h.home, ".claude", "skills", name)
 		info, err := os.Lstat(place)
 		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
@@ -461,7 +460,7 @@ func TestSkillAddCopyRecordsEverySkillInOneWrite(t *testing.T) {
 		}
 	}
 	equal(t, "journals left behind", journalCount(t, h), before)
-	contains(t, "the result", h.one(out.stdout, "result")["summary"].(string), "6 placements as copy")
+	contains(t, "the result", h.one(out.stdout, "result")["summary"].(string), "9 placements as copy")
 }
 
 // TestSkillAddSkipsTwoSkillsOfOneName installs a source whose two

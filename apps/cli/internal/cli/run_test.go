@@ -109,13 +109,12 @@ func TestDirectoriesDefaultFromHome(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	delete(h.env, "AGENTX_HOME")
-	delete(h.env, "AGENTX_LIBRARY")
 	delete(h.env, "XDG_CONFIG_HOME")
 
 	out := h.run("--verbose", "version")
 	equal(t, "exit", out.exit, 0)
 	contains(t, "stderr", out.stderr, "agentx home "+filepath.Join(h.home, ".agentx"))
-	contains(t, "stderr", out.stderr, "library "+filepath.Join(h.home, ".agents", "skills"))
+	contains(t, "stderr", out.stderr, "library "+filepath.Join(h.home, ".agentx", "skills"))
 	contains(t, "stderr", out.stderr, "config home "+filepath.Join(h.home, ".config"))
 }
 

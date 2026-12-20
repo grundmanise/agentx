@@ -433,15 +433,15 @@ test("each file on disk can be shown in the file manager from its row", async ({
     "true"
   );
   await button.click();
-  expect(cli.reveals).toEqual([["/home/me/.agents/skills/pdf/SKILL.md"]]);
+  expect(cli.reveals).toEqual([[`${libraryPath}/pdf/SKILL.md`]]);
   await expect(fileRow(section, "SKILL.md")).toHaveAttribute(
     "aria-expanded",
     "true"
   );
   await reveal(section, "assets/logo.png").click();
   expect(cli.reveals).toEqual([
-    ["/home/me/.agents/skills/pdf/SKILL.md"],
-    ["/home/me/.agents/skills/pdf/assets/logo.png"],
+    [`${libraryPath}/pdf/SKILL.md`],
+    [`${libraryPath}/pdf/assets/logo.png`],
   ]);
   await expect(fileRow(section, "assets/logo.png")).toHaveAttribute(
     "aria-expanded",
@@ -556,11 +556,14 @@ test("the menu beside Show in file manager lists a skill's other places", async 
   const menu = page.getByRole("menu", {
     name: "Show SKILL.md in file manager elsewhere",
   });
-  // The placement is a symlink into the library: marked as the library, it shows where it leads,
-  // and opens the file there.
+  // Claude Code's and Universal's placements are symlinks into the library: one place, marked
+  // as the library, that shows where it leads and opens the file there.
   await expect(menu.getByRole("menuitem")).toHaveText([
-    `Claude CodeLibrary${libraryPath}/pdf`,
+    `Library${libraryPath}/pdf`,
   ]);
+  expect(await menu.getByRole("menuitem").getByRole("img").all()).toHaveLength(
+    2
+  );
   await menu.getByRole("menuitem", { name: /^Claude Code/u }).click();
   await expect(menu).toBeHidden();
   expect(cli.reveals).toEqual([[`${libraryPath}/pdf/SKILL.md`]]);
@@ -606,7 +609,10 @@ test("symlinks of many agents that lead to one place are one row of the menu", a
 }) => {
   // Every agent that keeps its own skills links pdf to the library, but Junie, which has a copy.
   const linked = manyConfigurations
-    .filter((c) => !c.reads_library && c.id !== "junie")
+    .filter(
+      (c) =>
+        c.placement !== "universal" && c.id !== "universal" && c.id !== "junie"
+    )
     .map((c) => c.id);
   const machine = manyAgentsInventory(linked);
   const junie = "/home/me/.junie/skills/pdf";
@@ -654,21 +660,22 @@ test("symlinks of many agents that lead to one place are one row of the menu", a
     name: "Show SKILL.md in file manager elsewhere",
   });
   const items = menu.getByRole("menuitem");
-  // The 24 symlinks are one row: four logos, a count of the rest, and where they lead.
+  // The 25 symlinks, Universal's among them, are one row: four logos, a count of the rest, and
+  // where they lead.
   await expect(items).toHaveCount(2);
   const links = items.first();
-  await expect(links).toHaveText(`+20Library${libraryPath}/pdf`);
+  await expect(links).toHaveText(`+21Library${libraryPath}/pdf`);
   await expect(links.getByRole("img")).toHaveCount(4);
   await expect(links).toHaveAccessibleName(
     new RegExp(
-      `^AdaL, Augment, .+, Zencoder, library, ${libraryPath}/pdf$`,
+      `^AdaL, Augment, .+, Zencoder, Universal, library, ${libraryPath}/pdf$`,
       "u"
     )
   );
-  // Pointing at the count lists all 24, to the menu's left.
-  await links.getByText("+20").hover();
+  // Pointing at the count lists all 25, to the menu's left.
+  await links.getByText("+21").hover();
   const listed = page.getByRole("list", { name: "Agents" });
-  await expect(listed.getByRole("listitem")).toHaveCount(24);
+  await expect(listed.getByRole("listitem")).toHaveCount(25);
   const [card, menuBox] = await Promise.all([
     listed.boundingBox(),
     menu.boundingBox(),

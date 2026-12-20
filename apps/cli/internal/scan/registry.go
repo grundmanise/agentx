@@ -10,6 +10,7 @@ var registry = append([]Client{
 	devin{},
 	githubCopilot{},
 	openCode{},
+	universal{},
 }, pathClients...)
 
 // Registered is the number of clients the registry knows.

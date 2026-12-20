@@ -263,7 +263,7 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 	// above it that is still there, so that a git run after the removal
 	// does not inherit a directory that is gone.
 	back := reenterReplaced(real)
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		values, err := inv.lineageRefs(ctx, r.gitDir, r.name)
 		if err != nil {
 			return err
@@ -292,7 +292,7 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 		ours := home.IsAbsent(libState) || home.IsLink(libState) || home.IsDir(libState)
 		m := home.NewMutation(inv.dirs.Home)
 		m.Ref(r.gitDir, lineage.ForkRef(r.name), r.tip, r.tip)
-		plan.deleted, plan.kept, plan.library, plan.dropped = nil, nil, nil, nil
+		plan.deleted, plan.kept, plan.dropped = nil, nil, nil
 		judge := copyJudge{against: "the library"}
 		lib, inLibrary := librarySkill(inv.dirs.Library, r.name)
 		if inLibrary && ours && lib.ContentHash != "" {
@@ -300,8 +300,8 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 			judge.differs = func(path string) bool { return contentHashAt(path) != lib.ContentHash && !committed(path) }
 		}
 		// A library entry that leads nowhere, its skill folder missing,
-		// gave no client the skill, so no client that reads the library is
-		// said to lose it; nor does a file there, which stays.
+		// gave no client the skill, so no client is said to lose it; nor
+		// does a file there, which stays.
 		plan.absent = !inLibrary || !ours
 		copies := edit.copiesOf(r.name)
 		gone := removalDeletes(targets, r.name, libPath, copies, ours)
@@ -326,7 +326,7 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 				plan.folderKept = folder
 			}
 		} else {
-			step := removalStep{path: libPath, mode: modeLibrary, state: libState, why: libraryKept(libPath, r.name)}
+			step := removalStep{path: libPath, mode: stepLibrary, state: libState, why: libraryKept(libPath, r.name)}
 			plan.kept = append(plan.kept, step)
 			inv.out.warn(step.why)
 		}

@@ -3,21 +3,18 @@
 // against.
 import type { LibraryEntry, SkillNode } from "#/cli/events.gen.ts";
 
-import { occurrenceAt, skillNode } from "../harness/cli.ts";
+import {
+  libraryPath,
+  occurrenceAt,
+  skillNode,
+  universalPath,
+  universalPlacements,
+} from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { inventory as skillsInventory } from "./skills.ts";
 
 export const OLD = "https://github.com/old/skills";
-const LIBRARY = "/home/me/.agents/skills";
-const universal = ["codex", "gemini-cli"];
-
-const libraryPlacements = (name: string) =>
-  universal.map((id) => ({
-    configuration: id,
-    kind: "library" as const,
-    mode: "library" as const,
-    path: `${LIBRARY}/${name}`,
-  }));
+const LIBRARY = libraryPath;
 
 /**
  * A skill of a source that was removed from this machine, and an unmanaged skill the CLI refuses
@@ -36,24 +33,25 @@ const more: LibraryEntry[] = [
         mode: "symlink",
         path: "/home/me/.claude-code/skills/lint",
       },
-      ...libraryPlacements("lint"),
+      ...universalPlacements("lint"),
     ],
     source: OLD,
     source_hash: "h-lint",
     state: "current",
     subpath: "lint",
-    universal,
   },
   {
     content_hash: "h-legacy",
     kind: "unmanaged",
     name: "legacy",
-    placements: libraryPlacements("legacy"),
-    universal,
+    placements: universalPlacements("legacy"),
   },
 ];
 
-/** A library skill from `origin`: a folder in the library, or a symlink to `linkedTo`. */
+/**
+ * A library skill from `origin`: a folder in the library, or a symlink to `linkedTo`, and
+ * Universal's link to it.
+ */
 const node = (
   name: string,
   hash: string,
@@ -62,6 +60,12 @@ const node = (
   linkedTo?: string
 ): SkillNode =>
   skillNode(`skill:${hash}`, name, origin, description, [
+    occurrenceAt(
+      `${universalPath}/${name}`,
+      hash,
+      "symlink",
+      linkedTo ?? `${LIBRARY}/${name}`
+    ),
     occurrenceAt(
       `${LIBRARY}/${name}`,
       hash,

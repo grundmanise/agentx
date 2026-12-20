@@ -82,7 +82,7 @@ func TestSkillAddCopyPlacesCopies(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := strings.Join(settings.CopyMode["alpha"], ",")
-	equal(t, "copy_mode", got, "claude-code,cortex")
+	equal(t, "copy_mode", got, "claude-code,cortex,universal")
 	equal(t, "journals left behind", journalCount(t, h), before)
 	for _, p := range placementsOf(t, h.one(out.stdout, "library_skill")) {
 		if strings.HasPrefix(p, "claude-code") && !strings.Contains(p, "copy copy") {

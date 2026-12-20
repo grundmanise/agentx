@@ -20,7 +20,10 @@ import {
   byConfigurationThenPath,
   descriptionOf,
   installOf,
+  seesUniversal,
   sightingsOf,
+  skillFileNameOf,
+  UNIVERSAL,
 } from "#/screens/skills/sightings.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
 
@@ -65,9 +68,9 @@ export interface SkillRow {
   /** A hub skill whose branch the hub holds. */
   published: boolean;
   pills: Pill[];
-  /** The configurations that see the skill, in inventory order. */
+  /** The configurations that see the skill, in inventory order: agents, not Universal itself. */
   agents: string[];
-  /** Whether a universal client sees it: it is in the library. */
+  /** Whether Universal, or an agent that reads it, sees it. */
   universal: boolean;
   /** The name of the agent client that installed it itself, for a skill no one else placed. */
   builtIn?: string;
@@ -91,6 +94,8 @@ export interface SkillRow {
    * of that directory, the one `sightingOf` chooses, when it holds a skill there.
    */
   nameInLibrary?: NameInLibrary;
+  /** The other skills an agent knows by the same name, see `agentNameOf`. */
+  sameName?: SkillRow[];
 }
 
 /**
@@ -245,6 +250,8 @@ export interface Recorded {
   managed?: true;
   /** What is in the way when `skill import` cannot take it. */
   refusal?: Refusal;
+  /** The name `skill import` gives it, when its SKILL.md names it otherwise than its folder. */
+  as?: string;
 }
 
 /** A tool that installs skills, as the product calls it. */
@@ -275,7 +282,8 @@ const recordedOf = ({ adoptable, machine }: InventoryEvent) => {
     const from: Recorded =
       entry.source === undefined ? { tool } : { source: entry.source, tool };
     for (const name of entry.skills) {
-      record(name, from);
+      const as = entry.as?.[name];
+      record(name, as === undefined ? from : { ...from, as });
     }
     for (const name of entry.managed ?? []) {
       record(name, { ...from, managed: true });
@@ -397,7 +405,7 @@ interface Context extends ProjectionInput {
   sightings: Map<string, Sighting[]>;
   /** The sightings of folders in agents' skills folders, by the folder's name. */
   folders: Map<string, Sighting[]>;
-  /** The ids of the configurations whose client reads the library. */
+  /** The ids of Universal and of the configurations that see what it places. */
   universal: Set<string>;
   /** Configuration ids in inventory order. */
   order: string[];
@@ -509,15 +517,16 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
     ...scanned,
     placements: [...scanned.placements, ...displacedFolders(scanned, c)],
   };
-  const direct = entry.placements
-    .filter((p) => !c.universal.has(p.configuration))
-    .map((p) => p.configuration);
+  const placed = entry.placements.map((p) => p.configuration);
   const drift = entry.drift ?? [];
   const row: SkillRow = {
-    agents: uniqueInOrder([...direct, ...entry.universal], c.order),
+    agents: uniqueInOrder(
+      placed.filter((id) => id !== UNIVERSAL),
+      c.order
+    ),
     description:
       node === undefined ? "" : descriptionOf(node, entry.content_hash),
-    enabled: direct.length > 0 || entry.universal.length > 0,
+    enabled: placed.length > 0,
     entry,
     group: groupOf(kind, entry),
     hasUpdate: offerOf(entry) !== undefined,
@@ -528,8 +537,7 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
     pills: pillsOf(entry, kind),
     published: kind === "hub" && !drift.includes("not published"),
     sightings,
-    // A skill whose folder is missing is not in the library, so no agent that reads it sees it.
-    universal: scanned.folder_missing !== true,
+    universal: placed.some((id) => c.universal.has(id)),
   };
   if (node !== undefined) {
     row.node = node;
@@ -558,7 +566,7 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
  * The one sighting a plugin's skill or a skill a client holds on its own is read and shown
  * from, so that `skill show` and Show in Finder meet the same copy: among the sightings, a
  * plugin's for a plugin's skill, in the CLI's order (configuration, then path), a real directory
- * first. Undefined when there is none.
+ * of a configuration agentx places in first. Undefined when there is none.
  */
 export const sightingOf = (row: SkillRow): Sighting | undefined => {
   const candidates = row.sightings.filter(
@@ -569,7 +577,11 @@ export const sightingOf = (row: SkillRow): Sighting | undefined => {
       a.configuration.localeCompare(b.configuration) ||
       a.path.localeCompare(b.path)
   );
-  return candidates.find((o) => o.kind === "directory") ?? candidates[0];
+  return (
+    candidates.find((o) => o.kind === "directory" && o.reader !== true) ??
+    candidates.find((o) => o.kind === "directory") ??
+    candidates[0]
+  );
 };
 
 /** The content hash of what a row shows: a library skill's, else the one at the sighting it is read from. */
@@ -608,7 +620,7 @@ const nodeRow = (
     inPlugin && first !== undefined ? installOf(c.inventory, first) : undefined;
   const row: SkillRow = {
     agents: uniqueInOrder(
-      sightings.map((o) => o.configuration),
+      sightings.map((o) => o.configuration).filter((id) => id !== UNIVERSAL),
       c.order
     ),
     description: "",
@@ -649,6 +661,30 @@ const nodeRow = (
   return row;
 };
 
+/** The name an agent knows the skill of `row` by: the one its SKILL.md gives, else its folder's. */
+export const agentNameOf = (row: SkillRow) =>
+  (row.node === undefined
+    ? undefined
+    : skillFileNameOf(row.node, contentHashOf(row))) ?? row.name;
+
+/** `rows`, each with the others an agent knows by the same name, see `agentNameOf`. */
+const withSameName = (rows: SkillRow[]): SkillRow[] => {
+  const byName = new Map<string, SkillRow[]>();
+  for (const row of rows) {
+    const name = agentNameOf(row);
+    byName.set(name, [...(byName.get(name) ?? []), row]);
+  }
+  for (const named of byName.values()) {
+    for (const row of named) {
+      const others = named.filter((other) => other !== row);
+      if (others.length > 0) {
+        row.sameName = others;
+      }
+    }
+  }
+  return rows;
+};
+
 /** Every skill on the machine as a row, in inventory order and ungrouped. */
 export const projectRows = (input: ProjectionInput): SkillRow[] => {
   const { inventory } = input;
@@ -662,7 +698,7 @@ export const projectRows = (input: ProjectionInput): SkillRow[] => {
     sightings,
     universal: new Set(
       inventory.configurations
-        .filter((cfg) => cfg.reads_library)
+        .filter((cfg) => cfg.id === UNIVERSAL || seesUniversal(cfg))
         .map((cfg) => cfg.id)
     ),
   };
@@ -677,7 +713,7 @@ export const projectRows = (input: ProjectionInput): SkillRow[] => {
       nodes.push(nodeRow(node, left, c));
     }
   }
-  return [...rows, ...nodes];
+  return withSameName([...rows, ...nodes]);
 };
 
 const compareNames = (a: SkillRow, b: SkillRow) =>
@@ -787,15 +823,13 @@ export type Show =
   | "built-in"
   | "updates";
 export type State = "all" | "enabled" | "disabled";
-/** The id of the Universal choice among the agent filters. */
-export const UNIVERSAL = "universal";
 
 export interface Filters {
   /** A case-insensitive substring of the name. */
   name: string;
   show: Show;
   state: State;
-  /** Configuration ids, and UNIVERSAL for the clients that read the library. */
+  /** Configuration ids, UNIVERSAL standing for Universal and the agents that read it. */
   agents: string[];
 }
 
@@ -986,8 +1020,9 @@ export interface SkillLocation {
 
 /**
  * Every place a skill is on disk, the one Show in Finder opens first: for a skill the library
- * holds, the library entry, `<library>/<name>`, then each placement in a client's own skills
- * directory, one whose skills directory links to the library included; for a skill a client holds on its own, or a plugin's, each sighting. Placements
+ * holds, the library entry, `<library>/<name>`, then each placement in a skills folder, Universal's
+ * included, which stands for the agents that see it there; for a skill a client holds on its own,
+ * or a plugin's, each sighting. Placements
  * and sightings come in the order the row lists its agents, then by path. Symlinks that lead
  * to one place are one place, at the first one's position, with each agent client once: the
  * menu shows that place once, with the agents that use it, and calls a symlink into the library
@@ -1068,12 +1103,7 @@ export const locationsOf = (
     }
     return locations;
   }
-  const reads = new Set(
-    configurations.filter((c) => c.reads_library).map((c) => c.id)
-  );
-  const placements = row.entry.placements.filter(
-    (p) => p.mode !== "library" || !reads.has(p.configuration)
-  );
+  const placements = row.entry.placements.filter((p) => p.mode !== "universal");
   placements.sort(
     (a, b) =>
       rank(a.configuration) - rank(b.configuration) ||
@@ -1090,8 +1120,7 @@ export const locationsOf = (
       key: `${p.configuration}:${p.path}`,
       label: name(p.configuration),
       path: p.path,
-      symlink:
-        p.kind === "symlink" || (p.mode === "library" && directory !== p.path),
+      symlink: p.kind === "symlink",
     });
   }
   return locations;

@@ -24,8 +24,8 @@ func (h *harness) trailer(rev, key string) string {
 // two machines. Each gets a branch whose one commit holds the template under
 // the skill's directory and carries the machine, laid out as its skill
 // folder, a directory in the library, a symlink in each
-// client with a skills directory of its own and none in the clients that
-// read the library. The listing calls it a managed skill with no source,
+// configuration with a skills directory of its own and none in the clients
+// that read Universal's. The listing calls it a managed skill with no source,
 // since no hub is set, and no upstream. One machine's user set a git identity, which
 // the commit carries; the other's did not, and the machine's label stands
 // in.
@@ -51,7 +51,7 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 		equal(t, "the branch's history", h.storeGit("rev-list", "--parents", "refs/heads/skills/notes"), tip)
 		equal(t, "the branch's tree", h.storeGit("ls-tree", "-r", "--name-only", tip), "notes/SKILL.md")
 		equal(t, "SKILL.md", h.storeGit("cat-file", "blob", tip+":notes/SKILL.md")+"\n", string(skillTemplate("notes", "Keep notes for the user.")))
-		machine, _, err := home.MachineID(h.agentx, h.env, nil)
+		machine, _, err := home.MachineID(t.Context(), h.agentx, h.env, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -60,14 +60,14 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 		equal(t, "the subject", h.storeGit("log", "-1", "--format=%s", tip), "Create notes")
 
 		equal(t, "the skill folder", fileBody(t, filepath.Join(h.library, "notes", "SKILL.md")), string(skillTemplate("notes", "Keep notes for the user.")))
-		for _, client := range []string{".claude", ".snowflake/cortex"} {
+		for _, client := range []string{".claude", ".snowflake/cortex", ".agents"} {
 			if target, _ := os.Readlink(filepath.Join(h.home, client, "skills", "notes")); target != filepath.Join(h.library, "notes") {
 				t.Errorf("%s's placement points at %q", client, target)
 			}
 		}
 		for _, client := range []string{".codex", ".gemini"} {
 			if _, err := os.Lstat(filepath.Join(h.home, client, "skills", "notes")); err == nil {
-				t.Errorf("%s, which reads the library, got a second symlink", client)
+				t.Errorf("%s, which reads Universal's skills directory, got a symlink of its own", client)
 			}
 		}
 		equal(t, "what is left in the library", strings.Join(hiddenEntries(t, h.library), " "), "")
@@ -77,7 +77,7 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 	equal(t, "the user's author", b.storeGit("log", "-1", "--format=%an <%ae>|%cn <%ce>", "refs/heads/skills/notes"),
 		"Ada Lovelace <ada@example.com>|Ada Lovelace <ada@example.com>")
 	text := a.mustRun("skill", "new", "other")
-	contains(t, "the text output", text.stdout, "✓ created other in "+filepath.Join(a.library, "other")+": 4 placements\n")
+	contains(t, "the text output", text.stdout, "✓ created other in "+filepath.Join(a.library, "other")+": 3 placements\n")
 	// With no hub set the skill is created all the same, with one
 	// line saying how to publish it. That skill publish refuses until then is
 	// TestTheHubRemoteIsSetReplacedAndDetached's.
@@ -161,7 +161,7 @@ exec %GIT% "$@"
 			h, _ := installHarness(t)
 			out := killedChild(t, h, "TestNewChildProcess", newChildEnv, "notes", tc.script)
 			_, kinds := journalKinds(t, h)
-			equal(t, "the journal's steps", kinds, "ref, publish, link, link")
+			equal(t, "the journal's steps", kinds, "ref, publish, link, link, link")
 			if got := h.run("config", "set", "label", "recovered"); got.exit != 0 {
 				t.Fatalf("the command after the killed creation: exit %d\n%s\nthe killed run:\n%s", got.exit, got.stderr, out)
 			}

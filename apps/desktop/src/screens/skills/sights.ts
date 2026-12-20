@@ -5,8 +5,10 @@
 // the table's words are templates filled from those facts.
 import type { Configuration } from "#/cli/events.gen.ts";
 import { byPopularity } from "#/lib/agent-popularity.ts";
-import { contentHashOf } from "#/screens/skills/projection.ts";
+import { removeName } from "#/screens/skills/placements.ts";
+import { agentNameOf, contentHashOf } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
 
 /** Where a skill of the name is: your library, a plugin or an agent's own folder. */
@@ -64,8 +66,8 @@ const placeOf = (
 };
 
 /**
- * The agents that see a library skill: each agent that reads the library and sees it, and each
- * other agent that has it, through a link or a copy outside a plugin.
+ * The agents that see a library skill: each agent that has it, through a placement, Universal's
+ * included, or through a link or a copy outside a plugin.
  */
 const libraryAgents = (
   row: SkillRow,
@@ -73,12 +75,6 @@ const libraryAgents = (
 ): Configuration[] => {
   const byId = new Map(configurations.map((c) => [c.id, c]));
   const seen = new Map<string, Configuration>();
-  for (const id of row.agents) {
-    const c = byId.get(id);
-    if (c?.reads_library === true) {
-      seen.set(id, c);
-    }
-  }
   // A plugin's copy is a place of its own, see sightsOf, so an agent that has only that does not
   // see the library's.
   for (const o of row.sightings) {
@@ -120,6 +116,9 @@ export const sightsOf = (
     agent: Configuration,
     mine: boolean
   ) => {
+    if (agent.id === UNIVERSAL) {
+      return;
+    }
     const { key } = place;
     const kept = places.get(key) ?? {
       ...place,
@@ -136,12 +135,21 @@ export const sightsOf = (
     }
   };
   const byId = new Map(configurations.map((c) => [c.id, c]));
+  const name = agentNameOf(row);
   for (const r of [row, ...others]) {
     const mine = r === row;
     const content = contentHashOf(r) || r.key;
     if (r.entry !== undefined) {
       for (const agent of libraryAgents(r, configurations)) {
-        add({ key: LIBRARY, kind: "library", label: "" }, content, agent, mine);
+        const library =
+          r.name === name
+            ? { key: LIBRARY, kind: "library" as const, label: "" }
+            : {
+                key: `${LIBRARY}:${r.name}`,
+                kind: "library" as const,
+                label: r.name,
+              };
+        add(library, content, agent, mine);
       }
       continue;
     }
@@ -159,7 +167,7 @@ export const sightsOf = (
   for (const place of kept) {
     place.agents.sort(byPopularity);
   }
-  return { name: row.name, own: [...own], places: kept };
+  return { name, own: [...own], places: kept };
 };
 
 /** The places each agent sees, by the agent's id. */
@@ -198,6 +206,14 @@ export const clashingOf = (sights: NameSights): Configuration[] => {
   const by = placesByAgent(sights);
   return agentsOf(sights).filter((a) => skillsIn(by.get(a.id) ?? []) > 1);
 };
+
+/** Whether an agent that sees the skill of `sights` also sees another skill of its name. */
+export const seenTwice = (sights: NameSights) =>
+  clashingOf(sights).some((a) =>
+    sights.places.some(
+      (p) => sights.own.includes(p.key) && p.agents.some((b) => b.id === a.id)
+    )
+  );
 
 /** Agents in runs that share a key, in the order of their first agent. */
 const groupBy = (
@@ -292,7 +308,7 @@ export interface SightsTable {
 const headingOf = (place: Place) => {
   switch (place.kind) {
     case "library": {
-      return "Your skill";
+      return place.label === "" ? "Your skill" : place.label;
     }
     case "plugin": {
       return place.label;
@@ -348,4 +364,24 @@ export const sightsTable = (sights: NameSights): SightsTable => {
     table.footer = lines.join(" ");
   }
   return table;
+};
+
+/**
+ * The one copy whose removal ends the clash of `row` and `others`: a skill only agents' own
+ * folders hold, beside a skill agentx manages under the same name. Undefined when there is no
+ * such skill, or more than one such copy.
+ */
+export const removableCopy = (
+  row: SkillRow,
+  others: SkillRow[]
+): SkillRow | undefined => {
+  const all = [row, ...others];
+  if (!all.some((r) => r.entry !== undefined && r.kind !== "disk")) {
+    return undefined;
+  }
+  const copies = all.filter(
+    (r) =>
+      r.entry === undefined && r.kind === "disk" && removeName(r) !== undefined
+  );
+  return copies.length === 1 ? copies[0] : undefined;
 };

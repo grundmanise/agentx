@@ -62,6 +62,7 @@ var eventTypes = []struct {
 	{"adoption", adoptionEvent{}},
 	{"folder_import", folderImportEvent{}},
 	{"update_check", updateCheckEvent{}},
+	{"startup_done", startupDoneEvent{}},
 	{"listening", listeningEvent{}},
 }
 
@@ -127,13 +128,13 @@ var valueLists = []valueList{
 	}, fields: []fieldRef{
 		{scan.LibraryEntry{}, "Drift"},
 	}},
-	{name: "PlacementMode", values: []string{modeSymlink, modeCopy, modeLibrary}, fields: []fieldRef{
+	{name: "PlacementMode", values: []string{modeSymlink, modeCopy, modeUniversal}, fields: []fieldRef{
 		{scan.LibraryPlacement{}, "Mode"},
 	}},
-	{name: "PlacementKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory, modeLibrary}, fields: []fieldRef{
+	{name: "PlacementKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory, modeUniversal}, fields: []fieldRef{
 		{scan.LibraryPlacement{}, "Kind"},
 	}},
-	{name: "ConfigurationPlacement", values: []string{scan.PlacementSymlink, scan.PlacementCopy, scan.PlacementLibrary}, fields: []fieldRef{
+	{name: "ConfigurationPlacement", values: []string{scan.PlacementSymlink, scan.PlacementCopy, scan.PlacementUniversal}, fields: []fieldRef{
 		{scan.Configuration{}, "Placement"},
 	}},
 	{name: "SkillOccurrenceKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory}, fields: []fieldRef{
