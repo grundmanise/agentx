@@ -145,7 +145,7 @@ const SkillRowView = ({
               ))}
               <span className="flex-1" />
               {shown.length > 0 && (
-                <span className="relative flex">
+                <span className="relative flex flex-none">
                   <LogoStack
                     clients={shown}
                     size={20}
