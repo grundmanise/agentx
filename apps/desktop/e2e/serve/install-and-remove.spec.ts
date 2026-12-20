@@ -58,8 +58,8 @@ test("a skill installs from a new source as a link and as a copy, then goes, and
     antigravity: at(".gemini", "antigravity", "skills", "pr-summary"),
     claude: at(".claude", "skills", "pr-summary"),
     junie: at(".junie", "skills", "pr-summary"),
-    library: at(".agents", "skills", "pr-summary"),
-    notChosen: at(".agents", "skills", "lint-fix"),
+    library: at(".agentx", "skills", "pr-summary"),
+    notChosen: at(".agentx", "skills", "lint-fix"),
   });
 
   await page.goto("/#/sources");
@@ -93,11 +93,12 @@ test("a skill installs from a new source as a link and as a copy, then goes, and
     library: "folder",
     notChosen: "nothing",
   });
-  // The universal agents read the library, where every skill is.
+  // Universal holds it too, and the agents that read Universal see it there.
   const placed = await placements(machine, "pr-summary");
-  expect(placed?.filter(({ mode }) => mode !== "library")).toEqual([
+  expect(placed?.filter(({ mode }) => mode !== "universal")).toEqual([
     { configuration: "claude-code", mode: "symlink" },
     { configuration: "junie", mode: "copy" },
+    { configuration: "universal", mode: "symlink" },
   ]);
 
   await remove.click();

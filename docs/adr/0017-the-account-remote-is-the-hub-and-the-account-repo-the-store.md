@@ -39,3 +39,5 @@ Store has other meanings nearby: Skillshare's metadata store and git's object st
 Older ADRs keep the old words: read account remote as hub, your own skills as hub skills, and account repo as store.
 
 An existing install is not carried over. Its owner moves `~/.agentx/account.git` to `~/.agentx/store.git` by hand, and runs `agentx source add <url> --hub` again, since a settings entry marked with the old key reads as a shared source.
+
+_Amendment, 2026-12-18:_ no agent reads the library any more: it is `~/.agentx/skills`, and agents read placements of its entries. See [ADR 0028](0028-the-library-lives-in-agentx-home-and-universal-is-an-agent.md).

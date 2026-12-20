@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Button } from "#/components/ui/button.tsx";
 import { SettingsRow } from "#/screens/settings/section.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
-import { importPlan, useAdoptRun } from "#/screens/skills/adopt.ts";
+import { useAdoptRun } from "#/screens/skills/adopt.ts";
+import { importPlan } from "#/screens/skills/import-plan.ts";
 import { useSkillRows } from "#/screens/skills/rows.ts";
 import { useAppStore } from "#/store/store.ts";
 

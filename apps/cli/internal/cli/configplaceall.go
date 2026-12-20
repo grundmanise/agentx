@@ -31,15 +31,13 @@ func (inv *invocation) enableAndPlaceAll(ctx context.Context, id string) error {
 	var s home.Settings
 	var done placements
 	var names []string
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		skills, warnings := readLibrary(inv.dirs.Library)
 		for _, w := range warnings {
 			inv.out.warn(w)
 		}
 		for _, t := range targets {
-			if !t.atLibrary {
-				sweepStaged(t.dir)
-			}
+			sweepStaged(t.dir)
 		}
 		edit, err := inv.beginSettings()
 		if err != nil {
@@ -84,9 +82,13 @@ func (inv *invocation) enableAndPlaceAll(ctx context.Context, id string) error {
 
 // addOwnRows adds one row per placement of the skill at the configuration's
 // own place, its name, mode and path, as skill add and skill place print
-// theirs.
+// theirs. A reader of Universal has no placement of its own, and its row
+// would repeat Universal's under the same skill name.
 func (inv *invocation) addOwnRows(t *table, name string, targets []placeTarget, places []placementEvent) {
 	for _, p := range inv.ownPlacements(name, targets, places) {
+		if p.Mode == modeUniversal {
+			continue
+		}
 		path := quotedPath(p.Path)
 		if p.Kind == modeSymlink {
 			path += inv.out.paint(muted, " -> "+quotedPath(inv.libraryPath(name)))
@@ -99,17 +101,11 @@ func (inv *invocation) addOwnRows(t *table, name string, targets []placeTarget, 
 // reports every library skill as it now sees it, one skill event each, in
 // the order the library lists them.
 func (inv *invocation) reportPlacedAll(ctx context.Context, id string, targets []placeTarget, names []string, done placements) error {
-	// placementTargets refuses an id it cannot place into, so the run has
-	// exactly the one configuration it named by the time it reports.
-	var at placeTarget
-	if len(targets) > 0 {
-		at = targets[0]
-	}
 	total := len(names) + 1
 	for i, name := range names {
 		inv.progress(phasePlace, name, i+1, total)
 	}
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}
@@ -142,30 +138,13 @@ func (inv *invocation) reportPlacedAll(ctx context.Context, id string, targets [
 		// skill list and scan print them.
 		inv.addOwnRows(t, lib.Name, targets, ev.Placements)
 	}
-	// A client whose placement is the library entry, as one that reads the
-	// library or whose skills directory links to it, already sees every
-	// library skill, so
-	// the run made no entry for it and may not say it placed anything. The
-	// rows below are still what that configuration sees, each of mode
-	// library, which is the answer to what enabling it got the user.
 	line := "placed " + inv.out.paint(noteStyle, plural(placed, "skill")) + " in " + inv.out.paint(heading, id)
-	switch {
-	case at.linked:
-		line = inv.out.paint(heading, id) + "'s skills directory links to the library, so it already sees " +
-			inv.out.paint(noteStyle, plural(placed, "skill")) + "; nothing was placed"
-	case at.atLibrary:
-		line = inv.out.paint(heading, id) + " reads the library and already sees " +
-			inv.out.paint(noteStyle, plural(placed, "skill")) + "; nothing was placed"
-	}
 	if n := len(done.skipped); n > 0 {
 		line += ", " + inv.out.paint(warnStyle, plural(n, "placement")+" skipped")
 	}
 	inv.out.done(line)
 	inv.out.render(t, "")
 	inv.summary = id + " is now enabled, " + plural(placed, "skill") + " placed"
-	if at.atLibrary {
-		inv.summary = id + " is now enabled and already sees " + plural(placed, "skill") + " through the library"
-	}
 	if n := len(done.skipped); n > 0 {
 		inv.summary += ", " + plural(n, "placement") + " skipped"
 	}
@@ -206,7 +185,7 @@ func (inv *invocation) setPlacementAndConvert(ctx context.Context, id string, co
 	}
 	var s home.Settings
 	var done converted
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		skills, warnings := readLibrary(inv.dirs.Library)
 		for _, w := range warnings {
 			inv.out.warn(w)
@@ -249,7 +228,7 @@ func (inv *invocation) setPlacementAndConvert(ctx context.Context, id string, co
 // configuration t and records the copy_mode change it implies, reporting
 // whether the placement is converted.
 func (inv *invocation) stageConversion(m *home.Mutation, edit *settingsEdit, lib scan.LibrarySkill, t placeTarget, copies bool, done *converted) bool {
-	placePath := t.ownPlace(inv.dirs.Library, lib.Name)
+	placePath := t.ownPlace(lib.Name)
 	if copies {
 		if !sameTarget(placePath, lib.Path) {
 			return false
@@ -308,7 +287,7 @@ func (inv *invocation) reportConverted(ctx context.Context, id string, copies bo
 	}
 	t := &table{}
 	if len(done.names) > 0 {
-		inventory, err := inv.scan(ctx, lockWait, "", false)
+		inventory, err := inv.scan(ctx, "", false)
 		if err != nil {
 			return err
 		}

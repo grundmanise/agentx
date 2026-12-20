@@ -170,7 +170,7 @@ test("refused in place: exit 6 keeps the dialog open with the CLI's words and tu
   // name keeps its case. Exit 6 turns the switch on, so the hint names what is left to do with
   // the form as it now stands.
   await expect(alert).toHaveText(
-    "/home/me/.agents/skills/pdf is a symlink to /home/me/Code/pdf; forking pdf keeps the skill in the library, which needs the library entry to be the directory itself. Replace the link with the directory it points to, then fork again, or type a new name."
+    "/home/me/.agentx/skills/pdf is a symlink to /home/me/Code/pdf; forking pdf keeps the skill in the library, which needs the library entry to be the directory itself. Replace the link with the directory it points to, then fork again, or type a new name."
   );
   await expect(
     dialog.getByRole("switch", { name: "Use a different name" })
@@ -294,7 +294,7 @@ test("refused in place with Use a different name on: the hint leaves the switch 
   });
   await dialog.getByRole("button", { name: "Fork" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
-    "/home/me/.agents/skills/pdf is a symlink to /home/me/Code/pdf; forking pdf keeps the skill in the library, which needs the library entry to be the directory itself. Replace the link with the directory it points to, then fork again."
+    "/home/me/.agentx/skills/pdf is a symlink to /home/me/Code/pdf; forking pdf keeps the skill in the library, which needs the library entry to be the directory itself. Replace the link with the directory it points to, then fork again."
   );
   expect(forks(cli)).toEqual([
     ["skill", "fork", "pdf", "--name", "pdf", "--json"],

@@ -37,7 +37,7 @@ func TestSkillHistoryListsEveryCommit(t *testing.T) {
 	writeFile(t, filepath.Join(h.library, "alpha", "extra.md"), "extra, by hand\n")
 	commitWithGit(t, h, "alpha", map[string]string{"README.md": "readme\n", "alpha/extra.md": "extra, by hand\n"}, "By hand\n\nWith a body.")
 	foreign := h.ref(lineage.ForkRef("alpha"))
-	machine, _, err := home.MachineID(h.agentx, h.env, nil)
+	machine, _, err := home.MachineID(t.Context(), h.agentx, h.env, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

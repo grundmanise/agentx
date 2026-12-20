@@ -249,18 +249,17 @@ pub fn command_for(
     }
 }
 
-/// Where a skill's file may be opened from: the library and agentx home, as the CLI resolves them
-/// from `env` (docs/spec/cli-contract.md): `AGENTX_LIBRARY`, else `$HOME/.agents/skills`, and
-/// `AGENTX_HOME`, else `$HOME/.agentx`. An empty variable counts as unset; none without `HOME`.
+/// Where a skill's file may be opened from: agentx home, which holds the library, as the CLI
+/// resolves it from `env` (docs/spec/cli-contract.md): `AGENTX_HOME`, else `$HOME/.agentx`. An
+/// empty variable counts as unset; none without `HOME`.
 pub fn scope_roots(env: &HashMap<String, String>) -> Vec<PathBuf> {
     let Some(home) = env.get("HOME").filter(|h| !h.is_empty()).map(PathBuf::from) else {
         return Vec::new();
     };
-    let var = |name: &str| env.get(name).filter(|v| !v.is_empty()).map(PathBuf::from);
-    vec![
-        var("AGENTX_LIBRARY").unwrap_or_else(|| home.join(".agents/skills")),
-        var("AGENTX_HOME").unwrap_or_else(|| home.join(".agentx")),
-    ]
+    vec![env
+        .get("AGENTX_HOME")
+        .filter(|v| !v.is_empty())
+        .map_or_else(|| home.join(".agentx"), PathBuf::from)]
 }
 
 /// Whether `file` lies inside one of `roots`, both compared as their canonical paths, so that
@@ -463,21 +462,18 @@ mod tests {
         };
         assert_eq!(
             scope_roots(&env(&[("HOME", "/home/me")])),
-            [
-                PathBuf::from("/home/me/.agents/skills"),
-                PathBuf::from("/home/me/.agentx")
-            ]
+            [PathBuf::from("/home/me/.agentx")]
         );
         assert_eq!(
             scope_roots(&env(&[
                 ("HOME", "/home/me"),
-                ("AGENTX_LIBRARY", "/data/skills"),
-                ("AGENTX_HOME", "")
+                ("AGENTX_HOME", "/data/agentx")
             ])),
-            [
-                PathBuf::from("/data/skills"),
-                PathBuf::from("/home/me/.agentx")
-            ]
+            [PathBuf::from("/data/agentx")]
+        );
+        assert_eq!(
+            scope_roots(&env(&[("HOME", "/home/me"), ("AGENTX_HOME", "")])),
+            [PathBuf::from("/home/me/.agentx")]
         );
         assert!(scope_roots(&env(&[("AGENTX_HOME", "/x")])).is_empty());
     }
@@ -485,8 +481,8 @@ mod tests {
     #[test]
     fn in_scope_compares_canonical_paths() {
         let dir = std::env::temp_dir().join(format!("agentx-scope-{}", std::process::id()));
-        let library = dir.join("library");
         let home = dir.join("home");
+        let library = home.join("skills");
         let outside = dir.join("outside");
         for d in [
             library.join("mine"),
@@ -502,18 +498,18 @@ mod tests {
         ] {
             std::fs::write(f, "x").unwrap();
         }
-        // A fork's library entry leads into agentx home; another leads out of both.
+        // A fork's library entry leads into its worktree in agentx home; another leads out of it.
         std::os::unix::fs::symlink(home.join("worktrees/fork/fork"), library.join("fork")).unwrap();
         std::os::unix::fs::symlink(&outside, library.join("away")).unwrap();
-        let roots = [library.clone(), home.clone()];
+        let roots = [home.clone()];
 
         assert!(in_scope(&library.join("mine/SKILL.md"), &roots));
         assert!(in_scope(&library.join("fork/SKILL.md"), &roots));
         assert!(!in_scope(&outside.join("SKILL.md"), &roots));
-        assert!(!in_scope(&library.join("../outside/SKILL.md"), &roots));
+        assert!(!in_scope(&home.join("../outside/SKILL.md"), &roots));
         assert!(!in_scope(&library.join("away/SKILL.md"), &roots));
         assert!(!in_scope(&library.join("missing/SKILL.md"), &roots));
-        assert!(!in_scope(&library, &roots));
+        assert!(!in_scope(&home, &roots));
         assert!(!in_scope(&library.join("mine/SKILL.md"), &[]));
 
         std::fs::remove_dir_all(&dir).unwrap();

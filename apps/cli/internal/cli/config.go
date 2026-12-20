@@ -99,7 +99,7 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 				return err
 			}
 			var s home.Settings
-			err = home.Mutate(inv.dirs.Home, inv.refs(cmd.Context()), func() error {
+			err = home.Mutate(cmd.Context(), inv.dirs.Home, inv.refs(cmd.Context()), func() error {
 				var err error
 				if s, err = inv.loadSettings(); err != nil {
 					return err
@@ -171,7 +171,7 @@ func newEnableCommand(inv *invocation, use, short string) *cobra.Command {
 				return inv.enableAndPlaceAll(cmd.Context(), args[0])
 			}
 			var s home.Settings
-			err := home.Mutate(inv.dirs.Home, inv.refs(cmd.Context()), func() error {
+			err := home.Mutate(cmd.Context(), inv.dirs.Home, inv.refs(cmd.Context()), func() error {
 				var err error
 				if s, err = inv.loadSettings(); err != nil {
 					return err
@@ -214,9 +214,9 @@ func (inv *invocation) printEnabled(id string, enabled bool) {
 // a copy. On its own it edits the copy_configurations list and nothing on
 // disk: a placement already made stays what it is until skill place makes
 // it again. With --convert the same mutation also turns the placements
-// already there into the mode, see setPlacementAndConvert. A configuration
-// whose client reads the library has no choice to make, since the library
-// entry is its placement.
+// already there into the mode, see setPlacementAndConvert. A client that
+// sees what Universal places has no choice to make, see
+// placementIsUniversal.
 func newPlacementCommand(inv *invocation) *cobra.Command {
 	var convert bool
 	cmd := &cobra.Command{
@@ -229,13 +229,14 @@ func newPlacementCommand(inv *invocation) *cobra.Command {
 			"--convert is given: then every symlink to the library there becomes a copy,\n" +
 			"or every copy agentx placed there that holds the library's version becomes\n" +
 			"a symlink. A copy that is different from the library is kept as it is. No\n" +
-			"skill is placed that was not placed there already. A client that reads the\n" +
-			"library has no choice to make: the library entry is its placement.",
+			"skill is placed that was not placed there already. A client that reads\n" +
+			"~/.agents/skills has no choice to make: it sees what is placed in universal.",
 		Args: cobra.ExactArgs(2),
 		Example: examples(
 			"agentx config placement claude-code copy", "skills placed in Claude Code from now on are copies",
 			"agentx config placement claude-code symlink", "and symlinks to the library again",
 			"agentx config placement claude-code copy --convert", "and turn the symlinks already in Claude Code into copies",
+			"agentx config placement universal copy", "skills placed in ~/.agents/skills from now on are copies",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, mode := args[0], args[1]
@@ -245,14 +246,14 @@ func newPlacementCommand(inv *invocation) *cobra.Command {
 			if err := inv.detectedConfiguration(id); err != nil {
 				return err
 			}
-			if err := inv.placementIsLibrary(id); err != nil {
+			if err := inv.placementIsUniversal(id); err != nil {
 				return err
 			}
 			if convert {
 				return inv.setPlacementAndConvert(cmd.Context(), id, mode == scan.PlacementCopy)
 			}
 			var s home.Settings
-			err := home.Mutate(inv.dirs.Home, inv.refs(cmd.Context()), func() error {
+			err := home.Mutate(cmd.Context(), inv.dirs.Home, inv.refs(cmd.Context()), func() error {
 				var err error
 				if s, err = inv.loadSettings(); err != nil {
 					return err
@@ -292,19 +293,14 @@ func placedWord(copies bool) string {
 	return "symlinks"
 }
 
-// placementIsLibrary refuses a placement mode for the detected
-// configuration id when its placement is the library entry: its client
-// reads the library, or its skills directory links to the library.
-func (inv *invocation) placementIsLibrary(id string) error {
-	for _, t := range inv.detectedTargets() {
-		switch {
-		case t.id != id || !t.atLibrary:
-		case t.linked:
-			return fail(exitUsage, id+"'s skills directory links to the library, so its placement is the library entry",
-				"it sees every library skill there; choose symlink or copy for a configuration whose skills directory is its own")
-		default:
-			return fail(exitUsage, id+" reads the library, so its placement is the library entry",
-				"it sees every library skill there; choose symlink or copy for a configuration that does not read the library")
+// placementIsUniversal refuses a placement mode for the detected
+// configuration id when its placement is Universal's: its client reads
+// Universal's skills directory, or its own links to it.
+func (inv *invocation) placementIsUniversal(id string) error {
+	for _, c := range scan.Detect(inv.dirs) {
+		if c.Slug() == id && scan.UsesUniversal(c, inv.dirs) {
+			return fail(exitUsage, c.Name()+" sees the skills placed in Universal, so it has no placement mode of its own",
+				"choose symlink or copy for universal")
 		}
 	}
 	return nil

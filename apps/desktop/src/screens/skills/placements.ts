@@ -12,6 +12,7 @@ import type { AgentToggleState } from "#/components/agent-toggle.tsx";
 import { plural } from "#/lib/plural.ts";
 import { directoryName, sightingOf } from "#/screens/skills/projection.ts";
 import type { Refusal, SkillRow } from "#/screens/skills/projection.ts";
+import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
 
 /**
@@ -56,7 +57,12 @@ const adoptLine = (name: string): string[] =>
  */
 export type Importability =
   | { args: string[] }
-  | { why: string; inTheWay?: string };
+  | {
+      why: string;
+      inTheWay?: string;
+      /** The library skill this skill is a copy of, by the name its SKILL.md gives. */
+      copyOf?: string;
+    };
 
 /**
  * Why `skill import` cannot take a skill another tool installed, and what to do about it, from
@@ -107,6 +113,19 @@ export const importOf = (row: SkillRow): Importability | undefined => {
   const { recorded } = row;
   if (recorded?.refusal !== undefined) {
     return { why: refusalText(recorded.refusal) };
+  }
+  const kept = row.sameName?.find(
+    (r) => r.entry !== undefined && r.kind !== "disk"
+  );
+  if (
+    kept !== undefined &&
+    row.entry === undefined &&
+    row.nameInLibrary === undefined
+  ) {
+    return {
+      copyOf: kept.name,
+      why: `There is already a "${kept.name}" skill in your library`,
+    };
   }
   if (recorded !== undefined && recorded.managed !== true) {
     return { args: adoptLine(row.name) };
@@ -225,13 +244,6 @@ export const toggleTitle = (
   return inertReason(row, c, state) ?? `Remove from ${c.name}`;
 };
 
-/** The Universal row's title: a universal client reads the library, so removal is removal. */
-export const universalTitle = (row: SkillRow): string =>
-  lockReason(row) ??
-  (row.universal
-    ? "Remove from every agent"
-    : "Not in your library, so no agent that reads it sees it");
-
 /** The first placement whose kind on disk is not the one agentx keeps for it. */
 export const displacedPlacement = (
   row: SkillRow
@@ -272,7 +284,8 @@ export const removeArgs = (name: string): string[] =>
  * each placement agentx keeps as it made it, and every folder of the skill under its name in an
  * agent's own skills folder, the folders holding the skill's files. A link of the user's and a
  * folder under another name stay; a link into what goes no longer reaches the skill. `losing` are the agents that see the skill now and nowhere
- * else, in inventory order; `keeping` those that still see it in a place that stays.
+ * else, in inventory order; `keeping` those that still see it in a place that stays. Universal is a
+ * folder the agents that read it see through, not one of them.
  */
 export const removalOf = (
   row: SkillRow,
@@ -281,7 +294,7 @@ export const removalOf = (
   const name = removeName(row);
   const deleted = new Set(
     (row.entry?.placements ?? [])
-      .filter((p) => p.mode === "library" || p.kind === p.mode)
+      .filter((p) => p.kind === p.mode)
       .map((p) => p.path)
   );
   const goes = (o: Sighting) =>
@@ -301,9 +314,10 @@ export const removalOf = (
       .filter((o) => o.plugin === undefined)
       .map((o) => o.configuration),
   ]);
+  const agents = configurations.filter((c) => c.id !== UNIVERSAL);
   return {
-    keeping: configurations.filter((c) => keeps.has(c.id)),
-    losing: configurations.filter((c) => sees.has(c.id) && !keeps.has(c.id)),
+    keeping: agents.filter((c) => keeps.has(c.id)),
+    losing: agents.filter((c) => sees.has(c.id) && !keeps.has(c.id)),
   };
 };
 
@@ -325,12 +339,12 @@ const firstNumber = (text: string, pattern: RegExp): number | undefined => {
 /**
  * How many configurations `skill place <name>` placed the skill in, from its result: `placed
  * <name> in <n> configurations`; failing that, the placements of the library_skill event that
- * are not the library itself.
+ * are not Universal's seen by the agents that read it.
  */
 export const placedCount = (events: CliEvent[]): number =>
   firstNumber(summaryOf(events), /ed \S+ in (?<n>\d+) configurations?/u) ??
   (events.find((e) => e.type === "library_skill")?.placements ?? []).filter(
-    (p) => p.mode !== "library"
+    (p) => p.mode !== "universal"
   ).length;
 
 /**

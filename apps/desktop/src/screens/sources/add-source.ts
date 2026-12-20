@@ -88,9 +88,6 @@ export const addSource = async (
       keep: [typed],
     }),
     label: addSourceLabel(typed),
-    retry: () => {
-      void addSource(typed);
-    },
     success: (events) => {
       const source = events.find((e) => e.type === "source");
       return `Added ${source?.url ?? typed}: ${count(source?.skills ?? 0, "skill")}`;

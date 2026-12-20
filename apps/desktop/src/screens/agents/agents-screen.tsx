@@ -1,16 +1,18 @@
 // The Agents page (DESIGN.md §6 "Agent client card" and "Universal card"): every agent
 // configuration the scan detected, with its counts. A card's switch decides only where later
 // installs and creations go when no agent is named: `config enable <id>` and `config disable
-// <id>`. The clients that
-// read the library share the Universal card and have no switch: they see the library whatever
-// their setting. A card's Placement control decides how later placements there are made, as a
-// symlink to the library or as a copy (`config placement <id> symlink|copy`); skills already placed
-// keep their kind, unless Convert on the toast converts them (`--convert`). Remove, in the menu of a card and of a Universal column, deletes the
-// configuration's directory after one confirm dialog (`config remove <id> --yes`): the user
-// decides what goes, and the cards follow the inventory that comes after the command. A click on a
-// card, or a Universal column, selects it; the floating bar then enables, disables or removes
-// every selected agent at once.
+// <id>`. Universal leads its own card, with the clients that read its skills folder beside it in
+// columns with no switch: they see what is placed there whatever their setting. A card's
+// Placement control decides how later placements there are made, as a symlink to the library or as
+// a copy (`config placement <id> symlink|copy`); skills already placed keep their kind, unless
+// Convert on the toast converts them (`--convert`). Remove, in the menu of a card and of each
+// column of the Universal card, deletes the configuration's directory after one confirm dialog
+// (`config remove <id> --yes`): the user decides what goes, and the cards follow the inventory
+// that comes after the command. Universal's own column has no menu and cannot be selected: the
+// CLI refuses to remove it. A click on a card, or a column of the Universal card, selects it; the
+// floating bar then enables, disables or removes every selected agent at once.
 import { useId, useState } from "react";
+import type { ReactNode } from "react";
 
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
@@ -31,15 +33,11 @@ import { openForAgent } from "#/lib/agent-route.ts";
 import { plural } from "#/lib/plural.ts";
 import { revealInFinder } from "#/lib/reveal.ts";
 import { BulkBar } from "#/screens/agents/bulk-bar.tsx";
-import {
-  countsOf,
-  libraryPathOf,
-  placedAsCount,
-} from "#/screens/agents/counts.ts";
+import { countsOf, placedAsCount } from "#/screens/agents/counts.ts";
 import { removedText, removeFailure } from "#/screens/agents/remove.ts";
 import { Confirm } from "#/screens/settings/confirm.tsx";
 import { convertedText } from "#/screens/skills/placements.ts";
-import { UNIVERSAL } from "#/screens/skills/projection.ts";
+import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
 import { agentx, usePending } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
 
@@ -99,9 +97,7 @@ const placements: { value: Placement; label: string }[] = [
 
 /** What a card's Placement control decides, on hover. */
 const placementTitle = (c: Configuration) =>
-  c.placement === "library"
-    ? `${c.name}'s skills folder links to your library, so it sees every library skill.`
-    : `How new skills reach ${c.name}. Symlink: ${c.name} reads them from your shared library, so updates show at once. Copy: ${c.name} gets its own copy, for an agent client that doesn't follow symlinks. Skills already there stay as they are until you convert them.`;
+  `How new skills reach ${c.name}. Symlink: ${c.name} reads them from your library, so updates show at once. Copy: ${c.name} gets its own copy, for an agent client that doesn't follow symlinks. Skills already there stay as they are until you convert them.`;
 
 /**
  * Converts the skills already in `c` to `mode`: `config placement <id> <mode> --convert`. The CLI
@@ -172,7 +168,7 @@ const PlacementControl = ({
         labelledBy={id}
         title={placementTitle(c)}
         surface="card"
-        disabled={disabled || c.placement === "library"}
+        disabled={disabled}
         busy={pending}
       />
     </div>
@@ -263,6 +259,59 @@ const AgentPath = ({ path }: { path: string }) => (
   </span>
 );
 
+/** Turns `c` on or off: `config enable <id>` or `config disable <id>`. */
+const setEnabled = (c: Configuration, checked: boolean) => {
+  if (checked) {
+    void agentx(["config", "enable", c.id], {
+      label: switchLabel(c),
+      success: `${c.name} enabled`,
+    });
+  } else {
+    void agentx(["config", "disable", c.id], {
+      label: switchLabel(c),
+      success: `${c.name} disabled. New skills won't go there by default.`,
+    });
+  }
+};
+
+/**
+ * The Enabled switch of a card, after a spinner while its command runs, then `children`: the
+ * card's menu, when it has one.
+ */
+const CardControls = ({
+  c,
+  pending,
+  children,
+}: {
+  c: Configuration;
+  pending: boolean;
+  children?: ReactNode;
+}) => (
+  <span className="relative flex items-center gap-2">
+    {pending && (
+      <span className="text-text-hint flex">
+        <Spinner />
+      </span>
+    )}
+    <Switch
+      track="agents.card-enable"
+      aria-label="Enabled"
+      title={
+        c.enabled
+          ? "Enabled · new skills go here by default"
+          : "Disabled · skipped by default"
+      }
+      checked={c.enabled}
+      disabled={pending}
+      aria-busy={pending ? true : undefined}
+      onCheckedChange={(checked) => {
+        setEnabled(c, checked);
+      }}
+    />
+    {children}
+  </span>
+);
+
 const AgentCard = ({
   c,
   inventory,
@@ -273,19 +322,6 @@ const AgentCard = ({
 }) => {
   const counts = countsOf(inventory, c);
   const pending = usePending(switchLabel(c));
-  const onToggle = (checked: boolean) => {
-    if (checked) {
-      void agentx(["config", "enable", c.id], {
-        label: switchLabel(c),
-        success: `${c.name} enabled`,
-      });
-    } else {
-      void agentx(["config", "disable", c.id], {
-        label: switchLabel(c),
-        success: `${c.name} disabled. New skills won't go there by default.`,
-      });
-    }
-  };
   return (
     <article
       aria-label={c.name}
@@ -303,29 +339,9 @@ const AgentCard = ({
       />
       <div className="flex items-start justify-between gap-3">
         <AgentLogo client={c} size={44} decorative />
-        <span className="flex items-center gap-2">
-          <span className="relative flex items-center gap-2">
-            {pending && (
-              <span className="text-text-hint flex">
-                <Spinner />
-              </span>
-            )}
-            <Switch
-              track="agents.card-enable"
-              aria-label="Enabled"
-              title={
-                c.enabled
-                  ? "Enabled · new skills go here by default"
-                  : "Disabled · skipped by default"
-              }
-              checked={c.enabled}
-              disabled={pending}
-              aria-busy={pending ? true : undefined}
-              onCheckedChange={onToggle}
-            />
-            <AgentMenu c={c} />
-          </span>
-        </span>
+        <CardControls c={c} pending={pending}>
+          <AgentMenu c={c} />
+        </CardControls>
       </div>
       <div className="flex min-w-0 flex-col gap-1">
         <h2 className="type-agent-card-name text-card-title m-0">{c.name}</h2>
@@ -344,51 +360,63 @@ const AgentCard = ({
 };
 
 /** The Universal card's logo stack shows this many logos, then "+n". */
-const STACK_MAX = 5;
+const STACK_MAX = 3;
 
 const UniversalCard = ({
+  agent,
   universal,
   inventory,
   selected,
   onToggleSelect,
 }: {
+  /** The Universal configuration. */
+  agent: Configuration;
+  /** The configurations that read Universal's folder. */
   universal: Configuration[];
   inventory: InventoryEvent;
   /** The ids of the selected agents. */
   selected: ReadonlySet<string>;
   onToggleSelect: (c: Configuration) => void;
 }) => {
-  const library = libraryPathOf(inventory);
+  const pending = usePending(switchLabel(agent));
   return (
     <article
       aria-label="Universal"
       className="rounded-agent-card border-card-border bg-card-bg p-agent-card flex border"
     >
-      <div className="w-universal-lead flex flex-none flex-col gap-3">
-        <LogoStack
-          clients={universal.slice(0, STACK_MAX)}
-          hidden={universal.slice(STACK_MAX)}
-          size={44}
-          surface="card"
-          decorative
-        />
-        <div className="flex flex-col gap-1">
-          <h2 className="type-agent-card-name text-card-title m-0">
-            Universal
-          </h2>
-          <span className="type-secondary text-card-text">
-            Read your shared library
-          </span>
-          {library !== undefined && (
-            <span
-              className="type-technical text-text-caption truncate"
-              title={library}
-            >
-              {library}
-            </span>
-          )}
+      <section
+        aria-label={agent.name}
+        className="w-universal-lead flex flex-none flex-col gap-4"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <LogoStack
+            clients={universal.slice(0, STACK_MAX)}
+            hidden={universal.slice(STACK_MAX)}
+            size={44}
+            surface="card"
+            decorative
+          />
+          <CardControls c={agent} pending={pending} />
         </div>
-      </div>
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 className="type-agent-card-name text-card-title m-0">
+            {agent.name}
+          </h2>
+          <AgentPath path={agent.path} />
+          <span className="type-secondary text-card-text">
+            A skills folder other agents read
+          </span>
+        </div>
+        <p className="type-secondary text-card-text m-0">
+          <Count
+            n={countsOf(inventory, agent).skills}
+            noun="skill"
+            path="/skills"
+            agent={UNIVERSAL}
+          />
+        </p>
+        <PlacementControl c={agent} inventory={inventory} disabled={pending} />
+      </section>
       <div className="grid-cols-universal grid min-w-0 flex-1 gap-y-5">
         {universal.map((c) => {
           const counts = countsOf(inventory, c);
@@ -418,7 +446,7 @@ const UniversalCard = ({
               <AgentPath path={c.path} />
               <p className="type-secondary text-card-text m-0 pt-1">
                 <Count
-                  n={inventory.library.length}
+                  n={counts.skills}
                   noun="skill"
                   path="/skills"
                   agent={UNIVERSAL}
@@ -445,8 +473,11 @@ export const AgentsScreen = () => {
   const inventory = useAppStore((s) => s.inventory);
   const [ids, setIds] = useState(noIds);
   const configurations = inventory?.configurations ?? [];
-  const direct = configurations.filter((c) => !c.reads_library);
-  const universal = configurations.filter((c) => c.reads_library);
+  const direct = configurations.filter(
+    (c) => c.id !== UNIVERSAL && !seesUniversal(c)
+  );
+  const agent = configurations.find((c) => c.id === UNIVERSAL);
+  const universal = configurations.filter(seesUniversal);
   // An agent the inventory no longer holds, once removed, is no longer selected.
   const chosen = configurations.filter((c) => ids.has(c.id));
   const selected = new Set(chosen.map((c) => c.id));
@@ -466,8 +497,9 @@ export const AgentsScreen = () => {
         <h1 className="type-page-title text-text-primary m-0">Agents</h1>
         {inventory !== undefined && (
           <div className="flex flex-col gap-7">
-            {universal.length > 0 && (
+            {agent !== undefined && (
               <UniversalCard
+                agent={agent}
                 universal={universal}
                 inventory={inventory}
                 selected={selected}

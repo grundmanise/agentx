@@ -13,6 +13,7 @@ import type {
 } from "#/cli/events.gen.ts";
 import { formatAgo } from "#/lib/dates.ts";
 import { hostAndPath, shortSource } from "#/screens/skills/projection.ts";
+import { seesUniversal } from "#/screens/skills/sightings.ts";
 import type { Listing } from "#/store/store.ts";
 
 /** The key of the Hub pill and the source of its cards, beside the source ids and URLs. */
@@ -107,32 +108,6 @@ export const sourcePills = (sources: Source[]): SourcePill[] => {
 /** "1 skill", "2 skills". */
 export const count = (n: number, noun: string) =>
   `${n} ${noun}${n === 1 ? "" : "s"}`;
-
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-/** A source not fetched for this long gets the attention dot. */
-const STALE_AFTER = 2 * DAY;
-
-const ageOf = (lastFetched: string, now: number): number | undefined => {
-  const at = Date.parse(lastFetched);
-  return Number.isNaN(at) ? undefined : Math.max(0, now - at);
-};
-
-/** The title of the attention dot on a stale pill; undefined when the source is fresh. */
-export const staleTitle = (
-  lastFetched: string | undefined,
-  now: number
-): string | undefined => {
-  if (lastFetched === undefined) {
-    return "Not fetched yet";
-  }
-  const age = ageOf(lastFetched, now);
-  if (age === undefined || age < STALE_AFTER) {
-    return undefined;
-  }
-  return `Not checked in ${count(Math.floor(age / DAY), "day")}`;
-};
 
 /** The Fetched fact of a source: "17 minutes ago", or "Not yet" before its first fetch. */
 export const fetchedFact = (
@@ -554,7 +529,7 @@ export const addedName = (
  * The directory name of the skill at `subpath` of the source at `url`, by which installs keep a
  * skill of a source: the last segment of its subpath, or the repository's name at its root.
  */
-const sourceDir = (url: string, subpath: string): string => {
+export const sourceDir = (url: string, subpath: string): string => {
   if (subpath !== "") {
     return subpath.slice(subpath.lastIndexOf("/") + 1);
   }
@@ -613,13 +588,13 @@ export const groupCards = (cards: SkillCard[]): CardGroup[] => {
   }));
 };
 
-/** The configurations whose client does not read the library: the install targets. */
+/** The configurations that take a placement, Universal among them: the install targets. */
 export const directConfigurations = (configurations: Configuration[]) =>
-  configurations.filter((c) => !c.reads_library);
+  configurations.filter((c) => !seesUniversal(c));
 
-/** The configurations whose client reads the library: the Universal stack. */
+/** The configurations that see what Universal places: the Universal stack. */
 export const universalConfigurations = (configurations: Configuration[]) =>
-  configurations.filter((c) => c.reads_library);
+  configurations.filter(seesUniversal);
 
 const sameSet = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id) => b.includes(id));

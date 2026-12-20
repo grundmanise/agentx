@@ -800,7 +800,6 @@ func TestSkillCheckFindsAForkUpdate(t *testing.T) {
 		}
 	}
 	equal(t, "files", files(up), "modified SKILL.md")
-	equal(t, "the renamed fork's upstream_name", h.updateOf(out.stdout, "other")["upstream_name"], nil)
 	equal(t, "the candidate ref", h.ref(lineage.CandidateRef("alpha")), up["candidate"])
 	candidate, _ := h.listed("alpha")["candidate"].(map[string]any)
 	equal(t, "the listed candidate", candidate["content_hash"], up["candidate_hash"])
@@ -1128,32 +1127,32 @@ func TestSkillCheckRecordsNothingForWhatChangedMidRun(t *testing.T) {
 	})
 }
 
-// TestSkillCheckRefusesAHeldLock: skill check-updates does not wait for the
-// lock, at the hold before its network or at its one write. Held before the
-// check starts, it refuses before it fetches anything; lost at the write,
-// after it wrote the import commit of the newer version, it refuses and
-// drops the staging ref that held that commit, so nothing is left for
-// doctor to report. Either way it records nothing: no candidate, no marker,
-// no last_fetched and no mutation.
-func TestSkillCheckRefusesAHeldLock(t *testing.T) {
+// TestSkillCheckWaitsForAHeldLock: skill check-updates waits for a lock
+// another command holds, at the hold before its network and at its one
+// write, then records what it found: the candidate of the newer version,
+// with no staging ref left behind for doctor to report.
+func TestSkillCheckWaitsForAHeldLock(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		run  func(h *harness) outcome
 	}{
 		{"held before the check starts", func(h *harness) outcome {
-			unlock := holdLock(t, h)
-			defer unlock()
-			return h.run("--json", "skill", "check-updates")
+			return runHeld(t, h, holdLock(t, h), "--json", "skill", "check-updates")
 		}},
-		{"lost at the write", func(h *harness) outcome {
+		{"held at the write", func(h *harness) outcome {
 			reached, release := gateImport(t, h)()
 			done := make(chan outcome, 1)
 			go func() { done <- h.run("--json", "skill", "check-updates") }()
 			reached()
 			unlock := holdLock(t, h)
-			defer unlock()
 			release()
+			select {
+			case out := <-done:
+				t.Fatalf("the check ended while the lock was held: exit %d, stderr %q", out.exit, out.stderr)
+			case <-time.After(300 * time.Millisecond):
+			}
+			unlock()
 			return <-done
 		}},
 	} {
@@ -1162,28 +1161,16 @@ func TestSkillCheckRefusesAHeldLock(t *testing.T) {
 			h, s, _ := checkHarness(t)
 			s.skill("skills/alpha", "alpha", "The first skill, revised", nil)
 			s.commit("second version")
-			before := mutationVersion(t, h)
-			refs := h.refMap()
-			candidate, marker := refs[lineage.CandidateRef("alpha")], refs[lineage.UpstreamRemovedRef("alpha")]
-			fetched := lastFetched(t, h, s.url)
 
 			out := tc.run(h)
-			equal(t, "exit", out.exit, 7)
-			equal(t, "code", h.one(out.stdout, "error")["code"], "locked")
-			if got := h.eventsOfType(out.stdout, "update_available"); len(got) != 0 {
-				t.Errorf("update_available events: %v", got)
+			equal(t, "exit", out.exit, 0)
+			if got := h.eventsOfType(out.stdout, "update_available"); len(got) != 1 {
+				t.Errorf("update_available events: %v, want alpha's", got)
 			}
-			if tc.name == "held before the check starts" {
-				if got := h.eventsOfType(out.stdout, "progress"); len(got) != 0 {
-					t.Errorf("progress events of a check that fetched nothing: %v", got)
-				}
+			if h.refMap()[lineage.CandidateRef("alpha")] == "" {
+				t.Error("alpha has no candidate")
 			}
-			refs = h.refMap()
-			equal(t, "alpha's candidate", refs[lineage.CandidateRef("alpha")], candidate)
-			equal(t, "alpha's marker", refs[lineage.UpstreamRemovedRef("alpha")], marker)
 			equal(t, "staging refs of the import", h.storeGit("for-each-ref", "--format=%(refname)", lineage.ImportingPrefix), "")
-			equal(t, "mutations", mutationVersion(t, h), before)
-			equal(t, "last_fetched", lastFetched(t, h, s.url), fetched)
 			rows, _ := doctorRows(t, h.events(h.run("--json", "doctor").stdout))
 			equal(t, "doctor's staged_imports", rows["staged_imports"]["status"], "ok")
 		})
@@ -1236,24 +1223,6 @@ func TestSkillCheckIgnoresWhatAnImportLeavesOut(t *testing.T) {
 		"linked/link.md is not a regular file and is left out of the update of linked")
 	again := h.mustRun("--json", "skill", "check-updates")
 	h.updateOf(again.stdout, "linked")
-	equal(t, "the warnings of a check that moved nothing", again.stderr, "")
-}
-
-// TestSkillCheckNamesAnUpstreamRename: an upstream that renames a skill in
-// its frontmatter has an update like any other; the skill keeps its name,
-// which the event says beside the upstream's, and the check warns about it
-// when it pins that version.
-func TestSkillCheckNamesAnUpstreamRename(t *testing.T) {
-	t.Parallel()
-	h, s, _ := checkHarness(t)
-	s.skill("skills/alpha", "alpha-renamed", "The first skill, renamed", nil)
-	s.commit("renamed")
-	out := h.mustRun("--json", "skill", "check-updates")
-	equal(t, "upstream_name", h.updateOf(out.stdout, "alpha")["upstream_name"], "alpha-renamed")
-	equal(t, "the warning", strings.Join(warnings(h, out.stderr), "\n"),
-		`alpha: the update names the skill "alpha-renamed"; updating it keeps the name alpha`)
-	again := h.mustRun("--json", "skill", "check-updates")
-	equal(t, "upstream_name again", h.updateOf(again.stdout, "alpha")["upstream_name"], "alpha-renamed")
 	equal(t, "the warnings of a check that moved nothing", again.stderr, "")
 }
 

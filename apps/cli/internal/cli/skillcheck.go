@@ -8,7 +8,6 @@ import (
 	"path"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -17,7 +16,6 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
-	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
@@ -68,7 +66,6 @@ type updateAvailableEvent struct {
 	CandidateHash         string        `json:"candidate_hash"`
 	CandidateUpstreamTime string        `json:"candidate_upstream_time,omitempty"` // when another machine published the update, RFC 3339 in UTC: the hub tip's committer time; absent for a newer upstream version and for a hub tip that is an import commit
 	Files                 []changedFile `json:"files"`
-	UpstreamName          string        `json:"upstream_name,omitempty"` // present when the upstream names the skill otherwise
 
 	local string // a hub update's: the commit the skill's branch holds here
 }
@@ -328,13 +325,12 @@ func checkRefusal(failures []checkFailure) error {
 // comparison with the hub follows the hold, see checkHub: it writes
 // nothing, and only says what the report names.
 //
-// serving is the serve child's check, which differs in three ways. It
+// serving is the serve child's check, which differs in two ways. It
 // fetches every source of the settings, a source no skill was installed
 // from included, so that its one check refreshes them all in this pass,
 // each fetched once, and the source index serve answers searches from
 // follows them; on a machine with no store, where nothing can be
-// fetched, each is reported as not fetched rather than passed over. It
-// takes the lock as the serve child does, waiting for a holder. And it
+// fetched, each is reported as not fetched rather than passed over. And it
 // reports no progress, where skill check-updates reports a progress event
 // per source.
 //
@@ -375,7 +371,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		return rep, nil
 	}
 	if !exists {
-		if gitDir, _, err = gitx.OpenStoreWaiting(ctx, inv.git, inv.dirs.Home); err != nil {
+		if gitDir, _, err = gitx.OpenStore(ctx, inv.git, inv.dirs.Home); err != nil {
 			return rep, storeFailure(err)
 		}
 	}
@@ -430,7 +426,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 		return run.writeCandidates(ctx, importing)
 	}
-	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, serving, !serving, nil, compared)
+	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, !serving, nil, compared)
 	if err != nil {
 		return rep, err
 	}
@@ -445,7 +441,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 	}
 	timed := only == "" || hubOnly // a check of one shared source, which a publish to it runs, records no time
-	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, serving, timed, unreached, run.findings, fetched, stamps, records)
+	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, timed, unreached, run.findings, results, fetched, stamps, records)
 	if !journaled || err == nil {
 		// Recovery of a journal that could not be finished needs the
 		// commits the staging refs hold; otherwise they are what the
@@ -519,11 +515,6 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 	sort.Slice(rep.removed, func(i, j int) bool { return rep.removed[i].name < rep.removed[j].name })
 	if rep.updates, err = inv.describeCandidates(ctx, gitDir, hub.URL, announced); err != nil {
 		return rep, err
-	}
-	for _, ev := range rep.updates {
-		if ev.UpstreamName != "" && moved[ev.Name] {
-			rep.notes = append(rep.notes, renameWarning(ev.Name, ev.UpstreamName))
-		}
 	}
 	if acc.fetched && added[acc.entry.URL] {
 		for _, ev := range acc.updates {
@@ -989,13 +980,14 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 // rather than overwritten: an update of the skill's own, or a removal,
 // deletes the candidate with its value just the same. The settings get
 // last_fetched for every source that fetched, and the write bumps the
-// version file once. With timed, the time of a check that fetched a source
+// version file once; the skills that appeared in the shared sources of
+// results are recorded under the same hold, see recordArrivals. With timed, the time of a check that fetched a source
 // the settings still hold, and reached the hub when it set out to, is
 // written before the lock is released, see home.SetChecked, and returned
 // as recorded: unreached is the hub's URL when its fetch failed, and ""
 // otherwise.
 func (inv *invocation) recordCheck(
-	ctx context.Context, gitDir string, wait, timed bool, unreached string, findings []finding, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
+	ctx context.Context, gitDir string, timed bool, unreached string, findings []finding, results []source.Result, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
 ) (
 	live, hubSkills map[string]lineage.Record, added, moved map[string]bool, recorded time.Time, journaled bool, err error,
 ) {
@@ -1011,7 +1003,7 @@ func (inv *invocation) recordCheck(
 		}
 		return live, nil, sourceURLs(s), moved, recorded, false, nil
 	}
-	err = inv.holdLock(ctx, wait, true, func() error {
+	err = inv.holdLock(ctx, true, func() error {
 		var err error
 		if live, hubSkills, err = inv.checkLineage(ctx, gitDir); err != nil {
 			return err
@@ -1020,6 +1012,7 @@ func (inv *invocation) recordCheck(
 		if err != nil {
 			return err
 		}
+		inv.recordArrivals(s, results)
 		at := time.Now()
 		m := home.NewMutation(inv.dirs.Home)
 		stamped := make(map[string]bool, len(fetched))
@@ -1087,35 +1080,20 @@ func (inv *invocation) recordCheck(
 
 // describeCandidates builds the update_available event of every record,
 // each holding a candidate, in the order given: the two versions, and what
-// the candidate does to each file of the base version. Both reads cover
-// every candidate at once, so that a check that finds a hundred updates
-// costs what one that finds one costs: one diff-tree reading every pair of
-// trees from its standard input, each base version's against its
-// candidate's, and one cat-file of every candidate's SKILL.md, whose name
-// is the one an install of that version would take, and of a fork's base
-// version's.
+// the candidate does to each file of the base version. One diff-tree reads
+// every pair of trees from its standard input, each base version's against
+// its candidate's, so that a check that finds a hundred updates costs what
+// one that finds one costs.
 func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub string, recs []lineage.Record) ([]updateAvailableEvent, error) {
 	if len(recs) == 0 {
 		return nil, nil
 	}
-	var pairs, blobs strings.Builder
+	var pairs strings.Builder
 	seen := map[string]bool{}
 	for _, rec := range recs {
 		if pair := rec.Tree + " " + rec.Candidate.Tree; !seen[pair] {
 			seen[pair] = true
 			pairs.WriteString(pair + "\n")
-		}
-		blobs.WriteString(rec.Candidate.Commit + ":" + rec.Candidate.Import.Dir() + "/SKILL.md\n")
-	}
-	// A fork keeps the name it was forked under whatever its SKILL.md says,
-	// and its SKILL.md takes the upstream's through the merge, so the
-	// upstream renames it only when the candidate names it otherwise than
-	// the base version did: the base's SKILL.md is read in the same batch.
-	baseAt, n := map[int]int{}, len(recs)
-	for i, rec := range recs {
-		if rec.Kind == lineage.KindFork {
-			blobs.WriteString(rec.Commit + ":" + rec.Import.Dir() + "/SKILL.md\n")
-			baseAt[i], n = n, n+1
 		}
 	}
 	out, err := inv.git.IsolatedInput(ctx, gitDir, strings.NewReader(pairs.String()), "diff-tree", "--stdin", "-r", "-z", "--no-renames", "--name-status")
@@ -1123,14 +1101,6 @@ func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub strin
 		return nil, storeFailure(err)
 	}
 	changes, err := parsePairDiffs(out)
-	if err != nil {
-		return nil, storeFailure(err)
-	}
-	out, err = inv.git.IsolatedInput(ctx, gitDir, strings.NewReader(blobs.String()), "cat-file", "--batch")
-	if err != nil {
-		return nil, storeFailure(err)
-	}
-	bodies, err := batchInOrder(out, n)
 	if err != nil {
 		return nil, storeFailure(err)
 	}
@@ -1148,41 +1118,9 @@ func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub strin
 			ev.Files = append(ev.Files, f)
 		}
 		sort.Slice(ev.Files, func(i, j int) bool { return ev.Files[i].Path < ev.Files[j].Path })
-		name, _, _ := scan.SkillFrontmatter(bodies[i])
-		was := rec.Name
-		if j, ok := baseAt[i]; ok {
-			was, _, _ = scan.SkillFrontmatter(bodies[j])
-			if was == "" {
-				was = rec.Import.Dir()
-			}
-		}
-		ev.UpstreamName = upstreamRename(was, name, c.Import.Dir())
 		events[i] = ev
 	}
 	return events, nil
-}
-
-// upstreamRename is the name an install of a newer version would give the
-// skill called name, when it is not name, and "" otherwise: the name the
-// frontmatter of the version's SKILL.md gives, else dir, the upstream's own
-// directory name. The skill keeps its library name, its branch and its
-// placements whatever the version calls it, and its SKILL.md is never
-// rewritten.
-func upstreamRename(name, frontmatter, dir string) string {
-	if frontmatter == "" {
-		frontmatter = dir
-	}
-	if frontmatter == name {
-		return ""
-	}
-	return frontmatter
-}
-
-// renameWarning is the warning for an update that names the skill called
-// name otherwise, upstream: the check gives it when it finds the update,
-// and the update once it applied it.
-func renameWarning(name, upstream string) string {
-	return fmt.Sprintf("%s: the update names the skill %q; updating it keeps the name %s", name, upstream, name)
 }
 
 // parsePairDiffs reads what diff-tree --stdin -z --name-status prints for
@@ -1224,37 +1162,3 @@ func parsePairDiffs(out string) (map[string][]changedFile, error) {
 }
 
 func isHexDigit(b byte) bool { return b >= '0' && b <= '9' || b >= 'a' && b <= 'f' }
-
-// batchInOrder reads cat-file --batch output for n requests into their
-// bodies, in the order they were asked for: an object that is missing,
-// which names no object this request could find, has an empty body.
-func batchInOrder(out string, n int) ([]string, error) {
-	bodies := make([]string, 0, n)
-	for out != "" {
-		header, rest, ok := strings.Cut(out, "\n")
-		if !ok {
-			return nil, fmt.Errorf("git cat-file: truncated output at %q", header)
-		}
-		fields := strings.Fields(header)
-		size := -1
-		if len(fields) == 3 {
-			if v, err := strconv.Atoi(fields[2]); err == nil {
-				size = v
-			}
-		}
-		if size < 0 { // "<name> missing", or another answer that carries no object
-			bodies = append(bodies, "")
-			out = rest
-			continue
-		}
-		if size > len(rest) {
-			return nil, fmt.Errorf("git cat-file: truncated object %s", fields[0])
-		}
-		bodies = append(bodies, rest[:size])
-		out = strings.TrimPrefix(rest[size:], "\n")
-	}
-	if len(bodies) != n {
-		return nil, fmt.Errorf("git cat-file answered %d of %d requests", len(bodies), n)
-	}
-	return bodies, nil
-}

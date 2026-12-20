@@ -3,7 +3,12 @@
 // name, and the events `skill fork` answers with.
 import type { LibraryEntry, Plugin, SkillNode } from "#/cli/events.gen.ts";
 
-import { occurrenceAt, skillNode } from "../harness/cli.ts";
+import {
+  occurrenceAt,
+  skillNode,
+  universalPath,
+  universalPlacements,
+} from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { inventory, LIBRARY } from "./agents.ts";
 import { HUB, ACME } from "./skills.ts";
@@ -11,16 +16,8 @@ import { HUB, ACME } from "./skills.ts";
 export { inventory } from "./agents.ts";
 
 const WORKTREES = "/home/me/.agentx/worktrees";
-const universal = ["codex", "gemini-cli"];
 
-const libraryPlacement = (configurationId: string, name: string) => ({
-  configuration: configurationId,
-  kind: "library" as const,
-  mode: "library" as const,
-  path: `${LIBRARY}/${name}`,
-});
-
-/** A hub skill with its skill folder outside the library, in Claude Code too. */
+/** A hub skill with its skill folder outside the library, in Claude Code and Universal. */
 const ownEntry = (
   name: string,
   hash: string,
@@ -37,11 +34,10 @@ const ownEntry = (
       mode: "symlink",
       path: `/home/me/.claude-code/skills/${name}`,
     },
-    ...universal.map((id) => libraryPlacement(id, name)),
+    ...universalPlacements(name),
   ],
   source: HUB,
   state: "current",
-  universal,
   ...from,
 });
 
@@ -54,6 +50,7 @@ const ownNode = (name: string, hash: string, description: string) => {
       "symlink",
       resolved
     ),
+    occurrenceAt(`${universalPath}/${name}`, hash, "symlink", resolved),
     occurrenceAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
   ]);
 };
@@ -180,6 +177,6 @@ export const refusedInPlace: InlineEvent = {
   code: "refused",
   hint: "replace the link with the directory it points to, then run 'agentx skill fork pdf' again, or fork it under a new name with 'agentx skill fork pdf --name <new>'",
   message:
-    "/home/me/.agents/skills/pdf is a symlink to /home/me/Code/pdf; forking pdf keeps the skill in the library, which needs the library entry to be the directory itself",
+    "/home/me/.agentx/skills/pdf is a symlink to /home/me/Code/pdf; forking pdf keeps the skill in the library, which needs the library entry to be the directory itself",
   type: "error",
 };

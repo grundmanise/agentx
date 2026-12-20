@@ -60,9 +60,9 @@ func ContentHashAt(dir string) (contentHash string, warnings []string) {
 
 // PlacementDir is the directory an explicit placement in this configuration
 // goes into: the client's own skills directory, which SkillsDirs lists
-// first. A client whose placement is the library entry needs none of its
-// own, see ReadsLibrary and LinksToLibrary, which decide before this is
-// asked for.
+// first. A client whose placement is Universal's needs none of its own, see
+// ReadsUniversal and LinksToUniversal, which decide before this is asked
+// for.
 func PlacementDir(c Client, d home.Dirs) string {
 	dirs := SkillsDirs(c, d)
 	if len(dirs) == 0 {
@@ -71,32 +71,39 @@ func PlacementDir(c Client, d home.Dirs) string {
 	return dirs[0]
 }
 
-// ReadsLibrary reports whether the client reads the library: its own skills
-// directory is the library, or readsTheLibrary names it. A skills directory
-// made a symlink to the library does not make a client read it, see
-// LinksToLibrary.
-func ReadsLibrary(c Client, d home.Dirs) bool {
-	return slices.Contains(SkillsDirs(c, d), d.Library)
+// ReadsUniversal reports whether the client reads the Universal
+// configuration's skills directory: its own skills directory is that
+// directory, or readsUniversal names it. Universal itself does not read
+// it: the directory is its own. A skills directory made a symlink to it
+// does not make a client read it, see LinksToUniversal.
+func ReadsUniversal(c Client, d home.Dirs) bool {
+	return c.Slug() != UniversalID && slices.Contains(SkillsDirs(c, d), d.Universal)
 }
 
-// LinksToLibrary reports whether the client's own skills directory and the
-// library are one directory through a symlink, either way round, as
-// ~/.claude/skills made a link to ~/.agents/skills is. The client still
-// reads its own directory, but a skill's directory there is the library
-// entry itself: a command that took it for a placement of its own would
-// replace the library entry with a link to itself, or delete it.
-func LinksToLibrary(c Client, d home.Dirs) bool {
-	return linksToLibrary(c.SkillsDir(d), d.Library)
+// LinksToUniversal reports whether the client's own skills directory and
+// Universal's are one directory through a symlink, either way round, as
+// ~/.claude/skills made a link to ~/.agents/skills is. The client reads
+// its own directory, but what it sees there is what Universal places: a
+// command that took a skill's directory there for a placement of its own
+// would replace Universal's placement with a link to itself, or delete it.
+func LinksToUniversal(c Client, d home.Dirs) bool {
+	return c.Slug() != UniversalID && sameDirectory(c.SkillsDir(d), d.Universal)
 }
 
-// linksToLibrary reports whether dir leads to the same directory as library
+// UsesUniversal reports whether the client's placement is Universal's: it
+// reads Universal's skills directory, or its own links to it.
+func UsesUniversal(c Client, d home.Dirs) bool {
+	return ReadsUniversal(c, d) || LinksToUniversal(c, d)
+}
+
+// sameDirectory reports whether dir leads to the same directory as other
 // through a symlink, either way round. A path that does not resolve leads
 // nowhere.
-func linksToLibrary(dir, library string) bool {
-	if dir == "" || dir == library {
+func sameDirectory(dir, other string) bool {
+	if dir == "" || dir == other {
 		return false
 	}
-	real, err := filepath.EvalSymlinks(library)
+	real, err := filepath.EvalSymlinks(other)
 	if err != nil {
 		return false
 	}

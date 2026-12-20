@@ -72,8 +72,11 @@ type harness struct {
 	env     map[string]string
 	home    string // the user's HOME
 	agentx  string // AGENTX_HOME
-	library string // AGENTX_LIBRARY
-	config  string // XDG_CONFIG_HOME
+	library string // <AGENTX_HOME>/skills
+	// universal is ~/.agents/skills, the Universal configuration's skills
+	// directory, made by a test that detects a client reading it.
+	universal string
+	config    string // XDG_CONFIG_HOME
 	// maintain lets serve maintain the store when it starts. Serve
 	// does once a day, and a test's serve is told the home was maintained
 	// just now unless the test is about maintenance, so that the git
@@ -90,11 +93,12 @@ func newHarness(t *testing.T) *harness {
 		t.Fatal(err)
 	}
 	h := &harness{
-		t:       t,
-		home:    filepath.Join(root, "home"),
-		agentx:  filepath.Join(root, "agentx"),
-		library: filepath.Join(root, "library"),
-		config:  filepath.Join(root, "config"),
+		t:         t,
+		home:      filepath.Join(root, "home"),
+		agentx:    filepath.Join(root, "agentx"),
+		library:   filepath.Join(root, "agentx", "skills"),
+		universal: filepath.Join(root, "home", ".agents", "skills"),
+		config:    filepath.Join(root, "config"),
 	}
 	for _, dir := range []string{h.home, h.agentx, h.library, h.config} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -107,9 +111,8 @@ func newHarness(t *testing.T) *harness {
 		"PATH":            os.Getenv("PATH"),
 		"HOME":            h.home,
 		"AGENTX_HOME":     h.agentx,
-		"AGENTX_LIBRARY":  h.library,
 		"XDG_CONFIG_HOME": h.config,
-		// Copilot reads the library unless COPILOT_HOME is set: set to the
+		// Copilot reads ~/.agents/skills unless COPILOT_HOME is set: set to the
 		// directory it uses by default, Copilot keeps a placement of its own,
 		// a client beside Claude Code that agentx places into.
 		"COPILOT_HOME":       filepath.Join(h.home, ".copilot"),
@@ -612,7 +615,7 @@ func (p *serveProc) response(id any) (result, rpcError jsonEvent) {
 			if err := json.Unmarshal([]byte(line), &m); err != nil {
 				p.t.Fatalf("not a JSON message: %q: %v", line, err)
 			}
-			if m["jsonrpc"] == nil && (m["type"] == "update_check" || p.passInventories && m["type"] == "inventory") {
+			if m["jsonrpc"] == nil && (m["type"] == "update_check" || m["type"] == "startup_done" || p.passInventories && m["type"] == "inventory") {
 				continue
 			}
 			if m["jsonrpc"] != "2.0" || m["id"] != id {
@@ -648,8 +651,9 @@ func (p *serveProc) answered(id any) jsonEvent {
 
 // next returns the next event of serve's own, which must be of type typ. The
 // update_check that ends an update check of serve no inventory follows,
-// whenever that check ends, is passed over unless typ asks for one: most
-// tests are about what comes around them.
+// whenever that check ends, and the startup_done that ends serve's work at
+// start are passed over unless typ asks for one: most tests are about what
+// comes around them.
 func (p *serveProc) next(typ string) jsonEvent {
 	p.t.Helper()
 	deadline := time.After(serveDeadline)
@@ -667,7 +671,7 @@ func (p *serveProc) next(typ string) jsonEvent {
 			if e["schema_version"] != float64(schemaVersion) {
 				p.t.Errorf("event %v: schema_version = %v, want %d", e, e["schema_version"], schemaVersion)
 			}
-			if e["type"] == "update_check" && e["type"] != typ {
+			if (e["type"] == "update_check" || e["type"] == "startup_done") && e["type"] != typ {
 				continue
 			}
 			if e["type"] != typ {
@@ -676,6 +680,27 @@ func (p *serveProc) next(typ string) jsonEvent {
 			return e
 		case <-deadline:
 			p.t.Fatalf("no %s event within %s", typ, serveDeadline)
+		}
+	}
+}
+
+// startedUp reads serve's messages up to its startup_done, passing over
+// every other.
+func (p *serveProc) startedUp() {
+	p.t.Helper()
+	deadline := time.After(serveDeadline)
+	for {
+		select {
+		case line, ok := <-p.lines:
+			if !ok {
+				p.t.Fatal("serve ended before its startup_done")
+			}
+			var e jsonEvent
+			if json.Unmarshal([]byte(line), &e) == nil && e["type"] == "startup_done" {
+				return
+			}
+		case <-deadline:
+			p.t.Fatalf("no startup_done within %s", serveDeadline)
 		}
 	}
 }
@@ -881,7 +906,7 @@ func applySteps(t *testing.T, steps []journalStep, n int) {
 // lock of the home, as a command's write takes it.
 func editSettings(t *testing.T, h *harness, edit func(*home.Settings)) {
 	t.Helper()
-	if err := home.Mutate(h.agentx, nil, func() error {
+	if err := home.Mutate(t.Context(), h.agentx, nil, func() error {
 		s, err := home.LoadSettings(h.agentx)
 		if err != nil {
 			return err

@@ -5,7 +5,7 @@ import type { Source } from "#/cli/events.gen.ts";
 
 import type { InlineEvent } from "../harness/cli.ts";
 
-export const LIBRARY = "/home/me/.agents/skills";
+export const LIBRARY = "/home/me/.agentx/skills";
 export const HUB = "https://github.com/me/agentx-hub";
 export const NEW_HUB = "https://github.com/me/work-hub";
 export const TEAM = "https://github.com/team/skills";

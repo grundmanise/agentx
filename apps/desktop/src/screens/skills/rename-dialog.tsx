@@ -105,16 +105,12 @@ const RenameForm = ({ row }: { row: SkillRow }) => {
     nameRef.current?.select();
   }, []);
 
-  // Renames to `to`. Retry, after another command held the lock, runs this again, so a rename that
-  // then succeeds closes the dialog and selects the skill as the first try would.
+  // Renames to `to`.
   const rename = async (to: string) => {
     const outcome = await agentx(renameArgs(row.name, to), {
       keep: [row.name, to],
       label: renameLabel(row),
       ownFailure: true,
-      retry: () => {
-        void rename(to);
-      },
       success: `Renamed ${row.name} skill to ${to}`,
     });
     if (outcome.exitCode === EXIT_CODES.ok) {
@@ -127,8 +123,7 @@ const RenameForm = ({ row }: { row: SkillRow }) => {
       closeRename();
       return;
     }
-    // Another command holds the lock: the runner's toast says so, with Retry.
-    if (outcome.exitCode === EXIT_CODES.locked || outcome.cancelled) {
+    if (outcome.cancelled) {
       return;
     }
     setRefusal(refusalOf(outcome));

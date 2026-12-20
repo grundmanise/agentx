@@ -58,7 +58,7 @@ const newVersion = (page: Page) =>
   pane(page).getByRole("note", { name: "New version from acme-design/skills" });
 
 const libraryFile = (machine: Machine, file = "SKILL.md") =>
-  path.join(machine.home, ".agents", "skills", name, file);
+  path.join(machine.home, ".agentx", "skills", name, file);
 const mergeFolder = (machine: Machine) =>
   path.join(machine.home, ".agentx", "merges", name);
 const library = (machine: Machine, file = "SKILL.md") =>

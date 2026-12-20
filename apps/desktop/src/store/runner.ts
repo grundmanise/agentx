@@ -73,8 +73,7 @@ export interface CommandOptions {
   deadlineMs?: number;
   /**
    * The control shows a failure itself, where it happened: the runner then shows no error toast
-   * and no "Stopped". "Another agentx command is running" and
-   * its Retry still show, since the control cannot run the command again.
+   * and no "Stopped".
    */
   ownFailure?: boolean;
   /**
@@ -92,11 +91,6 @@ export interface CommandOptions {
    * the skill the command is for; the name of every skill the inventory holds is kept anyway.
    */
   keep?: readonly string[];
-  /**
-   * What Retry runs after "Another agentx command is running", for a command that is one step of
-   * a longer sequence; by default it runs this command again.
-   */
-  retry?: () => void;
 }
 
 export interface Outcome {
@@ -276,24 +270,11 @@ const reportSuccess = (options: CommandOptions, outcome: Outcome) => {
 const report = (
   args: readonly string[],
   options: CommandOptions,
-  outcome: Outcome,
-  again: () => void
+  outcome: Outcome
 ) => {
   const { exitCode, events } = outcome;
   if (exitCode === EXIT_CODES.ok) {
     reportSuccess(options, outcome);
-    return;
-  }
-  if (exitCode === EXIT_CODES.locked) {
-    notify(
-      "Another agentx command is running",
-      {
-        label: "Retry",
-        onClick: again,
-        track: "toast.retry",
-      },
-      { kind: "warning" }
-    );
     return;
   }
   if (exitCode === EXIT_CODES.interrupted && outcome.cancelled) {
@@ -336,8 +317,7 @@ const report = (
  * It resolves once the inventory of the scan that follows the command is in the store. A command
  * that only reads (`options.sideEffect` is false) asks for no scan, and resolves when it ends. So
  * does a command of an action of several (`asOneUpdate`, src/store/feed.ts): its toast and the
- * release of its control wait for the update that ends the action. A command that exits 7
- * resolves when it ends too: the scan it asks for waits for the lock that kept it from running.
+ * release of its control wait for the update that ends the action.
  */
 export const agentx = async (
   args: readonly string[],
@@ -375,22 +355,10 @@ export const agentx = async (
       timedOut: false,
     };
   }
-  if (outcome.exitCode === EXIT_CODES.locked) {
-    void scanned?.();
-  } else {
-    await scanned?.();
-  }
+  await scanned?.();
   withUpdate(() => {
     keepConflicts(outcome.events);
-    report(
-      args,
-      options,
-      outcome,
-      options.retry ??
-        (() => {
-          void agentx(args, options);
-        })
-    );
+    report(args, options, outcome);
   });
   const release = () => {
     if (useAppStore.getState().pending[options.label] === started.runId) {

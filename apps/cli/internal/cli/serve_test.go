@@ -207,8 +207,7 @@ func TestServeRescansOnVersionBumpWithoutInventory(t *testing.T) {
 	p := h.serve(t, "--json")
 	p.next("inventory")
 	// Wait until serve is idle: its first scan created the lock file, a
-	// change in agentx home that schedules one more scan, and a mutation
-	// that meets a scan's read section exits 7 instead of waiting.
+	// change in agentx home that schedules one more scan.
 	p.refreshed("idle")
 
 	// A one-shot mutation that changes nothing the inventory shows.
@@ -371,7 +370,7 @@ func TestServeWatchesAClientSkillsDirectory(t *testing.T) {
 func TestServeWatchesAToolsInstallRecords(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
-	h.addLibrarySkill(t, "commit")
+	h.addSkill(t, h.universal, "commit")
 	if err := os.MkdirAll(filepath.Dir(h.lockPath()), 0o755); err != nil {
 		t.Fatal(err)
 	}

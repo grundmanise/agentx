@@ -23,6 +23,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { andList } from "#/lib/plural.ts";
 import {
+  importOf,
   removalOf,
   removeArgs,
   removeName,
@@ -59,21 +60,10 @@ const Consequence = ({ row }: { row: SkillRow }) => {
   return null;
 };
 
-/** The line under the title: why every agent loses the skill when the Universal row opened the dialog, and what comes next. */
-const descriptionOf = (fromUniversal: boolean, losing: boolean) => {
-  if (!losing) {
-    return "Removes it from your library.";
-  }
-  return fromUniversal
-    ? "Removing it from universal agents will also remove it from your library. It will be removed from:"
-    : "Removes it from:";
-};
-
 export const RemoveDialog = ({
   row,
   configurations,
   open,
-  fromUniversal,
   onClose,
   onCloseAutoFocus,
   onRemoved,
@@ -81,8 +71,6 @@ export const RemoveDialog = ({
   row: SkillRow;
   configurations: Configuration[];
   open: boolean;
-  /** Whether the Universal row opened it: the dialog then says why every agent loses the skill. */
-  fromUniversal: boolean;
   onClose: () => void;
   /** Moves focus when the dialog closes, when it has no trigger to return to; `removed` is true after Remove. */
   onCloseAutoFocus?: (event: Event, removed: boolean) => void;
@@ -98,6 +86,10 @@ export const RemoveDialog = ({
     sourcesOf(s).some((source) => source.hub === true)
   );
   const { losing, keeping } = removalOf(row, configurations);
+  // A copy of a library skill: the library skill stays.
+  const result = importOf(row);
+  const kept =
+    result !== undefined && "copyOf" in result ? result.copyOf : undefined;
   // Whether this close is the confirmation, for `onCloseAutoFocus`.
   const removed = useRef(false);
   // A published hub skill, when a hub is set, can leave that too.
@@ -111,15 +103,10 @@ export const RemoveDialog = ({
   const remove = () => {
     const base = removeArgs(removeName(row) ?? row.name);
     const args = offersRemote && remote ? [...base, "--remote"] : base;
-    // Retry, after another command held the lock, also keeps Remove pending until the inventory
-    // after it arrives.
     const place = window.location.hash;
     const run = async () => {
       const outcome = await agentx(args, {
         label: removeLabel(row),
-        retry: () => {
-          void run();
-        },
         success: `Removed ${row.name} skill`,
       });
       if (
@@ -149,9 +136,18 @@ export const RemoveDialog = ({
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>{`Remove ${row.name} from this machine?`}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {kept === undefined
+              ? `Remove ${row.name} from this machine?`
+              : "Remove duplicate?"}
+          </AlertDialogTitle>
           <AlertDialogDescription>
-            {descriptionOf(fromUniversal, losing.length > 0)}
+            {kept !== undefined &&
+              `This will keep the ${kept} skill in your library, but remove the duplicate skill from:`}
+            {kept === undefined &&
+              (losing.length > 0
+                ? "Removes it from:"
+                : "Removes it from your library.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {/* The one block that scrolls: past the dialog's height, the header, the consequence and

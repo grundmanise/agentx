@@ -58,7 +58,7 @@ test("edits, new folders, shell commands and a moved link show with no reload", 
 }) => {
   const skillMd = path.join(
     machine.home,
-    ".agents",
+    ".agentx",
     "skills",
     "meeting-notes",
     "SKILL.md"

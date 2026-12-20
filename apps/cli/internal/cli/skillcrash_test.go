@@ -69,12 +69,12 @@ exec %GIT% "$@"
 		}
 	}
 	// One journal for the whole batch, in which each skill's ref comes
-	// before its library directory and its two placements.
+	// before its library directory and its three placements.
 	var kinds []string
 	for _, step := range readJournal(t, h) {
 		kinds = append(kinds, step.Kind)
 	}
-	equal(t, "the journal's steps", strings.Join(kinds, ", "), strings.TrimSuffix(strings.Repeat("ref, publish, link, link, ", len(bulkSkills)), ", "))
+	equal(t, "the journal's steps", strings.Join(kinds, ", "), strings.TrimSuffix(strings.Repeat("ref, publish, link, link, link, ", len(bulkSkills)), ", "))
 
 	// The next mutation recovers it, under the lock it takes anyway, and
 	// every skill of the batch is whole afterwards.
@@ -86,7 +86,7 @@ exec %GIT% "$@"
 		if _, err := os.Stat(filepath.Join(h.library, name, "SKILL.md")); err != nil {
 			t.Errorf("the library directory of %s was not recovered: %v", name, err)
 		}
-		for _, rel := range []string{".claude/skills/", ".snowflake/cortex/skills/"} {
+		for _, rel := range []string{".claude/skills/", ".snowflake/cortex/skills/", ".agents/skills/"} {
 			if _, err := os.Readlink(filepath.Join(h.home, rel+name)); err != nil {
 				t.Errorf("the placement %s%s was not recovered: %v", rel, name, err)
 			}

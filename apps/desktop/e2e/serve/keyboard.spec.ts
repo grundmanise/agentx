@@ -129,7 +129,7 @@ const published = (machine: Machine, name: string, folder = name) =>
 
 const librarySkillMd = (machine: Machine, name: string) =>
   readFileSync(
-    path.join(machine.home, ".agents", "skills", name, "SKILL.md"),
+    path.join(machine.home, ".agentx", "skills", name, "SKILL.md"),
     "utf-8"
   );
 
@@ -153,8 +153,8 @@ test("install a skill from a new source as a link and a copy, remove it, and rem
     antigravity: at(".gemini", "antigravity", "skills", "pr-summary"),
     claude: at(".claude", "skills", "pr-summary"),
     junie: at(".junie", "skills", "pr-summary"),
-    library: at(".agents", "skills", "pr-summary"),
-    notChosen: at(".agents", "skills", "lint-fix"),
+    library: at(".agentx", "skills", "pr-summary"),
+    notChosen: at(".agentx", "skills", "lint-fix"),
   });
 
   await page.goto("/#/skills");
@@ -331,8 +331,9 @@ test("create a skill from the command palette and publish it", async ({
 });
 
 test("import the skills no tool manages", async ({ machine, page }) => {
-  // Each skill moves to the library; Claude Code's folder links to it, and Cursor, which reads
-  // the library, keeps no copy.
+  // Each skill in Claude Code's folder moves to the library, and the folder links to it. Cursor
+  // sees what Universal holds and has no placement of its own, so its folder goes and Universal
+  // links to the library instead.
   const imported = [
     ["claude-code", "git-bisect-helper"],
     ["claude-code", "team-conventions"],
@@ -341,7 +342,7 @@ test("import the skills no tool manages", async ({ machine, page }) => {
   const disk = () =>
     imported.map(([agent, name]) => [
       onDisk(path.join(machine.home, agents[agent].skills, name)),
-      onDisk(path.join(machine.home, ".agents", "skills", name)),
+      onDisk(path.join(machine.home, ".agentx", "skills", name)),
     ]);
   expect(disk()).toEqual([
     ["folder", "nothing"],

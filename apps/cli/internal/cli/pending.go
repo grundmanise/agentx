@@ -245,7 +245,7 @@ func (inv *invocation) abortMerge(ctx context.Context, name string) error {
 	if err != nil {
 		return storeFailure(err)
 	}
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		if !inv.mergePending(name) {
 			return refuse(exitRefused, name+" has no merge pending",
 				"a merge is left pending by '"+skillCommand("update", name)+"' when your edits conflict with the update; run 'agentx skill list' to see which skills have one")
@@ -262,7 +262,7 @@ func (inv *invocation) abortMerge(ctx context.Context, name string) error {
 	}
 	inv.summary = "gave up the merge of " + name + "; its files did not change"
 	if lib, ok := librarySkill(inv.dirs.Library, name); ok {
-		inventory, err := inv.scan(ctx, lockWait, "", false)
+		inventory, err := inv.scan(ctx, "", false)
 		if err != nil {
 			return err
 		}
