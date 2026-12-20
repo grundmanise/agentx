@@ -23,6 +23,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { andList } from "#/lib/plural.ts";
 import {
+  importOf,
   removalOf,
   removeArgs,
   removeName,
@@ -85,6 +86,10 @@ export const RemoveDialog = ({
     sourcesOf(s).some((source) => source.hub === true)
   );
   const { losing, keeping } = removalOf(row, configurations);
+  // A copy of a library skill: the library skill stays.
+  const result = importOf(row);
+  const kept =
+    result !== undefined && "copyOf" in result ? result.copyOf : undefined;
   // Whether this close is the confirmation, for `onCloseAutoFocus`.
   const removed = useRef(false);
   // A published hub skill, when a hub is set, can leave that too.
@@ -136,10 +141,14 @@ export const RemoveDialog = ({
         }}
       >
         <AlertDialogHeader>
-          <AlertDialogTitle>{`Remove ${row.name} from this machine?`}</AlertDialogTitle>
+          <AlertDialogTitle>
+            {kept === undefined
+              ? `Remove ${row.name} from this machine?`
+              : "Remove duplicate from this machine?"}
+          </AlertDialogTitle>
           <AlertDialogDescription>
             {losing.length > 0
-              ? "Removes it from:"
+              ? `Removes ${kept === undefined ? "it" : row.name} from:`
               : "Removes it from your library."}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -157,6 +166,11 @@ export const RemoveDialog = ({
               </li>
             ))}
           </ul>
+        )}
+        {kept !== undefined && (
+          <p className="type-body text-text-secondary m-0">
+            {`Keeps ${kept}, the skill in your library.`}
+          </p>
         )}
         <Kept keeping={keeping} />
         <Consequence row={row} />
