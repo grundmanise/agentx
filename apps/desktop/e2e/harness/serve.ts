@@ -168,8 +168,8 @@ const startupOf = new WeakMap<Page, Startup>();
  * Waits for the page's serve to say that its work at start has ended, with `startup_done`, and
  * returns the inventory the page had then: the update check, which takes the home lock to save what
  * it found, then the maintenance of the store, which takes it for its last step. A command that
- * writes meanwhile can stop with exit 7, and the updates the check finds show only once it ends. A
- * machine with many sources takes longer than `timeout` allows by default.
+ * writes meanwhile waits for it, and the updates the check finds show only once it ends. A machine
+ * with many sources takes longer than `timeout` allows by default.
  */
 export const startupDone = async (
   page: Page,
