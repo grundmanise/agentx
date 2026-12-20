@@ -109,7 +109,7 @@ func (inv *invocation) skillNew(ctx context.Context, name, description string) e
 		return err
 	}
 	var done placements
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		if err := inv.createFork(ctx, gitDir, name, name, commit, name, targets, &done); err != nil {
 			return err
 		}
@@ -207,7 +207,7 @@ func (inv *invocation) createFork(ctx context.Context, gitDir, name, dir, commit
 // install reports one: the library_skill event of what the rescan found, a
 // confirmation and one row per configuration it was placed in.
 func (inv *invocation) reportCreated(ctx context.Context, name string, targets []placeTarget, done placements) error {
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

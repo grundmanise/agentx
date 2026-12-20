@@ -93,7 +93,7 @@ func (inv *invocation) alignHub(ctx context.Context, gitDir string, entry home.S
 	if remotes[source.ID(entry.URL)] == source.RemoteOf(entry) {
 		return nil
 	}
-	if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error {
+	if err := home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		return source.Configure(ctx, inv.git, gitDir, entry)
 	}); err != nil {
 		return storeFailure(err)
@@ -163,7 +163,7 @@ func (inv *invocation) fetchForks(ctx context.Context, gitDir, remote string, re
 		undo := interrupt.Uninterruptible(ctx)
 		waiting, cancel := context.WithTimeout(undo, takeBackBound(ctx))
 		defer cancel()
-		if uerr := home.MutateQuietWaiting(waiting, inv.dirs.Home, inv.refs(ctx), func() error {
+		if uerr := home.MutateQuiet(waiting, inv.dirs.Home, inv.refs(ctx), func() error {
 			return inv.git.UnsetRemote(undo, gitDir, remote)
 		}); uerr != nil {
 			inv.out.debugf("the remote %s could not be taken back: %v", remote, uerr)
@@ -297,9 +297,9 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 	takeBack := func(cause error) error {
 		waiting, cancel := context.WithTimeout(undo, takeBackBound(ctx))
 		defer cancel()
-		return left(cause, home.MutateQuietWaiting(waiting, inv.dirs.Home, inv.refs(ctx), revert))
+		return left(cause, home.MutateQuiet(waiting, inv.dirs.Home, inv.refs(ctx), revert))
 	}
-	if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error {
+	if err := home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		return source.Configure(ctx, inv.git, gitDir, want)
 	}); err != nil {
 		return storeFailure(err)
@@ -326,7 +326,7 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 	check.apply(&entry)
 	var replaced home.Source
 	settled := false
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		settled = true
 		s, err := inv.loadSettings()
 		if err != nil {
@@ -393,7 +393,7 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 func (inv *invocation) removeHub(ctx context.Context, entry home.Source) error {
 	id := source.ID(entry.URL)
 	remote := source.RemoteName(id)
-	if err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	if err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
 		if err != nil {
 			return storeFailure(err)

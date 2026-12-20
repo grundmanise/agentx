@@ -124,7 +124,7 @@ func (inv *invocation) configRemove(cmd *cobra.Command, ids []string, yes bool) 
 	}
 	ctx := cmd.Context()
 	var settings home.Settings
-	err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		edit, err := inv.beginSettings()
 		if err != nil {
 			return err

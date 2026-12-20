@@ -199,7 +199,7 @@ func (inv *invocation) installSkills(ctx context.Context, gitDir string, src sou
 	// unfinished journal and refuses a run that could not finish anyway,
 	// while the blobs are fetched outside it, so a slow network never
 	// blocks a scan.
-	if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error { return nil }); err != nil {
+	if err := home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error { return nil }); err != nil {
 		return err
 	}
 	b := newBatch(inv, len(skills))
@@ -919,7 +919,7 @@ type installed struct {
 // whether the caller may take the staging refs of the import away: once a
 // journal exists, recovery needs the commits they hold.
 func (inv *invocation) install(ctx context.Context, b *batch, gitDir string, versions []*imported, targets []placeTarget, asCopy bool) (dones []*installed, journaled bool, err error) {
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
 			return libraryFailure(inv.dirs.Library, err)
 		}
@@ -1321,7 +1321,7 @@ func (inv *invocation) progress(phase, subject string, current, total int) {
 // events are read from, so the report says what is there rather than what
 // the install meant to do. One rescan covers the whole batch.
 func (inv *invocation) reportInstalled(ctx context.Context, b *batch, dones []*installed) error {
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

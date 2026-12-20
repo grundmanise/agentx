@@ -276,7 +276,7 @@ func (inv *invocation) layFork(ctx context.Context, u *updating, commit string) 
 func (r *updateRun) applyFork(ctx context.Context, u *updating) error {
 	inv := r.inv
 	restore := r.about(u.name)
-	err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error { return inv.applyForkUpdate(ctx, r.gitDir, u) })
+	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error { return inv.applyForkUpdate(ctx, r.gitDir, u) })
 	restore()
 	var f *failure
 	switch {

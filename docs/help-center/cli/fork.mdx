@@ -440,5 +440,4 @@ For what each code means, see [Exit codes](/cli/output#exit-codes). For `agentx 
 | 6 | A file sits at the skill's library entry. | Move it aside, then run the command again. |
 | 6 | `skill relink` cannot use the folder: its `SKILL.md` names another skill, it is inside `~/.agentx`, an agent's skills folder or another skill's folder, or the library entry is the skill's folder itself. | Read the message, then see [Recover a hub skill](#recover-a-hub-skill). |
 | 6 | The skill changed while the command ran. | Run the command again. |
-| 7 | Another agentx command is running. | Retry when it finishes. |
 | 8 | agentx cannot read or write the store, or a forked skill's history does not say which upstream version it is based on. | Run `agentx doctor`. |

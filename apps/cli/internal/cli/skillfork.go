@@ -188,7 +188,7 @@ func (inv *invocation) beginFork(ctx context.Context, mode forkMode) (*forking, 
 	fk := &forking{gitDir: gitDir, mode: mode}
 	fk.scanned = func() (scan.Inventory, error) {
 		if fk.inventory == nil {
-			s, err := inv.scan(ctx, lockWait, "", false)
+			s, err := inv.scan(ctx, "", false)
 			if err != nil {
 				return scan.Inventory{}, err
 			}
@@ -281,7 +281,7 @@ func (inv *invocation) makeFork(ctx context.Context, fk *forking) error {
 		fk.src.rec, fk.site, fk.judged, fk.record = site.rec, site, judged, nil
 	}
 	var done placements
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		if err := inv.applyFork(ctx, fk, &done); err != nil {
 			return err
 		}
@@ -834,7 +834,7 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 // confirmation with one row per configuration a fork beside its source
 // was placed in.
 func (inv *invocation) reportForked(ctx context.Context, fk *forking, done placements) error {
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

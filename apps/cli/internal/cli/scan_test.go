@@ -639,11 +639,8 @@ func TestScanHoldsSharedLock(t *testing.T) {
 	equal(t, "exit", out.exit, 0)
 	equal(t, "home entries", listDir(t, h.agentx), "cache lock machine.json mutations ops skills")
 
-	holdLock(t, h)
-	out = h.run("--json", "scan")
-	equal(t, "exit", out.exit, 7)
-	events := h.events(out.stdout)
-	equal(t, "error.code", events[0]["code"], "locked")
+	out = runHeld(t, h, holdLock(t, h), "--json", "scan")
+	equal(t, "exit", out.exit, 0)
 }
 
 func TestConfigEnableDisable(t *testing.T) {

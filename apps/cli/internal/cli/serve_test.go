@@ -207,8 +207,7 @@ func TestServeRescansOnVersionBumpWithoutInventory(t *testing.T) {
 	p := h.serve(t, "--json")
 	p.next("inventory")
 	// Wait until serve is idle: its first scan created the lock file, a
-	// change in agentx home that schedules one more scan, and a mutation
-	// that meets a scan's read section exits 7 instead of waiting.
+	// change in agentx home that schedules one more scan.
 	p.refreshed("idle")
 
 	// A one-shot mutation that changes nothing the inventory shows.

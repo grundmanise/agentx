@@ -109,7 +109,7 @@ func (inv *invocation) alignLoose(ctx context.Context, name string) (string, err
 	if to == name {
 		return name, nil
 	}
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		m := home.NewMutation(inv.dirs.Home)
 		lib, libTo := inv.libraryPath(name), inv.libraryPath(to)
 		moved := map[string]string{}
@@ -174,7 +174,7 @@ func (inv *invocation) alignFolder(ctx context.Context, folder string, claimed m
 	if to == name {
 		return folder, nil
 	}
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		m := home.NewMutation(inv.dirs.Home)
 		if err := renameStep(m, folder, renamed); err != nil {
 			return err

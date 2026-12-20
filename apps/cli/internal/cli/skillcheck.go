@@ -328,13 +328,12 @@ func checkRefusal(failures []checkFailure) error {
 // comparison with the hub follows the hold, see checkHub: it writes
 // nothing, and only says what the report names.
 //
-// serving is the serve child's check, which differs in three ways. It
+// serving is the serve child's check, which differs in two ways. It
 // fetches every source of the settings, a source no skill was installed
 // from included, so that its one check refreshes them all in this pass,
 // each fetched once, and the source index serve answers searches from
 // follows them; on a machine with no store, where nothing can be
-// fetched, each is reported as not fetched rather than passed over. It
-// takes the lock as the serve child does, waiting for a holder. And it
+// fetched, each is reported as not fetched rather than passed over. And it
 // reports no progress, where skill check-updates reports a progress event
 // per source.
 //
@@ -375,7 +374,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		return rep, nil
 	}
 	if !exists {
-		if gitDir, _, err = gitx.OpenStoreWaiting(ctx, inv.git, inv.dirs.Home); err != nil {
+		if gitDir, _, err = gitx.OpenStore(ctx, inv.git, inv.dirs.Home); err != nil {
 			return rep, storeFailure(err)
 		}
 	}
@@ -430,7 +429,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 		return run.writeCandidates(ctx, importing)
 	}
-	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, serving, !serving, nil, compared)
+	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, !serving, nil, compared)
 	if err != nil {
 		return rep, err
 	}
@@ -445,7 +444,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 	}
 	timed := only == "" || hubOnly // a check of one shared source, which a publish to it runs, records no time
-	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, serving, timed, unreached, run.findings, results, fetched, stamps, records)
+	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, timed, unreached, run.findings, results, fetched, stamps, records)
 	if !journaled || err == nil {
 		// Recovery of a journal that could not be finished needs the
 		// commits the staging refs hold; otherwise they are what the
@@ -996,7 +995,7 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 // as recorded: unreached is the hub's URL when its fetch failed, and ""
 // otherwise.
 func (inv *invocation) recordCheck(
-	ctx context.Context, gitDir string, wait, timed bool, unreached string, findings []finding, results []source.Result, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
+	ctx context.Context, gitDir string, timed bool, unreached string, findings []finding, results []source.Result, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
 ) (
 	live, hubSkills map[string]lineage.Record, added, moved map[string]bool, recorded time.Time, journaled bool, err error,
 ) {
@@ -1012,7 +1011,7 @@ func (inv *invocation) recordCheck(
 		}
 		return live, nil, sourceURLs(s), moved, recorded, false, nil
 	}
-	err = inv.holdLock(ctx, wait, true, func() error {
+	err = inv.holdLock(ctx, true, func() error {
 		var err error
 		if live, hubSkills, err = inv.checkLineage(ctx, gitDir); err != nil {
 			return err

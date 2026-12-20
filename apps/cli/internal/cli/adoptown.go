@@ -954,7 +954,7 @@ func (inv *invocation) stageAdoptReplacement(m *home.Mutation, fk *forking, p ad
 // the skill in another configuration's skills directory is left as it is,
 // and said to be.
 func (inv *invocation) reportAdoptedOwn(ctx context.Context, fk *forking, done placements) error {
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

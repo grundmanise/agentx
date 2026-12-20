@@ -381,7 +381,7 @@ func (inv *invocation) snapshot(ctx context.Context) (snapshot, error) {
 	if err != nil {
 		return snapshot{}, err
 	}
-	id, _, err := home.MachineID(inv.dirs.Home, inv.env, inv.refs(ctx))
+	id, _, err := home.MachineID(ctx, inv.dirs.Home, inv.env, inv.refs(ctx))
 	if err != nil {
 		return snapshot{}, err
 	}
@@ -389,7 +389,7 @@ func (inv *invocation) snapshot(ctx context.Context) (snapshot, error) {
 	if err != nil {
 		return snapshot{}, err
 	}
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return snapshot{}, err
 	}

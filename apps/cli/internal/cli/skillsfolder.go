@@ -220,7 +220,7 @@ func newSkillsFolderCommand(inv *invocation) *cobra.Command {
 				}
 			}
 			var s home.Settings
-			err := home.Mutate(inv.dirs.Home, inv.refs(cmd.Context()), func() error {
+			err := home.Mutate(cmd.Context(), inv.dirs.Home, inv.refs(cmd.Context()), func() error {
 				var err error
 				if s, err = inv.loadSettings(); err != nil {
 					return err

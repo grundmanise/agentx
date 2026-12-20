@@ -43,7 +43,7 @@ type forkWriter struct {
 func (inv *invocation) newForkWriter(ctx context.Context, gitDir string) (*forkWriter, error) {
 	config := inv.git.ReadUserConfig(ctx, gitDir)
 	inv.excludes.Do(func() { inv.excludesPath = config.ExcludesFile })
-	machine, _, err := home.MachineID(inv.dirs.Home, inv.env, inv.refs(ctx))
+	machine, _, err := home.MachineID(ctx, inv.dirs.Home, inv.env, inv.refs(ctx))
 	if err != nil {
 		return nil, err
 	}

@@ -148,7 +148,7 @@ func (inv *invocation) skillRemove(ctx context.Context, name string, from []stri
 	}
 	plan := removalPlan{name: name, whole: whole, from: targetIDs(targets)}
 	libPath := inv.libraryPath(name)
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		// Every input is read again under the lock, and the refs before
 		// anything is staged, so that a fork is refused before the command
 		// has planned a single deletion.
@@ -349,7 +349,7 @@ func (inv *invocation) removeFolders(ctx context.Context, name string, from []st
 	}
 	targets := inv.detectedTargets()
 	plan := removalPlan{name: name, whole: true, absent: true, folders: true, from: targetIDs(targets)}
-	err := home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		if _, ok := librarySkill(inv.dirs.Library, name); ok {
 			return fail(exitRefused, "the library came to hold "+name+" while it was being removed, so nothing was removed",
 				"run '"+skillCommand("remove", name)+"' again to remove the skill it holds now")
@@ -452,7 +452,7 @@ func (inv *invocation) removeAbsent(ctx context.Context, name string, from []str
 	targets := inv.detectedTargets()
 	plan := removalPlan{name: name, whole: true, absent: true, from: targetIDs(targets)}
 	libPath := inv.libraryPath(name)
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		// Both inputs are read again under the lock: the library still holds
 		// no skill of the name, and the branch is where it was read.
 		if _, ok := librarySkill(inv.dirs.Library, name); ok {
@@ -761,7 +761,7 @@ func (inv *invocation) whyKept(path, state, libPath, id, name string, gone map[s
 // reports what is there now, the way an install does: the rescan is what
 // the report is read from, not what the command meant to do.
 func (inv *invocation) reportRemoved(ctx context.Context, plan removalPlan, targets []placeTarget) error {
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}

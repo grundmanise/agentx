@@ -263,7 +263,7 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 	// above it that is still there, so that a git run after the removal
 	// does not inherit a directory that is gone.
 	back := reenterReplaced(real)
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		values, err := inv.lineageRefs(ctx, r.gitDir, r.name)
 		if err != nil {
 			return err
