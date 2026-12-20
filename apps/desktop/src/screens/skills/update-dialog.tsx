@@ -276,16 +276,21 @@ interface Note {
   tone: "attention" | "danger";
 }
 
-/** A warning the CLI logged for the skill `name`, as a sentence without the name the row already shows. */
-const rowWarning = (warning: string, name: string) =>
-  problemSentence(
+/**
+ * A warning the CLI logged for the skill `name`, as a sentence without the name the row already
+ * shows, and without the command line a warning may end with.
+ */
+const rowWarning = (warning: string, name: string) => {
+  const [line = ""] = warning.split("\n");
+  return problemSentence(
     {
-      message: warning.startsWith(`${name}: `)
-        ? warning.slice(name.length + 2)
-        : warning,
+      message: line.startsWith(`${name}: `)
+        ? line.slice(name.length + 2)
+        : line,
     },
     { keep: [name] }
   );
+};
 
 /**
  * The note under a row, one at most so that a row keeps to two lines: once its run ended, a
