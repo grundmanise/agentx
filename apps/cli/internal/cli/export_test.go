@@ -114,8 +114,9 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 	equal(t, "schema_version", doc["schema_version"], float64(4))
 	equal(t, "machine.label", doc["machine"].(map[string]any)["label"], "test-host")
 	confs := doc["configurations"].([]any)
-	equal(t, "configurations", len(confs), 2)
-	equal(t, "a configuration's fields", keysOf(confs[0].(map[string]any)), "client,enabled,id,name,reads_library")
+	// Codex reads ~/.agents/skills, so Universal is detected beside it.
+	equal(t, "configurations", len(confs), 3)
+	equal(t, "a configuration's fields", keysOf(confs[0].(map[string]any)), "client,enabled,id,name,reads_universal")
 	skills := doc["skills"].([]any)
 	if len(skills) != 1 {
 		t.Fatalf("%d records, want 1:\n%s", len(skills), raw)
@@ -126,8 +127,8 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 	equal(t, "kind", rec["kind"], "managed")
 	equal(t, "source", rec["source"], s.url)
 	equal(t, "subpath", rec["subpath"], "skills/keeper")
-	// Codex reads the library, so the library entry is its placement.
-	equal(t, "placements", fmt.Sprint(rec["placements"]), "[claude-code codex]")
+	// Codex sees what Universal holds and has no placement of its own.
+	equal(t, "placements", fmt.Sprint(rec["placements"]), "[claude-code universal]")
 	equal(t, "commit", rec["commit"], h.storeGit("rev-parse", "refs/heads/managed/keeper"))
 
 	// An entry carries the base version the branch records and no hash of

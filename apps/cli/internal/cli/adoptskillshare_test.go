@@ -155,7 +155,9 @@ func TestAdoptInstallsWhatSkillshareInstalled(t *testing.T) {
 	contains(t, "stderr", out.stderr, "../escape")
 	states := map[string]string{}
 	reasons := map[string]string{}
+	as := map[string]any{}
 	for _, ev := range h.eventsOfType(out.stdout, "adoption") {
+		as[ev["name"].(string)] = ev["as"]
 		equal(t, ev["name"].(string)+" tool", ev["tool"], toolSkillshare)
 		equal(t, ev["name"].(string)+" file", ev["file"], filepath.Join(h.skillshareSkills(), skillshare.StoreName))
 		states[ev["name"].(string)] = ev["state"].(string)
@@ -174,10 +176,12 @@ func TestAdoptInstallsWhatSkillshareInstalled(t *testing.T) {
 			t.Errorf("%s: reason %q, want one about %q", c.name, reasons[c.name], c.reason)
 		}
 	}
+	equal(t, "team__beta's new name", as["team__beta"], "beta")
+	contains(t, "the rename", out.stderr, "team__beta: renamed to beta to match its SKILL.md")
 	if _, reported := states["reviewer"]; reported {
 		t.Error("an agent was reported as a skill")
 	}
-	for name, subpath := range map[string]string{"alpha": "skills/alpha", "team__beta": "skills/beta"} {
+	for name, subpath := range map[string]string{"alpha": "skills/alpha", "beta": "skills/beta"} {
 		path := filepath.Join(h.library, name)
 		if info, err := os.Lstat(path); err != nil || !info.IsDir() {
 			t.Errorf("%s is not a real directory of the library after adopting: %v", path, err)
@@ -196,7 +200,12 @@ func TestAdoptInstallsWhatSkillshareInstalled(t *testing.T) {
 		kinds[ev["name"].(string)] = ev["kind"]
 	}
 	equal(t, "alpha", kinds["alpha"], "managed")
-	equal(t, "team__beta", kinds["team__beta"], "managed")
+	equal(t, "beta", kinds["beta"], "managed")
+	// The grouped skill takes its own folder name: Skillshare's links under
+	// the name it joined of group and folder are gone, so no agent lists it twice.
+	for _, folder := range []string{h.library, filepath.Join(h.home, ".claude", "skills")} {
+		nothingAt(t, "Skillshare's link under the joined name", filepath.Join(folder, "team__beta"))
+	}
 }
 
 // TestAdoptFindsSkillshareWhereItsConfigurationSays: Skillshare's
@@ -227,4 +236,45 @@ func TestAdoptFindsSkillshareWhereItsConfigurationSays(t *testing.T) {
 	equal(t, "state", ev["state"], adoptCandidate)
 	equal(t, "file", ev["file"], filepath.Join(moved, skillshare.StoreName))
 	contains(t, "stdout", out.stdout, "skillshare")
+}
+
+// TestAdoptKeepsSkillshareNameWhenItsOwnIsTaken: a grouped skill keeps the
+// name Skillshare joined of its group and folder when its own folder name
+// is taken: by another grouped skill of that folder name, or by a skill the
+// library already holds from another source.
+func TestAdoptKeepsSkillshareNameWhenItsOwnIsTaken(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	s := h.newSourceRepo("skills", true)
+	s.skill("skills/review", "review", "Reviews", nil)
+	s.skill("skills/lint", "lint", "Lints", nil)
+	s.commit("two skills")
+	other := h.newSourceRepo("other", true)
+	other.skill("tools/lint", "lint", "Another lint", nil)
+	other.commit("lint elsewhere")
+	h.mustRun("source", "add", other.url)
+	h.mustRun("skill", "add", other.url, "--name", "lint")
+
+	skillshareInstall(t, h, s, "skills/review", "a/review")
+	skillshareInstall(t, h, s, "skills/review", "b/review")
+	skillshareInstall(t, h, s, "skills/lint", "team/lint")
+	h.writeStore(h.skillshareSkills(), map[string]storeEntry{
+		"a/review":  {Source: "github.com/owner/repo/skills/review", Type: "github-subdir", RepoURL: s.url, Subdir: "skills/review", Group: "a"},
+		"b/review":  {Source: "github.com/owner/repo/skills/review", Type: "github-subdir", RepoURL: s.url, Subdir: "skills/review", Group: "b"},
+		"team/lint": {Source: "github.com/owner/repo/skills/lint", Type: "github-subdir", RepoURL: s.url, Subdir: "skills/lint", Group: "team"},
+	})
+
+	out := h.mustRun("skill", "import", "--all")
+	contains(t, "the warning", out.stderr, "team__lint: its SKILL.md names it lint, which is taken, so it keeps the name team__lint")
+	kinds := map[string]any{}
+	for _, ev := range h.eventsOfType(h.mustRun("--json", "skill", "list").stdout, "library_skill") {
+		kinds[ev["name"].(string)] = ev["kind"]
+	}
+	for _, name := range []string{"a__review", "b__review", "team__lint", "lint"} {
+		equal(t, name, kinds[name], "managed")
+	}
+	if _, ok := kinds["review"]; ok {
+		t.Error("one of two grouped skills of one folder name took that name")
+	}
 }

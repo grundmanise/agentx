@@ -41,7 +41,7 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
     inventory.skills.length,
     inventory.sources.length,
     inventory.configurations.length,
-  ]).toEqual([2000, 50, 40]);
+  ]).toEqual([2000, 50, 41]);
 
   const page = await openPage(await machine.serve());
   await page.goto("/#/skills");
@@ -125,7 +125,9 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   await expect(
     page.getByRole("button", { name: /^More actions for /u })
   ).toHaveCount(40);
-  for (const { name } of inventory.configurations) {
+  for (const { name } of inventory.configurations.filter(
+    (c) => c.id !== "universal"
+  )) {
     // oxlint-disable-next-line no-await-in-loop -- one agent after another
     await expect(
       page.getByRole("button", {
@@ -151,7 +153,7 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
     .getByRole("region", { name: /^Messages/u })
     .getByText("Added 1 skill");
   await expect(added).toBeVisible({ timeout: 60_000 });
-  expect(onDisk(path.join(machine.home, ".agents", "skills", extra.name))).toBe(
+  expect(onDisk(path.join(machine.home, ".agentx", "skills", extra.name))).toBe(
     "folder"
   );
   expect(onDisk(path.join(machine.home, ".claude", "skills", extra.name))).toBe(

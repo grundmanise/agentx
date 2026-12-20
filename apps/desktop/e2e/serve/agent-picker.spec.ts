@@ -66,7 +66,7 @@ const placed = async (machine: Machine, names: string[]) => {
       .filter((skill) => names.includes(skill.name))
       .flatMap((skill) =>
         skill.placements
-          .filter((p) => p.mode !== "library")
+          .filter((p) => p.mode !== "universal")
           .map((p) => `${skill.name} ${p.configuration} ${p.mode}`)
       )
   );
@@ -108,11 +108,10 @@ const tick = async (within: Locator, query: string, name: string) => {
 /** The two agents each test ticks, and where they keep their skills. */
 const chosen = { claude: ".claude/skills", roo: ".roo/skills" };
 
-/** What a test expects on disk: each skill in the library, Claude Code's folder and Roo's. */
+/** What a test expects on disk outside agentx home: each skill in Claude Code's folder and Roo's. */
 const expected = (names: string[]) =>
   sorted(
     names.flatMap((name) => [
-      `.agents/skills/${name}`,
       `${chosen.claude}/${name}`,
       `${chosen.roo}/${name}`,
     ])
@@ -179,7 +178,7 @@ test("the picker of the Add skills bar adds two skills to the two agents ticked 
   await page.keyboard.press("Enter");
 
   const picker = page.getByRole("dialog", { name: "Where to install" });
-  await expect(picker.getByRole("listitem")).toHaveCount(40);
+  await expect(picker.getByRole("listitem")).toHaveCount(41);
   await insideWindow(page, picker);
   await picker.getByRole("button", { exact: true, name: "Clear" }).click();
   await tick(picker, "roo", "Roo Code");
@@ -241,9 +240,9 @@ test("the Add skill dialog picks skills, then the two agents ticked, and install
   await expect(dialog).toHaveAccessibleName("Where to install");
   await insideWindow(page, dialog);
   // The enabled agents, here every one, start chosen; the box above them clears them.
-  await dialog.getByRole("checkbox", { name: "All 32 selected" }).click();
+  await dialog.getByRole("checkbox", { name: "All 33 selected" }).click();
   await expect(
-    dialog.getByRole("checkbox", { name: "Select all 32" })
+    dialog.getByRole("checkbox", { name: "Select all 33" })
   ).not.toBeChecked();
   await tick(dialog, "roo", "Roo Code");
   await tick(dialog, "claude", "Claude Code");

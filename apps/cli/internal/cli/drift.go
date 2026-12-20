@@ -214,7 +214,7 @@ func (sc skillContext) observationOf(ctx context.Context, inv *invocation, lib s
 // is what the word is there to say. It is information and never a failure.
 func (sc skillContext) placementDrift(inv *invocation, lib scan.LibrarySkill) []string {
 	var drift []string
-	for _, p := range ownPlaces(sc.targets, inv.dirs.Library, lib.Name, sc.disabled, sc.modes[lib.Name]) {
+	for _, p := range ownPlaces(sc.targets, lib.Name, sc.disabled, sc.modes[lib.Name]) {
 		if !p.asked() {
 			continue
 		}
@@ -227,9 +227,8 @@ func (sc skillContext) placementDrift(inv *invocation, lib scan.LibrarySkill) []
 }
 
 // placeSite is one path a skill's placements are made at, and every
-// configuration whose own place it is. A universal client has none: its
-// placement is the library entry itself, which the skill cannot be missing
-// from while it is in the library.
+// configuration whose own place it is. A client that sees what Universal
+// places has none: Universal's place is its place.
 type placeSite struct {
 	path    string        // the place, as the first of targets names it
 	targets []placeTarget // the configurations whose own place it is, in detection order
@@ -260,14 +259,11 @@ func (p placeSite) asked() bool { return len(p.enabled) > 0 }
 // The link's own spelling in another case is included: places are told
 // apart as placeKey tells them, and each configuration keeps its own
 // spelling in paths.
-func ownPlaces(targets []placeTarget, library, name string, disabled, copies []string) []placeSite {
+func ownPlaces(targets []placeTarget, name string, disabled, copies []string) []placeSite {
 	var places []placeSite
 	var keys []placeKey // the key of each of places, in the same order
 	for _, t := range targets {
-		if t.atLibrary {
-			continue
-		}
-		path := t.ownPlace(library, name)
+		path := t.ownPlace(name)
 		key := keyOf(path)
 		i := slices.IndexFunc(keys, key.is)
 		if i < 0 {

@@ -199,7 +199,7 @@ func (inv *invocation) installSkills(ctx context.Context, gitDir string, src sou
 	// unfinished journal and refuses a run that could not finish anyway,
 	// while the blobs are fetched outside it, so a slow network never
 	// blocks a scan.
-	if err := home.MutateQuiet(inv.dirs.Home, inv.refs(ctx), func() error { return nil }); err != nil {
+	if err := home.MutateQuiet(ctx, inv.dirs.Home, inv.refs(ctx), func() error { return nil }); err != nil {
 		return err
 	}
 	b := newBatch(inv, len(skills))
@@ -345,6 +345,7 @@ type imported struct {
 	fetched string   // when the source was last fetched, as the settings record it
 	replace bool     // another tool installed this skill: whatever the library holds under its name gives way to the version, and so does a branch at another version
 	links   string   // with replace, the folder that tool keeps skills in: a placement linking into it is that tool's and gives way
+	alias   string   // with replace, the name that tool gave the skill in the library and clients' folders, when it is not name: its links and copies there give way too
 	imp     lineage.Import
 	repo    string // the repository of the source it was read from, see source.RepoDir
 	at      string // the commit of the source it was read at
@@ -918,15 +919,13 @@ type installed struct {
 // whether the caller may take the staging refs of the import away: once a
 // journal exists, recovery needs the commits they hold.
 func (inv *invocation) install(ctx context.Context, b *batch, gitDir string, versions []*imported, targets []placeTarget, asCopy bool) (dones []*installed, journaled bool, err error) {
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		if err := os.MkdirAll(inv.dirs.Library, 0o755); err != nil {
 			return libraryFailure(inv.dirs.Library, err)
 		}
 		sweepStaged(inv.dirs.Library)
 		for _, t := range targets {
-			if !t.atLibrary {
-				sweepStaged(t.dir)
-			}
+			sweepStaged(t.dir)
 		}
 		records, err := inv.listLineage(ctx, gitDir)
 		if err != nil {
@@ -1051,7 +1050,52 @@ func (inv *invocation) stageSkill(m *home.Mutation, gitDir string, v *imported, 
 		// a failure of the skill: stagePlacement decides that itself.
 		inv.stagePlacement(m, v.placeable(), t, libPath, asCopy, recordedCopies, &done.placements)
 	}
+	inv.stageAliasRemoval(m, v, targets)
 	return done, nil, nil
+}
+
+// stageAliasRemoval takes away what the tool an import adopts from left
+// under the alias it gave the skill, in the library and in each client's
+// own skills directory: the tool's folder in the library, a link into that
+// tool's folder or to that library folder, and a copy that holds no
+// library entry's files. Anything else there is the user's and is
+// kept. A folder two configurations share is judged once.
+func (inv *invocation) stageAliasRemoval(m *home.Mutation, v *imported, targets []placeTarget) {
+	if v.alias == "" {
+		return
+	}
+	lib := inv.libraryPath(v.alias)
+	paths := []string{lib}
+	for _, t := range targets {
+		paths = append(paths, t.ownPlace(v.alias))
+	}
+	seen := map[string]bool{}
+	for _, p := range paths {
+		canon := canonicalPath(p)
+		if seen[canon] {
+			continue
+		}
+		seen[canon] = true
+		state, err := home.State(p)
+		if err != nil || home.IsAbsent(state) {
+			continue
+		}
+		switch {
+		case home.IsLink(state) && (v.links != "" && linkInto(p, v.links) || p != lib && linkInto(p, lib)):
+		case home.IsDir(state) && p == lib:
+		case home.IsDir(state):
+			real, err := filepath.EvalSymlinks(p)
+			if err != nil {
+				continue
+			}
+			if entry, err := inv.libraryEntryAt(real); err != nil || entry != "" {
+				continue
+			}
+		default:
+			continue
+		}
+		m.Remove(p, state)
+	}
 }
 
 // libraryAction is what the library does with one version: hold it for the
@@ -1277,7 +1321,7 @@ func (inv *invocation) progress(phase, subject string, current, total int) {
 // events are read from, so the report says what is there rather than what
 // the install meant to do. One rescan covers the whole batch.
 func (inv *invocation) reportInstalled(ctx context.Context, b *batch, dones []*installed) error {
-	inventory, err := inv.scan(ctx, lockWait, "", false)
+	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
 	}
@@ -1297,10 +1341,6 @@ func (inv *invocation) reportInstalled(ctx context.Context, b *batch, dones []*i
 	// batch of n skills n hashes of the whole library: a run of forty was
 	// measured a third slower than one read.
 	library := librarySkills(inv.dirs.Library)
-	// Every universal client sees every skill of the run through the
-	// library, whatever the targets were, so the run names them all, the
-	// disabled ones and those --to left out included.
-	universal := universalClients(inventory)
 	for _, done := range dones {
 		lib, found := library[done.v.name]
 		if !found {
@@ -1312,7 +1352,7 @@ func (inv *invocation) reportInstalled(ctx context.Context, b *batch, dones []*i
 		inv.out.emit(ev)
 		inv.printInstalled(done, ev)
 	}
-	inv.summary = installSummary(dones, b.skipped) + universalClause(universal)
+	inv.summary = installSummary(dones, b.skipped)
 	return nil
 }
 
@@ -1402,7 +1442,7 @@ func (inv *invocation) printInstalled(done *installed, ev librarySkillEvent) {
 		what = "imported"
 	}
 	line := what + " " + out.paint(heading, sanitised(v.name)) + " from " + out.paint(heading, v.imp.Source) + underShown(v.imp.Path) +
-		": " + out.paint(noteStyle, plural(len(rows), "placement"))
+		": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
 	if n := len(done.skipped); n > 0 {
 		line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
 	}
@@ -1410,5 +1450,4 @@ func (inv *invocation) printInstalled(done *installed, ev librarySkillEvent) {
 	inv.printPlacementRows(v.name, rows)
 	inv.printAdoptions(done.adoptions)
 	inv.printReplaced(done.replaced)
-	inv.printUniversal(ev.Universal)
 }

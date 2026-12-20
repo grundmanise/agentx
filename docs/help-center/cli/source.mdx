@@ -109,10 +109,10 @@ If a fetch fails or you stop it, the source stays at the last version that arriv
 
 ### A failed add leaves nothing behind
 
-If an add cannot finish, agentx undoes it. If the add fails while another agentx command runs for too long, agentx cannot undo it. It then names what it left and how to clear it:
+If an add cannot finish, agentx undoes it. If another agentx command keeps running for more than five seconds while agentx undoes the add, agentx cannot undo it. It then names what it left and how to clear it:
 
 ```text
-error: another agentx command holds the lock; the repository of the source in agentx home was left behind and no source names it
+error: https://github.com/anthropics/skills: git fetch: error: Server does not allow request for unadvertised object; the repository of the source in agentx home was left behind and no source names it
 hint: run 'agentx source add https://github.com/anthropics/skills' to add the source and take it with it, or 'agentx source remove 1c9d0b7e4a2f6d38' to clear it
 ```
 
@@ -129,6 +129,8 @@ agentx source fetch anthropics/skills
 ```
 
 A fetch updates what agentx knows about a source: the commit it holds, the skills inside it, and whether you may write to it. Run it to see what changed in the source.
+
+When a fetch brings a skill the source did not hold before, or a skill another machine published to your hub, agentx records when it found it. `agentx scan --json` lists these skills under `arrivals`. The skills a source holds when you add it are not among them.
 
 You often do not need to. [`agentx skill check-updates`](/cli/skill#check-for-updates) fetches the sources your managed skills came from on its own. With a hub set, it also fetches the hub whenever a hub skill is placed on this machine. When the desktop app opens, its [background process](/cli/serve#update-checks) fetches every source you added, once, including the ones you have not installed anything from yet.
 
@@ -303,5 +305,4 @@ For what each code means, see [Exit codes](/cli/output#exit-codes). These causes
 - `3`: the source, or the repository `source skills` lists, cannot be reached, is not a git repository, or needs credentials git does not have. The hint names the fix. From `source fetch` over several sources, it also means they failed for different reasons. Read the warnings.
 - `5`: the pinned ref or the path does not exist in the source, the path given to `source read` holds no skill, the source is not on this machine, or what this machine holds of it is incomplete. For an id of a source you removed, the hint names the `agentx source add` command that brings it back.
 - `6`: `source skills` names your hub or its repository by another URL, `source read` names your hub, or `source add` names its repository by another URL. List its skills with `agentx skill list --remote`, and install one with `agentx skill add --name <name>`. See [Install your skills on another machine](/cli/skill#install-your-skills-on-another-machine). Exit code 6 also means `--hub` named a source you added without it, by the same or another URL.
-- `7`: another agentx command is running. Retry when it finishes. An add that could not undo its work says what it left and how to clear it.
 - `8`: the store in agentx home cannot be read or written. Run `agentx doctor`.

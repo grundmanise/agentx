@@ -31,7 +31,7 @@ func (inv *invocation) settleMerge(ctx context.Context, name string, theirs bool
 	if err != nil {
 		return storeFailure(err)
 	}
-	err = home.Mutate(inv.dirs.Home, inv.refs(ctx), func() error {
+	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		if !inv.mergePending(name) {
 			return refuse(exitRefused, sanitised(name)+" has no merge pending",
 				"a merge is left pending by '"+skillCommand("update", name)+"' when your edits conflict with the update; run 'agentx skill list' to see which skills have one")

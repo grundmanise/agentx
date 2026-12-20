@@ -22,10 +22,11 @@ func TestSkillsAreNamedByTheirOrigin(t *testing.T) {
 	t.Parallel()
 	user := t.TempDir()
 	d := home.Dirs{
-		User:    user,
-		Home:    filepath.Join(user, ".agentx"),
-		Library: filepath.Join(user, ".agents", "skills"),
-		Config:  filepath.Join(user, ".config"),
+		User:      user,
+		Home:      filepath.Join(user, ".agentx"),
+		Library:   filepath.Join(user, ".agentx", "skills"),
+		Universal: filepath.Join(user, ".agents", "skills"),
+		Config:    filepath.Join(user, ".config"),
 	}
 	skill := func(dir, name, body string) {
 		mkdir(t, filepath.Join(dir, name))
@@ -47,6 +48,9 @@ func TestSkillsAreNamedByTheirOrigin(t *testing.T) {
 	skill(d.Library, "commit", "commit")
 	skill(d.Library, "notes", "notes")
 	skill(d.Library, "draft", "draft")
+	for _, name := range []string{"commit", "notes", "draft"} {
+		link(filepath.Join(d.Library, name), filepath.Join(d.Universal, name))
+	}
 	link(filepath.Join(d.Library, "commit"), filepath.Join(claude, "skills", "commit"))
 	skill(filepath.Join(claude, "skills"), "notes", "notes edited")
 	skill(filepath.Join(claude, "skills"), "draft", "draft displaced")
@@ -89,15 +93,15 @@ func TestSkillsAreNamedByTheirOrigin(t *testing.T) {
 		}
 	}
 
-	// The library entry and the claude-code symlink to it are one skill at
-	// two paths; the copy kept of a hub skill holds a second version, and so
-	// does a directory of an unmanaged library skill's name.
+	// The library entry, Universal's symlink to it and claude-code's are
+	// one skill at three paths; the copy kept of a hub skill holds a second
+	// version, and so does a directory of an unmanaged library skill's name.
 	commit := nodes["git-commit"]
-	if len(commit.Occurrences) != 2 || len(commit.Versions) != 1 {
-		t.Errorf("git-commit: occurrences %+v, versions %+v; want 2 occurrences of 1 version", commit.Occurrences, commit.Versions)
+	if len(commit.Occurrences) != 3 || len(commit.Versions) != 1 {
+		t.Errorf("git-commit: occurrences %+v, versions %+v; want 3 occurrences of 1 version", commit.Occurrences, commit.Versions)
 	}
-	if draft := nodes["draft"]; len(draft.Occurrences) != 2 || len(draft.Versions) != 2 {
-		t.Errorf("draft: occurrences %+v, versions %+v; want 2 occurrences of 2 versions", draft.Occurrences, draft.Versions)
+	if draft := nodes["draft"]; len(draft.Occurrences) != 3 || len(draft.Versions) != 2 {
+		t.Errorf("draft: occurrences %+v, versions %+v; want 3 occurrences of 2 versions", draft.Occurrences, draft.Versions)
 	}
 	notes := nodes["notes"]
 	var kinds []string
@@ -108,13 +112,13 @@ func TestSkillsAreNamedByTheirOrigin(t *testing.T) {
 		}
 	}
 	slices.Sort(kinds)
-	if !slices.Equal(kinds, []string{KindCopy, KindDirectory}) || len(notes.Versions) != 2 || notes.Versions[0].ContentHash > notes.Versions[1].ContentHash {
-		t.Errorf("notes: occurrence kinds %v, versions %+v; want a copy and the directory, two versions by content hash", kinds, notes.Versions)
+	if !slices.Equal(kinds, []string{KindCopy, KindDirectory, KindSymlink}) || len(notes.Versions) != 2 || notes.Versions[0].ContentHash > notes.Versions[1].ContentHash {
+		t.Errorf("notes: occurrence kinds %v, versions %+v; want a copy, the library directory and Universal's symlink, two versions by content hash", kinds, notes.Versions)
 	}
 
 	// Which configurations see each occurrence, and whether their agent
 	// installed it itself.
-	codexDirs := []string{d.Library, filepath.Join(codex, "skills"), filepath.Join(codex, "skills", ".system")}
+	codexDirs := []string{d.Universal, filepath.Join(codex, "skills"), filepath.Join(codex, "skills", ".system")}
 	for _, conf := range inventory.Configurations {
 		if conf.ID == "codex" && !slices.Equal(conf.SkillDirs, codexDirs) {
 			t.Errorf("codex: skill dirs %v, want %v", conf.SkillDirs, codexDirs)
@@ -136,9 +140,9 @@ func TestSkillsAreNamedByTheirOrigin(t *testing.T) {
 		"skill-creator": {"codex built in"},
 		"visualize":     {"codex built in visualize"},
 		"gh-fix-ci":     {"codex github"},
-		"git-commit":    {"claude-code", "codex"},
-		"notes":         {"claude-code", "codex"},
-		"draft":         {"claude-code", "codex"},
+		"git-commit":    {"claude-code", "codex", "universal"},
+		"notes":         {"claude-code", "codex", "universal"},
+		"draft":         {"claude-code", "codex", "universal"},
 	} {
 		if !slices.Equal(seen[name], configurations) {
 			t.Errorf("%s: seen by %v, want %v", name, seen[name], configurations)

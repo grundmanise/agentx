@@ -1,6 +1,7 @@
 package home
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -29,14 +30,14 @@ func machinePath(dir string) string { return filepath.Join(dir, "machine.json") 
 // under the lock, and stored. Set AGENTX_PLATFORM_ID in env to fix the
 // platform id, or to empty to declare that there is none. u is what the
 // lock's recovery needs for the ref steps of an unfinished install.
-func MachineID(dir string, env map[string]string, u RefUpdater) (id, derivation string, err error) {
+func MachineID(ctx context.Context, dir string, env map[string]string, u RefUpdater) (id, derivation string, err error) {
 	if id, err := storedMachineID(dir); id != "" || err != nil {
 		return id, DerivedRandom, err
 	}
 	if pid := platformID(env); pid != "" {
 		return platformMachineID(pid), DerivedPlatform, nil
 	}
-	err = mutate(dir, u, quick(dir), false, func() error { // the file is derived state: no version bump
+	err = mutate(ctx, dir, u, false, func() error { // the file is derived state: no version bump
 		if id, err = storedMachineID(dir); id != "" || err != nil { // stored meanwhile by another command
 			return err
 		}

@@ -1,13 +1,21 @@
-// A random walk through the app, for the nightly suite: 30 steps a person could take, picked from
-// what `agentx scan --json` says the machine holds, in an order a seed decides. Each step waits
-// for what it changed to reach scan; then the screen shows what scan reports, the skill a step
-// changed with its state, its kind and whether an agent sees it, and serve has no command left
-// running. Each night runs a new seed; the suite of a pull request runs none
-// (playwright.serve.config.ts).
+// A property test, for the nightly suite: after each of 30 steps a person could take, the screen
+// matches scan. The steps are picked from what `agentx scan --json` says the machine holds, in an
+// order a seed decides. Each step waits for what it changed to reach scan; then the screen shows
+// what scan reports, the skill a step changed with its state, its kind and whether an agent sees
+// it, and serve has no command left running. Each night runs a new seed; the suite of a pull
+// request runs none (playwright.serve.config.ts).
 //
-//   WALK_SEED=1234 pnpm test:serve --project=chromium e2e/serve/random-walk.spec.ts
+//   seed ──▶ random()                                   one list of numbers per seed
+//   listings()                                          what each source offers, once
+//   30 times:
+//     scan ──▶ choices()     a target per kind of step from the state; none, left out
+//          ──▶ pick one      written to steps.md
+//          ──▶ step.run()    acts in the app, returns what it touched: skill, chip, agent
+//          ──▶ matchesScan() the screen shows what scan reports for what it touched
 //
-// replays the walk of seed 1234. A walk that fails leaves walk.md, its seed and its steps, and
+//   PROPERTY_SEED=1234 pnpm test:serve --project=chromium e2e/serve/screen-matches-scan.spec.ts
+//
+// replays the steps of seed 1234. A run that fails leaves steps.md, its seed and its steps, and
 // failure.png, the screen it failed on, in its test results.
 import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { appendFile } from "node:fs/promises";
@@ -31,7 +39,7 @@ const openAgents = async (details: Locator, timeout?: number) => {
 
 test.use({ preset: "typical" });
 
-const seed = Number(process.env.WALK_SEED);
+const seed = Number(process.env.PROPERTY_SEED);
 const steps = 30;
 
 /** The modulus of the Park and Miller generator, a prime. */
@@ -123,7 +131,7 @@ const rowSays = (entry: LibraryEntry) => {
   } else if (entry.subpath === undefined) {
     what = "Hub skill";
   }
-  const seen = entry.placements.length > 0 || entry.universal.length > 0;
+  const seen = entry.placements.length > 0;
   return `${what} · ${seen ? "Enabled" : "Not in any agent"}`;
 };
 
@@ -170,8 +178,10 @@ const choices = (
   );
   const toRemove = pick(fromSources);
   const toFork = pick(fromSources);
-  // A universal agent reads the library, and has no switch of its own.
-  const own = inventory.configurations.filter((c) => !c.reads_library);
+  // An agent that reads Universal sees what Universal places, and has no switch of its own.
+  const own = inventory.configurations.filter(
+    (c) => c.placement !== "universal"
+  );
   const agent = pick(own);
   const toEdit = pick(inventory.library);
   // An unmanaged skill's chips are locked until it is imported.
@@ -332,10 +342,10 @@ const choices = (
     },
     {
       run: async () => {
-        await agentx(machine, "skill", "new", `walk-${n}`);
-        return { skill: `walk-${n}` };
+        await agentx(machine, "skill", "new", `step-${n}`);
+        return { skill: `step-${n}` };
       },
-      says: `create walk-${n} with agentx outside the app`,
+      says: `create step-${n} with agentx outside the app`,
     },
   ];
 };
@@ -399,11 +409,11 @@ const matchesScan = async (page: Page, machine: Machine, subject: Subject) => {
   }).toPass({ timeout: 30_000 });
 };
 
-// The screen a walk failed on, as test-failed-1.png in its results, and a step that cannot act
-// fails at once rather than when the walk's time is up.
+// The screen a run failed on, as test-failed-1.png in its results, and a step that cannot act
+// fails at once rather than when the test's time is up.
 test.use({ actionTimeout: 15_000, screenshot: "only-on-failure" });
 
-test(`a random walk of ${steps} steps, seed ${seed}`, async ({
+test(`the screen matches scan after ${steps} random steps, seed ${seed}`, async ({
   machine,
   page,
   serve,
@@ -412,10 +422,10 @@ test(`a random walk of ${steps} steps, seed ${seed}`, async ({
   const next = random(seed);
   const pick = <T>(items: T[]): T | undefined =>
     items[Math.floor(next() * items.length)];
-  // The steps so far, written before each is taken, so a walk that fails or times out names them.
-  const walk = testInfo.outputPath("walk.md");
+  // The steps so far, written before each is taken, so a run that fails or times out names them.
+  const taken = testInfo.outputPath("steps.md");
   mkdirSync(testInfo.outputDir, { recursive: true });
-  writeFileSync(walk, `Seed ${seed}\n\n`);
+  writeFileSync(taken, `Seed ${seed}\n\n`);
   const pid = machine.pidOf(serve);
   await page.goto("/#/skills");
   await expect(
@@ -435,7 +445,7 @@ test(`a random walk of ${steps} steps, seed ${seed}`, async ({
     if (step === undefined) {
       throw new Error("no step can be taken");
     }
-    appendFileSync(walk, `${n}. ${step.says}\n`);
+    appendFileSync(taken, `${n}. ${step.says}\n`);
     // oxlint-disable-next-line no-await-in-loop -- one step after another
     const subject = await step.run();
     // oxlint-disable-next-line no-await-in-loop -- the screen settles before the next step

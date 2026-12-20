@@ -8,8 +8,8 @@ import (
 )
 
 // placeHome is the machine of placementHarness with no source added: the
-// six configurations and nothing else, for a test that places a library hub
-// skill and installs nothing.
+// seven configurations, Universal included, and nothing else, for a test
+// that places a library hub skill and installs nothing.
 func placeHome(t *testing.T) *harness {
 	t.Helper()
 	h := newHarness(t)
@@ -21,12 +21,13 @@ func placeHome(t *testing.T) *harness {
 // configurations the install left out, each a mutation of its own that
 // changes nothing else: a symlink into Cortex Code, and into GitHub Copilot a
 // copy of the library directory, its executable bit included, which
-// copy_mode records as an install with --copy records it. Codex reads the
-// library, so for a skill placed there the library entry is the placement.
+// copy_mode records as an install with --copy records it. Codex reads
+// Universal's skills directory, so it has no placement to add: naming it is
+// refused, and it sees the skill through Universal's placement.
 func TestSkillPlaceAddsAPlacementLater(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
-	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "codex")
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "universal")
 	head := h.storeGit("rev-parse", "refs/heads/managed/alpha")
 	before := mutationVersion(t, h)
 
@@ -63,9 +64,18 @@ func TestSkillPlaceAddsAPlacementLater(t *testing.T) {
 	equal(t, "placements of the copy", strings.Join(placementsOf(t, h.one(out.stdout, "library_skill")), ";"), "github-copilot copy copy")
 	contains(t, "the result of --copy", out.stdout, "1 placement as copy")
 
+	before = mutationVersion(t, h)
 	out = h.run("--json", "skill", "place", "alpha", "--to", "codex")
-	equal(t, "exit into codex", out.exit, 0)
-	equal(t, "placements in codex", strings.Join(placementsOf(t, h.one(out.stdout, "library_skill")), ";"), "codex library library")
+	equal(t, "exit into codex", out.exit, exitRefused.exit)
+	equal(t, "the hint into codex", h.one(out.stdout, "error")["hint"], "name universal instead")
+	equal(t, "mutations after codex", mutationVersion(t, h), before)
+	var codex []string
+	for _, p := range placementsOf(t, h.listed("alpha")) {
+		if strings.HasPrefix(p, "codex ") {
+			codex = append(codex, p)
+		}
+	}
+	equal(t, "placements in codex", strings.Join(codex, ";"), "codex universal universal")
 }
 
 // TestPlacingAgainKeepsARecordedCopy: a configuration copy_mode records for
@@ -471,8 +481,8 @@ func TestSkillPlaceRefusesWhatItCannotFind(t *testing.T) {
 // through the staging every placement shares, and by skill place, which
 // turns the library's symlink there into a copy. Choosing a placement
 // changes nothing on disk, and a symlink in a configuration that places
-// copies is no drift. A client that reads the library has no choice to
-// make, and an unknown mode is refused.
+// copies is no drift. A client that reads Universal's skills directory has
+// no choice to make, and an unknown mode is refused.
 func TestConfigPlacementPlacesCopies(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
@@ -510,7 +520,7 @@ func TestConfigPlacementPlacesCopies(t *testing.T) {
 		conf := c.(map[string]any)
 		modes[conf["id"].(string)] = conf["placement"].(string)
 	}
-	equal(t, "placements", modes["cortex"]+" "+modes["claude-code"]+" "+modes["codex"], "copy symlink library")
+	equal(t, "placements", modes["cortex"]+" "+modes["claude-code"]+" "+modes["codex"], "copy symlink universal")
 	for _, e := range inventory["library"].([]any) {
 		if entry := e.(map[string]any); entry["name"] == "alpha" {
 			if strings.Contains(drift(entry), driftDisplaced) {
@@ -568,7 +578,7 @@ func TestConfigPlacementPlacesCopies(t *testing.T) {
 		args []string
 		says string
 	}{
-		{[]string{"codex", "copy"}, "codex reads the library, so its placement is the library entry"},
+		{[]string{"codex", "copy"}, "Codex sees the skills placed in Universal, so it has no placement mode of its own"},
 		{[]string{"cortex", "hardlink"}, `unknown placement "hardlink"`},
 	} {
 		out = h.run(append([]string{"config", "placement"}, c.args...)...)

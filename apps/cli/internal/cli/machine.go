@@ -97,7 +97,7 @@ func newMachineCommand(inv *invocation) *cobra.Command {
 
 // mutateMachine runs fn as a mutation and then reports the machine as it now is.
 func (inv *invocation) mutateMachine(ctx context.Context, fn func() error) (machineEvent, error) {
-	if err := home.Mutate(inv.dirs.Home, inv.refs(ctx), fn); err != nil {
+	if err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), fn); err != nil {
 		return machineEvent{}, err
 	}
 	m, err := inv.machine(ctx)
@@ -117,6 +117,7 @@ func (inv *invocation) printMachine(m machineEvent) {
 	t.add(c("Home", label), c(m.Home, plain))
 	t.add(c("Settings", label), c(m.SettingsFile, plain))
 	t.add(c("Library", label), c(m.Library, plain))
+	t.add(c("Universal", label), c(m.Universal, plain))
 	if m.Store == "" {
 		t.add(c("Store", label), c("not created yet", muted))
 	} else {
@@ -133,7 +134,7 @@ func (inv *invocation) machine(ctx context.Context) (machineEvent, error) {
 	if err != nil {
 		return machineEvent{}, err
 	}
-	id, derivation, err := home.MachineID(inv.dirs.Home, inv.env, inv.refs(ctx))
+	id, derivation, err := home.MachineID(ctx, inv.dirs.Home, inv.env, inv.refs(ctx))
 	if err != nil {
 		return machineEvent{}, err
 	}
@@ -167,7 +168,7 @@ func (inv *invocation) machine(ctx context.Context) (machineEvent, error) {
 // label it.
 func (inv *invocation) machineOf(id, derivation string, s home.Settings) scan.Machine {
 	return scan.Machine{ID: id, Label: inv.label(s), Derivation: derivation,
-		Home: inv.dirs.Home, SettingsFile: home.SettingsPath(inv.dirs.Home), Library: inv.dirs.Library}
+		Home: inv.dirs.Home, SettingsFile: home.SettingsPath(inv.dirs.Home), Library: inv.dirs.Library, Universal: inv.dirs.Universal}
 }
 
 // dirSize is the size on disk of the tree under root: the sizes of the

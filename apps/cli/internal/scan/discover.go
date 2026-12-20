@@ -14,6 +14,7 @@ import (
 // hash.
 type skillInfo struct {
 	name, description string
+	fileName          string // the name its SKILL.md frontmatter gives, "" when it gives none
 	contentHash       string
 	done              chan struct{} // closed once contentHash and warnings are set
 	warnings          []string      // what hashing it warned of, for the scanner to take in
@@ -160,9 +161,10 @@ func (s *scanner) pluginSkills(dir string) []occurrence {
 // what a scan costs in hashing is one thing a test can count. Hashing reads
 // every file a skill holds, and that is the cost a scan pays once per real
 // directory however many ways it reaches it: a library skill is reached
-// through every client that reads the library, through each placement that
-// links to it and through the scan's own read of the library, and every way
-// after the first is answered from the cache skill keeps.
+// through every client that reads Universal's skills directory, through
+// each placement that links to it and through the scan's own read of the
+// library, and every way after the first is answered from the cache skill
+// keeps.
 var hashSkill = contentHash
 
 // hashWorkers is how many skills a scan hashes at once. Listing and stating
@@ -187,6 +189,7 @@ func (s *scanner) skill(dir string) *skillInfo {
 	}
 	info := &skillInfo{
 		name:        fm.name,
+		fileName:    fm.name,
 		description: fm.description,
 		done:        make(chan struct{}),
 	}

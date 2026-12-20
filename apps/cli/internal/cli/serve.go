@@ -87,7 +87,7 @@ func (inv *invocation) serveScan(ctx context.Context) (scan.Inventory, error) {
 	if _, err := inv.gitVersion(ctx); err != nil {
 		return scan.Inventory{}, err
 	}
-	return inv.inventory(ctx, 0, "", false)
+	return inv.inventory(ctx, "", false)
 }
 
 // inventoryReporter reports each inventory serve emits.
@@ -198,9 +198,7 @@ type serveChecks struct {
 // the settings rather than only the sources a managed skill came from, so
 // that one pass fetches each source once, whether or not a skill was
 // installed from it, and the source index follows what they hold now. It
-// waits for the lock rather than giving up on it, since it runs in the
-// background and a command holding the lock for a moment is no reason to
-// drop what it fetched. It reports nothing as it goes and never ends serve:
+// reports nothing as it goes and never ends serve:
 // the report it returns is made on the loop's goroutine and carries a
 // warning for each thing the check could not check, and its update_check
 // when it did not end well, see ended. A

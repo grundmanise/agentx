@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
@@ -184,7 +183,7 @@ func TestSourceRemovedIsReadFromTheSettings(t *testing.T) {
 	entry := settings.Sources[settings.FindSource(s.url)]
 	editSettings := func(edit func(*home.Settings)) {
 		t.Helper()
-		err := home.Mutate(h.agentx, nil, func() error {
+		err := home.Mutate(t.Context(), h.agentx, nil, func() error {
 			st, err := home.LoadSettings(h.agentx)
 			if err != nil {
 				return err
@@ -446,27 +445,4 @@ func TestPlacementEventsCarryTheDrift(t *testing.T) {
 	report("")
 	h.mustRun("source", "remove", s.url)
 	report("source removed")
-}
-
-// besideServe runs a mutation while a serve of the same home is running.
-// A mutation waits for serve's scans, but serve also takes the exclusive
-// lock, for its update check and its maintenance, and a
-// mutation that finds a writer holding the lock gives up after 50 ms, as
-// the contract has it. A mutation that lands on one is refused with exit 7
-// and run again, as its user would run it again. It fails nothing itself,
-// so a test can run it off its own goroutine.
-func (h *harness) besideServe(args ...string) outcome {
-	out := h.run(args...)
-	for start := time.Now(); out.exit == 7 && time.Since(start) < serveDeadline; out = h.run(args...) {
-		time.Sleep(10 * time.Millisecond)
-	}
-	return out
-}
-
-// runBesideServe is besideServe for a mutation that has to succeed.
-func (h *harness) runBesideServe(args ...string) {
-	h.t.Helper()
-	if out := h.besideServe(args...); out.exit != 0 {
-		h.t.Fatalf("agentx %s: exit %d\n%s%s", strings.Join(args, " "), out.exit, out.stdout, out.stderr)
-	}
 }

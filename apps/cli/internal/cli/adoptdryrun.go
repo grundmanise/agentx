@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -36,6 +37,7 @@ type folderImportEvent struct {
 	To     string `json:"to,omitempty"`     // for move: the skill folder it moves to
 	Source string `json:"source,omitempty"` // for install: the canonical URL of the source
 	Reason string `json:"reason,omitempty"` // for managed and refused: why it would not be imported
+	As     string `json:"as,omitempty"`     // for a candidate: the name an import gives it, the one its SKILL.md gives, when its folder is called otherwise
 }
 
 // previewFolders reports what agentx skill import of the folders args
@@ -77,6 +79,10 @@ func (inv *invocation) previewFolders(ctx context.Context, args []string) error 
 		}
 	}
 	folders = byFolderName(folders)
+	claimed := folderClaims(folders, nil)
+	for _, ev := range named {
+		claimed[strings.ToLower(cmp.Or(ev.As, ev.Name))] = ""
+	}
 	for _, folder := range folders {
 		name := filepath.Base(folder)
 		err := heldFolderRefusal(folder, folders)
@@ -98,7 +104,14 @@ func (inv *invocation) previewFolders(ctx context.Context, args []string) error 
 			continue
 		}
 		seen[strings.ToLower(name)] = quotedPath(folder)
-		previews = append(previews, folderImportEvent{event: newEvent("folder_import"), Name: name, Folder: folder, State: adoptCandidate, Action: folderKeep})
+		ev := folderImportEvent{event: newEvent("folder_import"), Name: name, Folder: folder, State: adoptCandidate, Action: folderKeep}
+		if lin, err := inv.lineageRecords(ctx); err == nil {
+			if to, _ := inv.fileNameOf(name, folder, lin); to != name && !lexists(filepath.Join(filepath.Dir(folder), to)) && !claimedElsewhere(claimed, to, folder) {
+				ev.As = to
+				claimed[strings.ToLower(to)] = folder
+			}
+		}
+		previews = append(previews, ev)
 	}
 	slices.SortStableFunc(previews, func(a, b folderImportEvent) int {
 		if c := strings.Compare(a.Name, b.Name); c != 0 {
@@ -135,7 +148,7 @@ func (inv *invocation) previewByName(ctx context.Context, folders []namedFolder)
 	}
 	cands := map[string]*candidate{}
 	for _, c := range inv.adoptCandidates(records, lin, s, inv.out.warn) {
-		cands[c.rec.name] = c
+		cands[c.rec.listedName()] = c
 	}
 	folders = slices.CompactFunc(slices.Clone(folders), func(a, b namedFolder) bool { return a.real == b.real })
 	var managed []string
@@ -163,6 +176,9 @@ func (inv *invocation) previewByName(ctx context.Context, folders []namedFolder)
 			ev.State, ev.Reason = adoptRefused, c.fail.message
 		case ok && !c.asItIs:
 			ev.Action, ev.Source = folderInstall, c.src.URL
+			if c.rec.alias != "" {
+				ev.As = c.rec.name
+			}
 		default:
 			missing := notAdoptable(name, records)
 			if ok {
@@ -184,6 +200,12 @@ func (inv *invocation) previewByName(ctx context.Context, folders []namedFolder)
 				ev.Action, ev.To = folderMove, fk.folder
 			default:
 				ev.Action = folderKeep
+			}
+			if to, _ := inv.fileNameOf(name, f.real, lin); ev.State == adoptCandidate && to != name {
+				ev.As = to
+				if ev.To != "" {
+					ev.To = filepath.Join(filepath.Dir(ev.To), to)
+				}
 			}
 		}
 		previews = append(previews, ev)
@@ -289,15 +311,23 @@ func (inv *invocation) reportFolderPreview(previews []folderImportEvent) {
 // folderActionText is what an import would do with the skill folder of ev,
 // a candidate, in words. Pure.
 func folderActionText(ev folderImportEvent) string {
+	text := ""
 	switch ev.Action {
 	case folderMove:
-		return "moves to " + quotedPath(ev.To)
+		text = "moves to " + quotedPath(ev.To)
 	case folderInstall:
-		return "installed from " + ev.Source
+		text = "installed from " + ev.Source
 	case folderPlace:
-		return "replaced by the installed skill"
+		text = "replaced by the installed skill"
 	}
-	return ""
+	if ev.As != "" {
+		renamed := "renamed to " + sanitised(ev.As) + " to match its SKILL.md"
+		if text == "" {
+			return renamed
+		}
+		return text + ", " + renamed
+	}
+	return text
 }
 
 // folderPreviewSummary is what the result event of a dry run says: how many

@@ -252,9 +252,18 @@ export const typical = (m: Machine): void => {
     "--to",
     "claude-code",
     "--to",
-    "cursor"
+    "universal"
   );
-  agentx(m, "skill", "add", agents.url, "--name", "test-plan", "--to", "codex");
+  agentx(
+    m,
+    "skill",
+    "add",
+    agents.url,
+    "--name",
+    "test-plan",
+    "--to",
+    "universal"
+  );
   agentx(
     m,
     "skill",

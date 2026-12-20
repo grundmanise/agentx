@@ -24,7 +24,7 @@ func TestTheFirstLockedCommandMovesWorktrees(t *testing.T) {
 		remove(t, filepath.Join(h.library, name))
 		root := filepath.Join(worktrees, name)
 		h.storeGit("worktree", "add", "--quiet", root, "skills/"+name)
-		if err := os.Symlink(filepath.Join("..", "..", "..", "agentx", "worktrees", name, name), filepath.Join(h.library, name)); err != nil {
+		if err := os.Symlink(filepath.Join("..", "worktrees", name, name), filepath.Join(h.library, name)); err != nil {
 			t.Fatal(err)
 		}
 	}
