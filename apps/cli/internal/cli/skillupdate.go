@@ -171,25 +171,24 @@ var errNothingApplied = errors.New("nothing applied")
 // of it before the lock, to be read again under it, and what the mutation
 // did to its copies.
 type updating struct {
-	name         string
-	rec          lineage.Record // the import branch at the version the library holds
-	next         lineage.Record // the import branch as the update leaves it, at the candidate
-	libPath      string
-	captured     string       // the library entry when the run began, in the words a journal records
-	edited       bool         // the library directory is not the base version, so the update merges
-	written      string       // the tree git wrote of the library directory, when it was edited
-	ignored      []string     // the files git ignores in the library directory, which the new one keeps
-	theirs       lineage.Base // the candidate's version
-	base         lineage.Base // the version laid out in the library: the candidate's, or the merge of it with the edits
-	target       version      // base, as the copies are compared with it
-	placed       []version    // the versions a copy holds that agentx could have placed there, which the update refreshes
-	merge        lineage.Merge
-	mine         version       // merge.Mine, as the copies are compared with it
-	merged       mergeResult   // what merge-tree made of merge; one that conflicts the update leaves pending
-	checkout     string        // the checkout of the merge pending for the skill, which the update applies once it is resolved; "" for none
-	conflict     conflictEvent // the conflicts of the merge left pending
-	upstreamName string        // the name the candidate's SKILL.md gives the skill, when it is not name
-	done         placements    // the copies the mutation refreshed or kept
+	name     string
+	rec      lineage.Record // the import branch at the version the library holds
+	next     lineage.Record // the import branch as the update leaves it, at the candidate
+	libPath  string
+	captured string       // the library entry when the run began, in the words a journal records
+	edited   bool         // the library directory is not the base version, so the update merges
+	written  string       // the tree git wrote of the library directory, when it was edited
+	ignored  []string     // the files git ignores in the library directory, which the new one keeps
+	theirs   lineage.Base // the candidate's version
+	base     lineage.Base // the version laid out in the library: the candidate's, or the merge of it with the edits
+	target   version      // base, as the copies are compared with it
+	placed   []version    // the versions a copy holds that agentx could have placed there, which the update refreshes
+	merge    lineage.Merge
+	mine     version       // merge.Mine, as the copies are compared with it
+	merged   mergeResult   // what merge-tree made of merge; one that conflicts the update leaves pending
+	checkout string        // the checkout of the merge pending for the skill, which the update applies once it is resolved; "" for none
+	conflict conflictEvent // the conflicts of the merge left pending
+	done     placements    // the copies the mutation refreshed or kept
 	// fork is what the update of a fork reads and applies besides, see
 	// judgeForkUpdate; nil for a managed skill. For a fork, rec is the
 	// record of its base version and next the candidate's, or, for a merge
@@ -925,7 +924,6 @@ func (r *updateRun) read(ctx context.Context) error {
 		if !u.merged.conflicted {
 			ids = append(ids, baseBlobs(u.base)...)
 		}
-		ids = append(ids, skillFileBlob(u.theirs)...)
 		ready = append(ready, u)
 	}
 	r.ready = ready
@@ -937,9 +935,6 @@ func (r *updateRun) read(ctx context.Context) error {
 		return storeFailure(err)
 	}
 	r.bodies = bodies
-	for _, u := range ready {
-		u.upstreamName = upstreamNameOf(u, bodies)
-	}
 	return nil
 }
 
@@ -997,17 +992,6 @@ func (r *updateRun) merge(ctx context.Context, u *updating) *failure {
 	return nil
 }
 
-// skillFileBlob is the blob of the SKILL.md a version holds, the one file
-// of it the name of the skill is read from, as a list of none or one.
-func skillFileBlob(v lineage.Base) []string {
-	for _, e := range v.Entries {
-		if e.Path == "SKILL.md" && source.IsFileMode(e.Mode) {
-			return []string{e.OID}
-		}
-	}
-	return nil
-}
-
 // changedWhileUpdating refuses a skill whose library directory changed
 // after the update read it: what the update would replace, or merge, is
 // no longer what it judged, and an edit made meanwhile is never replaced
@@ -1015,17 +999,6 @@ func skillFileBlob(v lineage.Base) []string {
 func changedWhileUpdating(name string) *failure {
 	return refuse(exitRefused, name+" changed while it was being updated, so nothing was changed",
 		"run '"+skillCommand("update", name)+"' again to update it as it is now")
-}
-
-// upstreamNameOf is the name an install of the candidate's version would
-// give the skill, when it is not the skill's library name, and ""
-// otherwise, see upstreamRename.
-func upstreamNameOf(u *updating, bodies map[string]string) string {
-	name := ""
-	if ids := skillFileBlob(u.theirs); len(ids) > 0 {
-		name, _, _ = scan.SkillFrontmatter(bodies[ids[0]])
-	}
-	return upstreamRename(u.name, name, u.next.Import.Dir())
 }
 
 // apply reads every skill's inputs again under the lock and applies the
@@ -1317,13 +1290,6 @@ func (r *updateRun) reportApplied(ctx context.Context) error {
 		return err
 	}
 	libs := librarySkills(inv.dirs.Library)
-	for _, u := range r.applied {
-		if u.upstreamName != "" {
-			restore := r.about(u.name)
-			inv.out.warn(renameWarning(u.name, u.upstreamName))
-			restore()
-		}
-	}
 	for _, u := range r.applied {
 		lib, ok := libs[u.name]
 		switch {
