@@ -1,8 +1,6 @@
 // The Agents page (DESIGN.md §6 "Agent client card" and "Universal card"): every agent
-// configuration the scan detected, with its counts. A card's switch decides only where later
-// installs and creations go when no agent is named: `config enable <id>` and `config disable
-// <id>`. Universal leads its own card, with the clients that read its skills folder beside it in
-// columns with no switch: they see what is placed there whatever their setting. A card's
+// configuration the scan detected, with its counts. Universal leads its own card, with the
+// clients that read its skills folder beside it in columns: they see what is placed there. A card's
 // Placement control decides how later placements there are made, as a symlink to the library or as
 // a copy (`config placement <id> symlink|copy`); skills already placed keep their kind, unless
 // Convert on the toast converts them (`--convert`). Remove, in the menu of a card and of each
@@ -10,7 +8,7 @@
 // (`config remove <id> --yes`): the user decides what goes, and the cards follow the inventory
 // that comes after the command. Universal's own column has no menu and cannot be selected: the
 // CLI refuses to remove it. A click on a card, or a column of the Universal card, selects it; the
-// floating bar then enables, disables or removes every selected agent at once.
+// floating bar then removes every selected agent at once.
 import { useId, useState } from "react";
 
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
