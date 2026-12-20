@@ -601,10 +601,10 @@ const sameSet = (a: string[], b: string[]) =>
 
 /**
  * The `--to` flags of a `skill add` for the chosen `targets`, in their order: none when they are
- * the `enabled` configurations, where `skill add` installs by default.
+ * `every` configuration that takes a placement, where `skill add` installs by default.
  */
-export const toFlags = (targets: string[], enabled: string[]): string[] =>
-  sameSet(targets, enabled) ? [] : targets.flatMap((id) => ["--to", id]);
+export const toFlags = (targets: string[], every: string[]): string[] =>
+  sameSet(targets, every) ? [] : targets.flatMap((id) => ["--to", id]);
 
 /** One `--name` flag per skill a `skill add` installs, in their order. */
 export const nameFlags = (names: string[]): string[] =>
@@ -619,12 +619,12 @@ export const linkAdd = ({
   link,
   selected,
   targets,
-  enabled,
+  every,
 }: {
   link: string;
   selected: SkillCard[];
   targets: string[];
-  enabled: string[];
+  every: string[];
 }): AddPlan => {
   const cards = orderCards(selected);
   const names = cards.map((c) => c.name);
@@ -634,7 +634,7 @@ export const linkAdd = ({
       "add",
       link,
       ...nameFlags(cards.map(selector)),
-      ...toFlags(targets, enabled),
+      ...toFlags(targets, every),
     ],
     names,
     source: link,
@@ -660,8 +660,8 @@ export interface PlanInput {
   allOf?: ReadonlyMap<string, SkillCard[]>;
   /** The chosen install targets, in inventory order. */
   targets: string[];
-  /** The enabled configurations among the targets: `--to` is given only when the two differ. */
-  enabled: string[];
+  /** Every configuration that takes a placement: `--to` is given only when the targets differ. */
+  every: string[];
 }
 
 /**
@@ -672,9 +672,9 @@ export const planAdds = ({
   selected,
   allOf,
   targets,
-  enabled,
+  every,
 }: PlanInput): AddPlan[] => {
-  const to = toFlags(targets, enabled);
+  const to = toFlags(targets, every);
   return groupCards(selected).map(({ source, cards: chosen }) => {
     const cards = orderCards(chosen);
     const names = cards.map((c) => c.name);

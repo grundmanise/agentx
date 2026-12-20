@@ -1,5 +1,5 @@
 // The Create skill dialog: a name and a one-line description, which `skill new` turns into a
-// hub skill, placed in every enabled agent (docs/help-center/cli/fork.mdx). The Skills and
+// hub skill, placed in every agent (docs/help-center/cli/fork.mdx). The Skills and
 // Add skills headers open it. Its Create selects the new skill once the inventory that follows
 // lists it. With Open editor after creating a skill on (Settings, Editor), it then opens its
 // SKILL.md in the editor the user chose; off, the Created toast offers Open editor. A name the CLI

@@ -1,8 +1,9 @@
 // The install targets of a `skill add` (DESIGN.md §6 "Agent picker"): Universal, a toggle of the
 // stacked logos of the agents that read its folder, then "Add to" and round logo toggles, at most
 // five, the rest behind a "+n" button that opens the agent picker. The Add skills bar of Sources
-// shows it; `useAgentTargets` holds the choice, also for the Add skill dialog's agent step, and
-// starts as the enabled configurations, where `skill add` installs when no agent is named.
+// shows it; `useAgentTargets` holds the choice, also for the Add skill dialog's agent step. It
+// starts as every agent but those the user left out of the last install, kept in localStorage.
+import { useLocalStorage } from "@mantine/hooks";
 import { useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
@@ -29,23 +30,31 @@ const SHOWN_TARGETS = 5;
 
 const noConfigurations: Configuration[] = [];
 
+const noIds: string[] = [];
+
 /**
- * The install targets the user chose, from the inventory's configurations: the enabled ones
- * that take a placement until the user changes them. `direct` are the configurations that take a
- * placement, Universal among them, `universal` those that read Universal's folder, `chosen` the
- * ids of the targets in inventory order, and `enabled` the ids of the enabled ones, for `toFlags`.
- * `choose` sets the targets at once.
+ * The install targets the user chose, from the inventory's configurations: every one that takes
+ * a placement but those left out of the last install, until the user changes them. `direct` are
+ * the configurations that take a placement, Universal among them, `universal` those that read
+ * Universal's folder, `chosen` the ids of the targets in inventory order. `choose` sets the
+ * targets at once; `remember` keeps the choice for the next install.
  */
 export const useAgentTargets = () => {
   const configurations =
     useAppStore((s) => s.inventory?.configurations) ?? noConfigurations;
   const [targets, setTargets] = useState<string[] | undefined>();
+  const [leftOut, setLeftOut] = useLocalStorage<string[]>({
+    defaultValue: noIds,
+    getInitialValueInEffect: false,
+    key: "agentx.install-left-out",
+  });
   const direct = directConfigurations(configurations);
   const universal = universalConfigurations(configurations);
-  const enabled = direct.filter((c) => c.enabled).map((c) => c.id);
   const chosen = direct
     .map((c) => c.id)
-    .filter((id) => (targets ?? enabled).includes(id));
+    .filter((id) =>
+      targets === undefined ? !leftOut.includes(id) : targets.includes(id)
+    );
   const toggle = (id: string) => {
     setTargets(
       chosen.includes(id) ? chosen.filter((t) => t !== id) : [...chosen, id]
@@ -54,12 +63,15 @@ export const useAgentTargets = () => {
   const clear = () => {
     setTargets([]);
   };
+  const remember = () => {
+    setLeftOut(direct.map((c) => c.id).filter((id) => !chosen.includes(id)));
+  };
   return {
     choose: setTargets,
     chosen,
     clear,
     direct,
-    enabled,
+    remember,
     toggle,
     universal,
   };

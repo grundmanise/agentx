@@ -39,7 +39,7 @@ export type BannerAction =
    * folder and applies its files as they were left, `skill update <name> --continue`.
    */
   | { kind: "conflict" }
-  /** `skill place <name>`: every enabled agent, and puts back what is missing. */
+  /** `skill place <name>`: every agent, and puts back what is missing. */
   | { kind: "add-to-agents" }
   /** `skill place <name> --to <configuration>` for the displaced placement. */
   | { kind: "put-back"; placement: LibraryPlacement; agent: string }

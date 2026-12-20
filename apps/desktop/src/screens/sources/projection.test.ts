@@ -58,7 +58,7 @@ test("a source whose skills share a name: either can be selected, the other left
   const plan = (selected: typeof cards) =>
     planAdds({
       allOf: new Map([[ACME, cards]]),
-      enabled: [],
+      every: [],
       selected,
       targets: [],
     }).map((p) => p.args);
@@ -81,7 +81,7 @@ test("a source whose skills share a name: either can be selected, the other left
     ],
   ]);
   assert.deepEqual(
-    planAdds({ enabled: [], selected: [beta, format], targets: [] }).map(
+    planAdds({ every: [], selected: [beta, format], targets: [] }).map(
       (p) => p.args
     ),
     [["skill", "add", ACME, "--name", "format", "--name", "beta/pdf"]]

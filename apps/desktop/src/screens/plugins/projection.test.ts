@@ -29,7 +29,6 @@ const configuration = (
   fields: Partial<Configuration> = {}
 ): Configuration => ({
   client: id,
-  enabled: true,
   enabled_plugins: {},
   id,
   name,

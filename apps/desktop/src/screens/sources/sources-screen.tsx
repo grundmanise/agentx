@@ -482,7 +482,7 @@ export const SourcesScreen = () => {
     chosen,
     clear: clearTargets,
     direct,
-    enabled,
+    remember,
     toggle: toggleTarget,
     universal,
   } = useAgentTargets();
@@ -630,9 +630,10 @@ export const SourcesScreen = () => {
   };
 
   const add = async () => {
+    remember();
     const plans = planAdds({
       allOf,
-      enabled,
+      every: direct.map((c) => c.id),
       selected: [...selection.values()],
       targets: chosen,
     });
