@@ -82,11 +82,11 @@ type exportMachine struct {
 // snapshotConfiguration is one agent configuration of the inventory,
 // without its path.
 type snapshotConfiguration struct {
-	ID           string `json:"id"`
-	Client       string `json:"client"`
-	Name         string `json:"name"`
-	Enabled      bool   `json:"enabled"`
-	ReadsLibrary bool   `json:"reads_library"`
+	ID             string `json:"id"`
+	Client         string `json:"client"`
+	Name           string `json:"name"`
+	Enabled        bool   `json:"enabled"`
+	ReadsUniversal bool   `json:"reads_universal"`
 }
 
 // snapshotSkill is one skill of the library: its library_skill entry in the
@@ -105,8 +105,8 @@ type snapshotConfiguration struct {
 // whose fetch of the source finds a newer one there fetches it at, absent
 // when this machine does not know one. An entry with no commit
 // follows the latest version; one with a commit is exact. Placements are
-// the configurations the skill is placed in, by id, sorted, the library
-// entry of a universal client included.
+// the configurations the skill is placed in, by id, sorted: Universal, and
+// not the clients that see what it places.
 type snapshotSkill struct {
 	Name            string   `json:"name"`
 	Kind            string   `json:"kind"`             // managed or unmanaged; an entry that leaves it out is managed
@@ -441,7 +441,7 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 			inv.out.warn("left " + sanitised(rec.Ref) + " out of the snapshot: its commit names no source it was imported from")
 			continue
 		}
-		entry := skillFromLibrary(lib, rec, ok, sc.sources, sc.hub, inv.placements(inventory, lib, sc.modes), nil, observation{}).LibraryEntry
+		entry := skillFromLibrary(lib, rec, ok, sc.sources, sc.hub, inv.placements(inventory, lib, sc.modes), observation{}).LibraryEntry
 		e := snapshotSkill{
 			Name: entry.Name, Kind: entry.Kind,
 			Source: entry.Source, Subpath: entry.Subpath, Upstream: entry.Upstream, UpstreamSubpath: entry.UpstreamSubpath,
@@ -479,7 +479,7 @@ func (inv *invocation) sourceCommitOf(ctx context.Context, rec lineage.Record, i
 func placementIDs(places []placementEvent) []string {
 	ids := []string{}
 	for _, p := range places {
-		if !slices.Contains(ids, p.Configuration) {
+		if p.Mode != modeUniversal && !slices.Contains(ids, p.Configuration) {
 			ids = append(ids, p.Configuration)
 		}
 	}
@@ -492,7 +492,7 @@ func placementIDs(places []placementEvent) []string {
 func snapshotConfigurations(inventory scan.Inventory) []snapshotConfiguration {
 	confs := make([]snapshotConfiguration, 0, len(inventory.Configurations))
 	for _, c := range inventory.Configurations {
-		confs = append(confs, snapshotConfiguration{ID: c.ID, Client: c.Client, Name: c.Name, Enabled: c.Enabled, ReadsLibrary: c.ReadsLibrary})
+		confs = append(confs, snapshotConfiguration{ID: c.ID, Client: c.Client, Name: c.Name, Enabled: c.Enabled, ReadsUniversal: c.ReadsUniversal})
 	}
 	return confs
 }

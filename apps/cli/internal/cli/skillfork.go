@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -91,6 +92,9 @@ type forking struct {
 	copies   []adoptPlace
 	copiesOf string // what the library entry held when its copies were compared with it
 	left     []adoptPlace
+	// universal is Universal when the adoption places the skill there for
+	// the readers it takes a directory from, see universalPlace.
+	universal *placeTarget
 	// renamed reports a rename once its source is removed, in one line
 	// that names both names; reportForked sets it for a rename, in place
 	// of its own line.
@@ -694,7 +698,7 @@ func (inv *invocation) planBeside(fk *forking, inventory scan.Inventory) error {
 		detected := inv.detectedTargets()
 		for _, p := range inv.placements(inventory, src.lib, modes) {
 			for _, t := range detected {
-				if t.id == p.Configuration && p.Path == t.ownPlace(inv.dirs.Library, src.name) {
+				if t.id == p.Configuration && p.Path == t.ownPlace(src.name) {
 					ids[t.id] = true
 				}
 			}
@@ -776,6 +780,9 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 	if len(fk.places) > 0 && !inv.adoptPlacesHold(fk) || !adoptCopiesHold(fk) {
 		return changed
 	}
+	if fk.universal != nil && lexists(fk.universal.ownPlace(fk.target)) {
+		return changed
+	}
 	if fk.linked {
 		if now, err := home.State(libPath); err != nil || now != fk.libState {
 			return changed
@@ -810,6 +817,10 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 		}
 	}
 	stageAdoptPlaces(m, fk, libPath, done)
+	if u := fk.universal; u != nil {
+		m.Link(u.ownPlace(fk.target), libPath)
+		done.placed = append(done.placed, *u)
+	}
 	if err := inv.stageAdoptCopies(m, fk, libPath, done); err != nil {
 		m.Discard()
 		return err
@@ -860,7 +871,7 @@ func (inv *invocation) reportForked(ctx context.Context, fk *forking, done place
 		// The rename is one step to the user: the source's removal comes
 		// next, and the line that names both names follows it.
 		fk.renamed = func() {
-			line := "renamed " + out.paint(heading, name) + " to " + out.paint(heading, sanitised(fk.target)) + ": " + out.paint(noteStyle, plural(len(rows), "placement"))
+			line := "renamed " + out.paint(heading, name) + " to " + out.paint(heading, sanitised(fk.target)) + ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
 			inv.summary = "renamed " + name + " to " + sanitised(fk.target) + " in " + plural(len(done.placed), "configuration")
 			if n := len(done.skipped); n > 0 {
 				line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
@@ -868,12 +879,10 @@ func (inv *invocation) reportForked(ctx context.Context, fk *forking, done place
 			}
 			out.done(line)
 			inv.printPlacementRows(fk.target, rows)
-			inv.printUniversal(ev.Universal)
-			inv.summary += universalClause(ev.Universal)
 		}
 		return nil
 	}
-	line := "forked " + out.paint(heading, what) + " as " + out.paint(heading, fk.target) + ": " + out.paint(noteStyle, plural(len(rows), "placement"))
+	line := "forked " + out.paint(heading, what) + " as " + out.paint(heading, fk.target) + ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
 	inv.summary = "forked " + what + " as " + fk.target + " in " + plural(len(done.placed), "configuration")
 	if n := len(done.skipped); n > 0 {
 		line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
@@ -882,28 +891,41 @@ func (inv *invocation) reportForked(ctx context.Context, fk *forking, done place
 	out.done(line + "; " + stays)
 	inv.summary += "; " + stays
 	inv.printPlacementRows(fk.target, rows)
-	inv.printUniversal(ev.Universal)
 	if src.kind == kindPlugin && fk.target == src.name {
-		if both := seeBoth(pluginConfigurations(inventory, src.plugin), targetIDs(done.placed), ev.Universal); len(both) > 0 {
+		if both := seeBoth(pluginConfigurations(inventory, src.plugin), seeing(inventory, targetIDs(done.placed))); len(both) > 0 {
 			out.print(out.paint(infoStyle, glyphInfo), " ", strings.Join(both, ", "), " now see more than one skill named ", name, "; rename the fork with 'agentx skill rename ", name, " <new>' to keep them apart")
 		}
 	}
 	inv.noHubRemoteHint(ev)
-	inv.summary += universalClause(ev.Universal)
 	return nil
 }
 
 // seeBoth are the configurations that see more than one skill of one name after a
 // plugin's skill is forked under its own name: those that have the plugin
-// and have the fork too, placed into them or read through the library.
-// Sorted. Pure.
-func seeBoth(withPlugin, placed, universal []string) []string {
+// and see the fork too. Sorted. Pure.
+func seeBoth(withPlugin, seen []string) []string {
 	var ids []string
 	for _, id := range withPlugin {
-		if containsString(placed, id) || containsString(universal, id) {
+		if containsString(seen, id) {
 			ids = append(ids, id)
 		}
 	}
 	sort.Strings(ids)
 	return ids
+}
+
+// seeing are the configurations that see a skill placed in placed: those,
+// and, when Universal is one of them, every configuration whose placement
+// is Universal's.
+func seeing(inventory scan.Inventory, placed []string) []string {
+	seen := slices.Clone(placed)
+	if !slices.Contains(placed, scan.UniversalID) {
+		return seen
+	}
+	for _, c := range inventory.Configurations {
+		if c.Placement == scan.PlacementUniversal {
+			seen = append(seen, c.ID)
+		}
+	}
+	return seen
 }

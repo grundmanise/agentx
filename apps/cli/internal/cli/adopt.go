@@ -28,7 +28,7 @@ import (
 
 // The tools whose install records agentx skill import reads.
 const (
-	toolVercel     = "vercel"     // the Vercel skills CLI, which installs into the library and keeps a lock file
+	toolVercel     = "vercel"     // the Vercel skills CLI, which installs into Universal's skills folder and keeps a lock file
 	toolSkillshare = "skillshare" // Skillshare, which installs into a folder of its own and keeps a metadata store
 )
 
@@ -381,7 +381,7 @@ func (inv *invocation) leftovers(names []string, records map[string]lineage.Reco
 		}
 		dirs, _ := inv.adoptSites(name)
 		for _, d := range dirs {
-			for _, id := range d.ids() {
+			for _, id := range targetIDs(d.placed()) {
 				if !slices.Contains(modes[name], id) && !slices.Contains(s.DisabledConfigurations, id) && !slices.Contains(left[name], id) {
 					left[name] = append(left[name], id)
 				}
@@ -397,7 +397,7 @@ type record struct {
 	tool    string
 	name    string   // the library directory name
 	file    string   // the file the record was read from
-	dir     string   // the directory that tool installed the skill into; "" for the library entry, built once the name is known safe
+	dir     string   // the directory that tool installed the skill into; "" for the Vercel skills CLI's, built once the name is known safe
 	links   string   // the folder that tool keeps skills in and links into clients' folders, "" for a tool that links nothing
 	own     string   // the skill's own name: the one its SKILL.md gives, else, for a skill Skillshare grouped, its own folder's
 	alias   string   // the name that tool gave the skill in the library and clients' folders, when the library takes the skill's own name
@@ -411,8 +411,9 @@ type record struct {
 
 // readRecords reads the install records of tool, or of every tool when it
 // is "", in name order. A name both tools record is one warning, and the
-// Vercel skills CLI's record is the one used: its directory is the library
-// entry itself. warn is told what the files say that a reader cannot use.
+// Vercel skills CLI's record is the one used: its directory is Universal's,
+// which agents read. warn is told what the files say that a reader cannot
+// use.
 func (inv *invocation) readRecords(tool string, warn func(string)) ([]record, error) {
 	var records []record
 	if tool != toolSkillshare {
@@ -480,10 +481,12 @@ func recordFailure(err error) error {
 }
 
 // vercelRecord is the record of one entry of the Vercel skills lock file.
-// That tool installs into the library, so the directory is the library
-// entry. The URL the entry was installed from is read first and its
-// normalised identifier second, so that a URL agentx does not accept, a
-// GitHub blob page among them, still leaves owner/repo to fall back on.
+// That tool installs into Universal's skills folder and links clients'
+// folders to it, so the directory is the one under the entry's name there,
+// see adoptCandidates. The URL the entry was installed from is read first
+// and its normalised identifier second, so that a URL agentx does not
+// accept, a GitHub blob page among them, still leaves owner/repo to fall
+// back on.
 func vercelRecord(e vercel.Entry) record {
 	r := record{tool: toolVercel, name: e.Name, file: e.File, ref: e.Ref, subpath: e.Subpath, urls: nonEmpty(e.SourceURL, e.Source)}
 	switch e.SourceType {
@@ -569,12 +572,12 @@ func (inv *invocation) adoptCandidates(records []record, lineage map[string]line
 			// The name would have to become a library directory and a
 			// branch, and it is refused in the words of whichever cannot
 			// hold it. Nothing is looked up under it: a name that walks out
-			// of the library may not be joined to a path.
+			// of a folder may not be joined to a path.
 			warn(fmt.Sprintf("%q in %s %s and is left out", sanitised(r.name), r.file, why))
 			continue
 		}
-		if r.dir == "" {
-			r.dir = inv.libraryPath(r.name)
+		if r.tool == toolVercel && r.dir == "" {
+			r.dir, r.links = filepath.Join(inv.dirs.Universal, r.name), inv.dirs.Universal
 		}
 		exists, err := entryExists(r.dir)
 		if err != nil {
@@ -610,7 +613,7 @@ func (inv *invocation) ownNames(records []record, managed map[string]lineage.Rec
 		}
 		dir := r.dir
 		if dir == "" {
-			dir = inv.libraryPath(r.name)
+			dir = filepath.Join(inv.dirs.Universal, r.name)
 		}
 		if own := skillFileName(dir); own != "" {
 			named[i].own = own
@@ -644,7 +647,7 @@ func (inv *invocation) ownNames(records []record, managed map[string]lineage.Rec
 			}
 		}
 		if r.dir == "" {
-			named[i].dir = inv.libraryPath(r.name)
+			named[i].dir, named[i].links = filepath.Join(inv.dirs.Universal, r.name), inv.dirs.Universal
 		}
 		named[i].name, named[i].alias = r.own, r.name
 	}

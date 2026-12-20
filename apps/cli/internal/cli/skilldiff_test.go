@@ -225,8 +225,8 @@ func TestIgnoreRulesAndAttributesApplyAsGitAppliesThem(t *testing.T) {
 	equal(t, "state with a.md put back", h.listed("pdf")["state"], stateCurrent)
 }
 
-// TestSkillDiffTakesARelativeHome names agentx home and the library
-// relative to the working directory. git runs in the skill directory, so
+// TestSkillDiffTakesARelativeHome names agentx home, and with it the
+// library, relative to the working directory. git runs in the skill directory, so
 // the paths agentx gives it are made absolute first: the diff shows the
 // edit.
 func TestSkillDiffTakesARelativeHome(t *testing.T) {
@@ -234,13 +234,11 @@ func TestSkillDiffTakesARelativeHome(t *testing.T) {
 	h, _ := driftHarness(t)
 	root := filepath.Dir(h.agentx)
 	t.Chdir(root)
-	for key, path := range map[string]string{"AGENTX_HOME": h.agentx, "AGENTX_LIBRARY": h.library} {
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		h.env[key] = rel
+	rel, err := filepath.Rel(root, h.agentx)
+	if err != nil {
+		t.Fatal(err)
 	}
+	h.env["AGENTX_HOME"] = rel
 	writeFile(t, filepath.Join(h.library, "pdf", "a.md"), "the same bytes\nand a line of mine\n")
 
 	diffs := h.eventsOfType(h.mustRun("--json", "skill", "diff", "pdf").stdout, "diff")

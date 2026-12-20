@@ -22,9 +22,9 @@ type Sighting struct {
 // Sightings joins the occurrences of the inventory's skills with the
 // configurations that see them, sorted by configuration, then path. A
 // configuration that reaches one directory through two of the directories
-// it reads loads it once, as Cursor reaches a library skill through a link
-// to it in ~/.cursor/skills, and sees it once: at the library, else at the
-// first of the paths.
+// it reads loads it once, as Cursor reaches a skill through Universal's
+// placement and a link in ~/.cursor/skills, and sees it once: in
+// Universal's skills directory, else at the first of the paths.
 // An inventory a scan read joins them once, on the first call, and every
 // copy of it shares the result: a listing asks once for each library skill.
 func (inv *Inventory) Sightings() []Sighting {
@@ -59,13 +59,13 @@ func (inv *Inventory) join() []Sighting {
 			}
 		}
 	}
-	library := inv.Machine.Library
+	universal := inv.Machine.Universal
 	sort.SliceStable(found, func(i, j int) bool {
 		a, b := found[i], found[j]
 		if a.Configuration != b.Configuration {
 			return a.Configuration < b.Configuration
 		}
-		if inA, inB := filepath.Dir(a.Path) == library, filepath.Dir(b.Path) == library; inA != inB {
+		if inA, inB := filepath.Dir(a.Path) == universal, filepath.Dir(b.Path) == universal; inA != inB {
 			return inA
 		}
 		return a.Path < b.Path

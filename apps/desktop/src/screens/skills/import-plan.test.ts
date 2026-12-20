@@ -20,7 +20,7 @@ import type { ImportPlan } from "#/screens/skills/import-plan.ts";
 import { projectRows } from "#/screens/skills/projection.ts";
 import type { Outcome } from "#/store/runner.ts";
 
-const library = "/home/me/.agents/skills";
+const library = "/home/me/.agentx/skills";
 const cursorSkills = "/home/me/.cursor/skills";
 
 /** A skill node of this machine in `folder`, whose SKILL.md names it `named` when given. */
@@ -58,7 +58,6 @@ const unmanaged = (name: string, named?: string) => ({
     kind: "unmanaged",
     name,
     placements: [],
-    universal: [],
   } satisfies LibraryEntry,
   node: machineNode(name, library, named),
 });
@@ -82,7 +81,7 @@ const machine = (
         path: "/home/me/.cursor",
         placement: "symlink",
         plugin_dirs: [],
-        reads_library: false,
+        reads_universal: false,
         skill_dirs: [cursorSkills],
       },
     ],
@@ -97,11 +96,12 @@ const machine = (
       label: "studio-mac",
       library,
       settings_file: "/home/me/.agentx/settings.json",
+      universal: "/home/me/.agents/skills",
     },
     mcp_servers: [],
     plugins: [],
     scan_counter: 1,
-    schema_version: 7,
+    schema_version: 8,
     settings: { ignore_system_files: true },
     skills: [...skills.map((s) => s.node), ...loose],
     sources: [],
@@ -177,16 +177,15 @@ const landed = (name: string): CliEvent => ({
   kind: "managed",
   name,
   placements: [],
-  schema_version: 7,
+  schema_version: 8,
   type: "library_skill",
-  universal: [],
 });
 
 test("the run is done with a skill when it names the skill by either name", () => {
   const install: CliEvent = {
     current: 1,
     phase: "install",
-    schema_version: 7,
+    schema_version: 8,
     subject: "beta",
     type: "progress",
   };
@@ -204,7 +203,7 @@ test("a run's results match the plan by either name, and say a skill was renamed
         as: "beta",
         file: "/home/me/.config/skillshare/registry.yaml",
         name: "team__beta",
-        schema_version: 7,
+        schema_version: 8,
         state: "adopted",
         tool: "skillshare",
         type: "adoption",
@@ -218,7 +217,7 @@ test("a run's results match the plan by either name, and say a skill was renamed
       {
         level: "warn",
         message: "new: a skill of this name is in the way",
-        schema_version: 7,
+        schema_version: 8,
         type: "log",
       },
     ],

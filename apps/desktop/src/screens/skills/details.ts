@@ -65,18 +65,10 @@ const linked = (detail: Detail, link: DetailLink | undefined): Detail =>
 const at = (source: string, subpath: string | undefined) =>
   subpath === undefined || subpath === "" ? source : `${source}/${subpath}`;
 
-/** A hub skill's skill folder, as the library sighting resolves, when the CLI names none. */
-const skillFolderOf = (row: SkillRow): string | undefined => {
-  const library = row.entry?.placements.find((p) => p.mode === "library");
-  const sighting =
-    row.sightings.find(
-      (o) =>
-        library !== undefined &&
-        o.configuration === library.configuration &&
-        o.path === library.path
-    ) ?? row.sightings[0];
-  return sighting?.resolved_path;
-};
+/** A hub skill's skill folder, as a link to the library resolves, when the CLI names none. */
+const skillFolderOf = (row: SkillRow): string | undefined =>
+  (row.sightings.find((o) => o.kind === "symlink") ?? row.sightings[0])
+    ?.resolved_path;
 
 /**
  * When this machine last changed the skill's version, from the newest of `versions`: "Added"
@@ -194,7 +186,7 @@ const diskDetails = (row: SkillRow): Detail[] => {
     row.sightings.length > 0
       ? row.sightings.map((o) => o.path)
       : (row.entry?.placements.map((p) => p.path) ?? []);
-  // Universal clients share the library directory: one place, not one per client.
+  // The agents that read Universal share its folder: one place, not one per agent.
   const places = [...new Set(paths)];
   const details: Detail[] = [];
   const [only] = places;

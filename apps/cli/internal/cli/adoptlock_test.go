@@ -11,29 +11,26 @@ import (
 // a third party's file, or a user's hand, can put in it. The file is read,
 // never trusted: an entry that cannot name a library directory is left out
 // before any path is built from it, and the file is the same afterwards.
-// What the library holds under the name does not decide for an entry that
-// names a source: a symlink or a directory without a SKILL.md is what that
-// tool left there, and adopting replaces it. An entry that names no source
-// agentx can install from is adopted as the folder the library holds, and
-// refused, in the preview and in a run, when the library holds a symlink.
-// The preview lists the unmanaged skills no entry names with them, a
-// folder as ready and a symlink as one it cannot adopt, and reports no
-// adoption of either.
+// What Universal's skills folder holds under the name does not decide for
+// an entry that names a source: a symlink or a directory without a SKILL.md
+// is what that tool left there, and adopting replaces it. An entry that
+// names no source agentx can install from is adopted as the folder
+// Universal's holds, and refused, in the preview and in a run, when it
+// holds a symlink. The preview lists the unmanaged skills no entry names
+// with them, a folder in Universal's as ready and a symlink in the library
+// as one it cannot adopt, and reports no adoption of either.
 func TestAdoptJudgesEveryUntrustedEntry(t *testing.T) {
 	t.Parallel()
 	h, s, _, _ := adoptHarness(t)
 	entry := func(subpath string) lockEntry {
 		return lockEntry{Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: subpath}
 	}
-	// A symlink in the library, a directory that is no skill, and a name the
-	// library could never hold as a directory.
-	if err := os.Symlink(filepath.Join(h.library, "alpha"), filepath.Join(h.library, "linked")); err != nil {
+	// A symlink, a directory that is no skill, and a name the library could
+	// never hold as a directory.
+	if err := os.Symlink(filepath.Join(h.universal, "alpha"), filepath.Join(h.universal, "linked")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(h.library, "notaskill"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	writeFile(t, filepath.Join(h.library, "notaskill", "README.md"), "no frontmatter here\n")
+	writeFile(t, mkdirs(t, filepath.Join(h.universal, "notaskill"), "README.md"), "no frontmatter here\n")
 
 	escaping := entry("../../etc/passwd")
 	newline := entry("skills/al\npha")
@@ -53,24 +50,28 @@ func TestAdoptJudgesEveryUntrustedEntry(t *testing.T) {
 		"../escape":  entry("skills/alpha"),
 		"gone":       entry("skills/gone"),
 	})
-	// Only the entries the library holds under a name it can hold become
-	// candidates, and each is judged on its own.
+	// Only the entries Universal's folder holds under a name the library can
+	// hold become candidates, and each is judged on its own. The one the
+	// reader can make nothing of is a folder no entry names.
 	for name, description := range map[string]string{
 		"escaping":   "A skill whose entry escapes the repository",
 		"newline":    "A skill whose entry hides a newline in its path",
 		"wellknown":  "A skill from somewhere agentx cannot fetch",
 		"sourceless": "A skill whose entry names no source",
 	} {
-		if err := os.MkdirAll(filepath.Join(h.library, name), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		writeFile(t, filepath.Join(h.library, name, "SKILL.md"), skill(name, description))
+		writeFile(t, mkdirs(t, filepath.Join(h.universal, name), "SKILL.md"), skill(name, description))
 	}
 
-	// A symlink no entry names, to a skill outside the library.
+	// A symlink no entry names in the library, to a skill outside it.
 	writeFile(t, mkdirs(t, filepath.Join(h.home, "work", "shortcut"), "SKILL.md"), skill("shortcut", "A skill kept elsewhere"))
-	for link, target := range map[string]string{"aliased": filepath.Join(h.library, "wellknown"), "shortcut": filepath.Join(h.home, "work", "shortcut")} {
-		if err := os.Symlink(target, filepath.Join(h.library, link)); err != nil {
+	for link, target := range map[string]string{
+		filepath.Join(h.universal, "aliased"): filepath.Join(h.universal, "wellknown"),
+		filepath.Join(h.library, "shortcut"):  filepath.Join(h.home, "work", "shortcut"),
+	} {
+		if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(target, link); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -94,7 +95,7 @@ func TestAdoptJudgesEveryUntrustedEntry(t *testing.T) {
 		{"escaping", adoptCandidate, ""},
 		{"newline", adoptCandidate, ""},
 		{"wellknown", adoptCandidate, ""},
-		{"aliased", adoptRefused, "a symlink to " + filepath.Join(h.library, "wellknown") + ". To import it, move that folder to " + filepath.Join(h.library, "aliased")},
+		{"aliased", adoptRefused, "a symlink to " + filepath.Join(h.universal, "wellknown") + ". To import it, move that folder to " + filepath.Join(h.universal, "aliased")},
 	} {
 		if states[c.name] != c.state {
 			t.Errorf("%s is %q, want %q", c.name, states[c.name], c.state)
@@ -117,7 +118,7 @@ func TestAdoptJudgesEveryUntrustedEntry(t *testing.T) {
 	// Without --json the skills are grouped by what adopting would do.
 	human := h.run("skill", "import")
 	equal(t, "exit", human.exit, 0)
-	aliased := "a symlink to " + filepath.Join(h.library, "wellknown") + ". To import it, move that folder to " + filepath.Join(h.library, "aliased")
+	aliased := "a symlink to " + filepath.Join(h.universal, "wellknown") + ". To import it, move that folder to " + filepath.Join(h.universal, "aliased")
 	equal(t, "the preview", human.stdout, "Found 9 unmanaged skills.\n\n"+
 		"Ready to import (7)\n  alpha, escaping, linked, newline, notaskill, sourceless, wellknown\n\n"+
 		"Cannot import (2)\n"+
@@ -131,8 +132,8 @@ func TestAdoptJudgesEveryUntrustedEntry(t *testing.T) {
 	refused := h.run("--json", "skill", "import", "aliased")
 	equal(t, "a symlink: exit", refused.exit, exitRefused.exit)
 	e := lastError(t, h.events(refused.stdout))
-	equal(t, "a symlink: the error", e["message"], "aliased is a symlink to "+filepath.Join(h.library, "wellknown")+", and agentx imports folders only")
-	equal(t, "a symlink: the hint", e["hint"], "move "+filepath.Join(h.library, "wellknown")+" to "+filepath.Join(h.library, "aliased")+", then run 'agentx skill import aliased' again")
+	equal(t, "a symlink: the error", e["message"], "aliased is a symlink to "+filepath.Join(h.universal, "wellknown")+", and agentx imports folders only")
+	equal(t, "a symlink: the hint", e["hint"], "move "+filepath.Join(h.universal, "wellknown")+" to "+filepath.Join(h.universal, "aliased")+", then run 'agentx skill import aliased' again")
 	equal(t, "a symlink: the adoption", h.one(refused.stdout, "adoption")["reason"], aliased)
 	// Naming the other tool reads its records alone, and it recorded none.
 	other := h.run("skill", "import", "--from", "skillshare")
@@ -145,8 +146,9 @@ func TestAdoptJudgesEveryUntrustedEntry(t *testing.T) {
 // file names with a subpath that leaves the repository, as one an import
 // commit cannot record: the subpath never reaches git, so no run can be
 // talked into reading outside the source, and the run reports the record
-// as adopted, with no import branch. One no tool recorded is adopted, with
-// no adoption event. Two more cannot be adopted, as the preview says of
+// as adopted, with no import branch. Its folder moves out of Universal's
+// skills folder into the library, and Universal gets the library's symlink.
+// One no tool recorded is adopted, with no adoption event. Two more cannot be adopted, as the preview says of
 // them: a symlink, and a folder that is a Git repository of its own. The
 // run lists them after the skills it adopted, and says once that those are
 // not published yet. Run again, with nothing left to adopt, it lists the
@@ -173,7 +175,10 @@ func TestAdoptAllAdoptsFoldersAsTheyAre(t *testing.T) {
 	out := h.run("skill", "import", "--all")
 	equal(t, "exit", out.exit, 0)
 	h.lockUnchanged(h.lockPath(), lock)
-	equal(t, "stdout", out.stdout, "✓ imported alpha\n"+
+	installed := filepath.Join(h.universal, "alpha")
+	equal(t, "stdout", out.stdout, "✓ imported alpha from "+installed+": 1 placement\n"+
+		"  codex      universal  "+installed+"\n"+
+		"  universal  symlink    "+installed+" -> "+filepath.Join(h.library, "alpha")+"\n"+
 		"✓ imported notes\n"+
 		"Imported skills stay on this machine until you publish them: run 'agentx source add <url> --hub', then 'agentx skill publish <name>'.\n\n"+
 		"Could not import (2)\n"+
@@ -328,7 +333,9 @@ func TestAdoptOneSkillOfSeveral(t *testing.T) {
 		kinds[ev["name"].(string)] = ev["kind"]
 	}
 	equal(t, "alpha", kinds["alpha"], "managed")
-	equal(t, "beta", kinds["beta"], "unmanaged")
+	if info, err := os.Lstat(filepath.Join(h.universal, "beta")); err != nil || !info.IsDir() {
+		t.Errorf("beta's folder was not left as it was: %v", err)
+	}
 	// Adopting every skill fails the same way: the source no longer holds
 	// the skill, which is a failure and no skill that cannot be adopted.
 	equal(t, "every skill: exit", h.run("skill", "import", "--all").exit, exitNotFound.exit)

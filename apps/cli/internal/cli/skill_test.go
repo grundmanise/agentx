@@ -8,10 +8,10 @@ import (
 	"unicode"
 )
 
-// installHarness is a machine with four configurations, one source added
+// installHarness is a machine with five configurations, one source added
 // and nothing installed yet: the starting point of every install test.
-// Claude Code and Cortex Code keep their own skills directories; Codex and
-// Gemini CLI read the library itself.
+// Claude Code, Cortex Code and Universal keep their own skills directories;
+// Codex and Gemini CLI read Universal's.
 func installHarness(t *testing.T) (*harness, *sourceRepo) {
 	t.Helper()
 	h, s, _ := installHome.copy(t)
@@ -74,9 +74,10 @@ func TestSkillAddPlacesTheSkillEverywhere(t *testing.T) {
 		t.Errorf("scripts/run.sh is not executable: %v", err)
 	}
 
-	// Claude Code and Cortex Code get a symlink; Codex and Gemini CLI, which read
-	// the library, get none and are placed at the library itself.
-	for _, rel := range []string{".claude/skills/alpha", ".snowflake/cortex/skills/alpha"} {
+	// Claude Code, Cortex Code and Universal get a symlink; Codex and Gemini
+	// CLI, which read Universal's skills directory, get none and see the
+	// skill through Universal's placement.
+	for _, rel := range []string{".claude/skills/alpha", ".snowflake/cortex/skills/alpha", ".agents/skills/alpha"} {
 		link := filepath.Join(h.home, rel)
 		target, err := os.Readlink(link)
 		if err != nil {
@@ -87,7 +88,7 @@ func TestSkillAddPlacesTheSkillEverywhere(t *testing.T) {
 	}
 	for _, rel := range []string{".codex/skills/alpha", ".gemini/skills/alpha"} {
 		if _, err := os.Lstat(filepath.Join(h.home, rel)); err == nil {
-			t.Errorf("%s exists: a client that reads the library needs no placement", rel)
+			t.Errorf("%s exists: a client that reads Universal's skills directory needs no placement", rel)
 		}
 	}
 
@@ -100,8 +101,7 @@ func TestSkillAddPlacesTheSkillEverywhere(t *testing.T) {
 	if fetched == "" {
 		t.Error("the source event does not say when the source was fetched")
 	}
-	equal(t, "summary", result["summary"], "installed alpha from "+s.url+" under skills/alpha in 4 configurations"+
-		"; always available to universal clients: codex, gemini-cli")
+	equal(t, "summary", result["summary"], "installed alpha from "+s.url+" under skills/alpha in 3 configurations")
 
 	ev := h.one(out.stdout, "library_skill")
 	equal(t, "name", ev["name"], "alpha")
@@ -110,7 +110,9 @@ func TestSkillAddPlacesTheSkillEverywhere(t *testing.T) {
 	equal(t, "subpath", ev["subpath"], "skills/alpha")
 	equal(t, "state", ev["state"], "current")
 	equal(t, "drift", drift(ev), "")
-	equal(t, "universal", universalOf(t, ev), "codex,gemini-cli")
+	if _, ok := ev["universal"]; ok {
+		t.Errorf("the event carries a universal list: %v", ev)
+	}
 	places := ev["placements"].([]any)
 	var got []string
 	for _, p := range places {
@@ -119,9 +121,10 @@ func TestSkillAddPlacesTheSkillEverywhere(t *testing.T) {
 	}
 	want = []string{
 		"claude-code symlink symlink",
-		"codex library library",
+		"codex universal universal",
 		"cortex symlink symlink",
-		"gemini-cli library library",
+		"gemini-cli universal universal",
+		"universal symlink symlink",
 	}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("placements = %v, want %v", got, want)

@@ -119,7 +119,7 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	equal(t, "restored: the file", fileBody(t, filepath.Join(restored, "forms.md")), "forms\n")
 	equal(t, "restored: state", h.librarySkill(out.stdout, "pdf")["state"], stateCurrent)
 
-	out = h.mustRun("--json", "skill", "relink", "pdf", "~/.agents/skills/pdf")
+	out = h.mustRun("--json", "skill", "relink", "pdf", filepath.Join(h.library, "pdf"))
 	if info, err := os.Lstat(filepath.Join(h.library, "pdf")); err != nil || !info.IsDir() {
 		t.Fatalf("the library entry is not a directory: %v", err)
 	}
@@ -170,7 +170,8 @@ func TestEmptyFolder(t *testing.T) {
 // import out of an agent client's own skills directory put the skill in
 // <folder>/<name>, its library entry a symlink to it, and the setting is in
 // the settings the inventory carries. --library sets it back, which moves
-// nothing, and a folder inside the library is refused.
+// nothing, and a folder inside the library
+// is refused.
 func TestDefaultSkillsFolder(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)

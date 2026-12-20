@@ -13,6 +13,7 @@ import type {
 } from "#/cli/events.gen.ts";
 import { formatAgo } from "#/lib/dates.ts";
 import { hostAndPath, shortSource } from "#/screens/skills/projection.ts";
+import { seesUniversal } from "#/screens/skills/sightings.ts";
 import type { Listing } from "#/store/store.ts";
 
 /** The key of the Hub pill and the source of its cards, beside the source ids and URLs. */
@@ -587,13 +588,13 @@ export const groupCards = (cards: SkillCard[]): CardGroup[] => {
   }));
 };
 
-/** The configurations whose client does not read the library: the install targets. */
+/** The configurations that take a placement, Universal among them: the install targets. */
 export const directConfigurations = (configurations: Configuration[]) =>
-  configurations.filter((c) => !c.reads_library);
+  configurations.filter((c) => !seesUniversal(c));
 
-/** The configurations whose client reads the library: the Universal stack. */
+/** The configurations that see what Universal places: the Universal stack. */
 export const universalConfigurations = (configurations: Configuration[]) =>
-  configurations.filter((c) => c.reads_library);
+  configurations.filter(seesUniversal);
 
 const sameSet = (a: string[], b: string[]) =>
   a.length === b.length && a.every((id) => b.includes(id));

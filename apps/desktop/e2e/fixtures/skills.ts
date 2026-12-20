@@ -14,28 +14,38 @@ import type {
   SkillVersionEvent,
 } from "#/cli/events.gen.ts";
 
-import { configuration, occurrenceAt, skillNode } from "../harness/cli.ts";
+import {
+  configuration,
+  libraryPath,
+  occurrenceAt,
+  skillNode,
+  universalConfiguration,
+  universalPath,
+  universalPlacements,
+} from "../harness/cli.ts";
 import type { InlineEvent, MockCli } from "../harness/cli.ts";
 import { reviewUpdateDiffs } from "./update-diffs.ts";
 
 export const ACME = "https://github.com/acme/skills";
 export const ZETA = "https://gitlab.com/zeta/tools.git";
 export const HUB = "git@github.com:me/hub.git";
-const LIBRARY = "/home/me/.agents/skills";
+const LIBRARY = libraryPath;
 const WORKTREES = "/home/me/.agentx/worktrees";
 
-/** Two configurations that place skills in their own directories, two that read the library. */
+/**
+ * Two configurations that place skills in their own directories, two that read Universal's, and
+ * Universal.
+ */
 export const configurations: Configuration[] = [
   configuration("claude-code", {
     name: "Claude Code",
     plugin_dirs: ["/home/me/.claude/plugins/acme-tools"],
   }),
-  configuration("codex", { name: "Codex", reads_library: true }),
+  configuration("codex", { name: "Codex", reads_universal: true }),
   configuration("cursor", { name: "Cursor" }),
-  configuration("gemini-cli", { name: "Gemini CLI", reads_library: true }),
+  configuration("gemini-cli", { name: "Gemini CLI", reads_universal: true }),
+  universalConfiguration(),
 ];
-
-const universal = ["codex", "gemini-cli"];
 
 const placement = (
   configurationId: string,
@@ -46,14 +56,8 @@ const placement = (
   configuration: configurationId,
   kind,
   mode,
-  path:
-    mode === "library"
-      ? `${LIBRARY}/${name}`
-      : `/home/me/.${configurationId}/skills/${name}`,
+  path: `/home/me/.${configurationId}/skills/${name}`,
 });
-
-const libraryPlacements = (name: string) =>
-  universal.map((id) => placement(id, name, "library"));
 
 export const library: LibraryEntry[] = [
   {
@@ -61,9 +65,8 @@ export const library: LibraryEntry[] = [
     drift: ["not published"],
     kind: "managed",
     name: "draft",
-    placements: libraryPlacements("draft"),
+    placements: universalPlacements("draft"),
     state: "current",
-    universal,
   },
   {
     content_hash: "h-gone",
@@ -72,23 +75,24 @@ export const library: LibraryEntry[] = [
     name: "gone",
     placements: [
       placement("claude-code", "gone"),
-      ...libraryPlacements("gone"),
+      ...universalPlacements("gone"),
     ],
     source: ZETA,
     state: "current",
     subpath: "gone",
-    universal,
   },
   {
     content_hash: "h-pdf",
     kind: "managed",
     name: "pdf",
-    placements: [placement("claude-code", "pdf"), ...libraryPlacements("pdf")],
+    placements: [
+      placement("claude-code", "pdf"),
+      ...universalPlacements("pdf"),
+    ],
     source: ACME,
     source_hash: "h-pdf",
     state: "current",
     subpath: "pdf",
-    universal,
   },
   {
     content_hash: "h-letters",
@@ -96,13 +100,12 @@ export const library: LibraryEntry[] = [
     name: "pdf-letters",
     placements: [
       placement("claude-code", "pdf-letters"),
-      ...libraryPlacements("pdf-letters"),
+      ...universalPlacements("pdf-letters"),
     ],
     skill_folder: "/home/me/Code/skills/pdf-letters",
     source: HUB,
     source_hash: "h-pdf",
     state: "current",
-    universal,
     upstream: ACME,
     upstream_subpath: "pdf",
   },
@@ -113,11 +116,10 @@ export const library: LibraryEntry[] = [
     placements: [
       placement("claude-code", "release-notes"),
       placement("cursor", "release-notes", "symlink", "directory"),
-      ...libraryPlacements("release-notes"),
+      ...universalPlacements("release-notes"),
     ],
     source: HUB,
     state: "modified",
-    universal,
   },
   {
     candidate: {
@@ -126,19 +128,20 @@ export const library: LibraryEntry[] = [
     content_hash: "h-review",
     kind: "managed",
     name: "review",
-    placements: [placement("cursor", "review"), ...libraryPlacements("review")],
+    placements: [
+      placement("cursor", "review"),
+      ...universalPlacements("review"),
+    ],
     source: ACME,
     source_hash: "h-review-base",
     state: "modified",
     subpath: "review",
-    universal,
   },
   {
     content_hash: "h-scratch",
     kind: "unmanaged",
     name: "scratch",
-    placements: libraryPlacements("scratch"),
-    universal,
+    placements: universalPlacements("scratch"),
   },
 ];
 
@@ -153,7 +156,10 @@ const originOf = (name: string): SkillNode["origin"] => {
     : { kind: "source", source: entry.source ?? "" };
 };
 
-/** The node of a library skill: the library entry, and a symlink to it in each of `direct`. */
+/**
+ * The node of a library skill: the library entry, and a symlink to it in Universal's folder and in
+ * each of `direct`.
+ */
 const libraryNode = (
   name: string,
   hash: string,
@@ -165,6 +171,7 @@ const libraryNode = (
     ...direct.map((id) =>
       occurrenceAt(`/home/me/.${id}/skills/${name}`, hash, "symlink", resolved)
     ),
+    occurrenceAt(`${universalPath}/${name}`, hash, "symlink", resolved),
     occurrenceAt(`${LIBRARY}/${name}`, hash, "directory", resolved),
   ]);
 
@@ -269,7 +276,7 @@ const historyEvent = (
   message: subject,
   name: "pdf-letters",
   parents: [],
-  schema_version: 7,
+  schema_version: 8,
   subject,
   time,
   type: "history",
@@ -342,7 +349,7 @@ const skillFile = (
   binary: false,
   name,
   path,
-  schema_version: 7,
+  schema_version: 8,
   size: 0,
   type: "skill_file",
   ...fields,
@@ -391,7 +398,7 @@ const diffEvent = (
   name,
   patch,
   path,
-  schema_version: 7,
+  schema_version: 8,
   status,
   type: "diff",
 });
@@ -479,7 +486,7 @@ export const pdfVersions: SkillVersionEvent[] = [
     commit: "9d8e7f6a5b4c",
     content_hash: "h-pdf",
     name: "pdf",
-    schema_version: 7,
+    schema_version: 8,
     time: "2026-10-02T09:00:00Z",
     type: "skill_version",
   },
@@ -488,7 +495,7 @@ export const pdfVersions: SkillVersionEvent[] = [
     content_hash: "h-pdf-first",
     first: true,
     name: "pdf",
-    schema_version: 7,
+    schema_version: 8,
     time: "2026-09-14T12:00:00Z",
     type: "skill_version",
   },

@@ -11,6 +11,12 @@ import type {
   SkillOccurrence,
 } from "#/cli/events.gen.ts";
 
+/** The id of the Universal configuration: ~/.agents/skills, which many agents read besides their own. */
+export const UNIVERSAL = "universal";
+
+/** Whether `c` sees the skills placed in Universal and has no placement of its own. */
+export const seesUniversal = (c: Configuration) => c.placement === "universal";
+
 /** One occurrence of a skill as one agent configuration sees it. */
 export interface Sighting extends SkillOccurrence {
   configuration: string;
@@ -18,6 +24,8 @@ export interface Sighting extends SkillOccurrence {
   plugin?: string;
   /** The agent installed it itself: in its built-in skills folder, or in a plugin it installed. */
   built_in?: true;
+  /** The configuration reads Universal and has no placement of its own. */
+  reader?: true;
 }
 
 const dirname = (path: string) => {
@@ -90,8 +98,8 @@ const joined = new WeakMap<InventoryEvent, Map<string, Sighting[]>>();
 /**
  * The sightings of every skill node, by its physical id, sorted by configuration then path. An
  * agent that reaches one folder through two of the folders it reads loads it once, as Cursor
- * reaches a library skill through a link to it in its own skills folder, so it sees it once: at
- * the library, else at the first of the paths.
+ * reaches a skill through Universal's placement and a link in its own skills folder, so it sees it
+ * once: in Universal's folder, else at the first of the paths.
  */
 export const sightingsOf = (
   inventory: InventoryEvent
@@ -100,7 +108,7 @@ export const sightingsOf = (
   if (known !== undefined) {
     return known;
   }
-  const { library } = inventory.machine;
+  const { universal } = inventory.machine;
   const sightings = new Map<string, Sighting[]>();
   for (const node of inventory.skills) {
     const found: Sighting[] = [];
@@ -124,6 +132,7 @@ export const sightingsOf = (
             ...occurrence,
             configuration: c.id,
             ...(node.origin.kind === "agent" ? { built_in: true } : {}),
+            ...(seesUniversal(c) ? { reader: true } : {}),
           });
         }
       }
@@ -131,8 +140,8 @@ export const sightingsOf = (
     found.sort(
       (a, b) =>
         a.configuration.localeCompare(b.configuration) ||
-        Number(dirname(b.path) === library) -
-          Number(dirname(a.path) === library) ||
+        Number(dirname(b.path) === universal) -
+          Number(dirname(a.path) === universal) ||
         a.path.localeCompare(b.path)
     );
     const loaded = new Set<string>();

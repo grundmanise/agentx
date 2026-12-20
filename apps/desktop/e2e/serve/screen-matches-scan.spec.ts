@@ -131,7 +131,7 @@ const rowSays = (entry: LibraryEntry) => {
   } else if (entry.subpath === undefined) {
     what = "Hub skill";
   }
-  const seen = entry.placements.length > 0 || entry.universal.length > 0;
+  const seen = entry.placements.length > 0;
   return `${what} · ${seen ? "Enabled" : "Not in any agent"}`;
 };
 
@@ -178,8 +178,10 @@ const choices = (
   );
   const toRemove = pick(fromSources);
   const toFork = pick(fromSources);
-  // A universal agent reads the library, and has no switch of its own.
-  const own = inventory.configurations.filter((c) => !c.reads_library);
+  // An agent that reads Universal sees what Universal places, and has no switch of its own.
+  const own = inventory.configurations.filter(
+    (c) => c.placement !== "universal"
+  );
   const agent = pick(own);
   const toEdit = pick(inventory.library);
   // An unmanaged skill's chips are locked until it is imported.

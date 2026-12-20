@@ -5,7 +5,7 @@
 
 // The output schema version this app reads. An event of another version is
 // refused.
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 // What every event starts with.
 export interface Envelope {
@@ -24,9 +24,9 @@ export type DriftState =
   | "upstream removed"
   | "not published"
   | (string & Record<never, never>);
-export type PlacementMode = "symlink" | "copy" | "library";
-export type PlacementKind = "symlink" | "copy" | "directory" | "library";
-export type ConfigurationPlacement = "symlink" | "copy" | "library";
+export type PlacementMode = "symlink" | "copy" | "universal";
+export type PlacementKind = "symlink" | "copy" | "directory" | "universal";
+export type ConfigurationPlacement = "symlink" | "copy" | "universal";
 export type SkillOccurrenceKind = "symlink" | "copy" | "directory";
 export type SkillOriginKind = "source" | "hub" | "plugin" | "agent" | "machine";
 export type Transport = "stdio" | "sse" | "streamable-http";
@@ -139,6 +139,7 @@ export interface Machine {
   home: string;
   settings_file: string;
   library: string;
+  universal: string;
 }
 
 export interface Source {
@@ -173,7 +174,6 @@ export interface LibraryEntry {
   skill_folder?: string;
   folder_missing?: boolean;
   placements: LibraryPlacement[];
-  universal: string[];
 }
 
 export interface ChangedFile {
@@ -291,7 +291,7 @@ export interface Configuration {
   path: string;
   enabled: boolean;
   placement: ConfigurationPlacement;
-  reads_library: boolean;
+  reads_universal: boolean;
   skill_dirs: string[];
   plugin_dirs: string[];
   enabled_plugins: Record<string, boolean>;

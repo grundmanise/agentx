@@ -25,7 +25,6 @@ import {
   groupName,
   noFilters,
   showCounts,
-  UNIVERSAL,
 } from "#/screens/skills/projection.ts";
 import type {
   Filters,
@@ -33,6 +32,7 @@ import type {
   SkillRow,
   State,
 } from "#/screens/skills/projection.ts";
+import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
 
 const shows: { value: Show; label: string }[] = [
   { label: "All skills", value: "all" },
@@ -49,7 +49,7 @@ const states: { value: State; label: string }[] = [
   { label: "Disabled", value: "disabled" },
 ];
 
-/** The names of the clients that read the library, for the Universal choice. */
+/** The names of the clients that read Universal, for the Universal choice. */
 export const universalNames = (universal: Configuration[]) =>
   universal.map((c) => c.name).join(", ");
 
@@ -72,21 +72,21 @@ export const AgentChoices = ({
   universal: withUniversal = true,
 }: {
   configurations: Configuration[];
-  /** Whether the clients that read the library are one Universal choice. */
+  /** Whether Universal and the clients that read it are one Universal choice. */
   universal?: boolean;
   /** The agents of the filters: configuration ids, and UNIVERSAL. */
   checked: string[];
   onToggle: (agent: string, checked: boolean) => void;
 }) => {
-  const universal = withUniversal
-    ? configurations.filter((c) => c.reads_library)
-    : [];
+  const universal = withUniversal ? configurations.filter(seesUniversal) : [];
   const choices: {
     id: string;
     name: string;
     label: ReactNode;
   }[] = configurations
-    .filter((c) => !universal.includes(c))
+    .filter(
+      (c) => !universal.includes(c) && !(withUniversal && c.id === UNIVERSAL)
+    )
     .map((c) => ({
       id: c.id,
       label: (
@@ -174,8 +174,8 @@ export const AgentChoices = ({
 
 /**
  * The Filter button and its popover: SHOW (one of: every skill, one of the fixed groups, or the
- * skills with an update), STATE (one of), AGENTS (any of, Universal standing for every client
- * that reads the library), and Reset filters while any is applied. It scrolls when the window has
+ * skills with an update), STATE (one of), AGENTS (any of, Universal standing for itself and every
+ * client that reads it), and Reset filters while any is applied. It scrolls when the window has
  * no room for all of it.
  */
 export const FilterPopover = ({

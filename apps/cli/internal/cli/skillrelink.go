@@ -21,7 +21,7 @@ func newSkillRelinkCommand(inv *invocation) *cobra.Command {
 		Long:        "Tell agentx where a hub skill's folder moved to, or pick an empty folder to restore the skill's files there.",
 		Example: examples(
 			"agentx skill relink pdf ~/Code/skills/pdf", "pdf's folder moved to ~/Code/skills/pdf",
-			"agentx skill relink pdf ~/.agents/skills/pdf", "restore pdf in the library",
+			"agentx skill relink pdf ~/.agentx/skills/pdf", "restore pdf in the library",
 		),
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {

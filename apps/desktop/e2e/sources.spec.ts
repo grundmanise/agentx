@@ -643,6 +643,8 @@ test("names and targets: two cards and one enabled agent turned off", async ({
       "docx",
       "--to",
       "claude-code",
+      "--to",
+      "universal",
     ],
     {
       events: [
@@ -699,7 +701,6 @@ test("names and targets: two cards and one enabled agent turned off", async ({
           source: ACME,
           state: "current",
           subpath: "skills/docx",
-          universal: [],
         },
       ],
       scan_counter: 2,
@@ -711,7 +712,7 @@ test("names and targets: two cards and one enabled agent turned off", async ({
   // An added skill keeps its place.
   expect(await skillNames(grid(page, "acme/skills"))).toEqual(acmeNames);
   expect(commandLines(cli)).toContain(
-    `skill add ${ACME} --name artifacts --name docx --to claude-code`
+    `skill add ${ACME} --name artifacts --name docx --to claude-code --to universal`
   );
 });
 
@@ -913,38 +914,55 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
     "src",
     /%3EAi%3C/u
   );
+  // Universal comes first, its agents' logos stacked, chosen as it is enabled; a click leaves it out.
+  const universal = bar(page).getByRole("button", {
+    exact: true,
+    name: "Universal",
+  });
+  await expect(universal).toHaveAttribute("aria-pressed", "true");
+  await universal.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(
+    "Universal, read by Codex and Gemini CLI"
+  );
+  await universal.click();
+  await expect(universal).toHaveAttribute("aria-pressed", "false");
   await target(page, "Kilo Code").hover();
   await expect(page.getByRole("tooltip")).toHaveText("Kilo Code");
 
   await target(page, "3 more agents").click();
   const picker = page.getByRole("dialog", { name: "Where to install" });
   await expect(picker).toHaveAccessibleDescription(
-    "Choose agents to add the skill to. It is always available to universal agents."
+    "Choose agents to add the skill to. Universal agents get it through Universal."
   );
   // The term explains itself on hover.
-  await picker.getByRole("button", { name: "universal agents" }).hover();
+  await picker.getByRole("button", { name: "Universal agents" }).hover();
   await expect(page.getByRole("tooltip")).toHaveText(
-    "Universal agents read your skills library, ~/.agents/skills, so every skill you add reaches them."
+    "Universal agents read Universal's skills folder, ~/.agents/skills, so they get every skill you add to Universal."
   );
-  // Every agent by name, the universal ones among them, locked on with the Universal pill.
+  // Every agent by name, Universal and the agents that read it among them: those have the
+  // Universal pill and a check that follows Universal's.
   const agents = picker.getByRole("list", { name: "Agents" });
   await expect(agents.getByRole("listitem")).toHaveText([
     /^Aider/u,
     /^Amp/u,
     /^Claude Code/u,
     /^Cline/u,
-    "CodexUniversal/home/me/.codexAlways on",
+    "CodexUniversal/home/me/.codexOff with Universal",
     /^Cursor/u,
     /^Devin/u,
-    "Gemini CLIUniversal/home/me/.gemini-cliAlways on",
+    "Gemini CLIUniversal/home/me/.gemini-cliOff with Universal",
     /^Kilo Code/u,
+    /^Universal/u,
     /^Zed/u,
   ]);
-  // The Universal pill says the same, from the keyboard too.
+  await expect(
+    agents.getByRole("checkbox", { name: "Universal" })
+  ).not.toBeChecked();
+  // The Universal pill says what universal agents are, from the keyboard too.
   await page.mouse.move(0, 0);
   await agents.getByRole("button", { name: "Universal" }).first().focus();
   await expect(page.getByRole("tooltip")).toContainText(
-    "Universal agents read your skills library"
+    "Universal agents read Universal's skills folder"
   );
   expect(
     await agents
@@ -958,12 +976,13 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
     "Cursor",
     "Devin",
     "Kilo Code",
+    "Universal",
     "Zed",
   ]);
   const search = picker.getByRole("searchbox", { name: "Search agents" });
   await search.fill("gem");
   await expect(agents.getByRole("listitem")).toHaveText([
-    "Gemini CLIUniversal/home/me/.gemini-cliAlways on",
+    "Gemini CLIUniversal/home/me/.gemini-cliOff with Universal",
   ]);
   await search.fill("ze");
   await agents.getByText("Zed", { exact: true }).click();
@@ -1021,10 +1040,10 @@ test("Select all, two deselected, agents as enabled: --all with --except and no 
   ).toBeVisible();
   await expect(selectAll(page)).toHaveAccessibleName("2 of 4 selected");
   await expect(selectAll(page)).toHaveAttribute("aria-checked", "mixed");
-  // The Universal stack is always on: a locked mark, not a toggle.
-  await expect(bar(page)).toContainText(
-    "Skills are always added to universal agents: Codex and Gemini CLI"
-  );
+  // Universal is a target like the others, chosen while it is enabled.
+  await expect(
+    bar(page).getByRole("button", { exact: true, name: "Universal" })
+  ).toHaveAttribute("aria-pressed", "true");
   await bar(page).getByRole("button", { name: "Add 2" }).click();
   await add.started;
   await expect(toasts(page).getByText("Added 2 skills")).toBeVisible();

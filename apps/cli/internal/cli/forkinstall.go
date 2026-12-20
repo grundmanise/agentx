@@ -603,9 +603,7 @@ func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targ
 	place := in.managed == nil
 	if place {
 		for _, t := range targets {
-			if !t.atLibrary {
-				sweepStaged(t.dir)
-			}
+			sweepStaged(t.dir)
 		}
 	}
 	m := home.NewMutation(inv.dirs.Home)
@@ -701,7 +699,7 @@ func (inv *invocation) reportHubInstall(ctx context.Context, in *hubInstall, don
 		return nil
 	}
 	rows := inv.ownPlacements(f.name, done.placed, ev.Placements)
-	line += ": " + out.paint(noteStyle, plural(len(rows), "placement"))
+	line += ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
 	inv.summary += " in " + plural(len(done.placed), "configuration")
 	if n := len(done.skipped); n > 0 {
 		line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
@@ -709,7 +707,5 @@ func (inv *invocation) reportHubInstall(ctx context.Context, in *hubInstall, don
 	}
 	out.done(line)
 	inv.printPlacementRows(f.name, rows)
-	inv.printUniversal(ev.Universal)
-	inv.summary += universalClause(ev.Universal)
 	return nil
 }

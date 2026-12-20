@@ -22,3 +22,5 @@ Some agents also read other agents' skills folders: Cursor reads `~/.claude/skil
 
 - A skill only in another agent's folder does not show under the agent that reads that folder. To reach every agent, put the skill in the library: agents that read it see it there, and agentx places it in the folder of every other agent.
 - Plugins and MCP servers follow the same rule: Cursor loads Claude Code plugins, and agentx lists them under Claude Code only.
+
+_Amendment, 2026-12-18:_ The library is `~/.agentx/skills`, and no agent reads it. `~/.agents/skills` is the skills folder of the Universal configuration. Where the text above says an agent reads the library, read that it reads the Universal folder, `reads_universal` in an inventory: it sees Universal's placements and has none of its own. A skills folder linked to the Universal folder shares Universal's placements. A skill is removed from Universal, and so from every agent that reads its folder, with `--from universal`, and stays on the machine. See [ADR 0028](0028-the-library-lives-in-agentx-home-and-universal-is-an-agent.md).
