@@ -135,12 +135,21 @@ export const sightsOf = (
     }
   };
   const byId = new Map(configurations.map((c) => [c.id, c]));
+  const name = agentNameOf(row);
   for (const r of [row, ...others]) {
     const mine = r === row;
     const content = contentHashOf(r) || r.key;
     if (r.entry !== undefined) {
       for (const agent of libraryAgents(r, configurations)) {
-        add({ key: LIBRARY, kind: "library", label: "" }, content, agent, mine);
+        const library =
+          r.name === name
+            ? { key: LIBRARY, kind: "library" as const, label: "" }
+            : {
+                key: `${LIBRARY}:${r.name}`,
+                kind: "library" as const,
+                label: r.name,
+              };
+        add(library, content, agent, mine);
       }
       continue;
     }
@@ -158,7 +167,7 @@ export const sightsOf = (
   for (const place of kept) {
     place.agents.sort(byPopularity);
   }
-  return { name: agentNameOf(row), own: [...own], places: kept };
+  return { name, own: [...own], places: kept };
 };
 
 /** The places each agent sees, by the agent's id. */
@@ -197,6 +206,14 @@ export const clashingOf = (sights: NameSights): Configuration[] => {
   const by = placesByAgent(sights);
   return agentsOf(sights).filter((a) => skillsIn(by.get(a.id) ?? []) > 1);
 };
+
+/** Whether an agent that sees the skill of `sights` also sees another skill of its name. */
+export const seenTwice = (sights: NameSights) =>
+  clashingOf(sights).some((a) =>
+    sights.places.some(
+      (p) => sights.own.includes(p.key) && p.agents.some((b) => b.id === a.id)
+    )
+  );
 
 /** Agents in runs that share a key, in the order of their first agent. */
 const groupBy = (
@@ -291,7 +308,7 @@ export interface SightsTable {
 const headingOf = (place: Place) => {
   switch (place.kind) {
     case "library": {
-      return "Your skill";
+      return place.label === "" ? "Your skill" : place.label;
     }
     case "plugin": {
       return place.label;

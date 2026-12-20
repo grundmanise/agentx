@@ -14,7 +14,7 @@ import { bannerFor } from "#/screens/skills/banners.ts";
 import type { BannerFacts } from "#/screens/skills/banners.ts";
 import { glyphOf, glyphTitle } from "#/screens/skills/projection.ts";
 import type { PillKind, SkillRow } from "#/screens/skills/projection.ts";
-import { clashText, sightsOf } from "#/screens/skills/sights.ts";
+import { seenTwice, sightsOf } from "#/screens/skills/sights.ts";
 
 /** How many agent client logos a row shows before "+n". */
 const MAX_LOGOS = 4;
@@ -68,12 +68,10 @@ const SkillRowView = ({
     .map((id) => configurations.find((c) => c.id === id))
     .filter((c) => c !== undefined);
   const shown = clients.slice(0, MAX_LOGOS);
-  const clash =
-    row.sameName === undefined
-      ? undefined
-      : clashText(sightsOf(row, row.sameName, configurations));
   const alert = alertOf(row, configurations, facts);
-  const duplicate = clash !== undefined;
+  const duplicate =
+    row.sameName !== undefined &&
+    seenTwice(sightsOf(row, row.sameName, configurations));
   const description = [
     glyphTitle(row),
     ...row.pills.map((pill) => pill.label),

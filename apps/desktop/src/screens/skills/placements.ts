@@ -114,6 +114,19 @@ export const importOf = (row: SkillRow): Importability | undefined => {
   if (recorded?.refusal !== undefined) {
     return { why: refusalText(recorded.refusal) };
   }
+  const kept = row.sameName?.find(
+    (r) => r.entry !== undefined && r.kind !== "disk"
+  );
+  if (
+    kept !== undefined &&
+    row.entry === undefined &&
+    row.nameInLibrary === undefined
+  ) {
+    return {
+      copyOf: kept.name,
+      why: `Your library already has ${kept.name}. Remove this copy instead`,
+    };
+  }
   if (recorded !== undefined && recorded.managed !== true) {
     return { args: adoptLine(row.name) };
   }
@@ -121,15 +134,6 @@ export const importOf = (row: SkillRow): Importability | undefined => {
     return recorded === undefined
       ? { args: adoptLine(row.name) }
       : { why: "agentx already manages it" };
-  }
-  const kept = row.sameName?.find(
-    (r) => r.entry !== undefined && r.kind !== "disk"
-  );
-  if (kept !== undefined && row.nameInLibrary === undefined) {
-    return {
-      copyOf: kept.name,
-      why: `Your library already has ${kept.name}. Remove this copy instead`,
-    };
   }
   const sighting = sightingOf(row);
   if (sighting === undefined) {
