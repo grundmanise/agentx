@@ -442,7 +442,8 @@ jobs:
       - name: Upload the debug symbols
         run: |
           mkdir "$RUNNER_TEMP/symbols"
-          cp -R "apps/desktop/src-tauri/target/$TARGET/release/agentx-desktop.dSYM" "$RUNNER_TEMP/symbols/"
+          # cargo links the dSYM in release/ to the one in deps/: -L copies it, not the link.
+          cp -RL "apps/desktop/src-tauri/target/$TARGET/release/agentx-desktop.dSYM" "$RUNNER_TEMP/symbols/"
           hog error-tracking upload "$RUNNER_TEMP/symbols" \
             --release-name agentx-desktop --release-version "$VERSION"
 
