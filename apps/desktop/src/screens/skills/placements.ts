@@ -124,7 +124,7 @@ export const importOf = (row: SkillRow): Importability | undefined => {
   ) {
     return {
       copyOf: kept.name,
-      why: `Your library already has ${kept.name}. Remove the duplicate instead`,
+      why: `Your library already has the ${kept.name} skill`,
     };
   }
   if (recorded !== undefined && recorded.managed !== true) {

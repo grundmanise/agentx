@@ -534,6 +534,6 @@ test("a folder under another name whose SKILL.md gives a library skill's name is
   assert.equal(removableCopy(folder, folder.sameName ?? []), folder);
   assert.deepEqual(importOf(folder), {
     copyOf: "pdf",
-    why: "Your library already has pdf. Remove the duplicate instead",
+    why: "Your library already has the pdf skill",
   });
 });
