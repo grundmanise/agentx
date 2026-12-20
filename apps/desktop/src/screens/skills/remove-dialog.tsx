@@ -148,7 +148,7 @@ export const RemoveDialog = ({
           </AlertDialogTitle>
           <AlertDialogDescription>
             {kept !== undefined &&
-              `This will keep the ${kept} skill, but remove this duplicate skill from:`}
+              `This will keep the ${kept} skill in your library, but remove the duplicate skill from:`}
             {kept === undefined &&
               (losing.length > 0
                 ? "Removes it from:"
