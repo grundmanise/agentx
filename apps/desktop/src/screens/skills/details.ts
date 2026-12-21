@@ -121,8 +121,8 @@ const sourceDetails = (
 const hubDetails = (row: SkillRow, entry: LibraryEntry): Detail[] => {
   const details: Detail[] = [];
   if (entry.upstream !== undefined) {
-    // The skill's folder in the repository it was forked from, as the fork's name in HISTORY
-    // opens; the repository when the host's pages are unknown.
+    // The skill's folder in the repository it was forked from, as its name in HISTORY opens; the
+    // repository when the host's pages are unknown.
     const forkedAt = skillPage(
       entry.upstream,
       "HEAD",
