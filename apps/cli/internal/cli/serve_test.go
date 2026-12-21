@@ -393,6 +393,35 @@ func TestServeWatchesAToolsInstallRecords(t *testing.T) {
 	equal(t, "stderr", p.stderr.String(), "")
 }
 
+// TestServeWatchesPluginsAndMCPServers covers what agents read besides
+// their skills folders: a plugin that leaves an agent's plugin cache, and an
+// MCP server written into an agent's configuration file, reach the next
+// inventory without a refresh.
+func TestServeWatchesPluginsAndMCPServers(t *testing.T) {
+	t.Parallel()
+	h := serveHarness(t)
+	count := func(inventory jsonEvent, key string) int {
+		list, _ := inventory[key].([]any)
+		return len(list)
+	}
+	formatter := filepath.Join(h.home, ".codex", "plugins", "cache", "acme", "formatter")
+	writeFile(t, mkdirs(t, filepath.Join(formatter, "1.0.0", ".codex-plugin"), "plugin.json"), `{"name": "formatter", "version": "1.0.0"}`)
+	writeFile(t, mkdirs(t, filepath.Join(formatter, "1.0.0", "skills", "format"), "SKILL.md"), skill("format", "Format the code"))
+	mkdirs(t, filepath.Join(h.home, ".claude"), "settings.json")
+	p := h.serve(t, "--json")
+	equal(t, "plugins", count(p.next("inventory"), "plugins"), 1)
+	// Wait until serve is idle: its first scan created the lock file, a
+	// change in agentx home that schedules one more scan.
+	p.refreshed("idle")
+
+	remove(t, formatter)
+	equal(t, "plugins after the removal", count(p.next("inventory"), "plugins"), 0)
+	replaceFile(t, filepath.Join(h.home, ".claude.json"), `{"mcpServers": {"docs": {"command": "docs-server"}}}`)
+	equal(t, "mcp_servers", count(p.next("inventory"), "mcp_servers"), 1)
+	equal(t, "exit", p.close(), 0)
+	equal(t, "stderr", p.stderr.String(), "")
+}
+
 // TestServeKeepsServingWhenTheStoreCannotBeRead breaks the home
 // repo under a running serve and repairs it. The scan in between still
 // succeeds, with the library listed empty and a warning saying why, so the

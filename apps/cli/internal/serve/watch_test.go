@@ -35,6 +35,28 @@ func TestAcceptKeepsTheDirectoriesTheWatchesCover(t *testing.T) {
 	}
 }
 
+func TestShallowAcceptKeepsTheLevelsItWatches(t *testing.T) {
+	t.Parallel()
+	shallow := []Shallow{{Dir: "/h/.codex/plugins/cache", Depth: 2}, {Dir: "/h/.cursor/plugins/local"}}
+	tests := []struct {
+		dir  string
+		want bool
+	}{
+		{"/h/.codex/plugins/cache", true},
+		{"/h/.codex/plugins/cache/acme/formatter", true},
+		{"/h/.codex/plugins/cache/acme/formatter/1.0.0", false},
+		{"/h/.codex/plugins/cache/.tmp", false},
+		{"/h/.codex/plugins", false},
+		{"/h/.cursor/plugins/local", true},
+		{"/h/.cursor/plugins/local/lint", false},
+	}
+	for _, tt := range tests {
+		if got := shallowAccept(tt.dir, shallow); got != tt.want {
+			t.Errorf("shallowAccept(%s) = %v, want %v", tt.dir, got, tt.want)
+		}
+	}
+}
+
 func TestExtendAddsTheDirectoriesSymlinksLeadOutOfTheTrees(t *testing.T) {
 	t.Parallel()
 	tmp, err := filepath.EvalSymlinks(t.TempDir())

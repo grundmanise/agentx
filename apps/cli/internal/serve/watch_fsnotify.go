@@ -19,13 +19,14 @@ import (
 // watcher library is not recursive: on Linux one inotify watch each, on
 // macOS without cgo one kqueue descriptor per directory and per file in it.
 // A directory that does not exist is waited for in its nearest existing
-// parent, where only a change to the entry on the way to it is a signal.
+// parent, and a file in its directory: there only a change to the entry on
+// the way to one, or to the file, is a signal.
 type fsnotifyBackend struct {
 	w       *fsnotify.Watcher
 	watched map[string]bool // real paths with a watch
 
 	mu      sync.Mutex
-	parents map[string]map[string]bool // real paths watched only for a missing directory, to the names of the entries in them that are signals
+	parents map[string]map[string]bool // real paths watched only for a missing directory or a file, to the names of the entries in them that are signals
 }
 
 func newBackend(sig signals) (backend, error) {
@@ -60,8 +61,9 @@ func newBackend(sig signals) (backend, error) {
 }
 
 // signals reports whether a change to the entry at path is a change signal:
-// it is, unless it is in a parent watched only for a missing directory and
-// is neither on the way to one nor a watched directory.
+// it is, unless it is in a parent watched only for a missing directory or a
+// file and is neither on the way to one, nor that file, nor a watched
+// directory.
 func (b *fsnotifyBackend) signals(path string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -71,10 +73,12 @@ func (b *fsnotifyBackend) signals(path string) bool {
 
 // sync adds a watch for every directory that exists now and lacks one, and
 // for the nearest existing parent of every one that does not, and drops the
-// watches of directories that disappeared. A watch fsnotify has already
-// dropped with its directory is dropped again without complaint.
-func (b *fsnotifyBackend) sync(dirs, trees []string) error {
-	want, err := roots(dirs)
+// watches of directories that disappeared. A file is watched through its
+// directory, where only a change to the file is a signal, unless the
+// directory is watched whole anyway. A watch fsnotify has already dropped
+// with its directory is dropped again without complaint.
+func (b *fsnotifyBackend) sync(set watchSet) error {
+	want, err := roots(set.dirs)
 	if err != nil {
 		return err
 	}
@@ -82,24 +86,46 @@ func (b *fsnotifyBackend) sync(dirs, trees []string) error {
 	for _, r := range want {
 		seen[r] = true
 	}
-	for _, tree := range trees {
+	for _, tree := range set.trees {
 		real, err := filepath.EvalSymlinks(tree)
 		if err != nil {
 			continue // missing: not in want either
 		}
 		want = subdirs(real, want, seen)
 	}
+	for _, s := range shallowRoots(set.shallow) {
+		if !seen[s.Dir] {
+			seen[s.Dir] = true
+			want = append(want, s.Dir)
+		}
+		want = within(s.Dir, s.Depth, want, seen)
+	}
 	parents := map[string]map[string]bool{}
-	for _, dir := range slices.Concat(dirs, trees) {
-		parent, name, ok := nearest(dir)
-		if !ok || seen[parent] {
-			continue
+	waitIn := func(parent, name string) {
+		if seen[parent] {
+			return
 		}
 		if parents[parent] == nil {
 			parents[parent] = map[string]bool{}
 			want = append(want, parent)
 		}
 		parents[parent][name] = true
+	}
+	missing := slices.Concat(set.dirs, set.trees)
+	for _, s := range set.shallow {
+		missing = append(missing, s.Dir)
+	}
+	for _, file := range filePaths(set.files) {
+		if dir, err := filepath.EvalSymlinks(filepath.Dir(file)); err == nil {
+			waitIn(dir, filepath.Base(file))
+		} else {
+			missing = append(missing, filepath.Dir(file))
+		}
+	}
+	for _, dir := range missing {
+		if parent, name, ok := nearest(dir); ok {
+			waitIn(parent, name)
+		}
 	}
 	for _, real := range want {
 		if names := parents[filepath.Dir(real)]; names != nil {

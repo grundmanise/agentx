@@ -102,12 +102,7 @@ func (g grok) Plugins(d home.Dirs, warn func(string)) []InstalledPlugin {
 			candidates = append(candidates, found{dir: path})
 		}
 	}
-	installDir := filepath.Join(dir, "installed-plugins")
-	if rel, ok := strings.CutPrefix(config.InstallDir, "~/"); ok {
-		installDir = filepath.Join(d.User, rel)
-	} else if config.InstallDir != "" {
-		installDir = config.InstallDir
-	}
+	installDir := grokInstallDir(d, dir, config)
 	var registry grokRegistry
 	readJSON(filepath.Join(installDir, "registry.json"), &registry, warn)
 	for _, key := range slices.Sorted(maps.Keys(registry.Repos)) {
@@ -177,6 +172,18 @@ func (g grok) Plugins(d home.Dirs, warn func(string)) []InstalledPlugin {
 // readGrokPluginsConfig reads the [plugins] table of managed_config.toml,
 // then config.toml, in the Grok home dir. A list that is not a list of
 // strings is left out.
+// grokInstallDir is where Grok installs plugins: installed-plugins in its
+// configuration directory dir, or the directory config names.
+func grokInstallDir(d home.Dirs, dir string, config grokPluginsConfig) string {
+	if rel, ok := strings.CutPrefix(config.InstallDir, "~/"); ok {
+		return filepath.Join(d.User, rel)
+	}
+	if config.InstallDir != "" {
+		return config.InstallDir
+	}
+	return filepath.Join(dir, "installed-plugins")
+}
+
 func readGrokPluginsConfig(dir string, warn func(string)) grokPluginsConfig {
 	var config grokPluginsConfig
 	for _, name := range []string{"managed_config.toml", "config.toml"} {
