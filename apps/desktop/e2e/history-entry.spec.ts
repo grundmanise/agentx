@@ -1,5 +1,5 @@
-// The History sheet of a hub skill: the subject of the commit that created a fork links to its
-// origin's page.
+// The History sheet of a hub skill: the subject of the commit that created a fork links to the
+// skill it came from.
 import type { Page } from "@playwright/test";
 
 import { ACME, inventory, registerShowReads } from "./fixtures/skills.ts";
@@ -24,7 +24,7 @@ const openSheet = async (cli: MockCli, page: Page) => {
   await expect(sheet(page)).toBeVisible();
 };
 
-test("the subject of a fork's first commit links to the skill and the page it came from", async ({
+test("the subject of a fork's first commit links to the skill it came from", async ({
   cli,
   page,
 }) => {
@@ -37,12 +37,9 @@ test("the subject of a fork's first commit links to the skill and the page it ca
   await files.click();
   await expect(files).toHaveAttribute("aria-expanded", "true");
 
-  // The fork's name leads to the skill's folder in its source, the source to its page.
+  // The source's skill leads to its folder, as Forked from does.
   const links = sheet(page).getByRole("link");
-  await expect(links).toHaveText(["pdf-letters", `${ACME}/pdf`]);
-  await links.first().click();
-  await links.last().click();
-  await expect
-    .poll(() => cli.openedUrls)
-    .toEqual([`${ACME}/tree/HEAD/pdf`, ACME]);
+  await expect(links).toHaveText([`${ACME}/pdf`]);
+  await links.click();
+  await expect.poll(() => cli.openedUrls).toEqual([`${ACME}/tree/HEAD/pdf`]);
 });

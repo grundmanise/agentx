@@ -68,10 +68,31 @@ test("a fork's origin links its name, and only to an https page", () => {
     "https://github.com/acme/skills/tools/two words"
   );
   assert.equal(originParts({ ...fork, subject: "Rename it" }), undefined);
-  // Only a fork of a source's skill links the fork's name.
   assert.deepEqual(
     subjectSegments(fork).map((r) => r.page),
     [undefined, url]
+  );
+  // A source's skill links its name to the skill's folder, never the fork's name.
+  const acme = "https://github.com/acme/skills";
+  const folder = `${acme}/tree/HEAD/pdf`;
+  assert.deepEqual(
+    subjectSegments({
+      ...first,
+      origin: {
+        kind: "source",
+        path: "pdf",
+        skill: "pdf",
+        skill_url: folder,
+        source: acme,
+        url: acme,
+      },
+      subject: `Fork pdf from ${acme}/pdf at 3f2a9c1`,
+    }),
+    [
+      { text: "Fork pdf from " },
+      { page: folder, text: `${acme}/pdf` },
+      { text: " at 3f2a9c1" },
+    ]
   );
 
   assert.equal(originPage({ ...fork, origin }), undefined);
@@ -97,6 +118,11 @@ test("the meta line names the machine, and stored upstream versions are left out
     /· 7c41e09b · 1 file$/u
   );
   assert.match(metaOf(at, "m-1"), /^[^·]+ · 1 file$/u);
+  // A commit that changed no file, such as a fork of an unedited skill, gives no count.
+  assert.match(
+    metaOf({ ...at, files: [], machine: "m-1" }, "m-1"),
+    /· this (?:machine|Mac)$/u
+  );
   assert.equal(isShown({ ...at, import: true }), false);
   assert.equal(isShown(at), true);
 });

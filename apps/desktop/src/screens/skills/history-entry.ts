@@ -11,26 +11,34 @@ const HERE = isMac ? "this Mac" : "this machine";
 
 /**
  * What the meta line of an entry says: the date when it has one, the machine that wrote the commit when known (this
- * one by name, another by the start of its id) and the number of files.
+ * one by name, another by the start of its id) and the number of files it changed, when any.
  */
 export const metaOf = (e: HistoryEvent, here: string | undefined) => {
   const parts = e.time === undefined ? [] : [formatDate(e.time)];
   if (e.machine !== undefined) {
     parts.push(e.machine === here ? HERE : e.machine.slice(0, 8));
   }
-  parts.push(files(e.files.length));
+  if (e.files.length > 0) {
+    parts.push(files(e.files.length));
+  }
   return parts.join(" · ");
 };
 
 /** Whether History lists a commit: every one but the upstream versions agentx stored. */
 export const isShown = (e: HistoryEvent) => e.import !== true;
 
+/** An https URL, which the window opens; undefined for anything else. */
+const https = (url: string | undefined) =>
+  url?.startsWith("https://") === true ? url : undefined;
+
 /**
  * The page of the skill a fork came from, on the commit that created the fork, when the CLI knows
- * one: an https URL alone, since the window opens nothing else.
+ * one: for a source's skill its directory, as the Forked from row opens it, else the origin's page;
+ * an https URL alone, since the window opens nothing else.
  */
 export const originPage = (e: HistoryEvent) =>
-  e.origin?.url?.startsWith("https://") === true ? e.origin.url : undefined;
+  https(e.origin?.kind === "source" ? e.origin.skill_url : undefined) ??
+  https(e.origin?.url);
 
 /**
  * Text as the CLI writes it into a commit's subject: a control character as a space, runs of
@@ -75,10 +83,6 @@ export const originParts = (e: HistoryEvent) => {
       };
 };
 
-/** An https URL, which the window opens; undefined for anything else. */
-const https = (url: string | undefined) =>
-  url?.startsWith("https://") === true ? url : undefined;
-
 /** A run of an entry's subject, with the page it links to, if any. */
 interface Segment {
   text: string;
@@ -86,46 +90,18 @@ interface Segment {
 }
 
 /**
- * An entry's subject in runs, of text and of links. On the commit that created a fork, the
- * origin's name links to its page, and for a fork of a source's skill, the fork's name, after
- * "Fork", links to the page of the skill's directory at the commit it was forked from, each when
- * the CLI knows it.
+ * An entry's subject in runs, of text and of links: on the commit that created a fork, the
+ * origin's name links to its page, when the CLI knows it.
  */
 export const subjectSegments = (e: HistoryEvent): Segment[] => {
-  const links: { at: number; end: number; page: string }[] = [];
-  const skillPage =
-    e.origin?.kind === "source" ? https(e.origin.skill_url) : undefined;
-  const from = e.subject.indexOf(" from ");
-  if (
-    skillPage !== undefined &&
-    e.subject.startsWith("Fork ") &&
-    from > "Fork ".length
-  ) {
-    links.push({ at: "Fork ".length, end: from, page: skillPage });
-  }
   const page = originPage(e);
   const parts = page === undefined ? undefined : originParts(e);
-  if (page !== undefined && parts !== undefined) {
-    const at = parts.before.length;
-    links.push({ at, end: at + parts.name.length, page });
+  if (page === undefined || parts === undefined) {
+    return [{ text: e.subject }];
   }
-  const segments: Segment[] = [];
-  let done = 0;
-  for (const link of links) {
-    if (link.at < done) {
-      continue;
-    }
-    if (link.at > done) {
-      segments.push({ text: e.subject.slice(done, link.at) });
-    }
-    segments.push({
-      page: link.page,
-      text: e.subject.slice(link.at, link.end),
-    });
-    done = link.end;
-  }
-  if (done < e.subject.length) {
-    segments.push({ text: e.subject.slice(done) });
-  }
-  return segments;
+  return [
+    { text: parts.before },
+    { page, text: parts.name },
+    { text: parts.after },
+  ].filter((s) => s.text !== "");
 };
