@@ -53,7 +53,7 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 		}
 		tip := h.ref(lineage.ForkRef(name))
 		equal(t, name+": the parent", h.storeGit("rev-list", "--parents", "-1", tip), tip+" "+imports[name])
-		equal(t, name+": the subject", h.storeGit("log", "-1", "--format=%s", tip), "Fork "+name+" from "+s.url+"/skills/"+name+" at "+short(h.trailer(imports[name], lineage.TrailerHash)))
+		equal(t, name+": the subject", h.storeGit("log", "-1", "--format=%s", tip), "Fork "+name+" from "+s.url)
 		if info, err := os.Lstat(filepath.Join(h.library, name)); err != nil || !info.IsDir() {
 			t.Errorf("%s: the library entry is not the skill folder: %v", name, err)
 		}

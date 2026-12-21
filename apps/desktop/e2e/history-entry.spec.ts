@@ -29,17 +29,16 @@ test("the subject of a fork's first commit links to the skill it came from", asy
   page,
 }) => {
   await openSheet(cli, page);
-  const subject =
-    "Fork pdf-letters from https://github.com/acme/skills/pdf at h-pdf";
+  const subject = "Fork pdf-letters from https://github.com/acme/skills";
   const files = sheet(page).getByRole("button", {
     name: `Show the files of ${subject}`,
   });
   await files.click();
   await expect(files).toHaveAttribute("aria-expanded", "true");
 
-  // The source's skill leads to its folder, as Forked from does.
+  // The fork's name leads to the skill's folder in its source, as Forked from does.
   const links = sheet(page).getByRole("link");
-  await expect(links).toHaveText([`${ACME}/pdf`]);
+  await expect(links).toHaveText(["pdf-letters"]);
   await links.click();
   await expect.poll(() => cli.openedUrls).toEqual([`${ACME}/tree/HEAD/pdf`]);
 });

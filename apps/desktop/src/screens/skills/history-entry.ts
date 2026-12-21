@@ -1,5 +1,5 @@
 // What History shows of an entry, as pure functions over its `history` event: the meta line, and
-// the subject in runs of text and links, the name of a fork's origin linking to its page.
+// the subject in runs of text and links to where a fork came from.
 import type { ForkOrigin, HistoryEvent } from "#/cli/events.gen.ts";
 import { formatDate } from "#/lib/dates.ts";
 import { isMac } from "#/lib/platform.ts";
@@ -32,13 +32,16 @@ const https = (url: string | undefined) =>
   url?.startsWith("https://") === true ? url : undefined;
 
 /**
- * The page of the skill a fork came from, on the commit that created the fork, when the CLI knows
- * one: for a source's skill its directory, as the Forked from row opens it, else the origin's page;
- * an https URL alone, since the window opens nothing else.
+ * The page of what a fork came from, on the commit that created the fork, when the CLI knows one:
+ * a plugin's or a skill's, an https URL alone, since the window opens nothing else. A source's is
+ * no link: the fork's name links to the skill's folder in it.
  */
 export const originPage = (e: HistoryEvent) =>
-  https(e.origin?.kind === "source" ? e.origin.skill_url : undefined) ??
-  https(e.origin?.url);
+  e.origin?.kind === "source" ? undefined : https(e.origin?.url);
+
+/** The page of the skill's folder in the source a fork came from, when the CLI knows it. */
+const skillPage = (e: HistoryEvent) =>
+  e.origin?.kind === "source" ? https(e.origin.skill_url) : undefined;
 
 /**
  * Text as the CLI writes it into a commit's subject: a control character as a space, runs of
@@ -54,18 +57,13 @@ const originName = (origin: ForkOrigin) => {
   if (origin.kind === "plugin" && origin.plugin !== undefined) {
     return origin.plugin;
   }
-  if (origin.kind === "source" && origin.source !== undefined) {
-    return origin.path === undefined || origin.path === ""
-      ? origin.source
-      : `${origin.source}/${origin.path}`;
-  }
   return origin.skill;
 };
 
 /**
  * The subject of the commit that created a fork, split around the name of its origin, the part
- * that links to the origin's page: the plugin, the source with its path, or the skill, as the CLI
- * writes them after "from". Undefined when the subject does not name it.
+ * that links to the origin's page: the plugin or the skill, as the CLI writes them after "from".
+ * Undefined when the subject does not name it.
  */
 export const originParts = (e: HistoryEvent) => {
   const name = e.origin === undefined ? "" : displayed(originName(e.origin));
@@ -83,6 +81,8 @@ export const originParts = (e: HistoryEvent) => {
       };
 };
 
+const FORK = "Fork ";
+
 /** A run of an entry's subject, with the page it links to, if any. */
 interface Segment {
   text: string;
@@ -90,10 +90,24 @@ interface Segment {
 }
 
 /**
- * An entry's subject in runs, of text and of links: on the commit that created a fork, the
- * origin's name links to its page, when the CLI knows it.
+ * An entry's subject in runs, of text and of links: on the commit that created a fork of a source's
+ * skill, the fork's name, after "Fork", links to the skill's folder in the source, and on one of a
+ * plugin's skill or another skill, the origin's name links to its page, each when the CLI knows it.
  */
 export const subjectSegments = (e: HistoryEvent): Segment[] => {
+  const folder = skillPage(e);
+  const from = e.subject.indexOf(" from ");
+  if (
+    folder !== undefined &&
+    e.subject.startsWith(FORK) &&
+    from > FORK.length
+  ) {
+    return [
+      { text: FORK },
+      { page: folder, text: e.subject.slice(FORK.length, from) },
+      { text: e.subject.slice(from) },
+    ];
+  }
   const page = originPage(e);
   const parts = page === undefined ? undefined : originParts(e);
   if (page === undefined || parts === undefined) {

@@ -52,27 +52,12 @@ test("a fork's origin links its name, and only to an https page", () => {
     }),
     { after: "", before: "Fork alpha-2 from ", name: "alpha" }
   );
-  // A source's path as the CLI writes it into the subject, its runs of spaces as one.
-  assert.equal(
-    originParts({
-      ...first,
-      origin: {
-        kind: "source",
-        path: "tools/two  words",
-        skill: "words",
-        source: "https://github.com/acme/skills",
-      },
-      subject:
-        "Fork words from https://github.com/acme/skills/tools/two words at 3f2a9c1",
-    })?.name,
-    "https://github.com/acme/skills/tools/two words"
-  );
   assert.equal(originParts({ ...fork, subject: "Rename it" }), undefined);
   assert.deepEqual(
     subjectSegments(fork).map((r) => r.page),
     [undefined, url]
   );
-  // A source's skill links its name to the skill's folder, never the fork's name.
+  // A fork of a source's skill links its own name to the skill's folder, and the source not at all.
   const acme = "https://github.com/acme/skills";
   const folder = `${acme}/tree/HEAD/pdf`;
   assert.deepEqual(
@@ -86,12 +71,12 @@ test("a fork's origin links its name, and only to an https page", () => {
         source: acme,
         url: acme,
       },
-      subject: `Fork pdf from ${acme}/pdf at 3f2a9c1`,
+      subject: `Fork pdf from ${acme}`,
     }),
     [
-      { text: "Fork pdf from " },
-      { page: folder, text: `${acme}/pdf` },
-      { text: " at 3f2a9c1" },
+      { text: "Fork " },
+      { page: folder, text: "pdf" },
+      { text: ` from ${acme}` },
     ]
   );
 
