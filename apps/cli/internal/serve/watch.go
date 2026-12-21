@@ -284,12 +284,17 @@ func shallowAccept(dir string, shallow []Shallow) bool {
 }
 
 // shallowRoots resolves the directories of shallow to the real paths that
-// exist now, in order and each once, as roots does.
+// exist now, in order and each once, as roots does, each as deep as the
+// deepest of them that resolves to it.
 func shallowRoots(shallow []Shallow) []Shallow {
 	var real []Shallow
 	for _, s := range shallow {
 		dir, err := filepath.EvalSymlinks(s.Dir)
-		if err != nil || slices.ContainsFunc(real, func(r Shallow) bool { return r.Dir == dir }) {
+		if err != nil {
+			continue
+		}
+		if i := slices.IndexFunc(real, func(r Shallow) bool { return r.Dir == dir }); i >= 0 {
+			real[i].Depth = max(real[i].Depth, s.Depth)
 			continue
 		}
 		real = append(real, Shallow{Dir: dir, Depth: s.Depth})
