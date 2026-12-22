@@ -104,3 +104,14 @@ func (c geminiCLI) Plugins(d home.Dirs, warn func(string)) []InstalledPlugin {
 	}
 	return plugins
 }
+
+// PluginInputs: Gemini CLI records the servers `gemini mcp disable` turned
+// off, and has one folder per extension, with its manifest in it.
+func (c geminiCLI) PluginInputs(d home.Dirs) Inputs {
+	extensions := filepath.Join(c.ConfigDir(d), "extensions")
+	return Inputs{
+		Files:   []string{filepath.Join(c.ConfigDir(d), "mcp-server-enablement.json")},
+		Folders: []Folder{{Path: extensions, Depth: 1}},
+		Content: []string{extensions},
+	}
+}

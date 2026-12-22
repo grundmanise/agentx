@@ -234,3 +234,10 @@ func semver(s string) (version, bool) {
 	}
 	return v, true
 }
+
+// PluginInputs: Codex keeps one folder per plugin version in its cache:
+// watched down to each version's own folder.
+func (c codex) PluginInputs(d home.Dirs) Inputs {
+	cache := filepath.Join(c.ConfigDir(d), "plugins", "cache")
+	return Inputs{Folders: []Folder{{Path: cache, Depth: 3}}, Content: []string{cache}}
+}

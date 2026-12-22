@@ -36,6 +36,10 @@ type Client interface {
 	// Plugins lists the plugins installed in the configuration; nil for a
 	// client without plugins. What cannot be read is reported through warn.
 	Plugins(d home.Dirs, warn func(string)) []InstalledPlugin
+	// PluginInputs are the paths Plugins reads, and MCPConfigs reads
+	// besides the files, such as settings that turn servers off: what
+	// serve watches for them, see Watched. Empty for a client without.
+	PluginInputs(d home.Dirs) Inputs
 }
 
 // builtInSkills is a client that ships skills of its own in a directory

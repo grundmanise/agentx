@@ -127,3 +127,12 @@ func cursorPlugin(name, marketplace, version, dir string, warn func(string)) Ins
 	}
 	return p
 }
+
+// PluginInputs: Cursor has local plugins, one folder each, and a cache with
+// one folder per plugin version, watched down to each version's own folder,
+// where the marker of a finished copy lands.
+func (c cursor) PluginInputs(d home.Dirs) Inputs {
+	local := filepath.Join(c.ConfigDir(d), "plugins", "local")
+	cache := filepath.Join(c.ConfigDir(d), "plugins", "cache")
+	return Inputs{Folders: []Folder{{Path: local}, {Path: cache, Depth: 3}}, Content: []string{local, cache}}
+}

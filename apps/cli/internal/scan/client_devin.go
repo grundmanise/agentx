@@ -27,3 +27,4 @@ func (c devin) MCPConfigs(d home.Dirs) []MCPConfig {
 	}
 }
 func (devin) Plugins(home.Dirs, func(string)) []InstalledPlugin { return nil }
+func (devin) PluginInputs(home.Dirs) Inputs                     { return Inputs{} }

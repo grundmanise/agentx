@@ -315,3 +315,17 @@ func firstDir(dir string, names ...string) string {
 	}
 	return ""
 }
+
+// PluginInputs: Grok Build has a managed configuration, local plugins, one
+// folder each, and installed plugins with their registry, where the
+// configuration says.
+func (g grok) PluginInputs(d home.Dirs) Inputs {
+	dir := g.ConfigDir(d)
+	plugins := filepath.Join(dir, "plugins")
+	installDir := grokInstallDir(d, dir, readGrokPluginsConfig(dir, func(string) {}))
+	return Inputs{
+		Files:   []string{filepath.Join(dir, "managed_config.toml"), filepath.Join(installDir, "registry.json")},
+		Folders: []Folder{{Path: plugins}},
+		Content: []string{plugins, installDir},
+	}
+}
