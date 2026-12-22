@@ -484,3 +484,54 @@ func TestSkillRemoveOfFoldersAlone(t *testing.T) {
 	contains(t, "stderr", differ.stderr, "the folders of notes hold different files, so nothing was removed")
 	contains(t, "Claude Code's folder", fileBody(t, filepath.Join(claude, "SKILL.md")), "Take notes")
 }
+
+// TestSkillRemoveOfFoldersAloneTakesTheLinks takes a skill the library does
+// not hold off the machine with the links to it in Universal's folder and
+// the clients' own, so that no client still sees it, and keeps the folder
+// the links lead to.
+func TestSkillRemoveOfFoldersAloneTakesTheLinks(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		folder  func(h *harness) string // a real directory of the skill, "" for links alone
+		summary string
+	}{
+		{"beside a client's folder", func(h *harness) string { return filepath.Join(h.home, ".claude", "skills", "notes") },
+			"removed notes from the clients' skills directories: 3 placements"},
+		{"links alone", func(*harness) string { return "" },
+			"removed notes from the clients' skills directories: 2 placements"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h, _ := placementHarness(t)
+			origin := filepath.Join(h.home, "elsewhere", "notes")
+			writeFile(t, mkdirs(t, origin, "SKILL.md"), skill("notes", "Take notes, edited"))
+			folder := c.folder(h)
+			if folder != "" {
+				writeFile(t, mkdirs(t, folder, "SKILL.md"), skill("notes", "Take notes"))
+			}
+			links := []string{filepath.Join(h.universal, "notes"), filepath.Join(h.home, ".kiro", "skills", "notes")}
+			for _, link := range links {
+				if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(origin, link); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			out := h.run("skill", "remove", "notes")
+			equal(t, "exit", out.exit, 0)
+			equal(t, "stderr", out.stderr, "")
+			contains(t, "the result", out.stdout, c.summary)
+			contains(t, "the result", out.stdout, "kept the files in "+origin)
+			for _, link := range links {
+				nothingAt(t, "the link", link)
+			}
+			if folder != "" {
+				nothingAt(t, "the folder", folder)
+			}
+			contains(t, "the folder the links lead to", fileBody(t, filepath.Join(origin, "SKILL.md")), "Take notes, edited")
+		})
+	}
+}

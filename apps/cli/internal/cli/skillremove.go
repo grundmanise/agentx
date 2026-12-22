@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -36,9 +37,10 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 			"it in a client's own skills directory that holds the library's files. Anything\n" +
 			"else, such as a folder that holds other files, is kept and named in\n" +
 			"the output.\n\n" +
-			"A skill the library does not hold, only folders of it in the clients' own\n" +
-			"skills directories, is taken off the machine with every one of those folders,\n" +
-			"when they all hold the same files.\n\n" +
+			"A skill the library does not hold, only folders of it or symlinks to it in the\n" +
+			"clients' own skills directories, is taken off the machine with every one of\n" +
+			"them, when the folders all hold the same files. The folder a symlink points to\n" +
+			"is kept.\n\n" +
 			"Two clients that share one skills directory, one a symlink to the other,\n" +
 			"share each placement in it: --from naming one takes the skill from both, and\n" +
 			"the removal warns.\n\n" +
@@ -100,6 +102,7 @@ type removalPlan struct {
 	dropped []string // the configurations taken out of copy_mode
 	absent  bool     // the library held no directory for the skill, only its import branch was left
 	folders bool     // the skill was only in the clients' own skills directories, see removeFolders
+	origins []string // the folders the links removeFolders deleted lead to, which stay
 	// A fork's removal: the commit its branch held, whether its skill
 	// folder was the library entry and so deleted, the folder the library
 	// entry linked to, which stays, and whether the hub's branch was
@@ -329,19 +332,65 @@ func (inv *invocation) tracedCopies(name, libPath string) map[string]adoptPlace 
 	return traced
 }
 
+// skillLinks are the symlinks under name in the clients' own skills
+// directories that lead to a skill, see adoptSites. A removal of a skill
+// the library does not hold deletes them: a link holds nothing of the
+// user's, and a client keeps seeing the skill through one that stays.
+func (inv *invocation) skillLinks(name string) ([]adoptPlace, error) {
+	_, paths := inv.adoptSites(name)
+	targets := inv.ownFolders()
+	var links []adoptPlace
+	for _, path := range paths {
+		if !holdsSkillFile(path) {
+			continue
+		}
+		state, err := home.State(path)
+		if err != nil {
+			return nil, err
+		}
+		i := slices.IndexFunc(targets, func(t placeTarget) bool { return filepath.Join(t.dir, name) == path })
+		if i < 0 || !home.IsLink(state) {
+			continue
+		}
+		links = append(links, adoptPlace{path: path, targets: []placeTarget{targets[i]}, state: state})
+	}
+	return links, nil
+}
+
+// linkOrigins are the folders links lead to, sorted, each once, without
+// the ones at a path in gone, written as canonicalPath writes them.
+func linkOrigins(links []adoptPlace, gone []string) []string {
+	var origins []string
+	for _, link := range links {
+		real, err := filepath.EvalSymlinks(link.path)
+		if err == nil && !slices.Contains(gone, real) {
+			origins = append(origins, real)
+		}
+	}
+	slices.Sort(origins)
+	return slices.Compact(origins)
+}
+
 // removeFolders takes off the machine an unmanaged skill that only the
 // clients' own skills directories hold, under name, see adoptSites: every
-// such directory goes. They must hold the same files, as an import judges
-// a copy, see copyOf, since each one is then the same skill; folders that
-// differ are two skills under one name, and the removal refuses rather
-// than pick. A folder that cannot be read refuses it too. A symlink there
-// is no folder of the skill and stays.
+// such directory goes, and every link to a skill, see skillLinks. The
+// directories must hold the same files, as an import judges a copy, see
+// copyOf, since each one is then the same skill; folders that differ are
+// two skills under one name, and the removal refuses rather than pick. A
+// folder that cannot be read refuses it too.
 //
 // --from naming a configuration is refused, as removeAbsent refuses it:
 // with no library entry, the removal is the skill's, whole.
 func (inv *invocation) removeFolders(ctx context.Context, name string, from []string) error {
-	if dirs, _ := inv.adoptSites(name); len(dirs) == 0 {
-		return inv.noLibrarySkill(name)
+	held := func() (dirs, links []adoptPlace, err error) {
+		dirs, _ = inv.adoptSites(name)
+		if links, err = inv.skillLinks(name); err == nil && len(dirs)+len(links) == 0 {
+			err = inv.noLibrarySkill(name)
+		}
+		return dirs, links, err
+	}
+	if _, _, err := held(); err != nil {
+		return err
 	}
 	if len(from) > 0 {
 		return fail(exitRefused, fmt.Sprintf("the library holds no skill directory for %s, so it cannot be removed from %s alone", name, from[0]),
@@ -354,9 +403,9 @@ func (inv *invocation) removeFolders(ctx context.Context, name string, from []st
 			return fail(exitRefused, "the library came to hold "+name+" while it was being removed, so nothing was removed",
 				"run '"+skillCommand("remove", name)+"' again to remove the skill it holds now")
 		}
-		dirs, _ := inv.adoptSites(name)
-		if len(dirs) == 0 {
-			return inv.noLibrarySkill(name)
+		dirs, links, err := held()
+		if err != nil {
+			return err
 		}
 		read := make([]adoptPlace, 0, len(dirs))
 		for _, p := range dirs {
@@ -367,7 +416,7 @@ func (inv *invocation) removeFolders(ctx context.Context, name string, from []st
 			read = append(read, r)
 		}
 		ignoreSystem := inv.systemFilesIgnored()
-		for _, r := range read[1:] {
+		for _, r := range read {
 			if !r.copyOf(read[0], ignoreSystem) {
 				paths := make([]string, len(read))
 				for i, each := range read {
@@ -383,9 +432,18 @@ func (inv *invocation) removeFolders(ctx context.Context, name string, from []st
 		}
 		m := home.NewMutation(inv.dirs.Home)
 		plan.deleted = nil
+		gone := make([]string, 0, len(read))
+		for _, r := range read {
+			gone = append(gone, canonicalPath(r.path))
+		}
+		plan.origins = linkOrigins(links, gone)
 		for _, r := range read {
 			plan.deleted = append(plan.deleted, removalStep{id: r.targets[0].id, path: r.path, mode: modeCopy, state: r.state})
 			m.Remove(r.path, r.state)
+		}
+		for _, l := range links {
+			plan.deleted = append(plan.deleted, removalStep{id: l.targets[0].id, path: l.path, mode: modeSymlink, state: l.state})
+			m.Remove(l.path, l.state)
 		}
 		edit.dropSkill(name)
 		if err := edit.stage(m, inv.dirs.Home); err != nil {
@@ -940,6 +998,9 @@ func (inv *invocation) printRemoved(plan removalPlan) {
 		}
 		if plan.folderKept != "" {
 			out.print("  ", out.paint(muted, "kept the files in "+quotedPath(plan.folderKept)))
+		}
+		for _, origin := range plan.origins {
+			out.print("  ", out.paint(muted, "kept the files in "+quotedPath(origin)))
 		}
 	}
 	if plan.remote {

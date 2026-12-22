@@ -161,10 +161,12 @@ Use `--copy` for a client that cannot follow a symlink. agentx remembers the cho
 | Placement: a symlink to the library | Leaves it. |
 | Placement: a directory with this exact version | Replaces it with a symlink and reports it as adopted. |
 | Placement: a copy agentx placed that you changed | Keeps it and warns. See [A copy that differs from the library](#a-copy-that-differs-from-the-library). |
+| Placement: a link Skillshare made | Replaces it. Skillshare's folder stays. |
+| Placement: the same skill, installed from the same source by the Vercel skills CLI | Replaces it, with any edits you made to it. |
 | Placement: your own symlink or anything else | Leaves it and warns. |
 | A skills directory agentx cannot write | Skips it and warns. |
 
-An install never overwrites your files.
+Otherwise, an install never overwrites your files.
 
 agentx installs only regular files and directories. It leaves out a symlink or a git submodule inside a skill and warns about each one.
 
@@ -285,7 +287,7 @@ agentx skill place pdf
 - A link to the library where you placed a copy is replaced with a copy.
 - A real directory where the link belongs is replaced with the link when it holds exactly what the library holds, and named as adopted: nothing is lost.
 
-Add `--to` to put back only the clients you name. agentx leaves your own links and copies you edited as they are.
+Add `--to` to put back only the clients you name. agentx leaves your own links and copies you edited as they are. A link Skillshare made into its own folder is replaced, here and when you install a skill; Skillshare's folder stays as it is.
 
 ### When the directory differs from the library
 
@@ -966,7 +968,7 @@ Everything else is left exactly where it is and named in the output:
 - a link of yours pointing somewhere else, even when following it ends up in the library,
 - a file.
 
-A skill only in clients' own skills folders, with no library directory, is removed the same way: `agentx skill remove <folder name>` deletes every folder of that name in the clients' skills folders. If those folders hold different files, it stops with exit code 6 and removes nothing.
+A skill only in clients' own skills folders, with no library directory, is removed the same way: `agentx skill remove <folder name>` deletes every folder of that name in the clients' skills folders, and every link of that name that leads to a skill. The folder a link leads to stays, and the output names it. If the folders hold different files, the command stops with exit code 6 and removes nothing.
 
 agentx deletes only a link that points straight at the library entry. A link of yours stays, even if it leads to the library through another link:
 

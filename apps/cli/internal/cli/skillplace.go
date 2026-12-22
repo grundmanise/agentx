@@ -459,10 +459,9 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		// kept, since replacing it would take what it holds with it.
 		inv.keepCopy(done, t, placePath, p.name)
 		return
-	case home.IsLink(state) && p.foreignLinks != "" && linkInto(placePath, p.foreignLinks):
-		// The link another tool made into its own folder, for the skill
-		// this run adopts from that tool: it gives way to agentx's, or the
-		// client would keep reading that tool's copy.
+	case home.IsLink(state) && (p.foreignLinks != "" && linkInto(placePath, p.foreignLinks) || inv.skillshareLink(placePath)):
+		// The link another tool made into its own folder: it gives way to
+		// agentx's, or the client would keep reading that tool's copy.
 		displace = true
 	case home.IsDir(state) && p.foreignCopies:
 		// The copy the tool this run imports from made there: it gives way
@@ -528,6 +527,13 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		m.Link(placePath, libPath)
 	}
 	done.placed = append(done.placed, t)
+}
+
+// skillshareLink reports whether the symlink at path leads into the folder
+// Skillshare keeps skills in, as every link Skillshare makes does.
+func (inv *invocation) skillshareLink(path string) bool {
+	cfg, err := inv.skillshareConfig()
+	return err == nil && linkInto(path, cfg.Skills)
 }
 
 // libraryEntryAt is the library entry, or the library itself, whose files
