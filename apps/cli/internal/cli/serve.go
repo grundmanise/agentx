@@ -143,12 +143,15 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 	}
 	defer door.close()
 	dirs, trees := inv.watchedDirs()
+	files, shallow := watchedConfig(inv.dirs)
 	checks := &serveChecks{inv: inv, requests: methods.requests}
 	return serve.Run(ctx, serve.Options{
 		Scan:         inv.serveScan,
 		Index:        inv.sourceIndex,
 		Watch:        dirs,
 		Trees:        trees,
+		Shallow:      shallow,
+		Files:        files,
 		Requests:     methods.requests,
 		Check:        checks.startup,
 		Recheck:      checks.hub,
@@ -389,6 +392,19 @@ func (inv *invocation) watchedDirs() (dirs, trees []string) {
 	}
 	dirs = append([]string{h, gitx.StorePath(h), logs, refs}, inv.recordDirs()...)
 	return append(dirs, trees...), trees
+}
+
+// watchedConfig are the files and folders the agents' MCP servers and
+// plugins are read from, as serve watches them, see scan.ConfigInputs: an
+// MCP server or a plugin added, removed, turned on or off reaches the next
+// inventory without a refresh.
+func watchedConfig(d home.Dirs) ([]string, []serve.Shallow) {
+	files, folders := scan.ConfigInputs(d)
+	shallow := make([]serve.Shallow, 0, len(folders))
+	for _, f := range folders {
+		shallow = append(shallow, serve.Shallow{Dir: f.Path, Depth: f.Depth})
+	}
+	return files, shallow
 }
 
 // recordDirs are the directories that hold the files the other tools'

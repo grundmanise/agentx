@@ -12,24 +12,41 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/crash"
 )
 
-// watcher signals changes in the directories serve cares about, through
-// events and errors. When it cannot be set up, or a directory cannot be
-// watched later, serve reports the error and stops watching.
+// watcher signals changes in the directories and files serve cares about,
+// through events and errors. When it cannot be set up, or a directory
+// cannot be watched later, serve reports the error and stops watching.
 type watcher struct {
-	b     backend
-	dirs  []string // directories to watch, in order
-	trees []string // directories whose subdirectories are watched too
+	b   backend
+	set watchSet
 
 	events <-chan struct{}
 	errors <-chan error
 }
 
+// Shallow is a directory watched with its subdirectories Depth levels
+// down: a change in any of them is a signal, a change further below is
+// not. Depth 0 is the directory alone.
+type Shallow struct {
+	Dir   string
+	Depth int
+}
+
+// watchSet is what a watcher watches: dirs, every directory below each of
+// trees, each of shallow as deep as it says, and files, which are watched
+// without the rest of their directories.
+type watchSet struct {
+	dirs, trees []string
+	shallow     []Shallow
+	files       []string
+}
+
 // backend is one platform's way of watching: one fsnotify watch per
-// directory everywhere, one FSEvents stream over the whole set on macOS
-// built with cgo. Both deliver through signals.
+// directory everywhere, FSEvents streams over the whole set on macOS built
+// with cgo. Both deliver through signals.
 type backend interface {
-	// sync brings the watches in line with the directories that exist now.
-	sync(dirs, trees []string) error
+	// sync brings the watches in line with the directories and files that
+	// exist now.
+	sync(set watchSet) error
 	close()
 }
 
@@ -56,15 +73,15 @@ func (s signals) failed(err error) {
 	}
 }
 
-// newWatcher watches dirs and every directory below each of trees.
-func newWatcher(dirs, trees []string, crashed func(*crash.Panic)) (*watcher, error) {
+// newWatcher watches set.
+func newWatcher(set watchSet, crashed func(*crash.Panic)) (*watcher, error) {
 	events := make(chan struct{}, 1)
 	errs := make(chan error, 1)
 	b, err := newBackend(signals{events: events, errors: errs, crashed: crashed})
 	if err != nil {
 		return nil, err
 	}
-	ws := &watcher{b: b, dirs: dirs, trees: trees, events: events, errors: errs}
+	ws := &watcher{b: b, set: set, events: events, errors: errs}
 	if err := ws.sync(); err != nil {
 		ws.close()
 		return nil, err
@@ -74,7 +91,7 @@ func newWatcher(dirs, trees []string, crashed func(*crash.Panic)) (*watcher, err
 
 // sync brings the watches in line with the directories that exist now: one
 // that appeared is watched from now on, one that disappeared is dropped.
-func (ws *watcher) sync() error { return ws.b.sync(ws.dirs, ws.trees) }
+func (ws *watcher) sync() error { return ws.b.sync(ws.set) }
 
 func (ws *watcher) close() { ws.b.close() }
 
@@ -192,4 +209,104 @@ func accept(dir string, flat, trees []string) bool {
 		}
 	}
 	return false
+}
+
+// within appends the real path of every directory below dir down to depth
+// levels, following symlinks and skipping hidden directories and
+// node_modules as subdirs does; seen keeps each real path once. reached
+// holds how many levels below each real path were walked already, so a
+// directory reached again with more levels left, through another root or
+// a symlink, is walked deeper.
+func within(dir string, depth int, want []string, seen map[string]bool, reached map[string]int) []string {
+	if depth <= 0 {
+		return want
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return want
+	}
+	for _, e := range entries {
+		if skipped(e.Name()) || (!e.IsDir() && e.Type()&fs.ModeSymlink == 0) {
+			continue
+		}
+		real, err := filepath.EvalSymlinks(filepath.Join(dir, e.Name()))
+		if err != nil {
+			continue
+		}
+		if left, ok := reached[real]; ok && left >= depth-1 {
+			continue
+		}
+		if info, err := os.Stat(real); err != nil || !info.IsDir() {
+			continue
+		}
+		reached[real] = depth - 1
+		if !seen[real] {
+			seen[real] = true
+			want = append(want, real)
+		}
+		want = within(real, depth-1, want, seen, reached)
+	}
+	return want
+}
+
+// filePaths are the paths a change to file shows up at, each once: the
+// path itself, with its directory resolved when that exists, and the real
+// path of the file it leads to when it is a symlink.
+func filePaths(files []string) []string {
+	var paths []string
+	add := func(path string) {
+		if !slices.Contains(paths, path) {
+			paths = append(paths, path)
+		}
+	}
+	for _, file := range files {
+		if dir, err := filepath.EvalSymlinks(filepath.Dir(file)); err == nil {
+			add(filepath.Join(dir, filepath.Base(file)))
+		} else {
+			add(file)
+		}
+		if real, err := filepath.EvalSymlinks(file); err == nil {
+			add(real)
+		}
+	}
+	return paths
+}
+
+// shallowAccept reports whether a change in the directory dir is a signal
+// for one of shallow, whose Dir is a real path: dir is that directory or
+// below it no deeper than its Depth, without a skipped directory on the way.
+func shallowAccept(dir string, shallow []Shallow) bool {
+	for _, s := range shallow {
+		rel, err := filepath.Rel(s.Dir, dir)
+		if err != nil || rel == ".." || strings.HasPrefix(rel, "../") || filepath.IsAbs(rel) {
+			continue
+		}
+		if rel == "." {
+			return true
+		}
+		names := strings.Split(rel, string(filepath.Separator))
+		if len(names) <= s.Depth && !slices.ContainsFunc(names, skipped) {
+			return true
+		}
+	}
+	return false
+}
+
+// shallowRoots resolves the directories of shallow to the real paths that
+// exist now, in order and each once, as roots does, each as deep as the
+// deepest of them that resolves to it.
+func shallowRoots(shallow []Shallow) []Shallow {
+	var real []Shallow
+	for _, s := range shallow {
+		dir, err := filepath.EvalSymlinks(s.Dir)
+		if err != nil {
+			continue
+		}
+		if i := slices.IndexFunc(real, func(r Shallow) bool { return r.Dir == dir }); i >= 0 {
+			real[i].Depth = max(real[i].Depth, s.Depth)
+			continue
+		}
+		real = append(real, Shallow{Dir: dir, Depth: s.Depth})
+	}
+	return real
 }
