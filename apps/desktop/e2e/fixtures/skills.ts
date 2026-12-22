@@ -312,7 +312,7 @@ export const history: HistoryEvent[] = [
   historyEvent(
     "51f3a8edddd",
     "2026-09-30T12:00:00Z",
-    "Fork pdf-letters from https://github.com/acme/skills/pdf at h-pdf",
+    "Fork pdf-letters from https://github.com/acme/skills",
     [{ path: "SKILL.md", status: "modified" }],
     {
       machine: "machine-1",

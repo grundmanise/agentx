@@ -118,6 +118,12 @@ test("the page of a skill in its source", () => {
       "tools/a b",
       "https://gitlab.com/group/sub/repo/-/tree/HEAD/tools/a%20b",
     ],
+    [
+      "https://bitbucket.org/acme/skills",
+      "HEAD",
+      "pdf",
+      "https://bitbucket.org/acme/skills/src/HEAD/pdf",
+    ],
     ["https://git.example.com/team/skills", "HEAD", "x", undefined],
     ["/home/me/skills", "HEAD", "x", undefined],
   ];

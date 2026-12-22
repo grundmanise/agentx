@@ -642,8 +642,8 @@ func (inv *invocation) renameSkill(ctx context.Context, gitDir, root, dir, name 
 }
 
 // forkSubject is the subject of a fork's creation commit, which names
-// where the fork came from: a managed skill's upstream, with the version,
-// a plugin, or the skill it was forked from. An adoption came from nowhere
+// where the fork came from: a managed skill's source, a plugin, or the
+// skill it was forked from. An adoption came from nowhere
 // agentx knows, and its commit says what it did.
 func forkSubject(src forkSource, target string, mode forkMode) string {
 	if mode == modeAdopt {
@@ -652,11 +652,7 @@ func forkSubject(src forkSource, target string, mode forkMode) string {
 	from := sanitised(src.name)
 	switch src.kind {
 	case lineage.KindManaged:
-		at := src.rec.Import.Source
-		if src.rec.Import.Path != "" {
-			at += "/" + src.rec.Import.Path
-		}
-		from = sanitised(at) + " at " + short(src.rec.Import.Hash)
+		from = sanitised(src.rec.Import.Source)
 	case kindPlugin:
 		from = "plugin " + sanitised(src.plugin)
 	}

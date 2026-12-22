@@ -137,9 +137,9 @@ const urlPath = (path: string) =>
   path.split("/").map(encodeURIComponent).join("/");
 
 /**
- * The web page of a skill's directory at `ref` in the source at `url`: GitHub's `/tree/` page, or
- * GitLab's `/-/tree/` page on a host named for GitLab; undefined for any other host, whose pages
- * agentx does not know.
+ * The web page of a skill's directory at `ref` in the source at `url`: GitHub's `/tree/` page,
+ * GitLab's `/-/tree/` page on a host named for GitLab, or Bitbucket's `/src/` page; undefined for
+ * any other host, whose pages agentx does not know.
  */
 export const skillPage = (
   url: string,
@@ -156,6 +156,8 @@ export const skillPage = (
     tree = "tree";
   } else if (host.split(".").includes("gitlab")) {
     tree = "-/tree";
+  } else if (host === "bitbucket.org") {
+    tree = "src";
   }
   if (tree === undefined) {
     return undefined;

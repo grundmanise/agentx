@@ -46,8 +46,8 @@ const hubLog = (machine: Machine) =>
     .stdout.trim()
     .split("\n");
 
-const original =
-  "https://github.com/acme-labs/agent-skills/skills/meeting-notes";
+const source = "https://github.com/acme-labs/agent-skills";
+const original = `${source}/skills/meeting-notes`;
 
 /** The fork's entry in `agentx scan --json` of the machine. */
 const inLibrary = async (machine: Machine) => {
@@ -118,9 +118,7 @@ test("a fork published on one machine installs on another, which takes its next 
   const published = hubLog(machine);
   expect(published).toEqual([
     `${fork}: edit SKILL.md`,
-    expect.stringMatching(
-      new RegExp(`^Fork ${fork} from ${original} at `, "u")
-    ),
+    `Fork ${fork} from ${source}`,
     expect.stringMatching(
       new RegExp(`^import ${original} content [0-9a-f]{12}$`, "u")
     ),
