@@ -166,6 +166,7 @@ func TestServeWaitsForTheMutationLockAndCoalescesRefreshes(t *testing.T) {
 	h := serveHarness(t)
 	p := h.serve(t, "--json")
 	p.next("inventory")
+	p.startedUp()
 
 	// A mutation in progress: the rescan the requests ask for cannot begin
 	// until the exclusive lock is released, so both requests share it.
