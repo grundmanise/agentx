@@ -213,8 +213,11 @@ func accept(dir string, flat, trees []string) bool {
 
 // within appends the real path of every directory below dir down to depth
 // levels, following symlinks and skipping hidden directories and
-// node_modules as subdirs does; seen keeps each real path once.
-func within(dir string, depth int, want []string, seen map[string]bool) []string {
+// node_modules as subdirs does; seen keeps each real path once. reached
+// holds how many levels below each real path were walked already, so a
+// directory reached again with more levels left, through another root or
+// a symlink, is walked deeper.
+func within(dir string, depth int, want []string, seen map[string]bool, reached map[string]int) []string {
 	if depth <= 0 {
 		return want
 	}
@@ -227,15 +230,21 @@ func within(dir string, depth int, want []string, seen map[string]bool) []string
 			continue
 		}
 		real, err := filepath.EvalSymlinks(filepath.Join(dir, e.Name()))
-		if err != nil || seen[real] {
+		if err != nil {
+			continue
+		}
+		if left, ok := reached[real]; ok && left >= depth-1 {
 			continue
 		}
 		if info, err := os.Stat(real); err != nil || !info.IsDir() {
 			continue
 		}
-		seen[real] = true
-		want = append(want, real)
-		want = within(real, depth-1, want, seen)
+		reached[real] = depth - 1
+		if !seen[real] {
+			seen[real] = true
+			want = append(want, real)
+		}
+		want = within(real, depth-1, want, seen, reached)
 	}
 	return want
 }

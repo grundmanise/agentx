@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -87,5 +88,29 @@ func TestExtendAddsTheDirectoriesSymlinksLeadOutOfTheTrees(t *testing.T) {
 	want := []string{library, outside, filepath.Join(library, ".hidden", "skill")} // in ReadDir order: linked, then unhidden
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("extend = %v, want %v", got, want)
+	}
+}
+
+// TestWithinWalksADirectoryReachedAgainDeeper covers a directory one
+// shallow root reaches with no levels left and another with more: Cursor's
+// local plugins linked into its plugin cache. The second walk goes on
+// below it.
+func TestWithinWalksADirectoryReachedAgainDeeper(t *testing.T) {
+	t.Parallel()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cache := filepath.Join(root, "cache")
+	market := filepath.Join(cache, "market")
+	version := filepath.Join(market, "plugin", "1.0.0")
+	if err := os.MkdirAll(version, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	seen := map[string]bool{market: true}
+	reached := map[string]int{market: 0}
+	want := within(cache, 3, []string{market}, seen, reached)
+	if !slices.Contains(want, version) {
+		t.Errorf("within = %v, want it to hold %s", want, version)
 	}
 }

@@ -93,12 +93,16 @@ func (b *fsnotifyBackend) sync(set watchSet) error {
 		}
 		want = subdirs(real, want, seen)
 	}
+	reached := map[string]int{}
 	for _, s := range shallowRoots(set.shallow) {
 		if !seen[s.Dir] {
 			seen[s.Dir] = true
 			want = append(want, s.Dir)
 		}
-		want = within(s.Dir, s.Depth, want, seen)
+		if left, ok := reached[s.Dir]; !ok || left < s.Depth {
+			reached[s.Dir] = s.Depth
+			want = within(s.Dir, s.Depth, want, seen, reached)
+		}
 	}
 	parents := map[string]map[string]bool{}
 	waitIn := func(parent, name string) {
