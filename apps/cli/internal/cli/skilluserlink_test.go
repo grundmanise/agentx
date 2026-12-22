@@ -181,3 +181,46 @@ func TestAPlacementReplacesALinkSkillshareMade(t *testing.T) {
 	linksToLibrary(t, "claude-code's placement", claude, filepath.Join(h.library, "alpha"))
 	contains(t, "Skillshare's folder", fileBody(t, filepath.Join(theirs, "SKILL.md")), "An older alpha")
 }
+
+// TestAnInstallReplacesWhatTheVercelCLIInstalled: that tool keeps the
+// skill in Universal's folder and links clients to it. An install of the
+// same skill from the same source takes both places, as an import does,
+// and a skill of that name from another source is kept.
+func TestAnInstallReplacesWhatTheVercelCLIInstalled(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name     string
+		source   func(url string) string
+		replaced bool
+	}{
+		{"from the same source", func(url string) string { return url }, true},
+		{"from another source", func(string) string { return "https://github.com/somebody/else" }, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h, s := placementHarness(t)
+			theirs := filepath.Join(h.universal, "alpha")
+			writeFile(t, mkdirs(t, theirs, "SKILL.md"), skill("alpha", "An older alpha"))
+			claude := filepath.Join(h.home, ".claude", "skills", "alpha")
+			if err := os.MkdirAll(filepath.Dir(claude), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			link(t, theirs, claude)
+			lock := h.writeLock(h.lockPath(), map[string]lockEntry{"alpha": {SourceType: "git", SourceURL: c.source(s.url)}})
+
+			add := h.run("skill", "add", s.url, "--name", "alpha")
+			equal(t, "exit", add.exit, 0)
+			h.lockUnchanged(h.lockPath(), lock)
+			if !c.replaced {
+				contains(t, "stderr", add.stderr, theirs+" is not this skill and was kept")
+				contains(t, "stderr", add.stderr, claude+" is a link of your own and was kept")
+				contains(t, "Vercel's folder", fileBody(t, filepath.Join(theirs, "SKILL.md")), "An older alpha")
+				return
+			}
+			equal(t, "stderr", add.stderr, "")
+			contains(t, "the result", add.stdout, "replaced the copy at "+theirs)
+			linksToLibrary(t, "Universal's placement", theirs, filepath.Join(h.library, "alpha"))
+			linksToLibrary(t, "claude-code's placement", claude, filepath.Join(h.library, "alpha"))
+		})
+	}
+}

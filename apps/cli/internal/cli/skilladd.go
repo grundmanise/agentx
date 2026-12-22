@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
+	"github.com/grundmanise/agentx/apps/cli/internal/vercel"
 )
 
 // The steps one skill of an install reports, plus the rescan the run ends
@@ -1045,13 +1047,40 @@ func (inv *invocation) stageSkill(m *home.Mutation, gitDir string, v *imported, 
 		}
 		m.Publish(libPath, staged, fingerprint)
 	}
+	p := v.placeable()
+	if !v.replace && inv.vercelInstalled(v) {
+		p.foreignLinks, p.foreignCopies = inv.dirs.Universal, true
+	}
 	for _, t := range targets {
 		// A placement this machine cannot make is skipped and counted, not
 		// a failure of the skill: stagePlacement decides that itself.
-		inv.stagePlacement(m, v.placeable(), t, libPath, asCopy, recordedCopies, &done.placements)
+		inv.stagePlacement(m, p, t, libPath, asCopy, recordedCopies, &done.placements)
 	}
 	inv.stageAliasRemoval(m, v, targets)
 	return done, nil, nil
+}
+
+// vercelInstalled reports whether the Vercel skills CLI installed v's skill
+// on this machine, from the source v comes from: its lock file names both,
+// and its folder is still there. That folder, the links to it and the
+// copies of it then give way, as they do to an import. A skill of the same
+// name from another source is another skill, and a lock file that cannot be
+// read tells nothing.
+func (inv *invocation) vercelInstalled(v *imported) bool {
+	if exists, err := entryExists(filepath.Join(inv.dirs.Universal, v.name)); err != nil || !exists {
+		return false
+	}
+	entries, _, err := vercel.Read(vercel.LockPaths(inv.env, inv.dirs.User))
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(entries, func(e vercel.Entry) bool {
+		if e.Name != v.name {
+			return false
+		}
+		src, f := adoptSource(vercelRecord(e))
+		return f == nil && src.URL == v.imp.Source
+	})
 }
 
 // stageAliasRemoval takes away what the tool an import adopts from left
