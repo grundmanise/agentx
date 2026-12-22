@@ -422,8 +422,8 @@ test.describe("filters", () => {
     await page.getByRole("button", { name: "Filter" }).click();
     await filters(page)
       .getByRole("group", { name: "Show" })
-      .getByRole("radio", { name: "Hub 1" })
-      .check();
+      .getByRole("button", { name: "Hub 1" })
+      .click();
     await page.keyboard.press("Escape");
     expect(await rowNames(list(page))).toEqual(["pdf-letters"]);
 
@@ -503,8 +503,8 @@ test.describe("filters", () => {
     await page.getByRole("button", { name: "Filter" }).click();
     await filters(page)
       .getByRole("group", { name: "Show" })
-      .getByRole("radio", { name: "Built in 2" })
-      .check();
+      .getByRole("button", { name: "Built in 2" })
+      .click();
     expect(await names(list(page).getByRole("region"))).toEqual([
       "BUILT IN (2)",
     ]);
@@ -514,7 +514,7 @@ test.describe("filters", () => {
     ]);
   });
 
-  test("SHOW keeps one group or the skills with an update, and Reset filters clears it", async ({
+  test("SHOW keeps any of the groups and the skills with an update, and All skills or Reset filters clears it", async ({
     cli,
     page,
   }) => {
@@ -523,28 +523,38 @@ test.describe("filters", () => {
     const show = filters(page).getByRole("group", { name: "Show" });
     await expect(show).toMatchAriaSnapshot(`
       - group "Show":
-        - radio "All skills 9" [checked]
-        - radio "Hub 3"
-        - radio "Plugins 1"
-        - radio "Unmanaged 2"
-        - radio "Built in 0"
-        - radio "Updates 1"
+        - button "All skills 9" [pressed]
+        - button "Hub 3"
+        - button "Plugins 1"
+        - button "Unmanaged 2"
+        - button "Built in 0"
+        - button "Updates 1"
     `);
-    await show.getByRole("radio", { name: "Hub 3" }).check();
+    const hub = show.getByRole("button", { name: "Hub 3" });
+    await hub.click();
     expect(await rowNames(list(page))).toEqual([
       "draft",
       "pdf-letters",
       "release-notes",
     ]);
-    await show.getByRole("radio", { name: "Plugins 1" }).check();
+    await show.getByRole("button", { name: "Plugins 1" }).click();
+    expect(await names(list(page).getByRole("region"))).toEqual([
+      "HUB (3)",
+      "PLUGINS (1)",
+      "ACME-TOOLS (1)",
+    ]);
+    await hub.click();
     expect(await names(list(page).getByRole("region"))).toEqual([
       "PLUGINS (1)",
       "ACME-TOOLS (1)",
     ]);
-    await show.getByRole("radio", { name: "Unmanaged 2" }).check();
-    expect(await rowNames(list(page))).toEqual(["notes", "scratch"]);
-    await show.getByRole("radio", { name: "Updates 1" }).check();
-    expect(await rowNames(list(page))).toEqual(["review"]);
+    const all = show.getByRole("button", { name: "All skills 9" });
+    await all.click();
+    await expect(all).toHaveAttribute("aria-pressed", "true");
+    expect(await rowNames(list(page))).toHaveLength(9);
+    await show.getByRole("button", { name: "Unmanaged 2" }).click();
+    await show.getByRole("button", { name: "Updates 1" }).click();
+    expect(await rowNames(list(page))).toEqual(["review", "notes", "scratch"]);
     await expect(
       page.getByRole("button", { name: "Filter 1 applied" })
     ).toBeVisible();

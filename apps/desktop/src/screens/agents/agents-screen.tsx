@@ -158,7 +158,6 @@ const PlacementControl = ({
         onChange={onChange}
         labelledBy={id}
         title={placementTitle(c)}
-        surface="card"
         busy={pending}
       />
     </div>
