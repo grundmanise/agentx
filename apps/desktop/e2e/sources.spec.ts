@@ -943,8 +943,11 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   const universal = target(page, "Universal");
   await expect(universal).toHaveAttribute("aria-pressed", "true");
   await universal.hover();
-  await expect(page.getByRole("tooltip")).toHaveText(
-    "Universal, read by Codex and Gemini CLI"
+  await expect(
+    page.getByRole("list", { name: "Agents" }).getByRole("listitem")
+  ).toHaveText(["Codex", "Gemini CLI"]);
+  await expect(universal).toHaveAccessibleDescription(
+    "read by Codex and Gemini CLI"
   );
   await universal.click();
   await expect(universal).toHaveAttribute("aria-pressed", "false");

@@ -5,10 +5,14 @@
 // step. It starts as every agent but those the user left out of the last install, kept in
 // localStorage.
 import { useLocalStorage } from "@mantine/hooks";
-import { useState } from "react";
+import { Fragment, useId, useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
-import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
+import {
+  AgentListCard,
+  AgentLogo,
+  LogoStack,
+} from "#/components/agent-logo.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Toggle } from "#/components/ui/toggle.tsx";
 import {
@@ -148,39 +152,54 @@ export const AgentTargets = ({
 }) => {
   const [order, setOrder] = useState(() => targetOrder(direct, targets));
   const [picking, setPicking] = useState(false);
+  const readersId = useId();
   const { shown, hidden } = splitTargets(direct, order);
-  const logoToggle = (c: Configuration) => (
-    <Tooltip key={c.id}>
-      <TooltipTrigger asChild>
-        <Toggle
-          kind="logo"
-          track="agent-targets.toggle"
-          pressed={targets.includes(c.id)}
-          disabled={disabled}
-          onPressedChange={() => {
-            onToggleTarget(c.id);
-          }}
-          aria-label={c.name}
+  const logoToggle = (c: Configuration) => {
+    const stacked = c.id === UNIVERSAL && universal.length > 0;
+    const toggle = (
+      <Toggle
+        kind="logo"
+        track="agent-targets.toggle"
+        pressed={targets.includes(c.id)}
+        disabled={disabled}
+        onPressedChange={() => {
+          onToggleTarget(c.id);
+        }}
+        aria-label={c.name}
+        aria-describedby={stacked ? readersId : undefined}
+      >
+        {stacked ? (
+          <LogoStack
+            clients={universal.slice(0, 3)}
+            size={28}
+            tooltip={false}
+            decorative
+          />
+        ) : (
+          <AgentLogo client={c} size={28} tooltip={false} decorative />
+        )}
+      </Toggle>
+    );
+    return stacked ? (
+      <Fragment key={c.id}>
+        <AgentListCard
+          title={c.name}
+          clients={universal}
+          placement="below-start"
         >
-          {c.id === UNIVERSAL && universal.length > 0 ? (
-            <LogoStack
-              clients={universal.slice(0, 3)}
-              size={28}
-              tooltip={false}
-              decorative
-            />
-          ) : (
-            <AgentLogo client={c} size={28} tooltip={false} decorative />
-          )}
-        </Toggle>
-      </TooltipTrigger>
-      <TooltipContent>
-        {c.id === UNIVERSAL && universal.length > 0
-          ? `${c.name}, ${readBy(universal)}`
-          : c.name}
-      </TooltipContent>
-    </Tooltip>
-  );
+          {toggle}
+        </AgentListCard>
+        <span id={readersId} hidden>
+          {readBy(universal)}
+        </span>
+      </Fragment>
+    ) : (
+      <Tooltip key={c.id}>
+        <TooltipTrigger asChild>{toggle}</TooltipTrigger>
+        <TooltipContent>{c.name}</TooltipContent>
+      </Tooltip>
+    );
+  };
   const hiddenChosen = hidden.filter((c) => targets.includes(c.id)).length;
   return (
     <>
