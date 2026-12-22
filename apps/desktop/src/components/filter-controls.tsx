@@ -1,8 +1,8 @@
 // The controls of a list's filter row and its Filter popover (DESIGN.md §2.2 "Filter row",
 // §6 "Checkbox (popover)" and "Segmented control"), composed of the ui primitives: the Filter
 // button, the chips' crosses and the sort and expand toggles are `Button`s, the Filter button's
-// count a `Badge`, the SHOW pills and the segmented controls a `ToggleGroup`, and an AGENTS row a
-// `Checkbox` under its label. The tags of `FilterTagsChip` stay native buttons: a pill with a
+// count a `Badge`, a SHOW pill a `Toggle`, the segmented controls a `ToggleGroup`, and an AGENTS row
+// a `Checkbox` under its label. The tags of `FilterTagsChip` stay native buttons: a pill with a
 // cross that fades in over its label, which no Button variant draws (Button is `button.radius`).
 // Each is a closed control: it takes what it shows and what to call, never a class.
 import { useId } from "react";
@@ -17,6 +17,7 @@ import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group.tsx";
+import { Toggle } from "#/components/ui/toggle.tsx";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 import { cn } from "#/lib/utils.ts";
@@ -208,51 +209,82 @@ export const ChoiceGroup = ({
   </fieldset>
 );
 
-/**
- * The choices of a one-of group in the popover (SHOW): a pill per choice, with its count. The
- * fieldset of its `ChoiceGroup` names the radios, so the pills' own group adds no role. A click on
- * any pill is sent under `track`.
- */
-export const ChoicePills = <T extends string>({
-  options,
-  value,
-  onChange,
+/** A pill of `ChoicePills`: its label and its count. */
+const ChoicePill = ({
+  label,
+  count,
+  pressed,
+  onClick,
   track,
 }: Tracked & {
-  options: { value: T; label: string; count: number }[];
-  value: T;
-  onChange: (value: T) => void;
+  label: string;
+  count: number;
+  pressed: boolean;
+  onClick: () => void;
 }) => (
-  <ToggleGroup
-    kind="pill"
-    role="none"
-    value={value}
-    onValueChange={(next) => {
-      const option = options.find((o) => o.value === next);
-      if (option !== undefined) {
-        onChange(option.value);
-      }
-    }}
-  >
-    {options.map((o) => (
-      <ToggleGroupItem key={o.value} value={o.value} track={track}>
-        <span>{o.label}</span>
-        <span
-          className={cn(
-            "type-technical-sm",
-            o.value === value ? "text-text-muted" : "text-text-caption"
-          )}
-        >
-          {o.count}
-        </span>
-      </ToggleGroupItem>
-    ))}
-  </ToggleGroup>
+  <Toggle kind="choice-pill" pressed={pressed} track={track} onClick={onClick}>
+    <span>{label}</span>
+    <span
+      className={cn(
+        "type-technical-sm",
+        pressed ? "text-text-muted" : "text-text-caption"
+      )}
+    >
+      {count}
+    </span>
+  </Toggle>
 );
 
 /**
- * A segmented control of equal segments, one selected: STATE in the popover, and the placement
- * on an agent client card. While `busy`, its command runs: it is disabled and says so. A click on
+ * The choices of an any-of group in the popover (SHOW): a pill per choice, with its count, after
+ * the pill that stands for no choice, which clears them. A click on any pill is sent under
+ * `track`.
+ */
+export const ChoicePills = <T extends string>({
+  all,
+  options,
+  values,
+  onChange,
+  track,
+}: Tracked & {
+  /** The pill on while no choice is. */
+  all: { label: string; count: number };
+  options: { value: T; label: string; count: number }[];
+  /** The choices that are on. */
+  values: T[];
+  onChange: (values: T[]) => void;
+}) => (
+  <div className="flex flex-wrap gap-1">
+    <ChoicePill
+      {...all}
+      track={track}
+      pressed={values.length === 0}
+      onClick={() => {
+        onChange([]);
+      }}
+    />
+    {options.map(({ value, label, count }) => {
+      const pressed = values.includes(value);
+      return (
+        <ChoicePill
+          key={value}
+          track={track}
+          label={label}
+          count={count}
+          pressed={pressed}
+          onClick={() => {
+            onChange(
+              pressed ? values.filter((v) => v !== value) : [...values, value]
+            );
+          }}
+        />
+      );
+    })}
+  </div>
+);
+
+/**
+ * A segmented control of equal segments, one selected: the placement on an agent client card. While `busy`, its command runs: it is disabled and says so. A click on
  * any segment is sent under `track`.
  */
 export const Segmented = <T extends string>({
@@ -261,7 +293,6 @@ export const Segmented = <T extends string>({
   onChange,
   labelledBy,
   title,
-  surface,
   disabled = false,
   busy = false,
   track,
@@ -273,14 +304,10 @@ export const Segmented = <T extends string>({
   labelledBy?: string;
   /** What the control decides, on hover. */
   title?: string;
-  /** What it sits on: the popover (the default) or a card. */
-  surface?: "overlay" | "card";
   disabled?: boolean;
   busy?: boolean;
 }) => (
   <ToggleGroup
-    kind="segmented"
-    surface={surface}
     value={value}
     onValueChange={(next) => {
       const option = options.find((o) => o.value === next);

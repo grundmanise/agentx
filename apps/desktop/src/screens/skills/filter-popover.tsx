@@ -8,7 +8,6 @@ import {
   ChoiceGroup,
   ChoicePills,
   FilterButton,
-  Segmented,
 } from "#/components/filter-controls.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -26,27 +25,15 @@ import {
   noFilters,
   showCounts,
 } from "#/screens/skills/projection.ts";
-import type {
-  Filters,
-  Show,
-  SkillRow,
-  State,
-} from "#/screens/skills/projection.ts";
+import type { Filters, Show, SkillRow } from "#/screens/skills/projection.ts";
 import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
 
 const shows: { value: Show; label: string }[] = [
-  { label: "All skills", value: "all" },
   { label: groupName(GROUP_HUB), value: "hub" },
   { label: groupName(GROUP_PLUGINS), value: "plugins" },
   { label: groupName(GROUP_DISK), value: "unmanaged" },
   { label: groupName(GROUP_BUILT_IN), value: "built-in" },
   { label: "Updates", value: "updates" },
-];
-
-const states: { value: State; label: string }[] = [
-  { label: "All skills", value: "all" },
-  { label: "Enabled", value: "enabled" },
-  { label: "Disabled", value: "disabled" },
 ];
 
 /** The names of the clients that read Universal, for the Universal choice. */
@@ -173,10 +160,9 @@ export const AgentChoices = ({
 };
 
 /**
- * The Filter button and its popover: SHOW (one of: every skill, one of the fixed groups, or the
- * skills with an update), STATE (one of), AGENTS (any of, Universal standing for itself and every
- * client that reads it), and Reset filters while any is applied. It scrolls when the window has
- * no room for all of it.
+ * The Filter button and its popover: SHOW (every skill, or any of the fixed groups and the skills
+ * with an update), AGENTS (any of, Universal standing for itself and every client that reads it),
+ * and Reset filters while any is applied. It scrolls when the window has no room for all of it.
  */
 export const FilterPopover = ({
   rows,
@@ -212,20 +198,11 @@ export const FilterPopover = ({
         <ChoiceGroup caption="Show">
           <ChoicePills
             track="skills-filter.show"
+            all={{ count: counts.all, label: "All skills" }}
             options={shows.map((s) => ({ ...s, count: counts[s.value] }))}
-            value={filters.show}
+            values={filters.show}
             onChange={(show) => {
               onChange({ ...filters, show });
-            }}
-          />
-        </ChoiceGroup>
-        <ChoiceGroup caption="State">
-          <Segmented
-            track="skills-filter.state"
-            options={states}
-            value={filters.state}
-            onChange={(state) => {
-              onChange({ ...filters, state });
             }}
           />
         </ChoiceGroup>

@@ -42,7 +42,6 @@ const scanRows = (inventory: InventoryEvent) => {
   return [
     ...inventory.library.map((skill) => ({
       agents: skill.placements.map((p) => p.configuration),
-      enabled: skill.placements.length > 0,
       name: skill.name,
       unmanaged: false,
     })),
@@ -57,7 +56,6 @@ const scanRows = (inventory: InventoryEvent) => {
         agents: (sightings.get(skill.physical_id) ?? []).map(
           (o) => o.configuration
         ),
-        enabled: true,
         name: skill.name,
         unmanaged: skill.origin.kind !== "plugin",
       })),
@@ -107,30 +105,14 @@ const skillsOf = async (machine: Machine, url: string) => {
     );
 };
 
-/**
- * Makes the first library skill whose name holds `needle` one no agent sees, and the second one Roo
- * Code does not hold: a skill placed nowhere, Universal included, is disabled.
- */
+/** Takes the first library skill whose name holds `needle` out of Roo Code. */
 const narrow = async (machine: Machine, needle: string) => {
   const inventory = await scan(machine);
-  const [off, notInRoo] = inventory.library.filter((skill) =>
-    skill.name.includes(needle)
-  );
-  if (off === undefined || notInRoo === undefined) {
-    throw new Error(
-      `the machine has fewer than two skills named like ${needle}`
-    );
+  const skill = inventory.library.find((s) => s.name.includes(needle));
+  if (skill === undefined) {
+    throw new Error(`the machine has no skill named like ${needle}`);
   }
-  await agentx(
-    machine,
-    "skill",
-    "remove",
-    off.name,
-    ...off.placements.flatMap((p) =>
-      p.mode === "universal" ? [] : ["--from", p.configuration]
-    )
-  );
-  await agentx(machine, "skill", "remove", notInRoo.name, "--from", "roo");
+  await agentx(machine, "skill", "remove", skill.name, "--from", "roo");
 };
 
 const nameHas = (needle: string) => (r: ScanRow) =>
@@ -139,7 +121,7 @@ const nameHas = (needle: string) => (r: ScanRow) =>
 test.describe("on a machine with 40 agents and 330 skills", () => {
   test.use({ preset: "heavy" });
 
-  test("the name filter, SHOW, STATE, AGENTS, the sort and j and k keep the rows agentx scan computes", async ({
+  test("the name filter, SHOW, AGENTS, the sort and j and k keep the rows agentx scan computes", async ({
     machine,
     page,
   }) => {
@@ -160,30 +142,21 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
     const show = filters(page).getByRole("group", { name: "Show" });
     const unmanaged = kotlin.filter((r) => r.unmanaged);
     await show
-      .getByRole("radio", { name: `Unmanaged ${unmanaged.length}` })
-      .check();
+      .getByRole("button", { name: `Unmanaged ${unmanaged.length}` })
+      .click();
     await expectRows(page, unmanaged, "asc");
     await show
-      .getByRole("radio", { name: `All skills ${kotlin.length}` })
-      .check();
-
-    const state = filters(page).getByRole("group", { name: "State" });
-    await state.getByRole("radio", { name: "Disabled" }).check();
-    const disabled = kotlin.filter((r) => !r.enabled);
-    expect(disabled).toHaveLength(1);
-    await expectRows(page, disabled, "asc");
-    await state.getByRole("radio", { name: "Enabled" }).check();
-    const enabled = kotlin.filter((r) => r.enabled);
-    await expectRows(page, enabled, "asc");
+      .getByRole("button", { name: `All skills ${kotlin.length}` })
+      .click();
 
     // Roo Code holds the skills installed into it, but not the one taken out of it.
     const agents = filters(page).getByRole("group", { name: "Agents" });
     await agents.getByRole("button", { name: /^Show \d+ more$/u }).click();
     await agents.getByRole("checkbox", { name: "Roo Code" }).check();
     await page.keyboard.press("Escape");
-    const roo = enabled.filter((r) => r.agents.includes("roo"));
+    const roo = kotlin.filter((r) => r.agents.includes("roo"));
     expect(roo.length).toBeGreaterThan(0);
-    expect(roo.length).toBeLessThan(enabled.length);
+    expect(roo.length).toBeLessThan(kotlin.length);
     await expectRows(page, roo, "asc");
 
     await page.getByRole("button", { exact: true, name: "A-Z" }).click();

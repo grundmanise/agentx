@@ -220,18 +220,17 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `checkbox.check` | `on-accent` |  |
 | `checkbox.disabled-bg` | `gray-50` at 4% | Fill of a checkbox that cannot be checked |
 
-#### Segmented control (Update review, filter State, agent client placement)
+#### Segmented control (Update review, agent client placement, update track)
 
 | Token | Primitive | Element |
 | --- | --- | --- |
-| `segmented.track-bg` | `gray-950` | Track |
-| `segmented.card-track-bg` | `gray-980` | Track on a card (placement on an agent client card) |
+| `segmented.track-bg` | `gray-980` | Track |
 | `segmented.track-border` | `gray-870` |  |
 | `segmented.text` | `gray-50` | Unselected segment; `gray-400` once another segment is chosen |
 | `segmented.yours-selected` | `accent.yours` | Your side chosen (label `on-accent`) |
 | `segmented.theirs-selected` | `accent.theirs` | Base version or update side chosen |
 | `segmented.both-selected` | `gray-50` | Both sides kept |
-| `segmented.neutral-selected` | `gray-850` | Filter State segments (label `text.primary`) |
+| `segmented.neutral-selected` | `gray-850` | The selected placement or update track (label `text.primary`) |
 | `tabs.list-bg` | `gray-910` | Track behind the tabs |
 | `tabs.text` | `gray-300` | A tab that is not active; `text.primary` on hover |
 | `tabs.active-bg` | `gray-850` | The active tab |
@@ -939,9 +938,9 @@ One choice among a few (`src/components/ui/radio-group.tsx`): a column of rows `
 
 ### Segmented control
 
-shadcn's Toggle Group (`src/components/ui/toggle-group.tsx`, `kind="segmented"`), one of: the segments are radios, Tab reaches the chosen one, the arrow keys move between them and Space or Enter chooses. One segment is always chosen: a click on the chosen one does nothing. Track `segmented.track-bg`, `segmented.track-border`, `segmented.radius`, `segmented.padding`, `segmented.gap`. Segments `segmented.height`, `segmented.radius`, `type.segment`. The selected segment fills with its meaning colour (`segmented.*-selected`) and `on-accent`; the others are transparent in `segmented.text`.
+shadcn's Toggle Group (`src/components/ui/toggle-group.tsx`), one of: the segments are radios, Tab reaches the chosen one, the arrow keys move between them and Space or Enter chooses. One segment is always chosen: a click on the chosen one does nothing. Track `segmented.track-bg`, `segmented.track-border`, `segmented.radius`, `segmented.padding`, `segmented.gap`. Segments `segmented.height`, `segmented.radius`, `type.segment`. The selected segment fills with its meaning colour (`segmented.*-selected`) and `on-accent`; the others are transparent in `segmented.text`.
 
-On a card the track is `segmented.card-track-bg`. A control whose command runs is pending like a switch (§6 "Switch"): disabled at 50% opacity, `aria-busy`, with a `Spinner` beside its label, until the inventory that follows arrives.
+A control whose command runs is pending like a switch (§6 "Switch"): disabled at 50% opacity, `aria-busy`, with a `Spinner` beside its label, until the inventory that follows arrives.
 
 ### Agent client logo chip
 
@@ -1118,7 +1117,7 @@ One card per agent configuration that takes a placement of its own, Universal as
 
 - Top row: the `agent-card.logo` logo on the left, the menu button on the right.
 - Then the name in `type.agent-card-name` `card.title`; the configuration path in `type.technical` `text.caption`, one line with an ellipsis; the counts in `type.secondary` `card.text`, numbers in `text.primary` 500. Each count but 0 is a link that underlines on hover and opens its screen, Skills, MCP servers or Plugins, with the agent filter set to that agent alone and the other filters cleared.
-- Last, at the card's foot so it lines up across a row: the placement, a `type.caption` `text.caption` caption over a full-width segmented control (§6 "Segmented control", on a card) with Symlink and Copy, the selected segment `segmented.neutral-selected`. A segmented control, not a switch or a menu: two named choices that both show at once, the same control as the filter's State, and it fits the narrowest card at the minimum window. Its `title` explains both choices.
+- Last, at the card's foot so it lines up across a row: the placement, a `type.caption` `text.caption` caption over a full-width segmented control (§6 "Segmented control", on a card) with Symlink and Copy, the selected segment `segmented.neutral-selected`. A segmented control, not a switch or a menu: two named choices that both show at once, and it fits the narrowest card at the minimum window. Its `title` explains both choices.
 - The placement decides only how later placements in the configuration are made (an add, a place, a create, a fork): skills already placed keep their kind, so the counts do not move either. When the configuration holds skills of the other kind, the toast that confirms the change offers Convert existing, which converts them (`--convert`); its own toast counts what it converted and the edited copies it kept. A toast action and not a dialog: the change itself changes no file, so it needs no confirmation, and converting is the choice the user makes after it. The control shows the inventory's `placement` and is pending until the inventory that follows the command arrives.
 
 ### Removing an agent configuration (Agents page)
@@ -1244,7 +1243,7 @@ shadcn's Hover Card (`src/components/ui/hover-card.tsx`) shows rich content, suc
 
 ### Popover (Filter)
 
-`popover.width`, `popover.radius`, `overlay.bg` with 1px `overlay.border` and `popover.shadow`, 14px padding, `popover.gap` between groups, `popover.offset` below its anchor. Each group opens with a caption in `popover.caption`: a row of choice pills that wraps (the Toggle Group of §6 "Segmented control", `kind="pill"`: `type.secondary`, count `type.technical-sm` `text.caption`; the chosen one `button.secondary-bg`, `text.primary`), a segmented control, and agent rows of `popover.row-radius` with the round checkbox, a 20px logo and the name. A ghost reset shows while a filter is applied. A click outside or Escape closes it.
+`popover.width`, `popover.radius`, `overlay.bg` with 1px `overlay.border` and `popover.shadow`, 14px padding, `popover.gap` between groups, `popover.offset` below its anchor. Each group opens with a caption in `popover.caption`: a row of choice pills that wraps (Toggles, `kind="choice-pill"`: `type.secondary`, count `type.technical-sm` `text.caption`; a pressed one `button.secondary-bg`, `text.primary`), any of, the first standing for no choice and clearing the others, and agent rows of `popover.row-radius` with the round checkbox, a 20px logo and the name. A ghost reset shows while a filter is applied. A click outside or Escape closes it.
 
 - The popover never leaves the window: it is at most `popover.max-height` high and scrolls inside that.
 - AGENTS lists the checked agents first, then the rest by the popularity of the agent client (`src/lib/agent-popularity.ts`), Universal where its most used client would stand; the order is fixed when the popover opens. A machine can have dozens of agent configurations, so the group shows six rows, plus every row that is checked or was since the popover opened, and a small ghost button under them that shows the rest and hides them again. With seven rows or fewer it shows them all and no button.

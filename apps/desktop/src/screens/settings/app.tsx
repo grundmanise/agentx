@@ -245,8 +245,6 @@ const UpdateTrackRow = ({ track }: { track: UpdateTrack }) => {
       lineId={`${id}-line`}
       control={
         <ToggleGroup
-          kind="segmented"
-          surface="card"
           aria-label="Update track"
           aria-describedby={`${id}-line`}
           value={track}
