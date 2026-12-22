@@ -840,6 +840,77 @@ test.describe("a folder of another version in an agent", () => {
   });
 });
 
+test.describe("a link of the user's in an agent", () => {
+  const link = "/home/me/.cursor/skills/pdf";
+  const target = "/home/me/dev/pdf";
+  /** The fixture machine where Cursor's folder holds a link to a version of pdf kept elsewhere. */
+  const withLink = {
+    ...inventory,
+    skills: [
+      ...inventory.skills,
+      skillNode(
+        "skill:h-pdf-dev",
+        "pdf",
+        { kind: "machine" },
+        "Read and convert PDF files",
+        [
+          {
+            ...occurrenceAt(link, "h-pdf-dev"),
+            kind: "symlink",
+            resolved_path: target,
+          },
+        ]
+      ),
+    ],
+  } satisfies InlineEvent;
+
+  test("its row shows displaced, and Reconnect replaces the link at once", async ({
+    cli,
+    page,
+  }) => {
+    await openSkill(cli, page, "pdf", "pdf", withLink);
+    const article = pane(page, "pdf");
+    await expect(chip(article, "Cursor, displaced")).toBeChecked();
+    const banner = article.getByRole("note", {
+      name: "Cursor is not managed by agentx",
+    });
+    await expect(banner).toContainText(
+      "It links to another folder, so your library changes don't reach it."
+    );
+    cli.register(["skill", "place", "pdf", "--to", "cursor", "--force"], {
+      events: [
+        {
+          summary: `placed pdf in 1 configuration; replaced the symlink at ${link}`,
+          type: "result",
+        },
+      ],
+    });
+
+    await banner.getByRole("button", { name: "Reconnect" }).click();
+    await expect(
+      toasts(page).getByText("Reconnected pdf skill to Cursor")
+    ).toBeVisible();
+    expect(later(cli)).toEqual([
+      ["skill", "place", "pdf", "--to", "cursor", "--force", "--json"],
+    ]);
+  });
+
+  test("the Remove dialog says the agent keeps it", async ({ cli, page }) => {
+    await openSkill(cli, page, "pdf", "pdf", withLink);
+    await pane(page, "pdf").getByRole("button", { name: "Remove" }).click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Remove pdf from this machine?",
+    });
+    await expect(
+      dialog
+        .getByRole("list", { name: "Agents that see it" })
+        .getByRole("listitem")
+        .filter({ hasText: "Cursor" })
+    ).toHaveCount(0);
+    await expect(dialog).toContainText("Cursor");
+  });
+});
+
 test.describe("Remove", () => {
   test("a hub skill: the dialog lists the agents, and --remote is a choice", async ({
     cli,

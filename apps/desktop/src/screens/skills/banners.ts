@@ -1,11 +1,6 @@
 // The banner the detail pane shows for a skill: one at a time, the first row of this table that
 // matches. Later changes add rows, in the order they should win.
-import type {
-  ConflictEvent,
-  Configuration,
-  LibraryPlacement,
-  Source,
-} from "#/cli/events.gen.ts";
+import type { ConflictEvent, Configuration, Source } from "#/cli/events.gen.ts";
 import {
   adoptArgs,
   displacedPlacement,
@@ -17,7 +12,7 @@ import {
   shortSource,
   toolName,
 } from "#/screens/skills/projection.ts";
-import type { SkillRow } from "#/screens/skills/projection.ts";
+import type { RowPlacement, SkillRow } from "#/screens/skills/projection.ts";
 import { clashText, sightsOf } from "#/screens/skills/sights.ts";
 
 export type BannerTone =
@@ -43,7 +38,7 @@ export type BannerAction =
   /** `skill place <name>`: every agent, and puts back what is missing. */
   | { kind: "add-to-agents" }
   /** `skill place <name> --to <configuration>` for the displaced placement. */
-  | { kind: "put-back"; placement: LibraryPlacement; agent: string }
+  | { kind: "put-back"; placement: RowPlacement; agent: string }
   /** The `skill import` command line of `adoptArgs`, for an unmanaged skill it can take over. */
   | { kind: "adopt" }
   /** Opens the library skill `name`, which keeps an unmanaged skill from being imported. */
@@ -195,7 +190,10 @@ const table: BannerRule[] = [
           placement === undefined
             ? undefined
             : { agent, kind: "put-back", placement },
-        text: "It owns a copy of the skill, so your library changes don't reach it.",
+        text:
+          placement?.linksTo === undefined
+            ? "It owns a copy of the skill, so your library changes don't reach it."
+            : "It links to another folder, so your library changes don't reach it.",
         title: `${agent} is not managed by agentx`,
         tone: "attention",
       };

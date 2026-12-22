@@ -416,7 +416,8 @@ func warnings(h *harness, stderr string) []string {
 
 // TestSkillPlaceLeavesALinkOfTheUsers keeps the user's symlink at the
 // placement path, one that happens to hold the same version included, and
-// skips it with a warning, exactly as an install does: a link is refused
+// skips it with a warning, exactly as an install does, until --force
+// replaces the link and keeps the folder it points to: a link is refused
 // for being a link, and removing it would decide for the user where their
 // skill lives. The skill is a copy in another configuration, which makes
 // the path no copy of agentx's: copy_mode records a copy for one
@@ -446,6 +447,13 @@ func TestSkillPlaceLeavesALinkOfTheUsers(t *testing.T) {
 		foreign+" is a link of your own and was kept; no placement was made for github-copilot")
 	contains(t, "the result", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 0 configurations, 1 placement skipped")
 	equal(t, "journals left behind", journalCount(t, h), 0)
+
+	forced := h.run("skill", "place", "alpha", "--to", "github-copilot", "--force")
+	equal(t, "exit with --force", forced.exit, 0)
+	equal(t, "stderr with --force", forced.stderr, "")
+	contains(t, "the result with --force", forced.stdout, "replaced the symlink at "+foreign)
+	linksToLibrary(t, "the placement", foreign, filepath.Join(h.library, "alpha"))
+	equal(t, "the user's folder", fileBody(t, filepath.Join(mine, "SKILL.md")), fileBody(t, filepath.Join(h.library, "alpha", "SKILL.md")))
 }
 
 // TestSkillPlaceRefusesWhatItCannotFind answers for a skill the library

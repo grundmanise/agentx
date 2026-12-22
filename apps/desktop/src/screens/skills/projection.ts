@@ -42,6 +42,21 @@ export interface Pill {
   label: string;
 }
 
+/** A placement of a row's library entry. */
+export interface RowPlacement extends LibraryPlacement {
+  /** The place holds a link of the user's, to this folder outside the library. */
+  linksTo?: string;
+}
+
+/** A library entry as a row holds it. */
+interface RowEntry extends LibraryEntry {
+  placements: RowPlacement[];
+}
+
+/** Whether what is at the placement's path is not what agentx keeps there. */
+export const isDisplaced = (p: RowPlacement) =>
+  p.kind !== p.mode || p.linksTo !== undefined;
+
 export interface SkillRow {
   /** The row's own key: a library entry's name, or a skill node's physical id. */
   key: string;
@@ -52,9 +67,10 @@ export interface SkillRow {
   group: string;
   /**
    * The library entry, with a placement for each folder of another version that drift
-   * `displaced` stands for, see `displacedFolders`.
+   * `displaced` stands for, see `displacedFolders`, and for each link of the user's in the
+   * place of one, see `linksInTheWay`.
    */
-  entry?: LibraryEntry;
+  entry?: RowEntry;
   node?: SkillNode;
   /**
    * Every occurrence of the skill on the machine as each agent sees it, from its node: for a
@@ -405,6 +421,8 @@ interface Context extends ProjectionInput {
   sightings: Map<string, Sighting[]>;
   /** The sightings of folders in agents' skills folders, by the folder's name. */
   folders: Map<string, Sighting[]>;
+  /** The sightings of links in agents' skills folders, by the link's name. */
+  links: Map<string, Sighting[]>;
   /** The ids of Universal and of the configurations that see what it places. */
   universal: Set<string>;
   /** Configuration ids in inventory order. */
@@ -454,11 +472,51 @@ const displacedFolders = (
   return folders;
 };
 
-/** The sightings of folders, not links or plugins' skills, by the folder's name. */
-const foldersOf = (sightings: Map<string, Sighting[]>) => {
+/**
+ * The links of the user's under the entry's name in agents' skills folders, where the agent has no
+ * placement: the agent reads the folder a link leads to instead of the library's skill. A link that
+ * leads to the library's skill by another way is not in the way of it.
+ */
+const linksInTheWay = (
+  entry: LibraryEntry,
+  node: SkillNode | undefined,
+  c: Context
+): RowPlacement[] => {
+  const placed = new Set(entry.placements.map((p) => p.configuration));
+  const modes = new Map(
+    c.inventory.configurations
+      .filter((cfg) => !seesUniversal(cfg) && !placed.has(cfg.id))
+      .map((cfg) => [cfg.id, cfg.placement])
+  );
+  const library = `${c.inventory.machine.library}/${entry.name}`;
+  const files = node?.occurrences.find(
+    (o) => o.path === library
+  )?.resolved_path;
+  const links: RowPlacement[] = [];
+  for (const o of c.links.get(entry.name) ?? []) {
+    const mode = modes.get(o.configuration);
+    if (mode !== undefined && o.resolved_path !== files) {
+      modes.delete(o.configuration);
+      links.push({
+        configuration: o.configuration,
+        kind: "symlink",
+        linksTo: o.resolved_path,
+        mode,
+        path: o.path,
+      });
+    }
+  }
+  return links;
+};
+
+/** The sightings of `kind`, not plugins' skills, by the name of the folder or link. */
+const byFolderName = (
+  sightings: Map<string, Sighting[]>,
+  kind: Sighting["kind"]
+) => {
   const folders = new Map<string, Sighting[]>();
   for (const o of [...sightings.values()].flat()) {
-    if (o.plugin === undefined && o.kind === "directory") {
+    if (o.plugin === undefined && o.kind === kind) {
       const name = directoryName(o.path);
       const named = folders.get(name) ?? [];
       named.push(o);
@@ -512,7 +570,11 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
   );
   const entry = {
     ...scanned,
-    placements: [...scanned.placements, ...displacedFolders(scanned, c)],
+    placements: [
+      ...scanned.placements,
+      ...displacedFolders(scanned, c),
+      ...linksInTheWay(scanned, node, c),
+    ],
   };
   const placed = entry.placements.map((p) => p.configuration);
   const drift = entry.drift ?? [];
@@ -688,7 +750,8 @@ export const projectRows = (input: ProjectionInput): SkillRow[] => {
   const sightings = sightingsOf(inventory);
   const c: Context = {
     ...input,
-    folders: foldersOf(sightings),
+    folders: byFolderName(sightings, "directory"),
+    links: byFolderName(sightings, "symlink"),
     names: new Map(inventory.library.map((entry) => [entry.name, entry])),
     order: inventory.configurations.map((cfg) => cfg.id),
     recorded: recordedOf(inventory),

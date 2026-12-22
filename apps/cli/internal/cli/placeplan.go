@@ -442,6 +442,7 @@ func inside(inner, outer string) bool {
 // agreed with, each place on its own, see stagePlaceAt.
 func (inv *invocation) stagePlace(m *home.Mutation, plan placePlan, force bool, done *placements) {
 	p := libraryPlaceable(plan.lib)
+	p.anyLink = force
 	for _, place := range plan.places {
 		inv.stagePlaceAt(m, p, place, plan.lib.Path, plan.copies, force, done)
 	}
@@ -459,8 +460,8 @@ func (inv *invocation) stagePlace(m *home.Mutation, plan placePlan, force bool, 
 // only with --force, which discards it. Every other place gets the
 // placement stagePlacement makes, with its refusals: a missing one is
 // made, the library's symlink where a copy belongs is replaced by one, and
-// a link of the user's or a copy edited where it is is left as it is and
-// counted as skipped.
+// a link of the user's, but with --force, or a copy edited where it is is
+// left as it is and counted as skipped.
 //
 // A place two configurations share is placed once, and counts as placed
 // for each of them the run covers.
@@ -509,6 +510,7 @@ func (inv *invocation) stagePlaceAt(m *home.Mutation, p placeable, place planned
 		}
 		done.adoptions = append(done.adoptions, one.adoptions...)
 		done.skipped = append(done.skipped, one.skipped...)
+		done.unlinked = append(done.unlinked, one.unlinked...)
 		if len(one.placed) > 0 {
 			done.placedAt(place)
 		}

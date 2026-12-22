@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
-import type { CliEvent, LibraryPlacement } from "#/cli/events.gen.ts";
+import type { CliEvent } from "#/cli/events.gen.ts";
 import { MoreIcon } from "#/components/icons/more.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { dismissToast } from "#/components/toast.tsx";
@@ -41,7 +41,7 @@ import {
   placedCount,
 } from "#/screens/skills/placements.ts";
 import { shortSource, updateVersions } from "#/screens/skills/projection.ts";
-import type { SkillRow } from "#/screens/skills/projection.ts";
+import type { RowPlacement, SkillRow } from "#/screens/skills/projection.ts";
 import { UpdateSheet } from "#/screens/skills/update-sheet.tsx";
 import {
   settleMerge,
@@ -56,7 +56,7 @@ import { useAppStore } from "#/store/store.ts";
 const adoptLabel = (row: SkillRow) => `adopt ${row.key}`;
 
 /** The label of the Reconnect control for a placement of `row`. */
-const reconnectLabel = (row: SkillRow, placement: LibraryPlacement) =>
+const reconnectLabel = (row: SkillRow, placement: RowPlacement) =>
   `put back ${row.key} ${placement.configuration}`;
 
 const addSourceLabel = (source: string) => `add source ${source}`;
@@ -245,7 +245,8 @@ export const Adopt = ({ row }: { row: SkillRow }) => {
 
 /**
  * Reconnect: `skill place <name> --to <configuration>`. When the CLI refuses because the folder
- * holds another version, the dialog asks before running it again with --force.
+ * holds another version, the dialog asks before running it again with --force. A link of the
+ * user's holds nothing, so --force replaces it at once.
  */
 export const Reconnect = ({
   row,
@@ -253,7 +254,7 @@ export const Reconnect = ({
   agent,
 }: {
   row: SkillRow;
-  placement: LibraryPlacement;
+  placement: RowPlacement;
   agent: string;
 }) => {
   const label = reconnectLabel(row, placement);
@@ -282,7 +283,7 @@ export const Reconnect = ({
         label="Reconnect"
         pending={pending}
         onClick={() => {
-          void putBack(false);
+          void putBack(placement.linksTo !== undefined);
         }}
       />
       <AlertDialog open={confirm} onOpenChange={setConfirm}>

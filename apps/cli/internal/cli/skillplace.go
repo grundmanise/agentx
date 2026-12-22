@@ -37,6 +37,8 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 			"anything else, the command stops and changes nothing: --force replaces the\n" +
 			"directory with the placement and deletes what it held. To keep that content,\n" +
 			"move the directory elsewhere first.\n\n" +
+			"A symlink of your own is left as it is, with a warning. --force replaces it with\n" +
+			"the placement and keeps the folder it points to.\n\n" +
 			"If a hub skill's folder is missing, its files are restored in the library first.\n\n" +
 			"With --machine cloud, place the skill on the cloud machine instead: the skill's\n" +
 			"entry, which follows the latest version, is committed to the branch\n" +
@@ -62,7 +64,7 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place the skill in, instead of every one; give it again for each")
 	cmd.Flags().BoolVar(&asCopy, "copy", false, "place a copy instead of a symlink")
 	cmd.Flags().BoolVar(&force, "force", false,
-		"replace a directory that holds other content with the placement; its files are deleted")
+		"replace a directory that holds other content, whose files are deleted, or a symlink of your own with the placement")
 	return cmd
 }
 
@@ -97,6 +99,7 @@ type placements struct {
 	replacedAt []string      // where each of replaced really is, so a folder two configurations share is replaced once
 	skipped    []string      // the placement paths the run left without a placement
 	discarded  []string      // with --force, the directories whose content was discarded
+	unlinked   []string      // with --force, the placement paths that were a symlink of the user's
 }
 
 // placeable is what a placement is made of: the name the skill is placed
@@ -119,6 +122,9 @@ type placeable struct {
 	// copied the version it installed, and an import installs the version
 	// the source holds now, so that copy usually differs.
 	foreignCopies bool
+	// anyLink is set by --force: a symlink of the user's gives way, and
+	// what it points to stays.
+	anyLink bool
 }
 
 // detectedTargets is every detected configuration a placement can be made
@@ -411,7 +417,7 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		inv.skipPlacement(done, t, placePath, err)
 		return
 	}
-	var displace, adopt bool
+	var displace, adopt, unlink bool
 	var replacing string // the real path of another tool's copy this placement replaces
 	switch {
 	case home.IsAbsent(state):
@@ -463,6 +469,8 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		// The link another tool made into its own folder: it gives way to
 		// agentx's, or the client would keep reading that tool's copy.
 		displace = true
+	case home.IsLink(state) && p.anyLink:
+		displace, unlink = true, true
 	case home.IsDir(state) && p.foreignCopies:
 		// The copy the tool this run imports from made there: it gives way
 		// to agentx's, as the library's copy does. A folder another
@@ -514,6 +522,9 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		m.Remove(placePath, state)
 		if adopt {
 			done.adoptions = append(done.adoptions, placePath)
+		}
+		if unlink {
+			done.unlinked = append(done.unlinked, placePath)
 		}
 		if replacing != "" {
 			done.replaced = append(done.replaced, placePath)
@@ -888,6 +899,9 @@ func placeSummary(name string, done placements) string {
 	if len(done.discarded) > 0 {
 		summary += "; discarded what " + strings.Join(done.discarded, ", ") + " held"
 	}
+	if len(done.unlinked) > 0 {
+		summary += "; replaced the symlink at " + strings.Join(done.unlinked, ", ")
+	}
 	return summary
 }
 
@@ -910,6 +924,9 @@ func (inv *invocation) printPlaced(lib scan.LibrarySkill, targets []placeTarget,
 	inv.printAdoptions(done.adoptions)
 	for _, p := range done.discarded {
 		out.print("  ", out.paint(muted, "discarded what "+quotedPath(p)+" held"))
+	}
+	for _, p := range done.unlinked {
+		out.print("  ", out.paint(muted, "replaced the symlink at "+quotedPath(p)))
 	}
 }
 
