@@ -972,6 +972,9 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   await expect(
     agents.getByRole("checkbox", { name: "Universal" })
   ).not.toBeChecked();
+  await expect(
+    agents.getByRole("checkbox", { name: "Universal" })
+  ).toHaveAccessibleDescription("read by Codex and Gemini CLI");
   // The search finds Universal by the name of an agent that reads its folder.
   const search = picker.getByRole("searchbox", { name: "Search agents" });
   await search.fill("gem");
@@ -1036,6 +1039,16 @@ test("Select all, two deselected, every agent chosen: --all with --except and no
   await expect(
     bar(page).getByRole("button", { exact: true, name: "Universal" })
   ).toHaveAttribute("aria-pressed", "true");
+  // With no target chosen there is nowhere to add to.
+  const toggleEvery = async () => {
+    await target(page, "Universal").click();
+    await target(page, "Claude Code").click();
+    await target(page, "Cursor").click();
+    await target(page, "Devin").click();
+  };
+  await toggleEvery();
+  await expect(bar(page).getByRole("button", { name: "Add 2" })).toBeDisabled();
+  await toggleEvery();
   await bar(page).getByRole("button", { name: "Add 2" }).click();
   await add.started;
   await expect(toasts(page).getByText("Added 2 skills")).toBeVisible();

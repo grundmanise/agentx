@@ -17,9 +17,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { andList } from "#/lib/plural.ts";
 import { UNIVERSAL } from "#/screens/skills/sightings.ts";
-import { AgentPickerDialog } from "#/screens/sources/agent-picker-dialog.tsx";
+import {
+  AgentPickerDialog,
+  readBy,
+} from "#/screens/sources/agent-picker-dialog.tsx";
 import {
   directConfigurations,
   universalConfigurations,
@@ -37,8 +39,9 @@ const noIds: string[] = [];
  * The install targets the user chose, from the inventory's configurations: every one that takes
  * a placement but those left out of the last install, until the user changes them. `direct` are
  * the configurations that take a placement, Universal among them, `universal` those that read
- * Universal's folder, `chosen` the ids of the targets in inventory order. `choose` sets the
- * targets at once; `remember` keeps the choice for the next install.
+ * Universal's folder, `chosen` the ids of the targets in inventory order, `noneChosen` when
+ * there are targets and none is chosen, which `skill add` would take as all of them. `choose`
+ * sets the targets at once; `remember` keeps the choice for the next install.
  */
 export const useAgentTargets = () => {
   const configurations =
@@ -72,6 +75,7 @@ export const useAgentTargets = () => {
     chosen,
     clear,
     direct,
+    noneChosen: direct.length > 0 && chosen.length === 0,
     remember,
     toggle,
     universal,
@@ -90,10 +94,6 @@ const targetOrder = (direct: Configuration[], targets: string[]) => {
     ...ordered.filter((id) => !targets.includes(id)),
   ];
 };
-
-/** What the logo toggle of Universal stands for, in its tooltip: the agents that read its folder. */
-const universalHint = (universal: Configuration[]) =>
-  `Universal, read by ${andList(universal.map((c) => c.name))}`;
 
 /**
  * The configurations shown as logos, and the rest, in `order`. A configuration the order does not
@@ -177,7 +177,7 @@ export const AgentTargets = ({
       </TooltipTrigger>
       <TooltipContent>
         {c.id === UNIVERSAL && universal.length > 0
-          ? universalHint(universal)
+          ? `${c.name}, ${readBy(universal)}`
           : c.name}
       </TooltipContent>
     </Tooltip>

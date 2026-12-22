@@ -20,6 +20,8 @@ interface ActionBarProps {
   universal: Configuration[];
   /** The ids of the chosen targets. */
   targets: string[];
+  /** No target is chosen: there is nowhere to add to. */
+  noneChosen: boolean;
   onToggleTarget: (id: string) => void;
   onClearTargets: () => void;
   /** The install runs, or its rim has not faded yet. */
@@ -36,6 +38,7 @@ const ActionBar = ({
   direct,
   universal,
   targets,
+  noneChosen,
   onToggleTarget,
   onClearTargets,
   adding,
@@ -59,6 +62,7 @@ const ActionBar = ({
     <RunButton
       label={`Add ${count}`}
       running={adding}
+      disabled={noneChosen}
       stopLabel="Stop adding"
       track="sources.add-skills"
       onRun={onAdd}

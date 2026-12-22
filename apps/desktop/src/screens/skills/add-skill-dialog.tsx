@@ -41,7 +41,6 @@ import { doctorRule } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
 import { openSkill } from "#/screens/skills/open.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
-import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import {
   addSourceHintRules,
   linkProblem,
@@ -49,7 +48,6 @@ import {
 import {
   AgentRow,
   searchAgents,
-  universalLogo,
 } from "#/screens/sources/agent-picker-dialog.tsx";
 import { useAgentTargets } from "#/screens/sources/agent-targets.tsx";
 import {
@@ -324,7 +322,7 @@ const AgentsStep = ({
               <AgentRow
                 key={c.id}
                 configuration={c}
-                logo={c.id === UNIVERSAL ? universalLogo(universal) : undefined}
+                universal={universal}
                 checked={chosen.includes(c.id)}
                 disabled={disabled}
                 onToggle={() => {
@@ -350,7 +348,8 @@ const AgentsStep = ({
  */
 const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
   const library = useAppStore((s) => s.inventory?.library) ?? noEntries;
-  const { chosen, choose, direct, remember, universal } = useAgentTargets();
+  const { chosen, choose, direct, noneChosen, remember, universal } =
+    useAgentTargets();
   const [step, setStep] = useState<"skills" | "agents">("skills");
   const [link, setLink] = useState("");
   // The field as it stands, for a lookup that ends after the link changed.
@@ -426,6 +425,7 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
     if (
       found === undefined ||
       selected.length === 0 ||
+      noneChosen ||
       adding ||
       ADD_SKILL_LABEL in useAppStore.getState().pending
     ) {
@@ -582,6 +582,7 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
               morph={adding}
               track="add-skill-dialog.install"
               variant="primary"
+              disabled={noneChosen}
               aria-busy={adding ? true : undefined}
               onClick={() => {
                 void install();

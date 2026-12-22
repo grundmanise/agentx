@@ -3,7 +3,6 @@
 // by name. A row has its logo, name and path, and a checkbox that toggles the same targets as the
 // bar's logos. Then Clear · Done.
 import { useId, useState } from "react";
-import type { ReactNode } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
@@ -23,35 +22,53 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "#/components/ui/input-group.tsx";
+import { andList } from "#/lib/plural.ts";
 import { UNIVERSAL } from "#/screens/skills/sightings.ts";
+
+/** What Universal stands for: the agents that read its folder. */
+export const readBy = (universal: Configuration[]) =>
+  `read by ${andList(universal.map((c) => c.name))}`;
 
 /**
  * A configuration that takes a placement, with the checkbox; the whole row toggles it. The agent
- * picker and the Add skill dialog's agent step list them.
+ * picker and the Add skill dialog's agent step list them. Universal's logo is the logos of the
+ * first three agents that read its folder, stacked, and "+n", which lists the rest; its checkbox
+ * names them all to a screen reader.
  */
 export const AgentRow = ({
   configuration,
+  universal,
   checked,
   onToggle,
-  logo,
   disabled = false,
 }: {
   configuration: Configuration;
+  /** The configurations that read Universal's folder. */
+  universal: Configuration[];
   checked: boolean;
   onToggle: () => void;
-  /** The row's logo, when not the client's own: Universal's is its agents' logos, stacked. */
-  logo?: ReactNode;
   /** The install runs: the choice is fixed. */
   disabled?: boolean;
 }) => {
   const id = useId();
+  const readersId = useId();
+  const stacked = configuration.id === UNIVERSAL && universal.length > 0;
   return (
     <li>
       <label
         htmlFor={id}
         className="rounded-agent-picker-row hover:bg-agent-picker-row-hover has-focus-visible:outline-shell-focus-ring flex cursor-pointer items-center gap-3 px-3 py-2 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2"
       >
-        {logo ?? <AgentLogo client={configuration} size={28} decorative />}
+        {stacked ? (
+          <LogoStack
+            clients={universal.slice(0, 3)}
+            hidden={universal.slice(3)}
+            size={28}
+            decorative
+          />
+        ) : (
+          <AgentLogo client={configuration} size={28} decorative />
+        )}
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="type-body text-text-primary truncate">
             {configuration.name}
@@ -64,28 +81,20 @@ export const AgentRow = ({
           id={id}
           track="agent-picker-dialog.row-select"
           aria-label={configuration.name}
+          aria-describedby={stacked ? readersId : undefined}
           checked={checked}
           disabled={disabled}
           onCheckedChange={onToggle}
         />
+        {stacked && (
+          <span id={readersId} hidden>
+            {readBy(universal)}
+          </span>
+        )}
       </label>
     </li>
   );
 };
-
-/**
- * Universal's logo in a row: the logos of the agents that read its folder, stacked, the first
- * three, and "+n", which lists the rest.
- */
-export const universalLogo = (universal: Configuration[]) =>
-  universal.length > 0 ? (
-    <LogoStack
-      clients={universal.slice(0, 3)}
-      hidden={universal.slice(3)}
-      size={28}
-      decorative
-    />
-  ) : undefined;
 
 /**
  * The configurations of `direct` that `query` finds, by name. Universal is found by the names of
@@ -178,7 +187,7 @@ export const AgentPickerDialog = ({
               <AgentRow
                 key={c.id}
                 configuration={c}
-                logo={c.id === UNIVERSAL ? universalLogo(universal) : undefined}
+                universal={universal}
                 checked={targets.includes(c.id)}
                 onToggle={() => {
                   onToggleTarget(c.id);

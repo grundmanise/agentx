@@ -301,6 +301,14 @@ test("Add skill finds the skills under a link, and installs the two picked in th
     addDialog(page).getByRole("searchbox", { name: "Search agents" })
   ).toBeFocused();
   await expect(agent(page, "Claude Code")).toBeChecked();
+  // With no agent chosen there is nowhere to install.
+  const everyAgent = addDialog(page).getByRole("checkbox", {
+    name: /^All \d+ selected$|^Select all \d+$/u,
+  });
+  await everyAgent.click();
+  await expect(agent(page, "Claude Code")).not.toBeChecked();
+  await expect(installButton(page)).toBeDisabled();
+  await everyAgent.click();
   await agent(page, "Cursor").click();
   await expect(agent(page, "Cursor")).not.toBeChecked();
   // Universal is an agent like the others.
