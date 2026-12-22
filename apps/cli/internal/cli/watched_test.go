@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -71,34 +70,41 @@ func TestServeWatchesEveryFileTheScanReads(t *testing.T) {
 	}
 }
 
-// realPathsBelow are the real paths of every file and folder below roots,
-// following links, as the scan reads a plugin.
+// realPathsBelow are the real paths of every file and folder inside the
+// folders in roots, following links, as the scan reads a plugin. A file
+// directly in a root, such as a registry of the plugins, is left out: it
+// is no plugin's own file.
 func realPathsBelow(roots []string) map[string]bool {
 	seen := map[string]bool{}
-	var walk func(dir string)
-	walk = func(dir string) {
+	var walk func(dir string, top bool)
+	walk = func(dir string, top bool) {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			return
 		}
 		for _, e := range entries {
 			path := filepath.Join(dir, e.Name())
-			seen[path] = true
 			real, err := filepath.EvalSymlinks(path)
-			if err != nil || (seen[real] && real != path) {
+			if err != nil {
+				continue
+			}
+			info, err := os.Stat(real)
+			if err != nil || (top && !info.IsDir()) {
+				continue
+			}
+			seen[path] = true
+			if seen[real] && real != path {
 				continue
 			}
 			seen[real] = true
-			if info, err := os.Stat(real); err == nil && info.IsDir() {
-				walk(real)
-			} else if e.Type()&fs.ModeSymlink == 0 && e.IsDir() {
-				walk(path)
+			if info.IsDir() {
+				walk(real, false)
 			}
 		}
 	}
 	for _, root := range roots {
 		if real, err := filepath.EvalSymlinks(root); err == nil {
-			walk(real)
+			walk(real, true)
 		}
 	}
 	return seen
