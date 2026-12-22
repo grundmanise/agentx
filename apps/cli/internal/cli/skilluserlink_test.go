@@ -151,3 +151,33 @@ func TestSkillAddLeavesALinkThatOnlyResolvesIntoTheLibrary(t *testing.T) {
 	contains(t, "the warning", out.stderr, "is a link of your own")
 	contains(t, "the result", out.stdout, "1 placement skipped")
 }
+
+// TestAPlacementReplacesALinkSkillshareMade: a link into the folder
+// Skillshare keeps skills in is Skillshare's and not the user's, so an
+// install and a later placement put agentx's in its place, and leave
+// Skillshare's folder as it is.
+func TestAPlacementReplacesALinkSkillshareMade(t *testing.T) {
+	t.Parallel()
+	h, s := placementHarness(t)
+	theirs := filepath.Join(h.skillshareSkills(), "alpha")
+	writeFile(t, mkdirs(t, theirs, "SKILL.md"), skill("alpha", "An older alpha"))
+	claude := filepath.Join(h.home, ".claude", "skills", "alpha")
+	for _, dir := range []string{h.universal, filepath.Dir(claude)} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link(t, theirs, filepath.Join(h.universal, "alpha"))
+	link(t, theirs, claude)
+
+	add := h.run("skill", "add", s.url, "--name", "alpha", "--to", "universal")
+	equal(t, "exit of skill add", add.exit, 0)
+	equal(t, "stderr of skill add", add.stderr, "")
+	linksToLibrary(t, "Universal's placement", filepath.Join(h.universal, "alpha"), filepath.Join(h.library, "alpha"))
+
+	place := h.run("skill", "place", "alpha", "--to", "claude-code")
+	equal(t, "exit of skill place", place.exit, 0)
+	equal(t, "stderr of skill place", place.stderr, "")
+	linksToLibrary(t, "claude-code's placement", claude, filepath.Join(h.library, "alpha"))
+	contains(t, "Skillshare's folder", fileBody(t, filepath.Join(theirs, "SKILL.md")), "An older alpha")
+}

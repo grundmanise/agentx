@@ -1,10 +1,9 @@
 // The Remove dialog (DESIGN.md §6 "Banner actions and dialogs"): what leaves the machine with the
-// skill, the agents that still see it somewhere Remove leaves, and for a hub skill,
-// whether its branch leaves the hub too. Opened from the
-// Universal row, it says why the skill leaves every agent: those agents read the library. Remove runs
-// `skill remove <name>`, with --remote when that is checked, and never offers an Undo: unpublished
-// edits of a hub skill are gone. A skill only agents' own folders hold is removed by its folder's
-// name, every folder of it at once.
+// skill, the agents that still see it somewhere Remove leaves, the folder its links lead to, which
+// stays, and for a hub skill, whether its branch leaves the hub too. Remove runs `skill remove
+// <name>`, with --remote when that is checked, and never offers an Undo: unpublished edits of a hub
+// skill are gone. A skill only agents' own folders hold is removed by its folder's name, every
+// folder of it and link to it at once.
 import { useId, useRef, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
@@ -48,6 +47,18 @@ const Kept = ({ keeping }: { keeping: Configuration[] }) => {
   );
 };
 
+/** The folders the links Remove takes lead to, which stay. */
+const Origins = ({ origins }: { origins: string[] }) => {
+  if (origins.length === 0) {
+    return null;
+  }
+  return (
+    <p className="type-body text-text-secondary m-0 break-words">
+      {`${origins.length === 1 ? "The original folder stays" : "The original folders stay"} at ${andList(origins)}`}
+    </p>
+  );
+};
+
 /** What is lost with the skill: the unpublished edits of a hub skill. */
 const Consequence = ({ row }: { row: SkillRow }) => {
   if (row.kind === "hub") {
@@ -85,7 +96,7 @@ export const RemoveDialog = ({
   const hasHub = useAppStore((s) =>
     sourcesOf(s).some((source) => source.hub === true)
   );
-  const { losing, keeping } = removalOf(row, configurations);
+  const { losing, keeping, origins } = removalOf(row, configurations);
   // A copy of a library skill: the library skill stays.
   const result = importOf(row);
   const kept =
@@ -166,6 +177,7 @@ export const RemoveDialog = ({
           </ul>
         )}
         <Kept keeping={keeping} />
+        <Origins origins={origins} />
         <Consequence row={row} />
         {offersRemote && (
           <label htmlFor={checkboxId} className="flex items-start gap-2.5">

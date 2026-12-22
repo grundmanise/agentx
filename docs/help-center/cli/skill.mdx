@@ -285,7 +285,7 @@ agentx skill place pdf
 - A link to the library where you placed a copy is replaced with a copy.
 - A real directory where the link belongs is replaced with the link when it holds exactly what the library holds, and named as adopted: nothing is lost.
 
-Add `--to` to put back only the clients you name. agentx leaves your own links and copies you edited as they are.
+Add `--to` to put back only the clients you name. agentx leaves your own links and copies you edited as they are. A link Skillshare made into its own folder is replaced, here and when you install a skill; Skillshare's folder stays as it is.
 
 ### When the directory differs from the library
 
@@ -966,7 +966,7 @@ Everything else is left exactly where it is and named in the output:
 - a link of yours pointing somewhere else, even when following it ends up in the library,
 - a file.
 
-A skill only in clients' own skills folders, with no library directory, is removed the same way: `agentx skill remove <folder name>` deletes every folder of that name in the clients' skills folders. If those folders hold different files, it stops with exit code 6 and removes nothing.
+A skill only in clients' own skills folders, with no library directory, is removed the same way: `agentx skill remove <folder name>` deletes every folder of that name in the clients' skills folders, and every link of that name that leads to a skill. The folder a link leads to stays, and the output names it. If the folders hold different files, the command stops with exit code 6 and removes nothing.
 
 agentx deletes only a link that points straight at the library entry. A link of yours stays, even if it leads to the library through another link:
 
