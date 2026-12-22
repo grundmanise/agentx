@@ -37,12 +37,12 @@ type stream struct {
 
 func newBackend(sig signals) (backend, error) { return &fseventsBackend{sig: sig}, nil }
 
-func (b *fseventsBackend) sync(set watchSet) error {
-	flat, err := roots(set.dirs)
+func (b *fseventsBackend) sync(set WatchSet) error {
+	flat, err := roots(set.Dirs)
 	if err != nil {
 		return err
 	}
-	treeRoots, err := roots(set.trees)
+	treeRoots, err := roots(set.Trees)
 	if err != nil {
 		return err
 	}
@@ -50,7 +50,7 @@ func (b *fseventsBackend) sync(set watchSet) error {
 	// tree leads out of it is a root of its own, as the fsnotify backend
 	// watches it.
 	treeRoots = extend(flat, treeRoots)
-	shallow := shallowRoots(set.shallow)
+	shallow := shallowRoots(set.Shallow)
 	if b.dirs == nil || !slices.Equal(flat, b.flat) || !slices.Equal(treeRoots, b.trees) || !slices.Equal(shallow, b.shallow) {
 		b.dirs.stop()
 		b.dirs = nil
@@ -77,7 +77,7 @@ func (b *fseventsBackend) sync(set watchSet) error {
 			b.dirs = s
 		}
 	}
-	files := filePaths(set.files)
+	files := filePaths(set.Files)
 	if b.fileS == nil || !slices.Equal(files, b.files) {
 		b.fileS.stop()
 		b.fileS = nil

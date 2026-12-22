@@ -1,11 +1,26 @@
 package scan
 
 import (
-	"path/filepath"
 	"slices"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
+
+// Inputs are user-scope paths the scan reads, by how serve learns that
+// one changed.
+type Inputs struct {
+	// Skills are skills folders, watched with every folder below them.
+	Skills []string
+	// Files are watched by name: MCP configuration files and the files
+	// where clients record their plugins and turn them on or off.
+	Files []string
+	// Folders are plugin folders, watched only as deep as each says.
+	Folders []Folder
+	// Content are folders the scan reads whole but serve does not watch:
+	// the plugins' own files. A plugin added or removed changes a file or
+	// a folder above; an edit inside a plugin shows at the next scan.
+	Content []string
+}
 
 // Folder is a directory serve watches with its subdirectories Depth levels
 // down: deep enough to see a plugin arrive or leave, not every file in it.
@@ -14,84 +29,43 @@ type Folder struct {
 	Depth int
 }
 
-// recorded is a client that reads its plugins, and whether they and its MCP
-// servers are on, from files and folders besides its MCP configuration
-// files.
-type recorded interface {
-	Records(d home.Dirs) (files []string, folders []Folder)
-}
-
-// ConfigInputs are the user-scope files and folders the registered clients'
-// MCP servers and plugins are read from, each once, in registry order: every
-// MCP configuration file, and the records and plugin folders of each client
-// that has them. Like UserSkillsDirs, it leaves detection out: these are
-// what serve watches.
-func ConfigInputs(d home.Dirs) (files []string, folders []Folder) {
+// Watched is every user-scope path the scan reads skills, MCP servers and
+// plugins from, each once, in registry order: the library, each client's
+// skills folders, built-in skills folder and MCP configuration files, and
+// the paths each client reads its plugins from, see Client.PluginInputs.
+// Detection is left out on purpose: these are the paths serve watches, and
+// a client whose configuration appears while serve runs must be watched
+// from the sync that first sees it. A path no detected client reads costs a
+// rescan that finds the inventory unchanged.
+func Watched(d home.Dirs) Inputs {
+	in := Inputs{Skills: []string{d.Library}}
 	for _, c := range registry {
+		in.Skills = appendNew(in.Skills, SkillsDirs(c, d)...)
+		if bi, ok := c.(builtInSkills); ok {
+			in.Skills = appendNew(in.Skills, bi.BuiltInSkillsDir(d))
+		}
 		for _, config := range c.MCPConfigs(d) {
-			if !slices.Contains(files, config.Path) {
-				files = append(files, config.Path)
-			}
+			in.Files = appendNew(in.Files, config.Path)
 		}
-		r, ok := c.(recorded)
-		if !ok {
-			continue
-		}
-		fs, ds := r.Records(d)
-		for _, f := range fs {
-			if !slices.Contains(files, f) {
-				files = append(files, f)
-			}
-		}
-		for _, folder := range ds {
-			if !slices.ContainsFunc(folders, func(f Folder) bool { return f.Path == folder.Path }) {
-				folders = append(folders, folder)
+		more := c.PluginInputs(d)
+		in.Skills = appendNew(in.Skills, more.Skills...)
+		in.Files = appendNew(in.Files, more.Files...)
+		in.Content = appendNew(in.Content, more.Content...)
+		for _, folder := range more.Folders {
+			if !slices.ContainsFunc(in.Folders, func(f Folder) bool { return f.Path == folder.Path }) {
+				in.Folders = append(in.Folders, folder)
 			}
 		}
 	}
-	return files, folders
+	return in
 }
 
-// Records: the install records, the known marketplaces and the settings
-// that turn plugins on and off.
-func (c claudeCode) Records(d home.Dirs) ([]string, []Folder) {
-	plugins := filepath.Join(c.ConfigDir(d), "plugins")
-	return []string{
-		filepath.Join(plugins, "installed_plugins.json"),
-		filepath.Join(plugins, "known_marketplaces.json"),
-		filepath.Join(c.ConfigDir(d), "settings.json"),
-	}, nil
-}
-
-// Records: the plugin cache, down to each version's own files.
-func (c codex) Records(d home.Dirs) ([]string, []Folder) {
-	return nil, []Folder{{Path: filepath.Join(c.ConfigDir(d), "plugins", "cache"), Depth: 3}}
-}
-
-// Records: the local plugins and the plugin cache, down to each version's
-// own files, where the marker of a finished copy lands.
-func (c cursor) Records(d home.Dirs) ([]string, []Folder) {
-	root := filepath.Join(c.ConfigDir(d), "plugins")
-	return nil, []Folder{{Path: filepath.Join(root, "local")}, {Path: filepath.Join(root, "cache"), Depth: 3}}
-}
-
-// Records: the servers `gemini mcp disable` turned off, and the extensions
-// with their manifests.
-func (c geminiCLI) Records(d home.Dirs) ([]string, []Folder) {
-	return []string{filepath.Join(c.ConfigDir(d), "mcp-server-enablement.json")},
-		[]Folder{{Path: filepath.Join(c.ConfigDir(d), "extensions"), Depth: 1}}
-}
-
-// Records: the settings that turn servers off.
-func (c githubCopilot) Records(d home.Dirs) ([]string, []Folder) {
-	return []string{filepath.Join(c.ConfigDir(d), "settings.json")}, nil
-}
-
-// Records: the managed configuration, the plugins folder and the registry
-// of installed plugins, where the configuration says it is.
-func (g grok) Records(d home.Dirs) ([]string, []Folder) {
-	dir := g.ConfigDir(d)
-	installDir := grokInstallDir(d, dir, readGrokPluginsConfig(dir, func(string) {}))
-	return []string{filepath.Join(dir, "managed_config.toml"), filepath.Join(installDir, "registry.json")},
-		[]Folder{{Path: filepath.Join(dir, "plugins")}}
+// appendNew appends to list each of paths it does not hold yet.
+func appendNew(list []string, paths ...string) []string {
+	for _, p := range paths {
+		if !slices.Contains(list, p) {
+			list = append(list, p)
+		}
+	}
+	return list
 }

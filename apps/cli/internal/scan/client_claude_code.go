@@ -145,3 +145,18 @@ func marketplaceURLs(path string) map[string]string {
 	}
 	return urls
 }
+
+// PluginInputs: Claude Code records its plugins and the marketplaces they
+// come from, and turns plugins on and off in its settings. The plugins are
+// copied into the cache.
+func (c claudeCode) PluginInputs(d home.Dirs) Inputs {
+	plugins := filepath.Join(c.ConfigDir(d), "plugins")
+	return Inputs{
+		Files: []string{
+			filepath.Join(plugins, "installed_plugins.json"),
+			filepath.Join(plugins, "known_marketplaces.json"),
+			filepath.Join(c.ConfigDir(d), "settings.json"),
+		},
+		Content: []string{filepath.Join(plugins, "cache")},
+	}
+}

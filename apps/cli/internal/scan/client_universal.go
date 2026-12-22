@@ -20,3 +20,4 @@ func (universal) SkillsDir(d home.Dirs) string                      { return d.U
 func (universal) ProjectSkillsDir() string                          { return projectUniversal }
 func (universal) MCPConfigs(home.Dirs) []MCPConfig                  { return nil }
 func (universal) Plugins(home.Dirs, func(string)) []InstalledPlugin { return nil }
+func (universal) PluginInputs(home.Dirs) Inputs                     { return Inputs{} }

@@ -21,9 +21,11 @@ func (p pathClient) ConfigDir(d home.Dirs) string { return p.at(d, p.config) }
 func (p pathClient) SkillsDir(d home.Dirs) string { return p.at(d, p.skills) }
 func (p pathClient) ProjectSkillsDir() string     { return p.project }
 
-// MCPConfigs and Plugins: a path client contributes skills only.
+// MCPConfigs, Plugins and PluginInputs: a path client contributes skills
+// only.
 func (pathClient) MCPConfigs(home.Dirs) []MCPConfig                  { return nil }
 func (pathClient) Plugins(home.Dirs, func(string)) []InstalledPlugin { return nil }
+func (pathClient) PluginInputs(home.Dirs) Inputs                     { return Inputs{} }
 
 func (pathClient) at(d home.Dirs, spec string) string {
 	if spec == "universal" {

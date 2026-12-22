@@ -38,3 +38,8 @@ func (c githubCopilot) MCPConfigs(d home.Dirs) []MCPConfig {
 	}}
 }
 func (githubCopilot) Plugins(home.Dirs, func(string)) []InstalledPlugin { return nil }
+
+// PluginInputs: GitHub Copilot turns servers off in its settings.
+func (c githubCopilot) PluginInputs(d home.Dirs) Inputs {
+	return Inputs{Files: []string{filepath.Join(c.ConfigDir(d), "settings.json")}}
+}

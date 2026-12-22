@@ -24,3 +24,4 @@ func (c openCode) MCPConfigs(d home.Dirs) []MCPConfig {
 	}
 }
 func (openCode) Plugins(home.Dirs, func(string)) []InstalledPlugin { return nil }
+func (openCode) PluginInputs(home.Dirs) Inputs                     { return Inputs{} }
