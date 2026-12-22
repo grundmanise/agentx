@@ -252,9 +252,9 @@ export const displacedPlacement = (
 
 /**
  * The name `skill remove` takes a skill by: a library skill's, or, for a skill only agents' own
- * skills folders hold, the name of its folder, unless the library holds another skill under it.
- * Undefined for a skill no removal takes: a plugin's, a project's, a link in an agent's folder, or
- * one an agent installed itself.
+ * skills folders hold, the name of its folder or link there, unless the library holds another skill
+ * under it. Undefined for a skill no removal takes: a plugin's, a project's, or one an agent
+ * installed itself.
  */
 export const removeName = (row: SkillRow): string | undefined => {
   if (row.entry !== undefined) {
@@ -268,9 +268,7 @@ export const removeName = (row: SkillRow): string | undefined => {
     return undefined;
   }
   const sighting = sightingOf(row);
-  return sighting?.kind === "directory"
-    ? directoryName(sighting.path)
-    : undefined;
+  return sighting === undefined ? undefined : directoryName(sighting.path);
 };
 
 /** `skill remove <name>`, with a name that starts with a dash after `--`. */
@@ -282,15 +280,21 @@ export const removeArgs = (name: string): string[] =>
 /**
  * What `skill remove <name>` does to the agents that see a skill: it deletes the library entry,
  * each placement agentx keeps as it made it, and every folder of the skill under its name in an
- * agent's own skills folder, the folders holding the skill's files. A link of the user's and a
- * folder under another name stay; a link into what goes no longer reaches the skill. `losing` are the agents that see the skill now and nowhere
- * else, in inventory order; `keeping` those that still see it in a place that stays. Universal is a
- * folder the agents that read it see through, not one of them.
+ * agent's own skills folder, the folders holding the skill's files. A folder under another name
+ * stays, and so does a link of the user's, but for a skill the library does not hold, whose links
+ * under its name go too; a link into what goes no longer reaches the skill. `losing` are the agents
+ * that see the skill now and nowhere else, in inventory order; `keeping` those that still see it in
+ * a place that stays. Universal is a folder the agents that read it see through, not one of them.
+ * `origins` are the folders the links that go lead to, which stay.
  */
 export const removalOf = (
   row: SkillRow,
   configurations: Configuration[]
-): { losing: Configuration[]; keeping: Configuration[] } => {
+): {
+  losing: Configuration[];
+  keeping: Configuration[];
+  origins: string[];
+} => {
   const name = removeName(row);
   const deleted = new Set(
     (row.entry?.placements ?? [])
@@ -299,7 +303,9 @@ export const removalOf = (
   );
   const goes = (o: Sighting) =>
     deleted.has(o.path) ||
-    (o.kind === "directory" && directoryName(o.path) === name);
+    (o.plugin === undefined &&
+      (o.kind === "directory" || row.entry === undefined) &&
+      directoryName(o.path) === name);
   const gone = new Set(row.sightings.filter(goes).map((o) => o.resolved_path));
   const stays = (o: Sighting) =>
     !goes(o) && !(o.kind === "symlink" && gone.has(o.resolved_path));
@@ -315,9 +321,22 @@ export const removalOf = (
       .map((o) => o.configuration),
   ]);
   const agents = configurations.filter((c) => c.id !== UNIVERSAL);
+  const folders = new Set(
+    row.sightings.filter((o) => o.kind === "directory").map((o) => o.path)
+  );
+  const origins = row.sightings
+    .filter(
+      (o) =>
+        row.entry === undefined &&
+        o.kind === "symlink" &&
+        goes(o) &&
+        !folders.has(o.resolved_path)
+    )
+    .map((o) => o.resolved_path);
   return {
     keeping: agents.filter((c) => keeps.has(c.id)),
     losing: agents.filter((c) => sees.has(c.id) && !keeps.has(c.id)),
+    origins: [...new Set(origins)],
   };
 };
 

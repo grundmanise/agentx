@@ -1002,6 +1002,35 @@ test.describe("Remove", () => {
     expect(later(cli)).toEqual([["skill", "remove", "notes", "--json"]]);
   });
 
+  test("a skill agents see through a link: Remove takes the link, and the dialog says its folder stays", async ({
+    cli,
+    page,
+  }) => {
+    cli.register(["skill", "show", "linked", "--configuration", "cursor"], {
+      events: filesOf("linked"),
+    });
+    await openSkill(cli, page, "linked", "skill:h-linked", {
+      ...inventory,
+      skills: [...inventory.skills, linked],
+    });
+    cli.register(["skill", "remove", "linked"]);
+    await pane(page, "linked").getByRole("button", { name: "Remove" }).click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Remove linked from this machine?",
+    });
+    await expect(
+      dialog
+        .getByRole("list", { name: "Agents that see it" })
+        .getByRole("listitem")
+    ).toHaveText(["Cursor"]);
+    await expect(dialog).toContainText(
+      "The original folder stays at /home/me/work/linked"
+    );
+    await dialog.getByRole("button", { name: "Remove" }).click();
+    await expect(toasts(page).getByText("Removed linked skill")).toBeVisible();
+    expect(later(cli)).toEqual([["skill", "remove", "linked", "--json"]]);
+  });
+
   test("a skill of a source: the dialog lists the agents that see it", async ({
     cli,
     page,
