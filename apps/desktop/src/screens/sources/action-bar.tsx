@@ -14,9 +14,9 @@ import { AgentTargets } from "#/screens/sources/agent-targets.tsx";
 interface ActionBarProps {
   /** How many cards are selected. */
   count: number;
-  /** The configurations that take a placement, in inventory order. */
+  /** The configurations that take a placement, Universal among them, in inventory order. */
   direct: Configuration[];
-  /** The configurations whose client reads the library. */
+  /** The configurations that read Universal's folder. */
   universal: Configuration[];
   /** The ids of the chosen targets. */
   targets: string[];

@@ -17,8 +17,6 @@ import type {
   LibraryEntry,
   SourceSkillEvent,
 } from "#/cli/events.gen.ts";
-import { LogoStack } from "#/components/agent-logo.tsx";
-import { CheckMark } from "#/components/check-mark.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
@@ -50,6 +48,7 @@ import {
 } from "#/screens/sources/add-source.ts";
 import {
   AgentRow,
+  searchAgents,
   universalLogo,
 } from "#/screens/sources/agent-picker-dialog.tsx";
 import { useAgentTargets } from "#/screens/sources/agent-targets.tsx";
@@ -162,38 +161,6 @@ const SearchField = ({
   </InputGroup>
 );
 
-/**
- * The universal agents, pinned under the agent list: they read Universal's folder, so they get the
- * skills added to Universal. Three logos and "+n", and where a row has its checkbox, a check mark
- * that follows Universal's. No control.
- */
-const UniversalAgents = ({
-  universal,
-  checked,
-}: {
-  universal: Configuration[];
-  /** Whether Universal is chosen. */
-  checked: boolean;
-}) => (
-  <div className="border-shell-divider flex items-center gap-3 border-t px-3 pt-3">
-    <LogoStack
-      clients={universal.slice(0, 3)}
-      hidden={universal.slice(3)}
-      size={28}
-    />
-    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      <span className="type-body text-text-primary">Universal agents</span>
-      <span className="type-secondary text-text-muted">
-        Get what you add to Universal
-      </span>
-    </span>
-    <CheckMark checked={checked} />
-    <span className="sr-only">
-      {checked ? "On with Universal" : "Off with Universal"}
-    </span>
-  </div>
-);
-
 /** Whether the refusal is the field's to show: not a cancel. */
 const showsUnderField = (outcome: Outcome) => !outcome.cancelled;
 
@@ -295,7 +262,7 @@ const FoundSkills = ({
 
 /**
  * The second step: a search over the agents that take a placement, its select-all row and their
- * rows by name, then the universal agents pinned under them, then a refusal of Install.
+ * rows by name, then a refusal of Install.
  */
 const AgentsStep = ({
   direct,
@@ -317,9 +284,7 @@ const AgentsStep = ({
   children: ReactNode;
 }) => {
   const [query, setQuery] = useState("");
-  const text = query.trim().toLowerCase();
-  const shown = direct.filter((c) => c.name.toLowerCase().includes(text));
-  shown.sort((a, b) => a.name.localeCompare(b.name));
+  const shown = searchAgents(direct, universal, query);
   const shownIds = shown.map((c) => c.id);
   return (
     <div className="flex flex-col gap-3">
@@ -372,12 +337,6 @@ const AgentsStep = ({
               />
             ))}
           </ul>
-        )}
-        {universal.length > 0 && (
-          <UniversalAgents
-            universal={universal}
-            checked={chosen.includes(UNIVERSAL)}
-          />
         )}
       </div>
       {children}

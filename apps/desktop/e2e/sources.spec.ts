@@ -923,31 +923,24 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
     { events: [{ name: "docx", type: "library_skill" }] }
   );
   await check(page, "docx").click();
-  // Five agents, the other three behind +3, last.
+  // Universal comes first, then four agents, the other four behind +4, last.
   expect(await names(bar(page).getByRole("group", { name: "Add to" }))).toEqual(
     [
+      "Universal",
       "Claude Code",
       "Cursor",
       "Devin",
       "Kilo Code",
-      "Aider",
-      "3 more agents, 3 chosen",
+      "4 more agents, 4 chosen",
     ]
   );
-  // A client with no bundled logo draws two letters: its initials, or a one-word name's first two.
+  // A client with no bundled logo draws two letters.
   await expect(target(page, "Kilo Code").locator("img")).toHaveAttribute(
     "src",
     /%3EKC%3C/u
   );
-  await expect(target(page, "Aider").locator("img")).toHaveAttribute(
-    "src",
-    /%3EAi%3C/u
-  );
-  // Universal comes first, its agents' logos stacked, chosen like every agent; a click leaves it out.
-  const universal = bar(page).getByRole("button", {
-    exact: true,
-    name: "Universal",
-  });
+  // Universal is chosen like every agent, and a click leaves it out.
+  const universal = target(page, "Universal");
   await expect(universal).toHaveAttribute("aria-pressed", "true");
   await universal.hover();
   await expect(page.getByRole("tooltip")).toHaveText(
@@ -958,28 +951,20 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   await target(page, "Kilo Code").hover();
   await expect(page.getByRole("tooltip")).toHaveText("Kilo Code");
 
-  await target(page, "3 more agents, 3 chosen").click();
+  await target(page, "4 more agents, 4 chosen").click();
   const picker = page.getByRole("dialog", { name: "Where to install" });
   await expect(picker).toHaveAccessibleDescription(
-    "Choose agents to add the skill to. Universal agents get it through Universal."
+    "Choose agents to add the skill to."
   );
-  // The term explains itself on hover.
-  await picker.getByRole("button", { name: "Universal agents" }).hover();
-  await expect(page.getByRole("tooltip")).toHaveText(
-    "Universal agents read Universal's skills folder, ~/.agents/skills, so they get every skill you add to Universal."
-  );
-  // Every agent by name, Universal and the agents that read it among them: those have the
-  // Universal pill and a check that follows Universal's.
+  // Every agent that takes a placement by name, Universal among them.
   const agents = picker.getByRole("list", { name: "Agents" });
   await expect(agents.getByRole("listitem")).toHaveText([
     /^Aider/u,
     /^Amp/u,
     /^Claude Code/u,
     /^Cline/u,
-    "CodexUniversal/home/me/.codexOff with Universal",
     /^Cursor/u,
     /^Devin/u,
-    "Gemini CLIUniversal/home/me/.gemini-cliOff with Universal",
     /^Kilo Code/u,
     /^Universal/u,
     /^Zed/u,
@@ -987,40 +972,18 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   await expect(
     agents.getByRole("checkbox", { name: "Universal" })
   ).not.toBeChecked();
-  // The Universal pill says what universal agents are, from the keyboard too.
-  await page.mouse.move(0, 0);
-  await agents.getByRole("button", { name: "Universal" }).first().focus();
-  await expect(page.getByRole("tooltip")).toContainText(
-    "Universal agents read Universal's skills folder"
-  );
-  expect(
-    await agents
-      .getByRole("checkbox")
-      .evaluateAll((boxes) => boxes.map((b) => b.getAttribute("aria-label")))
-  ).toEqual([
-    "Aider",
-    "Amp",
-    "Claude Code",
-    "Cline",
-    "Cursor",
-    "Devin",
-    "Kilo Code",
-    "Universal",
-    "Zed",
-  ]);
+  // The search finds Universal by the name of an agent that reads its folder.
   const search = picker.getByRole("searchbox", { name: "Search agents" });
   await search.fill("gem");
-  await expect(agents.getByRole("listitem")).toHaveText([
-    "Gemini CLIUniversal/home/me/.gemini-cliOff with Universal",
-  ]);
+  await expect(agents.getByRole("listitem")).toHaveText([/^Universal/u]);
   await search.fill("ze");
   await agents.getByText("Zed", { exact: true }).click();
   await expect(agents.getByRole("checkbox", { name: "Zed" })).not.toBeChecked();
   await picker.getByRole("button", { name: "Done" }).click();
   await expect(picker).toHaveCount(0);
 
-  // Zed is left out, behind +3.
-  await expect(target(page, "3 more agents, 2 chosen")).toBeVisible();
+  // Universal and Zed are left out, behind +4 with two of the chosen.
+  await expect(target(page, "4 more agents, 2 chosen")).toBeVisible();
   await bar(page).getByRole("button", { name: "Add 1" }).click();
   await add.started;
   await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();

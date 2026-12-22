@@ -1,8 +1,9 @@
-// The install targets of a `skill add` (DESIGN.md §6 "Agent picker"): Universal, a toggle of the
-// stacked logos of the agents that read its folder, then "Add to" and round logo toggles, at most
-// five, the rest behind a "+n" button that opens the agent picker. The Add skills bar of Sources
-// shows it; `useAgentTargets` holds the choice, also for the Add skill dialog's agent step. It
-// starts as every agent but those the user left out of the last install, kept in localStorage.
+// The install targets of a `skill add` (DESIGN.md §6 "Agent picker"): "Add to" and round logo
+// toggles, at most five, the rest behind a "+n" button that opens the agent picker. Universal is
+// one of them, its logo the stacked logos of agents that read its folder. The Add skills bar of
+// Sources shows it; `useAgentTargets` holds the choice, also for the Add skill dialog's agent
+// step. It starts as every agent but those the user left out of the last install, kept in
+// localStorage.
 import { useLocalStorage } from "@mantine/hooks";
 import { useState } from "react";
 
@@ -77,50 +78,22 @@ export const useAgentTargets = () => {
   };
 };
 
-/** The ids of `direct`, the chosen ones first, each group in inventory order. */
-const targetOrder = (direct: Configuration[], targets: string[]) => [
-  ...direct.filter((c) => targets.includes(c.id)).map((c) => c.id),
-  ...direct.filter((c) => !targets.includes(c.id)).map((c) => c.id),
-];
+/** The ids of `direct`, the chosen ones first, each group with Universal first, then in inventory order. */
+const targetOrder = (direct: Configuration[], targets: string[]) => {
+  const ids = direct.map((c) => c.id);
+  const ordered = [
+    ...ids.filter((id) => id === UNIVERSAL),
+    ...ids.filter((id) => id !== UNIVERSAL),
+  ];
+  return [
+    ...ordered.filter((id) => targets.includes(id)),
+    ...ordered.filter((id) => !targets.includes(id)),
+  ];
+};
 
-/** What the Universal toggle stands for, in its tooltip: the agents that read its folder. */
+/** What the logo toggle of Universal stands for, in its tooltip: the agents that read its folder. */
 const universalHint = (universal: Configuration[]) =>
   `Universal, read by ${andList(universal.map((c) => c.name))}`;
-
-/**
- * The Universal toggle: the stacked logos of the agents that read Universal's folder, which get
- * what is added there. A divider follows, before "Add to".
- */
-const UniversalToggle = ({
-  universal,
-  pressed,
-  disabled,
-  onToggle,
-}: {
-  universal: Configuration[];
-  pressed: boolean;
-  disabled: boolean;
-  onToggle: () => void;
-}) => (
-  <>
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Toggle
-          kind="logo"
-          track="agent-targets.toggle-universal"
-          pressed={pressed}
-          disabled={disabled}
-          onPressedChange={onToggle}
-          aria-label="Universal"
-        >
-          <LogoStack clients={universal} size={28} tooltip={false} decorative />
-        </Toggle>
-      </TooltipTrigger>
-      <TooltipContent>{universalHint(universal)}</TooltipContent>
-    </Tooltip>
-    <span aria-hidden className="bg-shell-divider h-6 w-px flex-none" />
-  </>
-);
 
 /**
  * The configurations shown as logos, and the rest, in `order`. A configuration the order does not
@@ -149,9 +122,8 @@ const moreLabel = (hidden: number, chosen: number) =>
     : `${hidden} more agents, ${chosen} chosen`;
 
 /**
- * The Universal toggle, then "Add to" and the other targets as logo toggles, laid out by the
- * parent's flex row. The order is fixed when it mounts and when the agent picker closes, so a
- * logo stays in place while it is toggled.
+ * "Add to" and the targets as logo toggles, laid out by the parent's flex row. The order is fixed
+ * when it mounts and when the agent picker closes, so a logo stays in place while it is toggled.
  */
 export const AgentTargets = ({
   skills,
@@ -177,13 +149,7 @@ export const AgentTargets = ({
 }) => {
   const [order, setOrder] = useState(() => targetOrder(direct, targets));
   const [picking, setPicking] = useState(false);
-  // Universal has its toggle of its own while agents read its folder.
-  const stacked =
-    universal.length > 0 && direct.some((c) => c.id === UNIVERSAL);
-  const { shown, hidden } = splitTargets(
-    stacked ? direct.filter((c) => c.id !== UNIVERSAL) : direct,
-    order
-  );
+  const { shown, hidden } = splitTargets(direct, order);
   const logoToggle = (c: Configuration) => (
     <Tooltip key={c.id}>
       <TooltipTrigger asChild>
@@ -197,25 +163,28 @@ export const AgentTargets = ({
           }}
           aria-label={c.name}
         >
-          <AgentLogo client={c} size={28} tooltip={false} decorative />
+          {c.id === UNIVERSAL && universal.length > 0 ? (
+            <LogoStack
+              clients={universal.slice(0, 3)}
+              size={28}
+              tooltip={false}
+              decorative
+            />
+          ) : (
+            <AgentLogo client={c} size={28} tooltip={false} decorative />
+          )}
         </Toggle>
       </TooltipTrigger>
-      <TooltipContent>{c.name}</TooltipContent>
+      <TooltipContent>
+        {c.id === UNIVERSAL && universal.length > 0
+          ? universalHint(universal)
+          : c.name}
+      </TooltipContent>
     </Tooltip>
   );
   const hiddenChosen = hidden.filter((c) => targets.includes(c.id)).length;
   return (
     <>
-      {stacked && (
-        <UniversalToggle
-          universal={universal}
-          pressed={targets.includes(UNIVERSAL)}
-          disabled={disabled}
-          onToggle={() => {
-            onToggleTarget(UNIVERSAL);
-          }}
-        />
-      )}
       <span className="type-secondary text-text-muted whitespace-nowrap">
         Add to
       </span>

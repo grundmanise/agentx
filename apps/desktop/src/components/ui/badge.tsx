@@ -60,7 +60,6 @@ const badgeVariants = cva(
         neutral: "bg-pill-neutral-bg text-pill-neutral-text",
         "picker-count": "bg-agent-picker-badge-bg text-on-accent",
         removed: "bg-pill-removed-bg text-pill-removed-text",
-        universal: "bg-pill-universal-bg text-pill-universal-text",
         update: "bg-pill-update-bg text-pill-update-text",
         version: "bg-pill-version-bg text-pill-version-text",
       },
@@ -105,7 +104,7 @@ export type BadgeButtonProps = Omit<OwnProps<"button">, "type"> &
   Pick<BadgeProps, "tone" | "size" | "face"> & {
     /**
      * The help cursor, for a pill that does nothing on a click: a button only so that its
-     * tooltip opens from the keyboard too, such as the agent picker's Universal pill.
+     * tooltip opens from the keyboard too, such as a plugin's version pill.
      */
     help?: boolean;
   };
