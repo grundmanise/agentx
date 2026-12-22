@@ -299,7 +299,6 @@
   --color-monogram-9-bg: var(--pink-900);
   --color-monogram-9-text: var(--pink-200);
   /* Agent picker (Add skills bar and its Choose agents dialog) */
-  --color-agent-picker-badge-bg: var(--color-accent-primary);
   --color-agent-picker-row-hover: var(--gray-880);
 
   /* Cards and banners */
@@ -690,7 +689,6 @@
   --gap-tabs: 12px;
   --height-filter: 30px;
   --size-filter-badge: 16px;
-  --size-agent-picker-badge: 16px;
   --height-agent-toggle: 30px;
   --padding-agent-toggle: 8px;
   --gap-agent-toggle: 8px;

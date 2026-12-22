@@ -9,7 +9,6 @@ import { useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
-import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Toggle } from "#/components/ui/toggle.tsx";
 import {
@@ -193,8 +192,8 @@ export const AgentTargets = ({
         {shown.map(logoToggle)}
         {hidden.length > 0 && (
           <Button
-            variant="secondary"
-            size="sm"
+            variant={hiddenChosen > 0 ? "secondary-chosen" : "secondary"}
+            size="target"
             track="agent-targets.more"
             disabled={disabled}
             aria-haspopup="dialog"
@@ -203,12 +202,7 @@ export const AgentTargets = ({
               setPicking(true);
             }}
           >
-            {`+${hidden.length}`}
-            {hiddenChosen > 0 && (
-              <Badge tone="picker-count" size="picker-count">
-                {hiddenChosen}
-              </Badge>
-            )}
+            {`+${hiddenChosen > 0 ? hiddenChosen : hidden.length}`}
           </Button>
         )}
       </fieldset>

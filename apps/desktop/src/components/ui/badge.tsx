@@ -3,9 +3,8 @@
 // badge's look, through Slot; `data-slot="badge"`) with our tones in place of shadcn's variants.
 // 20px high in list rows, 22 in the detail header. A plugin's version is in mono
 // (`type.version-pill`); every other pill is `type.pill`. A count badge is a 16px round badge
-// with its digits in `type.key-hint` (`size` and `tone` `filter-count` on the Filter button,
-// `picker-count` on the agent picker's "+n" button); its `face` does not apply. `BadgeButton` is a Badge on a
-// `<button>` (`asChild`), for a pill that opens something or explains itself in a Tooltip: the
+// with its digits in `type.key-hint` (`size` and `tone` `filter-count` on the Filter button); its
+// `face` does not apply. `BadgeButton` is a Badge on a `<button>` (`asChild`), for a pill that opens something or explains itself in a Tooltip: the
 // app builds a native button only in `src/components`.
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -49,7 +48,6 @@ const badgeVariants = cva(
       size: {
         detail: "h-5.5 px-2",
         "filter-count": "size-filter-badge type-key-hint justify-center",
-        "picker-count": "size-agent-picker-badge type-key-hint justify-center",
         row: "h-5 px-2",
       },
       tone: {
@@ -58,7 +56,6 @@ const badgeVariants = cva(
         "folder-missing":
           "bg-pill-folder-missing-bg text-pill-folder-missing-text",
         neutral: "bg-pill-neutral-bg text-pill-neutral-text",
-        "picker-count": "bg-agent-picker-badge-bg text-on-accent",
         removed: "bg-pill-removed-bg text-pill-removed-text",
         update: "bg-pill-update-bg text-pill-update-text",
         version: "bg-pill-version-bg text-pill-version-text",

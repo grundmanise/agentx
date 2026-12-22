@@ -956,9 +956,10 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   await expect(picker).toHaveAccessibleDescription(
     "Choose agents to add the skill to."
   );
-  // Every agent that takes a placement by name, Universal among them.
+  // Every agent that takes a placement, Universal first, then by name.
   const agents = picker.getByRole("list", { name: "Agents" });
   await expect(agents.getByRole("listitem")).toHaveText([
+    /^Universal/u,
     /^Aider/u,
     /^Amp/u,
     /^Claude Code/u,
@@ -966,7 +967,6 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
     /^Cursor/u,
     /^Devin/u,
     /^Kilo Code/u,
-    /^Universal/u,
     /^Zed/u,
   ]);
   await expect(
@@ -986,7 +986,7 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   await expect(picker).toHaveCount(0);
 
   // Universal and Zed are left out, behind +4 with two of the chosen.
-  await expect(target(page, "4 more agents, 2 chosen")).toBeVisible();
+  await expect(target(page, "4 more agents, 2 chosen")).toHaveText("+2");
   await bar(page).getByRole("button", { name: "Add 1" }).click();
   await add.started;
   await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();

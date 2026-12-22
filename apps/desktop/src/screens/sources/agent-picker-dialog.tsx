@@ -1,5 +1,5 @@
 // The agent picker of the Add skills bar (DESIGN.md §6 "Agent picker"), "Where to install": a
-// search over the names, then every configuration that takes a placement, Universal among them,
+// search over the names, then every configuration that takes a placement, Universal first, then
 // by name. A row has its logo, name and path, and a checkbox that toggles the same targets as the
 // bar's logos. Then Clear · Done.
 import { useId, useState } from "react";
@@ -97,8 +97,8 @@ export const AgentRow = ({
 };
 
 /**
- * The configurations of `direct` that `query` finds, by name. Universal is found by the names of
- * the agents that read its folder too.
+ * The configurations of `direct` that `query` finds, Universal first, then by name. Universal is
+ * found by the names of the agents that read its folder too.
  */
 export const searchAgents = (
   direct: Configuration[],
@@ -110,7 +110,11 @@ export const searchAgents = (
   const found = direct.filter(
     (c) => named(c) || (c.id === UNIVERSAL && universal.some(named))
   );
-  found.sort((a, b) => a.name.localeCompare(b.name));
+  found.sort(
+    (a, b) =>
+      Number(b.id === UNIVERSAL) - Number(a.id === UNIVERSAL) ||
+      a.name.localeCompare(b.name)
+  );
   return found;
 };
 

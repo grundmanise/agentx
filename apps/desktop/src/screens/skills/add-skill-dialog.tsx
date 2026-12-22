@@ -260,7 +260,7 @@ const FoundSkills = ({
 
 /**
  * The second step: a search over the agents that take a placement, its select-all row and their
- * rows by name, then a refusal of Install.
+ * rows, Universal first, then a refusal of Install.
  */
 const AgentsStep = ({
   direct,
