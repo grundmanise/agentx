@@ -281,50 +281,47 @@ func TestServeWatchesInsideSkills(t *testing.T) {
 	equal(t, "stderr", p.stderr.String(), "")
 }
 
-// TestWatchedDirsCoverEverySkillsDirectoryOnce pins what serve asks the
+// TestWatchedCoversEverySkillsDirectoryOnce pins what serve asks the
 // watcher for: agentx home, the store and its logs and logs/refs flat,
 // the directories of the other tools' install records flat, then every
-// tree, each real path once however many clients read it. The flat logs
+// tree, each path once however many clients read it. The flat logs
 // directories are where a skill's first publish shows: it creates
 // logs/refs/remotes and everything below it at once.
-func TestWatchedDirsCoverEverySkillsDirectoryOnce(t *testing.T) {
+func TestWatchedCoversEverySkillsDirectoryOnce(t *testing.T) {
 	t.Parallel()
 	inv := &invocation{dirs: home.Dirs{
-		User:    "/u",
-		Home:    "/u/.agentx",
-		Library: "/u/.agents/skills",
-		Config:  "/u/.config",
+		User:      "/u",
+		Home:      "/u/.agentx",
+		Library:   "/u/.agentx/skills",
+		Universal: "/u/.agents/skills",
+		Config:    "/u/.config",
 	}}
-	dirs, trees := inv.watchedDirs()
+	set := inv.watched()
 	repo := gitx.StorePath("/u/.agentx")
-	if got, want := dirs[:4], []string{"/u/.agentx", repo, repo + "/logs", repo + "/logs/refs"}; !reflect.DeepEqual(got, want) {
-		t.Errorf("flat directories = %v, want %v", got, want)
-	}
 	// The lock files of the Vercel skills CLI, then Skillshare's
 	// configuration and the folder its store is in.
-	records := []string{"/u/.local/state/skills", "/u/.agents", "/u/.config/skillshare", "/u/.config/skillshare/skills"}
-	if got := dirs[4 : 4+len(records)]; !reflect.DeepEqual(got, records) {
-		t.Errorf("record directories = %v, want %v", got, records)
-	}
-	if got, want := dirs[4+len(records):], trees; !reflect.DeepEqual(got, want) {
-		t.Errorf("dirs after the flat ones = %v, want the trees %v", got, want)
+	want := []string{"/u/.agentx", repo, repo + "/logs", repo + "/logs/refs", "/u/.local/state/skills", "/u/.agents", "/u/.config/skillshare", "/u/.config/skillshare/skills"}
+	if !reflect.DeepEqual(set.Dirs, want) {
+		t.Errorf("flat directories = %v, want %v", set.Dirs, want)
 	}
 	// The reflogs of the fork branches are where a commit made with git on
 	// a fork's branch shows, and those of the remote-tracking branches
 	// where a publish that only pushes does.
-	logs := gitx.StorePath("/u/.agentx") + "/logs/refs"
-	if got, want := trees[:4], []string{"/u/.agents/skills", logs + "/heads/skills", logs + "/remotes", "/u/.claude/skills"}; !reflect.DeepEqual(got, want) {
+	logs := repo + "/logs/refs"
+	if got, want := set.Trees[:4], []string{logs + "/heads/skills", logs + "/remotes", "/u/.agentx/skills", "/u/.claude/skills"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("first trees = %v, want %v", got, want)
 	}
 	seen := map[string]bool{}
-	for _, dir := range trees {
+	for _, dir := range set.Trees {
 		if seen[dir] {
 			t.Errorf("tree %s is watched twice", dir)
 		}
 		seen[dir] = true
 	}
-	// Several clients read the library: it is one tree, not one per client.
-	for _, dir := range []string{"/u/.codex/skills", "/u/.config/opencode/skills"} {
+	// Several clients read Universal's folder: it is one tree, not one per
+	// client. Codex's own skills are hidden in its skills folder, which a
+	// tree leaves out, so they are a tree of their own.
+	for _, dir := range []string{"/u/.agents/skills", "/u/.codex/skills/.system", "/u/.config/opencode/skills"} {
 		if !seen[dir] {
 			t.Errorf("%s is not watched", dir)
 		}

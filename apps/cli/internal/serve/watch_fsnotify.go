@@ -77,32 +77,10 @@ func (b *fsnotifyBackend) signals(path string) bool {
 // directory, where only a change to the file is a signal, unless the
 // directory is watched whole anyway. A watch fsnotify has already dropped
 // with its directory is dropped again without complaint.
-func (b *fsnotifyBackend) sync(set watchSet) error {
-	want, err := roots(set.dirs)
+func (b *fsnotifyBackend) sync(set WatchSet) error {
+	want, seen, err := watchedDirs(set)
 	if err != nil {
 		return err
-	}
-	seen := map[string]bool{}
-	for _, r := range want {
-		seen[r] = true
-	}
-	for _, tree := range set.trees {
-		real, err := filepath.EvalSymlinks(tree)
-		if err != nil {
-			continue // missing: not in want either
-		}
-		want = subdirs(real, want, seen)
-	}
-	reached := map[string]int{}
-	for _, s := range shallowRoots(set.shallow) {
-		if !seen[s.Dir] {
-			seen[s.Dir] = true
-			want = append(want, s.Dir)
-		}
-		if left, ok := reached[s.Dir]; !ok || left < s.Depth {
-			reached[s.Dir] = s.Depth
-			want = within(s.Dir, s.Depth, want, seen, reached)
-		}
 	}
 	parents := map[string]map[string]bool{}
 	waitIn := func(parent, name string) {
@@ -115,11 +93,11 @@ func (b *fsnotifyBackend) sync(set watchSet) error {
 		}
 		parents[parent][name] = true
 	}
-	missing := slices.Concat(set.dirs, set.trees)
-	for _, s := range set.shallow {
+	missing := slices.Concat(set.Dirs, set.Trees)
+	for _, s := range set.Shallow {
 		missing = append(missing, s.Dir)
 	}
-	for _, file := range filePaths(set.files) {
+	for _, file := range filePaths(set.Files) {
 		if dir, err := filepath.EvalSymlinks(filepath.Dir(file)); err == nil {
 			waitIn(dir, filepath.Base(file))
 		} else {

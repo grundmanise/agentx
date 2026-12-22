@@ -33,12 +33,9 @@ var ErrWatch = errors.New("cannot watch for changes")
 // report each returns is called from the loop's goroutine, as every other
 // report function is.
 type Options struct {
-	Scan    func(ctx context.Context) (scan.Inventory, error)                              // one whole scan; ctx bounds its wait for the lock
-	Index   func(ctx context.Context, prev *source.Index) (*source.Index, []string, error) // the source index after a scan, prev being the last one built; nil indexes nothing
-	Watch   []string                                                                       // directories to watch, in order; a missing one is retried before each rescan
-	Trees   []string                                                                       // directories whose subdirectories, present or added later, are watched too
-	Shallow []Shallow                                                                      // directories watched with their subdirectories as deep as each says
-	Files   []string                                                                       // files watched without the rest of their directories; a missing one is waited for
+	Scan  func(ctx context.Context) (scan.Inventory, error)                              // one whole scan; ctx bounds its wait for the lock
+	Index func(ctx context.Context, prev *source.Index) (*source.Index, []string, error) // the source index after a scan, prev being the last one built; nil indexes nothing
+	Watch WatchSet                                                                       // what a change signal comes from; a missing directory or file is waited for
 
 	// Requests is what the door of the process asks through; nil for none.
 	Requests *Requests
@@ -207,7 +204,7 @@ func Run(ctx context.Context, o Options) (err error) {
 	// ready, and serve scans only when it is asked to.
 	var events <-chan struct{}
 	var watchErrors <-chan error
-	w, err := newWatcher(watchSet{dirs: o.Watch, trees: o.Trees, shallow: o.Shallow, files: o.Files}, crashed)
+	w, err := newWatcher(o.Watch, crashed)
 	if err != nil {
 		o.Fail(fmt.Errorf("%w: %w", ErrWatch, err))
 	} else {

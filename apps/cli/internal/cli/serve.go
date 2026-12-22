@@ -142,16 +142,11 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 		return err
 	}
 	defer door.close()
-	dirs, trees := inv.watchedDirs()
-	files, shallow := watchedConfig(inv.dirs)
 	checks := &serveChecks{inv: inv, requests: methods.requests}
 	return serve.Run(ctx, serve.Options{
 		Scan:         inv.serveScan,
 		Index:        inv.sourceIndex,
-		Watch:        dirs,
-		Trees:        trees,
-		Shallow:      shallow,
-		Files:        files,
+		Watch:        inv.watched(),
 		Requests:     methods.requests,
 		Check:        checks.startup,
 		Recheck:      checks.hub,
@@ -357,13 +352,12 @@ func (inv *invocation) reportUpdateCheck(at time.Time, ok bool) {
 	inv.out.print(inv.out.paint(heading, "check"), ": ", inv.out.paint(style, status))
 }
 
-// watchedDirs are the directories a change signal can come from, most
-// important first: agentx home holds the version file every mutation
-// rewrites; the store, the library and every agent
-// client's user-scope skills directory hold content. Everything but agentx
-// home and the store is a tree: an edit anywhere inside a skill is a
-// signal too, wherever the scan reads that skill from. A skills directory a
-// client shares with another, and the library itself, are watched once.
+// watched is everything serve watches, the one list of it: agentx home,
+// which holds the version file every mutation rewrites, the store, and
+// everything the scan reads, see scan.Watched. The library and every
+// skills folder are trees: an edit anywhere inside a skill is a signal
+// too, wherever the scan reads that skill from. A path two clients share
+// is watched once.
 //
 // The reflogs of the fork branches are a tree too: a commit made with git
 // on a fork's branch writes nothing in its skill folder or in agentx home,
@@ -380,31 +374,20 @@ func (inv *invocation) reportUpdateCheck(at time.Time, ok bool) {
 // The directories that hold the other tools' install records are watched
 // too, see recordDirs: an inventory says which skills those records name,
 // and a tool may write its record after the skill's folder.
-func (inv *invocation) watchedDirs() (dirs, trees []string) {
+func (inv *invocation) watched() serve.WatchSet {
 	h := inv.dirs.Home
 	logs := filepath.Join(gitx.StorePath(h), "logs")
 	refs := filepath.Join(logs, "refs")
-	trees = []string{inv.dirs.Library, filepath.Join(refs, "heads", "skills"), filepath.Join(refs, "remotes")}
-	for _, dir := range scan.UserSkillsDirs(inv.dirs) {
-		if !slices.Contains(trees, dir) {
-			trees = append(trees, dir)
-		}
+	in := scan.Watched(inv.dirs)
+	set := serve.WatchSet{
+		Dirs:  append([]string{h, gitx.StorePath(h), logs, refs}, inv.recordDirs()...),
+		Trees: append([]string{filepath.Join(refs, "heads", "skills"), filepath.Join(refs, "remotes")}, in.Skills...),
+		Files: in.Files,
 	}
-	dirs = append([]string{h, gitx.StorePath(h), logs, refs}, inv.recordDirs()...)
-	return append(dirs, trees...), trees
-}
-
-// watchedConfig are the files and folders the agents' MCP servers and
-// plugins are read from, as serve watches them, see scan.ConfigInputs: an
-// MCP server or a plugin added, removed, turned on or off reaches the next
-// inventory without a refresh.
-func watchedConfig(d home.Dirs) ([]string, []serve.Shallow) {
-	files, folders := scan.ConfigInputs(d)
-	shallow := make([]serve.Shallow, 0, len(folders))
-	for _, f := range folders {
-		shallow = append(shallow, serve.Shallow{Dir: f.Path, Depth: f.Depth})
+	for _, f := range in.Folders {
+		set.Shallow = append(set.Shallow, serve.Shallow{Dir: f.Path, Depth: f.Depth})
 	}
-	return files, shallow
+	return set
 }
 
 // recordDirs are the directories that hold the files the other tools'

@@ -18,7 +18,7 @@ func TestWatcherSeesARenamedSkillsFolderComeBack(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(skills, "commit"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	ws, err := newWatcher(watchSet{dirs: []string{skills}, trees: []string{skills}}, func(p *crash.Panic) { t.Errorf("panic: %v", p) })
+	ws, err := newWatcher(WatchSet{Trees: []string{skills}}, func(p *crash.Panic) { t.Errorf("panic: %v", p) })
 	if err != nil {
 		t.Fatal(err)
 	}

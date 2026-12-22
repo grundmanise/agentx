@@ -17,7 +17,7 @@ import (
 // cannot be watched later, serve reports the error and stops watching.
 type watcher struct {
 	b   backend
-	set watchSet
+	set WatchSet
 
 	events <-chan struct{}
 	errors <-chan error
@@ -31,13 +31,62 @@ type Shallow struct {
 	Depth int
 }
 
-// watchSet is what a watcher watches: dirs, every directory below each of
-// trees, each of shallow as deep as it says, and files, which are watched
-// without the rest of their directories.
-type watchSet struct {
-	dirs, trees []string
-	shallow     []Shallow
-	files       []string
+// WatchSet is what serve watches: Dirs alone, every directory below each
+// of Trees, each of Shallow as deep as it says, and Files, which are
+// watched without the rest of their directories.
+type WatchSet struct {
+	Dirs, Trees []string
+	Shallow     []Shallow
+	Files       []string
+}
+
+// Sees reports whether a change to the entry at path is a change signal,
+// with the directories and files that exist now watched: path is one of
+// Files, or its directory is one serve watches.
+func (set WatchSet) Sees(path string) bool {
+	dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+	if err != nil {
+		return false
+	}
+	if slices.Contains(filePaths(set.Files), filepath.Join(dir, filepath.Base(path))) {
+		return true
+	}
+	want, _, err := watchedDirs(set)
+	return err == nil && slices.Contains(want, dir)
+}
+
+// watchedDirs are the real paths of the directories set watches whole now,
+// in order and each once: Dirs and Trees, every directory below a tree,
+// following symlinks, and each of Shallow with its subdirectories as deep
+// as it says. seen holds them all.
+func watchedDirs(set WatchSet) (want []string, seen map[string]bool, err error) {
+	want, err = roots(slices.Concat(set.Dirs, set.Trees))
+	if err != nil {
+		return nil, nil, err
+	}
+	seen = map[string]bool{}
+	for _, r := range want {
+		seen[r] = true
+	}
+	for _, tree := range set.Trees {
+		real, err := filepath.EvalSymlinks(tree)
+		if err != nil {
+			continue // missing: not in want either
+		}
+		want = subdirs(real, want, seen)
+	}
+	reached := map[string]int{}
+	for _, s := range shallowRoots(set.Shallow) {
+		if !seen[s.Dir] {
+			seen[s.Dir] = true
+			want = append(want, s.Dir)
+		}
+		if left, ok := reached[s.Dir]; !ok || left < s.Depth {
+			reached[s.Dir] = s.Depth
+			want = within(s.Dir, s.Depth, want, seen, reached)
+		}
+	}
+	return want, seen, nil
 }
 
 // backend is one platform's way of watching: one fsnotify watch per
@@ -46,7 +95,7 @@ type watchSet struct {
 type backend interface {
 	// sync brings the watches in line with the directories and files that
 	// exist now.
-	sync(set watchSet) error
+	sync(set WatchSet) error
 	close()
 }
 
@@ -74,7 +123,7 @@ func (s signals) failed(err error) {
 }
 
 // newWatcher watches set.
-func newWatcher(set watchSet, crashed func(*crash.Panic)) (*watcher, error) {
+func newWatcher(set WatchSet, crashed func(*crash.Panic)) (*watcher, error) {
 	events := make(chan struct{}, 1)
 	errs := make(chan error, 1)
 	b, err := newBackend(signals{events: events, errors: errs, crashed: crashed})

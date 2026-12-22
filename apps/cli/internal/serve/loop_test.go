@@ -218,7 +218,7 @@ func TestServeGoesOnWithoutWatching(t *testing.T) {
 	failed := make(chan error, 1)
 	r := start(t, Options{
 		Scan:  func(context.Context) (scan.Inventory, error) { return scan.Inventory{}, nil },
-		Watch: []string{loop},
+		Watch: WatchSet{Dirs: []string{loop}},
 		Fail:  func(err error) { failed <- err },
 	})
 	if err := <-failed; !errors.Is(err, ErrWatch) {
