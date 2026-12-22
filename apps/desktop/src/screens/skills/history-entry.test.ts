@@ -52,26 +52,32 @@ test("a fork's origin links its name, and only to an https page", () => {
     }),
     { after: "", before: "Fork alpha-2 from ", name: "alpha" }
   );
-  // A source's path as the CLI writes it into the subject, its runs of spaces as one.
-  assert.equal(
-    originParts({
-      ...first,
-      origin: {
-        kind: "source",
-        path: "tools/two  words",
-        skill: "words",
-        source: "https://github.com/acme/skills",
-      },
-      subject:
-        "Fork words from https://github.com/acme/skills/tools/two words at 3f2a9c1",
-    })?.name,
-    "https://github.com/acme/skills/tools/two words"
-  );
   assert.equal(originParts({ ...fork, subject: "Rename it" }), undefined);
-  // Only a fork of a source's skill links the fork's name.
   assert.deepEqual(
     subjectSegments(fork).map((r) => r.page),
     [undefined, url]
+  );
+  // A fork of a source's skill links its own name to the skill's folder, and the source not at all.
+  const acme = "https://github.com/acme/skills";
+  const folder = `${acme}/tree/HEAD/pdf`;
+  assert.deepEqual(
+    subjectSegments({
+      ...first,
+      origin: {
+        kind: "source",
+        path: "pdf",
+        skill: "pdf",
+        skill_url: folder,
+        source: acme,
+        url: acme,
+      },
+      subject: `Fork pdf from ${acme}`,
+    }),
+    [
+      { text: "Fork " },
+      { page: folder, text: "pdf" },
+      { text: ` from ${acme}` },
+    ]
   );
 
   assert.equal(originPage({ ...fork, origin }), undefined);
@@ -97,6 +103,11 @@ test("the meta line names the machine, and stored upstream versions are left out
     /· 7c41e09b · 1 file$/u
   );
   assert.match(metaOf(at, "m-1"), /^[^·]+ · 1 file$/u);
+  // A commit that changed no file, such as a fork of an unedited skill, gives no count.
+  assert.match(
+    metaOf({ ...at, files: [], machine: "m-1" }, "m-1"),
+    /· this (?:machine|Mac)$/u
+  );
   assert.equal(isShown({ ...at, import: true }), false);
   assert.equal(isShown(at), true);
 });

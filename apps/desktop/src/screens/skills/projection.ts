@@ -812,20 +812,13 @@ export const forksOf = (row: Pick<SkillRow, "name">, rows: SkillRow[]) =>
     compareNames
   );
 
-export type Show =
-  | "all"
-  | "hub"
-  | "plugins"
-  | "unmanaged"
-  | "built-in"
-  | "updates";
-export type State = "all" | "enabled" | "disabled";
+export type Show = "hub" | "plugins" | "unmanaged" | "built-in" | "updates";
 
 export interface Filters {
   /** A case-insensitive substring of the name. */
   name: string;
-  show: Show;
-  state: State;
+  /** Keeps the skills any of the choices keeps; none keeps every skill. */
+  show: Show[];
   /** Configuration ids, UNIVERSAL standing for Universal and the agents that read it. */
   agents: string[];
 }
@@ -833,50 +826,26 @@ export interface Filters {
 export const noFilters: Filters = {
   agents: [],
   name: "",
-  show: "all",
-  state: "all",
+  show: [],
 };
 
 /** How many filters but the name are set, which the Filter button shows. */
 export const filterCount = (f: Filters) =>
-  (f.show === "all" ? 0 : 1) +
-  (f.state === "all" ? 0 : 1) +
-  (f.agents.length > 0 ? 1 : 0);
+  (f.show.length > 0 ? 1 : 0) + (f.agents.length > 0 ? 1 : 0);
 
 /** The group each SHOW choice keeps, for the choices that keep one group. */
-const showGroups: Partial<Record<Show, string>> = {
+const showGroups: Record<Exclude<Show, "updates">, string> = {
   "built-in": GROUP_BUILT_IN,
   hub: GROUP_HUB,
   plugins: GROUP_PLUGINS,
   unmanaged: GROUP_DISK,
 };
 
-const matchesShow = (row: SkillRow, show: Show) => {
-  if (show === "all") {
-    return true;
-  }
-  if (show === "updates") {
-    return row.hasUpdate;
-  }
-  return row.group === showGroups[show];
-};
-
-const matchesState = (row: SkillRow, state: State) => {
-  switch (state) {
-    case "all": {
-      return true;
-    }
-    case "enabled": {
-      return row.enabled;
-    }
-    case "disabled": {
-      return !row.enabled;
-    }
-    default: {
-      return true;
-    }
-  }
-};
+const matchesShow = (row: SkillRow, shows: Show[]) =>
+  shows.length === 0 ||
+  shows.some((show) =>
+    show === "updates" ? row.hasUpdate : row.group === showGroups[show]
+  );
 
 const matchesAgents = (row: SkillRow, agents: string[]) =>
   agents.length === 0 ||
@@ -891,19 +860,18 @@ export const filterRows = (rows: SkillRow[], f: Filters) => {
     (row) =>
       (needle === "" || row.name.toLowerCase().includes(needle)) &&
       matchesShow(row, f.show) &&
-      matchesState(row, f.state) &&
       matchesAgents(row, f.agents)
   );
 };
 
-/** How many rows each SHOW choice would leave, with the other filters as they are. */
+/** How many rows each SHOW choice alone would leave, and none, with the other filters as they are. */
 export const showCounts = (
   rows: SkillRow[],
   f: Filters
-): Record<Show, number> => {
-  const count = (show: Show) => filterRows(rows, { ...f, show }).length;
+): Record<Show | "all", number> => {
+  const count = (...show: Show[]) => filterRows(rows, { ...f, show }).length;
   return {
-    all: count("all"),
+    all: count(),
     "built-in": count("built-in"),
     hub: count("hub"),
     plugins: count("plugins"),

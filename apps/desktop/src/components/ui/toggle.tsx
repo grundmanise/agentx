@@ -1,6 +1,6 @@
 // shadcn/ui Toggle (`pnpm dlx shadcn@latest add toggle`), on our tokens. It keeps shadcn's shape
 // (Radix Toggle, `data-slot="toggle"`, `pressed` and `onPressedChange`) and takes no `className`:
-// its look is its `kind`, each a control of the Sources screen that is on or off. Its pressed
+// its look is its `kind`, each a control that is on or off. Its pressed
 // look follows `aria-pressed`, which Radix sets.
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -27,6 +27,10 @@ const toggleVariants = cva("inline-flex shrink-0 outline-none", {
       // round the check its child draws, which draws its focus outline inside.
       check:
         "rounded-round-check focus-visible:outline-shell-focus-ring size-8 items-center justify-center focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid",
+      // A SHOW pill of the Filter popover (DESIGN.md §6 "Popover"), with its label and count:
+      // `text.muted` until pointed at, a pressed one on `button.secondary-bg` in `text.primary`.
+      "choice-pill":
+        "rounded-pill type-secondary focus-visible:outline-shell-focus-ring text-text-muted hover:bg-popover-row-hover hover:text-text-primary aria-pressed:bg-button-secondary-bg aria-pressed:text-text-primary h-7.5 cursor-pointer items-center gap-2 px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid",
       // An agent client logo as an install target: a 28px logo, or the Universal stack of them, at
       // 55% when off, with an `accent.primary` ring when on. The ring takes `pill.radius`, not
       // `logo.radius`: a 50% radius on the stack's 48x28 box is an ellipse that cuts into the
