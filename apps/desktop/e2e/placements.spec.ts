@@ -433,7 +433,10 @@ test.describe("agent rows", () => {
     page,
   }) => {
     await openSkill(cli, page, "release-notes");
-    const cursor = chip(pane(page, "release-notes"), "Cursor, displaced");
+    const cursor = chip(
+      pane(page, "release-notes"),
+      "Cursor, not using your library skill"
+    );
     await expect(cursor).toBeChecked();
     await expect(cursor).toHaveAttribute("aria-disabled", "true");
     await cursor.hover();
@@ -813,7 +816,7 @@ test.describe("a folder of another version in an agent", () => {
   }) => {
     await openSkill(cli, page, "pdf", "pdf", edited);
     const article = pane(page, "pdf");
-    const cursor = chip(article, "Cursor, displaced");
+    const cursor = chip(article, "Cursor, not using your library skill");
     await expect(cursor).toBeChecked();
     await expect(cursor).toHaveAttribute("aria-disabled", "true");
     cli.register(["skill", "place", "pdf", "--to", "cursor"], {
@@ -852,7 +855,9 @@ test.describe("a folder of another version in an agent", () => {
       ),
     });
     const article = pane(page, "pdf");
-    await expect(chip(article, "Cursor, displaced")).toBeChecked();
+    await expect(
+      chip(article, "Cursor, not using your library skill")
+    ).toBeChecked();
     await expect(
       article
         .getByRole("note", { name: "Cursor isn't using your library skill" })
@@ -891,7 +896,9 @@ test.describe("a link of the user's in an agent", () => {
   }) => {
     await openSkill(cli, page, "pdf", "pdf", withLink);
     const article = pane(page, "pdf");
-    await expect(chip(article, "Cursor, displaced")).toBeChecked();
+    await expect(
+      chip(article, "Cursor, not using your library skill")
+    ).toBeChecked();
     const banner = article.getByRole("note", {
       name: "Cursor isn't using your library skill",
     });

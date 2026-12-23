@@ -262,7 +262,10 @@ test("a copy in an agent that differs from the library shows displaced, and Repl
   const agents = skill.getByRole("region", { name: "Agents" });
   await agents.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
   await expect(
-    agents.getByRole("switch", { exact: true, name: "Junie, displaced" })
+    agents.getByRole("switch", {
+      exact: true,
+      name: "Junie, not using your library skill",
+    })
   ).toBeDisabled();
   await skill
     .getByRole("note", { name: "Junie isn't using your library skill" })

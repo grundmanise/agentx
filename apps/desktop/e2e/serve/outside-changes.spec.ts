@@ -116,7 +116,9 @@ test("edits, new folders, shell commands and a moved link show with no reload", 
   });
   await expect(unmanaged).toBeVisible();
   await expect(
-    agents.getByRole("switch", { name: "Claude Code, displaced" })
+    agents.getByRole("switch", {
+      name: "Claude Code, not using your library skill",
+    })
   ).toBeChecked();
   expect(await inClaude(machine, "meeting-notes")).toBe(false);
   rmSync(link);

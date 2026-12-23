@@ -912,7 +912,7 @@ Open, the logos give way to a list in three columns, inset the same way: Univers
 | Hover | `subgroup.hover` |
 | Pending | `cursor:wait`, a `Spinner` in place of the switch |
 | Locked | 45% opacity, `cursor:not-allowed`; a click toasts the reason, with the Import action when importing the skill unlocks its rows |
-| Displaced | on, with "displaced" in `type.technical-sm` `tone.attention.fg` after the name; inert |
+| Displaced | on, with an `AlertTriangleIcon` (`xs`) in `tone.attention.fg` after the name; inert |
 | Inert | the switch at 50% opacity, `cursor:default`, no hover fill; a click runs nothing, and the Tooltip (§6 "Tooltip") says why and how to change it. The row keeps focus, so the keyboard opens the Tooltip too |
 
 The Universal row places the skill in Universal's folder, `~/.agents/skills`, or takes it out, as any other row does in its agent's folder; the skill stays in the library either way. The clients that read that folder see the skill while Universal's row is on, and their logos show under the caption then.

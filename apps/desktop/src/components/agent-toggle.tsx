@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import {
   Tooltip,
@@ -74,7 +75,9 @@ export const AgentToggle = ({
       role="switch"
       {...trackAttribute(track)}
       aria-checked={on}
-      aria-label={state === "displaced" ? `${name}, displaced` : name}
+      aria-label={
+        state === "displaced" ? `${name}, not using your library skill` : name
+      }
       aria-busy={pending ? true : undefined}
       aria-disabled={disabled ? true : undefined}
       title={disabled ? undefined : title}
@@ -88,16 +91,18 @@ export const AgentToggle = ({
       )}
     >
       <span className="flex flex-none">{logo}</span>
-      <span
-        className={cn(
-          "type-secondary min-w-0 flex-1 truncate",
-          on ? "text-text-primary" : "text-text-muted"
-        )}
-      >
-        {name}
+      <span className="flex min-w-0 flex-1 items-center gap-2">
+        <span
+          className={cn(
+            "type-secondary min-w-0 truncate",
+            on ? "text-text-primary" : "text-text-muted"
+          )}
+        >
+          {name}
+        </span>
         {state === "displaced" && (
-          <span className="type-technical-sm text-tone-attention-fg ml-2">
-            displaced
+          <span className="text-tone-attention-fg flex-none">
+            <AlertTriangleIcon size="xs" />
           </span>
         )}
       </span>

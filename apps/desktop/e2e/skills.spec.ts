@@ -1109,10 +1109,10 @@ test.describe("the detail pane", () => {
       .click();
     const cursor = pane(page, "release-notes").getByRole("switch", {
       exact: true,
-      name: "Cursor, displaced",
+      name: "Cursor, not using your library skill",
     });
     await expect(cursor).toBeChecked();
-    await expect(cursor).toContainText("displaced");
+    await expect(cursor.locator("svg")).toBeVisible();
     await expect(
       pane(page, "release-notes").getByRole("note", {
         name: "Cursor isn't using your library skill",
