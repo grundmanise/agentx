@@ -16,6 +16,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
+	"github.com/grundmanise/agentx/apps/cli/internal/skillshare"
 )
 
 func newSkillPlaceCommand(inv *invocation) *cobra.Command {
@@ -37,6 +38,8 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 			"anything else, the command stops and changes nothing: --force replaces the\n" +
 			"directory with the placement and deletes what it held. To keep that content,\n" +
 			"move the directory elsewhere first.\n\n" +
+			"A symlink of your own is left as it is, with a warning. --force replaces it with\n" +
+			"the placement and keeps the folder it points to.\n\n" +
 			"If a hub skill's folder is missing, its files are restored in the library first.\n\n" +
 			"With --machine cloud, place the skill on the cloud machine instead: the skill's\n" +
 			"entry, which follows the latest version, is committed to the branch\n" +
@@ -62,7 +65,7 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place the skill in, instead of every one; give it again for each")
 	cmd.Flags().BoolVar(&asCopy, "copy", false, "place a copy instead of a symlink")
 	cmd.Flags().BoolVar(&force, "force", false,
-		"replace a directory that holds other content with the placement; its files are deleted")
+		"replace a directory that holds other content, whose files are deleted, or a symlink of your own with the placement")
 	return cmd
 }
 
@@ -97,6 +100,7 @@ type placements struct {
 	replacedAt []string      // where each of replaced really is, so a folder two configurations share is replaced once
 	skipped    []string      // the placement paths the run left without a placement
 	discarded  []string      // with --force, the directories whose content was discarded
+	unlinked   []string      // with --force, the placement paths that were a symlink of the user's
 }
 
 // placeable is what a placement is made of: the name the skill is placed
@@ -119,6 +123,9 @@ type placeable struct {
 	// copied the version it installed, and an import installs the version
 	// the source holds now, so that copy usually differs.
 	foreignCopies bool
+	// anyLink is set by --force: a symlink of the user's gives way, and
+	// what it points to stays.
+	anyLink bool
 }
 
 // detectedTargets is every detected configuration a placement can be made
@@ -271,9 +278,9 @@ func (inv *invocation) skillPlace(ctx context.Context, name string, to []string,
 		return err
 	}
 	if rec.Kind == lineage.KindFork && lib.Name == "" {
-		return inv.restoreFork(ctx, rec, targets, asCopy, flags)
+		return inv.restoreFork(ctx, rec, targets, asCopy, force, flags)
 	}
-	plan, err := inv.planPlace(lib, sc.targets, targetIDs(targets), sc.modes[name], asCopy)
+	plan, err := inv.planPlace(lib, sc.targets, targetIDs(targets), sc.modes[name], asCopy, force)
 	if err != nil {
 		return err
 	}
@@ -313,7 +320,7 @@ func (inv *invocation) skillPlace(ctx context.Context, name string, to []string,
 				asked = append(asked, t.id)
 			}
 		}
-		live, err := inv.planPlace(now, detected, asked, edit.copiesOf(name), asCopy)
+		live, err := inv.planPlace(now, detected, asked, edit.copiesOf(name), asCopy, force)
 		if err != nil {
 			return err
 		}
@@ -411,7 +418,7 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		inv.skipPlacement(done, t, placePath, err)
 		return
 	}
-	var displace, adopt bool
+	var displace, adopt, unlink bool
 	var replacing string // the real path of another tool's copy this placement replaces
 	switch {
 	case home.IsAbsent(state):
@@ -463,8 +470,11 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		// The link another tool made into its own folder: it gives way to
 		// agentx's, or the client would keep reading that tool's copy.
 		displace = true
-	case home.IsDir(state) && p.foreignCopies:
-		// The copy the tool this run imports from made there: it gives way
+	case home.IsLink(state) && p.anyLink:
+		displace, unlink = true, true
+	case home.IsDir(state) && (p.foreignCopies || skillshare.UneditedCopy(placePath)):
+		// The copy another tool made there, the one this run imports from or
+		// Skillshare, whose copy counts while nobody edited it: it gives way
 		// to agentx's, as the library's copy does. A folder another
 		// configuration reaches too is replaced once, and one that holds
 		// what a library entry leads to is left alone, or removing it would
@@ -514,6 +524,9 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		m.Remove(placePath, state)
 		if adopt {
 			done.adoptions = append(done.adoptions, placePath)
+		}
+		if unlink {
+			done.unlinked = append(done.unlinked, placePath)
 		}
 		if replacing != "" {
 			done.replaced = append(done.replaced, placePath)
@@ -888,6 +901,9 @@ func placeSummary(name string, done placements) string {
 	if len(done.discarded) > 0 {
 		summary += "; discarded what " + strings.Join(done.discarded, ", ") + " held"
 	}
+	if len(done.unlinked) > 0 {
+		summary += "; replaced the symlink at " + strings.Join(done.unlinked, ", ")
+	}
 	return summary
 }
 
@@ -908,8 +924,12 @@ func (inv *invocation) printPlaced(lib scan.LibrarySkill, targets []placeTarget,
 	out.done(line)
 	inv.printPlacementRows(lib.Name, inv.ownPlacements(lib.Name, targets, ev.Placements))
 	inv.printAdoptions(done.adoptions)
+	inv.printReplaced(done.replaced)
 	for _, p := range done.discarded {
 		out.print("  ", out.paint(muted, "discarded what "+quotedPath(p)+" held"))
+	}
+	for _, p := range done.unlinked {
+		out.print("  ", out.paint(muted, "replaced the symlink at "+quotedPath(p)))
 	}
 }
 
@@ -927,8 +947,8 @@ func (inv *invocation) printAdoptions(adoptions []string) {
 	inv.out.print("  ", inv.out.paint(muted, "adopted "+strings.Join(paths, ", ")))
 }
 
-// printReplaced names the copies another tool made that an import
-// replaced, under the placements it made of them.
+// printReplaced names the copies another tool made that a run replaced,
+// under the placements it made of them.
 func (inv *invocation) printReplaced(replaced []string) {
 	if len(replaced) == 0 {
 		return

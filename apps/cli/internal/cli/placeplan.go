@@ -11,6 +11,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
+	"github.com/grundmanise/agentx/apps/cli/internal/skillshare"
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
@@ -19,11 +20,12 @@ import (
 type plannedPlace struct {
 	placeSite
 	word   string // missing or displaced, as drift names the place, or "" for neither
-	writes bool   // the run writes the place: it is missing or displaced, or a copy replaces the library's symlink there
+	writes bool   // the run writes the place: it is missing or displaced, a copy replaces the library's symlink there, or a link that gives way is there
 	copy   bool   // what the run writes there is a copy: --copy, or a covered configuration whose own place it is places copies
 	state  string // what the path holds, in the words a journal records
 	tree   string // a displaced directory's tree id, as git would record it
 	same   bool   // the displaced directory holds exactly what the library directory holds
+	theirs bool   // the displaced directory is a copy Skillshare made and nobody edited
 	err    error  // what kept this machine from reading the place
 }
 
@@ -80,7 +82,7 @@ type placePlan struct {
 // it the two are compared byte for byte instead, as the journal
 // fingerprints them. Nothing is skipped by either comparison: a directory
 // is replaced without a flag only when nothing git would see is lost.
-func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, asked, copies []string, asCopy bool) (placePlan, error) {
+func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, asked, copies []string, asCopy, force bool) (placePlan, error) {
 	plan := placePlan{lib: lib, asCopy: asCopy, asked: slices.Sorted(slices.Values(asked)), library: inv.dirs.Library, copies: copies}
 	var notAsked []string
 	for _, t := range detected {
@@ -98,6 +100,9 @@ func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, 
 		})
 		place.writes = place.word != "" || place.copy && sameTarget(p.path, lib.Path)
 		place.state, place.err = home.State(p.path)
+		if home.IsLink(place.state) && !sameTarget(p.path, lib.Path) {
+			place.writes = place.writes || force || inv.skillshareLink(p.path)
+		}
 		plan.places = append(plan.places, place)
 	}
 	for _, t := range detected {
@@ -135,6 +140,7 @@ func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, 
 			place.tree = tree.ID
 			recordable := len(tree.Unrecordable) == 0 && len(plan.libTree.Unrecordable) == 0
 			place.same = tree.ID == plan.libTree.ID && (recordable || place.state == plan.libBytes)
+			place.theirs = !place.same && skillshare.UneditedCopy(place.path)
 		}
 	}
 	return plan, nil
@@ -149,18 +155,19 @@ func (plan placePlan) signature() string {
 		plan.libState, plan.libTree.ID, len(plan.libTree.Unrecordable), plan.libBytes,
 		strings.Join(plan.copies, ","), strings.Join(plan.sites, ","))
 	for _, p := range plan.places {
-		fmt.Fprintf(&b, "%s\x00%s\x00%t\x00%t\x00%s\x00%s\x00%t\x00%t\x00%t\x00%s\x00%s\n",
-			p.path, p.word, p.writes, p.copy, p.state, p.tree, p.same, p.copied, p.err != nil, strings.Join(p.covered, ","), strings.Join(p.paths, ","))
+		fmt.Fprintf(&b, "%s\x00%s\x00%t\x00%t\x00%s\x00%s\x00%t\x00%t\x00%t\x00%t\x00%s\x00%s\n",
+			p.path, p.word, p.writes, p.copy, p.state, p.tree, p.same, p.theirs, p.copied, p.err != nil, strings.Join(p.covered, ","), strings.Join(p.paths, ","))
 	}
 	return b.String()
 }
 
-// differing are the displaced directories whose content is not the
-// library's: the places skill place replaces only with --force.
+// differing are the displaced directories whose content is neither the
+// library's nor Skillshare's own copy: the places skill place replaces only
+// with --force.
 func (plan placePlan) differing() []plannedPlace {
 	var found []plannedPlace
 	for _, p := range plan.places {
-		if p.removed() && !p.same {
+		if p.removed() && !p.same && !p.theirs {
 			found = append(found, p)
 		}
 	}
@@ -289,7 +296,11 @@ func (plan placePlan) overlap() error {
 			return joined(fmt.Sprintf("%s %s the library %s, and placing it would change what the library holds", quotedPath(t.path), rel, quotedPath(plan.library)))
 		}
 		for _, e := range entries {
-			switch rel := relation(t.real, e.real); rel {
+			rel := relation(t.real, e.real)
+			if relation(t.real, e.named) == "is" {
+				rel = "is"
+			}
+			switch rel {
 			case "":
 			case "is":
 				return joined(fmt.Sprintf("the library entry %s leads to %s, and placing it would change what the library holds", quotedPath(e.path), quotedPath(t.path)))
@@ -332,8 +343,9 @@ func (plan placePlan) overlap() error {
 }
 
 // linkedEntry is one entry of the library that is a symlink: its path as
-// the library names it, and where it really leads.
-type linkedEntry struct{ path, real string }
+// the library names it, the path it names, which may be a symlink too, and
+// where it really leads.
+type linkedEntry struct{ path, named, real string }
 
 // linkedEntries are the entries of the library, whose real directory is
 // root and which this machine names library, that are symlinks, each with
@@ -352,18 +364,19 @@ func linkedEntries(root, library string) ([]linkedEntry, error) {
 			continue
 		}
 		at := filepath.Join(root, d.Name())
+		target, err := os.Readlink(at)
+		if err != nil {
+			return nil, err
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(root, target)
+		}
+		named := canonicalPath(target)
 		real, err := filepath.EvalSymlinks(at)
 		if err != nil {
-			target, err := os.Readlink(at)
-			if err != nil {
-				return nil, err
-			}
-			if !filepath.IsAbs(target) {
-				target = filepath.Join(root, target)
-			}
-			real = canonicalPath(target)
+			real = named
 		}
-		entries = append(entries, linkedEntry{filepath.Join(library, d.Name()), real})
+		entries = append(entries, linkedEntry{filepath.Join(library, d.Name()), named, real})
 	}
 	return entries, nil
 }
@@ -442,6 +455,7 @@ func inside(inner, outer string) bool {
 // agreed with, each place on its own, see stagePlaceAt.
 func (inv *invocation) stagePlace(m *home.Mutation, plan placePlan, force bool, done *placements) {
 	p := libraryPlaceable(plan.lib)
+	p.anyLink = force
 	for _, place := range plan.places {
 		inv.stagePlaceAt(m, p, place, plan.lib.Path, plan.copies, force, done)
 	}
@@ -455,12 +469,13 @@ func (inv *invocation) stagePlace(m *home.Mutation, plan placePlan, force bool, 
 // A displaced directory is replaced by the expected placement: a symlink,
 // or a copy where the place is to be written as one, see planPlace. One holding the library's content
 // loses nothing to it, is replaced all the same and is reported as
-// adopted, as an install adopts it. One holding anything else is replaced
-// only with --force, which discards it. Every other place gets the
+// adopted, as an install adopts it. A copy Skillshare made and nobody
+// edited is replaced as an install replaces it. One holding anything else is
+// replaced only with --force, which discards it. Every other place gets the
 // placement stagePlacement makes, with its refusals: a missing one is
 // made, the library's symlink where a copy belongs is replaced by one, and
-// a link of the user's or a copy edited where it is is left as it is and
-// counted as skipped.
+// a link of the user's, but with --force, or a copy edited where it is is
+// left as it is and counted as skipped.
 //
 // A place two configurations share is placed once, and counts as placed
 // for each of them the run covers.
@@ -470,7 +485,7 @@ func (inv *invocation) stagePlaceAt(m *home.Mutation, p placeable, place planned
 	case place.err != nil:
 		inv.skipPlacement(done, t, place.path, place.err)
 	case place.removed():
-		if !place.same && !force {
+		if !place.same && !place.theirs && !force {
 			return // refused before the lock; never planned
 		}
 		// What can fail is the copy staged beside the place, or the
@@ -489,9 +504,12 @@ func (inv *invocation) stagePlaceAt(m *home.Mutation, p placeable, place planned
 		} else {
 			m.Link(place.path, libPath)
 		}
-		if place.same {
+		switch {
+		case place.same:
 			done.adoptions = append(done.adoptions, place.path)
-		} else {
+		case place.theirs:
+			done.replaced = append(done.replaced, place.path)
+		default:
 			done.discarded = append(done.discarded, place.path)
 		}
 		done.placedAt(place)
@@ -509,6 +527,7 @@ func (inv *invocation) stagePlaceAt(m *home.Mutation, p placeable, place planned
 		}
 		done.adoptions = append(done.adoptions, one.adoptions...)
 		done.skipped = append(done.skipped, one.skipped...)
+		done.unlinked = append(done.unlinked, one.unlinked...)
 		if len(one.placed) > 0 {
 			done.placedAt(place)
 		}

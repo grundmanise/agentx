@@ -337,10 +337,11 @@ func TestSkillPlaceReplacesTheLibrarysLinkWithACopy(t *testing.T) {
 
 // TestSkillPlaceLeavesWhatIsNotDrift: a symlink of the user's to a
 // directory of their own and a copy edited where it is are no drift, and
-// skill place never touches them, whatever flag it is given: the link and
-// the copy are named in a warning and counted as skipped, as an install
-// skips them. Where a missing placement is put back beside them, they are
-// still left alone.
+// skill place leaves them alone: the link and the copy are named in a
+// warning and counted as skipped, as an install skips them. Where a missing
+// placement is put back beside them, they are still left alone. --force
+// replaces the link, keeps the directory it leads to, and leaves the edited
+// copy.
 func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 	t.Parallel()
 	h, s := placementHarness(t)
@@ -357,13 +358,7 @@ func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 	edited := libraryTree(t, cortex)
 	equal(t, "drift", drift(h.listed("alpha")), "")
 
-	for _, flag := range []string{"", "--force"} {
-		args := []string{"alpha"}
-		if flag != "" {
-			args = append(args, flag)
-		}
-		contains(t, "skill place "+flag, placesNothing(t, h, args...), "✓ placed alpha in 3 configurations, 2 placements skipped\n")
-	}
+	contains(t, "skill place", placesNothing(t, h, "alpha"), "✓ placed alpha in 3 configurations, 2 placements skipped\n")
 	linksToLibrary(t, "claude's own link", claude, mine)
 	sameTree(t, "cortex's edited copy", libraryTree(t, cortex), edited)
 
@@ -376,6 +371,13 @@ func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"),
 		claude+" is a link of your own and was kept; no placement was made for claude-code\n"+
 			keptCopyWarning(cortex, "alpha", "agentx skill remove alpha --from cortex", "agentx skill place alpha --to cortex --copy"))
+
+	kept := libraryTree(t, mine)
+	forced := h.mustRun("--json", "skill", "place", "alpha", "--force")
+	equal(t, "summary with --force", h.one(forced.stdout, "result")["summary"], "placed alpha in 4 configurations, 1 placement skipped; replaced the symlink at "+claude)
+	linksToLibrary(t, "claude's placement", claude, filepath.Join(h.library, "alpha"))
+	sameTree(t, "the user's directory", libraryTree(t, mine), kept)
+	sameTree(t, "cortex's edited copy", libraryTree(t, cortex), edited)
 }
 
 // TestSkillPlaceLeavesUniversalAClientReadsThroughALink: a client whose
@@ -754,6 +756,41 @@ func TestSkillPlaceRefusesAPathThatOverlapsTheLibrary(t *testing.T) {
 		linksToLibrary(t, "claude's placement", claude, lib)
 		equal(t, "what beta holds", onDisk(t, dir), beta)
 		cleanAfterPlace(t, h, h.library, filepath.Dir(claude), dir)
+	})
+}
+
+// TestSkillPlaceForceRefusesALinkTheLibraryReaches: a symlink of the user's
+// that --force would replace is a path skill place changes, so it refuses
+// where the link lies in the library, or where a library entry leads through
+// it, and changes nothing.
+func TestSkillPlaceForceRefusesALinkTheLibraryReaches(t *testing.T) {
+	t.Parallel()
+	force := []string{"--force"}
+	t.Run("a link inside the library", func(t *testing.T) {
+		t.Parallel()
+		h, lib, _, cortex := everywhereHarness(t)
+		mine := filepath.Join(h.home, "my-alpha")
+		copyTree(t, lib, mine)
+		beta := filepath.Join(h.library, "beta")
+		writeFile(t, mkdirs(t, beta, "SKILL.md"), skill("beta", "A skill of my own"))
+		skills := filepath.Dir(cortex)
+		remove(t, skills)
+		link(t, beta, skills)
+		link(t, mine, filepath.Join(beta, "alpha"))
+		refusesUntouched(t, h, force, libraryOverlap(cortex, "lies inside", h.library), overlapHint)
+	})
+
+	t.Run("a link the library entry leads through", func(t *testing.T) {
+		t.Parallel()
+		h, lib, _, cortex := everywhereHarness(t)
+		mine := filepath.Join(h.home, "my-alpha")
+		if err := os.Rename(lib, mine); err != nil {
+			t.Fatal(err)
+		}
+		remove(t, cortex)
+		link(t, mine, cortex)
+		link(t, cortex, lib)
+		refusesUntouched(t, h, force, entryOverlap(cortex, "is", cortex, lib), overlapHint)
 	})
 }
 

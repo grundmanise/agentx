@@ -3,21 +3,26 @@
 // commands say: pure functions over a row, the configurations and a command's events, so that
 // every control reads a placement the same way. Nothing here predicts: a row's state comes from
 // the inventory, and a count from the CLI's result.
-import type {
-  CliEvent,
-  Configuration,
-  LibraryPlacement,
-} from "#/cli/events.gen.ts";
+import type { CliEvent, Configuration } from "#/cli/events.gen.ts";
 import type { AgentToggleState } from "#/components/agent-toggle.tsx";
 import { plural } from "#/lib/plural.ts";
-import { directoryName, sightingOf } from "#/screens/skills/projection.ts";
-import type { Refusal, SkillRow } from "#/screens/skills/projection.ts";
+import {
+  directoryName,
+  isDisplaced,
+  sightingOf,
+} from "#/screens/skills/projection.ts";
+import type {
+  Refusal,
+  RowPlacement,
+  SkillRow,
+} from "#/screens/skills/projection.ts";
 import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
 
 /**
  * Whether a configuration sees the skill: through its placement, displaced when the placement's
- * kind on disk is not the one agentx keeps for it (drift `displaced`), or through a sighting.
+ * kind on disk is not the one agentx keeps for it (drift `displaced`) or a link of the user's is in
+ * its place, or through a sighting.
  */
 export const toggleStateOf = (
   row: SkillRow,
@@ -25,7 +30,7 @@ export const toggleStateOf = (
 ): AgentToggleState => {
   const placement = row.entry?.placements.find((p) => p.configuration === c.id);
   if (placement !== undefined) {
-    return placement.kind === placement.mode ? "on" : "displaced";
+    return isDisplaced(placement) ? "displaced" : "on";
   }
   return row.sightings.some((o) => o.configuration === c.id) ? "on" : "off";
 };
@@ -35,13 +40,14 @@ export const toggleStateOf = (
  * sees: a displaced placement is put back from the banner first.
  */
 export const inertReason = (
-  row: SkillRow,
   c: Configuration,
   state: AgentToggleState
-): string | undefined =>
-  state === "displaced"
-    ? `${c.name} owns a copy of ${row.name}, so your library changes don't reach it. Reconnect it from the banner to manage it here`
-    : undefined;
+): string | undefined => {
+  if (state !== "displaced") {
+    return undefined;
+  }
+  return `${c.name} isn't using your library skill. Replace it from the banner to manage it here`;
+};
 
 /** `skill import <name>`. It names no tool, so the CLI decides by itself how it takes the skill. */
 /** A name that starts with a dash goes after `--`, so the CLI does not read it as a flag. */
@@ -241,14 +247,12 @@ export const toggleTitle = (
   if (state === "off") {
     return `Add to ${c.name}`;
   }
-  return inertReason(row, c, state) ?? `Remove from ${c.name}`;
+  return inertReason(c, state) ?? `Remove from ${c.name}`;
 };
 
-/** The first placement whose kind on disk is not the one agentx keeps for it. */
-export const displacedPlacement = (
-  row: SkillRow
-): LibraryPlacement | undefined =>
-  row.entry?.placements.find((p) => p.kind !== p.mode);
+/** The first placement whose place holds something agentx does not keep there. */
+export const displacedPlacement = (row: SkillRow): RowPlacement | undefined =>
+  row.entry?.placements.find(isDisplaced);
 
 /**
  * The name `skill remove` takes a skill by: a library skill's, or, for a skill only agents' own
@@ -298,7 +302,7 @@ export const removalOf = (
   const name = removeName(row);
   const deleted = new Set(
     (row.entry?.placements ?? [])
-      .filter((p) => p.kind === p.mode)
+      .filter((p) => !isDisplaced(p))
       .map((p) => p.path)
   );
   const goes = (o: Sighting) =>
@@ -309,11 +313,14 @@ export const removalOf = (
   const gone = new Set(row.sightings.filter(goes).map((o) => o.resolved_path));
   const stays = (o: Sighting) =>
     !goes(o) && !(o.kind === "symlink" && gone.has(o.resolved_path));
-  const keeps = new Set(
-    row.sightings
+  const keeps = new Set([
+    ...row.sightings
       .filter((o) => o.plugin === undefined && stays(o))
-      .map((o) => o.configuration)
-  );
+      .map((o) => o.configuration),
+    ...(row.entry?.placements ?? [])
+      .filter((p) => p.linksTo !== undefined && !gone.has(p.linksTo))
+      .map((p) => p.configuration),
+  ]);
   const sees = new Set([
     ...row.agents,
     ...row.sightings
@@ -395,7 +402,7 @@ export const convertedText = (
     : text;
 };
 
-/** The error that refuses a Reconnect because the directory holds another version (exit code 6). */
+/** The error of a `skill place` refused because the directory holds another version (exit code 6). */
 export const holdsOtherContent = (events: CliEvent[]) =>
   events.some(
     (e) =>

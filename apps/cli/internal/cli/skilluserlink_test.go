@@ -1,9 +1,13 @@
 package cli
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/grundmanise/agentx/apps/cli/internal/skillshare"
 )
 
 // A link of the user's that resolves into the library is the one placement
@@ -180,6 +184,68 @@ func TestAPlacementReplacesALinkSkillshareMade(t *testing.T) {
 	equal(t, "stderr of skill place", place.stderr, "")
 	linksToLibrary(t, "claude-code's placement", claude, filepath.Join(h.library, "alpha"))
 	contains(t, "Skillshare's folder", fileBody(t, filepath.Join(theirs, "SKILL.md")), "An older alpha")
+}
+
+// TestAPlacementReplacesACopySkillshareMade: a copy its manifest records as
+// Skillshare left it gives way to an install and to a later placement, as a
+// link into its folder does. One the user edited, and one no manifest
+// names, are kept.
+func TestAPlacementReplacesACopySkillshareMade(t *testing.T) {
+	t.Parallel()
+	// The checksum Skillshare records for a copy that holds this one file.
+	body := skill("alpha", "An older alpha")
+	sum := sha256.Sum256([]byte("SKILL.md\x00" + body + "\x00"))
+	recorded := hex.EncodeToString(sum[:])
+	for _, c := range []struct {
+		name     string
+		manifest string
+		added    string // a file added to the copy, "" for none
+		replaced bool
+	}{
+		{"as Skillshare left it", `{"managed":{"alpha":"` + recorded + `"}}`, "", true},
+		{"edited", `{"managed":{"alpha":"` + recorded + `"}}`, "mine.md", false},
+		{"made a repository", `{"managed":{"alpha":"` + recorded + `"}}`, ".git/HEAD", false},
+		{"not in the manifest", `{"managed":{"beta":"` + recorded + `"}}`, "", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			h, s := placementHarness(t)
+			claude := filepath.Join(h.home, ".claude", "skills", "alpha")
+			theirs := func() {
+				remove(t, claude)
+				writeFile(t, mkdirs(t, claude, "SKILL.md"), body)
+				writeFile(t, filepath.Join(filepath.Dir(claude), skillshare.ManifestName), c.manifest)
+				if c.added != "" {
+					added := filepath.Join(claude, c.added)
+					writeFile(t, mkdirs(t, filepath.Dir(added), filepath.Base(added)), "a file of my own\n")
+				}
+			}
+
+			theirs()
+			add := h.run("skill", "add", s.url, "--name", "alpha", "--to", "claude-code")
+			equal(t, "exit of skill add", add.exit, 0)
+			if c.replaced {
+				equal(t, "stderr of skill add", add.stderr, "")
+				contains(t, "skill add", add.stdout, "replaced the copy at "+claude)
+				linksToLibrary(t, "the placement", claude, filepath.Join(h.library, "alpha"))
+			} else {
+				contains(t, "stderr of skill add", add.stderr, claude+" is not this skill and was kept")
+				equal(t, "the kept copy", fileBody(t, filepath.Join(claude, "SKILL.md")), body)
+			}
+
+			theirs()
+			place := h.run("skill", "place", "alpha", "--to", "claude-code")
+			if c.replaced {
+				equal(t, "exit of skill place", place.exit, 0)
+				equal(t, "stderr of skill place", place.stderr, "")
+				contains(t, "skill place", place.stdout, "replaced the copy at "+claude)
+				linksToLibrary(t, "the placement", claude, filepath.Join(h.library, "alpha"))
+			} else {
+				equal(t, "exit of skill place", place.exit, 6)
+				equal(t, "the kept copy", fileBody(t, filepath.Join(claude, "SKILL.md")), body)
+			}
+		})
+	}
 }
 
 // TestAnInstallReplacesWhatTheVercelCLIInstalled: that tool keeps the

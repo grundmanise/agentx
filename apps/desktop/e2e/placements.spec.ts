@@ -428,7 +428,7 @@ test.describe("agent rows", () => {
     await expect(toast.getByRole("button", { name: "Replace" })).toHaveCount(0);
   });
 
-  test("a displaced row runs nothing, and its tooltip says to reconnect it", async ({
+  test("a displaced row runs nothing, and its tooltip names the button that puts it back", async ({
     cli,
     page,
   }) => {
@@ -438,7 +438,7 @@ test.describe("agent rows", () => {
     await expect(cursor).toHaveAttribute("aria-disabled", "true");
     await cursor.hover();
     await expect(page.getByRole("tooltip")).toHaveText(
-      "Cursor owns a copy of release-notes, so your library changes don't reach it. Reconnect it from the banner to manage it here"
+      "Cursor isn't using your library skill. Replace it from the banner to manage it here"
     );
     await cursor.click({ force: true });
     expect(later(cli)).toEqual([]);
@@ -709,17 +709,17 @@ test.describe("banners", () => {
     expect(later(cli)).toEqual([["skill", "place", "draft", "--json"]]);
   });
 
-  test("Reconnect: a refused run opens the confirm dialog, whose Replace adds --force", async ({
+  test("Replace: a refused run opens the confirm dialog, whose Replace adds --force", async ({
     cli,
     page,
   }) => {
     await openSkill(cli, page, "release-notes");
     const article = pane(page, "release-notes");
     const banner = article.getByRole("note", {
-      name: "Cursor is not managed by agentx",
+      name: "Cursor isn't using your library skill",
     });
     await expect(banner).toContainText(
-      "It owns a copy of the skill, so your library changes don't reach it."
+      "To manage it, replace it with the library version."
     );
     const path = "/home/me/.cursor/skills/release-notes";
     cli.register(["skill", "place", "release-notes", "--to", "cursor"], {
@@ -734,12 +734,12 @@ test.describe("banners", () => {
       exitCode: 6,
     });
 
-    await banner.getByRole("button", { name: "Reconnect" }).click();
+    await banner.getByRole("button", { name: "Replace" }).click();
     const dialog = page.getByRole("alertdialog", {
       name: "Replace Cursor's copy?",
     });
     await expect(dialog).toContainText(
-      "Cursor's copy of release-notes is different from the one in your library. Replacing it deletes Cursor's changes."
+      "Cursor's copy of release-notes is different from the library version. Replacing it deletes Cursor's changes."
     );
     await expect(dialog).toContainText(path);
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -747,8 +747,8 @@ test.describe("banners", () => {
     expect(later(cli)).toEqual([
       ["skill", "place", "release-notes", "--to", "cursor", "--json"],
     ]);
-    const reconnect = banner.getByRole("button", { name: "Reconnect" });
-    await expect(reconnect).toBeEnabled();
+    const putBack = banner.getByRole("button", { name: "Replace" });
+    await expect(putBack).toBeEnabled();
 
     cli.register(
       ["skill", "place", "release-notes", "--to", "cursor", "--force"],
@@ -763,11 +763,13 @@ test.describe("banners", () => {
         ],
       }
     );
-    await banner.getByRole("button", { name: "Reconnect" }).click();
+    await banner.getByRole("button", { name: "Replace" }).click();
     await dialog.getByRole("button", { name: "Replace" }).click();
     await expect(dialog).toBeHidden();
     await expect(
-      toasts(page).getByText("Reconnected release-notes skill to Cursor")
+      toasts(page).getByText(
+        "Replaced Cursor's release-notes skill with the library version"
+      )
     ).toBeVisible();
     expect(later(cli)).toEqual([
       ["skill", "place", "release-notes", "--to", "cursor", "--json"],
@@ -805,7 +807,7 @@ test.describe("a folder of another version in an agent", () => {
     ],
   } satisfies InlineEvent;
 
-  test("its row shows displaced, and Reconnect asks before replacing the folder", async ({
+  test("its row shows displaced, and Replace asks before replacing the folder", async ({
     cli,
     page,
   }) => {
@@ -827,8 +829,8 @@ test.describe("a folder of another version in an agent", () => {
     });
 
     await article
-      .getByRole("note", { name: "Cursor is not managed by agentx" })
-      .getByRole("button", { name: "Reconnect" })
+      .getByRole("note", { name: "Cursor isn't using your library skill" })
+      .getByRole("button", { name: "Replace" })
       .click();
     const dialog = page.getByRole("alertdialog", {
       name: "Replace Cursor's copy?",
@@ -837,6 +839,98 @@ test.describe("a folder of another version in an agent", () => {
     expect(later(cli)).toEqual([
       ["skill", "place", "pdf", "--to", "cursor", "--json"],
     ]);
+  });
+
+  test("an agent set to copies shows displaced and Replace too", async ({
+    cli,
+    page,
+  }) => {
+    await openSkill(cli, page, "pdf", "pdf", {
+      ...edited,
+      configurations: edited.configurations.map((c) =>
+        c.id === "cursor" ? { ...c, placement: "copy" } : c
+      ),
+    });
+    const article = pane(page, "pdf");
+    await expect(chip(article, "Cursor, displaced")).toBeChecked();
+    await expect(
+      article
+        .getByRole("note", { name: "Cursor isn't using your library skill" })
+        .getByRole("button", { name: "Replace" })
+    ).toBeVisible();
+  });
+});
+
+test.describe("a link of the user's in an agent", () => {
+  const link = "/home/me/.cursor/skills/pdf";
+  const target = "/home/me/dev/pdf";
+  /** The fixture machine where Cursor's folder holds a link to a version of pdf kept elsewhere. */
+  const withLink = {
+    ...inventory,
+    skills: [
+      ...inventory.skills,
+      skillNode(
+        "skill:h-pdf-dev",
+        "pdf",
+        { kind: "machine" },
+        "Read and convert PDF files",
+        [
+          {
+            ...occurrenceAt(link, "h-pdf-dev"),
+            kind: "symlink",
+            resolved_path: target,
+          },
+        ]
+      ),
+    ],
+  } satisfies InlineEvent;
+
+  test("its row shows displaced, and Replace replaces the link at once", async ({
+    cli,
+    page,
+  }) => {
+    await openSkill(cli, page, "pdf", "pdf", withLink);
+    const article = pane(page, "pdf");
+    await expect(chip(article, "Cursor, displaced")).toBeChecked();
+    const banner = article.getByRole("note", {
+      name: "Cursor isn't using your library skill",
+    });
+    await expect(banner).toContainText(
+      "To manage it, replace it with the library version."
+    );
+    cli.register(["skill", "place", "pdf", "--to", "cursor", "--force"], {
+      events: [
+        {
+          summary: `placed pdf in 1 configuration; replaced the symlink at ${link}`,
+          type: "result",
+        },
+      ],
+    });
+
+    await banner.getByRole("button", { name: "Replace" }).click();
+    await expect(
+      toasts(page).getByText(
+        "Replaced Cursor's pdf skill with the library version"
+      )
+    ).toBeVisible();
+    expect(later(cli)).toEqual([
+      ["skill", "place", "pdf", "--to", "cursor", "--force", "--json"],
+    ]);
+  });
+
+  test("the Remove dialog says the agent keeps it", async ({ cli, page }) => {
+    await openSkill(cli, page, "pdf", "pdf", withLink);
+    await pane(page, "pdf").getByRole("button", { name: "Remove" }).click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Remove pdf from this machine?",
+    });
+    await expect(
+      dialog
+        .getByRole("list", { name: "Agents that see it" })
+        .getByRole("listitem")
+        .filter({ hasText: "Cursor" })
+    ).toHaveCount(0);
+    await expect(dialog).toContainText("Cursor");
   });
 });
 

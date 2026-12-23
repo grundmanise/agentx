@@ -567,7 +567,7 @@ func noForkSkill(f forkSite, flags []string) error {
 // its placement, as an install places one, skipping what it finds at a
 // place that is not the placement, all in one journal. agentx never looks
 // for a folder that moved.
-func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targets []placeTarget, asCopy bool, flags []string) error {
+func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targets []placeTarget, asCopy, force bool, flags []string) error {
 	gitDir := gitx.StorePath(inv.dirs.Home)
 	f := inv.forkPlace(gitDir, rec)
 	again := "run '" + skillCommand("place", rec.Name, flags...) + "' again"
@@ -632,6 +632,7 @@ func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targ
 		}
 		done = placements{}
 		p := dirPlaceable(rec.Name, staged)
+		p.anyLink = force
 		for _, t := range edit.placing(targets) {
 			inv.stagePlacement(m, p, t, f.libPath, asCopy, edit.copiesOf(rec.Name), &done)
 		}

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
-import type { CliEvent, LibraryPlacement } from "#/cli/events.gen.ts";
+import type { CliEvent } from "#/cli/events.gen.ts";
 import { MoreIcon } from "#/components/icons/more.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { dismissToast } from "#/components/toast.tsx";
@@ -28,9 +28,9 @@ import { pickFolder } from "#/lib/file-dialog.ts";
 import { revealIfThere, revealInFinder } from "#/lib/reveal.ts";
 import type { Tracked } from "#/lib/track.ts";
 // The buttons of the Skills detail pane's banners. Each runs exactly one command line and redraws from the inventory that
-// follows; a Reconnect the CLI refuses because the folder holds another version opens a confirm
-// dialog, whose Replace runs the same command with --force. Force update, on a pending merge,
-// asks first too. Show merge folder runs no command: it shows the merge folder in Finder.
+// follows; Replace, when the CLI refuses it because the folder holds another version,
+// opens a confirm dialog, whose Replace runs the same command with --force. Force update, on a
+// pending merge, asks first too. Show merge folder runs no command: it shows the merge folder in Finder.
 import { parentFolder } from "#/screens/skills/dropped-folders.ts";
 import { MergeDialog } from "#/screens/skills/merge-dialog.tsx";
 import { openSkill } from "#/screens/skills/open.ts";
@@ -41,7 +41,7 @@ import {
   placedCount,
 } from "#/screens/skills/placements.ts";
 import { shortSource, updateVersions } from "#/screens/skills/projection.ts";
-import type { SkillRow } from "#/screens/skills/projection.ts";
+import type { RowPlacement, SkillRow } from "#/screens/skills/projection.ts";
 import { UpdateSheet } from "#/screens/skills/update-sheet.tsx";
 import {
   settleMerge,
@@ -55,8 +55,8 @@ import { useAppStore } from "#/store/store.ts";
 /** The label of the Adopt control for `row`: the runner's name for it. */
 const adoptLabel = (row: SkillRow) => `adopt ${row.key}`;
 
-/** The label of the Reconnect control for a placement of `row`. */
-const reconnectLabel = (row: SkillRow, placement: LibraryPlacement) =>
+/** The label of the Replace control for a placement of `row`. */
+const putBackLabel = (row: SkillRow, placement: RowPlacement) =>
   `put back ${row.key} ${placement.configuration}`;
 
 const addSourceLabel = (source: string) => `add source ${source}`;
@@ -244,26 +244,27 @@ export const Adopt = ({ row }: { row: SkillRow }) => {
 };
 
 /**
- * Reconnect: `skill place <name> --to <configuration>`. When the CLI refuses because the folder
- * holds another version, the dialog asks before running it again with --force.
+ * Replace: `skill place <name> --to <configuration>`. When the CLI refuses because the
+ * folder holds another version, the dialog asks before running it again with --force. A link of
+ * the user's holds nothing, so --force replaces it at once.
  */
-export const Reconnect = ({
+export const PutBack = ({
   row,
   placement,
   agent,
 }: {
   row: SkillRow;
-  placement: LibraryPlacement;
+  placement: RowPlacement;
   agent: string;
 }) => {
-  const label = reconnectLabel(row, placement);
+  const label = putBackLabel(row, placement);
   const pending = usePending(label);
   const [confirm, setConfirm] = useState(false);
   const putBack = async (force: boolean) => {
     const args = ["skill", "place", row.name, "--to", placement.configuration];
     const outcome = await agentx(force ? [...args, "--force"] : args, {
       label,
-      success: `Reconnected ${row.name} skill to ${agent}`,
+      success: `Replaced ${agent}'s ${row.name} skill with the library version`,
     });
     if (
       !force &&
@@ -279,10 +280,10 @@ export const Reconnect = ({
     <>
       <ActionButton
         track="skill-banner.reconnect"
-        label="Reconnect"
+        label="Replace"
         pending={pending}
         onClick={() => {
-          void putBack(false);
+          void putBack(placement.linksTo !== undefined);
         }}
       />
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
@@ -290,7 +291,7 @@ export const Reconnect = ({
           <AlertDialogHeader>
             <AlertDialogTitle>{`Replace ${agent}'s copy?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {`${agent}'s copy of ${row.name} is different from the one in your library. Replacing it deletes ${agent}'s changes.`}
+              {`${agent}'s copy of ${row.name} is different from the library version. Replacing it deletes ${agent}'s changes.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="type-technical text-text-caption m-0 break-all">

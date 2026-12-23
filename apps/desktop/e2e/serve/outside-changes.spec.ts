@@ -103,17 +103,25 @@ test("edits, new folders, shell commands and a moved link show with no reload", 
   await search(page, "");
 
   const skills = path.join(machine.home, ".claude", "skills");
-  // A link in Claude Code's folder pointed at the user's own version is not the library's skill.
+  // A link in Claude Code's folder pointed at the user's own version is not the library's skill: the
+  // agent shows displaced, with the banner that puts it back.
   const link = path.join(skills, "meeting-notes");
   const own = path.join(machine.home, "notes", "meeting-notes");
   cpSync(path.dirname(skillMd), own, { recursive: true });
   appendFileSync(path.join(own, "SKILL.md"), "\nMy own step.\n");
   rmSync(link);
   symlinkSync(own, link);
-  await expect(claude).not.toBeChecked();
+  const unmanaged = notes.getByRole("note", {
+    name: "Claude Code isn't using your library skill",
+  });
+  await expect(unmanaged).toBeVisible();
+  await expect(
+    agents.getByRole("switch", { name: "Claude Code, displaced" })
+  ).toBeChecked();
   expect(await inClaude(machine, "meeting-notes")).toBe(false);
   rmSync(link);
   symlinkSync(path.dirname(skillMd), link);
+  await expect(unmanaged).toHaveCount(0);
   await expect(claude).toBeChecked();
   expect(await inClaude(machine, "meeting-notes")).toBe(true);
   expect(journal(machine)).toEqual([]);
