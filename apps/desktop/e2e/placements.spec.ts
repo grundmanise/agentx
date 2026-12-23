@@ -435,13 +435,13 @@ test.describe("agent rows", () => {
     await openSkill(cli, page, "release-notes");
     const cursor = chip(
       pane(page, "release-notes"),
-      "Cursor, not using your library skill"
+      "Cursor, not using the library skill"
     );
     await expect(cursor).toBeChecked();
     await expect(cursor).toHaveAttribute("aria-disabled", "true");
     await cursor.hover();
     await expect(page.getByRole("tooltip")).toHaveText(
-      "Cursor isn't using your library skill. Replace it with the library version to manage it"
+      "Cursor isn't using the library skill. Replace it with the library version to manage it"
     );
     await cursor.click({ force: true });
     expect(later(cli)).toEqual([]);
@@ -719,7 +719,7 @@ test.describe("banners", () => {
     await openSkill(cli, page, "release-notes");
     const article = pane(page, "release-notes");
     const banner = article.getByRole("note", {
-      name: "Cursor isn't using your library skill",
+      name: "Cursor isn't using the library skill",
     });
     await expect(banner).toContainText(
       "To manage it, replace it with the library version."
@@ -816,7 +816,7 @@ test.describe("a folder of another version in an agent", () => {
   }) => {
     await openSkill(cli, page, "pdf", "pdf", edited);
     const article = pane(page, "pdf");
-    const cursor = chip(article, "Cursor, not using your library skill");
+    const cursor = chip(article, "Cursor, not using the library skill");
     await expect(cursor).toBeChecked();
     await expect(cursor).toHaveAttribute("aria-disabled", "true");
     cli.register(["skill", "place", "pdf", "--to", "cursor"], {
@@ -832,7 +832,7 @@ test.describe("a folder of another version in an agent", () => {
     });
 
     await article
-      .getByRole("note", { name: "Cursor isn't using your library skill" })
+      .getByRole("note", { name: "Cursor isn't using the library skill" })
       .getByRole("button", { name: "Replace" })
       .click();
     const dialog = page.getByRole("alertdialog", {
@@ -856,11 +856,11 @@ test.describe("a folder of another version in an agent", () => {
     });
     const article = pane(page, "pdf");
     await expect(
-      chip(article, "Cursor, not using your library skill")
+      chip(article, "Cursor, not using the library skill")
     ).toBeChecked();
     await expect(
       article
-        .getByRole("note", { name: "Cursor isn't using your library skill" })
+        .getByRole("note", { name: "Cursor isn't using the library skill" })
         .getByRole("button", { name: "Replace" })
     ).toBeVisible();
   });
@@ -897,10 +897,10 @@ test.describe("a link of the user's in an agent", () => {
     await openSkill(cli, page, "pdf", "pdf", withLink);
     const article = pane(page, "pdf");
     await expect(
-      chip(article, "Cursor, not using your library skill")
+      chip(article, "Cursor, not using the library skill")
     ).toBeChecked();
     const banner = article.getByRole("note", {
-      name: "Cursor isn't using your library skill",
+      name: "Cursor isn't using the library skill",
     });
     await expect(banner).toContainText(
       "To manage it, replace it with the library version."

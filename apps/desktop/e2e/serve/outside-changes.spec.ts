@@ -112,12 +112,12 @@ test("edits, new folders, shell commands and a moved link show with no reload", 
   rmSync(link);
   symlinkSync(own, link);
   const unmanaged = notes.getByRole("note", {
-    name: "Claude Code isn't using your library skill",
+    name: "Claude Code isn't using the library skill",
   });
   await expect(unmanaged).toBeVisible();
   await expect(
     agents.getByRole("switch", {
-      name: "Claude Code, not using your library skill",
+      name: "Claude Code, not using the library skill",
     })
   ).toBeChecked();
   expect(await inClaude(machine, "meeting-notes")).toBe(false);

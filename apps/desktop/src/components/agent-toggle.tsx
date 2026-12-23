@@ -76,7 +76,7 @@ export const AgentToggle = ({
       {...trackAttribute(track)}
       aria-checked={on}
       aria-label={
-        state === "displaced" ? `${name}, not using your library skill` : name
+        state === "displaced" ? `${name}, not using the library skill` : name
       }
       aria-busy={pending ? true : undefined}
       aria-disabled={disabled ? true : undefined}

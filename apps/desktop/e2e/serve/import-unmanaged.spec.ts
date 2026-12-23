@@ -264,11 +264,11 @@ test("a copy in an agent that differs from the library shows displaced, and Repl
   await expect(
     agents.getByRole("switch", {
       exact: true,
-      name: "Junie, not using your library skill",
+      name: "Junie, not using the library skill",
     })
   ).toBeDisabled();
   await skill
-    .getByRole("note", { name: "Junie isn't using your library skill" })
+    .getByRole("note", { name: "Junie isn't using the library skill" })
     .getByRole("button", { exact: true, name: "Replace" })
     .click();
   const replace = page.getByRole("alertdialog", {
