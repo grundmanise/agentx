@@ -4,7 +4,7 @@
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
 import { CloseIcon } from "#/components/icons/close.tsx";
@@ -97,27 +97,46 @@ const openerOf = (focused: Element | null) => {
     : document.querySelector(`#${CSS.escape(trigger)}`);
 };
 
+/** The openers of each open overlay, best first, in the order the overlays opened. */
+const openOverlays: (Element | null)[][] = [];
+
 /**
  * The `onCloseAutoFocus` of an overlay's content, called in a component that mounts with that
  * content: as the overlay closes, it gives the focus back to what opened it (`openerOf`), which
- * Radix does only for a Trigger. A handler that prevents the default moves the focus itself, and an
- * overlay that opened as this one closed, such as a dialog the palette runs, keeps it.
+ * Radix does only for a Trigger. A handler that prevents the default moves the focus itself. An
+ * overlay that opened as this one closed, such as a dialog the palette runs, keeps the focus and
+ * gives it back to this one's opener when it closes, as its own went with this one.
  */
 const useReturnFocus = (onCloseAutoFocus?: (event: Event) => void) => {
-  const opener = useRef(openerOf(document.activeElement));
+  const openers = useRef([openerOf(document.activeElement)]);
+  useEffect(() => {
+    const { current } = openers;
+    openOverlays.push(current);
+    return () => {
+      openOverlays.splice(openOverlays.indexOf(current), 1);
+    };
+  }, []);
   return (event: Event) => {
     onCloseAutoFocus?.(event);
-    const { current } = opener;
+    if (event.defaultPrevented) {
+      return;
+    }
     if (
-      !event.defaultPrevented &&
-      (document.activeElement === null ||
-        document.activeElement === document.body) &&
-      current instanceof HTMLElement &&
-      current !== document.body &&
-      current.isConnected
+      document.activeElement !== null &&
+      document.activeElement !== document.body
     ) {
+      openOverlays.at(-1)?.push(...openers.current);
+      return;
+    }
+    const opener = openers.current.find(
+      (element): element is HTMLElement =>
+        element instanceof HTMLElement &&
+        element !== document.body &&
+        element.isConnected
+    );
+    if (opener !== undefined) {
       event.preventDefault();
-      current.focus();
+      opener.focus();
     }
   };
 };
