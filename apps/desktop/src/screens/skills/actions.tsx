@@ -305,7 +305,7 @@ export const PutBack = ({
             </AlertDialogCancel>
             <Button
               track="reconnect-dialog.replace"
-              variant="danger"
+              variant="primary"
               onClick={() => {
                 setConfirm(false);
                 void putBack(true);
@@ -364,7 +364,7 @@ export const AdoptReplaceConfirm = () => {
           </AlertDialogCancel>
           <Button
             track="adopt-replace-dialog.replace"
-            variant="danger"
+            variant="primary"
             onClick={() => {
               close();
               if (request !== undefined) {
