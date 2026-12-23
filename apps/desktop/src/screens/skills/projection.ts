@@ -452,7 +452,8 @@ const unplacedAgents = (entry: LibraryEntry, c: Context) => {
  * The folders drift `displaced` stands for that the entry lists no placement for: a real folder
  * under the skill's name, holding another version, in the skills folder of an agent agentx places
  * skills in. Each is a placement whose kind on disk is a directory, so the agent's chip shows
- * displaced and Reconnect puts the link or the copy back.
+ * displaced and Reconnect puts the link or the copy back. A folder of the library's version is not
+ * in the way of a copy.
  */
 const displacedFolders = (
   entry: LibraryEntry,
@@ -465,6 +466,9 @@ const displacedFolders = (
   const folders: LibraryPlacement[] = [];
   for (const o of c.folders.get(entry.name) ?? []) {
     const mode = modes.get(o.configuration);
+    if (mode === "copy" && o.content_hash === entry.content_hash) {
+      continue;
+    }
     if (mode !== undefined) {
       modes.delete(o.configuration);
       folders.push({
