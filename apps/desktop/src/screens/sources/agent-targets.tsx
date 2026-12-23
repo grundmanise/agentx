@@ -20,7 +20,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { UNIVERSAL } from "#/screens/skills/sightings.ts";
+import { UNIVERSAL, universalFirst } from "#/screens/skills/sightings.ts";
 import {
   AgentPickerDialog,
   readBy,
@@ -85,17 +85,16 @@ export const useAgentTargets = () => {
   };
 };
 
-/** The ids of `direct`, the chosen ones first, each group with Universal first, then in inventory order. */
+/** The ids of `direct`: Universal, then the chosen ones, then the rest, each in inventory order. */
 const targetOrder = (direct: Configuration[], targets: string[]) => {
   const ids = direct.map((c) => c.id);
-  const ordered = [
-    ...ids.filter((id) => id === UNIVERSAL),
-    ...ids.filter((id) => id !== UNIVERSAL),
-  ];
-  return [
-    ...ordered.filter((id) => targets.includes(id)),
-    ...ordered.filter((id) => !targets.includes(id)),
-  ];
+  return universalFirst(
+    [
+      ...ids.filter((id) => targets.includes(id)),
+      ...ids.filter((id) => !targets.includes(id)),
+    ],
+    (id) => id
+  );
 };
 
 /**
