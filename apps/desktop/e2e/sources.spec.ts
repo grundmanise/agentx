@@ -988,8 +988,18 @@ test("many agents: five logos and +n, the agent picker toggles a target, two-let
   await picker.getByRole("button", { name: "Done" }).click();
   await expect(picker).toHaveCount(0);
 
-  // Universal and Zed are left out, behind +4 with two of the chosen.
-  await expect(target(page, "4 more agents, 2 chosen")).toHaveText("+2");
+  // Universal stays first though it is left out; Zed is behind +4 with three of the chosen.
+  await expect(target(page, "4 more agents, 3 chosen")).toHaveText("+3");
+  expect(await names(bar(page).getByRole("group", { name: "Add to" }))).toEqual(
+    [
+      "Universal",
+      "Claude Code",
+      "Cursor",
+      "Devin",
+      "Kilo Code",
+      "4 more agents, 3 chosen",
+    ]
+  );
   await bar(page).getByRole("button", { name: "Add 1" }).click();
   await add.started;
   await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();

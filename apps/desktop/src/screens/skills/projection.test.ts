@@ -243,8 +243,8 @@ test("the places of a skill come from the inventory, the library first", () => {
   assert.deepEqual(places("pdf", libraryPath), [
     ["Library", `${libraryPath}/pdf`, `${libraryPath}/pdf`, false],
     [
-      "Claude Code, Universal",
-      "/home/me/.claude-code/skills/pdf",
+      "Universal, Claude Code",
+      "/home/me/.agents/skills/pdf",
       `${libraryPath}/pdf`,
       true,
     ],
@@ -257,8 +257,8 @@ test("the places of a skill come from the inventory, the library first", () => {
       false,
     ],
     [
-      "Claude Code, Universal",
-      "/home/me/.claude-code/skills/pdf-letters",
+      "Universal, Claude Code",
+      "/home/me/.agents/skills/pdf-letters",
       "/home/me/.agentx/worktrees/pdf-letters/pdf-letters",
       true,
     ],
@@ -310,7 +310,7 @@ test("the places of a skill come from the inventory, the library first", () => {
     ]),
     [
       ["Library", `${libraryPath}/pdf`],
-      ["Claude Code, Universal, Cursor", "/home/me/.claude-code/skills/pdf"],
+      ["Universal, Claude Code, Cursor", "/home/me/.agents/skills/pdf"],
     ]
   );
   // A plugin's skill and a skill a client holds on its own: each sighting, named by its agent.
@@ -333,8 +333,8 @@ test("the places of a skill come from the inventory, the library first", () => {
   // While the library's path is unknown, a library skill's placements are all it has.
   assert.deepEqual(places("pdf", null), [
     [
-      "Claude Code, Universal",
-      "/home/me/.claude-code/skills/pdf",
+      "Universal, Claude Code",
+      "/home/me/.agents/skills/pdf",
       `${libraryPath}/pdf`,
       true,
     ],

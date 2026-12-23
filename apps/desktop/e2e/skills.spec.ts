@@ -612,9 +612,9 @@ test.describe("filters", () => {
     const tags = page.getByRole("group", { name: "3 agents" });
     await expect(tags).toMatchAriaSnapshot(`
       - group "3 agents":
+        - button "Remove Universal"
         - button "Remove Cursor"
         - button "Remove Claude Code"
-        - button "Remove Universal"
     `);
     const cursor = tags.getByRole("button", { name: "Remove Cursor" });
     await cursor.focus();
@@ -1082,8 +1082,8 @@ test.describe("the detail pane", () => {
       .getByRole("list", { name: "Locations" })
       .getByRole("button");
     await expect(paths).toHaveText([
-      "/home/me/.claude-code/skills/notes",
       library,
+      "/home/me/.claude-code/skills/notes",
       "/home/me/.cursor/skills/notes",
     ]);
     await paths.filter({ hasText: library }).click();

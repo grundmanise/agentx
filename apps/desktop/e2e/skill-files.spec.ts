@@ -564,7 +564,9 @@ test("the menu beside Show in file manager lists a skill's other places", async 
   expect(await menu.getByRole("menuitem").getByRole("img").all()).toHaveLength(
     2
   );
-  await menu.getByRole("menuitem", { name: /^Claude Code/u }).click();
+  await menu
+    .getByRole("menuitem", { name: /^Universal, Claude Code/u })
+    .click();
   await expect(menu).toBeHidden();
   expect(cli.reveals).toEqual([[`${libraryPath}/pdf/SKILL.md`]]);
   await expect(fileRow(section, "SKILL.md")).toHaveAttribute(
@@ -668,7 +670,7 @@ test("symlinks of many agents that lead to one place are one row of the menu", a
   await expect(links.getByRole("img")).toHaveCount(4);
   await expect(links).toHaveAccessibleName(
     new RegExp(
-      `^AdaL, Augment, .+, Zencoder, Universal, library, ${libraryPath}/pdf$`,
+      `^Universal, AdaL, Augment, .+, Zencoder, library, ${libraryPath}/pdf$`,
       "u"
     )
   );
