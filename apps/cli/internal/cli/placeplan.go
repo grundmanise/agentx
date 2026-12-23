@@ -20,7 +20,7 @@ import (
 type plannedPlace struct {
 	placeSite
 	word   string // missing or displaced, as drift names the place, or "" for neither
-	writes bool   // the run writes the place: it is missing or displaced, or a copy replaces the library's symlink there
+	writes bool   // the run writes the place: it is missing or displaced, a copy replaces the library's symlink there, or a link that gives way is there
 	copy   bool   // what the run writes there is a copy: --copy, or a covered configuration whose own place it is places copies
 	state  string // what the path holds, in the words a journal records
 	tree   string // a displaced directory's tree id, as git would record it
@@ -82,7 +82,7 @@ type placePlan struct {
 // it the two are compared byte for byte instead, as the journal
 // fingerprints them. Nothing is skipped by either comparison: a directory
 // is replaced without a flag only when nothing git would see is lost.
-func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, asked, copies []string, asCopy bool) (placePlan, error) {
+func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, asked, copies []string, asCopy, force bool) (placePlan, error) {
 	plan := placePlan{lib: lib, asCopy: asCopy, asked: slices.Sorted(slices.Values(asked)), library: inv.dirs.Library, copies: copies}
 	var notAsked []string
 	for _, t := range detected {
@@ -100,6 +100,9 @@ func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, 
 		})
 		place.writes = place.word != "" || place.copy && sameTarget(p.path, lib.Path)
 		place.state, place.err = home.State(p.path)
+		if home.IsLink(place.state) && !sameTarget(p.path, lib.Path) {
+			place.writes = place.writes || force || inv.skillshareLink(p.path)
+		}
 		plan.places = append(plan.places, place)
 	}
 	for _, t := range detected {
@@ -293,7 +296,11 @@ func (plan placePlan) overlap() error {
 			return joined(fmt.Sprintf("%s %s the library %s, and placing it would change what the library holds", quotedPath(t.path), rel, quotedPath(plan.library)))
 		}
 		for _, e := range entries {
-			switch rel := relation(t.real, e.real); rel {
+			rel := relation(t.real, e.real)
+			if relation(t.real, e.named) == "is" {
+				rel = "is"
+			}
+			switch rel {
 			case "":
 			case "is":
 				return joined(fmt.Sprintf("the library entry %s leads to %s, and placing it would change what the library holds", quotedPath(e.path), quotedPath(t.path)))
@@ -336,8 +343,9 @@ func (plan placePlan) overlap() error {
 }
 
 // linkedEntry is one entry of the library that is a symlink: its path as
-// the library names it, and where it really leads.
-type linkedEntry struct{ path, real string }
+// the library names it, the path it names, which may be a symlink too, and
+// where it really leads.
+type linkedEntry struct{ path, named, real string }
 
 // linkedEntries are the entries of the library, whose real directory is
 // root and which this machine names library, that are symlinks, each with
@@ -356,18 +364,19 @@ func linkedEntries(root, library string) ([]linkedEntry, error) {
 			continue
 		}
 		at := filepath.Join(root, d.Name())
+		target, err := os.Readlink(at)
+		if err != nil {
+			return nil, err
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(root, target)
+		}
+		named := canonicalPath(target)
 		real, err := filepath.EvalSymlinks(at)
 		if err != nil {
-			target, err := os.Readlink(at)
-			if err != nil {
-				return nil, err
-			}
-			if !filepath.IsAbs(target) {
-				target = filepath.Join(root, target)
-			}
-			real = canonicalPath(target)
+			real = named
 		}
-		entries = append(entries, linkedEntry{filepath.Join(library, d.Name()), real})
+		entries = append(entries, linkedEntry{filepath.Join(library, d.Name()), named, real})
 	}
 	return entries, nil
 }

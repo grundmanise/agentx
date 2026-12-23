@@ -1146,7 +1146,7 @@ export const locationsOf = (
     const through = row.sightings.find(
       (o) => o.configuration === p.configuration && o.path === p.path
     );
-    const directory = through?.resolved_path ?? p.path;
+    const directory = p.linksTo ?? through?.resolved_path ?? p.path;
     add({
       clients: [client(p.configuration)],
       directory,

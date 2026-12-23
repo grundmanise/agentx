@@ -313,6 +313,34 @@ test("the places of a skill come from the inventory, the library first", () => {
       ["Claude Code, Universal, Cursor", "/home/me/.claude-code/skills/pdf"],
     ]
   );
+  // A link of the user's opens the folder it leads to.
+  const linkedElsewhere = {
+    ...pdf,
+    entry:
+      pdf.entry === undefined
+        ? undefined
+        : {
+            ...pdf.entry,
+            placements: [
+              {
+                configuration: "cursor",
+                kind: "symlink" as const,
+                linksTo: "/home/me/work/pdf",
+                mode: "symlink" as const,
+                path: "/home/me/.cursor/skills/pdf",
+              },
+            ],
+          },
+  };
+  assert.deepEqual(
+    locationsOf(linkedElsewhere, inventory.configurations, libraryPath).map(
+      (l) => [l.path, l.directory]
+    ),
+    [
+      [`${libraryPath}/pdf`, `${libraryPath}/pdf`],
+      ["/home/me/.cursor/skills/pdf", "/home/me/work/pdf"],
+    ]
+  );
   // A plugin's skill and a skill a client holds on its own: each sighting, named by its agent.
   assert.deepEqual(places("commit-helper", libraryPath), [
     [

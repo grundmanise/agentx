@@ -759,6 +759,41 @@ func TestSkillPlaceRefusesAPathThatOverlapsTheLibrary(t *testing.T) {
 	})
 }
 
+// TestSkillPlaceForceRefusesALinkTheLibraryReaches: a symlink of the user's
+// that --force would replace is a path skill place changes, so it refuses
+// where the link lies in the library, or where a library entry leads through
+// it, and changes nothing.
+func TestSkillPlaceForceRefusesALinkTheLibraryReaches(t *testing.T) {
+	t.Parallel()
+	force := []string{"--force"}
+	t.Run("a link inside the library", func(t *testing.T) {
+		t.Parallel()
+		h, lib, _, cortex := everywhereHarness(t)
+		mine := filepath.Join(h.home, "my-alpha")
+		copyTree(t, lib, mine)
+		beta := filepath.Join(h.library, "beta")
+		writeFile(t, mkdirs(t, beta, "SKILL.md"), skill("beta", "A skill of my own"))
+		skills := filepath.Dir(cortex)
+		remove(t, skills)
+		link(t, beta, skills)
+		link(t, mine, filepath.Join(beta, "alpha"))
+		refusesUntouched(t, h, force, libraryOverlap(cortex, "lies inside", h.library), overlapHint)
+	})
+
+	t.Run("a link the library entry leads through", func(t *testing.T) {
+		t.Parallel()
+		h, lib, _, cortex := everywhereHarness(t)
+		mine := filepath.Join(h.home, "my-alpha")
+		if err := os.Rename(lib, mine); err != nil {
+			t.Fatal(err)
+		}
+		remove(t, cortex)
+		link(t, mine, cortex)
+		link(t, cortex, lib)
+		refusesUntouched(t, h, force, entryOverlap(cortex, "is", cortex, lib), overlapHint)
+	})
+}
+
 // TestSkillPlaceRefusesAPlaceInsideAnother: a client's skills directory
 // made a symlink into another client's skill directory puts its place
 // inside that one. The journal applies each step to a path as it resolves

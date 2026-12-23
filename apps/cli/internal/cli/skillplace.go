@@ -278,9 +278,9 @@ func (inv *invocation) skillPlace(ctx context.Context, name string, to []string,
 		return err
 	}
 	if rec.Kind == lineage.KindFork && lib.Name == "" {
-		return inv.restoreFork(ctx, rec, targets, asCopy, flags)
+		return inv.restoreFork(ctx, rec, targets, asCopy, force, flags)
 	}
-	plan, err := inv.planPlace(lib, sc.targets, targetIDs(targets), sc.modes[name], asCopy)
+	plan, err := inv.planPlace(lib, sc.targets, targetIDs(targets), sc.modes[name], asCopy, force)
 	if err != nil {
 		return err
 	}
@@ -320,7 +320,7 @@ func (inv *invocation) skillPlace(ctx context.Context, name string, to []string,
 				asked = append(asked, t.id)
 			}
 		}
-		live, err := inv.planPlace(now, detected, asked, edit.copiesOf(name), asCopy)
+		live, err := inv.planPlace(now, detected, asked, edit.copiesOf(name), asCopy, force)
 		if err != nil {
 			return err
 		}

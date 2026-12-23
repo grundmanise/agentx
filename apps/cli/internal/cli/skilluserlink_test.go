@@ -199,12 +199,13 @@ func TestAPlacementReplacesACopySkillshareMade(t *testing.T) {
 	for _, c := range []struct {
 		name     string
 		manifest string
-		edited   bool
+		added    string // a file added to the copy, "" for none
 		replaced bool
 	}{
-		{"as Skillshare left it", `{"managed":{"alpha":"` + recorded + `"}}`, false, true},
-		{"edited", `{"managed":{"alpha":"` + recorded + `"}}`, true, false},
-		{"not in the manifest", `{"managed":{"beta":"` + recorded + `"}}`, false, false},
+		{"as Skillshare left it", `{"managed":{"alpha":"` + recorded + `"}}`, "", true},
+		{"edited", `{"managed":{"alpha":"` + recorded + `"}}`, "mine.md", false},
+		{"made a repository", `{"managed":{"alpha":"` + recorded + `"}}`, ".git/HEAD", false},
+		{"not in the manifest", `{"managed":{"beta":"` + recorded + `"}}`, "", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -214,8 +215,9 @@ func TestAPlacementReplacesACopySkillshareMade(t *testing.T) {
 				remove(t, claude)
 				writeFile(t, mkdirs(t, claude, "SKILL.md"), body)
 				writeFile(t, filepath.Join(filepath.Dir(claude), skillshare.ManifestName), c.manifest)
-				if c.edited {
-					writeFile(t, filepath.Join(claude, "mine.md"), "a file of my own\n")
+				if c.added != "" {
+					added := filepath.Join(claude, c.added)
+					writeFile(t, mkdirs(t, filepath.Dir(added), filepath.Base(added)), "a file of my own\n")
 				}
 			}
 

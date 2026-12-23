@@ -68,7 +68,7 @@ func (r *placeRig) judge() (plain, forced string) {
 		r.t.Fatal("the library holds no alpha")
 	}
 	inv := &invocation{dirs: home.Dirs{User: r.user, Library: r.library}}
-	plan, err := inv.planPlace(lib, detected, asked, r.copies, false)
+	plan, err := inv.planPlace(lib, detected, asked, r.copies, false, false)
 	if err != nil {
 		r.t.Fatalf("planPlace: %v", err)
 	}

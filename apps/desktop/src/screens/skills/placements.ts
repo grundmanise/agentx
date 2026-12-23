@@ -324,7 +324,7 @@ export const removalOf = (
       .filter((o) => o.plugin === undefined && stays(o))
       .map((o) => o.configuration),
     ...(row.entry?.placements ?? [])
-      .filter((p) => p.linksTo !== undefined)
+      .filter((p) => p.linksTo !== undefined && !gone.has(p.linksTo))
       .map((p) => p.configuration),
   ]);
   const sees = new Set([

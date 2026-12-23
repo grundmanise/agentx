@@ -40,9 +40,10 @@ func UneditedCopy(path string) bool {
 
 // checksum is the checksum Skillshare records for a copy of dir: SHA-256
 // over the path and the content of every file, each followed by a zero
-// byte, the paths relative to dir and sorted. A .git directory is left out.
-// Skillshare copies what a symlink leads to, so a directory that holds a
-// symlink, or anything else that is no file, is not as it left it.
+// byte, the paths relative to dir and sorted. Skillshare leaves a .git
+// directory out and copies what a symlink leads to, so a directory that
+// holds a .git directory, a symlink or anything else that is no file is not
+// as it left it.
 func checksum(dir string) (string, error) {
 	var files []string
 	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
@@ -50,7 +51,7 @@ func checksum(dir string) (string, error) {
 		case err != nil:
 			return err
 		case d.IsDir() && d.Name() == ".git":
-			return filepath.SkipDir
+			return fs.ErrInvalid
 		case d.IsDir():
 			return nil
 		case !d.Type().IsRegular():
