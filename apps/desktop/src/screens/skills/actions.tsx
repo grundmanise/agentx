@@ -291,7 +291,7 @@ export const PutBack = ({
           <AlertDialogHeader>
             <AlertDialogTitle>{`Replace ${agent}'s copy?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {`${agent}'s copy of ${row.name} is different from the library version. Replacing it deletes ${agent}'s changes.`}
+              {`${agent}'s copy of ${row.name} is different from the library version. Replacing it will overwrite any changes to the skill.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="type-technical text-text-caption m-0 break-all">
@@ -305,7 +305,7 @@ export const PutBack = ({
             </AlertDialogCancel>
             <Button
               track="reconnect-dialog.replace"
-              variant="danger"
+              variant="primary"
               onClick={() => {
                 setConfirm(false);
                 void putBack(true);
@@ -364,7 +364,7 @@ export const AdoptReplaceConfirm = () => {
           </AlertDialogCancel>
           <Button
             track="adopt-replace-dialog.replace"
-            variant="danger"
+            variant="primary"
             onClick={() => {
               close();
               if (request !== undefined) {

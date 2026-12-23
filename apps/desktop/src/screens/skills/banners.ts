@@ -191,7 +191,7 @@ const table: BannerRule[] = [
             ? undefined
             : { agent, kind: "put-back", placement },
         text: "To manage it, replace it with the library version.",
-        title: `${agent} isn't using your library skill`,
+        title: `${agent} isn't using the library skill`,
         tone: "attention",
       };
     },
