@@ -183,7 +183,7 @@ const Caption = ({ children }: { children: string }) => (
 
 /**
  * The first line of a place in Show in Finder's menu, then its caption, if any: the library by
- * name; one agent by its logo and name; several, whose symlinks lead there, by their logos
+ * name; one agent by its logo and name; several, such as those that read Universal, by their logos
  * stacked, whose "+n" lists every name beside the menu.
  */
 const PlaceLine = ({
@@ -277,7 +277,13 @@ const Reveal = ({
           key={location.key}
           aria-label={
             location.clients.length > 1
-              ? `${location.label}, ${location.intoLibrary ? "library" : "symlink"}, ${location.directory}`
+              ? [
+                  location.label,
+                  captionOf(location)?.toLowerCase(),
+                  location.symlink ? location.directory : location.path,
+                ]
+                  .filter((part) => part !== undefined)
+                  .join(", ")
               : undefined
           }
           onSelect={() => {

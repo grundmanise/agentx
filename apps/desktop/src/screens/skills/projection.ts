@@ -967,11 +967,14 @@ export const showArgsOf = (row: SkillRow): string[] | undefined => {
 export interface SkillLocation {
   key: string;
   /**
-   * "Library", or the agent client's name, with the plugin for a plugin's copy; for symlinks of
-   * several agent clients that lead to one place, their names joined with commas.
+   * "Library", or the agent client's name, with the plugin for a plugin's copy; for a place of
+   * several agent clients, their names joined with commas.
    */
   label: string;
-  /** The agent clients at this place, in the row's order: none for the library. */
+  /**
+   * The agent clients at this place, in the row's order: none for the library, and for Universal
+   * the clients that read it, or Universal itself when none does.
+   */
   clients: Pick<Configuration, "client" | "name">[];
   /** The path as the inventory carries it: for a symlink, the link itself. */
   path: string;
@@ -1003,7 +1006,13 @@ export const locationsOf = (
     const c = configurations.find((x) => x.id === id);
     return { client: c?.client ?? id, name: c?.name ?? id };
   };
-  const name = (id: string) => client(id).name;
+  const readers = configurations.filter(seesUniversal);
+  const clientsOf = (id: string) =>
+    id === UNIVERSAL && readers.length > 0
+      ? readers.map((c) => client(c.id))
+      : [client(id)];
+  const namesOf = (clients: SkillLocation["clients"]) =>
+    clients.map((c) => c.name).join(", ");
   const rank = (id: string) => {
     if (id === UNIVERSAL) {
       return -1;
@@ -1036,7 +1045,7 @@ export const locationsOf = (
     locations[at] = {
       ...same,
       clients,
-      label: clients.map((c) => c.name).join(", "),
+      label: namesOf(clients),
     };
   };
   if (row.entry !== undefined && library !== undefined) {
@@ -1050,21 +1059,27 @@ export const locationsOf = (
     });
   }
   if (row.entry === undefined) {
-    const sightings = [...row.sightings];
+    const shared = new Set(
+      row.sightings
+        .filter((o) => o.configuration === UNIVERSAL)
+        .map((o) => o.path)
+    );
+    const sightings = row.sightings.filter(
+      (o) => o.configuration === UNIVERSAL || !shared.has(o.path)
+    );
     sightings.sort(
       (a, b) =>
         rank(a.configuration) - rank(b.configuration) ||
         a.path.localeCompare(b.path)
     );
     for (const o of sightings) {
+      const clients = clientsOf(o.configuration);
+      const names = namesOf(clients);
       add({
-        clients: [client(o.configuration)],
+        clients,
         directory: o.resolved_path,
         key: `${o.configuration}:${o.id}`,
-        label:
-          o.plugin === undefined
-            ? name(o.configuration)
-            : `${name(o.configuration)} (${o.plugin} plugin)`,
+        label: o.plugin === undefined ? names : `${names} (${o.plugin} plugin)`,
         path: o.path,
         symlink: o.kind === "symlink",
       });
@@ -1082,11 +1097,12 @@ export const locationsOf = (
       (o) => o.configuration === p.configuration && o.path === p.path
     );
     const directory = through?.resolved_path ?? p.path;
+    const clients = clientsOf(p.configuration);
     add({
-      clients: [client(p.configuration)],
+      clients,
       directory,
       key: `${p.configuration}:${p.path}`,
-      label: name(p.configuration),
+      label: namesOf(clients),
       path: p.path,
       symlink: p.kind === "symlink",
     });

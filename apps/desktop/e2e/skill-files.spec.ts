@@ -556,16 +556,17 @@ test("the menu beside Show in file manager lists a skill's other places", async 
   const menu = page.getByRole("menu", {
     name: "Show SKILL.md in file manager elsewhere",
   });
-  // Claude Code's and Universal's placements are symlinks into the library: one place, marked
-  // as the library, that shows where it leads and opens the file there.
+  // Universal's and Claude Code's placements are symlinks into the library: one place, marked
+  // as the library, that shows where it leads and opens the file there. Codex and Gemini CLI,
+  // which read Universal, stand for it.
   await expect(menu.getByRole("menuitem")).toHaveText([
     `Library${libraryPath}/pdf`,
   ]);
   expect(await menu.getByRole("menuitem").getByRole("img").all()).toHaveLength(
-    2
+    3
   );
   await menu
-    .getByRole("menuitem", { name: /^Universal, Claude Code/u })
+    .getByRole("menuitem", { name: /^Codex, Gemini CLI, Claude Code/u })
     .click();
   await expect(menu).toBeHidden();
   expect(cli.reveals).toEqual([[`${libraryPath}/pdf/SKILL.md`]]);
@@ -662,22 +663,22 @@ test("symlinks of many agents that lead to one place are one row of the menu", a
     name: "Show SKILL.md in file manager elsewhere",
   });
   const items = menu.getByRole("menuitem");
-  // The 25 symlinks, Universal's among them, are one row: four logos, a count of the rest, and
-  // where they lead.
+  // The symlinks are one row, the agents that read Universal first: four logos, a count of the
+  // rest, and where they lead.
   await expect(items).toHaveCount(2);
   const links = items.first();
-  await expect(links).toHaveText(`+21Library${libraryPath}/pdf`);
+  await expect(links).toHaveText(`+25Library${libraryPath}/pdf`);
   await expect(links.getByRole("img")).toHaveCount(4);
   await expect(links).toHaveAccessibleName(
     new RegExp(
-      `^Universal, AdaL, Augment, .+, Zencoder, library, ${libraryPath}/pdf$`,
+      `^Cline, Codex, .+, AdaL, Augment, .+, Zencoder, library, ${libraryPath}/pdf$`,
       "u"
     )
   );
-  // Pointing at the count lists all 25, to the menu's left.
-  await links.getByText("+21").hover();
+  // Pointing at the count lists all 29, to the menu's left.
+  await links.getByText("+25").hover();
   const listed = page.getByRole("list", { name: "Agents" });
-  await expect(listed.getByRole("listitem")).toHaveCount(25);
+  await expect(listed.getByRole("listitem")).toHaveCount(29);
   const [card, menuBox] = await Promise.all([
     listed.boundingBox(),
     menu.boundingBox(),
