@@ -195,6 +195,9 @@ test("the page's serve dies mid-install, and the page reconnects to the next one
   await expect(
     lines.filter({ hasText: "background scan started" })
   ).toHaveCount(2);
+  await expect(
+    page.getByRole("dialog", { includeHidden: true, name: "Command palette" })
+  ).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(log).toBeHidden();
 
