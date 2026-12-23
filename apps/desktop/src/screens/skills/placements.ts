@@ -52,7 +52,7 @@ export const inertReason = (
     placement?.linksTo === undefined
       ? `uses its own copy of ${row.name}`
       : `uses another folder for ${row.name}`;
-  return `${c.name} ${what}, so changes in your library don't reach it. Click Use library version in the banner to manage it here`;
+  return `${c.name} ${what}, so changes in your library don't reach it. Click Use library in the banner to manage it here`;
 };
 
 /** `skill import <name>`. It names no tool, so the CLI decides by itself how it takes the skill. */

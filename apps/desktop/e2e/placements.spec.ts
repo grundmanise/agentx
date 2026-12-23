@@ -438,7 +438,7 @@ test.describe("agent rows", () => {
     await expect(cursor).toHaveAttribute("aria-disabled", "true");
     await cursor.hover();
     await expect(page.getByRole("tooltip")).toHaveText(
-      "Cursor uses its own copy of release-notes, so changes in your library don't reach it. Click Use library version in the banner to manage it here"
+      "Cursor uses its own copy of release-notes, so changes in your library don't reach it. Click Use library in the banner to manage it here"
     );
     await cursor.click({ force: true });
     expect(later(cli)).toEqual([]);
@@ -709,7 +709,7 @@ test.describe("banners", () => {
     expect(later(cli)).toEqual([["skill", "place", "draft", "--json"]]);
   });
 
-  test("Use library version: a refused run opens the confirm dialog, whose Replace adds --force", async ({
+  test("Use library: a refused run opens the confirm dialog, whose Replace adds --force", async ({
     cli,
     page,
   }) => {
@@ -734,7 +734,7 @@ test.describe("banners", () => {
       exitCode: 6,
     });
 
-    await banner.getByRole("button", { name: "Use library version" }).click();
+    await banner.getByRole("button", { name: "Use library" }).click();
     const dialog = page.getByRole("alertdialog", {
       name: "Replace Cursor's copy?",
     });
@@ -747,7 +747,7 @@ test.describe("banners", () => {
     expect(later(cli)).toEqual([
       ["skill", "place", "release-notes", "--to", "cursor", "--json"],
     ]);
-    const putBack = banner.getByRole("button", { name: "Use library version" });
+    const putBack = banner.getByRole("button", { name: "Use library" });
     await expect(putBack).toBeEnabled();
 
     cli.register(
@@ -763,7 +763,7 @@ test.describe("banners", () => {
         ],
       }
     );
-    await banner.getByRole("button", { name: "Use library version" }).click();
+    await banner.getByRole("button", { name: "Use library" }).click();
     await dialog.getByRole("button", { name: "Replace" }).click();
     await expect(dialog).toBeHidden();
     await expect(
@@ -805,7 +805,7 @@ test.describe("a folder of another version in an agent", () => {
     ],
   } satisfies InlineEvent;
 
-  test("its row shows displaced, and Use library version asks before replacing the folder", async ({
+  test("its row shows displaced, and Use library asks before replacing the folder", async ({
     cli,
     page,
   }) => {
@@ -828,7 +828,7 @@ test.describe("a folder of another version in an agent", () => {
 
     await article
       .getByRole("note", { name: "Cursor uses its own copy of this skill" })
-      .getByRole("button", { name: "Use library version" })
+      .getByRole("button", { name: "Use library" })
       .click();
     const dialog = page.getByRole("alertdialog", {
       name: "Replace Cursor's copy?",
@@ -839,7 +839,7 @@ test.describe("a folder of another version in an agent", () => {
     ]);
   });
 
-  test("an agent set to copies shows displaced and Use library version too", async ({
+  test("an agent set to copies shows displaced and Use library too", async ({
     cli,
     page,
   }) => {
@@ -854,7 +854,7 @@ test.describe("a folder of another version in an agent", () => {
     await expect(
       article
         .getByRole("note", { name: "Cursor uses its own copy of this skill" })
-        .getByRole("button", { name: "Use library version" })
+        .getByRole("button", { name: "Use library" })
     ).toBeVisible();
   });
 });
@@ -883,7 +883,7 @@ test.describe("a link of the user's in an agent", () => {
     ],
   } satisfies InlineEvent;
 
-  test("its row shows displaced, and Use library version replaces the link at once", async ({
+  test("its row shows displaced, and Use library replaces the link at once", async ({
     cli,
     page,
   }) => {
@@ -905,7 +905,7 @@ test.describe("a link of the user's in an agent", () => {
       ],
     });
 
-    await banner.getByRole("button", { name: "Use library version" }).click();
+    await banner.getByRole("button", { name: "Use library" }).click();
     await expect(
       toasts(page).getByText("Cursor now uses pdf from your library")
     ).toBeVisible();

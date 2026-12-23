@@ -28,7 +28,7 @@ import { pickFolder } from "#/lib/file-dialog.ts";
 import { revealIfThere, revealInFinder } from "#/lib/reveal.ts";
 import type { Tracked } from "#/lib/track.ts";
 // The buttons of the Skills detail pane's banners. Each runs exactly one command line and redraws from the inventory that
-// follows; Use library version, when the CLI refuses it because the folder holds another version,
+// follows; Use library, when the CLI refuses it because the folder holds another version,
 // opens a confirm dialog, whose Replace runs the same command with --force. Force update, on a
 // pending merge, asks first too. Show merge folder runs no command: it shows the merge folder in Finder.
 import { parentFolder } from "#/screens/skills/dropped-folders.ts";
@@ -55,7 +55,7 @@ import { useAppStore } from "#/store/store.ts";
 /** The label of the Adopt control for `row`: the runner's name for it. */
 const adoptLabel = (row: SkillRow) => `adopt ${row.key}`;
 
-/** The label of the Use library version control for a placement of `row`. */
+/** The label of the Use library control for a placement of `row`. */
 const putBackLabel = (row: SkillRow, placement: RowPlacement) =>
   `put back ${row.key} ${placement.configuration}`;
 
@@ -244,7 +244,7 @@ export const Adopt = ({ row }: { row: SkillRow }) => {
 };
 
 /**
- * Use library version: `skill place <name> --to <configuration>`. When the CLI refuses because the
+ * Use library: `skill place <name> --to <configuration>`. When the CLI refuses because the
  * folder holds another version, the dialog asks before running it again with --force. A link of
  * the user's holds nothing, so --force replaces it at once.
  */
@@ -280,7 +280,7 @@ export const PutBack = ({
     <>
       <ActionButton
         track="skill-banner.reconnect"
-        label="Use library version"
+        label="Use library"
         pending={pending}
         onClick={() => {
           void putBack(placement.linksTo !== undefined);

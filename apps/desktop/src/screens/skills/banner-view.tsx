@@ -1,7 +1,7 @@
 // The one banner of the detail pane (DESIGN.md §6 "Banner" and "Banner actions and dialogs"),
 // with its button: See changes and Update on the lime banners of an update (See changes opens the
 // What's new sheet), More (Show merge folder, Apply merge) and Resolve, which opens the merge dialog, on the amber one of a pending merge, Add to
-// agents on the gray "Not in any agent" banner, Use library version on the amber one of a displaced skill,
+// agents on the gray "Not in any agent" banner, Use library on the amber one of a displaced skill,
 // Adopt, Open or Add source on the others, Publish or Settings on hub skills' banners, and
 // Publish to on an edited skill of a source this machine can write to, and Relink… on the red one
 // of a hub skill whose folder is missing. The banner of a skill gone
