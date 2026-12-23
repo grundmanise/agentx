@@ -272,13 +272,13 @@ test("a copy in an agent that differs from the library shows displaced, and Repl
     name: "Replace Junie's copy?",
   });
   await expect(replace).toContainText(
-    "Junie's copy of pdf-forms is different from the one in your library."
+    "Junie's copy of pdf-forms is different from the library version."
   );
   await replace.getByRole("button", { exact: true, name: "Replace" }).click();
   await expect(
     page
       .getByRole("region", { name: /^Messages/u })
-      .getByText("Junie now uses pdf-forms from your library")
+      .getByText("Replaced Junie's pdf-forms skill with the library version")
   ).toBeVisible();
   await expect(page.getByText(/agentx skill place|--force/u)).toHaveCount(0);
   expect(onDisk(copy)).toBe("symlink");

@@ -264,7 +264,7 @@ export const PutBack = ({
     const args = ["skill", "place", row.name, "--to", placement.configuration];
     const outcome = await agentx(force ? [...args, "--force"] : args, {
       label,
-      success: `${agent} now uses ${row.name} from your library`,
+      success: `Replaced ${agent}'s ${row.name} skill with the library version`,
     });
     if (
       !force &&
@@ -291,7 +291,7 @@ export const PutBack = ({
           <AlertDialogHeader>
             <AlertDialogTitle>{`Replace ${agent}'s copy?`}</AlertDialogTitle>
             <AlertDialogDescription>
-              {`${agent}'s copy of ${row.name} is different from the one in your library. Replacing it deletes ${agent}'s changes.`}
+              {`${agent}'s copy of ${row.name} is different from the library version. Replacing it deletes ${agent}'s changes.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <p className="type-technical text-text-caption m-0 break-all">

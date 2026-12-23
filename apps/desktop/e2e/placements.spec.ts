@@ -739,7 +739,7 @@ test.describe("banners", () => {
       name: "Replace Cursor's copy?",
     });
     await expect(dialog).toContainText(
-      "Cursor's copy of release-notes is different from the one in your library. Replacing it deletes Cursor's changes."
+      "Cursor's copy of release-notes is different from the library version. Replacing it deletes Cursor's changes."
     );
     await expect(dialog).toContainText(path);
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -767,7 +767,9 @@ test.describe("banners", () => {
     await dialog.getByRole("button", { name: "Replace" }).click();
     await expect(dialog).toBeHidden();
     await expect(
-      toasts(page).getByText("Cursor now uses release-notes from your library")
+      toasts(page).getByText(
+        "Replaced Cursor's release-notes skill with the library version"
+      )
     ).toBeVisible();
     expect(later(cli)).toEqual([
       ["skill", "place", "release-notes", "--to", "cursor", "--json"],
@@ -907,7 +909,9 @@ test.describe("a link of the user's in an agent", () => {
 
     await banner.getByRole("button", { name: "Replace" }).click();
     await expect(
-      toasts(page).getByText("Cursor now uses pdf from your library")
+      toasts(page).getByText(
+        "Replaced Cursor's pdf skill with the library version"
+      )
     ).toBeVisible();
     expect(later(cli)).toEqual([
       ["skill", "place", "pdf", "--to", "cursor", "--force", "--json"],
