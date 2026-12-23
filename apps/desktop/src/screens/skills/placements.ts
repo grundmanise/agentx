@@ -46,7 +46,7 @@ export const inertReason = (
   if (state !== "displaced") {
     return undefined;
   }
-  return `${c.name} isn't using your library skill. Replace it from the banner to manage it here`;
+  return `${c.name} isn't using your library skill. Replace it with the library version to manage it`;
 };
 
 /** `skill import <name>`. It names no tool, so the CLI decides by itself how it takes the skill. */

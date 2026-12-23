@@ -441,7 +441,7 @@ test.describe("agent rows", () => {
     await expect(cursor).toHaveAttribute("aria-disabled", "true");
     await cursor.hover();
     await expect(page.getByRole("tooltip")).toHaveText(
-      "Cursor isn't using your library skill. Replace it from the banner to manage it here"
+      "Cursor isn't using your library skill. Replace it with the library version to manage it"
     );
     await cursor.click({ force: true });
     expect(later(cli)).toEqual([]);
@@ -742,7 +742,7 @@ test.describe("banners", () => {
       name: "Replace Cursor's copy?",
     });
     await expect(dialog).toContainText(
-      "Cursor's copy of release-notes is different from the library version. Replacing it deletes Cursor's changes."
+      "Cursor's copy of release-notes is different from the library version. Replacing it will overwrite any changes to the skill."
     );
     await expect(dialog).toContainText(path);
     await dialog.getByRole("button", { name: "Cancel" }).click();
