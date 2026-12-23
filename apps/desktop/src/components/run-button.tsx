@@ -14,6 +14,7 @@ import type { Tracked } from "#/lib/track.ts";
 export const RunButton = ({
   label,
   running,
+  disabled = false,
   stopLabel = "Stop",
   onRun,
   onStop,
@@ -21,6 +22,8 @@ export const RunButton = ({
 }: Tracked & {
   label: string;
   running: boolean;
+  /** Nothing to run yet. A running command can still be stopped. */
+  disabled?: boolean;
   /** The name the button has while it runs, for a screen reader; it shows Stop. */
   stopLabel?: string;
   onRun: () => void;
@@ -32,6 +35,7 @@ export const RunButton = ({
     <button
       type="button"
       {...trackAttribute(track)}
+      disabled={disabled && !running}
       data-running={running ? "" : undefined}
       data-stoppable={running && !clicked ? "" : undefined}
       aria-busy={running}
@@ -51,7 +55,7 @@ export const RunButton = ({
       onPointerLeave={() => {
         setClicked(false);
       }}
-      className="group rounded-button bg-button-primary-bg text-button-primary-text hover:bg-button-primary-hover type-button grid h-9.5 shrink-0 items-center justify-items-center px-4 font-semibold whitespace-nowrap"
+      className="group rounded-button bg-button-primary-bg text-button-primary-text hover:bg-button-primary-hover type-button grid h-9.5 shrink-0 items-center justify-items-center px-4 font-semibold whitespace-nowrap transition-opacity duration-200 disabled:pointer-events-none disabled:opacity-30"
     >
       <span className="col-start-1 row-start-1 group-data-running:invisible">
         {label}

@@ -482,6 +482,7 @@ export const SourcesScreen = () => {
     chosen,
     clear: clearTargets,
     direct,
+    noneChosen,
     remember,
     toggle: toggleTarget,
     universal,
@@ -774,6 +775,7 @@ export const SourcesScreen = () => {
         direct={direct}
         universal={universal}
         targets={chosen}
+        noneChosen={noneChosen}
         onToggleTarget={toggleTarget}
         onClearTargets={clearTargets}
         adding={adding || rim !== undefined}

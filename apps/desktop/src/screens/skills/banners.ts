@@ -306,7 +306,7 @@ const table: BannerRule[] = [
       title: "Not in any agent",
       tone: "neutral",
     }),
-    // A library skill with no placement and no universal client to read the library.
+    // A library skill placed in no agent.
     when: (row) => row.entry !== undefined && !row.enabled,
   },
   {

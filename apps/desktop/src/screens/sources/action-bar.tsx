@@ -14,12 +14,14 @@ import { AgentTargets } from "#/screens/sources/agent-targets.tsx";
 interface ActionBarProps {
   /** How many cards are selected. */
   count: number;
-  /** The configurations that take a placement, in inventory order. */
+  /** The configurations that take a placement, Universal among them, in inventory order. */
   direct: Configuration[];
-  /** The configurations whose client reads the library. */
+  /** The configurations that read Universal's folder. */
   universal: Configuration[];
   /** The ids of the chosen targets. */
   targets: string[];
+  /** No target is chosen: there is nowhere to add to. */
+  noneChosen: boolean;
   onToggleTarget: (id: string) => void;
   onClearTargets: () => void;
   /** The install runs, or its rim has not faded yet. */
@@ -36,6 +38,7 @@ const ActionBar = ({
   direct,
   universal,
   targets,
+  noneChosen,
   onToggleTarget,
   onClearTargets,
   adding,
@@ -59,6 +62,7 @@ const ActionBar = ({
     <RunButton
       label={`Add ${count}`}
       running={adding}
+      disabled={noneChosen}
       stopLabel="Stop adding"
       track="sources.add-skills"
       onRun={onAdd}

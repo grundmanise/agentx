@@ -1,17 +1,12 @@
 // The agent picker of the Add skills bar (DESIGN.md §6 "Agent picker"), "Where to install": a
-// search over the names, then every configuration that takes a placement, Universal among them,
-// and every universal one, by name. A row has its logo, name and path; a direct one has a checkbox
-// that toggles the same targets as the bar's logos, a universal one the Universal pill and a check
-// mark that follows Universal's checkbox. Then Clear · Done.
+// search over the names, then every configuration that takes a placement, Universal first, then
+// by name. A row has its logo, name and path, and a checkbox that toggles the same targets as the
+// bar's logos. Then Clear · Done.
 import { useId, useState } from "react";
-import type { ReactNode } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
-import { CheckMark } from "#/components/check-mark.tsx";
-import { HelpTerm } from "#/components/help-term.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
-import { BadgeButton } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
 import {
@@ -27,127 +22,103 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "#/components/ui/input-group.tsx";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "#/components/ui/tooltip.tsx";
+import { andList } from "#/lib/plural.ts";
 import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 
-/** What universal agents are, in the tooltip of the subtitle's term and of the Universal pill. */
-const universalTip = (
-  <>
-    Universal agents read Universal&apos;s skills folder,{" "}
-    <span className="type-technical-sm">~/.agents/skills</span>, so they get
-    every skill you add to Universal.
-  </>
-);
-
-/** The name over the path, beside the logo. */
-const Name = ({
-  configuration,
-  universal,
-}: {
-  configuration: Configuration;
-  universal: boolean;
-}) => (
-  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-    <span className="flex min-w-0 items-center gap-2">
-      <span className="type-body text-text-primary truncate">
-        {configuration.name}
-      </span>
-      {universal && (
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <BadgeButton tone="universal" help>
-              Universal
-            </BadgeButton>
-          </TooltipTrigger>
-          <TooltipContent size="text">{universalTip}</TooltipContent>
-        </Tooltip>
-      )}
-    </span>
-    <span className="type-technical-sm text-text-caption truncate">
-      {configuration.path}
-    </span>
-  </span>
-);
+/** What Universal stands for: the agents that read its folder. */
+export const readBy = (universal: Configuration[]) =>
+  `read by ${andList(universal.map((c) => c.name))}`;
 
 /**
  * A configuration that takes a placement, with the checkbox; the whole row toggles it. The agent
- * picker and the Add skill dialog's agent step list them.
+ * picker and the Add skill dialog's agent step list them. Universal's logo is the logos of the
+ * first three agents that read its folder, stacked, and "+n", which lists the rest; its checkbox
+ * names them all to a screen reader.
  */
 export const AgentRow = ({
   configuration,
+  universal,
   checked,
   onToggle,
-  logo,
   disabled = false,
 }: {
   configuration: Configuration;
+  /** The configurations that read Universal's folder. */
+  universal: Configuration[];
   checked: boolean;
   onToggle: () => void;
-  /** The row's logo, when not the client's own: Universal's is its agents' logos, stacked. */
-  logo?: ReactNode;
   /** The install runs: the choice is fixed. */
   disabled?: boolean;
 }) => {
   const id = useId();
+  const readersId = useId();
+  const stacked = configuration.id === UNIVERSAL && universal.length > 0;
   return (
     <li>
       <label
         htmlFor={id}
         className="rounded-agent-picker-row hover:bg-agent-picker-row-hover has-focus-visible:outline-shell-focus-ring flex cursor-pointer items-center gap-3 px-3 py-2 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2"
       >
-        {logo ?? <AgentLogo client={configuration} size={28} decorative />}
-        <Name configuration={configuration} universal={false} />
+        {stacked ? (
+          <LogoStack
+            clients={universal.slice(0, 3)}
+            hidden={universal.slice(3)}
+            size={28}
+            decorative
+          />
+        ) : (
+          <AgentLogo client={configuration} size={28} decorative />
+        )}
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="type-body text-text-primary truncate">
+            {configuration.name}
+          </span>
+          <span className="type-technical-sm text-text-caption truncate">
+            {configuration.path}
+          </span>
+        </span>
         <Checkbox
           id={id}
           track="agent-picker-dialog.row-select"
           aria-label={configuration.name}
+          aria-describedby={stacked ? readersId : undefined}
           checked={checked}
           disabled={disabled}
           onCheckedChange={onToggle}
         />
+        {stacked && (
+          <span id={readersId} hidden>
+            {readBy(universal)}
+          </span>
+        )}
       </label>
     </li>
   );
 };
 
 /**
- * A universal configuration: it reads Universal's folder, so it gets the skills added there. Its
- * check mark follows Universal's checkbox, and the row is no control.
+ * The configurations of `direct` that `query` finds, Universal first, then by name. Universal is
+ * found by the names of the agents that read its folder too.
  */
-const UniversalRow = ({
-  configuration,
-  checked,
-}: {
-  configuration: Configuration;
-  /** Whether Universal is chosen. */
-  checked: boolean;
-}) => (
-  <li className="flex items-center gap-3 px-3 py-2">
-    <AgentLogo client={configuration} size={28} decorative />
-    <Name configuration={configuration} universal />
-    <CheckMark checked={checked} />
-    <span className="sr-only">
-      {checked ? "On with Universal" : "Off with Universal"}
-    </span>
-  </li>
-);
+export const searchAgents = (
+  direct: Configuration[],
+  universal: Configuration[],
+  query: string
+): Configuration[] => {
+  const text = query.trim().toLowerCase();
+  const named = (c: Configuration) => c.name.toLowerCase().includes(text);
+  const found = direct.filter(
+    (c) => named(c) || (c.id === UNIVERSAL && universal.some(named))
+  );
+  found.sort(
+    (a, b) =>
+      Number(b.id === UNIVERSAL) - Number(a.id === UNIVERSAL) ||
+      a.name.localeCompare(b.name)
+  );
+  return found;
+};
 
-/** Universal's logo in a row: its agents' logos, stacked, the first three. */
-export const universalLogo = (universal: Configuration[]) =>
-  universal.length > 0 ? (
-    <LogoStack
-      clients={universal.slice(0, 3)}
-      size={28}
-      tooltip={false}
-      decorative
-    />
-  ) : undefined;
-
-/** The agent picker: every install target and every universal agent, searchable by name. */
+/** The agent picker: every install target, searchable by name. */
 export const AgentPickerDialog = ({
   open,
   onOpenChange,
@@ -173,12 +144,7 @@ export const AgentPickerDialog = ({
 }) => {
   const [query, setQuery] = useState("");
   const one = skills === 1;
-  const text = query.trim().toLowerCase();
-  const universalIds = new Set(universal.map((c) => c.id));
-  const rows = [...configurations, ...universal].filter((c) =>
-    c.name.toLowerCase().includes(text)
-  );
-  rows.sort((a, b) => a.name.localeCompare(b.name));
+  const rows = searchAgents(configurations, universal, query);
   return (
     <Dialog
       open={open}
@@ -194,18 +160,6 @@ export const AgentPickerDialog = ({
           <DialogTitle>Where to install</DialogTitle>
           <DialogDescription>
             {`Choose agents to add the ${one ? "skill" : "skills"} to.`}
-            {universal.length > 0 && (
-              <>
-                {" "}
-                <HelpTerm
-                  tip={universalTip}
-                  track="agent-picker-dialog.universal-help"
-                >
-                  Universal agents
-                </HelpTerm>
-                {` get ${one ? "it" : "them"} through Universal.`}
-              </>
-            )}
           </DialogDescription>
         </DialogHeader>
         <InputGroup>
@@ -233,27 +187,17 @@ export const AgentPickerDialog = ({
             aria-label="Agents"
             className="max-h-agent-picker-list m-0 flex list-none flex-col overflow-auto p-0"
           >
-            {rows.map((c) =>
-              universalIds.has(c.id) ? (
-                <UniversalRow
-                  key={c.id}
-                  configuration={c}
-                  checked={targets.includes(UNIVERSAL)}
-                />
-              ) : (
-                <AgentRow
-                  key={c.id}
-                  configuration={c}
-                  logo={
-                    c.id === UNIVERSAL ? universalLogo(universal) : undefined
-                  }
-                  checked={targets.includes(c.id)}
-                  onToggle={() => {
-                    onToggleTarget(c.id);
-                  }}
-                />
-              )
-            )}
+            {rows.map((c) => (
+              <AgentRow
+                key={c.id}
+                configuration={c}
+                universal={universal}
+                checked={targets.includes(c.id)}
+                onToggle={() => {
+                  onToggleTarget(c.id);
+                }}
+              />
+            ))}
           </ul>
         )}
         <DialogFooter>
