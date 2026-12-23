@@ -112,7 +112,7 @@ test("edits, new folders, shell commands and a moved link show with no reload", 
   rmSync(link);
   symlinkSync(own, link);
   const unmanaged = notes.getByRole("note", {
-    name: "Claude Code uses another folder for this skill",
+    name: "Claude Code isn't using your library skill",
   });
   await expect(unmanaged).toBeVisible();
   await expect(

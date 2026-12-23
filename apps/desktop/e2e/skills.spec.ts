@@ -265,16 +265,16 @@ test.describe("the list", () => {
     const releaseNotesItem = rowItem(page, "release-notes");
     await expect(alertTriangles(releaseNotesItem)).toHaveAttribute(
       "title",
-      "Cursor uses its own copy of this skill"
+      "Cursor isn't using your library skill"
     );
     await expect(
-      releaseNotesItem.getByLabel("Cursor uses its own copy of this skill", {
+      releaseNotesItem.getByLabel("Cursor isn't using your library skill", {
         exact: true,
       })
     ).toBeVisible();
     await expect(releaseNotesItem.getByRole("img")).toHaveCount(4);
     await expect(releaseNotes).toHaveAccessibleDescription(
-      /^Edited · Enabled\. Cursor uses its own copy of this skill\./u
+      /^Edited · Enabled\. Cursor isn't using your library skill\./u
     );
     await expect(row(page, "commit-helper")).toHaveAccessibleDescription(
       /^Plugin skill · Enabled\./u
@@ -1113,9 +1113,9 @@ test.describe("the detail pane", () => {
     await expect(cursor).toContainText("displaced");
     await expect(
       pane(page, "release-notes").getByRole("note", {
-        name: "Cursor uses its own copy of this skill",
+        name: "Cursor isn't using your library skill",
       })
-    ).toContainText("Changes in your library don't reach it.");
+    ).toContainText("To manage it, replace it with the library version.");
   });
 
   test("the header holds the name, the origin, the action row, the banner and the description; the banner is the status", async ({

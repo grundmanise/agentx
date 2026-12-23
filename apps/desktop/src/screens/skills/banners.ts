@@ -190,11 +190,8 @@ const table: BannerRule[] = [
           placement === undefined
             ? undefined
             : { agent, kind: "put-back", placement },
-        text: "Changes in your library don't reach it.",
-        title:
-          placement?.linksTo === undefined
-            ? `${agent} uses its own copy of this skill`
-            : `${agent} uses another folder for this skill`,
+        text: "To manage it, replace it with the library version.",
+        title: `${agent} isn't using your library skill`,
         tone: "attention",
       };
     },

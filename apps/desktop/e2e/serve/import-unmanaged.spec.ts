@@ -250,7 +250,7 @@ test("Import all says which skills it could not read, and imports the rest", asy
   }
 });
 
-test("a copy in an agent that differs from the library shows displaced, and Use library replaces it", async ({
+test("a copy in an agent that differs from the library shows displaced, and Replace replaces it", async ({
   machine,
   page,
 }) => {
@@ -265,8 +265,8 @@ test("a copy in an agent that differs from the library shows displaced, and Use 
     agents.getByRole("switch", { exact: true, name: "Junie, displaced" })
   ).toBeDisabled();
   await skill
-    .getByRole("note", { name: "Junie uses its own copy of this skill" })
-    .getByRole("button", { exact: true, name: "Use library" })
+    .getByRole("note", { name: "Junie isn't using your library skill" })
+    .getByRole("button", { exact: true, name: "Replace" })
     .click();
   const replace = page.getByRole("alertdialog", {
     name: "Replace Junie's copy?",

@@ -156,7 +156,7 @@ const DirectRow = ({
       name={c.name}
       state={state}
       title={toggleTitle(row, c, state)}
-      inert={inertReason(row, c, state)}
+      inert={inertReason(c, state)}
       locked={locked !== undefined}
       pending={pending}
       onClick={() => {

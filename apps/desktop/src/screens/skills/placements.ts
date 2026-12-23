@@ -40,19 +40,13 @@ export const toggleStateOf = (
  * sees: a displaced placement is put back from the banner first.
  */
 export const inertReason = (
-  row: SkillRow,
   c: Configuration,
   state: AgentToggleState
 ): string | undefined => {
   if (state !== "displaced") {
     return undefined;
   }
-  const placement = row.entry?.placements.find((p) => p.configuration === c.id);
-  const what =
-    placement?.linksTo === undefined
-      ? `uses its own copy of ${row.name}`
-      : `uses another folder for ${row.name}`;
-  return `${c.name} ${what}, so changes in your library don't reach it. Click Use library in the banner to manage it here`;
+  return `${c.name} isn't using your library skill. Replace it from the banner to manage it here`;
 };
 
 /** `skill import <name>`. It names no tool, so the CLI decides by itself how it takes the skill. */
@@ -253,7 +247,7 @@ export const toggleTitle = (
   if (state === "off") {
     return `Add to ${c.name}`;
   }
-  return inertReason(row, c, state) ?? `Remove from ${c.name}`;
+  return inertReason(c, state) ?? `Remove from ${c.name}`;
 };
 
 /** The first placement whose place holds something agentx does not keep there. */

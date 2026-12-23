@@ -438,7 +438,7 @@ test.describe("agent rows", () => {
     await expect(cursor).toHaveAttribute("aria-disabled", "true");
     await cursor.hover();
     await expect(page.getByRole("tooltip")).toHaveText(
-      "Cursor uses its own copy of release-notes, so changes in your library don't reach it. Click Use library in the banner to manage it here"
+      "Cursor isn't using your library skill. Replace it from the banner to manage it here"
     );
     await cursor.click({ force: true });
     expect(later(cli)).toEqual([]);
@@ -709,17 +709,17 @@ test.describe("banners", () => {
     expect(later(cli)).toEqual([["skill", "place", "draft", "--json"]]);
   });
 
-  test("Use library: a refused run opens the confirm dialog, whose Replace adds --force", async ({
+  test("Replace: a refused run opens the confirm dialog, whose Replace adds --force", async ({
     cli,
     page,
   }) => {
     await openSkill(cli, page, "release-notes");
     const article = pane(page, "release-notes");
     const banner = article.getByRole("note", {
-      name: "Cursor uses its own copy of this skill",
+      name: "Cursor isn't using your library skill",
     });
     await expect(banner).toContainText(
-      "Changes in your library don't reach it."
+      "To manage it, replace it with the library version."
     );
     const path = "/home/me/.cursor/skills/release-notes";
     cli.register(["skill", "place", "release-notes", "--to", "cursor"], {
@@ -734,7 +734,7 @@ test.describe("banners", () => {
       exitCode: 6,
     });
 
-    await banner.getByRole("button", { name: "Use library" }).click();
+    await banner.getByRole("button", { name: "Replace" }).click();
     const dialog = page.getByRole("alertdialog", {
       name: "Replace Cursor's copy?",
     });
@@ -747,7 +747,7 @@ test.describe("banners", () => {
     expect(later(cli)).toEqual([
       ["skill", "place", "release-notes", "--to", "cursor", "--json"],
     ]);
-    const putBack = banner.getByRole("button", { name: "Use library" });
+    const putBack = banner.getByRole("button", { name: "Replace" });
     await expect(putBack).toBeEnabled();
 
     cli.register(
@@ -763,7 +763,7 @@ test.describe("banners", () => {
         ],
       }
     );
-    await banner.getByRole("button", { name: "Use library" }).click();
+    await banner.getByRole("button", { name: "Replace" }).click();
     await dialog.getByRole("button", { name: "Replace" }).click();
     await expect(dialog).toBeHidden();
     await expect(
@@ -805,7 +805,7 @@ test.describe("a folder of another version in an agent", () => {
     ],
   } satisfies InlineEvent;
 
-  test("its row shows displaced, and Use library asks before replacing the folder", async ({
+  test("its row shows displaced, and Replace asks before replacing the folder", async ({
     cli,
     page,
   }) => {
@@ -827,8 +827,8 @@ test.describe("a folder of another version in an agent", () => {
     });
 
     await article
-      .getByRole("note", { name: "Cursor uses its own copy of this skill" })
-      .getByRole("button", { name: "Use library" })
+      .getByRole("note", { name: "Cursor isn't using your library skill" })
+      .getByRole("button", { name: "Replace" })
       .click();
     const dialog = page.getByRole("alertdialog", {
       name: "Replace Cursor's copy?",
@@ -839,7 +839,7 @@ test.describe("a folder of another version in an agent", () => {
     ]);
   });
 
-  test("an agent set to copies shows displaced and Use library too", async ({
+  test("an agent set to copies shows displaced and Replace too", async ({
     cli,
     page,
   }) => {
@@ -853,8 +853,8 @@ test.describe("a folder of another version in an agent", () => {
     await expect(chip(article, "Cursor, displaced")).toBeChecked();
     await expect(
       article
-        .getByRole("note", { name: "Cursor uses its own copy of this skill" })
-        .getByRole("button", { name: "Use library" })
+        .getByRole("note", { name: "Cursor isn't using your library skill" })
+        .getByRole("button", { name: "Replace" })
     ).toBeVisible();
   });
 });
@@ -883,7 +883,7 @@ test.describe("a link of the user's in an agent", () => {
     ],
   } satisfies InlineEvent;
 
-  test("its row shows displaced, and Use library replaces the link at once", async ({
+  test("its row shows displaced, and Replace replaces the link at once", async ({
     cli,
     page,
   }) => {
@@ -891,10 +891,10 @@ test.describe("a link of the user's in an agent", () => {
     const article = pane(page, "pdf");
     await expect(chip(article, "Cursor, displaced")).toBeChecked();
     const banner = article.getByRole("note", {
-      name: "Cursor uses another folder for this skill",
+      name: "Cursor isn't using your library skill",
     });
     await expect(banner).toContainText(
-      "Changes in your library don't reach it."
+      "To manage it, replace it with the library version."
     );
     cli.register(["skill", "place", "pdf", "--to", "cursor", "--force"], {
       events: [
@@ -905,7 +905,7 @@ test.describe("a link of the user's in an agent", () => {
       ],
     });
 
-    await banner.getByRole("button", { name: "Use library" }).click();
+    await banner.getByRole("button", { name: "Replace" }).click();
     await expect(
       toasts(page).getByText("Cursor now uses pdf from your library")
     ).toBeVisible();
