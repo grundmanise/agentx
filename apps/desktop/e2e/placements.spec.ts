@@ -838,6 +838,25 @@ test.describe("a folder of another version in an agent", () => {
       ["skill", "place", "pdf", "--to", "cursor", "--json"],
     ]);
   });
+
+  test("an agent set to copies shows displaced and Reconnect too", async ({
+    cli,
+    page,
+  }) => {
+    await openSkill(cli, page, "pdf", "pdf", {
+      ...edited,
+      configurations: edited.configurations.map((c) =>
+        c.id === "cursor" ? { ...c, placement: "copy" } : c
+      ),
+    });
+    const article = pane(page, "pdf");
+    await expect(chip(article, "Cursor, displaced")).toBeChecked();
+    await expect(
+      article
+        .getByRole("note", { name: "Cursor is not managed by agentx" })
+        .getByRole("button", { name: "Reconnect" })
+    ).toBeVisible();
+  });
 });
 
 test.describe("a link of the user's in an agent", () => {

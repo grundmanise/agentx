@@ -438,11 +438,21 @@ const LAST_SEGMENT = /(?<name>[^/]+)\/*$/u;
 export const directoryName = (path: string) =>
   LAST_SEGMENT.exec(path)?.groups?.name ?? "";
 
+/** The agents the entry lists no placement for, each with the way agentx places skills there. */
+const unplacedAgents = (entry: LibraryEntry, c: Context) => {
+  const placed = new Set(entry.placements.map((p) => p.configuration));
+  return new Map(
+    c.inventory.configurations
+      .filter((cfg) => !seesUniversal(cfg) && !placed.has(cfg.id))
+      .map((cfg) => [cfg.id, cfg.placement])
+  );
+};
+
 /**
  * The folders drift `displaced` stands for that the entry lists no placement for: a real folder
- * under the skill's name, holding another version, in the skills folder of an agent that
- * agentx places links in. Each is a placement whose kind on disk is a directory, so the agent's
- * chip shows displaced and Reconnect puts the link back.
+ * under the skill's name, holding another version, in the skills folder of an agent agentx places
+ * skills in. Each is a placement whose kind on disk is a directory, so the agent's chip shows
+ * displaced and Reconnect puts the link or the copy back.
  */
 const displacedFolders = (
   entry: LibraryEntry,
@@ -451,20 +461,16 @@ const displacedFolders = (
   if (!(entry.drift ?? []).includes("displaced")) {
     return [];
   }
-  const placed = new Set(entry.placements.map((p) => p.configuration));
-  const linked = new Set(
-    c.inventory.configurations
-      .filter((cfg) => cfg.placement === "symlink" && !placed.has(cfg.id))
-      .map((cfg) => cfg.id)
-  );
+  const modes = unplacedAgents(entry, c);
   const folders: LibraryPlacement[] = [];
   for (const o of c.folders.get(entry.name) ?? []) {
-    if (linked.has(o.configuration)) {
-      linked.delete(o.configuration);
+    const mode = modes.get(o.configuration);
+    if (mode !== undefined) {
+      modes.delete(o.configuration);
       folders.push({
         configuration: o.configuration,
         kind: "directory",
-        mode: "symlink",
+        mode,
         path: o.path,
       });
     }
@@ -482,12 +488,7 @@ const linksInTheWay = (
   node: SkillNode | undefined,
   c: Context
 ): RowPlacement[] => {
-  const placed = new Set(entry.placements.map((p) => p.configuration));
-  const modes = new Map(
-    c.inventory.configurations
-      .filter((cfg) => !seesUniversal(cfg) && !placed.has(cfg.id))
-      .map((cfg) => [cfg.id, cfg.placement])
-  );
+  const modes = unplacedAgents(entry, c);
   const library = `${c.inventory.machine.library}/${entry.name}`;
   const files = node?.occurrences.find(
     (o) => o.path === library

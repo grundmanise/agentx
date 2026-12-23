@@ -11,6 +11,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
+	"github.com/grundmanise/agentx/apps/cli/internal/skillshare"
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
@@ -24,6 +25,7 @@ type plannedPlace struct {
 	state  string // what the path holds, in the words a journal records
 	tree   string // a displaced directory's tree id, as git would record it
 	same   bool   // the displaced directory holds exactly what the library directory holds
+	theirs bool   // the displaced directory is a copy Skillshare made and nobody edited
 	err    error  // what kept this machine from reading the place
 }
 
@@ -135,6 +137,7 @@ func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, 
 			place.tree = tree.ID
 			recordable := len(tree.Unrecordable) == 0 && len(plan.libTree.Unrecordable) == 0
 			place.same = tree.ID == plan.libTree.ID && (recordable || place.state == plan.libBytes)
+			place.theirs = !place.same && skillshare.UneditedCopy(place.path)
 		}
 	}
 	return plan, nil
@@ -149,18 +152,19 @@ func (plan placePlan) signature() string {
 		plan.libState, plan.libTree.ID, len(plan.libTree.Unrecordable), plan.libBytes,
 		strings.Join(plan.copies, ","), strings.Join(plan.sites, ","))
 	for _, p := range plan.places {
-		fmt.Fprintf(&b, "%s\x00%s\x00%t\x00%t\x00%s\x00%s\x00%t\x00%t\x00%t\x00%s\x00%s\n",
-			p.path, p.word, p.writes, p.copy, p.state, p.tree, p.same, p.copied, p.err != nil, strings.Join(p.covered, ","), strings.Join(p.paths, ","))
+		fmt.Fprintf(&b, "%s\x00%s\x00%t\x00%t\x00%s\x00%s\x00%t\x00%t\x00%t\x00%t\x00%s\x00%s\n",
+			p.path, p.word, p.writes, p.copy, p.state, p.tree, p.same, p.theirs, p.copied, p.err != nil, strings.Join(p.covered, ","), strings.Join(p.paths, ","))
 	}
 	return b.String()
 }
 
-// differing are the displaced directories whose content is not the
-// library's: the places skill place replaces only with --force.
+// differing are the displaced directories whose content is neither the
+// library's nor Skillshare's own copy: the places skill place replaces only
+// with --force.
 func (plan placePlan) differing() []plannedPlace {
 	var found []plannedPlace
 	for _, p := range plan.places {
-		if p.removed() && !p.same {
+		if p.removed() && !p.same && !p.theirs {
 			found = append(found, p)
 		}
 	}
@@ -456,8 +460,9 @@ func (inv *invocation) stagePlace(m *home.Mutation, plan placePlan, force bool, 
 // A displaced directory is replaced by the expected placement: a symlink,
 // or a copy where the place is to be written as one, see planPlace. One holding the library's content
 // loses nothing to it, is replaced all the same and is reported as
-// adopted, as an install adopts it. One holding anything else is replaced
-// only with --force, which discards it. Every other place gets the
+// adopted, as an install adopts it. A copy Skillshare made and nobody
+// edited is replaced as an install replaces it. One holding anything else is
+// replaced only with --force, which discards it. Every other place gets the
 // placement stagePlacement makes, with its refusals: a missing one is
 // made, the library's symlink where a copy belongs is replaced by one, and
 // a link of the user's, but with --force, or a copy edited where it is is
@@ -471,7 +476,7 @@ func (inv *invocation) stagePlaceAt(m *home.Mutation, p placeable, place planned
 	case place.err != nil:
 		inv.skipPlacement(done, t, place.path, place.err)
 	case place.removed():
-		if !place.same && !force {
+		if !place.same && !place.theirs && !force {
 			return // refused before the lock; never planned
 		}
 		// What can fail is the copy staged beside the place, or the
@@ -490,9 +495,12 @@ func (inv *invocation) stagePlaceAt(m *home.Mutation, p placeable, place planned
 		} else {
 			m.Link(place.path, libPath)
 		}
-		if place.same {
+		switch {
+		case place.same:
 			done.adoptions = append(done.adoptions, place.path)
-		} else {
+		case place.theirs:
+			done.replaced = append(done.replaced, place.path)
+		default:
 			done.discarded = append(done.discarded, place.path)
 		}
 		done.placedAt(place)

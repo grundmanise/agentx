@@ -16,6 +16,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
+	"github.com/grundmanise/agentx/apps/cli/internal/skillshare"
 )
 
 func newSkillPlaceCommand(inv *invocation) *cobra.Command {
@@ -471,8 +472,9 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		displace = true
 	case home.IsLink(state) && p.anyLink:
 		displace, unlink = true, true
-	case home.IsDir(state) && p.foreignCopies:
-		// The copy the tool this run imports from made there: it gives way
+	case home.IsDir(state) && (p.foreignCopies || skillshare.UneditedCopy(placePath)):
+		// The copy another tool made there, the one this run imports from or
+		// Skillshare, whose copy counts while nobody edited it: it gives way
 		// to agentx's, as the library's copy does. A folder another
 		// configuration reaches too is replaced once, and one that holds
 		// what a library entry leads to is left alone, or removing it would
@@ -922,6 +924,7 @@ func (inv *invocation) printPlaced(lib scan.LibrarySkill, targets []placeTarget,
 	out.done(line)
 	inv.printPlacementRows(lib.Name, inv.ownPlacements(lib.Name, targets, ev.Placements))
 	inv.printAdoptions(done.adoptions)
+	inv.printReplaced(done.replaced)
 	for _, p := range done.discarded {
 		out.print("  ", out.paint(muted, "discarded what "+quotedPath(p)+" held"))
 	}
@@ -944,8 +947,8 @@ func (inv *invocation) printAdoptions(adoptions []string) {
 	inv.out.print("  ", inv.out.paint(muted, "adopted "+strings.Join(paths, ", ")))
 }
 
-// printReplaced names the copies another tool made that an import
-// replaced, under the placements it made of them.
+// printReplaced names the copies another tool made that a run replaced,
+// under the placements it made of them.
 func (inv *invocation) printReplaced(replaced []string) {
 	if len(replaced) == 0 {
 		return
