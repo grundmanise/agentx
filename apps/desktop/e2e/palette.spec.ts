@@ -38,6 +38,31 @@ test("opens from the command field and closes with Escape, which focuses the fie
   await expect(field).toBeFocused();
 });
 
+for (const [action, dialog] of [
+  ["Add skill", "Add skill"],
+  ["Create skill", "Create skill"],
+  ["Show activity log", "Activity log"],
+] as const) {
+  test(`Escape on the dialog ${action} opens focuses what had the focus before the palette`, async ({
+    page,
+  }) => {
+    const link = page
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("link", { exact: true, name: "Skills" });
+    await link.focus();
+    await page.keyboard.press("Control+K");
+    await page.keyboard.type(action);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog", { name: dialog })).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { includeHidden: true, name: "Command palette" })
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(link).toBeFocused();
+  });
+}
+
 test("filters by substring and runs the active row with Enter", async ({
   page,
 }) => {
