@@ -248,48 +248,57 @@ const countVariants = cva("cursor-default", {
   },
 });
 
-/** Where an agent list card opens: below its trigger, ending at its right edge, or to its left. */
+/** Where an agent list card opens: below its trigger, from its left or right edge, or to its left. */
 export type AgentListPlacement = Extract<
   HoverCardPlacement,
-  "below-end" | "left-start"
+  "below-end" | "below-start" | "left-start"
 >;
 
 /**
  * The agents behind a trigger, such as a stack of logos: pointing at the trigger opens a hover
  * card (§6 "Hover card") that lists every client, a 16px logo beside each name, in two columns
- * that scroll past `agent-list.max-height` and run to the card's top and bottom edges.
+ * that scroll past `agent-list.max-height` and run to the card's top and bottom edges. `title`
+ * heads the list, for a trigger that does not show what it stands for.
  */
 export const AgentListCard = ({
   clients,
   children,
+  title,
   placement = "below-end",
 }: {
   clients: Pick<Configuration, "client" | "name">[];
   /** The trigger: one element, which takes the hover card's handlers and ref. */
   children: ReactElement;
+  title?: string;
   /**
-   * Where the card opens: below the trigger, ending at its right edge, by default; to its left,
-   * from its top, for a trigger in a menu, so the card does not cover the menu's rows.
+   * Where the card opens: below the trigger, ending at its right edge, by default, or starting at
+   * its left edge; to its left, from its top, for a trigger in a menu, so the card does not cover
+   * the menu's rows.
    */
   placement?: AgentListPlacement;
 }) => (
   <HoverCard>
     <HoverCardTrigger asChild>{children}</HoverCardTrigger>
     <HoverCardContent placement={placement} padding="list">
-      <ul
-        aria-label="Agents"
-        className="max-h-agent-list m-0 grid list-none grid-cols-2 gap-x-3.5 overflow-y-auto overscroll-contain px-0 py-2.5"
-      >
-        {clients.map((c) => (
-          <li
-            key={`${c.client} ${c.name}`}
-            className="type-secondary text-text-primary flex h-6.5 min-w-0 items-center gap-2"
-          >
-            <AgentLogo client={c} size={16} tooltip={false} decorative />
-            <span className="truncate">{c.name}</span>
-          </li>
-        ))}
-      </ul>
+      <div className="flex min-h-0 flex-col">
+        {title !== undefined && (
+          <span className="type-secondary text-text-muted pt-3">{title}</span>
+        )}
+        <ul
+          aria-label="Agents"
+          className="max-h-agent-list m-0 grid list-none grid-cols-2 gap-x-3.5 overflow-y-auto overscroll-contain px-0 py-2.5"
+        >
+          {clients.map((c) => (
+            <li
+              key={`${c.client} ${c.name}`}
+              className="type-secondary text-text-primary flex h-6.5 min-w-0 items-center gap-2"
+            >
+              <AgentLogo client={c} size={16} tooltip={false} decorative />
+              <span className="truncate">{c.name}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </HoverCardContent>
   </HoverCard>
 );

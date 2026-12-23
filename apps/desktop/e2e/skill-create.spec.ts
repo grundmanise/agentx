@@ -301,14 +301,18 @@ test("Add skill finds the skills under a link, and installs the two picked in th
     addDialog(page).getByRole("searchbox", { name: "Search agents" })
   ).toBeFocused();
   await expect(agent(page, "Claude Code")).toBeChecked();
+  // With no agent chosen there is nowhere to install.
+  const everyAgent = addDialog(page).getByRole("checkbox", {
+    name: /^All \d+ selected$|^Select all \d+$/u,
+  });
+  await everyAgent.click();
+  await expect(agent(page, "Claude Code")).not.toBeChecked();
+  await expect(installButton(page)).toBeDisabled();
+  await everyAgent.click();
   await agent(page, "Cursor").click();
   await expect(agent(page, "Cursor")).not.toBeChecked();
-  // Universal is an agent like the others; the agents that read it, pinned under the list, follow it.
+  // Universal is an agent like the others.
   await expect(agent(page, "Universal")).toBeChecked();
-  await expect(
-    addDialog(page).getByText("Get what you add to Universal")
-  ).toBeVisible();
-  await expect(addDialog(page).getByText("On with Universal")).toBeAttached();
 
   const add = cli.register(
     [

@@ -31,6 +31,7 @@ const buttonVariants = cva(
           "plain",
           "primary",
           "secondary",
+          "secondary-chosen",
         ],
       },
       { className: "disabled:opacity-50", variant: "filter-toggle" },
@@ -64,6 +65,9 @@ const buttonVariants = cva(
         sm: "type-button-sm h-8.5 items-center justify-center px-3.5 whitespace-nowrap",
         "sm-wrap":
           "type-button-sm min-h-8.5 items-start justify-start px-3.5 py-1.5 text-left whitespace-normal",
+        // As tall as the logo toggles it ends a row of: the Add skills bar's "+n".
+        target:
+          "type-button-sm h-7 items-center justify-center px-3 whitespace-nowrap",
       },
       variant: {
         // The plain inline shape in the accent: the call to action at the end of a list's group
@@ -98,6 +102,10 @@ const buttonVariants = cva(
           "bg-button-primary-bg text-button-primary-text hover:bg-button-primary-hover font-semibold",
         secondary:
           "bg-button-secondary-bg text-button-secondary-text hover:bg-button-secondary-hover font-medium",
+        // The Add skills bar's "+n" button while it hides chosen targets: secondary, with the ring
+        // of a chosen logo toggle.
+        "secondary-chosen":
+          "bg-button-secondary-bg text-button-secondary-text hover:bg-button-secondary-hover ring-offset-overlay-bg ring-accent-primary font-medium ring-2 ring-offset-2",
       },
     },
   }

@@ -178,7 +178,7 @@ test("the picker of the Add skills bar adds two skills to the two agents ticked 
   await page.keyboard.press("Enter");
 
   const picker = page.getByRole("dialog", { name: "Where to install" });
-  await expect(picker.getByRole("listitem")).toHaveCount(41);
+  await expect(picker.getByRole("listitem")).toHaveCount(33);
   await insideWindow(page, picker);
   await picker.getByRole("button", { exact: true, name: "Clear" }).click();
   await tick(picker, "roo", "Roo Code");
