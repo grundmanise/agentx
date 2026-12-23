@@ -190,11 +190,11 @@ const table: BannerRule[] = [
           placement === undefined
             ? undefined
             : { agent, kind: "put-back", placement },
-        text:
+        text: "Changes in your library don't reach it.",
+        title:
           placement?.linksTo === undefined
-            ? "It owns a copy of the skill, so your library changes don't reach it."
-            : "It links to another folder, so your library changes don't reach it.",
-        title: `${agent} is not managed by agentx`,
+            ? `${agent} uses its own copy of this skill`
+            : `${agent} uses another folder for this skill`,
         tone: "attention",
       };
     },

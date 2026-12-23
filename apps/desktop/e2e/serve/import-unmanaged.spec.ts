@@ -250,7 +250,7 @@ test("Import all says which skills it could not read, and imports the rest", asy
   }
 });
 
-test("a copy in an agent that differs from the library shows displaced, and Reconnect replaces it", async ({
+test("a copy in an agent that differs from the library shows displaced, and Use library version replaces it", async ({
   machine,
   page,
 }) => {
@@ -265,8 +265,8 @@ test("a copy in an agent that differs from the library shows displaced, and Reco
     agents.getByRole("switch", { exact: true, name: "Junie, displaced" })
   ).toBeDisabled();
   await skill
-    .getByRole("note", { name: "Junie is not managed by agentx" })
-    .getByRole("button", { exact: true, name: "Reconnect" })
+    .getByRole("note", { name: "Junie uses its own copy of this skill" })
+    .getByRole("button", { exact: true, name: "Use library version" })
     .click();
   const replace = page.getByRole("alertdialog", {
     name: "Replace Junie's copy?",
@@ -278,7 +278,7 @@ test("a copy in an agent that differs from the library shows displaced, and Reco
   await expect(
     page
       .getByRole("region", { name: /^Messages/u })
-      .getByText("Reconnected pdf-forms skill to Junie")
+      .getByText("Junie now uses pdf-forms from your library")
   ).toBeVisible();
   await expect(page.getByText(/agentx skill place|--force/u)).toHaveCount(0);
   expect(onDisk(copy)).toBe("symlink");

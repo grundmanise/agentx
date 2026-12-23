@@ -50,9 +50,9 @@ export const inertReason = (
   const placement = row.entry?.placements.find((p) => p.configuration === c.id);
   const what =
     placement?.linksTo === undefined
-      ? `owns a copy of ${row.name}`
-      : `links ${row.name} to another folder`;
-  return `${c.name} ${what}, so your library changes don't reach it. Reconnect it from the banner to manage it here`;
+      ? `uses its own copy of ${row.name}`
+      : `uses another folder for ${row.name}`;
+  return `${c.name} ${what}, so changes in your library don't reach it. Click Use library version in the banner to manage it here`;
 };
 
 /** `skill import <name>`. It names no tool, so the CLI decides by itself how it takes the skill. */
@@ -408,7 +408,7 @@ export const convertedText = (
     : text;
 };
 
-/** The error that refuses a Reconnect because the directory holds another version (exit code 6). */
+/** The error of a `skill place` refused because the directory holds another version (exit code 6). */
 export const holdsOtherContent = (events: CliEvent[]) =>
   events.some(
     (e) =>

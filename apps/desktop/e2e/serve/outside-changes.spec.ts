@@ -104,7 +104,7 @@ test("edits, new folders, shell commands and a moved link show with no reload", 
 
   const skills = path.join(machine.home, ".claude", "skills");
   // A link in Claude Code's folder pointed at the user's own version is not the library's skill: the
-  // agent shows displaced, with the banner that reconnects it.
+  // agent shows displaced, with the banner that puts it back.
   const link = path.join(skills, "meeting-notes");
   const own = path.join(machine.home, "notes", "meeting-notes");
   cpSync(path.dirname(skillMd), own, { recursive: true });
@@ -112,7 +112,7 @@ test("edits, new folders, shell commands and a moved link show with no reload", 
   rmSync(link);
   symlinkSync(own, link);
   const unmanaged = notes.getByRole("note", {
-    name: "Claude Code is not managed by agentx",
+    name: "Claude Code uses another folder for this skill",
   });
   await expect(unmanaged).toBeVisible();
   await expect(

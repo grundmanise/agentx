@@ -28,9 +28,9 @@ import { pickFolder } from "#/lib/file-dialog.ts";
 import { revealIfThere, revealInFinder } from "#/lib/reveal.ts";
 import type { Tracked } from "#/lib/track.ts";
 // The buttons of the Skills detail pane's banners. Each runs exactly one command line and redraws from the inventory that
-// follows; a Reconnect the CLI refuses because the folder holds another version opens a confirm
-// dialog, whose Replace runs the same command with --force. Force update, on a pending merge,
-// asks first too. Show merge folder runs no command: it shows the merge folder in Finder.
+// follows; Use library version, when the CLI refuses it because the folder holds another version,
+// opens a confirm dialog, whose Replace runs the same command with --force. Force update, on a
+// pending merge, asks first too. Show merge folder runs no command: it shows the merge folder in Finder.
 import { parentFolder } from "#/screens/skills/dropped-folders.ts";
 import { MergeDialog } from "#/screens/skills/merge-dialog.tsx";
 import { openSkill } from "#/screens/skills/open.ts";
@@ -55,8 +55,8 @@ import { useAppStore } from "#/store/store.ts";
 /** The label of the Adopt control for `row`: the runner's name for it. */
 const adoptLabel = (row: SkillRow) => `adopt ${row.key}`;
 
-/** The label of the Reconnect control for a placement of `row`. */
-const reconnectLabel = (row: SkillRow, placement: RowPlacement) =>
+/** The label of the Use library version control for a placement of `row`. */
+const putBackLabel = (row: SkillRow, placement: RowPlacement) =>
   `put back ${row.key} ${placement.configuration}`;
 
 const addSourceLabel = (source: string) => `add source ${source}`;
@@ -244,11 +244,11 @@ export const Adopt = ({ row }: { row: SkillRow }) => {
 };
 
 /**
- * Reconnect: `skill place <name> --to <configuration>`. When the CLI refuses because the folder
- * holds another version, the dialog asks before running it again with --force. A link of the
- * user's holds nothing, so --force replaces it at once.
+ * Use library version: `skill place <name> --to <configuration>`. When the CLI refuses because the
+ * folder holds another version, the dialog asks before running it again with --force. A link of
+ * the user's holds nothing, so --force replaces it at once.
  */
-export const Reconnect = ({
+export const PutBack = ({
   row,
   placement,
   agent,
@@ -257,14 +257,14 @@ export const Reconnect = ({
   placement: RowPlacement;
   agent: string;
 }) => {
-  const label = reconnectLabel(row, placement);
+  const label = putBackLabel(row, placement);
   const pending = usePending(label);
   const [confirm, setConfirm] = useState(false);
   const putBack = async (force: boolean) => {
     const args = ["skill", "place", row.name, "--to", placement.configuration];
     const outcome = await agentx(force ? [...args, "--force"] : args, {
       label,
-      success: `Reconnected ${row.name} skill to ${agent}`,
+      success: `${agent} now uses ${row.name} from your library`,
     });
     if (
       !force &&
@@ -280,7 +280,7 @@ export const Reconnect = ({
     <>
       <ActionButton
         track="skill-banner.reconnect"
-        label="Reconnect"
+        label="Use library version"
         pending={pending}
         onClick={() => {
           void putBack(placement.linksTo !== undefined);
