@@ -593,7 +593,9 @@ test.describe("filters", () => {
     expect(await names(chip.getByRole("img"))).toEqual(["Cursor"]);
 
     await agents.getByRole("checkbox", { name: "Claude Code" }).check();
-    await expect(page.getByRole("group", { name: "2 agents" })).toBeAttached();
+    await expect(
+      page.getByRole("group", { name: "2 selected" })
+    ).toBeAttached();
     expect(await rowNames(list(page))).toEqual([
       "pdf-letters",
       "release-notes",
@@ -609,9 +611,9 @@ test.describe("filters", () => {
 
     // Several agents: a tag for each, shown on hover or focus; a tag takes its agent off.
     await page.keyboard.press("Escape");
-    const tags = page.getByRole("group", { name: "3 agents" });
+    const tags = page.getByRole("group", { name: "3 selected" });
     await expect(tags).toMatchAriaSnapshot(`
-      - group "3 agents":
+      - group "3 selected":
         - button "Remove Universal"
         - button "Remove Cursor"
         - button "Remove Claude Code"
@@ -620,10 +622,10 @@ test.describe("filters", () => {
     await cursor.focus();
     await expect(tags).toHaveCSS("opacity", "1");
     await cursor.click();
-    const two = page.getByRole("group", { name: "2 agents" });
-    await two.getByRole("button", { name: "Remove Claude Code" }).focus();
-    await two.getByRole("button", { name: "Remove Claude Code" }).click();
-    await expect(two).toHaveCount(0);
+    const left = page.getByRole("group", { name: "2 selected" });
+    await left.getByRole("button", { name: "Remove Claude Code" }).focus();
+    await left.getByRole("button", { name: "Remove Claude Code" }).click();
+    await expect(left).toHaveCount(0);
 
     // One agent left: the chip names it, with a cross that clears it.
     await expect(chip).toContainText("Universal");

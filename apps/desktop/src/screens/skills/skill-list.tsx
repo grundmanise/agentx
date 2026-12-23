@@ -73,11 +73,11 @@ import { SkillRowItem } from "#/screens/skills/skill-row.tsx";
 import { checkUpdates, useCheckingUpdates } from "#/screens/skills/updates.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 
-/** What the agent chip says: the one agent chosen, or how many. */
+/** What the agent chip says: the one agent chosen, or how many choices, one per tag. */
 const agentChipLabel = (agents: string[], chosen: Configuration[]): string => {
   const [one] = agents;
   if (agents.length !== 1 || one === undefined) {
-    return `${agents.length} agents`;
+    return `${agents.length} selected`;
   }
   if (one === UNIVERSAL) {
     return "Universal";
