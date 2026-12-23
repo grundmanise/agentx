@@ -990,7 +990,7 @@ export interface SkillLocation {
  * Every place a skill is on disk, the one Show in Finder opens first: for a skill the library
  * holds, the library entry, `<library>/<name>`, then each placement in a skills folder, Universal's
  * included, which stands for the agents that see it there; for a skill a client holds on its own,
- * or a plugin's, each sighting. Placements and sightings come Universal's first, then in the order
+ * or a plugin's, each sighting, the copy whose files `skill show` reads first. Placements and sightings come Universal's first, then in the order
  * the row lists its agents, then by path. Symlinks that lead
  * to one place are one place, at the first one's position, with each agent client once: the
  * menu shows that place once, with the agents that use it, and calls a symlink into the library
@@ -1084,7 +1084,11 @@ export const locationsOf = (
         symlink: o.kind === "symlink",
       });
     }
-    return locations;
+    const read = sightingOf(row)?.resolved_path;
+    return [
+      ...locations.filter((l) => l.directory === read),
+      ...locations.filter((l) => l.directory !== read),
+    ];
   }
   const placements = row.entry.placements.filter((p) => p.mode !== "universal");
   placements.sort(

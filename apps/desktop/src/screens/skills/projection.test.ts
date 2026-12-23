@@ -369,6 +369,32 @@ test("the places of a skill come from the inventory, the library first", () => {
     ).map((l) => [l.label, l.path]),
     [["Codex", `${universalPath}/draft`]]
   );
+  // The copy whose files are read comes first, before Universal's.
+  const own = occurrence(
+    "/home/me/.claude-code/skills/draft",
+    "directory",
+    "h-draft-mine"
+  );
+  assert.deepEqual(
+    locationsOf(
+      {
+        ...draft,
+        entry: undefined,
+        kind: "disk",
+        sightings: [
+          { ...own, configuration: "claude-code" },
+          { ...seen, configuration: "codex" },
+          { ...seen, configuration: "universal" },
+        ],
+      },
+      inventory.configurations,
+      libraryPath
+    ).map((l) => [l.label, l.path]),
+    [
+      ["Claude Code", own.path],
+      ["Codex", seen.path],
+    ]
+  );
 });
 
 test("a library skill is its node by origin and name, whatever version an occurrence holds", () => {
