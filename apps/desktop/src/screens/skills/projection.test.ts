@@ -243,8 +243,8 @@ test("the places of a skill come from the inventory, the library first", () => {
   assert.deepEqual(places("pdf", libraryPath), [
     ["Library", `${libraryPath}/pdf`, `${libraryPath}/pdf`, false],
     [
-      "Claude Code, Universal",
-      "/home/me/.claude-code/skills/pdf",
+      "Codex, Claude Code",
+      "/home/me/.agents/skills/pdf",
       `${libraryPath}/pdf`,
       true,
     ],
@@ -257,8 +257,8 @@ test("the places of a skill come from the inventory, the library first", () => {
       false,
     ],
     [
-      "Claude Code, Universal",
-      "/home/me/.claude-code/skills/pdf-letters",
+      "Codex, Claude Code",
+      "/home/me/.agents/skills/pdf-letters",
       "/home/me/.agentx/worktrees/pdf-letters/pdf-letters",
       true,
     ],
@@ -310,7 +310,7 @@ test("the places of a skill come from the inventory, the library first", () => {
     ]),
     [
       ["Library", `${libraryPath}/pdf`],
-      ["Claude Code, Universal, Cursor", "/home/me/.claude-code/skills/pdf"],
+      ["Codex, Claude Code, Cursor", "/home/me/.agents/skills/pdf"],
     ]
   );
   // A plugin's skill and a skill a client holds on its own: each sighting, named by its agent.
@@ -333,15 +333,68 @@ test("the places of a skill come from the inventory, the library first", () => {
   // While the library's path is unknown, a library skill's placements are all it has.
   assert.deepEqual(places("pdf", null), [
     [
-      "Claude Code, Universal",
-      "/home/me/.claude-code/skills/pdf",
+      "Codex, Claude Code",
+      "/home/me/.agents/skills/pdf",
       `${libraryPath}/pdf`,
       true,
     ],
   ]);
   assert.deepEqual(places("draft", null), [
-    ["Universal", `${universalPath}/draft`, `${universalPath}/draft`, true],
+    ["Codex", `${universalPath}/draft`, `${universalPath}/draft`, true],
   ]);
+  // Universal stands under its own name while no agent reads it.
+  const draft = rows.find((r) => r.name === "draft") ?? rows[0];
+  assert.deepEqual(
+    locationsOf(
+      draft,
+      inventory.configurations.filter((c) => c.id !== "codex"),
+      libraryPath
+    ).map((l) => l.label),
+    ["Library", "Universal"]
+  );
+  // A skill in Universal's folder that is not in the library is one place, whoever reads it.
+  const seen = occurrence(`${universalPath}/draft`, "directory", "h-draft");
+  assert.deepEqual(
+    locationsOf(
+      {
+        ...draft,
+        entry: undefined,
+        sightings: [
+          { ...seen, configuration: "codex" },
+          { ...seen, configuration: "universal" },
+        ],
+      },
+      inventory.configurations,
+      libraryPath
+    ).map((l) => [l.label, l.path]),
+    [["Codex", `${universalPath}/draft`]]
+  );
+  // The copy whose files are read comes first, before Universal's.
+  const own = occurrence(
+    "/home/me/.claude-code/skills/draft",
+    "directory",
+    "h-draft-mine"
+  );
+  assert.deepEqual(
+    locationsOf(
+      {
+        ...draft,
+        entry: undefined,
+        kind: "disk",
+        sightings: [
+          { ...own, configuration: "claude-code" },
+          { ...seen, configuration: "codex" },
+          { ...seen, configuration: "universal" },
+        ],
+      },
+      inventory.configurations,
+      libraryPath
+    ).map((l) => [l.label, l.path]),
+    [
+      ["Claude Code", own.path],
+      ["Codex", seen.path],
+    ]
+  );
 });
 
 test("a library skill is its node by origin and name, whatever version an occurrence holds", () => {

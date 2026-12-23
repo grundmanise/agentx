@@ -9,6 +9,7 @@ import type {
 import { formatDate } from "#/lib/dates.ts";
 import { shortId, toolName } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import { universalFirst } from "#/screens/skills/sightings.ts";
 import { skillPage } from "#/screens/sources/projection.ts";
 
 /**
@@ -182,10 +183,12 @@ const pluginDetails = (
 };
 
 const diskDetails = (row: SkillRow): Detail[] => {
-  const paths =
-    row.sightings.length > 0
-      ? row.sightings.map((o) => o.path)
-      : (row.entry?.placements.map((p) => p.path) ?? []);
+  const found =
+    row.sightings.length > 0 ? row.sightings : (row.entry?.placements ?? []);
+  const paths = universalFirst<{ configuration: string; path: string }>(
+    found,
+    (place) => place.configuration
+  ).map((place) => place.path);
   // The agents that read Universal share its folder: one place, not one per agent.
   const places = [...new Set(paths)];
   const details: Detail[] = [];

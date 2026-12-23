@@ -108,7 +108,7 @@ export const FilterTagsChip = ({
 }: Tracked & {
   /** The marks shown at rest, such as a few logos. */
   summary: ReactNode;
-  /** The count, such as "17 agents"; it also names the tags' group. */
+  /** The count, such as "17 selected"; it also names the tags' group. */
   label: string;
   tags: FilterTag[];
   onRemove: (key: string) => void;

@@ -64,16 +64,20 @@ import {
   sizeRails,
   useRailHeader,
 } from "#/screens/skills/section-rails.ts";
-import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
+import {
+  seesUniversal,
+  UNIVERSAL,
+  universalFirst,
+} from "#/screens/skills/sightings.ts";
 import { SkillRowItem } from "#/screens/skills/skill-row.tsx";
 import { checkUpdates, useCheckingUpdates } from "#/screens/skills/updates.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 
-/** What the agent chip says: the one agent chosen, or how many. */
+/** What the agent chip says: the one agent chosen, or how many choices, one per tag. */
 const agentChipLabel = (agents: string[], chosen: Configuration[]): string => {
   const [one] = agents;
   if (agents.length !== 1 || one === undefined) {
-    return `${agents.length} agents`;
+    return `${agents.length} selected`;
   }
   if (one === UNIVERSAL) {
     return "Universal";
@@ -87,10 +91,11 @@ const CHIP_LOGOS = 3;
 /**
  * The chip in the filter row that echoes the agent filter. One agent: its logo and name, with a
  * cross that clears it. Several: a few logos and how many, opening on hover or focus into a
- * removable tag per chosen agent (`FilterTagsChip`).
+ * removable tag per chosen agent (`FilterTagsChip`), Universal first, then in the order they were
+ * chosen.
  */
 export const AgentFilterChip = ({
-  agents,
+  agents: checked,
   configurations,
   onClear,
   onRemove,
@@ -101,6 +106,7 @@ export const AgentFilterChip = ({
   /** Takes one agent, a configuration id or `UNIVERSAL`, off the filter. */
   onRemove: (agent: string) => void;
 }) => {
+  const agents = universalFirst(checked, (id) => id);
   const universal = configurations.filter(seesUniversal);
   const chosen = agents
     .flatMap((id) =>

@@ -17,6 +17,15 @@ export const UNIVERSAL = "universal";
 /** Whether `c` sees the skills placed in Universal and has no placement of its own. */
 export const seesUniversal = (c: Configuration) => c.placement === "universal";
 
+/** `items` in their order, those whose agent, which `agentOf` names by id, is Universal first. */
+export const universalFirst = <T>(
+  items: readonly T[],
+  agentOf: (item: T) => string
+) => [
+  ...items.filter((item) => agentOf(item) === UNIVERSAL),
+  ...items.filter((item) => agentOf(item) !== UNIVERSAL),
+];
+
 /** One occurrence of a skill as one agent configuration sees it. */
 export interface Sighting extends SkillOccurrence {
   configuration: string;
