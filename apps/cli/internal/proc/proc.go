@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -32,6 +33,8 @@ type Command struct {
 	Path string   // the executable
 	Args []string // its arguments, the program's name left out
 	Env  []string // its environment, as os/exec takes it
+
+	Stdin string // what it reads on stdin, which ends after it
 
 	Deadline time.Duration // stops the run once it passes; 0 for none
 	Grace    time.Duration // between SIGTERM and SIGKILL; 0 for Grace
@@ -76,6 +79,9 @@ func Run(ctx context.Context, c Command, line func(stream string, text []byte)) 
 
 	cmd := exec.Command(c.Path, c.Args...)
 	cmd.Env = c.Env
+	if c.Stdin != "" {
+		cmd.Stdin = strings.NewReader(c.Stdin)
+	}
 	cmd.Stdout = stdout.w
 	cmd.Stderr = stderr.w
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
