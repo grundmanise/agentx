@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/grundmanise/agentx/apps/cli/internal/agentconfig"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/mcp"
@@ -37,6 +38,7 @@ var eventTypes = []struct {
 	{"update", updateEvent{}},
 	{"settings", settingsEvent{}},
 	{"config_removal", configRemovalEvent{}},
+	{"agent", agentEvent{}},
 	{"machine", machineEvent{}},
 	{"source", sourceEvent{}},
 	{"source_skill", sourceSkillEvent{}},
@@ -137,6 +139,20 @@ var valueLists = []valueList{
 	{name: "ConfigurationPlacement", values: []string{scan.PlacementSymlink, scan.PlacementCopy, scan.PlacementUniversal}, fields: []fieldRef{
 		{scan.Configuration{}, "Placement"},
 	}},
+	{name: "AgentConfigFormat", values: []string{agentconfig.JSON, agentconfig.TOML}, fields: []fieldRef{
+		{agentconfig.Config{}, "Format"},
+	}},
+	{name: "AgentOptionType", values: []string{
+		agentconfig.TypeBoolean, agentconfig.TypeEnum, agentconfig.TypeInteger, agentconfig.TypeNumber,
+		agentconfig.TypeString, agentconfig.TypeList, agentconfig.TypeObject, agentconfig.TypeAny,
+	}, fields: []fieldRef{
+		{agentconfig.Option{}, "Type"},
+	}},
+	{name: "UniversalReading", values: []string{
+		agentconfig.ReadsAlways, agentconfig.ReadsImport, agentconfig.ReadsOption, agentconfig.ReadsLink,
+	}, fields: []fieldRef{
+		{agentconfig.Universal{}, "How"},
+	}},
 	{name: "SkillOccurrenceKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory}, fields: []fieldRef{
 		{scan.SkillOccurrence{}, "Kind"},
 	}},
@@ -226,6 +242,8 @@ var valueLists = []valueList{
 // say it: raw JSON, which the CLI writes as it was read.
 var typeOverrides = []typeOverride{
 	{fieldRef{home.Settings{}, "CopyMode"}, "Record<string, string[]>"},
+	{fieldRef{agentconfig.Option{}, "Default"}, "string | number | boolean"},
+	{fieldRef{agentconfig.OptionValue{}, "Value"}, "unknown"},
 	{fieldRef{home.Tool{}, "InputSchema"}, "Record<string, unknown>"},
 	{fieldRef{home.Tool{}, "OutputSchema"}, "Record<string, unknown>"},
 }
@@ -240,6 +258,11 @@ var typeNames = map[reflect.Type]string{
 	reflect.TypeFor[scan.Settings](): "InventorySettings",
 	reflect.TypeFor[source.Match]():  "SearchResult",
 	reflect.TypeFor[listedSkill]():   "ListedSkill",
+
+	reflect.TypeFor[agentconfig.Config]():      "AgentConfig",
+	reflect.TypeFor[agentconfig.Option]():      "AgentOption",
+	reflect.TypeFor[agentconfig.OptionValue](): "AgentOptionValue",
+	reflect.TypeFor[agentconfig.Universal]():   "UniversalInstructions",
 }
 
 // tsGen writes TypeScript declarations for Go structs by the rules

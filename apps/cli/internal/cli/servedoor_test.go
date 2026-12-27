@@ -176,6 +176,13 @@ func TestServeAnswersABrowser(t *testing.T) {
 	c.send(8, "run", map[string]any{"args": []string{"version"}, "deadline_ms": int64(9223372036855)})
 	_, rpcError, _, _ = c.answer(8)
 	equal(t, "error.code", rpcError["code"], float64(-32602))
+
+	h.build(t, fixture{dirs: []string{".claude"}})
+	// A text a command reads goes with the request, not in its arguments.
+	c.send(9, "run", map[string]any{"args": []string{"agent", "write", "claude-code", "--base", "absent"}, "stdin": "# Mine\n"})
+	result, _, _, _ = c.answer(9)
+	equal(t, "exit_code", result["exit_code"], float64(0))
+	equal(t, "the file", fileBody(t, filepath.Join(h.home, ".claude", "CLAUDE.md")), "# Mine\n")
 	equal(t, "exit", p.close(), 0)
 }
 

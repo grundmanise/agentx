@@ -226,6 +226,7 @@ func newRoot(inv *invocation) *cobra.Command {
 	root.AddCommand(newMachineCommand(inv))
 	root.AddCommand(newSnapshotCommand(inv))
 	root.AddCommand(newConfigCommand(inv))
+	root.AddCommand(newAgentCommand(inv))
 	root.AddCommand(newScanCommand(inv))
 	root.AddCommand(newServeCommand(inv))
 	root.AddCommand(newDoctorCommand(inv))

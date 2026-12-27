@@ -1,0 +1,90 @@
+package cli
+
+import (
+	"path/filepath"
+	"testing"
+)
+
+func agentHome(t *testing.T) *harness {
+	t.Helper()
+	h := newHarness(t)
+	h.build(t, fixture{files: map[string]string{
+		".claude/settings.json": "{\n  // mine\n  \"model\": \"opus\",\n}\n",
+		".claude/CLAUDE.md":     "# Mine\n",
+		".codex/config.toml":    "model = \"gpt\"\n",
+		".cursor/mcp.json":      "{}",
+	}})
+	return h
+}
+
+func (h *harness) agent(out outcome) jsonEvent {
+	h.t.Helper()
+	equal(h.t, "exit", out.exit, 0)
+	return h.one(out.stdout, "agent")
+}
+
+func TestAgentShow(t *testing.T) {
+	t.Parallel()
+	h := agentHome(t)
+
+	e := h.agent(h.run("--json", "agent", "show", "claude-code"))
+	equal(t, "config path", e["config"].(map[string]any)["path"], any(filepath.Join(h.home, ".claude", "settings.json")))
+	equal(t, "text", e["instructions"].([]any)[0].(map[string]any)["text"], any("# Mine\n"))
+	equal(t, "reads", e["universal"].(map[string]any)["reads"], any(false))
+
+	e = h.agent(h.run("--json", "agent", "show", "cursor"))
+	equal(t, "known", e["known"], any(false))
+
+	e = h.agent(h.run("--json", "agent", "show", "universal"))
+	equal(t, "config", e["config"], nil)
+	var readers []string
+	for _, r := range e["readers"].([]any) {
+		readers = append(readers, r.(map[string]any)["id"].(string))
+	}
+	alike(t, "readers", readers, []string{"claude-code", "codex"})
+
+	out := h.run("agent", "show", "claude-code")
+	contains(t, "stdout", out.stdout, `model  "opus"`)
+	equal(t, "an agent not on the machine", h.run("agent", "show", "junie").exit, exitNotFound.exit)
+}
+
+func TestAgentSet(t *testing.T) {
+	t.Parallel()
+	h := agentHome(t)
+	file := filepath.Join(h.home, ".claude", "settings.json")
+	version := mutationVersion(t, h)
+
+	h.mustRun("agent", "set", "claude-code", "model", "sonnet")
+	h.agent(h.runWith(`["Read"]`, "--json", "agent", "set", "claude-code", "permissions.allow"))
+	equal(t, "the file", fileBody(t, file),
+		"{\n  // mine\n  \"model\": \"sonnet\",\n  \"permissions\": {\n    \"allow\": [\n      \"Read\"\n    ]\n  },\n}\n")
+	equal(t, "version", mutationVersion(t, h), version+2)
+	h.mustRun("agent", "unset", "claude-code", "permissions.allow")
+
+	for _, args := range [][]string{
+		{"agent", "set", "claude-code", "mdoel", "x"},
+		{"agent", "set", "claude-code", "permissions.allow", "Read"},
+		{"agent", "set", "claude-code", "permissions.allow", "3"},
+		{"agent", "universal", "claude-code", "yes"},
+	} {
+		equal(t, "exit", h.run(args...).exit, exitUsage.exit)
+	}
+	for _, args := range [][]string{
+		{"agent", "set", "cursor", "model", "x"},
+		{"agent", "write", "claude-code", "--base", "absent"},
+	} {
+		equal(t, "exit", h.run(args...).exit, exitRefused.exit)
+	}
+	equal(t, "version", mutationVersion(t, h), version+3)
+}
+
+func TestAgentInstructionsUniversal(t *testing.T) {
+	t.Parallel()
+	h := agentHome(t)
+	h.agent(h.runWith("# All\n", "--json", "agent", "write", "universal", "--base", "absent"))
+	h.mustRun("agent", "universal", "codex", "on")
+	equal(t, "what Codex reads", fileBody(t, filepath.Join(h.home, ".codex", "AGENTS.md")), "# All\n")
+
+	readers := h.agent(h.run("--json", "agent", "show", "universal"))["readers"].([]any)
+	equal(t, "Codex reads it", readers[1].(map[string]any)["universal"].(map[string]any)["reads"], any(true))
+}

@@ -1,0 +1,362 @@
+package cli
+
+import (
+	"errors"
+	"io"
+	"path/filepath"
+	"strconv"
+
+	"github.com/spf13/cobra"
+
+	"github.com/grundmanise/agentx/apps/cli/internal/agentconfig"
+	"github.com/grundmanise/agentx/apps/cli/internal/home"
+	"github.com/grundmanise/agentx/apps/cli/internal/scan"
+)
+
+// agentEvent is one agent with its configuration file and its global
+// instruction files, as they are now.
+type agentEvent struct {
+	event
+	ID           string                        `json:"id"`
+	Name         string                        `json:"name"`
+	Path         string                        `json:"path"`         // the configuration directory
+	Known        bool                          `json:"known"`        // whether agentx knows the agent's own files; without it the fields below are empty
+	Config       *agentconfig.Config           `json:"config"`       // null for an agent without a configuration file agentx knows
+	Instructions []agentconfig.InstructionFile `json:"instructions"` // the file agentx would write first, there or not
+	Universal    *agentconfig.Universal        `json:"universal"`    // null for universal itself
+	Readers      []universalReader             `json:"readers"`      // of universal: the other detected agents agentx can tell it for
+}
+
+// universalReader is an agent and whether it reads the universal file.
+type universalReader struct {
+	ID        string                `json:"id"`
+	Name      string                `json:"name"`
+	Universal agentconfig.Universal `json:"universal"`
+}
+
+func newAgentCommand(inv *invocation) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:         "agent",
+		Short:       "Read and change an agent's own options and instructions",
+		Annotations: map[string]string{annotationGroup: "true", annotationSection: "settings"},
+		Args:        cobra.NoArgs,
+		Example: examples(
+			"agentx agent show codex", "the options and instructions of one agent",
+			"agentx agent set claude-code model opus", "set one option in the agent's own file",
+			"agentx agent unset claude-code model", "go back to the agent's default",
+			"agentx agent universal codex on", "make an agent read ~/.agents/AGENTS.md",
+		),
+		RunE: needSubcommand(inv, "no agent command given", "run 'agentx agent --help' to list commands"),
+	}
+	cmd.AddCommand(newAgentShowCommand(inv))
+	cmd.AddCommand(newAgentSetCommand(inv))
+	cmd.AddCommand(newAgentUnsetCommand(inv))
+	cmd.AddCommand(newAgentWriteCommand(inv))
+	cmd.AddCommand(newAgentUniversalCommand(inv))
+	return cmd
+}
+
+func newAgentShowCommand(inv *invocation) *cobra.Command {
+	return &cobra.Command{
+		Use:         "show <agent>",
+		Short:       "Print the options and instructions of an agent",
+		Annotations: map[string]string{annotationSection: "settings"},
+		Long: "Print what an agent is set up with: the options its configuration file sets,\n" +
+			"its global instruction files, and whether it reads ~/.agents/AGENTS.md. With\n" +
+			"--json every option the agent has is listed, and the texts of the files.\n\n" +
+			"A credential is never printed: (hidden) stands in its place.",
+		Args:    cobra.ExactArgs(1),
+		Example: examples("agentx agent show codex", "the options and instructions of one agent"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, a, err := inv.agent(args[0])
+			if err != nil {
+				return err
+			}
+			ev := inv.agentEvent(c, a)
+			inv.out.emit(ev)
+			inv.printAgent(ev)
+			return nil
+		},
+	}
+}
+
+func newAgentSetCommand(inv *invocation) *cobra.Command {
+	var unlisted bool
+	cmd := &cobra.Command{
+		Use:         "set <agent> <option> [<value>]",
+		Short:       "Set one option in an agent's configuration file",
+		Annotations: map[string]string{annotationSection: "settings", annotationSynopsis: "<agent> <option>"},
+		Long: "Set one option in the configuration file of an agent. The value is JSON, or\n" +
+			"the text itself for an option that takes a text, and is read from stdin when\n" +
+			"it is left out, which keeps a credential out of the shell's history. Only\n" +
+			"that option changes: comments, order and every other option stay.\n\n" +
+			"A file that does not parse is not written, and neither is a value of another\n" +
+			"type than the option takes. (hidden) inside a value keeps the credential the\n" +
+			"file has there.",
+		Args: cobra.RangeArgs(2, 3),
+		Example: examples(
+			"agentx agent set claude-code model opus", "a text",
+			`agentx agent set claude-code permissions.allow '["Bash(git status)"]'`, "a list, as JSON",
+			"agentx agent set gemini-cli security.auth.apiKey < key.txt", "a value from a file",
+		),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, a, err := inv.knownAgent(args[0])
+			if err != nil {
+				return err
+			}
+			var text string
+			if len(args) == 3 {
+				text = args[2]
+			} else if text, err = inv.readStdin(cmd, "the value"); err != nil {
+				return err
+			}
+			value, err := optionValue(a, args[1], text)
+			if err != nil {
+				return err
+			}
+			return inv.changeAgent(cmd, c, a, "set "+args[1]+" of "+c.Name(), func() error {
+				return a.Set(agentconfig.Edit{Key: args[1], Value: value, Unlisted: unlisted})
+			})
+		},
+	}
+	cmd.Flags().BoolVar(&unlisted, "unlisted", false, "set an option agentx does not list for the agent")
+	return cmd
+}
+
+// optionValue is the value a command was given: JSON, or, for an option that
+// takes a text, the text itself.
+func optionValue(a agentconfig.Agent, key, text string) (*agentconfig.Value, error) {
+	v, err := agentconfig.ParseValue([]byte(text))
+	if a.TextOption(key) && (err != nil || v.Raw == "" || v.Raw[0] != '"') {
+		return agentconfig.Text(trimNewline(text)), nil
+	}
+	if err != nil {
+		return nil, fail(exitUsage, err.Error(), `give a value as JSON, such as true, 3, "text" or ["a","b"]`)
+	}
+	return v, nil
+}
+
+func trimNewline(s string) string {
+	for len(s) > 0 && (s[len(s)-1] == '\n' || s[len(s)-1] == '\r') {
+		s = s[:len(s)-1]
+	}
+	return s
+}
+
+func newAgentUnsetCommand(inv *invocation) *cobra.Command {
+	return &cobra.Command{
+		Use:         "unset <agent> <option>",
+		Short:       "Take one option out of an agent's configuration file",
+		Annotations: map[string]string{annotationSection: "settings"},
+		Long: "Take one option out of the configuration file of an agent, so that the agent\n" +
+			"goes back to its default. A comment beside the option stays.",
+		Args:    cobra.ExactArgs(2),
+		Example: examples("agentx agent unset claude-code model", "go back to the agent's default"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, a, err := inv.knownAgent(args[0])
+			if err != nil {
+				return err
+			}
+			return inv.changeAgent(cmd, c, a, "unset "+args[1]+" of "+c.Name(), func() error {
+				return a.Set(agentconfig.Edit{Key: args[1], Unlisted: true})
+			})
+		},
+	}
+}
+
+func newAgentWriteCommand(inv *invocation) *cobra.Command {
+	var base string
+	cmd := &cobra.Command{
+		Use:         "write <agent> [<file>] --base <hash>",
+		Short:       "Write one instructions file from stdin",
+		Annotations: map[string]string{annotationSection: "settings", annotationSynopsis: "<agent> [<file>]"},
+		Long: "Write one global instructions file of an agent from stdin: the file named, one\n" +
+			"of those 'agentx agent show --json' lists, or the agent's main one. --base is\n" +
+			"the hash that lists for the text you started from, absent for a file that is\n" +
+			"not there. A file that changed since is not written.",
+		Args: cobra.RangeArgs(1, 2),
+		Example: examples(
+			"agentx agent write universal --base absent < AGENTS.md", "write the universal file",
+		),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, a, err := inv.knownAgent(args[0])
+			if err != nil {
+				return err
+			}
+			path := ""
+			if len(args) == 2 {
+				if path, err = inv.folderPath(args[1]); err != nil {
+					return err
+				}
+			}
+			text, err := inv.readStdin(cmd, "the text")
+			if err != nil {
+				return err
+			}
+			return inv.changeAgent(cmd, c, a, "wrote the instructions of "+c.Name(), func() error {
+				return a.WriteInstructions(path, base, []byte(text))
+			})
+		},
+	}
+	cmd.Flags().StringVar(&base, "base", "", "the hash of the text you started from, or absent")
+	_ = cmd.MarkFlagRequired("base")
+	return cmd
+}
+
+func newAgentUniversalCommand(inv *invocation) *cobra.Command {
+	return &cobra.Command{
+		Use:         "universal <agent> <on|off>",
+		Short:       "Choose whether an agent reads ~/.agents/AGENTS.md",
+		Annotations: map[string]string{annotationSection: "settings"},
+		Long: "Make an agent read ~/.agents/AGENTS.md with its own instructions, or stop. On\n" +
+			"adds what the agent needs for it: an import line in Claude Code's CLAUDE.md,\n" +
+			"an entry of OpenCode's instructions option, or, for another agent without a\n" +
+			"file of its own, a symlink in its place. Off takes that away again. A text of\n" +
+			"yours is never replaced.",
+		Args:    cobra.ExactArgs(2),
+		Example: examples("agentx agent universal codex on", "make Codex read it"),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, a, err := inv.knownAgent(args[0])
+			if err != nil {
+				return err
+			}
+			on, verb := args[1] == "on", "stopped "+c.Name()+" from reading"
+			if on {
+				verb = "made " + c.Name() + " read"
+			} else if args[1] != "off" {
+				return fail(exitUsage, "say on or off, not "+strconv.Quote(args[1]), "")
+			}
+			return inv.changeAgent(cmd, c, a, verb+" the universal instructions", func() error { return a.SetUniversal(on) })
+		},
+	}
+}
+
+// readStdin is the text a command takes from stdin, which a person at a
+// terminal gives it by a file or a pipe.
+func (inv *invocation) readStdin(cmd *cobra.Command, what string) (string, error) {
+	in := cmd.InOrStdin()
+	if isTerminal(in) {
+		return "", fail(exitUsage, what+" is read from stdin, and stdin is a terminal", "give it with < file or a pipe")
+	}
+	b, err := io.ReadAll(in)
+	if err != nil {
+		return "", fail(exitInternal, "cannot read stdin: "+err.Error(), "")
+	}
+	return string(b), nil
+}
+
+// agent is the detected agent of the id and the files it is set up with.
+// A client whose files agentx does not know has the zero Agent.
+func (inv *invocation) agent(id string) (scan.Client, agentconfig.Agent, error) {
+	if err := inv.detectedConfiguration(id); err != nil {
+		return nil, agentconfig.Agent{}, err
+	}
+	c, _ := scan.Lookup(id)
+	a, _ := agentconfig.For(id, c.ConfigDir(inv.dirs), inv.dirs)
+	return c, a, nil
+}
+
+// knownAgent is agent for a command that edits the files: agentx has to know
+// them.
+func (inv *invocation) knownAgent(id string) (scan.Client, agentconfig.Agent, error) {
+	c, a, err := inv.agent(id)
+	if err == nil && a.ID == "" {
+		err = fail(exitRefused, "agentx does not know the files of "+c.Name(), "")
+	}
+	return c, a, err
+}
+
+func (inv *invocation) agentEvent(c scan.Client, a agentconfig.Agent) agentEvent {
+	ev := agentEvent{
+		event: newEvent("agent"), ID: c.Slug(), Name: c.Name(), Path: c.ConfigDir(inv.dirs),
+		Instructions: []agentconfig.InstructionFile{}, Readers: []universalReader{},
+	}
+	if ev.Known = a.ID != ""; !ev.Known {
+		return ev
+	}
+	ev.Config, ev.Instructions, ev.Universal = a.Config(), a.Instructions(), a.Universal()
+	if ev.ID == scan.UniversalID {
+		for _, other := range scan.Detect(inv.dirs) {
+			if b, ok := agentconfig.For(other.Slug(), other.ConfigDir(inv.dirs), inv.dirs); ok && other.Slug() != ev.ID {
+				ev.Readers = append(ev.Readers, universalReader{ID: other.Slug(), Name: other.Name(), Universal: *b.Universal()})
+			}
+		}
+	}
+	return ev
+}
+
+// changeAgent runs one edit of an agent's files under the lock and answers
+// with the agent as it is after it.
+func (inv *invocation) changeAgent(cmd *cobra.Command, c scan.Client, a agentconfig.Agent, done string, edit func() error) error {
+	ctx := cmd.Context()
+	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), edit)
+	var refused *agentconfig.Refused
+	var invalid *agentconfig.Invalid
+	switch {
+	case errors.As(err, &refused):
+		return fail(exitRefused, refused.Reason, "")
+	case errors.As(err, &invalid):
+		return fail(exitUsage, invalid.Reason, "")
+	case err != nil:
+		return mutationFailure(err)
+	}
+	inv.out.emit(inv.agentEvent(c, a))
+	inv.out.done(done)
+	inv.summary = done
+	return nil
+}
+
+// printAgent writes what the files of an agent say: the options that are
+// set and the instruction files.
+func (inv *invocation) printAgent(ev agentEvent) {
+	if inv.out.json {
+		return
+	}
+	if !ev.Known {
+		inv.out.print("agentx does not know the files of " + ev.Name)
+		return
+	}
+	t := &table{}
+	if ev.Config != nil {
+		inv.out.print(inv.out.paint(heading, "Options"), "  ", inv.out.paint(muted, quotedPath(ev.Config.Path)))
+		if ev.Config.Error != "" {
+			inv.out.print("  " + ev.Config.Error)
+		}
+		for _, o := range ev.Config.Options {
+			if o.Value != nil {
+				t.add(c(sanitised(o.Key), label), c(sanitised(string(o.Value)), plain))
+			}
+		}
+		if len(t.rows) == 0 && ev.Config.Error == "" {
+			inv.out.print("  none set")
+		}
+		inv.out.render(t, "  ")
+	}
+	inv.out.print(inv.out.paint(heading, "Instructions"))
+	files := &table{}
+	for _, f := range ev.Instructions {
+		note := f.Error
+		switch {
+		case !f.Exists:
+			note = "not there"
+		case f.Unused:
+			note = "not read"
+		case f.LinkTo != "":
+			note = "leads to " + quotedPath(f.LinkTo)
+		}
+		files.add(c(quotedPath(filepath.Clean(f.Path)), plain), c(note, muted))
+	}
+	inv.out.render(files, "  ")
+	if ev.Universal != nil {
+		note := "does not read "
+		if ev.Universal.Reads {
+			note = "reads "
+		}
+		inv.out.print("  " + note + quotedPath(ev.Universal.Path))
+	}
+	for _, r := range ev.Readers {
+		if r.Universal.Reads {
+			inv.out.print("  read by " + r.Name)
+		}
+	}
+}
