@@ -1,0 +1,23 @@
+[
+  {"key":"agent-default-locations","type":"boolean","description":"Read custom agents from the usual folders"},
+  {"key":"agent-locations","type":"list","description":"More folders to read custom agents from"},
+  {"key":"auto-update","type":"boolean","description":"Look for updates"},
+  {"key":"brave","type":"boolean","description":"Run without asking"},
+  {"key":"byok","type":"object","description":"Your own API keys, by provider"},
+  {"key":"command-default-locations","type":"boolean","description":"Read commands from the usual folders"},
+  {"key":"command-locations","type":"list","description":"More folders to read commands from"},
+  {"key":"effort","type":"string","description":"How much the model reasons"},
+  {"key":"extensions-default-location","type":"string","description":"The folder of extensions"},
+  {"key":"flags","type":"list","description":"Feature flags to turn on"},
+  {"key":"guidelines-location","type":"string","description":"The file with your guidelines"},
+  {"key":"hooks","type":"object","description":"Commands that run on an event, by event"},
+  {"key":"mcp-default-locations","type":"boolean","description":"Read MCP servers from the usual folders"},
+  {"key":"mcp-locations","type":"list","description":"More folders to read MCP servers from"},
+  {"key":"model","type":"string","description":"The model to use"},
+  {"key":"model-default-locations","type":"boolean","description":"Read model profiles from the usual folders"},
+  {"key":"model-locations","type":"list","description":"More folders to read model profiles from"},
+  {"key":"provider","type":"string","description":"The provider of your own API keys to use"},
+  {"key":"proxies","type":"any","description":"Proxies for model requests"},
+  {"key":"skill-default-locations","type":"boolean","description":"Read skills from the usual folders"},
+  {"key":"skill-locations","type":"list","description":"More folders to read skills from"}
+]

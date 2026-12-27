@@ -233,6 +233,22 @@ _Avoid_: library, universal location, shared library
 An agent client that reads `~/.agents/skills`, Universal's folder, as one of its own skills directories, such as Codex, Grok Build, Gemini CLI, GitHub Copilot (while `COPILOT_HOME` is not set), OpenCode, Cline and Devin, `reads_universal` in an inventory. It has no placement of its own and is never named in `--to` or `--from`: it sees Universal's placements, and turns on and off with Universal, together with every other universal client.
 _Avoid_: library client, library reader
 
+**Configuration file**:
+The file an agent client keeps its options in, such as `~/.claude/settings.json`. The client, the user and agentx all write it; agentx edits it in place, one option at a time ([ADR 0029](docs/adr/0029-agentx-edits-an-agents-own-files-in-place.md)).
+_Avoid_: settings file (the machine settings' own), config
+
+**Option**:
+One setting of an agent client in its configuration file, named by the names on the way to it, such as `permissions.allow`. Listed when the client's maker publishes it. agentx shows what the file sets and never what a project, an administrator or the command line adds.
+_Avoid_: setting (a machine setting is agentx's own), preference, key
+
+**Instructions file**:
+A Markdown file an agent client gives its agent in every session on the machine, such as `~/.claude/CLAUDE.md`. Global only: one in a project is the project's. Not a skill.
+_Avoid_: memory, rules file, prompt
+
+**Universal instructions**:
+`~/.agents/AGENTS.md`, the instructions file of Universal. An agent reads it by itself, by an import line, by an option or by a symlink in place of its own file; which one is read from its files, never remembered.
+_Avoid_: shared instructions, global AGENTS.md
+
 **Base version**:
 The upstream content a skill was installed, forked, last updated from, or, for a skill of a shared source, last published to that source, named by its content hash. The recorded upstream version used to distinguish local edits from upstream changes. Always an import commit in the store that every machine reproduces identically: the tip of a managed skill's import branch, which an install, an update and a publish to a shared source move, or the last imported version on a fork's branch.
 _Avoid_: original, parent, snapshot

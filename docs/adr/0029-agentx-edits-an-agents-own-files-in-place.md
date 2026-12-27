@@ -1,0 +1,42 @@
+---
+status: accepted
+date: 2026-12-27
+---
+
+# agentx edits an agent's own files in place
+
+Each agent client keeps its options in a file of its own, in its own format, and its global instructions in another. To see what an agent is set up with, or to change it on purpose, the user has to know every file and every option. agentx already reads these files for MCP servers and plugins.
+
+## Decision
+
+- `agentx agent` reads and edits the configuration file and the global instructions files of the clients whose maker documents them, where they are. The file is the only state: agentx keeps no copy it works from, and what it shows is what the file says now.
+- An edit is of one option. It replaces the bytes of that value and leaves all others, comments, order and unknown options among them. The result is parsed again and compared before it is written. What cannot be edited that way is refused.
+- A file that does not parse is never written. A symlinked file stays a symlink.
+- What agentx knows of a client's options, their types and choices, is a list built into the binary, generated from the maker's schema where one is published and kept by hand from its docs otherwise. An option the list does not have is still shown and can still be changed. A client whose files are not documented is not guessed at.
+- A credential never leaves the CLI. It is shown as `(hidden)`, which given back keeps the value.
+- An instructions file is written only over the text the user started from, by its hash.
+- `~/.agents/AGENTS.md` is Universal's instructions file. An agent that does not read it by itself is made to by the least its client offers: an import line, an option, or a symlink where the agent has no file of its own. Whether it reads it is read from those files, never remembered.
+
+## Why
+
+The files belong to the user and to the client. Both write them, and a dotfiles repository may hold them. A tool that owned them, or wrote them from a model of its own, would lose what that model leaves out, and the model is always behind the client's next release.
+
+Editing bytes rather than writing the parsed file out again keeps a comment where it was. Comparing the result catches a mistake of the editor itself before the file has it.
+
+## Considered and rejected
+
+A copy of each file in agentx home that agentx writes out, as it does the library: the client writes its file too, so there would be two versions to merge.
+
+Asking each client's own command to set an option: only a few have one, and those rewrite the file as they like.
+
+Fetching the option lists when they are needed: agentx would show other options offline than online, and a changed schema would change what an installed version does.
+
+Merging the universal instructions into a file of the user's: taking them out again could not be exact.
+
+## Consequences
+
+A client release adds options the built-in list does not have until the next agentx release. They are shown when the file sets them, with a type read from the value.
+
+A client that writes its own notes into its instructions file, as Gemini CLI can, writes them into the universal instructions while that file is a symlink to them.
+
+An atomic replacement gives the file a new inode, so a hard link to it is left with the old text.

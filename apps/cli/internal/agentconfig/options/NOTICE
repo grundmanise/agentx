@@ -1,0 +1,46 @@
+The option names, types, defaults and descriptions in this folder come from:
+
+claude-code.json: https://json.schemastore.org/claude-code-settings.json
+  JSON Schema Store
+  Copyright 2015-Current Mads Kristensen and Contributors
+  Apache License 2.0
+
+codex.json: https://github.com/openai/codex, codex-rs/core/config.schema.json
+  OpenAI Codex
+  Copyright 2025 OpenAI
+  Apache License 2.0
+
+gemini-cli.json: https://github.com/google-gemini/gemini-cli, schemas/settings.schema.json
+  Copyright Google LLC
+  Apache License 2.0
+
+opencode.json: https://opencode.ai/config.json
+  Copyright (c) 2025 opencode
+  MIT License:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+The descriptions are cut to their first sentence. generate/main.go makes the
+four files.
+
+github-copilot.json, grok.json, devin.json, junie.json and antigravity-cli.json
+hold the names, types and defaults their makers document at docs.github.com,
+docs.x.ai, docs.devin.ai, www.jetbrains.com/help/junie and
+antigravity.google/schemas/v1/settings.json, with descriptions written for
+agentx.
