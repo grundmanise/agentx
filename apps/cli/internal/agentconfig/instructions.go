@@ -31,8 +31,12 @@ type Universal struct {
 	Reason     string `json:"reason,omitempty"` // why it cannot
 }
 
-// maxRules is how many files of rules folders are listed.
-const maxRules = 200
+// maxRules is how many files of a rules folder are listed, and maxDepth how
+// many levels of folders in it are read.
+const (
+	maxRules = 200
+	maxDepth = 8
+)
 
 // InstructionPaths are the instruction files there are, the file agentx
 // would write first whether or not it is there. Two names of one file, as
@@ -91,7 +95,7 @@ func (a Agent) contextFiles(names []string) []string {
 // are symlinks count too, each folder once.
 func (r rules) files(dir string, in []string) []string {
 	real, err := filepath.EvalSymlinks(dir)
-	if err != nil || slices.Contains(in, real) {
+	if err != nil || slices.Contains(in, real) || len(in) > maxDepth {
 		return nil
 	}
 	entries, err := os.ReadDir(dir)

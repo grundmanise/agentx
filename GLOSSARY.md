@@ -249,6 +249,10 @@ _Avoid_: memory, rules file, prompt
 `~/.agents/AGENTS.md`, the instructions file of Universal. An agent reads it by itself, by an import line, by an option or by a symlink in place of its own file; which one is read from its files, never remembered.
 _Avoid_: shared instructions, global AGENTS.md
 
+**Agent history**:
+What changed in an agent's configuration file and instructions files since agentx first read them: each change with its time, what was there before, and who made it. You, in agentx; an agent, when its session log shows it; or outside agentx, for any other. Kept in agentx home, and never leaves the machine ([ADR 0030](docs/adr/0030-who-changed-an-agents-files-is-read-from-the-session-logs.md)).
+_Avoid_: audit log, activity log (the desktop app's list of commands)
+
 **Base version**:
 The upstream content a skill was installed, forked, last updated from, or, for a skill of a shared source, last published to that source, named by its content hash. The recorded upstream version used to distinguish local edits from upstream changes. Always an import commit in the store that every machine reproduces identically: the tip of a managed skill's import branch, which an install, an update and a publish to a shared source move, or the last imported version on a fork's branch.
 _Avoid_: original, parent, snapshot
