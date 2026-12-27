@@ -1,14 +1,17 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"io"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/agentconfig"
+	"github.com/grundmanise/agentx/apps/cli/internal/agenthistory"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 )
@@ -25,6 +28,14 @@ type agentEvent struct {
 	Instructions []agentconfig.InstructionFile `json:"instructions"` // the file agentx would write first, there or not
 	Universal    *agentconfig.Universal        `json:"universal"`    // null for universal itself
 	Readers      []universalReader             `json:"readers"`      // of universal: the other detected agents agentx can tell it for
+	History      agentHistory                  `json:"history"`
+}
+
+// agentHistory is what changed in the files of an agent since agentx first
+// read them.
+type agentHistory struct {
+	Changes []agenthistory.Change `json:"changes"` // newest first
+	Texts   map[string]string     `json:"texts"`   // the texts of the instructions files the changes name, by hash
 }
 
 // universalReader is an agent and whether it reads the universal file.
@@ -62,8 +73,9 @@ func newAgentShowCommand(inv *invocation) *cobra.Command {
 		Short:       "Print the options and instructions of an agent",
 		Annotations: map[string]string{annotationSection: "settings"},
 		Long: "Print what an agent is set up with: the options its configuration file sets,\n" +
-			"its global instruction files, and whether it reads ~/.agents/AGENTS.md. With\n" +
-			"--json every option the agent has is listed, and the texts of the files.\n\n" +
+			"its global instruction files, whether it reads ~/.agents/AGENTS.md, and the\n" +
+			"last 10 changes with who made them. With --json every option the agent has is\n" +
+			"listed, the texts of the files, and every change agentx keeps.\n\n" +
 			"A credential is never printed: (hidden) stands in its place.",
 		Args:    cobra.ExactArgs(1),
 		Example: examples("agentx agent show codex", "the options and instructions of one agent"),
@@ -72,7 +84,13 @@ func newAgentShowCommand(inv *invocation) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ev := inv.agentEvent(c, a)
+			if err := inv.followAgents(cmd.Context(), true); err != nil {
+				return mutationFailure(err)
+			}
+			ev, err := inv.agentEvent(c, a)
+			if err != nil {
+				return err
+			}
 			inv.out.emit(ev)
 			inv.printAgent(ev)
 			return nil
@@ -266,14 +284,20 @@ func (inv *invocation) knownAgent(id string) (scan.Client, agentconfig.Agent, er
 	return c, a, err
 }
 
-func (inv *invocation) agentEvent(c scan.Client, a agentconfig.Agent) agentEvent {
+func (inv *invocation) agentEvent(c scan.Client, a agentconfig.Agent) (agentEvent, error) {
 	ev := agentEvent{
 		event: newEvent("agent"), ID: c.Slug(), Name: c.Name(), Path: c.ConfigDir(inv.dirs),
 		Instructions: []agentconfig.InstructionFile{}, Readers: []universalReader{},
+		History: agentHistory{Changes: []agenthistory.Change{}, Texts: map[string]string{}},
 	}
 	if ev.Known = a.ID != ""; !ev.Known {
-		return ev
+		return ev, nil
 	}
+	h, err := agenthistory.Load(inv.dirs.Home, a.ID)
+	if err != nil {
+		return ev, err
+	}
+	ev.History.Changes, ev.History.Texts = h.List()
 	ev.Config, ev.Instructions, ev.Universal = a.Config(), a.Instructions(), a.Universal()
 	if ev.ID == scan.UniversalID {
 		for _, other := range scan.Detect(inv.dirs) {
@@ -282,14 +306,24 @@ func (inv *invocation) agentEvent(c scan.Client, a agentconfig.Agent) agentEvent
 			}
 		}
 	}
-	return ev
+	return ev, nil
 }
 
 // changeAgent runs one edit of an agent's files under the lock and answers
 // with the agent as it is after it.
 func (inv *invocation) changeAgent(cmd *cobra.Command, c scan.Client, a agentconfig.Agent, done string, edit func() error) error {
 	ctx := cmd.Context()
-	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), edit)
+	agents := inv.knownAgents()
+	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
+		// What others changed before is theirs.
+		if err := inv.recordChanges(agents, agenthistory.Outside); err != nil {
+			return err
+		}
+		if err := edit(); err != nil {
+			return err
+		}
+		return inv.recordChanges(agents, agenthistory.You)
+	})
 	var refused *agentconfig.Refused
 	var invalid *agentconfig.Invalid
 	switch {
@@ -300,7 +334,11 @@ func (inv *invocation) changeAgent(cmd *cobra.Command, c scan.Client, a agentcon
 	case err != nil:
 		return mutationFailure(err)
 	}
-	inv.out.emit(inv.agentEvent(c, a))
+	ev, err := inv.agentEvent(c, a)
+	if err != nil {
+		return err
+	}
+	inv.out.emit(ev)
 	inv.out.done(done)
 	inv.summary = done
 	return nil
@@ -359,4 +397,38 @@ func (inv *invocation) printAgent(ev agentEvent) {
 			inv.out.print("  read by " + r.Name)
 		}
 	}
+	if len(ev.History.Changes) == 0 {
+		return
+	}
+	inv.out.print(inv.out.paint(heading, "History"))
+	changes := &table{}
+	for _, change := range ev.History.Changes[:min(len(ev.History.Changes), shownChanges)] {
+		what, to := filepath.Base(change.File), ""
+		if change.Option != "" {
+			if what, to = change.Option, string(change.New); to == "" {
+				to = "unset"
+			}
+		}
+		at, _ := time.Parse(time.RFC3339, change.At)
+		changes.add(c(at.Local().Format("2006-01-02 15:04"), muted), c(sanitised(authorName(change.Author)), plain), c(sanitised(what), label), c(sanitised(to), plain))
+	}
+	inv.out.render(changes, "  ")
+}
+
+// shownChanges is how many of the newest changes agent show prints.
+const shownChanges = 10
+
+// authorName is who made a change, for a person to read.
+func authorName(a agenthistory.Author) string {
+	switch a.By {
+	case agenthistory.You:
+		return "You"
+	case agenthistory.Outside:
+		return "Outside agentx"
+	}
+	name := a.Agent
+	if client, ok := scan.Lookup(a.Agent); ok {
+		name = client.Name()
+	}
+	return name + " (" + cmp.Or(a.Title, a.Session) + ")"
 }

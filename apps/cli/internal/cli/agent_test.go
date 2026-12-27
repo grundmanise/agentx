@@ -1,8 +1,12 @@
 package cli
 
 import (
+	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 )
 
 func agentHome(t *testing.T) *harness {
@@ -87,4 +91,87 @@ func TestAgentInstructionsUniversal(t *testing.T) {
 
 	readers := h.agent(h.run("--json", "agent", "show", "universal"))["readers"].([]any)
 	equal(t, "Codex reads it", readers[1].(map[string]any)["universal"].(map[string]any)["reads"], any(true))
+}
+
+// sessionEdit writes what Claude Code logs of an edit of the file at path
+// that ends now, and the text the edit gives the file.
+func (h *harness) sessionEdit(path, text string) {
+	h.t.Helper()
+	line := func(at time.Time, content string) string {
+		return fmt.Sprintf(`{"timestamp":%q,"sessionId":"s1","cwd":%q,"message":{"content":[%s]}}`+"\n", at.UTC().Format(time.RFC3339Nano), h.home, content)
+	}
+	logs := filepath.Join(h.home, ".claude", "projects", "p")
+	if err := os.MkdirAll(logs, 0o755); err != nil {
+		h.t.Fatal(err)
+	}
+	log := line(time.Now(), fmt.Sprintf(`{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":%q}}`, path)) +
+		`{"type":"custom-title","customTitle":"Tidy up"}` + "\n"
+	write := func(path, text string) {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	write(filepath.Join(logs, "s1.jsonl"), log)
+	write(path, text)
+	write(filepath.Join(logs, "s1.jsonl"), log+line(time.Now(), `{"type":"tool_result","tool_use_id":"t1"}`))
+}
+
+func TestAgentHistory(t *testing.T) {
+	t.Parallel()
+	h := agentHome(t)
+	h.mustRun("agent", "set", "codex", "model", "gpt-2")
+	h.sessionEdit(filepath.Join(h.home, ".codex", "config.toml"), "model = \"gpt-3\"\n")
+	h.mustRun("agent", "write", "codex", "--base", "absent")
+
+	history := h.agent(h.run("--json", "agent", "show", "codex"))["history"].(map[string]any)
+	var got []string
+	for _, c := range history["changes"].([]any) {
+		c := c.(map[string]any)
+		got = append(got, fmt.Sprint(c["by"], " ", c["agent"], " ", c["title"], " ", c["old"], " ", c["new"], " ", c["new_text"] != nil))
+	}
+	equal(t, "changes", strings.Join(got, "\n"),
+		"you <nil> <nil> <nil> <nil> true\nagent claude-code Tidy up gpt-2 gpt-3 false\nyou <nil> <nil> gpt gpt-2 false")
+	contains(t, "stdout", h.run("agent", "show", "codex").stdout, `Claude Code (Tidy up)  model`)
+}
+
+// Serve notices a change of an agent's file, and its inventory says who made
+// it. What a command changed is recorded once.
+func TestServeRecordsTheChangesOfAgentsFiles(t *testing.T) {
+	t.Parallel()
+	h := agentHome(t)
+	p := h.serve(t, "--json")
+	p.next("inventory")
+	last := func(e jsonEvent) (path, by string) {
+		for _, c := range e["configurations"].([]any) {
+			c := c.(map[string]any)
+			if c["id"] == "codex" {
+				files := c["files"].(map[string]any)
+				if change, ok := files["last_change"].(map[string]any); ok {
+					by = change["by"].(string)
+				}
+				return files["config"].(map[string]any)["path"].(string), by
+			}
+		}
+		return "", ""
+	}
+	file := filepath.Join(h.home, ".codex", "config.toml")
+	h.sessionEdit(file, "model = \"gpt-3\"\n")
+	p.nextMatching("inventory with the agent's change", func(e jsonEvent) bool {
+		if e["type"] != "inventory" {
+			return false
+		}
+		path, by := last(e)
+		return path == file && by == "agent"
+	})
+	h.mustRun("agent", "set", "codex", "model", "gpt-4")
+	p.nextMatching("inventory with the user's change", func(e jsonEvent) bool {
+		if e["type"] != "inventory" {
+			return false
+		}
+		_, by := last(e)
+		return by == "you"
+	})
+	equal(t, "exit", p.close(), 0)
+	history := h.agent(h.run("--json", "agent", "show", "codex"))["history"].(map[string]any)
+	equal(t, "changes", len(history["changes"].([]any)), 2)
 }

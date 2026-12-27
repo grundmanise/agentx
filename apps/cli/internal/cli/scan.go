@@ -147,11 +147,12 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 	var listing *skillContext // what the library entries are built from, read with the rest; nil lists none
 	var installs []home.Install
 	var arrivals []home.Arrival
-	var machine scan.Machine       // this machine and where agentx keeps its files, when listed
-	var settings scan.Settings     // the settings nothing else in the inventory carries, when listed
-	var sources []scan.Source      // the sources of the settings, when listed
-	var checked string             // when an update check last ended well, when listed and one did
-	var adoptable []scan.Adoptable // the skills the other tools installed, when the lineage was read
+	var machine scan.Machine              // this machine and where agentx keeps its files, when listed
+	var settings scan.Settings            // the settings nothing else in the inventory carries, when listed
+	var sources []scan.Source             // the sources of the settings, when listed
+	var files map[string]*scan.AgentFiles // what each configuration's agent is set up with, by its id, when listed
+	var checked string                    // when an update check last ended well, when listed and one did
+	var adoptable []scan.Adoptable        // the skills the other tools installed, when the lineage was read
 	for sc == nil {
 		var journals []string
 		err = home.ReadLocked(ctx, inv.dirs.Home, func() error {
@@ -215,6 +216,9 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 				sc.Warn(err.Error() + ", ignored")
 				arrivals = []home.Arrival{}
 			}
+			if files, err = inv.agentFiles(); err != nil {
+				return err
+			}
 			if !inv.forksWarned {
 				// Read, not written, under serve, where the update check
 				// reads it at the same time.
@@ -275,6 +279,10 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 	}
 	if listed {
 		inventory.Machine, inventory.Settings, inventory.Sources, inventory.UpdatesChecked = machine, settings, sources, checked
+	}
+	for i := range inventory.Configurations {
+		conf := &inventory.Configurations[i]
+		conf.Files = files[conf.ID]
 	}
 	if adoptable != nil {
 		inventory.Adoptable = adoptable

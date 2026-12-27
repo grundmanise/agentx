@@ -38,6 +38,7 @@ export type AgentOptionType =
   | "object"
   | "any";
 export type UniversalReading = "always" | "import" | "option" | "link";
+export type ChangeAuthor = "you" | "agent" | "outside";
 export type SkillOccurrenceKind = "symlink" | "copy" | "directory";
 export type SkillOriginKind = "source" | "hub" | "plugin" | "agent" | "machine";
 export type Transport = "stdio" | "sse" | "streamable-http";
@@ -172,6 +173,11 @@ export interface UniversalReader {
   id: string;
   name: string;
   universal: UniversalInstructions;
+}
+
+export interface AgentHistory {
+  changes: AgentFileChange[];
+  texts: Record<string, string>;
 }
 
 export interface Machine {
@@ -309,6 +315,18 @@ export interface AgentOptionValue extends AgentOption {
   hidden?: boolean;
 }
 
+export interface AgentFileChange extends AgentChangeAuthor {
+  id: number;
+  at: string;
+  file: string;
+  option?: string;
+  old?: unknown;
+  new?: unknown;
+  hidden?: boolean;
+  old_text?: string;
+  new_text?: string;
+}
+
 export interface LibraryCandidate {
   content_hash: string;
 }
@@ -342,6 +360,7 @@ export interface Configuration {
   skill_dirs: string[];
   plugin_dirs: string[];
   enabled_plugins: Record<string, boolean>;
+  files: AgentFiles | null;
 }
 
 export interface SkillNode {
@@ -417,6 +436,17 @@ export interface AgentOption {
   description?: string;
 }
 
+export interface AgentChangeAuthor {
+  by: ChangeAuthor;
+  agent?: string;
+  session?: string;
+  title?: string;
+}
+
+export interface AgentFiles extends AgentFacts {
+  last_change: AgentChange | null;
+}
+
 export interface SkillOrigin {
   kind: SkillOriginKind;
   source?: string;
@@ -478,6 +508,16 @@ export interface PluginOccurrence {
   url?: string;
 }
 
+export interface AgentFacts {
+  config: AgentConfigFacts | null;
+  instructions: string[];
+  universal: boolean | null;
+}
+
+export interface AgentChange extends AgentChangeAuthor {
+  at: string;
+}
+
 export interface McpTool {
   id: string;
   kind: ToolKind;
@@ -499,6 +539,13 @@ export interface HandshakeError {
 export interface Hook {
   event: string;
   name: string;
+}
+
+export interface AgentConfigFacts {
+  path: string;
+  exists: boolean;
+  set: number;
+  error?: string;
 }
 
 // One type per event type.
@@ -544,6 +591,7 @@ export interface AgentEvent {
   instructions: InstructionFile[];
   universal: UniversalInstructions | null;
   readers: UniversalReader[];
+  history: AgentHistory;
 }
 
 export interface MachineEvent extends Machine {

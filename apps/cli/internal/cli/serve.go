@@ -82,10 +82,15 @@ func (inv *invocation) prepareServe() {
 
 // serveScan is one scan of serve. It checks git first: serve starts
 // without one, see needsGit, so that it stays up to say what is wrong, and
-// the scan after git is installed finds it.
+// the scan after git is installed finds it. What changed in the agents' own
+// files is recorded first, so that the inventory carries it; one that
+// cannot be recorded costs the inventory nothing else.
 func (inv *invocation) serveScan(ctx context.Context) (scan.Inventory, error) {
 	if _, err := inv.gitVersion(ctx); err != nil {
 		return scan.Inventory{}, err
+	}
+	if err := inv.followAgents(ctx, false); err != nil && ctx.Err() == nil {
+		inv.out.warn("the changes of the agents' files are not recorded: " + err.Error())
 	}
 	return inv.inventory(ctx, "", false)
 }

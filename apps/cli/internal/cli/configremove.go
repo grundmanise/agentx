@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/grundmanise/agentx/apps/cli/internal/agenthistory"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 )
@@ -149,6 +150,11 @@ func (inv *invocation) configRemove(cmd *cobra.Command, ids []string, yes bool) 
 			return err
 		}
 		settings = edit.settings()
+		for _, ev := range events {
+			if err := agenthistory.Remove(inv.dirs.Home, ev.ID); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	if err != nil {
