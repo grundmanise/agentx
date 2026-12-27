@@ -7,7 +7,7 @@ export const recording: Recording = {
   listings: [
     {
       commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
-      instance_id: "7198ecc2d785d8d75f762a426ce0402f",
+      instance_id: "827d4c256ad9e170fe058cd7fa840613",
       skills: [
         {
           description: "Write reference docs for an HTTP API from its routes",
@@ -65,7 +65,7 @@ export const recording: Recording = {
     },
     {
       commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
-      instance_id: "7198ecc2d785d8d75f762a426ce0402f",
+      instance_id: "827d4c256ad9e170fe058cd7fa840613",
       skills: [
         {
           description: "Fix the lint errors in the changed files",
@@ -279,12 +279,12 @@ export const recording: Recording = {
       events: [
         {
           access: "writable",
-          access_checked: "2026-12-18T10:29:09Z",
-          added: "2026-12-18T10:29:09.251290197Z",
+          access_checked: "2026-12-27T23:50:53Z",
+          added: "2026-12-27T23:50:53.799948748Z",
           commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
           default_branch: "main",
           id: "165047049ccd1f36",
-          last_fetched: "2026-12-18T10:29:09Z",
+          last_fetched: "2026-12-27T23:50:54Z",
           schema_version: 9,
           skills: 2,
           type: "source",
@@ -318,12 +318,12 @@ export const recording: Recording = {
       events: [
         {
           access: "writable",
-          access_checked: "2026-12-18T10:29:09Z",
-          added: "2026-12-18T10:29:09.251290197Z",
+          access_checked: "2026-12-27T23:50:53Z",
+          added: "2026-12-27T23:50:53.799948748Z",
           commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
           default_branch: "main",
           id: "165047049ccd1f36",
-          last_fetched: "2026-12-18T10:29:09Z",
+          last_fetched: "2026-12-27T23:50:54Z",
           schema_version: 9,
           skills: 2,
           type: "source",
@@ -487,6 +487,10 @@ export const recording: Recording = {
   ],
   serve: [
     {
+      schema_version: 9,
+      type: "startup_done",
+    },
+    {
       adoptable: [
         {
           skills: ["readme-polish"],
@@ -499,6 +503,7 @@ export const recording: Recording = {
         {
           client: "antigravity",
           enabled_plugins: {},
+          files: null,
           id: "antigravity",
           name: "Antigravity",
           path: "/home/me/.gemini/antigravity",
@@ -511,6 +516,16 @@ export const recording: Recording = {
           client: "claude-code",
           enabled_plugins: {
             "plugin:4dfed6fcaebb0a0b256ae1ec8bc0d65f5bb6221aee098e6c7af2a9d223802747": true,
+          },
+          files: {
+            config: {
+              exists: true,
+              path: "/home/me/.claude/settings.json",
+              set: 1,
+            },
+            instructions: [],
+            last_change: null,
+            universal: false,
           },
           id: "claude-code",
           name: "Claude Code",
@@ -525,6 +540,16 @@ export const recording: Recording = {
         {
           client: "cline",
           enabled_plugins: {},
+          files: {
+            config: {
+              exists: false,
+              path: "/home/me/.cline/data/settings/global-settings.json",
+              set: 0,
+            },
+            instructions: [],
+            last_change: null,
+            universal: true,
+          },
           id: "cline",
           name: "Cline",
           path: "/home/me/.cline",
@@ -536,6 +561,16 @@ export const recording: Recording = {
         {
           client: "codex",
           enabled_plugins: {},
+          files: {
+            config: {
+              exists: true,
+              path: "/home/me/.codex/config.toml",
+              set: 2,
+            },
+            instructions: [],
+            last_change: null,
+            universal: false,
+          },
           id: "codex",
           name: "Codex",
           path: "/home/me/.codex",
@@ -551,6 +586,7 @@ export const recording: Recording = {
         {
           client: "cursor",
           enabled_plugins: {},
+          files: null,
           id: "cursor",
           name: "Grok Build",
           path: "/home/me/.cursor",
@@ -566,6 +602,16 @@ export const recording: Recording = {
         {
           client: "devin",
           enabled_plugins: {},
+          files: {
+            config: {
+              exists: false,
+              path: "/home/me/.config/devin/config.json",
+              set: 0,
+            },
+            instructions: [],
+            last_change: null,
+            universal: false,
+          },
           id: "devin",
           name: "Devin",
           path: "/home/me/.config/devin",
@@ -580,6 +626,16 @@ export const recording: Recording = {
         {
           client: "gemini-cli",
           enabled_plugins: {},
+          files: {
+            config: {
+              exists: false,
+              path: "/home/me/.gemini/settings.json",
+              set: 0,
+            },
+            instructions: [],
+            last_change: null,
+            universal: false,
+          },
           id: "gemini-cli",
           name: "Gemini CLI",
           path: "/home/me/.gemini",
@@ -591,6 +647,16 @@ export const recording: Recording = {
         {
           client: "github-copilot",
           enabled_plugins: {},
+          files: {
+            config: {
+              exists: false,
+              path: "/home/me/.copilot/settings.json",
+              set: 0,
+            },
+            instructions: [],
+            last_change: null,
+            universal: false,
+          },
           id: "github-copilot",
           name: "GitHub Copilot",
           path: "/home/me/.copilot",
@@ -602,6 +668,16 @@ export const recording: Recording = {
         {
           client: "junie",
           enabled_plugins: {},
+          files: {
+            config: {
+              exists: false,
+              path: "/home/me/.junie/config.json",
+              set: 0,
+            },
+            instructions: [],
+            last_change: null,
+            universal: false,
+          },
           id: "junie",
           name: "Junie",
           path: "/home/me/.junie",
@@ -613,6 +689,16 @@ export const recording: Recording = {
         {
           client: "opencode",
           enabled_plugins: {},
+          files: {
+            config: {
+              exists: false,
+              path: "/home/me/.config/opencode/opencode.json",
+              set: 0,
+            },
+            instructions: [],
+            last_change: null,
+            universal: false,
+          },
           id: "opencode",
           name: "OpenCode",
           path: "/home/me/.config/opencode",
@@ -627,6 +713,12 @@ export const recording: Recording = {
         {
           client: "universal",
           enabled_plugins: {},
+          files: {
+            config: null,
+            instructions: [],
+            last_change: null,
+            universal: null,
+          },
           id: "universal",
           name: "Universal",
           path: "/home/me/.agents/skills",
@@ -728,22 +820,22 @@ export const recording: Recording = {
       ],
       installs: [
         {
-          added: "2026-12-18T10:29:04Z",
+          added: "2026-12-27T23:50:47Z",
           hub: true,
           name: "changelog-house-style",
         },
         {
-          added: "2026-12-18T10:29:04Z",
+          added: "2026-12-27T23:50:46Z",
           hub: true,
           name: "release-notes",
         },
         {
-          added: "2026-12-18T10:29:04Z",
+          added: "2026-12-27T23:50:47Z",
           hub: true,
           name: "standup-summary",
         },
         {
-          added: "2026-12-18T10:29:03Z",
+          added: "2026-12-27T23:50:45Z",
           dir: "api-docs",
           hash: "3f310936c550f1a640cc7cb1fe89e6acea0b012928a5dcbc023695a3ad81c043",
           name: "api-docs",
@@ -751,7 +843,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-18T10:29:02Z",
+          added: "2026-12-27T23:50:44Z",
           dir: "changelog-writer",
           hash: "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
           name: "changelog-writer",
@@ -759,7 +851,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-18T10:29:02Z",
+          added: "2026-12-27T23:50:44Z",
           dir: "meeting-notes",
           hash: "d3fda47417f891382ca73770cbef3ee7e148811783af91a66885dd42a77c7a0c",
           name: "meeting-notes",
@@ -767,7 +859,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-18T10:29:02Z",
+          added: "2026-12-27T23:50:44Z",
           dir: "pdf-forms",
           hash: "73467dde8d8504d9d355d467d081d688f98ade63cafb7fe9151d56cdef3ddb4a",
           name: "pdf-forms",
@@ -775,7 +867,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-18T10:29:03Z",
+          added: "2026-12-27T23:50:45Z",
           dir: "slide-outline",
           hash: "472a8f936182103f972e1e8a34c0ff56901e97e1c715f9e739003c7635631498",
           name: "slide-outline",
@@ -783,7 +875,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-18T10:29:02Z",
+          added: "2026-12-27T23:50:44Z",
           dir: "spreadsheet-cleanup",
           hash: "db8e791e2f3104778bfdec88f580a74335dd7f343d6a1c4d9ab5c28620836d05",
           name: "spreadsheet-cleanup",
@@ -791,7 +883,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-18T10:29:03Z",
+          added: "2026-12-27T23:50:45Z",
           dir: "test-plan",
           hash: "d5a7af9524be4666381eacd4382c9f02f42c5c5adb55bb1f3381dd794ad0ad41",
           name: "test-plan",
@@ -799,16 +891,16 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-18T10:29:12Z",
+          added: "2026-12-27T23:50:57Z",
           dir: "pr-summary",
           hash: "2d2101b2a4bf3833772818a0e82b1c130b625bd7bf1bace5468b61452e3a8e75",
           name: "pr-summary",
-          removed: "2026-12-18T10:29:13Z",
+          removed: "2026-12-27T23:50:59Z",
           source: "https://github.com/northwind/skills",
           source_commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
         },
         {
-          added: "2026-12-18T10:29:03Z",
+          added: "2026-12-27T23:50:46Z",
           dir: "code-review-checklist",
           hash: "1bcdd64e790aaa74ebb8451798247beeeb0ae05eed1a6e3c3c10c8ec732a9b2e",
           name: "code-review-checklist",
@@ -816,7 +908,7 @@ export const recording: Recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
         {
-          added: "2026-12-18T10:29:03Z",
+          added: "2026-12-27T23:50:46Z",
           dir: "commit-message",
           hash: "8e7e70fc47d3d09825bc08dfb1bd3dad38beccf72e591ad8b45a97d4b6a0be6f",
           name: "commit-message",
@@ -824,7 +916,7 @@ export const recording: Recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
         {
-          added: "2026-12-18T10:29:03Z",
+          added: "2026-12-27T23:50:46Z",
           dir: "dependency-audit",
           hash: "c40f9c451e435a860ade6a0dfe89ad9020147fa466b3945c4cc9025f5c078983",
           name: "dependency-audit",
@@ -832,7 +924,7 @@ export const recording: Recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
       ],
-      instance_id: "7198ecc2d785d8d75f762a426ce0402f",
+      instance_id: "827d4c256ad9e170fe058cd7fa840613",
       library: [
         {
           content_hash:
@@ -1471,26 +1563,6 @@ export const recording: Recording = {
         },
         {
           content_hash:
-            "8b996ebb9065d904eaef4e64b414ec0ff802de5818b4f557888caa8d83d6e2d9",
-          kind: "unmanaged",
-          name: "readme-polish",
-          placements: [
-            {
-              configuration: "claude-code",
-              kind: "symlink",
-              mode: "symlink",
-              path: "/home/me/.claude/skills/readme-polish",
-            },
-            {
-              configuration: "cursor",
-              kind: "universal",
-              mode: "universal",
-              path: "/home/me/.cursor/skills/readme-polish",
-            },
-          ],
-        },
-        {
-          content_hash:
             "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
           kind: "managed",
           name: "release-notes",
@@ -2066,7 +2138,7 @@ export const recording: Recording = {
             "plugin:8abdf957f5408cd3d60b9e73d2144b67d232a33ba7e393783aff8b92fbcabbd8",
         },
       ],
-      scan_counter: 7,
+      scan_counter: 6,
       schema_version: 9,
       settings: {
         ignore_system_files: true,
@@ -2130,6 +2202,7 @@ export const recording: Recording = {
               content_hash:
                 "1bcdd64e790aaa74ebb8451798247beeeb0ae05eed1a6e3c3c10c8ec732a9b2e",
               description: "Check a pull request against a review checklist",
+              name: "code-review-checklist",
             },
           ],
         },
@@ -2191,6 +2264,7 @@ export const recording: Recording = {
                 "db8e791e2f3104778bfdec88f580a74335dd7f343d6a1c4d9ab5c28620836d05",
               description:
                 "Tidy messy spreadsheets: headers, types and duplicates",
+              name: "spreadsheet-cleanup",
             },
           ],
         },
@@ -2251,6 +2325,7 @@ export const recording: Recording = {
               content_hash:
                 "73467dde8d8504d9d355d467d081d688f98ade63cafb7fe9151d56cdef3ddb4a",
               description: "Read, fill and flatten PDF forms",
+              name: "pdf-forms",
             },
           ],
         },
@@ -2310,6 +2385,7 @@ export const recording: Recording = {
               content_hash:
                 "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
               description: "Draft release notes from merged pull requests",
+              name: "release-notes",
             },
           ],
         },
@@ -2369,6 +2445,7 @@ export const recording: Recording = {
               content_hash:
                 "8bb3e50e1f3c72264e1af55b7f2cc0765617e8c2288f25eca0480e77408ec345",
               description: "Write a changelog entry from merged pull requests",
+              name: "changelog-house-style",
             },
           ],
         },
@@ -2428,6 +2505,7 @@ export const recording: Recording = {
               content_hash:
                 "9514aa58d4d1c835f37763f792e3ae7ce064a95b0020015e019ed1bb46ba9c1e",
               description: "Summarize yesterday's work for the daily standup",
+              name: "standup-summary",
             },
           ],
         },
@@ -2455,6 +2533,7 @@ export const recording: Recording = {
               content_hash:
                 "316400cb1a9759d349f1ee5454fd538c56835895a7b65b42a943b18ac43c7696",
               description: "Notes on the team's coding conventions",
+              name: "team-conventions",
             },
           ],
         },
@@ -2491,6 +2570,7 @@ export const recording: Recording = {
               content_hash:
                 "d5a7af9524be4666381eacd4382c9f02f42c5c5adb55bb1f3381dd794ad0ad41",
               description: "Draft a test plan for a feature, with edge cases",
+              name: "test-plan",
             },
           ],
         },
@@ -2521,6 +2601,7 @@ export const recording: Recording = {
               content_hash:
                 "b039ccadf9d9fb642bbc7df3f60dbf18b59d010375966dd91dd89078fdbe9cff",
               description: "Run the pre-release checklist",
+              name: "ship-checklist",
             },
           ],
         },
@@ -2582,6 +2663,7 @@ export const recording: Recording = {
                 "d3fda47417f891382ca73770cbef3ee7e148811783af91a66885dd42a77c7a0c",
               description:
                 "Summarize a meeting transcript into decisions and action items",
+              name: "meeting-notes",
             },
           ],
         },
@@ -2643,6 +2725,7 @@ export const recording: Recording = {
                 "8e7e70fc47d3d09825bc08dfb1bd3dad38beccf72e591ad8b45a97d4b6a0be6f",
               description:
                 "Write a conventional commit message for the staged changes",
+              name: "commit-message",
             },
           ],
         },
@@ -2670,6 +2753,7 @@ export const recording: Recording = {
               content_hash:
                 "8cae017acb1cdfa24d0df707a96173df5f5e8fcae7772fc17437261504ac05ca",
               description: "Find the commit that broke a test with git bisect",
+              name: "git-bisect-helper",
             },
           ],
         },
@@ -2681,18 +2765,18 @@ export const recording: Recording = {
             {
               content_hash:
                 "8b996ebb9065d904eaef4e64b414ec0ff802de5818b4f557888caa8d83d6e2d9",
-              id: "occurrence:56e268a238ef9a8f5382610adfdb0ed255c227421c8ee444fed715bc5b7cfb9e",
-              kind: "symlink",
-              path: "/home/me/.claude/skills/readme-polish",
-              resolved_path: "/home/me/.agentx/skills/readme-polish",
+              id: "occurrence:529a738c2ae04a1d6ea02a058d4652c92646d2f10ca1c866fc23cf84653baf78",
+              kind: "directory",
+              path: "/home/me/.agents/skills/readme-polish",
+              resolved_path: "/home/me/.agents/skills/readme-polish",
             },
             {
               content_hash:
                 "8b996ebb9065d904eaef4e64b414ec0ff802de5818b4f557888caa8d83d6e2d9",
-              id: "occurrence:c29fdb3e6da3d50203f974aecb2d918835ba09ee8a0ffeb484c8af8954c55430",
-              kind: "directory",
-              path: "/home/me/.agentx/skills/readme-polish",
-              resolved_path: "/home/me/.agentx/skills/readme-polish",
+              id: "occurrence:56e268a238ef9a8f5382610adfdb0ed255c227421c8ee444fed715bc5b7cfb9e",
+              kind: "symlink",
+              path: "/home/me/.claude/skills/readme-polish",
+              resolved_path: "/home/me/.agents/skills/readme-polish",
             },
             {
               content_hash:
@@ -2700,7 +2784,7 @@ export const recording: Recording = {
               id: "occurrence:d6f351987fed7db3c6db739e2efdc74c44f33aeb82aada2d657f980dfc15f3e8",
               kind: "symlink",
               path: "/home/me/.cursor/skills/readme-polish",
-              resolved_path: "/home/me/.agentx/skills/readme-polish",
+              resolved_path: "/home/me/.agents/skills/readme-polish",
             },
           ],
           origin: {
@@ -2713,6 +2797,7 @@ export const recording: Recording = {
               content_hash:
                 "8b996ebb9065d904eaef4e64b414ec0ff802de5818b4f557888caa8d83d6e2d9",
               description: "Tighten a README: install steps, usage and badges",
+              name: "readme-polish",
             },
           ],
         },
@@ -2773,6 +2858,7 @@ export const recording: Recording = {
               content_hash:
                 "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
               description: "Write a changelog entry from merged pull requests",
+              name: "changelog-writer",
             },
           ],
         },
@@ -2818,6 +2904,7 @@ export const recording: Recording = {
                 "3f310936c550f1a640cc7cb1fe89e6acea0b012928a5dcbc023695a3ad81c043",
               description:
                 "Write reference docs for an HTTP API from its routes",
+              name: "api-docs",
             },
           ],
         },
@@ -2879,6 +2966,7 @@ export const recording: Recording = {
                 "c40f9c451e435a860ade6a0dfe89ad9020147fa466b3945c4cc9025f5c078983",
               description:
                 "List outdated and vulnerable dependencies with upgrade notes",
+              name: "dependency-audit",
             },
           ],
         },
@@ -2924,6 +3012,7 @@ export const recording: Recording = {
                 "472a8f936182103f972e1e8a34c0ff56901e97e1c715f9e739003c7635631498",
               description:
                 "Turn notes into a slide outline with one idea per slide",
+              name: "slide-outline",
             },
           ],
         },
@@ -2951,6 +3040,7 @@ export const recording: Recording = {
               content_hash:
                 "dcf1da90fdb0708d99c6c526f616c363e5ac0190afdca8442d0f06b3e4a99b99",
               description: "Map design tokens to Tailwind classes",
+              name: "tailwind-tokens",
             },
           ],
         },
@@ -2981,6 +3071,7 @@ export const recording: Recording = {
               content_hash:
                 "af3e52a64e96b48123c164be03cc04765789369b139d3d88e3a2f89d3bd6b353",
               description: "Bump the version in every manifest",
+              name: "version-bump",
             },
           ],
         },
@@ -2988,39 +3079,39 @@ export const recording: Recording = {
       sources: [
         {
           access: "writable",
-          access_checked: "2026-12-18T10:29:02Z",
-          added: "2026-12-18T10:29:02.392889374Z",
+          access_checked: "2026-12-27T23:50:44Z",
+          added: "2026-12-27T23:50:44.218313404Z",
           commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
           default_branch: "main",
           id: "589e5cbf1b5b9694",
-          last_fetched: "2026-12-18T10:29:07Z",
+          last_fetched: "2026-12-27T23:50:51Z",
           skills: 8,
           url: "https://github.com/acme-labs/agent-skills",
         },
         {
           access: "writable",
-          access_checked: "2026-12-18T10:29:03Z",
-          added: "2026-12-18T10:29:03.969289304Z",
+          access_checked: "2026-12-27T23:50:46Z",
+          added: "2026-12-27T23:50:46.689695279Z",
           hub: true,
           id: "67bd7c5771037eaa",
-          last_fetched: "2026-12-18T10:29:07Z",
+          last_fetched: "2026-12-27T23:50:51Z",
           skills: 3,
           url: "https://github.com/example-dev/agentx-hub",
         },
         {
           access: "writable",
-          access_checked: "2026-12-18T10:29:03Z",
-          added: "2026-12-18T10:29:03.469632097Z",
+          access_checked: "2026-12-27T23:50:46Z",
+          added: "2026-12-27T23:50:45.925501897Z",
           commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
           default_branch: "main",
           id: "a522f5c3730933f5",
-          last_fetched: "2026-12-18T10:29:07Z",
+          last_fetched: "2026-12-27T23:50:51Z",
           skills: 4,
           url: "https://github.com/paperplane-dev/skills",
         },
       ],
       type: "inventory",
-      updates_checked: "2026-12-18T10:29:07Z",
+      updates_checked: "2026-12-27T23:50:51Z",
       warnings: [],
     },
   ],

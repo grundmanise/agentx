@@ -75,6 +75,7 @@ const machine = (
       {
         client: "cursor",
         enabled_plugins: {},
+        files: null,
         id: "cursor",
         name: "Cursor",
         path: "/home/me/.cursor",

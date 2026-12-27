@@ -109,6 +109,7 @@ export const configuration = (
   return {
     client: id,
     enabled_plugins: {},
+    files: null,
     id,
     name: id,
     path,

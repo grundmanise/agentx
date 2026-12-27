@@ -35,6 +35,7 @@ const configuration = (
 ): Configuration => ({
   client: id,
   enabled_plugins: {},
+  files: null,
   id,
   name,
   path: `/home/me/.${id}`,
