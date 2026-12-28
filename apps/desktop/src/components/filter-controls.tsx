@@ -341,8 +341,7 @@ export const CheckOption = ({
   children,
   track,
 }: Tracked & {
-  /** "indeterminate" for a row that stands for several of which some are checked. */
-  checked: boolean | "indeterminate";
+  checked: boolean;
   onChange: (checked: boolean) => void;
   pending?: boolean;
   children: ReactNode;

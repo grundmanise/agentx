@@ -252,51 +252,30 @@ test("the detail pane's picker makes a set of a new name with the skill in it", 
   ).toBeVisible();
 });
 
-test("the picked skills go into a set together, and out of the open one", async ({
+test("a drag of a picked skill takes every picked one into the set", async ({
   cli,
   page,
 }) => {
   await openSkills(cli, page);
-  const bar = page.getByRole("toolbar", { name: "Selected skills" });
+  const picked = /^Selected\./u;
   await row(page, "pdf").click({ modifiers: ["ControlOrMeta"] });
-  await expect(bar).toContainText("1 selected");
+  await expect(row(page, "pdf")).toHaveAccessibleDescription(picked);
   // A click alone opens the skill and clears the picks.
   await row(page, "pdf").click();
-  await expect(bar).toBeHidden();
+  await expect(row(page, "pdf")).not.toHaveAccessibleDescription(picked);
+
   await row(page, "pdf").click({ modifiers: ["ControlOrMeta"] });
   await row(page, "review").click({ modifiers: ["ControlOrMeta"] });
-  await expect(row(page, "review")).toHaveAccessibleDescription(/^Selected\./u);
-  await expect(bar).toContainText("2 selected");
-  await bar.getByRole("button", { name: "Add to set" }).click();
-  const added = [
-    { ...clientWork, skills: [LETTERS, NOTES, PDF, REVIEW] },
-    writing,
-  ];
+  await dragOver(page, row(page, "review"), setItem(page, "Client work"));
   await change(
     cli,
     ["set", "add", "--", "Client work", PDF, REVIEW],
-    added,
+    [{ ...clientWork, skills: [LETTERS, NOTES, PDF, REVIEW] }, writing],
     async () => {
-      await page.getByRole("checkbox", { name: "Client work" }).click();
+      await page.mouse.up();
     }
   );
   await expect(toasts(page)).toContainText("Added 2 skills to Client work");
-  await page.keyboard.press("Escape");
-  await expect(bar).toBeHidden();
-
-  await setItem(page, "Client work").click();
-  await row(page, "pdf").click({ modifiers: ["ControlOrMeta"] });
-  await row(page, "review").click({ modifiers: ["ControlOrMeta"] });
-  await change(
-    cli,
-    ["set", "remove", "--", "Client work", PDF, REVIEW],
-    sets,
-    async () => {
-      await bar.getByRole("button", { name: "Remove from set" }).click();
-    }
-  );
-  await expect(row(page, "pdf")).toBeHidden();
-  await expect(bar).toBeHidden();
 });
 
 test("the menu renames the open set, which stays open, and Undo makes a deleted one again", async ({

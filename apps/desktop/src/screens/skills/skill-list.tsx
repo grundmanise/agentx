@@ -1083,7 +1083,6 @@ export const SkillList = ({
         }}
       />
       {/* The last rows stay clear of the floating bar. */}
-      {picked.size > 0 && <div className="h-floating-bar flex-none" />}
       <AdoptDialog open={adopting} onOpenChange={setAdopting} />
     </section>
   );

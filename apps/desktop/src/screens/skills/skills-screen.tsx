@@ -7,7 +7,6 @@ import { useRouteKey } from "#/lib/route-key.ts";
 import { AdoptReplaceConfirm } from "#/screens/skills/actions.tsx";
 import { ForkDialogs } from "#/screens/skills/fork-dialog.tsx";
 import { skillPath } from "#/screens/skills/open.ts";
-import { PickedBar } from "#/screens/skills/picked-bar.tsx";
 import {
   filterRows,
   forksOf,
@@ -277,13 +276,6 @@ export const SkillsScreen = () => {
           />
         )}
       </section>
-      <PickedBar
-        chosen={chosen}
-        set={set}
-        onClear={() => {
-          setPicked(noKeys);
-        }}
-      />
       <ForkDialogs />
       <RenameDialogs />
       <AdoptReplaceConfirm />
