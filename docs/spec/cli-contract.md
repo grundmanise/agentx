@@ -604,7 +604,7 @@ For every other client `known` is `false`: `agent show` says so, and every comma
 - `option`: the entry `~/.agents/AGENTS.md` in OpenCode's `instructions` option.
 - `link`: a symlink in place of the instructions file. When that file holds more than white space, or is a symlink to another file, on is exit code 6 without `--replace`.
 
-Off takes away exactly that, and puts back the text a symlink replaced, as the history has it, in a file. The file another symlink led to is never changed. On makes an empty `~/.agents/AGENTS.md` when there is none. Where on or off would mean moving or merging a text, `changeable` is `false`, `reason` says why, and the command is exit code 6.
+Off takes away exactly that and does not bring back a file `--replace` replaced. The file a replaced symlink led to is never changed. On makes an empty `~/.agents/AGENTS.md` when there is none. Where on or off would mean moving or merging a text, `changeable` is `false`, `reason` says why, and the command is exit code 6.
 
 **What an edit keeps.** An edit replaces the bytes of one value and leaves every other byte: comments, order, indentation, trailing commas, line endings and options agentx does not know. A comment inside a value goes with it; one beside a removed option stays. Before it is written, the new text is parsed again and compared with the old one, and an edit that changed anything but its option is refused. A file that does not parse is never written: exit code 6 with the line and column, without quoting the file. A list written as TOML `[[tables]]` is not edited, only removed whole.
 

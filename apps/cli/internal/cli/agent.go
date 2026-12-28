@@ -229,7 +229,7 @@ func newAgentUniversalCommand(inv *invocation) *cobra.Command {
 			"for it: an import line in Claude Code's CLAUDE.md, an entry of OpenCode's\n" +
 			"instructions option, or, for another agent, a symlink in place of its\n" +
 			"instructions file. A file that holds instructions is replaced only with\n" +
-			"--replace. Off takes that away again and puts back the file it replaced.",
+			"--replace, which overwrites them. Off takes away what on added.",
 		Args:    cobra.ExactArgs(2),
 		Example: examples("agentx agent universal codex on", "make Codex read it"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -241,22 +241,12 @@ func newAgentUniversalCommand(inv *invocation) *cobra.Command {
 			case "on":
 				return inv.changeAgent(cmd, c, a, "made "+c.Name()+" read the universal instructions", func() error { return a.ReadUniversal(replace) })
 			case "off":
-				return inv.changeAgent(cmd, c, a, "stopped "+c.Name()+" from reading the universal instructions", func() error {
-					h, err := agenthistory.Load(inv.dirs.Home, a.ID)
-					if err != nil {
-						return err
-					}
-					var was []byte
-					if u := a.Universal(); u != nil {
-						was = h.Replaced(u.File)
-					}
-					return a.LeaveUniversal(was)
-				})
+				return inv.changeAgent(cmd, c, a, "stopped "+c.Name()+" from reading the universal instructions", a.LeaveUniversal)
 			}
 			return fail(exitUsage, "say on or off, not "+strconv.Quote(args[1]), "")
 		},
 	}
-	cmd.Flags().BoolVar(&replace, "replace", false, "with on, replace the agent's instructions file")
+	cmd.Flags().BoolVar(&replace, "replace", false, "with on, overwrite the agent's instructions file")
 	return cmd
 }
 
@@ -275,10 +265,14 @@ func (inv *invocation) readStdin(cmd *cobra.Command, what string) (string, error
 }
 
 // agent is the detected agent of the id and the files it is set up with.
-// A client whose files agentx does not know has the zero Agent.
+// A client whose files agentx does not know has the zero Agent. Universal is
+// there whatever is detected: an agent that does not use its skills folder
+// can read its instructions.
 func (inv *invocation) agent(id string) (scan.Client, agentconfig.Agent, error) {
-	if err := inv.detectedConfiguration(id); err != nil {
-		return nil, agentconfig.Agent{}, err
+	if id != scan.UniversalID {
+		if err := inv.detectedConfiguration(id); err != nil {
+			return nil, agentconfig.Agent{}, err
+		}
 	}
 	c, _ := scan.Lookup(id)
 	a, _ := agentconfig.For(id, c.ConfigDir(inv.dirs), inv.dirs)

@@ -248,21 +248,6 @@ func (h *History) List() (changes []Change, texts map[string]string) {
 	return changes, texts
 }
 
-// Replaced is the text the instructions file at path held before it led to
-// the universal file, nil when it does not lead there or held none.
-func (h *History) Replaced(path string) []byte {
-	for _, c := range slices.Backward(h.Changes) {
-		if c.File != path || c.Option != "" {
-			continue
-		}
-		if text, ok := h.Texts[c.OldText]; ok && c.NewText == agentconfig.Shared {
-			return []byte(text)
-		}
-		return nil
-	}
-	return nil
-}
-
 // trim drops the oldest changes beyond the bounds, and the texts nothing
 // names any more. The newest change always stays.
 func (h *History) trim() {

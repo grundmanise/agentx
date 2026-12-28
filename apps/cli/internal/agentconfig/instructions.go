@@ -8,8 +8,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
 
 // InstructionFile is one global instructions file of an agent client.
@@ -247,7 +245,7 @@ func (a Agent) Universal() *Universal {
 	case ReadsImport:
 		var f file
 		if f, err = a.read(main); err == nil {
-			line, within := imports(string(f.text), a.dirs.User)
+			line, within := a.imports(string(f.text), main)
 			u.Reads = line >= 0 || within
 			if u.Changeable = !within; within {
 				u.Reason = a.tilde(main) + " imports it in the middle of a line"
@@ -279,12 +277,15 @@ func (a Agent) Universal() *Universal {
 // fenceStart is the line that opens a block of code.
 var fenceStart = regexp.MustCompile("^(?:(`{3,})[^`]*|(~{3,}).*)$")
 
-// imports finds where a CLAUDE.md imports the universal file: line is the
+// imports finds where the text of a CLAUDE.md at path imports the universal file: line is the
 // line that does nothing else, -1 for none, and within whether another line
 // does. An import in code is none.
-func imports(text, user string) (line int, within bool) {
+func (a Agent) imports(text, path string) (line int, within bool) {
 	line = -1
-	names := []string{importLine, "@" + user + "/.agents/AGENTS.md"}
+	names := []string{importLine, "@" + UniversalFile(a.dirs)}
+	if relative, err := filepath.Rel(filepath.Dir(path), UniversalFile(a.dirs)); err == nil {
+		names = append(names, "@"+relative)
+	}
 	fence := ""
 	for i, l := range strings.Split(text, "\n") {
 		trimmed := strings.TrimSpace(l)
@@ -354,10 +355,9 @@ func (a Agent) ReadUniversal(replace bool) error {
 }
 
 // LeaveUniversal makes the agent stop reading the universal file. It takes
-// away what ReadUniversal adds, and nothing else. A symlink gives way to a
-// file with the text was, which the symlink replaced, or to nothing when was
-// is nil. Call it under the lock of agentx home.
-func (a Agent) LeaveUniversal(was []byte) error {
+// away what ReadUniversal adds, and nothing else. Call it under the lock of
+// agentx home.
+func (a Agent) LeaveUniversal() error {
 	u, err := a.changeable(false)
 	switch {
 	case err != nil:
@@ -368,10 +368,8 @@ func (a Agent) LeaveUniversal(was []byte) error {
 		return a.setImport(u.File, false)
 	case a.reads == ReadsOption:
 		return a.setListed(false)
-	case was == nil:
-		return os.Remove(u.File)
 	}
-	return home.WriteFile(u.File, was, 0o644)
+	return os.Remove(u.File)
 }
 
 // changeable is Universal for an agent that is to read the universal file or
@@ -402,7 +400,7 @@ func (a Agent) setImport(path string, on bool) error {
 	}
 	lines := strings.SplitAfter(string(f.text), "\n")
 	for {
-		at, _ := imports(strings.Join(lines, ""), a.dirs.User)
+		at, _ := a.imports(strings.Join(lines, ""), path)
 		if at < 0 {
 			return a.write(f, []byte(strings.Join(lines, "")), 0o644)
 		}

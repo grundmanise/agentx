@@ -80,15 +80,15 @@ How an agent comes to read them depends on the agent:
 | Claude Code | Adds the line `@~/.agents/AGENTS.md` to `CLAUDE.md`. |
 | OpenCode | Adds the file to the `instructions` option. |
 | Cline | Nothing: Cline always reads it. |
-| Every other agent | Replaces the agent's instructions file with a symlink to it. |
+| Every other agent | Symlinks the agent's instructions file to it. |
 
-If the agent already has instructions in that file, `on` stops and changes nothing. Add `--replace` to replace them:
+If the agent already has instructions in that file, `on` stops and changes nothing. Add `--replace` to overwrite them:
 
 ```sh
 agentx agent universal gemini-cli on --replace
 ```
 
-`off` takes away what `on` added, and puts the replaced text back.
+`off` takes away what `on` added. It doesn't bring back instructions you replaced.
 
 ## See who changed what
 

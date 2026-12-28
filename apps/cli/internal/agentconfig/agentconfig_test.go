@@ -327,7 +327,7 @@ func TestUniversalOnAndOffLeavesTheFilesAsTheyWere(t *testing.T) {
 			}
 			equal(t, "reads it", a.Universal().Reads, true)
 			equal(t, "the file", m.text(tt.file), tt.on)
-			if err := a.LeaveUniversal(nil); err != nil {
+			if err := a.LeaveUniversal(); err != nil {
 				t.Fatal(err)
 			}
 			equal(t, "reads it at last", a.Universal().Reads, false)
@@ -350,7 +350,7 @@ func TestUniversalOffTakesOutEveryEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, "the universal file", m.text(".agents/AGENTS.md"), "")
-	if err := a.LeaveUniversal(nil); err != nil {
+	if err := a.LeaveUniversal(); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "reads it", a.Universal().Reads, false)
@@ -385,10 +385,6 @@ func TestUniversalReplacesAFileOnlyWhenAsked(t *testing.T) {
 			}
 			equal(t, "the file", m.text(tt.file), "# All\n")
 			equal(t, "reads it", a.Universal().Reads, true)
-			if err := a.LeaveUniversal([]byte("mine")); err != nil {
-				t.Fatal(err)
-			}
-			equal(t, "the file at last", m.text(tt.file), "mine")
 			equal(t, "the universal file", m.text(".agents/AGENTS.md"), "# All\n")
 			if _, there := tt.files["notes.md"]; there {
 				equal(t, "the file it linked to", m.text("notes.md"), "mine")
@@ -413,6 +409,7 @@ func TestUniversalSaysWhyItCannotChange(t *testing.T) {
 		"a relative link":                   {"codex", map[string]string{".codex/config.toml": "", ".codex/AGENTS.md": "-> ../.agents/AGENTS.md"}, true, true, ""},
 		"another agent's link":              {"antigravity-cli", map[string]string{".gemini/GEMINI.md": "-> .agents/AGENTS.md"}, true, false, "~/.gemini/GEMINI.md links to it"},
 		"an import within a text":           {"claude-code", map[string]string{".claude/CLAUDE.md": "See @~/.agents/AGENTS.md."}, true, false, "~/.claude/CLAUDE.md imports it in the middle of a line"},
+		"an import by a relative path":      {"claude-code", map[string]string{".claude/CLAUDE.md": "# Mine\n@../.agents/AGENTS.md"}, true, true, ""},
 		"an import in code":                 {"claude-code", map[string]string{".claude/CLAUDE.md": "```\n@~/.agents/AGENTS.md\n```\n`@~/.agents/AGENTS.md`"}, false, true, ""},
 		"an import in code that shows code": {"claude-code", map[string]string{".claude/CLAUDE.md": "````\n```\n@~/.agents/AGENTS.md\n```\n````"}, false, true, ""},
 		"an import line and one in a text": {

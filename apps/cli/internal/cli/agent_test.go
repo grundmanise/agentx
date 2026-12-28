@@ -85,6 +85,15 @@ func TestAgentSet(t *testing.T) {
 	equal(t, "version", mutationVersion(t, h), version+4)
 }
 
+func TestAgentUniversalWithoutAnAgentThatUsesItsSkills(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.build(t, fixture{files: map[string]string{".claude/settings.json": "{}"}})
+	h.mustRun("agent", "universal", "claude-code", "on")
+	e := h.agent(h.run("--json", "agent", "show", "universal"))
+	equal(t, "readers", len(e["readers"].([]any)), 1)
+}
+
 func TestAgentInstructionsUniversal(t *testing.T) {
 	t.Parallel()
 	h := agentHome(t)
@@ -102,8 +111,6 @@ func TestAgentInstructionsUniversal(t *testing.T) {
 	equal(t, "what Codex still reads", fileBody(t, file), "# Mine\n")
 	h.mustRun("agent", "universal", "codex", "on", "--replace")
 	equal(t, "what Codex reads instead", fileBody(t, file), "# All\n")
-	h.mustRun("agent", "universal", "codex", "off")
-	equal(t, "what Codex reads again", fileBody(t, file), "# Mine\n")
 }
 
 func TestAgentHistory(t *testing.T) {
