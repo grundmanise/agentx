@@ -6,15 +6,22 @@ import type { Locator, Page } from "@playwright/test";
 import type { SkillSet } from "#/cli/events.gen.ts";
 
 import {
+  ADD_LINK,
+  addedEvents,
   createdEvents,
   inventoryAfter,
+  inventoryAfterAdd,
   NEW_SKILL,
+  sourceSkillEvents,
 } from "./fixtures/skill-create.ts";
 import { filesOf, inventory, registerShowReads } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 import { paintedFrames, recordFrames } from "./harness/frames.ts";
-import { openCreateSkillDialog } from "./harness/skills-header.ts";
+import {
+  openCreateSkillDialog,
+  skillsHeader,
+} from "./harness/skills-header.ts";
 
 const PDF = "skill:h-pdf";
 const LETTERS = "skill:h-letters";
@@ -373,4 +380,81 @@ test("a new skill goes into the sets picked for it, in one update", async ({
   await expect(
     pane(page, NEW_SKILL).getByRole("button", { name: "Open set Writing" })
   ).toBeVisible();
+});
+
+test("Add in an open set puts the skills checked into it", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page, "/#/skills/notes?set=Client+work");
+  await skillsHeader(page).getByRole("button", { name: "Add" }).click();
+  await page.getByRole("menuitem", { name: "Skills on this machine" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add to Client work" });
+  const skill = (name: string) =>
+    dialog.getByRole("checkbox", { name: new RegExp(`^${name}`, "u") });
+  // The skills it holds already are not offered.
+  await expect(skill("review")).toBeVisible();
+  await expect(skill("notes")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Add" })).toBeDisabled();
+
+  await skill("review").click();
+  const search = dialog.getByRole("searchbox", { name: "Search skills" });
+  await search.fill("convert PDF");
+  await expect(dialog.getByRole("checkbox")).toHaveCount(1);
+  await skill("pdf").click();
+  const added = [
+    { ...clientWork, skills: [LETTERS, NOTES, PDF, REVIEW] },
+    writing,
+  ];
+  await change(
+    cli,
+    ["set", "add", "--", "Client work", PDF, REVIEW],
+    added,
+    async () => {
+      await dialog.getByRole("button", { name: "Add 2" }).click();
+    }
+  );
+  await expect(dialog).toBeHidden();
+  await expect(toasts(page)).toContainText("Added 2 skills to Client work");
+  await expect(row(page, "review")).toBeVisible();
+});
+
+test("skills installed from a link in an open set go into it, in one update", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page, "/#/skills/notes?set=Client+work");
+  await skillsHeader(page).getByRole("button", { name: "Add" }).click();
+  await page.getByRole("menuitem", { name: "Skills from a link" }).click();
+  await expect(page.getByRole("dialog")).toContainText("add to Client work");
+  cli.register(["source", "skills", ADD_LINK], { events: sourceSkillEvents });
+  await page.getByRole("textbox", { name: "Link to skills" }).fill(ADD_LINK);
+  await page.keyboard.press("Enter");
+  await page.getByText("docx", { exact: true }).click();
+  await page.getByText("xlsx", { exact: true }).click();
+  await page.getByRole("button", { name: "Next" }).click();
+  cli.register(["skill", "add", ADD_LINK, "--name", "docx", "--name", "xlsx"], {
+    events: addedEvents,
+  });
+  cli.register(["set", "add", "--", "Client work", "docx", "xlsx"], {
+    events: [{ color: "blue", name: "Client work", skills: [], type: "set" }],
+  });
+  cli.register(["skill", "show", "docx"], { events: filesOf("docx") });
+  await page.getByRole("button", { name: "Install 2" }).click();
+  await expect.poll(() => cli.serveRequests.length).toBe(1);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const ids = inventoryAfterAdd.skills.flatMap((s) =>
+    ["docx", "xlsx"].includes(s.name) ? [s.logical_id] : []
+  );
+  await cli.serveEmit([
+    {
+      ...inventoryAfterAdd,
+      sets: [{ ...clientWork, skills: [LETTERS, NOTES, ...ids] }, writing],
+    },
+    { request_id: cli.requestIds.at(-1) ?? "", type: "refresh_complete" },
+  ]);
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(title(page, "Client work")).toBeVisible();
+  await expect(pane(page, "docx")).toBeVisible();
+  expect(setCommands(cli)).toHaveLength(1);
 });

@@ -29,7 +29,12 @@ import {
   Collapsible,
   CollapsibleContent,
 } from "#/components/ui/collapsible.tsx";
-import { DropdownMenuItem } from "#/components/ui/dropdown-menu.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
 import {
   InputGroup,
   InputGroupAddon,
@@ -67,6 +72,7 @@ import {
   useRailHeader,
 } from "#/screens/skills/section-rails.ts";
 import { SetMenu } from "#/screens/skills/set-menu.tsx";
+import { SetSkillsDialog } from "#/screens/skills/set-skills-dialog.tsx";
 import {
   seesUniversal,
   UNIVERSAL,
@@ -720,9 +726,7 @@ const SkillGroups = ({
     >
       {groups.length === 0 ? (
         <p className="type-secondary text-text-hint m-0 py-10 text-center">
-          {inSet && rows.length === 0
-            ? "No skills yet. Open Skills and drag some onto this set."
-            : "No skills match"}
+          {inSet && rows.length === 0 ? "No skills yet" : "No skills match"}
         </p>
       ) : (
         <div ref={virtualizer.containerRef} className="relative">
@@ -936,6 +940,67 @@ const Title = ({ set }: { set: SkillSet | undefined }) =>
  * filter row, and the rows in their groups. An open set has its own name for a title and its menu in place of the
  * actions.
  */
+/**
+ * Add in an open set's header: a menu of what can go into the set. A skill that is installed or
+ * created from here goes into it as well.
+ */
+const AddToOpenSet = ({ set }: { set: SkillSet }) => {
+  const [dialog, setDialog] = useState<"have" | "link" | "create">();
+  const openChange = (open: boolean) => {
+    if (!open) {
+      setDialog(undefined);
+    }
+  };
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button track="set.add" variant="ghost" size="sm">
+            Add
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem
+            track="set.add-have"
+            onSelect={() => {
+              setDialog("have");
+            }}
+          >
+            <span className="type-body text-text-primary">
+              Skills on this machine
+            </span>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            track="set.add-link"
+            onSelect={() => {
+              setDialog("link");
+            }}
+          >
+            <span className="type-body text-text-primary">
+              Skills from a link
+            </span>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            track="set.add-create"
+            onSelect={() => {
+              setDialog("create");
+            }}
+          >
+            <span className="type-body text-text-primary">Create skill</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <SetSkillsDialog
+        set={set}
+        open={dialog === "have"}
+        onOpenChange={openChange}
+      />
+      <AddSkillDialog open={dialog === "link"} onOpenChange={openChange} />
+      <CreateSkillDialog open={dialog === "create"} onOpenChange={openChange} />
+    </>
+  );
+};
+
 export const SkillList = ({
   set,
   rows,
@@ -1004,7 +1069,10 @@ export const SkillList = ({
               <AddSkills />
             </>
           ) : (
-            <SetMenu set={set} />
+            <>
+              <AddToOpenSet set={set} />
+              <SetMenu set={set} />
+            </>
           )}
         </div>
       </div>

@@ -5,7 +5,7 @@
 // searching them by name and description. Next shows the agents to install them in, and Install
 // runs one `skill add <link> --name <a> --name <b> [--to <configuration>]...`
 // (docs/help-center/cli/skill.mdx), which adds the source and installs them. Cancel after a lookup
-// runs nothing. The first skill installed is selected once the inventory that follows lists it; a
+// runs nothing. While a set is open, what was installed goes into it. The first skill installed is selected once the inventory that follows lists it; a
 // refusal shows under the field, or under the agents for Install.
 import { useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -41,6 +41,7 @@ import { doctorRule } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
 import { openSkill } from "#/screens/skills/open.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
+import { useOpenSet } from "#/screens/skills/sets.ts";
 import {
   addSourceHintRules,
   linkProblem,
@@ -61,6 +62,7 @@ import {
 import type { SkillCard } from "#/screens/sources/projection.ts";
 import { SelectAllRow } from "#/screens/sources/select-all-row.tsx";
 import { SkillRows } from "#/screens/sources/skill-rows.tsx";
+import { asOneUpdate, withUpdate } from "#/store/feed.ts";
 import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
 import type { Problem } from "#/store/store.ts";
@@ -158,6 +160,12 @@ const SearchField = ({
     />
   </InputGroup>
 );
+
+/** What the first step does, and the open set its skills go into. */
+const findText = (set: string | undefined) =>
+  set === undefined
+    ? "Find skills and install into your agents"
+    : `Find skills, install into your agents and add to ${set}`;
 
 /** Whether the refusal is the field's to show: not a cancel. */
 const showsUnderField = (outcome: Outcome) => !outcome.cancelled;
@@ -350,6 +358,7 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
   const library = useAppStore((s) => s.inventory?.library) ?? noEntries;
   const { chosen, choose, direct, noneChosen, remember, universal } =
     useAgentTargets();
+  const openSet = useOpenSet();
   const [step, setStep] = useState<"skills" | "agents">("skills");
   const [link, setLink] = useState("");
   // The field as it stands, for a lookup that ends after the link changed.
@@ -439,22 +448,34 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
       selected,
       targets: chosen,
     });
-    const outcome = await agentx(plan.args, {
-      label: ADD_SKILL_LABEL,
-      ownFailure: true,
-      success: (events) => installedText(events, found.url),
-    });
-    if (outcome.exitCode !== EXIT_CODES.ok) {
-      if (showsUnderField(outcome)) {
-        refuse(outcome, "skill add", found.link, plan.names);
+    await asOneUpdate(async () => {
+      const outcome = await agentx(plan.args, {
+        label: ADD_SKILL_LABEL,
+        ownFailure: true,
+        success: (events) => installedText(events, found.url),
+      });
+      if (outcome.exitCode !== EXIT_CODES.ok) {
+        if (showsUnderField(outcome)) {
+          withUpdate(() => {
+            refuse(outcome, "skill add", found.link, plan.names);
+          });
+        }
+        return;
       }
-      return;
-    }
-    const [first] = installedNames(outcome.events);
-    onClose();
-    if (first !== undefined) {
-      openSkill(first);
-    }
+      const names = installedNames(outcome.events);
+      if (openSet !== undefined && names.length > 0) {
+        await agentx(["set", "add", "--", openSet.name, ...names], {
+          label: ADD_SKILL_LABEL,
+        });
+      }
+      withUpdate(() => {
+        onClose();
+        const [first] = names;
+        if (first !== undefined) {
+          openSkill(first);
+        }
+      });
+    });
   };
 
   const refusal = problem !== undefined && (
@@ -528,7 +549,7 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
         </DialogTitle>
         <DialogDescription>
           {step === "skills"
-            ? "Find skills and install into your agents"
+            ? findText(openSet?.name)
             : `Choose the agents that get ${one ? "this skill" : "these skills"}.`}
         </DialogDescription>
       </DialogHeader>
