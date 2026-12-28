@@ -25,6 +25,12 @@ SKILLS
   skill history <name>                    List the commits or installed versions of a skill
   skill files <name>                      Read every file of a skill, with its content
   skill show <name>                       Read a skill's files, edits, update and history in one run
+  set list                                List the sets and their skills
+  set create <name> [<skill>...]          Make a set, with the skills given
+  set edit <set>                          Rename a set or change its color
+  set delete <set>                        Delete a set and keep its skills
+  set add <set> <skill>...                Add skills to a set
+  set remove <set> <skill>...             Remove skills from a set
 
 UPDATES AND PUBLISHING
   skill check-updates                     Look for upstream updates and other machines' edits
