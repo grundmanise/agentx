@@ -111,8 +111,6 @@ func TestAgentInstructionsUniversal(t *testing.T) {
 	equal(t, "what Codex still reads", fileBody(t, file), "# Mine\n")
 	h.mustRun("agent", "universal", "codex", "on", "--replace")
 	equal(t, "what Codex reads instead", fileBody(t, file), "# All\n")
-	h.mustRun("agent", "universal", "codex", "off")
-	equal(t, "what Codex reads again", fileBody(t, file), "# Mine\n")
 }
 
 func TestAgentHistory(t *testing.T) {

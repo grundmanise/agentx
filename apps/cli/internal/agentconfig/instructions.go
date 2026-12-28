@@ -8,8 +8,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
 
 // InstructionFile is one global instructions file of an agent client.
@@ -357,10 +355,9 @@ func (a Agent) ReadUniversal(replace bool) error {
 }
 
 // LeaveUniversal makes the agent stop reading the universal file. It takes
-// away what ReadUniversal adds, and nothing else. A symlink gives way to a
-// file with the text was, which the symlink replaced, or to nothing when was
-// is nil. Call it under the lock of agentx home.
-func (a Agent) LeaveUniversal(was []byte) error {
+// away what ReadUniversal adds, and nothing else. Call it under the lock of
+// agentx home.
+func (a Agent) LeaveUniversal() error {
 	u, err := a.changeable(false)
 	switch {
 	case err != nil:
@@ -371,10 +368,8 @@ func (a Agent) LeaveUniversal(was []byte) error {
 		return a.setImport(u.File, false)
 	case a.reads == ReadsOption:
 		return a.setListed(false)
-	case was == nil:
-		return os.Remove(u.File)
 	}
-	return home.WriteFile(u.File, was, 0o644)
+	return os.Remove(u.File)
 }
 
 // changeable is Universal for an agent that is to read the universal file or

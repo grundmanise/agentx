@@ -320,7 +320,7 @@ func TestUniversalOnAndOffLeavesTheFilesAsTheyWere(t *testing.T) {
 			}
 			equal(t, "reads it", a.Universal().Reads, true)
 			equal(t, "the file", m.text(tt.file), tt.on)
-			if err := a.LeaveUniversal(nil); err != nil {
+			if err := a.LeaveUniversal(); err != nil {
 				t.Fatal(err)
 			}
 			equal(t, "reads it at last", a.Universal().Reads, false)
@@ -343,7 +343,7 @@ func TestUniversalOffTakesOutEveryEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, "the universal file", m.text(".agents/AGENTS.md"), "")
-	if err := a.LeaveUniversal(nil); err != nil {
+	if err := a.LeaveUniversal(); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "reads it", a.Universal().Reads, false)
@@ -378,10 +378,6 @@ func TestUniversalReplacesAFileOnlyWhenAsked(t *testing.T) {
 			}
 			equal(t, "the file", m.text(tt.file), "# All\n")
 			equal(t, "reads it", a.Universal().Reads, true)
-			if err := a.LeaveUniversal([]byte("mine")); err != nil {
-				t.Fatal(err)
-			}
-			equal(t, "the file at last", m.text(tt.file), "mine")
 			equal(t, "the universal file", m.text(".agents/AGENTS.md"), "# All\n")
 			if _, there := tt.files["notes.md"]; there {
 				equal(t, "the file it linked to", m.text("notes.md"), "mine")
