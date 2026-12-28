@@ -245,10 +245,14 @@ func (inv *invocation) readStdin(cmd *cobra.Command, what string) (string, error
 }
 
 // agent is the detected agent of the id and the files it is set up with.
-// A client whose files agentx does not know has the zero Agent.
+// A client whose files agentx does not know has the zero Agent. Universal is
+// there whatever is detected: an agent that does not use its skills folder
+// can read its instructions.
 func (inv *invocation) agent(id string) (scan.Client, agentconfig.Agent, error) {
-	if err := inv.detectedConfiguration(id); err != nil {
-		return nil, agentconfig.Agent{}, err
+	if id != scan.UniversalID {
+		if err := inv.detectedConfiguration(id); err != nil {
+			return nil, agentconfig.Agent{}, err
+		}
 	}
 	c, _ := scan.Lookup(id)
 	a, _ := agentconfig.For(id, c.ConfigDir(inv.dirs), inv.dirs)
