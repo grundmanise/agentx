@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactElement } from "react";
 
 import type { SkillSet } from "#/cli/events.gen.ts";
@@ -29,29 +29,21 @@ import {
 } from "#/screens/skills/sets.ts";
 import { usePending } from "#/store/runner.ts";
 
-/** Whether the set holds every row, some or none. */
-const holds = (set: SkillSet, rows: SkillRow[]) => {
-  const n = rows.filter((row) =>
-    row.sets.some((s) => s.name === set.name)
-  ).length;
-  if (n === 0) {
-    return false;
-  }
-  return n === rows.length ? true : "indeterminate";
-};
+const holds = (set: SkillSet, row: SkillRow) =>
+  row.sets.some((s) => s.name === set.name);
 
 const SetOption = ({
   set,
-  rows,
+  row,
   onChange,
 }: {
   set: SkillSet;
-  rows: SkillRow[];
+  row: SkillRow;
   onChange: (add: boolean) => void;
 }) => (
   <CheckOption
     track="set-picker.toggle"
-    checked={holds(set, rows)}
+    checked={holds(set, row)}
     pending={usePending(setLabel(set.name))}
     onChange={onChange}
   >
@@ -80,13 +72,7 @@ const CreateOption = ({
 );
 
 /** The picker's search, a row per set, and the row that makes a set of a new name. */
-const Options = ({
-  rows,
-  onPick,
-}: {
-  rows: SkillRow[];
-  onPick: () => void;
-}) => {
+const Options = ({ row }: { row: SkillRow }) => {
   const sets = useSets();
   const [query, setQuery] = useState("");
   const typed = query.trim();
@@ -99,12 +85,10 @@ const Options = ({
   const isNew = typed !== "" && setCalled(sets, typed) === undefined;
 
   const change = async (set: SkillSet, add: boolean) => {
-    onPick();
-    await (add ? addToSet(set.name, rows) : removeFromSet(set.name, rows));
+    await (add ? addToSet(set.name, [row]) : removeFromSet(set.name, [row]));
   };
   const make = async () => {
-    onPick();
-    if ((await createSet(typed, rows)) !== undefined) {
+    if ((await createSet(typed, [row])) !== undefined) {
       setQuery("");
     }
   };
@@ -117,7 +101,7 @@ const Options = ({
     if (set === undefined) {
       void make();
     } else {
-      void change(set, holds(set, rows) !== true);
+      void change(set, !holds(set, row));
     }
   };
 
@@ -151,7 +135,7 @@ const Options = ({
           <SetOption
             key={set.name}
             set={set}
-            rows={rows}
+            row={row}
             onChange={(add) => {
               void change(set, add);
             }}
@@ -176,39 +160,21 @@ const Options = ({
 };
 
 /**
- * The way into sets without dragging: a popover with a checkbox per set, on for one that holds
- * every skill of `rows` and a dash for one that holds some, and a search that also makes a new set.
+ * The way into sets without dragging: a popover with a checkbox per set, on for one that holds the
+ * skill, and a search that also makes a new set.
  */
 export const SetPicker = ({
-  rows,
-  onDone,
+  row,
   children,
 }: {
-  rows: SkillRow[];
-  /** Called when the picker closes after a set was picked in it. */
-  onDone?: () => void;
+  row: SkillRow;
   /** The button that opens it. */
   children: ReactElement;
-}) => {
-  const picked = useRef(false);
-  return (
-    <Popover
-      onOpenChange={(open) => {
-        if (!open && picked.current) {
-          onDone?.();
-        }
-        picked.current = false;
-      }}
-    >
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent padding="rows" aria-label="Sets">
-        <Options
-          rows={rows}
-          onPick={() => {
-            picked.current = true;
-          }}
-        />
-      </PopoverContent>
-    </Popover>
-  );
-};
+}) => (
+  <Popover>
+    <PopoverTrigger asChild>{children}</PopoverTrigger>
+    <PopoverContent padding="rows" aria-label="Sets">
+      <Options row={row} />
+    </PopoverContent>
+  </Popover>
+);

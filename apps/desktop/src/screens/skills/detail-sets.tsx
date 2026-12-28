@@ -26,7 +26,7 @@ export const DetailSets = ({ row }: { row: SkillRow }) =>
           }}
         />
       ))}
-      <SetPicker rows={[row]}>
+      <SetPicker row={row}>
         {row.sets.length === 0 ? (
           <Button track="skill.add-to-set" variant="ghost" size="filter">
             <AddIcon size="xs" />

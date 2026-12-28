@@ -14,6 +14,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
+import { Spinner } from "#/components/ui/spinner.tsx";
 import type { Tracked } from "#/lib/track.ts";
 
 /**
@@ -30,7 +31,9 @@ export const SplitButton = ({
   onClick,
   menuLabel,
   menuTitle,
+  menuBusy = false,
   onOpenChange,
+  onMenuCloseAutoFocus,
   menu,
   track,
 }: Tracked & {
@@ -44,7 +47,11 @@ export const SplitButton = ({
   /** The trigger's accessible name. */
   menuLabel: string;
   menuTitle?: string;
+  /** Whether a command of the menu runs: a `Spinner` takes the trigger's icon's place. */
+  menuBusy?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Called as the closed menu gives the focus back to its trigger, which `preventDefault` stops. */
+  onMenuCloseAutoFocus?: (event: Event) => void;
   /** The menu's `DropdownMenuItem`s. */
   menu: ReactNode;
 }) => (
@@ -67,12 +74,15 @@ export const SplitButton = ({
           size={size === "icon" ? "icon" : "icon-sm"}
           aria-label={menuLabel}
           title={menuTitle}
+          aria-busy={menuBusy ? true : undefined}
           track={`${track}.menu`}
         >
-          <MoreIcon />
+          {menuBusy ? <Spinner /> : <MoreIcon />}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent>{menu}</DropdownMenuContent>
+      <DropdownMenuContent onCloseAutoFocus={onMenuCloseAutoFocus}>
+        {menu}
+      </DropdownMenuContent>
     </DropdownMenu>
   </ButtonGroup>
 );
