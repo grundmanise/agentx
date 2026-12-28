@@ -205,6 +205,7 @@ export interface Machine {
 export interface Source {
   id: string;
   url: string;
+  address?: string;
   alias?: string;
   hub?: boolean;
   default?: boolean;
@@ -318,6 +319,7 @@ export interface ListedSkill {
 
 export interface SettingsSource {
   url: string;
+  address?: string;
   alias?: string;
   hub?: boolean;
   default?: boolean;
