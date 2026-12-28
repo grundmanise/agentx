@@ -1,5 +1,6 @@
 // Sets on the Skills screen: dragging skills onto one in the sidebar, the set a route opens, the
-// picker of the detail pane, several skills at once, the menu of an open set and the sets of a new
+// picker of the detail pane, several skills at once, the menu of a set, its rename, the cross on a
+// skill's pill and the sets of a new
 // skill. Every change is one `agentx set` command, and shows with the inventory that follows it.
 import type { Locator, Page } from "@playwright/test";
 
@@ -321,6 +322,81 @@ test("the menu renames the open set, which stays open, and Undo makes a deleted 
     }
   );
   await expect(title(page, "Clients")).toBeVisible();
+});
+
+test("a set is renamed by a double click on it in the sidebar", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page);
+  await setItem(page, "Client work").dblclick();
+  const field = page.getByRole("textbox", { name: "New name for Client work" });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Client work");
+  await page.keyboard.press("Escape");
+  await expect(setItem(page, "Client work")).toBeVisible();
+});
+
+test("a right-click on a set in the sidebar opens its menu, and opens no set", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page);
+  await setItem(page, "Writing").click({ button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText(["Rename", "Delete set"]);
+  await expect(menu.getByRole("menuitemradio", { name: "Red" })).toBeChecked();
+  await expect(title(page, "Skills")).toBeVisible();
+
+  await menu.getByRole("menuitem", { name: "Rename" }).click();
+  await expect(menu).toBeHidden();
+  await expect(
+    page.getByRole("textbox", { name: "New name for Writing" })
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await setItem(page, "Writing").click({ button: "right" });
+  await change(
+    cli,
+    ["set", "delete", "--", "Writing"],
+    [clientWork],
+    async () => {
+      await menu.getByRole("menuitem", { name: "Delete set" }).click();
+    }
+  );
+  await expect(setItem(page, "Writing")).toHaveCount(0);
+});
+
+test("the cross on a set's pill takes the skill out of it, and moves nothing as it shows", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page);
+  await row(page, "pdf-letters").click();
+  const setsOf = pane(page, "pdf-letters").getByRole("region", {
+    name: "Sets",
+  });
+  const pill = setsOf.getByRole("button", { name: "Open set Writing" });
+  const cross = setsOf.getByRole("button", { name: "Remove from Writing" });
+  await expect(cross).toHaveCSS("opacity", "0");
+  const before = await pill.boundingBox();
+  await pill.hover();
+  await expect(cross).toHaveCSS("opacity", "1");
+  expect(await pill.boundingBox()).toEqual(before);
+
+  await change(
+    cli,
+    ["set", "remove", "--", "Writing", LETTERS],
+    [clientWork, { ...writing, skills: [] }],
+    async () => {
+      await cross.click();
+    }
+  );
+  await expect(pill).toHaveCount(0);
+  await expect(toasts(page)).toContainText("Removed pdf-letters from Writing");
+  await expect(
+    toasts(page).getByRole("button", { name: "Undo" })
+  ).toBeVisible();
 });
 
 test("a new skill goes into the sets picked for it, in one update", async ({

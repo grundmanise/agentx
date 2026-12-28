@@ -65,11 +65,13 @@ export const NavLink = ({
   nested = false,
   drop,
   over = false,
+  onDoubleClick,
   track,
 }: NavItemProps & {
   to: string;
   active: boolean;
   end?: ReactNode;
+  onDoubleClick?: () => void;
 }) => {
   const ref = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
@@ -84,6 +86,7 @@ export const NavLink = ({
       {...trackAttribute(track)}
       aria-current={active ? "page" : undefined}
       data-drop={drop}
+      onDoubleClick={onDoubleClick}
       className={navItemVariants({ active, nested, over })}
     >
       <NavContent icon={icon} label={label} end={end} />

@@ -10,6 +10,7 @@ import { SetDot } from "#/components/set-tag.tsx";
 import { DROP_NEW_SET, dropOnSet, useDrag } from "#/screens/skills/drag.ts";
 import { openSet, setPath } from "#/screens/skills/open.ts";
 import { useSkillRows } from "#/screens/skills/rows.ts";
+import { SetContextMenu } from "#/screens/skills/set-menu.tsx";
 import {
   createSet,
   renameSet,
@@ -23,9 +24,12 @@ import {
 } from "#/screens/skills/sets.ts";
 import { usePending } from "#/store/runner.ts";
 
-/** One set: a click opens it, and skills are dropped on it. Rename turns it into a field. */
+/**
+ * One set: a click opens it, a double click renames it, a right-click opens its menu, and skills
+ * are dropped on it. While it is renamed it is a field.
+ */
 const SetItem = ({
-  set: { color, name },
+  set,
   count,
   active,
 }: {
@@ -34,6 +38,7 @@ const SetItem = ({
   count: number;
   active: boolean;
 }) => {
+  const { color, name } = set;
   const drop = dropOnSet(name);
   const over = useDrag((s) => s.over === drop);
   const pending = usePending(setLabel(name));
@@ -41,25 +46,23 @@ const SetItem = ({
     ({ naming }) => naming?.kind === "set" && naming.name === name
   );
   const dot = <SetDot color={color} size="md" />;
-  if (renaming) {
-    return (
-      <NavNameField
-        icon={dot}
-        label={`New name for ${name}`}
-        initial={name}
-        maxLength={SET_NAME_LIMIT}
-        onSave={async (typed) => {
-          const renamed = await renameSet(name, typed);
-          if (renamed) {
-            stopNaming();
-          }
-          return renamed;
-        }}
-        onCancel={stopNaming}
-      />
-    );
-  }
-  return (
+  const field = (
+    <NavNameField
+      icon={dot}
+      label={`New name for ${name}`}
+      initial={name}
+      maxLength={SET_NAME_LIMIT}
+      onSave={async (typed) => {
+        const renamed = await renameSet(name, typed);
+        if (renamed) {
+          stopNaming();
+        }
+        return renamed;
+      }}
+      onCancel={stopNaming}
+    />
+  );
+  const link = (
     <NavLink
       to={setPath(name)}
       track="sidebar.set"
@@ -70,7 +73,15 @@ const SetItem = ({
       drop={drop}
       over={over}
       end={<NavCount n={count} pending={pending} />}
+      onDoubleClick={() => {
+        startNaming({ kind: "set", name });
+      }}
     />
+  );
+  return (
+    <SetContextMenu set={set} disabled={renaming}>
+      <li className="flex flex-none flex-col">{renaming ? field : link}</li>
+    </SetContextMenu>
   );
 };
 
@@ -135,13 +146,12 @@ export const SidebarSets = () => {
           className="gap-nav m-0 flex min-h-8 list-none flex-col overflow-y-auto p-0"
         >
           {sets.map((set) => (
-            <li key={set.name} className="flex flex-none flex-col">
-              <SetItem
-                set={set}
-                count={counts.get(set.name) ?? 0}
-                active={set.name === open?.name}
-              />
-            </li>
+            <SetItem
+              key={set.name}
+              set={set}
+              count={counts.get(set.name) ?? 0}
+              active={set.name === open?.name}
+            />
           ))}
         </ul>
       )}
