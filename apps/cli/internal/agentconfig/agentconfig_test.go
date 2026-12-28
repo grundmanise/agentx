@@ -368,7 +368,7 @@ func TestUniversalSaysWhyItCannotChange(t *testing.T) {
 		reason string
 	}{
 		"it always reads it":                {"cline", nil, true, false, "it always reads it"},
-		"its file has text":                 {"codex", map[string]string{".codex/AGENTS.md": "mine"}, false, false, "~/.codex/AGENTS.md already has text"},
+		"its file is not empty":             {"codex", map[string]string{".codex/AGENTS.md": "mine"}, false, false, "~/.codex/AGENTS.md is not empty"},
 		"its file links elsewhere":          {"codex", map[string]string{".codex/AGENTS.md": "-> ../notes.md"}, false, false, "~/.codex/AGENTS.md links to another file"},
 		"it reads another file instead":     {"codex", map[string]string{".codex/AGENTS.override.md": "mine"}, false, false, "it reads ~/.codex/AGENTS.override.md instead of ~/.codex/AGENTS.md"},
 		"its own file is empty":             {"codex", map[string]string{".codex/AGENTS.md": "\n"}, false, true, ""},
