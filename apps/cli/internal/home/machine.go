@@ -41,7 +41,7 @@ func MachineID(ctx context.Context, dir string, env map[string]string, u RefUpda
 		if id, err = storedMachineID(dir); id != "" || err != nil { // stored meanwhile by another command
 			return err
 		}
-		id, err = ResetMachineID(dir)
+		id, err = ResetMachineID(dir, nil)
 		return err
 	})
 	return id, DerivedRandom, err
@@ -88,15 +88,23 @@ func storedMachineID(dir string) (string, error) {
 }
 
 // ResetMachineID stores a new random id in machine.json and returns it. From
-// then on the machine id is random even where a platform id exists. The
-// caller holds the lock.
-func ResetMachineID(dir string) (string, error) {
+// then on the machine id is random even where a platform id exists. with,
+// when set, stages on the mutation that stores the id what changes with it.
+// The caller holds the lock.
+func ResetMachineID(dir string, with func(m *Mutation, id string)) (string, error) {
 	var b [16]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "", err
 	}
 	id := hex.EncodeToString(b[:])
-	return id, replaceFile(dir, machinePath(dir), []byte(`{"id": "`+id+`"}`+"\n"))
+	m := NewMutation(dir)
+	if err := m.ReplaceFile(machinePath(dir), []byte(`{"id": "`+id+`"}`+"\n")); err != nil {
+		return "", err
+	}
+	if with != nil {
+		with(m, id)
+	}
+	return id, m.Apply(nil) // no ref step
 }
 
 func platformID(env map[string]string) string {

@@ -139,6 +139,7 @@ func (inv *invocation) alignLoose(ctx context.Context, name string) (string, err
 			m.Remove(link, state)
 			m.Link(filepath.Join(filepath.Dir(link), to), target)
 		}
+		inv.moveInSets(m, inv.renamedOwn(name, to))
 		return m.Apply(inv.refs(ctx))
 	})
 	if err != nil {
@@ -183,6 +184,7 @@ func (inv *invocation) alignFolder(ctx context.Context, folder string, claimed m
 		if state, err := home.State(lib); err == nil && linksTo(state, lib, folder) {
 			m.Remove(lib, state)
 			m.Link(inv.libraryPath(to), renamed)
+			inv.moveInSets(m, inv.renamedOwn(name, to))
 		}
 		return m.Apply(inv.refs(ctx))
 	})
@@ -194,6 +196,12 @@ func (inv *invocation) alignFolder(ctx context.Context, folder string, claimed m
 	}
 	inv.out.warn(renamedNote(name, to))
 	return renamed, nil
+}
+
+// renamedOwn is the machine's own skill called name, whose folders are
+// renamed to to, for moveInSets.
+func (inv *invocation) renamedOwn(name, to string) []home.SetMove {
+	return []home.SetMove{{From: inv.machineSkillID(name), To: home.SetSkill{ID: inv.machineSkillID(to), Name: to}}}
 }
 
 // renameStep records that the directory from moves to to beside it.

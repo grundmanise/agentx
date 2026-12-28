@@ -962,6 +962,7 @@ func (inv *invocation) install(ctx context.Context, b *batch, gitDir string, ver
 			m.Discard()
 			return err
 		}
+		inv.moveInSets(m, inv.takenOver(dones, records))
 		// After the apply, not before it: a journal that could not be
 		// written leaves nothing for recovery to need, and calling it
 		// journaled would keep this run's staging refs in the store
@@ -1000,6 +1001,28 @@ func enteredLibrary(dones []*installed, records map[string]lineage.Record) []hom
 		added = append(added, in)
 	}
 	return added
+}
+
+// takenOver are the machine's own skills that skills of dones took the place
+// of, for moveInSets: one an import installs from its source, under the name
+// the tool gave it too, one the library held at that version, and one whose
+// folder in an agent client's own skills directory became a placement.
+// records is the lineage as the run read it under the lock.
+func (inv *invocation) takenOver(dones []*installed, records map[string]lineage.Record) []home.SetMove {
+	var moves []home.SetMove
+	for _, done := range dones {
+		v := done.v
+		held := done.adopted && records[v.name].Kind != lineage.KindManaged
+		if !held && !v.replace && !done.tookOver() {
+			continue
+		}
+		to := home.SetSkill{ID: scan.SourceSkillID(v.imp.Source, v.dir), Name: v.name}
+		moves = append(moves, home.SetMove{From: inv.machineSkillID(v.name), To: to})
+		if v.alias != "" {
+			moves = append(moves, home.SetMove{From: inv.machineSkillID(v.alias), To: to})
+		}
+	}
+	return moves
 }
 
 // errNothingInstalled ends the mutation of a run whose every skill was

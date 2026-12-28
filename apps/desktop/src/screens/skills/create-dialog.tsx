@@ -1,6 +1,6 @@
 // The Create skill dialog: a name and a one-line description, which `skill new` turns into a
-// hub skill, placed in every agent (docs/help-center/cli/fork.mdx). The Skills and
-// Add skills headers open it. Its Create selects the new skill once the inventory that follows
+// hub skill, placed in every agent (docs/help-center/cli/fork.mdx), and, once there is a set, the
+// sets it goes into, the open one picked. The Skills header and the palette open it. Its Create selects the new skill once the inventory that follows
 // lists it. With Open editor after creating a skill on (Settings, Editor), it then opens its
 // SKILL.md in the editor the user chose; off, the Created toast offers Open editor. A name the CLI
 // refuses (exit 6: taken, or outside the grammar) shows its message under Name.
@@ -10,6 +10,7 @@ import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { CliEvent } from "#/cli/events.gen.ts";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
+import { SetDot } from "#/components/set-tag.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Dialog,
@@ -22,6 +23,7 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { Toggle } from "#/components/ui/toggle.tsx";
 import { doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import { useAppSettings } from "#/lib/app-settings.ts";
 import { openInEditor } from "#/lib/editor.ts";
@@ -34,6 +36,8 @@ import {
 } from "#/lib/skill-name.ts";
 import { skillFile } from "#/screens/skills/edit.ts";
 import { openSkill } from "#/screens/skills/open.ts";
+import { useOpenSet, useSets } from "#/screens/skills/sets.ts";
+import { asOneUpdate, withUpdate } from "#/store/feed.ts";
 import type { Outcome } from "#/store/runner.ts";
 import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
 import type { Problem } from "#/store/store.ts";
@@ -109,11 +113,52 @@ const editSkill = (name: string) => {
   }
 };
 
+/** The sets there are, each a pill that is on while the new skill goes into it. */
+const SetChoices = ({
+  picked,
+  onChange,
+}: {
+  picked: string[];
+  onChange: (picked: string[]) => void;
+}) => {
+  const sets = useSets();
+  return sets.length === 0 ? null : (
+    <fieldset className="m-0 min-w-0 border-0 p-0">
+      <legend className="type-secondary text-text-secondary mb-2 p-0">
+        Sets
+      </legend>
+      <div className="max-h-set-choices flex flex-wrap gap-1 overflow-y-auto">
+        {sets.map(({ color, name }) => (
+          <Toggle
+            key={name}
+            kind="choice-pill"
+            track="create-dialog.set"
+            title={name}
+            pressed={picked.includes(name)}
+            onPressedChange={(on) => {
+              onChange(
+                on ? [...picked, name] : picked.filter((s) => s !== name)
+              );
+            }}
+          >
+            <SetDot color={color} size="md" />
+            <span className="max-w-set-choice truncate">{name}</span>
+          </Toggle>
+        ))}
+      </div>
+    </fieldset>
+  );
+};
+
 /** The fields, what went wrong under them, and the buttons. Mounted while the dialog is open. */
 const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [refusal, setRefusal] = useState<Refusal | undefined>();
+  const openSet = useOpenSet();
+  const [picked, setPicked] = useState(
+    openSet === undefined ? [] : [openSet.name]
+  );
   const opens = useAppSettings((s) => s.preferences.open_after_create) ?? false;
   const pending = usePending(CREATE_SKILL_LABEL);
   const nameId = useId();
@@ -134,32 +179,44 @@ const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
       return;
     }
     setRefusal(undefined);
-    const outcome = await agentx(createArgs(name, description.trim()), {
-      action: opens
-        ? undefined
-        : (events) => ({
-            label: "Open editor",
-            onClick: () => {
-              editSkill(createdName(events, name));
-            },
-            track: "toast.open-editor",
-          }),
-      label: CREATE_SKILL_LABEL,
-      ownFailure: true,
-      success: (events) => `Created ${createdName(events, name)} skill`,
-    });
-    if (outcome.exitCode !== EXIT_CODES.ok) {
-      if (!outcome.cancelled) {
-        setRefusal(refusalOf(outcome, name));
+    await asOneUpdate(async () => {
+      const outcome = await agentx(createArgs(name, description.trim()), {
+        action: opens
+          ? undefined
+          : (events) => ({
+              label: "Open editor",
+              onClick: () => {
+                editSkill(createdName(events, name));
+              },
+              track: "toast.open-editor",
+            }),
+        label: CREATE_SKILL_LABEL,
+        ownFailure: true,
+        success: (events) => `Created ${createdName(events, name)} skill`,
+      });
+      if (outcome.exitCode !== EXIT_CODES.ok) {
+        if (!outcome.cancelled) {
+          withUpdate(() => {
+            setRefusal(refusalOf(outcome, name));
+          });
+        }
+        return;
       }
-      return;
-    }
-    const created = createdName(outcome.events, name);
-    onClose();
-    openSkill(created);
-    if (opens) {
-      editSkill(created);
-    }
+      const created = createdName(outcome.events, name);
+      for (const set of picked) {
+        // oxlint-disable-next-line no-await-in-loop -- one command at a time, in order
+        await agentx(["set", "add", "--", set, created], {
+          label: CREATE_SKILL_LABEL,
+        });
+      }
+      withUpdate(() => {
+        onClose();
+        openSkill(created);
+        if (opens) {
+          editSkill(created);
+        }
+      });
+    });
   };
 
   return (
@@ -237,6 +294,7 @@ const CreateSkillForm = ({ onClose }: { onClose: () => void }) => {
           <ProblemText problem={refusal.problem} keep={[refusal.name]} />
         )}
       </div>
+      <SetChoices picked={picked} onChange={setPicked} />
       <DialogFooter>
         <DialogClose asChild>
           <Button track="create-dialog.cancel" variant="ghost">

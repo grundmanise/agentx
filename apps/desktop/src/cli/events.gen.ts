@@ -24,6 +24,17 @@ export type DriftState =
   | "upstream removed"
   | "not published"
   | (string & Record<never, never>);
+export type SetColor =
+  | "red"
+  | "orange"
+  | "amber"
+  | "lime"
+  | "green"
+  | "teal"
+  | "sky"
+  | "blue"
+  | "violet"
+  | "pink";
 export type PlacementMode = "symlink" | "copy" | "universal";
 export type PlacementKind = "symlink" | "copy" | "directory" | "universal";
 export type ConfigurationPlacement = "symlink" | "copy" | "universal";
@@ -256,6 +267,11 @@ export interface SnapshotSkill {
   placements: string[];
 }
 
+export interface SetSkill {
+  id: string;
+  name: string;
+}
+
 export interface Inventory {
   instance_id: string;
   scan_counter: number;
@@ -268,6 +284,7 @@ export interface Inventory {
   library: LibraryEntry[];
   installs: Install[];
   arrivals: Arrival[];
+  sets: SkillSet[];
   adoptable: Adoptable[];
   mcp_servers: McpServer[];
   plugins: Plugin[];
@@ -370,6 +387,12 @@ export interface Arrival {
   subpath: string;
   name: string;
   time: string;
+}
+
+export interface SkillSet {
+  name: string;
+  color: SetColor;
+  skills: string[];
 }
 
 export interface Adoptable {
@@ -723,6 +746,14 @@ export interface InstallableSkillEvent {
   source_hash?: string;
 }
 
+export interface SetEvent {
+  type: "set";
+  schema_version: number;
+  name: string;
+  color: SetColor;
+  skills: SetSkill[];
+}
+
 export interface ErrorEvent {
   type: "error";
   schema_version: number;
@@ -841,6 +872,7 @@ export type CliEvent =
   | PullEvent
   | PublishEvent
   | InstallableSkillEvent
+  | SetEvent
   | ErrorEvent
   | ResultEvent
   | LogEvent

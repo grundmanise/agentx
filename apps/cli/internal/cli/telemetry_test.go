@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -240,6 +241,31 @@ func TestTelemetryServe(t *testing.T) {
 	}
 	if want := []string{"command_run", "serve_start", "command_run"}; !reflect.DeepEqual(events, want) {
 		t.Errorf("events = %v, want %v", events, want)
+	}
+}
+
+// TestTelemetrySets: every event says how many sets the machine has, each set
+// command is an event of its own, and no name of a set is sent.
+func TestTelemetrySets(t *testing.T) {
+	t.Parallel()
+	h, c := telemetryHarness(t)
+	h.mustRun("config", "set", "telemetry", "on")
+	h.mustRun("set", "create", "Client work")
+	h.mustRun("set", "create", "Writing")
+	h.mustRun("set", "delete", "Writing")
+
+	var got []string
+	for _, e := range c.entries(t) {
+		props := e["properties"].(map[string]any)
+		got = append(got, fmt.Sprint(props["command"], " ", props["sets"]))
+	}
+	if want := []string{"config set 0", "set create 1", "set create 2", "set delete 1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("commands and sets sent = %v, want %v", got, want)
+	}
+	for _, name := range []string{"Client work", "Writing"} {
+		if strings.Contains(c.raw(), name) {
+			t.Errorf("a body carries the set's name %q:\n%s", name, c.raw())
+		}
 	}
 }
 

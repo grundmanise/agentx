@@ -117,11 +117,12 @@ and to make agentx better for you.
 It may send:
   - the command name, without arguments or values
   - the exit code and how long it took
+  - how many sets you have, never their names
   - the app version, release channel, OS and CPU type
   - a non-reversible, hashed anonymous id
   - crash reports, with every path removed
 
-It never sends paths, skill or server names, URLs, or anything you type.
+It never sends paths, skill, set or server names, URLs, or anything you type.
 Your IP address is not stored.
 Details: https://docs.agentx.wtf/telemetry
 Change it any time: agentx config set telemetry on|off`
@@ -230,14 +231,17 @@ func (inv *invocation) telemetryClient(ctx context.Context) (posthog.Client, str
 	return inv.posthog, id
 }
 
-// capture sends one event while telemetry is recording. Sending never fails
-// a command, so neither does this.
+// capture sends one event while telemetry is recording, with how many sets
+// this machine has. Sending never fails a command, so neither does this.
 func (inv *invocation) capture(ctx context.Context, event string, props posthog.Properties) {
 	client, id := inv.telemetryClient(ctx)
 	if client == nil {
 		return
 	}
 	props["command"] = inv.command
+	if sets, err := home.LoadSets(inv.dirs.Home); err == nil {
+		props["sets"] = len(sets)
+	}
 	_ = client.Enqueue(posthog.Capture{DistinctId: id, Event: event, Properties: props})
 }
 

@@ -71,4 +71,6 @@ agentx machine reset-id
 
 Reset the id when two computers show the same id, for example after you clone a virtual machine. The new id is random. agentx keeps using it until you delete `machine.json` in agentx home. agentx then computes the id from the platform id again, or generates a new random id if the computer has no platform id.
 
+Your skills stay in their [sets](/cli/set).
+
 If another agentx command is running, `rename` and `reset-id` wait for it to finish.
