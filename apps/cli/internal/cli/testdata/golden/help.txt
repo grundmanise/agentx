@@ -19,7 +19,7 @@ SKILLS
   skill list                              List the library: sources, states and placements
   skill place <name>                      Place a skill, or put its placements back
   skill remove <name>                     Remove a skill from a client or from the machine
-  skill rename <old> <new>                Rename a hub skill
+  skill rename <old> <new>                Rename a skill
   skill relink <name> <folder>            Tell agentx where a skill's folder moved to
   skill diff <name>                       Show unpublished edits, or what an update changes
   skill history <name>                    List the commits or installed versions of a skill

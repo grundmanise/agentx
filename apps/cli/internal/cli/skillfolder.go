@@ -486,21 +486,28 @@ func (inv *invocation) layTipJournal(ctx context.Context, f forkSite, t tipLayin
 // replaceFolder plans, into m, the replacement of the skill's folder,
 // whose state is captured, by the version laid, which lay lays out: the
 // removal of the folder, retained beside it until the mutation is
-// verified, and the publish of the new content, staged beside it with
-// carried and a .git at its root carried over, but for a path the version
-// holds, whose file replaces the carried one as git checkout replaces it.
+// verified, and the publish of the new content, see moveFolder.
 func replaceFolder(m *home.Mutation, folder, captured string, laid version, lay func(dest string) error, carried []string) error {
-	if lexists(filepath.Join(folder, ".git")) {
+	return moveFolder(m, folder, folder, captured, laid, lay, carried)
+}
+
+// moveFolder plans, into m, the replacement of the skill's folder from,
+// whose state is captured, by the version laid in the folder to: the new
+// content is staged beside to with carried and a .git at from's root
+// carried over, but for a path the version holds, whose file replaces the
+// carried one as git checkout replaces it.
+func moveFolder(m *home.Mutation, from, to, captured string, laid version, lay func(dest string) error, carried []string) error {
+	if lexists(filepath.Join(from, ".git")) {
 		carried = append(slices.Clip(carried), ".git")
 	}
-	staged := m.Sibling(folder, "staged")
-	fingerprint, err := stageVersion(staged, lay, laid, folder, carried)
+	staged := m.Sibling(to, "staged")
+	fingerprint, err := stageVersion(staged, lay, laid, from, carried)
 	if err != nil {
 		_ = home.RemoveTree(staged)
-		return libraryFailure(filepath.Dir(folder), err)
+		return libraryFailure(filepath.Dir(to), err)
 	}
-	m.Remove(folder, captured)
-	m.Publish(folder, staged, fingerprint)
+	m.Remove(from, captured)
+	m.Publish(to, staged, fingerprint)
 	return nil
 }
 

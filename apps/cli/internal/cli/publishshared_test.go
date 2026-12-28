@@ -323,7 +323,7 @@ exec `+real+` "$@"
 // shared source makes before it judges the skill's edits.
 func TestSharedPublishRefusal(t *testing.T) {
 	t.Parallel()
-	ok := sharedPublishState{name: "alpha", library: "/lib", held: true, readable: true, url: "https://example.com/s", added: true,
+	ok := sharedPublishState{name: "alpha", done: donePublished, library: "/lib", held: true, readable: true, url: "https://example.com/s", added: true,
 		libPath: "/lib/alpha", ident: gitx.Ident{Name: "Ada", Email: "ada@example.com"}}
 	for _, tc := range []struct {
 		name string

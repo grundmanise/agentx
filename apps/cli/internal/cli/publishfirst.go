@@ -81,7 +81,7 @@ func (inv *invocation) publishFirst(ctx context.Context, name string, entry home
 	config := inv.git.ReadUserConfig(ctx, p.gitDir)
 	inv.excludes.Do(func() { inv.excludesPath = config.ExcludesFile })
 	p.ident = config.Ident.Sanitised()
-	if f := sharedPublishRefusal(sharedPublishState{name: name, held: true, readable: true, added: true, url: entry.URL,
+	if f := sharedPublishRefusal(sharedPublishState{name: name, done: p.done, held: true, readable: true, added: true, url: entry.URL,
 		pending: inv.mergePending(name), unrecordable: tree.Unrecordable, libPath: site.folder, ident: p.ident}); f != nil {
 		return f
 	}
@@ -130,7 +130,7 @@ func (inv *invocation) judgeFirst(ctx context.Context, p *sharedPublish) *failur
 			return refuse(exitRefused, shownURL(src.URL)+" already holds a skill called "+p.name+", so yours was not published", "")
 		}
 		p.commit, p.rec.Import.Path = p.tip, sk.Subpath
-		return inv.importShared(ctx, p, src, p.tip)
+		return inv.importShared(ctx, p, p.tip)
 	}
 	for _, at := range []string{publishFolder, p.rec.Import.Path} {
 		kind, _, err := inv.entryAt(ctx, p.repo, p.tip, at)
@@ -144,7 +144,7 @@ func (inv *invocation) judgeFirst(ctx context.Context, p *sharedPublish) *failur
 	if f := inv.findBranch(ctx, &p.sourceCommit); f != nil {
 		return f
 	}
-	return inv.writeShared(ctx, p, src)
+	return inv.writeShared(ctx, p)
 }
 
 // stageFirstPublish makes the skill of p a managed skill of the source it was

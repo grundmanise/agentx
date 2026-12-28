@@ -68,7 +68,7 @@ func (inv *invocation) removeFork(ctx context.Context, name string, remote bool)
 
 // judgeForkRemoval runs every refusal of a fork's removal before anything
 // changes: a merge pending for the fork, exit code 4, and with remote a
-// skill here that is no fork, see notOfTheHubRemote, and no hub, both
+// skill here that is no fork, which has no source, and no hub, both
 // exit code 6, a hub git cannot reach, exit code 3, and a name that is no
 // fork here or there, exit code 5. It returns nil and no error when name is no fork of this machine and remote
 // is not asked for.
@@ -104,9 +104,9 @@ func (inv *invocation) judgeForkRemoval(ctx context.Context, name string, remote
 		return r, nil
 	}
 	if r.tip == "" {
-		managed := values[lineage.ManagedRef(name)]
-		if _, inLibrary := librarySkill(inv.dirs.Library, name); inLibrary || managed != "" {
-			return nil, inv.notOfTheHubRemote(ctx, gitDir, name, managed)
+		if _, inLibrary := librarySkill(inv.dirs.Library, name); inLibrary {
+			return nil, fail(exitRefused, sanitised(name)+" has no source, so there is nothing to delete remotely",
+				"remove it from this machine with '"+skillCommand("remove", name)+"'")
 		}
 	}
 	var entry home.Source
@@ -129,27 +129,6 @@ func (inv *invocation) judgeForkRemoval(ctx context.Context, name string, remote
 	return r, nil
 }
 
-// notOfTheHubRemote refuses --remote for a skill this machine holds
-// that is not one of the hub's, exit code 6, before the hub is looked up or
-// fetched: a managed skill of a shared source, whose branch's tip is
-// managed, which agentx never deletes anything from, named by the source
-// that commit records, or an unmanaged skill, managed empty, which has no
-// source at all. A tip whose message git cannot read or that records no
-// source is still refused, naming no source.
-func (inv *invocation) notOfTheHubRemote(ctx context.Context, gitDir, name, managed string) error {
-	alone := "remove it from this machine with '" + skillCommand("remove", name) + "'"
-	if managed == "" {
-		return fail(exitRefused, sanitised(name)+" has no source, so there is nothing to delete remotely", alone)
-	}
-	from := "a source other than the hub"
-	if message, err := inv.git.Isolated(ctx, gitDir, "log", "-1", "--format=%B", managed); err == nil {
-		if imported, err := lineage.Parse(message); err == nil && imported.Source != "" {
-			from = shownURL(imported.Source)
-		}
-	}
-	return fail(exitRefused, sanitised(name)+" comes from "+from+", and agentx deletes skills only from the hub", alone)
-}
-
 // runForkRemoval removes the fork here, when this machine has one, then,
 // with remote, deletes the hub's branch, and reports both. A
 // remote deletion that fails after the removal here says the removal came
@@ -170,7 +149,9 @@ func (inv *invocation) runForkRemoval(ctx context.Context, r *forkRemoval) error
 		deleted = inv.deleteRemoteFork(ctx, r, done)
 	}
 	if plan != nil {
-		plan.remote = r.remote && r.there != "" && deleted == nil
+		if r.remote && r.there != "" && deleted == nil {
+			plan.remote = forkBranch(r.name) + " from the hub"
+		}
 		plan.quiet = r.quiet
 		if err := inv.reportRemoved(ctx, *plan, inv.detectedTargets()); err != nil {
 			return err

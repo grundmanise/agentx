@@ -29,7 +29,7 @@ import (
 // of one with no source, is refused, exit 6, before the hub is fetched.
 func TestSkillRemoveOfAFork(t *testing.T) {
 	t.Parallel()
-	a, b, s, remote := twoHomes(t)
+	a, b, _, remote := twoHomes(t)
 	lib := filepath.Join(a.library, "alpha")
 	claude := filepath.Join(a.home, ".claude", "skills", "alpha")
 	a.mustRun("skill", "place", "alpha", "--copy")
@@ -142,20 +142,13 @@ func TestSkillRemoveOfAFork(t *testing.T) {
 	b.mustRun("skill", "publish", "beta")
 	equal(t, "the remote's beta, published again", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/beta"), bTips["beta"])
 
-	// --remote deletes only from the hub: a skill of a shared
-	// source and one with no source are refused before it is fetched.
-	b.mustRun("skill", "add", s.url, "--name", "alpha")
+	// --remote of a skill with no source is refused before the hub is
+	// fetched.
 	writeFile(t, mkdirs(t, filepath.Join(b.library, "mine"), "SKILL.md"), skill("mine", "My own"))
-	refused := func(name string) string {
-		out := b.run("--json", "skill", "remove", name, "--remote")
-		equal(t, name+" --remote: exit", out.exit, 6)
-		equal(t, name+" --remote: progress", len(b.eventsOfType(out.stdout, "progress")), 0)
-		message, _ := b.one(out.stdout, "error")["message"].(string)
-		return message
-	}
-	equal(t, "alpha --remote: message", refused("alpha"), "alpha comes from "+s.url+", and agentx deletes skills only from the hub")
-	contains(t, "mine --remote: message", refused("mine"), "mine has no source")
-	equal(t, "b's alpha, kept", b.ref(lineage.ManagedRef("alpha")) != "", true)
+	out = b.run("--json", "skill", "remove", "mine", "--remote")
+	equal(t, "mine --remote: exit", out.exit, 6)
+	equal(t, "mine --remote: progress", len(b.eventsOfType(out.stdout, "progress")), 0)
+	contains(t, "mine --remote: message", b.one(out.stdout, "error")["message"].(string), "mine has no source")
 }
 
 // TestSkillRemoveOfAForkRecoversWhereItWasKilled kills a fork's removal

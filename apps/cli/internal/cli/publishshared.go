@@ -35,10 +35,11 @@ import (
 // commit writes, so the skill stays managed and reads current.
 
 // sharedPublishState is what a publish of a managed skill of a shared
-// source reads before it judges the skill's edits, see
-// sharedPublishRefusal.
+// source, or a rename or removal of one there, reads before it judges the
+// skill's edits, see sharedPublishRefusal.
 type sharedPublishState struct {
 	name         string
+	done         string     // what the command does to the skill: published, renamed or removed
 	library      string     // the library directory, for the refusal of a skill it does not hold
 	held         bool       // the library holds the skill's directory
 	readable     bool       // the import branch records a version agentx can read
@@ -59,37 +60,47 @@ type sharedPublishState struct {
 // code 6; whose directory holds what git cannot record, exit code 6; and
 // for a user with no git identity, exit code 6, since the commit goes to
 // a repository of others under the user's own name, never the machine's.
-// Nil is a skill whose edits can be judged. Pure.
+// Nil is a skill whose edits can be judged. Only a publish is told what to
+// run next. Pure.
 func sharedPublishRefusal(st sharedPublishState) *failure {
 	again := "run '" + publishCommand(st.name) + "' again"
+	hint := func(h string) string {
+		if st.done != donePublished {
+			return ""
+		}
+		return h
+	}
 	switch {
 	case !st.held:
 		return refuse(exitNotFound, fmt.Sprintf("the library holds no skill called %q at %s", st.name, st.library),
-			"run 'agentx skill list' to see what the library holds")
+			hint("run 'agentx skill list' to see what the library holds"))
 	case !st.readable:
 		return refuse(exitRefused, "the import branch "+lineage.ManagedRef(st.name)+" records no version agentx can read",
-			"run 'agentx doctor' and check the store it names")
+			hint("run 'agentx doctor' and check the store it names"))
 	case !st.added:
-		return refuse(exitNotFound, st.name+" was installed from "+shownURL(st.url)+", which was removed from this machine, so it cannot be published",
-			"run 'agentx source add "+sourceAddArg(st.url, "")+"' to add it again, then publish again").wrap(errSourceRemoved)
+		return refuse(exitNotFound, st.name+" was installed from "+shownURL(st.url)+", which was removed from this machine, so it cannot be "+st.done,
+			hint("run 'agentx source add "+sourceAddArg(st.url, "")+"' to add it again, then publish again")).wrap(errSourceRemoved)
 	case st.pending:
-		return pendingMergeRefusal(st.name, "published")
+		return pendingMergeRefusal(st.name, st.done)
 	case st.removed:
-		return refuse(exitRefused, "the last update check found that "+shownURL(st.url)+" no longer holds "+st.name+", so it cannot be published",
-			"run '"+checkUpdatesCommand+"' once the source holds it again, then publish again")
+		return refuse(exitRefused, "the last update check found that "+shownURL(st.url)+" no longer holds "+st.name+", so it cannot be "+st.done,
+			hint("run '"+checkUpdatesCommand+"' once the source holds it again, then publish again"))
 	case len(st.unrecordable) > 0:
 		paths := make([]string, len(st.unrecordable))
 		for i, p := range st.unrecordable {
 			paths[i] = quotedPath(st.libPath + "/" + p)
 		}
-		return refuse(exitRefused, fmt.Sprintf("%s holds %s, which git cannot record, so it cannot be published", st.name, strings.Join(paths, ", ")),
-			"move it out of the skill, then "+again)
+		return refuse(exitRefused, fmt.Sprintf("%s holds %s, which git cannot record, so it cannot be %s", st.name, strings.Join(paths, ", "), st.done),
+			hint("move it out of the skill, then "+again))
 	case st.ident.Name == "" || st.ident.Email == "":
-		return refuse(exitRefused, "git has no user.name and user.email for this machine, and a publish to "+shownURL(st.url)+" is a commit under your own name",
-			"set them with git config --global user.name \"Your Name\" and git config --global user.email you@example.com, then "+again)
+		return refuse(exitRefused, "git has no user.name and user.email for this machine, and "+shownURL(st.url)+" gets a commit under your own name",
+			hint("set them with git config --global user.name \"Your Name\" and git config --global user.email you@example.com, then "+again))
 	}
 	return nil
 }
+
+// donePublished is what a publish does to a skill, as a refusal says it.
+const donePublished = "published"
 
 // sharedPublish is one publish of a managed skill of a shared source, as
 // it goes: what it read and what it found.
@@ -107,7 +118,7 @@ type sharedPublish struct {
 // publishing is the publish of the skill called name with the message -m
 // gives.
 func (inv *invocation) publishing(name, message string) *sharedPublish {
-	return &sharedPublish{sourceCommit: sourceCommit{name: name, done: "published", again: publishCommand(name), message: strings.TrimSpace(message)},
+	return &sharedPublish{sourceCommit: sourceCommit{name: name, done: donePublished, again: publishCommand(name), message: strings.TrimSpace(message)},
 		gitDir: gitx.StorePath(inv.dirs.Home)}
 }
 
@@ -143,38 +154,9 @@ func (inv *invocation) publishShared(ctx context.Context, name, message string) 
 		return inv.noLibrarySkill(name)
 	}
 	p.rec = rec
-	s, err := inv.loadSettings()
+	j, err := inv.readShared(ctx, p, false)
 	if err != nil {
 		return err
-	}
-	st := sharedPublishState{name: name, library: inv.dirs.Library, readable: rec.HasImport, url: rec.Import.Source,
-		libPath: inv.libraryPath(name), pending: inv.mergePending(name), removed: rec.UpstreamRemoved != ""}
-	for _, entry := range sharedSources(s.Sources) {
-		if entry.URL == rec.Import.Source {
-			p.entry, st.added = entry, true
-		}
-	}
-	lib, held := librarySkill(inv.dirs.Library, name)
-	st.held = held
-	var tree treeid.Tree
-	if held {
-		if tree, err = inv.readLibraryTree(lib.Path); err != nil {
-			return err
-		}
-		st.unrecordable = tree.Unrecordable
-	}
-	// The identity and the user's core.excludesFile come in one read of
-	// their configuration, before git reads the skill directory, so the
-	// ignore rules the judgement uses come with it.
-	config := inv.git.ReadUserConfig(ctx, p.gitDir)
-	inv.excludes.Do(func() { inv.excludesPath = config.ExcludesFile })
-	p.ident, st.ident = config.Ident.Sanitised(), config.Ident.Sanitised()
-	if f := sharedPublishRefusal(st); f != nil {
-		return f
-	}
-	j, err := inv.judgeDir(ctx, p.gitDir, lib.ResolvedPath, tree, baseVersion(rec), false)
-	if err != nil {
-		return storeFailure(err)
 	}
 	if j.holds {
 		if p.message != "" {
@@ -187,6 +169,48 @@ func (inv *invocation) publishShared(ctx context.Context, name, message string) 
 		return inv.reportShared(ctx, p, outcomeOf(f), f)
 	}
 	return inv.pushShared(ctx, p)
+}
+
+// readShared reads what this machine holds of the managed skill p.rec
+// records, its source and the user's git identity, and refuses what
+// sharedPublishRefusal does; then it compares the skill's directory with
+// its base version, see judgeDir.
+func (inv *invocation) readShared(ctx context.Context, p *sharedPublish, wantIgnored bool) (judged, error) {
+	name, rec := p.name, p.rec
+	s, err := inv.loadSettings()
+	if err != nil {
+		return judged{}, err
+	}
+	st := sharedPublishState{name: name, done: p.done, library: inv.dirs.Library, readable: rec.HasImport, url: rec.Import.Source,
+		libPath: inv.libraryPath(name), pending: inv.mergePending(name), removed: rec.UpstreamRemoved != ""}
+	for _, entry := range sharedSources(s.Sources) {
+		if entry.URL == rec.Import.Source {
+			p.entry, st.added = entry, true
+		}
+	}
+	lib, held := librarySkill(inv.dirs.Library, name)
+	st.held = held
+	var tree treeid.Tree
+	if held {
+		if tree, err = inv.readLibraryTree(lib.Path); err != nil {
+			return judged{}, err
+		}
+		st.unrecordable = tree.Unrecordable
+	}
+	// The identity and the user's core.excludesFile come in one read of
+	// their configuration, before git reads the skill directory, so the
+	// ignore rules the judgement uses come with it.
+	config := inv.git.ReadUserConfig(ctx, p.gitDir)
+	inv.excludes.Do(func() { inv.excludesPath = config.ExcludesFile })
+	p.ident, st.ident = config.Ident.Sanitised(), config.Ident.Sanitised()
+	if f := sharedPublishRefusal(st); f != nil {
+		return judged{}, f
+	}
+	j, err := inv.judgeDir(ctx, p.gitDir, lib.ResolvedPath, tree, baseVersion(rec), wantIgnored)
+	if err != nil {
+		return judged{}, storeFailure(err)
+	}
+	return j, nil
 }
 
 // outcomeOf is the publish outcome of a refusal of publishShared: moved
@@ -202,9 +226,45 @@ func outcomeOf(f *failure) string {
 // it was installed, outcome moved.
 var errSourceMoved = errors.New("the source changed the skill")
 
-// judgeShared fetches the source, checks it as skill check-updates does,
-// and judges what it holds of the skill against what the skill was
-// installed at; then it reads the branch the skill is published to and
+// openShared fetches the source of p, checks it as skill check-updates
+// does, and finds the skill in it: theirs is the tree of its folder there,
+// and imported the tree an import commit of it would hold. It refuses a
+// skill that changed on this machine meanwhile and one the source no longer
+// holds.
+func (inv *invocation) openShared(ctx context.Context, p *sharedPublish) (theirs, imported string, f *failure) {
+	url := p.rec.Import.Source
+	if f := inv.openSource(ctx, &p.sourceCommit); f != nil {
+		return "", "", f
+	}
+	records, err := lineage.List(ctx, inv.git, p.gitDir)
+	if err != nil {
+		return "", "", inv.sharedFailure(storeFailure(err))
+	}
+	switch rec := records[p.name]; {
+	case rec.Commit != p.rec.Commit:
+		return "", "", refuse(exitRefused, p.name+" changed while it was being "+p.done+", so nothing was "+p.done,
+			p.hint("run '"+publishCommand(p.name)+"' again to publish it as it is now"))
+	case rec.UpstreamRemoved != "":
+		return "", "", refuse(exitRefused, shownURL(url)+" no longer holds "+p.name+", so it cannot be "+p.done,
+			p.hint("run '"+checkUpdatesCommand+"' once the source holds it again, then publish again"))
+	}
+	subpath := p.rec.Import.Path
+	if theirs, err = inv.subtree(ctx, p.repo, p.tip, subpath); err != nil {
+		return "", "", inv.sharedFailure(storeFailure(err))
+	}
+	if theirs == "" {
+		return "", "", refuse(exitRefused, shownURL(url)+" no longer holds "+p.name+", so it cannot be "+p.done,
+			p.hint("run '"+checkUpdatesCommand+"' to record that, or '"+skillCommand("remove", p.name)+"' to remove it"))
+	}
+	versions, _, err := inv.listVersions(ctx, p.repo, p.source(), p.tip, []source.Skill{{Subpath: subpath, Name: p.name, Tree: theirs}})
+	if err != nil {
+		return "", "", inv.sharedFailure(err)
+	}
+	return theirs, versions[0].version().ImportTree(), nil
+}
+
+// judgeShared fetches the source and judges what it holds of the skill
+// against what the skill was installed at, see openShared; then it reads the branch the skill is published to and
 // writes the commit and the import commit of the version it holds, see
 // writeShared. A skill whose version the source holds already, published
 // by a run that stopped after its push, is left with p.commit the source's
@@ -213,50 +273,23 @@ func (inv *invocation) judgeShared(ctx context.Context, p *sharedPublish) *failu
 	if p.first {
 		return inv.judgeFirst(ctx, p)
 	}
-	url := p.rec.Import.Source
-	src := p.source()
-	if f := inv.openSource(ctx, &p.sourceCommit); f != nil {
+	_, imported, f := inv.openShared(ctx, p)
+	if f != nil {
 		return f
 	}
-	records, err := lineage.List(ctx, inv.git, p.gitDir)
-	if err != nil {
-		return inv.sharedFailure(storeFailure(err))
-	}
-	switch rec := records[p.name]; {
-	case rec.Commit != p.rec.Commit:
-		return refuse(exitRefused, p.name+" changed while it was being published, so nothing was published",
-			"run '"+publishCommand(p.name)+"' again to publish it as it is now")
-	case rec.UpstreamRemoved != "":
-		return refuse(exitRefused, shownURL(url)+" no longer holds "+p.name+", so it cannot be published",
-			"run '"+checkUpdatesCommand+"' once the source holds it again, then publish again")
-	}
-	subpath := p.rec.Import.Path
-	theirs, err := inv.subtree(ctx, p.repo, p.tip, subpath)
-	if err != nil {
-		return inv.sharedFailure(storeFailure(err))
-	}
-	if theirs == "" {
-		return refuse(exitRefused, shownURL(url)+" no longer holds "+p.name+", so it cannot be published",
-			"run '"+checkUpdatesCommand+"' to record that, or '"+skillCommand("remove", p.name)+"' to remove it")
-	}
-	versions, _, err := inv.listVersions(ctx, p.repo, src, p.tip, []source.Skill{{Subpath: subpath, Name: p.name, Tree: theirs}})
-	if err != nil {
-		return inv.sharedFailure(err)
-	}
-	dir := p.rec.Import.Dir()
-	switch imported := versions[0].version().ImportTree(); imported {
-	case treeid.Wrap(dir, p.written):
+	switch imported {
+	case treeid.Wrap(p.rec.Import.Dir(), p.written):
 		p.commit = p.tip // published already, by a run that stopped after its push
-		return inv.importShared(ctx, p, src, p.tip)
+		return inv.importShared(ctx, p, p.tip)
 	case p.rec.Tree:
 	default:
-		return refuse(exitRefused, shownURL(url)+" changed "+p.name+" since it was installed, so it was not published",
+		return refuse(exitRefused, shownURL(p.rec.Import.Source)+" changed "+p.name+" since it was installed, so it was not published",
 			"run '"+skillCommand("update", p.name)+"' to take the change in, then publish again").wrap(errSourceMoved)
 	}
 	if f := inv.findBranch(ctx, &p.sourceCommit); f != nil {
 		return f
 	}
-	return inv.writeShared(ctx, p, src)
+	return inv.writeShared(ctx, p)
 }
 
 // sharedFailure is the refusal a publish to a shared source reports for
@@ -295,7 +328,7 @@ func (inv *invocation) subtree(ctx context.Context, gitDir, commit, subpath stri
 // the import commit of the version it holds, which has to hold what the
 // skill directory holds: a file an install of the commit would leave out
 // is refused, exit code 6, since the skill would not read as published.
-func (inv *invocation) writeShared(ctx context.Context, p *sharedPublish, src source.Source) *failure {
+func (inv *invocation) writeShared(ctx context.Context, p *sharedPublish) *failure {
 	subpath, dir := p.rec.Import.Path, p.rec.Import.Dir()
 	base, copied, verb := p.rec.Commit+":"+dir, []string{p.rec.Commit, p.written}, "Update"
 	if p.first {
@@ -331,7 +364,7 @@ func (inv *invocation) writeShared(ctx context.Context, p *sharedPublish, src so
 		return refuse(exitInternal, "the commit that publishes "+p.name+" would change "+quotedPath(path)+", outside "+quotedPath(subpath)+", so nothing was published",
 			"report this as a bug of agentx")
 	}
-	return inv.importShared(ctx, p, src, p.commit)
+	return inv.importShared(ctx, p, p.commit)
 }
 
 // outside is the first path of diff-tree --name-only -z output that is not
@@ -348,39 +381,50 @@ func outside(diffNamesZ, subpath string) string {
 	return ""
 }
 
-// importShared writes the import commit of the version commit holds at the
-// skill's folder onto a staging ref of a run of its own, as an install of
-// that commit would write it, and refuses one whose tree is not the skill
-// directory's, see writeShared.
-func (inv *invocation) importShared(ctx context.Context, p *sharedPublish, src source.Source, commit string) *failure {
-	subpath, dir := p.rec.Import.Path, p.rec.Import.Dir()
+// stageImport writes the import commit of the skill called name that commit
+// holds at subpath of the source onto a staging ref of a run of its own, as
+// an install of that commit would write it, p.imp and p.run.
+func (inv *invocation) stageImport(ctx context.Context, p *sharedPublish, commit, subpath, name string) (*imported, *failure) {
+	src := p.source()
 	tree, err := inv.subtree(ctx, p.repo, commit, subpath)
 	if err != nil {
-		return inv.sharedFailure(storeFailure(err))
+		return nil, inv.sharedFailure(storeFailure(err))
 	}
-	versions, missing, err := inv.listVersions(ctx, p.repo, src, commit, []source.Skill{{Subpath: subpath, Name: p.name, Tree: tree}})
+	versions, missing, err := inv.listVersions(ctx, p.repo, src, commit, []source.Skill{{Subpath: subpath, Name: name, Tree: tree}})
 	if err != nil {
-		return inv.sharedFailure(err)
+		return nil, inv.sharedFailure(err)
 	}
 	v := versions[0]
 	if f := inv.importable(v, src); f != nil {
-		return f
+		return nil, f
 	}
 	var refused *failure
 	ready, err := inv.fillVersions(ctx, p.repo, src, versions, missing, func(_ *imported, f *failure) { refused = f })
 	switch {
 	case err != nil:
-		return inv.sharedFailure(err)
+		return nil, inv.sharedFailure(err)
 	case refused != nil:
-		return refused
+		return nil, refused
 	case len(ready) == 0:
-		return refuse(exitInternal, "the version of "+p.name+" a publish would record cannot be read", "report this as a bug of agentx")
+		return nil, refuse(exitInternal, "the version of "+name+" to record cannot be read", "report this as a bug of agentx")
 	}
 	p.run = lineage.NewRun()
 	if err := inv.writeVersions(ctx, p.gitDir, p.run, ready); err != nil {
-		return inv.sharedFailure(err)
+		return nil, inv.sharedFailure(err)
 	}
 	p.imp = v.commit
+	return v, nil
+}
+
+// importShared stages the import commit of the version commit holds of the
+// skill of p, see stageImport, and refuses one whose tree is not the skill
+// directory's, see writeShared.
+func (inv *invocation) importShared(ctx context.Context, p *sharedPublish, commit string) *failure {
+	dir := p.rec.Import.Dir()
+	v, f := inv.stageImport(ctx, p, commit, p.rec.Import.Path, p.name)
+	if f != nil {
+		return f
+	}
 	if v.tree == treeid.Wrap(dir, p.written) {
 		return nil
 	}

@@ -71,7 +71,8 @@ func TestPublishANewSkillToASource(t *testing.T) {
 // that drops the edits, goes into the folder, which keeps its .git and the
 // files git ignores, and the library entry stays a symlink to it. A folder
 // that moved is listed as missing until skill relink points at it, or lays
-// the skill out in an empty one, and a removal keeps its files.
+// the skill out in an empty one. A rename leaves the folder where it is,
+// and a removal keeps its files.
 func TestASkillOfASourceInAFolderOfItsOwn(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -161,8 +162,14 @@ func TestASkillOfASourceInAFolderOfItsOwn(t *testing.T) {
 	equal(t, "restored: notes.md", fileBody(t, notes), "five\n")
 	equal(t, "restored: state", h.listed("alpha")["state"], stateCurrent)
 
-	contains(t, "a removal", h.mustRun("skill", "remove", "alpha").stdout, "kept the files in "+folder)
-	nothingAt(t, "the library entry", lib)
+	// Renamed, it stays in its folder, and the new library entry leads there.
+	h.mustRun("skill", "rename", "alpha", "omega")
+	linksToLibrary(t, "renamed: the library entry", filepath.Join(h.library, "omega"), folder)
+	nothingAt(t, "renamed: the old library entry", lib)
+	contains(t, "renamed: SKILL.md", fileBody(t, filepath.Join(folder, "SKILL.md")), "name: omega")
+
+	contains(t, "a removal", h.mustRun("skill", "remove", "omega").stdout, "kept the files in "+folder)
+	nothingAt(t, "the library entry", filepath.Join(h.library, "omega"))
 	equal(t, "the folder after the removal", fileBody(t, notes), "five\n")
 }
 

@@ -100,9 +100,11 @@ func networkConfig() []string { return []string{"-c", "core.hooksPath=" + os.Dev
 // no negotiation and none of the push options the user sets for their own
 // pushes, which a server that takes none refuses. The push itself passes
 // --no-signed, so that a user's push.gpgSign never asks a host that signs
-// nothing for a push certificate.
+// nothing for a push certificate. pack.useSparse is off so that a file
+// that moved to another folder is found in the commit the host holds: the
+// repository of a source has no copy of it to send.
 func pushConfig() []string {
-	return append(networkConfig(), "-c", "push.negotiate=false", "-c", "push.pushOption=")
+	return append(networkConfig(), "-c", "push.negotiate=false", "-c", "push.pushOption=", "-c", "pack.useSparse=false")
 }
 
 // ProbeRemote asks the repository at url which fork branches it holds, in
