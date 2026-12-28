@@ -99,7 +99,7 @@ export const refusalText = (reason: string, home: string | undefined) => {
       () => "Already managed",
     ],
     [/ is already a hub skill$/u, () => "Already a hub skill"],
-    [/ is a Git repository of its own/u, () => "Is a Git repository"],
+    [/ is a Git repository, which/u, () => "Is a Git repository"],
     [/ holds a Git repository$/u, () => "Holds a Git repository"],
     [
       / is not a name the (?:library|store) can hold/u,

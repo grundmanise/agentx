@@ -479,7 +479,7 @@ func cloudReader(id string) error {
 	if !scan.ReadsUniversal(c, d) {
 		return nil
 	}
-	return fail(exitRefused, c.Name()+" sees the skills placed in Universal and has no placement of its own",
+	return fail(exitRefused, c.Name()+" sees the skills placed in Universal, so it has no placement",
 		"name universal instead")
 }
 

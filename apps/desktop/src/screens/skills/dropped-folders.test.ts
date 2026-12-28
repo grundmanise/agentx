@@ -154,6 +154,10 @@ test("why a folder cannot be added, in the app's words, without the commands the
     ["/home/me/x holds pdf's skill folder", "Holds pdf's skill folder"],
     ["x holds a Git repository", "Holds a Git repository"],
     [
+      "x is a Git repository, which agentx cannot import",
+      "Is a Git repository",
+    ],
+    [
       "a skill called pdf is already published",
       "pdf skill is already present in the hub",
     ],

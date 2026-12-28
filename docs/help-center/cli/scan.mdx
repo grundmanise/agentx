@@ -69,11 +69,11 @@ The first scan in a terminal then asks once whether to send anonymous usage data
 
 ## See who reads what
 
-Each client is listed with the skills in its own directory. No client reads the library. Some clients, such as Codex, Grok Build, Devin, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode and Cline, also read `~/.agents/skills`, the folder of [Universal](/cli/skill#universal), so what Universal holds appears under them too. Universal is listed as a configuration of its own, with `~/.agents/skills` as its directory, while agentx detects at least one of those clients. GitHub Copilot stops reading `~/.agents/skills` when `COPILOT_HOME` is set, and then keeps its skills in `$COPILOT_HOME/skills`. Cline also reads its own `~/.cline/skills`. When a client reaches one skill folder through both its own directory and `~/.agents/skills`, agentx lists the skill once under that client. See [Where skills live](/cli/skill#where-skills-live).
+Each client is listed with the skills in its own directory. No client reads the library. Some clients, such as Codex, Grok Build, Devin, Gemini CLI, GitHub Copilot, Grok Build CLI, OpenCode and Cline, also read `~/.agents/skills`, the folder of [Universal](/cli/skill#universal), so what Universal holds appears under them too. Universal is listed as a separate configuration, with `~/.agents/skills` as its directory, while agentx detects at least one of those clients. GitHub Copilot stops reading `~/.agents/skills` when `COPILOT_HOME` is set, and then keeps its skills in `$COPILOT_HOME/skills`. Cline also reads its own `~/.cline/skills`. When a client reaches one skill folder through both its own directory and `~/.agents/skills`, agentx lists the skill once under that client. See [Where skills live](/cli/skill#where-skills-live).
 
 ## Skills the agents install
 
-Some clients install skills of their own. agentx lists them and marks them `(built in)`:
+Some clients come with built-in skills. agentx lists them and marks them `(built in)`:
 
 - Codex keeps its system skills in `~/.codex/skills/.system`, and installs the plugins of its `openai-bundled` and `openai-primary-runtime` marketplaces itself.
 - Grok Build keeps its own skills in `~/.cursor/skills-cursor`.
@@ -149,7 +149,7 @@ A plugin's version is what its manifest or install record says. Without one, a C
 
 With `--json`, each plugin is one entry with one occurrence per folder it is installed in, which holds the folder's path and the version there. An occurrence names no configuration: each configuration lists the plugin folders its client reads in `plugin_dirs`, and the plugins its client records as on or off in `enabled_plugins`. Each occurrence also lists its hooks and carries its icon, since two versions of a plugin can declare different ones, so that the desktop app can show them without reading the plugin's files:
 
-- `hooks` lists one entry per hook the plugin declares, with the event it runs on and a name. agentx reads the plugin's `hooks/hooks.json` and the hooks its manifest declares, and never reports a hook's command line. A hook has no name of its own in any client, so agentx names it after its status message when it has one, else after the script or program it runs, else after what it is (`prompt`, `agent`, `http`, or the tool of an MCP tool hook).
+- `hooks` lists one entry per hook the plugin declares, with the event it runs on and a name. agentx reads the plugin's `hooks/hooks.json` and the hooks its manifest declares, and never reports a hook's command line. No client gives a hook a name, so agentx names it after its status message when it has one, else after the script or program it runs, else after what it is (`prompt`, `agent`, `http`, or the tool of an MCP tool hook).
 - `icon` is the plugin's own icon, as a data URL you can put in an `<img>`, when the manifest names an image file inside the plugin: `icon` for Claude Code, `logo` for Grok Build, `interface.logo` or `interface.composerIcon` for Codex. The file must be a PNG, a JPEG or an SVG of at most 64 KiB. agentx removes scripts and event handlers from an SVG before carrying it. A plugin whose manifest names no image, an image outside the plugin, over the limit or in another format, or an image at a URL, which agentx never fetches, has no `icon`.
 
 ## Include a project

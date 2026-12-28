@@ -43,7 +43,7 @@ agentx skill add anthropics/skills --name pdf
   universal    symlink    /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
 ```
 
-Each `symlink` or `copy` row is one configuration's placement, and the first line counts them. A `universal` row is a universal client, such as Codex or Gemini CLI, that sees the skill through Universal's placement in `~/.agents/skills`. It has no placement of its own, so the count leaves it out. See [Universal](#universal).
+Each `symlink` or `copy` row is one configuration's placement, and the first line counts them. A `universal` row is a universal client, such as Codex or Gemini CLI, that sees the skill through Universal's placement in `~/.agents/skills`. The count leaves it out, because agentx places nothing in that client. See [Universal](#universal).
 
 If you have not added the source yet, `skill add` adds it first, as [`agentx source add`](/cli/source) does. The source stays added even if the install fails. Name a new source by its URL or as `owner/repo`. A source id works only for a source you already added.
 
@@ -515,7 +515,7 @@ The desktop app uses this command to show a skill. The command prints these part
 
 - The command leaves out a part that the skill does not have. An unmanaged skill has no edits to compare. A skill with no update known has no update to show. An unmanaged skill has no history.
 - Name the skill as for `skill files`, with `--configuration` for a skill directory that one client holds on its own. A plugin's skill and a skill of one client have files only.
-- With `--json`, each part sends the events of its own command. A `diff` event of the update has `update` set to `true`.
+- With `--json`, each part sends the events of its command. A `diff` event of the update has `update` set to `true`.
 - The command does not use the network.
 
 ## Check for updates
@@ -702,7 +702,7 @@ no skill was updated from upstream
 - A skill you forked from a source takes one update at a time. If the hub holds changes for it, the update takes in only those. Run `agentx skill update <name>` again to take its new upstream version.
 - Edits you have not published are recorded on the skill first, and what the hub holds is merged with them. They stay unpublished until you [publish](#publish-a-skill) them. Publish with `-m` to publish them under your own message.
 - If your unpublished edits already match what another machine published, for example because an app made the same change on both machines, agentx takes the published version and records nothing. The skill is then up to date, with nothing to publish.
-- Update before you publish: [`agentx skill publish`](#publish-a-skill) never merges, and stops with exit code 6 when another machine published changes and this machine has changes of its own.
+- Update before you publish: [`agentx skill publish`](#publish-a-skill) never merges, and stops with exit code 6 when another machine published changes and this machine has unpublished changes too.
 - When both machines changed the same lines, the merge waits for you: see [Resolve a conflict](/cli/fork#resolve-a-conflict). Resolve it, then run `agentx skill update <name>` again.
 - A skill you created on two machines under the same name is one skill: the update merges the two. See [Two skills with one name](#two-skills-with-one-name).
 - A skill with no upstream (one you created with `agentx skill new`, imported as it was with `agentx skill import`, or forked from a plugin's skill) that has nothing new on the hub is `up to date with the hub`. One you never published, or one another machine removed, has no branch there, and the update tells you to run `agentx skill publish <name>`.
@@ -826,7 +826,7 @@ This removes the worktree and whatever you resolved in it. Your library director
 | A hub skill with no upstream, such as a skill you created, and no hub set | 6 | Add a hub. The update then brings the skill to what your other machines published. See [Update to what another machine published](#update-to-what-another-machine-published). |
 | The library directory is gone | 6 | Install it again with `agentx skill add <source> --name <name>`, or stop managing it with `agentx skill remove <name>`. See [A skill whose library directory is gone](#a-skill-whose-library-directory-is-gone). |
 | agentx cannot read the skill's record in the store | 6 | Run `agentx doctor` and check the store it names. |
-| The library directory is a symlink to a directory of yours | 6 | Replace the link with the directory it points to, then update again. |
+| The library directory is a symlink to another directory | 6 | Replace the link with the directory it points to, then update again. |
 | The skill holds something git cannot record, such as a nested repository | 6 | Move it out of the skill, then update again. |
 
 With `--all`, agentx updates every skill it can and names each one it could not. It then exits with the code those skills share, or 6 if they differ. A skill whose source you removed is skipped and does not change the exit code.
@@ -965,12 +965,12 @@ agentx deletes:
 Everything else is left exactly where it is and named in the output:
 
 - a folder that holds other files, such as an older version or your own edits,
-- a link of yours pointing somewhere else, even when following it ends up in the library,
+- a link you made that points somewhere else, even when following it ends up in the library,
 - a file.
 
 A skill only in clients' own skills folders, with no library directory, is removed the same way: `agentx skill remove <folder name>` deletes every folder of that name in the clients' skills folders, and every link of that name that leads to a skill. The folder a link leads to stays, and the output names it. If the folders hold different files, the command stops with exit code 6 and removes nothing.
 
-agentx deletes only a link that points straight at the library entry. A link of yours stays, even if it leads to the library through another link:
+agentx deletes only a link that points straight at the library entry. A link you made stays, even if it leads to the library through another link:
 
 ```text
 warning: /home/me/.claude/skills/pdf points at /home/me/mylinks/pdf, not at /home/me/.agentx/skills/pdf and was kept; it no longer leads to pdf
@@ -979,7 +979,7 @@ warning: /home/me/.kiro/skills/pdf is a directory agentx did not place there and
   ...
 ```
 
-Here `~/mylinks/pdf` points at the library entry. The removal deletes that entry, so your link stays but leads nowhere. A link of yours that leads somewhere else keeps working, and the warning names the client that still sees the skill.
+Here `~/mylinks/pdf` points at the library entry. The removal deletes that entry, so your link stays but leads nowhere. A link you made that leads somewhere else keeps working, and the warning names the client that still sees the skill.
 
 agentx removes a copy it placed even if you changed it, and warns you:
 
@@ -1013,7 +1013,7 @@ warning: codex still sees pdf at /home/me/.codex/skills/pdf, which agentx did no
 The universal clients go on and off together. Naming one of them in `--from` or `--to` stops with exit code 6 and changes nothing:
 
 ```text
-error: Codex sees the skills placed in Universal and has no placement of its own
+error: Codex sees the skills placed in Universal, so it has no placement
 hint: name universal instead
 ```
 

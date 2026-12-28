@@ -58,7 +58,7 @@ func managedRefusal(name string, rec lineage.Record, ok bool) error {
 // unmanaged one.
 func notAForkRefusal(name string, ok bool) error {
 	if ok {
-		return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no commit of its own to compare with",
+		return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no commit to compare with",
 			"run '"+skillCommand("diff", name)+"' to compare with its base version")
 	}
 	return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no commit to compare with",

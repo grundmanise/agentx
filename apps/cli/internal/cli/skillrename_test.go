@@ -120,7 +120,7 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	// -m does not fold a rename, which keeps its commit.
 	out = a.run("skill", "publish", "renamed", "-m", "Rename alpha")
 	equal(t, "a refused deletion: exit", out.exit, 0)
-	contains(t, "-m over a rename", out.stderr, "the edits of renamed were already recorded in commits of their own, which a rename or an update from upstream keeps, so -m was not used")
+	contains(t, "-m over a rename", out.stderr, "the edits of renamed were already recorded in separate commits, which a rename or an update from upstream keeps, so -m was not used")
 	contains(t, "its warning", out.stderr, "the hub still holds skills/alpha: the hub rejected its deletion")
 	contains(t, "its hint", out.stderr, "delete it with 'agentx skill remove alpha --remote'")
 	equal(t, "the remote's alpha, kept", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/alpha"), published)
