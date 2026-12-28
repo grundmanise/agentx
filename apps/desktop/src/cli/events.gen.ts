@@ -207,6 +207,7 @@ export interface Source {
   url: string;
   alias?: string;
   hub?: boolean;
+  default?: boolean;
   pin?: string;
   access?: SourceAccess;
   access_checked?: string;
@@ -319,6 +320,7 @@ export interface SettingsSource {
   url: string;
   alias?: string;
   hub?: boolean;
+  default?: boolean;
   pin?: string;
   access?: SourceAccess;
   access_checked?: string;
@@ -697,6 +699,7 @@ export interface HistoryEvent {
   files: ChangedFile[];
   origin?: ForkOrigin;
   import?: boolean;
+  installed?: boolean;
 }
 
 export interface SkillVersionEvent {

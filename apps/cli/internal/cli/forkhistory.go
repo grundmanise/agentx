@@ -22,8 +22,11 @@ func newSkillHistoryCommand(inv *invocation) *cobra.Command {
 			"was forked from or merged.\n" +
 			"Each names the files it changes in the skill's directory, a merge against its\n" +
 			"first parent.\n\n" +
-			"For a skill of a shared source, list the versions this machine installed,\n" +
-			"newest first, each with when it was added or updated here. Nothing is written.",
+			"For a skill of a source you can write to, fetch the source's history and list\n" +
+			"the commits of its branch that changed the skill's folder, newest first, the\n" +
+			"installed one marked. For a skill of a read-only source, or when the source\n" +
+			"cannot be reached, list the versions this machine installed, newest first,\n" +
+			"each with when it was added or updated here. Your skills are not changed.",
 		Example: examples(
 			"agentx skill history release-notes", "every commit, newest first",
 		),
@@ -50,6 +53,9 @@ type historyEvent struct {
 	// Import is true on an import commit: a version of the source's skill
 	// agentx stored, which a view of the skill's own edits may leave out.
 	Import bool `json:"import,omitempty"`
+	// Installed is true on the commit of a source that holds the version
+	// this machine has of the skill, see sourceHistory.
+	Installed bool `json:"installed,omitempty"`
 }
 
 // forkOrigin is where a fork came from, on the event of the commit that
@@ -130,16 +136,20 @@ func (inv *invocation) skillHistory(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	return inv.historyOf(ctx, gitDir, rec, held, name)
+	return inv.historyOf(ctx, gitDir, rec, held, name, true)
 }
 
 // historyOf is skillHistory of the skill called name, rec being the branch
 // the store at gitDir holds for it and held whether it holds one, see
-// hubRecord. A managed skill has no commits of its own, so its history is
-// the versions this machine held of it, see versionsOf.
-func (inv *invocation) historyOf(ctx context.Context, gitDir string, rec lineage.Record, held bool, name string) error {
+// hubRecord. The history of a managed skill is its source's, fetched first
+// with fetch, see sourceHistory, or where there is none to list, the
+// versions this machine held of it, see versionsOf.
+func (inv *invocation) historyOf(ctx context.Context, gitDir string, rec lineage.Record, held bool, name string, fetch bool) error {
 	switch _, inLibrary := librarySkill(inv.dirs.Library, name); {
 	case held && rec.Kind == lineage.KindManaged:
+		if listed, err := inv.sourceHistory(ctx, rec, name, fetch); err != nil || listed {
+			return err
+		}
 		return inv.versionsOf(ctx, gitDir, rec, name)
 	case !held && inLibrary:
 		return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no history",
@@ -159,7 +169,7 @@ func (inv *invocation) historyOf(ctx context.Context, gitDir string, rec lineage
 	if err != nil {
 		return storeFailure(err)
 	}
-	inv.reportHistory(name, dir, commits)
+	inv.reportHistory(name, dir, "", commits)
 	return nil
 }
 
@@ -208,12 +218,13 @@ func parseForkLog(out string) ([]forkLogCommit, error) {
 	return commits, nil
 }
 
-// reportHistory emits one history event per commit of the fork called
+// reportHistory emits one history event per commit of the skill called
 // name, whose skill directory is dir, in the order git log listed them,
 // the one of the commit that created the fork with where it came from,
 // and prints one line each: the short commit, the author date, the
-// subject and how many files it changes.
-func (inv *invocation) reportHistory(name, dir string, commits []forkLogCommit) {
+// subject and how many files it changes. installed is the commit marked as
+// the installed one, "" for none.
+func (inv *invocation) reportHistory(name, dir, installed string, commits []forkLogCommit) {
 	out := inv.out
 	byID := make(map[string]lineage.Commit, len(commits))
 	for _, c := range commits {
@@ -221,7 +232,7 @@ func (inv *invocation) reportHistory(name, dir string, commits []forkLogCommit) 
 	}
 	for _, c := range commits {
 		ev := historyEvent{event: newEvent("history"), Name: name, Commit: c.id, Parents: c.parents, Author: c.author,
-			Message: strings.TrimRight(c.message, "\n"), Files: []changedFile{}}
+			Message: strings.TrimRight(c.message, "\n"), Files: []changedFile{}, Installed: c.id == installed}
 		ev.Subject, _, _ = strings.Cut(ev.Message, "\n")
 		imported := lineage.IsImport(lineage.Commit{ID: c.id, Parents: c.parents, Message: c.message})
 		ev.Import = imported
@@ -247,8 +258,12 @@ func (inv *invocation) reportHistory(name, dir string, commits []forkLogCommit) 
 		if ev.Time != "" {
 			date = historyDate(ev.Time) + "  "
 		}
+		mark := ""
+		if ev.Installed {
+			mark = "  " + out.paint(okStyle, "installed")
+		}
 		out.print(out.paint(noteStyle, short(c.id)), "  ", date, sanitised(ev.Subject),
-			"  ", out.paint(muted, plural(len(ev.Files), "file")))
+			"  ", out.paint(muted, plural(len(ev.Files), "file")), mark)
 	}
 	inv.summary = sanitised(name) + " has " + plural(len(commits), "commit")
 }
@@ -256,8 +271,12 @@ func (inv *invocation) reportHistory(name, dir string, commits []forkLogCommit) 
 // historyPath is the path p of a commit's tree relative to the skill
 // directory dir: an entry beside the directory, such as a README.md
 // committed with git beside the directory, starts with ../, so it is
-// never taken for the skill's own file of that name. Pure.
+// never taken for the skill's own file of that name. With "", the skill is
+// the whole tree. Pure.
 func historyPath(p, dir string) string {
+	if dir == "" {
+		return p
+	}
 	if rel, ok := strings.CutPrefix(p, dir+"/"); ok {
 		return rel
 	}

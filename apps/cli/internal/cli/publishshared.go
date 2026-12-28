@@ -110,9 +110,17 @@ type sharedPublish struct {
 	rec     lineage.Record
 	written string // the tree git wrote of the skill directory, its edits included
 	imp     string // the import commit of the version published
+	hash    string // the content hash of that version
 	run     string // the staging namespace of that import commit
 	retried bool   // the source moved the branch once between the fetch and the push, and was fetched again
 	first   bool   // the skill is this machine's own until the publish, see publishFirst; rec.Import names where it goes
+}
+
+// install is the version published, as the installs file records it.
+func (p *sharedPublish) install() home.Install {
+	in := home.SourceInstall(p.name, p.rec.Import.Source, p.rec.Import.Dir())
+	in.Hash, in.SourceCommit = p.hash, p.commit
+	return in
 }
 
 // publishing is the publish of the skill called name with the message -m
@@ -412,7 +420,7 @@ func (inv *invocation) stageImport(ctx context.Context, p *sharedPublish, commit
 	if err := inv.writeVersions(ctx, p.gitDir, p.run, ready); err != nil {
 		return nil, inv.sharedFailure(err)
 	}
-	p.imp = v.commit
+	p.imp, p.hash = v.commit, v.imp.Hash
 	return v, nil
 }
 
@@ -474,6 +482,7 @@ func (inv *invocation) pushShared(ctx context.Context, p *sharedPublish) error {
 // published, and deletes its update candidate when that is the same
 // commit, as a check run after the push pinned it; one journaled mutation
 // with each ref's value as read before as its expected old value. The
+// version installed is then recorded, with the commit that holds it. The
 // source holds the commit already, so the finish waits for a lock another
 // command holds, for a while, and an interrupt does not stop it. When it
 // still cannot move the import branch, a ref that moved meanwhile, by an
@@ -503,8 +512,12 @@ func (inv *invocation) finishShared(ctx context.Context, p *sharedPublish, outco
 		}
 		err = m.Apply(inv.refs(undo))
 		journaled = m.Journaled()
-		if err == nil && p.first {
+		switch {
+		case err != nil:
+		case p.first:
 			inv.recordFirstPublish(p)
+		default:
+			inv.recordVersions([]home.Install{p.install()})
 		}
 		return err
 	})
@@ -539,7 +552,7 @@ func (inv *invocation) reportShared(ctx context.Context, p *sharedPublish, outco
 	if published {
 		ev.Commit, ev.Branch = p.commit, p.branch
 	}
-	out.emit(progressEvent{event: newEvent("progress"), Phase: phasePublish, Subject: p.name, Current: 1, Total: 1})
+	inv.progress(phasePublish, p.name, 1, 1)
 	out.emit(ev)
 	if f != nil {
 		return f

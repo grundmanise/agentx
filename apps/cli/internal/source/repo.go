@@ -251,10 +251,11 @@ func Remotes(ctx context.Context, r *gitx.Runner, gitDir string) map[string]Remo
 // repository, alone and without blobs, in the user's git environment, then
 // the SKILL.md blobs of every skill under the subpath in one batch, and
 // returns the listing built from them. A server that cannot filter or
-// serve single objects gets one full fetch of that commit instead. Nothing
-// reads a source's history, so none is fetched: the repository is shallow,
-// and what an earlier tip held leaves it at the next maintenance, see
-// gitx.CompactSource. The remote must be configured.
+// serve single objects gets one full fetch of that commit instead. No
+// history is fetched: the repository is shallow, and what an earlier tip
+// held leaves it at the next maintenance, see gitx.CompactSource. A source
+// whose history was asked for is the exception, see FetchHistory. The
+// remote must be configured.
 //
 // Nothing of this lands on the source ref until all of it has arrived. The
 // two fetches write a staging ref of this fetch alone, and the source ref
@@ -282,7 +283,8 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 	// pin while fetching another. --refmap= is what makes the refspec here
 	// the only one, since a refspec on the command line does not replace
 	// the configured one: git also updates that one opportunistically.
-	fetchArgs := baseFetchArgs()
+	fetchArgs := append(baseFetchArgs(), noRefmap)
+	depth := depthOf(ctx, r, gitDir, id)
 	refspec := refspecOnto(s, staging)
 	// The staging ref belongs to this fetch and goes with it, whether it
 	// finished or failed, so a failure leaves no ref behind and the objects
@@ -295,7 +297,7 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 		drop := "delete " + staging + "\ndelete " + StagingRef(id) + "\n"
 		_, _ = r.IsolatedInput(context.WithoutCancel(ctx), gitDir, strings.NewReader(drop), "update-ref", "--stdin")
 	}()
-	if _, err := r.User(ctx, gitDir, append(append(promisor(name), fetchArgs...), noRefmap, "--depth=1", "--filter=blob:none", name, refspec)...); err != nil {
+	if _, err := r.User(ctx, gitDir, slices.Concat(promisor(name), fetchArgs, depth, []string{"--filter=blob:none", name, refspec})...); err != nil {
 		if !strings.Contains(err.Error(), "couldn't find remote ref") {
 			return Listing{}, fmt.Errorf("%w: %v", ErrUnreachable, err)
 		}
@@ -335,7 +337,7 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 			// setting allowAnySHA1InWant false does not take it back, so
 			// this is a hosting service's own policy layer, or a ref that
 			// moved and was reclaimed between the two fetches.
-			if _, err := r.User(ctx, gitDir, append(fetchArgs, noRefmap, "--refetch", "--depth=1", "--no-filter", name, refspec)...); err != nil {
+			if _, err := r.User(ctx, gitDir, slices.Concat(fetchArgs, []string{"--refetch"}, depth, []string{"--no-filter", name, refspec})...); err != nil {
 				return Listing{}, fmt.Errorf("%w: %v", ErrUnreachable, err)
 			}
 		}
@@ -1215,7 +1217,7 @@ func FetchCommits(ctx context.Context, r *gitx.Runner, gitDir string, s Source, 
 	name := RemoteName(s.ID())
 	run := newFetchRun()
 	var refs []string
-	args := append(append(promisor(name), baseFetchArgs()...), noRefmap, "--depth=1", "--filter=blob:none", name)
+	args := slices.Concat(promisor(name), baseFetchArgs(), []string{noRefmap}, depthOf(ctx, r, gitDir, s.ID()), []string{"--filter=blob:none", name})
 	for _, id := range ids {
 		ref := stagingRunRef(run, id)
 		refs = append(refs, ref)

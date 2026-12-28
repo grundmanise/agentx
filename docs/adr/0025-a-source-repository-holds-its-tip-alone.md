@@ -27,4 +27,4 @@ A fresh repository for each fetch: readers outside the lock would see it vanish,
 
 ## Consequences
 
-The tip-only fetch ADR 0023 rejects is taken up here, and ADR 0023's "a source's repository is only packed" no longer holds. An object a fetch found already there, that no ref reached when a maintenance began, can leave with its pack; the next fetch brings it again.
+The tip-only fetch ADR 0023 rejects is taken up here, and ADR 0023's "a source's repository is only packed" no longer holds. A source whose history the user asked for, with `agentx skill history` of a skill of a source they can write to, is the exception: its repository holds every commit of the branch from then on, without blobs, and its later fetches bring the commits since. A source of 10,000 commits took 4 seconds and 35 MiB. An object a fetch found already there, that no ref reached when a maintenance began, can leave with its pack; the next fetch brings it again.

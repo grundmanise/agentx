@@ -11,7 +11,7 @@ import (
 // it stands for, event for event: for a managed skill with edits and an
 // update, the files of skill files, the edits of skill diff and the update
 // of skill diff --update, whose events alone say update, and the versions
-// of skill history; for a fork with a recorded edit, its files, its edits
+// this machine held; for a fork with a recorded edit, its files, its edits
 // and the history of skill history, and no update; for an unmanaged skill,
 // its files alone.
 func TestSkillShowReadsWhatTheSeparateReadsRead(t *testing.T) {
@@ -31,10 +31,11 @@ func TestSkillShowReadsWhatTheSeparateReadsRead(t *testing.T) {
 		return h.eventsOfType(h.mustRun(append([]string{"--json", "skill"}, args...)...).stdout, typ)
 	}
 	for _, tc := range []struct {
-		name                             string
-		edits, update, history, versions bool
+		name                   string
+		edits, update, history bool
+		versions               int
 	}{
-		{name: "alpha", edits: true, update: true, versions: true},
+		{name: "alpha", edits: true, update: true, versions: 1},
 		{name: "beta", edits: true, history: true},
 		{name: "mine"},
 	} {
@@ -73,12 +74,7 @@ func TestSkillShowReadsWhatTheSeparateReadsRead(t *testing.T) {
 		} else {
 			equal(t, tc.name+": history events", len(history), 0)
 		}
-		versions := h.eventsOfType(out.stdout, "skill_version")
-		if tc.versions {
-			same("the versions", versions, read("skill_version", "history", tc.name))
-		} else {
-			equal(t, tc.name+": version events", len(versions), 0)
-		}
+		equal(t, tc.name+": version events", len(h.eventsOfType(out.stdout, "skill_version")), tc.versions)
 		if tc.name == "alpha" {
 			summary := h.one(out.stdout, "result")["summary"].(string)
 			parts := strings.Split(summary, "; ")

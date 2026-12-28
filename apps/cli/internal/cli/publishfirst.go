@@ -163,10 +163,6 @@ func (inv *invocation) stageFirstPublish(m *home.Mutation, p *sharedPublish) {
 // source's now, and moves the source's own ref to the commit published, so
 // that the source lists the skill before its next fetch.
 func (inv *invocation) recordFirstPublish(p *sharedPublish) {
-	url := p.rec.Import.Source
-	in := home.SourceInstall(p.name, url, p.rec.Import.Dir())
-	in.SourceCommit = p.commit
-	in.Hash, _ = scan.ContentHashAt(inv.libraryPath(p.name))
-	inv.recordInstalls([]home.Install{in}, []home.Install{home.HubInstall(p.name)})
+	inv.recordInstalls([]home.Install{p.install()}, []home.Install{home.HubInstall(p.name)})
 	inv.followCommit(&p.sourceCommit)
 }
