@@ -186,6 +186,7 @@ func TestAgentShowFetchesTheOptionsOfTheInstalledVersion(t *testing.T) {
 	h := agentHome(t)
 	bin := t.TempDir()
 	h.env["PATH"] = bin + string(filepath.ListSeparator) + h.env["PATH"]
+	testshim.Write(t, filepath.Join(bin, "codex"), "#!/bin/sh\n")
 	var asked []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		asked = append(asked, r.URL.Path+" "+r.Header.Get("If-None-Match"))
@@ -217,7 +218,7 @@ func TestAgentShowFetchesTheOptionsOfTheInstalledVersion(t *testing.T) {
 	}
 	const path = "/openai/codex/%s/codex-rs/core/config.schema.json "
 	equal(t, "before any fetch", options(), "model")
-	equal(t, "with no codex on the PATH", options("--fetch"), "model since_")
+	equal(t, "a codex that prints no version", options("--fetch"), "model since_")
 	equal(t, "the same again", options("--fetch"), "model since_")
 	testshim.Write(t, filepath.Join(bin, "codex"), "#!/bin/sh\necho codex-cli 1.2.3-alpha.4\n")
 	equal(t, "an installed version", options("--fetch"), "model since_1_2_3-alpha_4")

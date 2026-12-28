@@ -143,7 +143,12 @@ func (a Agent) Set(e Edit) error {
 		if option == nil && len(list.options) > 0 && !e.Unlisted {
 			return invalid("%s has no option %q", a.ID, e.Key)
 		}
-		s.path = list.path(e.Key)
+		s.path = list.path(e.Key, d.values)
+		_, published := schemaSources[a.ID]
+		if published && len(list.options) == 0 && len(s.path) == 1 && strings.Contains(e.Key, ".") && !e.Unlisted {
+			return invalid("agentx has not fetched the options of %s, so it does not know where %q goes", a.ID, e.Key)
+		}
+		isSet = d.values.lookup(s.path) != nil
 	}
 	next := d
 	if e.Value == nil {
