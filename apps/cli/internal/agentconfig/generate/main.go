@@ -3,9 +3,6 @@
 // take in what the makers changed:
 //
 //	go run ./internal/agentconfig/generate
-//
-// The lists of the other clients in options/ are kept by hand, from their
-// documentation: names, types and defaults, with descriptions of our own.
 package main
 
 import (
