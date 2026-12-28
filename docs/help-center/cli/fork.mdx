@@ -248,6 +248,21 @@ agentx skill update release-notes
 - A skill you created or imported, or forked from a plugin's skill, has no upstream. For such a skill, `skill update` only takes what your other machines published. Without a hub, it stops with exit code 6.
 - If two machines took different upstream versions, run `agentx source fetch` before you update.
 
+### Follow the upstream of a fork you published
+
+A fork keeps following its upstream after you publish it to a [source](/cli/source):
+
+```sh
+agentx skill publish pdf --to https://github.com/acme/skills
+```
+
+- The first publish adds the file `.agentx-origin.json` to the skill's folder. It names the skill you forked and the version you last took in. Leave it in the skill: without it, the skill has no upstream.
+- `agentx skill check-updates` finds newer versions of the upstream on every machine that can write to the source. The source you forked from must be added there too.
+- `agentx skill update pdf` takes the changes of the skill's own source first, then merges the upstream's into the skill's folder. The skill shows as `modified` until you publish it with `agentx skill publish pdf`.
+- If the merge conflicts, [resolve it](#resolve-a-conflict) as for any fork.
+- A machine that can only read the source sees an ordinary skill of that source, with no updates from the upstream.
+- If the upstream changed before the first publish, publishing can stop with exit code 6. Run `agentx skill check-updates` and `agentx skill update pdf`, then publish again.
+
 ### Resolve a conflict
 
 When your commits and the update change the same lines, your skill stays as it is, folder and branch alike, and the merge waits in a Git worktree, `~/.agentx/merges/<name>`. The command exits with code 4 and lists the files:

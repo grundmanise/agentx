@@ -92,7 +92,7 @@ _Avoid_: permission, write rights, writable flag
 The branch a source's `HEAD` named when it was last looked at. Shown, never followed: an unpinned source follows whatever `HEAD` names at each fetch.
 
 **Upstream**:
-Where a forked skill came from, which its later versions come from: a source, a subpath inside it, and the version last taken. Only a skill made by `agentx skill fork` of a skill of a shared source, or of a forked skill that has an upstream, has one; its source is the hub. A skill of a shared source has no upstream: its newer versions come from its source.
+Where a forked skill came from, which its later versions come from: a source, a subpath inside it, and the version last taken. Only a skill made by `agentx skill fork` of a skill of a shared source, or of a forked skill that has an upstream, has one; its source is the hub, or the source it was published to, where a file in its folder names the upstream and only a machine that can write to the source follows it. Any other skill of a shared source has no upstream: its newer versions come from its source.
 _Avoid_: origin, parent, remote
 
 **Kind**:
