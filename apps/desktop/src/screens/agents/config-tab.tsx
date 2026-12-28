@@ -226,9 +226,7 @@ export const ConfigTab = ({
         </div>
         <Pane>
           {shown.length > 0 ? (
-            <ul className="divide-shell-divider m-0 flex list-none flex-col divide-y p-0">
-              {rows(shown)}
-            </ul>
+            <ul className="m-0 flex list-none flex-col p-0">{rows(shown)}</ul>
           ) : (
             <Nothing>
               {searching ? "No options match" : "No options changed"}

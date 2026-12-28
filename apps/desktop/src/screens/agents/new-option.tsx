@@ -72,9 +72,10 @@ const TypeMenu = ({
 /** The row of the options in no group stays in view under those that scroll. */
 const rowClass = (group: readonly string[]) =>
   cn(
-    "group/add border-shell-divider",
+    "group/add",
     group.length > 0 && "relative",
-    group.length === 0 && "bg-sheet-bg sticky bottom-0 z-10 border-t"
+    group.length === 0 &&
+      "border-shell-divider bg-sheet-bg sticky bottom-0 z-10 border-t"
   );
 
 /**
@@ -111,6 +112,7 @@ export const NewOption = ({
           <span className="flex items-center gap-2">
             <AddIcon size="xs" />
             <RowButton
+              kind={group.length === 0 ? "name" : "quiet"}
               name="Add option"
               current={false}
               ring

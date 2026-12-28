@@ -13,6 +13,7 @@ const rowButtonVariants = cva(
     variants: {
       kind: {
         name: "type-row-name text-row-name",
+        quiet: "type-secondary text-text-hint",
         technical: "type-technical text-text-primary",
       },
       // Whether the button draws the focus ring round the row, or the row does.
@@ -40,8 +41,11 @@ export const RowButton = ({
   describedBy?: string;
   /** Whether what the row opens under it is open. */
   expanded?: boolean;
-  /** What the name is: `technical` for one a file holds, such as an option's. */
-  kind?: "name" | "technical";
+  /**
+   * What the name is: `technical` for one a file holds, such as an option's, `quiet` for an action
+   * among the rows of a group.
+   */
+  kind?: "name" | "quiet" | "technical";
   /** Called with the click, or with the one Enter makes on the name. */
   onClick: (event: MouseEvent) => void;
   ring?: boolean;

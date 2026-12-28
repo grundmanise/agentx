@@ -24,7 +24,11 @@ import {
 } from "#/screens/agents/drafts.ts";
 import { optionLabel, saveOption } from "#/screens/agents/edit.ts";
 import { FieldValue, OptionEditor } from "#/screens/agents/option-editor.tsx";
-import { OptionName, UnderOption } from "#/screens/agents/option-name.tsx";
+import {
+  OptionName,
+  rowLine,
+  UnderOption,
+} from "#/screens/agents/option-name.tsx";
 import {
   baseOf,
   editorOf,
@@ -312,16 +316,13 @@ export const GroupRow = ({
   now: number;
   onToggle: () => void;
 }) => (
-  <li className="group/row grid-cols-agent-option type-secondary hover:bg-table-row-hover relative grid items-center gap-x-5 px-3 py-2.5">
-    <OptionName
-      option={option}
-      warns={warns}
-      chevron={
-        <span className={cn("text-text-caption flex", open && "rotate-90")}>
-          <ChevronIcon size="2xs" />
-        </span>
-      }
-    >
+  <li
+    className={cn(
+      "group/row grid-cols-agent-option type-secondary hover:bg-table-row-hover relative grid items-center gap-x-5 px-3 py-2.5",
+      rowLine(option.path)
+    )}
+  >
+    <OptionName option={option} warns={warns}>
       <RowButton
         kind="technical"
         name={option.path.at(-1) ?? ""}
@@ -332,7 +333,10 @@ export const GroupRow = ({
         onClick={onToggle}
       />
     </OptionName>
-    <span className="text-text-caption truncate">{count}</span>
+    <span className="text-text-caption flex min-w-0 items-center gap-1.5">
+      <span className="truncate">{count}</span>
+      <Opens open={open} />
+    </span>
     {last === undefined ? <span /> : <LastChange change={last} now={now} />}
     <span className="relative flex justify-end opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100">
       {option.set && <RowMenu agent={agent} option={option} value={value} />}
@@ -363,7 +367,12 @@ export const OptionRow = ({
     setHistory(!history);
   };
   return (
-    <li className="group/row grid-cols-agent-option type-secondary hover:bg-table-row-hover relative grid items-center gap-x-5 gap-y-2 px-3 py-2.5">
+    <li
+      className={cn(
+        "group/row grid-cols-agent-option type-secondary hover:bg-table-row-hover relative grid items-center gap-x-5 gap-y-2 px-3 py-2.5",
+        rowLine(option.path)
+      )}
+    >
       <OptionName option={option} warns={option.warning !== undefined}>
         <span
           className={cn(
@@ -381,7 +390,7 @@ export const OptionRow = ({
           agent={agent}
           option={option}
           number={kind === "number"}
-          placeholder={unsetText(option)}
+          placeholder={option.set ? "Empty" : unsetText(option)}
         />
       )}
       {large && (
