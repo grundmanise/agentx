@@ -306,7 +306,7 @@ func TestSkillPlaceAndRemoveOnTheCloudMachine(t *testing.T) {
 
 	refused := h.run("skill", "remove", "alpha", "--machine", "cloud", "--from", "codex")
 	equal(t, "remove --from a client that reads Universal's directory: exit", refused.exit, 6)
-	equal(t, "its stderr", refused.stderr, "error: Codex sees the skills placed in Universal and has no placement of its own\n"+
+	equal(t, "its stderr", refused.stderr, "error: Codex sees the skills placed in Universal, so it has no placement\n"+
 		"hint: name universal instead\n")
 
 	for _, tc := range []struct {

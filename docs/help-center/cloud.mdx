@@ -5,7 +5,7 @@ description: "Bring your skills to cloud agent sessions with a setup script that
 
 A cloud agent, such as Claude Code on the web, starts every session on a fresh computer in the cloud. Your skills reach it only if you commit them to the repository the session works on, or if agentx brings them.
 
-agentx treats all your cloud agents as one machine, the **cloud machine**. The cloud machine has no computer of its own. Its snapshot lists its skills and where each skill is placed. The snapshot is on your [hub](/hub), on the branch `machines/cloud`. When a session starts, it reads the snapshot and installs the skills. A session never writes to your hub.
+agentx treats all your cloud agents as one machine, the **cloud machine**. The cloud machine is not a real computer. Its snapshot lists its skills and where each skill is placed. The snapshot is on your [hub](/hub), on the branch `machines/cloud`. When a session starts, it reads the snapshot and installs the skills. A session never writes to your hub.
 
 ## Supported environments
 

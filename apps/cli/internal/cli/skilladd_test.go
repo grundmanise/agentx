@@ -415,7 +415,7 @@ func TestSkillAddSkipsAForeignSymlink(t *testing.T) {
 			// The warning says the link is the user's own. Saying it "is
 			// not this skill" would be untrue here: it points at exactly
 			// this version.
-			contains(t, "stderr", out.stderr, place+" is a link of your own and was kept")
+			contains(t, "stderr", out.stderr, place+" is a link agentx did not make, so it was kept")
 			contains(t, "the result", out.stdout, "1 placement skipped")
 		})
 	}

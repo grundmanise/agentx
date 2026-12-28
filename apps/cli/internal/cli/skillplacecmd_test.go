@@ -189,7 +189,7 @@ func TestPlacingAgainLeavesWhatReplacedARecordedCopy(t *testing.T) {
 		replace func()
 		warning string
 	}{
-		{"a link", func() { swapForLink(t, place, mine) }, " is a link of your own and was kept; no placement was made for cortex"},
+		{"a link", func() { swapForLink(t, place, mine) }, " is a link agentx did not make, so it was kept; no placement was made for cortex"},
 		{"a file", func() { restore(t, place, "mine\n") }, " is not this skill and was kept; no placement was made for cortex"},
 	} {
 		c.replace()
@@ -444,7 +444,7 @@ func TestSkillPlaceLeavesALinkOfTheUsers(t *testing.T) {
 		t.Errorf("the user's symlink is %q (symlink %v), want %q", target, ok, mine)
 	}
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"),
-		foreign+" is a link of your own and was kept; no placement was made for github-copilot")
+		foreign+" is a link agentx did not make, so it was kept; no placement was made for github-copilot")
 	contains(t, "the result", h.one(out.stdout, "result")["summary"].(string), "placed alpha in 0 configurations, 1 placement skipped")
 	equal(t, "journals left behind", journalCount(t, h), 0)
 
@@ -581,7 +581,7 @@ func TestConfigPlacementPlacesCopies(t *testing.T) {
 		args []string
 		says string
 	}{
-		{[]string{"codex", "copy"}, "Codex sees the skills placed in Universal, so it has no placement mode of its own"},
+		{[]string{"codex", "copy"}, "Codex sees the skills placed in Universal, so it has no placement mode"},
 		{[]string{"cortex", "hardlink"}, `unknown placement "hardlink"`},
 	} {
 		out = h.run(append([]string{"config", "placement"}, c.args...)...)
