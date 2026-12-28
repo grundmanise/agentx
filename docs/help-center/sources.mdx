@@ -1,30 +1,31 @@
 ---
 title: "Sources in the app"
-description: "Browse the sources you added, add skills from them or from a link, and refresh or remove sources in the desktop app."
+description: "Browse the sources you added, add skills from them, publish and move your own skills to them, and refresh or remove sources in the desktop app."
 ---
 
-A source is a git repository that holds skills. In the desktop app, open **Skills**, then **Sources** under it, to see every source you added and add skills from them.
+A source is a git repository that holds skills. In the desktop app, open **Skills**, then **Sources** under it, to see every source you added and add skills from them. You publish your own skills to a source you can push to.
 
-This page uses the terms source, hub and library. See the [glossary](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md).
+This page uses the terms source and library. See the [glossary](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md).
 
 ## Browse a source
 
-Each source has a pill at the top of the page, with the number of skills it holds. **Hub** lists your hub skills on your hub that this machine does not have yet.
+Each source has a pill at the top of the page, with the number of skills it holds.
 
 Select a pill to open the source. From **Skills**, you can also hover over a source's group and select **View source** to open it here. Its card shows:
 
 - Its name.
 - Its full URL under the name, with the [pin](/cli/source#pin-a-source) it follows after `#`. Select it to open the repository in your browser.
-- **Read-only** when you cannot write to it.
+- **Default** on the source your new skills are published to.
+- **Writable** when you can publish to it, or **Read-only** when you cannot.
 - **Skills**, **Branch**, **Commit** and **Fetched**: how many skills it holds, the branch it follows, the commit of its last fetch and when that was.
 
-Under the card, the source's skills are listed one per row, with a line of each skill's description.
+Under the card, the source's skills are listed one per row, with a line of each skill's description. A source with no skills says that it is empty.
 
-To look in every source at once, type in **Search all sources**. The matches of the open source take the place of its card, and each source's pill shows how many skills match in it. Select another source to see its matches: the search stays until you clear the field, refresh all sources or add a source. **Hub** shows the skills on your hub that match and are not on this machine yet.
+To look in every source at once, type in **Search all sources**. The matches of the open source take the place of its card, and each source's pill shows how many skills match in it. Select another source to see its matches: the search stays until you clear the field, refresh all sources or add a source.
 
 ## See new skills
 
-When a fetch finds a skill that a source you added did not hold before, or a skill another machine published to your hub, the app marks it as new:
+When a fetch finds a skill that a source you added did not hold before, the app marks it as new:
 
 - **Sources** in the sidebar shows how many new skills you have not seen, such as **2 new**.
 - A green dot marks each source that holds them. Open the source to see them: the dot goes.
@@ -36,7 +37,7 @@ A new skill you have not seen stays new after a restart.
 
 Select a skill's row to open it. The row shows a spinner while it reads the skill's `SKILL.md`, then opens to show it. Select the skill's path, next to its name, to open the skill's folder in its repository in your browser. A long path shows its end. Select the row again to close it. You can keep several open.
 
-For a skill you cannot add, the open row says why. A skill under **Hub** shows its description only.
+For a skill you cannot add, the open row says why.
 
 ## Add skills
 
@@ -94,7 +95,45 @@ To refresh every source at once, select **Refresh all** next to **Add source**. 
 
 Without that option, the skills you installed from the source stay in your library and in your agents. There is no undo: add the source again to get it back.
 
-Your hub has no **Remove** here. Change or unlink it in **Settings**. See [Hub](/hub).
+## Choose the default source
+
+The default source is where your new skills are published, unless you pick another one. Only a source you can write to can be the default.
+
+1. Open the source and select **⋯** on its card.
+2. Select **Make default**. The source shows **Default**, here and in the **Skills** list.
+
+To have no default, select **Stop using as default** in the same menu.
+
+## Publish your skills
+
+A skill you create, fork or import is only on this machine until you publish it. The **Skills** list shows it under **This machine**.
+
+1. Open the skill and select **Publish** on its banner.
+2. Choose the source. The default source is chosen to start with. When you have no default, **Make this the default** also makes the source you choose the default.
+3. Select **Publish**.
+
+From then on, the skill is a skill of that source, and your other machines install it from there. If you have no source you can write to, the dialog says so: select **Add source** to add one.
+
+After you edit a skill of a source you can write to, open it and select **Publish** on its banner. Its edits go to its own source.
+
+The status at the right of the title bar counts your edited skills. It shows when you have a source you can write to:
+
+| Status | What it means |
+|---|---|
+| **3 to publish** | Three skills have edits you have not published. Select it to see them by source, then **Publish all** to publish them. |
+| **Synced** | Nothing to publish. Select it to see when agentx last checked your sources. |
+
+**Publish all** publishes the edits, one skill at a time. It leaves out the skills under **This machine**: publish each of those once yourself first.
+
+## Move, rename or delete a published skill
+
+For a skill of a source you can write to, the skill's page in **Skills** has these actions:
+
+- To move it to another source, select **⋯**, then **Move to another source**. Choose the source and select **Move**. People who installed the skill from the old source keep their copy, without updates.
+- To rename it, select **Rename**. It is renamed in the source too.
+- To delete it from the source, select **Remove**, then select **Also delete it from** with the source's name. Without that, only this machine loses the skill.
+
+You can't change a skill of a source you can only read. Select **Fork** to make your own copy.
 
 ## From the command line
 

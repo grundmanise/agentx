@@ -59,7 +59,7 @@ The last inventory the desktop app applied, kept in the app's own storage with t
 _Avoid_: cached snapshot, last session, offline inventory
 
 **Kept read**:
-What one of the desktop app's reads returned, kept in the app's own storage for the next launch: the read of a skill (its files, edits, update diff and history), a source's skill list, a SKILL.md, or your skills on the hub. A read of a SKILL.md at the version a kept read names shows it and runs no command, since that version names its content; the read of a skill, a source's skill list and your skills show while their command runs again. At most about 25 MB, the least recently used dropped first; another build of the app drops them all.
+What one of the desktop app's reads returned, kept in the app's own storage for the next launch: the read of a skill (its files, edits, update diff and history), a source's skill list, or a SKILL.md. A read of a SKILL.md at the version a kept read names shows it and runs no command, since that version names its content; the read of a skill and a source's skill list show while their command runs again. At most about 25 MB, the least recently used dropped first; another build of the app drops them all.
 _Avoid_: cache entry, offline data
 
 **Snapshot**:
@@ -158,7 +158,7 @@ Taking a skill from its source to another, `agentx skill move <name> --to <url|i
 _Avoid_: transfer, migrate
 
 **Sync status**:
-Whether this machine and the hub hold the same versions of hub skills, as of the last update check: skills to publish, edited or never published, skills incoming from other machines, or synced when there are neither. Shown at the right of the desktop app's title bar. A state, never an action: publishing and updating stay the user's explicit actions.
+Whether the skills of the sources the user can write to hold edits not published: skills to publish, or synced when there are none. A skill never published is not counted. Shown at the right of the desktop app's title bar. A state, never an action: publishing and updating stay the user's explicit actions.
 _Avoid_: published, up to date
 
 **Installable skill**:

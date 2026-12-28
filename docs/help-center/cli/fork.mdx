@@ -181,7 +181,7 @@ e07d5b2  2026-10-01 09:12  Create release-notes  1 file
 - An upstream version, the one the fork started from or one an update merged in, has no date: agentx names a version by its content, not by when it was made.
 - With `--json`, each commit is a `history` event with its full message, its author and the machine that wrote it. A commit with no machine was made with Git, and an upstream version has `import` set and no `time`. A file beside the skill's folder on its branch, such as a `README.md`, starts with `../`.
 
-In the desktop app, select a hub skill in **Skills**. **History** lists its latest commits, each with its message as written, its date, the machine that made it ("this Mac", or the first 8 characters of another machine's id) and the number of files. The upstream versions agentx stored are left out. Select **Show all** to see every commit and the files each one changed. When agentx knows the web page of the skill a fork came from, such as a plugin's repository, the name of the plugin, source or skill in the commit that created the fork is a link: select it to open the page in your browser. For a fork of a source's skill on GitHub, GitLab or Bitbucket, the fork's name is a link too: it opens the skill's folder on the source's default branch. A fork made with an earlier version of agentx has no link.
+In the desktop app, select a skill of this machine in **Skills**. **History** lists its latest commits, each with its message as written, its date, the machine that made it ("this Mac", or the first 8 characters of another machine's id) and the number of files. The upstream versions agentx stored are left out. Select **Show all** to see every commit and the files each one changed. When agentx knows the web page of the skill a fork came from, such as a plugin's repository, the name of the plugin, source or skill in the commit that created the fork is a link: select it to open the page in your browser. For a fork of a source's skill on GitHub, GitLab or Bitbucket, the fork's name is a link too: it opens the skill's folder on the source's default branch. A fork made with an earlier version of agentx has no link.
 
 For a skill of a source you can write to, `skill history` fetches the source's history and lists the commits that changed the skill's folder:
 
@@ -210,7 +210,7 @@ For a skill of a source you can only read, or one whose history agentx could not
 - A version installed before agentx recorded these dates shows `unknown`.
 - With `--json`, each version is a `skill_version` event with its content hash. The oldest has `first` set.
 
-In the desktop app, select a skill of a source in **Skills**. **History** lists its versions as **Added** and **Updated**, each with its date and version, and **Details** shows **Last updated**.
+In the desktop app, select a skill of a source in **Skills**. **History** lists the same, with the versions as **Added** and **Updated**, and **Details** shows **Last updated**.
 
 ## See what changed
 
@@ -357,7 +357,7 @@ error: /home/me/.agentx/skills/notes is inside the library
 error: /home/me/.agentx/old/release-notes is inside agentx home
 ```
 
-In the desktop app, the skill's row in **Skills** shows a red warning icon. Open the skill and select **Relink…** on its banner, then pick the folder where the skill is now, or an empty folder to bring its files back there. **Details** shows the skill's **Folder** for every hub skill: select the path to show it in Finder or your file manager.
+In the desktop app, the skill's row in **Skills** shows a red warning icon. Open the skill and select **Relink…** on its banner, then pick the folder where the skill is now, or an empty folder to bring its files back there. **Details** shows the skill's **Folder**: select the path to show it in Finder or your file manager.
 
 You can also restore the skill in your library with `skill place`:
 
@@ -401,7 +401,7 @@ A rename works on this machine alone. The old name's skill folder and branch go,
 - The renamed skill's folder is laid out in your library from its branch. Files Git ignores in the old folder, such as a local `.env`, are deleted with it. Copy the ones you want first.
 - The renamed skill shows as `modified` until you publish it under its new name.
 
-In the desktop app, open a hub skill and select **Rename**, type the new name, then select **Rename**.
+In the desktop app, open the skill and select **Rename**, type the new name, then select **Rename**.
 
 The first publish of the new name renames it on the hub:
 

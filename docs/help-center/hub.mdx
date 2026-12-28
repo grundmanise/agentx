@@ -5,7 +5,7 @@ description: "The Git repository that carries your hub skills to your other mach
 
 Your hub is a Git repository. agentx uses it to move your hub skills between machines. It is your own repository, the one place you publish to. Skills that other people share, such as your company's, come from a [source](/sources) instead.
 
-If you can only read the hub, you can install its skills, but you can't publish to it: the desktop app turns Publish off, and `agentx skill publish` fails when it pushes.
+If you can only read the hub, you can install its skills, but you can't publish to it: `agentx skill publish` fails when it pushes.
 
 You need it only for that. On a single machine, agentx works without it: the store in `~/.agentx` keeps the full history of your hub skills.
 
@@ -43,23 +43,4 @@ On each machine, add the repository with `--hub`:
 agentx source add git@github.com:you/agentx-hub.git --hub
 ```
 
-In the desktop app, open **Settings**, paste the URL under **Hub** and select **Save**. **Change…** replaces it with another repository, and **Unlink** removes it. Your skills stay on the machine either way.
-
 Each machine can use its own URL for the same repository, such as SSH on one and HTTPS on another. For the details, see [Add your hub](/cli/source#add-your-hub). For how `agentx snapshot apply` treats two URLs of one repository, see [Apply a snapshot](/cli/snapshot#apply-a-snapshot).
-
-## See what is waiting to sync
-
-In the desktop app, the status at the right of the title bar shows how this machine stands with your hub. Point at it to see what it counts.
-
-| Status | What it means | Select it to |
-|---|---|---|
-| **Set up sync** | No hub is set. | Open **Settings** and add one. |
-| **3 to publish** | Your hub skills with edits you have not published, or that you never published. | See each skill, marked edited or new, and publish them all with **Publish all**. |
-| **1 incoming** | Your hub skills that changed on your other machines. | See each skill. Select one to open it, then select **Update** on its banner. |
-| **Synced** | Nothing to publish and nothing incoming. | See when agentx last checked your hub. |
-
-With something both ways, the status shows both counts, such as **3 to publish · 1 incoming**.
-
-**Publish all** publishes every skill in the list in one go, the ones you never published included. To publish one skill, open it and select **Publish** on its banner.
-
-While the app is open, agentx checks your hub in the background, and the status shows when it last did. To check now, select **Check updates** above the **Skills** list.
