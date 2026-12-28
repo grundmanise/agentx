@@ -275,9 +275,9 @@ The file in agentx home that holds one in-flight operation's state on the target
 _Avoid_: queue entry, outbox row
 
 **Set**:
-A named group of skills the user defines, to view or install together. Kept in the account metadata branch, keyed by logical asset.
-_Avoid_: collection, bundle, profile, tag group
+A named, colored group of skills the user made, of any origin: a shared source, the hub, a plugin or the machine itself. A skill can be in several sets. Kept in `sets.json` in agentx home, by logical asset, and on this machine alone. A skill that leaves the machine keeps its place in its sets, and one that is renamed, forked in its place or imported takes its place with it.
+_Avoid_: group, label, tag, collection, bundle, profile
 
 **Account metadata**:
-A branch of the store holding sets, tags, archived flags and descriptions as small files keyed by logical asset, merged by git like everything else. Never a file inside a skill directory.
+A branch of the store holding archived flags and descriptions as small files keyed by logical asset, merged by git like everything else. Never a file inside a skill directory.
 _Avoid_: metadata file, manifest, frontmatter

@@ -222,6 +222,7 @@ func newRoot(inv *invocation) *cobra.Command {
 
 	// The order here is the order the help lists them in, section by section.
 	root.AddCommand(newSkillCommand(inv))
+	root.AddCommand(newSetCommand(inv))
 	root.AddCommand(newSourceCommand(inv))
 	root.AddCommand(newMachineCommand(inv))
 	root.AddCommand(newSnapshotCommand(inv))

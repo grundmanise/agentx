@@ -59,14 +59,14 @@ func commandTree(root *cobra.Command) (map[string]map[string]bool, map[string]bo
 				continue
 			}
 			flags := map[string]bool{}
-			if err := flagValues(sub.LocalFlags(), flags); err != nil {
-				return fmt.Errorf("%s: %w", sub.CommandPath(), err)
-			}
 			if err := flagValues(sub.InheritedFlags(), flags); err != nil {
 				return fmt.Errorf("%s: %w", sub.CommandPath(), err)
 			}
 			for name := range global {
 				delete(flags, name)
+			}
+			if err := flagValues(sub.LocalFlags(), flags); err != nil {
+				return fmt.Errorf("%s: %w", sub.CommandPath(), err)
 			}
 			words := strings.TrimPrefix(sub.CommandPath(), root.Name()+" ")
 			commands[words] = flags

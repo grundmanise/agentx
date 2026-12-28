@@ -158,7 +158,7 @@ func TestInstallAForkFromTheHub(t *testing.T) {
 // the fork's skill folder, which holds the .DS_Store, and the
 // placements are as they were, Claude Code's leading to the fork and
 // Cortex Code still without one, though the install was given --to cortex,
-// which a warning says places nothing.
+// which a warning says places nothing. The set that holds alpha follows it.
 func TestFromHubSupersedesAnUnmodifiedCopy(t *testing.T) {
 	t.Parallel()
 	_, b, s, _ := hubHomes(t)
@@ -167,6 +167,7 @@ func TestFromHubSupersedesAnUnmodifiedCopy(t *testing.T) {
 	}
 	b.mustRun("skill", "add", s.url, "--name", "alpha")
 	b.mustRun("skill", "remove", "alpha", "--from", "cortex")
+	b.mustRun("set", "create", "Writing", "alpha")
 	writeFile(t, filepath.Join(b.library, "alpha", ".DS_Store"), "finder data\n")
 	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream"))
 	s.commit("second version")
@@ -193,6 +194,7 @@ func TestFromHubSupersedesAnUnmodifiedCopy(t *testing.T) {
 	equal(t, "kind", ev["kind"], lineage.KindManaged)
 	equal(t, "state", ev["state"], stateCurrent)
 	contains(t, "the result", b.one(out.stdout, "result")["summary"].(string), "it replaces the managed skill wherever it was")
+	equal(t, "its set", setNow(t, b, "Writing"), "red alpha")
 	equal(t, "what is left beside the library", strings.Join(hiddenEntries(t, b.library), " "), "")
 }
 

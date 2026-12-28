@@ -37,6 +37,17 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
     project: true,
   },
   serve: {},
+  "set add": {},
+  "set create": {
+    color: true,
+  },
+  "set delete": {},
+  "set edit": {
+    color: true,
+    name: true,
+  },
+  "set list": {},
+  "set remove": {},
   "skill add": {
     all: false,
     copy: false,

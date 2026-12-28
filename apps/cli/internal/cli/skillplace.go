@@ -103,6 +103,10 @@ type placements struct {
 	unlinked   []string      // with --force, the placement paths that were a symlink of the user's
 }
 
+// tookOver reports whether a folder in an agent client's own skills
+// directory that was the skill became a placement of it.
+func (p placements) tookOver() bool { return len(p.adoptions)+len(p.replaced) > 0 }
+
 // placeable is what a placement is made of: the name the skill is placed
 // under, the content hash of the version behind it, and how to lay that
 // version out again when the placement is a copy. An install stages a copy

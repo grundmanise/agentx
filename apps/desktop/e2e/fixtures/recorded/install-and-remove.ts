@@ -2068,6 +2068,7 @@ export const recording: Recording = {
       ],
       scan_counter: 7,
       schema_version: 9,
+      sets: [],
       settings: {
         ignore_system_files: true,
         telemetry: "off",
