@@ -126,6 +126,7 @@ func TestSetRefusals(t *testing.T) {
 		{"a skill that is not here", []string{"add", "Writing", "alpha", "zzz"}, 5, `this machine has no skill called "zzz"`},
 		{"a skill to remove that is not here", []string{"remove", "Writing", "zzz"}, 5, `this machine has no skill called "zzz"`},
 		{"a name two skills have", []string{"add", "Writing", "alpha", "format"}, 6, `"format" names 2 skills: formatter:format, linter:format`},
+		{"a name two skills have, to remove", []string{"remove", "Writing", "format"}, 6, `"format" names 2 skills: formatter:format, linter:format`},
 		{"a set that is not there", []string{"add", "Zzz", "alpha"}, 5, `there is no set called "Zzz"`},
 		{"a name that is taken", []string{"create", "WRITING"}, 6, `there is a set called "Writing" already`},
 		{"a rename to a name that is taken", []string{"edit", "Archive", "--name", "writing"}, 6, `there is a set called "Writing" already`},

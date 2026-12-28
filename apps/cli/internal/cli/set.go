@@ -411,8 +411,10 @@ func (inv *invocation) setRemove(ctx context.Context, name string, args []string
 				return false, ambiguousSkill(arg, found)
 			case len(found) == 1:
 				removed = append(removed, found[0].SetSkill)
-			case len(skillsMatching(here, arg)) == 0:
-				return false, noSkillHere(arg)
+			default:
+				if _, err := skillNamed(here, arg); err != nil {
+					return false, err
+				}
 			}
 		}
 		set.Skills = slices.DeleteFunc(slices.Clone(set.Skills), func(sk home.SetSkill) bool {
@@ -553,18 +555,28 @@ func (inv *invocation) skillsNamed(ctx context.Context, args []string) ([]home.S
 		return nil, err
 	}
 	for _, arg := range args {
-		found := skillsMatching(here, arg)
-		switch {
-		case len(found) == 0:
-			return nil, noSkillHere(arg)
-		case len(found) > 1:
-			return nil, ambiguousSkill(arg, found)
+		sk, err := skillNamed(here, arg)
+		if err != nil {
+			return nil, err
 		}
-		if !slices.Contains(skills, found[0].SetSkill) {
-			skills = append(skills, found[0].SetSkill)
+		if !slices.Contains(skills, sk) {
+			skills = append(skills, sk)
 		}
 	}
 	return skills, nil
+}
+
+// skillNamed is the one skill of here arg names, or the refusal of an arg
+// that names none or several. Pure.
+func skillNamed(here []skillHere, arg string) (home.SetSkill, error) {
+	found := skillsMatching(here, arg)
+	switch len(found) {
+	case 0:
+		return home.SetSkill{}, noSkillHere(arg)
+	case 1:
+		return found[0].SetSkill, nil
+	}
+	return home.SetSkill{}, ambiguousSkill(arg, found)
 }
 
 func noSkillHere(arg string) error {
