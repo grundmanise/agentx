@@ -170,16 +170,6 @@ export const skillPage = (
 export const pageRef = (source: Source | undefined): string =>
   source?.commit ?? source?.pin ?? "HEAD";
 
-/**
- * The letter on a source's tile: the first letter or digit of its owner, the first part of the
- * URL's path, in upper case.
- */
-export const ownerInitial = (url: string): string => {
-  const parsed = hostAndPath(url);
-  const owner = parsed?.path.split("/").find((part) => part.length > 0) ?? url;
-  return (/[\p{L}\p{N}]/u.exec(owner)?.[0] ?? "?").toUpperCase();
-};
-
 /** The label of the checkbox that selects every selectable card. */
 export const selectAllLabel = (selected: number, total: number): string => {
   if (selected === 0) {

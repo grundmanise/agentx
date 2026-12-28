@@ -24,7 +24,7 @@ export const StopPill = ({
     aria-busy
     aria-label={stopLabel}
     onClick={onStop}
-    className="group rounded-pill type-button-sm bg-source-pill-bg text-text-secondary hover:text-text-primary inline-flex h-8 items-center gap-2 px-3.5 font-medium whitespace-nowrap"
+    className="group rounded-button type-button-sm bg-source-pill-bg text-text-secondary hover:text-text-primary inline-flex h-8 items-center gap-2 px-3.5 font-medium whitespace-nowrap"
   >
     <span className="grid size-4 place-items-center">
       <span className="col-start-1 row-start-1 group-hover:invisible group-focus-visible:invisible">

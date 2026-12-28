@@ -56,7 +56,7 @@ export const listedPluginSkill = (i: number) => {
   const at = i % SKILLS_PER_PLUGIN;
   return {
     name: pluginSkillName(plugin + PLUGINS * at),
-    plugin: pluginName(plugin).toUpperCase(),
+    plugin: pluginName(plugin),
     posinset: at + 1,
   };
 };

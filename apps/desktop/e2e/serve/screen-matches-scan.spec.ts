@@ -29,7 +29,7 @@ import { agentx, expect, scan, sourcePill, test } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { children } from "../harness/slow-git.ts";
 
-/** Opens the AGENTS list of the skill in `details`, which starts collapsed; an open one stays open. */
+/** Opens the Agents list of the skill in `details`, which starts collapsed; an open one stays open. */
 const openAgents = async (details: Locator, timeout?: number) => {
   const toggle = details.getByRole("button", { name: /^Agents \d+ of \d+$/u });
   if ((await toggle.getAttribute("aria-expanded", { timeout })) !== "true") {

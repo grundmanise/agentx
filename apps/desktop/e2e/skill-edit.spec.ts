@@ -106,7 +106,7 @@ test("the system default that cannot open the file names the default app", async
   ).toBeVisible();
 });
 
-test("on macOS the file manager is Finder: the toast's action and the FILES pane's button say so", async ({
+test("on macOS the file manager is Finder: the toast's action and the Files pane's button say so", async ({
   cli,
   page,
 }) => {

@@ -53,8 +53,6 @@ const badgeVariants = cva(
       tone: {
         disabled: "bg-pill-disabled-bg text-pill-disabled-text",
         "filter-count": "bg-filter-badge-bg text-on-accent",
-        "folder-missing":
-          "bg-pill-folder-missing-bg text-pill-folder-missing-text",
         neutral: "bg-pill-neutral-bg text-pill-neutral-text",
         removed: "bg-pill-removed-bg text-pill-removed-text",
         update: "bg-pill-update-bg text-pill-update-text",
@@ -78,7 +76,7 @@ export type BadgeProps = OwnProps<"span"> &
   };
 
 /**
- * A status pill that only shows: "Not published" on a skill row, a plugin's "Disabled" or its
+ * A status pill that only shows: "Update" on a skill row, a plugin's "Disabled" or its
  * version; or a count badge, such as the Filter button's.
  */
 const Badge = ({

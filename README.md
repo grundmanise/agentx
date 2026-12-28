@@ -14,7 +14,7 @@
 
 </div>
 
-https://github.com/user-attachments/assets/ef627466-8ad5-44c3-b3b6-f105fd109c36
+https://github.com/user-attachments/assets/3e5f0565-b0e4-4667-be3a-aaf1f7ee9204
 
 ## Install
 

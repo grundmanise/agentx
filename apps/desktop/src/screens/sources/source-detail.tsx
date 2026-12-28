@@ -15,11 +15,7 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { cn } from "#/lib/utils.ts";
 import { shortId, shortSource } from "#/screens/skills/projection.ts";
-import {
-  fetchedFact,
-  ownerInitial,
-  webUrl,
-} from "#/screens/sources/projection.ts";
+import { fetchedFact, webUrl } from "#/screens/sources/projection.ts";
 
 /** The source as `source add` takes it: its URL, with `#<pin>` when pinned. */
 const fullSource = (source: Source) =>
@@ -111,12 +107,6 @@ export const SourceDetail = ({
     className="rounded-source-card border-source-card-border bg-source-card-bg flex flex-col border"
   >
     <div className="flex items-start gap-3.5 px-5 pt-4.5">
-      <span
-        aria-hidden
-        className="rounded-source-card-tile bg-source-card-tile-bg text-source-card-tile-text type-source-name flex size-9 flex-none items-center justify-center"
-      >
-        {ownerInitial(source.url)}
-      </span>
       <div className="flex min-h-9 min-w-0 flex-1 flex-col justify-center gap-0.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h2
@@ -147,7 +137,7 @@ export const SourceDetail = ({
           <MorphButton
             morph={removing === true}
             ref={removeRef}
-            variant="danger"
+            variant="danger-quiet"
             size="sm"
             track="source-detail.remove"
             aria-busy={removing}

@@ -45,7 +45,7 @@ const pane = (page: Page, name: string) =>
     .getByRole("article", { name });
 const files = (page: Page, name: string) =>
   pane(page, name).getByRole("region", { name: "Files" });
-/** The row of one file in the FILES list. */
+/** The row of one file in the Files list. */
 const fileRow = (where: Locator, path: string) =>
   where.getByRole("button", { exact: true, name: path });
 /** What the row of one file shows over its button: its path, its status and its line count. */

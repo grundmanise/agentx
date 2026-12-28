@@ -165,7 +165,7 @@ These rules are for anyone writing a component, people and coding agents alike.
 - Use `cva()` for a variant with several values, such as a `tone` or a `size`. Classes picked by a boolean go in `cn()` at the element: `cn("flex", open && "rotate-90")`.
 - Native `<button>`, `<input>`, `<textarea>` and `<select>` are allowed only in `src/components`. Screens and the app shell use `Button` and the other components there; add a component, or a variant, when none fits.
 - UI primitives come from [shadcn/ui](https://ui.shadcn.com). A primitive shadcn offers (a dialog, sheet, popover, command list, switch, checkbox, badge, input, tooltip, and so on) is added with `pnpm dlx shadcn@latest add <name>` into `src/components/ui/`. It keeps shadcn's compound parts (`Dialog`, `DialogContent`, `DialogTitle`, …) and their `data-slot` attributes, and is then adapted to these rules before it is committed: its classes mapped to tokens, `className` and `style` removed from its props (`OwnProps` in `src/lib/utils.ts`), a free value such as a padding or a placement turned into a `cva()` variant, and its lucide icons swapped for `src/components/icons`. Its animation classes stay as shadcn wrote them (`data-[state=open]:animate-in`, `fade-in-0`, `zoom-in-95`, `duration-200` and so on): [tw-animate-css](https://github.com/Wombosvideo/tw-animate-css), the plugin shadcn uses, provides them. `lucide-react` is not installed on purpose: an icon left unswapped fails the type check.
-- A component in `src/components/` is allowed only when shadcn has no equivalent (the agent client logo, the skill glyph, a list row). Never write a wrapper directly on `radix-ui` or `cmdk`: only `src/components/ui` imports them.
+- A component in `src/components/` is allowed only when shadcn has no equivalent (the agent client logo, a list row). Never write a wrapper directly on `radix-ui` or `cmdk`: only `src/components/ui` imports them.
 - Import from `src` with the `#/` prefix and the file's extension: `import { SearchIcon } from "#/components/icons/search.tsx"`. `#/` is a Node subpath import declared in `package.json` (`"imports"`), so TypeScript, Vite and the lint resolve it the same way, and like Node they need the extension.
 - Show only what the CLI reports. A screen never predicts the result of a command.
 - React Compiler (`vite.config.ts`) memoizes components and hooks, so code needs no `useMemo`, `useCallback` or `memo()` for speed. Keep them only where the compiler does not reach: a component it skips (the lint reports those, such as the two skill lists on TanStack Virtual), a row such a component renders, and a `use` function that calls no other hook, which the compiler does not treat as a hook (`useRailHeader`).
@@ -184,7 +184,7 @@ The words the app shows live in the code. `DESIGN.md` records design decisions a
 - A toast about one skill names it as "{name} skill". One about a skill and a set names both bare: "Added {name} to {set}".
 - A toast that follows an action which did nothing says that it did not happen, and why.
 - A hint never names a CLI flag or an `agentx` command; it names the app's own control.
-- Captions are uppercase mono; everything else is sentence case. No trailing period in titles, pills or buttons.
+- Everything is sentence case. No trailing period in titles, pills, buttons or one-line captions.
 - Name the file manager for the platform: Finder on macOS, the file manager on Linux. `src/lib/reveal.ts` words it; a screen never checks the platform itself.
 
 ### What the checks catch
