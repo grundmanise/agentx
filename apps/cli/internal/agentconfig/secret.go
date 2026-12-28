@@ -13,6 +13,8 @@ import (
 var (
 	credentialWords = []string{"token", "tokens", "secret", "secrets", "password", "passwd", "passphrase", "credential", "credentials", "authorization", "cookie", "cookies", "bearer", "apikey", "apikeys", "auth"}
 	keyWords        = []string{"api", "access", "private", "secret", "signing", "encryption", "license", "client", "ssh", "session", "master", "service", "subscription", "account"}
+	// joinedEnds do so at the end of a word too, as in GITHUBTOKEN.
+	joinedEnds = []string{"token", "secret", "password", "apikey"}
 	// plainEnds end a name that is about a credential and does not hold one.
 	plainEnds = []string{"helper", "path", "file", "dir", "command", "var", "url", "uri", "endpoint", "provider", "type", "mode", "method", "name", "refresh", "location", "locations", "store", "scope", "scopes", "strategy", "enabled"}
 	// mapEnds end the name of an object whose every value may be one.
@@ -73,7 +75,7 @@ func credentialName(name string) bool {
 		return false
 	}
 	for i, word := range w {
-		if slices.Contains(credentialWords, word) {
+		if slices.Contains(credentialWords, word) || slices.ContainsFunc(joinedEnds, func(end string) bool { return strings.HasSuffix(word, end) }) {
 			return true
 		}
 		if (word == "key" || word == "keys") && (len(w) == 1 || i > 0 && slices.Contains(keyWords, w[i-1])) {
@@ -134,7 +136,7 @@ func holdsCredential(path []string, v *Value) bool {
 		s, isText := item.str()
 		flag := credentialFlag.FindStringSubmatch(s)
 		names := flag != nil && (credentialName(flag[1]) || flag[1] == "H" || flag[1] == "header")
-		if isText && named && flag == nil || names && flag[2] != "" ||
+		if named && flag == nil && holdsText(item) || names && flag[2] != "" ||
 			isText && userPassword.MatchString(before+" "+s) || holdsCredential(below(path, ""), item) {
 			return true
 		}
