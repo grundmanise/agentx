@@ -125,13 +125,13 @@ The report groups the skills by what apply did with them, and names the agents e
 | Section | Meaning |
 |---|---|
 | Skills added | This machine did not have the skill. Apply installed it and placed it. |
-| Skills updated | Apply moved the skill to the version the snapshot names. |
+| Skills updated | Apply moved the skill to the version the snapshot names, or to the latest version. |
 | Placements changed | The skill was at its version. Apply only placed it in, or took it out of, agents. |
 | Skills skipped | Apply left the skill as it is. Each line says why. |
 
 A section with nothing in it is left out. The last line counts the skills that were already at their version and placed as the snapshot says.
 
-Apply the same snapshot again and it changes nothing: every skill is already up to date, or skipped for the same reason as before. Apply fetches nothing for a skill the snapshot names at an exact version. It installs a skill it skipped once the reason is gone.
+Apply the same snapshot again and it changes nothing: every skill is already up to date, or skipped for the same reason as before. Apply fetches nothing for a skill the snapshot names at an exact version. It fetches a skill that follows the latest version again, and moves it forward when a newer version exists. It installs a skill it skipped once the reason is gone.
 
 Apply adds every source of the settings, whether a skill of the snapshot comes from it or not, so you can install from any of them right away. It keeps each source's [pin](/cli/source#pin-a-source). A source that this machine has already added and fetched is not fetched again, so applying the same snapshot a second time does not reach the network for it.
 
