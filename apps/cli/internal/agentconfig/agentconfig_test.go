@@ -194,6 +194,22 @@ func TestAClientWithoutAListTakesAnyOption(t *testing.T) {
 	equal(t, "the option is listed", o.Listed, false)
 }
 
+func TestADottedNameWithoutASchema(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t, map[string]string{".gemini/settings.json": `{"ui":{"theme":"a"}}`})
+	a := m.agent("gemini-cli")
+	m.set(a, "ui.theme", `"b"`)
+	m.set(a, "ui.my.name", `1`)
+	equal(t, "names in an object of the file", m.text(".gemini/settings.json"), `{"ui":{"theme":"b", "my.name": 1}}`)
+	if err := a.Set(Edit{Key: "ui.theme"}); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "one taken out", m.text(".gemini/settings.json"), `{"ui":{"my.name": 1}}`)
+	if err := a.Set(Edit{Key: "tools.shell", Value: &Value{Raw: "true"}}); err == nil {
+		t.Error("an option that may belong in an object was set")
+	}
+}
+
 func TestAValueThatHoldsACredentialSaysSo(t *testing.T) {
 	t.Parallel()
 	for value, want := range map[string]bool{

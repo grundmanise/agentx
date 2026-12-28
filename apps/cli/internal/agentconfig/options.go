@@ -111,16 +111,17 @@ func (l *optionList) settings(values *Value) map[string]setting {
 	return out
 }
 
-// path is where an option the file does not set goes: a listed one where its
-// key says, and any other, as a name with a dot in it may be, below the
-// groups its key begins with.
-func (l *optionList) path(key string) []string {
+// path is where an option values does not set as one goes: a listed one where
+// its key says, and any other, as a name with a dot in it may be, below the
+// groups or the objects of values its key begins with.
+func (l *optionList) path(key string, values *Value) []string {
 	if l.byKey[key] != nil {
 		return strings.Split(key, ".")
 	}
 	for at := strings.LastIndexByte(key, '.'); at > 0; at = strings.LastIndexByte(key[:at], '.') {
-		if l.groups[key[:at]] {
-			return append(strings.Split(key[:at], "."), key[at+1:])
+		group := strings.Split(key[:at], ".")
+		if in := values.lookup(group); l.groups[key[:at]] || in != nil && in.Kind == Object {
+			return append(group, key[at+1:])
 		}
 	}
 	return []string{key}
