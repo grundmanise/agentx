@@ -143,14 +143,18 @@ func describe(p map[string]any) string {
 	return cmp.Or(text(p["description"]), text(p["markdownDescription"]), text(p["title"]))
 }
 
-// shapes are the forms a property can have: its alternatives, or itself.
-func (s *schema) shapes(p map[string]any) []map[string]any {
+// shapes are the forms a property can have: its alternatives, or itself. deep
+// is how many alternatives in alternatives are followed.
+func (s *schema) shapes(p map[string]any, deep int) []map[string]any {
+	if deep == 0 {
+		return nil
+	}
 	p = s.resolve(p)
 	var out []map[string]any
 	for _, word := range []string{"anyOf", "oneOf"} {
 		alternatives, _ := p[word].([]any)
 		for _, a := range alternatives {
-			out = append(out, s.shapes(object(a))...)
+			out = append(out, s.shapes(object(a), deep-1)...)
 		}
 	}
 	if len(out) == 0 || p["properties"] != nil {
@@ -164,7 +168,7 @@ func (s *schema) shapes(p map[string]any) []map[string]any {
 func (s *schema) properties(p map[string]any) map[string]any {
 	out := map[string]any{}
 	forms := map[string][]any{}
-	for _, shape := range s.shapes(p) {
+	for _, shape := range s.shapes(p, deepest) {
 		for name, about := range object(shape["properties"]) {
 			forms[name] = append(forms[name], about)
 		}
@@ -192,11 +196,11 @@ func (s *schema) below(p map[string]any, name string) (about map[string]any, lis
 	if about, ok := s.properties(p)[name]; ok {
 		return s.resolve(object(about)), true, true
 	}
-	for _, shape := range s.shapes(p) {
+	for _, shape := range s.shapes(p, deepest) {
 		if more, ok := shape["additionalProperties"].(map[string]any); ok {
 			return s.resolve(more), false, true
 		}
-		if shape["properties"] == nil && shape["additionalProperties"] != false && slices.Contains([]string{TypeAny, TypeObject}, s.typed(shape).Type) {
+		if shape["properties"] == nil && shape["additionalProperties"] != false && slices.Contains([]string{TypeAny, TypeObject}, s.typed(shape, deepest).Type) {
 			fits = true
 		}
 	}
@@ -212,7 +216,7 @@ var jsonTypes = map[string]string{
 
 // option is what a property says of an option.
 func (s *schema) option(p map[string]any) Option {
-	o := s.typed(p)
+	o := s.typed(p, deepest)
 	o.Description = sentence(describe(p))
 	switch d := p["default"].(type) {
 	case nil, []any, map[string]any:
@@ -226,13 +230,16 @@ func (s *schema) option(p map[string]any) Option {
 
 // typed is the type and choices of a property. Of alternatives, choices and
 // then the first one say the type, and the option accepts the rest too.
-func (s *schema) typed(p map[string]any) Option {
+func (s *schema) typed(p map[string]any, deep int) Option {
+	if deep == 0 {
+		return Option{Type: TypeAny}
+	}
 	for _, word := range []string{"anyOf", "oneOf"} {
 		alternatives, _ := p[word].([]any)
 		var out Option
 		var others []string
 		for _, a := range alternatives {
-			o := s.typed(s.resolve(object(a)))
+			o := s.typed(s.resolve(object(a)), deep-1)
 			switch {
 			case text(s.resolve(object(a))["type"]) == "null":
 			case o.Type == TypeAny:
@@ -304,7 +311,7 @@ func (s *schema) typed(p map[string]any) Option {
 	if types[0] == "array" {
 		o.Type = TypeList
 		items := s.resolve(object(p["items"]))
-		if item := s.typed(items); len(item.Accepts) > 0 || item.Type != TypeString && item.Type != TypeEnum {
+		if item := s.typed(items, deep-1); len(item.Accepts) > 0 || item.Type != TypeString && item.Type != TypeEnum {
 			o.Type, o.Accepts = TypeAny, nil
 		}
 	}
@@ -330,7 +337,7 @@ func sentence(s string) string {
 	s = apart.Replace(s)
 	const most = 200
 	if len(s) > most {
-		s = strings.TrimRight(s[:strings.LastIndexByte(s[:most], ' ')], " ,;:(") + "…"
+		s = strings.TrimRight(s[:max(strings.LastIndexByte(s[:most], ' '), 0)], " ,;:(") + "…"
 	}
 	return strings.TrimRight(s, ". ")
 }

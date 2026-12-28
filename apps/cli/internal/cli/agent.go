@@ -151,7 +151,7 @@ func newAgentSetCommand(inv *invocation) *cobra.Command {
 				return err
 			}
 			for _, o := range a.Config().Options {
-				if o.Warning != "" && len(o.Path) <= len(path) && slices.Equal(o.Path, path[:len(o.Path)]) {
+				if n := min(len(o.Path), len(path)); o.Warning != "" && slices.Equal(o.Path[:n], path[:n]) {
 					inv.out.warn(agentconfig.NameOf(o.Path) + " " + o.Warning)
 				}
 			}
