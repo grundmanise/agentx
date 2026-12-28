@@ -4,6 +4,7 @@ import type { AgentFileChange, AgentOptionValue } from "#/cli/events.gen.ts";
 import { ChevronIcon } from "#/components/icons/chevron.tsx";
 import { MoreIcon } from "#/components/icons/more.tsx";
 import { RevealButton } from "#/components/reveal-button.tsx";
+import { RowButton } from "#/components/row-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
@@ -23,11 +24,13 @@ import {
 } from "#/screens/agents/drafts.ts";
 import { optionLabel, saveOption } from "#/screens/agents/edit.ts";
 import { FieldValue, OptionEditor } from "#/screens/agents/option-editor.tsx";
+import { OptionName, UnderOption } from "#/screens/agents/option-name.tsx";
 import {
   baseOf,
   editorOf,
   editText,
-  isSet,
+  nameOf,
+  pathKey,
   sameValue,
   sizeText,
   valueText,
@@ -45,13 +48,13 @@ const unsetText = ({ default: standard }: AgentOptionValue) =>
   standard === undefined ? "Not set" : valueText(standard);
 
 const SwitchValue = ({ agent, option }: OptionProps) => {
-  const pending = usePending(optionLabel(agent, option.key));
-  const set = isSet(option);
+  const pending = usePending(optionLabel(agent, option.path));
+  const { set } = option;
   return (
     <span className="flex items-center gap-2.5">
       <span className={cn("flex", !set && "opacity-50")}>
         <Switch
-          aria-label={option.key}
+          aria-label={nameOf(option.path)}
           track="agents.option-switch"
           checked={set ? option.value === true : option.default === true}
           disabled={pending}
@@ -91,7 +94,7 @@ const ValueText = ({
   <span
     className={cn(
       "truncate",
-      !isSet(option) && "text-text-caption",
+      !option.set && "text-text-caption",
       covered && "text-covered"
     )}
   >
@@ -100,7 +103,7 @@ const ValueText = ({
 );
 
 const ChoiceValue = ({ agent, option }: OptionProps) => {
-  const pending = usePending(optionLabel(agent, option.key));
+  const pending = usePending(optionLabel(agent, option.path));
   return (
     <span className="-ml-2 flex min-w-0">
       <DropdownMenu>
@@ -109,13 +112,13 @@ const ChoiceValue = ({ agent, option }: OptionProps) => {
             variant="value"
             size="value"
             track="agents.option-choices"
-            aria-label={`${option.key}: ${isSet(option) ? valueText(option.value) : unsetText(option)}`}
+            aria-label={`${nameOf(option.path)}: ${option.set ? valueText(option.value) : unsetText(option)}`}
             disabled={pending}
             aria-busy={pending}
           >
             <ValueText
               option={option}
-              text={isSet(option) ? valueText(option.value) : unsetText(option)}
+              text={option.set ? valueText(option.value) : unsetText(option)}
             />
             <Opens />
           </Button>
@@ -155,9 +158,9 @@ const LargeValue = ({
   option,
   onOpen,
 }: OptionProps & { onOpen: () => void }) => {
-  const key = draftKey(agent, "option", option.key);
+  const key = draftKey(agent, "option", pathKey(option.path));
   const open = useDraft(key) !== undefined;
-  const set = isSet(option);
+  const { set } = option;
   const { covered, reveal } = useCovered(
     option.secret === true && typeof option.value === "string"
   );
@@ -167,7 +170,7 @@ const LargeValue = ({
         variant="value"
         size="value"
         track="agents.option-edit"
-        aria-label={`${option.key}: ${set ? sizeText(option.value) : "Not set"}`}
+        aria-label={`${nameOf(option.path)}: ${set ? sizeText(option.value) : "Not set"}`}
         aria-expanded={open}
         onClick={() => {
           if (!open) {
@@ -185,7 +188,9 @@ const LargeValue = ({
         />
         <Opens open={open} />
       </Button>
-      {reveal !== undefined && <RevealButton name={option.key} {...reveal} />}
+      {reveal !== undefined && (
+        <RevealButton name={nameOf(option.path)} {...reveal} />
+      )}
     </span>
   );
 };
@@ -197,9 +202,9 @@ const OptionChanges = ({
   changes,
   now,
 }: OptionProps & { changes: AgentFileChange[]; now: number }) => {
-  const pending = usePending(optionLabel(agent, option.key));
+  const pending = usePending(optionLabel(agent, option.path));
   return (
-    <ul className="border-shell-divider divide-shell-divider rounded-textarea col-span-full m-0 flex list-none flex-col divide-y border p-0">
+    <ul className="border-shell-divider divide-shell-divider rounded-textarea m-0 flex list-none flex-col divide-y border p-0">
       {changes.length === 0 && (
         <li className="text-text-hint px-3.5 py-3">
           No changes since agentx first read this file
@@ -242,38 +247,98 @@ const OptionChanges = ({
 const RowMenu = ({
   agent,
   option,
+  value,
   onHistory,
-}: OptionProps & { onHistory: () => void }) => {
-  const action = option.listed ? "Reset to default" : "Remove";
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          track="agents.option-menu"
-          aria-label={`More actions for ${option.key}`}
-        >
-          <MoreIcon />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent>
+}: OptionProps & {
+  /** What the file has there, which Undo puts back. */
+  value: unknown;
+  onHistory?: () => void;
+}) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button
+        variant="ghost"
+        size="icon"
+        track="agents.option-menu"
+        aria-label={`More actions for ${nameOf(option.path)}`}
+      >
+        <MoreIcon />
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent>
+      {onHistory !== undefined && (
         <DropdownMenuItem track="agents.option-history" onSelect={onHistory}>
           <span className="type-body text-text-primary">History</span>
         </DropdownMenuItem>
-        <DropdownMenuItem
-          track="agents.option-reset"
-          onSelect={() => {
-            dropDraft(draftKey(agent, "option", option.key));
-            void saveOption(agent, option);
-          }}
-        >
-          <span className="type-body text-text-primary">{action}</span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-};
+      )}
+      <DropdownMenuItem
+        track="agents.option-reset"
+        onSelect={() => {
+          dropDraft(draftKey(agent, "option", pathKey(option.path)));
+          void saveOption(agent, { path: option.path, value });
+        }}
+      >
+        <span className="type-body text-text-primary">
+          {option.listed ? "Reset to default" : "Remove"}
+        </span>
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
+
+/**
+ * A group of options: its name, which opens and closes it, how many options are in it, and who
+ * changed one of them last.
+ */
+export const GroupRow = ({
+  agent,
+  option,
+  value,
+  count,
+  last,
+  open,
+  warns,
+  now,
+  onToggle,
+}: OptionProps & {
+  /** The group as the file has it. */
+  value: unknown;
+  /** How many options are in it, in words. */
+  count: string;
+  last?: AgentFileChange;
+  open: boolean;
+  /** Whether it, or while it is closed anything in it, goes against the schema. */
+  warns: boolean;
+  now: number;
+  onToggle: () => void;
+}) => (
+  <li className="group/row grid-cols-agent-option type-secondary hover:bg-table-row-hover relative grid items-center gap-x-5 px-3 py-2.5">
+    <OptionName
+      option={option}
+      warns={warns}
+      chevron={
+        <span className={cn("text-text-caption flex", open && "rotate-90")}>
+          <ChevronIcon size="2xs" />
+        </span>
+      }
+    >
+      <RowButton
+        kind="technical"
+        name={option.path.at(-1) ?? ""}
+        current={false}
+        expanded={open}
+        ring
+        track="agents.option-group"
+        onClick={onToggle}
+      />
+    </OptionName>
+    <span className="text-text-caption truncate">{count}</span>
+    {last === undefined ? <span /> : <LastChange change={last} now={now} />}
+    <span className="relative flex justify-end opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100">
+      {option.set && <RowMenu agent={agent} option={option} value={value} />}
+    </span>
+  </li>
+);
 
 const noChanges: AgentFileChange[] = [];
 
@@ -290,7 +355,7 @@ export const OptionRow = ({
   const [history, setHistory] = useState(false);
   // An editor the user just opened takes the focus; one that shows a draft again does not.
   const [opened, setOpened] = useState(false);
-  const draft = useDraft(draftKey(agent, "option", option.key));
+  const draft = useDraft(draftKey(agent, "option", pathKey(option.path)));
   const kind = editorOf(option);
   const large = kind === "area" || kind === "json" || kind === "lines";
   const [last] = changes;
@@ -298,25 +363,17 @@ export const OptionRow = ({
     setHistory(!history);
   };
   return (
-    <li className="group/row grid-cols-agent-option type-secondary hover:bg-table-row-hover grid items-center gap-x-5 gap-y-2 px-3 py-2.5">
-      <span className="flex min-w-0 flex-col gap-0.5">
+    <li className="group/row grid-cols-agent-option type-secondary hover:bg-table-row-hover relative grid items-center gap-x-5 gap-y-2 px-3 py-2.5">
+      <OptionName option={option} warns={option.warning !== undefined}>
         <span
           className={cn(
             "type-technical wrap-anywhere",
-            isSet(option) ? "text-text-primary" : "text-text-secondary"
+            option.set ? "text-text-primary" : "text-text-secondary"
           )}
         >
-          {option.key}
+          {option.path.at(-1)}
         </span>
-        {option.description !== undefined && (
-          <span
-            title={option.description}
-            className="type-row-desc text-row-desc truncate"
-          >
-            {option.description}
-          </span>
-        )}
-      </span>
+      </OptionName>
       {kind === "switch" && <SwitchValue agent={agent} option={option} />}
       {kind === "choice" && <ChoiceValue agent={agent} option={option} />}
       {(kind === "text" || kind === "number") && (
@@ -353,10 +410,11 @@ export const OptionRow = ({
         </span>
       )}
       <span className="flex justify-end opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 has-data-[state=open]:opacity-100">
-        {isSet(option) && (
+        {option.set && (
           <RowMenu
             agent={agent}
             option={option}
+            value={option.value}
             onHistory={() => {
               setHistory(true);
             }}
@@ -364,21 +422,25 @@ export const OptionRow = ({
         )}
       </span>
       {large && draft !== undefined && (
-        <OptionEditor
-          agent={agent}
-          option={option}
-          draft={draft}
-          kind={kind}
-          focus={opened}
-        />
+        <UnderOption option={option}>
+          <OptionEditor
+            agent={agent}
+            option={option}
+            draft={draft}
+            kind={kind}
+            focus={opened}
+          />
+        </UnderOption>
       )}
       {history && (
-        <OptionChanges
-          agent={agent}
-          option={option}
-          changes={changes}
-          now={now}
-        />
+        <UnderOption option={option}>
+          <OptionChanges
+            agent={agent}
+            option={option}
+            changes={changes}
+            now={now}
+          />
+        </UnderOption>
       )}
     </li>
   );

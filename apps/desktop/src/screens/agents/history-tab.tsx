@@ -6,7 +6,6 @@ import type {
   AgentChange,
   AgentEvent,
   AgentFileChange,
-  AgentOptionValue,
   InstructionFile,
 } from "#/cli/events.gen.ts";
 import { CodePane, textPatch } from "#/components/code-pane.tsx";
@@ -25,7 +24,7 @@ import {
   writeFile,
 } from "#/screens/agents/edit.ts";
 import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
-import { sameValue } from "#/screens/agents/options.ts";
+import { nameOf, sameValue, valueAt } from "#/screens/agents/options.ts";
 import { Nothing, Pane } from "#/screens/agents/pane.tsx";
 import { fileName, useShownPath } from "#/screens/agents/paths.ts";
 import { ChangedValue, When, Who } from "#/screens/agents/who.tsx";
@@ -97,14 +96,6 @@ interface Way {
   run: () => Promise<unknown>;
 }
 
-/** The option a change is of, as it is now: one the file no longer has can still be put back. */
-const optionOf = (event: AgentEvent, key: string): AgentOptionValue =>
-  event.config?.options.find((o) => o.key === key) ?? {
-    key,
-    listed: false,
-    type: "any",
-  };
-
 const words = (latest: boolean, what: "text" | "value") =>
   latest
     ? ({
@@ -119,9 +110,9 @@ const words = (latest: boolean, what: "text" | "value") =>
 const optionWay = (
   event: AgentEvent,
   { old, new: brought }: AgentFileChange,
-  key: string
+  path: string[]
 ): Way | undefined => {
-  const option = optionOf(event, key);
+  const option = { path, value: valueAt(event.config?.options ?? [], path) };
   const latest = sameValue(brought, option.value);
   const value = latest ? old : brought;
   return event.config === null ||
@@ -130,7 +121,7 @@ const optionWay = (
     ? undefined
     : {
         ...words(latest, "value"),
-        label: optionLabel(event.id, key),
+        label: optionLabel(event.id, path),
         run: async () => await saveOption(event.id, option, value),
       };
 };
@@ -231,11 +222,13 @@ const ChangeRow = ({
         title={
           change.option === undefined
             ? shown(change.file)
-            : `${change.option} in ${shown(change.file)}`
+            : `${nameOf(change.option)} in ${shown(change.file)}`
         }
         className="type-technical text-text-primary truncate"
       >
-        {change.option ?? fileName(change.file)}
+        {change.option === undefined
+          ? fileName(change.file)
+          : nameOf(change.option)}
       </span>
       {change.option === undefined ? (
         <span className="flex min-w-0">

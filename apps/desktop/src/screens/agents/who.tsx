@@ -9,7 +9,7 @@ import {
 import { formatAgo } from "#/lib/dates.ts";
 import { useCovered } from "#/lib/hide-sensitive.ts";
 import { cn } from "#/lib/utils.ts";
-import { changeText } from "#/screens/agents/options.ts";
+import { changeText, nameOf } from "#/screens/agents/options.ts";
 
 export const Who = ({ change }: { change: Pick<AgentChange, "by"> }) =>
   change.by === "you" ? (
@@ -78,7 +78,7 @@ export const ChangedValue = ({ change }: { change: AgentFileChange }) => {
         )}
       </span>
       {reveal !== undefined && (
-        <RevealButton name={change.option ?? "the value"} {...reveal} />
+        <RevealButton name={nameOf(change.option ?? [])} {...reveal} />
       )}
     </span>
   );

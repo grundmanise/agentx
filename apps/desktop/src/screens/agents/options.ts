@@ -1,5 +1,5 @@
-// What the Config tab says of an agent's options: how each is edited, its value in words, and the
-// sections of the list.
+// What the Config tab says of an agent's options: their names and groups, how each is edited, and
+// its value in words.
 import type { AgentFileChange, AgentOptionValue } from "#/cli/events.gen.ts";
 import { plural } from "#/lib/plural.ts";
 
@@ -13,7 +13,15 @@ export type EditorKind =
   | "lines"
   | "json";
 
-export const isSet = (o: AgentOptionValue) => o.value !== undefined;
+/** An option in words, by the names on the way to it. */
+export const nameOf = (path: readonly string[]) => path.join(" \u203A ");
+
+/** What tells an option from every other of its agent: a name can hold any character. */
+export const pathKey = (path: readonly string[]) => JSON.stringify(path);
+
+/** Whether `path` is that of `group` or of something in it. */
+const isWithin = (path: readonly string[], group: readonly string[]) =>
+  group.every((name, i) => path[i] === name);
 
 const editors = {
   any: "json",
@@ -39,12 +47,12 @@ const isLines = (value: unknown): value is string[] =>
 /** The editor that can show the value the option has now, by its type when it has none. */
 export const editorOf = (o: AgentOptionValue): EditorKind => {
   const kind = editors[o.type];
-  if (!isSet(o)) {
+  if (!o.set) {
     return kind;
   }
   const { value } = o;
   if (typeof value === "string") {
-    if (kind === "choice") {
+    if (kind === "choice" || kind === "number") {
       return kind;
     }
     return NEW_LINE.test(value) ? "area" : "text";
@@ -58,7 +66,7 @@ export const editorOf = (o: AgentOptionValue): EditorKind => {
 
 /** The text an editor of a value starts from. */
 export const editText = (o: AgentOptionValue): string => {
-  if (!isSet(o)) {
+  if (!o.set) {
     return "";
   }
   if (typeof o.value === "string") {
@@ -83,6 +91,9 @@ export const parseText = (
 ): { value: unknown; problem?: undefined } | { problem: string } => {
   const kind = editorOf(o);
   if (kind === "text" || kind === "area") {
+    if (o.type === "boolean" && (text === "true" || text === "false")) {
+      return { value: text === "true" };
+    }
     return { value: text === "" ? undefined : text };
   }
   if (text.trim() === "") {
@@ -93,9 +104,7 @@ export const parseText = (
   }
   if (kind === "number") {
     const value = Number(text);
-    return Number.isFinite(value)
-      ? { value }
-      : { problem: "this is not a number" };
+    return { value: Number.isFinite(value) ? value : text };
   }
   try {
     return { value: JSON.parse(text) as unknown };
@@ -177,41 +186,109 @@ export const sameValue = (a: unknown, b: unknown): boolean => {
   );
 };
 
-/** The section of an option that has none of its own. */
-export const GENERAL = "General";
-
-export interface OptionSection {
-  name: string;
-  options: AgentOptionValue[];
+export interface OptionNode {
+  option: AgentOptionValue;
+  /** What is in it, for a group. */
+  options: OptionNode[];
 }
 
-/** The options by the part of their key before the first dot; those without one come first. */
-export const sectionsOf = (
-  options: readonly AgentOptionValue[]
-): OptionSection[] => {
-  const sections = new Map<string, AgentOptionValue[]>([[GENERAL, []]]);
-  for (const o of options) {
-    const at = o.key.indexOf(".");
-    const name = at === -1 ? GENERAL : o.key.slice(0, at);
-    const held = sections.get(name);
-    if (held === undefined) {
-      sections.set(name, [o]);
-    } else {
-      held.push(o);
+/** The options as the groups they are in, each list with its groups last. */
+export const treeOf = (options: readonly AgentOptionValue[]): OptionNode[] => {
+  const top: OptionNode[] = [];
+  const groups = new Map<string, OptionNode[]>([[pathKey([]), top]]);
+  for (const option of options) {
+    const node: OptionNode = { option, options: [] };
+    groups.get(pathKey(option.path.slice(0, -1)))?.push(node);
+    if (option.group === true) {
+      groups.set(pathKey(option.path), node.options);
     }
   }
-  return [...sections]
-    .filter(([, list]) => list.length > 0)
-    .map(([name, list]) => ({ name, options: list }));
+  for (const list of groups.values()) {
+    list.sort(
+      (a, b) =>
+        Number(a.option.group ?? false) - Number(b.option.group ?? false)
+    );
+  }
+  return top;
 };
 
-/** The options whose key or description holds `query`, whatever its case. */
-export const searchOptions = (
+/** The part of the tree that holds the options `wanted` picks, with the groups they are in. */
+export const pruned = (
+  tree: readonly OptionNode[],
+  wanted: (option: AgentOptionValue) => boolean
+): OptionNode[] =>
+  tree.flatMap(({ option, options }) => {
+    const kept = pruned(options, wanted);
+    return kept.length > 0 || wanted(option) ? [{ option, options: kept }] : [];
+  });
+
+/** The options in `tree` that are no groups. */
+export const leavesOf = (tree: readonly OptionNode[]): AgentOptionValue[] =>
+  tree.flatMap(({ option, options }) =>
+    option.group === true ? leavesOf(options) : [option]
+  );
+
+/** Whether an option's names or description, or a group's names, hold `query`, whatever its case. */
+export const matches = (o: AgentOptionValue, query: string) =>
+  `${nameOf(o.path)} ${o.group === true ? "" : (o.description ?? "")}`
+    .toLowerCase()
+    .includes(query.trim().toLowerCase());
+
+/** What the file has at `path`: for a group, the object it is. */
+export const valueAt = (
   options: readonly AgentOptionValue[],
-  query: string
-) => {
-  const words = query.trim().toLowerCase();
-  return options.filter((o) =>
-    `${o.key} ${o.description ?? ""}`.toLowerCase().includes(words)
+  path: readonly string[]
+): unknown => {
+  const at = options.find((o) => pathKey(o.path) === pathKey(path));
+  if (at?.set !== true || at.group !== true) {
+    return at?.value;
+  }
+  return Object.fromEntries(
+    options
+      .filter(
+        (o) =>
+          o.set && o.path.length === path.length + 1 && isWithin(o.path, path)
+      )
+      .map((o) => [o.path.at(-1), valueAt(options, o.path)])
   );
 };
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const within = (value: unknown, names: readonly string[]) => {
+  let at = value;
+  for (const name of names) {
+    at = isObject(at) && Object.hasOwn(at, name) ? at[name] : undefined;
+  }
+  return at;
+};
+
+/** The changes of an option; of one of a whole group, what it did to the option. */
+export const changesOf = (
+  changes: readonly AgentFileChange[],
+  { path, secret = false }: AgentOptionValue
+): AgentFileChange[] =>
+  changes.flatMap((change) => {
+    const { option } = change;
+    if (option === undefined || !isWithin(path, option)) {
+      return [];
+    }
+    if (option.length === path.length) {
+      return [change];
+    }
+    const names = path.slice(option.length);
+    const old = within(change.old, names);
+    const now = within(change.new, names);
+    return sameValue(old, now) ? [] : [{ ...change, new: now, old, secret }];
+  });
+
+/** The last change of a group or of anything in it. */
+export const lastChangeIn = (
+  changes: readonly AgentFileChange[],
+  path: readonly string[]
+) =>
+  changes.find(
+    ({ option }) =>
+      option !== undefined && (isWithin(option, path) || isWithin(path, option))
+  );

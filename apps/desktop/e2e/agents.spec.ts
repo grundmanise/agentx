@@ -4,13 +4,17 @@
 // changed (`config placement`) and the agent removed (`config remove <id> --yes`).
 import type { Page } from "@playwright/test";
 
+import type { AgentFileChange } from "#/cli/events.gen.ts";
+
 import {
   claudeAgent,
   claudeWith,
+  claudeWithMore,
   claudeWrote,
   codexAgent,
   cursorAgent,
   geminiAgent,
+  group,
   inventory,
   universalAgent,
   withFiles,
@@ -36,9 +40,14 @@ const sheet = (page: Page) => page.getByRole("dialog");
 const title = (page: Page, name: string) =>
   sheet(page).getByRole("heading", { level: 2, name });
 
-const openAgents = async (cli: MockCli, page: Page, route = "/#/agents") => {
+const openAgents = async (
+  cli: MockCli,
+  page: Page,
+  route = "/#/agents",
+  claude = claudeAgent
+) => {
   cli.onServeStart({ events: [withFiles] });
-  for (const event of [universalAgent, claudeAgent, cursorAgent, codexAgent]) {
+  for (const event of [universalAgent, claude, cursorAgent, codexAgent]) {
     cli.register(["agent", "show", event.id], { events: [event] });
   }
   await page.goto(route);
@@ -49,8 +58,20 @@ const showTab = async (page: Page, name: string) => {
   await sheet(page).getByRole("tab", { name }).click();
 };
 
-const openClaude = async (cli: MockCli, page: Page) => {
-  await openAgents(cli, page, "/#/agents/claude-code");
+/** The button of a group of options, which opens and closes it. */
+const groupButton = (page: Page, name: string) =>
+  sheet(page).getByRole("button", { exact: true, name });
+
+const openGroup = async (page: Page, name: string) => {
+  await groupButton(page, name).click();
+  await expect(groupButton(page, name)).toHaveAttribute(
+    "aria-expanded",
+    "true"
+  );
+};
+
+const openClaude = async (cli: MockCli, page: Page, claude = claudeAgent) => {
+  await openAgents(cli, page, "/#/agents/claude-code", claude);
   await showTab(page, "Config");
   await expect(
     sheet(page).getByRole("textbox", { exact: true, name: "model" })
@@ -180,10 +201,10 @@ test("a value is saved as it is typed in, shows once, and Undo puts the old one 
     exact: true,
     name: "model",
   });
-  const set = ["agent", "set", "claude-code", "model"];
-  cli.register(set, { events: [claudeWith("model", "sonnet")] });
+  const set = ["agent", "set", "claude-code", "--", "model"];
+  cli.register(set, { events: [claudeWith(["model"], "sonnet")] });
   cli.register(["agent", "show", "claude-code"], {
-    events: [claudeWith("model", "sonnet")],
+    events: [claudeWith(["model"], "sonnet")],
   });
   await model.fill("sonnet");
   await model.press("Enter");
@@ -202,12 +223,16 @@ test("a value is saved as it is typed in, shows once, and Undo puts the old one 
   ]);
 
   // Out of the file it goes, and back in.
-  cli.register(["agent", "unset", "claude-code", "sandbox.enabled"], {
-    events: [claudeWith("sandbox.enabled")],
-  });
+  cli.register(
+    ["agent", "unset", "claude-code", "--in=sandbox", "--", "enabled"],
+    {
+      events: [claudeWith(["sandbox", "enabled"])],
+    }
+  );
   const sandbox = sheet(page)
     .getByRole("listitem")
-    .filter({ hasText: "sandbox.enabled" });
+    .filter({ hasText: "enabled" });
+  await openGroup(page, "sandbox");
   await sandbox.hover();
   await sandbox.getByRole("button", { name: /^More actions/u }).click();
   await page.getByRole("menuitem", { name: "Reset to default" }).click();
@@ -225,9 +250,9 @@ test("a credential shows as it is, and as dots once Settings hides them", async 
     id: 9,
     new: "made-up",
     old: "made-up-before",
-    option: "env.DOCS_TOKEN",
+    option: ["env", "DOCS_TOKEN"],
     secret: true,
-  } as const;
+  } satisfies AgentFileChange;
   await openClaude(cli, page);
   cli.register(["agent", "show", "claude-code"], {
     events: [
@@ -237,7 +262,8 @@ test("a credential shows as it is, and as dots once Settings hides them", async 
       },
     ],
   });
-  const secret = sheet(page).getByLabel("env.DOCS_TOKEN", { exact: true });
+  const secret = sheet(page).getByLabel("env › DOCS_TOKEN", { exact: true });
+  await openGroup(page, "env");
   await expect(secret).toHaveValue("made-up");
   await expect(secret).toHaveCSS("-webkit-text-security", "none");
 
@@ -248,11 +274,11 @@ test("a credential shows as it is, and as dots once Settings hides them", async 
   await secret.focus();
   await expect(secret).toHaveCSS("-webkit-text-security", "disc");
   await sheet(page)
-    .getByRole("button", { name: "Show env.DOCS_TOKEN" })
+    .getByRole("button", { name: "Show env › DOCS_TOKEN" })
     .click();
   await expect(secret).toHaveCSS("-webkit-text-security", "none");
   await sheet(page)
-    .getByRole("button", { name: "Hide env.DOCS_TOKEN" })
+    .getByRole("button", { name: "Hide env › DOCS_TOKEN" })
     .click();
   await expect(secret).toHaveCSS("-webkit-text-security", "disc");
 
@@ -263,7 +289,7 @@ test("a credential shows as it is, and as dots once Settings hides them", async 
   await expect(covered.last()).toHaveCSS("-webkit-text-security", "disc");
   await covered.last().hover();
   await sheet(page)
-    .getByRole("button", { name: "Show env.DOCS_TOKEN" })
+    .getByRole("button", { name: "Show env › DOCS_TOKEN" })
     .click();
   await expect(covered.first()).toHaveCSS("-webkit-text-security", "none");
   await expect(covered.last()).toHaveCSS("-webkit-text-security", "none");
@@ -301,7 +327,7 @@ test("an option added by hand goes to the file as it was typed, as a text or a n
   await row(page, "Claude Code").click({ position: { x: 100, y: 10 } });
   await expect(name).toHaveValue("my.limit");
 
-  const set = ["agent", "set", "claude-code", "my.limit", "--unlisted"];
+  const set = ["agent", "set", "claude-code", "--", "my.limit"];
   cli.register(set, { events: [claudeAgent] });
   await value.fill("1.0");
   await value.press("Enter");
@@ -323,13 +349,16 @@ test("a list that changed while it was edited is not overwritten", async ({
   page,
 }) => {
   await openClaude(cli, page);
+  await openGroup(page, "permissions");
   await sheet(page)
-    .getByRole("button", { name: "permissions.allow: 1 entry" })
+    .getByRole("button", { name: "permissions › allow: 1 entry" })
     .click();
-  const list = sheet(page).getByRole("textbox", { name: "permissions.allow" });
+  const list = sheet(page).getByRole("textbox", {
+    name: "permissions › allow",
+  });
   await list.fill("Read\nEdit");
-  const theirs = claudeWith("permissions.allow", ["Read", "Write"]);
-  cli.register(["agent", "unset", "claude-code", "model"], {
+  const theirs = claudeWith(["permissions", "allow"], ["Read", "Write"]);
+  cli.register(["agent", "unset", "claude-code", "--", "model"], {
     events: [theirs],
   });
   cli.register(["agent", "show", "claude-code"], { events: [theirs] });
@@ -340,7 +369,7 @@ test("a list that changed while it was edited is not overwritten", async ({
   await model.fill("");
   await model.press("Enter");
   await expect(sheet(page).getByRole("note")).toContainText(
-    "permissions.allow changed since you started"
+    "permissions › allow changed since you started"
   );
   await expect(list).toHaveValue("Read\nEdit");
   await expect(
@@ -352,21 +381,27 @@ test("a list that changed while it was edited is not overwritten", async ({
 
 test("a refused value stays in its field, with why", async ({ cli, page }) => {
   await openClaude(cli, page);
-  cli.register(["agent", "set", "claude-code", "permissions.allow"], {
-    events: [
-      {
-        code: "refused",
-        message:
-          "~/.claude-code/settings.json cannot be edited: it is read-only",
-        type: "error",
-      },
-    ],
-    exitCode: 6,
-  });
+  cli.register(
+    ["agent", "set", "claude-code", "--in=permissions", "--", "allow"],
+    {
+      events: [
+        {
+          code: "refused",
+          message:
+            "~/.claude-code/settings.json cannot be edited: it is read-only",
+          type: "error",
+        },
+      ],
+      exitCode: 6,
+    }
+  );
+  await openGroup(page, "permissions");
   await sheet(page)
-    .getByRole("button", { name: "permissions.allow: 1 entry" })
+    .getByRole("button", { name: "permissions › allow: 1 entry" })
     .click();
-  const list = sheet(page).getByRole("textbox", { name: "permissions.allow" });
+  const list = sheet(page).getByRole("textbox", {
+    name: "permissions › allow",
+  });
   await expect(list).toBeFocused();
   await list.fill("Read\nBash(git status)");
 
@@ -384,22 +419,113 @@ test("a refused value stays in its field, with why", async ({ cli, page }) => {
   ]);
 });
 
-test("All lists every option by section, and the search looks through them", async ({
+test("options are in groups that open and close, and the search opens them", async ({
   cli,
   page,
 }) => {
   await openClaude(cli, page);
-  const options = sheet(page).getByRole("listitem");
-  await expect(options).toHaveCount(4);
+  const names = sheet(page).getByRole("tabpanel").getByRole("listitem");
+  await expect(names).toHaveText([
+    /^model/u,
+    /^env/u,
+    /^permissions/u,
+    /^sandbox/u,
+  ]);
+  await openGroup(page, "sandbox");
+  await expect(names).toHaveCount(6);
+  await expect(names.nth(4)).toContainText("enabled");
+  await expect(names.nth(5)).toContainText("Add option");
+  await groupButton(page, "sandbox").click();
+  await expect(names).toHaveCount(4);
   await sheet(page).getByRole("radio", { name: "All 5" }).click();
-  await expect(options).toHaveCount(2);
-  await sheet(page).getByRole("button", { name: "sandbox 1" }).click();
-  await expect(options).toHaveCount(3);
-  await sheet(page)
-    .getByRole("textbox", { name: "Search options" })
-    .fill("session starts");
-  await expect(options).toHaveCount(1);
-  await expect(options).toContainText("model");
+  await expect(names).toHaveCount(5);
+  const search = sheet(page).getByRole("textbox", { name: "Search options" });
+  await search.fill("session starts");
+  await expect(names).toHaveText([/^model/u]);
+  await search.fill("allow");
+  await expect(names).toHaveText([/^permissions/u, /^allow/u]);
+});
+
+test("a group is added, and an option in it, by the names as they were typed", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  const made = group("my.group");
+  const add = ["agent", "set", "claude-code", "--", "my.group"];
+  cli.register(add, { events: [claudeWithMore(made)] });
+  cli.register(["agent", "show", "claude-code"], {
+    events: [claudeWithMore(made)],
+  });
+  const form = sheet(page).getByRole("form", { name: "New option" });
+  const name = form.getByRole("textbox", { name: "Option" });
+  await sheet(page).getByRole("button", { name: "Add option" }).click();
+  await name.fill("my.group");
+  await form.getByRole("button", { name: "Type of the value: Text" }).click();
+  await page.getByRole("menuitem", { name: "Group" }).click();
+  await expect(form.getByRole("textbox", { name: "Value" })).toHaveCount(0);
+  await form.getByRole("button", { name: "Add" }).click();
+
+  // It shows open, with a row that adds to it.
+  await expect(groupButton(page, "my.group")).toHaveAttribute(
+    "aria-expanded",
+    "true"
+  );
+  const inside = ["agent", "set", "claude-code", "--in=my.group", "--", " a.b"];
+  cli.register(inside, { events: [claudeWithMore(made)] });
+  await sheet(page).getByRole("button", { name: "Add option" }).first().click();
+  await name.fill(" a.b");
+  await form.getByRole("textbox", { name: "Value" }).fill("x");
+  await name.press("Enter");
+  await expect(form).toHaveCount(0);
+  expect(cli.stdins).toEqual([
+    { args: add, text: "{}" },
+    { args: inside, text: '"x"' },
+  ]);
+});
+
+test("what goes against the schema has a triangle and is saved all the same", async ({
+  cli,
+  page,
+}) => {
+  const odd = claudeWithMore(
+    {
+      listed: true,
+      path: ["sandbox", "retries"],
+      set: true,
+      type: "integer",
+      value: "many",
+      warning: "takes a whole number",
+    },
+    {
+      listed: false,
+      path: ["modle"],
+      set: true,
+      type: "any",
+      value: "opus",
+      warning: "is not in the schema",
+    }
+  );
+  await openClaude(cli, page, odd);
+  const rows = sheet(page).getByRole("tabpanel").getByRole("listitem");
+  const modle = rows.filter({ hasText: "modle" });
+  await expect(modle).toContainText("is not in the schema");
+  await expect(rows.filter({ hasText: "sandbox" })).toContainText(
+    "not in the schema"
+  );
+  await openGroup(page, "sandbox");
+  await expect(rows.filter({ hasText: "retries" })).toContainText(
+    "takes a whole number"
+  );
+  const set = ["agent", "set", "claude-code", "--in=sandbox", "--", "retries"];
+  cli.register(set, { events: [odd] });
+  const retries = sheet(page).getByRole("textbox", {
+    name: "sandbox › retries",
+  });
+  await retries.fill("a few");
+  await retries.press("Enter");
+  await expect(toasts(page).getByText("Saved to")).toBeVisible();
+  expect(cli.stdins).toEqual([{ args: set, text: '"a few"' }]);
 });
 
 /** The command that writes CLAUDE.md over the text `base` names. */
@@ -604,9 +730,12 @@ test("History says who changed what, by filter, with the lines of a file and Und
   await sheet(page).getByRole("radio", { name: "Outside" }).click();
   await expect(changes).toHaveCount(1);
   await expect(changes).toContainText("Outside agentx");
-  cli.register(["agent", "set", "claude-code", "permissions.allow"], {
-    events: [claudeWith("permissions.allow", ["Read", "Edit"])],
-  });
+  cli.register(
+    ["agent", "set", "claude-code", "--in=permissions", "--", "allow"],
+    {
+      events: [claudeWith(["permissions", "allow"], ["Read", "Edit"])],
+    }
+  );
   await changes.hover();
   await changes.getByRole("button", { name: "Undo" }).click();
   await expect(toasts(page).getByText("Saved to")).toBeVisible();

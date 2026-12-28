@@ -22,7 +22,7 @@ import {
 } from "#/screens/agents/drafts.ts";
 import type { Draft } from "#/screens/agents/drafts.ts";
 import { optionLabel, saveOptionDraft } from "#/screens/agents/edit.ts";
-import { baseOf, editText } from "#/screens/agents/options.ts";
+import { baseOf, editText, nameOf, pathKey } from "#/screens/agents/options.ts";
 import type { EditorKind } from "#/screens/agents/options.ts";
 import { usePending } from "#/store/runner.ts";
 
@@ -66,9 +66,9 @@ export const FieldValue = ({
   number,
   placeholder,
 }: EditorProps & { number: boolean; placeholder: string }) => {
-  const key = draftKey(agent, "option", option.key);
+  const key = draftKey(agent, "option", pathKey(option.path));
   const draft = useDraft(key);
-  const pending = usePending(optionLabel(agent, option.key));
+  const pending = usePending(optionLabel(agent, option.path));
   const { covered, reveal } = useCovered(option.secret === true);
   const text = draft?.text ?? editText(option);
   const field = (
@@ -76,7 +76,7 @@ export const FieldValue = ({
       kind="inline"
       covered={covered}
       inputMode={number ? "decimal" : "text"}
-      aria-label={option.key}
+      aria-label={nameOf(option.path)}
       aria-busy={pending}
       aria-invalid={draft?.problem !== undefined}
       readOnly={pending}
@@ -112,14 +112,14 @@ export const FieldValue = ({
         <CoveredField
           text={text}
           covered={covered}
-          eye={<RevealButton name={option.key} {...reveal} />}
+          eye={<RevealButton name={nameOf(option.path)} {...reveal} />}
         >
           {field}
         </CoveredField>
       )}
       {draft?.problem !== undefined && (
         <span className="px-2">
-          <ProblemText problem={draft.problem} keep={[option.key]} />
+          <ProblemText problem={draft.problem} keep={[nameOf(option.path)]} />
         </span>
       )}
     </span>
@@ -156,15 +156,15 @@ export const OptionEditor = ({
       editor.current?.scrollIntoView({ block: "nearest" });
     }
   }, [focus]);
-  const key = draftKey(agent, "option", option.key);
-  const pending = usePending(optionLabel(agent, option.key));
+  const key = draftKey(agent, "option", pathKey(option.path));
+  const pending = usePending(optionLabel(agent, option.path));
   const base = baseOf(option);
   const changed = draft.base !== undefined && draft.base !== base;
   return (
-    <div ref={editor} className="col-span-full flex flex-col gap-2 py-1">
+    <div ref={editor} className="flex flex-col gap-2 py-1">
       {changed && !pending && (
         <ChangedSince
-          name={option.key}
+          name={nameOf(option.path)}
           draft={draft}
           now={{ base, text: editText(option) }}
           onDraft={(next) => {
@@ -176,7 +176,7 @@ export const OptionEditor = ({
         <Textarea
           ref={area}
           covered={covered}
-          aria-label={option.key}
+          aria-label={nameOf(option.path)}
           aria-invalid={draft.problem !== undefined}
           readOnly={pending}
           rows={Math.min(
@@ -190,7 +190,7 @@ export const OptionEditor = ({
         />
         {reveal !== undefined && (
           <span className="absolute top-3 right-3 flex">
-            <RevealButton name={option.key} {...reveal} />
+            <RevealButton name={nameOf(option.path)} {...reveal} />
           </span>
         )}
       </div>
@@ -199,7 +199,7 @@ export const OptionEditor = ({
           {draft.problem === undefined ? (
             hints[kind]
           ) : (
-            <ProblemText problem={draft.problem} keep={[option.key]} />
+            <ProblemText problem={draft.problem} keep={[nameOf(option.path)]} />
           )}
         </span>
         <Button

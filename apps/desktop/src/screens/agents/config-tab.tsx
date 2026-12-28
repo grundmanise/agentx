@@ -1,18 +1,12 @@
 // The Config tab: every option the agent has, with the value its configuration file holds, edited
-// in place. The options its file sets show first; the hundreds it does not are a click away, by
-// section, and the search looks through all of them.
+// in place, in the groups the file has them in. The options its file sets show first; the hundreds
+// it does not are a click away, and the search looks through all of them.
 import { useDeferredValue, useId, useState } from "react";
 import type { ReactNode } from "react";
 
-import type {
-  AgentConfig,
-  AgentEvent,
-  AgentFileChange,
-  AgentOptionValue,
-} from "#/cli/events.gen.ts";
+import type { AgentConfig, AgentEvent } from "#/cli/events.gen.ts";
 import { Segmented } from "#/components/filter-controls.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
-import { SectionToggle } from "#/components/section-toggle.tsx";
 import {
   Alert,
   AlertAction,
@@ -23,27 +17,30 @@ import {
 } from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
-  Collapsible,
-  CollapsibleContent,
-} from "#/components/ui/collapsible.tsx";
-import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
 } from "#/components/ui/input-group.tsx";
 import { openInEditor } from "#/lib/editor.ts";
+import { plural } from "#/lib/plural.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import { useDraftNames } from "#/screens/agents/drafts.ts";
 import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
 import { FileLink } from "#/screens/agents/file-link.tsx";
 import { NewOption } from "#/screens/agents/new-option.tsx";
-import { OptionRow } from "#/screens/agents/option-row.tsx";
+import { setGroupOpen, useOpenGroups } from "#/screens/agents/open-groups.ts";
+import { GroupRow, OptionRow } from "#/screens/agents/option-row.tsx";
 import {
-  GENERAL,
-  isSet,
-  searchOptions,
-  sectionsOf,
+  changesOf,
+  lastChangeIn,
+  leavesOf,
+  matches,
+  pathKey,
+  pruned,
+  treeOf,
+  valueAt,
 } from "#/screens/agents/options.ts";
+import type { OptionNode } from "#/screens/agents/options.ts";
 import { Nothing, Pane } from "#/screens/agents/pane.tsx";
 import { fileName } from "#/screens/agents/paths.ts";
 
@@ -74,59 +71,20 @@ const Broken = ({ agent, config }: { agent: string; config: AgentConfig }) => (
 
 type View = "all" | "changed";
 
-const openAtFirst: ReadonlySet<string> = new Set([GENERAL]);
-
-/** The options as they are listed: the set ones, the ones that match, or all of them by section. */
-const Options = ({
-  options,
-  row,
-  sections,
-}: {
-  options: AgentOptionValue[];
-  row: (option: AgentOptionValue) => ReactNode;
-  /** Whether they are in sections that open and close. */
-  sections: boolean;
-}) => {
-  const [open, setOpen] = useState(openAtFirst);
-  if (!sections) {
-    return (
-      <ul className="divide-shell-divider m-0 flex list-none flex-col divide-y p-0">
-        {options.map(row)}
-      </ul>
-    );
-  }
-  return sectionsOf(options).map(({ name, options: held }) => {
-    const set = held.filter(isSet).length;
-    return (
-      <Collapsible
-        key={name}
-        open={open.has(name)}
-        onOpenChange={(on) => {
-          const next = new Set(open);
-          if (on) {
-            next.add(name);
-          } else {
-            next.delete(name);
-          }
-          setOpen(next);
-        }}
-      >
-        <div className="border-shell-divider border-b py-1">
-          <SectionToggle
-            label={name}
-            count={set === 0 ? held.length : `${held.length} · ${set} changed`}
-            track="agents.options-section"
-          />
-        </div>
-        <CollapsibleContent asChild>
-          <ul className="border-shell-divider divide-shell-divider m-0 flex list-none flex-col divide-y border-b p-0">
-            {held.map(row)}
-          </ul>
-        </CollapsibleContent>
-      </Collapsible>
-    );
-  });
+/** How many options are in a group and, where not all listed ones are set, how many of them are. */
+const countOf = (options: OptionNode[], counted: boolean) => {
+  const held = leavesOf(options);
+  const set = held.filter((o) => o.set).length;
+  const count = plural(held.length, "option");
+  return counted && set > 0 ? `${count} \u00B7 ${set} changed` : count;
 };
+
+/** Whether anything in a group goes against the schema. */
+const holdsWarning = (options: OptionNode[]): boolean =>
+  options.some(
+    ({ option, options: held }) =>
+      option.warning !== undefined || holdsWarning(held)
+  );
 
 const columns = ["Option", "Value", "Last change"];
 
@@ -141,6 +99,7 @@ export const ConfigTab = ({
   const [view, setView] = useState<View>("changed");
   const [query, setQuery] = useState("");
   const wanted = useDeferredValue(query.trim());
+  const open = useOpenGroups(event.id);
   const drafts = useDraftNames(event.id, "option");
   const { config } = event;
   if (config === null) {
@@ -157,31 +116,66 @@ export const ConfigTab = ({
   const { options } = config;
   const listed = options.some((o) => o.listed);
   const searching = wanted !== "";
-  const set = options.filter(isSet);
-  const shown = searching
-    ? searchOptions(options, wanted)
-    : options.filter((o) => isSet(o) || drafts.includes(o.key));
+  const tree = treeOf(options);
+  const leaves = leavesOf(tree);
   const everything = view === "all" && listed && !searching;
-  const changes = new Map<string, AgentFileChange[]>();
-  for (const change of event.history.changes) {
-    if (change.option !== undefined && change.file === config.path) {
-      const held = changes.get(change.option);
-      if (held === undefined) {
-        changes.set(change.option, [change]);
-      } else {
-        held.push(change);
-      }
-    }
-  }
-  const row = (option: AgentOptionValue) => (
-    <OptionRow
-      key={option.key}
+  const shown = everything
+    ? tree
+    : pruned(tree, (o) =>
+        searching
+          ? matches(o, wanted)
+          : o.set || drafts.includes(pathKey(o.path))
+      );
+  const changes = event.history.changes.filter(
+    (change) => change.file === config.path
+  );
+  const addRow = (group: readonly string[]) => (
+    <NewOption
+      key={`add ${pathKey(group)}`}
       agent={event.id}
-      option={option}
-      changes={changes.get(option.key)}
-      now={now}
+      group={group}
+      options={options}
+      onGroup={(path) => {
+        setGroupOpen(event.id, pathKey(path), true);
+      }}
     />
   );
+  const rows = (nodes: OptionNode[]): ReactNode[] =>
+    nodes.flatMap(({ option, options: held }) => {
+      const key = pathKey(option.path);
+      if (option.group !== true) {
+        return [
+          <OptionRow
+            key={key}
+            agent={event.id}
+            option={option}
+            changes={changesOf(changes, option)}
+            now={now}
+          />,
+        ];
+      }
+      const opened = searching || open.includes(key);
+      return [
+        <GroupRow
+          key={key}
+          agent={event.id}
+          option={option}
+          value={valueAt(options, option.path)}
+          count={countOf(held, everything || searching)}
+          last={lastChangeIn(changes, option.path)}
+          open={opened}
+          warns={
+            option.warning !== undefined || (!opened && holdsWarning(held))
+          }
+          now={now}
+          onToggle={() => {
+            setGroupOpen(event.id, key, !opened);
+          }}
+        />,
+        ...(opened ? rows(held) : []),
+        ...(opened && !searching ? [addRow(option.path)] : []),
+      ];
+    });
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -210,8 +204,11 @@ export const ConfigTab = ({
               labelledBy={viewLabel}
               track="agents.options-view"
               options={[
-                { label: `Changed ${set.length}`, value: "changed" },
-                { label: `All ${options.length}`, value: "all" },
+                {
+                  label: `Changed ${leaves.filter((o) => o.set).length}`,
+                  value: "changed",
+                },
+                { label: `All ${leaves.length}`, value: "all" },
               ]}
               value={view}
               onChange={setView}
@@ -228,18 +225,16 @@ export const ConfigTab = ({
           ))}
         </div>
         <Pane>
-          {everything || shown.length > 0 ? (
-            <Options
-              options={everything ? options : shown}
-              row={row}
-              sections={everything}
-            />
+          {shown.length > 0 ? (
+            <ul className="divide-shell-divider m-0 flex list-none flex-col divide-y p-0">
+              {rows(shown)}
+            </ul>
           ) : (
             <Nothing>
               {searching ? "No options match" : "No options changed"}
             </Nothing>
           )}
-          <NewOption agent={event.id} options={options} />
+          {addRow([])}
         </Pane>
       </div>
     </div>

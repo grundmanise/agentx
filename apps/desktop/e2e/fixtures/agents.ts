@@ -4,6 +4,7 @@
 // hub among the sources.
 import type {
   AgentEvent,
+  AgentOptionValue,
   Configuration,
   Edge,
   InventoryEvent,
@@ -259,6 +260,15 @@ const agentEvent = (id: string, event: Partial<InlineAgent>): InlineAgent => ({
   ...event,
 });
 
+/** A group of options that the file has. */
+export const group = (...path: string[]): AgentOptionValue => ({
+  group: true,
+  listed: true,
+  path,
+  set: true,
+  type: "object",
+});
+
 /** Claude Code: a few options, set and not, one secret, its CLAUDE.md and three changes. */
 export const claudeAgent = agentEvent("claude-code", {
   config: {
@@ -268,34 +278,42 @@ export const claudeAgent = agentEvent("claude-code", {
       {
         choices: ["low", "high"],
         default: "low",
-        key: "effortLevel",
         listed: true,
+        path: ["effortLevel"],
+        set: false,
         type: "enum",
       },
+      group("env"),
       {
-        key: "env.DOCS_TOKEN",
         listed: false,
+        path: ["env", "DOCS_TOKEN"],
         secret: true,
+        set: true,
         type: "string",
         value: "made-up",
       },
       {
         description: "The model a session starts with",
-        key: "model",
         listed: true,
+        path: ["model"],
+        set: true,
         type: "string",
         value: "opus",
       },
+      group("permissions"),
       {
-        key: "permissions.allow",
         listed: true,
+        path: ["permissions", "allow"],
+        set: true,
         type: "list",
         value: ["Read"],
       },
+      group("sandbox"),
       {
         default: false,
-        key: "sandbox.enabled",
         listed: true,
+        path: ["sandbox", "enabled"],
+        set: true,
         type: "boolean",
         value: true,
       },
@@ -319,7 +337,7 @@ export const claudeAgent = agentEvent("claude-code", {
         id: 2,
         new: ["Read"],
         old: ["Read", "Edit"],
-        option: "permissions.allow",
+        option: ["permissions", "allow"],
       },
       {
         at: hour(7),
@@ -328,7 +346,7 @@ export const claudeAgent = agentEvent("claude-code", {
         id: 1,
         new: "opus",
         old: "haiku",
-        option: "model",
+        option: ["model"],
       },
     ],
     texts: { "hash-before": "Be brief.\n", "hash-now": "Be very brief.\n" },
@@ -350,16 +368,31 @@ export const claudeAgent = agentEvent("claude-code", {
   },
 });
 
-/** Claude Code once `key` is `value`, or taken out for undefined. */
-export const claudeWith = (key: string, value?: unknown): InlineAgent => ({
+/** Claude Code once the option at `path` is `value`, or taken out for undefined. */
+export const claudeWith = (path: string[], value?: unknown): InlineAgent => ({
   ...claudeAgent,
   config: claudeAgent.config && {
     ...claudeAgent.config,
     options: claudeAgent.config.options.map((option) => {
+      if (option.path.join("/") !== path.join("/")) {
+        return option;
+      }
       const { value: _, ...unset } = option;
-      const changed = value === undefined ? unset : { ...unset, value };
-      return option.key === key ? changed : option;
+      return value === undefined
+        ? { ...unset, set: false }
+        : { ...unset, set: true, value };
     }),
+  },
+});
+
+/** Claude Code once its file has `options` too. */
+export const claudeWithMore = (
+  ...options: AgentOptionValue[]
+): InlineAgent => ({
+  ...claudeAgent,
+  config: claudeAgent.config && {
+    ...claudeAgent.config,
+    options: [...claudeAgent.config.options, ...options],
   },
 });
 
@@ -375,7 +408,7 @@ export const codexAgent = agentEvent("codex", {
     error: "line 2, column 1 is not valid TOML",
     exists: true,
     format: "toml",
-    options: [{ key: "model", listed: true, type: "string" }],
+    options: [{ listed: true, path: ["model"], set: false, type: "string" }],
     path: `${HOME}/.codex/config.toml`,
   },
   universal: {

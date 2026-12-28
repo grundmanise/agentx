@@ -84,7 +84,13 @@ test("an agent's event keeps nothing of the agent's own files", () => {
       exists: true,
       format: "json",
       options: [
-        { key: "model", listed: true, type: "string", value: "sk-live-123" },
+        {
+          listed: true,
+          path: ["model"],
+          set: true,
+          type: "string",
+          value: "sk-live-123",
+        },
       ],
       path: "/home/me/.claude/settings.json",
     },

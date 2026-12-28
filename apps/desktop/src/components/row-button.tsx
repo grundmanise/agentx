@@ -8,9 +8,13 @@ import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 
 const rowButtonVariants = cva(
-  "type-row-name text-row-name max-w-full truncate text-left outline-none after:absolute after:inset-0",
+  "max-w-full truncate text-left outline-none after:absolute after:inset-0",
   {
     variants: {
+      kind: {
+        name: "type-row-name text-row-name",
+        technical: "type-technical text-text-primary",
+      },
       // Whether the button draws the focus ring round the row, or the row does.
       ring: {
         false: "",
@@ -24,6 +28,8 @@ export const RowButton = ({
   name,
   current,
   describedBy,
+  expanded,
+  kind = "name",
   onClick,
   ring = false,
   track,
@@ -32,6 +38,10 @@ export const RowButton = ({
   /** Whether the row is the one shown beside the list. */
   current: boolean;
   describedBy?: string;
+  /** Whether what the row opens under it is open. */
+  expanded?: boolean;
+  /** What the name is: `technical` for one a file holds, such as an option's. */
+  kind?: "name" | "technical";
   /** Called with the click, or with the one Enter makes on the name. */
   onClick: (event: MouseEvent) => void;
   ring?: boolean;
@@ -42,8 +52,9 @@ export const RowButton = ({
     {...trackAttribute(track)}
     aria-describedby={describedBy}
     aria-current={current ? "true" : undefined}
+    aria-expanded={expanded}
     onClick={onClick}
-    className={rowButtonVariants({ ring })}
+    className={rowButtonVariants({ kind, ring })}
   >
     {name}
   </button>

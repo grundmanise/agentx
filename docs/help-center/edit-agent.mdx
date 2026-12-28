@@ -18,16 +18,18 @@ Open **Agents**. Each row holds one agent: its skills, MCP servers and plugins, 
 ## Change an option
 
 1. Open the agent and select **Config**.
-2. Find the option. **Changed** lists the options the file sets and **All** lists every option the agent has, for Claude Code, Codex, Gemini CLI and OpenCode. For another agent you see what its file sets. The search looks through all of them.
+2. Find the option. **Changed** lists the options the file sets and **All** lists every option the agent has, for Claude Code, Codex, Gemini CLI and OpenCode. For another agent you see what its file sets. The search looks through all of them. Options that belong together are in a group, such as `permissions`: select the group to see them.
 3. Change the value. A switch or a menu saves at once, a field saves when you press `Enter` or leave it, and a list saves when you select **Save**.
 
 agentx gets the options from the agent's maker each time the app starts. For Codex and Gemini CLI they are those of the version you have installed. When you are offline, agentx shows the ones it got last.
 
 Only that option changes in the file. A message confirms the change; select **Undo** in it to take the change back.
 
-To set an option that is not in the list, select **Add option**, the last row. Type its name, choose **Text** or **Number**, type its value, then press `Enter`. The value goes to the file as you typed it.
+To set an option that is not in the list, select **Add option**, the last row. Type its name, choose **Text** or **Number**, type its value, then press `Enter`. The name and the value go to the file as you typed them. To add a group, choose **Group**. To add an option to a group, open the group and select **Add option** in it.
 
-To take an option out of the file, open its **⋯** menu and select **Reset to default**.
+A triangle after a name means that the option does not match the agent's list of options: the name is not in it, or the value is of another kind. agentx saves it all the same.
+
+To take an option or a whole group out of the file, open its **⋯** menu and select **Reset to default** or **Remove**.
 
 To show passwords and keys as dots, such as while you share your screen, open **Settings** and turn on **Hide sensitive values** under **Presentation**. Point at the dots and select the eye to show one value, and again to hide it.
 

@@ -16,7 +16,12 @@ import {
 } from "#/screens/agents/drafts.ts";
 import type { Draft } from "#/screens/agents/drafts.ts";
 import { isOpen } from "#/screens/agents/open.ts";
-import { parseText, sameValue } from "#/screens/agents/options.ts";
+import {
+  nameOf,
+  parseText,
+  pathKey,
+  sameValue,
+} from "#/screens/agents/options.ts";
 import { fileName, homeOf, shownPath } from "#/screens/agents/paths.ts";
 import { loadAgent } from "#/store/loaders.ts";
 import { agentx, problemOf } from "#/store/runner.ts";
@@ -30,8 +35,8 @@ export const ABSENT = "absent";
 export const AS_UNIVERSAL = "universal";
 
 /** The label of the control that changes an option, for `usePending`. */
-export const optionLabel = (agent: string, key: string) =>
-  `agent ${agent} option ${key}`;
+export const optionLabel = (agent: string, path: readonly string[]) =>
+  `agent ${agent} option ${pathKey(path)}`;
 export const fileLabel = (agent: string, path: string) =>
   `agent ${agent} file ${path}`;
 export const universalLabel = (agent: string) => `agent ${agent} universal`;
@@ -67,25 +72,32 @@ interface Saving {
   json?: string;
 }
 
+/** An option or a group: the names on the way to it and what the file has there. */
+export type SetOption = Pick<AgentOptionValue, "path" | "value">;
+
 /** Sets `option` of `agent` to `value`, or takes it out for `undefined`. */
 export const saveOption = async (
   agent: string,
-  option: AgentOptionValue,
+  { path, value: old }: SetOption,
   value?: unknown,
   { undoable = true, ownFailure = false, json }: Saving = {}
 ): Promise<Problem | undefined> => {
-  const { key, listed, value: old } = option;
-  const args =
-    value === undefined
-      ? ["agent", "unset", agent, key]
-      : ["agent", "set", agent, key, ...(listed ? [] : ["--unlisted"])];
+  const args = [
+    "agent",
+    value === undefined ? "unset" : "set",
+    agent,
+    ...path.slice(0, -1).map((group) => `--in=${group}`),
+    "--",
+    ...path.slice(-1),
+  ];
   return await change(args, {
     action: undoable
       ? undo(
-          async () => await saveOption(agent, option, old, { undoable: false })
+          async () =>
+            await saveOption(agent, { path }, old, { undoable: false })
         )
       : undefined,
-    label: optionLabel(agent, key),
+    label: optionLabel(agent, path),
     ownFailure,
     ...(value === undefined ? {} : { stdin: json ?? JSON.stringify(value) }),
     success: (events) => savedTo(agentIn(events)?.config?.path ?? ""),
@@ -116,13 +128,13 @@ export const saveOptionDraft = async (
   agent: string,
   option: AgentOptionValue
 ) => {
-  const key = draftKey(agent, "option", option.key);
+  const key = draftKey(agent, "option", pathKey(option.path));
   const draft = draftOf(key);
   if (
     draft === undefined ||
     Object.hasOwn(
       useAppStore.getState().pending,
-      optionLabel(agent, option.key)
+      optionLabel(agent, option.path)
     )
   ) {
     return;
@@ -130,7 +142,7 @@ export const saveOptionDraft = async (
   const parsed = parseText(option, draft.text);
   if (parsed.problem !== undefined) {
     const problem = { message: parsed.problem };
-    keepUnsaved(agent, option.key, { draft, key, problem });
+    keepUnsaved(agent, nameOf(option.path), { draft, key, problem });
     return;
   }
   const { value } = parsed;
@@ -142,19 +154,19 @@ export const saveOptionDraft = async (
   if (problem === undefined) {
     dropDraft(key);
   } else {
-    keepUnsaved(agent, option.key, { draft, key, problem });
+    keepUnsaved(agent, nameOf(option.path), { draft, key, problem });
   }
 };
 
-/** The fields of an option that the user adds. */
-export const newOption = (agent: string) => ({
-  name: draftKey(agent, "new", "name"),
-  type: draftKey(agent, "new", "type"),
-  value: draftKey(agent, "new", "value"),
-});
+/** The fields of an option that the user adds to the group at `group`. */
+export const newOption = (agent: string, group: readonly string[]) => {
+  const field = (name: string) =>
+    draftKey(agent, "new", pathKey([...group, name]));
+  return { name: field("name"), type: field("type"), value: field("value") };
+};
 
-export const dropNewOption = (agent: string) => {
-  for (const key of Object.values(newOption(agent))) {
+export const dropNewOption = (agent: string, group: readonly string[]) => {
+  for (const key of Object.values(newOption(agent, group))) {
     dropDraft(key);
   }
 };
@@ -162,35 +174,42 @@ export const dropNewOption = (agent: string) => {
 const JSON_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/iu;
 
 /**
- * Adds the option the user named to `agent`, with the value as they typed it, a text or a number.
- * What cannot be added stays in the fields, with why.
+ * Adds what the user named to the group at `group`: an option with the value as they typed it, a
+ * text or a number, or an empty group. What cannot be added stays in the fields, with why. Returns
+ * the path of a group it added.
  */
-export const addOption = async (agent: string, options: AgentOptionValue[]) => {
-  const fields = newOption(agent);
-  const key = draftOf(fields.name)?.text.trim() ?? "";
+export const addOption = async (
+  agent: string,
+  group: readonly string[],
+  options: AgentOptionValue[]
+): Promise<string[] | undefined> => {
+  const fields = newOption(agent, group);
+  const name = draftOf(fields.name)?.text ?? "";
   const text = draftOf(fields.value)?.text ?? "";
-  const number = draftOf(fields.type)?.text === "number";
-  const option = options.find((o) => o.key === key) ?? {
-    key,
-    listed: false,
-    type: "any",
-  };
+  const type = draftOf(fields.type)?.text ?? "text";
+  const path = [...group, name];
   let problem: Problem | undefined;
-  if (option.value !== undefined) {
-    problem = { message: `${key} is there already` };
-  } else if (number && !JSON_NUMBER.test(text.trim())) {
+  if (options.some((o) => o.set && pathKey(o.path) === pathKey(path))) {
+    problem = { message: `${name} is there already` };
+  } else if (type === "number" && !JSON_NUMBER.test(text.trim())) {
     problem = { message: "this is not a number" };
   } else {
-    problem = await saveOption(agent, option, text, {
-      json: number ? text.trim() : JSON.stringify(text),
+    const json = {
+      group: "{}",
+      number: text.trim(),
+      text: JSON.stringify(text),
+    }[type];
+    problem = await saveOption(agent, { path }, text, {
+      json,
       ownFailure: true,
     });
   }
-  if (problem === undefined) {
-    dropNewOption(agent);
-  } else {
-    keepUnsaved(agent, key, { draft: { text }, key: fields.value, problem });
+  if (problem !== undefined) {
+    keepUnsaved(agent, name, { draft: { text }, key: fields.value, problem });
+    return undefined;
   }
+  dropNewOption(agent, group);
+  return type === "group" ? path : undefined;
 };
 
 /** Writes `text` in place of the text of `file`, which `base` names. */
