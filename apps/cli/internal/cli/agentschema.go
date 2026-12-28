@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/agentconfig"
+	"github.com/grundmanise/agentx/apps/cli/internal/agenthistory"
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/proc"
@@ -26,6 +27,14 @@ const (
 // schemaSite is where a test serves the schemas, each at the path its maker
 // has it at; empty for the makers' own sites.
 var schemaSite = ""
+
+// schemasJob is the serve child's fetch of the schemas of the detected
+// agents, run once at start. An agent whose schema cannot be fetched keeps
+// the copy there is.
+func (inv *invocation) schemasJob(ctx context.Context) func() {
+	_ = inv.fetchSchemas(ctx, inv.knownAgents())
+	return nil
+}
 
 // fetchSchemas brings the machine's copies of the agents' schemas up to
 // date with the versions installed here. It goes on past one that fails,
@@ -47,6 +56,11 @@ func (inv *invocation) fetchSchemas(ctx context.Context, agents []agentconfig.Ag
 	if len(fetched) == 0 {
 		return failed
 	}
+	// The histories first take in what changed by the options known so far,
+	// and then the same files as the new ones read them, which is no change.
+	if err := inv.followAgents(ctx); err != nil {
+		return mutationFailure(err)
+	}
 	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		for _, a := range agents {
 			if s, ok := fetched[a.ID]; ok {
@@ -55,7 +69,7 @@ func (inv *invocation) fetchSchemas(ctx context.Context, agents []agentconfig.Ag
 				}
 			}
 		}
-		return nil
+		return inv.recordChanges(inv.knownAgents(), agenthistory.Outside)
 	})
 	if err != nil {
 		return mutationFailure(err)

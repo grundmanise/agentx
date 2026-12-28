@@ -21,7 +21,9 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
   "agent show": {
     fetch: false,
   },
-  "agent universal": {},
+  "agent universal": {
+    replace: false,
+  },
   "agent unset": {
     in: true,
   },

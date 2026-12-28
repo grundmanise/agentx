@@ -111,6 +111,74 @@ func TestAgentInstructionsUniversal(t *testing.T) {
 
 	readers := h.agent(h.run("--json", "agent", "show", "universal"))["readers"].([]any)
 	equal(t, "Codex reads it", readers[1].(map[string]any)["universal"].(map[string]any)["reads"], any(true))
+	h.mustRun("agent", "universal", "codex", "off")
+
+	file := filepath.Join(h.home, ".codex", "AGENTS.md")
+	writeFile(t, file, "# Mine\n")
+	equal(t, "exit", h.run("agent", "universal", "codex", "on").exit, exitRefused.exit)
+	equal(t, "what Codex still reads", fileBody(t, file), "# Mine\n")
+	h.mustRun("agent", "universal", "codex", "on", "--replace")
+	equal(t, "what Codex reads instead", fileBody(t, file), "# All\n")
+}
+
+func TestAgentHistory(t *testing.T) {
+	t.Parallel()
+	h := agentHome(t)
+	h.mustRun("agent", "set", "codex", "model", "gpt-2")
+	writeFile(t, filepath.Join(h.home, ".codex", "config.toml"), "model = \"gpt-3\"\n")
+	h.mustRun("agent", "write", "codex", "--base", "absent")
+
+	history := h.agent(h.run("--json", "agent", "show", "codex"))["history"].(map[string]any)
+	var got []string
+	for _, c := range history["changes"].([]any) {
+		c := c.(map[string]any)
+		got = append(got, fmt.Sprint(c["by"], " ", c["old"], " ", c["new"], " ", c["new_text"] != nil))
+	}
+	equal(t, "changes", strings.Join(got, "\n"),
+		"you <nil> <nil> true\noutside gpt-2 gpt-3 false\nyou gpt gpt-2 false")
+	contains(t, "stdout", h.run("agent", "show", "codex").stdout, `Outside agentx  model`)
+}
+
+// Serve notices a change of an agent's file, and its inventory says who made
+// it. What a command changed is recorded once.
+func TestServeRecordsTheChangesOfAgentsFiles(t *testing.T) {
+	t.Parallel()
+	h := agentHome(t)
+	p := h.serve(t, "--json")
+	p.next("inventory")
+	last := func(e jsonEvent) (path, by string) {
+		for _, c := range e["configurations"].([]any) {
+			c := c.(map[string]any)
+			if c["id"] == "codex" {
+				files := c["files"].(map[string]any)
+				if change, ok := files["last_change"].(map[string]any); ok {
+					by = change["by"].(string)
+				}
+				return files["config"].(map[string]any)["path"].(string), by
+			}
+		}
+		return "", ""
+	}
+	file := filepath.Join(h.home, ".codex", "config.toml")
+	writeFile(t, file, "model = \"gpt-3\"\n")
+	p.nextMatching("inventory with the outside change", func(e jsonEvent) bool {
+		if e["type"] != "inventory" {
+			return false
+		}
+		path, by := last(e)
+		return path == file && by == "outside"
+	})
+	h.mustRun("agent", "set", "codex", "model", "gpt-4")
+	p.nextMatching("inventory with the user's change", func(e jsonEvent) bool {
+		if e["type"] != "inventory" {
+			return false
+		}
+		_, by := last(e)
+		return by == "you"
+	})
+	equal(t, "exit", p.close(), 0)
+	history := h.agent(h.run("--json", "agent", "show", "codex"))["history"].(map[string]any)
+	equal(t, "changes", len(history["changes"].([]any)), 2)
 }
 
 // It swaps schemaSite, so it is not parallel.
@@ -162,4 +230,11 @@ func TestAgentShowFetchesTheOptionsOfTheInstalledVersion(t *testing.T) {
 		fmt.Sprintf(path, "main"), fmt.Sprintf(path, "main") + `"one"`,
 		fmt.Sprintf(path, "rust-v1.2.3-alpha.4"), fmt.Sprintf(path, "rust-v9.9.9"),
 	}, "\n"))
+
+	testshim.Write(t, filepath.Join(bin, "codex"), "#!/bin/sh\necho codex-cli 2.0.0\n")
+	p := h.serve(t, "--json")
+	p.next("inventory")
+	p.nextMatching("the inventory after the fetch", func(e jsonEvent) bool { return e["type"] == "inventory" })
+	equal(t, "what serve fetched", options(), "model since_2_0_0")
+	equal(t, "exit", p.close(), 0)
 }

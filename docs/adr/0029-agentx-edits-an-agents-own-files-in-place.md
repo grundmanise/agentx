@@ -16,7 +16,7 @@ Each agent client keeps its options in one file, in its own format, and its glob
 - An option is named by the names on the way to it, each as it is in the file. No name is read for dots, which some clients have in their names.
 - Values are given as the file has them, credentials included: the file is the user's own, on their own machine. Each one that holds a credential says so, for a client that hides them on screen. None of it goes into telemetry, the hub or a snapshot.
 - An instructions file is written only over the text the user started from, by its hash.
-- `~/.agents/AGENTS.md` is Universal's instructions file. An agent that does not read it by default is made to by the least its client offers: an import line, an option, or a symlink where the agent's file is missing or empty. Whether it reads it is read from those files, never remembered.
+- `~/.agents/AGENTS.md` is Universal's instructions file. An agent that does not read it by default is made to by the least its client offers: an import line, an option, or a symlink in place of the agent's file. A file that holds a text is replaced only when the user asks for that, and turning it off does not bring the text back. Whether it reads it is read from those files, never remembered.
 
 ## Why
 

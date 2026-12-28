@@ -23,16 +23,21 @@ type InstructionFile struct {
 
 // Universal is whether an agent reads the universal file, and how.
 type Universal struct {
-	Path       string `json:"path"`             // the universal file
-	Reads      bool   `json:"reads"`            // the agent reads it
-	How        string `json:"how"`              // always, import, option or link
-	File       string `json:"file,omitempty"`   // the file of the agent's that turning it on or off changes
-	Changeable bool   `json:"changeable"`       // agentx can turn it on or off
-	Reason     string `json:"reason,omitempty"` // why it cannot
+	Path       string `json:"path"`               // the universal file
+	Reads      bool   `json:"reads"`              // the agent reads it
+	How        string `json:"how"`                // always, import, option or link
+	File       string `json:"file,omitempty"`     // the file of the agent's that turning it on or off changes
+	Changeable bool   `json:"changeable"`         // agentx can turn it on or off
+	Replaces   bool   `json:"replaces,omitempty"` // turning it on puts a symlink in place of a file that holds a text or is a symlink
+	Reason     string `json:"reason,omitempty"`   // why it cannot
 }
 
-// maxRules is how many files of rules folders are listed.
-const maxRules = 200
+// maxRules is how many files of a rules folder are listed, and maxDepth how
+// many levels of folders in it are read.
+const (
+	maxRules = 200
+	maxDepth = 8
+)
 
 // InstructionPaths are the instruction files there are, the file agentx
 // would write first whether or not it is there. Two names of one file, as
@@ -59,7 +64,7 @@ func (a Agent) InstructionPaths() []string {
 		out = append(out, path)
 	}
 	for _, r := range a.rules {
-		out = append(out, r.files(filepath.Join(a.dir, r.dir), map[string]bool{})...)
+		out = append(out, r.files(filepath.Join(a.dir, r.dir), 0, map[string]bool{})...)
 	}
 	return out
 }
@@ -89,9 +94,9 @@ func (a Agent) contextFiles(names []string) []string {
 
 // files are the files of a rules folder in name order. Folders in it that
 // are symlinks count too, each folder once.
-func (r rules) files(dir string, seen map[string]bool) []string {
+func (r rules) files(dir string, depth int, seen map[string]bool) []string {
 	real, err := filepath.EvalSymlinks(dir)
-	if err != nil || seen[real] {
+	if err != nil || seen[real] || depth > maxDepth {
 		return nil
 	}
 	seen[real] = true
@@ -106,7 +111,7 @@ func (r rules) files(dir string, seen map[string]bool) []string {
 		switch {
 		case err != nil || len(out) >= maxRules:
 		case info.IsDir() && r.deep:
-			out = append(out, r.files(path, seen)...)
+			out = append(out, r.files(path, depth+1, seen)...)
 		case info.Mode().IsRegular() && strings.HasSuffix(e.Name(), r.suffix):
 			out = append(out, path)
 		}
@@ -218,6 +223,9 @@ func (a Agent) Universal() *Universal {
 	}
 	paths := a.InstructionPaths()
 	main, instead := paths[0], a.readsInstead()
+	if instead != "" {
+		main = instead
+	}
 	u.File = main
 	for _, path := range paths {
 		if (instead == "" || path == instead) && a.IsUniversal(path) {
@@ -227,7 +235,7 @@ func (a Agent) Universal() *Universal {
 				to = filepath.Join(filepath.Dir(path), to)
 			}
 			if u.Changeable = a.reads == ReadsLink && path == main && to == u.Path; !u.Changeable {
-				u.Reason = a.tilde(path) + " leads to it"
+				u.Reason = a.tilde(path) + " is a symlink to it"
 			}
 			return u
 		}
@@ -255,31 +263,15 @@ func (a Agent) Universal() *Universal {
 			err = refused("%s cannot be edited: %s", a.tilde(u.File), err)
 		}
 	case ReadsLink:
-		switch {
-		case instead != "":
-			u.Reason = "it reads " + a.tilde(instead) + " instead of " + a.tilde(main)
-		case isLink(main):
-			u.Reason = a.tilde(main) + " links to another file"
-		case !a.free(main):
-			u.Reason = a.tilde(main) + " is not empty"
-		default:
-			u.Changeable = true
+		var f file
+		if f, err = a.read(main); err == nil {
+			u.Changeable, u.Replaces = true, isLink(main) || len(bytes.TrimSpace(f.text)) > 0
 		}
 	}
 	if err != nil {
 		u.Reason = err.Error()
 	}
 	return u
-}
-
-// free reports whether a symlink can take the place of path without a loss:
-// nothing is there, or a file with nothing in it.
-func (a Agent) free(path string) bool {
-	if isLink(path) {
-		return false
-	}
-	f, err := a.read(path)
-	return err == nil && len(bytes.TrimSpace(f.text)) == 0
 }
 
 // fenceStart is the line that opens a block of code.
@@ -331,38 +323,66 @@ func (a Agent) listed(item *Value) bool {
 	return s == importLine[1:] || s == UniversalFile(a.dirs)
 }
 
-// SetUniversal makes the agent read the universal file, or stop. Off takes
-// away what on adds, and nothing else. Call it under the lock of agentx
-// home.
-func (a Agent) SetUniversal(on bool) error {
+// ReadUniversal makes the agent read the universal file. A file that holds a
+// text gives way to a symlink only with replace. Call it under the lock of
+// agentx home.
+func (a Agent) ReadUniversal(replace bool) error {
+	u, err := a.changeable(true)
+	if err != nil {
+		return err
+	}
+	if u.Replaces && !replace {
+		return refused("%s already reads %s, and --replace was not given", a.ID, a.tilde(u.File))
+	}
+	f, err := a.read(u.Path)
+	if err != nil {
+		return err
+	}
+	if !f.exists {
+		if err := a.write(f, nil, 0o644); err != nil {
+			return err
+		}
+	}
+	switch {
+	case u.Reads:
+		return nil
+	case a.reads == ReadsImport:
+		return a.setImport(u.File, true)
+	case a.reads == ReadsOption:
+		return a.setListed(true)
+	}
+	return a.link(u.File, u.Path)
+}
+
+// LeaveUniversal makes the agent stop reading the universal file. It takes
+// away what ReadUniversal adds, and nothing else. Call it under the lock of
+// agentx home.
+func (a Agent) LeaveUniversal() error {
+	u, err := a.changeable(false)
+	switch {
+	case err != nil:
+		return err
+	case !u.Reads:
+		return nil
+	case a.reads == ReadsImport:
+		return a.setImport(u.File, false)
+	case a.reads == ReadsOption:
+		return a.setListed(false)
+	}
+	return os.Remove(u.File)
+}
+
+// changeable is Universal for an agent that is to read the universal file or
+// to stop, refused where agentx cannot see to it.
+func (a Agent) changeable(on bool) (*Universal, error) {
 	u := a.Universal()
 	switch {
 	case u == nil:
-		return invalid("%s is the universal file's own agent", a.ID)
+		return nil, invalid("%s is the universal file's own agent", a.ID)
 	case u.Reads != on && !u.Changeable:
-		return refused("%s: %s", a.ID, u.Reason)
+		return nil, refused("%s: %s", a.ID, u.Reason)
 	}
-	if on {
-		f, err := a.read(u.Path)
-		if err != nil {
-			return err
-		}
-		if !f.exists {
-			if err := a.write(f, nil, 0o644); err != nil {
-				return err
-			}
-		}
-	}
-	if u.Reads == on {
-		return nil
-	}
-	switch a.reads {
-	case ReadsImport:
-		return a.setImport(u.File, on)
-	case ReadsOption:
-		return a.setListed(on)
-	}
-	return a.setLink(u.File, u.Path, on)
+	return u, nil
 }
 
 func (a Agent) setImport(path string, on bool) error {
@@ -421,12 +441,9 @@ func (a Agent) setListed(on bool) error {
 	return a.write(f, next.text, 0o600)
 }
 
-// setLink makes the symlink beside its place and renames it there, so that
-// the client never finds nothing.
-func (a Agent) setLink(path, to string, on bool) error {
-	if !on {
-		return os.Remove(path)
-	}
+// link makes the symlink beside its place and renames it there, so that the
+// client never finds nothing.
+func (a Agent) link(path, to string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}

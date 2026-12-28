@@ -93,8 +93,34 @@ How an agent comes to read them depends on the agent:
 | Claude Code | Adds the line `@~/.agents/AGENTS.md` to `CLAUDE.md`. |
 | OpenCode | Adds the file to the `instructions` option. |
 | Cline | Nothing: Cline always reads it. |
-| Every other agent | Makes the agent's own file a symlink to it. |
+| Every other agent | Symlinks the agent's instructions file to it. |
 
-agentx never replaces your text. An agent that needs a symlink can be turned on only while its instructions file is missing or empty: move the text to `~/.agents/AGENTS.md` first, then empty the file.
+If the agent already has instructions in that file, `on` stops and changes nothing. Add `--replace` to overwrite them:
 
-`off` takes away what `on` added and nothing else.
+```sh
+agentx agent universal gemini-cli on --replace
+```
+
+`off` takes away what `on` added. It doesn't bring back instructions you replaced.
+
+## See who changed what
+
+agentx remembers what changed in these files, and shows it with:
+
+```sh
+agentx agent show codex
+```
+
+```text
+History
+  2026-12-27 10:42  You             model            "gpt-5.2-codex"
+  2026-12-27 09:15  Outside agentx  approval_policy  "never"
+  2026-12-26 18:03  Outside agentx  AGENTS.md
+```
+
+- **You**: changed in agentx, in the desktop app or with a command.
+- **Outside agentx**: changed by anything else, such as your editor, an agent or its settings screen.
+
+The history starts when agentx first reads an agent's files. It notices changes while the desktop app or [`agentx serve`](/cli/serve) runs, and catches up the next time you start one or run `agentx agent show`. Changes made in between show as one.
+
+agentx keeps the last 500 changes of each agent in `~/.agentx/history`, readable by you alone. They never leave your machine. They hold what each value was, API keys and passwords included, so that you can go back to it. [Removing an agent](/remove-agent) deletes its history.

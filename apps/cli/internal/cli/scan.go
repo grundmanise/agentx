@@ -150,12 +150,13 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 	var listing *skillContext // what the library entries are built from, read with the rest; nil lists none
 	var installs []home.Install
 	var arrivals []home.Arrival
-	sets := []scan.Set{}           // the user's sets, when listed
-	var machine scan.Machine       // this machine and where agentx keeps its files, when listed
-	var settings scan.Settings     // the settings nothing else in the inventory carries, when listed
-	var sources []scan.Source      // the sources of the settings, when listed
-	var checked string             // when an update check last ended well, when listed and one did
-	var adoptable []scan.Adoptable // the skills the other tools installed, when the lineage was read
+	sets := []scan.Set{}                  // the user's sets, when listed
+	var machine scan.Machine              // this machine and where agentx keeps its files, when listed
+	var settings scan.Settings            // the settings nothing else in the inventory carries, when listed
+	var sources []scan.Source             // the sources of the settings, when listed
+	var files map[string]*scan.AgentFiles // what each configuration's agent is set up with, by its id, when listed
+	var checked string                    // when an update check last ended well, when listed and one did
+	var adoptable []scan.Adoptable        // the skills the other tools installed, when the lineage was read
 	for sc == nil {
 		var journals []string
 		err = home.ReadLocked(ctx, inv.dirs.Home, func() error {
@@ -221,6 +222,9 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 			if arrivals, err = home.LoadArrivals(inv.dirs.Home); err != nil {
 				sc.Warn(err.Error() + ", ignored")
 				arrivals = []home.Arrival{}
+			}
+			if files, err = inv.agentFiles(); err != nil {
+				return err
 			}
 			// The user's sets, read the same way.
 			stored, err := home.LoadSets(inv.dirs.Home)
@@ -289,6 +293,10 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 	inventory.Sets = sets
 	if listed {
 		inventory.Machine, inventory.Settings, inventory.Sources, inventory.UpdatesChecked = machine, settings, sources, checked
+	}
+	for i := range inventory.Configurations {
+		conf := &inventory.Configurations[i]
+		conf.Files = files[conf.ID]
 	}
 	if adoptable != nil {
 		inventory.Adoptable = adoptable

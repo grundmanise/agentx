@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/agentconfig"
+	"github.com/grundmanise/agentx/apps/cli/internal/agenthistory"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/mcp"
@@ -157,6 +158,10 @@ var valueLists = []valueList{
 	}, fields: []fieldRef{
 		{agentconfig.Universal{}, "How"},
 	}},
+	{name: "ChangeAuthor", values: []string{agenthistory.You, agenthistory.Outside}, fields: []fieldRef{
+		{agenthistory.Change{}, "By"},
+		{scan.AgentChange{}, "By"},
+	}},
 	{name: "SkillOccurrenceKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory}, fields: []fieldRef{
 		{scan.SkillOccurrence{}, "Kind"},
 	}},
@@ -248,6 +253,8 @@ var typeOverrides = []typeOverride{
 	{fieldRef{home.Settings{}, "CopyMode"}, "Record<string, string[]>"},
 	{fieldRef{agentconfig.Option{}, "Default"}, "string | number | boolean"},
 	{fieldRef{agentconfig.OptionValue{}, "Value"}, "unknown"},
+	{fieldRef{agenthistory.Change{}, "Old"}, "unknown"},
+	{fieldRef{agenthistory.Change{}, "New"}, "unknown"},
 	{fieldRef{home.Tool{}, "InputSchema"}, "Record<string, unknown>"},
 	{fieldRef{home.Tool{}, "OutputSchema"}, "Record<string, unknown>"},
 }
@@ -268,6 +275,9 @@ var typeNames = map[reflect.Type]string{
 	reflect.TypeFor[agentconfig.Option]():      "AgentOption",
 	reflect.TypeFor[agentconfig.OptionValue](): "AgentOptionValue",
 	reflect.TypeFor[agentconfig.Universal]():   "UniversalInstructions",
+	reflect.TypeFor[agentconfig.Facts]():       "AgentFacts",
+	reflect.TypeFor[agentconfig.ConfigFacts](): "AgentConfigFacts",
+	reflect.TypeFor[agenthistory.Change]():     "AgentFileChange",
 }
 
 // tsGen writes TypeScript declarations for Go structs by the rules

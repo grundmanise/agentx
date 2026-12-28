@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/grundmanise/agentx/apps/cli/internal/agentconfig"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
 
@@ -103,6 +104,19 @@ type Configuration struct {
 	SkillDirs      []string        `json:"skill_dirs"`      // the skill directories its agent reads, absolute and sorted: its own, Universal's when it reads it, its built-in skills directory, and a project's under scan --project
 	PluginDirs     []string        `json:"plugin_dirs"`     // the plugin folders its agent reads, absolute and sorted: the folder of each plugin its client installed or finds
 	EnabledPlugins map[string]bool `json:"enabled_plugins"` // by plugin logical id, whether its client records the plugin as turned on or off; a plugin it records neither for is absent
+	Files          *AgentFiles     `json:"files"`           // the agent's own files; null for a client whose files agentx does not know, and in a scan without --json
+}
+
+// AgentFiles is what an agent client is set up with, in its own files.
+type AgentFiles struct {
+	agentconfig.Facts
+	LastChange *AgentChange `json:"last_change"` // the last one agentx recorded; null for none
+}
+
+// AgentChange is when an agent's files changed, and who changed them.
+type AgentChange struct {
+	At string `json:"at"` // RFC 3339 in UTC
+	By string `json:"by"` // you or outside
 }
 
 // ReadsPlugin reports whether the agent reads the plugin folder at path.
