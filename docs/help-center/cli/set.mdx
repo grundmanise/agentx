@@ -1,0 +1,94 @@
+---
+title: "agentx set"
+description: "Group skills from any source into named, colored sets, and list, rename, recolor and delete the sets."
+---
+
+A set is a group of skills with a name and a color. Use sets to keep the skills for one kind of work together. A set holds skills from anywhere: a source, your [hub](/hub), a plugin or a folder of your own. A skill can be in several sets.
+
+Sets live on this machine. agentx does not publish them to your hub or save them in a [snapshot](/cli/snapshot).
+
+## Make a set
+
+```sh
+agentx set create "Client work" client-brief formatter:format
+```
+
+```text
+✓ created Client work with 2 skills
+```
+
+Leave out the skills to make an empty set. A name has 1 to 60 characters. Two sets cannot have the same name, even in a different case.
+
+agentx picks a color that no other set has. To choose one, add `--color`:
+
+```sh
+agentx set create Writing --color teal
+```
+
+The colors are `red`, `orange`, `amber`, `lime`, `green`, `teal`, `sky`, `blue`, `violet` and `pink`.
+
+## Name a skill
+
+| Skill | What to type |
+|---|---|
+| A skill in your library | its name, such as `pdf` |
+| A plugin's skill | `<plugin>:<skill>`, such as `formatter:format` |
+| Any other skill on this machine | the name of its folder |
+
+If a name fits more than one skill, agentx lists the matches and changes nothing:
+
+```text
+error: "format" names 2 skills: formatter:format, linter:format
+```
+
+Run the command again with one of the names it lists.
+
+## List your sets
+
+```sh
+agentx set list
+```
+
+```text
+2 sets
+Client work  red   2 skills  client-brief, format
+Writing      teal  2 skills  notes, pdf
+```
+
+## Add and remove skills
+
+```sh
+agentx set add Writing pdf notes
+agentx set remove Writing notes
+```
+
+Removing a skill from a set does not remove it from this machine. If agentx cannot find one of the skills you name, it changes nothing.
+
+## Rename or recolor a set
+
+```sh
+agentx set edit Writing --name Documents --color blue
+```
+
+```text
+✓ renamed Writing to Documents, now blue
+```
+
+## Delete a set
+
+```sh
+agentx set delete Documents
+```
+
+```text
+✓ deleted Documents; its skills stay
+```
+
+## When a skill changes
+
+- **You rename, fork or import a skill.** It stays in its sets. A fork [under a new name](/cli/fork#fork-under-a-new-name) or of [a plugin's skill](/cli/fork#fork-a-plugin’s-skill) is a second skill: the original stays in its sets and the fork starts in none.
+- **You remove a skill from this machine.** `agentx set list` no longer shows it, but the set keeps its place. Install the skill again and it is back in its sets. To take it out for good, run `agentx set remove` with the name it had.
+
+## If agentx cannot read your sets
+
+agentx keeps your sets in `sets.json` in agentx home, `~/.agentx` by default. If something else changes the file and agentx cannot read it, the `agentx set` commands stop with exit code 10 and leave the file as it is. Correct the file, or move it away to start with no sets.
