@@ -1,7 +1,8 @@
 // shadcn/ui Dropdown Menu (`pnpm dlx shadcn@latest add dropdown-menu`), on our tokens: DESIGN.md
 // §6 "Menu". Its parts keep shadcn's names and `data-slot` attributes and take no `className`;
-// its animation classes are dropped (DESIGN.md §8). The design has no checkbox, radio or
-// nested menus and no shortcuts, so those parts are left out until a design needs them.
+// its animation classes are dropped (DESIGN.md §8). The radio group is a row of swatches, the colours of
+// a set. The design has no checkbox or nested menus and no shortcuts, so those parts are left out
+// until a design needs them.
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
@@ -78,6 +79,35 @@ const DropdownMenuItem = ({
   />
 );
 
+/** One of a few choices, side by side: the colours of a set. */
+const DropdownMenuRadioGroup = ({
+  ...props
+}: OwnProps<typeof DropdownMenuPrimitive.RadioGroup>) => (
+  <DropdownMenuPrimitive.RadioGroup
+    data-slot="dropdown-menu-radio-group"
+    className="flex justify-between px-1.5 py-1"
+    {...props}
+  />
+);
+
+/** A swatch of the row, ringed while it is the choice, on `menu.row-hover` when pointed at or focused. */
+const DropdownMenuRadioItem = ({
+  track,
+  children,
+  ...props
+}: OwnProps<typeof DropdownMenuPrimitive.RadioItem> & Tracked) => (
+  <DropdownMenuPrimitive.RadioItem
+    {...trackAttribute(track)}
+    data-slot="dropdown-menu-radio-item"
+    className="rounded-menu-row focus:bg-menu-row-hover group/swatch flex size-6 cursor-default items-center justify-center outline-none select-none"
+    {...props}
+  >
+    <span className="rounded-set-dot group-data-[state=checked]/swatch:outline-text-primary flex group-data-[state=checked]/swatch:outline-2 group-data-[state=checked]/swatch:outline-offset-2 group-data-[state=checked]/swatch:outline-solid">
+      {children}
+    </span>
+  </DropdownMenuPrimitive.RadioItem>
+);
+
 /** A caption over a group of rows, `type.caption` in `text.caption`. */
 const DropdownMenuLabel = ({ children }: { children: ReactNode }) => (
   <DropdownMenuPrimitive.Label
@@ -106,5 +136,7 @@ export {
   DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
 };

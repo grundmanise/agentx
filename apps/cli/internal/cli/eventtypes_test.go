@@ -56,6 +56,7 @@ var eventTypes = []struct {
 	{"pull", pullEvent{}},
 	{"publish", publishEvent{}},
 	{"installable_skill", installableSkillEvent{}},
+	{"set", setEvent{}},
 	{"error", errorEvent{}},
 	{"result", resultEvent{}},
 	{"log", logEvent{}},
@@ -129,6 +130,9 @@ var valueLists = []valueList{
 		driftDisplaced, driftMissing, driftSourceRemoved, driftUpstreamRemoved, driftNotPublished,
 	}, fields: []fieldRef{
 		{scan.LibraryEntry{}, "Drift"},
+	}},
+	{name: "SetColor", values: home.SetColors, fields: []fieldRef{
+		{scan.Set{}, "Color"}, {setEvent{}, "Color"},
 	}},
 	{name: "PlacementMode", values: []string{modeSymlink, modeCopy, modeUniversal}, fields: []fieldRef{
 		{scan.LibraryPlacement{}, "Mode"},
@@ -252,6 +256,7 @@ var typeOverrides = []typeOverride{
 // collide with another.
 var typeNames = map[reflect.Type]string{
 	reflect.TypeFor[scan.Skill]():    "SkillNode",
+	reflect.TypeFor[scan.Set]():      "SkillSet",
 	reflect.TypeFor[scan.Server]():   "McpServer",
 	reflect.TypeFor[home.Tool]():     "McpTool",
 	reflect.TypeFor[home.Source]():   "SettingsSource",

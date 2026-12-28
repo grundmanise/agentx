@@ -23,13 +23,14 @@ In the desktop app and the web UI, a small card in the bottom-left corner asks t
 
 - The command name, without arguments or values, such as `skill add` or `config set`
 - The exit code and how long the command took
+- How many [sets](/cli/set) you have
 - The app version, release channel (`stable` or `nightly`), OS and CPU type
 - A non-reversible, hashed anonymous id
 - Crash reports, with every path removed
 
 agentx sends one event for each command you run, when the command ends. [`agentx serve`](/cli/serve) also sends one when it starts.
 
-It never sends paths, skill or server names, URLs, or anything you type. Your IP address is not stored.
+It never sends paths, skill, set or server names, URLs, or anything you type. Your IP address is not stored.
 
 ## What the desktop app and the web UI may send
 
@@ -42,7 +43,7 @@ The same answer covers the desktop app and the web UI. They send under the same 
 - What PostHog's SDK reports about the window: OS, browser, screen and window size, language and time zone
 - The commands the app runs, as in the terminal
 
-They never send paths, skill or server names, URLs, on-screen text or anything you type. The SDK stores nothing on your machine and records no session.
+They never send paths, skill, set or server names, URLs, on-screen text or anything you type. The SDK stores nothing on your machine and records no session.
 
 ## The anonymous id
 

@@ -36,6 +36,7 @@ const row: SkillRow = {
   name: "pdf",
   pills: [],
   published: false,
+  sets: [],
   sightings: [],
   universal: false,
 };

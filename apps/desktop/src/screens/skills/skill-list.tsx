@@ -9,8 +9,9 @@ import {
   useRef,
   useState,
 } from "react";
+import type { PointerEvent } from "react";
 
-import type { Configuration, Source } from "#/cli/events.gen.ts";
+import type { Configuration, SkillSet, Source } from "#/cli/events.gen.ts";
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
 import {
   ExpandToggle,
@@ -46,6 +47,7 @@ import { AddSkillDialog } from "#/screens/skills/add-skill-dialog.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
 import { useAdoptRun } from "#/screens/skills/adopt.ts";
 import { CreateSkillDialog } from "#/screens/skills/create-dialog.tsx";
+import { startDrag } from "#/screens/skills/drag.ts";
 import { FilterPopover } from "#/screens/skills/filter-popover.tsx";
 import { importPlan } from "#/screens/skills/import-plan.ts";
 import { forksOf, GROUP_DISK, nextOrder } from "#/screens/skills/projection.ts";
@@ -64,6 +66,7 @@ import {
   sizeRails,
   useRailHeader,
 } from "#/screens/skills/section-rails.ts";
+import { SetMenu } from "#/screens/skills/set-menu.tsx";
 import {
   seesUniversal,
   UNIVERSAL,
@@ -249,10 +252,12 @@ const ViewSource = ({ url }: { url: string }) => (
 const groupAction = (
   group: Group,
   sources: readonly Source[],
+  inSet: boolean,
   onAdoptAll: () => void
 ) => {
   if (group.key === GROUP_DISK) {
-    return <AdoptAll onOpen={onAdoptAll} />;
+    // It imports every unmanaged skill, not those of a set.
+    return inSet ? null : <AdoptAll onOpen={onAdoptAll} />;
   }
   const url = group.source;
   return url !== undefined && sources.some((s) => s.url === url) ? (
@@ -404,9 +409,10 @@ const sectionsOf = (headers: number[][]) => {
 /**
  * The height the list assumes for an item it has not drawn yet, in px, close to what the tokens
  * give: a group's header, and a row with `row.spacing` above it, with or without its description
- * line. Each item takes its measured height once it is drawn.
+ * line and, with `tags`, the line of its sets. Each item takes its measured height once it is
+ * drawn.
  */
-const estimatedHeight = (item: Item | undefined) => {
+const estimatedHeight = (item: Item | undefined, tags: boolean) => {
   if (item?.kind === "gap") {
     return item.above === "group" ? 16 : 8;
   }
@@ -416,7 +422,10 @@ const estimatedHeight = (item: Item | undefined) => {
   if (item?.kind === "subheader") {
     return 28;
   }
-  return item?.row.description === "" ? 44 : 66;
+  return (
+    (item?.row.description === "" ? 44 : 66) +
+    (tags && item !== undefined && item.row.sets.length > 0 ? 22 : 0)
+  );
 };
 
 /**
@@ -546,23 +555,34 @@ const drawnGroups = (items: Item[], indexes: number[]): DrawnGroup[] => {
  * row comes into view when the selection changes.
  */
 const SkillGroups = ({
+  allRows,
   rows,
   groups,
   configurations,
+  inSet,
   selectedKey,
+  checked,
   onSelect,
+  onCheck,
   onAdoptAll,
   collapse,
   onToggleGroup,
   onToggle,
 }: {
-  /** Every row, before the filters. */
+  /** Every row, in the open set or not: a row's forks may be outside it. */
+  allRows: SkillRow[];
+  /** The rows of the list, before the filters. */
   rows: SkillRow[];
   /** The rows that pass the filters, grouped. */
   groups: Group[];
   configurations: Configuration[];
+  /** Whether the list is an open set's. */
+  inSet: boolean;
   selectedKey: string | undefined;
+  /** The checked rows, by their keys. */
+  checked: ReadonlySet<string>;
   onSelect: (row: SkillRow) => void;
+  onCheck: (row: SkillRow) => void;
   /** Opens the import dialog for every unmanaged skill. */
   onAdoptAll: () => void;
   /** The collapsed groups and the open plugin subgroups. */
@@ -576,14 +596,17 @@ const SkillGroups = ({
   const sources = useAppStore(sourcesOf);
   const conflicts = useAppStore((s) => s.conflicts);
   const facts = useMemo(() => ({ conflicts, sources }), [conflicts, sources]);
-  const forks = useMemo(() => forksByOriginal(rows), [rows]);
-  // The same function on every render, which calls the latest `onSelect`.
-  const latestSelect = useRef(onSelect);
+  const forks = useMemo(() => forksByOriginal(allRows), [allRows]);
+  // The same functions on every render, which call the latest `onSelect` and `onCheck`.
+  const latest = useRef({ onCheck, onSelect });
   useEffect(() => {
-    latestSelect.current = onSelect;
-  }, [onSelect]);
+    latest.current = { onCheck, onSelect };
+  }, [onCheck, onSelect]);
   const select = useCallback((row: SkillRow) => {
-    latestSelect.current(row);
+    latest.current.onSelect(row);
+  }, []);
+  const check = useCallback((row: SkillRow) => {
+    latest.current.onCheck(row);
   }, []);
   const scroller = useRef<HTMLElement>(null);
   const items = useMemo(() => itemsOf(groups, collapse), [groups, collapse]);
@@ -610,8 +633,8 @@ const SkillGroups = ({
     directDomUpdates: true,
     directDomUpdatesMode: "position",
     estimateSize: useCallback(
-      (index: number) => estimatedHeight(items[index]),
-      [items]
+      (index: number) => estimatedHeight(items[index], !inSet),
+      [inSet, items]
     ),
     getItemKey: useCallback(
       (index: number) => items[index]?.key ?? index,
@@ -681,6 +704,27 @@ const SkillGroups = ({
     scrolled.current = true;
   });
 
+  // A press on a row may drag its skill, with the other checked ones when it is checked, and one on
+  // a header the skills listed under it.
+  const drag = (e: PointerEvent<HTMLElement>) => {
+    const placed =
+      e.target instanceof Element
+        ? e.target.closest<HTMLElement>("[data-index]")
+        : null;
+    const item = items[Number(placed?.dataset.index ?? -1)];
+    if (item === undefined || item.kind === "gap") {
+      return;
+    }
+    startDrag(e, () => {
+      if (item.kind === "row") {
+        return checked.has(item.row.key)
+          ? rows.filter((row) => checked.has(row.key))
+          : [item.row];
+      }
+      return (item.kind === "header" ? item.group : item.subgroup).rows;
+    });
+  };
+
   const drawn = drawnGroups(
     items,
     virtualizer.getVirtualItems().map((v) => v.index)
@@ -689,11 +733,15 @@ const SkillGroups = ({
     <nav
       ref={scroller}
       aria-label="Skills"
-      className="pr-split-list-right pb-split-list-bottom pl-split-list-left min-h-0 flex-1 overflow-auto pt-0"
+      data-checking={checked.size > 0 ? "" : undefined}
+      onPointerDown={drag}
+      className="group/skills pr-split-list-right pb-split-list-bottom pl-split-list-left min-h-0 flex-1 overflow-auto pt-0"
     >
       {groups.length === 0 ? (
         <p className="type-secondary text-text-hint m-0 py-10 text-center">
-          No skills match
+          {inSet && rows.length === 0
+            ? "No skills yet. Open Skills and drag some onto this set."
+            : "No skills match"}
         </p>
       ) : (
         <div ref={virtualizer.containerRef} className="relative">
@@ -743,7 +791,12 @@ const SkillGroups = ({
                           label={group.label}
                           title={group.source}
                           count={group.rows.length}
-                          action={groupAction(group, sources, onAdoptAll)}
+                          action={groupAction(
+                            group,
+                            sources,
+                            inSet,
+                            onAdoptAll
+                          )}
                           revealAction={group.key !== GROUP_DISK}
                         />
                       </div>
@@ -771,7 +824,10 @@ const SkillGroups = ({
                                 configurations={configurations}
                                 facts={facts}
                                 selected={item.row.key === selectedKey}
+                                tags={!inSet}
+                                checked={checked.has(item.row.key)}
                                 onSelect={select}
+                                onCheck={check}
                               />
                             </li>
                           ))}
@@ -874,12 +930,28 @@ const AddSkills = () => {
   );
 };
 
+/** The title of the list: Skills, or the open set's dot and name. */
+const Title = ({ set }: { set: SkillSet | undefined }) =>
+  set === undefined ? (
+    <h1 className="type-page-title text-text-primary m-0">Skills</h1>
+  ) : (
+    <h1
+      title={set.name}
+      className="type-page-title text-text-primary m-0 -my-1 truncate py-1"
+    >
+      {set.name}
+    </h1>
+  );
+
 /**
  * The left column of the Skills screen: title and count, Check updates, Add and Create, the search field, the
- * filter row, and the rows in their groups. A fork made under a new name is one row, in YOUR
+ * filter row, and the rows in their groups. An open set has its own name for a title and its menu in place of the
+ * actions. A fork made under a new name is one row, in YOUR
  * SKILLS; its original carries a marker for it.
  */
 export const SkillList = ({
+  set,
+  allRows,
   rows,
   groups,
   configurations,
@@ -888,13 +960,19 @@ export const SkillList = ({
   order,
   onOrder,
   selectedKey,
+  checked,
   onSelect,
+  onCheck,
   collapse,
   onToggleGroup,
   onToggle,
   onToggleAll,
 }: {
-  /** Every row, before the filters. */
+  /** The open set; the list holds every skill when there is none. */
+  set: SkillSet | undefined;
+  /** Every row, in the open set or not. */
+  allRows: SkillRow[];
+  /** The rows of the list, before the filters. */
   rows: SkillRow[];
   /** The rows that pass the filters, grouped. */
   groups: Group[];
@@ -904,7 +982,10 @@ export const SkillList = ({
   order: SortOrder;
   onOrder: (order: SortOrder) => void;
   selectedKey: string | undefined;
+  /** The checked rows, by their keys. */
+  checked: ReadonlySet<string>;
   onSelect: (row: SkillRow) => void;
+  onCheck: (row: SkillRow) => void;
   /** The collapsed groups and the open plugin subgroups. */
   collapse: Sections;
   /** Collapses or expands a group, by its key. */
@@ -923,8 +1004,8 @@ export const SkillList = ({
       className="w-split-list bg-shell-content-bg border-shell-divider flex flex-none flex-col border-r"
     >
       <div className="pt-split-header-top px-split-header flex items-end justify-between gap-3 pb-0">
-        <div className="flex items-baseline gap-3">
-          <h1 className="type-page-title text-text-primary m-0">Skills</h1>
+        <div className="flex min-w-0 items-baseline gap-3">
+          <Title set={set} />
           <span
             aria-label={`${rows.length} skills`}
             className="type-technical text-text-caption"
@@ -933,8 +1014,14 @@ export const SkillList = ({
           </span>
         </div>
         <div className="gap-button flex items-center">
-          <CheckUpdates />
-          <AddSkills />
+          {set === undefined ? (
+            <>
+              <CheckUpdates />
+              <AddSkills />
+            </>
+          ) : (
+            <SetMenu set={set} />
+          )}
         </div>
       </div>
       <div className="pt-split-toolbar-top px-split-toolbar pb-split-toolbar-bottom gap-split-toolbar flex flex-col">
@@ -958,6 +1045,7 @@ export const SkillList = ({
             rows={rows}
             configurations={configurations}
             filters={filters}
+            inSet={set !== undefined}
             onChange={onFilters}
           />
           {filters.agents.length > 0 && (
@@ -994,11 +1082,16 @@ export const SkillList = ({
         </div>
       </div>
       <SkillGroups
+        key={set?.name ?? ""}
+        allRows={allRows}
         rows={rows}
         groups={groups}
         configurations={configurations}
+        inSet={set !== undefined}
         selectedKey={selectedKey}
+        checked={checked}
         onSelect={onSelect}
+        onCheck={onCheck}
         collapse={collapse}
         onToggleGroup={onToggleGroup}
         onToggle={onToggle}
@@ -1006,6 +1099,8 @@ export const SkillList = ({
           setAdopting(true);
         }}
       />
+      {/* The last rows stay clear of the floating bar. */}
+      {checked.size > 0 && <div className="h-floating-bar flex-none" />}
       <AdoptDialog open={adopting} onOpenChange={setAdopting} />
     </section>
   );

@@ -1,4 +1,4 @@
-// How the user set up the Skills list: the search, the filters, the sort order, the collapsed groups
+// How the user set up the Skills list, that of every skill or an open set's: the search, the filters, the sort order, the collapsed groups
 // and the open plugin subgroups. It is the screen's own state: the screen stays mounted
 // while another one shows (see app/kept-screens.tsx), so it stays until the app quits.
 import { useState } from "react";
@@ -36,6 +36,12 @@ export const useSkillsView = () => {
       if (subgroup !== undefined) {
         setExpanded((keys) => new Set([...keys, subgroup]));
       }
+    },
+    /** Starts over, as for a list opened anew, with the plugin subgroups with keys in `subgroups` open. */
+    reset: (subgroups: Iterable<string>) => {
+      setFilters(noFilters);
+      setCollapsed(noKeys);
+      setExpanded(new Set(subgroups));
     },
     setFilters,
     setOrder,
