@@ -105,10 +105,13 @@ func (a Agent) Set(path []string, v *Value) error {
 	if err != nil {
 		return refused("%s cannot be edited: %s", a.tilde(file), err)
 	}
-	next := d
-	if v != nil {
+	var next *document
+	switch {
+	case v != nil:
 		next, err = d.set(path, v)
-	} else if d.values.lookup(path) != nil {
+	case d.values.lookup(path) == nil:
+		return nil
+	default:
 		next, err = d.unset(path)
 	}
 	if err != nil {
