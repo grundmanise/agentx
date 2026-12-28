@@ -22,7 +22,7 @@ type Config struct {
 // OptionValue is an option and the value the file gives it.
 type OptionValue struct {
 	Option
-	Listed bool            `json:"listed"`           // whether the client's maker lists the option; one it does not list comes from the file
+	Listed bool            `json:"listed"`           // whether the maker's schema has the option; one it does not have comes from the file
 	Value  json.RawMessage `json:"value,omitempty"`  // absent when the file does not set it
 	Secret bool            `json:"secret,omitempty"` // the value is a credential or holds one
 }
@@ -122,7 +122,7 @@ func (a Agent) document(path string) (*document, file, error) {
 type Edit struct {
 	Key      string
 	Value    *Value
-	Unlisted bool // the key may be one no list names
+	Unlisted bool // the key may be one the list of the client does not name
 }
 
 // Set makes the edit in the configuration file. Call it under the lock of
@@ -140,7 +140,7 @@ func (a Agent) Set(e Edit) error {
 	s, isSet := list.settings(d.values)[e.Key]
 	option := list.byKey[e.Key]
 	if !isSet {
-		if option == nil && !e.Unlisted {
+		if option == nil && len(list.options) > 0 && !e.Unlisted {
 			return invalid("%s has no option %q", a.ID, e.Key)
 		}
 		s.path = list.path(e.Key)

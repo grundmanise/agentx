@@ -21,7 +21,7 @@ const (
 	TypeAny     = "any" // any JSON value
 )
 
-// Option is one option of an agent client, as its maker documents it.
+// Option is one option of an agent client, as its maker's schema has it.
 type Option struct {
 	Key         string          `json:"key"`                   // the names on the way to it, joined by dots
 	Type        string          `json:"type"`                  // one of the types above

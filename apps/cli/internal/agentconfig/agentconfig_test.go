@@ -98,9 +98,9 @@ func equal[T comparable](t *testing.T, what string, got, want T) {
 
 func TestOptionListsAreWellFormed(t *testing.T) {
 	t.Parallel()
-	for id := range clients {
+	for _, id := range []string{"claude-code", "codex", "gemini-cli", "opencode"} {
 		list := optionsOf(id)
-		if id != "cline" && len(list.options) == 0 {
+		if len(list.options) == 0 {
 			t.Errorf("%s has no options", id)
 		}
 		for _, o := range list.options {
@@ -150,6 +150,18 @@ func TestConfigShowsWhatTheFileSets(t *testing.T) {
 	if strings.Contains(m.text(".claude/settings.json"), "new.option") {
 		t.Error("an option with a dot in its name was not unset")
 	}
+}
+
+func TestAClientWithoutAListTakesAnyOption(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t, nil)
+	a := m.agent("github-copilot")
+	equal(t, "options of an empty file", len(a.Config().Options), 0)
+	m.set(a, "model", `"a"`)
+	m.set(a, "model", `{"name":"a"}`)
+	o := m.option(a, "model")
+	equal(t, "model", o.Value.String(), `{"name":"a"}`)
+	equal(t, "the option is listed", o.Listed, false)
 }
 
 func TestAValueThatHoldsACredentialSaysSo(t *testing.T) {

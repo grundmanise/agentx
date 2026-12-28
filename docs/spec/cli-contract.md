@@ -103,7 +103,7 @@ Every run emits exactly one `result` as its last stdout event, after any `error`
 | `config.format` | string | `json`, comments and trailing commas allowed, or `toml` |
 | `config.exists` | boolean | whether the file is there |
 | `config.error` | string | why the file cannot be read or edited, such as the line it does not parse at; absent otherwise, and `options` then holds no value |
-| `config.options` | array | every option the client's maker lists and every other one the file sets, sorted by `key` |
+| `config.options` | array | every option of the schema the client's maker publishes and every other one the file sets, sorted by `key`; only what the file sets for a client without a published schema |
 | `instructions` | array | its global instructions files that exist, in the order the client reads them, with the file agentx would make first when there is none |
 | `instructions[].path` | string | the file |
 | `instructions[].exists` | boolean | whether it is there |
@@ -134,7 +134,7 @@ Each entry of `config.options`:
 | `choices` | array of strings | the values of an `enum`; for a `string`, values the maker names without ruling out others; absent otherwise |
 | `default` | string, number or boolean | what the client does when the option is not set, as its maker says; absent when unknown |
 | `description` | string | one sentence; absent when unknown |
-| `listed` | boolean | whether the client's maker lists the option; `false` for one agentx knows from the file alone |
+| `listed` | boolean | whether the published schema has the option; `false` for one agentx knows from the file alone |
 | `value` | any JSON value | what the file sets; absent when the file does not set the option |
 | `secret` | boolean | `true` when `value` is a credential or holds one, for a client that hides them on screen; absent otherwise |
 
@@ -586,7 +586,7 @@ For every other client `known` is `false`: `agent show` says so, and every comma
 
 `agentx agent show <agent>` prints the options the file sets, the instructions files and whether the agent reads the universal instructions. With `--json` it carries every option and the texts.
 
-`agentx agent set <agent> <option> [<value>]` sets one option. The value is JSON; for an option of type `string` or `enum` anything that is not a quoted JSON string is the text itself. Without a value on the command line it is read from stdin, less the newline a text ends with. `agentx agent unset <agent> <option>` takes the option out, and is a no-op when the file does not set it. An option the client's maker does not list is exit code 1 unless the file sets it already or `--unlisted` is given, and so is a value of a type the option does not take or, for an `enum`, one that is not a choice.
+`agentx agent set <agent> <option> [<value>]` sets one option. The value is JSON; for an option of type `string` or `enum` anything that is not a quoted JSON string is the text itself. Without a value on the command line it is read from stdin, less the newline a text ends with. `agentx agent unset <agent> <option>` takes the option out, and is a no-op when the file does not set it. An option the client's published schema does not have is exit code 1 unless the file sets it already or `--unlisted` is given, and so is a value of a type the option does not take or, for an `enum`, one that is not a choice. For a client without a published schema, any option and any value is taken.
 
 `agentx agent write <agent> [<file>] --base <hash>` gives one of the files `instructions` lists, or without a name the first, the text on stdin. `--base` is the `hash` of the text the new one was written from; when the file holds another by now, or is there against a base of `absent`, the command is exit code 6 and writes nothing. A file whose lines all end in `\r\n` keeps them when the text comes without.
 
