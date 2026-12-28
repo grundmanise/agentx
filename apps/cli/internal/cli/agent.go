@@ -97,7 +97,7 @@ func newAgentSetCommand(inv *invocation) *cobra.Command {
 		Example: examples(
 			"agentx agent set claude-code model opus", "a text",
 			`agentx agent set claude-code permissions.allow '["Bash(git status)"]'`, "a list, as JSON",
-			"agentx agent set gemini-cli security.auth.apiKey < key.txt", "a value from a file",
+			"agentx agent set claude-code env.ANTHROPIC_API_KEY < key.txt", "a value from a file",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, a, err := inv.knownAgent(args[0])
@@ -127,7 +127,7 @@ func newAgentSetCommand(inv *invocation) *cobra.Command {
 // takes a text, the text itself.
 func optionValue(a agentconfig.Agent, key, text string) (*agentconfig.Value, error) {
 	v, err := agentconfig.ParseValue([]byte(text))
-	if a.TextOption(key) && (err != nil || v.Raw == "" || v.Raw[0] != '"') {
+	if a.TextOption(key, v) {
 		return agentconfig.Text(trimNewline(text)), nil
 	}
 	if err != nil {

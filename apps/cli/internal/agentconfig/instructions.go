@@ -2,10 +2,10 @@ package agentconfig
 
 import (
 	"bytes"
-	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -59,7 +59,7 @@ func (a Agent) InstructionPaths() []string {
 		out = append(out, path)
 	}
 	for _, r := range a.rules {
-		out = append(out, r.files(filepath.Join(a.dir, r.dir), nil)...)
+		out = append(out, r.files(filepath.Join(a.dir, r.dir), map[string]bool{})...)
 	}
 	return out
 }
@@ -89,11 +89,12 @@ func (a Agent) contextFiles(names []string) []string {
 
 // files are the files of a rules folder in name order. Folders in it that
 // are symlinks count too, each folder once.
-func (r rules) files(dir string, in []string) []string {
+func (r rules) files(dir string, seen map[string]bool) []string {
 	real, err := filepath.EvalSymlinks(dir)
-	if err != nil || slices.Contains(in, real) {
+	if err != nil || seen[real] {
 		return nil
 	}
+	seen[real] = true
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil
@@ -105,7 +106,7 @@ func (r rules) files(dir string, in []string) []string {
 		switch {
 		case err != nil || len(out) >= maxRules:
 		case info.IsDir() && r.deep:
-			out = append(out, r.files(path, append(slices.Clip(in), real))...)
+			out = append(out, r.files(path, seen)...)
 		case info.Mode().IsRegular() && strings.HasSuffix(e.Name(), r.suffix):
 			out = append(out, path)
 		}
@@ -235,7 +236,7 @@ func (a Agent) Universal() *Universal {
 		if f, err = a.read(main); err == nil {
 			line, within := imports(string(f.text), a.dirs.User)
 			u.Reads = line >= 0 || within
-			if u.Changeable = line >= 0 || !within; !u.Changeable {
+			if u.Changeable = !within; within {
 				u.Reason = a.tilde(main) + " imports it within a text of its own"
 			}
 		}
@@ -244,7 +245,9 @@ func (a Agent) Universal() *Universal {
 		var d *document
 		if d, _, err = a.document(u.File); err == nil {
 			u.Changeable = true
-			u.Reads = a.listed(d) >= 0
+			if v := d.values.lookup([]string{"instructions"}); v != nil {
+				u.Reads = slices.ContainsFunc(v.Items, a.listed)
+			}
 		} else {
 			err = refused("%s cannot be edited: %s", a.tilde(u.File), err)
 		}
@@ -274,6 +277,9 @@ func (a Agent) free(path string) bool {
 	return err == nil && len(bytes.TrimSpace(f.text)) == 0
 }
 
+// fenceStart is the line that opens a block of code.
+var fenceStart = regexp.MustCompile("^(?:(`{3,})[^`]*|(~{3,}).*)$")
+
 // imports finds where a CLAUDE.md imports the universal file: line is the
 // line that does nothing else, -1 for none, and within whether another line
 // does. An import in code is none.
@@ -284,13 +290,13 @@ func imports(text, user string) (line int, within bool) {
 	for i, l := range strings.Split(text, "\n") {
 		trimmed := strings.TrimSpace(l)
 		if fence != "" {
-			if strings.HasPrefix(trimmed, fence) {
+			if strings.HasPrefix(trimmed, fence) && strings.Trim(trimmed, fence[:1]) == "" {
 				fence = ""
 			}
 			continue
 		}
-		if strings.HasPrefix(trimmed, "```") || strings.HasPrefix(trimmed, "~~~") {
-			fence = trimmed[:3]
+		if m := fenceStart.FindStringSubmatch(trimmed); m != nil {
+			fence = m[1] + m[2]
 			continue
 		}
 		if slices.Contains(names, trimmed) {
@@ -310,17 +316,11 @@ func imports(text, user string) (line int, within bool) {
 	return line, within
 }
 
-// listed is where OpenCode's instructions option names the universal file,
-// -1 for nowhere.
-func (a Agent) listed(d *document) int {
-	v := d.values.lookup([]string{"instructions"})
-	if v == nil {
-		return -1
-	}
-	return slices.IndexFunc(v.Items, func(item *Value) bool {
-		s, _ := item.str()
-		return s == importLine[1:] || s == UniversalFile(a.dirs)
-	})
+// listed reports whether an item of OpenCode's instructions option names the
+// universal file.
+func (a Agent) listed(item *Value) bool {
+	s, _ := item.str()
+	return s == importLine[1:] || s == UniversalFile(a.dirs)
 }
 
 // SetUniversal makes the agent read the universal file, or stop. Off takes
@@ -331,9 +331,7 @@ func (a Agent) SetUniversal(on bool) error {
 	switch {
 	case u == nil:
 		return invalid("%s is the universal file's own agent", a.ID)
-	case u.Reads == on:
-		return nil
-	case !u.Changeable:
+	case u.Reads != on && !u.Changeable:
 		return refused("%s: %s", a.ID, u.Reason)
 	}
 	if on {
@@ -346,6 +344,9 @@ func (a Agent) SetUniversal(on bool) error {
 				return err
 			}
 		}
+	}
+	if u.Reads == on {
+		return nil
 	}
 	switch a.reads {
 	case ReadsImport:
@@ -398,8 +399,7 @@ func (a Agent) setListed(on bool) error {
 	if on {
 		list.Items = append(list.Items, Text(importLine[1:]))
 	} else {
-		at := a.listed(d)
-		list.Items = slices.Delete(list.Items, at, at+1)
+		list.Items = slices.DeleteFunc(list.Items, a.listed)
 	}
 	next := d
 	if len(list.Items) == 0 {
@@ -422,10 +422,12 @@ func (a Agent) setLink(path, to string, on bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".agentx")
-	if err := os.Remove(tmp); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	dir, err := os.MkdirTemp(filepath.Dir(path), ".agentx-*")
+	if err != nil {
+		return refused("%s cannot be made: %s", a.tilde(path), reason(err))
 	}
+	defer os.RemoveAll(dir)
+	tmp := filepath.Join(dir, filepath.Base(path))
 	if err := os.Symlink(to, tmp); err != nil {
 		return refused("%s cannot be made: %s", a.tilde(path), reason(err))
 	}

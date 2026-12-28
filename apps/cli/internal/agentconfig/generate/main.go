@@ -276,7 +276,7 @@ func (s *schema) option(p map[string]any) agentconfig.Option {
 	if types[0] == "array" {
 		o.Type = agentconfig.TypeList
 		items := s.resolve(object(p["items"]))
-		if t := s.option(items).Type; t != agentconfig.TypeString && t != agentconfig.TypeEnum {
+		if item := s.option(items); len(item.Accepts) > 0 || item.Type != agentconfig.TypeString && item.Type != agentconfig.TypeEnum {
 			o.Type, o.Accepts = agentconfig.TypeAny, nil
 		}
 	}

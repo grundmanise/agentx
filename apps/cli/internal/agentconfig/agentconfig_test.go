@@ -197,10 +197,16 @@ func TestCredentialInAText(t *testing.T) {
 		"curl -s -H 'X-API-Key: 9f8e7d6c5b4a' https://example.com":     true,
 		"notify --api-key 9f8e7d6c5b4a":                                true,
 		"curl -d done https://hooks.slack.com/services/T000/B000/XXXX": true,
+		"https://example.com/mcp?api%5Fkey=abc123":                     true,
+		"curl -u me:s3cret-word https://example.com":                   true,
+		"curl --user=me:s3cret-word https://example.com":               true,
 
 		"https://example.com/mcp?region=eu&readonly=true": false,
 		"curl -H \"X-API-Key: $KEY\" https://example.com": false,
 		"API_KEY=${KEY} run":                              false,
+		"curl -u me:$PASSWORD https://example.com":        false,
+		"docker run -u 1000:1000 image":                   false,
+		"serve -u https://example.com:8080":               false,
 		"Bash(npm run test:*)":                            false,
 		"~/.claude/token-status.sh --token-file ~/.token": false,
 		"LOG_LEVEL=debug node server.js --port 3000":      false,
@@ -209,6 +215,39 @@ func TestCredentialInAText(t *testing.T) {
 		if got := credentialIn(text); got != want {
 			t.Errorf("%q holds a credential: %t, want %t", text, got, want)
 		}
+	}
+}
+
+func TestHiddenItemsOfAListStayWithTheirFlags(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct{ args, to, want string }{
+		"another order":     {`["--api-key","s-1","--token","s-2"]`, `["--token","(hidden)","--api-key","(hidden)"]`, `["--token","s-2","--api-key","s-1"]`},
+		"one flag less":     {`["--api-key","s-1","--token","s-2"]`, `["--token","(hidden)"]`, `["--token","s-2"]`},
+		"one flag more":     {`["--api-key","s-1","--token","s-2"]`, `["-y","--api-key","(hidden)","--token","(hidden)"]`, `["-y","--api-key","s-1","--token","s-2"]`},
+		"one item at last":  {`["API_KEY=s-1","API_KEY=s-2"]`, `["(hidden)","(hidden)","x"]`, `["API_KEY=s-1","API_KEY=s-2","x"]`},
+		"one of two alike":  {`["API_KEY=s-1","API_KEY=s-2"]`, `["(hidden)"]`, ""},
+		"a user's password": {`["-u","me:s-1","x"]`, `["-u","(hidden)","y"]`, `["-u","me:s-1","y"]`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := newMachine(t, map[string]string{".claude/settings.json": `{"hooks":{"args":` + tt.args + `}}`})
+			a := m.agent("claude-code")
+			if shown := string(m.option(a, "hooks").Value); strings.Contains(shown, "s-") {
+				t.Fatalf("a credential shows: %s", shown)
+			}
+			err := m.trySet(a, "hooks", `{"args":`+tt.to+`}`)
+			if tt.want == "" {
+				if err == nil {
+					t.Fatal("it was set")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := strings.Join(strings.Fields(m.text(".claude/settings.json")), "")
+			equal(t, "the file", got, `{"hooks":{"args":`+tt.want+`}}`)
+		})
 	}
 }
 
@@ -322,6 +361,22 @@ func TestUniversalOnAndOffLeavesTheFilesAsTheyWere(t *testing.T) {
 	}
 }
 
+func TestUniversalOffTakesOutEveryEntry(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t, map[string]string{".config/opencode/opencode.json": ""})
+	a := m.agent("opencode")
+	m.set(a, "instructions", `["~/.agents/AGENTS.md","a.md","`+m.path(".agents/AGENTS.md")+`"]`)
+	if err := a.SetUniversal(true); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "the universal file", m.text(".agents/AGENTS.md"), "")
+	if err := a.SetUniversal(false); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "reads it", a.Universal().Reads, false)
+	equal(t, "instructions", string(m.option(a, "instructions").Value), `["a.md"]`)
+}
+
 func TestUniversalSaysWhyItCannotChange(t *testing.T) {
 	t.Parallel()
 	universal := map[string]string{".agents/AGENTS.md": "# All\n"}
@@ -332,13 +387,18 @@ func TestUniversalSaysWhyItCannotChange(t *testing.T) {
 		change bool
 		reason string
 	}{
-		"it always reads it":            {"cline", nil, true, false, "it always reads it"},
-		"it has a file of its own":      {"codex", map[string]string{".codex/AGENTS.md": "mine"}, false, false, "it has instructions of its own in ~/.codex/AGENTS.md"},
-		"it reads another file instead": {"codex", map[string]string{".codex/AGENTS.override.md": "mine"}, false, false, "it reads ~/.codex/AGENTS.override.md instead of ~/.codex/AGENTS.md"},
-		"its own file is empty":         {"codex", map[string]string{".codex/AGENTS.md": "\n"}, false, true, ""},
-		"another agent's link":          {"antigravity-cli", map[string]string{".gemini/GEMINI.md": "-> .agents/AGENTS.md"}, true, false, "~/.gemini/GEMINI.md leads to it"},
-		"an import within a text":       {"claude-code", map[string]string{".claude/CLAUDE.md": "See @~/.agents/AGENTS.md."}, true, false, "~/.claude/CLAUDE.md imports it within a text of its own"},
-		"an import in code":             {"claude-code", map[string]string{".claude/CLAUDE.md": "```\n@~/.agents/AGENTS.md\n```\n`@~/.agents/AGENTS.md`"}, false, true, ""},
+		"it always reads it":                {"cline", nil, true, false, "it always reads it"},
+		"it has a file of its own":          {"codex", map[string]string{".codex/AGENTS.md": "mine"}, false, false, "it has instructions of its own in ~/.codex/AGENTS.md"},
+		"it reads another file instead":     {"codex", map[string]string{".codex/AGENTS.override.md": "mine"}, false, false, "it reads ~/.codex/AGENTS.override.md instead of ~/.codex/AGENTS.md"},
+		"its own file is empty":             {"codex", map[string]string{".codex/AGENTS.md": "\n"}, false, true, ""},
+		"another agent's link":              {"antigravity-cli", map[string]string{".gemini/GEMINI.md": "-> .agents/AGENTS.md"}, true, false, "~/.gemini/GEMINI.md leads to it"},
+		"an import within a text":           {"claude-code", map[string]string{".claude/CLAUDE.md": "See @~/.agents/AGENTS.md."}, true, false, "~/.claude/CLAUDE.md imports it within a text of its own"},
+		"an import in code":                 {"claude-code", map[string]string{".claude/CLAUDE.md": "```\n@~/.agents/AGENTS.md\n```\n`@~/.agents/AGENTS.md`"}, false, true, ""},
+		"an import in code that shows code": {"claude-code", map[string]string{".claude/CLAUDE.md": "````\n```\n@~/.agents/AGENTS.md\n```\n````"}, false, true, ""},
+		"an import line and one in a text": {
+			"claude-code", map[string]string{".claude/CLAUDE.md": "@~/.agents/AGENTS.md\nSee @~/.agents/AGENTS.md."}, true, false,
+			"~/.claude/CLAUDE.md imports it within a text of its own",
+		},
 		"another name for the file": {
 			"gemini-cli", map[string]string{".gemini/settings.json": `{"context":{"fileName":["RULES.md"]}}`, ".gemini/RULES.md": "-> .agents/AGENTS.md"}, true, true, "",
 		},

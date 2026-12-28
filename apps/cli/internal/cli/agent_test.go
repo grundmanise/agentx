@@ -2,6 +2,7 @@ package cli
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -61,6 +62,11 @@ func TestAgentSet(t *testing.T) {
 	equal(t, "version", mutationVersion(t, h), version+2)
 	h.mustRun("agent", "unset", "claude-code", "permissions.allow")
 
+	h.mustRun("agent", "set", "codex", "approval_policy", `{"granular":{"rules":true}}`)
+	if body := fileBody(t, filepath.Join(h.home, ".codex", "config.toml")); strings.Contains(body, `"{`) {
+		t.Errorf("an object was set as a text: %s", body)
+	}
+
 	for _, args := range [][]string{
 		{"agent", "set", "claude-code", "mdoel", "x"},
 		{"agent", "set", "claude-code", "permissions.allow", "Read"},
@@ -75,7 +81,7 @@ func TestAgentSet(t *testing.T) {
 	} {
 		equal(t, "exit", h.run(args...).exit, exitRefused.exit)
 	}
-	equal(t, "version", mutationVersion(t, h), version+3)
+	equal(t, "version", mutationVersion(t, h), version+4)
 }
 
 func TestAgentInstructionsUniversal(t *testing.T) {

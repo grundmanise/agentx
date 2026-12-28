@@ -36,7 +36,7 @@ agentx agent set claude-code permissions.allow '["Bash(git status)"]'
 Give a text as it is, and any other value as JSON. To keep a credential out of your shell's history, leave the value out and give it on stdin:
 
 ```sh
-agentx agent set gemini-cli security.auth.apiKey < key.txt
+agentx agent set claude-code env.ANTHROPIC_API_KEY < key.txt
 ```
 
 Only that option changes. Your comments, the order and every other option stay as they are. If the file is a symlink, such as one into your dotfiles, it stays one, and agentx writes the file it leads to.
@@ -58,7 +58,7 @@ This takes the option out of the file.
 
 ## Write instructions
 
-`agentx agent write` gives an instructions file the text on stdin. Pass the hash of the text you started from, so that an edit made meanwhile is not lost. `agentx agent show --json` prints it, and `absent` stands for a file that is not there yet:
+`agentx agent write` gives an instructions file the text on stdin. Pass the hash of the text you started from, so that an edit made meanwhile is not lost. `agentx agent show universal --json` prints it, and `absent` stands for a file that is not there yet:
 
 ```sh
 agentx agent write universal --base absent < AGENTS.md
