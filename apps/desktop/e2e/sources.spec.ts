@@ -1192,7 +1192,7 @@ test("a partial failure lists what was added and why the rest was not, in the ap
   const held =
     "docx: the library already holds docx at /home/me/.agents/skills";
   const other =
-    "/home/me/.cursor/skills is a link of your own and was kept; no placement was made for cursor";
+    "/home/me/.cursor/skills is a link agentx did not make, so it was kept; no placement was made for cursor";
   const add = cli.register(
     ["skill", "add", ACME, "--name", "artifacts", "--name", "docx"],
     {

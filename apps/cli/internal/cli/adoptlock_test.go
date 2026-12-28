@@ -169,7 +169,7 @@ func TestAdoptAllAdoptsFoldersAsTheyAre(t *testing.T) {
 	if err := os.Symlink(work, filepath.Join(h.library, "shortcut")); err != nil {
 		t.Fatal(err)
 	}
-	cloned := "a Git repository of its own. To import it, move " + git + " out of the folder"
+	cloned := "a Git repository. To import it, move " + git + " out of the folder"
 	shortcut := "a symlink to " + work + ". To import it, move that folder to " + filepath.Join(h.library, "shortcut")
 
 	out := h.run("skill", "import", "--all")
