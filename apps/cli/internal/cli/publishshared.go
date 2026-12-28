@@ -108,13 +108,17 @@ type sharedPublish struct {
 	sourceCommit
 	gitDir  string
 	rec     lineage.Record
-	written string // the tree git wrote of the skill directory, its edits included
-	imp     string // the import commit of the version published
-	hash    string // the content hash of that version
-	run     string // the staging namespace of that import commit
-	retried bool   // the source moved the branch once between the fetch and the push, and was fetched again
-	first   bool   // the skill is this machine's own until the publish, see publishFirst; rec.Import names where it goes
+	written string         // the tree git wrote of the skill directory, its edits included
+	imp     string         // the import commit of the version published
+	hash    string         // the content hash of that version
+	run     string         // the staging namespace of that import commit
+	retried bool           // the source moved the branch once between the fetch and the push, and was fetched again
+	first   bool           // the source does not hold the skill until the publish, see publishFirst; rec.Import names where it goes
+	from    lineage.Import // for a move, where the skill was before, see moveSkill
 }
+
+// moves reports whether the publish is the first half of a move.
+func (p *sharedPublish) moves() bool { return p.from.Source != "" }
 
 // install is the version published, as the installs file records it.
 func (p *sharedPublish) install() home.Install {
@@ -527,6 +531,10 @@ func (inv *invocation) finishShared(ctx context.Context, p *sharedPublish, outco
 		inv.dropImporting(ctx, p.gitDir, p.run, 1)
 	}
 	switch {
+	case err != nil && p.moves(): // the skill stays the old source's, which must keep it
+		f := inv.sharedFailure(err)
+		return inv.reportShared(ctx, p, outcome, refuse(f.status, shownURL(p.entry.URL)+" holds "+sanitised(name)+" now, but this machine still has it from "+
+			shownURL(p.from.Source)+", which holds it too: "+f.message, ""))
 	case errors.Is(err, home.ErrMovedBeforeApply):
 		inv.out.warnWith(sanitised(name)+" changed while it was being published, so its import branch did not move",
 			"run '"+checkUpdatesCommand+"' and '"+skillCommand("update", name)+"' to take the published version in")
@@ -544,7 +552,8 @@ func (inv *invocation) finishShared(ctx context.Context, p *sharedPublish, outco
 // and, once pushed, the branch, and the line, then, for a publish that
 // moved the import branch, the library_skill event of the skill as the
 // machine now has it. f is the refusal of a publish that did not go
-// through, returned once its event is out.
+// through, returned once its event is out. A move reports the skill itself
+// once it ended, see reportMoved.
 func (inv *invocation) reportShared(ctx context.Context, p *sharedPublish, outcome string, f *failure) error {
 	out, name, url := inv.out, sanitised(p.name), p.rec.Import.Source
 	published := p.imp != "" && f == nil
@@ -552,7 +561,11 @@ func (inv *invocation) reportShared(ctx context.Context, p *sharedPublish, outco
 	if published {
 		ev.Commit, ev.Branch = p.commit, p.branch
 	}
-	inv.progress(phasePublish, p.name, 1, 1)
+	total := 1
+	if p.moves() {
+		total = 2
+	}
+	inv.progress(phasePublish, p.name, 1, total)
 	out.emit(ev)
 	if f != nil {
 		return f
@@ -569,7 +582,7 @@ func (inv *invocation) reportShared(ctx context.Context, p *sharedPublish, outco
 		inv.summary = name + " has no edits to publish"
 		out.print(painted, " has no edits to publish")
 	}
-	if published {
+	if published && !p.moves() {
 		return inv.reportRecorded(ctx, []string{p.name})
 	}
 	return nil

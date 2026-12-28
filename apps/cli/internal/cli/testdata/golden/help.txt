@@ -36,6 +36,7 @@ UPDATES AND PUBLISHING
   skill check-updates                     Look for upstream updates and other machines' edits
   skill update <name>...                  Apply the update the last check found
   skill publish [<name>...]               Publish edits to the source or the hub
+  skill move <name>                       Move a skill to another source
 
 SOURCES
   source add <url>                        Fetch a git repository and add it as a source

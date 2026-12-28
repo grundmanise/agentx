@@ -143,6 +143,7 @@ func newSkillCommand(inv *invocation) *cobra.Command {
 	cmd.AddCommand(newSkillCheckUpdatesCommand(inv))
 	cmd.AddCommand(newSkillUpdateCommand(inv))
 	cmd.AddCommand(newSkillPublishCommand(inv))
+	cmd.AddCommand(newSkillMoveCommand(inv))
 	return cmd
 }
 

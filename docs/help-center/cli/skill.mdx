@@ -935,6 +935,26 @@ agentx skill remove pdf --remote
 - agentx refuses, with exit code 6, when the skill has edits you did not publish, when the source changed the skill since you installed it, and when the new name is taken in your library or in the source. Publish or update first, or choose another name. Nothing changes.
 - When the source does not let this machine push, the command stops with exit code 3 and nothing changes.
 
+### Move a skill to another source
+
+Move a skill from one source you can write to to another, for example from your own skills to a source you share with your team:
+
+```sh
+agentx skill move release-notes --to acme/skills
+```
+
+```text
+✓ published release-notes to main of https://github.com/acme/skills as 9b1d7e3
+✓ removed release-notes from main of https://github.com/you/skills as 4c3b496
+```
+
+- agentx adds the skill to `skills/<name>` in the new source, then deletes its folder from the old one, with one commit in each under your own Git identity. The skill's earlier commits stay in the old source.
+- On this machine, the skill keeps its folder, its agents and its sets.
+- A colleague who installed the skill from the old source keeps their copy. Their next update check says that the source [no longer holds it](#a-skill-its-source-no-longer-holds). They can install it from the new source.
+- Publish your edits before you move a skill, and update it when its source changed it. Otherwise the move stops with exit code 6 and changes nothing.
+- The move also stops when the new source holds another skill with that name.
+- If agentx cannot delete the skill from the old source, it says that both sources hold it. Your skill already belongs to the new source, so you do not need to move it again. Delete the folder from the old source with Git.
+
 ### Two skills with one name
 
 A hub skill is named by its name. A skill you create on two machines under the same name is one skill. Once one machine publishes it, publishing on the other stops with exit code 6, as it does whenever the hub holds changes this machine lacks:
@@ -1074,7 +1094,7 @@ For what each code means, and for codes 2 and 9, see [Exit codes](/cli/output#ex
 
 | Code | Typical causes |
 |---|---|
-| 1 | Flags that contradict each other, such as `--all` with `--name`, `--except` without `--all`, `--remote` with `--from <client>`. A ref other than the source's pin. `skill add` given the name of a library skill, or, with no source, given `--fetch` or neither `--name` nor `--all`. |
+| 1 | `skill move` of a skill you have not published, or to the source it is in. Flags that contradict each other, such as `--all` with `--name`, `--except` without `--all`, `--remote` with `--from <client>`. A ref other than the source's pin. `skill add` given the name of a library skill, or, with no source, given `--fetch` or neither `--name` nor `--all`. |
 | 3 | A source or the hub cannot be fetched, or does not let this machine push. |
 | 4 | A merge is pending: `skill update` left one, or one blocks the command. See [When your edits conflict](#when-your-edits-conflict). |
 | 5 | A source, skill, path or configuration you named does not exist, or you removed the skill's source. For a removed source, the hint names the `agentx source add` command that brings it back. |

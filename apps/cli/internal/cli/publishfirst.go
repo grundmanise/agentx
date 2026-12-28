@@ -148,13 +148,19 @@ func (inv *invocation) judgeFirst(ctx context.Context, p *sharedPublish) *failur
 }
 
 // stageFirstPublish makes the skill of p a managed skill of the source it was
-// published to: its branch goes, its import branch starts at the version
-// published, and its sets follow it to its new id.
+// published to: its import branch holds the version published, in place of
+// its own branch or, for a move, of the version of the source it leaves,
+// and its sets follow it to its new id.
 func (inv *invocation) stageFirstPublish(m *home.Mutation, p *sharedPublish) {
-	m.Ref(p.gitDir, lineage.ForkRef(p.name), p.rec.Commit, "")
-	m.Ref(p.gitDir, lineage.ManagedRef(p.name), "", p.imp)
+	from, was := scan.HubSkillID(p.name), ""
+	if p.moves() {
+		from, was = scan.SourceSkillID(p.from.Source, p.from.Dir()), p.rec.Commit
+	} else {
+		m.Ref(p.gitDir, lineage.ForkRef(p.name), p.rec.Commit, "")
+	}
+	m.Ref(p.gitDir, lineage.ManagedRef(p.name), was, p.imp)
 	inv.moveInSets(m, []home.SetMove{{
-		From: scan.HubSkillID(p.name),
+		From: from,
 		To:   home.SetSkill{ID: scan.SourceSkillID(p.rec.Import.Source, p.rec.Import.Dir()), Name: p.name},
 	}})
 }
@@ -163,6 +169,10 @@ func (inv *invocation) stageFirstPublish(m *home.Mutation, p *sharedPublish) {
 // source's now, and moves the source's own ref to the commit published, so
 // that the source lists the skill before its next fetch.
 func (inv *invocation) recordFirstPublish(p *sharedPublish) {
-	inv.recordInstalls([]home.Install{p.install()}, []home.Install{home.HubInstall(p.name)})
+	was := home.HubInstall(p.name)
+	if p.moves() {
+		was = home.SourceInstall(p.name, p.from.Source, p.from.Dir())
+	}
+	inv.recordInstalls([]home.Install{p.install()}, []home.Install{was})
 	inv.followCommit(&p.sourceCommit)
 }

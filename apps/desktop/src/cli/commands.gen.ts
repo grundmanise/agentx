@@ -92,6 +92,9 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
   "skill list": {
     remote: false,
   },
+  "skill move": {
+    to: true,
+  },
   "skill new": {
     description: true,
   },
