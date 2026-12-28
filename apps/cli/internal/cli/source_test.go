@@ -719,6 +719,28 @@ func TestSourceAddErrors(t *testing.T) {
 	contains(t, "stderr", out.stderr, "hint: check the URL")
 }
 
+// TestSourceAddTakesAnEmptyRepository adds a repository with no commit, a
+// writable source with no skills, whole and pinned to a branch it does not
+// hold yet, and fetches its first commit once it has one.
+func TestSourceAddTakesAnEmptyRepository(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	s := h.newSourceRepo("empty", true)
+
+	src, skills := sourceEvents(t, h.events(h.mustRun("--json", "source", "add", s.url).stdout))
+	equal(t, "commit", src["commit"], source.EmptyCommit)
+	equal(t, "access", src["access"], "writable")
+	equal(t, "skills", src["skills"], float64(0))
+	equal(t, "listed", len(skills), 0)
+	h.mustRun("source", "add", s.url+"#main")
+	contains(t, "source skills", h.mustRun("source", "skills", s.url).stdout, "0 skills")
+
+	s.skill("skills/alpha", "alpha", "The first skill", nil)
+	s.commit("first version")
+	h.mustRun("source", "fetch", s.url)
+	contains(t, "source skills", h.mustRun("source", "skills", s.url).stdout, "alpha")
+}
+
 // TestSourceAccessFollowsWhatTheSourceAnswers adds a source whose
 // receive-pack answers as GitHub does to a user who may only read it, then
 // fetches it while the host wants single sign-on, then while it takes

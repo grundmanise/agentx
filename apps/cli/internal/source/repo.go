@@ -296,10 +296,15 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 		_, _ = r.IsolatedInput(context.WithoutCancel(ctx), gitDir, strings.NewReader(drop), "update-ref", "--stdin")
 	}()
 	if _, err := r.User(ctx, gitDir, append(append(promisor(name), fetchArgs...), noRefmap, "--depth=1", "--filter=blob:none", name, refspec)...); err != nil {
-		if strings.Contains(err.Error(), "couldn't find remote ref") {
+		if !strings.Contains(err.Error(), "couldn't find remote ref") {
+			return Listing{}, fmt.Errorf("%w: %v", ErrUnreachable, err)
+		}
+		if empty, lerr := holdsNoRef(ctx, r, gitDir, name); lerr != nil || !empty {
 			return Listing{}, fmt.Errorf("%w: %v", ErrRefNotFound, err)
 		}
-		return Listing{}, fmt.Errorf("%w: %v", ErrUnreachable, err)
+		if err := stageEmpty(ctx, r, gitDir, staging); err != nil {
+			return Listing{}, err
+		}
 	}
 	fetched, commit, previous, held, err := stagedAndPrevious(ctx, r, gitDir, staging, Ref(id))
 	if err != nil || commit == "" {
@@ -377,6 +382,33 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 		return Listing{}, err
 	}
 	return Listing{Commit: commit, Previous: previous, Skills: skills, Trees: trees, Whole: whole, Appeared: appeared, published: fetched, held: held}, nil
+}
+
+// EmptyCommit is the commit the source ref of an empty repository holds: a
+// commit of the empty tree with no parent, the same one everywhere. It
+// exists on this machine alone and is never pushed; the first publish to
+// the source writes the repository's first commit in its place.
+const EmptyCommit = "21331c01d197d7e3ee004ed4015add688f63cf19"
+
+// emptyMessage is the message of EmptyCommit.
+const emptyMessage = "An empty source\n"
+
+// holdsNoRef reports whether the remote called name is an empty
+// repository, one with no branch and no tag.
+func holdsNoRef(ctx context.Context, r *gitx.Runner, gitDir, name string) (bool, error) {
+	out, err := r.User(ctx, gitDir, "ls-remote", name)
+	return strings.TrimSpace(out) == "", err
+}
+
+// stageEmpty writes EmptyCommit onto the ref staging, where the fetch of a
+// repository that holds a commit puts it.
+func stageEmpty(ctx context.Context, r *gitx.Runner, gitDir, staging string) error {
+	commit, err := r.IsolatedInputAt(ctx, gitDir, gitx.FixedDate, strings.NewReader(emptyMessage), "commit-tree", treeid.EmptyTree)
+	if err != nil {
+		return err
+	}
+	_, err = r.Isolated(ctx, gitDir, "update-ref", staging, strings.TrimSpace(commit))
+	return err
 }
 
 // appearedSince is the skills of whole, a source's skills at the commit a
