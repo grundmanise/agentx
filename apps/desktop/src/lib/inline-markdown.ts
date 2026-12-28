@@ -14,6 +14,7 @@ import { escapeControls } from "#/lib/control-chars.ts";
 export type InlineNode =
   | string
   | { kind: "code"; text: string }
+  | { kind: "link"; href: string; children: InlineNode[] }
   | { kind: "strong" | "em" | "del"; children: InlineNode[] };
 
 /** Appends `node` to `nodes`, joining plain text to the plain text before it. */
@@ -29,8 +30,8 @@ const append = (nodes: InlineNode[], node: InlineNode) => {
 /** No marked extension is registered, so every token is one of marked's own. */
 const isMarked = (_token: Token): _token is MarkedToken => true;
 
-/** The pieces of `tokens`, plain text joined. */
-const nodesOf = (tokens: Token[]): InlineNode[] => {
+/** The pieces of `tokens`, plain text joined; `links` keeps a link to an https page as one. */
+const nodesOf = (tokens: Token[], links = false): InlineNode[] => {
   const nodes: InlineNode[] = [];
   const add = (...pieces: InlineNode[]) => {
     for (const piece of pieces) {
@@ -45,16 +46,22 @@ const nodesOf = (tokens: Token[]): InlineNode[] => {
       token.type === "em" ||
       token.type === "del"
     ) {
-      add({ children: nodesOf(token.tokens), kind: token.type });
+      add({ children: nodesOf(token.tokens, links), kind: token.type });
+    } else if (
+      links &&
+      token.type === "link" &&
+      token.href.startsWith("https://")
+    ) {
+      add({ children: nodesOf(token.tokens), href: token.href, kind: "link" });
     } else if (token.type === "link" || token.type === "image") {
-      add(...nodesOf(token.tokens));
+      add(...nodesOf(token.tokens, links));
     } else if (token.type === "br") {
       add(" ");
     } else if (token.type === "text") {
       add(
         ...(token.tokens === undefined
           ? [decodeHTML(token.text)]
-          : nodesOf(token.tokens))
+          : nodesOf(token.tokens, links))
       );
     } else if (token.type === "escape") {
       add(token.text);
@@ -65,6 +72,10 @@ const nodesOf = (tokens: Token[]): InlineNode[] => {
   }
   return nodes;
 };
+
+/** The pieces of a block's inline tokens, its links to https pages among them. */
+export const inlineNodes = (tokens: Token[]): InlineNode[] =>
+  nodesOf(tokens, true);
 
 /**
  * The inline Markdown of `text` as pieces to render. A tab or line break reads as a space, as in

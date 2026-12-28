@@ -9,23 +9,27 @@ import type { VariantProps } from "class-variance-authority";
 import type { OwnProps } from "#/lib/utils.ts";
 
 const inputVariants = cva(
-  "rounded-input border-input-border bg-input-bg text-input-text focus:border-input-border-focus aria-invalid:border-input-border-invalid w-full min-w-0 border outline-none",
+  "rounded-input text-input-text focus:border-input-border-focus aria-invalid:border-input-border-invalid w-full min-w-0 border outline-none",
   {
     defaultVariants: { kind: "default" },
     variants: {
       kind: {
         // `input.height`, `input.padding-x`.
-        default: "h-input px-input type-input",
+        default: "border-input-border bg-input-bg h-input px-input type-input",
+        // An option's value in a row of the Config tab (DESIGN.md §6 "Agents page"): text alone
+        // until it is pointed at or holds the focus.
+        inline:
+          "hover:border-input-border focus:bg-input-bg type-technical-sm h-7.5 border-transparent bg-transparent px-2",
         // The search field at the top of a list: `input.search-height` in
         // `type.secondary`, with room at its left for the magnifier of its `InputGroupAddon`.
         "list-search":
-          "h-input-search pr-input-search-right pl-input-search-left type-secondary",
+          "border-input-border bg-input-bg h-input-search pr-input-search-right pl-input-search-left type-secondary",
         // The default, in the mono face: a URL or a command.
-        mono: "h-input px-input type-input-mono",
+        mono: "border-input-border bg-input-bg h-input px-input type-input-mono",
         // The Sources search: `add-search.height`, with room at its left for the
         // magnifier of its `InputGroupAddon`.
         search:
-          "h-add-search pr-input-search-right pl-input-search-left type-input",
+          "border-input-border bg-input-bg h-add-search pr-input-search-right pl-input-search-left type-input",
       },
     },
   }

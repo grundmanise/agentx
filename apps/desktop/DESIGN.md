@@ -493,6 +493,8 @@ Each row is a type token: a role with its face, size, weight, line height, track
 | `type.technical-sm` | mono | 12 | 400 |  |  |  | Details values (`text.secondary`), file status in the History sheet, the count beside a group header |
 | `type.code` | mono | 12.5 | 400 | 1.75 |  |  | Code pane |
 | `type.markdown-code` | mono | 0.9em |  |  |  |  | A code span in inline Markdown, sized to the text around it |
+| `type.markdown` | sans | 14 | 400 | 1.6 |  |  | A Markdown file as it reads (`text.secondary`) |
+| `type.markdown-heading` | sans | 14 | 600 | 1.6 |  |  | Its headings (`text.primary`) |
 | `type.brand` | sans | 14 | 600 |  | -0.01em |  | Product name in the sidebar |
 | `type.machine-label` | sans | 12 | 400 |  |  |  | Machine label under the product name (`text.muted`) |
 | `type.nav` | sans | 14 | 500 |  |  |  | Nav item |
@@ -652,6 +654,8 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `input.search-padding` | 0 14 0 34 | `py-0 pr-input-search-right pl-input-search-left` | Room for the icon |
 | `input.label-gap` | 8 | `gap-input-label` | Label → field |
 | `input.textarea-height` | 88 | `h-textarea` | Create dialog description |
+| `input.inline-height` | 30 | `h-7.5` | An option's value on the Agents page |
+| `markdown.max-width` | 860 | `max-w-markdown` | The widest a line of a Markdown file gets |
 | `add-search.height` | 40 | `h-add-search` | Search field of the Sources screen, across the page |
 
 ### Cards, banners, tiles
@@ -710,6 +714,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `hover-card.max-height` | the room from its trigger to the window's edge, less `popover.window-inset` | `max-h-hover-card` | Radix measures it, so it is a utility in `tokens.css` with no theme value; the hover card scrolls past it |
 | `tooltip.text-max-width` | 280 | `max-w-tooltip-text` | A tooltip that explains a term (`size="text"`); past it the sentence wraps |
 | `sheet.width` | the width the user dragged the sheet to, else 1120 | `w-sheet-dragged` | Every sheet: History, What's new and Activity log. The drag sets the variable on the sheet, so it is a utility in `tokens.css` that falls back to the theme value `--width-sheet` |
+| `sheet.beside-width` | the width the user dragged the sheet to, else 940 | `w-sheet-beside-dragged` | A sheet beside the page, the same way, with `--width-sheet-beside` |
 | `sheet.min-width` | 420 | `min-w-sheet` | The narrowest a sheet drags to |
 | `sheet.max-width` | 90% of the window | `max-w-sheet` | The widest a sheet drags to, and opens at in a narrow window |
 | `sheet.handle-width` | 8 | `w-sheet-handle` | The drag handle on a sheet's left edge |
@@ -799,6 +804,7 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `shell.command-radius` | 9999 | Command field |
 | `shell.panel-radius` | 14 | Main panel |
 | `input.radius` | 9999 | Inputs and search fields |
+| `textarea.radius` | 12 | Text area |
 | `row.radius` | 12 | Split list rows |
 | `table.row-radius` | 14 | Server rows |
 | `popover.row-radius` | 10 | Popover rows, Reset button |
@@ -1243,10 +1249,11 @@ shadcn's Hover Card (`src/components/ui/hover-card.tsx`) shows rich content, suc
 
 ### Sheet
 
-Every sheet (History, What's new, Activity log) has the same frame and the same default width.
+Every sheet has the same frame. The modal ones (History, What's new, Activity log) share a default width.
 
 - `sheet.width`, `sheet.inset` from the top, right and bottom, `sheet.bg` with 1px `sheet.border`, `sheet.radius`, `overlay.shadow`, `sheet.padding`, over `shell.scrim`. Title `type.dialog-title`, the subject's name under it in `type.technical` `text.caption`, a ghost close at the top right; Escape closes it too.
 - A `sheet.handle-width` handle on its left edge drags its width between `sheet.min-width` and `sheet.max-width`. The handle shows `sheet.handle` on hover and while it drags, and `shell.focus-ring` on focus. A double click or Home brings back the default. Each sheet keeps the width the user left it at in localStorage, so it opens at that width after the app restarts too.
+- `kind="beside"` is a sheet beside the page (the agent's on Agents), `sheet.beside-width` wide with no scrim: the page stays readable and live. It takes the focus itself on opening, so no control in it shows a focus ring or a tooltip unasked. A click on the page closes it, except where the caller keeps it open, such as on a row that switches what it shows; a click on what lies over it (a toast, a menu, a dialog) does not. Escape closes it, except in a field, where the field takes it.
 
 ### Sheet (History)
 
@@ -1284,6 +1291,10 @@ The sheet frame (§6 "Sheet") (`src/app/activity-log.tsx`): the last lines of th
 
 A skill's description is one line of Markdown from its SKILL.md, so wherever it shows (a Skills row, the detail header, the Sources rows, the Add skill dialog) it renders its inline Markdown with `InlineMarkdown` (`src/components/inline-markdown.tsx`), read by marked's inline lexer. It renders inline elements only, so the line keeps its own type, colour, truncation or line clamp. A code span is `type.markdown-code` in `markdown.code-text` on `markdown.code-bg`, `markdown.code-radius`, 4px side padding; strong text is 600 in `markdown.strong`; emphasis is italic and strikethrough is struck. A link shows its text, as the line sits in a row that opens on a click. Block syntax stays as written. Accessible names and descriptions use the text without its Markdown (`markdownText`).
 
+### Markdown
+
+A Markdown file as it reads (`src/components/markdown.tsx`), such as an agent's instructions: `type.markdown` in `text.secondary`, at most `markdown.max-width` wide, headings all in `type.markdown-heading` `text.primary`, since the file's name above it is the title. Code blocks and front matter are `type.technical-sm` on `code.bg` with a 1px `code.border`. Inline elements look as in inline Markdown (§6 "Inline Markdown"), and an https link opens in the browser. marked's lexer reads the file and the app draws the tokens, so no HTML of the file becomes part of the page: it shows as written, and an image shows its alt text.
+
 ### File list (detail pane FILES)
 
 A `card.bg` card, `file-card.radius`, 1px `card.border`, one row per file: `file-row.height`, `file-row.padding-x`, a 1px `file-row.divider` between rows, `file-row.hover` on hover or focus.
@@ -1301,6 +1312,9 @@ A key or key combination such as `esc` or `⌘K` (`KbdGroup` and `Kbd`, `src/com
 ### Inputs
 
 `input.height`, `input.bg`, `input.border`, `input.radius`, padding 0 `input.padding-x`, `type.input`; focus `input.border-focus`. `type.input-mono` for URLs and commands. Search fields are shadcn's Input Group (`src/components/ui/input-group.tsx`): the magnifier on the left, in `input.placeholder` like the placeholder. List search field (Input `list-search`): `input.search-height`, `input.radius`, `input.search-padding`, `type.secondary`, the `xs` magnifier. Sources search (Input `search`): `add-search.height`, the same radius and padding, `type.input`, the `sm` magnifier.
+
+- An option's value in a row (Input `inline`): `input.inline-height`, `type.technical-sm`, no border and no fill until it is pointed at (`input.border`) or holds the focus (`input.bg`), so a list of fields reads as a list of values.
+- A text of several lines (`src/components/ui/textarea.tsx`): `input.bg`, `input.border`, `textarea.radius`, `type.code`, as tall as its `rows`, the same focus and danger borders.
 
 ### Settings
 
@@ -1396,7 +1410,7 @@ Nothing loops forever, and nothing waits on purpose. Two things loop, each only 
 - File row: the meta and the Show in Finder button swap by opacity in `.15s`.
 - Files read (`animate-code-reveal`, `animate-code-loading-out`): when a skill's files come in, the blurred stand-in SKILL.md and its spinner fade out while the real SKILL.md fades in, its blur going from `code.loading-blur` to none, both `.3s ease-out`. A skill whose files are already read shows them at once.
 - Dialogs and the palette: shadcn's own open and close classes (tw-animate-css). The content fades and zooms from 95% in `.2s`, and back the same way when it closes; its `shell.scrim-strong` fades in and out in `.15s`.
-- Sheets (History, What's new, Activity log): shadcn's own open and close classes for a sheet on the right side (tw-animate-css), in the one `Sheet` (`src/components/ui/sheet.tsx`). The sheet slides in from past the window's right edge (`sheet.slide`: its width plus `sheet.inset`) in `.5s`, and back out in `.3s`, `ease-in-out`, and takes no clicks on the way out; its `shell.scrim` fades in and out with it.
+- Sheets: shadcn's own open and close classes for a sheet on the right side (tw-animate-css), in the one `Sheet` (`src/components/ui/sheet.tsx`). The sheet slides in from past the window's right edge (`sheet.slide`: its width plus `sheet.inset`) in `.5s`, and back out in `.3s`, `ease-in-out`, and takes no clicks on the way out; the `shell.scrim` of a modal one fades in and out with it.
 - Popovers (the sync status, the Filter popovers): shadcn's own open and close classes. The popover fades in and zooms from 95% at `popover.origin`, sliding 8px in from its trigger's side, in `.15s`; it fades and zooms out the same way when it closes, and takes no clicks on the way out.
 - Floating bar (`animate-floating-bar`, `animate-floating-bar-out`): it slides up from below the window's bottom edge (its height plus `floating-bar.offset`) as it fades in, `.28s` ease-out, when it appears. Once nothing is selected and no install runs, it slides back down below the edge as it fades out, `.22s` ease-in, still showing what it last showed, and takes no clicks on the way out (`src/screens/sources/action-bar.tsx`, `FloatingActionBar`). Selected again before it is gone, it stays.
 - Progress rim (`src/components/progress-rim/progress-rim.tsx`, `rim-progress.ts`, `rim-shader.ts`): the progress of a long command on the rim of a pill. While `skill add` runs, two arcs of light grow on the floating bar's border from its bottom centre, up each side, and meet at the top. A WebGL shader draws them on a canvas 26px larger than the bar on each side: a thin line in `floating-bar.rim` with `floating-bar.rim-flow` drifting through it, a soft glow outward that breathes, light that is faint at the tail and brightest at the head, and a 42px soft leading edge. The rim fades in over `.5s`. It never shows the CLI's steps as they come, since they arrive in bursts (three per skill and a rescan): it creeps toward 90% on its own, as a browser's loading bar does, and the steps only raise the floor it eases toward, at most 16% a second, so it never jumps and never reads as done before the run is. When the run ends, the end takes `1.79s`, and each phase is a share of it, so the whole end gets longer or shorter at once: the rim eases into 100% over the first 67% and the two arcs join from 33.5% to 83.8%; from 67% to 90.5% a bright band sweeps from the top centre back down both sides (smootherstep), its light rising fast and falling away; from 92.2% the rim fades out (smootherstep). Only then does the bar close if no skill is selected. A stopped or failed run drains back toward the bottom centre fast (`8` a second) and fades as it goes: it takes `.31s`, and fades from 16% of it (smootherstep). Reduced motion turns the sweep into one brief brightening of the whole rim. Reduced motion keeps the light still; the progress itself still grows. When the pill changes size, the rim is drawn again at the new size before the pill is shown, so it never blinks out. Without WebGL nothing is drawn and the bar keeps the same timing. The same rim, `sm`, runs on the title bar's sync pill while Publish all runs (§6 "Publish status (title bar)"): a canvas 14px larger than the pill, with a glow and head at 0.45 of the size and 0.55 of the brightness, so it reads as a hint beside the label, which still counts the skills. On so small a pill the joined ring would outshine the sweep, so as its arcs join the ring turns faint (its line at 0.45 of the light and 0.8 of the width, its glow at 0.15) and the band, unchanged, stands out from it.

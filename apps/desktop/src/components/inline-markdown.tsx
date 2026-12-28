@@ -3,8 +3,10 @@
 // any truncation or line clamp.
 import type { ReactNode } from "react";
 
+import { SelectableLink } from "#/components/selectable-link.tsx";
 import { parseInlineMarkdown, truncateInline } from "#/lib/inline-markdown.ts";
 import type { InlineNode } from "#/lib/inline-markdown.ts";
+import { openInBrowser } from "#/lib/open-url.ts";
 
 const render = (nodes: InlineNode[]): ReactNode[] =>
   nodes.map((node, index) => {
@@ -20,6 +22,22 @@ const render = (nodes: InlineNode[]): ReactNode[] =>
         >
           {node.text}
         </code>
+      );
+    }
+    if (node.kind === "link") {
+      return (
+        <SelectableLink
+          key={key}
+          track="markdown.link"
+          href={node.href}
+          title={node.href}
+          tone="secondary"
+          onOpen={() => {
+            void openInBrowser(node.href);
+          }}
+        >
+          {render(node.children)}
+        </SelectableLink>
       );
     }
     if (node.kind === "strong") {
@@ -42,6 +60,10 @@ const render = (nodes: InlineNode[]): ReactNode[] =>
       </del>
     );
   });
+
+/** Renders the pieces of one line of Markdown. */
+export const InlineNodes = ({ nodes }: { nodes: InlineNode[] }) =>
+  render(nodes);
 
 /**
  * `text` with its inline Markdown rendered: code spans, strong, emphasis, strikethrough, link text.
