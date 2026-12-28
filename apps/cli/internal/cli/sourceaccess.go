@@ -95,7 +95,7 @@ func entryEvent(entry home.Source) sourceEvent {
 // records, the access by its reported name.
 func entrySource(entry home.Source) scan.Source {
 	return scan.Source{ID: source.ID(entry.URL), URL: entry.URL, Alias: entry.Alias,
-		Hub: entry.Hub, Pin: entry.Pin, Access: entry.AccessName(), AccessChecked: entry.AccessChecked,
+		Hub: entry.Hub, Default: entry.Default, Pin: entry.Pin, Access: entry.AccessName(), AccessChecked: entry.AccessChecked,
 		DefaultBranch: entry.DefaultBranch, LastFetched: entry.LastFetched, Added: entry.Added}
 }
 

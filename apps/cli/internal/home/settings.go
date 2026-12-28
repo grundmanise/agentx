@@ -36,7 +36,8 @@ type Settings struct {
 type Source struct {
 	URL           string `json:"url"`
 	Alias         string `json:"alias,omitempty"`
-	Hub           bool   `json:"hub,omitempty"` // the hub, which holds one branch per fork and is fetched whole; every other source is shared
+	Hub           bool   `json:"hub,omitempty"`     // the hub, which holds one branch per fork and is fetched whole; every other source is shared
+	Default       bool   `json:"default,omitempty"` // the source a first publish goes to unless it names another; at most one source has it
 	Pin           string `json:"pin,omitempty"`
 	Access        string `json:"access,omitempty"`         // AccessWritable or AccessReadOnly, absent while unknown
 	AccessChecked string `json:"access_checked,omitempty"` // RFC 3339, when access was last checked, whatever the answer
@@ -89,6 +90,7 @@ func (s Source) Merge(prev Source) Source {
 	if s.DefaultBranch == "" {
 		s.DefaultBranch = prev.DefaultBranch
 	}
+	s.Default = prev.Default
 	if prev.Added != "" {
 		s.Added = prev.Added
 	}
@@ -114,6 +116,25 @@ func (s *Settings) SetSource(src Source) {
 		s.Sources = append(s.Sources, src)
 	}
 	sort.Slice(s.Sources, func(i, j int) bool { return s.Sources[i].URL < s.Sources[j].URL })
+}
+
+// SetDefault makes the source with the canonical URL the Default, in place
+// of any other; "" leaves none.
+func (s *Settings) SetDefault(url string) {
+	for i := range s.Sources {
+		s.Sources[i].Default = url != "" && s.Sources[i].URL == url
+	}
+}
+
+// DefaultSource is the source a first publish goes to unless it names
+// another. ok is false when the user picked none.
+func (s Settings) DefaultSource() (entry Source, ok bool) {
+	for _, src := range s.Sources {
+		if src.Default && !src.Hub {
+			return src, true
+		}
+	}
+	return Source{}, false
 }
 
 // RemoveSource deletes the entry with the canonical URL, if any.

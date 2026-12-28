@@ -95,6 +95,7 @@ func newSourceCommand(inv *invocation) *cobra.Command {
 		RunE:        func(cmd *cobra.Command, args []string) error { return inv.sourceRead(cmd.Context(), args[0], args[1]) },
 	})
 	cmd.AddCommand(newSourceFetchCommand(inv))
+	cmd.AddCommand(newSourceDefaultCommand(inv))
 	cmd.AddCommand(&cobra.Command{
 		Use:         "remove <url|id>",
 		Short:       "Remove a source and what was fetched from it",
@@ -518,8 +519,11 @@ func (inv *invocation) sourceList(ctx context.Context) error {
 	t := &table{}
 	for _, src := range sources {
 		name := "  " + src.URL
-		if src.Hub {
+		switch {
+		case src.Hub:
 			name += " (hub)"
+		case src.Default:
+			name += " (default)"
 		}
 		// The branch the source follows: its pin, else the branch its HEAD
 		// named at the last look, dimmed since it is only what was seen. The

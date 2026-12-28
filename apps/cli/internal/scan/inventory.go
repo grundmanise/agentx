@@ -78,7 +78,8 @@ type Source struct {
 	ID            string `json:"id"`
 	URL           string `json:"url"`
 	Alias         string `json:"alias,omitempty"`
-	Hub           bool   `json:"hub,omitempty"` // the hub
+	Hub           bool   `json:"hub,omitempty"`     // the hub
+	Default       bool   `json:"default,omitempty"` // the source a first publish goes to unless it names another
 	Pin           string `json:"pin,omitempty"`
 	Access        string `json:"access,omitempty"`         // writable, read-only or unknown; absent on a removal's event, which says only what went
 	AccessChecked string `json:"access_checked,omitempty"` // when access was last checked

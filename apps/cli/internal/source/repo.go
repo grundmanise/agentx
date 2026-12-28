@@ -808,6 +808,22 @@ func PushBranch(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (s
 	return parsePushBranch(out, s.Ref)
 }
 
+// FirstBranch is the branch a publish to the empty source s creates: its
+// pin, or main when it follows the default branch, which a hosting service
+// makes the default. A pin that is a full name of anything but a branch is
+// ErrNotABranch.
+func FirstBranch(s Source) (string, error) {
+	switch branch, ok := strings.CutPrefix(s.Ref, "refs/heads/"); {
+	case ok:
+		return branch, nil
+	case strings.HasPrefix(s.Ref, "refs/"):
+		return "", fmt.Errorf("%w: %q", ErrNotABranch, s.Ref)
+	case s.Ref != "":
+		return s.Ref, nil
+	}
+	return "main", nil
+}
+
 // pinNames are the refs a pin may name, in git's order of resolution: the
 // ref itself when it is a full name, otherwise the tag before the branch.
 func pinNames(pin string) []string {

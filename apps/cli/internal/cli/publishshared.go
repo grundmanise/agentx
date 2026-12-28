@@ -108,6 +108,7 @@ type sharedPublish struct {
 	imp           string // the import commit of the version published
 	run           string // the staging namespace of that import commit
 	retried       bool   // the source moved the branch once between the fetch and the push, and was fetched again
+	first         bool   // the skill is this machine's own until the publish, see publishFirst; rec.Import names where it goes
 }
 
 // publishShared publishes the managed skill called name to the shared
@@ -209,19 +210,13 @@ var errSourceMoved = errors.New("the source changed the skill")
 // by a run that stopped after its push, is left with p.commit the source's
 // tip and nothing to push.
 func (inv *invocation) judgeShared(ctx context.Context, p *sharedPublish) *failure {
+	if p.first {
+		return inv.judgeFirst(ctx, p)
+	}
 	url := p.rec.Import.Source
-	rep, err := inv.checkUpdates(ctx, false, url)
-	if err != nil {
-		return inv.sharedFailure(err)
-	}
-	for _, cf := range rep.failures {
-		if cf.fetch && cf.source == url {
-			return cf.f
-		}
-	}
-	if rep.idle { // the source was removed while the check ran
-		return refuse(exitNotFound, p.name+" was installed from "+shownURL(url)+", which was removed from this machine, so it cannot be published",
-			"run 'agentx source add "+sourceAddArg(url, "")+"' to add it again, then publish again").wrap(errSourceRemoved)
+	src := source.Source{URL: url, Ref: p.entry.Pin}
+	if f := inv.fetchToPublish(ctx, p, src); f != nil {
+		return f
 	}
 	records, err := lineage.List(ctx, inv.git, p.gitDir)
 	if err != nil {
@@ -235,13 +230,6 @@ func (inv *invocation) judgeShared(ctx context.Context, p *sharedPublish) *failu
 		return refuse(exitRefused, shownURL(url)+" no longer holds "+p.name+", so it cannot be published",
 			"run '"+checkUpdatesCommand+"' once the source holds it again, then publish again")
 	}
-	src := source.Source{URL: url, Ref: p.entry.Pin}
-	p.repo = inv.sourceRepo(url)
-	out, err := inv.git.Isolated(ctx, p.repo, "rev-parse", "--verify", "--end-of-options", source.Ref(src.ID())+"^{commit}")
-	if err != nil {
-		return inv.sharedFailure(storeFailure(err))
-	}
-	p.tip = strings.TrimSpace(out)
 	subpath := p.rec.Import.Path
 	theirs, err := inv.subtree(ctx, p.repo, p.tip, subpath)
 	if err != nil {
@@ -265,7 +253,49 @@ func (inv *invocation) judgeShared(ctx context.Context, p *sharedPublish) *failu
 		return refuse(exitRefused, shownURL(url)+" changed "+p.name+" since it was installed, so it was not published",
 			"run '"+skillCommand("update", p.name)+"' to take the change in, then publish again").wrap(errSourceMoved)
 	}
-	branch, err := source.PushBranch(ctx, inv.git, p.repo, src)
+	if f := inv.branchToPublish(ctx, p, src); f != nil {
+		return f
+	}
+	return inv.writeShared(ctx, p, src)
+}
+
+// fetchToPublish fetches the source src alone and checks it as skill
+// check-updates does, and reads the commit the fetch left its branch at.
+func (inv *invocation) fetchToPublish(ctx context.Context, p *sharedPublish, src source.Source) *failure {
+	rep, err := inv.checkUpdates(ctx, false, src.URL)
+	if err != nil {
+		return inv.sharedFailure(err)
+	}
+	for _, cf := range rep.failures {
+		if cf.fetch && cf.source == src.URL {
+			return cf.f
+		}
+	}
+	if rep.idle { // the source was removed while the check ran
+		return refuse(exitNotFound, shownURL(src.URL)+" was removed from this machine, so "+p.name+" cannot be published to it",
+			"run 'agentx source add "+sourceAddArg(src.URL, "")+"' to add it again, then publish again").wrap(errSourceRemoved)
+	}
+	p.repo = inv.sourceRepo(src.URL)
+	out, err := inv.git.Isolated(ctx, p.repo, "rev-parse", "--verify", "--end-of-options", source.Ref(src.ID())+"^{commit}")
+	if err != nil {
+		return inv.sharedFailure(storeFailure(err))
+	}
+	p.tip = strings.TrimSpace(out)
+	return nil
+}
+
+// branchToPublish finds the branch of src the skill is published to: the
+// one the source follows, or for an empty source the one the publish
+// creates.
+func (inv *invocation) branchToPublish(ctx context.Context, p *sharedPublish, src source.Source) *failure {
+	url := src.URL
+	var branch string
+	var err error
+	if p.tip == source.EmptyCommit {
+		branch, err = source.FirstBranch(src)
+	} else {
+		branch, err = source.PushBranch(ctx, inv.git, p.repo, src)
+	}
 	switch {
 	case errors.Is(err, source.ErrNotABranch):
 		return refuse(exitRefused, p.name+" has no branch of "+shownURL(url)+" to publish to: "+trimGit(err.Error()),
@@ -274,7 +304,7 @@ func (inv *invocation) judgeShared(ctx context.Context, p *sharedPublish) *failu
 		return unreachableSource(url, err)
 	}
 	p.branch = branch
-	return inv.writeShared(ctx, p, src)
+	return nil
 }
 
 // sharedFailure is the refusal a publish to a shared source reports for
@@ -329,8 +359,11 @@ func (inv *invocation) subtree(ctx context.Context, gitDir, commit, subpath stri
 // is refused, exit code 6, since the skill would not read as published.
 func (inv *invocation) writeShared(ctx context.Context, p *sharedPublish, src source.Source) *failure {
 	subpath, dir := p.rec.Import.Path, p.rec.Import.Dir()
-	base := p.rec.Commit + ":" + dir
-	if err := inv.git.CopyObjects(ctx, p.gitDir, p.repo, p.rec.Commit, p.written); err != nil {
+	base, copied, verb := p.rec.Commit+":"+dir, []string{p.rec.Commit, p.written}, "Update"
+	if p.first {
+		base, copied, verb = treeid.EmptyTree, []string{p.written}, "Add"
+	}
+	if err := inv.git.CopyObjects(ctx, p.gitDir, p.repo, copied...); err != nil {
 		return inv.sharedFailure(storeFailure(err))
 	}
 	root, err := inv.git.ApplyChanges(ctx, p.repo, p.tip, subpath, base, p.written)
@@ -348,9 +381,13 @@ func (inv *invocation) writeShared(ctx context.Context, p *sharedPublish, src so
 		if folder == "" {
 			folder = dir
 		}
-		message = "Update " + folder
+		message = verb + " " + folder
 	}
-	p.commit, err = inv.git.CommitTreeAs(ctx, p.repo, p.ident, gitDate(time.Now(), inv.env["TZ"]), root, []string{p.tip}, message+"\n")
+	var parents []string // none for the first commit of an empty source
+	if p.tip != source.EmptyCommit {
+		parents = []string{p.tip}
+	}
+	p.commit, err = inv.git.CommitTreeAs(ctx, p.repo, p.ident, gitDate(time.Now(), inv.env["TZ"]), root, parents, message+"\n")
 	if err != nil {
 		return inv.sharedFailure(storeFailure(err))
 	}
@@ -443,7 +480,11 @@ func (inv *invocation) pushShared(ctx context.Context, p *sharedPublish) error {
 		return inv.finishShared(ctx, p, publishUpToDate)
 	}
 	url := p.rec.Import.Source
-	s, found, stderr, exit, err := inv.git.PushBranch(ctx, p.repo, source.RemoteName(source.ID(url)), p.commit, p.branch, p.tip)
+	lease := p.tip
+	if lease == source.EmptyCommit {
+		lease = "" // the branch must not be there
+	}
+	s, found, stderr, exit, err := inv.git.PushBranch(ctx, p.repo, source.RemoteName(source.ID(url)), p.commit, p.branch, lease)
 	if err != nil {
 		inv.dropImporting(ctx, p.gitDir, p.run, 1)
 		return inv.reportShared(ctx, p, publishRefused, unreachableSource(url, err))
@@ -512,12 +553,19 @@ func (inv *invocation) finishShared(ctx context.Context, p *sharedPublish, outco
 			return storeFailure(err)
 		}
 		m := home.NewMutation(inv.dirs.Home)
-		m.Ref(p.gitDir, lineage.ManagedRef(name), p.rec.Commit, p.imp)
-		if candidate[lineage.CandidateRef(name)] == p.imp {
-			m.Ref(p.gitDir, lineage.CandidateRef(name), p.imp, "")
+		if p.first {
+			inv.stageFirstPublish(m, p)
+		} else {
+			m.Ref(p.gitDir, lineage.ManagedRef(name), p.rec.Commit, p.imp)
+		}
+		if held := candidate[lineage.CandidateRef(name)]; held != "" && (p.first || held == p.imp) {
+			m.Ref(p.gitDir, lineage.CandidateRef(name), held, "")
 		}
 		err = m.Apply(inv.refs(undo))
 		journaled = m.Journaled()
+		if err == nil && p.first {
+			inv.recordFirstPublish(p)
+		}
 		return err
 	})
 	if !journaled || err == nil {
