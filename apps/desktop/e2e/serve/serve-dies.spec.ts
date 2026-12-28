@@ -202,10 +202,12 @@ test("the page's serve dies mid-install, and the page reconnects to the next one
   await expect(log).toBeHidden();
 
   expect(journal(machine)).toEqual([]);
-  expect([
-    ...children(machine.pidOf(next)),
-    ...children(machine.pidOf(tabDoor)),
-  ]).toEqual([]);
+  await expect
+    .poll(() => [
+      ...children(machine.pidOf(next)),
+      ...children(machine.pidOf(tabDoor)),
+    ])
+    .toEqual([]);
   await expectScreen(page, machine, "reconnected.png");
 });
 
@@ -298,6 +300,6 @@ test("serve and its agentx die together mid-update, the journal stays, and the n
     );
   }
   expect(journal(machine)).toEqual([]);
-  expect(children(machine.pidOf(next))).toEqual([]);
+  await expect.poll(() => children(machine.pidOf(next))).toEqual([]);
   await expectScreen(page, machine, "update-settled.png");
 });
