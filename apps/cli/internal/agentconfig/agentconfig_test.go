@@ -406,6 +406,7 @@ func TestUniversalSaysWhyItCannotChange(t *testing.T) {
 		"a relative link":                   {"codex", map[string]string{".codex/config.toml": "", ".codex/AGENTS.md": "-> ../.agents/AGENTS.md"}, true, true, ""},
 		"another agent's link":              {"antigravity-cli", map[string]string{".gemini/GEMINI.md": "-> .agents/AGENTS.md"}, true, false, "~/.gemini/GEMINI.md links to it"},
 		"an import within a text":           {"claude-code", map[string]string{".claude/CLAUDE.md": "See @~/.agents/AGENTS.md."}, true, false, "~/.claude/CLAUDE.md imports it in the middle of a line"},
+		"an import by a relative path":      {"claude-code", map[string]string{".claude/CLAUDE.md": "# Mine\n@../.agents/AGENTS.md"}, true, true, ""},
 		"an import in code":                 {"claude-code", map[string]string{".claude/CLAUDE.md": "```\n@~/.agents/AGENTS.md\n```\n`@~/.agents/AGENTS.md`"}, false, true, ""},
 		"an import in code that shows code": {"claude-code", map[string]string{".claude/CLAUDE.md": "````\n```\n@~/.agents/AGENTS.md\n```\n````"}, false, true, ""},
 		"an import line and one in a text": {
