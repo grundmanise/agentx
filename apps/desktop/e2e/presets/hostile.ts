@@ -7,8 +7,8 @@ import {
   claudePlugins,
   claudeServers,
   cursorServers,
-  hub,
-  newHubSkill,
+  newSkill,
+  ownSource,
   sourceRepo,
   unmanagedSkills,
 } from "./kit.ts";
@@ -54,10 +54,10 @@ const sourceSkills: Skill[] = [
   { description: "", name: "no-description" },
 ];
 
-const hubSkills: Skill[] = [
+const ownSkills: Skill[] = [
   {
     description: long,
-    name: "a-hub-skill-name-that-is-exactly-sixty-four-characters-long-xyzw",
+    name: "a-skill-of-mine-whose-name-is-exactly-sixty-four-characters-long",
   },
   { description: `${markdown} ${html}`, name: "markdown-and-html" },
   { description: `${arabic} ${emoji}`, name: "mixed-direction" },
@@ -112,10 +112,10 @@ export const hostile = (m: Machine): void => {
   agentx(m, "skill", "add", names.url, "--all");
   agentx(m, "skill", "add", longRepo.url, "--all");
   addedMinutesApart(m, [names.url, longRepo.url]);
-  hub(m, "intl-team/agentx-hub");
-  for (const skill of hubSkills) {
-    newHubSkill(m, skill);
+  ownSource(m, "intl-team/own-skills");
+  for (const skill of ownSkills) {
+    newSkill(m, skill);
+    agentx(m, "skill", "publish", skill.name);
   }
-  agentx(m, "skill", "publish", ...hubSkills.map((skill) => skill.name));
-  m.made.push(`${hubSkills.length} hub skills, published`);
+  m.made.push(`${ownSkills.length} own skills, published`);
 };

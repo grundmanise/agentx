@@ -132,7 +132,7 @@ test("a slow source add stops from its pill, runs past a deadline, and stops as 
   const page = await openPage(door);
   const deadline = await shortDeadline(page, door, 1000);
   await page.goto("/#/sources");
-  await expect(sourcePill(page, "Hub")).toBeVisible();
+  await expect(sourcePill(page, "example-dev/own-skills")).toBeVisible();
 
   git.hold("source add", "fetch");
   await addSource(page, "northwind/skills");

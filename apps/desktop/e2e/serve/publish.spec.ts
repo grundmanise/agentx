@@ -1,7 +1,7 @@
-// Publishing your own skills to the hub: a new skill from its Publish dialog, then edits from the
-// title bar's Publish all, a skill another machine published to first, and hubs that take no push.
-// The hub's branch of each skill holds what the library holds once it is published, the title
-// bar counts what `agentx scan --json` says is unpublished, and a refusal loses nothing.
+// Publishing your own skills to a source: a new skill from its Publish dialog, then edits from the
+// title bar's Publish all, a skill another machine published to first, and a source that takes no
+// push. The source's folder of each skill holds what the library holds once it is published, the
+// title bar counts what `agentx scan --json` says is edited, and a refusal loses nothing.
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
@@ -20,7 +20,6 @@ import {
   expect,
   expectScreen,
   journal,
-  launchPassed,
   scan,
   sourceRepo,
   test,
@@ -28,42 +27,36 @@ import {
 import type { Machine } from "../harness/serve.ts";
 import { openCreateSkillDialog } from "../harness/skills-header.ts";
 
-/** The typical preset's hub. */
-const typicalHub = "example-dev/agentx-hub";
+/** The user's own source, the default one of the typical preset. */
+const own = "example-dev/own-skills";
 
-const git = (machine: Machine, hub: string, ...args: string[]) => {
+const git = (machine: Machine, ...args: string[]) => {
   const ran = spawnSync(
     "git",
-    [`--git-dir=${path.join(machine.remotes, `${hub}.git`)}`, ...args],
+    [`--git-dir=${path.join(machine.remotes, `${own}.git`)}`, ...args],
     { encoding: "utf-8", env: machine.env }
   );
   return ran.status === 0 ? ran.stdout : undefined;
 };
 
-/** The files the hub's branch of `name` holds, by path inside the skill; none without a branch. */
-const onHub = (machine: Machine, hub: string, name: string) => {
-  const listed = git(
-    machine,
-    hub,
-    "ls-tree",
-    "-r",
-    "--name-only",
-    `skills/${name}`
-  );
+/** The files the source holds of `name`, by path inside the skill; none before it is published. */
+const inSource = (machine: Machine, name: string) => {
+  const folder = `skills/${name}/`;
+  const listed = git(machine, "ls-tree", "-r", "--name-only", "main", folder);
   return Object.fromEntries(
     (listed ?? "")
       .split("\n")
       .filter((file) => file !== "")
       .map((file) => [
-        file.slice(name.length + 1),
-        git(machine, hub, "show", `skills/${name}:${file}`),
+        file.slice(folder.length),
+        git(machine, "show", `main:${file}`),
       ])
   );
 };
 
-/** How many commits the hub's branch of `name` holds. */
-const hubCommits = (machine: Machine, hub: string, name: string) =>
-  Number(git(machine, hub, "rev-list", "--count", `skills/${name}`));
+/** How many commits of the source changed `name`. */
+const commitsOf = (machine: Machine, name: string) =>
+  Number(git(machine, "rev-list", "--count", "main", "--", `skills/${name}`));
 
 const skillDir = (machine: Machine, name: string) =>
   path.join(machine.home, ".agentx", "skills", name);
@@ -79,15 +72,16 @@ const inLibrary = (machine: Machine, name: string) => {
   );
 };
 
-/** What the title bar counts: hub skills edited since they were published, and those never published. */
-const unpublished = async (machine: Machine) => {
-  const inventory = await scan(machine);
-  return inventory.library.filter(
-    (entry) =>
-      entry.kind === "managed" &&
-      entry.subpath === undefined &&
-      (entry.state === "modified" ||
-        (entry.drift?.includes("not published") ?? false))
+/** What the title bar counts: the edited skills of a source the user can publish to. */
+const edited = async (machine: Machine) => {
+  const { library, sources } = await scan(machine);
+  const writable = new Set(
+    sources
+      .filter((source) => source.access === "writable")
+      .map((source) => source.url)
+  );
+  return library.filter(
+    (entry) => entry.state === "modified" && writable.has(entry.source ?? "")
   ).length;
 };
 
@@ -119,29 +113,9 @@ const publish = async (page: Page, name: string, banner: string) => {
     .getByRole("note", { name: banner })
     .getByRole("button", { exact: true, name: "Publish" })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Publish changes" });
+  const dialog = page.getByRole("dialog", { name: /^Publish /u });
   await dialog.getByRole("button", { exact: true, name: "Publish" }).click();
   await expect(dialog).toBeHidden();
-};
-
-/** Points the hub at github.com/<slug> from Settings, on a machine with none set. */
-const linkHub = async (page: Page, slug: string) => {
-  await launchPassed(page);
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { exact: true, name: "Settings" })
-    .click();
-  const form = page.getByRole("form", { name: "Hub URL" });
-  await form
-    .getByRole("textbox", { name: "Hub URL" })
-    .fill(`https://github.com/${slug}`);
-  await form.getByRole("button", { exact: true, name: "Save" }).click();
-  await expect(toasts(page).getByText("Linked hub")).toBeVisible();
-  await quiet(page);
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { exact: true, name: "Skills" })
-    .click();
 };
 
 /** A skill made on a machine with an agent, as a person does with `agentx skill new`. */
@@ -158,7 +132,7 @@ const memo = async (machine: Machine) => {
   return inLibrary(machine, "memo");
 };
 
-test.describe("on a machine with a hub", () => {
+test.describe("on a machine with a default source", () => {
   test.use({ preset: "typical" });
 
   test("a new skill from its Publish dialog, then edits to it and another from Publish all", async ({
@@ -167,7 +141,7 @@ test.describe("on a machine with a hub", () => {
   }) => {
     await page.goto("/#/skills");
     await expect(syncPill(page)).toHaveText(
-      `${await unpublished(machine)} to publish`
+      `${await edited(machine)} to publish`
     );
 
     await openCreateSkillDialog(page);
@@ -177,13 +151,14 @@ test.describe("on a machine with a hub", () => {
       .getByRole("textbox", { name: "Description" })
       .fill("Write up an incident: timeline, cause and follow-ups");
     await create.getByRole("button", { exact: true, name: "Create" }).click();
-    await expect(syncPill(page)).toHaveText("2 to publish");
-    expect(await unpublished(machine)).toBe(2);
-    await publish(page, "incident-notes", "Not published");
+    await expect(pane(page, "incident-notes")).toBeVisible();
+    // A skill never published is not counted.
+    await expect(syncPill(page)).toHaveText("1 to publish");
+    await publish(page, "incident-notes", "Only on this machine");
     await expect(
       toasts(page).getByText("Published incident-notes skill")
     ).toBeVisible();
-    expect(onHub(machine, typicalHub, "incident-notes")).toEqual(
+    expect(inSource(machine, "incident-notes")).toEqual(
       inLibrary(machine, "incident-notes")
     );
     await expect(syncPill(page)).toHaveText("1 to publish");
@@ -203,7 +178,7 @@ test.describe("on a machine with a hub", () => {
       })
     ).toBeVisible();
     await expect(syncPill(page)).toHaveText("2 to publish");
-    expect(await unpublished(machine)).toBe(2);
+    expect(await edited(machine)).toBe(2);
 
     await syncPill(page).click();
     await page
@@ -212,15 +187,13 @@ test.describe("on a machine with a hub", () => {
       .click();
     await expect(toasts(page).getByText("Published 2 skills")).toBeVisible();
     await expect(syncPill(page)).toHaveText("Synced");
-    expect(await unpublished(machine)).toBe(0);
+    expect(await edited(machine)).toBe(0);
     for (const name of ["incident-notes", "standup-summary"]) {
-      expect(onHub(machine, typicalHub, name)).toEqual(
-        inLibrary(machine, name)
-      );
+      expect(inSource(machine, name)).toEqual(inLibrary(machine, name));
     }
-    expect(hubCommits(machine, typicalHub, "incident-notes")).toBe(2);
+    expect(commitsOf(machine, "incident-notes")).toBe(2);
     await expect(pane(page, "incident-notes").getByRole("note")).toHaveCount(0);
-    // The focus leaves the title bar's pill, whose tooltip says when the hub was checked.
+    // The focus leaves the title bar's pill, whose tooltip says when the sources were checked.
     await openSkill(page, "incident-notes");
     await quiet(page);
     expect(journal(machine)).toEqual([]);
@@ -232,21 +205,22 @@ test.describe("on a machine with a hub", () => {
     page,
     secondMachine,
   }) => {
-    // The page's serve checked the hub once, at its start, before the other machine publishes.
+    // The page's serve checked the sources once, at its start, before the other machine publishes.
     await expect
       .poll(async () => {
         const inventory = await scan(machine);
         return inventory.updates_checked;
       })
       .toBeDefined();
+    await agentx(secondMachine, "source", "add", `https://github.com/${own}`);
     await agentx(
       secondMachine,
-      "source",
+      "skill",
       "add",
-      `https://github.com/${typicalHub}`,
-      "--hub"
+      `https://github.com/${own}`,
+      "--name",
+      "release-notes"
     );
-    await agentx(secondMachine, "skill", "add", "--name", "release-notes");
     const theirs = path.join(
       secondMachine.home,
       ".agentx",
@@ -262,27 +236,27 @@ test.describe("on a machine with a hub", () => {
       )
     );
     await agentx(secondMachine, "skill", "publish", "release-notes");
-    const published = onHub(machine, typicalHub, "release-notes");
+    const published = inSource(machine, "release-notes");
 
     const mine = path.join(skillDir(machine, "release-notes"), "SKILL.md");
     writeFileSync(
       mine,
       `${readFileSync(mine, "utf-8")}\n## Tone\n\nThank the people who reported bugs.\n`
     );
-    const edited = inLibrary(machine, "release-notes");
+    const mineBefore = inLibrary(machine, "release-notes");
     await page.goto("/#/skills");
     await openSkill(page, "release-notes");
     await publish(page, "release-notes", "Edits not published");
     await expect(
       toasts(page).getByText(
-        "There is a newer version of release-notes skill on the hub. Update it first, then publish your changes."
+        `There is a newer version of release-notes skill in ${own}. Update it first, then publish your changes.`
       )
     ).toBeVisible();
     await expect(
       toasts(page).getByRole("button", { name: "Update" })
     ).toBeVisible();
-    expect(inLibrary(machine, "release-notes")).toEqual(edited);
-    expect(onHub(machine, typicalHub, "release-notes")).toEqual(published);
+    expect(inLibrary(machine, "release-notes")).toEqual(mineBefore);
+    expect(inSource(machine, "release-notes")).toEqual(published);
     expect(journal(machine)).toEqual([]);
     // Alt+T opens the toasts, which then stay until they close.
     await page.keyboard.press("Alt+KeyT");
@@ -290,15 +264,15 @@ test.describe("on a machine with a hub", () => {
   });
 });
 
-test("a hub whose hook refuses the push: the app says so, and the skill stays unpublished", async ({
+test("a source whose hook refuses the push: the app says so, and the skill stays unpublished", async ({
   machine,
   page,
 }) => {
-  sourceRepo(machine, "example-dev/agentx-hub", []);
+  const url = sourceRepo(machine, own, []);
   const hook = path.join(
     machine.remotes,
     "example-dev",
-    "agentx-hub.git",
+    "own-skills.git",
     "hooks",
     "pre-receive"
   );
@@ -308,62 +282,20 @@ test("a hub whose hook refuses the push: the app says so, and the skill stays un
   );
   chmodSync(hook, 0o755);
   const files = await memo(machine);
+  await agentx(machine, "source", "add", url);
   await page.goto("/#/skills");
-  await linkHub(page, "example-dev/agentx-hub");
   await openSkill(page, "memo");
-  await publish(page, "memo", "Not published");
+  await publish(page, "memo", "Only on this machine");
   await expect(
     toasts(page).getByText(
-      "The hub declined skills/memo: pre-receive hook declined: pushes are closed for review. Publish again once the hub takes it."
+      `${url} declined main: pre-receive hook declined: pushes are closed for review. Publish again once ${url} takes it.`
     )
   ).toBeVisible();
   await expect(
-    pane(page, "memo").getByRole("note", { name: "Not published" })
+    pane(page, "memo").getByRole("note", { name: "Only on this machine" })
   ).toBeVisible();
-  expect(onHub(machine, "example-dev/agentx-hub", "memo")).toEqual({});
+  expect(inSource(machine, "memo")).toEqual({});
   expect(inLibrary(machine, "memo")).toEqual(files);
   expect(journal(machine)).toEqual([]);
-  await expectScreen(page, machine, "hub-declined.png");
-});
-
-test("a read-only hub: Publish and Publish all say why, and publish nothing", async ({
-  machine,
-  page,
-}) => {
-  test.skip(
-    process.getuid?.() === 0,
-    "root may write to any folder, so no hub is read-only to it"
-  );
-  sourceRepo(machine, "example-dev/agentx-hub", []);
-  const bare = path.join(machine.remotes, "example-dev", "agentx-hub.git");
-  spawnSync("chmod", ["-R", "a-w", bare]);
-  try {
-    const files = await memo(machine);
-    await page.goto("/#/skills");
-    await linkHub(page, "example-dev/agentx-hub");
-    await openSkill(page, "memo");
-    const publishButton = pane(page, "memo")
-      .getByRole("note", { name: "Not published" })
-      .getByRole("button", { exact: true, name: "Publish" });
-    await expect(publishButton).toHaveAttribute("aria-disabled", "true");
-    await syncPill(page).click();
-    await expect(
-      page
-        .getByRole("dialog", { name: "Sync" })
-        .getByRole("button", { exact: true, name: "Publish all" })
-    ).toHaveAttribute("aria-disabled", "true");
-    await page.keyboard.press("Escape");
-    // A click away closes the tooltip the title bar's pill shows once the focus is back on it.
-    await openSkill(page, "memo");
-    await publishButton.hover();
-    await expect(page.getByRole("tooltip")).toHaveText(
-      "example-dev/agentx-hub is read-only"
-    );
-    expect(onHub(machine, "example-dev/agentx-hub", "memo")).toEqual({});
-    expect(inLibrary(machine, "memo")).toEqual(files);
-    expect(journal(machine)).toEqual([]);
-    await expectScreen(page, machine, "hub-read-only.png");
-  } finally {
-    spawnSync("chmod", ["-R", "u+w", bare]);
-  }
+  await expectScreen(page, machine, "source-declined.png");
 });

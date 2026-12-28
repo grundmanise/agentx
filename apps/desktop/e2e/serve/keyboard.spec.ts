@@ -115,14 +115,14 @@ const selectSkill = async (page: Page, name: string) => {
   await expect(skillPane(page, name)).toBeVisible();
 };
 
-/** The hub's SKILL.md of a skill published as name, which publish keeps on the branch skills/<name>. */
-const published = (machine: Machine, name: string, folder = name) =>
+/** The SKILL.md of a skill published to the user's own source, in its folder skills/<name>. */
+const published = (machine: Machine, name: string) =>
   execFileSync(
     "git",
     [
-      `--git-dir=${path.join(machine.remotes, "example-dev", "agentx-hub.git")}`,
+      `--git-dir=${path.join(machine.remotes, "example-dev", "own-skills.git")}`,
       "show",
-      `skills/${name}:${folder}/SKILL.md`,
+      `main:skills/${name}/SKILL.md`,
     ],
     { encoding: "utf-8" }
   );
@@ -267,7 +267,9 @@ test("fork a skill from a source and publish the fork", async ({
   const fork = skillPane(page, "pdf-forms-house");
   await expect(fork).toBeVisible();
 
-  const publishing = page.getByRole("dialog", { name: "Publish changes" });
+  const publishing = page.getByRole("dialog", {
+    name: "Publish pdf-forms-house",
+  });
   await openDialog(
     page,
     fork.getByRole("button", { exact: true, name: "Publish" }),
@@ -278,8 +280,10 @@ test("fork a skill from a source and publish the fork", async ({
     publishing.getByRole("button", { exact: true, name: "Publish" })
   );
   await expect(publishing).toBeHidden();
-  await expect(fork.getByRole("note", { name: "Not published" })).toBeHidden();
-  expect(published(machine, "pdf-forms-house", "pdf-forms")).toBe(
+  await expect(
+    fork.getByRole("note", { name: "Only on this machine" })
+  ).toBeHidden();
+  expect(published(machine, "pdf-forms-house")).toBe(
     librarySkillMd(machine, "pdf-forms-house")
   );
   expect(journal(machine)).toEqual([]);
@@ -310,7 +314,7 @@ test("create a skill from the command palette and publish it", async ({
   const skill = skillPane(page, "triage-notes");
   await expect(skill).toBeVisible();
 
-  const publishing = page.getByRole("dialog", { name: "Publish changes" });
+  const publishing = page.getByRole("dialog", { name: "Publish triage-notes" });
   await openDialog(
     page,
     skill.getByRole("button", { exact: true, name: "Publish" }),
@@ -321,7 +325,9 @@ test("create a skill from the command palette and publish it", async ({
     publishing.getByRole("button", { exact: true, name: "Publish" })
   );
   await expect(publishing).toBeHidden();
-  await expect(skill.getByRole("note", { name: "Not published" })).toBeHidden();
+  await expect(
+    skill.getByRole("note", { name: "Only on this machine" })
+  ).toBeHidden();
   expect(published(machine, "triage-notes")).toBe(
     librarySkillMd(machine, "triage-notes")
   );

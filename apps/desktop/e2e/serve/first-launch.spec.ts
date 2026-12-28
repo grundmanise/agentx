@@ -68,10 +68,7 @@ test("every screen shows the machine as agentx scan reports it", async ({
   await expect(pills.getByRole("button")).toHaveCount(inventory.sources.length);
   await Promise.all(
     inventory.sources.map(async (source) => {
-      const name =
-        source.hub === true
-          ? "Hub"
-          : source.url.replace("https://github.com/", "");
+      const name = source.url.replace("https://github.com/", "");
       await expect(
         pills.getByRole("button", {
           exact: true,
@@ -125,11 +122,6 @@ test("every screen shows the machine as agentx scan reports it", async ({
     page.getByRole("textbox", { name: "Machine label" })
   ).toHaveValue(inventory.machine.label);
   await expect(page.getByText(inventory.machine.id)).toBeVisible();
-  const hub = inventory.sources.find((source) => source.hub === true);
-  expect(hub).toBeDefined();
-  await expect(page.getByRole("region", { name: "Hub" })).toContainText(
-    String(hub?.url)
-  );
 
   await page.goto("/#/skills");
   await page.setViewportSize({ height: 720, width: 1280 });

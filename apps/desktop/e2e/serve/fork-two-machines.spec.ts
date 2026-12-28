@@ -1,5 +1,5 @@
 // A fork made and published on one machine, then installed and updated on another of the same
-// person, each machine on its own home, serve and page, with the hub a bare repo both reach. The
+// person, each machine on its own home, serve and page, with the source it is published to a bare repo both reach. The
 // second machine holds the fork once it installed it, so forking the original under its name
 // there is refused, in the Fork dialog's words.
 import { spawnSync } from "node:child_process";
@@ -21,7 +21,7 @@ import type { Machine } from "../harness/serve.ts";
 
 test.use({ preset: "typical" });
 
-const hub = "https://github.com/example-dev/agentx-hub";
+const own = "https://github.com/example-dev/own-skills";
 const fork = "meeting-minutes";
 
 const skillMd = (machine: Machine) =>
@@ -31,23 +31,22 @@ const append = (machine: Machine, text: string) => {
   writeFileSync(skillMd(machine), `${read(machine)}${text}`);
 };
 
-/** The subjects of the commits on the hub's branch of the fork, newest first. */
-const hubLog = (machine: Machine) =>
+/** The subjects of the commits of the fork in the source it is published to, newest first. */
+const publishedLog = (machine: Machine) =>
   spawnSync(
     "git",
     [
-      `--git-dir=${path.join(machine.remotes, "example-dev", "agentx-hub.git")}`,
+      `--git-dir=${path.join(machine.remotes, "example-dev", "own-skills.git")}`,
       "log",
       "--format=%s",
+      "main",
+      "--",
       `skills/${fork}`,
     ],
     { encoding: "utf-8", env: machine.env }
   )
     .stdout.trim()
     .split("\n");
-
-const source = "https://github.com/acme-labs/agent-skills";
-const original = `${source}/skills/meeting-notes`;
 
 /** The fork's entry in `agentx scan --json` of the machine. */
 const inLibrary = async (machine: Machine) => {
@@ -77,7 +76,7 @@ const bannerButton = (page: Page, banner: string, button: string) =>
 /** Publish on the fork's banner, then in its dialog. */
 const publish = async (page: Page, banner: string) => {
   await bannerButton(page, banner, "Publish").click();
-  const dialog = page.getByRole("dialog", { name: "Publish changes" });
+  const dialog = page.getByRole("dialog", { name: /^Publish /u });
   await dialog.getByRole("button", { exact: true, name: "Publish" }).click();
   await expect(dialog).toBeHidden();
   await expect(toasts(page).getByText(`Published ${fork} skill`)).toBeVisible();
@@ -113,20 +112,13 @@ test("a fork published on one machine installs on another, which takes its next 
     pane(page, fork).getByRole("heading", { level: 1, name: fork })
   ).toBeVisible();
   append(machine, "\n## Owners\n\nName one owner for each action item.\n");
-  await publish(page, "Not published");
-  // The branch starts from the original as imported, then the fork, then one commit for the edit.
-  const published = hubLog(machine);
-  expect(published).toEqual([
-    `${fork}: edit SKILL.md`,
-    `Fork ${fork} from ${source}`,
-    expect.stringMatching(
-      new RegExp(`^import ${original} content [0-9a-f]{12}$`, "u")
-    ),
-  ]);
+  await publish(page, "Only on this machine");
+  const published = publishedLog(machine);
+  expect(published).toEqual([`Add skills/${fork}`]);
 
   mkdirSync(path.join(secondMachine.home, ".claude"));
   await agentx(secondMachine, "machine", "rename", "desktop");
-  await agentx(secondMachine, "source", "add", hub, "--hub");
+  await agentx(secondMachine, "source", "add", own);
   await agentx(
     secondMachine,
     "skill",
@@ -137,7 +129,7 @@ test("a fork published on one machine installs on another, which takes its next 
   );
   const other = await openPage(await secondMachine.serve());
   await other.goto("/#/sources");
-  await sourcePill(other, "Hub").click();
+  await sourcePill(other, "example-dev/own-skills").click();
   await other
     .getByRole("button", { exact: true, name: `Select ${fork}` })
     .click();
@@ -150,7 +142,10 @@ test("a fork published on one machine installs on another, which takes its next 
 
   append(machine, "\n## Format\n\nOne line per decision.\n");
   await publish(page, "Edits not published");
-  expect(hubLog(machine)).toEqual([`${fork}: edit SKILL.md`, ...published]);
+  expect(publishedLog(machine)).toEqual([
+    `Update skills/${fork}`,
+    ...published,
+  ]);
 
   await other
     .getByRole("navigation", { name: "Main" })
@@ -178,13 +173,12 @@ test("a fork published on one machine installs on another, which takes its next 
     state: "current",
   });
   expect(desktop?.candidate).toBeUndefined();
-  expect(desktop?.hub_ahead).toBeUndefined();
 
   // The second machine holds the fork now: its name is taken there.
   const refused = await forkMeetingNotes(other);
   await expect(
     refused.getByText(
-      `The store already holds ${fork} as a hub skill. Choose another name.`
+      `The store already holds ${fork} as a skill of a shared source. Choose another name.`
     )
   ).toBeVisible();
   expect(journal(machine)).toEqual([]);
