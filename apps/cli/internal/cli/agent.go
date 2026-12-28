@@ -220,15 +220,16 @@ func newAgentWriteCommand(inv *invocation) *cobra.Command {
 }
 
 func newAgentUniversalCommand(inv *invocation) *cobra.Command {
-	return &cobra.Command{
+	var replace bool
+	cmd := &cobra.Command{
 		Use:         "universal <agent> <on|off>",
 		Short:       "Choose whether an agent reads ~/.agents/AGENTS.md",
 		Annotations: map[string]string{annotationSection: "settings"},
-		Long: "Make an agent read ~/.agents/AGENTS.md with its own instructions, or stop. On\n" +
-			"adds what the agent needs for it: an import line in Claude Code's CLAUDE.md,\n" +
-			"an entry of OpenCode's instructions option, or, for another agent, a symlink in\n" +
-			"place of its instructions file when that is missing or empty. Off takes that\n" +
-			"away again. Your text is never replaced.",
+		Long: "Make an agent read ~/.agents/AGENTS.md, or stop. On adds what the agent needs\n" +
+			"for it: an import line in Claude Code's CLAUDE.md, an entry of OpenCode's\n" +
+			"instructions option, or, for another agent, a symlink in place of its\n" +
+			"instructions file. A file that holds instructions is replaced only with\n" +
+			"--replace. Off takes that away again and puts back the file it replaced.",
 		Args:    cobra.ExactArgs(2),
 		Example: examples("agentx agent universal codex on", "make Codex read it"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -236,15 +237,27 @@ func newAgentUniversalCommand(inv *invocation) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			on, verb := args[1] == "on", "stopped "+c.Name()+" from reading"
-			if on {
-				verb = "made " + c.Name() + " read"
-			} else if args[1] != "off" {
-				return fail(exitUsage, "say on or off, not "+strconv.Quote(args[1]), "")
+			switch args[1] {
+			case "on":
+				return inv.changeAgent(cmd, c, a, "made "+c.Name()+" read the universal instructions", func() error { return a.ReadUniversal(replace) })
+			case "off":
+				return inv.changeAgent(cmd, c, a, "stopped "+c.Name()+" from reading the universal instructions", func() error {
+					h, err := agenthistory.Load(inv.dirs.Home, a.ID)
+					if err != nil {
+						return err
+					}
+					var was []byte
+					if u := a.Universal(); u != nil {
+						was = h.Replaced(u.File)
+					}
+					return a.LeaveUniversal(was)
+				})
 			}
-			return inv.changeAgent(cmd, c, a, verb+" the universal instructions", func() error { return a.SetUniversal(on) })
+			return fail(exitUsage, "say on or off, not "+strconv.Quote(args[1]), "")
 		},
 	}
+	cmd.Flags().BoolVar(&replace, "replace", false, "with on, replace the agent's instructions file")
+	return cmd
 }
 
 // readStdin is the text a command takes from stdin, which a person at a

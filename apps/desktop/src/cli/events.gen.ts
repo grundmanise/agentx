@@ -177,6 +177,7 @@ export interface UniversalInstructions {
   how: UniversalReading;
   file?: string;
   changeable: boolean;
+  replaces?: boolean;
   reason?: string;
 }
 
