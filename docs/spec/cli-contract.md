@@ -140,7 +140,7 @@ Each entry of `config.options`:
 | `set` | boolean | whether the file has it |
 | `value` | any JSON value | what the file sets; absent when the file does not set the option, and for a group |
 | `secret` | boolean | `true` when `value` is a credential or holds one, for a client that hides them on screen; absent otherwise |
-| `warning` | string | how what the file has goes against the schema: `is not in the schema`, or `takes ` and what the option takes; absent when it does not, and for what is in a group that has one |
+| `warning` | string | how what the file has goes against the schema: `is not in the schema`, `takes ` and what the option takes, or `has no effect here: ` and where Claude Code reads an option its schema has that no settings file sets; absent when it does not, and for what is in a group that has one |
 
 Each entry of `history.changes`, one option, one group or one instructions file:
 
