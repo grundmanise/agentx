@@ -10,7 +10,7 @@ A library of many skills needs a way to group the ones that belong together. The
 ## Decision
 
 - A **set** is a named, colored group of skills of any origin. A skill can be in several sets, in one or in none. Sets are the only grouping: agentx has no labels or tags beside them.
-- Sets live in `sets.json` in agentx home, written under the lock like every other state file there. They are this machine's: nothing about them goes to the hub, into a snapshot, into telemetry or into a skill's files.
+- Sets live in `sets.json` in agentx home, written under the lock like every other state file there. They are this machine's: nothing about them goes to the hub, into a snapshot or into a skill's files. Usage data, once the user agrees to send it, carries how many there are and which `agentx set` commands ran, never a name or a skill.
 - A set keeps a skill by its logical id ([ADR 0027](0027-a-skill-is-named-by-its-origin-and-its-name.md)), with its name beside it for a person and for naming a skill that is gone.
 - A skill that leaves the machine keeps its place in its sets, and a reader shows only the skills that are there. Installing the skill again puts it back where it was.
 - A command that gives a skill another logical id, while the user would call it the same skill, moves its memberships in the same journaled mutation: a rename, a fork in its place, an import, an install that takes the place of a folder or a copy that was the skill, and a new machine id. A fork beside its source is another skill and starts in no set.

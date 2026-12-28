@@ -534,6 +534,7 @@ Usage data is opt-in and anonymous, and goes to PostHog through its Go SDK (`pos
 | `release_channel` | `nightly` when the version contains `-nightly.`, else `stable`, as `agentx update` decides |
 | `cli_version` | as `agentx version` prints it |
 | `schema_version` | the output schema version |
+| `sets` | how many [sets](#sets) this machine has, once the run is done; on `serve_start`, as serve starts; absent when `sets.json` cannot be read |
 | `arch` | the Go runtime's, such as `arm64` |
 
 plus what the SDK adds itself, such as `$os`, `$os_version`, `$lib` and `$lib_version`. GeoIP is off. Before an event is sent, the SDK's `BeforeSend` hook replaces every path under `/Users/`, `/home/`, `/root/`, `/private/`, `/tmp/` or `/var/folders/` in any string it carries, an exception's messages, stack frames and binary path included, with `<path>`.
@@ -1248,7 +1249,7 @@ A set is a named, colored group of skills of any origin, which the user makes ([
 | `color` | `red`, `orange`, `amber`, `lime`, `green`, `teal`, `sky`, `blue`, `violet` or `pink`. A set made without one takes the first of these no set has, in this order, and once every one is taken each in turn |
 | `skills` | the skills in the order they were added, each by its logical id, `id`, with the `name` it had then |
 
-The commands are `agentx set list`, `set create <name> [<skill>...] [--color <color>]`, `set edit <set> [--name <new>] [--color <color>]`, `set delete <set>`, `set add <set> <skill>...` and `set remove <set> <skill>...`. After `set create` and `set edit`, `--color` is the set's color and not the [global flag](#invocation), which goes before `set` there. No command touches a skill or its files.
+The commands are `agentx set list`, `set create <name> [<skill>...] [--color <color>]`, `set edit <set> [--name <new>] [--color <color>]`, `set delete <set>`, `set add <set> <skill>...` and `set remove <set> <skill>...`. For `set create` and `set edit`, `--color` is the set's color wherever it stands, and not the [global flag](#invocation): `NO_COLOR` turns the output's color off there. No command touches a skill or its files.
 
 **Naming a skill.** `<skill>` is matched against the skills a scan of the machine finds, by the first of these that names any: a logical id; a name in the library; `<plugin>:<directory>` for a plugin's skill; a directory name. One that names several skills is refused, exit code 6, `"format" names 2 skills: formatter:format, linter:format`, each by what names it alone, its logical id when `<plugin>:<directory>` does not. One that names none is exit code 5. `set remove` looks among the set's own skills first, and finds one that is no longer on this machine by its logical id or the `name` the set keeps. Every skill is found before anything is written, so a refused command changes nothing.
 
