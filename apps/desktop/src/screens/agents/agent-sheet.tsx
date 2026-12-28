@@ -260,9 +260,7 @@ const Agent = ({
             ))}
           </TabsList>
           <span className="flex-1" />
-          {!seesUniversal(c) && (
-            <PlacementControl c={c} inventory={inventory} />
-          )}
+          {!seesUniversal(c) && <PlacementControl c={c} />}
           {!universal && <RemoveButton c={c} size="sm" />}
         </div>
         {tabs.map((t) => (

@@ -484,17 +484,27 @@ test("History says who changed what, by filter, with the lines of a file and Und
   await expect(changes.getByRole("button", { name: "Restore" })).toBeVisible();
 });
 
-test("choosing Copy runs config placement, the control follows the next inventory, and Convert converts the skills already there", async ({
+test("choosing Copy converts the skills already there, and the control follows the next inventory", async ({
   cli,
   page,
 }) => {
   await openAgents(cli, page, "/#/agents/cursor");
-  const control = sheet(page).getByRole("radiogroup", { name: "New skills" });
+  const control = sheet(page).getByRole("radiogroup", { name: "Skills" });
   const copy = control.getByRole("radio", { name: "Copy" });
-  const placement = cli.register(["config", "placement", "cursor", "copy"], {
-    events: [{ type: "settings" }],
-    holdAfter: 0,
-  });
+  const placement = cli.register(
+    ["config", "placement", "cursor", "copy", "--convert"],
+    {
+      events: [
+        { type: "settings" },
+        {
+          ok: true,
+          summary: "cursor now places copies, 2 skills converted, 1 skipped",
+          type: "result",
+        },
+      ],
+      holdAfter: 0,
+    }
+  );
 
   await copy.click();
   await placement.started;
@@ -504,7 +514,9 @@ test("choosing Copy runs config placement, the control follows the next inventor
   await expect(control.getByRole("radio", { name: "Symlink" })).toBeChecked();
   placement.release();
   await expect(
-    toasts(page).getByText("Cursor now gets copies of new skills")
+    toasts(page).getByText(
+      "Converted 2 skills in Cursor to copies. Kept 1 edited copy"
+    )
   ).toBeVisible();
   await cli.serveEmit([
     {
@@ -517,24 +529,6 @@ test("choosing Copy runs config placement, the control follows the next inventor
   ]);
   await expect(copy).toBeChecked();
   await expect(control).not.toHaveAttribute("aria-busy");
-
-  // The toast offers to convert the symlinks Cursor already holds.
-  cli.register(["config", "placement", "cursor", "copy", "--convert"], {
-    events: [
-      { type: "settings" },
-      {
-        ok: true,
-        summary: "cursor now places copies, 2 skills converted, 1 skipped",
-        type: "result",
-      },
-    ],
-  });
-  await toasts(page).getByRole("button", { name: "Convert existing" }).click();
-  await expect(
-    toasts(page).getByText(
-      "Converted 2 skills in Cursor to copies. Kept 1 edited copy"
-    )
-  ).toBeVisible();
 
   // An agent that reads Universal's folder has no placement of its own.
   await row(page, "Codex").click({ position: { x: 100, y: 10 } });

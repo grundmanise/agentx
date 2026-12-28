@@ -108,16 +108,3 @@ export const configCell = ({ files }: Configuration): FilesCell => {
   }
   return { own: true, text: `${config.set} set` };
 };
-
-/**
- * How many library skills the configuration holds as `mode`: what `config placement <id>
- * <other mode> --convert` would convert.
- */
-export const placedAsCount = (
-  inventory: InventoryEvent,
-  id: string,
-  mode: "symlink" | "copy"
-) =>
-  inventory.library.filter((e) =>
-    e.placements.some((p) => p.configuration === id && p.mode === mode)
-  ).length;

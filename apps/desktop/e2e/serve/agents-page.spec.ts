@@ -89,26 +89,21 @@ test("an agent gets copies, converts the skills it holds and a new one, then goe
 }) => {
   const folder = path.join(machine.home, ".gemini", "config", "skills");
   const before = await placedIn(machine, "antigravity");
-  await page.goto("/#/agents/antigravity");
-  const antigravity = page.getByRole("dialog", { name: "Antigravity" });
-
-  const placement = antigravity.getByRole("radiogroup", { name: "New skills" });
-  await placement.getByRole("radio", { name: "Copy" }).click();
-  await expect(
-    toasts(page).getByText("Antigravity now gets copies of new skills")
-  ).toBeVisible();
-  await expect(placement.getByRole("radio", { name: "Copy" })).toBeChecked();
-  const copying = await configuration(machine, "antigravity");
-  expect(copying?.placement).toBe("copy");
-  // The skills already there stay links until the toast converts them.
   expect(new Set(Object.values(skillsFolder(folder)))).toEqual(
     new Set(["symlink"])
   );
-  await toasts(page).getByRole("button", { name: "Convert existing" }).click();
+  await page.goto("/#/agents/antigravity");
+  const antigravity = page.getByRole("dialog", { name: "Antigravity" });
+
+  const placement = antigravity.getByRole("radiogroup", { name: "Skills" });
+  await placement.getByRole("radio", { name: "Copy" }).click();
   const count = Object.keys(before).length;
   await expect(
     toasts(page).getByText(`Converted ${count} skills in Antigravity to copies`)
   ).toBeVisible();
+  await expect(placement.getByRole("radio", { name: "Copy" })).toBeChecked();
+  const copying = await configuration(machine, "antigravity");
+  expect(copying?.placement).toBe("copy");
   expect(skillsFolder(folder)).toEqual(
     Object.fromEntries(Object.keys(before).map((name) => [name, "folder"]))
   );

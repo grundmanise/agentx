@@ -146,13 +146,13 @@ const openBoth = async (
   return tab;
 };
 
-/** Copy in the New skills control of Junie's sheet. */
+/** Copy in the Skills control of Junie's sheet. */
 const junieCopy = (page: Page) =>
   page
     .getByRole("dialog", { name: "Junie" })
     .getByRole("radio", { name: "Copy" });
 
-const copiesToJunie = "Junie now gets copies of new skills";
+const copiesToJunie = /^Converted \d+ skills? in Junie to copies$/u;
 
 /** Creates a skill with the Create skill dialog of the Skills header. */
 const createSkill = async (page: Page, name: string) => {
