@@ -30,6 +30,7 @@ A shared source already takes a publish of an edit, as one commit on its branch.
 
 ## Consequences
 
-- The hub goes in steps. A source takes a first publish before the hub and its commands are removed.
-- Nothing converts a hub. Its skills stay on the machine, and publishing them again puts them in a source.
-- This supersedes ADR 0020 and, once the hub is removed, the branch per skill of [ADR 0003](0003-account-repo-one-branch-per-fork-checked-out-as-worktrees.md).
+- Nothing converts a hub. Its skills stay on the machine as the machine's own, and publishing them puts them in a source.
+- A machine sees what another machine published when it updates from the source, as it sees everyone else's changes. A skill that is not published stays on its machine.
+- A snapshot is a file ([ADR 0011](0011-snapshots-live-on-the-account-remote-import-applies-them-every-cloud-agent-is-one-machine.md)).
+- This supersedes ADR 0020 and [ADR 0015](0015-serve-polls-the-account-remote-with-ls-remote-and-fetches-only-on-a-difference.md), and the hub in every earlier ADR. A skill of this machine keeps its branch in the store, as [ADR 0003](0003-account-repo-one-branch-per-fork-checked-out-as-worktrees.md) says, and the branch stays on the machine.

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, the account remote superseded by ADR-0032
 date: 2026-09-18
 ---
 
