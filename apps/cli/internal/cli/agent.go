@@ -4,7 +4,9 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -111,22 +113,25 @@ func newAgentShowCommand(inv *invocation) *cobra.Command {
 }
 
 func newAgentSetCommand(inv *invocation) *cobra.Command {
-	var unlisted bool
+	var groups []string
 	cmd := &cobra.Command{
 		Use:         "set <agent> <option> [<value>]",
 		Short:       "Set one option in an agent's configuration file",
 		Annotations: map[string]string{annotationSection: "settings", annotationSynopsis: "<agent> <option>"},
-		Long: "Set one option in the configuration file of an agent. The value is JSON, or\n" +
-			"the text itself for an option that takes a text, and is read from stdin when\n" +
-			"it is left out, which keeps a credential out of the shell's history. Only\n" +
-			"that option changes: comments, order and every other option stay.\n\n" +
-			"A file that does not parse is not written, and neither is a value of another\n" +
-			"type than the option takes.",
+		Long: "Set one option in the configuration file of an agent. The name goes into the\n" +
+			"file as you give it, dots included. For an option in a group, name the group\n" +
+			"with --in, once for each group on the way.\n\n" +
+			"A value that is JSON is set as that, and any other as a text. It is read from\n" +
+			"stdin when it is left out, which keeps a credential out of the shell's\n" +
+			"history. Only that option changes: comments, order and every other option\n" +
+			"stay.\n\n" +
+			"What goes against the schema of the agent's maker is set all the same, with a\n" +
+			"warning. A file that does not parse is not written.",
 		Args: cobra.RangeArgs(2, 3),
 		Example: examples(
 			"agentx agent set claude-code model opus", "a text",
-			`agentx agent set claude-code permissions.allow '["Bash(git status)"]'`, "a list, as JSON",
-			"agentx agent set claude-code env.ANTHROPIC_API_KEY < key.txt", "a value from a file",
+			`agentx agent set claude-code allow '["Bash(git status)"]' --in permissions`, "a list in a group",
+			"agentx agent set claude-code ANTHROPIC_API_KEY --in env < key.txt", "a value from a file",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, a, err := inv.knownAgent(args[0])
@@ -139,58 +144,62 @@ func newAgentSetCommand(inv *invocation) *cobra.Command {
 			} else if text, err = inv.readStdin(cmd, "the value"); err != nil {
 				return err
 			}
-			value, err := optionValue(a, args[1], text)
-			if err != nil {
+			path := append(groups, args[1])
+			if err := inv.changeAgent(cmd, c, a, "set "+agentconfig.NameOf(path)+" of "+c.Name(), func() error {
+				return a.Set(path, optionValue(text))
+			}); err != nil {
 				return err
 			}
-			return inv.changeAgent(cmd, c, a, "set "+args[1]+" of "+c.Name(), func() error {
-				return a.Set(agentconfig.Edit{Key: args[1], Value: value, Unlisted: unlisted})
-			})
+			for _, o := range a.Config().Options {
+				if o.Warning != "" && len(o.Path) <= len(path) && slices.Equal(o.Path, path[:len(o.Path)]) {
+					inv.out.warn(agentconfig.NameOf(o.Path) + " " + o.Warning)
+				}
+			}
+			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&unlisted, "unlisted", false, "set an option agentx does not list for the agent")
+	inFlag(cmd, &groups)
 	return cmd
 }
 
-// optionValue is the value a command was given: JSON, or, for an option that
-// takes a text, the text itself.
-func optionValue(a agentconfig.Agent, key, text string) (*agentconfig.Value, error) {
-	v, err := agentconfig.ParseValue([]byte(text))
-	if a.TextOption(key, v) {
-		return agentconfig.Text(trimNewline(text)), nil
-	}
-	if err != nil {
-		return nil, fail(exitUsage, err.Error(), `give a value as JSON, such as true, 3, "text" or ["a","b"]`)
-	}
-	return v, nil
+func inFlag(cmd *cobra.Command, groups *[]string) {
+	cmd.Flags().StringArrayVar(groups, "in", nil, "a group the option is in, from the outermost")
 }
 
-func trimNewline(s string) string {
-	for len(s) > 0 && (s[len(s)-1] == '\n' || s[len(s)-1] == '\r') {
-		s = s[:len(s)-1]
+// optionValue is the value a command was given: JSON, or else the text itself.
+func optionValue(text string) *agentconfig.Value {
+	if v, err := agentconfig.ParseValue([]byte(text)); err == nil {
+		return v
 	}
-	return s
+	return agentconfig.Text(strings.TrimRight(text, "\r\n"))
 }
 
 func newAgentUnsetCommand(inv *invocation) *cobra.Command {
-	return &cobra.Command{
+	var groups []string
+	cmd := &cobra.Command{
 		Use:         "unset <agent> <option>",
 		Short:       "Take one option out of an agent's configuration file",
 		Annotations: map[string]string{annotationSection: "settings"},
-		Long: "Take one option out of the configuration file of an agent, so that the agent\n" +
-			"goes back to its default. A comment beside the option stays.",
-		Args:    cobra.ExactArgs(2),
-		Example: examples("agentx agent unset claude-code model", "go back to the agent's default"),
+		Long: "Take one option, or a whole group, out of the configuration file of an agent,\n" +
+			"so that the agent goes back to its default. A comment beside it stays.",
+		Args: cobra.ExactArgs(2),
+		Example: examples(
+			"agentx agent unset claude-code model", "go back to the agent's default",
+			"agentx agent unset claude-code allow --in permissions", "an option in a group",
+		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, a, err := inv.knownAgent(args[0])
 			if err != nil {
 				return err
 			}
-			return inv.changeAgent(cmd, c, a, "unset "+args[1]+" of "+c.Name(), func() error {
-				return a.Set(agentconfig.Edit{Key: args[1], Unlisted: true})
+			path := append(groups, args[1])
+			return inv.changeAgent(cmd, c, a, "unset "+agentconfig.NameOf(path)+" of "+c.Name(), func() error {
+				return a.Set(path, nil)
 			})
 		},
 	}
+	inFlag(cmd, &groups)
+	return cmd
 }
 
 func newAgentWriteCommand(inv *invocation) *cobra.Command {
@@ -379,8 +388,8 @@ func (inv *invocation) printAgent(ev agentEvent) {
 			inv.out.print("  " + ev.Config.Error)
 		}
 		for _, o := range ev.Config.Options {
-			if o.Value != nil {
-				t.add(c(sanitised(o.Key), label), c(sanitised(string(o.Value)), plain))
+			if o.Set && (!o.Group || o.Warning != "") {
+				t.add(c(sanitised(agentconfig.NameOf(o.Path)), label), c(sanitised(string(o.Value)), plain), c(o.Warning, muted))
 			}
 		}
 		if len(t.rows) == 0 && ev.Config.Error == "" {
@@ -422,8 +431,8 @@ func (inv *invocation) printAgent(ev agentEvent) {
 	changes := &table{}
 	for _, change := range ev.History.Changes[:min(len(ev.History.Changes), shownChanges)] {
 		what, to := filepath.Base(change.File), ""
-		if change.Option != "" {
-			if what, to = change.Option, string(change.New); to == "" {
+		if change.Option != nil {
+			if what, to = agentconfig.NameOf(change.Option), string(change.New); to == "" {
 				to = "unset"
 			}
 		}

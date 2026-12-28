@@ -34,14 +34,14 @@ const (
 // apart.
 const slack = 100 * time.Millisecond
 
-// Change is one change of one option, or of one instructions file.
+// Change is one change of one option or group, or of one instructions file.
 type Change struct {
 	ID      int             `json:"id"` // grows with every change of the agent
 	At      string          `json:"at"` // RFC 3339 in UTC
 	By      string          `json:"by"` // you or outside
 	File    string          `json:"file"`
-	Option  string          `json:"option,omitempty"`   // the option's key; absent for an instructions file
-	Old     json.RawMessage `json:"old,omitempty"`      // the option's value before, absent when it was not set
+	Option  []string        `json:"option,omitempty"`   // the names on the way to it; absent for an instructions file
+	Old     json.RawMessage `json:"old,omitempty"`      // its value before, absent when it was not set
 	New     json.RawMessage `json:"new,omitempty"`      // and after
 	Secret  bool            `json:"secret,omitempty"`   // either value is a credential or holds one
 	OldText string          `json:"old_text,omitempty"` // of an instructions file: the hash of its text before, absent, or universal for a file that led to the universal instructions
@@ -112,8 +112,7 @@ func (h *History) Behind(a agentconfig.Agent) bool {
 
 func same(a, b agentconfig.State) bool {
 	if b.Config != nil {
-		if a.Config == nil || a.Config.Path != b.Config.Path || a.Config.Hash != b.Config.Hash ||
-			!maps.EqualFunc(a.Config.Options, b.Config.Options, agentconfig.OptionState.SameValue) {
+		if a.Config == nil || a.Config.Path != b.Config.Path || a.Config.Hash != b.Config.Hash {
 			return false
 		}
 	}
@@ -149,7 +148,7 @@ func (h *History) Record(a agentconfig.Agent, by string) bool {
 		h.Texts[hash] = text
 	}
 	if !h.isNew {
-		h.compare(state, by)
+		h.compare(a, state, by)
 	}
 	if state.Config == nil {
 		state.Config = h.State.Config
@@ -163,26 +162,12 @@ func (h *History) Record(a agentconfig.Agent, by string) bool {
 	return true
 }
 
-func (h *History) compare(state agentconfig.State, by string) {
+func (h *History) compare(a agentconfig.Agent, state agentconfig.State, by string) {
 	was, is := h.State.Config, state.Config
-	// The same text read as other options is a newer agentx that knows the
-	// options better, and no change.
 	if was != nil && is != nil && (was.Hash != is.Hash || was.Path != is.Path) {
-		keys := slices.Collect(maps.Keys(was.Options))
-		for key := range is.Options {
-			if _, ok := was.Options[key]; !ok {
-				keys = append(keys, key)
-			}
-		}
-		slices.Sort(keys)
 		at := h.changedAt(is.Path, by)
-		for _, key := range keys {
-			from, wasSet := was.Options[key]
-			to, isSet := is.Options[key]
-			if wasSet && isSet && from.SameValue(to) {
-				continue
-			}
-			h.add(Change{At: at, File: is.Path, Option: key, Old: from.Value, New: to.Value, Secret: from.Secret || to.Secret}, by)
+		for _, d := range a.Differences(was.Values, is.Values) {
+			h.add(Change{At: at, File: is.Path, Option: d.Path, Old: d.Old, New: d.New, Secret: d.Secret}, by)
 		}
 	}
 	paths := slices.Collect(maps.Keys(h.State.Instructions))

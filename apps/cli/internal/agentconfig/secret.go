@@ -104,6 +104,18 @@ func credentialIn(s string) bool {
 	return false
 }
 
+// secret reports whether v, the value of the option at path, is a credential
+// or holds one. In a group whose name is a credential's, such as an
+// environment or headers, a name the schema does not list may be anyone's.
+func secret(path []string, v *Value, listed bool) bool {
+	for i := range path[1:] {
+		if group := path[:i+1]; !listed && (credentialMap(group) || credentialName(path[i])) {
+			return holdsText(v)
+		}
+	}
+	return holdsCredential(path, v)
+}
+
 func credentialMap(path []string) bool {
 	name := path[len(path)-1]
 	w := words(name)

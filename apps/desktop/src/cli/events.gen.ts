@@ -329,8 +329,11 @@ export interface SettingsSource {
 
 export interface AgentOptionValue extends AgentOption {
   listed: boolean;
+  group?: boolean;
+  set: boolean;
   value?: unknown;
   secret?: boolean;
+  warning?: string;
 }
 
 export interface AgentFileChange {
@@ -338,7 +341,7 @@ export interface AgentFileChange {
   at: string;
   by: ChangeAuthor;
   file: string;
-  option?: string;
+  option?: string[];
   old?: unknown;
   new?: unknown;
   secret?: boolean;
@@ -453,7 +456,7 @@ export interface Installable {
 }
 
 export interface AgentOption {
-  key: string;
+  path: string[];
   type: AgentOptionType;
   accepts?: string[];
   choices?: string[];

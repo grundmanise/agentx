@@ -79,29 +79,30 @@ func (m machine) agent(id string) Agent {
 	return a
 }
 
-func (m machine) option(a Agent, key string) OptionValue {
+// option is the option whose name NameOf gives.
+func (m machine) option(a Agent, name string) OptionValue {
 	for _, o := range a.Config().Options {
-		if o.Key == key {
+		if NameOf(o.Path) == name {
 			return o
 		}
 	}
 	return OptionValue{}
 }
 
-func (m machine) set(a Agent, key, value string) {
+func (m machine) set(a Agent, value string, path ...string) {
 	m.Helper()
-	if err := m.trySet(a, key, value); err != nil {
-		m.Fatalf("set %s: %v", key, err)
+	if err := m.trySet(a, value, path...); err != nil {
+		m.Fatalf("set %s: %v", NameOf(path), err)
 	}
 }
 
-func (m machine) trySet(a Agent, key, value string) error {
+func (m machine) trySet(a Agent, value string, path ...string) error {
 	m.Helper()
 	v, err := ParseValue([]byte(value))
 	if err != nil {
 		m.Fatal(err)
 	}
-	return a.Set(Edit{Key: key, Value: v})
+	return a.Set(path, v)
 }
 
 func equal[T comparable](t *testing.T, what string, got, want T) {
@@ -114,25 +115,31 @@ func equal[T comparable](t *testing.T, what string, got, want T) {
 func TestTheOptionsOfASchema(t *testing.T) {
 	t.Parallel()
 	got := []string{}
-	for _, o := range newMachine(t, nil).agent("claude-code").list().options {
-		b, err := json.Marshal(o)
+	for _, o := range newMachine(t, nil).agent("claude-code").Config().Options {
+		equal(t, NameOf(o.Path)+" is a group", o.Group, o.Type == TypeObject)
+		b, err := json.Marshal(o.Option)
 		if err != nil {
 			t.Fatal(err)
 		}
 		got = append(got, string(b))
 	}
-	want := `{"key":"autoUpdatesChannel","type":"enum","choices":["stable","latest"],"default":"latest"}
-{"key":"env.ANTHROPIC_API_KEY","type":"string"}
-{"key":"env.ANTHROPIC_MODEL","type":"string"}
-{"key":"hooks","type":"object"}
-{"key":"model","type":"string","description":"The model to use, e.g. opus"}
-{"key":"permissions.allow","type":"list","description":"What runs without asking"}
-{"key":"permissions.defaultMode","type":"string","choices":["plan"]}
-{"key":"statusLine.command","type":"string"}
-{"key":"statusLine.look","type":"object"}
-{"key":"statusLine.type","type":"enum","choices":["command"]}
-{"key":"timeout","type":"integer"}
-{"key":"verbose","type":"boolean","accepts":["object"]}`
+	want := `{"path":["autoUpdatesChannel"],"type":"enum","choices":["stable","latest"],"default":"latest"}
+{"path":["env"],"type":"object"}
+{"path":["env","ANTHROPIC_API_KEY"],"type":"string"}
+{"path":["env","ANTHROPIC_MODEL"],"type":"string"}
+{"path":["hooks"],"type":"object"}
+{"path":["hooks","Stop"],"type":"any"}
+{"path":["model"],"type":"string","description":"The model to use, e.g. opus"}
+{"path":["permissions"],"type":"object"}
+{"path":["permissions","allow"],"type":"list","description":"What runs without asking"}
+{"path":["permissions","defaultMode"],"type":"string","choices":["plan"]}
+{"path":["statusLine"],"type":"object"}
+{"path":["statusLine","command"],"type":"string"}
+{"path":["statusLine","look"],"type":"object"}
+{"path":["statusLine","look","color"],"type":"string"}
+{"path":["statusLine","type"],"type":"enum","choices":["command"]}
+{"path":["timeout"],"type":"integer"}
+{"path":["verbose"],"type":"boolean","accepts":["object"]}`
 	equal(t, "the options", strings.Join(got, "\n"), want)
 }
 
@@ -152,61 +159,80 @@ func TestConfigShowsWhatTheFileSets(t *testing.T) {
 	m := newMachine(t, map[string]string{".claude/settings.json": `{
   "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "model": "opus", // for now
+  "timeout": null,
+  "autoUpdatesChannel": "never",
+  "verbose": {"until": "now"},
   "permissions": {"allow": ["Read"], "ask.me": true},
-  "env": {"ANTHROPIC_MODEL": "opus", "ANTHROPIC_API_KEY": "sk-x", "MINE": "a"},
-  "statusLine": {"type": "command", "command": "date"},
-  "new.option": 1,
+  "env": {"ANTHROPIC_MODEL": "opus", "MINE": "a", "N": 1},
+  "statusLine": "date",
+  "new.group": {"in": {"side": 1}, "empty": {}},
 }`})
-	a := m.agent("claude-code")
-	got := map[string]string{}
-	for _, o := range a.Config().Options {
-		if o.Value != nil {
-			got[o.Key] = string(o.Value)
-			equal(t, o.Key+" is listed", o.Listed, o.Key != "permissions.ask.me" && o.Key != "env.MINE" && o.Key != "new.option")
+	var got []string
+	for _, o := range m.agent("claude-code").Config().Options {
+		if !o.Set {
+			continue
 		}
+		line := NameOf(o.Path) + " = " + string(o.Value)
+		if o.Group {
+			line = NameOf(o.Path) + ":"
+		}
+		if !o.Listed {
+			line += ", not listed"
+		}
+		if o.Warning != "" {
+			line += ", " + o.Warning
+		}
+		got = append(got, line)
 	}
-	for key, want := range map[string]string{
-		"model": `"opus"`, "permissions.allow": `["Read"]`, "permissions.ask.me": "true", "new.option": "1",
-		"env.ANTHROPIC_MODEL": `"opus"`, "env.ANTHROPIC_API_KEY": `"sk-x"`, "env.MINE": `"a"`,
-	} {
-		equal(t, key, got[key], want)
-	}
-	if _, ok := got["$schema"]; ok {
-		t.Error("$schema is shown as an option")
-	}
-	if err := a.Set(Edit{Key: "new.option", Unlisted: true}); err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(m.text(".claude/settings.json"), "new.option") {
-		t.Error("an option with a dot in its name was not unset")
-	}
+	equal(t, "what is set", strings.Join(got, "\n"), `autoUpdatesChannel = "never", takes one of stable, latest
+env:
+env › ANTHROPIC_MODEL = "opus"
+env › MINE = "a", not listed
+env › N = 1, not listed, takes a text
+model = "opus"
+new.group:, not listed, is not in the schema
+new.group › empty:, not listed
+new.group › in:, not listed
+new.group › in › side = 1, not listed
+permissions:
+permissions › allow = ["Read"]
+permissions › ask.me = true, not listed, is not in the schema
+statusLine = "date", takes a group of options
+timeout = null
+verbose:
+verbose › until = "now", not listed`)
 }
 
-func TestAClientWithoutAListTakesAnyOption(t *testing.T) {
+func TestSetTakesNamesAsTheyAre(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t, nil)
-	a := m.agent("github-copilot")
-	equal(t, "options of an empty file", len(a.Config().Options), 0)
-	m.set(a, "model", `"a"`)
-	m.set(a, "model", `{"name":"a"}`)
-	o := m.option(a, "model")
-	equal(t, "model", o.Value.String(), `{"name":"a"}`)
-	equal(t, "the option is listed", o.Listed, false)
-}
-
-func TestADottedNameWithoutASchema(t *testing.T) {
-	t.Parallel()
-	m := newMachine(t, map[string]string{".gemini/settings.json": `{"ui":{"theme":"a"}}`})
-	a := m.agent("gemini-cli")
-	m.set(a, "ui.theme", `"b"`)
-	m.set(a, "ui.my.name", `1`)
-	equal(t, "names in an object of the file", m.text(".gemini/settings.json"), `{"ui":{"theme":"b", "my.name": 1}}`)
-	if err := a.Set(Edit{Key: "ui.theme"}); err != nil {
-		t.Fatal(err)
+	json, toml := m.agent("github-copilot"), m.agent("grok")
+	for _, a := range []Agent{json, toml} {
+		equal(t, "options of no file", len(a.Config().Options), 0)
+		m.set(a, `1`, "a.b")
+		m.set(a, `{}`, "my group")
+		equal(t, "an empty group", m.option(a, "my group").Group, true)
+		m.set(a, `true`, "my group", "x.y")
+		m.set(a, `"z"`, "my group", "in", "z")
 	}
-	equal(t, "one taken out", m.text(".gemini/settings.json"), `{"ui":{"my.name": 1}}`)
-	if err := a.Set(Edit{Key: "tools.shell", Value: &Value{Raw: "true"}}); err == nil {
-		t.Error("an option that may belong in an object was set")
+	equal(t, "JSON", m.text(".copilot/settings.json"), `{
+  "a.b": 1,
+  "my group": {
+    "x.y": true,
+    "in": {
+      "z": "z"
+    }
+  }
+}
+`)
+	equal(t, "TOML", m.text(".grok/config.toml"), `"a.b" = 1
+"my group" = { "x.y" = true, in = { z = "z" } }
+`)
+	for _, a := range []Agent{json, toml} {
+		if err := a.Set([]string{"my group"}, nil); err != nil {
+			t.Fatal(err)
+		}
+		equal(t, "options left", len(a.Config().Options), 1)
 	}
 }
 
@@ -228,10 +254,12 @@ func TestAValueThatHoldsACredentialSaysSo(t *testing.T) {
 	} {
 		m := newMachine(t, map[string]string{".codex/config.toml": ""})
 		a := m.agent("codex")
-		m.set(a, "mcp_servers", `{"a":`+value+`}`)
-		o := m.option(a, "mcp_servers")
-		equal(t, value+" holds a credential", o.Secret, want)
-		equal(t, "the value", string(o.Value), `{"a":`+value+`}`)
+		m.set(a, value, "mcp_servers", "a")
+		got := false
+		for _, o := range a.Config().Options {
+			got = got || o.Secret
+		}
+		equal(t, value+" holds a credential", got, want)
 	}
 }
 
@@ -269,17 +297,14 @@ func TestCredentialInAText(t *testing.T) {
 
 func TestSetRefusesWhatWouldHarmTheFile(t *testing.T) {
 	t.Parallel()
-	for name, tt := range map[string]struct{ text, key, value, reason string }{
-		"a file that does not parse": {"{\n  \"model\": sk-secret\n}", "model", `"x"`, "~/.claude/settings.json cannot be edited: line 2, column 12 is not valid JSON"},
-		"a value of another type":    {"{}", "permissions.allow", `"Read"`, "permissions.allow takes a list of texts"},
-		"a value that is no choice":  {"{}", "autoUpdatesChannel", `"never"`, "autoUpdatesChannel takes one of "},
-		"an option nobody knows":     {"{}", "mdoel", `"x"`, `claude-code has no option "mdoel"`},
-		"a parent that is no object": {`{"permissions": 3}`, "permissions.allow", `["Read"]`, "~/.claude/settings.json cannot be edited: permissions is not an object in the file"},
+	for name, tt := range map[string]struct{ text, reason string }{
+		"a file that does not parse": {"{\n  \"model\": sk-secret\n}", "~/.claude/settings.json cannot be edited: line 2, column 12 is not valid JSON"},
+		"a group that is none":       {`{"permissions": 3}`, "~/.claude/settings.json cannot be edited: permissions is not an object in the file"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			m := newMachine(t, map[string]string{".claude/settings.json": tt.text})
-			err := m.trySet(m.agent("claude-code"), tt.key, tt.value)
+			err := m.trySet(m.agent("claude-code"), `["Read"]`, "permissions", "allow")
 			if err == nil || !strings.HasPrefix(err.Error(), tt.reason) {
 				t.Errorf("got %v, want %s", err, tt.reason)
 			}
@@ -294,7 +319,7 @@ func TestSetWritesTheFileASymlinkLeadsTo(t *testing.T) {
 		"dotfiles/claude.json": "{}\n", ".claude/settings.json": "-> dotfiles/claude.json",
 	})
 	a := m.agent("claude-code")
-	m.set(a, "model", `"opus"`)
+	m.set(a, `"opus"`, "model")
 	equal(t, "the file", m.text("dotfiles/claude.json"), "{\n  \"model\": \"opus\"\n}\n")
 	if !isLink(m.path(".claude/settings.json")) {
 		t.Error("the symlink is gone")
@@ -309,7 +334,7 @@ func TestSetWritesTheFileASymlinkLeadsTo(t *testing.T) {
 		t.Fatal(err)
 	}
 	var no *Refused
-	if err := m.trySet(a, "model", `"sonnet"`); !errors.As(err, &no) || no.Reason != "~/dotfiles/claude.json is read-only" {
+	if err := m.trySet(a, `"sonnet"`, "model"); !errors.As(err, &no) || no.Reason != "~/dotfiles/claude.json is read-only" {
 		t.Errorf("a read-only file gave %v", err)
 	}
 }
@@ -381,7 +406,7 @@ func TestUniversalOffTakesOutEveryEntry(t *testing.T) {
 	t.Parallel()
 	m := newMachine(t, map[string]string{".config/opencode/opencode.json": ""})
 	a := m.agent("opencode")
-	m.set(a, "instructions", `["~/.agents/AGENTS.md","a.md","`+m.path(".agents/AGENTS.md")+`"]`)
+	m.set(a, `["~/.agents/AGENTS.md","a.md","`+m.path(".agents/AGENTS.md")+`"]`, "instructions")
 	if err := a.ReadUniversal(false); err != nil {
 		t.Fatal(err)
 	}
