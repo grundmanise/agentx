@@ -33,6 +33,8 @@ func TestSourcesRefusal(t *testing.T) {
 			forks + " is pinned to skills/pdf, and the hub is a whole repository"},
 		{"two hubs", []home.Source{hub, {URL: "https://github.com/me/more", Hub: true}},
 			"both " + forks + " and https://github.com/me/more are marked as the hub"},
+		{"two defaults", []home.Source{{URL: repo, Default: true}, {URL: "https://github.com/me/more", Default: true}},
+			"both " + repo + " and https://github.com/me/more are marked as the default"},
 		{"a shared source and the hub of one repository", []home.Source{{URL: forks, Hub: true},
 			{URL: "https://github.com/me/forks.git.backup"}, {URL: "ssh://git@github.com/me/forks"}},
 			"ssh://git@github.com/me/forks and the hub " + forks + " name one repository"},

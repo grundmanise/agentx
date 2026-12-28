@@ -48,7 +48,7 @@ func sourceRefusal(src home.Source) string {
 
 // sourcesRefusal is why sources is not a list agentx would write, "" when
 // it is one: an entry sourceRefusal refuses, a source listed twice, a list
-// out of order, more than one hub, or a shared source and the
+// out of order, more than one hub or default, or a shared source and the
 // hub naming one repository, which would be fetched both ways
 // and pushed to by both. SetSource keeps the list sorted by url and holds
 // one entry per source, so two entries for one source are a list agentx did
@@ -57,7 +57,7 @@ func sourceRefusal(src home.Source) string {
 // source.SameRepository takes it; nil reads every host as itself. Pure.
 func sourcesRefusal(sources []home.Source, resolve func(host string) string) string {
 	seen := map[string]bool{}
-	hub := ""
+	hub, chosen := "", ""
 	for _, src := range sources {
 		if why := sourceRefusal(src); why != "" {
 			return why
@@ -67,8 +67,14 @@ func sourcesRefusal(sources []home.Source, resolve func(host string) string) str
 			return src.URL + " is listed twice"
 		case src.Hub && hub != "":
 			return "both " + hub + " and " + src.URL + " are marked as the hub"
-		case src.Hub:
+		case src.Default && chosen != "":
+			return "both " + chosen + " and " + src.URL + " are marked as the default"
+		}
+		if src.Hub {
 			hub = src.URL
+		}
+		if src.Default {
+			chosen = src.URL
 		}
 		seen[src.URL] = true
 	}

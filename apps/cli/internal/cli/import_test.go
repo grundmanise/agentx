@@ -1047,6 +1047,7 @@ func TestValidSettingsCoversEveryFieldOfTheSettings(t *testing.T) {
 		"Source.URL":                  "sourceRefusal, through badSourceURL",
 		"Source.Alias":                "sourceRefusal, through badSourceURL",
 		"Source.Hub":                  "sourcesRefusal: on one entry at most, no shared source of its repository",
+		"Source.Default":              "sourcesRefusal: on one entry at most",
 		"Source.Pin":                  "sourceRefusal, through source.ValidRef",
 		"Source.Access":               "sourceRefusal: writable, read-only or absent; an import then forgets it",
 		"Source.AccessChecked":        "sourceRefusal, through fetchTime; an import then forgets it",
