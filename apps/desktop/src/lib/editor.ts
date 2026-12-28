@@ -1,24 +1,21 @@
-// The editor a skill opens in (ADR 0013): the one way a screen saves the Editor preference and
-// opens a skill's file. The system's default application is the opener plugin's open, scoped to
-// agentx home, which holds the library; an editor the app found and a command line the user typed
-// are the Rust side's `editor_open`, which takes only the file, opens it with the editor the
-// preferences hold, refuses a file outside agentx home, and runs no shell. A file an agent is set
-// up with lies elsewhere: `editor_open` opens it in every editor, once the CLI says that the file
-// is one of that agent's. The preference is
+// The editor the app opens files in (ADR 0013): the one way a screen saves the Editor preference
+// and opens a file or a folder, always through the Rust side's `editor_open`. It takes only the
+// path, opens it with the editor the preferences hold, and runs no shell. It refuses a path outside
+// agentx home, unless the CLI says that a skill or a plugin is there or, with an agent, that the
+// file is one of that agent's. The preference is
 // the app's own, in its config directory, never a machine setting: it comes with the app's
 // settings (`app-settings.ts`), as the editors found on this machine do. A browser can open no
-// editor and keeps no preferences, so there opening a file copies its path, and saving the editor
-// says it can't. Screens call this and never the plugin, and the tests' mocked CLI answers every
+// editor and keeps no preferences, so there opening a path copies it, and saving the editor
+// says it can't. Screens call this and never the command, and the tests' mocked CLI answers every
 // call.
 import { invoke } from "@tauri-apps/api/core";
-import { openPath } from "@tauri-apps/plugin-opener";
 
 import { notifyFailure } from "#/components/toast.tsx";
 import { appSettings, savePreference } from "#/lib/app-settings.ts";
 import { inApp } from "#/lib/platform.ts";
 import { copyPathInstead, revealInFinder, showInLabel } from "#/lib/reveal.ts";
 
-/** The editor a skill opens in, as the app's preferences keep it. */
+/** The editor files open in, as the app's preferences keep it. */
 export type EditorChoice =
   | { kind: "system" }
   /** An editor the app found on this machine, by its id; `name` is shown when it is gone. */
@@ -87,9 +84,10 @@ export const editorName = (editor: EditorChoice): string => {
 const fileName = (path: string) => path.split("/").at(-1) ?? path;
 
 /**
- * Opens the file at `absolutePath` in the editor the user chose: a file of agentx home, or, with
- * `agent`, a configuration id, one that agent is set up with. When it cannot be opened, a toast
- * says so and offers to show the file in Finder, or the file manager, instead. In a browser,
+ * Opens the file or folder at `absolutePath` in the editor the user chose: one of agentx home, of
+ * a skill or of a plugin, or, with `agent`, a configuration id, a file that agent is set up with.
+ * When it cannot be opened, a toast says so and offers to show it in Finder, or the file manager,
+ * instead. In a browser,
  * copies the path instead.
  */
 export const openInEditor = async (absolutePath: string, agent?: string) => {
@@ -100,12 +98,10 @@ export const openInEditor = async (absolutePath: string, agent?: string) => {
   const { preferences } = await appSettings();
   const { editor } = preferences;
   try {
-    await (editor.kind === "system" && agent === undefined
-      ? openPath(absolutePath)
-      : invoke("editor_open", {
-          path: absolutePath,
-          ...(agent === undefined ? {} : { agent }),
-        }));
+    await invoke("editor_open", {
+      path: absolutePath,
+      ...(agent === undefined ? {} : { agent }),
+    });
   } catch {
     notifyFailure(
       `Couldn't open ${fileName(absolutePath)} in ${editorName(editor)}`,

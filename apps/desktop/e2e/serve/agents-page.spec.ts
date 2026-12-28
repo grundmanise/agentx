@@ -2,7 +2,7 @@
 // its conversion, Remove, an option and a text written to the agent's files, a folder the agent
 // holds by hand, and Universal's row. Each step lands in the agent's skills folder and in `agentx scan --json`, and
 // shows with no reload.
-import { cpSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Page } from "@playwright/test";
@@ -143,7 +143,7 @@ test("an agent gets copies, converts the skills it holds and a new one, then goe
   await expectScreen(page, machine, "agent-removed.png");
 });
 
-test("an option and the instructions are written to the agent's own files, and Undo takes them back", async ({
+test("an option is written to the agent's own file, Undo takes it back, and new instructions show as they are written", async ({
   machine,
   page,
 }) => {
@@ -196,20 +196,19 @@ test("an option and the instructions are written to the agent's own files, and U
 
   await claude.getByRole("tab", { name: "Instructions" }).click();
   await claude.getByRole("button", { name: "Create file" }).click();
-  const text = claude.getByRole("textbox", { name: "CLAUDE.md" });
-  await text.fill("# Rules\n\nWrite short answers.\n");
-  await claude.getByRole("button", { exact: true, name: "Save" }).click();
+  await expect(
+    claude.getByRole("link", { name: "~/.claude/CLAUDE.md" })
+  ).toBeVisible();
+  expect(readFileSync(instructions, "utf-8")).toBe("");
+  writeFileSync(instructions, "# Rules\n\nWrite short answers.\n");
   await expect(claude.getByLabel("Content of CLAUDE.md")).toContainText(
     "# Rules"
-  );
-  expect(readFileSync(instructions, "utf-8")).toBe(
-    "# Rules\n\nWrite short answers.\n"
   );
   await expect(row(page, "Claude Code")).toContainText("CLAUDE.md");
 
   await claude.getByRole("tab", { name: "History" }).click();
   await expect(claude.getByRole("tabpanel").getByRole("listitem")).toHaveCount(
-    5
+    6
   );
   expect(journal(machine)).toEqual([]);
 });

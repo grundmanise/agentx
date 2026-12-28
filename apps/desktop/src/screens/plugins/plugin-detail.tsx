@@ -5,7 +5,7 @@ import type { Configuration } from "#/cli/events.gen.ts";
 import { AgentLogo } from "#/components/agent-logo.tsx";
 import { FolderIcon } from "#/components/icons/folder.tsx";
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
-import { SelectableLink } from "#/components/selectable-link.tsx";
+import { PathLink } from "#/components/path-link.tsx";
 import { Badge, BadgeButton } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -28,7 +28,6 @@ import {
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
-import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
 import { cn } from "#/lib/utils.ts";
 import { PluginTile } from "#/screens/plugins/plugin-tile.tsx";
 import { shortVersion } from "#/screens/plugins/projection.ts";
@@ -164,7 +163,7 @@ const ItemTable = ({
 /**
  * The open plugin (DESIGN.md §6 "Plugins screen"): its tile, name, version and Disabled pills;
  * under them one wrapped row of details, the agent with its logo, the marketplace, the path, which
- * shows it in Finder, and the other agents that hold the same plugin; then a tab for each of its
+ * opens it in the editor, and the other agents that hold the same plugin; then a tab for each of its
  * skills, MCP servers and hooks that it has, each a table. Only the table scrolls: the title,
  * details and tabs stay put, and the table's column captions pin to its top.
  */
@@ -256,17 +255,7 @@ export const PluginDetail = ({
             <span className="text-text-caption flex flex-none">
               <FolderIcon size="xs" />
             </span>
-            <SelectableLink
-              href={`file://${row.path}`}
-              title={showInLabel()}
-              tone="secondary"
-              track="plugin-detail.path-reveal"
-              onOpen={() => {
-                void revealInFinder(row.path);
-              }}
-            >
-              {row.path}
-            </SelectableLink>
+            <PathLink track="plugin-detail.path-open" path={row.path} />
           </Detail>
           {twins.length > 0 && (
             <Detail label="Also installed in">

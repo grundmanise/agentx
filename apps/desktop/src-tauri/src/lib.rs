@@ -190,10 +190,12 @@ fn detected(env: &HashMap<String, String>) -> Vec<editor::Detected> {
     )
 }
 
-/// Opens the file at `path` with the editor saved in the app's preferences: an editor the app
-/// found, a command line or the system's default application. The file must be inside agentx home,
-/// which holds the library, as the CLI resolves it from the login shell's environment, or, with
-/// `agent`, be one of the files `agentx agent show` declares for that agent. The program comes from the saved preference, which the
+/// Opens the file or folder at `path` with the editor saved in the app's preferences: an editor the
+/// app found, a command line or the system's default application, which for a folder is Finder or
+/// the file manager. The path must be inside agentx home, which holds the library, as the CLI
+/// resolves it from the login shell's environment, or in a folder of a skill or a plugin that
+/// `agentx scan` finds, or, with `agent`, be one of the files `agentx agent show` declares for that
+/// agent. The program comes from the saved preference, which the
 /// webview writes through `preferences_write` when the user picks an editor or types a command, so
 /// the editor command is as trusted as the webview itself.
 #[tauri::command(rename_all = "snake_case")]
@@ -210,19 +212,34 @@ async fn editor_open(
             let shown = sup.read(&["agent", "show", "--json", "--", &agent]).await?;
             editor::agent_files(&shown).contains(&file)
         }
-        None => editor::in_scope(&file, &editor::scope_roots(&env)),
+        None => {
+            editor::in_scope(&file, &editor::scope_roots(&env))
+                || editor::in_scope(
+                    &file,
+                    &editor::scanned_folders(&sup.read(&["scan", "--json"]).await?),
+                )
+        }
     };
-    if !allowed || !file.is_file() {
-        return Err(format!("{path} is not a file the app may open"));
+    if !allowed {
+        return Err(format!("{path} is not a path the app may open"));
     }
+    let platform = editor::Platform::current();
     let editor = preferences::read(&preferences_file(&app)?).editor;
     if editor == editor::Editor::System {
-        return app
-            .opener()
-            .open_path(path, None::<&str>)
-            .map_err(|err| err.to_string());
+        if file.is_dir() {
+            return app
+                .opener()
+                .reveal_item_in_dir(path)
+                .map_err(|err| err.to_string());
+        }
+        if editor::opens_by_type(platform, &file) {
+            return app
+                .opener()
+                .open_path(path, None::<&str>)
+                .map_err(|err| err.to_string());
+        }
     }
-    let words = editor::command_for(editor::Platform::current(), &editor, &detected(&env), &file)?;
+    let words = editor::command_for(platform, &editor, &detected(&env), &file)?;
     editor::launch(&words, &env).await
 }
 

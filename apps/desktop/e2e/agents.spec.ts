@@ -568,74 +568,26 @@ test("what goes against the schema has a triangle and is saved all the same", as
   expect(cli.stdins).toEqual([{ args: set, text: '"a few"' }]);
 });
 
-/** The command that writes CLAUDE.md over the text `base` names. */
-const write = (base: string) => [
-  "agent",
-  "write",
-  "claude-code",
-  "/home/me/.claude-code/CLAUDE.md",
-  "--base",
-  base,
-];
-
-test("a file that changed while it was edited keeps the user's text until they choose", async ({
+test("Create file makes the file, empty, and opens it in the editor", async ({
   cli,
   page,
 }) => {
-  await openClaude(cli, page);
-  await sheet(page).getByRole("tab", { name: "Instructions" }).click();
-  await sheet(page).getByRole("button", { name: "Edit CLAUDE.md" }).click();
-  const text = sheet(page).getByRole("textbox", { name: "CLAUDE.md" });
-  const save = sheet(page).getByRole("button", { name: "Save" });
-  await text.fill("Mine.\n");
-
-  cli.register(write("hash-now"), {
-    events: [
-      {
-        code: "refused",
-        message:
-          "~/.claude-code/CLAUDE.md changed since it was read, so it was not written",
-        type: "error",
-      },
-    ],
-    exitCode: 6,
+  const path = "/home/me/.claude-code/CLAUDE.md";
+  const written = claudeWrote("", "hash-empty");
+  await openClaude(cli, page, {
+    ...written,
+    instructions: written.instructions.map((file) =>
+      file.path === path ? { ...file, exists: false, hash: "absent" } : file
+    ),
   });
-  cli.register(["agent", "show", "claude-code"], {
-    events: [claudeWrote("Theirs.\n", "hash-theirs")],
-  });
-  await save.click();
-  await expect(sheet(page).getByRole("note")).toContainText(
-    "CLAUDE.md changed since you started"
-  );
-  await expect(text).toHaveValue("Mine.\n");
-  await expect(save).toBeDisabled();
-  await sheet(page).getByRole("button", { name: "Load the new text" }).click();
-  await expect(text).toHaveValue("Theirs.\n");
-  await toasts(page).getByRole("button", { name: "Undo" }).click();
-  await expect(text).toHaveValue("Mine.\n");
-
-  await sheet(page).getByRole("button", { name: "Keep my text" }).click();
-  const mine = claudeWrote("Mine.\n", "hash-mine");
-  cli.register(write("hash-theirs"), { events: [mine] });
-  cli.register(["agent", "show", "claude-code"], { events: [mine] });
-  await save.click();
-  await expect(sheet(page).getByText("Mine.")).toBeVisible();
-
-  // Undo writes the text that was there over the one just written.
-  const theirs = claudeWrote("Theirs.\n", "hash-theirs");
-  cli.register(write("hash-mine"), { events: [theirs] });
-  cli.register(["agent", "show", "claude-code"], { events: [theirs] });
-  await toasts(page)
-    .getByRole("listitem")
-    .filter({ hasText: "Saved to" })
-    .getByRole("button", { name: "Undo" })
-    .click();
-  await expect(sheet(page).getByText("Theirs.")).toBeVisible();
-  expect(cli.stdins.map((s) => s.text)).toEqual([
-    "Mine.\n",
-    "Mine.\n",
-    "Theirs.\n",
-  ]);
+  await showTab(page, "Instructions");
+  const write = ["agent", "write", "claude-code", path, "--base", "absent"];
+  cli.register(write, { events: [written] });
+  await sheet(page).getByRole("button", { name: "Create file" }).click();
+  await expect
+    .poll(() => cli.editorOpens)
+    .toEqual([{ agent: "claude-code", editor: { kind: "system" }, path }]);
+  expect(cli.stdins).toEqual([{ args: write, text: "" }]);
 });
 
 test("Universal lists the agents that read its instructions, and a switch changes one", async ({

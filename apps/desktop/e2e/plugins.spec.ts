@@ -130,6 +130,11 @@ test("the list groups the plugins by agent, and the first one opens with its det
       - definition:
         - link "/home/me/.cursor/plugins/local/notes-local"
   `);
+  const path = "/home/me/.cursor/plugins/local/notes-local";
+  await pane.getByRole("link", { name: path }).click();
+  await expect
+    .poll(() => cli.editorOpens)
+    .toEqual([{ editor: { kind: "system" }, path }]);
   await expect(pane.getByRole("tablist")).toHaveCount(0);
 });
 
