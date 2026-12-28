@@ -120,7 +120,7 @@ const ChoiceValue = ({ agent, option }: OptionProps) => {
             <Opens />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent>
+        <DropdownMenuContent placement="below-start">
           {(option.choices ?? []).map((choice) => (
             <DropdownMenuItem
               key={choice}

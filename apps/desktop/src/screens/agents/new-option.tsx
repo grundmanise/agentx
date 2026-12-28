@@ -51,7 +51,7 @@ const TypeMenu = ({
         </span>
       </Button>
     </DropdownMenuTrigger>
-    <DropdownMenuContent>
+    <DropdownMenuContent placement="below-start">
       {(["text", "number"] as const).map((to) => (
         <DropdownMenuItem
           key={to}
@@ -73,7 +73,7 @@ const LAST_ROW =
 
 /**
  * The row that adds an option: a click on it turns it into fields in the columns of the table, for
- * the option's name, its value and the value's type. Enter adds it, and Escape takes the fields
+ * the option's name, its value's type and its value. Enter adds it, and Escape takes the fields
  * back.
  */
 export const NewOption = ({
@@ -137,7 +137,14 @@ export const NewOption = ({
           onKeyDown={onKeyDown}
         />
       </span>
-      <span className="-ml-2 flex min-w-0">
+      <span className="-ml-2 flex min-w-0 items-center gap-1">
+        <TypeMenu
+          type={type?.text === "number" ? "number" : "text"}
+          disabled={pending}
+          onChange={(text) => {
+            setDraft(fields.type, { text });
+          }}
+        />
         <Input
           kind="inline"
           aria-label="Value"
@@ -151,37 +158,28 @@ export const NewOption = ({
           onKeyDown={onKeyDown}
         />
       </span>
-      <span className="col-span-2 -ml-2 flex items-center justify-between">
-        <TypeMenu
-          type={type?.text === "number" ? "number" : "text"}
+      <span className="col-span-2 flex items-center justify-end gap-1">
+        <Button
+          variant="ghost"
+          size="target"
+          track="agents.option-add-cancel"
           disabled={pending}
-          onChange={(text) => {
-            setDraft(fields.type, { text });
+          onClick={() => {
+            dropNewOption(agent);
           }}
-        />
-        <span className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="target"
-            track="agents.option-add-cancel"
-            disabled={pending}
-            onClick={() => {
-              dropNewOption(agent);
-            }}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="ghost"
-            size="target"
-            track="agents.option-add-save"
-            disabled={key === "" || pending}
-            aria-busy={pending}
-          >
-            Add
-          </Button>
-        </span>
+        >
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant="ghost"
+          size="target"
+          track="agents.option-add-save"
+          disabled={key === "" || pending}
+          aria-busy={pending}
+        >
+          Add
+        </Button>
       </span>
       {value?.problem !== undefined && (
         <span className="type-secondary col-span-full">
