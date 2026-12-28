@@ -103,14 +103,14 @@ type removalPlan struct {
 	absent  bool     // the library held no directory for the skill, only its import branch was left
 	folders bool     // the skill was only in the clients' own skills directories, see removeFolders
 	origins []string // the folders the links removeFolders deleted lead to, which stay
+	// The folder the library entry linked to, which stays.
+	folderKept string
 	// A fork's removal: the commit its branch held, whether its skill
-	// folder was the library entry and so deleted, the folder the library
-	// entry linked to, which stays, and whether the hub's branch was
+	// folder was the library entry and so deleted, and whether the hub's branch was
 	// deleted too.
 	fork       bool
 	branch     string
 	folderGone bool
-	folderKept string
 	remote     bool
 	quiet      bool // the lines are left out of the text output, see forkRemoval.quiet
 }
@@ -211,6 +211,10 @@ func (inv *invocation) skillRemove(ctx context.Context, name string, from []stri
 				return err
 			}
 			m.Remove(libPath, state)
+			plan.folderKept = ""
+			if home.IsLink(state) {
+				plan.folderKept = lib.ResolvedPath
+			}
 			// Both carry the value they hold now, so a branch something
 			// else moved is refused rather than dropped. The journal
 			// deletes refs last, after the library directory and every
@@ -471,8 +475,9 @@ func (inv *invocation) removeFolders(ctx context.Context, name string, from []st
 // at, the copy modes go, and each placement goes by the rule every removal
 // deletes by, a link into the library, dangling now, or a copy this machine
 // recorded, anything else being left and named. So is whatever is still at
-// the library path: it holds no SKILL.md, so it is not the skill, and
-// agentx does not delete what it cannot tell apart from the user's own.
+// the library path, but for a symlink that leads to nothing: it holds no
+// SKILL.md, so it is not the skill, and agentx does not delete what it
+// cannot tell apart from the user's own.
 //
 // A recorded copy is often the last of the skill left on the machine, and
 // it may hold the user's changes. With no library to compare it with, it
@@ -567,7 +572,11 @@ func (inv *invocation) removeAbsent(ctx context.Context, name string, from []str
 			m.Discard()
 			return err
 		}
-		if state, err := home.State(libPath); err == nil && !home.IsAbsent(state) {
+		switch state, err := home.State(libPath); {
+		case err != nil, home.IsAbsent(state):
+		case inv.missingFolder(rec): // a symlink to a folder that is gone
+			m.Remove(libPath, state)
+		default:
 			inv.out.warn(quotedPath(libPath) + " holds no skill and was kept; move it aside before installing " + name + " again")
 		}
 		plan.managed = commit
@@ -1034,9 +1043,6 @@ func removeSummary(plan removalPlan) string {
 		} else if plan.absent {
 			summary = "removed " + plan.name + ", which the library no longer held: " + andList(parts)
 		}
-		if plan.folderKept != "" {
-			summary += "; kept the files in " + plan.folderKept
-		}
 	case plan.folders:
 		summary = "removed " + plan.name + " from the clients' skills directories: " + n
 	case plan.absent:
@@ -1047,6 +1053,9 @@ func removeSummary(plan removalPlan) string {
 		summary = "removed " + plan.name + " from the library and " + n
 	default:
 		summary = "removed " + plan.name + " from " + strings.Join(plan.from, ", ") + ": " + n
+	}
+	if plan.folderKept != "" {
+		summary += "; kept the files in " + plan.folderKept
 	}
 	if len(plan.kept) > 0 {
 		summary += ", " + plural(len(plan.kept), "placement") + " left in place"

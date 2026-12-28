@@ -65,6 +65,107 @@ func TestPublishANewSkillToASource(t *testing.T) {
 	contains(t, "check", h.mustRun("skill", "check-updates").stdout, "no update available")
 }
 
+// TestASkillOfASourceInAFolderOfItsOwn publishes a skill made in the
+// default skills folder, outside the library, and works on it as a skill of
+// its source: each update, a clean one, a merge resolved by hand and one
+// that drops the edits, goes into the folder, which keeps its .git and the
+// files git ignores, and the library entry stays a symlink to it. A folder
+// that moved is listed as missing until skill relink points at it, or lays
+// the skill out in an empty one, and a removal keeps its files.
+func TestASkillOfASourceInAFolderOfItsOwn(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	if err := os.MkdirAll(filepath.Join(h.home, ".claude"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s := h.newSourceRepo("team", true)
+	h.withIdentity("Ada Lovelace", "ada@example.com")
+	h.mustRun("source", "add", s.url)
+	h.mustRun("config", "skills-folder", "~/Code")
+	h.mustRun("skill", "new", "alpha")
+	folder := filepath.Join(h.home, "Code", "alpha")
+	notes := filepath.Join(folder, "notes.md")
+	lib := filepath.Join(h.library, "alpha")
+	writeFile(t, notes, "one\n")
+	writeFile(t, filepath.Join(folder, ".gitignore"), "*.log\n")
+	writeFile(t, filepath.Join(folder, "run.log"), "ignored\n")
+	writeFile(t, mkdirs(t, filepath.Join(folder, ".git"), "HEAD"), "ref: refs/heads/main\n")
+	h.mustRun("skill", "publish", "alpha", "--to", s.url)
+
+	kept := func(step, want string) {
+		t.Helper()
+		equal(t, step+": notes.md", fileBody(t, notes), want)
+		equal(t, step+": the ignored file", fileBody(t, filepath.Join(folder, "run.log")), "ignored\n")
+		equal(t, step+": the folder's own .git", fileBody(t, filepath.Join(folder, ".git", "HEAD")), "ref: refs/heads/main\n")
+		target, err := os.Readlink(lib)
+		if err != nil {
+			t.Fatalf("%s: the library entry: %v", step, err)
+		}
+		equal(t, step+": the library entry", target, folder)
+		row := h.listed("alpha")
+		equal(t, step+": state", row["state"], stateCurrent)
+		equal(t, step+": skill_folder", row["skill_folder"], folder)
+	}
+	theirs := func(body string) {
+		t.Helper()
+		s.run("reset", "--hard", "--quiet")
+		s.write("skills/alpha/notes.md", body)
+		s.commit("Edit alpha")
+		h.mustRun("skill", "check-updates")
+	}
+
+	theirs("two\n")
+	h.mustRun("skill", "update", "alpha")
+	kept("an update", "two\n")
+
+	writeFile(t, notes, "three\n")
+	contains(t, "diff", h.mustRun("skill", "diff", "alpha").stdout, "+three")
+	h.mustRun("skill", "publish", "alpha")
+	equal(t, "the edit published", s.query("show", "main:skills/alpha/notes.md"), "three")
+	kept("a publish", "three\n")
+
+	for _, c := range []struct{ flag, theirs, want string }{
+		{"--continue", "four\n", "both\n"},
+		{"--theirs", "five\n", "five\n"},
+	} {
+		theirs(c.theirs)
+		writeFile(t, notes, "mine\n")
+		equal(t, "a conflict: exit", h.run("skill", "update", "alpha").exit, exitPendingMerge.exit)
+		writeFile(t, filepath.Join(h.invocation().checkoutPath("alpha"), "alpha", "notes.md"), "both\n")
+		h.mustRun("skill", "update", "alpha", c.flag)
+		equal(t, c.flag+": notes.md", fileBody(t, notes), c.want)
+		if c.flag == "--continue" {
+			h.mustRun("skill", "publish", "alpha")
+		}
+		kept(c.flag, c.want)
+	}
+
+	moved := filepath.Join(h.home, "Moved", "alpha")
+	if err := os.Rename(folder, mkdirs(t, filepath.Dir(moved), "alpha")); err != nil {
+		t.Fatal(err)
+	}
+	row := h.listed("alpha")
+	equal(t, "moved: folder_missing", row["folder_missing"], true)
+	equal(t, "moved: skill_folder", row["skill_folder"], folder)
+	out := h.run("skill", "update", "alpha")
+	equal(t, "an update of a folder that is missing: exit", out.exit, exitRefused.exit)
+	contains(t, "an update of a folder that is missing", out.stderr, "alpha's skill folder "+folder+" is missing")
+
+	h.mustRun("skill", "relink", "alpha", moved)
+	folder, notes = moved, filepath.Join(moved, "notes.md")
+	kept("a relink", "five\n")
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	h.mustRun("skill", "relink", "alpha", moved)
+	equal(t, "restored: notes.md", fileBody(t, notes), "five\n")
+	equal(t, "restored: state", h.listed("alpha")["state"], stateCurrent)
+
+	contains(t, "a removal", h.mustRun("skill", "remove", "alpha").stdout, "kept the files in "+folder)
+	nothingAt(t, "the library entry", lib)
+	equal(t, "the folder after the removal", fileBody(t, notes), "five\n")
+}
+
 // TestPublishANewSkillRefusals is every refusal a first publish has of its
 // own, each of which leaves the skill as it was, and the publish of a skill
 // the source holds already with the same files, as a run that stopped after

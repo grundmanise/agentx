@@ -175,7 +175,8 @@ type updating struct {
 	rec      lineage.Record // the import branch at the version the library holds
 	next     lineage.Record // the import branch as the update leaves it, at the candidate
 	libPath  string
-	captured string       // the library entry when the run began, in the words a journal records
+	folder   string       // where the skill's files are: libPath, or the person's folder it links to, see personFolder
+	captured string       // the folder when the run began, in the words a journal records
 	edited   bool         // the library directory is not the base version, so the update merges
 	written  string       // the tree git wrote of the library directory, when it was edited
 	ignored  []string     // the files git ignores in the library directory, which the new one keeps
@@ -754,7 +755,8 @@ func (r *updateRun) published(ctx context.Context, name string, rec lineage.Reco
 // is exit code 5 as installing from it is; a skill the last update check
 // found its source no longer holds, which is kept as it is and never
 // updated; and, having found an update for it, a skill whose library
-// entry is a symlink, whatever it leads to, and one that holds something
+// entry is a symlink to anything but a folder of the person's own, see
+// personFolder, and one that holds something
 // git cannot record, which the update would discard with no record of
 // it. A skill with no update is neither: u
 // and f are then both nil. A skill edited since it was installed is no
@@ -789,7 +791,7 @@ func (inv *invocation) judgeUpdate(ctx context.Context, gitDir, name string, rec
 		return nil, upstreamRemovedRefusal(name)
 	}
 	libPath := inv.libraryPath(name)
-	u := &updating{name: name, rec: rec, libPath: libPath}
+	u := &updating{name: name, rec: rec, libPath: libPath, folder: libPath}
 	v := baseVersion(rec)
 	if inv.mergePending(name) {
 		switch f := inv.judgePending(ctx, gitDir, u); {
@@ -804,15 +806,16 @@ func (inv *invocation) judgeUpdate(ctx context.Context, gitDir, name string, rec
 	} else {
 		return nil, nil
 	}
-	captured, err := home.State(libPath)
+	entry, err := home.State(libPath)
 	if err != nil {
 		return nil, failureOf(libraryFailure(inv.dirs.Library, err))
 	}
-	// A library entry that is a symlink leads to a directory of the user's.
-	// The update replaces the entry itself, so it would drop the link and
-	// leave the directory it led to as it was, whatever that holds: the
-	// link is what is refused, before what it leads to is judged.
-	if target, isLink := home.LinkTarget(captured); isLink {
+	// A library entry that is a symlink to the person's own folder keeps
+	// it: the update goes into the folder. Any other link would be replaced
+	// with a directory, so it is refused before what it leads to is judged.
+	if folder, ok := inv.personFolder(name); ok {
+		u.folder = folder
+	} else if target, isLink := home.LinkTarget(entry); isLink {
 		return nil, refuse(exitRefused, fmt.Sprintf("%s is a symlink to %s; an update replaces the library directory and would drop the link without touching the files it leads to", quotedPath(libPath), quotedPath(target)),
 			"replace the link with the directory it points to, then "+again)
 	}
@@ -820,8 +823,14 @@ func (inv *invocation) judgeUpdate(ctx context.Context, gitDir, name string, rec
 	if err != nil {
 		return nil, failureOf(err)
 	}
-	if tree, err = withRootRepo(lib.ResolvedPath, tree); err != nil {
-		return nil, failureOf(libraryFailure(inv.dirs.Library, err))
+	captured, err := home.State(u.folder)
+	if err != nil {
+		return nil, failureOf(libraryFailure(filepath.Dir(u.folder), err))
+	}
+	if u.folder == libPath { // the person's own folder keeps its .git, see replaceFolder
+		if tree, err = withRootRepo(lib.ResolvedPath, tree); err != nil {
+			return nil, failureOf(libraryFailure(inv.dirs.Library, err))
+		}
 	}
 	if len(tree.Unrecordable) > 0 {
 		return nil, unrecordableAt(name, libPath, tree.Unrecordable, "an update", skillCommand("update", name))
@@ -1045,15 +1054,19 @@ func (r *updateRun) apply(ctx context.Context) error {
 			return errNothingApplied
 		}
 		// An update killed before its journal was written left what it
-		// staged with nothing to name it: beside the library directory, and
+		// staged with nothing to name it: beside each skill's folder, and
 		// beside each copy it was refreshing. All of it is swept before
 		// anything is staged, since a sweep of a directory two
 		// configurations share would take a sibling this plan staged a
 		// moment earlier.
 		targets := inv.detectedTargets()
 		sweepStaged(inv.dirs.Library)
-		swept := map[string]bool{}
+		swept := map[string]bool{inv.dirs.Library: true}
 		for _, u := range live {
+			if parent := filepath.Dir(u.folder); !swept[parent] {
+				swept[parent] = true
+				sweepStaged(parent)
+			}
 			for _, t := range targets {
 				if !swept[t.dir] && slices.Contains(edit.copiesOf(u.name), t.id) {
 					swept[t.dir] = true
@@ -1074,7 +1087,7 @@ func (r *updateRun) apply(ctx context.Context) error {
 		if len(live) > 0 {
 			backs := make([]func(), 0, len(live))
 			for _, u := range live {
-				backs = append(backs, reenterReplaced(u.libPath))
+				backs = append(backs, reenterReplaced(u.folder))
 			}
 			err := m.Apply(inv.refs(ctx))
 			for _, back := range backs {
@@ -1162,11 +1175,12 @@ func (inv *invocation) recheckUpdate(u *updating, values map[string]string, sour
 		return refuse(exitRefused, "the update candidate "+lineage.CandidateRef(name)+" moved while "+name+" was being updated, so nothing was changed",
 			again+" to apply the update the last check found")
 	}
-	live, err := home.State(u.libPath)
+	live, err := home.State(u.folder)
 	if err != nil {
-		return failureOf(libraryFailure(inv.dirs.Library, err))
+		return failureOf(libraryFailure(filepath.Dir(u.folder), err))
 	}
-	if live != u.captured {
+	folder, linked := inv.personFolder(name)
+	if live != u.captured || linked != (u.folder != u.libPath) || linked && folder != u.folder {
 		return changedWhileUpdating(name)
 	}
 	return nil
@@ -1175,10 +1189,10 @@ func (inv *invocation) recheckUpdate(u *updating, values map[string]string, sour
 // stageUpdate records, under the lock, the steps of one skill's update, in
 // the order the journal applies them: the import branch moved from the
 // version the library holds to the candidate, with the tip read before the
-// lock as its expected old value; the library directory retained and
-// replaced by the version the update lays out, the candidate's or its
-// merge with the edits, laid out beside it and read back as git would
-// record it; the copies that held what agentx could have placed there
+// lock as its expected old value; the library directory, or the person's
+// folder the library entry links to, replaced by the version the update
+// lays out, the candidate's or its merge with the edits, see
+// replaceFolder; the copies that held what agentx could have placed there
 // refreshed with the new one, see refreshCopies; the checkout of a pending
 // merge the update applies removed; and the candidate ref deleted, with
 // the candidate as its expected old value, which the journal runs after
@@ -1192,16 +1206,11 @@ func (inv *invocation) recheckUpdate(u *updating, values map[string]string, sour
 // retained library directory until the update is complete.
 func (inv *invocation) stageUpdate(ctx context.Context, m *home.Mutation, gitDir string, u *updating, bodies map[string]string, recorded []string) error {
 	lay := func(dest string) error { return materialise(dest, u.base, bodies) }
-	staged := m.Sibling(u.libPath, "staged")
-	fingerprint, err := stageVersion(staged, lay, u.target, u.libPath, u.ignored)
-	if err != nil {
-		_ = home.RemoveTree(staged)
-		return libraryFailure(inv.dirs.Library, err)
-	}
 	u.done = placements{}
 	m.Ref(gitDir, lineage.ManagedRef(u.name), u.rec.Commit, u.next.Commit)
-	m.Remove(u.libPath, u.captured)
-	m.Publish(u.libPath, staged, fingerprint)
+	if err := replaceFolder(m, u.folder, u.captured, u.target, lay, u.ignored); err != nil {
+		return err
+	}
 	inv.refreshCopies(ctx, m, gitDir, u.name, u.target, u.placed, lay, recorded, &u.done)
 	if u.checkout != "" {
 		inv.leaveCheckout(u.checkout)

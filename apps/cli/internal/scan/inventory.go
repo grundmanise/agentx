@@ -228,8 +228,8 @@ type LibraryEntry struct {
 	Candidate       *LibraryCandidate  `json:"candidate,omitempty"`        // the update the last check found, from its source or its upstream
 	HubAhead        *LibraryHubAhead   `json:"hub_ahead,omitempty"`        // what another machine published to the hub that a fork's branch lacks
 	PendingMerge    bool               `json:"pending_merge,omitempty"`    // an update left a merge pending, read from <agentx home>/merges/<name>
-	SkillFolder     string             `json:"skill_folder,omitempty"`     // a hub skill's skill folder as its library entry names it: the absolute path the entry is a symlink to, or the entry itself; while folder_missing, the path it expected
-	FolderMissing   bool               `json:"folder_missing,omitempty"`   // a hub skill whose skill folder is gone: its library entry, or the folder the entry is a symlink to
+	SkillFolder     string             `json:"skill_folder,omitempty"`     // the skill's folder as its library entry names it: the absolute path the entry is a symlink to, or, for a hub skill, the entry itself; while folder_missing, the path it expected
+	FolderMissing   bool               `json:"folder_missing,omitempty"`   // the folder the library entry is a symlink to is gone, or, for a hub skill, the entry itself
 	Placements      []LibraryPlacement `json:"placements"`
 }
 

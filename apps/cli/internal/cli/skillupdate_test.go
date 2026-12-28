@@ -1022,15 +1022,15 @@ func TestSkillUpdateRefusesInOrder(t *testing.T) {
 				{
 					// What the link leads to is not judged: an edit there is
 					// no reason to refuse, nor is what git cannot record.
-					name: "a skill whose library entry is a symlink to an edited directory", skill: "alpha", exit: 6,
+					name: "a skill whose library entry is a symlink into a client's skills directory", skill: "alpha", exit: 6,
 					setup: func(t *testing.T, h *harness, _ *sourceRepo) {
 						lib := filepath.Join(h.library, "alpha")
-						if err := os.Rename(lib, filepath.Join(h.home, "dev-alpha")); err != nil {
+						if err := os.Rename(lib, filepath.Join(h.home, ".claude", "skills", "dev-alpha")); err != nil {
 							t.Fatal(err)
 						}
-						link(t, filepath.Join(h.home, "dev-alpha"), lib)
+						link(t, filepath.Join(h.home, ".claude", "skills", "dev-alpha"), lib)
 					},
-					message: "%LIB%/alpha is a symlink to %HOME%/dev-alpha; an update replaces the library directory and would drop the link without touching the files it leads to",
+					message: "%LIB%/alpha is a symlink to %HOME%/.claude/skills/dev-alpha; an update replaces the library directory and would drop the link without touching the files it leads to",
 					hint:    "replace the link with the directory it points to, then run 'agentx skill update alpha' again",
 				},
 				{
@@ -1169,7 +1169,7 @@ func TestRecheckUpdateRefusesWhatChangedSinceTheSkillWasJudged(t *testing.T) {
 			s := state{
 				t:   t,
 				inv: inv,
-				u: &updating{name: "alpha", libPath: lib, captured: captured, rec: lineage.Record{
+				u: &updating{name: "alpha", libPath: lib, folder: lib, captured: captured, rec: lineage.Record{
 					Commit: "tip", Import: lineage.Import{Source: url}, Candidate: &lineage.Candidate{Commit: "pinned"},
 				}},
 				values:  map[string]string{lineage.ManagedRef("alpha"): "tip", lineage.CandidateRef("alpha"): "pinned"},
