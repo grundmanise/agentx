@@ -181,7 +181,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `pill.update-bg` | `accent.primary` | Update pill |
 | `pill.update-text` | `on-accent` |  |
 | `pill.update-hover` | `accent.primary-hover` | The sidebar's update pill under the pointer |
-| `pill.neutral-bg` | `gray-860` | Not-published pill, fork pill, Read-only |
+| `pill.neutral-bg` | `gray-860` | Fork pill, a skill's set, Read-only |
 | `pill.neutral-hover` | `gray-800` |  |
 | `pill.neutral-text` | `gray-200` |  |
 | `pill.removed-bg` | `red-400/12` | Removed-from-source pill |
@@ -272,10 +272,6 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | Token | Primitive | Element |
 | --- | --- | --- |
 | `set.red` … `set.pink` | `red-200`, `orange-200`, `amber-200`, `lime-200`, `green-200`, `teal-200`, `sky-200`, `blue-200`, `violet-200`, `pink-200` | A set's dot, in the ten colours the CLI names. Pale, so that a set's lime is never read as the accent |
-| `set.tag-text` | `gray-200` | A set's name on a row |
-| `set.chip-bg` | `gray-920` | A set's chip in the detail pane |
-| `set.chip-hover` | `gray-880` | The chip under the pointer |
-| `set.chip-text` | `gray-200` | Its name |
 
 #### Agent client logos and toggle rows
 
@@ -550,7 +546,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `detail.padding` | 34 40 48 | `pt-detail-top px-detail pb-detail-bottom` | Detail pane content |
 | `detail.max-width` | 900 | `max-w-detail` |  |
 | `detail.section-gap` | 28 | `gap-detail-section` | Header → agents → files → details/history |
-| `detail.header-gap` | 12 | `gap-detail-header` | Name row (with the action row at its right end) → notices → description: the warning of skills that share a name, then the banner |
+| `detail.header-gap` | 12 | `gap-detail-header` | Name row (with the action row at its right end) → sets → notices → description: the warning of skills that share a name, then the banner |
 | `detail.columns-gap` | 40 | `gap-detail-columns` | Details ↔ History |
 | `detail.kv-gap` | 12 12 | `gap-detail-kv` | Details key/value grid (row, column) |
 | `detail.kv-key-width` | 96 | `w-detail-key` |  |
@@ -569,12 +565,11 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `row.padding` | 12 12 12 14 | `py-row pr-row-right pl-row-left` | Split list row |
 | `row.gap` | 12 | `gap-row` | Plugin tile → text |
 | `row.line-gap` | 2 | `gap-row-line` | Name row → description |
-| `row.tags-gap` | 10 | `gap-row-tags` | Between the sets on a row |
-| `row.tags-top` | 1 | `pt-row-tags-top` | Above the line of sets, besides `row.line-gap` |
-| `row.tag-max-width` | 110 | `max-w-row-tag` | A set on a row that shows several; one alone takes the line |
+| `row.tags-gap` | 6 | `gap-row-tags` | Between the sets on a row |
+| `row.tags-top` | 4 | `pt-row-tags-top` | Above the line of sets, besides `row.line-gap` |
+| `row.tag-max-width` | 130 | `max-w-row-tag` | A set on a row that shows several; one alone takes the line |
 | `row.inline-gap` | 8 | `gap-row-inline` | Name → pills → chips |
 | `row.spacing` | 2 | `gap-rows`, `pt-rows` | Between rows; `pt-rows` on a row of the Skills list, which places each row itself |
-| `row.check` | 20, 24 wide | `-left-row-check w-row-check` | A row's checkbox, in the space left of the row |
 | `row.off` | 50% | `opacity-row-off` | Opacity of a row in no agent client, and of a disabled plugin's row on Plugins: washed out, unless the skill has an error |
 | `group.padding` | 4 14 8 | `pt-group-top px-group pb-group-bottom` | Group header |
 | `group.spacing` | 16 | `pt-group-spacing` | Above each group but the first, outside its pinned header |
@@ -797,7 +792,6 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `update-skills.row-radius` | 10 | Skill row of the Update skills dialog |
 | `shell.nav-radius` | 10 | Nav item |
 | `set.dot-radius` | 50% | A set's dot |
-| `set.chip-radius` | 6 | A set's chip in the detail pane |
 | `drag-label.radius` | 10 | The label beside the pointer while skills are dragged |
 | `shell.logo-radius` | 8 | Sidebar product mark |
 | `shell.status-radius` | 10 | Hub status |
@@ -959,16 +953,16 @@ A client with no bundled logo shows two letters of its name, drawn as an image l
 
 ### Sets
 
-A set is its dot and its name wherever it shows (`src/components/set-tag.tsx`): the dot is 6px on a row, 8 in the sidebar, a chip and a picker, 12 as a swatch and by the title of an open set. The name alone tells one set from another, so the colour is never the only sign.
+A set is its dot and its name wherever it shows (`src/components/set-tag.tsx`): the dot is 6px in a pill, 8 in the sidebar and a picker, 12 as a swatch and by the title of an open set. The name alone tells one set from another, so the colour is never the only sign.
 
-- **On a row**, among every skill: one line under the description, in `type.row-desc`, at most three sets, then "+n" with the rest in its tooltip. A row in no set has no such line. Inside an open set no row shows its sets.
-- **In the detail pane**: a chip per set under the description, 28 high, and a round ghost button that opens the picker; with no set, a ghost button with a label.
+- **On a row**, among every skill: one line of pills under the description (`pill.neutral-*`, `pill.radius`, 20 high, `type.row-desc`), at most three sets, then "+n" with the rest in its tooltip. A row in no set has no such line. Inside an open set no row shows its sets.
+- **In the detail pane**: the same pills, 22 high, between the name and the notices, then a ghost icon button as tall that opens the picker; with no set, a ghost button with a label.
 - **The picker** (`src/screens/skills/set-picker.tsx`): a popover with 8px padding, a list search field, a checkbox row per set and, for a name no set has, a row that makes it. For several skills a set that holds some of them has a dash. A row whose command runs ends with a `Spinner`.
 - **The menu of an open set**, a `MoreIcon` button in the place of the Skills header's actions: Rename, the ten colours as a radio group of swatches in one row, the set's ringed, and Delete in `tone.danger.fg`. Delete asks nothing, since no skill goes and the toast has Undo.
 
-**Dragging.** A row drags its skill, a checked row every checked one, and a group's or plugin's header the skills listed under it, onto a set in the sidebar or onto New set. A press is a drag once the pointer has moved 6px, so a click still selects. A label with the skill's name or the count follows the pointer, on the menu's surface, the item under it takes `shell.nav-drop-bg` and `shell.nav-drop-border`, and the list of sets scrolls while the pointer is at its top or bottom edge. Escape gives up. The screens take no pointer meanwhile, so nothing tints or opens under a drag, and a move of the pointer renders nothing but the two items the target leaves and enters. The picker does the same without dragging.
+**Dragging.** A row drags its skill, a picked row every picked one, and a group's or plugin's header the skills listed under it, onto a set in the sidebar or onto New set. A press is a drag once the pointer has moved 6px, so a click still selects. A label with the skill's name or the count follows the pointer, on the menu's surface, the item under it takes `shell.nav-drop-bg` and `shell.nav-drop-border`, and the list of sets scrolls while the pointer is at its top or bottom edge. Escape gives up. The screens take no pointer meanwhile, so nothing tints or opens under a drag, and a move of the pointer renders nothing but the two items the target leaves and enters. The picker does the same without dragging.
 
-**Several at once.** A checkbox sits in the space left of a row, level with its name, while the row is pointed at or the box has the focus, and beside every row while any is checked, so the names never move. Cmd or Ctrl with a click checks a row too. The floating bar (§4 "Overlays") counts the checked skills, then holds Add to set, which opens the picker, inside an open set Remove from set, and a ghost icon button that clears the checks. The checks go when the picker closes after a pick, and when another set opens.
+**Several at once.** Cmd or Ctrl with a click picks a row, or drops it again. While any is picked, `row.selected-bg` marks the picked rows alone, and a click without the key, or j, k or an arrow, opens a skill and clears the picks. The floating bar (§4 "Overlays") counts the picked skills, then holds Add to set, which opens the picker, inside an open set Remove from set, and a ghost icon button that clears the picks. The picks go too when the picker closes after a pick, and when another set opens.
 
 ### Sort and expand toggles
 
@@ -1265,7 +1259,7 @@ The sheet frame (§6 "Sheet"), for what an update changes before the user takes 
 
 ### Sheet (agent)
 
-An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table stays readable and live, and a click on another row shows that agent in the same sheet. The `agent.logo` logo and the name with Remove after it. Two ghost icon buttons before Close go to the agent above and below in the table, and so do the arrow keys, unless a field, a menu, a tab list, a segmented control or a dialog takes them. The tab stays while the agent changes. Then the tabs Skills, MCP servers and Plugins, these three with their counts, Instructions, Config and History. Every agent has all of them, so none moves from one agent to the next, but for Universal, which has Skills, Instructions and History only; on a tab it does not have, it shows its first, and the tab comes back with the next agent. A count is 0 when there is nothing, and there is none where agentx does not read them. A tab with nothing to show is an Empty (§6 "Empty") with its own icon.
+An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table stays readable and live, and a click on another row shows that agent in the same sheet. The `agent.logo` logo and the name with Remove after it. Two ghost icon buttons, `gap-1` apart so that they read as a pair, before Close go to the agent above and below in the table, and so do the arrow keys, unless a field, a menu, a tab list, a segmented control or a dialog takes them. The tab stays while the agent changes. Then the tabs Skills, MCP servers and Plugins, these three with their counts, Instructions, Config and History. Every agent has all of them, so none moves from one agent to the next, but for Universal, which has Skills, Instructions and History only; on a tab it does not have, it shows its first, and the tab comes back with the next agent. A count is 0 when there is nothing, and there is none where agentx does not read them. A tab with nothing to show is an Empty (§6 "Empty") with its own icon.
 
 - Skills, MCP servers and Plugins each list what the agent has, as it alone has it, in a table A to Z whose captions pin to its top: a skill, its description and where it comes from (`agents.skill-columns`); a server over its URL or command, its transport and its tools, or "Turned off" (`agents.server-columns`); a plugin with its tile, what it brings and its version (`agents.plugin-columns`). They are read-only: a click anywhere on a row opens the skill, the server or the plugin on its own screen, which drops a filter that hides it.
 - Over the skills, how the agent holds them, in a block of its own (`card.bg`, 1px `card.border`, `card.radius`): its name in `type.row-name` over what the choice means in `type.secondary` `text.hint`, and at the right a segmented control of Symlink and Copy. An agent that reads Universal's folder has no such control: it sees what Universal holds. A change of the control converts the skills already there too, but for a copy edited in place, and the toast that confirms it says how many it kept.

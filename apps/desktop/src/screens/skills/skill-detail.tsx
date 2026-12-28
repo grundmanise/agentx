@@ -310,7 +310,8 @@ export const SkillDetail = ({
             )}
           </div>
         </div>
-        {/* Every notice sits under the name, above the description: the warning first. */}
+        <DetailSets row={row} />
+        {/* Every notice sits under the name and the sets, above the description: the warning first. */}
         <SightsNotice
           row={row}
           sameName={sameName}
@@ -321,7 +322,6 @@ export const SkillDetail = ({
         />
         {banner !== undefined && <BannerView row={row} banner={banner} />}
         {row.description !== "" && <SkillDescription text={row.description} />}
-        <DetailSets row={row} />
       </header>
       <section aria-label="Agents">
         <AgentsSection row={row} configurations={configurations} />

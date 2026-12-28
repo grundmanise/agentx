@@ -17,6 +17,7 @@ export const ListRow = ({
   name,
   description,
   selected,
+  lit = selected,
   onSelect,
   children,
   track,
@@ -26,6 +27,8 @@ export const ListRow = ({
   /** The row's accessible description: its state, markers and description line, unseen. */
   description?: string;
   selected: boolean;
+  /** Whether the row has `row.selected-bg`, where that is not the selected row alone. */
+  lit?: boolean;
   /** Called with the click, or with the one Enter makes on the name. */
   onSelect: (event: MouseEvent) => void;
   /** Lays out the row around `button`, its name. */
@@ -36,7 +39,7 @@ export const ListRow = ({
     <div
       className={cn(
         "rounded-row py-row pr-row-right pl-row-left group/list-row gap-row has-[[data-slot=row-button]:focus-visible]:outline-shell-focus-ring relative flex w-full items-start has-[[data-slot=row-button]:focus-visible]:outline-2 has-[[data-slot=row-button]:focus-visible]:outline-offset-2 has-[[data-slot=row-button]:focus-visible]:outline-solid",
-        selected ? "bg-row-selected-bg" : "hover:bg-row-hover"
+        lit ? "bg-row-selected-bg" : "hover:bg-row-hover"
       )}
     >
       {children(

@@ -28,46 +28,48 @@ export const SetDot = ({
   size,
 }: {
   color: SetColor;
-  /** 6px beside a row's text, 8 in the sidebar, a chip and a picker, 12 as a swatch or by a title. */
+  /** 6px in a pill, 8 in the sidebar and a picker, 12 as a swatch or by a title. */
   size: "sm" | "md" | "lg";
 }) => <span aria-hidden className={dotVariants({ color, size })} />;
 
-interface SetButtonProps extends Tracked {
-  color: SetColor;
-  name: string;
-  onClick: () => void;
-}
-
-/**
- * A set of a row's skill, under its description: the dot and the name, in the description's
- * type, a long one cut short when it has others beside it. It opens the set, above the row's own hit
- * area.
- */
-export const SetTag = ({ color, name, onClick, track }: SetButtonProps) => (
-  <button
-    type="button"
-    {...trackAttribute(track)}
-    aria-label={`Open set ${name}`}
-    title={name}
-    onClick={onClick}
-    className="type-row-desc text-set-tag-text hover:text-text-primary max-w-row-tag relative flex min-w-0 items-center gap-1.5 only:max-w-full"
-  >
-    <SetDot color={color} size="sm" />
-    <span className="truncate">{name}</span>
-  </button>
+const pillVariants = cva(
+  "rounded-pill bg-pill-neutral-bg hover:bg-pill-neutral-hover type-row-desc text-pill-neutral-text relative flex min-w-0 items-center gap-1.5 px-2",
+  {
+    variants: {
+      size: {
+        detail: "h-5.5 max-w-full",
+        row: "max-w-row-tag h-5 only:max-w-full",
+      },
+    },
+  }
 );
 
-/** A set of the skill in the detail pane: a chip that opens it. */
-export const SetChip = ({ color, name, onClick, track }: SetButtonProps) => (
+/**
+ * A set of a skill, as a pill that opens it: its dot and its name, cut short when it is too long.
+ * On a row it sits above the row's own hit area.
+ */
+export const SetPill = ({
+  color,
+  name,
+  size,
+  onClick,
+  track,
+}: Tracked & {
+  color: SetColor;
+  name: string;
+  /** 20px high on a row, 22 in the detail header, as every pill. */
+  size: "row" | "detail";
+  onClick: () => void;
+}) => (
   <button
     type="button"
     {...trackAttribute(track)}
     aria-label={`Open set ${name}`}
     title={name}
     onClick={onClick}
-    className="rounded-set-chip bg-set-chip-bg hover:bg-set-chip-hover type-secondary text-set-chip-text flex h-7 max-w-full min-w-0 items-center gap-2 px-3"
+    className={pillVariants({ size })}
   >
-    <SetDot color={color} size="md" />
+    <SetDot color={color} size="sm" />
     <span className="truncate">{name}</span>
   </button>
 );

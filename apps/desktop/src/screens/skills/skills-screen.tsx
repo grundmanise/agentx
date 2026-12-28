@@ -5,9 +5,9 @@ import { useNavigate } from "react-router";
 import { useRouteAgent } from "#/lib/agent-route.ts";
 import { useRouteKey } from "#/lib/route-key.ts";
 import { AdoptReplaceConfirm } from "#/screens/skills/actions.tsx";
-import { CheckedBar } from "#/screens/skills/checked-bar.tsx";
 import { ForkDialogs } from "#/screens/skills/fork-dialog.tsx";
 import { skillPath } from "#/screens/skills/open.ts";
+import { PickedBar } from "#/screens/skills/picked-bar.tsx";
 import {
   filterRows,
   forksOf,
@@ -91,17 +91,17 @@ export const SkillsScreen = () => {
       ? allRows
       : allRows.filter((row) => row.sets.some((s) => s.name === set.name));
   // The search, filters, sort order and collapsed sections stay while another screen shows, and
-  // those of every skill while a set shows. Each set opens afresh, with nothing checked.
+  // those of every skill while a set shows. Each set opens afresh, with nothing picked.
   const all = useSkillsView();
   const inSet = useSkillsView();
-  const [checked, setChecked] = useState<ReadonlySet<string>>(noKeys);
+  const [picked, setPicked] = useState<ReadonlySet<string>>(noKeys);
   const [shownSet, setShownSet] = useState(set?.name);
   if (set?.name !== shownSet) {
     setShownSet(set?.name);
     inSet.reset(
       rows.filter((row) => row.group === GROUP_PLUGINS).map(subgroupKey)
     );
-    setChecked(noKeys);
+    setPicked(noKeys);
   }
   const {
     collapsed,
@@ -188,19 +188,20 @@ export const SkillsScreen = () => {
     }
   }, [selectedKey]);
   const select = (row: SkillRow) => {
+    setPicked(noKeys);
     current.current = row.key;
     requested.current = [...requested.current, row.key];
     void navigate(skillPath(row.key, set?.name));
   };
 
-  // A skill that left the list is checked no longer.
-  const chosen = rows.filter((row) => checked.has(row.key));
-  const check = (row: SkillRow) => {
+  // A skill that left the list is picked no longer.
+  const chosen = rows.filter((row) => picked.has(row.key));
+  const pick = (row: SkillRow) => {
     const next = keysOf(chosen);
     if (!next.delete(row.key)) {
       next.add(row.key);
     }
-    setChecked(next);
+    setPicked(next);
   };
 
   // j/k and the arrows move the selection through the visible rows, in group order, past the
@@ -239,9 +240,9 @@ export const SkillsScreen = () => {
         order={order}
         onOrder={setOrder}
         selectedKey={selected?.key}
-        checked={keysOf(chosen)}
+        picked={keysOf(chosen)}
         onSelect={select}
-        onCheck={check}
+        onPick={pick}
         collapse={sections}
         onToggleGroup={toggleCollapsed}
         onToggle={toggleExpanded}
@@ -276,11 +277,11 @@ export const SkillsScreen = () => {
           />
         )}
       </section>
-      <CheckedBar
+      <PickedBar
         chosen={chosen}
         set={set}
         onClear={() => {
-          setChecked(noKeys);
+          setPicked(noKeys);
         }}
       />
       <ForkDialogs />

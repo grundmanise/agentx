@@ -55,15 +55,15 @@ const Bar = ({ chosen, set, busy, onClear }: BarValues) => (
 );
 
 /**
- * The floating bar of the Skills screen while any skill is checked: Add to set, inside an open
- * set Remove from set, and the cross that clears the checks.
+ * The floating bar of the Skills screen while any skill is picked: Add to set, inside an open
+ * set Remove from set, and the cross that clears the picks.
  */
-export const CheckedBar = ({
+export const PickedBar = ({
   chosen,
   set,
   onClear,
 }: {
-  /** The checked skills, in the list's order. */
+  /** The picked skills, in the list's order. */
   chosen: SkillRow[];
   /** The open set. */
   set: SkillSet | undefined;

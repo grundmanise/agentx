@@ -429,7 +429,7 @@ test("a group's pinned header draws over the rows that scroll under it", async (
 }) => {
   await openAt(cli, page, unmanagedSkillName(25));
   const caption = list(page).getByText("Unmanaged", { exact: true });
-  const checkbox = list(page)
+  const logo = list(page)
     .getByRole("listitem")
     .filter({
       has: page.getByRole("button", {
@@ -437,9 +437,10 @@ test("a group's pinned header draws over the rows that scroll under it", async (
         name: unmanagedSkillName(21),
       }),
     })
-    .getByRole("checkbox");
-  // Scrolled so the row's checkbox sits behind the group's pinned header.
-  const from = await checkbox.boundingBox();
+    .locator("img, svg")
+    .first();
+  // Scrolled so the row's agent logo sits behind the group's pinned header.
+  const from = await logo.boundingBox();
   const to = await caption.boundingBox();
   await list(page).evaluate(
     (nav, by) => {
@@ -450,10 +451,10 @@ test("a group's pinned header draws over the rows that scroll under it", async (
       (to?.y ?? 0) -
       (to?.height ?? 0) / 2
   );
-  // What shows at the checkbox's place is the header, not the checkbox.
+  // What shows at the logo's place is the header, not the logo.
   await expect
     .poll(async () => {
-      const box = await checkbox.boundingBox();
+      const box = await logo.boundingBox();
       return await page.evaluate(
         ([x, y]) =>
           document.elementFromPoint(x, y)?.closest("[data-rail]") !== null,

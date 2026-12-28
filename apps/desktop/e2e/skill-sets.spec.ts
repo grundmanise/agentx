@@ -252,15 +252,20 @@ test("the detail pane's picker makes a set of a new name with the skill in it", 
   ).toBeVisible();
 });
 
-test("the checked skills go into a set together, and out of the open one", async ({
+test("the picked skills go into a set together, and out of the open one", async ({
   cli,
   page,
 }) => {
   await openSkills(cli, page);
   const bar = page.getByRole("toolbar", { name: "Selected skills" });
-  await row(page, "pdf").hover();
-  await page.getByRole("checkbox", { exact: true, name: "Select pdf" }).click();
+  await row(page, "pdf").click({ modifiers: ["ControlOrMeta"] });
+  await expect(bar).toContainText("1 selected");
+  // A click alone opens the skill and clears the picks.
+  await row(page, "pdf").click();
+  await expect(bar).toBeHidden();
+  await row(page, "pdf").click({ modifiers: ["ControlOrMeta"] });
   await row(page, "review").click({ modifiers: ["ControlOrMeta"] });
+  await expect(row(page, "review")).toHaveAccessibleDescription(/^Selected\./u);
   await expect(bar).toContainText("2 selected");
   await bar.getByRole("button", { name: "Add to set" }).click();
   const added = [

@@ -279,10 +279,6 @@
   --color-set-blue: var(--blue-200);
   --color-set-violet: var(--violet-200);
   --color-set-pink: var(--pink-200);
-  --color-set-tag-text: var(--gray-200);
-  --color-set-chip-bg: var(--gray-920);
-  --color-set-chip-hover: var(--gray-880);
-  --color-set-chip-text: var(--gray-200);
 
   /* Agent logos and toggle rows */
   --color-logo-bg: var(--white);
@@ -516,7 +512,6 @@
   --radius-textarea: 12px;
   --radius-row: 12px;
   --radius-set-dot: 50%;
-  --radius-set-chip: 6px;
   --radius-drag-label: 10px;
   --radius-table-row: 14px;
   --radius-card: 18px;
@@ -611,7 +606,7 @@
   --gap-nav: 2px;
   --gap-nav-icon: 11px;
   --padding-nav-field: 36px;
-  --max-width-row-tag: 110px;
+  --max-width-row-tag: 130px;
   --max-width-drag-label: 260px;
   --max-width-set-choice: 200px;
   --width-command: 460px;
@@ -655,13 +650,11 @@
   --padding-row-left: 14px;
   --gap-row: 12px;
   --gap-row-line: 2px;
-  --gap-row-tags: 10px;
+  --gap-row-tags: 6px;
   --gap-row-inline: 8px;
   --gap-rows: 2px;
   --padding-rows: 2px;
-  --padding-row-tags-top: 1px;
-  --width-row-check: 24px;
-  --inset-row-check: 20px;
+  --padding-row-tags-top: 4px;
   --padding-group: 14px;
   --padding-group-top: 4px;
   --padding-group-bottom: 8px;

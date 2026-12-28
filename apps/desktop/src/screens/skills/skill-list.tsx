@@ -421,7 +421,7 @@ const estimatedHeight = (item: Item | undefined, tags: boolean) => {
   }
   return (
     (item?.row.description === "" ? 46 : 68) +
-    (tags && item !== undefined && item.row.sets.length > 0 ? 22 : 0)
+    (tags && item !== undefined && item.row.sets.length > 0 ? 26 : 0)
   );
 };
 
@@ -546,9 +546,9 @@ const SkillGroups = ({
   configurations,
   inSet,
   selectedKey,
-  checked,
+  picked,
   onSelect,
-  onCheck,
+  onPick,
   onAdoptAll,
   collapse,
   onToggleGroup,
@@ -562,10 +562,10 @@ const SkillGroups = ({
   /** Whether the list is an open set's. */
   inSet: boolean;
   selectedKey: string | undefined;
-  /** The checked rows, by their keys. */
-  checked: ReadonlySet<string>;
+  /** The picked rows, by their keys. */
+  picked: ReadonlySet<string>;
   onSelect: (row: SkillRow) => void;
-  onCheck: (row: SkillRow) => void;
+  onPick: (row: SkillRow) => void;
   /** Opens the import dialog for every unmanaged skill. */
   onAdoptAll: () => void;
   /** The collapsed groups and the open plugin subgroups. */
@@ -579,16 +579,16 @@ const SkillGroups = ({
   const sources = useAppStore(sourcesOf);
   const conflicts = useAppStore((s) => s.conflicts);
   const facts = useMemo(() => ({ conflicts, sources }), [conflicts, sources]);
-  // The same functions on every render, which call the latest `onSelect` and `onCheck`.
-  const latest = useRef({ onCheck, onSelect });
+  // The same functions on every render, which call the latest `onSelect` and `onPick`.
+  const latest = useRef({ onPick, onSelect });
   useEffect(() => {
-    latest.current = { onCheck, onSelect };
-  }, [onCheck, onSelect]);
+    latest.current = { onPick, onSelect };
+  }, [onPick, onSelect]);
   const select = useCallback((row: SkillRow) => {
     latest.current.onSelect(row);
   }, []);
-  const check = useCallback((row: SkillRow) => {
-    latest.current.onCheck(row);
+  const pick = useCallback((row: SkillRow) => {
+    latest.current.onPick(row);
   }, []);
   const scroller = useRef<HTMLElement>(null);
   const items = useMemo(() => itemsOf(groups, collapse), [groups, collapse]);
@@ -686,7 +686,7 @@ const SkillGroups = ({
     scrolled.current = true;
   });
 
-  // A press on a row may drag its skill, with the other checked ones when it is checked, and one on
+  // A press on a row may drag its skill, with the other picked ones when it is picked, and one on
   // a header the skills listed under it.
   const drag = (e: PointerEvent<HTMLElement>) => {
     const placed =
@@ -699,8 +699,8 @@ const SkillGroups = ({
     }
     startDrag(e, () => {
       if (item.kind === "row") {
-        return checked.has(item.row.key)
-          ? rows.filter((row) => checked.has(row.key))
+        return picked.has(item.row.key)
+          ? rows.filter((row) => picked.has(row.key))
           : [item.row];
       }
       return (item.kind === "header" ? item.group : item.subgroup).rows;
@@ -715,9 +715,8 @@ const SkillGroups = ({
     <nav
       ref={scroller}
       aria-label="Skills"
-      data-checking={checked.size > 0 ? "" : undefined}
       onPointerDown={drag}
-      className="group/skills pr-split-list-right pb-split-list-bottom pl-split-list-left min-h-0 flex-1 overflow-auto pt-0"
+      className="pr-split-list-right pb-split-list-bottom pl-split-list-left min-h-0 flex-1 overflow-auto pt-0"
     >
       {groups.length === 0 ? (
         <p className="type-secondary text-text-hint m-0 py-10 text-center">
@@ -806,9 +805,14 @@ const SkillGroups = ({
                                 facts={facts}
                                 selected={item.row.key === selectedKey}
                                 tags={!inSet}
-                                checked={checked.has(item.row.key)}
+                                picked={picked.has(item.row.key)}
+                                lit={
+                                  picked.size > 0
+                                    ? picked.has(item.row.key)
+                                    : item.row.key === selectedKey
+                                }
                                 onSelect={select}
-                                onCheck={check}
+                                onPick={pick}
                               />
                             </li>
                           ))}
@@ -942,9 +946,9 @@ export const SkillList = ({
   order,
   onOrder,
   selectedKey,
-  checked,
+  picked,
   onSelect,
-  onCheck,
+  onPick,
   collapse,
   onToggleGroup,
   onToggle,
@@ -962,10 +966,10 @@ export const SkillList = ({
   order: SortOrder;
   onOrder: (order: SortOrder) => void;
   selectedKey: string | undefined;
-  /** The checked rows, by their keys. */
-  checked: ReadonlySet<string>;
+  /** The picked rows, by their keys. */
+  picked: ReadonlySet<string>;
   onSelect: (row: SkillRow) => void;
-  onCheck: (row: SkillRow) => void;
+  onPick: (row: SkillRow) => void;
   /** The collapsed groups and the open plugin subgroups. */
   collapse: Sections;
   /** Collapses or expands a group, by its key. */
@@ -1068,9 +1072,9 @@ export const SkillList = ({
         configurations={configurations}
         inSet={set !== undefined}
         selectedKey={selectedKey}
-        checked={checked}
+        picked={picked}
         onSelect={onSelect}
-        onCheck={onCheck}
+        onPick={onPick}
         collapse={collapse}
         onToggleGroup={onToggleGroup}
         onToggle={onToggle}
@@ -1079,7 +1083,7 @@ export const SkillList = ({
         }}
       />
       {/* The last rows stay clear of the floating bar. */}
-      {checked.size > 0 && <div className="h-floating-bar flex-none" />}
+      {picked.size > 0 && <div className="h-floating-bar flex-none" />}
       <AdoptDialog open={adopting} onOpenChange={setAdopting} />
     </section>
   );
