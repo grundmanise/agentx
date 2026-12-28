@@ -24,7 +24,7 @@ type OptionValue struct {
 	Option
 	Listed bool            `json:"listed"`           // whether the client's maker lists the option; one it does not list comes from the file
 	Value  json.RawMessage `json:"value,omitempty"`  // absent when the file does not set it
-	Hidden bool            `json:"hidden,omitempty"` // the value holds a credential, written "(hidden)"
+	Secret bool            `json:"secret,omitempty"` // the value is a credential or holds one
 }
 
 // ConfigPath is the configuration file: the one there is, or the one that
@@ -73,17 +73,16 @@ func (a Agent) Config() *Config {
 }
 
 func (v *OptionValue) show(list *optionList, s setting) {
-	shown, hidden := list.shown(s)
-	v.Value, v.Hidden = json.RawMessage(shown.String()), hidden
+	v.Value, v.Secret = json.RawMessage(s.value.String()), list.secret(s)
 }
 
-// shown is the value of a setting with its credentials hidden. In an
-// environment or among headers, a name no list knows may be anyone's.
-func (l *optionList) shown(s setting) (*Value, bool) {
+// secret reports whether a setting holds a credential. In an environment or
+// among headers, a name no list knows may be anyone's.
+func (l *optionList) secret(s setting) bool {
 	if len(s.path) > 1 && l.byKey[strings.Join(s.path, ".")] == nil && credentialMap(s.path[:len(s.path)-1]) {
-		return hideAll(s.value)
+		return holdsText(s.value)
 	}
-	return hide(s.path, s.value)
+	return holdsCredential(s.path, s.value)
 }
 
 // typeOf is the type of an option known by its value alone.
@@ -153,20 +152,12 @@ func (a Agent) Set(e Edit) error {
 		}
 		next, err = d.unset(s.path)
 	} else {
-		value := e.Value
-		var shown *Value
-		if isSet {
-			shown, _ = list.shown(s)
-		}
-		if value, err = restore(value, shown, s.value); err != nil {
-			return invalid("%s", err)
-		}
 		if option != nil {
-			if want := option.check(value); want != "" {
+			if want := option.check(e.Value); want != "" {
 				return invalid("%s takes %s", e.Key, want)
 			}
 		}
-		next, err = d.set(s.path, value)
+		next, err = d.set(s.path, e.Value)
 	}
 	if err != nil {
 		return refused("%s cannot be edited: %s", a.tilde(path), err)

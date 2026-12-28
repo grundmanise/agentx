@@ -312,7 +312,7 @@ export interface SettingsSource {
 export interface AgentOptionValue extends AgentOption {
   listed: boolean;
   value?: unknown;
-  hidden?: boolean;
+  secret?: boolean;
 }
 
 export interface AgentFileChange extends AgentChangeAuthor {
@@ -322,7 +322,7 @@ export interface AgentFileChange extends AgentChangeAuthor {
   option?: string;
   old?: unknown;
   new?: unknown;
-  hidden?: boolean;
+  secret?: boolean;
   old_text?: string;
   new_text?: string;
 }

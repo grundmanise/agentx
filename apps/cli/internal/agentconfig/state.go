@@ -1,8 +1,6 @@
 package agentconfig
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -31,11 +29,10 @@ type ConfigState struct {
 	Options map[string]OptionState `json:"options"`
 }
 
-// OptionState is the value of an option that is set, without its
-// credentials.
+// OptionState is the value of an option that is set.
 type OptionState struct {
-	Value json.RawMessage `json:"value"`
-	Mark  string          `json:"mark,omitempty"` // differs when a hidden credential does; absent without one
+	Value  json.RawMessage `json:"value"`
+	Secret bool            `json:"secret,omitempty"` // it is a credential or holds one
 }
 
 // State reads the agent's files. texts holds the text of each hash in it.
@@ -46,15 +43,7 @@ func (a Agent) State() (s State, texts map[string]string) {
 			s.Config = &ConfigState{Path: path, Hash: f.hash(), Options: map[string]OptionState{}}
 			list := optionsOf(a.ID)
 			for key, set := range list.settings(d.values) {
-				shown, hidden := list.shown(set)
-				o := OptionState{Value: json.RawMessage(shown.String())}
-				if hidden {
-					// Enough to tell two values apart, and too little to
-					// find one by.
-					sum := sha256.Sum256([]byte(set.value.canonical()))
-					o.Mark = hex.EncodeToString(sum[:4])
-				}
-				s.Config.Options[key] = o
+				s.Config.Options[key] = OptionState{Value: json.RawMessage(set.value.String()), Secret: list.secret(set)}
 			}
 		}
 	}
@@ -77,9 +66,6 @@ func (a Agent) State() (s State, texts map[string]string) {
 
 // SameValue reports whether two option values say the same.
 func (o OptionState) SameValue(other OptionState) bool {
-	if o.Mark != other.Mark {
-		return false
-	}
 	a, errA := ParseValue(o.Value)
 	b, errB := ParseValue(other.Value)
 	return errA == nil && errB == nil && Equal(a, b)

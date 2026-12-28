@@ -75,8 +75,8 @@ func newAgentShowCommand(inv *invocation) *cobra.Command {
 		Long: "Print what an agent is set up with: the options its configuration file sets,\n" +
 			"its global instruction files, whether it reads ~/.agents/AGENTS.md, and the\n" +
 			"last 10 changes with who made them. With --json every option the agent has is\n" +
-			"listed, the texts of the files, and every change agentx keeps.\n\n" +
-			"A credential is never printed: (hidden) stands in its place.",
+			"listed, the texts of the files, and every change agentx keeps, credentials\n" +
+			"included.",
 		Args:    cobra.ExactArgs(1),
 		Example: examples("agentx agent show codex", "the options and instructions of one agent"),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -109,8 +109,7 @@ func newAgentSetCommand(inv *invocation) *cobra.Command {
 			"it is left out, which keeps a credential out of the shell's history. Only\n" +
 			"that option changes: comments, order and every other option stay.\n\n" +
 			"A file that does not parse is not written, and neither is a value of another\n" +
-			"type than the option takes. (hidden) inside a value keeps the credential the\n" +
-			"file has there.",
+			"type than the option takes.",
 		Args: cobra.RangeArgs(2, 3),
 		Example: examples(
 			"agentx agent set claude-code model opus", "a text",

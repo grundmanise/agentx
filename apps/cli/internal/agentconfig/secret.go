@@ -1,17 +1,12 @@
 package agentconfig
 
 import (
-	"errors"
 	"net/url"
 	"regexp"
 	"slices"
 	"strings"
 	"unicode"
 )
-
-// Hidden stands for a value that holds a credential wherever the file's
-// values are shown. Written back in its place it keeps the file's value.
-const Hidden = "(hidden)"
 
 // credentialWords make a name that holds one of them a credential's, and
 // keyWords do before "key".
@@ -114,162 +109,45 @@ func credentialMap(path []string) bool {
 		name == "set" && len(path) > 1 && path[len(path)-2] == "shell_environment_policy"
 }
 
-// hide is v, the value at path, with every credential in it replaced by
-// Hidden, and whether it held one. A switch or a number under a
-// credential's name is none, but every value of an environment or of
-// headers may be.
-func hide(path []string, v *Value) (*Value, bool) {
+// holdsCredential reports whether v, the value at path, is a credential or
+// has one in it. A switch or a number under a credential's name is none, but
+// every value of an environment or of headers may be.
+func holdsCredential(path []string, v *Value) bool {
 	name := path[len(path)-1]
-	secret := v.jsonType() != "boolean" && v.jsonType() != "null" && credentialMap(path)
-	switch v.Kind {
-	case Object:
-		out, hidden := &Value{Kind: Object}, false
+	if v.Kind == Scalar {
+		s, ok := v.str()
+		return ok && s != "" && (credentialName(name) || credentialMap(path) || credentialIn(s))
+	}
+	if (credentialMap(path) || credentialName(name)) && holdsText(v) {
+		return true
+	}
+	if v.Kind == Object {
 		for i, key := range v.Keys {
-			item, held := v.Items[i], false
-			if secret || credentialName(name) {
-				item, held = hideAll(item)
-			} else {
-				item, held = hide(below(path, key), item)
+			if holdsCredential(below(path, key), v.Items[i]) {
+				return true
 			}
-			out.Keys, out.Items = append(out.Keys, key), append(out.Items, item)
-			hidden = hidden || held
 		}
-		return out, hidden
-	case List:
-		if secret || credentialName(name) {
-			return hideAll(v)
-		}
-		out, hidden, next, before := &Value{Kind: List}, false, false, ""
-		for _, item := range v.Items {
-			s, isText := item.str()
-			held := false
-			flag := credentialFlag.FindStringSubmatch(s)
-			switch {
-			case isText && next && flag == nil:
-				item, held, next = Text(Hidden), true, false
-			case flag != nil && (credentialName(flag[1]) || flag[1] == "H" || flag[1] == "header"):
-				if next = flag[2] == ""; !next {
-					item, held = Text(Hidden), true
-				}
-			case isText && userPassword.MatchString(before+" "+s):
-				item, held, next = Text(Hidden), true, false
-			default:
-				next = false
-				item, held = hide(below(path, ""), item)
-			}
-			out.Items = append(out.Items, item)
-			hidden, before = hidden || held, s
-		}
-		return out, hidden
+		return false
 	}
-	if s, ok := v.str(); ok && s != "" && (secret || credentialName(name) || credentialIn(s)) {
-		return Text(Hidden), true
-	}
-	return v, false
-}
-
-// hideAll hides every text and number of v.
-func hideAll(v *Value) (*Value, bool) {
-	if v.Kind == Scalar {
-		if t := v.jsonType(); t == "boolean" || t == "null" || v.Raw == `""` {
-			return v, false
-		}
-		return Text(Hidden), true
-	}
-	out, hidden := &Value{Kind: v.Kind, Keys: v.Keys}, false
+	named, before := false, ""
 	for _, item := range v.Items {
-		shown, held := hideAll(item)
-		out.Items = append(out.Items, shown)
-		hidden = hidden || held
+		s, isText := item.str()
+		flag := credentialFlag.FindStringSubmatch(s)
+		names := flag != nil && (credentialName(flag[1]) || flag[1] == "H" || flag[1] == "header")
+		if isText && named && flag == nil || names && flag[2] != "" ||
+			isText && userPassword.MatchString(before+" "+s) || holdsCredential(below(path, ""), item) {
+			return true
+		}
+		named, before = names, s
 	}
-	return out, hidden
+	return false
 }
 
-// errHidden is a hidden value written where the file has none to keep.
-var errHidden = errors.New(`"` + Hidden + `" stands for a value the file has, and it has none there`)
-
-// restore is v with each Hidden in it replaced by the value the file has in
-// its place: old is what the file holds, and shown the same with its
-// credentials hidden, both nil for nothing.
-func restore(v, shown, old *Value) (*Value, error) {
-	if s, ok := v.str(); ok && s == Hidden {
-		if shown == nil || !Equal(shown, v) {
-			return nil, errHidden
-		}
-		return old, nil
-	}
+// holdsText reports whether v is or holds a text or a number.
+func holdsText(v *Value) bool {
 	if v.Kind == Scalar {
-		return v, nil
+		t := v.jsonType()
+		return t != "boolean" && t != "null" && v.Raw != `""`
 	}
-	out := &Value{Kind: v.Kind, Keys: v.Keys}
-	for i, item := range v.Items {
-		var err error
-		at := -1
-		if shown != nil && shown.Kind == v.Kind {
-			if at = i; v.Kind == Object {
-				at = shown.index(v.Keys[i])
-			} else if strings.Contains(item.String(), Hidden) {
-				at = counterpart(shown.Items, v.Items, i)
-			}
-		}
-		if at >= 0 && at < len(shown.Items) {
-			item, err = restore(item, shown.Items[at], old.Items[at])
-		} else {
-			item, err = restore(item, nil, nil)
-		}
-		if err != nil {
-			return nil, err
-		}
-		out.Items = append(out.Items, item)
-	}
-	return out, nil
-}
-
-// counterpart is which item of shown the item i of items was, -1 when it
-// cannot be told. That is the one that reads the same or, when several do,
-// the one after the same flag, or else the one with the same items before or
-// after it. When none does, only its text changed.
-func counterpart(shown, items []*Value, i int) int {
-	var same, flagged []int
-	flag := flagBefore(items, i)
-	for j, item := range shown {
-		if !Equal(item, items[i]) {
-			continue
-		}
-		same = append(same, j)
-		if flag != "" && flagBefore(shown, j) == flag {
-			flagged = append(flagged, j)
-		}
-	}
-	switch {
-	case len(same) == 0 && len(shown) == len(items):
-		return i
-	case len(same) == 1:
-		return same[0]
-	case len(flagged) == 1:
-		return flagged[0]
-	}
-	fromEnd := i + len(shown) - len(items)
-	before := slices.Contains(same, i) && slices.EqualFunc(shown[:i], items[:i], Equal)
-	after := slices.Contains(same, fromEnd) && slices.EqualFunc(shown[fromEnd+1:], items[i+1:], Equal)
-	switch {
-	case before && after && i != fromEnd:
-		return -1
-	case before:
-		return i
-	case after:
-		return fromEnd
-	}
-	return -1
-}
-
-// flagBefore is the command line flag before the item i, "" for none.
-func flagBefore(items []*Value, i int) string {
-	if i == 0 {
-		return ""
-	}
-	if s, _ := items[i-1].str(); strings.HasPrefix(s, "-") {
-		return s
-	}
-	return ""
+	return slices.ContainsFunc(v.Items, holdsText)
 }

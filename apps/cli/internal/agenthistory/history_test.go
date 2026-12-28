@@ -79,8 +79,8 @@ func TestRecord(t *testing.T) {
 	equal(t, "values", string(model.Old)+" "+string(model.New), `"opus" "sonnet"`)
 	equal(t, "when", model.At, stamp(at))
 	equal(t, "who", model.By, Outside)
-	equal(t, "the credential", string(token.Old)+" "+string(token.New), `"(hidden)" "(hidden)"`)
-	equal(t, "hidden", token.Hidden, true)
+	equal(t, "the credential", string(token.Old)+" "+string(token.New), `"a" "b"`)
+	equal(t, "holds a credential", token.Secret && !model.Secret, true)
 	equal(t, "texts", texts[text.OldText]+texts[text.NewText], "one\ntwo\n")
 
 	m.write(".claude/settings.json", `{"env": {"MY_TOKEN": "b"}, "model": "sonnet"}`, time.Now())
@@ -98,10 +98,11 @@ func TestRecord(t *testing.T) {
 	changes, _ = m.record(Outside)
 	equal(t, "dated by its own time", changes[0].At < before, false)
 
-	b, err := os.ReadFile(Path(m.dirs.Home, "claude-code"))
-	if err != nil || strings.Contains(string(b), `"b"`) {
-		t.Errorf("the history holds the credential, or cannot be read: %v", err)
+	info, err := os.Stat(Path(m.dirs.Home, "claude-code"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	equal(t, "who can read the history", info.Mode().Perm(), 0o600)
 }
 
 func TestRecordLeavesOutWhatIsUniversals(t *testing.T) {
