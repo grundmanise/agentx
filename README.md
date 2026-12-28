@@ -2,7 +2,7 @@
 
 # AgentX
 
-**One skill library for every agent, on every machine and in the cloud**
+**One skill library for every agent and every machine**
 
 `agentx` discovers skills, MCPs, and plugins from installed agents, allowing you to view, manage, and sync them across machines.
 
@@ -14,7 +14,7 @@
 
 </div>
 
-https://github.com/user-attachments/assets/ef627466-8ad5-44c3-b3b6-f105fd109c36
+https://github.com/user-attachments/assets/3e5f0565-b0e4-4667-be3a-aaf1f7ee9204
 
 ## Install
 
@@ -85,14 +85,13 @@ Supports 73 agents. The 10 most used agents get full support first.
 
 ## Goals and non-goals
 
-Goal: one person sees, manages and improves the skills, MCP servers and memories of all their agents, on all their machines and in the cloud.
+Goal: one person sees, manages and improves the skills, MCP servers and memories of all their agents, on all their machines.
 
 V1, global only ([#401](https://github.com/grundmanise/agentx/issues/401)):
 
 - Manage skills across agents and machines
 - Create custom skills
 - Show MCP servers and plugins, read-only
-- Cloud agents: Claude Code, Codex and Grok Build
 
 V2 ([#402](https://github.com/grundmanise/agentx/issues/402)):
 
