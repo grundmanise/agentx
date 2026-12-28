@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"cmp"
 	"errors"
 	"io"
 	"path/filepath"
@@ -84,7 +83,7 @@ func newAgentShowCommand(inv *invocation) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := inv.followAgents(cmd.Context(), true); err != nil {
+			if err := inv.followAgents(cmd.Context()); err != nil {
 				return mutationFailure(err)
 			}
 			ev, err := inv.agentEvent(c, a)
@@ -409,7 +408,7 @@ func (inv *invocation) printAgent(ev agentEvent) {
 			}
 		}
 		at, _ := time.Parse(time.RFC3339, change.At)
-		changes.add(c(at.Local().Format("2006-01-02 15:04"), muted), c(sanitised(authorName(change.Author)), plain), c(sanitised(what), label), c(sanitised(to), plain))
+		changes.add(c(at.Local().Format("2006-01-02 15:04"), muted), c(authorName(change.By), plain), c(sanitised(what), label), c(sanitised(to), plain))
 	}
 	inv.out.render(changes, "  ")
 }
@@ -418,16 +417,9 @@ func (inv *invocation) printAgent(ev agentEvent) {
 const shownChanges = 10
 
 // authorName is who made a change, for a person to read.
-func authorName(a agenthistory.Author) string {
-	switch a.By {
-	case agenthistory.You:
+func authorName(by string) string {
+	if by == agenthistory.You {
 		return "You"
-	case agenthistory.Outside:
-		return "Outside agentx"
 	}
-	name := a.Agent
-	if client, ok := scan.Lookup(a.Agent); ok {
-		name = client.Name()
-	}
-	return name + " (" + cmp.Or(a.Title, a.Session) + ")"
+	return "Outside agentx"
 }

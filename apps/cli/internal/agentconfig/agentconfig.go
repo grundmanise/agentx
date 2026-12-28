@@ -111,9 +111,6 @@ func For(id, dir string, d home.Dirs) (a Agent, ok bool) {
 	return Agent{ID: id, dir: dir, dirs: d, client: c}, true
 }
 
-// Dir is the agent's configuration directory.
-func (a Agent) Dir() string { return a.dir }
-
 // UniversalFile is ~/.agents/AGENTS.md, the instructions every agent can
 // read.
 func UniversalFile(d home.Dirs) string {

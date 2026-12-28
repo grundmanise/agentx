@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/agentconfig"
-	"github.com/grundmanise/agentx/apps/cli/internal/agenthistory"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
 
@@ -116,7 +115,7 @@ type AgentFiles struct {
 // AgentChange is when an agent's files changed, and who changed them.
 type AgentChange struct {
 	At string `json:"at"` // RFC 3339 in UTC
-	agenthistory.Author
+	By string `json:"by"` // you or outside
 }
 
 // ReadsPlugin reports whether the agent reads the plugin folder at path.

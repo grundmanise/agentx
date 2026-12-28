@@ -38,7 +38,7 @@ export type AgentOptionType =
   | "object"
   | "any";
 export type UniversalReading = "always" | "import" | "option" | "link";
-export type ChangeAuthor = "you" | "agent" | "outside";
+export type ChangeAuthor = "you" | "outside";
 export type SkillOccurrenceKind = "symlink" | "copy" | "directory";
 export type SkillOriginKind = "source" | "hub" | "plugin" | "agent" | "machine";
 export type Transport = "stdio" | "sse" | "streamable-http";
@@ -315,9 +315,10 @@ export interface AgentOptionValue extends AgentOption {
   secret?: boolean;
 }
 
-export interface AgentFileChange extends AgentChangeAuthor {
+export interface AgentFileChange {
   id: number;
   at: string;
+  by: ChangeAuthor;
   file: string;
   option?: string;
   old?: unknown;
@@ -436,13 +437,6 @@ export interface AgentOption {
   description?: string;
 }
 
-export interface AgentChangeAuthor {
-  by: ChangeAuthor;
-  agent?: string;
-  session?: string;
-  title?: string;
-}
-
 export interface AgentFiles extends AgentFacts {
   last_change: AgentChange | null;
 }
@@ -514,8 +508,9 @@ export interface AgentFacts {
   universal: boolean | null;
 }
 
-export interface AgentChange extends AgentChangeAuthor {
+export interface AgentChange {
   at: string;
+  by: ChangeAuthor;
 }
 
 export interface McpTool {
