@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import type { ReactNode } from "react";
 
-import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
+import type { Configuration } from "#/cli/events.gen.ts";
 import { AgentLogo } from "#/components/agent-logo.tsx";
 import { RowButton } from "#/components/row-button.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
@@ -10,17 +10,12 @@ import { openForAgent } from "#/lib/agent-route.ts";
 import { useOnNewKey } from "#/lib/new-key.ts";
 import { plural } from "#/lib/plural.ts";
 import { cn } from "#/lib/utils.ts";
-import {
-  configCell,
-  countsOf,
-  instructionsCell,
-} from "#/screens/agents/counts.ts";
-import type { FilesCell } from "#/screens/agents/counts.ts";
+import { configCell, instructionsCell } from "#/screens/agents/counts.ts";
+import type { Counts, FilesCell } from "#/screens/agents/counts.ts";
 import type { AgentTab } from "#/screens/agents/open.ts";
 import { useShownPath } from "#/screens/agents/paths.ts";
 import { RemoveButton } from "#/screens/agents/remove.tsx";
 import { LastChange } from "#/screens/agents/who.tsx";
-import type { SkillRow } from "#/screens/skills/projection.ts";
 import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
 
 /** What the counts of an agent count, and the screen each opens. */
@@ -120,15 +115,13 @@ const FilesOf = ({
  */
 export const AgentRow = ({
   c,
-  inventory,
-  skills,
+  counts,
   now,
   open,
   onOpen,
 }: {
   c: Configuration;
-  inventory: InventoryEvent;
-  skills: SkillRow[];
+  counts: Counts;
   now: number;
   open: boolean;
   /** Opens the agent, at `tab` when the click names one. */
@@ -136,7 +129,6 @@ export const AgentRow = ({
 }) => {
   const row = useRef<HTMLTableRowElement>(null);
   const shown = useShownPath();
-  const counts = countsOf(inventory, skills, c);
   const last = c.files?.last_change ?? undefined;
   useOnNewKey(open ? c.id : undefined, () => {
     row.current?.scrollIntoView({ block: "nearest" });

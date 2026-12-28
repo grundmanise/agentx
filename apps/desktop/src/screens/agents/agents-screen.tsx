@@ -9,6 +9,7 @@ import { useNow } from "#/lib/now.ts";
 import { useRouteKey } from "#/lib/route-key.ts";
 import { AgentRow } from "#/screens/agents/agent-row.tsx";
 import { AgentSheet } from "#/screens/agents/agent-sheet.tsx";
+import { countsOf } from "#/screens/agents/counts.ts";
 import { inOrder, openAgent } from "#/screens/agents/open.ts";
 import type { AgentTab } from "#/screens/agents/open.ts";
 import { projectRows } from "#/screens/skills/projection.ts";
@@ -70,8 +71,7 @@ export const AgentsScreen = () => {
                 <AgentRow
                   key={c.id}
                   c={c}
-                  inventory={inventory}
-                  skills={skills}
+                  counts={countsOf(inventory, skills, c)}
                   now={now}
                   open={c === open}
                   onOpen={(at) => {
