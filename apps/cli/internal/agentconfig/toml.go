@@ -375,6 +375,9 @@ func (l *tomlLayout) set(path []string, v *Value) ([]byte, error) {
 		return p.c.replace(p.i, v), nil
 	case ok:
 		at := p.value().at
+		if s, isText := v.str(); isText && strings.Contains(s, "\n") && overLines(l.text[at.start:]) {
+			return splice(l.text, at, tomlLines(s, newline(l.text))), nil
+		}
 		return splice(l.text, at, l.encode(v, indentOf(l.text, at.start))), nil
 	case l.holds(path):
 		// A table becomes a value of another kind: the table goes first.
@@ -593,6 +596,24 @@ func tomlPath(path []string) string {
 }
 
 func tomlString(s string) string { return `"` + string(scanner.Escape(s)) + `"` }
+
+// overLines reports whether text starts with a text over several lines.
+func overLines(text []byte) bool {
+	return bytes.HasPrefix(text, []byte(`"""`)) || bytes.HasPrefix(text, []byte("'''"))
+}
+
+// tomlLines is s as a text over several lines.
+func tomlLines(s, nl string) string {
+	parts := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\t")
+	for i, part := range parts {
+		parts[i] = string(scanner.EscapeMultiline(part))
+	}
+	text := strings.Join(parts, "\t")
+	if !strings.Contains(s, `"""`) && !strings.HasSuffix(s, `"`) {
+		text = strings.ReplaceAll(text, `\"`, `"`)
+	}
+	return `"""` + nl + strings.ReplaceAll(text, "\n", nl) + `"""`
+}
 
 func tomlScalar(v *Value) string {
 	if s, ok := v.str(); ok {

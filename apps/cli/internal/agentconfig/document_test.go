@@ -111,6 +111,10 @@ func TestAnEditChangesOnlyItsOption(t *testing.T) {
 			TOML, "a = [\n  \"x\", # first\n  \"y\",\n]\n", edit{"a", `["x","z","y"]`},
 			"a = [\n  \"x\", # first\n  \"z\",\n  \"y\",\n]\n",
 		},
+		"toml keeps a text over lines over lines": {
+			TOML, "a = \"\"\"\nBe \"terse\".\n\"\"\"\nb = 1\n", edit{"a", `"Be \"terse\".\n\tUse C:\\tmp.\n"`},
+			"a = \"\"\"\nBe \"terse\".\n\tUse C:\\\\tmp.\n\"\"\"\nb = 1\n",
+		},
 		"toml keeps a date it does not change": {
 			TOML, "[n]\nat = 2026-01-02\nb = 1\n", edit{"n", `{"at":"2026-01-02T00:00:00Z","b":2}`},
 			"[n]\nat = 2026-01-02\nb = 2\n",
