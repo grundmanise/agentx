@@ -157,7 +157,7 @@ func TestCredentialsAreHiddenAndKept(t *testing.T) {
 	m := newMachine(t, map[string]string{".codex/config.toml": `
 [mcp_servers.a]
 command = "npx"
-args = ["-y", "--api-key", "secret-1", "--token=secret-2"]
+args = ["-y", "--api-key", "secret-1", "--token=secret-2", "--header", "X-Mine:secret-7"]
 env = { TOKEN = "secret-3", HOST = "secret-4" }
 
 [mcp_servers.b]
@@ -185,6 +185,30 @@ startup_timeout_sec = 5
 	var bad *Invalid
 	if err := m.trySet(a, "mcp_servers", `{"c": {"env": {"X": "(hidden)"}}}`); !errors.As(err, &bad) {
 		t.Errorf("a hidden value with nothing in its place gave %v", err)
+	}
+}
+
+func TestCredentialInAText(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]bool{
+		"https://mcp.exa.ai/mcp?exaApiKey=1234abcd-5678":               true,
+		"https://example.com/sse?region=eu&api_key=abc":                true,
+		"BRAVE_API_KEY=BSA1234567890":                                  true,
+		"curl -s -H 'X-API-Key: 9f8e7d6c5b4a' https://example.com":     true,
+		"notify --api-key 9f8e7d6c5b4a":                                true,
+		"curl -d done https://hooks.slack.com/services/T000/B000/XXXX": true,
+
+		"https://example.com/mcp?region=eu&readonly=true": false,
+		"curl -H \"X-API-Key: $KEY\" https://example.com": false,
+		"API_KEY=${KEY} run":                              false,
+		"Bash(npm run test:*)":                            false,
+		"~/.claude/token-status.sh --token-file ~/.token": false,
+		"LOG_LEVEL=debug node server.js --port 3000":      false,
+		"Never print a token: say that it is set.":        false,
+	} {
+		if got := credentialIn(text); got != want {
+			t.Errorf("%q holds a credential: %t, want %t", text, got, want)
+		}
 	}
 }
 

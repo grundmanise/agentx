@@ -24,11 +24,21 @@ var (
 )
 
 // credentialText is a text that holds a credential whatever its name: one
-// with a well-known prefix, a bearer header, or a URL with a password.
-var credentialText = regexp.MustCompile(`(?i)\bbearer\s+[\w.~+/=-]{8,}|\b(sk|pk|rk)[-_][\w-]{16,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abeprs]-[\w-]{10,}|\bAKIA[0-9A-Z]{16}\b|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|://[^/\s:@]*:[^/\s@]+@`)
+// with a well-known prefix, a bearer header, a URL with a password, or a
+// webhook whose URL is the credential.
+var credentialText = regexp.MustCompile(`(?i)\bbearer\s+[\w.~+/=-]{8,}|\b(sk|pk|rk|tvly)[-_][\w-]{16,}|\bgh[pousr]_\w{20,}|\bgithub_pat_\w{20,}|\bxox[abeprs]-[\w-]{10,}|\bAKIA[0-9A-Z]{16}\b|\bAIza[\w-]{30,}|\beyJ[\w-]{10,}\.[\w-]{10,}|://[^/\s:@]*:[^/\s@]+@|\bhooks\.slack\.com/\w+/\w|\bdiscord(app)?\.com/api/webhooks/\d|\bhooks\.zapier\.com/hooks/\w|\bmcp\.zapier\.com/api/mcp/s/\w`)
 
-// credentialFlag is a command line argument that names a credential, and
-// after = holds it.
+// namedValues find a value a text gives a name: in a URL's query or as a
+// variable of a command, after a flag, and in a header a command sends. A
+// value that starts with $ or { is a reference, and holds nothing itself.
+var namedValues = []*regexp.Regexp{
+	regexp.MustCompile(`(?:^|[\s"'(?&;])-{0,2}([A-Za-z_][\w.-]*)=["']?[^\s"'&${]`),
+	regexp.MustCompile(`(?:^|[\s"'(])--?([A-Za-z][\w-]*)\s+["']?[^\s"'${-]`),
+	regexp.MustCompile(`(?:-H|--header)[\s=]*["']?([A-Za-z][\w-]*):\s*[^\s"'${]`),
+}
+
+// credentialFlag is a command line argument that names a credential or a
+// header, and after = holds it.
 var credentialFlag = regexp.MustCompile(`^--?([A-Za-z][\w-]*)(=)?`)
 
 // words splits a name written in any case into its lowercase words.
@@ -68,6 +78,21 @@ func credentialName(name string) bool {
 		}
 		if (word == "key" || word == "keys") && (len(w) == 1 || i > 0 && slices.Contains(keyWords, w[i-1])) {
 			return true
+		}
+	}
+	return false
+}
+
+// credentialIn reports whether the text s holds a credential.
+func credentialIn(s string) bool {
+	if credentialText.MatchString(s) {
+		return true
+	}
+	for _, named := range namedValues {
+		for _, m := range named.FindAllStringSubmatch(s, -1) {
+			if credentialName(m[1]) {
+				return true
+			}
 		}
 	}
 	return false
@@ -113,7 +138,7 @@ func hide(path []string, v *Value) (*Value, bool) {
 			switch {
 			case isText && next && flag == nil:
 				item, held, next = Text(Hidden), true, false
-			case flag != nil && credentialName(flag[1]):
+			case flag != nil && (credentialName(flag[1]) || flag[1] == "H" || flag[1] == "header"):
 				if next = flag[2] == ""; !next {
 					item, held = Text(Hidden), true
 				}
@@ -126,7 +151,7 @@ func hide(path []string, v *Value) (*Value, bool) {
 		}
 		return out, hidden
 	}
-	if s, ok := v.str(); ok && s != "" && (secret || credentialName(name) || credentialText.MatchString(s)) {
+	if s, ok := v.str(); ok && s != "" && (secret || credentialName(name) || credentialIn(s)) {
 		return Text(Hidden), true
 	}
 	return v, false
