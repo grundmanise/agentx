@@ -261,7 +261,7 @@ func (a Agent) Universal() *Universal {
 		case isLink(main):
 			u.Reason = a.tilde(main) + " links to another file"
 		case !a.free(main):
-			u.Reason = a.tilde(main) + " already has text"
+			u.Reason = a.tilde(main) + " is not empty"
 		default:
 			u.Changeable = true
 		}
