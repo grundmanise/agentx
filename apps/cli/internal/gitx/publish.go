@@ -19,11 +19,8 @@ import (
 // trees base and written, its directory as installed and as it is now,
 // applied under prefix, the skill's directory from the branch's root, ""
 // for the root itself. One diff-tree reads the change set, see IndexInfo,
-// and a throwaway index loaded with root takes it, so that every other
-// entry of root, a file agentx would not install included, stays as the
-// branch holds it. The tree is written with --missing-ok, since a
-// blobless fetch of a source leaves most of root's blobs on the remote,
-// and nothing is fetched lazily.
+// which applyIndexInfo applies, so that every other entry of root, a file
+// agentx would not install included, stays as the branch holds it.
 func (r *Runner) ApplyChanges(ctx context.Context, gitDir, root, prefix, base, written string) (string, error) {
 	noLazy := map[string]string{"GIT_NO_LAZY_FETCH": "1"}
 	diff, err := r.run(ctx, call{isolated: true, env: noLazy}, isolatedArgs(gitDir, []string{"diff-tree", "-r", "-z", "--no-renames", base, written})...)
@@ -34,6 +31,15 @@ func (r *Runner) ApplyChanges(ctx context.Context, gitDir, root, prefix, base, w
 	if err != nil {
 		return "", err
 	}
+	return r.applyIndexInfo(ctx, gitDir, root, info)
+}
+
+// applyIndexInfo is the root tree of root, a tree or a commit, with info,
+// the records update-index -z --index-info reads, applied to it through a
+// throwaway index. The tree is written with --missing-ok, since a blobless
+// fetch of a source leaves most of root's blobs on the remote, and nothing
+// is fetched lazily.
+func (r *Runner) applyIndexInfo(ctx context.Context, gitDir, root, info string) (string, error) {
 	tmp, err := os.MkdirTemp("", "agentx-index-")
 	if err != nil {
 		return "", err
@@ -50,6 +56,41 @@ func (r *Runner) ApplyChanges(ctx context.Context, gitDir, root, prefix, base, w
 	}
 	tree, err := r.run(ctx, call{isolated: true, env: indexed}, isolatedArgs(gitDir, []string{"write-tree", "--missing-ok"})...)
 	return strings.TrimSpace(tree), err
+}
+
+// TreeChange is one change of a commit: the folder at Path, from the
+// branch's root, holds Tree, or goes when Tree is "".
+type TreeChange struct{ Path, Tree string }
+
+// ReplaceTrees is the root tree of root, a tree or a commit, with every
+// change of changes made to it, whatever the folders hold, a symlink
+// included, and every other entry as it is. Each Tree is one gitDir holds.
+func (r *Runner) ReplaceTrees(ctx context.Context, gitDir, root string, changes []TreeChange) (string, error) {
+	var gone, added strings.Builder
+	for _, c := range changes {
+		out, err := r.Isolated(ctx, gitDir, "ls-tree", "-r", "-z", root, "--", c.Path)
+		if err != nil {
+			return "", err
+		}
+		for _, record := range strings.Split(out, "\x00") {
+			if meta, name, ok := strings.Cut(record, "\t"); ok {
+				id := meta[strings.LastIndexByte(meta, ' ')+1:]
+				gone.WriteString("0 " + strings.Repeat("0", len(id)) + "\t" + name + "\x00")
+			}
+		}
+		if c.Tree == "" {
+			continue
+		}
+		if out, err = r.Isolated(ctx, gitDir, "ls-tree", "-r", "-z", c.Tree); err != nil {
+			return "", err
+		}
+		for _, record := range strings.Split(out, "\x00") {
+			if meta, name, ok := strings.Cut(record, "\t"); ok {
+				added.WriteString(meta + "\t" + path.Join(c.Path, name) + "\x00")
+			}
+		}
+	}
+	return r.applyIndexInfo(ctx, gitDir, root, gone.String()+added.String())
 }
 
 // ErrUnpublishable is a change set ApplyChanges cannot take onto a branch:

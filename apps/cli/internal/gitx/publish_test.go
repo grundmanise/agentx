@@ -65,7 +65,8 @@ func TestIndexInfo(t *testing.T) {
 // TestApplyChangesKeepsWhatTheBranchHoldsBesideTheEdits applies a skill's
 // edits, a change, an addition and a deletion, onto a root that holds a
 // file beside the skill and a symlink in it the installed version never
-// held, both of which stay.
+// held, both of which stay. Replaced as a whole, the skill's folder moves
+// with its symlink, and nothing beside it changes.
 func TestApplyChangesKeepsWhatTheBranchHoldsBesideTheEdits(t *testing.T) {
 	t.Parallel()
 	r, gitDir, _ := checkoutRepo(t)
@@ -97,6 +98,18 @@ func TestApplyChangesKeepsWhatTheBranchHoldsBesideTheEdits(t *testing.T) {
 	if body, err := r.Isolated(ctx, gitDir, "cat-file", "blob", got+":skills/pdf/SKILL.md"); err != nil || body != "two" {
 		t.Errorf("SKILL.md holds %q, %v; want the edit", body, err)
 	}
+
+	moved, err := r.Isolated(ctx, gitDir, "rev-parse", root+":skills/pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err = r.ReplaceTrees(ctx, gitDir, root, []TreeChange{{Path: "tools/pdf", Tree: moved}, {Path: "skills/pdf"}}); err != nil {
+		t.Fatal(err)
+	}
+	if listing, err = r.Isolated(ctx, gitDir, "ls-tree", "-r", "--format=%(objectmode) %(path)", got); err != nil {
+		t.Fatal(err)
+	}
+	equalString(t, "the tree with the folder moved", listing, "100644 README.md\n100644 tools/pdf/SKILL.md\n120000 tools/pdf/link\n100644 tools/pdf/old.md")
 }
 
 // TestClassifyPush reads the remote's answer to the push of one branch, as

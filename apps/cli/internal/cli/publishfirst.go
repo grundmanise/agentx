@@ -3,9 +3,7 @@ package cli
 import (
 	"context"
 	"path"
-	"strings"
 
-	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
@@ -54,7 +52,8 @@ func (inv *invocation) publishFirst(ctx context.Context, name string, entry home
 	if err := inv.finishJournals(ctx); err != nil {
 		return err
 	}
-	p := &sharedPublish{name: name, message: strings.TrimSpace(message), gitDir: gitx.StorePath(inv.dirs.Home), entry: entry, first: true}
+	p := inv.publishing(name, message)
+	p.entry, p.first = entry, true
 	records, err := inv.forkRecords(ctx, p.gitDir)
 	if err != nil {
 		return err
@@ -111,8 +110,8 @@ func publishedAlready(name string, rec lineage.Record) error {
 // holds the very files under that name took them from a run that stopped
 // after its push, and is left with nothing to push.
 func (inv *invocation) judgeFirst(ctx context.Context, p *sharedPublish) *failure {
-	src := sourceOf(p.entry)
-	if f := inv.fetchToPublish(ctx, p, src); f != nil {
+	src := p.source()
+	if f := inv.openSource(ctx, &p.sourceCommit); f != nil {
 		return f
 	}
 	listing, err := source.List(ctx, inv.git, p.repo, src)
@@ -134,7 +133,7 @@ func (inv *invocation) judgeFirst(ctx context.Context, p *sharedPublish) *failur
 		return inv.importShared(ctx, p, src, p.tip)
 	}
 	for _, at := range []string{publishFolder, p.rec.Import.Path} {
-		kind, err := inv.entryKind(ctx, p.repo, p.tip, at)
+		kind, _, err := inv.entryAt(ctx, p.repo, p.tip, at)
 		if err != nil {
 			return inv.sharedFailure(storeFailure(err))
 		}
@@ -142,24 +141,10 @@ func (inv *invocation) judgeFirst(ctx context.Context, p *sharedPublish) *failur
 			return refuse(exitRefused, shownURL(src.URL)+" already holds something else at "+quotedPath(at)+", so "+p.name+" was not published", "")
 		}
 	}
-	if f := inv.branchToPublish(ctx, p, src); f != nil {
+	if f := inv.findBranch(ctx, &p.sourceCommit); f != nil {
 		return f
 	}
 	return inv.writeShared(ctx, p, src)
-}
-
-// entryKind is what git calls the entry commit holds at the path at, tree or
-// blob, and "" when it holds none.
-func (inv *invocation) entryKind(ctx context.Context, gitDir, commit, at string) (string, error) {
-	out, err := inv.git.Isolated(ctx, gitDir, "ls-tree", "-z", commit, "--", at)
-	if err != nil {
-		return "", err
-	}
-	meta, _, _ := strings.Cut(out, "\t")
-	if fields := strings.Fields(meta); len(fields) == 3 {
-		return fields[1], nil
-	}
-	return "", nil
 }
 
 // stageFirstPublish makes the skill of p a managed skill of the source it was
@@ -183,10 +168,5 @@ func (inv *invocation) recordFirstPublish(p *sharedPublish) {
 	in.SourceCommit = p.commit
 	in.Hash, _ = scan.ContentHashAt(inv.libraryPath(p.name))
 	inv.recordInstalls([]home.Install{in}, []home.Install{home.HubInstall(p.name)})
-	if p.commit == p.tip {
-		return
-	}
-	if _, err := inv.git.Isolated(context.Background(), p.repo, "update-ref", source.Ref(source.ID(url)), p.commit, p.tip); err != nil {
-		inv.out.debugf("the ref of %s stays where it was fetched: %v", url, err)
-	}
+	inv.followCommit(&p.sourceCommit)
 }
