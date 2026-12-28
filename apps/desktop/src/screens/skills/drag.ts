@@ -125,6 +125,11 @@ export const startDrag = (
   globalThis.addEventListener(
     "pointermove",
     (e) => {
+      // The button was let go where no event told, such as in a native menu.
+      if (e.buttons === 0) {
+        end();
+        return;
+      }
       at = { x: e.clientX, y: e.clientY };
       if (rows === undefined) {
         if (Math.hypot(at.x - from.x, at.y - from.y) < THRESHOLD) {

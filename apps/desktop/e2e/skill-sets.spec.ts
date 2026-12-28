@@ -177,6 +177,26 @@ test("a source's header dropped on New set names a set of its skills and opens i
   await expect(pane(page, "pdf")).toBeVisible();
 });
 
+test("a name left by a click elsewhere makes the set and stays where the click went", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page);
+  await main(page).getByRole("button", { name: "New set" }).click();
+  await page.keyboard.type("Reading");
+  await change(
+    cli,
+    ["set", "create", "--", "Reading"],
+    [clientWork, { color: "teal", name: "Reading", skills: [] }, writing],
+    async () => {
+      await row(page, "review").click();
+    }
+  );
+  await expect(setItem(page, "Reading")).toBeVisible();
+  await expect(title(page, "Skills")).toBeVisible();
+  await expect(pane(page, "review")).toBeVisible();
+});
+
 test("the open set is the route: a tag keeps its skill, back and other screens return to it, Skills leaves it", async ({
   cli,
   page,
@@ -219,10 +239,13 @@ test("the detail pane's picker makes a set of a new name with the skill in it", 
     ["set", "create", "--", "Tax", PDF],
     [clientWork, { color: "teal", name: "Tax", skills: [PDF] }, writing],
     async () => {
-      await page.getByRole("button", { name: 'Create "Tax"' }).click();
+      // A second Enter, before the set shows, makes nothing more.
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Enter");
     }
   );
   await expect(page.getByRole("checkbox", { name: "Tax" })).toBeChecked();
+  expect(setCommands(cli)).toHaveLength(1);
   await page.keyboard.press("Escape");
   await expect(
     pane(page, "pdf").getByRole("button", { name: "Open set Tax" })
@@ -278,6 +301,9 @@ test("the menu renames the open set, which stays open, and Undo makes a deleted 
   await openSkills(cli, page, "/#/skills/notes?set=Client+work");
   const menu = page.getByRole("button", { name: "Set options" });
   await menu.click();
+  // The arrows move in the menu alone.
+  await page.keyboard.press("ArrowUp");
+  await expect(pane(page, "notes")).toBeVisible();
   await page.getByRole("menuitem", { name: "Rename" }).click();
   await page.getByRole("textbox", { name: /^New name for/u }).fill("Clients");
   const renamed = { ...clientWork, name: "Clients" };

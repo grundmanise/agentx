@@ -16,6 +16,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "#/components/ui/popover.tsx";
+import { isComposing } from "#/lib/composing.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import {
   addToSet,
@@ -92,6 +93,9 @@ const Options = ({
   const shown = sets.filter((s) =>
     s.name.toLowerCase().includes(typed.toLowerCase())
   );
+  const pending = usePending(
+    setLabel((setCalled(sets, typed) ?? shown[0])?.name ?? typed)
+  );
   const isNew = typed !== "" && setCalled(sets, typed) === undefined;
 
   const change = async (set: SkillSet, add: boolean) => {
@@ -107,7 +111,7 @@ const Options = ({
   // Enter takes the set of that name, else the first one listed, else makes it.
   const enter = () => {
     const set = setCalled(sets, typed) ?? shown[0];
-    if (typed === "") {
+    if (typed === "" || pending) {
       return;
     }
     if (set === undefined) {
@@ -133,7 +137,7 @@ const Options = ({
             setQuery(e.target.value.replaceAll(/\p{Cc}/gu, ""));
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+            if (e.key === "Enter" && !e.repeat && !isComposing(e)) {
               enter();
             }
           }}

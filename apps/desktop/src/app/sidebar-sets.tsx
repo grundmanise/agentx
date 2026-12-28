@@ -85,13 +85,15 @@ const NewSet = () => {
         label="Name of the new set"
         placeholder="Name the set"
         maxLength={SET_NAME_LIMIT}
-        onSave={async (typed) => {
+        onSave={async (typed, leaving) => {
           const name = await createSet(typed, naming.rows);
           if (name === undefined) {
             return false;
           }
           stopNaming();
-          openSet(name);
+          if (!leaving) {
+            openSet(name);
+          }
           return true;
         }}
         onCancel={stopNaming}

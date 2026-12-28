@@ -72,7 +72,7 @@ const inField = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.closest("input, textarea, [contenteditable=true], [role=dialog]") !==
     null ||
-    document.querySelector("[role=dialog]") !== null);
+    document.querySelector("[role=dialog], [role=menu]") !== null);
 
 /**
  * The Skills screen: every skill on the machine in one list grouped by where it comes from, and

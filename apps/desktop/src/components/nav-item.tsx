@@ -7,6 +7,7 @@ import { Link } from "react-router";
 
 import { Input } from "#/components/ui/input.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { isComposing } from "#/lib/composing.ts";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 
@@ -141,8 +142,11 @@ export const NavNameField = ({
   initial?: string;
   placeholder?: string;
   maxLength: number;
-  /** Saves the name typed, trimmed and not empty; false when it was not saved. */
-  onSave: (name: string) => Promise<boolean>;
+  /**
+   * Saves the name typed, trimmed and not empty; false when it was not saved. `leaving` when the
+   * focus went elsewhere, and not on Enter.
+   */
+  onSave: (name: string, leaving: boolean) => Promise<boolean>;
   onCancel: () => void;
 }) => {
   const [value, setValue] = useState(initial);
@@ -171,7 +175,7 @@ export const NavNameField = ({
     }
     done.current = true;
     setSaving(true);
-    if (await onSave(name)) {
+    if (await onSave(name, leaving)) {
       return;
     }
     if (leaving) {
@@ -205,7 +209,10 @@ export const NavNameField = ({
           void save(true);
         }}
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          if (isComposing(e)) {
+            return;
+          }
+          if (e.key === "Enter") {
             void save(false);
           } else if (e.key === "Escape" && !saving) {
             cancel();
