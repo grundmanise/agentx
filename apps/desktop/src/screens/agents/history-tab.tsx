@@ -140,7 +140,7 @@ const universalWay = (event: AgentEvent, on: boolean): Way | undefined =>
     ? {
         label: universalLabel(event.id),
         name: "Undo",
-        run: async () => await setUniversal(event, on),
+        run: async () => await setUniversal(event, on, { replace: true }),
         title: on
           ? "Read the universal instructions again"
           : "Stop reading the universal instructions",

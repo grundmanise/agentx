@@ -37,18 +37,29 @@ import { FileLink } from "#/screens/agents/file-link.tsx";
 import { openAgent } from "#/screens/agents/open.ts";
 import { Pane } from "#/screens/agents/pane.tsx";
 import { fileName, useShownPath } from "#/screens/agents/paths.ts";
+import { UniversalPrompt } from "#/screens/agents/universal-prompt.tsx";
 import { When, Who } from "#/screens/agents/who.tsx";
+import { Confirm } from "#/screens/settings/confirm.tsx";
 import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import { usePending } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
 
-/** What makes the agent read the universal instructions, or why the app can't change that. */
-const readingText = (u: UniversalInstructions) => {
+/**
+ * What makes the agent read the universal instructions, the file it reads until they replace it, or
+ * why the app can't change that.
+ */
+const readingText = (
+  u: UniversalInstructions,
+  shown: (path: string) => string
+) => {
   if (u.how === "always") {
     return "Always reads it";
   }
   if (u.reason !== undefined) {
     return problemSentence({ message: u.reason }).replace(/\.$/u, "");
+  }
+  if (u.replaces === true) {
+    return `Already reads ${shown(u.file ?? "")}`;
   }
   const file = fileName(u.file ?? "");
   if (u.how === "import") {
@@ -69,17 +80,40 @@ const UniversalSwitch = ({
   label: string;
 }) => {
   const pending = usePending(universalLabel(agent.id));
+  const shown = useShownPath();
+  const [asking, setAsking] = useState(false);
+  const file = universal.file ?? "";
   return (
-    <Switch
-      aria-label={label}
-      track="agents.universal-switch"
-      checked={universal.reads}
-      disabled={pending || !universal.changeable}
-      aria-busy={pending}
-      onCheckedChange={(on) => {
-        void setUniversal(agent, on);
-      }}
-    />
+    <>
+      <Switch
+        aria-label={label}
+        track="agents.universal-switch"
+        checked={universal.reads}
+        disabled={pending || !universal.changeable}
+        aria-busy={pending}
+        onCheckedChange={(on) => {
+          if (universal.replaces === true) {
+            setAsking(true);
+          } else {
+            void setUniversal(agent, on);
+          }
+        }}
+      />
+      <Confirm
+        open={asking}
+        onOpenChange={setAsking}
+        title={`Replace ${fileName(file)}?`}
+        description={`${agent.name} will read the universal instructions instead. Turn this off to get the current text back.`}
+        detail={shown(file)}
+        action="Replace"
+        track="agents.universal-replace"
+        cancelTrack="agents.universal-replace-cancel"
+        onConfirm={() => {
+          setAsking(false);
+          void setUniversal(agent, true, { replace: true });
+        }}
+      />
+    </>
   );
 };
 
@@ -298,71 +332,83 @@ const ReadsUniversal = ({
 }: {
   event: AgentEvent;
   universal: UniversalInstructions;
-}) => (
-  <div className="flex items-center gap-3">
-    <span className="flex min-w-0 flex-1 flex-col gap-1">
-      <span className="type-row-name text-text-primary">
-        Read the universal instructions
+}) => {
+  const shown = useShownPath();
+  return (
+    <div className="flex items-center gap-3">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="type-row-name text-text-primary">
+          Read the universal instructions
+        </span>
+        <span className="type-secondary text-text-hint">
+          {readingText(universal, shown)}
+        </span>
       </span>
-      <span className="type-secondary text-text-hint">
-        {readingText(universal)}
-      </span>
-    </span>
-    <Button
-      variant="ghost"
-      size="sm"
-      track="agents.universal-open"
-      aria-label="Open the universal instructions"
-      onClick={() => {
-        openAgent(UNIVERSAL);
-      }}
-    >
-      Open
-    </Button>
-    <UniversalSwitch
-      agent={event}
-      universal={universal}
-      label="Read the universal instructions"
-    />
-  </div>
-);
+      <Button
+        variant="ghost"
+        size="sm"
+        track="agents.universal-open"
+        aria-label="Open the universal instructions"
+        onClick={() => {
+          openAgent(UNIVERSAL);
+        }}
+      >
+        Open
+      </Button>
+      <UniversalSwitch
+        agent={event}
+        universal={universal}
+        label="Read the universal instructions"
+      />
+    </div>
+  );
+};
 
-/** For Universal: every other agent, and whether it reads the file. */
+/** For Universal: every other agent, whether it reads the file, and a prompt for the rest. */
 const Readers = ({ event }: { event: AgentEvent }) => {
   const configurations = useAppStore((s) => s.inventory?.configurations);
+  const shown = useShownPath();
   return (
-    <section className="flex flex-col gap-2" aria-label="Agents that read it">
-      <h3 className="type-row-name text-text-primary m-0">
-        Agents that read it
-      </h3>
-      <ul className="divide-shell-divider m-0 flex list-none flex-col divide-y p-0">
-        {event.readers.map(({ id, name, universal }) => (
-          <li
-            key={id}
-            className="type-secondary flex min-h-11 items-center gap-3 py-1.5"
-          >
-            <AgentLogo
-              client={
-                configurations?.find((c) => c.id === id) ?? { client: id, name }
-              }
-              size={20}
-              tooltip={false}
-              decorative
-            />
-            <span className="w-agent-name text-text-primary flex-none truncate">
-              {name}
-            </span>
-            <span className="text-text-hint min-w-0 flex-1 truncate">
-              {readingText(universal)}
-            </span>
-            <UniversalSwitch
-              agent={{ id, name }}
-              universal={universal}
-              label={name}
-            />
-          </li>
-        ))}
-      </ul>
+    <section className="flex flex-col gap-4" aria-label="Agents that read it">
+      {event.readers.length > 0 && (
+        <>
+          <h3 className="type-row-name text-text-primary m-0">
+            Agents that read it
+          </h3>
+          <ul className="divide-shell-divider m-0 flex list-none flex-col divide-y p-0">
+            {event.readers.map(({ id, name, universal }) => (
+              <li
+                key={id}
+                className="type-secondary flex min-h-11 items-center gap-3 py-1.5"
+              >
+                <AgentLogo
+                  client={
+                    configurations?.find((c) => c.id === id) ?? {
+                      client: id,
+                      name,
+                    }
+                  }
+                  size={20}
+                  tooltip={false}
+                  decorative
+                />
+                <span className="w-agent-name text-text-primary flex-none truncate">
+                  {name}
+                </span>
+                <span className="text-text-hint min-w-0 flex-1 truncate">
+                  {readingText(universal, shown)}
+                </span>
+                <UniversalSwitch
+                  agent={{ id, name }}
+                  universal={universal}
+                  label={name}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <UniversalPrompt />
     </section>
   );
 };
@@ -385,7 +431,7 @@ export const InstructionsTab = ({
   event: AgentEvent;
   now: number;
 }) => {
-  const { instructions, universal, readers } = event;
+  const { instructions, universal } = event;
   const drafts = useDraftNames(event.id, "file");
   // A file that went away while its text was edited keeps its place for that text.
   const gone = drafts
@@ -406,7 +452,7 @@ export const InstructionsTab = ({
         {files.map((file) => (
           <FileBlock key={file.path} event={event} file={file} now={now} />
         ))}
-        {readers.length > 0 && <Readers event={event} />}
+        {event.id === UNIVERSAL && <Readers event={event} />}
       </div>
     </Pane>
   );

@@ -245,18 +245,36 @@ export const saveFileDraft = async (agent: string, file: InstructionFile) => {
   await loadAgent(agent);
 };
 
-/** Makes `agent` read the universal instructions, or stop. */
+/**
+ * Makes `agent` read the universal instructions, or stop, which puts back the text they replaced.
+ * `replace` says that the user agreed to replace the text the agent has now.
+ */
 export const setUniversal = async (
   agent: Pick<AgentEvent, "id" | "name">,
   on: boolean,
-  { undoable = true }: Saving = {}
+  {
+    undoable = true,
+    replace = false,
+  }: Pick<Saving, "undoable"> & { replace?: boolean } = {}
 ): Promise<Problem | undefined> =>
-  await change(["agent", "universal", agent.id, on ? "on" : "off"], {
-    action: undoable
-      ? undo(async () => await setUniversal(agent, !on, { undoable: false }))
-      : undefined,
-    label: universalLabel(agent.id),
-    success: on
-      ? `${agent.name} now reads the universal instructions`
-      : `${agent.name} no longer reads the universal instructions`,
-  });
+  await change(
+    [
+      "agent",
+      "universal",
+      agent.id,
+      on ? "on" : "off",
+      ...(on && replace ? ["--replace"] : []),
+    ],
+    {
+      action: undoable
+        ? undo(
+            async () =>
+              await setUniversal(agent, !on, { replace: true, undoable: false })
+          )
+        : undefined,
+      label: universalLabel(agent.id),
+      success: on
+        ? `${agent.name} now reads the universal instructions`
+        : `${agent.name} no longer reads the universal instructions`,
+    }
+  );

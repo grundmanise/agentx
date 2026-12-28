@@ -10,6 +10,7 @@ import {
   claudeWrote,
   codexAgent,
   cursorAgent,
+  geminiAgent,
   inventory,
   universalAgent,
   withFiles,
@@ -507,6 +508,67 @@ test("Universal lists the agents that read its instructions, and a switch change
     toasts(page).getByText("Codex no longer reads the universal instructions")
   ).toBeVisible();
   await expect(codex).not.toBeChecked();
+});
+
+test("a switch that would replace an agent's file asks first", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page, "/#/agents/universal");
+  await showTab(page, "Instructions");
+  await expect(
+    sheet(page).getByText("Already reads ~/.gemini/GEMINI.md")
+  ).toBeVisible();
+  const gemini = sheet(page).getByRole("switch", { name: "Gemini CLI" });
+  const confirm = page.getByRole("alertdialog", {
+    name: "Replace GEMINI.md?",
+  });
+  await gemini.click();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(gemini).not.toBeChecked();
+
+  const reading = {
+    ...geminiAgent,
+    universal: geminiAgent.universal && {
+      ...geminiAgent.universal,
+      reads: true,
+      replaces: false,
+    },
+  };
+  cli.register(["agent", "universal", "gemini-cli", "on", "--replace"], {
+    events: [reading],
+  });
+  cli.register(["agent", "universal", "gemini-cli", "off"], {
+    events: [geminiAgent],
+  });
+  await gemini.click();
+  await confirm.getByRole("button", { name: "Replace" }).click();
+  await expect(
+    toasts(page).getByText("Gemini CLI now reads the universal instructions")
+  ).toBeVisible();
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect
+    .poll(() => later(cli))
+    .toEqual([
+      ["agent", "universal", "gemini-cli", "on", "--replace", "--json"],
+      ["agent", "universal", "gemini-cli", "off", "--json"],
+    ]);
+});
+
+test("Universal has a prompt to copy into any other agent", async ({
+  cli,
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openAgents(cli, page, "/#/agents/universal");
+  await showTab(page, "Instructions");
+  await sheet(page).getByRole("button", { name: "Copy prompt" }).click();
+  await expect(sheet(page).getByText("Copied")).toBeAttached();
+  expect(
+    await page.evaluate(async () => await navigator.clipboard.readText())
+  ).toContain("~/.agents/AGENTS.md");
 });
 
 test("a configuration file that does not parse says where, and opens in the editor", async ({

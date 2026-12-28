@@ -387,7 +387,19 @@ export const codexAgent = agentEvent("codex", {
   },
 });
 
-/** Universal: the file every agent can be made to read, and the two that agentx knows. */
+/** Gemini CLI, which has a GEMINI.md with a text. */
+export const geminiAgent = agentEvent("gemini-cli", {
+  universal: {
+    changeable: true,
+    file: `${HOME}/.gemini/GEMINI.md`,
+    how: "link",
+    path: UNIVERSAL_FILE,
+    reads: false,
+    replaces: true,
+  },
+});
+
+/** Universal: the file every agent can be made to read, and those that agentx knows. */
 export const universalAgent = agentEvent("universal", {
   instructions: [
     {
@@ -398,8 +410,9 @@ export const universalAgent = agentEvent("universal", {
     },
   ],
   path: universalConfiguration().path,
-  readers: [claudeAgent, codexAgent].flatMap(({ id, name, universal }) =>
-    universal === null ? [] : [{ id, name, universal }]
+  readers: [claudeAgent, codexAgent, geminiAgent].flatMap(
+    ({ id, name, universal }) =>
+      universal === null ? [] : [{ id, name, universal }]
   ),
 });
 
