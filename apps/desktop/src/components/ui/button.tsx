@@ -43,7 +43,7 @@ const buttonVariants = cva(
         // Text in a cell of a table, or in a row: as wide as the room it has, past which its
         // children truncate.
         cell: "max-w-full min-w-0 items-center justify-start p-0 text-left",
-        // The cross of a filter chip, inside the chip.
+        // The cross of a filter chip, inside the chip, and the eye after a covered value.
         chip: "size-5.5 items-center justify-center p-0",
         default:
           "type-button h-9.5 items-center justify-center px-4 whitespace-nowrap",

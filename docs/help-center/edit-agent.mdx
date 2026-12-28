@@ -18,14 +18,16 @@ Open **Agents**. Each row holds one agent: its skills, MCP servers and plugins, 
 ## Change an option
 
 1. Open the agent and select **Config**.
-2. Find the option. **Set** lists the options the file sets and **All** lists every option the agent has, for Claude Code, Codex, Gemini CLI and OpenCode, which publish theirs. For another agent you see what its file sets. The search looks through all of them.
+2. Find the option. **Changed** lists the options the file sets and **All** lists every option the agent has, for Claude Code, Codex, Gemini CLI and OpenCode, which publish theirs. For another agent you see what its file sets. The search looks through all of them.
 3. Change the value. A switch or a menu saves at once, a field saves when you press `Enter` or leave it, and a list saves when you select **Save**.
 
 Only that option changes in the file. A message confirms the change; select **Undo** in it to take the change back.
 
+To set an option that is not in the list, select **Add option**. Type its name and its value, choose **Text** or **Number**, then select **Add**. The value goes to the file as you typed it.
+
 To take an option out of the file, open its **⋯** menu and select **Reset to default**.
 
-To show passwords and keys as dots, such as while you share your screen, open **Settings** and turn on **Hide passwords and keys** under **General**. A value shows again while you edit it.
+To show passwords and keys as dots, such as while you share your screen, open **Settings** and turn on **Hide sensitive values** under **Presentation**. Point at the dots and select the eye to show one value, and again to hide it.
 
 If the file does not parse, agentx tells you which line to mend and does not change the file. Select **Open in editor** to fix it.
 
@@ -53,7 +55,7 @@ The line beside each agent says what turning it on does. An agent that has instr
 
 ## See who changed what
 
-Open the agent and select **History**. It lists each change with its time, who made it, and what was there before. Choose **You**, **Agents** or **Outside** to see only those changes, and select **Undo** on a row to put back what was there before it. A change that a later one replaced has **Restore** instead, which goes back to what that change brought.
+Open the agent and select **History**. It lists each change with its time, who made it, and what was there before. Choose **You** or **Outside** to see only those changes, and select **Undo** on a row to put back what was there before it. A change that a later one replaced has **Restore** instead, which goes back to what that change brought.
 
 To see the changes of one option, open its **⋯** menu in **Config** and select **History**.
 

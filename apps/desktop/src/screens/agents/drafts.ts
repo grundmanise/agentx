@@ -15,17 +15,16 @@ export interface Draft {
 
 const useDrafts = create<Record<string, Draft>>(() => ({}));
 
-/** The name of what is edited: an agent's option, by its key, or its file, by its path. */
-export const draftKey = (
-  agent: string,
-  what: "file" | "option",
-  name: string
-) => [agent, what, name].join("\u0000");
+type Edited = "file" | "new" | "option";
+
+/** The name of what is edited: an agent's option, by its key, its file, by its path, or a field of its new option. */
+export const draftKey = (agent: string, what: Edited, name: string) =>
+  [agent, what, name].join("\u0000");
 
 export const useDraft = (key: string) => useDrafts((drafts) => drafts[key]);
 
 /** The names of the options or files of `agent` that have a draft. */
-export const useDraftNames = (agent: string, what: "file" | "option") => {
+export const useDraftNames = (agent: string, what: Edited) => {
   const drafts = useDrafts();
   const start = draftKey(agent, what, "");
   return Object.keys(drafts)

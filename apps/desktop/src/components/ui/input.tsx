@@ -13,8 +13,8 @@ const inputVariants = cva(
   {
     defaultVariants: { covered: false, kind: "default" },
     variants: {
-      // Dots in place of the text until the field holds the focus.
-      covered: { false: "", true: "not-focus:text-covered" },
+      // Dots in place of the text.
+      covered: { false: "", true: "text-covered" },
       kind: {
         // `input.height`, `input.padding-x`.
         default: "border-input-border bg-input-bg h-input px-input type-input",

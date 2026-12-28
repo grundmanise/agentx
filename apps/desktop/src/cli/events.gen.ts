@@ -491,6 +491,7 @@ export interface ServerOccurrence {
   handshake_error?: HandshakeError;
   plugin?: string;
   enabled?: boolean;
+  secret?: boolean;
 }
 
 export interface PluginOccurrence {

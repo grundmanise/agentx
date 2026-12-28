@@ -3,7 +3,10 @@ import { useRef } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { LogoStack } from "#/components/agent-logo.tsx";
+import { RevealButton } from "#/components/reveal-button.tsx";
+import { useCovered } from "#/lib/hide-sensitive.ts";
 import { useOnNewKey } from "#/lib/new-key.ts";
+import { cn } from "#/lib/utils.ts";
 import type { Failure, ServerRow } from "#/screens/servers/projection.ts";
 
 const failureVariants = cva("type-secondary whitespace-nowrap", {
@@ -67,6 +70,24 @@ const Agents = ({
   </td>
 );
 
+/** The URL or the command, as dots when it holds a credential and Settings hides those. */
+const Address = ({ row }: { row: ServerRow }) => {
+  const { covered, reveal } = useCovered(row.secret);
+  return (
+    <span className="group/covered flex min-w-0 items-center gap-1">
+      <span
+        className={cn(
+          "type-technical text-server-command truncate",
+          covered && "text-covered"
+        )}
+      >
+        {row.address}
+      </span>
+      {reveal !== undefined && <RevealButton name={row.name} {...reveal} />}
+    </span>
+  );
+};
+
 /**
  * One server in the list (DESIGN.md §4 "Lists and rows", the table tokens): name and plugin tag
  * over the URL or command, the transport pills and the versions count, the tools, and the 24px
@@ -107,9 +128,7 @@ export const ServerRowItem = ({
             </span>
           ))}
         </span>
-        <span className="type-technical text-server-command truncate">
-          {row.address}
-        </span>
+        <Address row={row} />
       </td>
       <td className="flex min-w-0 flex-wrap items-center gap-2 p-0">
         {row.transports.map((transport) => (

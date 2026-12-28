@@ -106,5 +106,5 @@ export const configCell = ({ files }: Configuration): FilesCell => {
       title: `${fileName(config.path)} cannot be read: ${config.error}`,
     };
   }
-  return { own: true, text: `${config.set} set` };
+  return { own: true, text: `${config.set} changed` };
 };

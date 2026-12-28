@@ -63,6 +63,8 @@ interface Saving {
   undoable?: boolean;
   /** Whether the control shows a failure itself. */
   ownFailure?: boolean;
+  /** The value as JSON, for one whose own spelling has to stay. */
+  json?: string;
 }
 
 /** Sets `option` of `agent` to `value`, or takes it out for `undefined`. */
@@ -70,7 +72,7 @@ export const saveOption = async (
   agent: string,
   option: AgentOptionValue,
   value?: unknown,
-  { undoable = true, ownFailure = false }: Saving = {}
+  { undoable = true, ownFailure = false, json }: Saving = {}
 ): Promise<Problem | undefined> => {
   const { key, listed, value: old } = option;
   const args =
@@ -85,7 +87,7 @@ export const saveOption = async (
       : undefined,
     label: optionLabel(agent, key),
     ownFailure,
-    ...(value === undefined ? {} : { stdin: JSON.stringify(value) }),
+    ...(value === undefined ? {} : { stdin: json ?? JSON.stringify(value) }),
     success: (events) => savedTo(agentIn(events)?.config?.path ?? ""),
   });
 };
@@ -141,6 +143,53 @@ export const saveOptionDraft = async (
     dropDraft(key);
   } else {
     keepUnsaved(agent, option.key, { draft, key, problem });
+  }
+};
+
+/** The fields of an option that the user adds. */
+export const newOption = (agent: string) => ({
+  name: draftKey(agent, "new", "name"),
+  type: draftKey(agent, "new", "type"),
+  value: draftKey(agent, "new", "value"),
+});
+
+export const dropNewOption = (agent: string) => {
+  for (const key of Object.values(newOption(agent))) {
+    dropDraft(key);
+  }
+};
+
+const JSON_NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:e[+-]?\d+)?$/iu;
+
+/**
+ * Adds the option the user named to `agent`, with the value as they typed it, a text or a number.
+ * What cannot be added stays in the fields, with why.
+ */
+export const addOption = async (agent: string, options: AgentOptionValue[]) => {
+  const fields = newOption(agent);
+  const key = draftOf(fields.name)?.text.trim() ?? "";
+  const text = draftOf(fields.value)?.text ?? "";
+  const number = draftOf(fields.type)?.text === "number";
+  const option = options.find((o) => o.key === key) ?? {
+    key,
+    listed: false,
+    type: "any",
+  };
+  let problem: Problem | undefined;
+  if (option.value !== undefined) {
+    problem = { message: `${key} is there already` };
+  } else if (number && !JSON_NUMBER.test(text.trim())) {
+    problem = { message: "this is not a number" };
+  } else {
+    problem = await saveOption(agent, option, text, {
+      json: number ? text.trim() : JSON.stringify(text),
+      ownFailure: true,
+    });
+  }
+  if (problem === undefined) {
+    dropNewOption(agent);
+  } else {
+    keepUnsaved(agent, key, { draft: { text }, key: fields.value, problem });
   }
 };
 

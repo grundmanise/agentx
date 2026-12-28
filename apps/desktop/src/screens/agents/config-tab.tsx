@@ -35,6 +35,7 @@ import { openInEditor } from "#/lib/editor.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import { useDraftNames } from "#/screens/agents/drafts.ts";
 import { FileLink } from "#/screens/agents/file-link.tsx";
+import { AddOptionButton, NewOption } from "#/screens/agents/new-option.tsx";
 import { OptionRow } from "#/screens/agents/option-row.tsx";
 import {
   GENERAL,
@@ -70,7 +71,7 @@ const Broken = ({ agent, config }: { agent: string; config: AgentConfig }) => (
   </Alert>
 );
 
-type View = "all" | "set";
+type View = "all" | "changed";
 
 const openAtFirst: ReadonlySet<string> = new Set([GENERAL]);
 
@@ -112,7 +113,7 @@ const Options = ({
         <div className="border-shell-divider border-b py-1">
           <SectionToggle
             label={name}
-            count={set === 0 ? held.length : `${held.length} · ${set} set`}
+            count={set === 0 ? held.length : `${held.length} · ${set} changed`}
             track="agents.options-section"
           />
         </div>
@@ -126,7 +127,7 @@ const Options = ({
   });
 };
 
-const columns = ["Option", "Value", "Changed"];
+const columns = ["Option", "Value", "Last change"];
 
 export const ConfigTab = ({
   event,
@@ -136,7 +137,7 @@ export const ConfigTab = ({
   now: number;
 }) => {
   const viewLabel = useId();
-  const [view, setView] = useState<View>("set");
+  const [view, setView] = useState<View>("changed");
   const [query, setQuery] = useState("");
   const wanted = useDeferredValue(query.trim());
   const drafts = useDraftNames(event.id, "option");
@@ -207,7 +208,7 @@ export const ConfigTab = ({
               labelledBy={viewLabel}
               track="agents.options-view"
               options={[
-                { label: `Set ${set.length}`, value: "set" },
+                { label: `Changed ${set.length}`, value: "changed" },
                 { label: `All ${options.length}`, value: "all" },
               ]}
               value={view}
@@ -217,7 +218,9 @@ export const ConfigTab = ({
         )}
         <span className="flex-1" />
         {config.exists && <FileLink agent={event.id} path={config.path} />}
+        <AddOptionButton agent={event.id} />
       </div>
+      <NewOption agent={event.id} options={options} />
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="grid-cols-agent-option border-shell-divider type-secondary text-table-header-text -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">
           {columns.map((column) => (
@@ -233,7 +236,7 @@ export const ConfigTab = ({
             />
           ) : (
             <Nothing>
-              {searching ? "No options match" : "No options set"}
+              {searching ? "No options match" : "No options changed"}
             </Nothing>
           )}
         </Pane>

@@ -14,8 +14,8 @@ import type { ComponentType } from "react";
 import { readAppSettings } from "#/lib/app-settings.ts";
 import { AppCard } from "#/screens/settings/app.tsx";
 import { EditorCard } from "#/screens/settings/editor.tsx";
-import { GeneralCard } from "#/screens/settings/general.tsx";
 import { HubCard } from "#/screens/settings/hub.tsx";
+import { PresentationCard } from "#/screens/settings/presentation.tsx";
 import { SkillsCard } from "#/screens/settings/skills.tsx";
 import { SnapshotCard } from "#/screens/settings/snapshot.tsx";
 import { ThisMachineCard } from "#/screens/settings/this-machine.tsx";
@@ -30,7 +30,7 @@ interface Card {
 const cards: Card[] = [
   { Card: ThisMachineCard, id: "this-machine" },
   { Card: HubCard, id: "hub" },
-  { Card: GeneralCard, id: "general" },
+  { Card: PresentationCard, id: "presentation" },
   { Card: SkillsCard, id: "skills" },
   { Card: EditorCard, id: "editor" },
   { Card: AppCard, id: "app" },

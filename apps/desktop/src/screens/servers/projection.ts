@@ -29,6 +29,8 @@ export interface ServerRow {
   name: string;
   /** Under the name: the URL of a remote server, else its command followed by its arguments. */
   address: string;
+  /** Whether the address holds a credential. */
+  secret: boolean;
   /** The transports of its declarations, distinct, in order of first appearance. */
   transports: Transport[];
   /**
@@ -138,12 +140,12 @@ const rowOf = (
   );
   const latest = latestOf(nodes.flatMap((n) => n.versions));
   const order = inventory.configurations.map((c) => c.id);
+  // A declaration that answered with the latest version, else the first.
+  const shown =
+    occurrences.find((o) => o.signature === latest?.signature) ??
+    occurrences[0];
   return {
-    // The address of a declaration that answered with the latest version, else of the first.
-    address: addressOf(
-      occurrences.find((o) => o.signature === latest?.signature) ??
-        occurrences[0]
-    ),
+    address: addressOf(shown),
     agents: agentsOf(occurrences, order),
     declaredBy: order.filter((id) =>
       occurrences.some((o) => o.configuration === id)
@@ -154,6 +156,7 @@ const rowOf = (
     plugins: distinct(
       occurrences.map((o) => o.plugin).filter((p) => p !== undefined)
     ),
+    secret: shown?.secret === true,
     signatureAt: latest?.signature_at,
     tools: toolCount(latest),
     transports: distinct(occurrences.map((o) => o.transport)),

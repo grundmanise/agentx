@@ -2,13 +2,16 @@
 // left, and a text area under the row for what takes more than a line, saved by its button. What is
 // typed is a draft (`drafts.ts`) until it is saved.
 import { useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 
 import type { AgentOptionValue } from "#/cli/events.gen.ts";
 import { ProblemText } from "#/components/problem-text.tsx";
+import { RevealButton } from "#/components/reveal-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
-import { useHideSecrets } from "#/lib/hide-secrets.ts";
+import { useCovered } from "#/lib/hide-sensitive.ts";
+import { cn } from "#/lib/utils.ts";
 import { ChangedSince } from "#/screens/agents/changed-since.tsx";
 import {
   draftKey,
@@ -28,6 +31,35 @@ interface EditorProps {
   option: AgentOptionValue;
 }
 
+/** A field as wide as its text, with the eye that shows the text right after it. */
+const CoveredField = ({
+  text,
+  covered,
+  eye,
+  children,
+}: {
+  text: string;
+  covered: boolean;
+  eye: ReactNode;
+  children: ReactNode;
+}) => (
+  <span className="group/covered flex min-w-0 items-center">
+    <span className="relative flex h-7.5 min-w-0">
+      <span
+        aria-hidden
+        className={cn(
+          "type-technical-sm invisible min-w-8 overflow-hidden border border-transparent px-2 whitespace-pre",
+          covered && "text-covered"
+        )}
+      >
+        {text}
+      </span>
+      <span className="absolute inset-0 flex">{children}</span>
+    </span>
+    {eye}
+  </span>
+);
+
 export const FieldValue = ({
   agent,
   option,
@@ -37,40 +69,54 @@ export const FieldValue = ({
   const key = draftKey(agent, "option", option.key);
   const draft = useDraft(key);
   const pending = usePending(optionLabel(agent, option.key));
-  const [hideSecrets] = useHideSecrets();
+  const { covered, reveal } = useCovered(option.secret === true);
+  const text = draft?.text ?? editText(option);
+  const field = (
+    <Input
+      kind="inline"
+      covered={covered}
+      inputMode={number ? "decimal" : "text"}
+      aria-label={option.key}
+      aria-busy={pending}
+      aria-invalid={draft?.problem !== undefined}
+      readOnly={pending}
+      placeholder={placeholder}
+      value={text}
+      onChange={(e) => {
+        setDraft(key, { text: e.target.value });
+      }}
+      onBlur={(e) => {
+        // The window losing the focus is not the field being left.
+        if (document.activeElement !== e.target) {
+          void saveOptionDraft(agent, option);
+        }
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+          void saveOptionDraft(agent, option);
+        } else if (e.key === "Escape") {
+          if (draftOf(key) === undefined) {
+            e.currentTarget.blur();
+          } else if (!pending) {
+            dropDraft(key);
+          }
+        }
+      }}
+    />
+  );
   return (
     <span className="-ml-2 flex min-w-0 flex-col gap-1">
-      <Input
-        kind="inline"
-        covered={hideSecrets && option.secret === true}
-        inputMode={number ? "decimal" : "text"}
-        aria-label={option.key}
-        aria-busy={pending}
-        aria-invalid={draft?.problem !== undefined}
-        readOnly={pending}
-        placeholder={placeholder}
-        value={draft?.text ?? editText(option)}
-        onChange={(e) => {
-          setDraft(key, { text: e.target.value });
-        }}
-        onBlur={(e) => {
-          // The window losing the focus is not the field being left.
-          if (document.activeElement !== e.target) {
-            void saveOptionDraft(agent, option);
-          }
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-            void saveOptionDraft(agent, option);
-          } else if (e.key === "Escape") {
-            if (draftOf(key) === undefined) {
-              e.currentTarget.blur();
-            } else if (!pending) {
-              dropDraft(key);
-            }
-          }
-        }}
-      />
+      {reveal === undefined ? (
+        field
+      ) : (
+        <CoveredField
+          text={text}
+          covered={covered}
+          eye={<RevealButton name={option.key} {...reveal} />}
+        >
+          {field}
+        </CoveredField>
+      )}
       {draft?.problem !== undefined && (
         <span className="px-2">
           <ProblemText problem={draft.problem} keep={[option.key]} />
@@ -101,7 +147,7 @@ export const OptionEditor = ({
   /** Whether it takes the focus as it opens. */
   focus: boolean;
 }) => {
-  const [hideSecrets] = useHideSecrets();
+  const { covered, reveal } = useCovered(option.secret === true);
   const editor = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -126,21 +172,28 @@ export const OptionEditor = ({
           }}
         />
       )}
-      <Textarea
-        ref={area}
-        covered={hideSecrets && option.secret === true}
-        aria-label={option.key}
-        aria-invalid={draft.problem !== undefined}
-        readOnly={pending}
-        rows={Math.min(
-          MAX_ROWS,
-          Math.max(MIN_ROWS, draft.text.split("\n").length + 1)
+      <div className="group/covered relative">
+        <Textarea
+          ref={area}
+          covered={covered}
+          aria-label={option.key}
+          aria-invalid={draft.problem !== undefined}
+          readOnly={pending}
+          rows={Math.min(
+            MAX_ROWS,
+            Math.max(MIN_ROWS, draft.text.split("\n").length + 1)
+          )}
+          value={draft.text}
+          onChange={(e) => {
+            setDraft(key, { base: draft.base ?? base, text: e.target.value });
+          }}
+        />
+        {reveal !== undefined && (
+          <span className="absolute top-3 right-3 flex">
+            <RevealButton name={option.key} {...reveal} />
+          </span>
         )}
-        value={draft.text}
-        onChange={(e) => {
-          setDraft(key, { base: draft.base ?? base, text: e.target.value });
-        }}
-      />
+      </div>
       <div className="flex items-center gap-2">
         <span className="type-secondary text-text-hint min-w-0 flex-1">
           {draft.problem === undefined ? (

@@ -212,7 +212,7 @@ const facts: Record<string, Configuration["files"]> = {
   "claude-code": {
     config: { exists: true, path: SETTINGS, set: 4 },
     instructions: [CLAUDE_MD, `${HOME}/.claude-code/rules/go.md`],
-    last_change: { agent: "claude-code", at: hour(9), by: "agent" },
+    last_change: { at: hour(9), by: "outside" },
     universal: false,
   },
   codex: {
@@ -305,14 +305,12 @@ export const claudeAgent = agentEvent("claude-code", {
   history: {
     changes: [
       {
-        agent: "claude-code",
         at: hour(9),
-        by: "agent",
+        by: "you",
         file: CLAUDE_MD,
         id: 3,
         new_text: "hash-now",
         old_text: "hash-before",
-        title: "Shorten the instructions",
       },
       {
         at: hour(8),

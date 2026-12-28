@@ -1,72 +1,29 @@
-// Who changed an agent's file, and when: the user in the app, an agent whose session log shows the
-// change, or somebody outside agentx, when no log does. The app never guesses more than that.
-import type { ReactNode } from "react";
-
-import type {
-  AgentChange,
-  AgentChangeAuthor,
-  AgentFileChange,
-} from "#/cli/events.gen.ts";
-import { AgentLogo } from "#/components/agent-logo.tsx";
+// Who changed an agent's file, and when: the user in agentx, or somebody outside it.
+import type { AgentChange, AgentFileChange } from "#/cli/events.gen.ts";
+import { RevealButton } from "#/components/reveal-button.tsx";
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { formatAgo } from "#/lib/dates.ts";
-import { useHideSecrets } from "#/lib/hide-secrets.ts";
+import { useCovered } from "#/lib/hide-sensitive.ts";
 import { cn } from "#/lib/utils.ts";
 import { changeText } from "#/screens/agents/options.ts";
-import { useAppStore } from "#/store/store.ts";
 
-const Explained = ({
-  children,
-  text,
-}: {
-  children: ReactNode;
-  text: string;
-}) => (
-  <Tooltip>
-    <TooltipTrigger asChild>{children}</TooltipTrigger>
-    <TooltipContent size="text">{text}</TooltipContent>
-  </Tooltip>
-);
-
-const Agent = ({ id }: { id: string }) => {
-  const known = useAppStore((s) =>
-    s.inventory?.configurations.find((c) => c.id === id)
-  );
-  const client = known ?? { client: id, name: id };
-  return (
-    <>
-      <AgentLogo client={client} size={16} tooltip={false} decorative />
-      <span className="truncate">{client.name}</span>
-    </>
-  );
-};
-
-export const Who = ({ change }: { change: AgentChangeAuthor }) => {
-  if (change.by === "you") {
-    return <span className="text-text-primary">You</span>;
-  }
-  if (change.by === "outside" || change.agent === undefined) {
-    return (
-      <Explained text="No agent log mentions this change. It was you in an editor, or a menu of the agent itself.">
-        <span className="text-text-hint truncate">Outside agentx</span>
-      </Explained>
-    );
-  }
-  const agent = (
-    <span className="text-text-primary flex min-w-0 items-center gap-1.5">
-      <Agent id={change.agent} />
-    </span>
-  );
-  return change.title === undefined ? (
-    agent
+export const Who = ({ change }: { change: Pick<AgentChange, "by"> }) =>
+  change.by === "you" ? (
+    <span className="text-text-primary">You</span>
   ) : (
-    <Explained text={`In the session "${change.title}"`}>{agent}</Explained>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="text-text-hint truncate">Outside agentx</span>
+      </TooltipTrigger>
+      <TooltipContent size="text">
+        You in an editor, an agent, or a menu of the agent itself.
+      </TooltipContent>
+    </Tooltip>
   );
-};
 
 /** When a change was made, such as "2 hours ago", and the whole date on hover. */
 export const When = ({ at, now }: { at: string; now: number }) => (
@@ -97,27 +54,31 @@ export const LastChange = ({
 
 /** What a change of an option did: what went struck through, then what came. */
 export const ChangedValue = ({ change }: { change: AgentFileChange }) => {
-  const [hideSecrets] = useHideSecrets();
-  const covered = hideSecrets && change.secret === true;
+  const { covered, reveal } = useCovered(change.secret === true);
   const { gone, came } = changeText(change);
   return (
-    <span className="type-technical-sm line-clamp-2 min-w-0 wrap-anywhere">
-      {gone !== undefined && (
-        <del
-          className={cn("text-text-caption mr-2", covered && "text-covered")}
-        >
-          {gone}
-        </del>
-      )}
-      {came !== undefined && (
-        <span
-          className={cn(
-            "text-text-primary",
-            covered && change.new !== undefined && "text-covered"
-          )}
-        >
-          {came}
-        </span>
+    <span className="group/covered flex min-w-0 items-center gap-1">
+      <span className="type-technical-sm line-clamp-2 min-w-0 wrap-anywhere">
+        {gone !== undefined && (
+          <del
+            className={cn("text-text-caption mr-2", covered && "text-covered")}
+          >
+            {gone}
+          </del>
+        )}
+        {came !== undefined && (
+          <span
+            className={cn(
+              "text-text-primary",
+              covered && change.new !== undefined && "text-covered"
+            )}
+          >
+            {came}
+          </span>
+        )}
+      </span>
+      {reveal !== undefined && (
+        <RevealButton name={change.option ?? "the value"} {...reveal} />
       )}
     </span>
   );

@@ -3,7 +3,7 @@
 import { useId, useState } from "react";
 
 import type {
-  AgentChangeAuthor,
+  AgentChange,
   AgentEvent,
   AgentFileChange,
   AgentOptionValue,
@@ -30,12 +30,11 @@ import { fileName, useShownPath } from "#/screens/agents/paths.ts";
 import { ChangedValue, When, Who } from "#/screens/agents/who.tsx";
 import { usePending } from "#/store/runner.ts";
 
-type By = "everyone" | AgentChangeAuthor["by"];
+type By = "everyone" | AgentChange["by"];
 
 const filters: { label: string; value: By }[] = [
   { label: "Everyone", value: "everyone" },
   { label: "You", value: "you" },
-  { label: "Agents", value: "agent" },
   { label: "Outside", value: "outside" },
 ];
 

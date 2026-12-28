@@ -192,6 +192,13 @@ func TestAValueThatHoldsACredentialSaysSo(t *testing.T) {
 	}
 }
 
+func TestServerCredential(t *testing.T) {
+	t.Parallel()
+	equal(t, "an argument", ServerCredential("npx", []string{"mine", "--api-key", "s-1"}, ""), true)
+	equal(t, "a URL", ServerCredential("", nil, "https://example.com/mcp?api_key=s-1"), true)
+	equal(t, "neither", ServerCredential("npx", []string{"-y", "mine"}, ""), false)
+}
+
 func TestCredentialInAText(t *testing.T) {
 	t.Parallel()
 	for text, want := range map[string]bool{

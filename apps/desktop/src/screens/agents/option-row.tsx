@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { AgentFileChange, AgentOptionValue } from "#/cli/events.gen.ts";
 import { ChevronIcon } from "#/components/icons/chevron.tsx";
 import { MoreIcon } from "#/components/icons/more.tsx";
+import { RevealButton } from "#/components/reveal-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   DropdownMenu,
@@ -11,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
-import { useHideSecrets } from "#/lib/hide-secrets.ts";
+import { useCovered } from "#/lib/hide-sensitive.ts";
 import { cn } from "#/lib/utils.ts";
 import {
   draftKey,
@@ -81,26 +82,22 @@ const Opens = ({ open = false }: { open?: boolean }) => (
 const ValueText = ({
   option,
   text,
+  covered = false,
 }: {
   option: AgentOptionValue;
   text: string;
-}) => {
-  const [hideSecrets] = useHideSecrets();
-  return (
-    <span
-      className={cn(
-        "truncate",
-        !isSet(option) && "text-text-caption",
-        hideSecrets &&
-          option.secret === true &&
-          typeof option.value === "string" &&
-          "text-covered"
-      )}
-    >
-      {text}
-    </span>
-  );
-};
+  covered?: boolean;
+}) => (
+  <span
+    className={cn(
+      "truncate",
+      !isSet(option) && "text-text-caption",
+      covered && "text-covered"
+    )}
+  >
+    {text}
+  </span>
+);
 
 const ChoiceValue = ({ agent, option }: OptionProps) => {
   const pending = usePending(optionLabel(agent, option.key));
@@ -161,8 +158,11 @@ const LargeValue = ({
   const key = draftKey(agent, "option", option.key);
   const open = useDraft(key) !== undefined;
   const set = isSet(option);
+  const { covered, reveal } = useCovered(
+    option.secret === true && typeof option.value === "string"
+  );
   return (
-    <span className="-ml-2 flex min-w-0">
+    <span className="group/covered -ml-2 flex min-w-0 items-center">
       <Button
         variant="value"
         size="value"
@@ -181,9 +181,11 @@ const LargeValue = ({
         <ValueText
           option={option}
           text={set ? sizeText(option.value) : "Not set"}
+          covered={covered}
         />
         <Opens open={open} />
       </Button>
+      {reveal !== undefined && <RevealButton name={option.key} {...reveal} />}
     </span>
   );
 };

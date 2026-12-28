@@ -236,7 +236,10 @@ const Agent = ({
         <div className="flex items-start gap-4">
           <AgentLogo client={c} size={44} tooltip={false} decorative />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <SheetTitle>{c.name}</SheetTitle>
+            <div className="flex items-center gap-3">
+              <SheetTitle>{c.name}</SheetTitle>
+              {!universal && <RemoveButton c={c} size="sm" />}
+            </div>
             <Facts c={c} inventory={inventory} />
           </div>
         </div>
@@ -261,7 +264,6 @@ const Agent = ({
           </TabsList>
           <span className="flex-1" />
           {!seesUniversal(c) && <PlacementControl c={c} />}
-          {!universal && <RemoveButton c={c} size="sm" />}
         </div>
         {tabs.map((t) => (
           <TabsContent key={t} fill value={t}>

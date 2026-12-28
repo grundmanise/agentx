@@ -69,7 +69,9 @@ test("lists every agent, Universal first, with its counts and what its files hol
     /^You/u,
     "",
   ]);
-  await expect(row(page, "Claude Code")).toContainText("511CLAUDE.md +14 set");
+  await expect(row(page, "Claude Code")).toContainText(
+    "511CLAUDE.md +14 changed"
+  );
   // A client agentx knows no files of, and one whose configuration file does not parse.
   await expect(row(page, "Cursor")).toContainText("310–––");
   await expect(row(page, "Codex")).toContainText("Universal–No changes yet");
@@ -234,18 +236,76 @@ test("a credential shows as it is, and as dots once Settings hides them", async 
   await expect(secret).toHaveCSS("-webkit-text-security", "none");
 
   await page.goto("/#/settings");
-  await page.getByRole("switch", { name: "Hide passwords and keys" }).click();
+  await page.getByRole("switch", { name: "Hide sensitive values" }).click();
   await page.goto("/#/agents/claude-code");
   await expect(secret).toHaveCSS("-webkit-text-security", "disc");
   await secret.focus();
+  await expect(secret).toHaveCSS("-webkit-text-security", "disc");
+  await sheet(page)
+    .getByRole("button", { name: "Show env.DOCS_TOKEN" })
+    .click();
   await expect(secret).toHaveCSS("-webkit-text-security", "none");
+  await sheet(page)
+    .getByRole("button", { name: "Hide env.DOCS_TOKEN" })
+    .click();
+  await expect(secret).toHaveCSS("-webkit-text-security", "disc");
 
   await sheet(page).getByRole("tab", { name: "History" }).click();
   const covered = sheet(page).getByText(/^made-up/u);
   await expect(covered).toHaveText(["made-up-before", "made-up"]);
   await expect(covered.first()).toHaveCSS("-webkit-text-security", "disc");
   await expect(covered.last()).toHaveCSS("-webkit-text-security", "disc");
+  await covered.last().hover();
+  await sheet(page)
+    .getByRole("button", { name: "Show env.DOCS_TOKEN" })
+    .click();
+  await expect(covered.first()).toHaveCSS("-webkit-text-security", "none");
+  await expect(covered.last()).toHaveCSS("-webkit-text-security", "none");
   await expect(sheet(page).getByRole("button", { name: "Undo" })).toBeVisible();
+});
+
+test("an option added by hand goes to the file as it was typed, as a text or a number", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  await sheet(page).getByRole("button", { name: "Add option" }).click();
+  const form = sheet(page).getByRole("form", { name: "New option" });
+  const name = form.getByRole("textbox", { name: "Option" });
+  const value = form.getByRole("textbox", { name: "Value" });
+  const add = form.getByRole("button", { name: "Add" });
+  await expect(name).toBeFocused();
+  await name.fill("model");
+  await add.click();
+  await expect(form.getByRole("alert")).toHaveText("model is there already.");
+
+  await name.fill("my.limit");
+  await value.fill("1.0x");
+  await form.getByRole("radio", { name: "Number" }).click();
+  await add.click();
+  await expect(form.getByRole("alert")).toHaveText("This is not a number.");
+
+  // Another agent and back: what was typed is still there.
+  await row(page, "Codex").click({ position: { x: 100, y: 10 } });
+  await expect(title(page, "Codex")).toBeVisible();
+  await row(page, "Claude Code").click({ position: { x: 100, y: 10 } });
+  await expect(name).toHaveValue("my.limit");
+
+  const set = ["agent", "set", "claude-code", "my.limit", "--unlisted"];
+  cli.register(set, { events: [claudeAgent] });
+  await value.fill("1.0");
+  await value.press("Enter");
+  await expect(form).toHaveCount(0);
+
+  await sheet(page).getByRole("button", { name: "Add option" }).click();
+  await name.fill("my.limit");
+  await value.fill("1.0 ");
+  await value.press("Enter");
+  await expect(form).toHaveCount(0);
+  expect(cli.stdins).toEqual([
+    { args: set, text: "1.0" },
+    { args: set, text: '"1.0 "' },
+  ]);
 });
 
 test("a list that changed while it was edited is not overwritten", async ({
