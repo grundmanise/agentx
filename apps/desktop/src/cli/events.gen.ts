@@ -564,6 +564,7 @@ export interface AgentConfigFacts {
   path: string;
   exists: boolean;
   set: number;
+  schema?: string;
   error?: string;
 }
 

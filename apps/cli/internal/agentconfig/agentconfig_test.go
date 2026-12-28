@@ -1,6 +1,7 @@
 package agentconfig
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -22,7 +23,18 @@ func newMachine(t *testing.T, files map[string]string) machine {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := machine{t, home.Dirs{User: user, Config: filepath.Join(user, ".config"), Universal: filepath.Join(user, ".agents", "skills")}}
+	m := machine{t, home.Dirs{User: user, Config: filepath.Join(user, ".config"), Home: filepath.Join(user, ".agentx"), Universal: filepath.Join(user, ".agents", "skills")}}
+	schema, err := os.ReadFile("testdata/claude-code.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	schemas := m.path(".agentx/cache/schemas")
+	if err := os.MkdirAll(schemas, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(schemas, "claude-code.json"), schema, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	for path, text := range files {
 		if err := os.MkdirAll(filepath.Dir(m.path(path)), 0o755); err != nil {
 			t.Fatal(err)
@@ -99,25 +111,40 @@ func equal[T comparable](t *testing.T, what string, got, want T) {
 	}
 }
 
-func TestOptionListsAreWellFormed(t *testing.T) {
+func TestTheOptionsOfASchema(t *testing.T) {
 	t.Parallel()
-	for _, id := range []string{"claude-code", "codex", "gemini-cli", "opencode"} {
-		list := optionsOf(id)
-		if len(list.options) == 0 {
-			t.Errorf("%s has no options", id)
+	got := []string{}
+	for _, o := range newMachine(t, nil).agent("claude-code").list().options {
+		b, err := json.Marshal(o)
+		if err != nil {
+			t.Fatal(err)
 		}
-		for _, o := range list.options {
-			if o.Default == nil {
-				continue
-			}
-			v, err := ParseValue(o.Default)
-			if err != nil {
-				t.Errorf("%s %s: the default is not JSON", id, o.Key)
-			} else if want := o.check(v); want != "" {
-				t.Errorf("%s %s takes %s, and its default is %s", id, o.Key, want, v)
-			}
+		got = append(got, string(b))
+	}
+	want := `{"key":"autoUpdatesChannel","type":"enum","choices":["stable","latest"],"default":"latest"}
+{"key":"env.ANTHROPIC_API_KEY","type":"string"}
+{"key":"env.ANTHROPIC_MODEL","type":"string"}
+{"key":"hooks","type":"object"}
+{"key":"model","type":"string","description":"The model to use, e.g. opus"}
+{"key":"permissions.allow","type":"list","description":"What runs without asking"}
+{"key":"permissions.defaultMode","type":"string","choices":["plan"]}
+{"key":"statusLine.command","type":"string"}
+{"key":"statusLine.look","type":"object"}
+{"key":"statusLine.type","type":"enum","choices":["command"]}
+{"key":"timeout","type":"integer"}
+{"key":"verbose","type":"boolean","accepts":["object"]}`
+	equal(t, "the options", strings.Join(got, "\n"), want)
+}
+
+func TestASchemaWithoutOptionsIsNotKept(t *testing.T) {
+	t.Parallel()
+	a := newMachine(t, nil).agent("codex")
+	for _, doc := range []string{`{}`, `<html>`} {
+		if err := a.SaveSchema(Schema{Doc: []byte(doc)}); err == nil {
+			t.Errorf("%s was kept", doc)
 		}
 	}
+	equal(t, "the copy", len(a.Schema().Doc), 0)
 }
 
 func TestConfigShowsWhatTheFileSets(t *testing.T) {

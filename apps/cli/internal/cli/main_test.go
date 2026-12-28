@@ -41,6 +41,7 @@ func processEnv() map[string]string {
 func TestMain(m *testing.M) {
 	home.SkipFlushesInTests()
 	gitx.SkipFlushesInTests()
+	schemaSite = "http://127.0.0.1:1" // nothing listens there
 	if os.Getenv(cliChildEnv) != "" {
 		os.Exit(Main(os.Args[1:], processEnv(), os.Stdin, os.Stdout, os.Stderr))
 	}

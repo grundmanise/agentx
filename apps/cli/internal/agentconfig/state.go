@@ -41,7 +41,7 @@ func (a Agent) State() (s State, texts map[string]string) {
 	if path := a.ConfigPath(); path != "" {
 		if d, f, err := a.document(path); err == nil {
 			s.Config = &ConfigState{Path: path, Hash: f.hash(), Options: map[string]OptionState{}}
-			list := optionsOf(a.ID)
+			list := a.list()
 			for key, set := range list.settings(d.values) {
 				s.Config.Options[key] = OptionState{Value: json.RawMessage(set.value.String()), Secret: list.secret(set)}
 			}
@@ -82,21 +82,22 @@ type Facts struct {
 type ConfigFacts struct {
 	Path   string `json:"path"`
 	Exists bool   `json:"exists"`
-	Set    int    `json:"set"`             // how many options it sets
-	Error  string `json:"error,omitempty"` // why it cannot be read
+	Set    int    `json:"set"`              // how many options it sets
+	Schema string `json:"schema,omitempty"` // the hash of the schema agentx knows its options from, absent without one
+	Error  string `json:"error,omitempty"`  // why it cannot be read
 }
 
 // Facts reads the agent's files.
 func (a Agent) Facts() Facts {
 	facts := Facts{Instructions: []string{}}
 	if path := a.ConfigPath(); path != "" {
-		facts.Config = &ConfigFacts{Path: path}
+		facts.Config = &ConfigFacts{Path: path, Schema: a.list().hash}
 		d, f, err := a.document(path)
 		facts.Config.Exists = f.exists
 		if err != nil {
 			facts.Config.Error = err.Error()
 		} else {
-			facts.Config.Set = len(optionsOf(a.ID).settings(d.values))
+			facts.Config.Set = len(a.list().settings(d.values))
 		}
 	}
 	instead := a.readsInstead()

@@ -67,21 +67,32 @@ func newAgentCommand(inv *invocation) *cobra.Command {
 }
 
 func newAgentShowCommand(inv *invocation) *cobra.Command {
-	return &cobra.Command{
+	var fetch bool
+	cmd := &cobra.Command{
 		Use:         "show <agent>",
 		Short:       "Print the options and instructions of an agent",
 		Annotations: map[string]string{annotationSection: "settings"},
 		Long: "Print what an agent is set up with: the options its configuration file sets,\n" +
 			"its global instruction files, whether it reads ~/.agents/AGENTS.md, and the\n" +
-			"last 10 changes with who made them. With --json every option the agent has is\n" +
-			"listed, the texts of the files, and every change agentx keeps, credentials\n" +
-			"included.",
-		Args:    cobra.ExactArgs(1),
-		Example: examples("agentx agent show codex", "the options and instructions of one agent"),
+			"last 10 changes with who made them. With --json every option agentx knows is\n" +
+			"listed too, the texts of the files, and every change agentx keeps, credentials\n" +
+			"included.\n\n" +
+			"agentx knows the options from the schema the agent's maker publishes. --fetch\n" +
+			"gets the one for the version installed here.",
+		Args: cobra.ExactArgs(1),
+		Example: examples(
+			"agentx agent show codex", "the options and instructions of one agent",
+			"agentx agent show codex --fetch --json", "every option the installed Codex has",
+		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, a, err := inv.agent(args[0])
 			if err != nil {
 				return err
+			}
+			if fetch {
+				if err := inv.fetchSchemas(cmd.Context(), []agentconfig.Agent{a}); err != nil {
+					return err
+				}
 			}
 			if err := inv.followAgents(cmd.Context()); err != nil {
 				return mutationFailure(err)
@@ -95,6 +106,8 @@ func newAgentShowCommand(inv *invocation) *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&fetch, "fetch", false, "get the options of the installed version first")
+	return cmd
 }
 
 func newAgentSetCommand(inv *invocation) *cobra.Command {

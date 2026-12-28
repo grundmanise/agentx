@@ -156,7 +156,7 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 		Check:        checks.startup,
 		Recheck:      checks.hub,
 		RecheckEvery: hubCheckEvery,
-		Jobs:         []serve.Job{inv.maintenanceJob},
+		Jobs:         []serve.Job{inv.maintenanceJob, inv.schemasJob},
 		StartupDone: func() {
 			inv.out.emit(startupDoneEvent{event: newEvent("startup_done")})
 		},
