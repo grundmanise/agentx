@@ -619,7 +619,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `agents.plugin-columns` | 1.2fr 1fr 110 | `grid-cols-agent-plugin` | The columns of an agent's plugins |
 | `agents.option-change-columns` | 104 150 1fr auto | `grid-cols-agent-option-change` | The columns of one option's changes |
 | `agents.search-width` | 260 | `w-agent-search` | Search field over an agent's options |
-| `agents.view-width` | 190 | `w-agent-view` | Changed and All beside it |
+| `agents.view-width` | 220 | `w-agent-view` | Changed and All beside it |
 | `agents.placement-width` | 170 | `w-agent-placement` | Symlink and Copy |
 | `agents.filter-width` | 380 | `w-agent-filter` | Everyone, You and Outside over an agent's history |
 | `agents.name-width` | 130 | `w-agent-name` | An agent's name in the list of agents that read the universal instructions |

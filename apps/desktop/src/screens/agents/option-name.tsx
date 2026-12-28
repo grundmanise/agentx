@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import type { AgentOptionValue } from "#/cli/events.gen.ts";
 import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
+import { cn } from "#/lib/utils.ts";
 
 /** What stands before a row in groups, which is positioned: for each, the line under its chevron. */
 export const Indent = ({ group }: { group: readonly string[] }) =>
@@ -42,11 +43,11 @@ export const OptionName = ({
 }) => (
   <span className="flex min-w-0 self-stretch">
     <Indent group={option.path.slice(0, -1)} />
-    {chevron !== undefined && (
-      <span className="flex h-lh w-5 flex-none items-center">{chevron}</span>
-    )}
     <span className="flex min-w-0 flex-col justify-center gap-0.5">
       <span className="flex min-w-0 items-center gap-1.5">
+        {chevron !== undefined && (
+          <span className="-mr-1.5 flex w-5 flex-none">{chevron}</span>
+        )}
         {children}
         {warns && (
           <span className="text-accent-attention flex flex-none">
@@ -60,7 +61,10 @@ export const OptionName = ({
       {option.description !== undefined && (
         <span
           title={option.description}
-          className="type-row-desc text-row-desc truncate"
+          className={cn(
+            "type-row-desc text-row-desc truncate",
+            chevron !== undefined && "pl-5"
+          )}
         >
           {option.description}
         </span>
