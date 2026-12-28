@@ -21,7 +21,7 @@ const sourceOf = (state: unknown): string | undefined =>
 
 /** Shows the Sources screen with the source at `url` open. */
 export const openSource = (url: string) => {
-  navigateTo(SOURCES_PATH, { source: url } satisfies SourceState);
+  navigateTo(SOURCES_PATH, { state: { source: url } satisfies SourceState });
 };
 
 /** Calls `apply` with the source URL the route names, once for each navigation that names one. */

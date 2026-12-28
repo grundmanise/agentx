@@ -81,8 +81,15 @@ func newMachineCommand(inv *invocation) *cobra.Command {
 		Args:    cobra.NoArgs,
 		Example: examples("agentx machine reset-id", "replace the id with a new random one"),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			inventory, err := inv.scan(cmd.Context(), "", false)
+			if err != nil {
+				return err
+			}
 			m, err := inv.mutateMachine(cmd.Context(), func() error {
-				_, err := home.ResetMachineID(inv.dirs.Home)
+				_, err := home.ResetMachineID(inv.dirs.Home, func(m *home.Mutation, id string) {
+					sets, _ := home.LoadSets(inv.dirs.Home) // moveInSets warns of a file that cannot be read
+					inv.moveInSets(m, movesToMachine(sets, inventory, id))
+				})
 				return err
 			})
 			if err != nil {
@@ -93,6 +100,30 @@ func newMachineCommand(inv *invocation) *cobra.Command {
 		},
 	})
 	return cmd
+}
+
+// movesToMachine are the skills of sets whose logical id names the machine
+// of inventory, each under the id the machine with the id to gives it, for
+// moveInSets: the machine's own skills, and those of its plugins that come
+// from no marketplace. Pure.
+func movesToMachine(sets []home.Set, inventory scan.Inventory, to string) []home.SetMove {
+	ids := []func(machine, dir string) string{scan.MachineSkillID}
+	for _, p := range inventory.Plugins {
+		if p.Marketplace == "" {
+			ids = append(ids, func(machine, dir string) string { return scan.LocalPluginSkillID(machine, p.LogicalID, dir) })
+		}
+	}
+	var moves []home.SetMove
+	for _, set := range sets {
+		for _, sk := range set.Skills {
+			for _, id := range ids {
+				if sk.ID == id(inventory.Machine.ID, sk.Name) {
+					moves = append(moves, home.SetMove{From: sk.ID, To: home.SetSkill{ID: id(to, sk.Name), Name: sk.Name}})
+				}
+			}
+		}
+	}
+	return moves
 }
 
 // mutateMachine runs fn as a mutation and then reports the machine as it now is.

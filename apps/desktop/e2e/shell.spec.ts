@@ -24,7 +24,7 @@ test("opens on Skills and lists the screens in sidebar order", async ({
   await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
 
   // Each link's icon is an inline SVG, hidden from screen readers and from the tab order.
-  const icons = nav.locator("svg");
+  const icons = nav.getByRole("link").locator("svg");
   await expect(icons).toHaveCount(6);
   expect(
     await icons.evaluateAll((svgs) =>

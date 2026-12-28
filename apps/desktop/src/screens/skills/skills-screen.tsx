@@ -1,10 +1,11 @@
 import { useWindowEvent } from "@mantine/hooks";
-import { useEffect, useEffectEvent, useRef } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 
 import { useRouteAgent } from "#/lib/agent-route.ts";
 import { useRouteKey } from "#/lib/route-key.ts";
 import { AdoptReplaceConfirm } from "#/screens/skills/actions.tsx";
+import { CheckedBar } from "#/screens/skills/checked-bar.tsx";
 import { ForkDialogs } from "#/screens/skills/fork-dialog.tsx";
 import { skillPath } from "#/screens/skills/open.ts";
 import {
@@ -14,18 +15,29 @@ import {
   GROUP_PLUGINS,
   inCollapsed,
   noFilters,
-  projectRows,
   subgroupKey,
 } from "#/screens/skills/projection.ts";
 import type { Sections, SkillRow } from "#/screens/skills/projection.ts";
 import { RenameDialogs } from "#/screens/skills/rename-dialog.tsx";
+import { useSkillRows } from "#/screens/skills/rows.ts";
+import { useOpenSet } from "#/screens/skills/sets.ts";
 import { SkillDetail } from "#/screens/skills/skill-detail.tsx";
 import { SkillList } from "#/screens/skills/skill-list.tsx";
 import { useSkillsView } from "#/screens/skills/view.ts";
 import { useStartup } from "#/startup/startup.ts";
 import { useAppStore } from "#/store/store.ts";
 
-const none: SkillRow[] = [];
+const noKeys: ReadonlySet<string> = new Set<string>();
+
+const keysOf = (rows: SkillRow[]) => new Set(rows.map((row) => row.key));
+
+/** What the detail pane says when no skill is selected; the list of an empty set says it alone. */
+const emptyDetail = (allRows: SkillRow[], rows: SkillRow[]) => {
+  if (allRows.length === 0) {
+    return "No skills on this machine";
+  }
+  return rows.length === 0 ? "" : "Select a skill";
+};
 
 /** How far each key moves the selection. */
 const steps: Record<string, number> = {
@@ -60,19 +72,37 @@ const inField = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   (target.closest("input, textarea, [contenteditable=true], [role=dialog]") !==
     null ||
-    document.querySelector("[role=dialog]") !== null);
+    document.querySelector("[role=dialog], [role=menu]") !== null);
 
 /**
  * The Skills screen: every skill on the machine in one list grouped by where it comes from, and
- * the detail pane of the selected one. Read-only: nothing here changes the machine. The selection
- * is the route, so another screen can open a skill by its path.
+ * the detail pane of the selected one, or the same of the skills of one set. The selection and the
+ * open set are the route, so another screen can open a skill by its path.
  */
 export const SkillsScreen = () => {
   const navigate = useNavigate();
   // The skill the route names: `/skills/<key>`; a deeper route is another screen's.
   const routeKey = useRouteKey();
   const inventory = useAppStore((s) => s.inventory);
-  // The search, filters, sort order and collapsed sections stay while another screen shows.
+  const allRows = useSkillRows();
+  const set = useOpenSet();
+  const rows =
+    set === undefined
+      ? allRows
+      : allRows.filter((row) => row.sets.some((s) => s.name === set.name));
+  // The search, filters, sort order and collapsed sections stay while another screen shows, and
+  // those of every skill while a set shows. Each set opens afresh, with nothing checked.
+  const all = useSkillsView();
+  const inSet = useSkillsView();
+  const [checked, setChecked] = useState<ReadonlySet<string>>(noKeys);
+  const [shownSet, setShownSet] = useState(set?.name);
+  if (set?.name !== shownSet) {
+    setShownSet(set?.name);
+    inSet.reset(
+      rows.filter((row) => row.group === GROUP_PLUGINS).map(subgroupKey)
+    );
+    setChecked(noKeys);
+  }
   const {
     collapsed,
     expanded,
@@ -84,14 +114,13 @@ export const SkillsScreen = () => {
     setSections,
     toggleCollapsed,
     toggleExpanded,
-  } = useSkillsView();
+  } = set === undefined ? all : inSet;
   useRouteAgent((agent) => {
-    setFilters({ ...noFilters, agents: [agent] });
+    all.setFilters({ ...noFilters, agents: [agent] });
   });
   const sections = { collapsed, expanded };
 
-  const rows = inventory === undefined ? none : projectRows({ inventory });
-  const groups = groupRows(filterRows(rows, filters), order);
+  const groups = groupRows(filterRows(rows, filters, set !== undefined), order);
   const flat = groups.flatMap((g) => g.rows);
   // Collapse all closes every group and every plugin's subgroup; Expand all opens every group and
   // each plugin's subgroup the filters list.
@@ -161,7 +190,17 @@ export const SkillsScreen = () => {
   const select = (row: SkillRow) => {
     current.current = row.key;
     requested.current = [...requested.current, row.key];
-    void navigate(skillPath(row.key));
+    void navigate(skillPath(row.key, set?.name));
+  };
+
+  // A skill that left the list is checked no longer.
+  const chosen = rows.filter((row) => checked.has(row.key));
+  const check = (row: SkillRow) => {
+    const next = keysOf(chosen);
+    if (!next.delete(row.key)) {
+      next.add(row.key);
+    }
+    setChecked(next);
   };
 
   // j/k and the arrows move the selection through the visible rows, in group order, past the
@@ -189,8 +228,10 @@ export const SkillsScreen = () => {
   });
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="relative flex min-h-0 flex-1">
       <SkillList
+        set={set}
+        allRows={allRows}
         rows={rows}
         groups={groups}
         configurations={configurations}
@@ -199,7 +240,9 @@ export const SkillsScreen = () => {
         order={order}
         onOrder={setOrder}
         selectedKey={selected?.key}
+        checked={keysOf(chosen)}
         onSelect={select}
+        onCheck={check}
         collapse={sections}
         onToggleGroup={toggleCollapsed}
         onToggle={toggleExpanded}
@@ -211,13 +254,13 @@ export const SkillsScreen = () => {
       >
         {selected === undefined ? (
           <p className="type-secondary text-text-hint pt-detail-top px-detail m-0">
-            {rows.length === 0 ? "No skills on this machine" : "Select a skill"}
+            {emptyDetail(allRows, rows)}
           </p>
         ) : (
           <SkillDetail
             key={selected.key}
             row={selected}
-            forks={forksOf(selected, rows)}
+            forks={forksOf(selected, allRows)}
             sameName={selected.sameName ?? []}
             configurations={configurations}
             onRemoved={() => {
@@ -234,6 +277,13 @@ export const SkillsScreen = () => {
           />
         )}
       </section>
+      <CheckedBar
+        chosen={chosen}
+        set={set}
+        onClear={() => {
+          setChecked(noKeys);
+        }}
+      />
       <ForkDialogs />
       <RenameDialogs />
       <AdoptReplaceConfirm />
