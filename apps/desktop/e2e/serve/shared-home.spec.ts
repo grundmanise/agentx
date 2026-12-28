@@ -361,10 +361,10 @@ test.describe("on a typical machine", () => {
     try {
       await junie.click();
       await expect
-        .poll(() => running("config placement junie copy"))
+        .poll(() => running("config placement junie copy --convert"))
         .toBe(true);
       await page.waitForTimeout(2000);
-      expect(running("config placement junie copy")).toBe(true);
+      expect(running("config placement junie copy --convert")).toBe(true);
     } finally {
       shell.kill();
     }
