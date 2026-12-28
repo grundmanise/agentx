@@ -133,7 +133,7 @@ func TestSkillPlaceLeavesALinkThatOnlyResolvesIntoTheLibrary(t *testing.T) {
 			equal(t, "exit", out.exit, 0)
 			stillTheirs(t, "after a placement", place, target)
 			contains(t, "the warning", out.stderr, place)
-			contains(t, "the warning", out.stderr, "is a link of your own")
+			contains(t, "the warning", out.stderr, "is a link agentx did not make")
 			contains(t, "the result", out.stdout, "placed alpha in 0 configurations, 1 placement skipped")
 			equal(t, "copy_mode", copyModeOf(t, h, "alpha"), "")
 		})
@@ -152,7 +152,7 @@ func TestSkillAddLeavesALinkThatOnlyResolvesIntoTheLibrary(t *testing.T) {
 	out := h.run("skill", "add", s.url, "--name", "alpha", "--to", "cortex")
 	equal(t, "exit", out.exit, 0)
 	stillTheirs(t, "after an install", place, target)
-	contains(t, "the warning", out.stderr, "is a link of your own")
+	contains(t, "the warning", out.stderr, "is a link agentx did not make")
 	contains(t, "the result", out.stdout, "1 placement skipped")
 }
 
@@ -279,7 +279,7 @@ func TestAnInstallReplacesWhatTheVercelCLIInstalled(t *testing.T) {
 			h.lockUnchanged(h.lockPath(), lock)
 			if !c.replaced {
 				contains(t, "stderr", add.stderr, theirs+" is not this skill and was kept")
-				contains(t, "stderr", add.stderr, claude+" is a link of your own and was kept")
+				contains(t, "stderr", add.stderr, claude+" is a link agentx did not make, so it was kept")
 				contains(t, "Vercel's folder", fileBody(t, filepath.Join(theirs, "SKILL.md")), "An older alpha")
 				return
 			}

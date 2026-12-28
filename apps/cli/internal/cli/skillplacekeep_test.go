@@ -369,7 +369,7 @@ func TestSkillPlaceLeavesWhatIsNotDrift(t *testing.T) {
 	linksToLibrary(t, "claude's own link", claude, mine)
 	sameTree(t, "cortex's edited copy", libraryTree(t, cortex), edited)
 	equal(t, "warnings", strings.Join(warnings(h, out.stderr), "\n"),
-		claude+" is a link of your own and was kept; no placement was made for claude-code\n"+
+		claude+" is a link agentx did not make, so it was kept; no placement was made for claude-code\n"+
 			keptCopyWarning(cortex, "alpha", "agentx skill remove alpha --from cortex", "agentx skill place alpha --to cortex --copy"))
 
 	kept := libraryTree(t, mine)
@@ -438,7 +438,7 @@ func TestSkillPlaceLeavesUniversalAClientReadsThroughALink(t *testing.T) {
 			linksToLibrary(t, "cortex's link", cortex, lib)
 			cleanAfterPlace(t, h, h.library, skills)
 
-			const refusal = "Claude Code sees the skills placed in Universal and has no placement of its own"
+			const refusal = "Claude Code sees the skills placed in Universal, so it has no placement"
 			placement := h.run("--json", "skill", "place", "alpha", "--to", "claude-code")
 			equal(t, "exit of a placement in claude-code", placement.exit, exitRefused.exit)
 			equal(t, "the placement's refusal", h.one(placement.stdout, "error")["message"], refusal)
@@ -451,7 +451,7 @@ func TestSkillPlaceLeavesUniversalAClientReadsThroughALink(t *testing.T) {
 			refused := h.run("--json", "config", "placement", "claude-code", "copy")
 			equal(t, "exit of config placement", refused.exit, 1)
 			equal(t, "the placement mode's refusal", h.one(refused.stdout, "error")["message"],
-				"Claude Code sees the skills placed in Universal, so it has no placement mode of its own")
+				"Claude Code sees the skills placed in Universal, so it has no placement mode")
 			for _, c := range h.inventory(t)["configurations"].([]any) {
 				if conf := c.(map[string]any); conf["id"] == "claude-code" {
 					equal(t, "claude-code reads Universal", conf["reads_universal"], any(false))

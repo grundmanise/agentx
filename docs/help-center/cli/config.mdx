@@ -100,10 +100,10 @@ To copies, every symlink to the library becomes a copy. To symlinks, every copy 
 
 A copy you edited in place is different from the library, so `--convert` keeps it as a copy, warns, and counts it as skipped. To discard your edits and get a symlink, run `agentx skill remove <name> --from kiro-cli`, then `agentx skill place <name> --to kiro-cli`.
 
-Universal takes a choice like any client: `agentx config placement universal copy`. A universal client, such as Codex, has no choice of its own, and the command exits with code 1:
+Universal takes a choice like any client: `agentx config placement universal copy`. For a universal client, such as Codex, the command exits with code 1:
 
 ```text
-error: Codex sees the skills placed in Universal, so it has no placement mode of its own
+error: Codex sees the skills placed in Universal, so it has no placement mode
 hint: choose symlink or copy for universal
 ```
 
@@ -111,7 +111,7 @@ In the desktop app, choose on the agent's card under **Agents**. See [Choose sym
 
 ## Choose where new hub skills go
 
-agentx puts a [hub skill](/cli/fork) it creates or installs in your library by default. To keep your skills in a folder of your own, choose your default skills folder:
+agentx puts a [hub skill](/cli/fork) it creates or installs in your library by default. To use another folder, choose your default skills folder:
 
 ```sh
 agentx config skills-folder ~/Code/skills

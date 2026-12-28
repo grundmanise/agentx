@@ -36,7 +36,7 @@ func universalHome(t *testing.T, extra ...string) *harness {
 
 // readerRefusal is what a command that names Codex where only a
 // configuration with a placement of its own can be named is refused with.
-const readerRefusal = "error: Codex sees the skills placed in Universal and has no placement of its own\n" +
+const readerRefusal = "error: Codex sees the skills placed in Universal, so it has no placement\n" +
 	"hint: name universal instead\n"
 
 // readersOf are the placements a skill event gives the clients that see
@@ -203,7 +203,7 @@ func TestReadersOfUniversalAreNoPlacementTargets(t *testing.T) {
 	mode := h.run("config", "placement", "codex", "copy")
 	equal(t, "exit of config placement", mode.exit, 1)
 	equal(t, "stderr of config placement", mode.stderr,
-		"error: Codex sees the skills placed in Universal, so it has no placement mode of its own\n"+
+		"error: Codex sees the skills placed in Universal, so it has no placement mode\n"+
 			"hint: choose symlink or copy for universal\n")
 	equal(t, "the settings after config placement", fileBody(t, filepath.Join(h.agentx, "settings.json")), settings)
 
@@ -233,7 +233,7 @@ func TestAClientLinkedToUniversalIsAReader(t *testing.T) {
 	refused := h.run("skill", "remove", "alpha", "--from", "cortex")
 	equal(t, "exit of --from cortex", refused.exit, 6)
 	equal(t, "stderr of --from cortex", refused.stderr,
-		"error: Cortex Code sees the skills placed in Universal and has no placement of its own\nhint: name universal instead\n")
+		"error: Cortex Code sees the skills placed in Universal, so it has no placement\nhint: name universal instead\n")
 	if _, ok := isSymlink(t, filepath.Join(h.universal, "alpha")); !ok {
 		t.Error("the refused removal took Universal's placement")
 	}
@@ -452,7 +452,7 @@ func TestEveryClientReadingUniversalSeesItsPlacement(t *testing.T) {
 
 	refused := h.run("skill", "remove", "alpha", "--from", "warp")
 	equal(t, "exit of --from warp", refused.exit, 6)
-	equal(t, "stderr", refused.stderr, "error: Warp sees the skills placed in Universal and has no placement of its own\nhint: name universal instead\n")
+	equal(t, "stderr", refused.stderr, "error: Warp sees the skills placed in Universal, so it has no placement\nhint: name universal instead\n")
 	if _, ok := isSymlink(t, filepath.Join(h.universal, "alpha")); !ok {
 		t.Error("the refused removal took Universal's placement")
 	}
