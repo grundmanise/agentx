@@ -38,8 +38,8 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 			"anything else, the command stops and changes nothing: --force replaces the\n" +
 			"directory with the placement and deletes what it held. To keep that content,\n" +
 			"move the directory elsewhere first.\n\n" +
-			"A symlink of your own is left as it is, with a warning. --force replaces it with\n" +
-			"the placement and keeps the folder it points to.\n\n" +
+			"A symlink agentx did not make is left as it is, with a warning. --force replaces\n" +
+			"it with the placement and keeps the folder it points to.\n\n" +
 			"If a hub skill's folder is missing, its files are restored in the library first.\n\n" +
 			"With --machine cloud, place the skill on the cloud machine instead: the skill's\n" +
 			"entry, which follows the latest version, is committed to the branch\n" +
@@ -65,7 +65,7 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place the skill in, instead of every one; give it again for each")
 	cmd.Flags().BoolVar(&asCopy, "copy", false, "place a copy instead of a symlink")
 	cmd.Flags().BoolVar(&force, "force", false,
-		"replace a directory that holds other content, whose files are deleted, or a symlink of your own with the placement")
+		"replace a directory that holds other content, whose files are deleted, or a symlink agentx did not make, with the placement")
 	return cmd
 }
 
@@ -169,7 +169,7 @@ func (inv *invocation) ownFolders() []placeTarget {
 func (inv *invocation) universalReader(id string) error {
 	for _, c := range scan.Detect(inv.dirs) {
 		if c.Slug() == id && scan.UsesUniversal(c, inv.dirs) {
-			return fail(exitRefused, c.Name()+" sees the skills placed in Universal and has no placement of its own",
+			return fail(exitRefused, c.Name()+" sees the skills placed in Universal, so it has no placement",
 				"name universal instead")
 		}
 	}
@@ -510,7 +510,7 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		// wrong thing. Anything else is refused for what it holds.
 		what := " is not this skill and was kept"
 		if home.IsLink(state) {
-			what = " is a link of your own and was kept"
+			what = " is a link agentx did not make, so it was kept"
 		}
 		done.skipped = append(done.skipped, placePath)
 		inv.out.warn(placePath + what + "; no placement was made for " + t.id)

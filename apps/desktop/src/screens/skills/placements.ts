@@ -104,7 +104,7 @@ export const refusalText = ({
       return `A name agentx can't store a skill under. To import it, rename ${path}`;
     }
     case "repository": {
-      return `A Git repository of its own. To import it, move ${path} out of the folder`;
+      return `A Git repository. To import it, move ${path} out of the folder`;
     }
     default: {
       return "It can't be imported";
