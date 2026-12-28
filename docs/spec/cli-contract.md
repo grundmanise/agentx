@@ -6,7 +6,7 @@ Status: accepted, 2026-09-18. Implements the output contract in ADR 0001 and the
 
 `agentx [--json] [--verbose] [--color on|off] <command> [arguments]`. The three global flags are accepted before or after the command. `--json` switches stdout to newline-delimited JSON events. `--verbose` raises the log level on stderr to debug. `--color` decides whether text output carries ANSI colour, see [Streams](#streams); any other value is a usage error. `agentx help`, `--help`, `-h` and a bare `agentx` print usage and exit 0; the usage text goes to stdout, or to stderr in JSON mode. The help lists the commands by section, each with its synopsis and a one-line description, followed by examples; `agentx <command> --help` adds the command's flags and its own examples. A bare `agentx --json` is a usage error instead: a script that omits the command has made a mistake.
 
-The CLI reads its environment once, at startup, from the variables below. Beyond them, `PATH` locates git and the command of a local MCP server, `TZ` is the time zone the dates of [fork commits](#git) are written in, the local one when it is unset, and the [handshake](#handshake) hands the environment on to the servers it starts.
+The CLI reads its environment once, at startup, from the variables below. Beyond them, `PATH` locates git, the command of a local MCP server and the agent clients whose version is asked for (see [Agent files](#agent-files)), `TZ` is the time zone the dates of [fork commits](#git) are written in, the local one when it is unset, and the [handshake](#handshake) hands the environment on to the servers it starts.
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -471,6 +471,7 @@ Everything the CLI keeps on the machine lives under agentx home. Durable entries
                                 checked); a missing one only means no check ended well yet. The serve
                                 child does not watch checks, so a write there starts no rescan
   machine.json        derived   the machine id, only where no platform identity exists
+  cache/schemas/      derived   a copy of the schema of each agent client whose maker publishes one
   cache/hashes.json   derived   the content hash of each skill directory the last scan read, with a stamp
                                 of its files (see Content hash); a missing or unreadable one only makes
                                 the next scan read every skill's files. The serve child does not watch
@@ -571,9 +572,11 @@ agentx knows these files, each below the client's configuration directory, which
 | `cline` | `data/settings/global-settings.json` | `rules/*.md`, and `~/Cline/Rules/*.md` | `always` |
 | `universal` | none | `~/.agents/AGENTS.md` | |
 
-For every other client `known` is `false`: `agent show` says so, and every command that changes something is exit code 6. The options of a client come from a list built into agentx, made from what its maker publishes; `cline` has none, so its options are those its file sets. A deprecated option, and one only an administrator can set, is not listed.
+For every other client `known` is `false`: `agent show` says so, and every command that changes something is exit code 6. The options of `claude-code`, `codex`, `gemini-cli` and `opencode` come from the JSON schema the maker publishes, as this machine last fetched it, see **Schemas** below. For any other client, and before the first fetch, the options are those the file sets. A deprecated option, and one only an administrator can set, is not listed.
 
 `agentx agent show <agent>` prints the options the file sets, the instructions files and whether the agent reads the universal instructions. With `--json` it carries every option and the texts.
+
+**Schemas.** `agentx agent show <agent> --fetch` first brings the machine's copy of the agent's schema, `cache/schemas/<id>.json` in agentx home, up to date with the version installed here. OpenAI and Google publish one schema per release: agentx runs the first `codex` or `gemini` on `PATH` with `--version` and fetches the schema of that release, or the latest one when there is no such program or it prints no version. Claude Code and OpenCode publish the latest alone. A copy of a release's schema is not fetched again; the latest one is asked for with the `ETag` of the copy. A schema that cannot be fetched, as for a release without one, is exit code 3, and the copy there is stays. The request carries nothing about the machine or its files.
 
 `agentx agent set <agent> <option> [<value>]` sets one option. The value is JSON; for an option of type `string` or `enum` anything that is neither a quoted JSON string nor of another JSON type the option accepts is the text itself. Without a value on the command line it is read from stdin, less the newline a text ends with. `agentx agent unset <agent> <option>` takes the option out, and is a no-op when the file does not set it. An option the client's published schema does not have is exit code 1 unless the file sets it already or `--unlisted` is given, and so is a value of a type the option does not take or, for an `enum`, one that is not a choice. For a client without a published schema, any option and any value is taken.
 

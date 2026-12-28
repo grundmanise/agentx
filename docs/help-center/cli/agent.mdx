@@ -22,7 +22,15 @@ Instructions
   does not read /home/me/.agents/AGENTS.md
 ```
 
-The list holds the options the file sets. With [`--json`](/cli/output#json-output) you also get the text of each instructions file and, for Claude Code, Codex, Gemini CLI and OpenCode, every option the agent has, with its type, choices and default.
+The list holds the options the file sets. With [`--json`](/cli/output#json-output) you also get the text of each instructions file and every option agentx knows, with its type, choices and default.
+
+agentx knows the options of Claude Code, Codex, Gemini CLI and OpenCode from the schemas their makers publish. To get the options of the version you have installed, add `--fetch`:
+
+```sh
+agentx agent show codex --fetch --json
+```
+
+agentx keeps a copy for when you are offline. The first time, and after you update the agent, run it again. The desktop app does this each time it starts.
 
 The values are shown as the file has them, API keys and passwords included. Keep that in mind before you share the output.
 
@@ -45,7 +53,7 @@ agentx changes nothing and tells you why when:
 
 - the file does not parse. Fix the line it names first.
 - the option does not take the value.
-- the agent has no such option. To set an option agentx does not list, add `--unlisted`. For an agent agentx has no list for, it sets any option.
+- the agent has no such option. To set an option agentx does not list, add `--unlisted`. When agentx has no schema for the agent, it sets any option.
 - the file is read-only.
 
 ## Go back to the default

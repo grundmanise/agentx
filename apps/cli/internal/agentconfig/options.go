@@ -1,12 +1,12 @@
 package agentconfig
 
 import (
-	"embed"
 	"encoding/json"
-	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 )
 
 // The types of an option.
@@ -31,9 +31,6 @@ type Option struct {
 	Description string          `json:"description,omitempty"` // one sentence
 }
 
-//go:embed options/*.json
-var optionFiles embed.FS
-
 // optionList is the options of one agent client, for looking keys up.
 type optionList struct {
 	options []Option
@@ -41,31 +38,45 @@ type optionList struct {
 	groups  map[string]bool // the objects options are in
 }
 
-// optionsOf reads the list of the client, empty for one whose maker
-// publishes none.
-var optionsOf = func() func(id string) *optionList {
-	var lists sync.Map
-	return func(id string) *optionList {
-		if l, ok := lists.Load(id); ok {
-			return l.(*optionList)
-		}
-		l := &optionList{byKey: map[string]*Option{}, groups: map[string]bool{}}
-		if b, err := optionFiles.ReadFile("options/" + id + ".json"); err == nil {
-			if err := json.Unmarshal(b, &l.options); err != nil {
-				panic(fmt.Sprintf("agentconfig: options/%s.json: %v", id, err))
-			}
-		}
-		for i := range l.options {
-			o := &l.options[i]
-			l.byKey[o.Key] = o
-			for at := strings.LastIndexByte(o.Key, '.'); at > 0; at = strings.LastIndexByte(o.Key[:at], '.') {
-				l.groups[o.Key[:at]] = true
-			}
-		}
-		lists.Store(id, l)
-		return l
+// readLists are the lists of the schemas read so far, by path.
+var readLists sync.Map
+
+// readList is the list made of the schema in a file as it was at a time.
+type readList struct {
+	written time.Time
+	size    int64
+	list    *optionList
+}
+
+// list is the options of the client, by the copy of its schema this machine
+// has: empty without one.
+func (a Agent) list() *optionList {
+	path := a.schemaPath()
+	info, err := os.Stat(path)
+	if err != nil {
+		return newList(nil)
 	}
-}()
+	if held, ok := readLists.Load(path); ok {
+		if r := held.(readList); r.written.Equal(info.ModTime()) && r.size == info.Size() {
+			return r.list
+		}
+	}
+	l := newList(schemaSources[a.ID].options(a.Schema().Doc))
+	readLists.Store(path, readList{info.ModTime(), info.Size(), l})
+	return l
+}
+
+func newList(options []Option) *optionList {
+	l := &optionList{options: options, byKey: map[string]*Option{}, groups: map[string]bool{}}
+	for i := range l.options {
+		o := &l.options[i]
+		l.byKey[o.Key] = o
+		for at := strings.LastIndexByte(o.Key, '.'); at > 0; at = strings.LastIndexByte(o.Key[:at], '.') {
+			l.groups[o.Key[:at]] = true
+		}
+	}
+	return l
+}
 
 // setting is an option a file gives a value.
 type setting struct {
