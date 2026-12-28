@@ -410,6 +410,12 @@ const field = (args: unknown, key: string): unknown =>
     ? Reflect.get(args, key)
     : undefined;
 
+/** The agent whose own file `editor_open` was asked to open, when it named one. */
+const agentOf = (args: unknown) => {
+  const agent = field(args, "agent");
+  return agent === undefined ? {} : { agent };
+};
+
 interface Pending {
   reply: Reply;
   /** Dispatches "started" with the run id, and "resume" with "release" or "cancel". */
@@ -1111,9 +1117,7 @@ export class MockCli {
               ? field(this.preferences, "editor")
               : { kind: "system" },
           path,
-          ...(field(args, "agent") === undefined
-            ? {}
-            : { agent: field(args, "agent") }),
+          ...agentOf(args),
         });
         if (this.failingOpens) {
           throw new Error(`couldn't open ${path}`);

@@ -5,6 +5,7 @@
 import { create } from "zustand";
 
 import type {
+  AgentEvent,
   ConflictEvent,
   DiffEvent,
   HistoryEvent,
@@ -111,6 +112,11 @@ export interface AppState {
    */
   skillMds: Record<string, SkillMdRead>;
   /**
+   * What `agent show`, or a command that changed an agent's own files, last said of each agent, by
+   * configuration id. In memory only: it holds the values and the texts of those files.
+   */
+  agentReads: Record<string, AgentRead>;
+  /**
    * The last `conflict` event of each skill, by name, from the commands the runner ran this
    * session: which files a pending merge left to resolve. Gone on a restart, when a skill with a
    * pending merge has none.
@@ -148,7 +154,14 @@ export type SkillMdRead =
   | { version: string; file: SkillFileEvent; failed?: undefined }
   | { version: string; file?: undefined; failed: true };
 
+/** What an agent's own files said last, and why the read after it failed, if it did. */
+export interface AgentRead {
+  event?: AgentEvent;
+  problem?: Problem;
+}
+
 export const useAppStore = create<AppState>()(() => ({
+  agentReads: {},
   applied: undefined,
   conflicts: {},
   freshness: { kind: "stale" },

@@ -7,9 +7,10 @@ import type {
   SkillFileEvent,
 } from "#/cli/events.gen.ts";
 import { checksPass } from "#/startup/startup.ts";
+import { keepAgentProblem } from "#/store/agent-reads.ts";
 import { listing } from "#/store/feed.ts";
 import { cachedRead, keepRead } from "#/store/read-cache.ts";
-import { agentx } from "#/store/runner.ts";
+import { agentx, problemOf } from "#/store/runner.ts";
 import type { CommandOptions } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 import type { AppState, SkillRead } from "#/store/store.ts";
@@ -370,5 +371,22 @@ export const loadSkillMd = async (key: string, request: SkillMdRequest) => {
   }));
   if (request.tree !== "") {
     void keepRead("skill-md", key, version, file);
+  }
+};
+
+/**
+ * Reads an agent's own files: `agent show`, whose event the runner puts in the store
+ * (src/store/agent-reads.ts). What the last read said shows until this one answers. A failed read
+ * keeps it, with the CLI's reason.
+ */
+export const loadAgent = async (id: string) => {
+  const args = ["agent", "show", id];
+  const outcome = await runWhenReady(args, {
+    label: loadLabel(args),
+    ownFailure: true,
+    sideEffect: false,
+  });
+  if (outcome.exitCode !== 0) {
+    keepAgentProblem(id, problemOf(args, outcome));
   }
 };
