@@ -1,0 +1,100 @@
+---
+title: "agentx agent"
+description: "See and change an agent's own options and instructions, in the agent's own files."
+---
+
+An agent keeps its options in one file, such as `~/.claude/settings.json`, and its global instructions in another, such as `~/.claude/CLAUDE.md`. `agentx agent` reads and edits those files where they are.
+
+agentx knows the files of Claude Code, Codex, the Grok Build CLI, GitHub Copilot, Gemini CLI, Devin, OpenCode, Junie, Cline and Antigravity CLI. For another agent, `agentx agent show` says that it does not know them.
+
+## See what an agent is set up with
+
+```sh
+agentx agent show claude-code
+```
+
+```text
+Options  /home/me/.claude/settings.json
+  model                "opus"
+  permissions › allow  ["Bash(git status)"]
+Instructions
+  /home/me/.claude/CLAUDE.md
+  does not read /home/me/.agents/AGENTS.md
+```
+
+The list holds the options the file sets. With [`--json`](/cli/output#json-output) you also get the text of each instructions file and every option agentx knows, with its type, choices and default.
+
+agentx knows the options of Claude Code, Codex, Gemini CLI and OpenCode from the schemas their makers publish. To get them, add `--fetch`. For Codex and Gemini CLI you get the options of the version you have installed, and for Claude Code and OpenCode the latest ones:
+
+```sh
+agentx agent show codex --fetch --json
+```
+
+agentx keeps a copy for when you are offline. The first time, and after you update the agent, run it again. The desktop app does this each time it starts.
+
+The values are shown as the file has them, API keys and passwords included. Keep that in mind before you share the output.
+
+## Set an option
+
+```sh
+agentx agent set claude-code model opus
+agentx agent set claude-code allow '["Bash(git status)"]' --in permissions
+```
+
+The name goes into the file as you type it, dots included. To set an option in a group, name the group with `--in`. For a group in a group, add `--in` once for each, the outermost first.
+
+Give a text as it is, and any other value as JSON. A text that is valid JSON too, such as `true` or `12`, needs quotes: `'"true"'`. `{}` makes an empty group. To keep a credential out of your shell's history, leave the value out and give it on stdin:
+
+```sh
+agentx agent set claude-code ANTHROPIC_API_KEY --in env < key.txt
+```
+
+Only that option changes. Your comments, the order and every other option stay as they are. If the file is a symlink, such as one into your dotfiles, it stays one, and agentx writes the file it leads to.
+
+agentx changes nothing and tells you why when the file does not parse or is read-only.
+
+An option that isn't in the schema of the agent's maker, or that takes another value, is set all the same, and agentx warns you. `agentx agent show` marks it too:
+
+```text
+Options  /home/me/.claude/settings.json
+  modle  "opus"  is not in the schema
+```
+
+## Go back to the default
+
+```sh
+agentx agent unset claude-code model
+agentx agent unset claude-code allow --in permissions
+```
+
+This takes the option out of the file. Give the name of a group to take out the whole group.
+
+## Write instructions
+
+`agentx agent write` gives an instructions file the text on stdin. Pass the hash of the text you started from, so that an edit made meanwhile is not lost. `agentx agent show universal --json` prints it, and `absent` stands for a file that is not there yet:
+
+```sh
+agentx agent write universal --base absent < AGENTS.md
+```
+
+## Share one set of instructions
+
+`~/.agents/AGENTS.md` holds your universal instructions, for any agent you choose:
+
+```sh
+agentx agent universal claude-code on
+agentx agent universal claude-code off
+```
+
+How an agent comes to read them depends on the agent:
+
+| Agent | What `on` does |
+|---|---|
+| Claude Code | Adds the line `@~/.agents/AGENTS.md` to `CLAUDE.md`. |
+| OpenCode | Adds the file to the `instructions` option. |
+| Cline | Nothing: Cline always reads it. |
+| Every other agent | Makes the agent's own file a symlink to it. |
+
+agentx never replaces your text. An agent that needs a symlink can be turned on only while its instructions file is missing or empty: move the text to `~/.agents/AGENTS.md` first, then empty the file.
+
+`off` takes away what `on` added and nothing else.

@@ -9,13 +9,20 @@ import (
 // writeAtomic replaces path with data by temp file, fsync, rename and
 // directory fsync, so a reader sees either the old content or the new,
 // never a partial file, and the new file survives a crash.
-func writeAtomic(path string, data []byte) error {
+func writeAtomic(path string, data []byte) error { return WriteFile(path, data, 0o600) }
+
+// WriteFile is writeAtomic for a file with the permissions perm, such as one
+// of the user's that keeps those it has.
+func WriteFile(path string, data []byte, perm fs.FileMode) error {
 	f, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
 		return err
 	}
 	tmp := f.Name()
 	_, err = f.Write(data)
+	if err == nil && perm != 0o600 {
+		err = f.Chmod(perm)
+	}
 	if err == nil {
 		err = Sync(f)
 	}

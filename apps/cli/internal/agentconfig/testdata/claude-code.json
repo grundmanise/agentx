@@ -1,0 +1,135 @@
+{
+  "url": "https://json.schemastore.org/claude-code-settings.json",
+  "schema": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$defs": {
+      "rules": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Rules"
+      }
+    },
+    "properties": {
+      "$schema": {
+        "type": "string"
+      },
+      "model": {
+        "type": "string",
+        "description": "The [model](https://example.com) to use, e.g. `opus`. More about it."
+      },
+      "autoUpdatesChannel": {
+        "enum": [
+          "stable",
+          "latest"
+        ],
+        "default": "latest"
+      },
+      "permissions": {
+        "type": "object",
+        "properties": {
+          "allow": {
+            "$ref": "#/$defs/rules",
+            "description": "What runs without asking"
+          },
+          "defaultMode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "plan"
+                ]
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        }
+      },
+      "env": {
+        "type": "object",
+        "properties": {
+          "ANTHROPIC_MODEL": {
+            "type": "string"
+          },
+          "ANTHROPIC_API_KEY": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "statusLine": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "command"
+              },
+              "command": {
+                "type": "string"
+              },
+              "look": {
+                "type": "object",
+                "properties": {
+                  "color": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "text"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      },
+      "hooks": {
+        "type": "object",
+        "properties": {
+          "Stop": {
+            "type": "array"
+          }
+        }
+      },
+      "timeout": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "verbose": {
+        "oneOf": [
+          {
+            "type": "boolean"
+          },
+          {
+            "type": "object"
+          }
+        ]
+      },
+      "includeCoAuthoredBy": {
+        "type": "boolean",
+        "description": "Deprecated: use another"
+      },
+      "diffTool": {
+        "type": "string",
+        "description": "Where to display file diffs. See https://code.claude.com/docs/en/settings#global-config-settings"
+      },
+      "policyHelper": {
+        "type": "object"
+      }
+    }
+  }
+}

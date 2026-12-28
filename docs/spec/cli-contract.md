@@ -6,7 +6,7 @@ Status: accepted, 2026-09-18. Implements the output contract in ADR 0001 and the
 
 `agentx [--json] [--verbose] [--color on|off] <command> [arguments]`. The three global flags are accepted before or after the command. `--json` switches stdout to newline-delimited JSON events. `--verbose` raises the log level on stderr to debug. `--color` decides whether text output carries ANSI colour, see [Streams](#streams); any other value is a usage error. `agentx help`, `--help`, `-h` and a bare `agentx` print usage and exit 0; the usage text goes to stdout, or to stderr in JSON mode. The help lists the commands by section, each with its synopsis and a one-line description, followed by examples; `agentx <command> --help` adds the command's flags and its own examples. A bare `agentx --json` is a usage error instead: a script that omits the command has made a mistake.
 
-The CLI reads its environment once, at startup, from the variables below. Beyond them, `PATH` locates git and the command of a local MCP server, `TZ` is the time zone the dates of [fork commits](#git) are written in, the local one when it is unset, and the [handshake](#handshake) hands the environment on to the servers it starts.
+The CLI reads its environment once, at startup, from the variables below. Beyond them, `PATH` locates git, the command of a local MCP server and the agent clients whose version is asked for (see [Agent files](#agent-files)), `TZ` is the time zone the dates of [fork commits](#git) are written in, the local one when it is unset, and the [handshake](#handshake) hands the environment on to the servers it starts.
 
 | Variable | Meaning | Default |
 |---|---|---|
@@ -89,6 +89,54 @@ Every run emits exactly one `result` as its last stdout event, after any `error`
 | `id` | string | the configuration id |
 | `name` | string | the client's display name |
 | `path` | string | the configuration directory of that client |
+
+`agent`, emitted by every `agentx agent` command: one agent with its own files as they are once the command is done (see [Agent files](#agent-files)):
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | the configuration id |
+| `name` | string | the client's display name |
+| `path` | string | its configuration directory |
+| `known` | boolean | whether agentx knows which files the client keeps its options and instructions in; when `false`, `config` and `universal` are `null` and `instructions` is `[]` |
+| `config` | object or null | its configuration file, `null` for Universal, which has none |
+| `config.path` | string | the file, or the one the first `agent set` makes |
+| `config.format` | string | `json`, comments and trailing commas allowed, or `toml` |
+| `config.exists` | boolean | whether the file is there |
+| `config.error` | string | why the file cannot be read or edited, such as the line it does not parse at; absent otherwise, and `options` then holds no value |
+| `config.options` | array | every option and group of the schema the client's maker publishes and every other one the file sets, by name, each group followed by what is in it; only what the file sets for a client without a published schema |
+| `instructions` | array | its global instructions files that exist, in the order the client reads them, with the file agentx would make first when there is none |
+| `instructions[].path` | string | the file |
+| `instructions[].exists` | boolean | whether it is there |
+| `instructions[].link_to` | string | where it leads, when it is a symlink; absent otherwise |
+| `instructions[].unused` | boolean | `true` when the client reads another of the files instead of it, as Codex does while `AGENTS.override.md` holds a text; absent otherwise |
+| `instructions[].text` | string | its text |
+| `instructions[].hash` | string | the SHA-256 of the text, or `absent` for a file that is not there: what `agent write` takes as `--base` |
+| `instructions[].error` | string | why the text cannot be read; absent otherwise |
+| `universal` | object or null | whether the agent reads the universal instructions, `null` for Universal itself |
+| `universal.path` | string | the universal instructions, `~/.agents/AGENTS.md` |
+| `universal.reads` | boolean | whether the agent reads them, from what its files say now |
+| `universal.how` | string | how the agent comes to read them: `always` when it reads them itself, `import` by a line in its own file, `option` by an option in its configuration file, `link` by a symlink in place of its own file |
+| `universal.file` | string | the file of the agent's that `agent universal` changes; absent for `always` |
+| `universal.changeable` | boolean | whether `agent universal` can change it |
+| `universal.reason` | string | why it cannot; absent when it can |
+| `readers` | array | for Universal, every other detected configuration whose files agentx knows, each with its `id`, its `name` and its `universal` as above; `[]` for every other agent |
+
+Each entry of `config.options`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `path` | array of strings | the names on the way to the option, its own last, each as it is in the file, such as `["permissions", "allow"]` |
+| `type` | string | `boolean`, `enum`, `integer`, `number`, `string`, `list` (of strings), `object` or `any` |
+| `accepts` | array of strings | the JSON types the option takes besides the one `type` names; absent when there is none |
+| `choices` | array of strings | the values of an `enum`; for a `string`, values the maker names without ruling out others; absent otherwise |
+| `default` | string, number or boolean | what the client does when the option is not set, as its maker says; absent when unknown |
+| `description` | string | one sentence; absent when unknown |
+| `listed` | boolean | whether the published schema has the option by its name; `false` for one agentx knows from the file alone |
+| `group` | boolean | `true` for a group, which is an object in the file or, while the file does not set it, one in the schema; absent otherwise |
+| `set` | boolean | whether the file has it |
+| `value` | any JSON value | what the file sets; absent when the file does not set the option, and for a group |
+| `secret` | boolean | `true` when `value` is a credential or holds one, for a client that hides them on screen; absent otherwise |
+| `warning` | string | how what the file has goes against the schema: `is not in the schema`, `takes ` and what the option takes, or `has no effect here: ` and where Claude Code reads an option its schema has that no settings file sets; absent when it does not, and for what is in a group that has one |
 
 `machine`, emitted by every `agentx machine` command, and the `machine` field of the [inventory](#inventory):
 
@@ -362,7 +410,7 @@ An update another machine published to a hub skill, see **Checking for updates**
 | 3 | `source` | a source or the hub is unreachable or authentication failed, the hub or a shared source did not let this machine push, the hub refused to delete a fork's branch, or `agentx update` could not reach GitHub or read what it sent |
 | 4 | `pending_merge` | a pending merge blocks the action, or was left by it |
 | 5 | `not_found` | a skill, source or configuration was not found, or `agentx update` found no release of the version or channel it was asked for |
-| 6 | `refused` | a collision or an unmet precondition, a push the remote's host declined and a publish over a source that changed the skill among them |
+| 6 | `refused` | a collision or an unmet precondition, a push the remote's host declined, a publish over a source that changed the skill and an agent's file that cannot be edited safely among them |
 | 7 | `locked` | a wait for the lock ended before another agentx command let it go |
 | 8 | `store` | the store is unusable: missing, corrupt, or a repository format this git cannot read |
 | 9 | `interrupted` | a stop signal ended the run before it finished, see [Stopping a run](#stopping-a-run) |
@@ -426,6 +474,7 @@ Everything the CLI keeps on the machine lives under agentx home. Durable entries
                                 checked); a missing one only means no check ended well yet. The serve
                                 child does not watch checks, so a write there starts no rescan
   machine.json        derived   the machine id, only where no platform identity exists
+  cache/schemas/      derived   a copy of the schema of each agent client whose maker publishes one
   cache/hashes.json   derived   the content hash of each skill directory the last scan read, with a stamp
                                 of its files (see Content hash); a missing or unreadable one only makes
                                 the next scan read every skill's files. The serve child does not watch
@@ -505,6 +554,50 @@ No setting leaves a detected configuration (see [Inventory](#inventory)) out of 
 | `copy_mode` | skill directory name to the configuration ids that receive a copy instead of a symlink, sorted; written by `agentx skill add --copy` and `agentx skill place --copy`, and by every placement into a configuration `copy_configurations` lists, one write per run, and by `agentx skill remove`, which takes out the configurations it no longer places the skill in, whether it deleted a placement there or found none, and the whole entry when the skill leaves the machine. A skill with no copy anywhere leaves no entry behind. `skill place --machine cloud --copy` and `skill remove --machine cloud` write the `copy_mode` of the cloud machine's snapshot the same way, see **On the hub** under [Snapshots](#snapshots) |
 
 Git config in the store holds only what git owns: remotes and tracking branches. Its `info/exclude` holds the `ignore_system_files` list and nothing else.
+
+## Agent files
+
+An agent client is set up with a configuration file and global instructions files. `agentx agent` reads and edits them where they are and keeps no copy it works from ([ADR 0029](../adr/0029-agentx-edits-an-agents-own-files-in-place.md)). Every command names one detected configuration by its id, else exit code 5, and answers with an [`agent`](#event-types) event.
+
+agentx knows these files, each below the client's configuration directory, which follows the environment variables the scan honours:
+
+| Configuration | Configuration file | Instructions files | Universal instructions |
+|---|---|---|---|
+| `claude-code` | `settings.json` | `CLAUDE.md`, `rules/**/*.md` | `import` |
+| `codex` | `config.toml` | `AGENTS.md`; `AGENTS.override.md` instead of it while it holds a text | `link` |
+| `grok` | `config.toml` | `AGENTS.md`, `Agents.md`, `AGENT.md`, `CLAUDE.md`, `Claude.md`, `CLAUDE.local.md` | `link` |
+| `github-copilot` | `settings.json` | `copilot-instructions.md`, `instructions/**/*.instructions.md` | `link` |
+| `gemini-cli` | `settings.json` | `GEMINI.md`, or the names its `context.fileName` option gives | `link` |
+| `antigravity-cli` | `settings.json` | `AGENTS.md` and `GEMINI.md` in `~/.gemini` and in `~/.gemini/config`, `~/.gemini/config/rules/*.md` | `link` |
+| `devin` | `config.json` | `AGENTS.md`, `AGENT.md` | `link` |
+| `opencode` | `opencode.jsonc`, else `opencode.json` | `AGENTS.md` | `option` |
+| `junie` | `config.json` | `AGENTS.md` | `link` |
+| `cline` | `data/settings/global-settings.json` | `rules/*.md`, and `~/Cline/Rules/*.md` | `always` |
+| `universal` | none | `~/.agents/AGENTS.md` | |
+
+For every other client `known` is `false`: `agent show` says so, and every command that changes something is exit code 6. The options of `claude-code`, `codex`, `gemini-cli` and `opencode` come from the JSON schema the maker publishes, as this machine last fetched it, see **Schemas** below. For any other client, and before the first fetch, the options are those the file sets. Every option the schema has is listed, deprecated ones and those only an administrator can set included.
+
+`agentx agent show <agent>` prints the options the file sets, the instructions files and whether the agent reads the universal instructions. With `--json` it carries every option and the texts.
+
+**Schemas.** `agentx agent show <agent> --fetch` first brings the machine's copy of the agent's schema, `cache/schemas/<id>.json` in agentx home, up to date with the version installed here. OpenAI and Google publish one schema per release: agentx runs the first `codex` or `gemini` on `PATH` with `--version` and fetches the schema of that release, or the latest one when there is no such program or it prints no version. Claude Code and OpenCode publish the latest alone. A copy of a release's schema is not fetched again; the latest one is asked for with the `ETag` of the copy. A schema that cannot be fetched, as for a release without one, is exit code 3, and the copy there is stays. The request carries nothing about the machine or its files.
+
+`agentx agent set <agent> <option> [<value>]` sets one option. The name is taken as it is given, dots included. An option in a group is named with `--in <group>`, given once for each group on the way, from the outermost; a group the file does not have is made. A value that is JSON is set as that, `{}` making an empty group, and any other as a text. Without a value on the command line it is read from stdin, a text less the newline it ends with. `agentx agent unset <agent> <option>`, with `--in` too, takes the option or the whole group out, and is a no-op when the file does not set it. The schema refuses nothing: an option it does not have, in a group that names its options and does not say what others it takes, and a value the option does not take are set, with one `warning:`.
+
+`agentx agent write <agent> [<file>] --base <hash>` gives one of the files `instructions` lists, or without a name the first, the text on stdin. `--base` is the `hash` of the text the new one was written from; when the file holds another by now, or is there against a base of `absent`, the command is exit code 6 and writes nothing. A file whose lines all end in `\r\n` keeps them when the text comes without.
+
+`agentx agent universal <agent> <on|off>` makes an agent read `~/.agents/AGENTS.md`, or stop:
+
+- `import`: the line `@~/.agents/AGENTS.md` at the top of the instructions file.
+- `option`: the entry `~/.agents/AGENTS.md` in OpenCode's `instructions` option.
+- `link`: a symlink in place of the instructions file, only when that file is missing or holds nothing but white space.
+
+Off takes away exactly that. On makes an empty `~/.agents/AGENTS.md` when there is none. Where on or off would mean replacing, moving or merging a text of the user's, `changeable` is `false`, `reason` says why, and the command is exit code 6.
+
+**What an edit keeps.** An edit replaces the bytes of one value and leaves every other byte: comments, order, indentation, trailing commas, line endings and options agentx does not know. A comment inside a value goes with it; one beside a removed option stays. Before it is written, the new text is parsed again and compared with the old one, and an edit that changed anything but its option is refused. A file that does not parse is never written: exit code 6 with the line and column, without quoting the file. A list written as TOML `[[tables]]` is not edited, only removed whole.
+
+**Writing.** An edit reads the file, checks it and replaces it by temp file, fsync and rename under the lock, and rewrites `version` like every mutation. It is not journaled: it writes one file. A symlink stays one and the file it leads to is written, with the permissions it had. A read-only file, a file larger than 1 MB, one that is not UTF-8, and one that changed between the read and the write are exit code 6. A new configuration file is readable by its owner alone.
+
+**Credentials.** `agent show` gives every value as the file has it, and says with `secret` which ones are a credential or hold one, so that a client can hide them on screen. A value is one when its name says so, such as `apiKey`, `token`, `password` or `authorization`, when it is a text or a number in a group of environment variables, headers or credentials and the schema does not list its name, or when the text itself looks like a credential, such as one that starts with `ghp_`, a URL with a password or an `api_key` in its query, or a command that sends an `X-API-Key` header. How the keys of some 200 services look comes from the rules of [gitleaks](https://github.com/gitleaks/gitleaks), a copy of which is in `apps/cli/internal/agentconfig/gitleaks`. Nothing of either kind of file goes into telemetry, the hub or a snapshot.
 
 ## Machine identity
 
@@ -1473,7 +1566,7 @@ The protocol is JSON-RPC 2.0, one message per frame of the door. A connection is
 
 | Method | Kind | Params | Result |
 |---|---|---|---|
-| `run` | request | `args`: array of strings, the command line after `agentx`, at least one; `deadline_ms`: integer, optional, `0` or `null` for none | see below |
+| `run` | request | `args`: array of strings, the command line after `agentx`, at least one; `deadline_ms`: integer, optional, `0` or `null` for none; `stdin`: string, optional, what the command reads on stdin | see below |
 | `refresh` | request | none | `instance_id`, `scan_counter` |
 | `search` | request | `query`: string, not empty | `instance_id`, `query`, `results` |
 | `listing` | request | `source`: string, the canonical URL of a shared source | `instance_id`, `source`, `commit`, `skills` |
@@ -1491,7 +1584,7 @@ The id of a request is a string or a number, and no two requests in progress on 
 | `-32000` | serve could not carry the request out: the command could not start, the scan of a `refresh` failed, or serve holds no listing of the source of a `listing`; `message` says which |
 | `-32800` | a `refresh`, or a `search` or `listing` still waiting, that `$/cancelRequest` cancelled, by the code of the Language Server Protocol |
 
-`run` runs one command as the desktop app's shell does: the same `agentx` executable as serve, as a child process in a process group of its own, with `--json` added unless `args` hold it, before a `--` when there is one, with serve's environment and working directory and no stdin. A request names no environment and no directory: the environment decides which programs git starts. Every line the child writes is sent, as it is written, in an `event` notification to the client that made the request:
+`run` runs one command as the desktop app's shell does: the same `agentx` executable as serve, as a child process in a process group of its own, with `--json` added unless `args` hold it, before a `--` when there is one, with serve's environment and working directory, and with `stdin`, or nothing, as its stdin. A value or a text a client gives in `stdin` is in no command line. A request names no environment and no directory: the environment decides which programs git starts. Every line the child writes is sent, as it is written, in an `event` notification to the client that made the request:
 
 | Field | Type | Meaning |
 |---|---|---|

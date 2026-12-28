@@ -93,12 +93,13 @@ func (m *serveMethods) run(ctx context.Context, c rpc.Call) (any, *rpc.Error) {
 	var p struct {
 		Args       []string `json:"args"`
 		DeadlineMS int64    `json:"deadline_ms"`
+		Stdin      string   `json:"stdin"`
 	}
 	if err := json.Unmarshal(c.Params, &p); err != nil || len(p.Args) == 0 || p.DeadlineMS < 0 || p.DeadlineMS > maxDeadlineMS {
-		return nil, &rpc.Error{Code: rpc.CodeInvalidParams, Message: `run takes {"args": ["<word>", ...]}, with "deadline_ms" for a deadline`}
+		return nil, &rpc.Error{Code: rpc.CodeInvalidParams, Message: `run takes {"args": ["<word>", ...]}, with "deadline_ms" for a deadline and "stdin" for a text the command reads`}
 	}
 	res, err := proc.Run(ctx, proc.Command{
-		Path: m.self, Args: jsonArgs(p.Args), Env: m.env,
+		Path: m.self, Args: jsonArgs(p.Args), Env: m.env, Stdin: p.Stdin,
 		Deadline: time.Duration(p.DeadlineMS) * time.Millisecond,
 	}, func(stream string, text []byte) {
 		if params, ok := runLine(c.ID, stream, text); ok {

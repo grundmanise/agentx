@@ -59,6 +59,11 @@ SETTINGS
   config placement <id> <mode>            Choose whether a client gets symlinks or copies
   config skills-folder <folder>           Choose the folder new hub skills go in
   config remove <id>...                   Delete the configuration directory of a client
+  agent show <agent>                      Print the options and instructions of an agent
+  agent set <agent> <option>              Set one option in an agent's configuration file
+  agent unset <agent> <option>            Take one option out of an agent's configuration file
+  agent write <agent> [<file>]            Write one instructions file from stdin
+  agent universal <agent> <on|off>        Choose whether an agent reads ~/.agents/AGENTS.md
 
 INVENTORY AND DIAGNOSTICS
   scan                                    Inventory the clients, their skills, MCP servers and plugins

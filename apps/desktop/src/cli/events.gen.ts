@@ -38,6 +38,17 @@ export type SetColor =
 export type PlacementMode = "symlink" | "copy" | "universal";
 export type PlacementKind = "symlink" | "copy" | "directory" | "universal";
 export type ConfigurationPlacement = "symlink" | "copy" | "universal";
+export type AgentConfigFormat = "json" | "toml";
+export type AgentOptionType =
+  | "boolean"
+  | "enum"
+  | "integer"
+  | "number"
+  | "string"
+  | "list"
+  | "object"
+  | "any";
+export type UniversalReading = "always" | "import" | "option" | "link";
 export type SkillOccurrenceKind = "symlink" | "copy" | "directory";
 export type SkillOriginKind = "source" | "hub" | "plugin" | "agent" | "machine";
 export type Transport = "stdio" | "sse" | "streamable-http";
@@ -139,6 +150,39 @@ export interface Settings {
   skills_folder?: string;
   sources: SettingsSource[];
   copy_mode: Record<string, string[]>;
+}
+
+export interface AgentConfig {
+  path: string;
+  format: AgentConfigFormat;
+  exists: boolean;
+  error?: string;
+  options: AgentOptionValue[];
+}
+
+export interface InstructionFile {
+  path: string;
+  exists: boolean;
+  link_to?: string;
+  unused?: boolean;
+  text: string;
+  hash: string;
+  error?: string;
+}
+
+export interface UniversalInstructions {
+  path: string;
+  reads: boolean;
+  how: UniversalReading;
+  file?: string;
+  changeable: boolean;
+  reason?: string;
+}
+
+export interface UniversalReader {
+  id: string;
+  name: string;
+  universal: UniversalInstructions;
 }
 
 export interface Machine {
@@ -276,6 +320,15 @@ export interface SettingsSource {
   added?: string;
 }
 
+export interface AgentOptionValue extends AgentOption {
+  listed: boolean;
+  group?: boolean;
+  set: boolean;
+  value?: unknown;
+  secret?: boolean;
+  warning?: string;
+}
+
 export interface LibraryCandidate {
   content_hash: string;
 }
@@ -379,6 +432,15 @@ export interface Edge {
 export interface Installable {
   upstream?: string;
   upstream_subpath?: string;
+}
+
+export interface AgentOption {
+  path: string[];
+  type: AgentOptionType;
+  accepts?: string[];
+  choices?: string[];
+  default?: string | number | boolean;
+  description?: string;
 }
 
 export interface SkillOrigin {
@@ -495,6 +557,19 @@ export interface ConfigRemovalEvent {
   id: string;
   name: string;
   path: string;
+}
+
+export interface AgentEvent {
+  type: "agent";
+  schema_version: number;
+  id: string;
+  name: string;
+  path: string;
+  known: boolean;
+  config: AgentConfig | null;
+  instructions: InstructionFile[];
+  universal: UniversalInstructions | null;
+  readers: UniversalReader[];
 }
 
 export interface MachineEvent extends Machine {
@@ -782,6 +857,7 @@ export type CliEvent =
   | UpdateEvent
   | SettingsEvent
   | ConfigRemovalEvent
+  | AgentEvent
   | MachineEvent
   | SourceEvent
   | SourceSkillEvent
