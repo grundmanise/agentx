@@ -361,17 +361,18 @@ func TestUniversalSaysWhyItCannotChange(t *testing.T) {
 		reason string
 	}{
 		"it always reads it":                {"cline", nil, true, false, "it always reads it"},
-		"it has a file of its own":          {"codex", map[string]string{".codex/AGENTS.md": "mine"}, false, false, "it has instructions of its own in ~/.codex/AGENTS.md"},
+		"its file has text":                 {"codex", map[string]string{".codex/AGENTS.md": "mine"}, false, false, "~/.codex/AGENTS.md already has text"},
+		"its file links elsewhere":          {"codex", map[string]string{".codex/AGENTS.md": "-> ../notes.md"}, false, false, "~/.codex/AGENTS.md links to another file"},
 		"it reads another file instead":     {"codex", map[string]string{".codex/AGENTS.override.md": "mine"}, false, false, "it reads ~/.codex/AGENTS.override.md instead of ~/.codex/AGENTS.md"},
 		"its own file is empty":             {"codex", map[string]string{".codex/AGENTS.md": "\n"}, false, true, ""},
 		"a relative link":                   {"codex", map[string]string{".codex/config.toml": "", ".codex/AGENTS.md": "-> ../.agents/AGENTS.md"}, true, true, ""},
 		"another agent's link":              {"antigravity-cli", map[string]string{".gemini/GEMINI.md": "-> .agents/AGENTS.md"}, true, false, "~/.gemini/GEMINI.md leads to it"},
-		"an import within a text":           {"claude-code", map[string]string{".claude/CLAUDE.md": "See @~/.agents/AGENTS.md."}, true, false, "~/.claude/CLAUDE.md imports it within a text of its own"},
+		"an import within a text":           {"claude-code", map[string]string{".claude/CLAUDE.md": "See @~/.agents/AGENTS.md."}, true, false, "~/.claude/CLAUDE.md imports it in the middle of a line"},
 		"an import in code":                 {"claude-code", map[string]string{".claude/CLAUDE.md": "```\n@~/.agents/AGENTS.md\n```\n`@~/.agents/AGENTS.md`"}, false, true, ""},
 		"an import in code that shows code": {"claude-code", map[string]string{".claude/CLAUDE.md": "````\n```\n@~/.agents/AGENTS.md\n```\n````"}, false, true, ""},
 		"an import line and one in a text": {
 			"claude-code", map[string]string{".claude/CLAUDE.md": "@~/.agents/AGENTS.md\nSee @~/.agents/AGENTS.md."}, true, false,
-			"~/.claude/CLAUDE.md imports it within a text of its own",
+			"~/.claude/CLAUDE.md imports it in the middle of a line",
 		},
 		"another name for the file": {
 			"gemini-cli", map[string]string{".gemini/settings.json": `{"context":{"fileName":["RULES.md"]}}`, ".gemini/RULES.md": "-> .agents/AGENTS.md"}, true, true, "",

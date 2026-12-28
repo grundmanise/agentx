@@ -240,7 +240,7 @@ func (a Agent) Universal() *Universal {
 			line, within := imports(string(f.text), a.dirs.User)
 			u.Reads = line >= 0 || within
 			if u.Changeable = !within; within {
-				u.Reason = a.tilde(main) + " imports it within a text of its own"
+				u.Reason = a.tilde(main) + " imports it in the middle of a line"
 			}
 		}
 	case ReadsOption:
@@ -258,8 +258,10 @@ func (a Agent) Universal() *Universal {
 		switch {
 		case instead != "":
 			u.Reason = "it reads " + a.tilde(instead) + " instead of " + a.tilde(main)
+		case isLink(main):
+			u.Reason = a.tilde(main) + " links to another file"
 		case !a.free(main):
-			u.Reason = "it has instructions of its own in " + a.tilde(main)
+			u.Reason = a.tilde(main) + " already has text"
 		default:
 			u.Changeable = true
 		}
