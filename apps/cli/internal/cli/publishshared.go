@@ -214,7 +214,7 @@ func (inv *invocation) judgeShared(ctx context.Context, p *sharedPublish) *failu
 		return inv.judgeFirst(ctx, p)
 	}
 	url := p.rec.Import.Source
-	src := source.Source{URL: url, Ref: p.entry.Pin}
+	src := sourceOf(p.entry)
 	if f := inv.fetchToPublish(ctx, p, src); f != nil {
 		return f
 	}
@@ -273,7 +273,7 @@ func (inv *invocation) fetchToPublish(ctx context.Context, p *sharedPublish, src
 	}
 	if rep.idle { // the source was removed while the check ran
 		return refuse(exitNotFound, shownURL(src.URL)+" was removed from this machine, so "+p.name+" cannot be published to it",
-			"run 'agentx source add "+sourceAddArg(src.URL, "")+"' to add it again, then publish again").wrap(errSourceRemoved)
+			"run 'agentx source add "+sourceAddArg(src.GitURL(), "")+"' to add it again, then publish again").wrap(errSourceRemoved)
 	}
 	p.repo = inv.sourceRepo(src.URL)
 	out, err := inv.git.Isolated(ctx, p.repo, "rev-parse", "--verify", "--end-of-options", source.Ref(src.ID())+"^{commit}")

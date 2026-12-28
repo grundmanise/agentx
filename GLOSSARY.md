@@ -73,7 +73,7 @@ _Avoid_: cloud, cloud environment, virtual machine, remote machine
 ### Skill lifecycle
 
 **Source**:
-A git repository added by URL, with an access. The hub is a source. A third-party repo is a source. Stored by its canonical URL, never with an embedded user or token. A managed skill's source is where it is published to: the shared source it was installed from, or the hub for hub skills, which have none until a hub is set.
+A git repository added by URL, with an access. The hub is a source. A third-party repo is a source. Identified by its canonical URL, which is the same over SSH and HTTPS and on every machine. Its address, the URL git reaches it at, is this machine's own. Neither holds a token. A managed skill's source is where it is published to: the shared source it was installed from, or the hub for hub skills, which have none until a hub is set.
 _Avoid_: registry, marketplace, catalog, remote
 
 **Shared source**:

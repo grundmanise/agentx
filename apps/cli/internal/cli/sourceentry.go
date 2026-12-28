@@ -11,8 +11,9 @@ import (
 // sourceRefusal is why src is not a source entry agentx would write, and ""
 // when it is one. Every field is held to the rule of the command that
 // writes it: url and alias are both URLs of a source and are stored
-// canonical; pin and default_branch are refs this machine hands to git,
-// which source.ValidRef exists to check before that happens, and the
+// canonical; address is another address of the repository of url, as
+// source.Parse writes it; pin and default_branch are refs this machine hands
+// to git, which source.ValidRef exists to check before that happens, and the
 // hub, a whole repository, has no pin; last_fetched
 // and access_checked are dates agentx wrote; access is a word agentx
 // writes, unknown written as no key at all. The messages name the entry by
@@ -25,6 +26,11 @@ func sourceRefusal(src home.Source) string {
 	for _, url := range urls {
 		if why := badSourceURL(url); why != "" {
 			return why
+		}
+	}
+	if src.Address != "" {
+		if at, err := source.Parse(src.Address); err != nil || at != (source.Source{URL: src.URL, Address: src.Address}) {
+			return src.URL + " has an address that is not one of that repository"
 		}
 	}
 	switch {
@@ -86,12 +92,18 @@ func sourcesRefusal(sources []home.Source, resolve func(host string) string) str
 			continue
 		}
 		for _, shared := range sources {
-			if !shared.Hub && sameRepository(hub.URL, shared.URL, resolve) {
-				return shared.URL + " and the hub " + hub.URL + " name one repository"
+			if !shared.Hub && sameRepository(hub.GitURL(), shared.GitURL(), resolve) {
+				return shared.GitURL() + " and the hub " + hub.GitURL() + " name one repository"
 			}
 		}
 	}
 	return ""
+}
+
+// sourceOf is the whole source a settings entry names, at the pin and the
+// address the entry holds.
+func sourceOf(entry home.Source) source.Source {
+	return source.Source{URL: entry.URL, Address: entry.Address, Ref: entry.Pin}
 }
 
 // sameRepository reports whether the URLs a and b name one repository, see
@@ -115,8 +127,8 @@ func sameRepository(a, b string, resolve func(host string) string) bool {
 // repository, through resolve.
 func forkSourceRefusal(s home.Settings, src home.Source, resolve func(host string) string) *failure {
 	for _, fork := range s.Sources {
-		if fork.Hub && (fork.URL == src.URL || sameRepository(src.URL, fork.URL, resolve)) {
-			return forkSourceIs(src.URL, fork)
+		if fork.Hub && (fork.URL == src.URL || sameRepository(src.GitURL(), fork.GitURL(), resolve)) {
+			return forkSourceIs(src.GitURL(), fork)
 		}
 	}
 	return nil
@@ -129,8 +141,8 @@ func forkSourceRefusal(s home.Settings, src home.Source, resolve func(host strin
 // lacks. Its skills are listed with skill list --remote and installed with
 // skill add --name, so the hint names both.
 func forkSourceIs(url string, fork home.Source) *failure {
-	what := url + " names the repository of the hub " + fork.URL
-	if fork.URL == url {
+	what := url + " names the repository of the hub " + fork.GitURL()
+	if fork.GitURL() == url {
 		what = url + " is the hub"
 	}
 	return refuse(exitRefused, what+": it holds one branch per skill rather than skills on one branch",

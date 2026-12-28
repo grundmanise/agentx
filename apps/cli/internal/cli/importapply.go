@@ -62,6 +62,7 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 		return err
 	}
 	forgetAccess(&doc.Settings)
+	keepAddresses(&doc.Settings, here)
 	keepHubRemote(&doc.Settings, here)
 	if err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		now, err := inv.loadSettings()
@@ -313,7 +314,7 @@ func (r *applyRun) fetchShared(ctx context.Context, url string) (*sharedFetch, e
 	}
 	fx := &sharedFetch{src: source.Source{URL: url}}
 	if i := s.FindSource(url); i >= 0 {
-		fx.src.Ref = s.Sources[i].Pin
+		fx.src = sourceOf(s.Sources[i])
 	}
 	fx.err, err = r.reach(ctx, url, func() error {
 		var err error
@@ -343,7 +344,7 @@ func (r *applyRun) fetchHub(ctx context.Context) error {
 	r.missing, err = r.reach(ctx, entry.URL, func() error {
 		gitDir := gitx.StorePath(inv.dirs.Home)
 		if r.adding[entry.URL] {
-			if err := inv.addHub(ctx, entry.URL); err != nil {
+			if err := inv.addHub(ctx, entry.GitURL()); err != nil {
 				return err
 			}
 		} else {
@@ -385,10 +386,10 @@ func (r *applyRun) addRest(ctx context.Context) error {
 		}
 		var err error
 		if src.Hub {
-			_, err = r.reach(ctx, src.URL, func() error { return inv.addHub(ctx, src.URL) })
+			_, err = r.reach(ctx, src.URL, func() error { return inv.addHub(ctx, src.GitURL()) })
 		} else {
 			_, err = r.reach(ctx, src.URL, func() error {
-				_, _, err := inv.addSource(ctx, source.Source{URL: src.URL, Ref: src.Pin})
+				_, _, err := inv.addSource(ctx, sourceOf(src))
 				return err
 			})
 		}

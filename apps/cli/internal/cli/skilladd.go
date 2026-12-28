@@ -115,7 +115,7 @@ func (inv *invocation) skillAdd(ctx context.Context, arg string, sel selection, 
 	switch {
 	case err == nil:
 		if entry.Hub {
-			return forkSourceIs(entry.URL, entry)
+			return forkSourceIs(entry.GitURL(), entry)
 		}
 		src = inv.linkPin(ctx, src, entry)
 		if src.Ref != "" && src.Ref != entry.Pin {
@@ -164,7 +164,7 @@ func (inv *invocation) skillAdd(ctx context.Context, arg string, sel selection, 
 		return storeFailure(err)
 	}
 	if !exists {
-		return sourceFailure(source.NotFetched(src.URL), pinned)
+		return sourceFailure(source.NotFetched(src.GitURL()), pinned)
 	}
 	if !add && !fetch {
 		// The pin the settings hold decides the commit, resolved in the

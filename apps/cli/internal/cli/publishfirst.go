@@ -111,7 +111,7 @@ func publishedAlready(name string, rec lineage.Record) error {
 // holds the very files under that name took them from a run that stopped
 // after its push, and is left with nothing to push.
 func (inv *invocation) judgeFirst(ctx context.Context, p *sharedPublish) *failure {
-	src := source.Source{URL: p.entry.URL, Ref: p.entry.Pin}
+	src := sourceOf(p.entry)
 	if f := inv.fetchToPublish(ctx, p, src); f != nil {
 		return f
 	}

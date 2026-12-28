@@ -150,16 +150,16 @@ type Remote struct {
 }
 
 // RemoteOf is the remote the settings entry of a source wants. Every source
-// is fetched from and pushed to at its canonical URL, so that git applies
+// is fetched from and pushed to at the address it was given, so that git applies
 // the user's own url.<base>.insteadOf and pushInsteadOf to it. A shared
 // source is fetched without blobs onto its staging ref. The hub is fetched
 // whole, every fork branch onto its remote-tracking branch.
 func RemoteOf(entry home.Source) Remote {
 	if entry.Hub {
-		return Remote{URL: entry.URL, Refspec: gitx.ForkRefspec(RemoteName(ID(entry.URL)))}
+		return Remote{URL: entry.GitURL(), Refspec: gitx.ForkRefspec(RemoteName(ID(entry.URL)))}
 	}
 	return Remote{
-		URL:      entry.URL,
+		URL:      entry.GitURL(),
 		Refspec:  Refspec(Source{URL: entry.URL, Ref: entry.Pin}),
 		Promisor: "true",
 		Filter:   "blob:none",
@@ -604,14 +604,14 @@ func List(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (Listing
 // ErrNotFetched; a repository git cannot read is that failure.
 func fetched(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (string, error) {
 	if _, err := os.Stat(gitDir); errors.Is(err, fs.ErrNotExist) {
-		return "", NotFetched(s.URL)
+		return "", NotFetched(s.GitURL())
 	}
 	_, commit, err := staged(ctx, r, gitDir, Ref(s.ID()))
 	if err != nil {
 		return "", err
 	}
 	if commit == "" {
-		return "", NotFetched(s.URL)
+		return "", NotFetched(s.GitURL())
 	}
 	return commit, nil
 }
@@ -696,7 +696,7 @@ func ListUnadded(ctx context.Context, r *gitx.Runner, s Source) (Listing, error)
 	defer os.RemoveAll(dir)
 	for _, args := range [][]string{
 		{"init", "--bare", "--quiet"},
-		{"config", "remote." + RemoteName(s.ID()) + ".url", s.URL},
+		{"config", "remote." + RemoteName(s.ID()) + ".url", s.GitURL()},
 		// No maintenance: a fetch can start an automatic gc in the
 		// background, which would still be writing into the directory as
 		// it is removed.

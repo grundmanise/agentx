@@ -23,18 +23,18 @@ type sourceCheck struct {
 
 // checkSource asks the source of entry what this machine may do there (see
 // gitx.ProbeAccess) and, for an unpinned shared source, which branch its HEAD
-// names, outside the lock, at its URL. The two run one after the other, so
+// names, outside the lock, at its address. The two run one after the other, so
 // that a run that checks in its fetch workers keeps to their bound. Neither
 // can fail the command: an answer that does not come is an unknown access
 // and no default branch.
 func (inv *invocation) checkSource(ctx context.Context, entry home.Source) sourceCheck {
 	var c sourceCheck
-	c.access = inv.git.ProbeAccess(ctx, entry.URL)
+	c.access = inv.git.ProbeAccess(ctx, entry.GitURL())
 	if c.access.Access != home.AccessWritable {
 		inv.out.debugf("access to %s: %s: %s", entry.URL, c.access.Access, c.access.Reason)
 	}
 	if entry.Pin == "" && !entry.Hub && ctx.Err() == nil {
-		branch, err := inv.git.DefaultBranch(ctx, entry.URL)
+		branch, err := inv.git.DefaultBranch(ctx, entry.GitURL())
 		switch {
 		case err != nil:
 			inv.out.debugf("reading the default branch of %s: %v", entry.URL, err)
@@ -94,7 +94,7 @@ func entryEvent(entry home.Source) sourceEvent {
 // entrySource is a settings entry as a source: everything the entry
 // records, the access by its reported name.
 func entrySource(entry home.Source) scan.Source {
-	return scan.Source{ID: source.ID(entry.URL), URL: entry.URL, Alias: entry.Alias,
+	return scan.Source{ID: source.ID(entry.URL), URL: entry.URL, Address: entry.Address, Alias: entry.Alias,
 		Hub: entry.Hub, Default: entry.Default, Pin: entry.Pin, Access: entry.AccessName(), AccessChecked: entry.AccessChecked,
 		DefaultBranch: entry.DefaultBranch, LastFetched: entry.LastFetched, Added: entry.Added}
 }

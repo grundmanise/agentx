@@ -119,7 +119,7 @@ func fetchedWhole(remotes map[string]source.Remote, id string) bool {
 // and fetchForks.
 func (inv *invocation) awaitWholeFetch(remotes map[string]source.Remote, entry home.Source) {
 	if id := source.ID(entry.URL); !fetchedWhole(remotes, id) {
-		inv.unfetched.Store(source.RemoteName(id), entry.URL)
+		inv.unfetched.Store(source.RemoteName(id), entry.GitURL())
 	}
 }
 
@@ -193,7 +193,7 @@ func hubURL(arg string) (source.Source, *failure) {
 		return src, refuse(exitUsage, "the URL carries a password or a token, and agentx never stores credentials",
 			"put them in a git credential helper (git config credential.helper) or use an SSH key, and give the URL without them")
 	case src.Ref != "" || src.Subpath != "":
-		return src, refuse(exitUsage, src.URL+" names a folder or a ref, and the hub is a whole repository", "give the URL of the repository alone")
+		return src, refuse(exitUsage, src.GitURL()+" names a folder or a ref, and the hub is a whole repository", "give the URL of the repository alone")
 	}
 	return src, nil
 }
@@ -207,15 +207,15 @@ func hubURL(arg string) (source.Source, *failure) {
 // and the repository would be fetched both ways. Pure but for resolve.
 func hubRefusal(s home.Settings, want home.Source, resolve func(host string) string) *failure {
 	for _, shared := range s.Sources {
-		if shared.Hub || (shared.URL != want.URL && !sameRepository(want.URL, shared.URL, resolve)) {
+		if shared.Hub || (shared.URL != want.URL && !sameRepository(want.GitURL(), shared.GitURL(), resolve)) {
 			continue
 		}
-		what := want.URL + " is a shared source"
-		if shared.URL != want.URL {
-			what = want.URL + " names the repository of the shared source " + shared.URL
+		what := want.GitURL() + " is a shared source"
+		if shared.GitURL() != want.GitURL() {
+			what = want.GitURL() + " names the repository of the shared source " + shared.GitURL()
 		}
 		return refuse(exitRefused, what+", and a repository cannot be both a shared source and the hub",
-			"remove the source first with 'agentx source remove "+shellWord(shared.URL)+"', or choose another repository")
+			"remove the source first with 'agentx source remove "+shellWord(shared.GitURL())+"', or choose another repository")
 	}
 	return nil
 }
@@ -259,13 +259,13 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 		return err
 	}
 	existing := before.FindSource(src.URL)
-	want := home.Source{URL: src.URL, Hub: true}
+	want := home.Source{URL: src.URL, Address: src.Address, Hub: true}
 	if f := hubRefusal(before, want, resolve); f != nil {
 		return f
 	}
-	seen, err := inv.git.ProbeRemote(ctx, src.URL)
+	seen, err := inv.git.ProbeRemote(ctx, src.GitURL())
 	if err != nil {
-		return unreachableRemote(src.URL, err)
+		return unreachableRemote(src.GitURL(), err)
 	}
 	gitDir, _, err := gitx.OpenStore(ctx, inv.git, inv.dirs.Home)
 	if err != nil {
@@ -292,7 +292,7 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 			return cause
 		}
 		inv.out.debugf("the remote %s could not be taken back: %v", remote, err)
-		return leftBehind(cause, id, "agentx source add "+shellWord(sanitised(src.URL))+" --hub", "the remote "+remote+" in the store")
+		return leftBehind(cause, id, "agentx source add "+shellWord(sanitised(src.GitURL()))+" --hub", "the remote "+remote+" in the store")
 	}
 	takeBack := func(cause error) error {
 		waiting, cancel := context.WithTimeout(undo, takeBackBound(ctx))
@@ -308,9 +308,9 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 		if ctx.Err() != nil {
 			return takeBack(ctx.Err())
 		}
-		return takeBack(unreachableRemote(src.URL, err))
+		return takeBack(unreachableRemote(src.GitURL(), err))
 	}
-	inv.out.emit(progressEvent{event: newEvent("progress"), Phase: phaseFetch, Subject: shownURL(src.URL), Current: 1, Total: 1})
+	inv.out.emit(progressEvent{event: newEvent("progress"), Phase: phaseFetch, Subject: shownURL(src.GitURL()), Current: 1, Total: 1})
 	check := inv.checkSource(ctx, want)
 	if err := ctx.Err(); err != nil {
 		return takeBack(err)
@@ -372,14 +372,14 @@ func (inv *invocation) addHub(ctx context.Context, arg string) error {
 		}
 		return err
 	}
-	check.report(inv, entry.URL)
+	check.report(inv, entry.GitURL())
 	n := len(tips)
 	ev := entryEvent(entry)
 	ev.Skills, ev.AccessReason = &n, check.reason()
 	inv.out.emit(ev)
 	holds := "; it holds " + plural(n, "skill")
-	inv.summary = "the hub is now " + entry.URL + holds
-	inv.out.done("the hub is now " + inv.out.paint(heading, entry.URL) + holds + accessPhrase(inv.out, entry.AccessName()))
+	inv.summary = "the hub is now " + entry.GitURL() + holds
+	inv.out.done("the hub is now " + inv.out.paint(heading, entry.GitURL()) + holds + accessPhrase(inv.out, entry.AccessName()))
 	return nil
 }
 
@@ -420,7 +420,7 @@ func (inv *invocation) removeHub(ctx context.Context, entry home.Source) error {
 		return mutationFailure(err)
 	}
 	inv.out.emit(sourceEvent{event: newEvent("source"), Source: scan.Source{ID: id, URL: entry.URL}})
-	u := shownURL(entry.URL)
+	u := shownURL(entry.GitURL())
 	inv.summary = "the hub " + u + " is no longer set; your skills on this machine are as they were"
 	inv.out.done("the hub " + inv.out.paint(heading, u) + " is no longer set; your skills on this machine are as they were")
 	return nil

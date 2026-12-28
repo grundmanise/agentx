@@ -77,6 +77,7 @@ type Settings struct {
 type Source struct {
 	ID            string `json:"id"`
 	URL           string `json:"url"`
+	Address       string `json:"address,omitempty"` // what git fetches from and pushes to, absent when it is the canonical URL
 	Alias         string `json:"alias,omitempty"`
 	Hub           bool   `json:"hub,omitempty"`     // the hub
 	Default       bool   `json:"default,omitempty"` // the source a first publish goes to unless it names another

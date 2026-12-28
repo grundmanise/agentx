@@ -50,7 +50,7 @@ func (inv *invocation) showDefault() error {
 		return nil
 	}
 	inv.out.emit(entryEvent(entry))
-	inv.out.print(shownURL(entry.URL))
+	inv.out.print(shownURL(entry.GitURL()))
 	return nil
 }
 
@@ -64,7 +64,7 @@ func (inv *invocation) setDefault(ctx context.Context, arg string) error {
 			return err
 		}
 		if entry.Hub {
-			return fail(exitUsage, shownURL(entry.URL)+" is the hub, which cannot be the default source", "")
+			return fail(exitUsage, shownURL(entry.GitURL())+" is the hub, which cannot be the default source", "")
 		}
 		url = entry.URL
 	}
