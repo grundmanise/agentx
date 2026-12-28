@@ -28,7 +28,10 @@ func newMachine(t *testing.T, files map[string]string) machine {
 			t.Fatal(err)
 		}
 		if to, ok := strings.CutPrefix(text, "-> "); ok {
-			err = os.Symlink(m.path(to), m.path(path))
+			if !strings.HasPrefix(to, "../") {
+				to = m.path(to)
+			}
+			err = os.Symlink(to, m.path(path))
 		} else {
 			err = os.WriteFile(m.path(path), []byte(text), 0o640)
 		}
@@ -174,7 +177,10 @@ func TestAValueThatHoldsACredentialSaysSo(t *testing.T) {
 		`{"env":{"HOST":"s-1"}}`:                                true,
 		`{"http_headers":{"Authorization":"Bearer s-1"}}`:       true,
 		`{"url":"https://user:s-1@example.com"}`:                true,
+		`{"args":["--api-key",12345]}`:                          true,
 		`{"args":["-y","--token-file","t"],"env":{"TOKEN":""}}`: false,
+		`{"args":["--api-key",""]}`:                             false,
+		`{"args":["--api-key","--verbose"]}`:                    false,
 		`{"bearer_token_env_var":"B_TOKEN","timeout":5}`:        false,
 	} {
 		m := newMachine(t, map[string]string{".codex/config.toml": ""})
@@ -194,6 +200,7 @@ func TestCredentialInAText(t *testing.T) {
 		"BRAVE_API_KEY=BSA1234567890":                                  true,
 		"curl -s -H 'X-API-Key: 9f8e7d6c5b4a' https://example.com":     true,
 		"notify --api-key 9f8e7d6c5b4a":                                true,
+		"GITHUBTOKEN=9f8e7d6c5b4a notify":                              true,
 		"curl -d done https://hooks.slack.com/services/T000/B000/XXXX": true,
 		"https://example.com/mcp?api%5Fkey=abc123":                     true,
 		"curl -u me:s3cret-word https://example.com":                   true,
@@ -207,6 +214,7 @@ func TestCredentialInAText(t *testing.T) {
 		"serve -u https://example.com:8080":               false,
 		"Bash(npm run test:*)":                            false,
 		"~/.claude/token-status.sh --token-file ~/.token": false,
+		"MYTOKENFILE=token.txt run":                       false,
 		"LOG_LEVEL=debug node server.js --port 3000":      false,
 		"Never print a token: say that it is set.":        false,
 	} {
@@ -356,6 +364,7 @@ func TestUniversalSaysWhyItCannotChange(t *testing.T) {
 		"it has a file of its own":          {"codex", map[string]string{".codex/AGENTS.md": "mine"}, false, false, "it has instructions of its own in ~/.codex/AGENTS.md"},
 		"it reads another file instead":     {"codex", map[string]string{".codex/AGENTS.override.md": "mine"}, false, false, "it reads ~/.codex/AGENTS.override.md instead of ~/.codex/AGENTS.md"},
 		"its own file is empty":             {"codex", map[string]string{".codex/AGENTS.md": "\n"}, false, true, ""},
+		"a relative link":                   {"codex", map[string]string{".codex/config.toml": "", ".codex/AGENTS.md": "-> ../.agents/AGENTS.md"}, true, true, ""},
 		"another agent's link":              {"antigravity-cli", map[string]string{".gemini/GEMINI.md": "-> .agents/AGENTS.md"}, true, false, "~/.gemini/GEMINI.md leads to it"},
 		"an import within a text":           {"claude-code", map[string]string{".claude/CLAUDE.md": "See @~/.agents/AGENTS.md."}, true, false, "~/.claude/CLAUDE.md imports it within a text of its own"},
 		"an import in code":                 {"claude-code", map[string]string{".claude/CLAUDE.md": "```\n@~/.agents/AGENTS.md\n```\n`@~/.agents/AGENTS.md`"}, false, true, ""},
