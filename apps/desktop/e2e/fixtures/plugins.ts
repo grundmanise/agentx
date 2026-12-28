@@ -149,7 +149,7 @@ const acme: Plugin = {
         { event: "SessionStart", name: "load-context.sh" },
       ],
       icon: ACME_ICON,
-      id: `occurrence:${ACME_DIR}`,
+      id: "occurrence:claude-acme",
       path: ACME_DIR,
       version: "1.4.0",
     },
@@ -167,7 +167,7 @@ export const plugins: Plugin[] = [
     occurrences: [
       {
         hooks: [],
-        id: `occurrence:${REVIEW_DIR}`,
+        id: "occurrence:codex-review",
         path: REVIEW_DIR,
         version: "0.3.1",
       },
@@ -181,7 +181,7 @@ export const plugins: Plugin[] = [
     occurrences: [
       {
         hooks: [],
-        id: `occurrence:${NOTES_DIR}`,
+        id: "occurrence:cursor-notes",
         path: NOTES_DIR,
         version: "",
       },
@@ -221,7 +221,7 @@ const moreAcme: Plugin = {
     ...acme.occurrences,
     {
       hooks: [],
-      id: `occurrence:${CURSOR_ACME_DIR}`,
+      id: "occurrence:cursor-acme",
       path: CURSOR_ACME_DIR,
       version: "1.3.0",
     },
@@ -235,7 +235,7 @@ const aaaOff: Plugin = {
   occurrences: [
     {
       hooks: [],
-      id: `occurrence:${AAA_OFF_DIR}`,
+      id: "occurrence:claude-aaa-off",
       path: AAA_OFF_DIR,
       version: "0.1.0",
     },

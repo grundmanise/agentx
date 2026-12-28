@@ -11,6 +11,7 @@ import { AgentRow } from "#/screens/agents/agent-row.tsx";
 import { AgentSheet } from "#/screens/agents/agent-sheet.tsx";
 import { inOrder, openAgent } from "#/screens/agents/open.ts";
 import type { AgentTab } from "#/screens/agents/open.ts";
+import { projectRows } from "#/screens/skills/projection.ts";
 import { useAppStore } from "#/store/store.ts";
 
 const columns = [
@@ -30,6 +31,7 @@ export const AgentsScreen = () => {
   const now = useNow();
   const agents = inOrder(inventory?.configurations ?? []);
   const open = agents.find((c) => c.id === id);
+  const skills = inventory === undefined ? [] : projectRows({ inventory });
   return (
     <div className="px-page pb-page gap-page-title flex h-full min-h-0 flex-col overflow-auto">
       <div className="pt-page-top flex items-baseline gap-3">
@@ -69,6 +71,7 @@ export const AgentsScreen = () => {
                   key={c.id}
                   c={c}
                   inventory={inventory}
+                  skills={skills}
                   now={now}
                   open={c === open}
                   onOpen={(at) => {
@@ -85,6 +88,7 @@ export const AgentsScreen = () => {
       <AgentSheet
         c={open}
         inventory={inventory}
+        skills={skills}
         now={now}
         tab={tab}
         onTab={setTab}

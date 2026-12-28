@@ -1,5 +1,6 @@
 import { cva } from "class-variance-authority";
 import { useRef } from "react";
+import type { ReactNode } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { LogoStack } from "#/components/agent-logo.tsx";
@@ -23,13 +24,16 @@ const failureVariants = cva("type-secondary whitespace-nowrap", {
 
 /** Why a handshake of the last check failed, in words; hovering it shows the CLI's hint. */
 const FailureWord = ({ failure }: { failure: Failure }) => (
-  <span title={failure.hint} className={failureVariants(failure)}>
+  <span
+    title={failure.hint}
+    className={cn("relative", failureVariants(failure))}
+  >
     {failure.word}
   </span>
 );
 
 /** The TOOLS cell: how many tools the last check found, or "Not checked", then its failures. */
-const Tools = ({ row }: { row: ServerRow }) => (
+export const Tools = ({ row }: { row: ServerRow }) => (
   <td className="flex min-w-0 flex-col gap-0.5 p-0">
     {row.tools === undefined ? (
       <span className="type-secondary text-server-tools-none">Not checked</span>
@@ -70,7 +74,7 @@ const Agents = ({
   </td>
 );
 
-/** The URL or the command, as dots when it holds a credential and Settings hides those. */
+/** Its URL or command, as dots when it holds a credential and Settings hides those. */
 const Address = ({ row }: { row: ServerRow }) => {
   const { covered, reveal } = useCovered(row.secret);
   return (
@@ -83,10 +87,55 @@ const Address = ({ row }: { row: ServerRow }) => {
       >
         {row.address}
       </span>
-      {reveal !== undefined && <RevealButton name={row.name} {...reveal} />}
+      {reveal !== undefined && (
+        <span className="relative flex">
+          <RevealButton name={row.name} {...reveal} />
+        </span>
+      )}
     </span>
   );
 };
+
+/** The name and the plugins that bring it, over the URL or command; then the transports. */
+export const ServerCells = ({
+  row,
+  name,
+}: {
+  row: ServerRow;
+  name: ReactNode;
+}) => (
+  <>
+    <td className="gap-row-line flex min-w-0 flex-col p-0">
+      <span className="gap-row-inline flex min-w-0 items-center">
+        {name}
+        {row.plugins.map((plugin) => (
+          <span
+            key={plugin}
+            className="type-technical-sm text-card-tag whitespace-nowrap"
+          >
+            {`${plugin} plugin`}
+          </span>
+        ))}
+      </span>
+      <Address row={row} />
+    </td>
+    <td className="flex min-w-0 flex-wrap items-center gap-2 p-0">
+      {row.transports.map((transport) => (
+        <span
+          key={transport}
+          className="rounded-pill bg-server-transport-bg type-transport-pill text-server-transport-text inline-flex h-5 flex-none items-center px-2 whitespace-nowrap"
+        >
+          {transport}
+        </span>
+      ))}
+      {row.versions > 1 && (
+        <span className="type-technical-sm text-server-versions whitespace-nowrap">
+          {`${row.versions} versions`}
+        </span>
+      )}
+    </td>
+  </>
+);
 
 /**
  * One server in the list (DESIGN.md §4 "Lists and rows", the table tokens): name and plugin tag
@@ -114,37 +163,14 @@ export const ServerRowItem = ({
       aria-label={row.name}
       className="grid-cols-server gap-x-table-col p-table-row rounded-table-row hover:bg-table-row-hover grid items-center"
     >
-      <td className="gap-row-line flex min-w-0 flex-col p-0">
-        <span className="gap-row-inline flex min-w-0 items-center">
+      <ServerCells
+        row={row}
+        name={
           <span className="type-server-name text-text-primary truncate">
             {row.name}
           </span>
-          {row.plugins.map((plugin) => (
-            <span
-              key={plugin}
-              className="type-technical-sm text-card-tag whitespace-nowrap"
-            >
-              {`${plugin} plugin`}
-            </span>
-          ))}
-        </span>
-        <Address row={row} />
-      </td>
-      <td className="flex min-w-0 flex-wrap items-center gap-2 p-0">
-        {row.transports.map((transport) => (
-          <span
-            key={transport}
-            className="rounded-pill bg-server-transport-bg type-transport-pill text-server-transport-text inline-flex h-5 flex-none items-center px-2 whitespace-nowrap"
-          >
-            {transport}
-          </span>
-        ))}
-        {row.versions > 1 && (
-          <span className="type-technical-sm text-server-versions whitespace-nowrap">
-            {`${row.versions} versions`}
-          </span>
-        )}
-      </td>
+        }
+      />
       <Tools row={row} />
       <Agents row={row} configurations={configurations} />
     </tr>

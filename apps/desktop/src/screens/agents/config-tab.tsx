@@ -35,7 +35,7 @@ import { openInEditor } from "#/lib/editor.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import { useDraftNames } from "#/screens/agents/drafts.ts";
 import { FileLink } from "#/screens/agents/file-link.tsx";
-import { AddOptionButton, NewOption } from "#/screens/agents/new-option.tsx";
+import { NewOption } from "#/screens/agents/new-option.tsx";
 import { OptionRow } from "#/screens/agents/option-row.tsx";
 import {
   GENERAL,
@@ -218,9 +218,7 @@ export const ConfigTab = ({
         )}
         <span className="flex-1" />
         {config.exists && <FileLink agent={event.id} path={config.path} />}
-        <AddOptionButton agent={event.id} />
       </div>
-      <NewOption agent={event.id} options={options} />
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="grid-cols-agent-option border-shell-divider type-secondary text-table-header-text -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">
           {columns.map((column) => (
@@ -239,6 +237,7 @@ export const ConfigTab = ({
               {searching ? "No options match" : "No options changed"}
             </Nothing>
           )}
+          <NewOption agent={event.id} options={options} />
         </Pane>
       </div>
     </div>

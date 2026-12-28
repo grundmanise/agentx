@@ -1,12 +1,19 @@
-// An option the user adds to an agent's configuration file by its name, whether agentx knows it or
-// not: its value goes to the file as it was typed, as a text or as a number.
-import { useId } from "react";
+// The last row of an agent's options: an option the user adds by its name, whether agentx knows it
+// or not. Its value goes to the file as it was typed, as a text or as a number.
 import type { KeyboardEvent } from "react";
 
 import type { AgentOptionValue } from "#/cli/events.gen.ts";
-import { Segmented } from "#/components/filter-controls.tsx";
+import { AddIcon } from "#/components/icons/add.tsx";
+import { ChevronIcon } from "#/components/icons/chevron.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
+import { RowButton } from "#/components/row-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { setDraft, useDraft } from "#/screens/agents/drafts.ts";
 import {
@@ -17,32 +24,58 @@ import {
 } from "#/screens/agents/edit.ts";
 import { usePending } from "#/store/runner.ts";
 
-type ValueType = "number" | "text";
+const types = { number: "Number", text: "Text" } as const;
 
-const types: { label: string; value: ValueType }[] = [
-  { label: "Text", value: "text" },
-  { label: "Number", value: "number" },
-];
+/** What type the value is, chosen from a menu. */
+const TypeMenu = ({
+  type,
+  disabled,
+  onChange,
+}: {
+  type: keyof typeof types;
+  disabled: boolean;
+  onChange: (type: keyof typeof types) => void;
+}) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button
+        variant="value"
+        size="value"
+        track="agents.option-add-types"
+        aria-label={`Type of the value: ${types[type]}`}
+        disabled={disabled}
+      >
+        {types[type]}
+        <span className="text-text-caption flex rotate-90">
+          <ChevronIcon size="2xs" />
+        </span>
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent>
+      {(["text", "number"] as const).map((to) => (
+        <DropdownMenuItem
+          key={to}
+          track="agents.option-add-type"
+          onSelect={() => {
+            onChange(to);
+          }}
+        >
+          <span className="type-body text-text-primary">{types[to]}</span>
+        </DropdownMenuItem>
+      ))}
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
 
-export const AddOptionButton = ({ agent }: { agent: string }) => {
-  const { name } = newOption(agent);
-  const open = useDraft(name) !== undefined;
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      track="agents.option-add"
-      disabled={open}
-      onClick={() => {
-        setDraft(name, { text: "" });
-      }}
-    >
-      Add option
-    </Button>
-  );
-};
+/** The row stays in view under the options that scroll. */
+const LAST_ROW =
+  "group/add bg-sheet-bg border-shell-divider sticky bottom-0 z-10 border-t";
 
-/** The fields of the new option; nothing until Add option opens them. */
+/**
+ * The row that adds an option: a click on it turns it into fields in the columns of the table, for
+ * the option's name, its value and the value's type. Enter adds it, and Escape takes the fields
+ * back.
+ */
 export const NewOption = ({
   agent,
   options,
@@ -50,7 +83,6 @@ export const NewOption = ({
   agent: string;
   options: AgentOptionValue[];
 }) => {
-  const typeLabel = useId();
   const fields = newOption(agent);
   const name = useDraft(fields.name);
   const value = useDraft(fields.value);
@@ -58,7 +90,22 @@ export const NewOption = ({
   const key = name?.text.trim() ?? "";
   const pending = usePending(optionLabel(agent, key));
   if (name === undefined) {
-    return null;
+    return (
+      <div className={LAST_ROW}>
+        <span className="group-hover/add:bg-table-row-hover text-text-hint relative flex items-center gap-2 px-3 py-3">
+          <AddIcon size="xs" />
+          <RowButton
+            name="Add option"
+            current={false}
+            ring
+            track="agents.option-add"
+            onClick={() => {
+              setDraft(fields.name, { text: "" });
+            }}
+          />
+        </span>
+      </div>
+    );
   }
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !pending) {
@@ -68,7 +115,7 @@ export const NewOption = ({
   return (
     <form
       aria-label="New option"
-      className="flex flex-col gap-2"
+      className={`grid-cols-agent-option grid items-center gap-x-5 gap-y-1 px-3 py-2.5 ${LAST_ROW}`}
       onSubmit={(e) => {
         e.preventDefault();
         if (key !== "" && !pending) {
@@ -76,9 +123,9 @@ export const NewOption = ({
         }
       }}
     >
-      <div className="grid grid-cols-2 gap-2">
+      <span className="-ml-2 flex min-w-0">
         <Input
-          kind="mono"
+          kind="inline"
           autoFocus={name.text === ""}
           aria-label="Option"
           placeholder="Option"
@@ -89,8 +136,10 @@ export const NewOption = ({
           }}
           onKeyDown={onKeyDown}
         />
+      </span>
+      <span className="-ml-2 flex min-w-0">
         <Input
-          kind="mono"
+          kind="inline"
           aria-label="Value"
           placeholder="Value"
           aria-invalid={value?.problem !== undefined}
@@ -101,49 +150,44 @@ export const NewOption = ({
           }}
           onKeyDown={onKeyDown}
         />
-      </div>
-      <div className="flex items-center gap-2">
-        <div className="w-agent-placement">
-          <span id={typeLabel} className="sr-only">
-            Type of the value
-          </span>
-          <Segmented<ValueType>
-            labelledBy={typeLabel}
-            track="agents.option-add-type"
-            options={types}
-            value={type?.text === "number" ? "number" : "text"}
-            onChange={(text) => {
-              setDraft(fields.type, { text });
-            }}
-          />
-        </div>
-        <span className="type-secondary min-w-0 flex-1">
-          {value?.problem !== undefined && (
-            <ProblemText problem={value.problem} keep={[key]} />
-          )}
-        </span>
-        <Button
-          variant="ghost"
-          size="sm"
-          track="agents.option-add-cancel"
+      </span>
+      <span className="col-span-2 -ml-2 flex items-center justify-between">
+        <TypeMenu
+          type={type?.text === "number" ? "number" : "text"}
           disabled={pending}
-          onClick={() => {
-            dropNewOption(agent);
+          onChange={(text) => {
+            setDraft(fields.type, { text });
           }}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          size="sm"
-          track="agents.option-add-save"
-          disabled={key === "" || pending}
-          aria-busy={pending}
-        >
-          Add
-        </Button>
-      </div>
+        />
+        <span className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="target"
+            track="agents.option-add-cancel"
+            disabled={pending}
+            onClick={() => {
+              dropNewOption(agent);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="ghost"
+            size="target"
+            track="agents.option-add-save"
+            disabled={key === "" || pending}
+            aria-busy={pending}
+          >
+            Add
+          </Button>
+        </span>
+      </span>
+      {value?.problem !== undefined && (
+        <span className="type-secondary col-span-full">
+          <ProblemText problem={value.problem} keep={[key]} />
+        </span>
+      )}
     </form>
   );
 };

@@ -1,6 +1,6 @@
-// Opening a server from another screen: the Plugins screen comes here. The MCP servers screen scrolls
+// Opening a server from another screen, such as Plugins or Agents. The MCP servers screen scrolls
 // the row of the server its route names into view.
-import { navigateTo } from "#/lib/navigate.ts";
+import { openItem } from "#/lib/opened-item.ts";
 
 /** The route of a server: its row's key, the server's logical id. */
 export const serverPath = (key: string) =>
@@ -8,5 +8,5 @@ export const serverPath = (key: string) =>
 
 /** Shows the MCP servers screen with the row of `key` in view. */
 export const openServer = (key: string) => {
-  navigateTo(serverPath(key));
+  openItem(serverPath(key));
 };

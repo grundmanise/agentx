@@ -20,10 +20,11 @@ import type { AgentTab } from "#/screens/agents/open.ts";
 import { useShownPath } from "#/screens/agents/paths.ts";
 import { RemoveButton } from "#/screens/agents/remove.tsx";
 import { LastChange } from "#/screens/agents/who.tsx";
+import type { SkillRow } from "#/screens/skills/projection.ts";
 import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
 
 /** What the counts of an agent count, and the screen each opens. */
-export const countKinds = [
+const countKinds = [
   { kind: "skills", noun: "skill", path: "/skills" },
   { kind: "servers", noun: "server", path: "/servers" },
   { kind: "plugins", noun: "plugin", path: "/plugins" },
@@ -33,28 +34,23 @@ export const countKinds = [
  * A count that opens its screen filtered to the agent, unless it is 0. The Skills screen has one
  * filter for the agents that read Universal's folder: Universal.
  */
-export const CountLink = ({
+const CountLink = ({
   c,
   n,
   kind,
-  words = false,
 }: {
   c: Configuration;
   n: number;
   kind: (typeof countKinds)[number];
-  /** Shows "3 skills" and not the number alone. */
-  words?: boolean;
 }) => {
-  const full = plural(n, kind.noun);
-  const text = words ? full : String(n);
   if (n === 0) {
-    return <span>{text}</span>;
+    return <span>{n}</span>;
   }
   return (
     <SelectableLink
       track={`agents.open-${kind.kind}`}
       href={`#${kind.path}`}
-      title={words ? undefined : full}
+      title={plural(n, kind.noun)}
       tone="inherit"
       onOpen={() => {
         openForAgent(
@@ -63,7 +59,7 @@ export const CountLink = ({
         );
       }}
     >
-      {text}
+      {n}
     </SelectableLink>
   );
 };
@@ -125,12 +121,14 @@ const FilesOf = ({
 export const AgentRow = ({
   c,
   inventory,
+  skills,
   now,
   open,
   onOpen,
 }: {
   c: Configuration;
   inventory: InventoryEvent;
+  skills: SkillRow[];
   now: number;
   open: boolean;
   /** Opens the agent, at `tab` when the click names one. */
@@ -138,7 +136,7 @@ export const AgentRow = ({
 }) => {
   const row = useRef<HTMLTableRowElement>(null);
   const shown = useShownPath();
-  const counts = countsOf(inventory, c);
+  const counts = countsOf(inventory, skills, c);
   const last = c.files?.last_change ?? undefined;
   useOnNewKey(open ? c.id : undefined, () => {
     row.current?.scrollIntoView({ block: "nearest" });

@@ -1,17 +1,12 @@
-// An agent beside the table (DESIGN.md §6 "Sheet (agent)"): its options, its instructions and what
-// changed in both. The sheet covers no part of the page with a scrim, so the table stays readable
+// An agent beside the table (DESIGN.md §6 "Sheet (agent)"): its options, its instructions, what
+// changed in both, and the skills, MCP servers and plugins it has. The sheet covers no part of the page with a scrim, so the table stays readable
 // and a click on a row, or an arrow key, goes to another agent.
 import { useEffect, useState } from "react";
 
-import type {
-  AgentEvent,
-  Configuration,
-  InventoryEvent,
-} from "#/cli/events.gen.ts";
+import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { AgentLogo } from "#/components/agent-logo.tsx";
 import { ChevronIcon } from "#/components/icons/chevron.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
-import { SelectableLink } from "#/components/selectable-link.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
   Sheet,
@@ -31,20 +26,22 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
 import { useScreenShown } from "#/lib/screen-shown.ts";
 import { cn } from "#/lib/utils.ts";
-import { CountLink, countKinds } from "#/screens/agents/agent-row.tsx";
 import { ConfigTab } from "#/screens/agents/config-tab.tsx";
+import {
+  PluginsTab,
+  ServersTab,
+  SkillsTab,
+} from "#/screens/agents/contents-tabs.tsx";
 import { countsOf } from "#/screens/agents/counts.ts";
 import { HistoryTab } from "#/screens/agents/history-tab.tsx";
 import { InstructionsTab } from "#/screens/agents/instructions-tab.tsx";
 import { besideAgent, closeAgent, stepAgent } from "#/screens/agents/open.ts";
 import type { AgentTab } from "#/screens/agents/open.ts";
-import { useShownPath } from "#/screens/agents/paths.ts";
-import { PlacementControl } from "#/screens/agents/placement-control.tsx";
 import { RemoveButton } from "#/screens/agents/remove.tsx";
-import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
+import type { SkillRow } from "#/screens/skills/projection.ts";
+import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import { useStartup } from "#/startup/startup.ts";
 import { loadAgent } from "#/store/loaders.ts";
 import { useAppStore } from "#/store/store.ts";
@@ -113,46 +110,6 @@ const Steps = ({ id, inventory }: { id: string; inventory: InventoryEvent }) =>
     </Tooltip>
   ));
 
-/** The agent's folder and its counts, each a link. */
-const Facts = ({
-  c,
-  inventory,
-}: {
-  c: Configuration;
-  inventory: InventoryEvent;
-}) => {
-  const shown = useShownPath();
-  const counts = countsOf(inventory, c);
-  return (
-    <span className="type-secondary text-text-hint flex min-w-0 flex-wrap items-center gap-x-2">
-      <span className="type-technical-sm min-w-0 truncate">
-        <SelectableLink
-          track="agents.path-reveal"
-          href={`file://${c.path}`}
-          title={`${showInLabel()}: ${c.path}`}
-          tone="caption"
-          onOpen={() => {
-            void revealInFinder(c.path);
-          }}
-        >
-          {shown(c.path)}
-        </SelectableLink>
-      </span>
-      {countKinds.map((kind) => {
-        const n = counts[kind.kind];
-        return (
-          n !== undefined && (
-            <span key={kind.kind} className="flex gap-2">
-              <span aria-hidden>·</span>
-              <CountLink c={c} n={n} kind={kind} words />
-            </span>
-          )
-        );
-      })}
-    </span>
-  );
-};
-
 /** What a tab shows until the agent was read, or when it cannot be. */
 const Unread = ({ id }: { id: string }) => {
   const problem = useAppStore((s) => s.agentReads[id]?.problem);
@@ -180,21 +137,38 @@ const Unread = ({ id }: { id: string }) => {
   );
 };
 
+const order: AgentTab[] = [
+  "config",
+  "instructions",
+  "skills",
+  "servers",
+  "plugins",
+  "history",
+];
+
 const tabNames = {
   config: "Config",
   history: "History",
   instructions: "Instructions",
+  plugins: "Plugins",
+  servers: "MCP servers",
+  skills: "Skills",
 } satisfies Record<AgentTab, string>;
 
-const TabBody = ({
-  event,
+/** What the agent's own files hold: its options, its instructions or what changed in them. */
+const FilesTab = ({
+  id,
   now,
   tab,
 }: {
-  event: AgentEvent;
+  id: string;
   now: number;
-  tab: AgentTab;
+  tab: "config" | "history" | "instructions";
 }) => {
+  const event = useAppStore((s) => s.agentReads[id]?.event);
+  if (event === undefined) {
+    return <Unread id={id} />;
+  }
   if (!event.known) {
     return (
       <p className="type-secondary text-text-hint m-0">
@@ -212,41 +186,67 @@ const TabBody = ({
   );
 };
 
+interface AgentProps {
+  c: Configuration;
+  inventory: InventoryEvent;
+  skills: SkillRow[];
+}
+
+const TabBody = ({
+  now,
+  tab,
+  ...agent
+}: AgentProps & { now: number; tab: AgentTab }) => {
+  if (tab === "skills") {
+    return <SkillsTab c={agent.c} skills={agent.skills} />;
+  }
+  if (tab === "servers") {
+    return <ServersTab c={agent.c} inventory={agent.inventory} />;
+  }
+  return tab === "plugins" ? (
+    <PluginsTab c={agent.c} inventory={agent.inventory} />
+  ) : (
+    <FilesTab id={agent.c.id} now={now} tab={tab} />
+  );
+};
+
 const Agent = ({
   c,
   inventory,
+  skills,
   now,
   tab,
   onTab,
-}: {
-  c: Configuration;
-  inventory: InventoryEvent;
+}: AgentProps & {
   now: number;
   tab: AgentTab;
   onTab: (tab: AgentTab) => void;
 }) => {
-  const event = useAppStore((s) => s.agentReads[c.id]?.event);
   const universal = c.id === UNIVERSAL;
-  const tabs: AgentTab[] = universal
-    ? ["instructions", "history"]
-    : ["config", "instructions", "history"];
+  const counts: Partial<Record<AgentTab, number>> = countsOf(
+    inventory,
+    skills,
+    c
+  );
+  const tabs = order.filter(
+    (t) =>
+      (t !== "config" || !universal) &&
+      ((t !== "servers" && t !== "plugins") || counts[t] !== undefined)
+  );
   return (
     <>
       <SheetHeader actions={<Steps id={c.id} inventory={inventory} />}>
-        <div className="flex items-start gap-4">
+        <div className="flex items-center gap-4">
           <AgentLogo client={c} size={44} tooltip={false} decorative />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <div className="flex items-center gap-3">
-              <SheetTitle>{c.name}</SheetTitle>
-              {!universal && <RemoveButton c={c} size="sm" />}
-            </div>
-            <Facts c={c} inventory={inventory} />
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <SheetTitle>{c.name}</SheetTitle>
+            {!universal && <RemoveButton c={c} size="sm" />}
           </div>
         </div>
       </SheetHeader>
       <Tabs
         fill
-        value={universal && tab === "config" ? "instructions" : tab}
+        value={tabs.includes(tab) ? tab : tabs[0]}
         onValueChange={(value) => {
           const to = tabs.find((t) => t === value);
           if (to !== undefined) {
@@ -254,24 +254,27 @@ const Agent = ({
           }
         }}
       >
-        <div className="flex flex-wrap items-center gap-4">
-          <TabsList>
-            {tabs.map((t) => (
-              <TabsTrigger key={t} value={t} track={`agents.tab-${t}`}>
-                {tabNames[t]}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-          <span className="flex-1" />
-          {!seesUniversal(c) && <PlacementControl c={c} />}
-        </div>
+        <TabsList>
+          {tabs.map((t) => (
+            <TabsTrigger key={t} value={t} track={`agents.tab-${t}`}>
+              {tabNames[t]}
+              {counts[t] !== undefined && (
+                <span className="type-technical-sm text-text-caption">
+                  {counts[t]}
+                </span>
+              )}
+            </TabsTrigger>
+          ))}
+        </TabsList>
         {tabs.map((t) => (
           <TabsContent key={t} fill value={t}>
-            {event === undefined ? (
-              <Unread id={c.id} />
-            ) : (
-              <TabBody event={event} now={now} tab={t} />
-            )}
+            <TabBody
+              c={c}
+              inventory={inventory}
+              skills={skills}
+              now={now}
+              tab={t}
+            />
           </TabsContent>
         ))}
       </Tabs>
@@ -287,6 +290,7 @@ export const AgentSheet = ({
 }: {
   c: Configuration | undefined;
   inventory: InventoryEvent | undefined;
+  skills: SkillRow[];
   now: number;
   tab: AgentTab;
   onTab: (tab: AgentTab) => void;

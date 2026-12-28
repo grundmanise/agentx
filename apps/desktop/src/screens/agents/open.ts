@@ -7,7 +7,13 @@ import { useAppStore } from "#/store/store.ts";
 
 const PATH = "/agents";
 
-export type AgentTab = "config" | "history" | "instructions";
+export type AgentTab =
+  | "config"
+  | "history"
+  | "instructions"
+  | "plugins"
+  | "servers"
+  | "skills";
 
 export const openAgent = (id: string) => {
   navigateTo(`${PATH}/${encodeURIComponent(id)}`);

@@ -2,6 +2,9 @@ import { useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { useRouteAgent } from "#/lib/agent-route.ts";
+import { useOpenedItem } from "#/lib/opened-item.ts";
+import { useRouteKey } from "#/lib/route-key.ts";
+import { openPlugin } from "#/screens/plugins/open.ts";
 import { PluginDetail } from "#/screens/plugins/plugin-detail.tsx";
 import { PluginList } from "#/screens/plugins/plugin-list.tsx";
 import {
@@ -22,8 +25,8 @@ const noConfigurations: Configuration[] = [];
 
 /**
  * The Plugins screen: every plugin the agent clients installed, one row per plugin in one agent
- * configuration in one version, grouped by agent in the list on the left, and the open plugin on
- * the right. Read-only: nothing here installs, removes, enables or disables a plugin, and no
+ * configuration in one version, grouped by agent in the list on the left, and the open plugin, the
+ * one its route names, on the right. Read-only: nothing here installs, removes, enables or disables a plugin, and no
  * control runs a command.
  */
 export const PluginsScreen = () => {
@@ -39,7 +42,7 @@ export const PluginsScreen = () => {
     setFilters({ ...noPluginFilters, agents: [agent] });
   });
   const [order, setOrder] = useState<PluginOrder>("asc");
-  const [selectedKey, setSelectedKey] = useState<string | undefined>();
+  const routeKey = useRouteKey();
   // The agent configurations whose groups are collapsed; every group is open at first.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => new Set<string>()
@@ -63,7 +66,21 @@ export const PluginsScreen = () => {
   };
   const shown = groups.flatMap((g) => g.rows);
   // The plugin opened last while the filters show it, else the first one shown.
-  const selected = shown.find((r) => r.key === selectedKey) ?? shown[0];
+  const selected = shown.find((r) => r.key === routeKey) ?? shown[0];
+  // A plugin the filters hide shows once they are cleared, and one in a collapsed group once its
+  // group is open.
+  useOpenedItem((key) => {
+    const opened = rows.find((r) => r.key === key);
+    if (opened === undefined) {
+      return;
+    }
+    if (!shown.includes(opened)) {
+      setFilters(noPluginFilters);
+    }
+    if (collapsed.has(opened.configuration)) {
+      toggleGroup(opened.configuration);
+    }
+  });
   const configuration = configurations.find(
     (c) => c.id === selected?.configuration
   );
@@ -79,7 +96,7 @@ export const PluginsScreen = () => {
         onOrder={setOrder}
         selectedKey={selected?.key}
         onSelect={(row) => {
-          setSelectedKey(row.key);
+          openPlugin(row.key);
         }}
         collapsed={collapsed}
         onToggleGroup={toggleGroup}
@@ -98,15 +115,7 @@ export const PluginsScreen = () => {
             twins={twinsOf(selected, rows)}
             configurations={configurations}
             onSelect={(row) => {
-              // A plugin the filters hide shows once they are cleared.
-              if (!shown.includes(row)) {
-                setFilters(noPluginFilters);
-              }
-              // A plugin in a collapsed group opens its group, so the list shows it.
-              if (collapsed.has(row.configuration)) {
-                toggleGroup(row.configuration);
-              }
-              setSelectedKey(row.key);
+              openPlugin(row.key);
             }}
           />
         )}

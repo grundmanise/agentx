@@ -274,6 +274,10 @@ test("an option added by hand goes to the file as it was typed, as a text or a n
   const name = form.getByRole("textbox", { name: "Option" });
   const value = form.getByRole("textbox", { name: "Value" });
   const add = form.getByRole("button", { name: "Add" });
+  const chooseNumber = async () => {
+    await form.getByRole("button", { name: "Type of the value: Text" }).click();
+    await page.getByRole("menuitem", { name: "Number" }).click();
+  };
   await expect(name).toBeFocused();
   await name.fill("model");
   await add.click();
@@ -281,7 +285,7 @@ test("an option added by hand goes to the file as it was typed, as a text or a n
 
   await name.fill("my.limit");
   await value.fill("1.0x");
-  await form.getByRole("radio", { name: "Number" }).click();
+  await chooseNumber();
   await add.click();
   await expect(form.getByRole("alert")).toHaveText("This is not a number.");
 
@@ -465,6 +469,7 @@ test("Universal lists the agents that read its instructions, and a switch change
   await openAgents(cli, page, "/#/agents/universal");
   await expect(sheet(page).getByRole("tab")).toHaveText([
     "Instructions",
+    "Skills7",
     "History",
   ]);
   await expect(sheet(page).getByRole("strong")).toHaveText("metric");
@@ -553,6 +558,7 @@ test("choosing Copy converts the skills already there, and the control follows t
   page,
 }) => {
   await openAgents(cli, page, "/#/agents/cursor");
+  await sheet(page).getByRole("tab", { name: "Skills" }).click();
   const control = sheet(page).getByRole("radiogroup", { name: "Skills" });
   const copy = control.getByRole("radio", { name: "Copy" });
   const placement = cli.register(
@@ -667,9 +673,61 @@ test("another screen hides the open agent, and coming back shows it", async ({
 }) => {
   registerShowReads(cli);
   await openClaude(cli, page);
-  await sheet(page).getByRole("link", { name: "5 skills" }).click();
-  await expect(page).toHaveURL(/#\/skills$/u);
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "MCP servers" })
+    .click();
+  await expect(page).toHaveURL(/#\/servers$/u);
   await expect(sheet(page)).toHaveCount(0);
   await page.goBack();
   await expect(title(page, "Claude Code")).toBeVisible();
+});
+
+test("the agent's skills, servers and plugins are listed, and each row opens its own page", async ({
+  cli,
+  page,
+}) => {
+  registerShowReads(cli);
+  await openAgents(cli, page);
+  const tab = (name: string) => sheet(page).getByRole("tab", { name });
+  const rowsOf = (name: string) =>
+    sheet(page).getByRole("table", { name }).getByRole("row");
+  const openRow = async (of: string, name: string) => {
+    await page.goto("/#/agents/claude-code");
+    await tab(of).click();
+    await rowsOf(of)
+      .filter({ hasText: name })
+      .click({ position: { x: 300, y: 10 } });
+    await expect(sheet(page)).toHaveCount(0);
+  };
+
+  // The MCP servers screen is filtered to an agent without the server that is opened.
+  await row(page, "Cursor").getByTitle("1 server").click();
+  const servers = page.getByRole("table", { name: "MCP servers" });
+  await expect(servers.getByRole("row")).toHaveCount(2);
+  await openRow("MCP servers", "filesystem");
+  await expect(
+    servers.getByRole("row", { exact: true, name: "filesystem" })
+  ).toBeInViewport();
+
+  await openRow("Skills", "pdf-letters");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "pdf-letters" })
+  ).toBeVisible();
+
+  await openRow("Plugins", "acme-tools");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "acme-tools" })
+  ).toBeVisible();
+
+  await page.goto("/#/agents/claude-code");
+  await tab("Skills").click();
+  await expect(rowsOf("Skills")).toHaveText([
+    "SkillDescriptionFrom",
+    /^commit-helper.*acme-tools plugin$/u,
+    /^gone.*zeta\/tools$/u,
+    /^pdf.*acme\/skills$/u,
+    /^pdf-letters.*Hub$/u,
+    /^release-notes.*Hub$/u,
+  ]);
 });

@@ -38,12 +38,7 @@ export const PlacementControl = ({ c }: { c: Configuration }) => {
   };
   return (
     <div className="flex items-center gap-3">
-      {pending && (
-        <span className="text-text-hint flex">
-          <Spinner />
-        </span>
-      )}
-      <span id={id} className="type-secondary text-text-hint">
+      <span id={id} className="sr-only">
         Skills
       </span>
       <div className="w-agent-placement">
@@ -57,6 +52,11 @@ export const PlacementControl = ({ c }: { c: Configuration }) => {
           busy={pending}
         />
       </div>
+      {pending && (
+        <span className="text-text-hint flex">
+          <Spinner />
+        </span>
+      )}
     </div>
   );
 };

@@ -13,7 +13,7 @@ export const Pane = ({
 }) => (
   <div
     ref={ref}
-    className="-mx-3 min-h-0 flex-1 overflow-y-auto overscroll-contain"
+    className="-mx-3 min-h-0 flex-1 scroll-pb-12 overflow-y-auto overscroll-contain"
   >
     {children}
   </div>

@@ -673,6 +673,10 @@
   --grid-template-columns-agent-change: 104px 150px minmax(0, 1fr)
     minmax(0, 1.5fr) 84px;
   --grid-template-columns-agent-option-change: 104px 150px minmax(0, 1fr) auto;
+  --grid-template-columns-agent-skill: minmax(0, 1fr) minmax(0, 1.6fr)
+    minmax(0, 0.8fr);
+  --grid-template-columns-agent-server: minmax(0, 1fr) 110px 130px;
+  --grid-template-columns-agent-plugin: minmax(0, 1.2fr) minmax(0, 1fr) 110px;
   --width-agent-placement: 170px;
   --width-agent-search: 260px;
   --width-agent-view: 190px;

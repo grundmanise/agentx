@@ -266,6 +266,7 @@ const choices = (
             .getByRole("button", { exact: true, name: agent.name })
             .click();
         }
+        await sheet.getByRole("tab", { name: "Skills" }).click();
         await sheet
           .getByRole("radio", {
             name: agent.placement === "copy" ? "Symlink" : "Copy",

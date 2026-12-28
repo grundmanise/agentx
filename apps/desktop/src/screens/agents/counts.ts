@@ -1,9 +1,10 @@
 // What the table of the Agents page says about each agent configuration, read from the inventory
-// and nothing else: its counts from the inventory's edges, the skills it sees and the plugin
-// folders it reads, and what its own files hold.
+// and nothing else: the skills it sees, the MCP servers it declares and the plugin folders it reads,
+// which the agent's own tabs list, and what its own files hold.
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { fileName } from "#/screens/agents/paths.ts";
-import { sightingsOf } from "#/screens/skills/sightings.ts";
+import { projectServers } from "#/screens/servers/projection.ts";
+import type { SkillRow } from "#/screens/skills/projection.ts";
 
 export interface Counts {
   skills: number;
@@ -35,36 +36,38 @@ const readsPlugins = new Set([
   "grok",
 ]);
 
-/**
- * How many skills, MCP servers and plugins the configuration has: the skills it sees an occurrence
- * of, the servers the edges that leave it point at, and the plugin folders it reads.
- */
+/** The rows of `skills` that the configuration sees. */
+export const skillsOf = (skills: SkillRow[], c: Configuration) =>
+  skills.filter((row) => row.sightings.some((s) => s.configuration === c.id));
+
+/** The MCP servers the configuration declares, each as it alone declares it. */
+export const serversOf = (inventory: InventoryEvent, c: Configuration) =>
+  projectServers({
+    ...inventory,
+    mcp_servers: inventory.mcp_servers
+      .map((node) => ({
+        ...node,
+        occurrences: node.occurrences.filter((o) => o.configuration === c.id),
+      }))
+      .filter((node) => node.occurrences.length > 0),
+  });
+
+/** How many skills, of the inventory's rows, MCP servers and plugins the configuration has. */
 export const countsOf = (
   inventory: InventoryEvent,
+  skills: SkillRow[],
   c: Configuration
 ): Counts => {
-  const servers = new Set(inventory.mcp_servers.map((n) => n.physical_id));
-  const counts = { plugins: 0, servers: 0, skills: 0 };
-  for (const sightings of sightingsOf(inventory).values()) {
-    if (sightings.some((s) => s.configuration === c.id)) {
-      counts.skills += 1;
-    }
+  const counts: Counts = { skills: skillsOf(skills, c).length };
+  if (readsServers.has(c.client)) {
+    counts.servers = serversOf(inventory, c).length;
   }
-  for (const edge of inventory.edges) {
-    if (edge.from === c.id && servers.has(edge.to)) {
-      counts.servers += 1;
-    }
+  if (readsPlugins.has(c.client)) {
+    counts.plugins = inventory.plugins
+      .flatMap((plugin) => plugin.occurrences)
+      .filter((at) => c.plugin_dirs.includes(at.path)).length;
   }
-  for (const plugin of inventory.plugins) {
-    counts.plugins += plugin.occurrences.filter((at) =>
-      c.plugin_dirs.includes(at.path)
-    ).length;
-  }
-  return {
-    skills: counts.skills,
-    ...(readsServers.has(c.client) ? { servers: counts.servers } : {}),
-    ...(readsPlugins.has(c.client) ? { plugins: counts.plugins } : {}),
-  };
+  return counts;
 };
 
 /** What a cell says of an agent's files, and whether there is something of its own to open. */

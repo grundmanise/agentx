@@ -95,6 +95,7 @@ test("an agent gets copies, converts the skills it holds and a new one, then goe
   await page.goto("/#/agents/antigravity");
   const antigravity = page.getByRole("dialog", { name: "Antigravity" });
 
+  await antigravity.getByRole("tab", { name: "Skills" }).click();
   const placement = antigravity.getByRole("radiogroup", { name: "Skills" });
   await placement.getByRole("radio", { name: "Copy" }).click();
   const count = Object.keys(before).length;

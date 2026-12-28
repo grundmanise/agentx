@@ -152,6 +152,13 @@ const junieCopy = (page: Page) =>
     .getByRole("dialog", { name: "Junie" })
     .getByRole("radio", { name: "Copy" });
 
+const openJunieSkills = async (page: Page) => {
+  await page
+    .getByRole("dialog", { name: "Junie" })
+    .getByRole("tab", { name: "Skills" })
+    .click();
+};
+
 const copiesToJunie = /^Converted \d+ skills? in Junie to copies$/u;
 
 /** Creates a skill with the Create skill dialog of the Skills header. */
@@ -309,6 +316,7 @@ test.describe("on a typical machine", () => {
     await addSourceIn(app, "slowpoke/skills");
     await expect.poll(() => slow.waiting()).toBe(true);
 
+    await openJunieSkills(tab);
     await junieCopy(tab).click();
     const copies = toasts(tab).getByText(copiesToJunie);
     await expect(copies).toBeVisible();
@@ -324,6 +332,7 @@ test.describe("on a typical machine", () => {
       .getByRole("link", { exact: true, name: "Agents" })
       .click();
     await app.getByRole("button", { exact: true, name: "Junie" }).click();
+    await openJunieSkills(app);
     await expect(junieCopy(app)).toBeChecked();
     await tab
       .getByRole("navigation", { name: "Main" })
@@ -355,6 +364,7 @@ test.describe("on a typical machine", () => {
   }) => {
     cli.serveAt(serve);
     await page.goto("/#/agents/junie");
+    await openJunieSkills(page);
     const junie = junieCopy(page);
     await expect(junie).not.toBeChecked();
     const shell = await holdLock(machine);

@@ -21,7 +21,7 @@ import { useOnNewKey } from "#/lib/new-key.ts";
 import { plural } from "#/lib/plural.ts";
 import { AgentFilterPopover } from "#/screens/plugins/filter-popover.tsx";
 import { PluginTile } from "#/screens/plugins/plugin-tile.tsx";
-import { shortVersion } from "#/screens/plugins/projection.ts";
+import { contentsOf, shortVersion } from "#/screens/plugins/projection.ts";
 import type {
   PluginFilters,
   PluginGroup,
@@ -29,16 +29,6 @@ import type {
   PluginRow,
 } from "#/screens/plugins/projection.ts";
 import { AgentFilterChip } from "#/screens/skills/skill-list.tsx";
-
-/** What a plugin brings, for its row: "5 skills · 2 servers". */
-export const contentsOf = (row: PluginRow) =>
-  [
-    row.skills.length > 0 && plural(row.skills.length, "skill"),
-    row.servers.length > 0 && plural(row.servers.length, "server"),
-    row.hooks.length > 0 && plural(row.hooks.length, "hook"),
-  ]
-    .filter((part) => part !== false)
-    .join(" · ");
 
 /** Each click of the sort toggle flips between A to Z and Z to A. */
 const nextOrder = (order: PluginOrder): PluginOrder =>
