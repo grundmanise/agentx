@@ -13,7 +13,7 @@ An agent's options and instructions are changed by the user, by agentx, by the c
 - agentx records its own changes as it makes them. Any other is found by comparing the files with the last record, when serve scans and when the history is asked for.
 - A change is an agent's only when its session log shows a tool call that names the file and ran while the file changed. Everything else is "outside agentx". agentx never guesses.
 - The logs are read only when there is a change to explain, and only those written to since. Agents whose log format is public are covered: Claude Code, Codex, GitHub Copilot and Gemini CLI.
-- A credential is never kept. The history says that it changed.
+- A credential is kept as any other value, so that its change can be undone. The history is a file only its owner can read, as the agent's own is, and is never in telemetry, the hub or a snapshot.
 
 ## Why
 
@@ -23,7 +23,7 @@ The time a file was written and the span of a tool call are both on disk already
 
 Hooks in each agent client that report its edits: they would write into the very files agentx watches, exist for a few clients only, and miss every change made before they were set up.
 
-Keeping the files in a Git repository of agentx's: it would hold credentials, and a line diff of a configuration file says less than the option that changed.
+Keeping the files in a Git repository of agentx's: one that is pushed by mistake would take the credentials along, and a line diff of a configuration file says less than the option that changed.
 
 One append-only log per agent with the last state apart: two files that have to agree after a crash. One file replaced whole holds both, and its size is bounded.
 

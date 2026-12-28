@@ -136,7 +136,7 @@ Each entry of `config.options`:
 | `description` | string | one sentence; absent when unknown |
 | `listed` | boolean | whether the client's maker lists the option; `false` for one agentx knows from the file alone |
 | `value` | any JSON value | what the file sets; absent when the file does not set the option |
-| `hidden` | boolean | `true` when `value` holds a credential, written as `(hidden)`; absent otherwise |
+| `secret` | boolean | `true` when `value` is a credential or holds one, for a client that hides them on screen; absent otherwise |
 
 Each entry of `history.changes`, one option or one instructions file:
 
@@ -151,7 +151,7 @@ Each entry of `history.changes`, one option or one instructions file:
 | `file` | string | the file |
 | `option` | string | the key of the option; absent for an instructions file |
 | `old`, `new` | any JSON value | the option's value before and after, each absent where the option was not set |
-| `hidden` | boolean | `true` when either value holds a credential, written as `(hidden)`, so that the two can look the same; absent otherwise |
+| `secret` | boolean | `true` when either value is a credential or holds one; absent otherwise |
 | `old_text`, `new_text` | string | for an instructions file, what it held before and after: a hash that `history.texts` has the text of, `absent` for no file, or `universal` for a file that led to the universal instructions, whose changes are Universal's |
 
 `machine`, emitted by every `agentx machine` command, and the `machine` field of the [inventory](#inventory):
@@ -602,9 +602,9 @@ Off takes away exactly that. On makes an empty `~/.agents/AGENTS.md` when there 
 
 **Writing.** An edit reads the file, checks it and replaces it by temp file, fsync and rename under the lock, and rewrites `version` like every mutation. It is not journaled: it writes one file. A symlink stays one and the file it leads to is written, with the permissions it had. A read-only file, a file larger than 1 MB, one that is not UTF-8, and one that changed between the read and the write are exit code 6. A new configuration file is readable by its owner alone.
 
-**Credentials.** No command prints one. A value is hidden when a name on the way to it names a credential, such as `apiKey`, `token`, `password` or `authorization`, when it is in a map of environment variables or headers under a name the option list does not know, or when the text itself looks like a credential, such as one that starts with `ghp_`, a URL with a password or an `api_key` in its query, or a command that sends an `X-API-Key` header. `(hidden)` stands in its place, inside an object or a list too, and given back in a value it keeps what the file has there, so that a client can edit the rest of an object. Where the file has nothing hidden, `(hidden)` is exit code 1. An instructions file is a text for agents and is shown as it is. Nothing of either kind of file, and nothing of their history, goes into telemetry, the hub or a snapshot.
+**Credentials.** `agent show` gives every value as the file has it, and says with `secret` which ones are a credential or hold one, so that a client can hide them on screen. A value is one when a name on the way to it names a credential, such as `apiKey`, `token`, `password` or `authorization`, when it is in a map of environment variables or headers under a name the option list does not know, or when the text itself looks like a credential, such as one that starts with `ghp_`, a URL with a password or an `api_key` in its query, or a command that sends an `X-API-Key` header. Nothing of either kind of file, and nothing of their history, goes into telemetry, the hub or a snapshot.
 
-**History.** agentx keeps what changed in these files, per agent, in `history/<id>.json` in agentx home ([ADR 0030](../adr/0030-who-changed-an-agents-files-is-read-from-the-session-logs.md)). It holds what the files last said, every option with its credentials hidden and every instructions file with its text, and the changes since. The first time agentx reads an agent's files it only takes down what they say. A change is of one option or one instructions file; a change of comments, order or format alone is none. A credential is kept as the first 4 bytes of a hash, which tells that it changed. The newest 500 changes are kept, and at most 1 MB of values and texts; the newest one always stays.
+**History.** agentx keeps what changed in these files, per agent, in `history/<id>.json` in agentx home ([ADR 0030](../adr/0030-who-changed-an-agents-files-is-read-from-the-session-logs.md)). It holds what the files last said, every option with its value and every instructions file with its text, and the changes since. The first time agentx reads an agent's files it only takes down what they say. A change is of one option or one instructions file; a change of comments, order or format alone is none. Credentials are kept too, so that a change of one can be undone; only the user can read the file. The newest 500 changes are kept, and at most 1 MB of values and texts; the newest one always stays.
 
 - Every `agentx agent` command that changes a file records its change as `you`, under the same hold of the lock, after it recorded what others changed before it.
 - [Serve](#serve) compares the files with the last record before each scan, and `agent show` before it answers. What is different is recorded as `outside`, once however many serves run, since the record is made under the lock. A changed file is read again until it reads the same twice, 50 ms apart, so that half a write is never recorded; a file that does not parse is left out until it does.

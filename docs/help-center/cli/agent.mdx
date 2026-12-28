@@ -24,7 +24,7 @@ Instructions
 
 The list holds the options the file sets. With [`--json`](/cli/output#json-output) you get every option the agent has, with its type, choices and default, and the text of each instructions file.
 
-agentx never prints a credential. It shows `"(hidden)"` in its place.
+The values are shown as the file has them, API keys and passwords included. Keep that in mind before you share the output.
 
 ## Set an option
 
@@ -107,4 +107,4 @@ History
 
 The history starts when agentx first reads an agent's files. It notices changes while the desktop app or [`agentx serve`](/cli/serve) runs, and catches up the next time you start one or run `agentx agent show`. Changes made in between show as one.
 
-agentx keeps the last 500 changes of each agent in `~/.agentx/history`, readable by you alone. They never leave your machine. For a credential, it keeps only that it changed. [Removing an agent](/remove-agent) deletes its history.
+agentx keeps the last 500 changes of each agent in `~/.agentx/history`, readable by you alone. They never leave your machine. They hold what each value was, API keys and passwords included, so that you can go back to it. [Removing an agent](/remove-agent) deletes its history.

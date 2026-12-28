@@ -137,7 +137,7 @@ func TestConfigShowsWhatTheFileSets(t *testing.T) {
 	}
 	for key, want := range map[string]string{
 		"model": `"opus"`, "permissions.allow": `["Read"]`, "permissions.ask.me": "true", "new.option": "1",
-		"env.ANTHROPIC_MODEL": `"opus"`, "env.ANTHROPIC_API_KEY": `"(hidden)"`, "env.MINE": `"(hidden)"`,
+		"env.ANTHROPIC_MODEL": `"opus"`, "env.ANTHROPIC_API_KEY": `"sk-x"`, "env.MINE": `"a"`,
 	} {
 		equal(t, key, got[key], want)
 	}
@@ -152,39 +152,25 @@ func TestConfigShowsWhatTheFileSets(t *testing.T) {
 	}
 }
 
-func TestCredentialsAreHiddenAndKept(t *testing.T) {
+func TestAValueThatHoldsACredentialSaysSo(t *testing.T) {
 	t.Parallel()
-	m := newMachine(t, map[string]string{".codex/config.toml": `
-[mcp_servers.a]
-command = "npx"
-args = ["-y", "--api-key", "secret-1", "--token=secret-2", "--header", "X-Mine:secret-7"]
-env = { TOKEN = "secret-3", HOST = "secret-4" }
-
-[mcp_servers.b]
-url = "https://user:secret-5@example.com"
-bearer_token_env_var = "B_TOKEN"
-http_headers = { Authorization = "Bearer secret-6" }
-startup_timeout_sec = 5
-`})
-	a := m.agent("codex")
-	o := m.option(a, "mcp_servers")
-	if !o.Hidden || strings.Contains(string(o.Value), "secret-") {
-		t.Fatalf("a credential shows: %s", o.Value)
-	}
-	for _, shown := range []string{"npx", "B_TOKEN", `"TOKEN"`} {
-		if !strings.Contains(string(o.Value), shown) {
-			t.Errorf("%s does not show: %s", shown, o.Value)
-		}
-	}
-
-	// Written back as it was shown but for one number, the file keeps them.
-	before := m.text(".codex/config.toml")
-	m.set(a, "mcp_servers", strings.Replace(string(o.Value), `"startup_timeout_sec":5`, `"startup_timeout_sec":9`, 1))
-	equal(t, "the file", m.text(".codex/config.toml"), strings.Replace(before, "= 5", "= 9", 1))
-
-	var bad *Invalid
-	if err := m.trySet(a, "mcp_servers", `{"c": {"env": {"X": "(hidden)"}}}`); !errors.As(err, &bad) {
-		t.Errorf("a hidden value with nothing in its place gave %v", err)
+	for value, want := range map[string]bool{
+		`{"args":["-y","--api-key","s-1"]}`:                     true,
+		`{"args":["--token=s-1"]}`:                              true,
+		`{"args":["--header","X-Mine:s-1"]}`:                    true,
+		`{"args":["-u","me:s-1"]}`:                              true,
+		`{"env":{"HOST":"s-1"}}`:                                true,
+		`{"http_headers":{"Authorization":"Bearer s-1"}}`:       true,
+		`{"url":"https://user:s-1@example.com"}`:                true,
+		`{"args":["-y","--token-file","t"],"env":{"TOKEN":""}}`: false,
+		`{"bearer_token_env_var":"B_TOKEN","timeout":5}`:        false,
+	} {
+		m := newMachine(t, map[string]string{".codex/config.toml": ""})
+		a := m.agent("codex")
+		m.set(a, "mcp_servers", `{"a":`+value+`}`)
+		o := m.option(a, "mcp_servers")
+		equal(t, value+" holds a credential", o.Secret, want)
+		equal(t, "the value", string(o.Value), `{"a":`+value+`}`)
 	}
 }
 
@@ -215,39 +201,6 @@ func TestCredentialInAText(t *testing.T) {
 		if got := credentialIn(text); got != want {
 			t.Errorf("%q holds a credential: %t, want %t", text, got, want)
 		}
-	}
-}
-
-func TestHiddenItemsOfAListStayWithTheirFlags(t *testing.T) {
-	t.Parallel()
-	for name, tt := range map[string]struct{ args, to, want string }{
-		"another order":     {`["--api-key","s-1","--token","s-2"]`, `["--token","(hidden)","--api-key","(hidden)"]`, `["--token","s-2","--api-key","s-1"]`},
-		"one flag less":     {`["--api-key","s-1","--token","s-2"]`, `["--token","(hidden)"]`, `["--token","s-2"]`},
-		"one flag more":     {`["--api-key","s-1","--token","s-2"]`, `["-y","--api-key","(hidden)","--token","(hidden)"]`, `["-y","--api-key","s-1","--token","s-2"]`},
-		"one item at last":  {`["API_KEY=s-1","API_KEY=s-2"]`, `["(hidden)","(hidden)","x"]`, `["API_KEY=s-1","API_KEY=s-2","x"]`},
-		"one of two alike":  {`["API_KEY=s-1","API_KEY=s-2"]`, `["(hidden)"]`, ""},
-		"a user's password": {`["-u","me:s-1","x"]`, `["-u","(hidden)","y"]`, `["-u","me:s-1","y"]`},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			m := newMachine(t, map[string]string{".claude/settings.json": `{"hooks":{"args":` + tt.args + `}}`})
-			a := m.agent("claude-code")
-			if shown := string(m.option(a, "hooks").Value); strings.Contains(shown, "s-") {
-				t.Fatalf("a credential shows: %s", shown)
-			}
-			err := m.trySet(a, "hooks", `{"args":`+tt.to+`}`)
-			if tt.want == "" {
-				if err == nil {
-					t.Fatal("it was set")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatal(err)
-			}
-			got := strings.Join(strings.Fields(m.text(".claude/settings.json")), "")
-			equal(t, "the file", got, `{"hooks":{"args":`+tt.want+`}}`)
-		})
 	}
 }
 

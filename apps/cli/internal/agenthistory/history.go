@@ -49,7 +49,7 @@ type Change struct {
 	Option  string          `json:"option,omitempty"`   // the option's key; absent for an instructions file
 	Old     json.RawMessage `json:"old,omitempty"`      // the option's value before, absent when it was not set
 	New     json.RawMessage `json:"new,omitempty"`      // and after
-	Hidden  bool            `json:"hidden,omitempty"`   // a value holds a credential, written "(hidden)"
+	Secret  bool            `json:"secret,omitempty"`   // either value is a credential or holds one
 	OldText string          `json:"old_text,omitempty"` // of an instructions file: the hash of its text before, absent, or universal for a file that led to the universal instructions
 	NewText string          `json:"new_text,omitempty"` // and after
 }
@@ -203,7 +203,7 @@ func (h *History) compare(state agentconfig.State, by string) {
 			if wasSet && isSet && from.SameValue(to) {
 				continue
 			}
-			h.add(Change{At: at, File: is.Path, Option: key, Old: from.Value, New: to.Value, Hidden: from.Mark != "" || to.Mark != ""}, by, open)
+			h.add(Change{At: at, File: is.Path, Option: key, Old: from.Value, New: to.Value, Secret: from.Secret || to.Secret}, by, open)
 		}
 	}
 	paths := slices.Collect(maps.Keys(h.State.Instructions))
