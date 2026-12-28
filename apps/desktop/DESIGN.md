@@ -1132,7 +1132,7 @@ Variant `side` is vertical tabs: a column of one-line rows beside the content, `
 
 ### Empty
 
-shadcn's Empty (`src/components/ui/empty.tsx`): what a tab of an agent shows in place of its content. At the top left of the room it has, close under the tabs, an `xl` icon in `text.hint` in a tile (`card.bg`, 1px `card.border`, `card.radius`) and one line in `type.row-name` beside it. A list that only its search or filter empties keeps a plain line where its rows were.
+shadcn's Empty (`src/components/ui/empty.tsx`): what a tab of an agent shows in place of its content. Centred across the top of the room it has, close under the tabs, an `xl` icon in `text.hint` in a tile (`card.bg`, 1px `card.border`, `card.radius`) over one line in `type.row-name`. A list that only its search or filter empties keeps a plain line where its rows were.
 
 ### Plugins screen
 
@@ -1257,7 +1257,7 @@ The sheet frame (§6 "Sheet"), for what an update changes before the user takes 
 
 ### Sheet (agent)
 
-An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table stays readable and live, and a click on another row shows that agent in the same sheet. The `agent.logo` logo and the name with Remove after it. Two ghost icon buttons before Close go to the agent above and below in the table, and so do the arrow keys, unless a field, a menu, a tab list, a segmented control or a dialog takes them. The tab stays while the agent changes. Then the tabs Skills, MCP servers and Plugins, these three with their counts, Instructions, Config and History. Every agent has all of them, so none moves while the agent changes: a count is 0 when there is nothing, and there is none where there could never be one: MCP servers and plugins of Universal, or of an agent whose own agentx cannot read. A tab with nothing to show is an Empty (§6 "Empty") with its own icon.
+An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table stays readable and live, and a click on another row shows that agent in the same sheet. The `agent.logo` logo and the name with Remove after it. Two ghost icon buttons before Close go to the agent above and below in the table, and so do the arrow keys, unless a field, a menu, a tab list, a segmented control or a dialog takes them. The tab stays while the agent changes. Then the tabs Skills, MCP servers and Plugins, these three with their counts, Instructions, Config and History. Every agent has all of them, so none moves from one agent to the next, but for Universal, which has Skills, Instructions and History only; on a tab it does not have, it shows its first, and the tab comes back with the next agent. A count is 0 when there is nothing, and there is none where agentx does not read them. A tab with nothing to show is an Empty (§6 "Empty") with its own icon.
 
 - Skills, MCP servers and Plugins each list what the agent has, as it alone has it, in a table A to Z whose captions pin to its top: a skill, its description and where it comes from (`agents.skill-columns`); a server over its URL or command, its transport and its tools, or "Turned off" (`agents.server-columns`); a plugin with its tile, what it brings and its version (`agents.plugin-columns`). They are read-only: a click anywhere on a row opens the skill, the server or the plugin on its own screen, which drops a filter that hides it.
 - Over the skills, how the agent holds them, in a block of its own (`card.bg`, 1px `card.border`, `card.radius`): its name in `type.row-name` over what the choice means in `type.secondary` `text.hint`, and at the right a segmented control of Symlink and Copy. An agent that reads Universal's folder has no such control: it sees what Universal holds. A change of the control converts the skills already there too, but for a copy edited in place, and the toast that confirms it says how many it kept.
@@ -1267,7 +1267,7 @@ An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table
 - A configuration file that does not parse shows an attention alert (§6 "Alert") with where, and Open in editor, in place of the options.
 - Instructions shows each file as it reads (§6 "Markdown"), with Edit, over a row with a switch that makes the agent read the universal instructions and says what that changes. Universal lists every agent with that switch. A switch the CLI cannot change is disabled, with its reason. When a file changes while its text is edited, an alert over the text offers to load the new text or to keep one's own.
 - History lists every change, `agents.change-columns`: when, who, the option or file, what went struck through before what came, and Undo, or Restore for a change a later one replaced, while the row is pointed at or holds the focus. A segmented control filters it by who. A changed instructions file opens its lines in a Code pane under the row.
-- Who is "You", for a change made in agentx, or "Outside agentx" in `text.hint`, whose tooltip says who that can be.
+- Who is "You" in `text.secondary`, for a change made in agentx, or "Outside agentx" in `text.hint`, whose tooltip says who that can be.
 
 ### Sheet (Activity log)
 

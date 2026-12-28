@@ -13,7 +13,7 @@ import { changeText } from "#/screens/agents/options.ts";
 
 export const Who = ({ change }: { change: Pick<AgentChange, "by"> }) =>
   change.by === "you" ? (
-    <span className="text-text-primary">You</span>
+    <span className="text-text-secondary">You</span>
   ) : (
     <Tooltip>
       <TooltipTrigger asChild>

@@ -5,7 +5,6 @@ import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { fileName } from "#/screens/agents/paths.ts";
 import { projectServers } from "#/screens/servers/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
-import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 
 export interface Counts {
   skills: number;
@@ -39,16 +38,13 @@ const pluginClients = new Set([
 
 /** What the MCP servers or the plugins of the configuration say when it has none to list. */
 export const noneText = (c: Configuration, of: "servers" | "plugins") => {
-  if (c.id === UNIVERSAL) {
-    return "Universal holds only skills and instructions";
-  }
   const [clients, what] =
     of === "servers"
       ? ([serverClients, "MCP servers"] as const)
       : ([pluginClients, "plugins"] as const);
   return clients.has(c.client)
     ? `No ${what}`
-    : `agentx cannot read the ${what} of ${c.name}`;
+    : `agentx does not read the ${what} of ${c.name} yet`;
 };
 
 /** The rows of `skills` that the configuration sees. */

@@ -607,32 +607,30 @@ test("choosing Copy converts the skills already there, and the control follows t
   await expect(control).toHaveCount(0);
 });
 
-test("every agent has every tab, and one with nothing to show says so", async ({
+test("a tab with nothing to show says so, and Universal has only the tabs that apply to it", async ({
   cli,
   page,
 }) => {
-  await openAgents(cli, page, "/#/agents/universal");
+  await openAgents(cli, page, "/#/agents/cursor");
+  await showTab(page, "Config");
+  const unknown = sheet(page).getByText(
+    "agentx does not know where Cursor keeps its options"
+  );
+  await expect(unknown).toBeVisible();
+
+  await row(page, "Universal").click({ position: { x: 100, y: 10 } });
   await expect(sheet(page).getByRole("tab")).toHaveText([
     "Skills7",
-    "MCP servers",
-    "Plugins",
     "Instructions",
-    "Config",
     "History",
   ]);
-  await showTab(page, "MCP servers");
   await expect(
-    sheet(page).getByText("Universal holds only skills and instructions")
-  ).toBeVisible();
-  await showTab(page, "Config");
-  await expect(
-    sheet(page).getByText("Universal has no configuration file")
+    sheet(page).getByRole("table", { name: "Skills" })
   ).toBeVisible();
 
+  // The tab comes back with an agent that has it.
   await row(page, "Cursor").click({ position: { x: 100, y: 10 } });
-  await expect(
-    sheet(page).getByText("agentx does not know where Cursor keeps its options")
-  ).toBeVisible();
+  await expect(unknown).toBeVisible();
 });
 
 test("Remove confirms with the directory, runs config remove and closes the agent", async ({

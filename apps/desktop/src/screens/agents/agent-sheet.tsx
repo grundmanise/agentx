@@ -148,6 +148,9 @@ const order = [
   "history",
 ] as const satisfies AgentTab[];
 
+/** Universal is a folder of skills and one file of instructions, and has nothing else. */
+const universalTabs: AgentTab[] = ["skills", "instructions", "history"];
+
 const tabNames = {
   config: "Config",
   history: "History",
@@ -226,6 +229,7 @@ const Agent = ({
   onTab: (tab: AgentTab) => void;
 }) => {
   const universal = c.id === UNIVERSAL;
+  const tabs: AgentTab[] = universal ? universalTabs : order;
   const counts: Partial<Record<AgentTab, number>> = countsOf(
     inventory,
     skills,
@@ -244,16 +248,16 @@ const Agent = ({
       </SheetHeader>
       <Tabs
         fill
-        value={tab}
+        value={tabs.includes(tab) ? tab : tabs[0]}
         onValueChange={(value) => {
-          const to = order.find((t) => t === value);
+          const to = tabs.find((t) => t === value);
           if (to !== undefined) {
             onTab(to);
           }
         }}
       >
         <TabsList>
-          {order.map((t) => (
+          {tabs.map((t) => (
             <TabsTrigger key={t} value={t} track={`agents.tab-${t}`}>
               {tabNames[t]}
               {counts[t] !== undefined && (
@@ -264,7 +268,7 @@ const Agent = ({
             </TabsTrigger>
           ))}
         </TabsList>
-        {order.map((t) => (
+        {tabs.map((t) => (
           <TabsContent key={t} fill value={t}>
             <TabBody
               c={c}
