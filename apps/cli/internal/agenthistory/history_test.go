@@ -19,7 +19,13 @@ type machine struct {
 func newMachine(t *testing.T) machine {
 	t.Helper()
 	user := t.TempDir()
-	return machine{t, home.Dirs{User: user, Config: user + "/.config", Home: user + "/.agentx", Universal: user + "/.agents/skills"}}
+	schema, err := os.ReadFile("../agentconfig/testdata/claude-code.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := machine{t, home.Dirs{User: user, Config: user + "/.config", Home: user + "/.agentx", Universal: user + "/.agents/skills"}}
+	m.write(".agentx/cache/schemas/claude-code.json", string(schema), time.Now())
+	return m
 }
 
 func (m machine) write(rel, text string, at time.Time) {

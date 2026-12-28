@@ -2,9 +2,13 @@ package cli
 
 import (
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/grundmanise/agentx/apps/cli/internal/testshim"
 )
 
 func agentHome(t *testing.T) *harness {
@@ -16,6 +20,8 @@ func agentHome(t *testing.T) *harness {
 		".codex/config.toml":    "model = \"gpt\"\n",
 		".cursor/mcp.json":      "{}",
 	}})
+	schema := fileBody(t, filepath.Join("..", "agentconfig", "testdata", "claude-code.json"))
+	writeFile(t, mkdirs(t, filepath.Join(h.agentx, "cache", "schemas"), "claude-code.json"), schema)
 	return h
 }
 
@@ -63,6 +69,8 @@ func TestAgentSet(t *testing.T) {
 	equal(t, "version", mutationVersion(t, h), version+2)
 	h.mustRun("agent", "unset", "claude-code", "permissions.allow")
 
+	h.mustRun("agent", "set", "codex", "model", "gpt-2")
+	contains(t, "a text of an agent without a schema", fileBody(t, filepath.Join(h.home, ".codex", "config.toml")), `model = "gpt-2"`)
 	h.mustRun("agent", "set", "codex", "approval_policy", `{"granular":{"rules":true}}`)
 	if body := fileBody(t, filepath.Join(h.home, ".codex", "config.toml")); strings.Contains(body, `"{`) {
 		t.Errorf("an object was set as a text: %s", body)
@@ -82,7 +90,7 @@ func TestAgentSet(t *testing.T) {
 	} {
 		equal(t, "exit", h.run(args...).exit, exitRefused.exit)
 	}
-	equal(t, "version", mutationVersion(t, h), version+4)
+	equal(t, "version", mutationVersion(t, h), version+5)
 }
 
 func TestAgentUniversalWithoutAnAgentThatUsesItsSkills(t *testing.T) {
@@ -171,4 +179,61 @@ func TestServeRecordsTheChangesOfAgentsFiles(t *testing.T) {
 	equal(t, "exit", p.close(), 0)
 	history := h.agent(h.run("--json", "agent", "show", "codex"))["history"].(map[string]any)
 	equal(t, "changes", len(history["changes"].([]any)), 2)
+}
+
+// It swaps schemaSite, so it is not parallel.
+func TestAgentShowFetchesTheOptionsOfTheInstalledVersion(t *testing.T) {
+	h := agentHome(t)
+	bin := t.TempDir()
+	h.env["PATH"] = bin + string(filepath.ListSeparator) + h.env["PATH"]
+	var asked []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path+" "+r.Header.Get("If-None-Match"))
+		_, release, _ := strings.Cut(r.URL.Path, "/rust-v")
+		release, _, _ = strings.Cut(release, "/")
+		if release == "9.9.9" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("ETag", `"one"`)
+		if r.Header.Get("If-None-Match") == `"one"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		fmt.Fprintf(w, `{"properties":{"model":{"type":"string"},"since_%s":{"type":"boolean"}}}`, strings.ReplaceAll(release, ".", "_"))
+	}))
+	t.Cleanup(srv.Close)
+	site := schemaSite
+	schemaSite = srv.URL
+	t.Cleanup(func() { schemaSite = site })
+
+	options := func(args ...string) string {
+		var keys []string
+		e := h.agent(h.run(append([]string{"--json", "agent", "show", "codex"}, args...)...))
+		for _, o := range e["config"].(map[string]any)["options"].([]any) {
+			keys = append(keys, o.(map[string]any)["key"].(string))
+		}
+		return strings.Join(keys, " ")
+	}
+	const path = "/openai/codex/%s/codex-rs/core/config.schema.json "
+	equal(t, "before any fetch", options(), "model")
+	equal(t, "with no codex on the PATH", options("--fetch"), "model since_")
+	equal(t, "the same again", options("--fetch"), "model since_")
+	testshim.Write(t, filepath.Join(bin, "codex"), "#!/bin/sh\necho codex-cli 1.2.3-alpha.4\n")
+	equal(t, "an installed version", options("--fetch"), "model since_1_2_3-alpha_4")
+	equal(t, "the same version again", options("--fetch"), "model since_1_2_3-alpha_4")
+	testshim.Write(t, filepath.Join(bin, "codex"), "#!/bin/sh\necho codex-cli 9.9.9\n")
+	equal(t, "a version without a schema", h.run("agent", "show", "codex", "--fetch").exit, exitSource.exit)
+	equal(t, "after it", options(), "model since_1_2_3-alpha_4")
+	equal(t, "the requests", strings.Join(asked, "\n"), strings.Join([]string{
+		fmt.Sprintf(path, "main"), fmt.Sprintf(path, "main") + `"one"`,
+		fmt.Sprintf(path, "rust-v1.2.3-alpha.4"), fmt.Sprintf(path, "rust-v9.9.9"),
+	}, "\n"))
+
+	testshim.Write(t, filepath.Join(bin, "codex"), "#!/bin/sh\necho codex-cli 2.0.0\n")
+	p := h.serve(t, "--json")
+	p.next("inventory")
+	p.nextMatching("the inventory after the fetch", func(e jsonEvent) bool { return e["type"] == "inventory" })
+	equal(t, "what serve fetched", options(), "model since_2_0_0")
+	equal(t, "exit", p.close(), 0)
 }

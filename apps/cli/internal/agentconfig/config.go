@@ -46,7 +46,7 @@ func (a Agent) Config() *Config {
 	if path == "" {
 		return nil
 	}
-	list := optionsOf(a.ID)
+	list := a.list()
 	c := &Config{Path: path, Format: a.format, Options: []OptionValue{}}
 	set := map[string]setting{}
 	d, f, err := a.document(path)
@@ -136,7 +136,7 @@ func (a Agent) Set(e Edit) error {
 	if err != nil {
 		return refused("%s cannot be edited: %s", a.tilde(path), err)
 	}
-	list := optionsOf(a.ID)
+	list := a.list()
 	s, isSet := list.settings(d.values)[e.Key]
 	option := list.byKey[e.Key]
 	if !isSet {
@@ -169,9 +169,14 @@ func (a Agent) Set(e Edit) error {
 }
 
 // TextOption reports whether the option takes a text and not v, nil for what
-// is no JSON, so that one given without quotes is one.
+// is no JSON, so that one given without quotes is one. Without a list, what
+// is no JSON is a text.
 func (a Agent) TextOption(key string, v *Value) bool {
-	o := optionsOf(a.ID).byKey[key]
+	list := a.list()
+	if len(list.options) == 0 {
+		return v == nil
+	}
+	o := list.byKey[key]
 	return o != nil && (o.Type == TypeString || o.Type == TypeEnum) &&
 		(v == nil || v.jsonType() != "string" && o.check(v) != "")
 }
