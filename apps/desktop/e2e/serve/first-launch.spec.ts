@@ -93,8 +93,8 @@ test("every screen shows the machine as agentx scan reports it", async ({
     )
   );
 
-  await open(page, "MCP servers");
-  const servers = page.getByRole("table", { name: "MCP servers" });
+  await open(page, "MCPs");
+  const servers = page.getByRole("table", { name: "MCPs" });
   // Each server, and the header row.
   await expect(servers.getByRole("row")).toHaveCount(
     inventory.mcp_servers.length + 1

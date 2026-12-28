@@ -117,7 +117,7 @@ test("a count opens its screen filtered to that agent", async ({
     .getByRole("link", { name: "Agents" });
   const chip = page.getByRole("button", { name: "Clear agents" }).locator("..");
 
-  await row(page, "Claude Code").getByTitle("1 server").click();
+  await row(page, "Claude Code").getByTitle("1 MCP").click();
   await expect(page).toHaveURL(/#\/servers$/u);
   await expect(chip).toContainText("Claude Code");
 
@@ -918,7 +918,7 @@ test("another screen hides the open agent, and coming back shows it", async ({
   await openClaude(cli, page);
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "MCP servers" })
+    .getByRole("link", { name: "MCPs" })
     .click();
   await expect(page).toHaveURL(/#\/servers$/u);
   await expect(sheet(page)).toHaveCount(0);
@@ -944,11 +944,11 @@ test("the agent's skills, servers and plugins are listed, and each row opens its
     await expect(sheet(page)).toHaveCount(0);
   };
 
-  // The MCP servers screen is filtered to an agent without the server that is opened.
-  await row(page, "Cursor").getByTitle("1 server").click();
-  const servers = page.getByRole("table", { name: "MCP servers" });
+  // The MCPs screen is filtered to an agent without the server that is opened.
+  await row(page, "Cursor").getByTitle("1 MCP").click();
+  const servers = page.getByRole("table", { name: "MCPs" });
   await expect(servers.getByRole("row")).toHaveCount(2);
-  await openRow("MCP servers", "filesystem");
+  await openRow("MCPs", "filesystem");
   await expect(
     servers.getByRole("row", { exact: true, name: "filesystem" })
   ).toBeInViewport();

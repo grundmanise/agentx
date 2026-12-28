@@ -26,7 +26,7 @@ const none: ServerRow[] = [];
 const noAgents: string[] = [];
 
 const columns: Column<ServerRow>[] = [
-  { by: (row) => row.name, title: "Server" },
+  { by: (row) => row.name, title: "MCP" },
   { by: (row) => row.transports.join(", "), title: "Transport" },
   { by: (row) => row.tools, down: true, title: "Tools" },
   { by: (row) => row.agents.length, down: true, title: "Agents" },
@@ -60,7 +60,7 @@ const CheckTools = ({ rows }: { rows: ServerRow[] }) => {
 };
 
 /**
- * The MCP servers screen: every server the agent configurations declare, once per server however
+ * The MCPs screen: every server the agent configurations declare, once per server however
  * many declare it, with its transport, how many tools it exposed the last time agentx checked, and
  * the agents that declare it. Read-only: Check tools runs a scan with a handshake, and is there
  * only while a server is declared; nothing here edits, starts or stops a server. No environment
@@ -79,7 +79,7 @@ export const ServersScreen = () => {
   );
   const [agents, setAgents] = useState(noAgents);
   const { sort, onSort } = useTableSort("servers", {
-    column: "Server",
+    column: "MCP",
     down: false,
   });
   useRouteAgent((agent) => {
@@ -95,7 +95,7 @@ export const ServersScreen = () => {
     <div className="px-page pb-page gap-page-title flex h-full flex-col overflow-auto">
       <header className="pt-page-top flex items-end justify-between gap-3">
         <div className="flex items-baseline gap-3">
-          <h1 className="type-page-title text-text-primary m-0">MCP servers</h1>
+          <h1 className="type-page-title text-text-primary m-0">MCPs</h1>
           <span className="type-caption text-text-caption">Read-only</span>
         </div>
         {rows.length > 0 && <CheckTools rows={rows} />}
@@ -125,12 +125,12 @@ export const ServersScreen = () => {
       {shown.length === 0 ? (
         <p className="type-secondary text-text-hint m-0">
           {rows.length === 0
-            ? "No MCP servers found in your agents."
-            : "No servers match"}
+            ? "No MCPs found in your agents."
+            : "No MCPs match"}
         </p>
       ) : (
         <table
-          aria-label="MCP servers"
+          aria-label="MCPs"
           className="flex w-full border-separate border-spacing-0 flex-col"
         >
           <thead className="bg-shell-content-bg sticky top-0 flex flex-col">

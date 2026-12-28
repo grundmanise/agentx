@@ -156,7 +156,7 @@ const tabNames = {
   history: "History",
   instructions: "Instructions",
   plugins: "Plugins",
-  servers: "MCP servers",
+  servers: "MCPs",
   skills: "Skills",
 } satisfies Record<AgentTab, string>;
 

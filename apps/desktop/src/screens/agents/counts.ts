@@ -40,7 +40,7 @@ const pluginClients = new Set([
 export const noneText = (c: Configuration, of: "servers" | "plugins") => {
   const [clients, what] =
     of === "servers"
-      ? ([serverClients, "MCP servers"] as const)
+      ? ([serverClients, "MCPs"] as const)
       : ([pluginClients, "plugins"] as const);
   return clients.has(c.client)
     ? `No ${what}`

@@ -13,7 +13,7 @@ test("opens on Skills and lists the screens in sidebar order", async ({
     "Skills",
     "Sources",
     "Agents",
-    "MCP servers",
+    "MCPs",
     "Plugins",
     "Settings",
   ]);
