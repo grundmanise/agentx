@@ -33,7 +33,7 @@ import { sortRows, useTableSort } from "#/lib/table-sort.ts";
 import type { Column } from "#/lib/table-sort.ts";
 import { useDraftNames } from "#/screens/agents/drafts.ts";
 import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
-import { FileLink } from "#/screens/agents/file-link.tsx";
+import { FileButtons, ShowFile } from "#/screens/agents/file-buttons.tsx";
 import { NewOption } from "#/screens/agents/new-option.tsx";
 import { setGroupOpen, useOpenGroups } from "#/screens/agents/open-groups.ts";
 import { GroupRow, OptionRow } from "#/screens/agents/option-row.tsx";
@@ -50,7 +50,7 @@ import {
 } from "#/screens/agents/options.ts";
 import type { OptionNode } from "#/screens/agents/options.ts";
 import { Nothing, Pane } from "#/screens/agents/pane.tsx";
-import { fileName } from "#/screens/agents/paths.ts";
+import { fileName, useShownPath } from "#/screens/agents/paths.ts";
 
 /** A configuration file that agentx cannot read: why, and the way to mend it. */
 const Broken = ({ agent, config }: { agent: string; config: AgentConfig }) => (
@@ -73,6 +73,7 @@ const Broken = ({ agent, config }: { agent: string; config: AgentConfig }) => (
       >
         Open in editor
       </Button>
+      <ShowFile path={config.path} />
     </AlertAction>
   </Alert>
 );
@@ -125,6 +126,7 @@ export const ConfigTab = ({
   const open = useOpenGroups(event.id);
   const drafts = useDraftNames(event.id, "option");
   const { sort, onSort } = useTableSort("agent config");
+  const shownPath = useShownPath();
   const { config } = event;
   if (config === null) {
     return (
@@ -240,8 +242,14 @@ export const ConfigTab = ({
             />
           </div>
         )}
-        <span className="flex-1" />
-        {config.exists && <FileLink agent={event.id} path={config.path} />}
+        {config.exists && (
+          <span className="ml-auto flex min-w-0 items-center gap-1">
+            <span className="type-technical-sm text-text-caption truncate">
+              {shownPath(config.path)}
+            </span>
+            <FileButtons agent={event.id} path={config.path} />
+          </span>
+        )}
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="grid-cols-agent-option border-shell-divider -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">

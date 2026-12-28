@@ -22,7 +22,6 @@ import {
 import { Button } from "#/components/ui/button.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
-import { openInEditor } from "#/lib/editor.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import { ChangedSince } from "#/screens/agents/changed-since.tsx";
 import {
@@ -40,7 +39,7 @@ import {
   setUniversal,
   universalLabel,
 } from "#/screens/agents/edit.ts";
-import { FileLink } from "#/screens/agents/file-link.tsx";
+import { FileButtons } from "#/screens/agents/file-buttons.tsx";
 import { openAgent } from "#/screens/agents/open.ts";
 import { Pane } from "#/screens/agents/pane.tsx";
 import { fileName, useShownPath } from "#/screens/agents/paths.ts";
@@ -296,18 +295,6 @@ const FileItem = ({
                 <When at={last.at} now={now} />
               </span>
             )}
-            {file.error !== undefined && (
-              <Button
-                variant="ghost"
-                size="sm"
-                track="agents.file-open"
-                onClick={() => {
-                  void openInEditor(file.path, event.id);
-                }}
-              >
-                Open in editor
-              </Button>
-            )}
             {file.error === undefined && draft === undefined && (
               <Button
                 variant="ghost"
@@ -322,18 +309,13 @@ const FileItem = ({
                 Edit
               </Button>
             )}
+            {file.exists && <FileButtons agent={event.id} path={file.path} />}
           </span>
         }
       >
-        {file.exists ? (
-          <span className="pointer-events-auto flex min-w-0">
-            <FileLink agent={event.id} path={file.path} />
-          </span>
-        ) : (
-          <span className="type-technical-sm text-text-caption truncate">
-            {shown(file.path)}
-          </span>
-        )}
+        <span className="type-technical-sm text-text-caption truncate">
+          {shown(file.path)}
+        </span>
         <FileNote file={file} />
       </AccordionTrigger>
       <AccordionContent>
