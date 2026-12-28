@@ -458,7 +458,11 @@ test("a file that changed while it was edited keeps the user's text until they c
   const theirs = claudeWrote("Theirs.\n", "hash-theirs");
   cli.register(write("hash-mine"), { events: [theirs] });
   cli.register(["agent", "show", "claude-code"], { events: [theirs] });
-  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await toasts(page)
+    .getByRole("listitem")
+    .filter({ hasText: "Saved to" })
+    .getByRole("button", { name: "Undo" })
+    .click();
   await expect(sheet(page).getByText("Theirs.")).toBeVisible();
   expect(cli.stdins.map((s) => s.text)).toEqual([
     "Mine.\n",
