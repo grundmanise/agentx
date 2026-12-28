@@ -32,6 +32,7 @@ const buttonVariants = cva(
           "primary",
           "secondary",
           "secondary-chosen",
+          "value",
         ],
       },
       { className: "disabled:opacity-50", variant: "filter-toggle" },
@@ -39,6 +40,9 @@ const buttonVariants = cva(
     defaultVariants: { size: "default", variant: "secondary" },
     variants: {
       size: {
+        // Text in a cell of a table, or in a row: as wide as the room it has, past which its
+        // children truncate.
+        cell: "max-w-full min-w-0 items-center justify-start p-0 text-left",
         // The cross of a filter chip, inside the chip.
         chip: "size-5.5 items-center justify-center p-0",
         default:
@@ -68,6 +72,9 @@ const buttonVariants = cva(
         // As tall as the logo toggles it ends a row of: the Add skills bar's "+n".
         target:
           "type-button-sm h-7 items-center justify-center px-3 whitespace-nowrap",
+        // An option's value that opens its choices or its editor, as tall as an `inline` Input.
+        value:
+          "type-technical-sm h-7.5 max-w-full min-w-0 items-center justify-start gap-1.5 px-2",
       },
       variant: {
         // The plain inline shape in the accent: the call to action at the end of a list's group
@@ -106,6 +113,8 @@ const buttonVariants = cva(
         // of a chosen logo toggle.
         "secondary-chosen":
           "bg-button-secondary-bg text-button-secondary-text hover:bg-button-secondary-hover ring-offset-overlay-bg ring-accent-primary font-medium ring-2 ring-offset-2",
+        // An option's value: text alone until it is pointed at.
+        value: "text-text-primary hover:bg-button-ghost-hover",
       },
     },
   }

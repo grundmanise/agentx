@@ -97,11 +97,14 @@ const monogram = (name: string) => {
   return url;
 };
 
-/** The sizes of DESIGN.md §6 "Agent client logo chip" this app uses so far, in pixels. */
-export type LogoSize = 16 | 20 | 24 | 28 | 44;
+/** The sizes of DESIGN.md §6 "Agent client logo chip" that stack, in pixels. */
+type StackSize = 16 | 20 | 24 | 28;
+
+/** Every size: 44 is a logo alone, beside an agent's name in its sheet. */
+export type LogoSize = StackSize | 44;
 
 /** The surface stacked logos sit on, which colours the ring between them (`logo.ring`). */
-export type LogoSurface = "content" | "card" | "overlay";
+export type LogoSurface = "content" | "overlay";
 
 // A round box of the logo's size. A bundled logo is a white tile, padded by size, the image
 // contained; a monogram fills the box, its tint drawn in its own image. The ring
@@ -110,7 +113,6 @@ export type LogoSurface = "content" | "card" | "overlay";
 const tileVariants = cva("rounded-logo block flex-none", {
   compoundVariants: [
     { className: "ring-row-chip-ring", ring: true, surface: "content" },
-    { className: "ring-card-chip-ring", ring: true, surface: "card" },
     { className: "ring-overlay-chip-ring", ring: true, surface: "overlay" },
     { className: "p-logo-sm", monogram: false, size: [16, 20] },
     { className: "p-1", monogram: false, size: 24 },
@@ -132,10 +134,9 @@ const tileVariants = cva("rounded-logo block flex-none", {
       20: "size-5",
       24: "size-6",
       28: "size-7",
-      44: "size-agent-card-logo",
+      44: "size-agent-logo",
     },
     surface: {
-      card: "",
       content: "",
       overlay: "",
     },
@@ -227,7 +228,6 @@ const stackVariants = cva("flex items-center", {
       20: "[&>*+*]:-ml-1.5",
       24: "[&>*+*]:-ml-2",
       28: "[&>*+*]:-ml-2",
-      44: "[&>*+*]:-ml-2",
     },
   },
 });
@@ -243,7 +243,6 @@ const countVariants = cva("cursor-default", {
       20: "type-technical-sm text-text-hint ml-1",
       24: "type-technical-sm text-text-hint ml-1.5",
       28: "type-technical-sm text-text-hint ml-1.5",
-      44: "type-agent-card-name text-card-text ml-3",
     },
   },
 });
@@ -339,7 +338,7 @@ export const LogoStack = ({
   listPlacement,
 }: {
   clients: Pick<Configuration, "client" | "name">[];
-  size: LogoSize;
+  size: StackSize;
   hidden?: Pick<Configuration, "client" | "name">[];
   surface?: LogoSurface;
   decorative?: boolean;

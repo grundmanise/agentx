@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { ReactNode } from "react";
 
-import { trackAttribute } from "#/lib/track.ts";
+import { RowButton } from "#/components/row-button.tsx";
 import type { Tracked } from "#/lib/track.ts";
 import { cn } from "#/lib/utils.ts";
 
@@ -41,18 +41,13 @@ export const ListRow = ({
       )}
     >
       {children(
-        <button
-          type="button"
-          {...trackAttribute(track)}
-          aria-describedby={
-            description === undefined ? undefined : descriptionId
-          }
-          aria-current={selected ? "true" : undefined}
+        <RowButton
+          name={name}
+          current={selected}
+          describedBy={description === undefined ? undefined : descriptionId}
           onClick={onSelect}
-          className="type-row-name text-row-name truncate text-left outline-none after:absolute after:inset-0"
-        >
-          {name}
-        </button>
+          track={track}
+        />
       )}
       {description !== undefined && (
         <span id={descriptionId} className="sr-only">

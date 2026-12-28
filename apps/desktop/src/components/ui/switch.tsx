@@ -1,6 +1,6 @@
 // shadcn/ui Switch (`pnpm dlx shadcn@latest add switch`), on our tokens: DESIGN.md §6 "Switch".
 // It keeps shadcn's parts and `data-slot` attributes and takes no `className`: its size is a
-// variant (`switch.size` on the Agents cards, `switch.compact-size` inside a chip), and its colours
+// variant (`switch.size` in a row, `switch.compact-size` inside a chip), and its colours
 // follow `checked`, which the caller sets from what the CLI reported. A switch that waits for its
 // command and the inventory that follows is `disabled` with `aria-busy`.
 import { cva } from "class-variance-authority";

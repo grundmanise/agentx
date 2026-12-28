@@ -11,6 +11,7 @@ import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
 import { allScreens } from "#/app/screens.ts";
+import { ScreenShown } from "#/lib/screen-shown.ts";
 
 /** The screen whose path `pathname` is, or is under. */
 export const screenOf = (pathname: string) =>
@@ -73,9 +74,11 @@ export const KeptScreens = ({
     const at = kept[i];
     return at === undefined ? null : (
       <Activity key={s.path} mode={s === current ? "visible" : "hidden"}>
-        <Routes location={at}>
-          <Route path={`${s.path}/*`} element={elementOf(s.path)} />
-        </Routes>
+        <ScreenShown value={s === current}>
+          <Routes location={at}>
+            <Route path={`${s.path}/*`} element={elementOf(s.path)} />
+          </Routes>
+        </ScreenShown>
       </Activity>
     );
   });

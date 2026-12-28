@@ -16,7 +16,7 @@ const inputVariants = cva(
       kind: {
         // `input.height`, `input.padding-x`.
         default: "border-input-border bg-input-bg h-input px-input type-input",
-        // An option's value in a row of the Config tab (DESIGN.md §6 "Agents page"): text alone
+        // An option's value in a row of the Config tab (DESIGN.md §6 "Sheet (agent)"): text alone
         // until it is pointed at or holds the focus.
         inline:
           "hover:border-input-border focus:bg-input-bg type-technical-sm h-7.5 border-transparent bg-transparent px-2",

@@ -305,7 +305,6 @@
   --color-card-bg: var(--gray-950);
   --color-card-border: var(--gray-870);
   --color-card-title: var(--gray-50);
-  --color-card-text: var(--gray-300);
   --color-card-tag: var(--gray-500);
   --color-card-subrow-hover: var(--gray-930);
   --color-add-card-hover-border: var(--gray-700);
@@ -314,9 +313,6 @@
   --color-add-card-status-added: var(--color-accent-primary);
   --color-add-card-status-taken: var(--gray-400);
   --color-add-card-status-remove: var(--color-accent-danger);
-  --color-agent-card-hover-border: var(--gray-700);
-  --color-agent-card-selected-bg: rgb(212 255 79 / 0.06);
-  --color-agent-card-selected-border: rgb(212 255 79 / 0.5);
   --color-round-check-bg: var(--color-accent-primary);
   --color-round-check-ring: var(--gray-700);
   --color-source-card-bg: var(--gray-950);
@@ -329,7 +325,6 @@
   --color-source-card-fact-value: var(--gray-50);
   --color-banner-title: var(--gray-50);
   --color-banner-text: var(--gray-300);
-  --color-card-chip-ring: var(--color-card-bg);
 
   /* Overlays */
   --color-overlay-bg: var(--gray-940);
@@ -519,8 +514,6 @@
   --radius-card-tile: 10px;
   --radius-file-card: 16px;
   --radius-banner: 18px;
-  --radius-agent-card: 20px;
-  --radius-agent-column: 12px;
   --radius-tabs-list: 10px;
   --radius-tabs-trigger: 8px;
   --radius-add-card: 16px;
@@ -672,6 +665,19 @@
   --padding-table-row: 16px;
   --gap-table-col: 24px;
   --grid-template-columns-server: 1fr 170px 130px 120px;
+  /* The Agents page: its table, and the options, changes and an option's changes in its sheet. */
+  --grid-template-columns-agent: minmax(0, 1.9fr) 52px 52px 52px
+    minmax(92px, 1.1fr) 72px minmax(108px, 1.1fr) 76px;
+  --grid-template-columns-agent-option: minmax(0, 1.5fr) minmax(0, 1fr) 150px
+    32px;
+  --grid-template-columns-agent-change: 104px 150px minmax(0, 1fr)
+    minmax(0, 1.5fr) 84px;
+  --grid-template-columns-agent-option-change: 104px 150px minmax(0, 1fr) auto;
+  --width-agent-placement: 170px;
+  --width-agent-search: 260px;
+  --width-agent-view: 190px;
+  --width-agent-filter: 380px;
+  --width-agent-name: 130px;
 
   /* Buttons, pills, controls */
   --padding-button-primary: 20px;
@@ -722,12 +728,7 @@
   --gap-banner-text: 3px;
   /* The narrowest an alert banner's text gets before its buttons wrap under it. */
   --container-banner-text: 240px;
-  --padding-agent-card: 22px;
-  --gap-agent-card: 12px;
-  --size-agent-card-logo: 44px;
-  --width-universal-lead: 260px;
-  /* Client columns of the Universal card: as many as fit at 220px or wider, sharing the row. */
-  --grid-template-columns-universal: repeat(auto-fit, minmax(220px, 1fr));
+  --size-agent-logo: 44px;
   --size-plugin-tile: 40px;
   --size-plugin-row-tile: 28px;
   --gap-plugin-details: 40px;
@@ -751,7 +752,7 @@
   --min-width-menu: 240px;
   --padding-menu: 6px;
   --width-sheet: 1120px;
-  --width-sheet-beside: 940px;
+  --width-sheet-beside: min(940px, 65vw);
   --min-width-sheet: 420px;
   --max-width-sheet: 90vw;
   --width-sheet-handle: 8px;
@@ -767,7 +768,6 @@
   --max-height-palette-list: 420px;
   --max-height-adopt-list: 420px;
   --height-progress: 6px;
-  --max-height-confirm-list: 200px;
   --max-height-agent-picker-list: 320px;
   --max-height-add-skill-list: 264px;
   --width-add-skill-search: 224px;
@@ -1038,11 +1038,6 @@
   font-family: var(--font-sans);
   font-size: 16px;
   font-weight: 500;
-}
-@utility type-agent-card-name {
-  font-family: var(--font-sans);
-  font-size: 16px;
-  font-weight: 600;
 }
 @utility type-banner-title {
   font-family: var(--font-sans);
