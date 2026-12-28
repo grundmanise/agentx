@@ -137,6 +137,16 @@ export const sizeText = (value: unknown): string => {
     : valueText(value);
 };
 
+/** What an option's value cell says, for a value or a default that stands there. */
+export const cellText = ({
+  default: standard,
+  set,
+  value,
+}: AgentOptionValue): string | undefined => {
+  const shown = set ? value : standard;
+  return shown === undefined || shown === "" ? undefined : sizeText(shown);
+};
+
 /** What a change took away and what it brought: for two lists, the entries alone. */
 export const changeText = ({
   old,

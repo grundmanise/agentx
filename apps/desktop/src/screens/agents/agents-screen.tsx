@@ -5,24 +5,61 @@
 // agent to the next.
 import { useState } from "react";
 
+import type { Configuration } from "#/cli/events.gen.ts";
+import { SortHead } from "#/components/sort-head.tsx";
 import { useNow } from "#/lib/now.ts";
 import { useRouteKey } from "#/lib/route-key.ts";
+import { sortRows, useTableSort } from "#/lib/table-sort.ts";
+import type { Column, Sort } from "#/lib/table-sort.ts";
 import { AgentRow } from "#/screens/agents/agent-row.tsx";
 import { AgentSheet } from "#/screens/agents/agent-sheet.tsx";
-import { countsOf } from "#/screens/agents/counts.ts";
+import { countsOf, instructionsCell } from "#/screens/agents/counts.ts";
+import type { Counts } from "#/screens/agents/counts.ts";
 import { inOrder, openAgent } from "#/screens/agents/open.ts";
 import type { AgentTab } from "#/screens/agents/open.ts";
 import { projectRows } from "#/screens/skills/projection.ts";
+import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import { useAppStore } from "#/store/store.ts";
 
-const columns = [
-  "Agent",
-  "Skills",
-  "Servers",
-  "Plugins",
-  "Instructions",
-  "Config",
-  "Last change",
+interface Row {
+  c: Configuration;
+  counts: Counts;
+}
+
+const columns: Column<Row>[] = [
+  { by: ({ c }) => c.name, title: "Agent" },
+  { by: ({ counts }) => counts.skills, down: true, title: "Skills" },
+  { by: ({ counts }) => counts.servers, down: true, title: "Servers" },
+  { by: ({ counts }) => counts.plugins, down: true, title: "Plugins" },
+  {
+    by: ({ c }) => {
+      const { text } = instructionsCell(c);
+      return text === "None" || text === "–" ? undefined : text;
+    },
+    title: "Instructions",
+  },
+  {
+    by: ({ c }) =>
+      c.files?.config?.error === undefined ? c.files?.config?.set : undefined,
+    down: true,
+    title: "Config",
+  },
+  {
+    by: ({ c }) =>
+      c.files?.last_change ? Date.parse(c.files.last_change.at) : undefined,
+    down: true,
+    title: "Last change",
+  },
+];
+
+/** The rows sorted, but for Universal, which stays first. */
+const arranged = (rows: Row[], sort: Sort | undefined) => [
+  ...rows.filter(({ c }) => c.id === UNIVERSAL),
+  ...sortRows(
+    rows.filter(({ c }) => c.id !== UNIVERSAL),
+    columns,
+    sort
+  ),
 ];
 
 export const AgentsScreen = () => {
@@ -30,9 +67,19 @@ export const AgentsScreen = () => {
   const id = useRouteKey();
   const [tab, setTab] = useState<AgentTab>("skills");
   const now = useNow();
-  const agents = inOrder(inventory?.configurations ?? []);
-  const open = agents.find((c) => c.id === id);
+  const { sort, onSort } = useTableSort("agents");
   const skills = inventory === undefined ? [] : projectRows({ inventory });
+  const agents =
+    inventory === undefined
+      ? []
+      : arranged(
+          inOrder(inventory.configurations).map((c) => ({
+            c,
+            counts: countsOf(inventory, skills, c),
+          })),
+          sort
+        );
+  const open = agents.find(({ c }) => c.id === id)?.c;
   return (
     <div className="px-page pb-page gap-page-title flex h-full min-h-0 flex-col overflow-auto">
       <div className="pt-page-top flex items-baseline gap-3">
@@ -57,21 +104,26 @@ export const AgentsScreen = () => {
               <tr className="grid-cols-agent h-table-header px-table-row border-shell-divider grid items-center gap-x-4 border-b">
                 {columns.map((column) => (
                   <th
-                    key={column}
+                    key={column.title}
                     scope="col"
-                    className="type-table-header text-table-header-text p-0 text-left"
+                    className="flex min-w-0 p-0"
                   >
-                    {column}
+                    <SortHead
+                      column={column}
+                      sort={sort}
+                      onSort={onSort}
+                      track="agents.sort"
+                    />
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-shell-divider flex flex-col divide-y">
-              {agents.map((c) => (
+              {agents.map(({ c, counts }) => (
                 <AgentRow
                   key={c.id}
                   c={c}
-                  counts={countsOf(inventory, skills, c)}
+                  counts={counts}
                   now={now}
                   open={c === open}
                   onOpen={(at) => {
@@ -87,6 +139,7 @@ export const AgentsScreen = () => {
         ))}
       <AgentSheet
         c={open}
+        order={agents.map(({ c }) => c.id)}
         inventory={inventory}
         skills={skills}
         now={now}

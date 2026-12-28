@@ -45,6 +45,9 @@ const buttonVariants = cva(
         cell: "max-w-full min-w-0 items-center justify-start p-0 text-left",
         // The cross of a filter chip, inside the chip, and the eye after a covered value.
         chip: "size-5.5 items-center justify-center p-0",
+        // A column's title that sorts its table.
+        column:
+          "type-table-header max-w-full min-w-0 items-center justify-start p-0 text-left",
         default:
           "type-button h-9.5 items-center justify-center px-4 whitespace-nowrap",
         // A dialog's one button whose label changes with its run, such as Import, then Done:
@@ -81,6 +84,8 @@ const buttonVariants = cva(
         // header, such as Adopt all.
         accent:
           "text-accent-primary hover:text-accent-primary-hover font-medium",
+        // A column's title that sorts its table.
+        column: "text-table-header-text hover:text-text-primary",
         danger:
           "text-button-danger-text bg-button-danger-bg hover:bg-button-danger-hover font-medium",
         // The Filter button (DESIGN.md §2.2 "Filter row"): `filter.bg` at rest, `filter.active-bg`

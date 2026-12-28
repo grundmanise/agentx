@@ -446,6 +446,46 @@ test("options are in groups that open and close, and the search opens them", asy
   await expect(names).toHaveText([/^permissions/u, /^allow/u]);
 });
 
+test("a click on a column sorts by it, and the arrow keys follow the agents' order", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  const rows = sheet(page).getByRole("tabpanel").getByRole("listitem");
+  const column = (name: RegExp) =>
+    sheet(page).getByRole("tabpanel").getByRole("button", { name });
+  await column(/^Option/u).click();
+  await expect(rows).toHaveText([
+    /^env/u,
+    /^model/u,
+    /^permissions/u,
+    /^sandbox/u,
+  ]);
+  await column(/^Last change/u).click();
+  await expect(rows).toHaveText([
+    /^permissions/u,
+    /^model/u,
+    /^env/u,
+    /^sandbox/u,
+  ]);
+
+  await showTab(page, "History");
+  await expect(rows).toContainText(["CLAUDE.md", "permissions", "model"]);
+  await column(/^When/u).click();
+  await expect(rows).toContainText(["model", "permissions", "CLAUDE.md"]);
+
+  // The agents behind the open one sort too, all but Universal.
+  const agents = page.getByRole("table", { name: "Agents" });
+  await agents.getByRole("button", { exact: true, name: "Agent" }).click();
+  await agents.getByRole("button", { name: "Agent sorted up" }).click();
+  await expect(title(page, "Claude Code")).toBeVisible();
+  await expect(agents.locator("tbody").getByRole("row").nth(0)).toContainText(
+    "Universal"
+  );
+  await page.keyboard.press("ArrowUp");
+  await expect(title(page, "Codex")).toBeVisible();
+});
+
 test("a group is added, and an option in it, by the names as they were typed", async ({
   cli,
   page,
@@ -941,7 +981,7 @@ test("the agent's skills, servers and plugins are listed, and each row opens its
   await page.goto("/#/agents/claude-code");
   await tab("Skills").click();
   await expect(rowsOf("Skills")).toHaveText([
-    "SkillDescriptionFrom",
+    "Skillsorted upDescriptionFrom",
     /^commit-helper.*acme-tools plugin$/u,
     /^gone.*zeta\/tools$/u,
     /^pdf.*acme\/skills$/u,

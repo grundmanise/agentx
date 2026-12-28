@@ -3,7 +3,6 @@ import type { Configuration } from "#/cli/events.gen.ts";
 import { byPopularity } from "#/lib/agent-popularity.ts";
 import { navigateTo } from "#/lib/navigate.ts";
 import { UNIVERSAL } from "#/screens/skills/sightings.ts";
-import { useAppStore } from "#/store/store.ts";
 
 const PATH = "/agents";
 
@@ -23,36 +22,30 @@ export const closeAgent = () => {
   navigateTo(PATH);
 };
 
-/** The agents in the order of the table: Universal, then the most used first. */
+/** The agents in the order of the table until it is sorted: Universal, then the most used first. */
 export const inOrder = (configurations: readonly Configuration[]) => {
   const others = configurations.filter((c) => c.id !== UNIVERSAL);
   others.sort(byPopularity);
   return [...configurations.filter((c) => c.id === UNIVERSAL), ...others];
 };
 
-/** The agent `by` rows from `id` in the table; undefined past either end. */
+/** The agent `by` rows from `id` in the table, `order` by their ids; undefined past either end. */
 export const besideAgent = (
-  configurations: readonly Configuration[],
-  id: string,
+  order: readonly string[],
+  id: string | undefined,
   by: -1 | 1
 ) => {
-  const order = inOrder(configurations);
-  const at = order.findIndex((c) => c.id === id);
-  return at === -1 ? undefined : order[at + by]?.id;
+  const at = id === undefined ? -1 : order.indexOf(id);
+  return at === -1 ? undefined : order[at + by];
 };
 
 /** Whether the page has `id` open now. */
 export const isOpen = (id: string) =>
   location.hash === `#${PATH}/${encodeURIComponent(id)}`;
 
-/** Opens the agent `by` rows from the open one, as both are when this is called. */
-export const stepAgent = (by: -1 | 1) => {
-  const configurations = useAppStore.getState().inventory?.configurations;
-  const open = configurations?.find((c) => isOpen(c.id));
-  if (configurations === undefined || open === undefined) {
-    return;
-  }
-  const to = besideAgent(configurations, open.id, by);
+/** Opens the agent `by` rows from the one that is open when this is called. */
+export const stepAgent = (order: readonly string[], by: -1 | 1) => {
+  const to = besideAgent(order, order.find(isOpen), by);
   if (to !== undefined) {
     openAgent(to);
   }

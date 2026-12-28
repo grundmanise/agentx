@@ -11,13 +11,17 @@ import { useCovered } from "#/lib/hide-sensitive.ts";
 import { cn } from "#/lib/utils.ts";
 import { changeText, nameOf } from "#/screens/agents/options.ts";
 
+/** Who made a change, in words. */
+export const byText = ({ by }: Pick<AgentChange, "by">) =>
+  by === "you" ? "You" : "Outside agentx";
+
 export const Who = ({ change }: { change: Pick<AgentChange, "by"> }) =>
   change.by === "you" ? (
-    <span className="text-text-secondary">You</span>
+    <span className="text-text-secondary">{byText(change)}</span>
   ) : (
     <Tooltip>
       <TooltipTrigger asChild>
-        <span className="text-text-hint truncate">Outside agentx</span>
+        <span className="text-text-hint truncate">{byText(change)}</span>
       </TooltipTrigger>
       <TooltipContent size="text">
         You in an editor, an agent, or a menu of the agent itself.

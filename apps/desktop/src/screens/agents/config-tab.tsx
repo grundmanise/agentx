@@ -4,9 +4,14 @@
 import { useDeferredValue, useId, useState } from "react";
 import type { ReactNode } from "react";
 
-import type { AgentConfig, AgentEvent } from "#/cli/events.gen.ts";
+import type {
+  AgentConfig,
+  AgentEvent,
+  AgentFileChange,
+} from "#/cli/events.gen.ts";
 import { Segmented } from "#/components/filter-controls.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
+import { SortHead } from "#/components/sort-head.tsx";
 import {
   Alert,
   AlertAction,
@@ -24,6 +29,8 @@ import {
 import { openInEditor } from "#/lib/editor.ts";
 import { plural } from "#/lib/plural.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
+import { sortRows, useTableSort } from "#/lib/table-sort.ts";
+import type { Column } from "#/lib/table-sort.ts";
 import { useDraftNames } from "#/screens/agents/drafts.ts";
 import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
 import { FileLink } from "#/screens/agents/file-link.tsx";
@@ -31,6 +38,7 @@ import { NewOption } from "#/screens/agents/new-option.tsx";
 import { setGroupOpen, useOpenGroups } from "#/screens/agents/open-groups.ts";
 import { GroupRow, OptionRow } from "#/screens/agents/option-row.tsx";
 import {
+  cellText,
   changesOf,
   lastChangeIn,
   leavesOf,
@@ -86,7 +94,22 @@ const holdsWarning = (options: OptionNode[]): boolean =>
       option.warning !== undefined || holdsWarning(held)
   );
 
-const columns = ["Option", "Value", "Last change"];
+/** The columns, for a file with these changes. A group sorts among the options it is beside. */
+const columnsOf = (changes: AgentFileChange[]): Column<OptionNode>[] => [
+  { by: ({ option }) => option.path.at(-1), title: "Option" },
+  { by: ({ option }) => cellText(option), title: "Value" },
+  {
+    by: ({ option }) => {
+      const last =
+        option.group === true
+          ? lastChangeIn(changes, option.path)
+          : changesOf(changes, option)[0];
+      return last && Date.parse(last.at);
+    },
+    down: true,
+    title: "Last change",
+  },
+];
 
 export const ConfigTab = ({
   event,
@@ -101,6 +124,7 @@ export const ConfigTab = ({
   const wanted = useDeferredValue(query.trim());
   const open = useOpenGroups(event.id);
   const drafts = useDraftNames(event.id, "option");
+  const { sort, onSort } = useTableSort("agent config");
   const { config } = event;
   if (config === null) {
     return (
@@ -129,6 +153,7 @@ export const ConfigTab = ({
   const changes = event.history.changes.filter(
     (change) => change.file === config.path
   );
+  const columns = columnsOf(changes);
   const addRow = (group: readonly string[]) => (
     <NewOption
       key={`add ${pathKey(group)}`}
@@ -141,7 +166,7 @@ export const ConfigTab = ({
     />
   );
   const rows = (nodes: OptionNode[]): ReactNode[] =>
-    nodes.flatMap(({ option, options: held }) => {
+    sortRows(nodes, columns, sort).flatMap(({ option, options: held }) => {
       const key = pathKey(option.path);
       if (option.group !== true) {
         return [
@@ -219,9 +244,16 @@ export const ConfigTab = ({
         {config.exists && <FileLink agent={event.id} path={config.path} />}
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="grid-cols-agent-option border-shell-divider type-table-header text-table-header-text -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">
+        <div className="grid-cols-agent-option border-shell-divider -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">
           {columns.map((column) => (
-            <span key={column}>{column}</span>
+            <span key={column.title} className="flex min-w-0">
+              <SortHead
+                column={column}
+                sort={sort}
+                onSort={onSort}
+                track="agents.sort-config"
+              />
+            </span>
           ))}
         </div>
         <Pane>

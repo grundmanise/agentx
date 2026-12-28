@@ -11,7 +11,10 @@ import type {
 import { CodePane, textPatch } from "#/components/code-pane.tsx";
 import { Segmented } from "#/components/filter-controls.tsx";
 import { ChevronIcon } from "#/components/icons/chevron.tsx";
+import { SortHead } from "#/components/sort-head.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { sortRows, useTableSort } from "#/lib/table-sort.ts";
+import type { Column } from "#/lib/table-sort.ts";
 import { cn } from "#/lib/utils.ts";
 import {
   ABSENT,
@@ -24,10 +27,15 @@ import {
   writeFile,
 } from "#/screens/agents/edit.ts";
 import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
-import { nameOf, sameValue, valueAt } from "#/screens/agents/options.ts";
+import {
+  changeText,
+  nameOf,
+  sameValue,
+  valueAt,
+} from "#/screens/agents/options.ts";
 import { Nothing, Pane } from "#/screens/agents/pane.tsx";
 import { fileName, useShownPath } from "#/screens/agents/paths.ts";
-import { ChangedValue, When, Who } from "#/screens/agents/who.tsx";
+import { byText, ChangedValue, When, Who } from "#/screens/agents/who.tsx";
 import { usePending } from "#/store/runner.ts";
 
 type By = "everyone" | AgentChange["by"];
@@ -51,6 +59,10 @@ const fileChangeText = ({ old_text: old, new_text: now }: AgentFileChange) => {
   }
   return now === ABSENT ? "Deleted" : "Edited";
 };
+
+/** What a change changed: an option, or a file as a whole. */
+const whatOf = ({ file, option }: AgentFileChange) =>
+  option === undefined ? fileName(file) : nameOf(option);
 
 /** The text a change names; undefined when the history no longer has it. */
 const textOf = (event: AgentEvent, name: string | undefined) => {
@@ -226,9 +238,7 @@ const ChangeRow = ({
         }
         className="type-technical text-text-primary truncate"
       >
-        {change.option === undefined
-          ? fileName(change.file)
-          : nameOf(change.option)}
+        {whatOf(change)}
       </span>
       {change.option === undefined ? (
         <span className="flex min-w-0">
@@ -264,7 +274,21 @@ const ChangeRow = ({
   );
 };
 
-const columns = ["When", "Who", "Option or file", "Change"];
+const columns: Column<AgentFileChange>[] = [
+  { by: ({ at }) => Date.parse(at), down: true, title: "When" },
+  { by: byText, title: "Who" },
+  { by: whatOf, title: "Option or file" },
+  {
+    by: (change) => {
+      if (change.option === undefined) {
+        return fileChangeText(change);
+      }
+      const { came, gone } = changeText(change);
+      return came ?? gone;
+    },
+    title: "Change",
+  },
+];
 
 export const HistoryTab = ({
   event,
@@ -275,6 +299,10 @@ export const HistoryTab = ({
 }) => {
   const label = useId();
   const [by, setBy] = useState<By>("everyone");
+  const { sort, onSort } = useTableSort("agent history", {
+    column: "When",
+    down: true,
+  });
   const changes = event.history.changes.filter(
     (c) => by === "everyone" || c.by === by
   );
@@ -296,9 +324,16 @@ export const HistoryTab = ({
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="grid-cols-agent-change border-shell-divider type-table-header text-table-header-text -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">
+        <div className="grid-cols-agent-change border-shell-divider -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">
           {columns.map((column) => (
-            <span key={column}>{column}</span>
+            <span key={column.title} className="flex min-w-0">
+              <SortHead
+                column={column}
+                sort={sort}
+                onSort={onSort}
+                track="agents.sort-history"
+              />
+            </span>
           ))}
         </div>
         <Pane>
@@ -306,7 +341,7 @@ export const HistoryTab = ({
             <Nothing>No changes</Nothing>
           ) : (
             <ul className="divide-shell-divider m-0 flex list-none flex-col divide-y p-0">
-              {changes.map((change) => (
+              {sortRows(changes, columns, sort).map((change) => (
                 <ChangeRow
                   key={change.id}
                   event={event}

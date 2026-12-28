@@ -7,8 +7,11 @@ import type { ReactNode } from "react";
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
 import { RowButton } from "#/components/row-button.tsx";
+import { SortHead } from "#/components/sort-head.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
+import { sortRows, useTableSort } from "#/lib/table-sort.ts";
+import type { Column } from "#/lib/table-sort.ts";
 import { noneText, serversOf, skillsOf } from "#/screens/agents/counts.ts";
 import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
 import { Pane } from "#/screens/agents/pane.tsx";
@@ -20,10 +23,12 @@ import {
   projectPlugins,
   shortVersion,
 } from "#/screens/plugins/projection.ts";
+import type { PluginRow } from "#/screens/plugins/projection.ts";
 import { openServer } from "#/screens/servers/open.ts";
+import type { ServerRow } from "#/screens/servers/projection.ts";
 import { ServerCells, Tools } from "#/screens/servers/server-row.tsx";
 import { openSkill } from "#/screens/skills/open.ts";
-import { groupName, sorted } from "#/screens/skills/projection.ts";
+import { groupName } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { seesUniversal } from "#/screens/skills/sightings.ts";
 
@@ -41,26 +46,33 @@ interface Kind {
   of: NonNullable<VariantProps<typeof gridVariants>["of"]>;
 }
 
-const byName = (a: { name: string }, b: { name: string }) =>
-  a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
-
-/** The table of a tab, its captions over the rows, which scroll; or that there is nothing. */
-const Contents = ({
+/**
+ * The table of a tab, its captions over the rows, which scroll, sorted by its first column until
+ * another is picked; or that there is nothing.
+ */
+const Contents = <Row,>({
   of,
   label,
   columns,
+  rows,
   empty,
   children,
 }: Kind & {
   label: string;
-  columns: string[];
+  columns: [Column<Row>, ...Column<Row>[]];
+  rows: Row[];
   /** What it says with no rows. */
   empty: string;
-  children: ReactNode[];
-}) =>
-  children.length === 0 ? (
-    <EmptyTab tab={of} title={empty} />
-  ) : (
+  children: (row: Row) => ReactNode;
+}) => {
+  const { sort, onSort } = useTableSort(`agent ${of}`, {
+    column: columns[0].title,
+    down: false,
+  });
+  if (rows.length === 0) {
+    return <EmptyTab tab={of} title={empty} />;
+  }
+  return (
     <Pane>
       <table
         aria-label={label}
@@ -71,22 +83,24 @@ const Contents = ({
             className={`border-shell-divider border-b py-2 ${gridVariants({ of })}`}
           >
             {columns.map((column) => (
-              <th
-                key={column}
-                scope="col"
-                className="type-table-header text-table-header-text p-0 text-left"
-              >
-                {column}
+              <th key={column.title} scope="col" className="flex min-w-0 p-0">
+                <SortHead
+                  column={column}
+                  sort={sort}
+                  onSort={onSort}
+                  track={`agents.sort-${of}`}
+                />
               </th>
             ))}
           </tr>
         </thead>
         <tbody className="divide-shell-divider flex flex-col divide-y">
-          {children}
+          {sortRows(rows, columns, sort).map(children)}
         </tbody>
       </table>
     </Pane>
   );
+};
 
 /** A row that opens what it shows: `name` is the button whose hit area covers the row. */
 const ContentsRow = ({
@@ -121,6 +135,12 @@ const ContentsRow = ({
 const originOf = (row: SkillRow) =>
   row.plugin === undefined ? groupName(row.group) : `${row.plugin.name} plugin`;
 
+const skillColumns: [Column<SkillRow>, ...Column<SkillRow>[]] = [
+  { by: (row) => row.name, title: "Skill" },
+  { by: (row) => row.description, title: "Description" },
+  { by: originOf, title: "From" },
+];
+
 export const SkillsTab = ({
   c,
   skills,
@@ -133,10 +153,11 @@ export const SkillsTab = ({
     <Contents
       of="skills"
       label="Skills"
-      columns={["Skill", "Description", "From"]}
+      columns={skillColumns}
+      rows={skillsOf(skills, c)}
       empty="No skills"
     >
-      {sorted(skillsOf(skills, c), byName).map((row) => (
+      {(row) => (
         <ContentsRow
           key={row.key}
           of="skills"
@@ -156,10 +177,20 @@ export const SkillsTab = ({
             </>
           )}
         </ContentsRow>
-      ))}
+      )}
     </Contents>
   </div>
 );
+
+const serverColumns: [Column<ServerRow>, ...Column<ServerRow>[]] = [
+  { by: (row) => row.name, title: "Server" },
+  { by: (row) => row.transports.join(" "), title: "Transport" },
+  {
+    by: (row) => (row.turnedOff ? undefined : row.tools),
+    down: true,
+    title: "Tools",
+  },
+];
 
 export const ServersTab = ({
   c,
@@ -171,10 +202,11 @@ export const ServersTab = ({
   <Contents
     of="servers"
     label="MCP servers"
-    columns={["Server", "Transport", "Tools"]}
+    columns={serverColumns}
+    rows={serversOf(inventory, c)}
     empty={noneText(c, "servers")}
   >
-    {serversOf(inventory, c).map((row) => (
+    {(row) => (
       <ContentsRow
         key={row.key}
         of="servers"
@@ -195,9 +227,15 @@ export const ServersTab = ({
           </>
         )}
       </ContentsRow>
-    ))}
+    )}
   </Contents>
 );
+
+const pluginColumns: [Column<PluginRow>, ...Column<PluginRow>[]] = [
+  { by: (row) => row.name, title: "Plugin" },
+  { by: contentsOf, title: "Contents" },
+  { by: (row) => shortVersion(row.version), title: "Version" },
+];
 
 export const PluginsTab = ({
   c,
@@ -209,13 +247,11 @@ export const PluginsTab = ({
   <Contents
     of="plugins"
     label="Plugins"
-    columns={["Plugin", "Contents", "Version"]}
+    columns={pluginColumns}
+    rows={projectPlugins(inventory).filter((row) => row.configuration === c.id)}
     empty={noneText(c, "plugins")}
   >
-    {sorted(
-      projectPlugins(inventory).filter((row) => row.configuration === c.id),
-      byName
-    ).map((row) => (
+    {(row) => (
       <ContentsRow
         key={row.key}
         of="plugins"
@@ -239,6 +275,6 @@ export const PluginsTab = ({
           </>
         )}
       </ContentsRow>
-    ))}
+    )}
   </Contents>
 );

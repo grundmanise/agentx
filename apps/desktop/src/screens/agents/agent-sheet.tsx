@@ -64,7 +64,7 @@ const ON_TOP =
   "[role=menu], [role=alertdialog], [role=dialog]:not([data-slot=sheet-content]), [data-slot=sheet-overlay]";
 
 /** An arrow key goes to the agent above or below in the table, unless something else takes it. */
-const onArrowKey = (event: KeyboardEvent) => {
+const onArrowKey = (order: string[]) => (event: KeyboardEvent) => {
   const by = steps[event.key];
   if (
     by === undefined ||
@@ -81,7 +81,7 @@ const onArrowKey = (event: KeyboardEvent) => {
     return;
   }
   event.preventDefault();
-  stepAgent(by);
+  stepAgent(order, by);
 };
 
 const stepButtons = [
@@ -89,7 +89,7 @@ const stepButtons = [
   { by: 1, key: "→", label: "Next agent", track: "agents.next" },
 ] as const;
 
-const Steps = ({ id, inventory }: { id: string; inventory: InventoryEvent }) =>
+const Steps = ({ id, order }: { id: string; order: string[] }) =>
   stepButtons.map(({ by, key, label, track }) => (
     <Tooltip key={label}>
       <TooltipTrigger asChild>
@@ -98,9 +98,9 @@ const Steps = ({ id, inventory }: { id: string; inventory: InventoryEvent }) =>
           size="icon"
           track={track}
           aria-label={label}
-          disabled={besideAgent(inventory.configurations, id, by) === undefined}
+          disabled={besideAgent(order, id, by) === undefined}
           onClick={() => {
-            stepAgent(by);
+            stepAgent(order, by);
           }}
         >
           <span className={cn("flex", by === -1 && "rotate-180")}>
@@ -139,7 +139,7 @@ const Unread = ({ id }: { id: string }) => {
   );
 };
 
-const order = [
+const agentTabs = [
   "skills",
   "servers",
   "plugins",
@@ -218,18 +218,20 @@ const TabBody = ({
 
 const Agent = ({
   c,
+  order,
   inventory,
   skills,
   now,
   tab,
   onTab,
 }: AgentProps & {
+  order: string[];
   now: number;
   tab: AgentTab;
   onTab: (tab: AgentTab) => void;
 }) => {
   const universal = c.id === UNIVERSAL;
-  const tabs: AgentTab[] = universal ? universalTabs : order;
+  const tabs: AgentTab[] = universal ? universalTabs : agentTabs;
   const counts: Partial<Record<AgentTab, number>> = countsOf(
     inventory,
     skills,
@@ -237,7 +239,7 @@ const Agent = ({
   );
   return (
     <>
-      <SheetHeader actions={<Steps id={c.id} inventory={inventory} />}>
+      <SheetHeader actions={<Steps id={c.id} order={order} />}>
         <div className="flex items-center gap-4">
           <AgentLogo client={c} size={44} tooltip={false} decorative />
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -287,10 +289,13 @@ const Agent = ({
 /** The agent `c` beside the table; closed while there is none. */
 export const AgentSheet = ({
   c,
+  order,
   inventory,
   ...tabs
 }: {
   c: Configuration | undefined;
+  /** The ids of the agents, as the table has them. */
+  order: string[];
   inventory: InventoryEvent | undefined;
   skills: SkillRow[];
   now: number;
@@ -312,13 +317,14 @@ export const AgentSheet = ({
   }, [id, inventory]);
   const open = id !== undefined;
   useEffect(() => {
+    const onKeyDown = onArrowKey(order);
     if (open) {
-      window.addEventListener("keydown", onArrowKey);
+      window.addEventListener("keydown", onKeyDown);
     }
     return () => {
-      window.removeEventListener("keydown", onArrowKey);
+      window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open]);
+  }, [open, order]);
   if (!shown) {
     return null;
   }
@@ -339,7 +345,7 @@ export const AgentSheet = ({
           const { target } = event.detail.originalEvent;
           if (
             target instanceof Element &&
-            target.closest("[data-agent]") !== null
+            target.closest("[data-agent], thead") !== null
           ) {
             event.preventDefault();
           }
@@ -359,7 +365,7 @@ export const AgentSheet = ({
         }}
       >
         {kept !== undefined && inventory !== undefined && (
-          <Agent c={kept} inventory={inventory} {...tabs} />
+          <Agent c={kept} order={order} inventory={inventory} {...tabs} />
         )}
       </SheetContent>
     </Sheet>
