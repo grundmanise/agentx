@@ -452,7 +452,8 @@ export class MockCli {
    * Every file the app opened in an editor, in order, with the editor: `{ kind: "system" }` for
    * the opener plugin's open, else the editor the saved preferences held when `editor_open` ran.
    */
-  readonly editorOpens: { path: string; editor: unknown }[] = [];
+  readonly editorOpens: { path: string; editor: unknown; agent?: unknown }[] =
+    [];
   /** The source URL of every listing request the page sent serve, in order. */
   readonly listingsRead: string[] = [];
   /** The request id of every refresh and search request, in order. */
@@ -1110,6 +1111,9 @@ export class MockCli {
               ? field(this.preferences, "editor")
               : { kind: "system" },
           path,
+          ...(field(args, "agent") === undefined
+            ? {}
+            : { agent: field(args, "agent") }),
         });
         if (this.failingOpens) {
           throw new Error(`couldn't open ${path}`);

@@ -2,7 +2,9 @@
 // opens a skill's file. The system's default application is the opener plugin's open, scoped to
 // agentx home, which holds the library; an editor the app found and a command line the user typed
 // are the Rust side's `editor_open`, which takes only the file, opens it with the editor the
-// preferences hold, refuses a file outside agentx home, and runs no shell. The preference is
+// preferences hold, refuses a file outside agentx home, and runs no shell. A file an agent is set
+// up with lies elsewhere: `editor_open` opens it in every editor, once the CLI says that the file
+// is one of that agent's. The preference is
 // the app's own, in its config directory, never a machine setting: it comes with the app's
 // settings (`app-settings.ts`), as the editors found on this machine do. A browser can open no
 // editor and keeps no preferences, so there opening a file copies its path, and saving the editor
@@ -85,11 +87,12 @@ export const editorName = (editor: EditorChoice): string => {
 const fileName = (path: string) => path.split("/").at(-1) ?? path;
 
 /**
- * Opens the file at `absolutePath` in the editor the user chose. When it cannot be opened, a
- * toast says so and offers to show the file in Finder, or the file manager, instead. In a
- * browser, copies the path instead.
+ * Opens the file at `absolutePath` in the editor the user chose: a file of agentx home, or, with
+ * `agent`, a configuration id, one that agent is set up with. When it cannot be opened, a toast
+ * says so and offers to show the file in Finder, or the file manager, instead. In a browser,
+ * copies the path instead.
  */
-export const openInEditor = async (absolutePath: string) => {
+export const openInEditor = async (absolutePath: string, agent?: string) => {
   if (!inApp) {
     await copyPathInstead(absolutePath, "A browser can't open an editor");
     return;
@@ -97,9 +100,12 @@ export const openInEditor = async (absolutePath: string) => {
   const { preferences } = await appSettings();
   const { editor } = preferences;
   try {
-    await (editor.kind === "system"
+    await (editor.kind === "system" && agent === undefined
       ? openPath(absolutePath)
-      : invoke("editor_open", { path: absolutePath }));
+      : invoke("editor_open", {
+          path: absolutePath,
+          ...(agent === undefined ? {} : { agent }),
+        }));
   } catch {
     notifyFailure(
       `Couldn't open ${fileName(absolutePath)} in ${editorName(editor)}`,

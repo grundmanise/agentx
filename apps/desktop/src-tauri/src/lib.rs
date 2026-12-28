@@ -8,8 +8,8 @@
 // data setting is on (panic_reports.rs). It starts no program but the login shell, agentx and, when
 // the user asks, the editor of their choice (ADR 0001, ADR 0013). Beside the command's link, Install
 // may add one line to the login shell's startup file, so that its folder is on `PATH`. Its calls to the operating system beside that are the opener plugin,
-// which shows a path selected in Finder (the file manager elsewhere) and opens a skill's file in
-// the system's default application when the user asks, and the dialog plugin's open dialog, in
+// which shows a path selected in Finder (the file manager elsewhere) and opens a skill's file, or a
+// file an agent is set up with, in the system's default application when the user asks, and the dialog plugin's open dialog, in
 // which the user picks a snapshot to apply: it returns the path, and the app passes it to the CLI
 // without reading the file.
 
@@ -29,6 +29,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tauri::{Manager, RunEvent, State};
+use tauri_plugin_opener::OpenerExt;
 
 use supervisor::{Config, Door, End, Resolution, Supervisor};
 
@@ -189,20 +190,38 @@ fn detected(env: &HashMap<String, String>) -> Vec<editor::Detected> {
     )
 }
 
-/// Opens the file at `path` with the editor saved in the app's preferences, an editor the app
-/// found or a command line; the system's default application is the opener plugin's. The call
-/// names only the file, which must be inside agentx home, which holds the library, as the CLI
-/// resolves it from the login shell's environment. The program comes from the saved preference, which the
+/// Opens the file at `path` with the editor saved in the app's preferences: an editor the app
+/// found, a command line or the system's default application. The file must be inside agentx home,
+/// which holds the library, as the CLI resolves it from the login shell's environment, or, with
+/// `agent`, be one of the files `agentx agent show` declares for that agent. The program comes from the saved preference, which the
 /// webview writes through `preferences_write` when the user picks an editor or types a command, so
 /// the editor command is as trusted as the webview itself.
 #[tauri::command(rename_all = "snake_case")]
-async fn editor_open(app: tauri::AppHandle, sup: Sup<'_>, path: String) -> Result<(), String> {
+async fn editor_open(
+    app: tauri::AppHandle,
+    sup: Sup<'_>,
+    path: String,
+    agent: Option<String>,
+) -> Result<(), String> {
     let env = sup.login_env().await;
     let file = PathBuf::from(&path);
-    if !file.is_file() || !editor::in_scope(&file, &editor::scope_roots(&env)) {
-        return Err(format!("{path} is not a file in agentx home"));
+    let allowed = match agent {
+        Some(agent) => {
+            let shown = sup.read(&["agent", "show", "--json", "--", &agent]).await?;
+            editor::agent_files(&shown).contains(&file)
+        }
+        None => editor::in_scope(&file, &editor::scope_roots(&env)),
+    };
+    if !allowed || !file.is_file() {
+        return Err(format!("{path} is not a file the app may open"));
     }
     let editor = preferences::read(&preferences_file(&app)?).editor;
+    if editor == editor::Editor::System {
+        return app
+            .opener()
+            .open_path(path, None::<&str>)
+            .map_err(|err| err.to_string());
+    }
     let words = editor::command_for(editor::Platform::current(), &editor, &detected(&env), &file)?;
     editor::launch(&words, &env).await
 }
