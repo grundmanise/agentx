@@ -235,7 +235,7 @@ func (a Agent) Universal() *Universal {
 				to = filepath.Join(filepath.Dir(path), to)
 			}
 			if u.Changeable = a.reads == ReadsLink && path == main && to == u.Path; !u.Changeable {
-				u.Reason = a.tilde(path) + " links to it"
+				u.Reason = a.tilde(path) + " is a symlink to it"
 			}
 			return u
 		}
