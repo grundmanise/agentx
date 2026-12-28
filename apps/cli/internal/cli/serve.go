@@ -89,7 +89,7 @@ func (inv *invocation) serveScan(ctx context.Context) (scan.Inventory, error) {
 	if _, err := inv.gitVersion(ctx); err != nil {
 		return scan.Inventory{}, err
 	}
-	if err := inv.followAgents(ctx, false); err != nil && ctx.Err() == nil {
+	if err := inv.followAgents(ctx); err != nil && ctx.Err() == nil {
 		inv.out.warn("the changes of the agents' files are not recorded: " + err.Error())
 	}
 	return inv.inventory(ctx, "", false)

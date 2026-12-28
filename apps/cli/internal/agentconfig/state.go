@@ -71,19 +71,6 @@ func (o OptionState) SameValue(other OptionState) bool {
 	return errA == nil && errB == nil && Equal(a, b)
 }
 
-// Names are the paths by which one of the agent's files can be written: its
-// own and the one it leads to.
-func Names(path string) []string {
-	names := []string{path}
-	if to, err := leadsTo(path); err == nil && to != path {
-		names = append(names, to)
-	}
-	if real, err := filepath.EvalSymlinks(path); err == nil && !slices.Contains(names, real) {
-		names = append(names, real)
-	}
-	return names
-}
-
 // Facts are what an inventory says of an agent's files.
 type Facts struct {
 	Config       *ConfigFacts `json:"config"`       // null for a client without a configuration file agentx knows

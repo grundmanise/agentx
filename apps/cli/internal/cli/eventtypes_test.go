@@ -154,8 +154,9 @@ var valueLists = []valueList{
 	}, fields: []fieldRef{
 		{agentconfig.Universal{}, "How"},
 	}},
-	{name: "ChangeAuthor", values: []string{agenthistory.You, agenthistory.ByAgent, agenthistory.Outside}, fields: []fieldRef{
-		{agenthistory.Author{}, "By"},
+	{name: "ChangeAuthor", values: []string{agenthistory.You, agenthistory.Outside}, fields: []fieldRef{
+		{agenthistory.Change{}, "By"},
+		{scan.AgentChange{}, "By"},
 	}},
 	{name: "SkillOccurrenceKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory}, fields: []fieldRef{
 		{scan.SkillOccurrence{}, "Kind"},
@@ -272,7 +273,6 @@ var typeNames = map[reflect.Type]string{
 	reflect.TypeFor[agentconfig.Facts]():       "AgentFacts",
 	reflect.TypeFor[agentconfig.ConfigFacts](): "AgentConfigFacts",
 	reflect.TypeFor[agenthistory.Change]():     "AgentFileChange",
-	reflect.TypeFor[agenthistory.Author]():     "AgentChangeAuthor",
 }
 
 // tsGen writes TypeScript declarations for Go structs by the rules

@@ -144,10 +144,7 @@ Each entry of `history.changes`, one option or one instructions file:
 |---|---|---|
 | `id` | integer | names the change among those of the agent; a later change has a greater one |
 | `at` | string | when, RFC 3339 in UTC |
-| `by` | string | who: `you` for a change made in agentx, `agent` for one a session log shows an agent made, `outside` for any other |
-| `agent` | string | the configuration id of the agent, for `agent`; absent otherwise |
-| `session` | string | the id of the agent's session; absent otherwise |
-| `title` | string | the title of that session; absent when it has none |
+| `by` | string | who: `you` for a change made in agentx, `outside` for any other |
 | `file` | string | the file |
 | `option` | string | the key of the option; absent for an instructions file |
 | `old`, `new` | any JSON value | the option's value before and after, each absent where the option was not set |
@@ -604,22 +601,11 @@ Off takes away exactly that. On makes an empty `~/.agents/AGENTS.md` when there 
 
 **Credentials.** `agent show` gives every value as the file has it, and says with `secret` which ones are a credential or hold one, so that a client can hide them on screen. A value is one when a name on the way to it names a credential, such as `apiKey`, `token`, `password` or `authorization`, when it is in a map of environment variables or headers under a name the option list does not know, or when the text itself looks like a credential, such as one that starts with `ghp_`, a URL with a password or an `api_key` in its query, or a command that sends an `X-API-Key` header. Nothing of either kind of file, and nothing of their history, goes into telemetry, the hub or a snapshot.
 
-**History.** agentx keeps what changed in these files, per agent, in `history/<id>.json` in agentx home ([ADR 0030](../adr/0030-who-changed-an-agents-files-is-read-from-the-session-logs.md)). It holds what the files last said, every option with its value and every instructions file with its text, and the changes since. The first time agentx reads an agent's files it only takes down what they say. A change is of one option or one instructions file; a change of comments, order or format alone is none. Credentials are kept too, so that a change of one can be undone; only the user can read the file. The newest 500 changes are kept, and at most 1 MB of values and texts; the newest one always stays.
+**History.** agentx keeps what changed in these files, per agent, in `history/<id>.json` in agentx home ([ADR 0030](../adr/0030-the-changes-of-an-agents-files-are-kept-in-agentx-home.md)). It holds what the files last said, every option with its value and every instructions file with its text, and the changes since. The first time agentx reads an agent's files it only takes down what they say. A change is of one option or one instructions file; a change of comments, order or format alone is none. Credentials are kept too, so that a change of one can be undone; only the user can read the file. The newest 500 changes are kept, and at most 1 MB of values and texts; the newest one always stays.
 
 - Every `agentx agent` command that changes a file records its change as `you`, under the same hold of the lock, after it recorded what others changed before it.
 - [Serve](#serve) compares the files with the last record before each scan, and `agent show` before it answers. What is different is recorded as `outside`, once however many serves run, since the record is made under the lock. A changed file is read again until it reads the same twice, 50 ms apart, so that half a write is never recorded; a file that does not parse is left out until it does.
 - `at` is the time the file was last written, so a change made while nothing ran has its own time, and several made then are one. It is the time of the record when the file's own is older than the record before, as for an older file put back, and the time its folder last changed for a deleted file.
-
-**Who made it.** For a change recorded as `outside`, agentx then reads the session logs of the detected agents below. A tool call that names the file, and that started before the file was written and ended after it, makes the change that agent's. A call that writes files counts by the path it is given, and a shell command by the paths in its text: absolute, below `~` or `$HOME`, relative to the folder the session works in, or the file's folder and name apart, and those of a symlink that leads to the file.
-
-| Agent | Logs, below its configuration directory | Title |
-|---|---|---|
-| `claude-code` | `projects/*/*.jsonl` and `projects/*/*/subagents/*.jsonl` | the one the user gave the session, else the one Claude Code did |
-| `codex` | `sessions/*/*/*/*.jsonl` | its `thread_name` in `session_index.jsonl` |
-| `github-copilot` | `session-state/*/events.jsonl` | none |
-| `gemini-cli` | `tmp/*/chats/*.jsonl` | its summary |
-
-Only logs written to since the change are read, each from its end back to the change, 64 MB of one and 256 MB in all, outside the lock. A log can be behind: a change no log shows an agent for is looked up again by the next scan of serve or `agent show`, for 10 seconds after it was made, or for an hour while a call that names the file still runs. A look waits for such a call to end until one second after the change. After that the change stays `outside`. With no new change and none open, no log is read.
 
 `agentx config remove` deletes the history of every configuration it removes.
 

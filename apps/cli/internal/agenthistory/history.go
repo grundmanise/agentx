@@ -1,8 +1,7 @@
 // Package agenthistory keeps who changed what in the files of an agent
 // client, and when. For each agent it holds in agentx home what the files
 // last said and the changes seen since: agentx records its own as it makes
-// them, and any other when it finds the files different. A session log of an
-// agent client can tell that an agent made one, see Logs.
+// them, and any other when it finds the files different.
 package agenthistory
 
 import (
@@ -22,8 +21,7 @@ import (
 // Who made a change.
 const (
 	You     = "you"     // the user, in agentx
-	ByAgent = "agent"   // an agent, as its session log shows
-	Outside = "outside" // anyone else, or an agent no log shows
+	Outside = "outside" // anyone else
 )
 
 // How much one agent's history holds: the oldest changes beyond it go.
@@ -32,19 +30,15 @@ const (
 	maxBytes   = 1 << 20 // of the changes and the texts they name
 )
 
-// How long after a change a look in the session logs may still miss who made
-// it: a log can be a little behind, and a call that runs on is only written
-// there as done when it ends.
-const (
-	logBehind = 10 * time.Second
-	callRuns  = time.Hour
-)
+// slack is how far the time a file system gives a file and the clock can be
+// apart.
+const slack = 100 * time.Millisecond
 
 // Change is one change of one option, or of one instructions file.
 type Change struct {
-	ID int    `json:"id"` // grows with every change of the agent
-	At string `json:"at"` // RFC 3339 in UTC
-	Author
+	ID      int             `json:"id"` // grows with every change of the agent
+	At      string          `json:"at"` // RFC 3339 in UTC
+	By      string          `json:"by"` // you or outside
 	File    string          `json:"file"`
 	Option  string          `json:"option,omitempty"`   // the option's key; absent for an instructions file
 	Old     json.RawMessage `json:"old,omitempty"`      // the option's value before, absent when it was not set
@@ -54,28 +48,13 @@ type Change struct {
 	NewText string          `json:"new_text,omitempty"` // and after
 }
 
-// Author is who made a change.
-type Author struct {
-	By      string `json:"by"`                // you, agent or outside
-	Agent   string `json:"agent,omitempty"`   // the agent's configuration id
-	Session string `json:"session,omitempty"` // the id of the agent's session
-	Title   string `json:"title,omitempty"`   // the session's title, when it has one
-}
-
-// kept is a change as it is stored.
-type kept struct {
-	Change
-	// Open is set while a session log may still show who made the change.
-	Open bool `json:"open,omitempty"`
-}
-
 // History is what agentx keeps of one agent.
 type History struct {
 	Next    int               `json:"next"`
 	Read    time.Time         `json:"read"` // when the state was read
 	State   agentconfig.State `json:"state"`
 	Texts   map[string]string `json:"texts"`   // by hash: those of the state and of the changes
-	Changes []kept            `json:"changes"` // oldest first
+	Changes []Change          `json:"changes"` // oldest first
 
 	path  string
 	isNew bool
@@ -196,14 +175,14 @@ func (h *History) compare(state agentconfig.State, by string) {
 			}
 		}
 		slices.Sort(keys)
-		at, open := h.changedAt(is.Path, by)
+		at := h.changedAt(is.Path, by)
 		for _, key := range keys {
 			from, wasSet := was.Options[key]
 			to, isSet := is.Options[key]
 			if wasSet && isSet && from.SameValue(to) {
 				continue
 			}
-			h.add(Change{At: at, File: is.Path, Option: key, Old: from.Value, New: to.Value, Secret: from.Secret || to.Secret}, by, open)
+			h.add(Change{At: at, File: is.Path, Option: key, Old: from.Value, New: to.Value, Secret: from.Secret || to.Secret}, by)
 		}
 	}
 	paths := slices.Collect(maps.Keys(h.State.Instructions))
@@ -226,33 +205,31 @@ func (h *History) compare(state agentconfig.State, by string) {
 			to = agentconfig.Absent
 		}
 		if from != to {
-			at, open := h.changedAt(path, by)
-			h.add(Change{At: at, File: path, OldText: from, NewText: to}, by, open)
+			h.add(Change{At: h.changedAt(path, by), File: path, OldText: from, NewText: to}, by)
 		}
 	}
 }
 
-func (h *History) add(c Change, by string, open bool) {
+func (h *History) add(c Change, by string) {
 	c.ID, c.By = h.Next, by
 	h.Next++
-	h.Changes = append(h.Changes, kept{Change: c, Open: open})
+	h.Changes = append(h.Changes, c)
 }
 
-// changedAt is when the file at path changed, and whether that is known
-// well enough to find it in a session log. A change made in agentx is made
+// changedAt is when the file at path changed. A change made in agentx is made
 // now. For another it is when the file was written, or, once the file is
 // gone, when its folder last changed. A time from before the last record is
 // that of an older file put in its place since, which says nothing.
-func (h *History) changedAt(path, by string) (at string, known bool) {
+func (h *History) changedAt(path, by string) string {
 	now := time.Now()
 	info, err := os.Stat(path)
 	if err != nil {
 		info, err = os.Stat(filepath.Dir(path))
 	}
 	if by == You || err != nil || info.ModTime().After(now) || info.ModTime().Before(h.Read.Add(-slack)) {
-		return stamp(now), false
+		return stamp(now)
 	}
-	return stamp(info.ModTime()), true
+	return stamp(info.ModTime())
 }
 
 func stamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z") }
@@ -261,7 +238,7 @@ func stamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z
 func (h *History) List() (changes []Change, texts map[string]string) {
 	changes, texts = make([]Change, 0, len(h.Changes)), map[string]string{}
 	for _, c := range slices.Backward(h.Changes) {
-		changes = append(changes, c.Change)
+		changes = append(changes, c)
 		for _, hash := range []string{c.OldText, c.NewText} {
 			if text, ok := h.Texts[hash]; ok {
 				texts[hash] = text
@@ -294,41 +271,4 @@ func (h *History) trim() {
 		used[hash] = true
 	}
 	maps.DeleteFunc(h.Texts, func(hash, _ string) bool { return !used[hash] })
-}
-
-// Open lists the changes a session log may still show the maker of.
-func (h *History) Open() []Change {
-	var open []Change
-	for _, c := range h.Changes {
-		if c.Open {
-			open = append(open, c.Change)
-		}
-	}
-	return open
-}
-
-// Settle takes in what a look at now found for each of the changes, by id. A
-// change no log shows an agent for stays open while a later look may. It
-// reports whether anything changed.
-func (h *History) Settle(looks map[int]Look, now time.Time) bool {
-	changed := false
-	for i := range h.Changes {
-		c := &h.Changes[i]
-		look, ok := looks[c.ID]
-		if !c.Open || !ok {
-			continue
-		}
-		at, _ := time.Parse(time.RFC3339, c.At)
-		wait := logBehind
-		if look.Running {
-			wait = callRuns
-		}
-		if look.By != nil {
-			c.Author = *look.By
-		}
-		if look.By != nil || now.Sub(at) > wait {
-			c.Open, changed = false, true
-		}
-	}
-	return changed
 }
