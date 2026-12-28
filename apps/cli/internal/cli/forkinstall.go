@@ -13,6 +13,7 @@ import (
 
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
+	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
@@ -638,6 +639,9 @@ func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targ
 			inv.stagePlacement(m, p, t, f.libPath, asCopy, edit.copiesOf(f.name), done)
 		}
 		edit.addCopies(f.name, done.copies)
+		if done.tookOver() {
+			inv.moveInSets(m, []home.SetMove{{From: inv.machineSkillID(f.name), To: hubSetSkill(f.name)}})
+		}
 		if err := edit.stage(m, inv.dirs.Home); err != nil {
 			m.Discard()
 			return err
@@ -653,6 +657,10 @@ func (inv *invocation) applyHubInstall(ctx context.Context, in *hubInstall, targ
 		if in.managed.UpstreamRemoved != "" {
 			m.Ref(f.gitDir, lineage.UpstreamRemovedRef(f.name), in.managed.UpstreamRemoved, "")
 		}
+		inv.moveInSets(m, []home.SetMove{{
+			From: scan.SourceSkillID(in.managed.Import.Source, in.managed.Import.Dir()),
+			To:   hubSetSkill(f.name),
+		}})
 	}
 	return m.Apply(inv.refs(ctx))
 }

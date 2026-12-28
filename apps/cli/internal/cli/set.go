@@ -439,6 +439,31 @@ func namesOf(skills []home.SetSkill) string {
 	return strings.Join(slices.Compact(names), ", ")
 }
 
+// moveInSets stages on m the skills that take another logical id in every
+// set that holds them, see home.MoveInSets. A sets file that cannot be read
+// is a warning and stays as it is: the skills change all the same.
+func (inv *invocation) moveInSets(m *home.Mutation, moves []home.SetMove) {
+	if err := home.MoveInSets(m, moves); err != nil {
+		inv.out.warn(err.Error() + ", so no set was changed")
+	}
+}
+
+// hubSetSkill is the hub skill called name, as a set keeps it.
+func hubSetSkill(name string) home.SetSkill {
+	return home.SetSkill{ID: scan.HubSkillID(name), Name: name}
+}
+
+// machineSkillID is the logical id of the machine's own skill whose
+// directory is named dir, "" for a machine that has no id yet, and so no
+// sets.
+func (inv *invocation) machineSkillID(dir string) string {
+	machine, err := home.KnownMachineID(inv.dirs.Home, inv.env)
+	if err != nil || machine == "" {
+		return ""
+	}
+	return scan.MachineSkillID(machine, dir)
+}
+
 // skillHere is one skill a set command can name: what a set keeps of it,
 // its name the one it has in the library, or its directory's.
 type skillHere struct {

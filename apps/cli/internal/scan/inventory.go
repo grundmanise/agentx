@@ -558,6 +558,13 @@ func HubSkillID(name string) string { return id("skill", OriginHub, name) }
 // directory is named dir, on the machine with the id machine.
 func MachineSkillID(machine, dir string) string { return id("skill", OriginMachine, machine, dir) }
 
+// LocalPluginSkillID is the logical id of the skill whose directory is named
+// dir in the plugin with the logical id plugin, which comes from no
+// marketplace, on the machine with the id machine.
+func LocalPluginSkillID(machine, plugin, dir string) string {
+	return id("skill", OriginPlugin, plugin, dir, machine)
+}
+
 // origin is the logical id of the skill at an occurrence, the name in it and
 // where the skill comes from: a plugin's skill by the plugin, a skill in an
 // agent's built-in skills directory by the agent, a library skill by what
@@ -569,7 +576,7 @@ func (s *Scan) origin(a pendingAdd, kind string) (logical, name string, origin S
 	case a.plugin != nil:
 		origin = SkillOrigin{Kind: OriginPlugin, Plugin: a.plugin.LogicalID}
 		if a.plugin.Marketplace == "" {
-			return id("skill", OriginPlugin, a.plugin.LogicalID, name, s.MachineID), name, origin
+			return LocalPluginSkillID(s.MachineID, a.plugin.LogicalID, name), name, origin
 		}
 		return id("skill", OriginPlugin, a.plugin.LogicalID, name), name, origin
 	case a.builtIn:

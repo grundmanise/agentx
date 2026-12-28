@@ -1,0 +1,269 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/grundmanise/agentx/apps/cli/internal/home"
+	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
+	"github.com/grundmanise/agentx/apps/cli/internal/scan"
+)
+
+// scanned is the inventory of a scan of h.
+func scanned(t *testing.T, h *harness) scan.Inventory {
+	t.Helper()
+	var inventory scan.Inventory
+	b, err := json.Marshal(h.inventory(t))
+	if err == nil {
+		err = json.Unmarshal(b, &inventory)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return inventory
+}
+
+// setNow is a set as the inventory of h has it: its color and the names of
+// its skills on the machine, "gone" for one that is not.
+func setNow(t *testing.T, h *harness, name string) string {
+	t.Helper()
+	inventory := scanned(t, h)
+	for _, set := range inventory.Sets {
+		if set.Name != name {
+			continue
+		}
+		names := []string{set.Color}
+		for _, id := range set.Skills {
+			at := "gone"
+			for _, sk := range inventory.Skills {
+				if sk.LogicalID == id {
+					at = sk.Name
+				}
+			}
+			names = append(names, at)
+		}
+		return strings.Join(names, " ")
+	}
+	return "no set"
+}
+
+// eventNow is the one set event of a JSON run, as "<name> <color> <skill>...".
+func eventNow(h *harness, args ...string) string {
+	h.t.Helper()
+	ev := h.one(h.mustRun(append([]string{"--json", "set"}, args...)...).stdout, "set")
+	now := fmt.Sprintf("%s %s", ev["name"], ev["color"])
+	for _, sk := range ev["skills"].([]any) {
+		now += " " + sk.(map[string]any)["name"].(string)
+	}
+	return now
+}
+
+// TestSet runs every set command in one home. A set holds skills of any
+// origin, a command that changes nothing leaves the version file as it was,
+// and a skill that left the machine keeps its place until it is removed.
+func TestSet(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	pluginHome(t, h)
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--name", "beta")
+	writeFile(t, mkdirs(t, filepath.Join(h.home, ".claude", "skills", "notes"), "SKILL.md"), skill("notes", "Take notes"))
+
+	equal(t, "create", eventNow(h, "create", " Client work ", "alpha", "formatter:format", "notes"), "Client work red alpha format notes")
+	equal(t, "create an empty one", eventNow(h, "create", "archive"), "archive orange")
+	equal(t, "in the inventory", setNow(t, h, "Client work"), "red alpha format notes")
+
+	equal(t, "add", eventNow(h, "add", "client WORK", "beta", "alpha"), "Client work red alpha format notes beta")
+	before := readVersion(t, h)
+	equal(t, "add what it holds", eventNow(h, "add", "Client work", "beta"), "Client work red alpha format notes beta")
+	equal(t, "remove what it does not hold", eventNow(h, "remove", "archive", "beta"), "archive orange")
+	equal(t, "edit to what it is", eventNow(h, "edit", "archive", "--color", "orange"), "archive orange")
+	equal(t, "the version after changing nothing", readVersion(t, h), before)
+
+	equal(t, "edit", eventNow(h, "edit", "client work", "--name", "Clients", "--color", "blue"), "Clients blue alpha format notes beta")
+	equal(t, "the version after a change", readVersion(t, h), before+1)
+	equal(t, "remove", eventNow(h, "remove", "Clients", "notes"), "Clients blue alpha format beta")
+
+	h.mustRun("skill", "remove", "beta")
+	equal(t, "a skill that left the machine", setNow(t, h, "Clients"), "blue alpha format gone")
+	contains(t, "the list", h.mustRun("set", "list").stdout, "alpha, format\n")
+	h.mustRun("skill", "add", s.url, "--name", "beta")
+	equal(t, "a skill that is back", setNow(t, h, "Clients"), "blue alpha format beta")
+	h.mustRun("skill", "remove", "beta")
+	equal(t, "remove a skill that left the machine", eventNow(h, "remove", "Clients", "beta"), "Clients blue alpha format")
+
+	var names []any
+	for _, ev := range h.eventsOfType(h.mustRun("--json", "set", "list").stdout, "set") {
+		names = append(names, ev["name"])
+	}
+	equal(t, "the list by name", fmt.Sprint(names), "[archive Clients]")
+	equal(t, "delete", eventNow(h, "delete", "clients"), "Clients blue alpha format")
+	equal(t, "the deleted set", setNow(t, h, "Clients"), "no set")
+	equal(t, "its skill", h.listed("alpha")["kind"], lineage.KindManaged)
+}
+
+// TestSetRefusals: a refused command writes nothing, not even the skills it
+// was given that are there, and a sets file agentx cannot read is left as it
+// is and costs a scan its sets alone.
+func TestSetRefusals(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	pluginHome(t, h)
+	h.mustRun("skill", "add", s.url, "--name", "alpha")
+	h.mustRun("set", "create", "Writing")
+	h.mustRun("set", "create", "Archive")
+	path := filepath.Join(h.agentx, "sets.json")
+	before := fileBody(t, path)
+	for _, c := range []struct {
+		name    string
+		args    []string
+		exit    int
+		message string
+	}{
+		{"a skill that is not here", []string{"add", "Writing", "alpha", "zzz"}, 5, `this machine has no skill called "zzz"`},
+		{"a skill to remove that is not here", []string{"remove", "Writing", "zzz"}, 5, `this machine has no skill called "zzz"`},
+		{"a name two skills have", []string{"add", "Writing", "alpha", "format"}, 6, `"format" names 2 skills: formatter:format, linter:format`},
+		{"a set that is not there", []string{"add", "Zzz", "alpha"}, 5, `there is no set called "Zzz"`},
+		{"a name that is taken", []string{"create", "WRITING"}, 6, `there is a set called "Writing" already`},
+		{"a rename to a name that is taken", []string{"edit", "Archive", "--name", "writing"}, 6, `there is a set called "Writing" already`},
+		{"an unknown color", []string{"create", "New", "--color", "mauve"}, 1, `unknown color "mauve"`},
+		{"an edit of nothing", []string{"edit", "Writing"}, 1, "give the set a new --name, a new --color or both"},
+	} {
+		out := h.run(append([]string{"--json", "set"}, c.args...)...)
+		equal(t, c.name+": exit", out.exit, c.exit)
+		contains(t, c.name+": message", h.one(out.stdout, "error")["message"].(string), c.message)
+		equal(t, c.name+": the sets file", fileBody(t, path), before)
+	}
+
+	writeFile(t, path, "not json")
+	equal(t, "an unreadable file: exit", h.run("set", "create", "New").exit, 10)
+	equal(t, "an unreadable file: left as it was", fileBody(t, path), "not json")
+	inventory := scanned(t, h)
+	equal(t, "an unreadable file: warnings", fmt.Sprint(inventory.Warnings), "[parse "+path+": not a sets file, ignored]")
+	equal(t, "an unreadable file: sets", len(inventory.Sets), 0)
+}
+
+func TestValidSetName(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]string{
+		"  Client work ":        "Client work",
+		strings.Repeat("é", 60): strings.Repeat("é", 60),
+		strings.Repeat("é", 61): "",
+		"  ":                    "",
+		"two\nlines":            "",
+		"an escape \x1b[31m":    "",
+		"not utf-8 \xff":        "",
+	} {
+		got, err := validSetName(name)
+		if got != want || (err != nil) != (want == "") {
+			t.Errorf("validSetName(%q) = %q, %v, want %q", name, got, err, want)
+		}
+	}
+}
+
+func TestNextSetColor(t *testing.T) {
+	t.Parallel()
+	equal(t, "the first color no set has", nextSetColor([]home.Set{{Color: "red"}, {Color: "amber"}}), "orange")
+	var sets []home.Set
+	for _, color := range home.SetColors {
+		sets = append(sets, home.Set{Color: color})
+	}
+	equal(t, "every color taken", nextSetColor(sets), "red")
+	equal(t, "every color taken, the next set", nextSetColor(append(sets, home.Set{Color: "red"})), "orange")
+}
+
+// TestSkillsMatching: what names a skill, and that a skill of the library is
+// meant before one outside it, and an exact id before both.
+func TestSkillsMatching(t *testing.T) {
+	t.Parallel()
+	list := []skillHere{
+		{SetSkill: home.SetSkill{ID: "id-library", Name: "pdf"}, library: []string{"pdf", "pdf-two"}},
+		{SetSkill: home.SetSkill{ID: "id-outside", Name: "pdf"}},
+		{SetSkill: home.SetSkill{ID: "id-acme", Name: "format"}, plugin: "acme"},
+		{SetSkill: home.SetSkill{ID: "id-acme-two", Name: "format"}, plugin: "acme"},
+		{SetSkill: home.SetSkill{ID: "id-notes", Name: "notes"}},
+	}
+	for arg, want := range map[string][]string{
+		"pdf":         {"id-library"},
+		"pdf-two":     {"id-library"},
+		"id-outside":  {"id-outside"},
+		"acme:format": {"id-acme", "id-acme-two"},
+		"format":      {"id-acme", "id-acme-two"},
+		"notes":       {"id-notes"},
+		"zzz":         nil,
+	} {
+		var got []string
+		for _, sk := range skillsMatching(list, arg) {
+			got = append(got, sk.ID)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("skillsMatching(%q) = %v, want %v", arg, got, want)
+		}
+	}
+	contains(t, "two plugins of one name", ambiguousSkill("format", list[2:4]).Error(), `"format" names 2 skills: id-acme, id-acme-two`)
+}
+
+// TestSetsFollowASkill: a skill that takes another logical id and stays the
+// skill the user knows keeps its sets, in the command that gives it the id,
+// and a fork beside its source starts in none.
+func TestSetsFollowASkill(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	h.withIdentity("Ada Lovelace", "ada@example.com")
+	h.mustRun("skill", "add", s.url, "--name", "alpha")
+	writeFile(t, mkdirs(t, filepath.Join(h.library, "notes"), "SKILL.md"), skill("notes", "Take notes"))
+	h.mustRun("set", "create", "Writing", "alpha", "notes")
+
+	h.mustRun("skill", "fork", "alpha", "--name", "beside")
+	equal(t, "a fork beside its source", setNow(t, h, "Writing"), "red alpha notes")
+	h.mustRun("skill", "fork", "alpha")
+	equal(t, "a fork in its place", setNow(t, h, "Writing"), "red alpha notes")
+	h.mustRun("skill", "rename", "alpha", "omega")
+	equal(t, "a rename", setNow(t, h, "Writing"), "red omega notes")
+	h.mustRun("skill", "import", "notes")
+	equal(t, "an import", setNow(t, h, "Writing"), "red omega notes")
+
+	sets, err := home.LoadSets(h.agentx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "what the set keeps", fmt.Sprint(sets[0].Skills), fmt.Sprint([]home.SetSkill{hubSetSkill("omega"), hubSetSkill("notes")}))
+}
+
+// TestSetsFollowASkillToItsSource: a skill no tool recorded that an install
+// or an import takes over from its source keeps its sets, under the name its
+// SKILL.md gives it too, and so do the machine's own skills when the machine
+// takes a new id.
+func TestSetsFollowASkillToItsSource(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	s := h.newSourceRepo("skills", true)
+	s.skill("skills/writer", "writer", "Writes", nil)
+	s.skill("skills/alpha", "alpha", "The first letter", nil)
+	s.commit("two skills")
+	vercelInstall(t, h, s, "skills/writer", "old-writer")
+	h.writeLock(h.lockPath(), map[string]lockEntry{"old-writer": {
+		Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/writer/SKILL.md",
+	}})
+	writeFile(t, mkdirs(t, filepath.Join(h.home, ".claude", "skills", "notes"), "SKILL.md"), skill("notes", "Take notes"))
+	alpha := filepath.Join(h.home, ".claude", "skills", "alpha")
+	if err := copyTreeTo(filepath.Join(s.work, "skills", "alpha"), alpha); err != nil {
+		t.Fatal(err)
+	}
+	h.mustRun("set", "create", "Writing", "old-writer", "alpha", "notes")
+
+	h.mustRun("machine", "reset-id")
+	equal(t, "a new machine id", setNow(t, h, "Writing"), "red old-writer alpha notes")
+	h.mustRun("skill", "import", "old-writer")
+	h.mustRun("skill", "add", s.url, "--name", "alpha")
+	equal(t, "taken over from their source", setNow(t, h, "Writing"), "red writer alpha notes")
+	for _, sk := range scanned(t, h).Skills {
+		if sk.Name == "alpha" || sk.Name == "writer" {
+			equal(t, sk.Name+": origin", sk.Origin.Kind, scan.OriginSource)
+		}
+	}
+}

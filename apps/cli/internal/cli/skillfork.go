@@ -312,6 +312,24 @@ func (fk *forking) installs() (added, removed []home.Install) {
 	return added, removed
 }
 
+// setMoves is the skill the fork fk takes the place of, whose sets follow it
+// to the fork: a renamed skill, one forked in its place, and one an import
+// takes over. A fork beside its source starts in no set.
+func (inv *invocation) setMoves(fk *forking) []home.SetMove {
+	var from string
+	switch {
+	case fk.mode == modeRename:
+		from = scan.HubSkillID(fk.src.name)
+	case !fk.inPlace:
+		return nil
+	case fk.src.kind == lineage.KindManaged:
+		from = scan.SourceSkillID(fk.src.rec.Import.Source, fk.src.rec.Import.Dir())
+	default:
+		from = inv.machineSkillID(fk.src.name)
+	}
+	return []home.SetMove{{From: from, To: hubSetSkill(fk.target)}}
+}
+
 // checkForking runs the refusals of a fork that need no git but the
 // store's branches, before anything changes: a fork forked under
 // its own name, a name agentx cannot give the fork or that a branch
@@ -740,7 +758,7 @@ func (inv *invocation) applyFork(ctx context.Context, fk *forking, done *placeme
 		if src.kind == kindPlugin {
 			copiesOf = "" // a plugin's skill has no copy_mode of agentx's
 		}
-		return inv.createFork(ctx, fk.gitDir, fk.target, fk.dir, fk.commit, copiesOf, fk.targets, done)
+		return inv.createFork(ctx, fk.gitDir, fk.target, fk.dir, fk.commit, copiesOf, fk.targets, inv.setMoves(fk), done)
 	}
 	return inv.forkInPlace(ctx, fk, records[src.name], changed, done)
 }
@@ -817,6 +835,7 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 		m.Discard()
 		return err
 	}
+	inv.moveInSets(m, inv.setMoves(fk))
 	return m.Apply(inv.refs(ctx))
 }
 
