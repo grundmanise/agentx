@@ -696,7 +696,7 @@
   --grid-template-columns-server: 1fr 170px 130px 120px;
   /* The Agents page: its table, and the options, changes and an option's changes in its sheet. */
   --grid-template-columns-agent: minmax(0, 1.9fr) 52px 52px 52px
-    minmax(92px, 1.1fr) 72px minmax(108px, 1.1fr) 76px;
+    minmax(92px, 1.1fr) minmax(108px, 1.1fr) 76px;
   --grid-template-columns-agent-option: minmax(0, 1.5fr) minmax(0, 1fr) 150px
     32px;
   --grid-template-columns-agent-change: 104px 150px minmax(0, 1fr)

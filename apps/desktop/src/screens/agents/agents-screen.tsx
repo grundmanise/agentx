@@ -7,15 +7,20 @@ import { useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
 import { SortHead } from "#/components/sort-head.tsx";
+import { byPopularity } from "#/lib/agent-popularity.ts";
 import { useNow } from "#/lib/now.ts";
 import { useRouteKey } from "#/lib/route-key.ts";
 import { sortRows, useTableSort } from "#/lib/table-sort.ts";
 import type { Column, Sort } from "#/lib/table-sort.ts";
 import { AgentRow } from "#/screens/agents/agent-row.tsx";
 import { AgentSheet } from "#/screens/agents/agent-sheet.tsx";
-import { countsOf, instructionsCell } from "#/screens/agents/counts.ts";
+import {
+  countsOf,
+  instructionsCell,
+  totalOf,
+} from "#/screens/agents/counts.ts";
 import type { Counts } from "#/screens/agents/counts.ts";
-import { inOrder, openAgent } from "#/screens/agents/open.ts";
+import { openAgent } from "#/screens/agents/open.ts";
 import type { AgentTab } from "#/screens/agents/open.ts";
 import { projectRows } from "#/screens/skills/projection.ts";
 import { UNIVERSAL } from "#/screens/skills/sightings.ts";
@@ -40,27 +45,23 @@ const columns: Column<Row>[] = [
   },
   {
     by: ({ c }) =>
-      c.files?.config?.error === undefined ? c.files?.config?.set : undefined,
-    down: true,
-    title: "Config",
-  },
-  {
-    by: ({ c }) =>
       c.files?.last_change ? Date.parse(c.files.last_change.at) : undefined,
     down: true,
     title: "Last change",
   },
 ];
 
-/** The rows sorted, but for Universal, which stays first. */
-const arranged = (rows: Row[], sort: Sort | undefined) => [
-  ...rows.filter(({ c }) => c.id === UNIVERSAL),
-  ...sortRows(
-    rows.filter(({ c }) => c.id !== UNIVERSAL),
-    columns,
-    sort
-  ),
-];
+/** The rows sorted, the most used agent first until they are, but for Universal, which stays first. */
+const arranged = (rows: Row[], sort: Sort | undefined) => {
+  const others = rows.filter(({ c }) => c.id !== UNIVERSAL);
+  others.sort(
+    (a, b) => totalOf(b.counts) - totalOf(a.counts) || byPopularity(a.c, b.c)
+  );
+  return [
+    ...rows.filter(({ c }) => c.id === UNIVERSAL),
+    ...sortRows(others, columns, sort),
+  ];
+};
 
 export const AgentsScreen = () => {
   const inventory = useAppStore((s) => s.inventory);
@@ -73,7 +74,7 @@ export const AgentsScreen = () => {
     inventory === undefined
       ? []
       : arranged(
-          inOrder(inventory.configurations).map((c) => ({
+          inventory.configurations.map((c) => ({
             c,
             counts: countsOf(inventory, skills, c),
           })),
