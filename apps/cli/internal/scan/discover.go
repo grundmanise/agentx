@@ -112,28 +112,13 @@ func (s *scanner) skillsIn(dir string) []occurrence {
 	realDir := s.realPath(dir)
 	var broken []string
 	for _, e := range entries {
-		name := e.Name()
-		if strings.HasPrefix(name, ".") || name == "node_modules" {
-			continue
+		p, ok, dangling := s.skillAt(dir, realDir, e)
+		if dangling {
+			broken = append(broken, e.Name())
 		}
-		path := filepath.Join(dir, name)
-		symlink := e.Type()&os.ModeSymlink != 0
-		resolved := filepath.Join(realDir, name)
-		if symlink {
-			if resolved = s.realPath(path); resolved == "" {
-				broken = append(broken, name)
-				continue
-			}
-		} else if !e.IsDir() {
-			continue
+		if ok {
+			found = append(found, p)
 		}
-		if info, err := os.Stat(resolved); err != nil || !info.IsDir() {
-			continue
-		}
-		if info, err := os.Stat(filepath.Join(resolved, "SKILL.md")); err != nil || !info.Mode().IsRegular() {
-			continue
-		}
-		found = append(found, occurrence{path: path, resolved: resolved, symlink: symlink, info: s.skill(resolved)})
 	}
 	if len(broken) == 1 {
 		s.warn(filepath.Join(dir, broken[0]) + ": broken symlink, skipped")
@@ -142,6 +127,33 @@ func (s *scanner) skillsIn(dir string) []occurrence {
 	}
 	s.listings[dir] = found
 	return found
+}
+
+// skillAt reads the entry e of the skills directory dir, realDir being its
+// real path. ok is false for an entry that is no skill, see skillsIn, and
+// dangling says that it is a broken symlink.
+func (s *scanner) skillAt(dir, realDir string, e os.DirEntry) (p occurrence, ok, dangling bool) {
+	name := e.Name()
+	if strings.HasPrefix(name, ".") || name == "node_modules" {
+		return occurrence{}, false, false
+	}
+	path := filepath.Join(dir, name)
+	symlink := e.Type()&os.ModeSymlink != 0
+	resolved := filepath.Join(realDir, name)
+	if symlink {
+		if resolved = s.realPath(path); resolved == "" {
+			return occurrence{}, false, true
+		}
+	} else if !e.IsDir() {
+		return occurrence{}, false, false
+	}
+	if info, err := os.Stat(resolved); err != nil || !info.IsDir() {
+		return occurrence{}, false, false
+	}
+	if info, err := os.Stat(filepath.Join(resolved, "SKILL.md")); err != nil || !info.Mode().IsRegular() {
+		return occurrence{}, false, false
+	}
+	return occurrence{path: path, resolved: resolved, symlink: symlink, info: s.skill(resolved)}, true, false
 }
 
 // pluginSkills lists the skills at a path a plugin names: the path itself

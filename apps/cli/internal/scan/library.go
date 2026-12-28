@@ -1,6 +1,7 @@
 package scan
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -28,18 +29,43 @@ func ReadLibrary(dir string) ([]LibrarySkill, []string) {
 	return skills, s.sortedWarnings()
 }
 
+// ReadLibrarySkill reads the one skill called name of the library at dir,
+// by the rules of ReadLibrary. It lists the library, so that name matches a
+// directory's name exactly on a file system that ignores case, and reads
+// the files of that skill alone.
+func ReadLibrarySkill(dir, name string) (LibrarySkill, bool) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return LibrarySkill{}, false
+	}
+	i := slices.IndexFunc(entries, func(e os.DirEntry) bool { return e.Name() == name })
+	if i < 0 {
+		return LibrarySkill{}, false
+	}
+	s := newScanner(nil)
+	p, ok, _ := s.skillAt(dir, s.realPath(dir), entries[i])
+	if !ok {
+		return LibrarySkill{}, false
+	}
+	return librarySkillOf(p), true
+}
+
+func librarySkillOf(p occurrence) LibrarySkill {
+	return LibrarySkill{
+		Name:         filepath.Base(p.path),
+		Path:         p.path,
+		ResolvedPath: p.resolved,
+		ContentHash:  p.info.hash(),
+	}
+}
+
 // librarySkills lists the skills of the library at dir, sorted by name,
 // through this scanner, so that a directory it listed already, as a scan
 // lists the library for every client that reads it, is not read again.
 func (s *scanner) librarySkills(dir string) []LibrarySkill {
 	var skills []LibrarySkill
 	for _, p := range s.skillsIn(dir) {
-		skills = append(skills, LibrarySkill{
-			Name:         filepath.Base(p.path),
-			Path:         p.path,
-			ResolvedPath: p.resolved,
-			ContentHash:  p.info.hash(),
-		})
+		skills = append(skills, librarySkillOf(p))
 	}
 	sort.Slice(skills, func(i, j int) bool { return skills[i].Name < skills[j].Name })
 	return skills
