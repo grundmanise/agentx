@@ -84,7 +84,7 @@ const handshakeTimeout = 10 * time.Second
 // once, if it needs any. The inventory a scan or serve emits is inventory's,
 // which lists the library too.
 func (inv *invocation) scan(ctx context.Context, project string, handshake bool) (scan.Inventory, error) {
-	return inv.scanMachine(ctx, project, handshake, false)
+	return inv.scanMachine(ctx, project, handshake, false, false)
 }
 
 // inventory is the scan that is emitted, by agentx scan and by
@@ -115,11 +115,14 @@ func (inv *invocation) scan(ctx context.Context, project string, handshake bool)
 // instead would call every managed skill unmanaged, which is not true.
 // skill list, which exists to report the lineage, still fails on it.
 func (inv *invocation) inventory(ctx context.Context, project string, handshake bool) (scan.Inventory, error) {
-	return inv.scanMachine(ctx, project, handshake, true)
+	return inv.scanMachine(ctx, project, handshake, true, false)
 }
 
 // scanMachine is scan and inventory, the library read when library says so.
-func (inv *invocation) scanMachine(ctx context.Context, project string, handshake, library bool) (scan.Inventory, error) {
+// With identified, the library's skills carry the logical ids their lineage
+// gives them, as in the inventory that lists the library, and a store git
+// cannot read is an error.
+func (inv *invocation) scanMachine(ctx context.Context, project string, handshake, library, identified bool) (scan.Inventory, error) {
 	timeout := handshakeTimeout
 	if v := inv.env["AGENTX_HANDSHAKE_TIMEOUT"]; handshake && v != "" {
 		d, err := time.ParseDuration(v)
@@ -147,6 +150,7 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 	var listing *skillContext // what the library entries are built from, read with the rest; nil lists none
 	var installs []home.Install
 	var arrivals []home.Arrival
+	sets := []scan.Set{}                  // the user's sets, when listed
 	var machine scan.Machine              // this machine and where agentx keeps its files, when listed
 	var settings scan.Settings            // the settings nothing else in the inventory carries, when listed
 	var sources []scan.Source             // the sources of the settings, when listed
@@ -172,8 +176,11 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 			// read before the scan that names every skill.
 			var records map[string]lineage.Record
 			var recordsErr error
-			if listed {
+			if listed || identified {
 				records, recordsErr = inv.lineageRecords(ctx)
+			}
+			if identified && recordsErr != nil {
+				return recordsErr
 			}
 			sc = scan.Read(scan.Options{
 				Dirs:       inv.dirs,
@@ -219,6 +226,12 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 			if files, err = inv.agentFiles(); err != nil {
 				return err
 			}
+			// The user's sets, read the same way.
+			stored, err := home.LoadSets(inv.dirs.Home)
+			if err != nil {
+				sc.Warn(err.Error() + ", ignored")
+			}
+			sets = inventorySets(stored)
 			if !inv.forksWarned {
 				// Read, not written, under serve, where the update check
 				// reads it at the same time.
@@ -277,6 +290,7 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 	if arrivals != nil {
 		inventory.Arrivals = arrivals
 	}
+	inventory.Sets = sets
 	if listed {
 		inventory.Machine, inventory.Settings, inventory.Sources, inventory.UpdatesChecked = machine, settings, sources, checked
 	}
@@ -302,6 +316,19 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 		}
 	}
 	return inventory, nil
+}
+
+// inventorySets are sets as an inventory lists them.
+func inventorySets(sets []home.Set) []scan.Set {
+	listed := make([]scan.Set, 0, len(sets))
+	for _, s := range sets {
+		ids := make([]string, 0, len(s.Skills))
+		for _, sk := range s.Skills {
+			ids = append(ids, sk.ID)
+		}
+		listed = append(listed, scan.Set{Name: s.Name, Color: s.Color, Skills: ids})
+	}
+	return listed
 }
 
 // instanceID is fresh per process; AGENTX_INSTANCE_ID fixes it for tests.

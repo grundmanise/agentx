@@ -28,6 +28,9 @@ const inputVariants = cva(
           "border-input-border bg-input-bg h-input-search pr-input-search-right pl-input-search-left type-secondary",
         // The default, in the mono face: a URL or a command.
         mono: "border-input-border bg-input-bg h-input px-input type-input-mono",
+        // The name of a set in its place in the sidebar: a nested nav item's height, radius and
+        // type, with room at its left for the item's icon.
+        nav: "border-input-border bg-input-bg rounded-shell-nav pl-nav-field type-nav h-8 pr-2.5",
         // The Sources search: `add-search.height`, with room at its left for the
         // magnifier of its `InputGroupAddon`.
         search:

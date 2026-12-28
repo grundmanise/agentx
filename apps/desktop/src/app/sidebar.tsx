@@ -1,15 +1,17 @@
 import type { ReactNode } from "react";
-import { Link, useLocation } from "react-router";
+import { useLocation } from "react-router";
 
 import { screenOf, useLastRoute } from "#/app/kept-screens.tsx";
 import { SOURCES_PATH, screens } from "#/app/screens.ts";
 import type { Screen } from "#/app/screens.ts";
+import { SidebarSets } from "#/app/sidebar-sets.tsx";
 import { AgentxMark } from "#/components/agentx-mark.tsx";
 import { ArrowUpIcon } from "#/components/icons/arrow-up.tsx";
+import { NavLink } from "#/components/nav-item.tsx";
 import { Badge, BadgeButton } from "#/components/ui/badge.tsx";
 import { plural } from "#/lib/plural.ts";
 import { trackAttribute } from "#/lib/track.ts";
-import { cn } from "#/lib/utils.ts";
+import { useOpenSet } from "#/screens/skills/sets.ts";
 import { UpdateSkillsDialog } from "#/screens/skills/update-dialog.tsx";
 import {
   UPDATE_PILL_ID,
@@ -28,9 +30,11 @@ const MachineLabel = () => {
 };
 
 /**
- * One nav item, active on its own routes. A nested screen has a path of its own, outside its
- * parent's, so Skills is active on a skill and on Update review, and Sources alone on its page.
- * It goes back to the route its screen last showed, such as the skill selected there.
+ * One screen's nav item, active on its own routes. A nested screen has a path of its own, outside
+ * its parent's, so Skills is active on a skill and on Update review, and Sources alone on its page;
+ * a set has an item of its own, active in place of Skills while the set is open. The item goes back
+ * to the route its screen last showed, such as the skill selected there; Skills, while a set is
+ * open, to every skill.
  */
 const NavItem = ({
   screen: { icon: ScreenIcon, label, path, track },
@@ -42,25 +46,18 @@ const NavItem = ({
   /** A pill at the item's right end, within the link. */
   badge?: ReactNode;
 }) => {
-  const active = screenOf(useLocation().pathname)?.path === path;
+  const showing = screenOf(useLocation().pathname)?.path === path;
+  const inSet = useOpenSet() !== undefined;
   return (
-    <Link
+    <NavLink
       to={useLastRoute(path)}
-      {...trackAttribute(`sidebar.${track}`)}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "rounded-shell-nav type-nav gap-nav-icon flex items-center px-2.5",
-        nested ? "h-8" : "h-nav",
-        active
-          ? "bg-shell-nav-active-bg text-shell-nav-active-text"
-          : "text-shell-nav-text hover:text-text-primary"
-      )}
-    >
-      {/* The icon takes the link's text colour, so it brightens with the label. */}
-      <ScreenIcon />
-      <span className="flex-1">{label}</span>
-      {badge}
-    </Link>
+      track={`sidebar.${track}`}
+      active={showing && !inSet}
+      nested={nested}
+      icon={<ScreenIcon />}
+      label={label}
+      end={badge}
+    />
   );
 };
 
@@ -106,11 +103,18 @@ export const Sidebar = () => (
         <MachineLabel />
       </div>
     </div>
-    <nav aria-label="Main" className="gap-nav flex flex-col">
+    <nav aria-label="Main" className="gap-nav flex min-h-0 flex-col">
       {screens.map((s) => (
-        <div key={s.path} className="gap-nav flex flex-col">
+        <div
+          key={s.path}
+          className={
+            s.children === undefined
+              ? "gap-nav flex flex-none flex-col"
+              : "gap-nav flex min-h-0 flex-col"
+          }
+        >
           {s.path === "/skills" ? (
-            <div className="relative flex flex-col">
+            <div className="relative flex flex-none flex-col">
               <NavItem screen={s} />
               <UpdatePill />
             </div>
@@ -119,7 +123,7 @@ export const Sidebar = () => (
           )}
           {s.children !== undefined && (
             // Nested screens hang off a `shell.nav-tree` rule under their parent's icon.
-            <div className="gap-nav border-shell-nav-tree ml-4.5 flex flex-col border-l pl-2">
+            <div className="gap-nav border-shell-nav-tree ml-4.5 flex min-h-0 flex-col border-l pl-2">
               {s.children.map((child) => (
                 <NavItem
                   key={child.path}
@@ -130,6 +134,7 @@ export const Sidebar = () => (
                   }
                 />
               ))}
+              {s.path === "/skills" && <SidebarSets />}
             </div>
           )}
         </div>

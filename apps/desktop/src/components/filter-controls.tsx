@@ -16,6 +16,7 @@ import { FilterIcon } from "#/components/icons/filter.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Checkbox } from "#/components/ui/checkbox.tsx";
+import { Spinner } from "#/components/ui/spinner.tsx";
 import { ToggleGroup, ToggleGroupItem } from "#/components/ui/toggle-group.tsx";
 import { Toggle } from "#/components/ui/toggle.tsx";
 import { trackAttribute } from "#/lib/track.ts";
@@ -330,16 +331,20 @@ export const Segmented = <T extends string>({
 
 /**
  * A row of a many-of group in the popover (AGENTS): checkbox, what the caller shows, a label. The
- * whole row is the label of its checkbox, so a click anywhere on it toggles the box.
+ * whole row is the label of its checkbox, so a click anywhere on it toggles the box. While
+ * `pending`, the command of its last click runs: it takes no other and ends with a `Spinner`.
  */
 export const CheckOption = ({
   checked,
   onChange,
+  pending = false,
   children,
   track,
 }: Tracked & {
-  checked: boolean;
+  /** "indeterminate" for a row that stands for several of which some are checked. */
+  checked: boolean | "indeterminate";
   onChange: (checked: boolean) => void;
+  pending?: boolean;
   children: ReactNode;
 }) => {
   const id = useId();
@@ -352,14 +357,54 @@ export const CheckOption = ({
         id={id}
         checked={checked}
         track={track}
+        aria-busy={pending ? true : undefined}
         onCheckedChange={(next) => {
-          onChange(next === true);
+          if (!pending) {
+            onChange(next === true);
+          }
         }}
       />
       {children}
+      {pending && (
+        <span className="text-text-muted ml-auto flex">
+          <Spinner />
+        </span>
+      )}
     </label>
   );
 };
+
+/** A row at the end of a list of `CheckOption`s that does something, such as create what was typed. */
+export const ActionOption = ({
+  icon,
+  pending = false,
+  onClick,
+  children,
+  track,
+}: Tracked & {
+  /** In the checkboxes' column; a `Spinner` takes its place while `pending`. */
+  icon: ReactNode;
+  pending?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) => (
+  <button
+    type="button"
+    {...trackAttribute(track)}
+    aria-busy={pending ? true : undefined}
+    onClick={() => {
+      if (!pending) {
+        onClick();
+      }
+    }}
+    className="rounded-popover-row hover:bg-popover-row-hover type-secondary text-text-primary flex h-8.5 w-full items-center gap-2.5 px-2 text-left"
+  >
+    <span className="size-checkbox flex flex-none items-center justify-center">
+      {pending ? <Spinner /> : icon}
+    </span>
+    <span className="truncate">{children}</span>
+  </button>
+);
 
 /**
  * The expand toggle, beside the sort toggle: one icon button on the ghost fill, like the sort

@@ -215,6 +215,7 @@ const row = (
   name: "review",
   pills: [],
   published: false,
+  sets: [],
   sightings,
   universal: false,
   ...extra,

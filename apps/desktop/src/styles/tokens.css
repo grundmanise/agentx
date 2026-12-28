@@ -158,6 +158,10 @@
   --color-shell-nav-active-text: var(--gray-50);
   --color-shell-nav-tree: var(--gray-800);
   --color-shell-nav-badge-bg: var(--color-accent-primary);
+  --color-shell-nav-count: var(--gray-500);
+  /* A set in the sidebar with dragged skills over it: `lime-400` at 8% inside an accent edge. */
+  --color-shell-nav-drop-bg: rgb(212 255 79 / 0.08);
+  --color-shell-nav-drop-border: var(--color-accent-primary);
   --color-shell-topbar-text: var(--gray-300);
   --color-shell-status-published: var(--color-accent-primary);
   --color-shell-status-pending: var(--color-accent-yours);
@@ -269,6 +273,22 @@
   --color-table-header-text: var(--gray-200);
   --color-add-skill-row-hover: var(--gray-880);
   --color-update-skills-row-hover: var(--gray-880);
+
+  /* Sets: the colour the user gives one, and its chip in the detail pane */
+  --color-set-red: var(--red-200);
+  --color-set-orange: var(--orange-200);
+  --color-set-amber: var(--amber-200);
+  --color-set-lime: var(--lime-200);
+  --color-set-green: var(--green-200);
+  --color-set-teal: var(--teal-200);
+  --color-set-sky: var(--sky-200);
+  --color-set-blue: var(--blue-200);
+  --color-set-violet: var(--violet-200);
+  --color-set-pink: var(--pink-200);
+  --color-set-tag-text: var(--gray-200);
+  --color-set-chip-bg: var(--gray-920);
+  --color-set-chip-hover: var(--gray-880);
+  --color-set-chip-text: var(--gray-200);
 
   /* Skill glyph */
   --color-glyph-idle: var(--gray-400);
@@ -509,6 +529,9 @@
   --radius-input: 9999px;
   --radius-textarea: 12px;
   --radius-row: 12px;
+  --radius-set-dot: 50%;
+  --radius-set-chip: 9999px;
+  --radius-drag-label: 10px;
   --radius-table-row: 14px;
   --radius-card: 18px;
   --radius-card-tile: 10px;
@@ -602,6 +625,10 @@
   --height-nav: 36px;
   --gap-nav: 2px;
   --gap-nav-icon: 11px;
+  --padding-nav-field: 36px;
+  --max-width-row-tag: 110px;
+  --max-width-drag-label: 260px;
+  --max-width-set-choice: 200px;
   --width-command: 460px;
   --height-command: 32px;
   --height-status: 30px;
@@ -643,9 +670,11 @@
   --padding-row-left: 14px;
   --gap-row: 12px;
   --gap-row-line: 3px;
+  --gap-row-tags: 10px;
   --gap-row-inline: 8px;
   --gap-rows: 2px;
   --padding-rows: 2px;
+  --padding-row-tags-top: 1px;
   --width-row-glyph: 18px;
   --padding-group: 14px;
   --padding-group-top: 4px;
@@ -776,6 +805,8 @@
   --max-height-add-skill-list: 264px;
   --width-add-skill-search: 224px;
   --max-height-update-skills-list: 400px;
+  --max-height-set-picker-list: 272px;
+  --max-height-set-choices: 112px;
   --width-filter-tags: 264px;
   --max-height-filter-tags: 112px;
   --max-height-agent-list: 240px;

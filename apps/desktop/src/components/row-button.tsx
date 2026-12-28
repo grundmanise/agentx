@@ -2,6 +2,7 @@
 // its hit area covers the row, so a click anywhere on the row or Enter on the name runs it. A part
 // of the row with a click or a tooltip of its own is positioned, so that it sits above the hit area.
 import { cva } from "class-variance-authority";
+import type { MouseEvent } from "react";
 
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
@@ -31,11 +32,13 @@ export const RowButton = ({
   /** Whether the row is the one shown beside the list. */
   current: boolean;
   describedBy?: string;
-  onClick: () => void;
+  /** Called with the click, or with the one Enter makes on the name. */
+  onClick: (event: MouseEvent) => void;
   ring?: boolean;
 }) => (
   <button
     type="button"
+    data-slot="row-button"
     {...trackAttribute(track)}
     aria-describedby={describedBy}
     aria-current={current ? "true" : undefined}

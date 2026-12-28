@@ -102,6 +102,7 @@ const machine = (
     plugins: [],
     scan_counter: 1,
     schema_version: 8,
+    sets: [],
     settings: { ignore_system_files: true },
     skills: [...skills.map((s) => s.node), ...loose],
     sources: [],

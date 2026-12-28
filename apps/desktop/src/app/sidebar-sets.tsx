@@ -1,0 +1,151 @@
+import type { SkillSet } from "#/cli/events.gen.ts";
+import { AddIcon } from "#/components/icons/add.tsx";
+import {
+  NavButton,
+  NavCount,
+  NavLink,
+  NavNameField,
+} from "#/components/nav-item.tsx";
+import { SetDot } from "#/components/set-tag.tsx";
+import { DROP_NEW_SET, dropOnSet, useDrag } from "#/screens/skills/drag.ts";
+import { openSet, setPath } from "#/screens/skills/open.ts";
+import { useSkillRows } from "#/screens/skills/rows.ts";
+import {
+  createSet,
+  renameSet,
+  SET_NAME_LIMIT,
+  setLabel,
+  startNaming,
+  stopNaming,
+  useNaming,
+  useOpenSet,
+  useSets,
+} from "#/screens/skills/sets.ts";
+import { usePending } from "#/store/runner.ts";
+
+/** One set: a click opens it, and skills are dropped on it. Rename turns it into a field. */
+const SetItem = ({
+  set: { color, name },
+  count,
+  active,
+}: {
+  set: SkillSet;
+  /** How many of its skills are on this machine. */
+  count: number;
+  active: boolean;
+}) => {
+  const drop = dropOnSet(name);
+  const over = useDrag((s) => s.over === drop);
+  const pending = usePending(setLabel(name));
+  const renaming = useNaming(
+    ({ naming }) => naming?.kind === "set" && naming.name === name
+  );
+  const dot = <SetDot color={color} size="md" />;
+  if (renaming) {
+    return (
+      <NavNameField
+        icon={dot}
+        label={`New name for ${name}`}
+        initial={name}
+        maxLength={SET_NAME_LIMIT}
+        onSave={async (typed) => {
+          const renamed = await renameSet(name, typed);
+          if (renamed) {
+            stopNaming();
+          }
+          return renamed;
+        }}
+        onCancel={stopNaming}
+      />
+    );
+  }
+  return (
+    <NavLink
+      to={setPath(name)}
+      track="sidebar.set"
+      nested
+      active={active}
+      icon={dot}
+      label={name}
+      drop={drop}
+      over={over}
+      end={<NavCount n={count} pending={pending} />}
+    />
+  );
+};
+
+/** New set, which turns into the field its name is typed in; skills dropped on it go into the set. */
+const NewSet = () => {
+  const over = useDrag((s) => s.over === DROP_NEW_SET);
+  const naming = useNaming((s) => s.naming);
+  if (naming?.kind === "new") {
+    return (
+      <NavNameField
+        icon={<AddIcon />}
+        label="Name of the new set"
+        placeholder="Name the set"
+        maxLength={SET_NAME_LIMIT}
+        onSave={async (typed, leaving) => {
+          const name = await createSet(typed, naming.rows);
+          if (name === undefined) {
+            return false;
+          }
+          stopNaming();
+          if (!leaving) {
+            openSet(name);
+          }
+          return true;
+        }}
+        onCancel={stopNaming}
+      />
+    );
+  }
+  return (
+    <NavButton
+      track="sidebar.new-set"
+      nested
+      icon={<AddIcon />}
+      label="New set"
+      drop={DROP_NEW_SET}
+      over={over}
+      onClick={() => {
+        startNaming({ kind: "new", rows: [] });
+      }}
+    />
+  );
+};
+
+/**
+ * The sets under Skills, after Sources: A to Z, each with its dot and count, then New set. Only
+ * the sets scroll when the window has no room for all of them.
+ */
+export const SidebarSets = () => {
+  const sets = useSets();
+  const open = useOpenSet();
+  const counts = new Map<string, number>();
+  for (const set of useSkillRows().flatMap((row) => row.sets)) {
+    counts.set(set.name, (counts.get(set.name) ?? 0) + 1);
+  }
+  return (
+    <>
+      {sets.length > 0 && (
+        <ul
+          aria-label="Sets"
+          data-drop-list=""
+          className="gap-nav m-0 flex min-h-8 list-none flex-col overflow-y-auto p-0"
+        >
+          {sets.map((set) => (
+            <li key={set.name} className="flex flex-none flex-col">
+              <SetItem
+                set={set}
+                count={counts.get(set.name) ?? 0}
+                active={set.name === open?.name}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      <NewSet />
+    </>
+  );
+};

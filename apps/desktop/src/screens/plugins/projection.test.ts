@@ -142,6 +142,7 @@ const inventory: InventoryEvent = {
   ],
   scan_counter: 1,
   schema_version: 8,
+  sets: [],
   settings: { ignore_system_files: true },
   skills: [skill],
   sources: [],

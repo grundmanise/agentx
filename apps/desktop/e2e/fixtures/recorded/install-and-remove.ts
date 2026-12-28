@@ -2140,6 +2140,7 @@ export const recording: Recording = {
       ],
       scan_counter: 6,
       schema_version: 9,
+      sets: [],
       settings: {
         ignore_system_files: true,
         telemetry: "off",

@@ -142,6 +142,9 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `shell.nav-active-bg` | `gray-910` | Active nav item |
 | `shell.nav-active-text` | `gray-50` | Active nav item label |
 | `shell.nav-tree` | `gray-800` | 1px rule to the left of the nav items nested under another |
+| `shell.nav-count` | `gray-500` | Count at the end of a set's nav item |
+| `shell.nav-drop-bg` | `lime-400/8` | A set, or New set, with dragged skills over it (§6 "Sets") |
+| `shell.nav-drop-border` | `accent.primary` | Its 2px outline |
 | `shell.nav-badge-bg` | `accent.primary` | Inbox count badge (digits `on-accent`) |
 | `shell.topbar-text` | `gray-300` | Command field placeholder and icon (`text.secondary` on hover), hub status label |
 | `shell.status-published` | `accent.primary` | Hub status dot, nothing to publish (halo `lime-400/15`) |
@@ -271,6 +274,16 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `table.header-text` | `gray-200` | Column titles, lighter than the text of the rows under them |
 | `add-skill.row-hover` | `gray-880` | Hover on a skill row of the Add skill dialog |
 | `update-skills.row-hover` | `gray-880` | Hover on a skill row of the Update skills dialog, before its run |
+
+#### Sets
+
+| Token | Primitive | Element |
+| --- | --- | --- |
+| `set.red` … `set.pink` | `red-200`, `orange-200`, `amber-200`, `lime-200`, `green-200`, `teal-200`, `sky-200`, `blue-200`, `violet-200`, `pink-200` | A set's dot, in the ten colours the CLI names. Pale, so that a set's lime is never read as the accent |
+| `set.tag-text` | `gray-200` | A set's name on a row |
+| `set.chip-bg` | `gray-920` | A set's chip in the detail pane |
+| `set.chip-hover` | `gray-880` | The chip under the pointer |
+| `set.chip-text` | `gray-200` | Its name |
 
 #### Skill glyph
 
@@ -579,6 +592,9 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `row.padding` | 11 12 11 14 | `py-row pr-row-right pl-row-left` | Split list row |
 | `row.gap` | 12 | `gap-row` | Glyph → text |
 | `row.line-gap` | 3 | `gap-row-line` | Name row → description |
+| `row.tags-gap` | 10 | `gap-row-tags` | Between the sets on a row |
+| `row.tags-top` | 1 | `pt-row-tags-top` | Above the line of sets, besides `row.line-gap` |
+| `row.tag-max-width` | 110 | `max-w-row-tag` | A set on a row that shows several; one alone takes the line |
 | `row.inline-gap` | 8 | `gap-row-inline` | Name → pills → chips |
 | `row.spacing` | 2 | `gap-rows`, `pt-rows` | Between rows; `pt-rows` on a row of the Skills list, which places each row itself |
 | `row.glyph-col` | 18 | `w-row-glyph` | Glyph column |
@@ -738,6 +754,10 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `filter-tags.width` | 264 | `w-filter-tags` | The agent filter chip's panel of tags: from the chip to the sort toggle's right edge |
 | `filter-tags.max-height` | 112 | `max-h-filter-tags` | The tags in that panel: three rows and half of a fourth, cut through its names at the panel's bottom edge; they scroll past it |
 | `agent-list.max-height` | 240 | `max-h-agent-list` | The list of agents in an agent list card, running to the card's top and bottom edges; it scrolls past it |
+| `set-picker.list-max-height` | 272 | `max-h-set-picker-list` | The set picker's list; it scrolls past it |
+| `set-choices.max-height` | 112 | `max-h-set-choices` | The sets of the Create skill dialog; they scroll past it |
+| `set-choice.max-width` | 200 | `max-w-set-choice` | A set's name there |
+| `drag-label.max-width` | 260 | `max-w-drag-label` | The label beside the pointer while skills are dragged |
 | `key-hint.padding` | 3 8 | `py-key-hint-y px-key-hint` | Key hint (`esc`, `⌘K`) |
 | `key-hint.gap` | 2 | `gap-key-hint` | Between the keys of a combination (`⌘` `K`) |
 | `toast.offset` | 24 | none: `--inset-toast`, passed to Sonner's `offset` in `Toaster` (`src/components/ui/sonner.tsx`) | Below the title bar (`shell.titlebar-height` + `toast.offset` from the top edge) and from the right edge |
@@ -800,6 +820,9 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `add-skill.row-radius` | 10 | Skill row of the Add skill dialog |
 | `update-skills.row-radius` | 10 | Skill row of the Update skills dialog |
 | `shell.nav-radius` | 10 | Nav item |
+| `set.dot-radius` | 50% | A set's dot |
+| `set.chip-radius` | 9999 | A set's chip in the detail pane |
+| `drag-label.radius` | 10 | The label beside the pointer while skills are dragged |
 | `shell.logo-radius` | 8 | Sidebar product mark |
 | `shell.status-radius` | 9999 | Hub status |
 | `shell.status-dot-radius` | 50% | The publish status dot (`rounded-shell-status-dot`) |
@@ -960,6 +983,19 @@ The chip after the Filter button echoes the agent filter (`FilterTagsChip`). One
 
 A client with no bundled logo shows two letters of its name, drawn as an image like every other logo: the initials of its first two words when the name has more than one (words split at spaces, hyphens and underscores), or its first letter and the next for one word. They are semibold, on a round tint that fills the logo's box with no padding: `monogram.N.bg` behind, `monogram.N.text` for the letters, read from the tokens as the page has them, where N comes from a hash of the name, so a client keeps its hue everywhere and on every launch. Ten hues tell more clients apart than one white tile with a letter did, and the dark tint sits with the app's surfaces where a white tile would glare.
 
+### Sets
+
+A set is its dot and its name wherever it shows (`src/components/set-tag.tsx`): the dot is 6px on a row, 8 in the sidebar, a chip and a picker, 12 as a swatch. The name alone tells one set from another, so the colour is never the only sign.
+
+- **On a row**, among every skill: one line under the description, in `type.row-desc`, at most three sets, then "+n" with the rest in its tooltip. A row in no set has no such line. Inside an open set no row shows its sets.
+- **In the detail pane**: a chip per set under the description, 28 high, and a round ghost button that opens the picker; with no set, a ghost button with a label.
+- **The picker** (`src/screens/skills/set-picker.tsx`): a popover with 8px padding, a list search field, a checkbox row per set and, for a name no set has, a row that makes it. For several skills a set that holds some of them has a dash. A row whose command runs ends with a `Spinner`.
+- **The menu of an open set**, a `MoreIcon` button in the place of the Skills header's actions: Rename, the ten colours as a radio group of swatches in one row, the set's ringed, and Delete in `tone.danger.fg`. Delete asks nothing, since no skill goes and the toast has Undo.
+
+**Dragging.** A row drags its skill, a checked row every checked one, and a group's or plugin's header the skills listed under it, onto a set in the sidebar or onto New set. A press is a drag once the pointer has moved 6px, so a click still selects. A label with the skill's name or the count follows the pointer, on the menu's surface, the item under it takes `shell.nav-drop-bg` and `shell.nav-drop-border`, and the list of sets scrolls while the pointer is at its top or bottom edge. Escape gives up. The screens take no pointer meanwhile, so nothing tints or opens under a drag, and a move of the pointer renders nothing but the two items the target leaves and enters. The picker does the same without dragging.
+
+**Several at once.** A checkbox takes the glyph's place in a row while the row is pointed at or the box has the focus, and in every row while any is checked. Cmd or Ctrl with a click checks a row too. The floating bar (§4 "Overlays") counts the checked skills, then holds Add to set, which opens the picker, inside an open set Remove from set, and a ghost icon button that clears the checks. The checks go when the picker closes after a pick, and when another set opens.
+
 ### Skill glyph (16px, leading the row)
 
 The dot and fork glyphs say one thing: whether there is an action to take. `glyph.update` (the accent) when the skill has an update to apply, else `glyph.idle`. Whether a skill is enabled is not the glyph's to say: a row in no agent client is washed out (`row.off`) instead.
@@ -1094,7 +1130,7 @@ While files or folders are dragged over the app's window, `src/app/drop-to-hub.t
 
 ### Create skill dialog
 
-`src/screens/skills/create-dialog.tsx`. Two fields, each with its label in `type.secondary` `text.secondary` and its rule as a hint under it: Name, mono and focused on open, and Description. A hint whose rule the field breaks turns `tone.danger.fg`, the field is `aria-invalid` and the confirm is disabled. A name the CLI refuses shows the refusal under Name in place of the rule; any other refusal shows under Description. The dialog stays pending until the inventory that follows lists the new skill; it then selects the skill. The Created toast carries Open editor, which opens its `SKILL.md` as Edit does (§6 "Edit (detail pane)"). With Open editor after creating a skill on (Settings, Editor), the file opens by itself once the skill is selected, and the toast has no action.
+`src/screens/skills/create-dialog.tsx`. Two fields, each with its label in `type.secondary` `text.secondary` and its rule as a hint under it: Name, mono and focused on open, and Description. A hint whose rule the field breaks turns `tone.danger.fg`, the field is `aria-invalid` and the confirm is disabled. A name the CLI refuses shows the refusal under Name in place of the rule; any other refusal shows under Description. The dialog stays pending until the inventory that follows lists the new skill; it then selects the skill. The Created toast carries Open editor, which opens its `SKILL.md` as Edit does (§6 "Edit (detail pane)"). With Open editor after creating a skill on (Settings, Editor), the file opens by itself once the skill is selected, and the toast has no action. Once there is a set, the last row holds the sets as choice pills, any of, each with its dot, and the open set picked.
 
 ### Add skill dialog
 
@@ -1209,7 +1245,7 @@ shadcn's Button Group (`src/components/ui/button-group.tsx`): ghost buttons side
 
 ### Skills header
 
-The Skills list column's header: the page title and the skill count on the left; on the right, `button.gap` apart, Check updates and Add, a button group whose action opens the Add skill dialog and whose menu opens the Create skill dialog (§6 "Button group"). The menu holds Create skill alone, as Sources sits under Skills in the sidebar. Check updates is a ghost `icon-sm` button with the refresh icon, as tall as the group, named by its label, which its tooltip shows (§6 "Tooltip"); while the check runs it is pending (§6): `aria-busy`, with a `Spinner` in the refresh icon's place until the check ends, in the same square and ghost fill. Its progress is a toast with Cancel; when the check ends with an update the app offers, the toast goes and the Update skills dialog opens (§6 "Update skills dialog"), else a toast says there is none. Icon-only keeps the header controls inside the header's right padding, ending where the filter row ends, with room for a three-digit count at every window size, down to the minimum window.
+The Skills list column's header: the page title and the skill count on the left; on the right, `button.gap` apart, Check updates and Add, a button group whose action opens the Add skill dialog and whose menu opens the Create skill dialog (§6 "Button group"). The menu holds Create skill alone, as Sources sits under Skills in the sidebar. Check updates is a ghost `icon-sm` button with the refresh icon, as tall as the group, named by its label, which its tooltip shows (§6 "Tooltip"); while the check runs it is pending (§6): `aria-busy`, with a `Spinner` in the refresh icon's place until the check ends, in the same square and ghost fill. Its progress is a toast with Cancel; when the check ends with an update the app offers, the toast goes and the Update skills dialog opens (§6 "Update skills dialog"), else a toast says there is none. Icon-only keeps the header controls inside the header's right padding, ending where the filter row ends, with room for a three-digit count at every window size, down to the minimum window. While a set is open, the title is its name, truncated, with the count of its skills, and its menu (§6 "Sets") is the one control on the right.
 
 ### Skills list
 
@@ -1231,6 +1267,7 @@ shadcn's Hover Card (`src/components/ui/hover-card.tsx`) shows rich content, suc
 
 `popover.width`, `popover.radius`, `overlay.bg` with 1px `overlay.border` and `popover.shadow`, 14px padding, `popover.gap` between groups, `popover.offset` below its anchor. Each group opens with a caption in `popover.caption`: a row of choice pills that wraps (Toggles, `kind="choice-pill"`: `type.secondary`, count `type.technical-sm` `text.caption`; a pressed one `button.secondary-bg`, `text.primary`), any of, the first standing for no choice and clearing the others, and agent rows of `popover.row-radius` with the round checkbox, a 20px logo and the name. A ghost reset shows while a filter is applied. A click outside or Escape closes it.
 
+- SHOW has a choice for the skills in no set, among every skill, once there is a set.
 - The popover never leaves the window: it is at most `popover.max-height` high and scrolls inside that.
 - AGENTS lists Universal first, then every other agent by name. A machine can have dozens of agent configurations, so the group shows six rows, plus every row that is checked or was since the popover opened, and a small ghost button under them that shows the rest and hides them again. With seven rows or fewer it shows them all and no button.
 
@@ -1312,7 +1349,7 @@ A key or key combination such as `esc` or `⌘K` (`KbdGroup` and `Kbd`, `src/com
 
 ### Inputs
 
-`input.height`, `input.bg`, `input.border`, `input.radius`, padding 0 `input.padding-x`, `type.input`; focus `input.border-focus`. `type.input-mono` for URLs and commands. Search fields are shadcn's Input Group (`src/components/ui/input-group.tsx`): the magnifier on the left, in `input.placeholder` like the placeholder. List search field (Input `list-search`): `input.search-height`, `input.radius`, `input.search-padding`, `type.secondary`, the `xs` magnifier. Sources search (Input `search`): `add-search.height`, the same radius and padding, `type.input`, the `sm` magnifier.
+`input.height`, `input.bg`, `input.border`, `input.radius`, padding 0 `input.padding-x`, `type.input`; focus `input.border-focus`. `type.input-mono` for URLs and commands. Search fields are shadcn's Input Group (`src/components/ui/input-group.tsx`): the magnifier on the left, in `input.placeholder` like the placeholder. List search field (Input `list-search`): `input.search-height`, `input.radius`, `input.search-padding`, `type.secondary`, the `xs` magnifier. Sources search (Input `search`): `add-search.height`, the same radius and padding, `type.input`, the `sm` magnifier. The name of a set in the sidebar (Input `nav`): 32 high, `shell.nav-radius`, `type.nav`, its text where the nav item's label is.
 
 - An option's value in a row (Input `inline`): `input.inline-height`, `type.technical-sm`, no border and no fill until it is pointed at (`input.border`) or holds the focus (`input.bg`), so a list of fields reads as a list of values.
 - A text of several lines (`src/components/ui/textarea.tsx`): `input.bg`, `input.border`, `textarea.radius`, `type.code`, as tall as its `rows`, the same focus and danger borders.
@@ -1367,6 +1404,8 @@ Left of the sync status, `button.gap` apart (`src/app/app-update-status.tsx`, wh
 ### Sidebar
 
 The nav items in sidebar order, `shell.nav-gap` apart. A screen nested under another, Sources under Skills, sits under its parent, indented to its parent's icon, behind a 1px `shell.nav-tree` rule, 32 high. A parent is active on its own routes and not on its nested screen's: Skills is active on a skill and on Update review, Sources alone on its page.
+
+The sets (§6 "Sets") come after Sources, by name, each 32 high with its dot in the icon's place and the count of its skills at the end, a `Spinner` while a command changes the set. Then comes New set, there with no set too. When the window has no room for them all, the sets alone scroll, and the open one is brought into view. An open set is the active item, in place of Skills. New set, and a set that is renamed, turns into a field in its own place (Input `nav`): Enter or leaving it saves, Escape cancels, and it stays, pending, until the inventory with the name arrives.
 
 While the last update check found an update the app offers (one with no pending merge), the Skills item shows the update pill (§6 "Pills (status)") at its right end, 8 in and centred on it. The pill is a sibling of the link laid over it, never inside it, so a click opens the Update skills dialog (§6 "Update skills dialog") and goes nowhere. It goes once no update is left.
 

@@ -9,7 +9,7 @@ import { useRouteKey } from "#/lib/route-key.ts";
 
 /** Shows the item at `path`, whatever its screen hides. */
 export const openItem = (path: string) => {
-  navigateTo(path, { opened: true });
+  navigateTo(path, { state: { opened: true } });
 };
 
 const wasOpened = (state: unknown) =>

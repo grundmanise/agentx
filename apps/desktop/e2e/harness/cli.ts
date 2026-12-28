@@ -787,6 +787,7 @@ export class MockCli {
                     machine: thisMachine,
                     mcp_servers: [],
                     plugins: [],
+                    sets: [],
                     settings: { ignore_system_files: true },
                     skills: [],
                     sources: [],

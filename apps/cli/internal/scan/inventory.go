@@ -39,6 +39,7 @@ type Inventory struct {
 	Library        []LibraryEntry  `json:"library"`   // filled in by the caller, which reads the lineage
 	Installs       []home.Install  `json:"installs"`  // filled in by the caller, as installs.json holds them
 	Arrivals       []home.Arrival  `json:"arrivals"`  // filled in by the caller, as arrivals.json holds them
+	Sets           []Set           `json:"sets"`      // filled in by the caller, from sets.json
 	Adoptable      []Adoptable     `json:"adoptable"` // filled in by the caller, from the other tools' install records
 	MCPServers     []Server        `json:"mcp_servers"`
 	Plugins        []Plugin        `json:"plugins"`
@@ -230,6 +231,14 @@ type LibraryEntry struct {
 	Placements      []LibraryPlacement `json:"placements"`
 }
 
+// Set is one of the user's sets of skills: its skills by logical id, one
+// that is no longer on this machine included, in the order they were added.
+type Set struct {
+	Name   string   `json:"name"`
+	Color  string   `json:"color"`
+	Skills []string `json:"skills"`
+}
+
 // Adoptable is what one other tool installed on this machine from one
 // source, as agentx skill import judges that tool's install records: the
 // skills it can adopt, the ones agentx manages already and the ones it
@@ -385,6 +394,7 @@ func Read(o Options) *Scan {
 			Library:        []LibraryEntry{},
 			Installs:       []home.Install{},
 			Arrivals:       []home.Arrival{},
+			Sets:           []Set{},
 			Adoptable:      []Adoptable{},
 			MCPServers:     []Server{},
 			Plugins:        []Plugin{},
@@ -552,6 +562,24 @@ func (s *Scan) add(a pendingAdd) *Skill {
 	return node
 }
 
+// SourceSkillID is the logical id of the skill whose directory in the shared
+// source with the canonical URL url is named dir.
+func SourceSkillID(url, dir string) string { return id("skill", OriginSource, url, dir) }
+
+// HubSkillID is the logical id of the hub skill called name.
+func HubSkillID(name string) string { return id("skill", OriginHub, name) }
+
+// MachineSkillID is the logical id of the machine's own skill whose
+// directory is named dir, on the machine with the id machine.
+func MachineSkillID(machine, dir string) string { return id("skill", OriginMachine, machine, dir) }
+
+// LocalPluginSkillID is the logical id of the skill whose directory is named
+// dir in the plugin with the logical id plugin, which comes from no
+// marketplace, on the machine with the id machine.
+func LocalPluginSkillID(machine, plugin, dir string) string {
+	return id("skill", OriginPlugin, plugin, dir, machine)
+}
+
 // origin is the logical id of the skill at an occurrence, the name in it and
 // where the skill comes from: a plugin's skill by the plugin, a skill in an
 // agent's built-in skills directory by the agent, a library skill by what
@@ -563,7 +591,7 @@ func (s *Scan) origin(a pendingAdd, kind string) (logical, name string, origin S
 	case a.plugin != nil:
 		origin = SkillOrigin{Kind: OriginPlugin, Plugin: a.plugin.LogicalID}
 		if a.plugin.Marketplace == "" {
-			return id("skill", OriginPlugin, a.plugin.LogicalID, name, s.MachineID), name, origin
+			return LocalPluginSkillID(s.MachineID, a.plugin.LogicalID, name), name, origin
 		}
 		return id("skill", OriginPlugin, a.plugin.LogicalID, name), name, origin
 	case a.builtIn:
@@ -573,12 +601,12 @@ func (s *Scan) origin(a pendingAdd, kind string) (logical, name string, origin S
 		name = lib
 		switch o := s.Origins[lib]; o.Kind {
 		case OriginSource:
-			return id("skill", OriginSource, o.Source, o.Name), o.Name, SkillOrigin{Kind: OriginSource, Source: o.Source}
+			return SourceSkillID(o.Source, o.Name), o.Name, SkillOrigin{Kind: OriginSource, Source: o.Source}
 		case OriginHub:
-			return id("skill", OriginHub, o.Name), o.Name, SkillOrigin{Kind: OriginHub}
+			return HubSkillID(o.Name), o.Name, SkillOrigin{Kind: OriginHub}
 		}
 	}
-	return id("skill", OriginMachine, s.MachineID, name), name, SkillOrigin{Kind: OriginMachine}
+	return MachineSkillID(s.MachineID, name), name, SkillOrigin{Kind: OriginMachine}
 }
 
 // librarySkill is the name of the library skill an occurrence is: the

@@ -110,7 +110,7 @@ func (inv *invocation) skillNew(ctx context.Context, name, description string) e
 	}
 	var done placements
 	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
-		if err := inv.createFork(ctx, gitDir, name, name, commit, name, targets, &done); err != nil {
+		if err := inv.createFork(ctx, gitDir, name, name, commit, name, targets, nil, &done); err != nil {
 			return err
 		}
 		inv.recordInstalls([]home.Install{home.HubInstall(name)}, nil)
@@ -146,8 +146,9 @@ func (inv *invocation) newSkillRoom(libPath string) error {
 // records one for the skill called copiesOf, which is the fork itself for
 // a new skill and the skill it was forked from for a fork beside it. Every
 // input is read again first: the branches, for a name another command took
-// meanwhile, and the library entry.
-func (inv *invocation) createFork(ctx context.Context, gitDir, name, dir, commit, copiesOf string, targets []placeTarget, done *placements) error {
+// meanwhile, and the library entry. moves are the skills whose sets follow
+// them to the fork, see moveInSets.
+func (inv *invocation) createFork(ctx context.Context, gitDir, name, dir, commit, copiesOf string, targets []placeTarget, moves []home.SetMove, done *placements) error {
 	records, err := inv.listLineage(ctx, gitDir)
 	if err != nil {
 		return storeFailure(err)
@@ -200,6 +201,7 @@ func (inv *invocation) createFork(ctx context.Context, gitDir, name, dir, commit
 		m.Discard()
 		return err
 	}
+	inv.moveInSets(m, moves)
 	return m.Apply(inv.refs(ctx))
 }
 
