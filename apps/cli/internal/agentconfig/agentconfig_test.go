@@ -137,7 +137,8 @@ func TestTheOptionsOfASchema(t *testing.T) {
 {"path":["statusLine","command"],"type":"string"}
 {"path":["statusLine","look"],"type":"object"}
 {"path":["statusLine","look","color"],"type":"string"}
-{"path":["statusLine","type"],"type":"enum","choices":["command"]}
+{"path":["statusLine","text"],"type":"string"}
+{"path":["statusLine","type"],"type":"enum","choices":["command","text"]}
 {"path":["timeout"],"type":"integer"}
 {"path":["verbose"],"type":"boolean","accepts":["object"]}`
 	equal(t, "the options", strings.Join(got, "\n"), want)
