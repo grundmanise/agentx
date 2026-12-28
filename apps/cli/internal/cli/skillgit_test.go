@@ -115,9 +115,9 @@ func libraryDecoys(t *testing.T, h *harness, n int) {
 	}
 }
 
-// libraryReads runs fn with every read of the library counted and answers
+// libraryReads runs fn with every read of the whole library counted and answers
 // how many it made. readLibrary is the one way this package reads the
-// library, so this counts the reads of a run whatever asked for them.
+// whole library, so this counts the reads of a run whatever asked for them.
 // Swapping it is safe only in a test that does not call t.Parallel.
 func libraryReads(t *testing.T, fn func()) int64 {
 	t.Helper()
