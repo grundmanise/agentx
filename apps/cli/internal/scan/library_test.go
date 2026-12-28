@@ -88,6 +88,61 @@ func TestReadHashesEachLibrarySkillOnce(t *testing.T) {
 	}
 }
 
+// TestReadLibrarySkillFindsWhatReadLibraryLists: reading one skill finds it
+// where ReadLibrary lists it, with the same content hash, finds nothing
+// under any other name, and hashes no other skill.
+//
+// It swaps hashSkill to count the hashes, so it does not run beside
+// another test of this package that scans.
+func TestReadLibrarySkillFindsWhatReadLibraryLists(t *testing.T) {
+	root := t.TempDir()
+	library, elsewhere := filepath.Join(root, "library"), filepath.Join(root, "elsewhere")
+	for _, dir := range []string{
+		filepath.Join(library, "alpha"), filepath.Join(library, "beta"), filepath.Join(library, ".hidden"),
+		filepath.Join(library, "node_modules"), filepath.Join(library, "alpha", "nested"), elsewhere,
+	} {
+		mkdir(t, dir)
+		write(t, filepath.Join(dir, "SKILL.md"), "---\nname: "+filepath.Base(dir)+"\n---\n")
+	}
+	mkdir(t, filepath.Join(library, "empty"))
+	write(t, filepath.Join(library, "file"), "")
+	for name, target := range map[string]string{"linked": elsewhere, "dangling": filepath.Join(root, "gone")} {
+		if err := os.Symlink(target, filepath.Join(library, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	listed := map[string]LibrarySkill{}
+	skills, _ := ReadLibrary(library)
+	for _, s := range skills {
+		listed[s.Name] = s
+	}
+	if len(listed) != 3 {
+		t.Fatalf("ReadLibrary lists %v, want alpha, beta and linked", listed)
+	}
+
+	hashes := countHashes(t)
+	for _, name := range []string{
+		"alpha", "beta", "linked", "Alpha", ".hidden", "node_modules", "empty", "file", "dangling", "absent",
+		"", ".", "..", "alpha/nested", "../elsewhere",
+	} {
+		clear(hashes)
+		got, ok := ReadLibrarySkill(library, name)
+		want, held := listed[name]
+		if ok != held || got != want {
+			t.Errorf("ReadLibrarySkill(%q) = %v, %t, want %v, %t", name, got, ok, want, held)
+		}
+		if held {
+			delete(hashes, want.ResolvedPath)
+		}
+		if len(hashes) > 0 {
+			t.Errorf("reading %q hashed %v as well", name, hashes)
+		}
+	}
+	if _, ok := ReadLibrarySkill(filepath.Join(root, "gone"), "alpha"); ok {
+		t.Error("a library that does not exist holds alpha")
+	}
+}
+
 // countHashes counts, until the test ends, how many times each skill
 // directory is hashed, by its real path.
 func countHashes(t *testing.T) map[string]int {
