@@ -539,21 +539,15 @@ test("a switch that would replace an agent's file asks first", async ({
   cli.register(["agent", "universal", "gemini-cli", "on", "--replace"], {
     events: [reading],
   });
-  cli.register(["agent", "universal", "gemini-cli", "off"], {
-    events: [geminiAgent],
-  });
   await gemini.click();
   await confirm.getByRole("button", { name: "Replace" }).click();
   await expect(
     toasts(page).getByText("Gemini CLI now reads the universal instructions")
   ).toBeVisible();
-  await toasts(page).getByRole("button", { name: "Undo" }).click();
-  await expect
-    .poll(() => later(cli))
-    .toEqual([
-      ["agent", "universal", "gemini-cli", "on", "--replace", "--json"],
-      ["agent", "universal", "gemini-cli", "off", "--json"],
-    ]);
+  await expect(toasts(page).getByRole("button", { name: "Undo" })).toBeHidden();
+  expect(later(cli)).toEqual([
+    ["agent", "universal", "gemini-cli", "on", "--replace", "--json"],
+  ]);
 });
 
 test("Universal has a prompt to copy into any other agent", async ({

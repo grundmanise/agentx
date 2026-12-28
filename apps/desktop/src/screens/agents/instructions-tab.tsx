@@ -53,7 +53,7 @@ const readingText = (
   shown: (path: string) => string
 ) => {
   if (u.how === "always") {
-    return "Always reads it";
+    return "Not configurable";
   }
   if (u.reason !== undefined) {
     return problemSentence({ message: u.reason }).replace(/\.$/u, "");
@@ -62,12 +62,12 @@ const readingText = (
     return `Already reads ${shown(u.file ?? "")}`;
   }
   const file = fileName(u.file ?? "");
-  if (u.how === "import") {
-    return `Adds the line @~/.agents/AGENTS.md to ${file}`;
+  if (u.how === "link") {
+    return `Symlinks ${file} to it`;
   }
-  return u.how === "option"
-    ? "Adds it to the instructions option"
-    : `Links ${file} to it`;
+  const line =
+    u.how === "import" ? "@~/.agents/AGENTS.md" : "~/.agents/AGENTS.md";
+  return `Adds a reference to ${file}: "${line}"`;
 };
 
 const UniversalSwitch = ({
@@ -103,7 +103,7 @@ const UniversalSwitch = ({
         open={asking}
         onOpenChange={setAsking}
         title={`Replace ${fileName(file)}?`}
-        description={`${agent.name} will read the universal instructions instead. Turn this off to get the current text back.`}
+        description={`${agent.name} will read the universal instructions instead. Replacing it will overwrite the current content.`}
         detail={shown(file)}
         action="Replace"
         track="agents.universal-replace"
@@ -209,7 +209,9 @@ const FileNote = ({ file }: { file: InstructionFile }) => {
   const shown = useShownPath();
   const notes = [
     file.unused === true ? "Not read" : undefined,
-    file.link_to === undefined ? undefined : `Links to ${shown(file.link_to)}`,
+    file.link_to === undefined
+      ? undefined
+      : `Symlink to ${shown(file.link_to)}`,
   ].filter((note) => note !== undefined);
   return (
     notes.length > 0 && (
@@ -334,6 +336,9 @@ const ReadsUniversal = ({
   universal: UniversalInstructions;
 }) => {
   const shown = useShownPath();
+  const known = useAppStore((s) =>
+    s.inventory?.configurations.some((c) => c.id === UNIVERSAL)
+  );
   return (
     <div className="flex items-center gap-3">
       <span className="flex min-w-0 flex-1 flex-col gap-1">
@@ -344,17 +349,19 @@ const ReadsUniversal = ({
           {readingText(universal, shown)}
         </span>
       </span>
-      <Button
-        variant="ghost"
-        size="sm"
-        track="agents.universal-open"
-        aria-label="Open the universal instructions"
-        onClick={() => {
-          openAgent(UNIVERSAL);
-        }}
-      >
-        Open
-      </Button>
+      {known === true && (
+        <Button
+          variant="ghost"
+          size="sm"
+          track="agents.universal-open"
+          aria-label="Open the universal instructions"
+          onClick={() => {
+            openAgent(UNIVERSAL);
+          }}
+        >
+          Open
+        </Button>
+      )}
       <UniversalSwitch
         agent={event}
         universal={universal}

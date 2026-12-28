@@ -136,11 +136,13 @@ const optionWay = (
 };
 
 const universalWay = (event: AgentEvent, on: boolean): Way | undefined =>
-  event.universal?.changeable === true && event.universal.reads !== on
+  event.universal?.changeable === true &&
+  event.universal.replaces !== true &&
+  event.universal.reads !== on
     ? {
         label: universalLabel(event.id),
         name: "Undo",
-        run: async () => await setUniversal(event, on, { replace: true }),
+        run: async () => await setUniversal(event, on),
         title: on
           ? "Read the universal instructions again"
           : "Stop reading the universal instructions",
@@ -162,7 +164,8 @@ const wayOf = (
   }
   const { new_text: now = ABSENT, old_text: old = ABSENT } = change;
   if (now === AS_UNIVERSAL || old === AS_UNIVERSAL) {
-    return universalWay(event, old === AS_UNIVERSAL);
+    const replaced = now === AS_UNIVERSAL && old !== ABSENT;
+    return replaced ? undefined : universalWay(event, old === AS_UNIVERSAL);
   }
   const latest = now === file?.hash;
   const wanted = latest ? old : now;
