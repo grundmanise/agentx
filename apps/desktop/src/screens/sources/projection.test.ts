@@ -5,7 +5,6 @@ import { test } from "node:test";
 
 import type { Install } from "#/cli/events.gen.ts";
 import {
-  installableCards,
   installOf,
   listingCards,
   oneOfEachName,
@@ -50,7 +49,7 @@ test("a source whose skills share a name: either can be selected, the other left
     true
   );
   assert.deepEqual(
-    oneOfEachName(cards).map((c) => c.skillMd?.subpath),
+    oneOfEachName(cards).map((c) => c.skillMd.subpath),
     ["alpha/pdf", "format"]
   );
   assert.equal(sameName(alpha, beta), true);
@@ -138,38 +137,24 @@ test("the page of a skill in its source", () => {
   );
 });
 
-test("the dates of a card's skill: a source's by its source and directory name, a hub skill's by its name", () => {
+test("the dates of a card's skill: by its source and directory name", () => {
   const added = "2026-10-02T09:00:00Z";
   const installs: Install[] = [
-    { added, hub: true, name: "my-pdf" },
     { added, dir: "pdf", name: "pdf", source: ZETA },
     { added, dir: "pdf", name: "pdf", source: ACME },
     { added, dir: "docx", name: "docx", source: ACME },
     { added, dir: "skills", name: "root", source: ACME },
   ];
-  const cards = [
-    ...listingCards(
-      [
-        listed("", "root"),
-        listed("plugins/office/docx", "docx"),
-        listed("skills/pdf", "pdf"),
-        listed("skills/xlsx", "xlsx"),
-      ],
-      ACME,
-      []
-    ),
-    ...installableCards(
-      [
-        {
-          name: "my-pdf",
-          upstream: ACME,
-          upstream_subpath: "skills/pdf",
-        },
-        { name: "release-notes" },
-      ],
-      []
-    ),
-  ];
+  const cards = listingCards(
+    [
+      listed("", "root"),
+      listed("plugins/office/docx", "docx"),
+      listed("skills/pdf", "pdf"),
+      listed("skills/xlsx", "xlsx"),
+    ],
+    ACME,
+    []
+  );
   // Which entry each card reads, by its index; -1 for none.
   const read = (name: string) => {
     const found = cards.find((c) => c.name === name);
@@ -178,12 +163,10 @@ test("the dates of a card's skill: a source's by its source and directory name, 
     return install === undefined ? -1 : installs.indexOf(install);
   };
   const cases: [string, number][] = [
-    ["pdf", 2],
-    ["docx", 3],
-    ["root", 4],
+    ["pdf", 1],
+    ["docx", 2],
+    ["root", 3],
     ["xlsx", -1],
-    ["my-pdf", 0],
-    ["release-notes", -1],
   ];
   assert.deepEqual(
     cases.map(([name]) => [name, read(name)]),

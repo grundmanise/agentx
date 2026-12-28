@@ -94,14 +94,14 @@ const problemLine = (problem: Problem): CheckLine =>
     ? { text: problem.message }
     : { hint: problem.hint, text: problem.message };
 
-/** Hub skills and those from sources, as the library of the first inventory holds them. */
+/** The skills of this machine and those from sources, as the library of the first inventory holds them. */
 const counts = (inventory: InventoryEvent) => {
   const managed = inventory.library.filter((s) => s.kind === "managed");
-  // Hub skills have no subpath; a skill of a source always has one.
+  // A skill of this machine has no subpath; a skill of a source always has one.
   const own = managed.filter((s) => s.subpath === undefined).length;
   return managed.length === 0
     ? "No skills yet"
-    : `${plural(own, "hub skill", "hub skills")}, ${managed.length - own} from sources`;
+    : `${plural(own, "skill", "skills")} of this machine, ${managed.length - own} from sources`;
 };
 
 /** A check read from doctor rows. */

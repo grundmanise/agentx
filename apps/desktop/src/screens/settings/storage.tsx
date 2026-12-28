@@ -71,7 +71,7 @@ const storeText = (store: AppState["store"]): string => {
 };
 
 /**
- * What the Sources row says, shown from the first frame on a machine whose settings hold a shared
+ * What the Sources row says, shown from the first frame on a machine whose settings hold a hasSources
  * source, so that no row moves when the measurement ends: that it is measured, then its size.
  */
 const sourcesText = (store: AppState["store"]): string => {
@@ -92,9 +92,7 @@ const sourcesText = (store: AppState["store"]): string => {
 export const StorageRows = () => {
   const library = useAppStore((s) => s.inventory?.machine.library);
   const store = useAppStore((s) => s.store);
-  const shared = useAppStore((s) =>
-    sourcesOf(s).some((source) => source.hub !== true)
-  );
+  const hasSources = useAppStore((s) => sourcesOf(s).length > 0);
   // Measured each time Settings shows: an effect runs again when a kept screen shows again. What
   // was measured is forgotten as Settings hides, so the next time the row measures from the start.
   useEffect(() => measureStore(), []);
@@ -110,10 +108,10 @@ export const StorageRows = () => {
       />
       <Place
         name="Store"
-        tip="The history of every skill in your library, and the hub's skills."
+        tip="The history of every skill in your library."
         value={storeText(store)}
       />
-      {shared && (
+      {hasSources && (
         <Place
           name="Sources"
           tip="A copy of each source you added, so agentx can list its skills and check them for updates."

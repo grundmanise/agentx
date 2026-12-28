@@ -2,6 +2,7 @@ import { cva } from "class-variance-authority";
 import type { ReactNode } from "react";
 
 import { ChevronIcon } from "#/components/icons/chevron.tsx";
+import { Badge } from "#/components/ui/badge.tsx";
 import { CollapsibleTrigger } from "#/components/ui/collapsible.tsx";
 import {
   Tooltip,
@@ -63,12 +64,12 @@ const countVariants = cva("type-technical-sm whitespace-nowrap", {
 
 /**
  * The header of a section that collapses, within a list (DESIGN.md §6 "Group header (lists)"):
- * a flat, full-width row with no fill at rest, the section's caption, its count, a chevron that
+ * a flat, full-width row with no fill at rest, the section's caption, a mark such as Default, its count, a chevron that
  * points up while the section is open and, at the right end, a dim detail such as a plugin's
  * marketplace. It tints on hover. It is the `CollapsibleTrigger` of the shadcn `Collapsible`
  * that holds it, which holds the open state: a click collapses or expands the section, which
  * `aria-expanded` reports, and the chevron follows the trigger's `data-state`. It is named by its
- * caption, count and detail. An action, such as a text button, sits at the row's right end,
+ * caption, mark, count and detail. An action, such as a text button, sits at the row's right end,
  * beside the toggle, so that a click on it toggles nothing; it can show only while the row is
  * pointed at or holds the focus. A `group` header heads a top-level group of a list, with the
  * group's padding and colours; a `subgroup` header heads a section inside one, such as a plugin's
@@ -78,6 +79,7 @@ export const SectionToggle = ({
   label,
   icon,
   title,
+  mark,
   count,
   detail,
   action,
@@ -91,6 +93,8 @@ export const SectionToggle = ({
   icon?: ReactNode;
   /** The caption's tooltip, such as a source's full URL. It opens after `tooltip.title-delay`. */
   title?: string;
+  /** What sets this section apart, as a pill after the caption, such as Default. */
+  mark?: string;
   /** How many rows the section holds, or a share such as "2 of 3"; left out, the header shows no count. */
   count?: number | string;
   /**
@@ -127,6 +131,7 @@ export const SectionToggle = ({
             <TooltipContent placement="above-start">{title}</TooltipContent>
           </Tooltip>
         )}
+        {mark !== undefined && <Badge tone="neutral">{mark}</Badge>}
         {count !== undefined && (
           <span className={countVariants({ level })}>{count}</span>
         )}

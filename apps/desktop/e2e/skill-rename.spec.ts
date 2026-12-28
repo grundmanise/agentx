@@ -1,8 +1,9 @@
-// Rename, for a hub skill, in the action row: renames the skill and selects it under its
-// new name; with a name another skill has, it keeps the dialog open with the CLI's words.
+// Rename, for a skill of this machine or of a writable source, in the action row: renames the skill
+// and selects it under its new name; with a name another skill has, it keeps the dialog open with the CLI's words.
 import type { Page } from "@playwright/test";
 
 import { commitHelperForked, commitHelperRenamed } from "./fixtures/fork.ts";
+import { inventory, showReads } from "./fixtures/publish.ts";
 import { filesOf } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
@@ -108,5 +109,33 @@ test("Rename with a name another skill has: the dialog stays open with the CLI's
   await expect(alert).toHaveCount(0);
   expect(renames(cli)).toEqual([
     ["skill", "rename", "commit-helper", "release-notes", "--json"],
+  ]);
+});
+
+test("a skill of a writable source: the dialog says it is renamed there too", async ({
+  cli,
+  page,
+}) => {
+  cli.onServeStart({ events: [inventory] });
+  for (const read of showReads) {
+    cli.register(["skill", "show", ...read.args], { events: read.events });
+  }
+  await page.goto("/#/skills/changelog");
+  await pane(page, "changelog")
+    .getByLabel("Actions", { exact: true })
+    .getByRole("button", { name: "Rename" })
+    .click();
+  const dialog = renameDialog(page, "changelog");
+  await expect(dialog).toContainText(
+    "It is renamed in me/own-skills too, and your agents will see it under the new name."
+  );
+  cli.register(["skill", "rename", "changelog", "release-log"], {
+    events: [{ name: "release-log", type: "library_skill" }],
+  });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("release-log");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(renames(cli)).toEqual([
+    ["skill", "rename", "changelog", "release-log", "--json"],
   ]);
 });

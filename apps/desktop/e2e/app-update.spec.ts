@@ -123,14 +123,14 @@ test("in the narrowest window the command field stays centred and the update pil
   page,
 }) => {
   await page.setViewportSize({ height: 720, width: 1100 });
-  launch(cli, "edited", { incoming: true });
+  launch(cli);
   cli.offerAppUpdate("0.1.0-nightly.20261201.120");
   await page.goto("/#/skills");
 
   const banner = page.getByRole("banner");
   const field = banner.getByRole("button", { name: /^Search skills/u });
   const sync = banner.getByRole("button", {
-    name: /to publish · 1 incoming$/u,
+    name: /to publish$/u,
   });
   await expect(updateButton(page)).toHaveAccessibleName(latest);
   await expect(sync).toBeVisible();

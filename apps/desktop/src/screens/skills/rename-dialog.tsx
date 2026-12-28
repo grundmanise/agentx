@@ -1,4 +1,4 @@
-// The Rename dialog, for a hub skill. Rename in the detail pane's action row opens it.
+// The Rename dialog, for a skill of this machine or of a writable source. Rename in the detail pane's action row opens it.
 // `RenameDialogs`, which the Skills screen mounts once, shows it, so it
 // outlives the detail pane of the skill renamed, which leaves the inventory. Rename runs `skill
 // rename <old> <new>`, and the renamed skill is selected by its new name, shown once the inventory
@@ -31,6 +31,7 @@ import {
   typedSkillName,
 } from "#/lib/skill-name.ts";
 import { openSkill } from "#/screens/skills/open.ts";
+import { shortSource } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { renameArgs, renameHint } from "#/screens/skills/rename.ts";
 import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
@@ -49,7 +50,7 @@ interface RenameState {
 
 const useRenameStore = create<RenameState>()(() => ({ open: false }));
 
-/** Opens the Rename dialog for `row`, a hub skill. */
+/** Opens the Rename dialog for `row`. */
 export const openRename = (row: SkillRow) => {
   useRenameStore.setState({ open: true, renaming: row });
 };
@@ -69,7 +70,7 @@ const refusalOf = (outcome: Outcome): Problem => {
   return hint === undefined ? { message } : { hint, message };
 };
 
-/** Rename, a secondary button in the detail pane's action row of a hub skill. */
+/** Rename, a secondary button in the detail pane's action row. */
 export const RenameButton = ({ row }: { row: SkillRow }) => {
   const pending = usePending(renameLabel(row));
   return (
@@ -205,7 +206,9 @@ const RenameDialog = ({ row, open }: { row: SkillRow; open: boolean }) => (
       <DialogHeader showCloseButton={false}>
         <DialogTitle>{`Rename ${row.name}?`}</DialogTitle>
         <DialogDescription>
-          Your agents will see it under the new name.
+          {row.kind === "source"
+            ? `It is renamed in ${shortSource(row.entry?.source ?? "")} too, and your agents will see it under the new name.`
+            : "Your agents will see it under the new name."}
         </DialogDescription>
       </DialogHeader>
       <RenameForm row={row} />

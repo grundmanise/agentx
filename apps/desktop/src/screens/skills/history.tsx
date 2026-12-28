@@ -206,10 +206,10 @@ const HistorySheet = ({
 );
 
 /**
- * HISTORY in the detail pane, for a hub skill: the latest commits of its branch from the pane's
- * read, `read`, undefined until a first one is in; "Show all" opens the sheet. In the
+ * HISTORY in the detail pane, for a skill whose commits `skill show` gives: the latest from the
+ * pane's read, `read`, undefined until a first one is in; "Show all" opens the sheet. In the
  * subject of the commit that created a fork, the origin's name links to its page, when the CLI
- * knows one. Other skills have no history of their own, and the pane shows no section for them.
+ * knows one.
  */
 export const HistorySection = ({
   row,

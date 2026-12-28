@@ -58,14 +58,14 @@ const commitHelper: SkillNode = {
   physical_id: "skill:plugin:commit-helper",
 };
 
-/** A library skill: unmanaged, of a source when it names one, or a hub skill. */
+/** A library skill: unmanaged, of a source when it names one, or of this machine. */
 const libraryEntry = (
   name: string,
   source?: string,
-  hub = false
+  own = false
 ): LibraryEntry => ({
   content_hash: `h-${name}`,
-  kind: source === undefined && !hub ? "unmanaged" : "managed",
+  kind: source === undefined && !own ? "unmanaged" : "managed",
   name,
   placements: [],
   ...(source === undefined ? {} : { source, subpath: name }),
@@ -158,7 +158,7 @@ const linked = inCursor("linked", {
 
 /** Cursor's own directory called pdf, beside the library's skill of that name. */
 const ownPdf = inCursor("pdf");
-/** Cursor's own directory called journal, beside the library's hub skill. */
+/** Cursor's own directory called journal, beside the library's skill. */
 const ownJournal = inCursor("journal");
 /** Cursor's own directory called scratch, beside the library's skill of that name. */
 const ownScratch = inCursor("scratch");
@@ -267,7 +267,7 @@ const table: [
     ["skill", "import", "pdf"],
   ],
   [
-    "a directory under the name of a hub skill",
+    "a directory under the name of a skill of this machine",
     rowOf("skill:machine:journal", [], [ownJournal]),
     "Rename this skill to import it",
   ],

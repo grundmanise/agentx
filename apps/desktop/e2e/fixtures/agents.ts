@@ -1,7 +1,7 @@
 // The machine the placement and Agents tests run against: the Skills fixture's library and skills
 // on four configurations that place skills in their own directories, Universal and two that read
-// it, with MCP servers and the inventory's edges, which the Agents page counts from, and an
-// hub among the sources.
+// it, with MCP servers and the inventory's edges, which the Agents page counts from, and
+// two sources.
 import type {
   AgentEvent,
   AgentOptionValue,
@@ -16,7 +16,7 @@ import type {
 import { configuration, universalConfiguration } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import {
-  HUB,
+  MINE,
   configurations as four,
   inventory as skillsInventory,
 } from "./skills.ts";
@@ -117,10 +117,10 @@ const nodes: Nodes = {
   skills: skillsInventory.skills,
 };
 
-/** The sources the inventory lists: one shared source and the hub. */
+/** The sources the inventory lists: one shared with others and the user's own. */
 const sources: Source[] = [
   { id: "1111111111111111", url: "https://github.com/acme/skills" },
-  { hub: true, id: "2222222222222222", url: HUB },
+  { id: "2222222222222222", url: MINE },
 ];
 
 /** The serve child's first inventory on this machine. */

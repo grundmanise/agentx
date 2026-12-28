@@ -2,11 +2,11 @@
 // with its button: See changes and Update on the lime banners of an update (See changes opens the
 // What's new sheet), More (Show merge folder, Apply merge) and Resolve, which opens the merge dialog, on the amber one of a pending merge, Add to
 // agents on the gray "Not in any agent" banner, Replace on the amber one of a displaced skill,
-// Adopt, Open or Add source on the others, Publish or Settings on hub skills' banners, and
-// Publish to on an edited skill of a source this machine can write to, and Relink… on the red one
-// of a hub skill whose folder is missing. The banner of a skill gone
-// from its source has no button: Fork is in the action row. The buttons are in
-// src/screens/skills/actions.tsx, but Publish and Settings (src/screens/skills/publish-dialog.tsx).
+// Adopt, Open or Add source on the others, Publish on a skill of this machine and on an edited
+// skill of a source this machine can write to, and Relink… on the red one of a skill whose folder
+// is missing. The banner of a skill gone from its source has no button: Fork is in the action row.
+// The buttons are in src/screens/skills/actions.tsx, but Publish
+// (src/screens/skills/publish-dialog.tsx).
 // The box itself is an Alert (src/components/ui/alert.tsx).
 import {
   Alert,
@@ -30,10 +30,7 @@ import {
 } from "#/screens/skills/actions.tsx";
 import type { Banner } from "#/screens/skills/banners.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
-import {
-  OpenSettingsButton,
-  PublishButton,
-} from "#/screens/skills/publish-dialog.tsx";
+import { PublishButton } from "#/screens/skills/publish-dialog.tsx";
 
 const BannerActions = ({ row, banner }: { row: SkillRow; banner: Banner }) => {
   switch (banner.action?.kind) {
@@ -75,13 +72,7 @@ const BannerActions = ({ row, banner }: { row: SkillRow; banner: Banner }) => {
       return <AddSource source={banner.action.source} />;
     }
     case "publish": {
-      return <PublishButton row={row} label="Publish" />;
-    }
-    case "open-settings": {
-      return <OpenSettingsButton />;
-    }
-    case "edited": {
-      return <PublishButton row={row} label="Publish" />;
+      return <PublishButton row={row} />;
     }
     case "relink": {
       return <Relink row={row} />;

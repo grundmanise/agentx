@@ -1,6 +1,6 @@
 // The machine the Skills tests run against: an inventory with a skill of every kind the screen
-// shows, the configurations that see them, and the history of a hub skill. Inline
-// events with only the fields the tests check, typed by the generated event types.
+// shows, the configurations that see them, and the history of a fork of this
+// machine. Inline events with only the fields the tests check, typed by the generated event types.
 import type {
   Adoptable,
   Configuration,
@@ -28,7 +28,8 @@ import { reviewUpdateDiffs } from "./update-diffs.ts";
 
 export const ACME = "https://github.com/acme/skills";
 export const ZETA = "https://gitlab.com/zeta/tools.git";
-export const HUB = "git@github.com:me/hub.git";
+/** The user's own source. */
+export const MINE = "git@github.com:me/own-skills.git";
 const LIBRARY = libraryPath;
 const WORKTREES = "/home/me/.agentx/worktrees";
 
@@ -103,7 +104,6 @@ export const library: LibraryEntry[] = [
       ...universalPlacements("pdf-letters"),
     ],
     skill_folder: "/home/me/Code/skills/pdf-letters",
-    source: HUB,
     source_hash: "h-pdf",
     state: "current",
     upstream: ACME,
@@ -118,7 +118,6 @@ export const library: LibraryEntry[] = [
       placement("cursor", "release-notes", "symlink", "directory"),
       ...universalPlacements("release-notes"),
     ],
-    source: HUB,
     state: "modified",
   },
   {
@@ -145,7 +144,10 @@ export const library: LibraryEntry[] = [
   },
 ];
 
-/** The origin a library skill's node has, by its library entry: its source, the hub, or this machine. */
+/**
+ * The origin a library skill's node has, by its library entry: its source, or this machine, whose
+ * managed skills the CLI gives the origin `hub`.
+ */
 const originOf = (name: string): SkillNode["origin"] => {
   const entry = library.find((e) => e.name === name);
   if (entry?.kind === "unmanaged") {
@@ -460,7 +462,7 @@ export const reviewDiffs: DiffEvent[] = [
   ),
 ];
 
-/** The edits of `release-notes`, a hub skill: SKILL.md edited since the last publish. */
+/** The edits of `release-notes`, a skill of this machine: SKILL.md. */
 export const releaseNotesDiffs: DiffEvent[] = [
   diffEvent(
     "release-notes",

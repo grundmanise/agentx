@@ -30,7 +30,7 @@ const noop = () => {
   // Nothing to do once the rim has faded.
 };
 
-/** The dot's colour: no hub, something to publish or take in, or synced. */
+/** The dot's colour: no state to show, something to publish, or synced. */
 export type StatusTone = "none" | "pending" | "synced";
 
 /**

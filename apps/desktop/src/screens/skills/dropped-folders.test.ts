@@ -159,7 +159,7 @@ test("why a folder cannot be added, in the app's words, without the commands the
     ],
     [
       "a skill called pdf is already published",
-      "pdf skill is already present in the hub",
+      "pdf skill is already published",
     ],
     [
       "agentx already manages a skill called pdf, so /home/me/x/pdf cannot be imported under that name",

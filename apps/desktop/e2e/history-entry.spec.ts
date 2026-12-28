@@ -1,4 +1,4 @@
-// The History sheet of a hub skill: the subject of the commit that created a fork links to the
+// The History sheet of a fork: the subject of the commit that created a fork links to the
 // skill it came from.
 import type { Page } from "@playwright/test";
 
@@ -16,7 +16,7 @@ const start = (cli: MockCli) => {
   registerShowReads(cli);
 };
 
-/** Opens pdf-letters, a hub skill, and its History sheet. */
+/** Opens pdf-letters, a fork, and its History sheet. */
 const openSheet = async (cli: MockCli, page: Page) => {
   start(cli);
   await page.goto("/#/skills/pdf-letters");

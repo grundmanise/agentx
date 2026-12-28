@@ -7,12 +7,7 @@
 import type { Page } from "@playwright/test";
 
 import { registerShowReads, showReads } from "./fixtures/skills.ts";
-import {
-  lettersHubDiffs,
-  lettersUpdateDiffs,
-  pdfUpdateDiffs,
-  updateDiffsOf,
-} from "./fixtures/update-diffs.ts";
+import { pdfUpdateDiffs, updateDiffsOf } from "./fixtures/update-diffs.ts";
 import {
   ACME,
   allUpdates,
@@ -317,7 +312,7 @@ test.describe("banners", () => {
       text: "SKILL.md · Your local edits are kept.",
       title: "New version from acme/skills",
     },
-    // A hub skill: the update comes from the upstream it was forked from.
+    // A fork: the update comes from the upstream it was forked from.
     {
       name: "pdf-letters",
       text: "SKILL.md · examples.md · Your local edits are kept.",
@@ -326,7 +321,7 @@ test.describe("banners", () => {
     {
       name: "release-notes",
       text: "template.md",
-      title: "Published from another machine",
+      title: "New version from me/own-skills",
     },
   ];
   for (const c of cases) {
@@ -340,56 +335,6 @@ test.describe("banners", () => {
       ).toBeVisible();
     });
   }
-
-  test("a hub skill with both updates: what the hub holds first, then the upstream's once it is taken in", async ({
-    cli,
-    page,
-  }) => {
-    const both = updatesLibrary.map((entry) =>
-      entry.name === "pdf-letters"
-        ? {
-            ...entry,
-            hub_ahead: { commit: "77e1d0c0ffee", time: "2026-10-01T18:30:00Z" },
-          }
-        : entry
-    );
-    await open(cli, page, "pdf-letters", withUpdates, both, {
-      ...updateDiffsOf,
-      "pdf-letters": lettersHubDiffs,
-    });
-    const hub = pane(page, "pdf-letters").getByRole("note", {
-      name: "Published from another machine",
-    });
-    await expect(hub).toBeVisible();
-    await expect(hub.getByText("template.md", { exact: true })).toBeVisible();
-    await expect(pane(page, "pdf-letters").getByRole("note")).toHaveCount(1);
-
-    cli.register(["skill", "update", "pdf-letters"], {
-      events: [updated("pdf-letters", "modified")],
-    });
-    cli.register(["skill", "show", "pdf-letters"], {
-      events: showOf("pdf-letters", lettersUpdateDiffs),
-    });
-    await update(page, "pdf-letters").click();
-    await expect(
-      toasts(page).getByText("Updated pdf-letters skill. Publish when ready.")
-    ).toBeVisible();
-    // The scan that follows: the hub holds nothing new, and the candidate stays.
-    await cli.serveEmit([{ ...inventoryOf(updatesLibrary), scan_counter: 2 }]);
-    const upstream = pane(page, "pdf-letters").getByRole("note", {
-      name: "New version from acme/skills",
-    });
-    await expect(upstream).toBeVisible();
-    await expect(
-      upstream.getByText(
-        "SKILL.md · examples.md · Your local edits are kept.",
-        {
-          exact: true,
-        }
-      )
-    ).toBeVisible();
-    expect(later(cli)).toEqual([["skill", "update", "pdf-letters", "--json"]]);
-  });
 });
 
 /** The progress of a check of 10 sources, `current` of them fetched. */
@@ -642,12 +587,14 @@ test.describe("the Update skills dialog", () => {
     // from: a fork's upstream for pdf-letters.
     await expect(dialog.getByRole("button", { expanded: true })).toHaveText([
       "acme/skills",
-      "me/hub",
+      "me/own-skills",
     ]);
     const acme = dialog.getByRole("region", { name: "acme/skills" });
     await expect(acme.getByRole("listitem")).toHaveCount(3);
     await expect(
-      dialog.getByRole("region", { name: "me/hub" }).getByRole("checkbox")
+      dialog
+        .getByRole("region", { name: "me/own-skills" })
+        .getByRole("checkbox")
     ).toHaveCount(1);
     // Every skill and the select-all row, all checked.
     await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(
@@ -764,14 +711,16 @@ test.describe("the Update skills dialog", () => {
     const endedAcme = ended.getByRole("region", { name: "acme/skills" });
     await expect(ended.getByRole("status")).toHaveText("2 of 3 skills updated");
     // Every skill of the run stays under its source, which counts the skills updated beside its
-    // mark: some for acme/skills, where review conflicts, all for me/hub.
+    // mark: some for acme/skills, where review conflicts, all for me/own-skills.
     await expect(ended.getByRole("button", { expanded: true })).toHaveText([
       "acme/skills,1 skipped",
-      "me/hub",
+      "me/own-skills",
     ]);
     await expect(endedAcme.getByLabel("Some not updated")).toBeVisible();
     await expect(
-      ended.getByRole("region", { name: "me/hub" }).getByLabel("All updated")
+      ended
+        .getByRole("region", { name: "me/own-skills" })
+        .getByLabel("All updated")
     ).toBeVisible();
     // The warning under its row leaves out the name the row shows, as a sentence.
     await expect(endedAcme.getByRole("listitem")).toHaveText([
@@ -780,8 +729,8 @@ test.describe("the Update skills dialog", () => {
     ]);
     // release-notes updated with no warning: its row says nothing more.
     await expect(
-      ended.getByRole("region", { name: "me/hub" }).getByRole("listitem")
-    ).toHaveText(["Updated: release-notes·Oct 1"]);
+      ended.getByRole("region", { name: "me/own-skills" }).getByRole("listitem")
+    ).toHaveText(["Updated: release-notes"]);
     // pdf-letters updated with a warning: it takes the attention mark, not the updated one.
     await expect(
       ended.getByRole("listitem").filter({ hasText: "pdf-letters" })

@@ -1,15 +1,17 @@
-// What renaming a hub skill takes, as pure functions over rows: whether Rename
+// What renaming a skill of this machine or of a writable source takes, as pure functions over rows: whether Rename
 // takes a skill, the command line, and a refusal's hint in the Rename dialog's own words
-// (docs/spec/cli-contract.md, "Renaming a hub skill").
-import type { ErrorEvent } from "#/cli/events.gen.ts";
+// (docs/spec/cli-contract.md, "Renaming a skill of this machine").
+import type { ErrorEvent, Source } from "#/cli/events.gen.ts";
 import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
 import { folderMissing } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import { inWritableSource } from "#/screens/skills/writable.ts";
 
-/** Whether `skill rename` takes `row`: a hub skill, which a fork branch holds, whose folder is there. */
-export const canRename = (row: SkillRow) =>
-  row.kind === "hub" && !folderMissing(row);
+/** Whether `skill rename` takes `row`: the user's own to name, on this machine or in a source they can write to. */
+export const canRename = (row: SkillRow, sources: readonly Source[]) =>
+  (row.kind === "machine" || inWritableSource(row, sources)) &&
+  !folderMissing(row);
 
 /** `skill rename <old> <new>`. */
 export const renameArgs = (old: string, newName: string): string[] => [

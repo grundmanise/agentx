@@ -61,7 +61,7 @@ const putBackLabel = (row: SkillRow, placement: RowPlacement) =>
 
 const addSourceLabel = (source: string) => `add source ${source}`;
 
-/** The name the CLI reports for the skill a `skill import` run took over as a hub skill. */
+/** The name the CLI reports for the skill a `skill import` run took over. */
 const adoptedName = (events: CliEvent[]) =>
   events.find((e) => e.type === "library_skill")?.name;
 
@@ -484,8 +484,7 @@ export const UpdateButton = ({ row }: { row: SkillRow }) => {
 
 /**
  * See changes: opens the What's new sheet of the skill's update, beside Update on an update's
- * banner. The sheet reads what the update changes and names its two versions, by date where the
- * CLI dates them.
+ * banner. The sheet reads what the update changes and names its two versions.
  */
 export const SeeChanges = ({ row }: { row: SkillRow }) => {
   const [open, setOpen] = useState(false);

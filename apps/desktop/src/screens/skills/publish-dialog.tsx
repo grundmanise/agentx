@@ -1,18 +1,20 @@
 // Publishing a skill (docs/help-center/cli/skill.mdx, "Publish a skill"): the Publish dialog, the
-// banner buttons that open it, and the toast each outcome of `skill publish` gives. The dialog
-// shows the changed files from the detail pane's read of the skill (`skill show`), so it opens
-// filled: the skill's edits, or, for a skill never published, every file but those git ignores,
-// since the publish sends them all. Publish runs
-// `skill publish <name>`, with `--message <text>` when What changed holds text other than the
-// summary it starts with, which says what the CLI's own message says; the run's progress shows
-// until it ends. The toast follows the `publish` event's outcome and the exit code; a failure the
-// toast does not name keeps the runner's error toast, the CLI's message then its hint as one
+// banner button that opens it, and the toast each outcome of `skill publish` gives. A skill of this
+// machine picks the writable source to publish to, the Default first, which the dialog can also set
+// when there is none; with no writable source it offers Add source. A skill of a source goes to its
+// source. The dialog shows the changed files from the detail pane's read of the skill (`skill
+// show`), so it opens filled: the skill's edits, or, for a skill of this machine, every file but
+// those git ignores, since the publish sends them all. Publish runs `skill publish <name>`, with
+// `--to <source>` for a first publish and `--message <text>` when What changed holds text other
+// than the summary it starts with, which says what the CLI's own message says; the run's progress
+// shows until it ends. The toast follows the `publish` event's outcome and the exit code; a failure
+// the toast does not name keeps the runner's error toast, the CLI's message then its hint as one
 // sentence-cased paragraph, the skill's name keeping its case, and the hint in the app's words
 // where the CLI's names a command (`publishFailure` in publish.ts).
 import { useId, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
-import type { DiffEvent, ProgressEvent } from "#/cli/events.gen.ts";
+import type { DiffEvent, ProgressEvent, Source } from "#/cli/events.gen.ts";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { notify, notifySuccess } from "#/components/toast.tsx";
 import { Button } from "#/components/ui/button.tsx";
@@ -28,23 +30,21 @@ import {
 } from "#/components/ui/dialog.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { WithReason } from "#/components/with-reason.tsx";
-import { navigateTo } from "#/lib/navigate.ts";
-import {
-  hubOf,
-  notPublished,
-  readOnlyHubReason,
-} from "#/screens/skills/banners.ts";
+import { Switch } from "#/components/ui/switch.tsx";
 import { fileStatusLabels } from "#/screens/skills/files.tsx";
 import { readVersionOf, shortSource } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import {
   alreadyPublished,
   changedElsewhere,
-  notifyNoHub,
   publishFailure,
-  refusedForHub,
 } from "#/screens/skills/publish.ts";
+import { SourceChoice } from "#/screens/skills/source-choice.tsx";
+import { defaultSource, writableSources } from "#/screens/skills/writable.ts";
+import { AddSourceDialog } from "#/screens/sources/add-source-dialog.tsx";
+import { addSource } from "#/screens/sources/add-source.ts";
+import { defaultArgs, defaultLabel } from "#/screens/sources/default.ts";
+import { asOneUpdate } from "#/store/feed.ts";
 import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
@@ -64,14 +64,26 @@ const update = (name: string) => {
 };
 
 /**
- * The command line of a publish: `--message` only when What changed holds more than spaces and
- * more than `summary`, the text it starts with, for which the CLI writes its own message.
+ * The command line of a publish: `--to` names the source of a first publish by its id, and
+ * `--message` is there only when What changed holds more than spaces and more than `summary`, the
+ * text it starts with, for which the CLI writes its own message.
  */
-export const publishArgs = (name: string, message: string, summary = "") => {
+export const publishArgs = (
+  name: string,
+  {
+    message,
+    summary = "",
+    to,
+  }: { message: string; summary?: string; to?: string }
+) => {
   const text = message.trim();
-  return text === "" || text === summary.trim()
-    ? ["skill", "publish", name]
-    : ["skill", "publish", name, "--message", text];
+  return [
+    "skill",
+    "publish",
+    name,
+    ...(to === undefined ? [] : ["--to", to]),
+    ...(text === "" || text === summary.trim() ? [] : ["--message", text]),
+  ];
 };
 
 /** What the CLI's message says a commit does to a file, by its status in the `diff` event of the edit. */
@@ -106,21 +118,16 @@ export const changeSummary = (files: FilesState) => {
 
 /**
  * The toast of a publish that ended, when the outcome has one of its own. A failure with none
- * keeps the toast the runner showed. `hubSet` is whether the store knows of one.
+ * keeps the toast the runner showed.
  */
-const reportPublish = (row: SkillRow, outcome: Outcome, hubSet: boolean) => {
-  const { name } = row;
+const reportPublish = (name: string, outcome: Outcome) => {
   const event = outcome.events.find(
     (e) => e.type === "publish" && e.name === name
   );
   const result = event?.type === "publish" ? event.outcome : undefined;
-  if (result === "behind" || result === "moved") {
-    // A skill of a source is published to its source, which holds the newer version.
+  if (event?.type === "publish" && result === "moved") {
     notify(
-      changedElsewhere(
-        name,
-        row.kind === "source" ? row.entry?.source : undefined
-      ),
+      changedElsewhere(name, event.source),
       {
         label: "Update",
         onClick: () => {
@@ -139,10 +146,6 @@ const reportPublish = (row: SkillRow, outcome: Outcome, hubSet: boolean) => {
   }
   if (outcome.exitCode === EXIT_CODES.ok) {
     notifySuccess(`Published ${name} skill`);
-    return;
-  }
-  if (refusedForHub(outcome, hubSet)) {
-    notifyNoHub();
   }
 };
 
@@ -156,7 +159,7 @@ const progressText = (name: string, progress: ProgressEvent | undefined) => {
 
 /**
  * The files a publish sends, from the detail pane's read of the skill: its edits, or, with
- * `fresh`, every file of a skill never published, each new to the remote. `reading` until the
+ * `fresh`, every file of a skill of this machine, each new to the source. `reading` until the
  * read of this version of the skill is in.
  */
 export type FilesState =
@@ -203,7 +206,7 @@ const ChangedFiles = ({ files }: { files: FilesState }) => {
 
 /**
  * The files a publish of `row` would record, from `read`, the detail pane's read of it. The edits
- * of a skill never published compare it with the commit that created it, so a fresh fork reads as
+ * of a skill of this machine compare it with the commit that created it, so a fresh fork reads as
  * unchanged: such a skill sends every file but those git ignores, each added.
  */
 const changedOf = (row: SkillRow, read: SkillRead | undefined): FilesState => {
@@ -213,7 +216,7 @@ const changedOf = (row: SkillRow, read: SkillRead | undefined): FilesState => {
   if (read.failed === true) {
     return { kind: "failed" };
   }
-  if (!notPublished(row)) {
+  if (row.kind !== "machine") {
     return { diffs: read.edits, kind: "read" };
   }
   const diffs = read.files.flatMap((file): DiffEvent[] =>
@@ -238,14 +241,18 @@ const changedOf = (row: SkillRow, read: SkillRead | undefined): FilesState => {
 const PublishForm = ({
   row,
   files,
+  sources,
   onClose,
 }: {
   row: SkillRow;
   files: FilesState;
+  /** The sources a first publish can go to; undefined for a skill that has its source. */
+  sources: Source[] | undefined;
   onClose: () => void;
 }) => {
   const { name } = row;
   const fieldId = useId();
+  const defaultId = useId();
   const summary = changeSummary(files);
   // Undefined until the user types: the field then shows the summary, once the files are read.
   const [typed, setTyped] = useState<string | undefined>();
@@ -253,24 +260,37 @@ const PublishForm = ({
   const [progress, setProgress] = useState<ProgressEvent | undefined>();
   const pending = usePending(publishLabel(name));
   const [running, setRunning] = useState(false);
+  const preset = sources === undefined ? undefined : defaultSource(sources);
+  const [to, setTo] = useState(
+    preset?.id ?? (sources?.length === 1 ? sources[0]?.id : undefined)
+  );
+  const [asDefault, setAsDefault] = useState(false);
+  const noTarget = sources !== undefined && to === undefined;
 
   const publish = async () => {
-    if (running || pending) {
+    if (running || pending || noTarget) {
       return;
     }
     setRunning(true);
     setProgress(undefined);
-    const outcome = await agentx(publishArgs(name, message, summary), {
-      failure: (ended) => publishFailure(ended, row.entry?.source),
-      keep: [name],
-      label: publishLabel(name),
-      onProgress: setProgress,
+    const outcome = await asOneUpdate(async () => {
+      const ended = await agentx(publishArgs(name, { message, summary, to }), {
+        failure: (failed) => publishFailure(failed, row.entry?.source),
+        keep: [name],
+        label: publishLabel(name),
+        onProgress: setProgress,
+      });
+      if (asDefault && to !== undefined && ended.exitCode === EXIT_CODES.ok) {
+        const set = await agentx(defaultArgs(to), { label: defaultLabel(to) });
+        return set.exitCode === EXIT_CODES.ok ? ended : undefined;
+      }
+      return ended;
     });
-    reportPublish(
-      row,
-      outcome,
-      hubOf(sourcesOf(useAppStore.getState())) !== undefined
-    );
+    // A toast replaces the one before it: this one the runner's own, and none the runner's when
+    // only the default could not be set.
+    if (outcome !== undefined) {
+      reportPublish(name, outcome);
+    }
     onClose();
   };
 
@@ -282,6 +302,33 @@ const PublishForm = ({
         void publish();
       }}
     >
+      {sources !== undefined && (
+        <div className="flex flex-col gap-3">
+          <SourceChoice
+            label="Publish to"
+            sources={sources}
+            value={to}
+            disabled={running}
+            track="publish-dialog.pick-source"
+            onPick={setTo}
+          />
+          {preset === undefined && (
+            <label htmlFor={defaultId} className="flex items-center gap-3">
+              <span className="type-body text-text-primary min-w-0 flex-1">
+                Make this the default
+              </span>
+              <Switch
+                track="publish-dialog.toggle-default"
+                id={defaultId}
+                aria-label="Make this the default"
+                checked={asDefault}
+                disabled={running}
+                onCheckedChange={setAsDefault}
+              />
+            </label>
+          )}
+        </div>
+      )}
       <div className="gap-input-label flex flex-col">
         <label htmlFor={fieldId} className="type-secondary text-text-secondary">
           What changed
@@ -313,7 +360,7 @@ const PublishForm = ({
           track="publish-dialog.confirm"
           type="submit"
           variant="primary"
-          disabled={running}
+          disabled={running || noTarget}
           aria-busy={running ? true : undefined}
         >
           {running && <Spinner />}
@@ -324,45 +371,74 @@ const PublishForm = ({
   );
 };
 
-/** Where the publish goes: the hub for a hub skill, else the skill's source. */
-const Subtitle = ({ row }: { row: SkillRow }) => {
-  if (row.kind === "hub") {
-    return (
-      <DialogDescription>
-        {`The ${row.name} skill will be published to your hub.`}
-      </DialogDescription>
-    );
-  }
-  return (
-    <DialogDescription>
-      {`The ${row.name} skill will be published to ${shortSource(row.entry?.source ?? "")}.`}
-    </DialogDescription>
-  );
-};
-
-/** The Publish dialog: "Publish changes", where they go, What changed, the files, Cancel · Publish. */
+/**
+ * The Publish dialog. A skill of a source: "Publish changes" and the source they go to. A skill of
+ * this machine: "Publish {skill}" and the sources to pick from, or, with none this machine can
+ * write to, that and Add source. Then What changed, the files, Cancel · Publish.
+ */
 const PublishDialog = ({
   row,
   files,
   open,
   onOpenChange,
+  onAddSource,
 }: {
   row: SkillRow;
   files: FilesState;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onAddSource: () => void;
 }) => {
+  const all = useAppStore(sourcesOf);
+  const sources = row.kind === "machine" ? writableSources(all) : undefined;
   const close = stopOnClose([publishLabel(row.name)], onOpenChange);
+  if (sources?.length === 0) {
+    return (
+      <Dialog open={open} onOpenChange={close}>
+        <DialogContent>
+          <DialogHeader showCloseButton={false}>
+            <DialogTitle>{`Publish ${row.name}`}</DialogTitle>
+            <DialogDescription>
+              You have no source to publish to. Add one you can push to.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button track="publish-dialog.cancel" variant="ghost">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              track="publish-dialog.add-source"
+              variant="primary"
+              onClick={onAddSource}
+            >
+              Add source
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent>
+      <DialogContent
+        {...(sources === undefined ? {} : { "aria-describedby": undefined })}
+      >
         <DialogHeader showCloseButton={false}>
-          <DialogTitle>Publish changes</DialogTitle>
-          <Subtitle row={row} />
+          <DialogTitle>
+            {sources === undefined ? "Publish changes" : `Publish ${row.name}`}
+          </DialogTitle>
+          {sources === undefined && (
+            <DialogDescription>
+              {`The ${row.name} skill will be published to ${shortSource(row.entry?.source ?? "")}.`}
+            </DialogDescription>
+          )}
         </DialogHeader>
         <PublishForm
           row={row}
           files={files}
+          sources={sources}
           onClose={() => {
             close(false);
           }}
@@ -372,65 +448,57 @@ const PublishDialog = ({
   );
 };
 
-/** A banner's button that opens the Publish dialog: Publish, or Publish to {source}. */
-export const PublishButton = ({
-  row,
-  label,
-}: {
-  row: SkillRow;
-  label: string;
-}) => {
+/**
+ * A banner's Publish, which opens the Publish dialog. A source added from the dialog opens it again
+ * once it is there.
+ */
+export const PublishButton = ({ row }: { row: SkillRow }) => {
   const [open, setOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const read = useAppStore((s) => s.skillReads[row.key]);
-  const pending = usePending(publishLabel(row.name));
-  // A hub skill cannot be published while the hub is read-only; a source's skill shows
-  // Publish only while its source is writable.
-  const readOnly = useAppStore((s) =>
-    row.kind === "hub" ? readOnlyHubReason(sourcesOf(s)) : undefined
-  );
+  const pending = usePending(publishLabel(row.name)) || adding;
+  const add = async (typed: string) => {
+    setAdding(true);
+    const added = await addSource(typed);
+    setAdding(false);
+    if (added !== undefined) {
+      setOpen(true);
+    }
+  };
   return (
     <>
-      <WithReason reason={readOnly}>
-        <MorphButton
-          morph={pending}
-          track="skill-banner.publish"
-          variant="ghost"
-          size="sm"
-          disabled={pending}
-          aria-busy={pending ? true : undefined}
-          aria-disabled={readOnly === undefined ? undefined : true}
-          onClick={
-            readOnly === undefined
-              ? () => {
-                  setOpen(true);
-                }
-              : undefined
-          }
-        >
-          {pending && <Spinner />}
-          {label}
-        </MorphButton>
-      </WithReason>
+      <MorphButton
+        morph={pending}
+        track="skill-banner.publish"
+        variant="ghost"
+        size="sm"
+        disabled={pending}
+        aria-busy={pending ? true : undefined}
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        {pending && <Spinner />}
+        Publish
+      </MorphButton>
       <PublishDialog
         row={row}
         files={changedOf(row, read)}
         open={open}
         onOpenChange={setOpen}
+        onAddSource={() => {
+          setOpen(false);
+          setAddOpen(true);
+        }}
+      />
+      <AddSourceDialog
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        onAdd={(typed) => {
+          void add(typed);
+        }}
       />
     </>
   );
 };
-
-/** Open Settings, where a hub is set. */
-export const OpenSettingsButton = () => (
-  <Button
-    track="skill-banner.open-settings"
-    variant="ghost"
-    size="sm"
-    onClick={() => {
-      navigateTo("/settings");
-    }}
-  >
-    Open Settings
-  </Button>
-);

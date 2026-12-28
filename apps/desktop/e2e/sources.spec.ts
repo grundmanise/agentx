@@ -1,7 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
 
-import type { SearchResult } from "#/cli/events.gen.ts";
-
 import { recording } from "./fixtures/recorded/install-and-remove.ts";
 import { filesOf } from "./fixtures/skills.ts";
 import {
@@ -11,8 +9,9 @@ import {
   acmeSkills,
   configurations,
   docResults,
-  HUB,
-  installable,
+  MINE,
+  MINE_ID,
+  mySkills,
   inventory,
   library,
   skillMd,
@@ -121,7 +120,7 @@ const openSources = async (
   cli.onServeStart({ events: [first] });
   cli.serveListing(ACME, acmeSkills, acme.commit);
   cli.serveListing(ZETA, []);
-  cli.register(["skill", "list", "--remote"], { events: installable });
+  cli.serveListing(MINE, mySkills, "7d6e5f4a3b2c1d");
   await page.goto("/#/sources");
   await expect(
     page.getByRole("heading", { level: 1, name: "Sources" })
@@ -133,16 +132,15 @@ const openSources = async (
 const commandLines = (cli: MockCli) =>
   later(cli).map((line) => line.slice(0, -1).join(" "));
 
-test("the sources row: one pill per shared source, Hub, the counts, and a source the inventory adds", async ({
+test("the sources row: one pill per source, the counts, and a source the inventory adds", async ({
   cli,
   page,
 }) => {
   await openSources(cli, page);
-  // Hub first, then the shared sources.
   expect(await names(sourcesRow(page))).toEqual([
-    "Hub",
     "acme/skills",
     "zeta/tools",
+    "me/own-skills",
   ]);
   await expect(pill(page, "acme/skills")).toHaveAttribute(
     "aria-pressed",
@@ -152,7 +150,7 @@ test("the sources row: one pill per shared source, Hub, the counts, and a source
   await expect(pill(page, "acme/skills")).toHaveText("acme/skills8");
   await expect(pill(page, "acme/skills")).toHaveAccessibleName("acme/skills 8");
   await expect(pill(page, "zeta/tools")).toHaveText("zeta/tools");
-  await expect(pill(page, "Hub")).toHaveText("Hub2");
+  await expect(pill(page, "me/own-skills")).toHaveText("me/own-skills2");
   // A source added elsewhere, as in a terminal, comes with the next inventory alone.
   await cli.serveEmit([
     {
@@ -172,11 +170,11 @@ test("the sources row: one pill per shared source, Hub, the counts, and a source
     },
   ]);
   await expect(pill(page, "acme/more")).toHaveText("acme/more1");
-  // The shared sources in the order they were added.
+  // In the order they were added.
   expect(await names(sourcesRow(page))).toEqual([
-    "Hub",
     "acme/skills",
     "zeta/tools",
+    "me/own-skills",
     "acme/more",
   ]);
   // Only the open source's listing is read, once for the commit the source is at, from serve.
@@ -188,7 +186,7 @@ test("the sources row: one pill per shared source, Hub, the counts, and a source
   expect(commandLines(cli)).toEqual([]);
 });
 
-test("the open source's card: its name, its full URL linking to the repository, a Read-only tag, and its facts", async ({
+test("the open source's card: its name, its full URL linking to the repository, a Writable or Read-only tag, and its facts", async ({
   cli,
   page,
 }) => {
@@ -224,13 +222,61 @@ test("the open source's card: its name, its full URL linking to the repository, 
   await pill(page, "zeta/tools").click();
   await expect(fact(page, "Fetched")).toHaveText("Not yet");
 
-  // The hub is managed in Settings: its card has no Remove.
-  await pill(page, "Hub").click();
+  await pill(page, "me/own-skills").click();
   await expect(
-    details(page).getByRole("heading", { name: "me/hub" })
+    details(page).getByText("Writable", { exact: true })
   ).toBeVisible();
   await expect(fact(page, "Fetched")).toHaveText("2 hours ago");
-  await expect(details(page).getByRole("button")).toHaveText(["Refresh"]);
+});
+
+test("Make default and Stop using as default, on a source this machine can write to alone", async ({
+  cli,
+  page,
+}) => {
+  await openSources(cli, page);
+  const menu = details(page).getByRole("button", { name: "More actions" });
+  await expect(menu).toHaveCount(0);
+  await pill(page, "me/own-skills").click();
+  const mark = details(page).getByText("Default", { exact: true });
+  await expect(mark).toHaveCount(0);
+
+  const make = cli.register(["source", "default", MINE_ID], { holdAfter: 0 });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Make default" }).click();
+  await make.started;
+  await expect(menu).toBeDisabled();
+  await cli.serveEmit([
+    {
+      ...inventory,
+      scan_counter: 2,
+      sources: sources.map((s) =>
+        s.id === MINE_ID ? { ...s, default: true } : s
+      ),
+    },
+  ]);
+  make.release();
+  await expect(mark).toBeVisible();
+
+  cli.register(["source", "default", "--clear"]);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Stop using as default" }).click();
+  await expect
+    .poll(() => commandLines(cli))
+    .toEqual([`source default ${MINE_ID}`, "source default --clear"]);
+});
+
+test("an empty source: a sentence in place of its skills", async ({
+  cli,
+  page,
+}) => {
+  await openSources(cli, page);
+  await pill(page, "zeta/tools").click();
+  await expect(page.getByText("This source has no skills yet")).toBeVisible();
+  cli.serveListing(MINE, [], "7d6e5f4a3b2c1d");
+  await pill(page, "me/own-skills").click();
+  await expect(
+    page.getByText("This source is empty. Publish a skill to it from Skills.")
+  ).toBeVisible();
 });
 
 test("at the smallest window a long source name and URL stay inside the card, Refresh and Remove in view", async ({
@@ -331,7 +377,7 @@ test("a source listing: the skills A to Z, each state with its label and, once o
 
   // Opening another pill reads that source's listing.
   await pill(page, "zeta/tools").click();
-  await expect(page.getByText("No skills in this source")).toBeVisible();
+  await expect(page.getByText("This source has no skills yet")).toBeVisible();
   expect(commandLines(cli)).toEqual([
     `source read ${ACME_ID} skills/xlsx`,
     `source read ${ACME_ID} skills/scratch`,
@@ -444,7 +490,7 @@ test("a source of plugins whose skills share names: a row each, drawn once, eith
   cli.onServeStart({ events: [inventory] });
   cli.serveListing(ACME, listing, acme.commit);
   cli.serveListing(ZETA, []);
-  cli.register(["skill", "list", "--remote"], { events: installable });
+  cli.serveListing(MINE, mySkills, "7d6e5f4a3b2c1d");
   await page.goto("/#/sources");
   // A to Z, so the two skills of a name sit side by side, the first of the listing first.
   await expect(row(page, "skill-00").first()).toBeVisible();
@@ -811,7 +857,7 @@ test("an Added skill shows when it was added, a removed one when it was removed,
   ).toBeVisible();
 });
 
-test("new skills, of shared sources and the hub: a count on Sources, a dot on their sources until opened, a New badge until the app starts again", async ({
+test("new skills: a count on Sources, a dot on their sources until opened, a New badge until the app starts again", async ({
   cli,
   page,
 }) => {
@@ -833,8 +879,8 @@ test("new skills, of shared sources and the hub: a count on Sources, a dot on th
           // Installed once it arrived: no longer new.
           arrival(ACME, "skills/pdf", "pdf"),
           arrival(ZETA, "lint", "lint"),
-          // Published on the hub from another machine.
-          arrival(HUB, "release-notes", "release-notes"),
+          // Published from another machine.
+          arrival(MINE, "skills/release-notes", "release-notes"),
         ],
         installs: [
           {
@@ -851,7 +897,7 @@ test("new skills, of shared sources and the hub: a count on Sources, a dot on th
   cli.serveListing(ZETA, [
     { description: "Lint SQL", name: "lint", subpath: "lint", tree: "t-lint" },
   ]);
-  cli.register(["skill", "list", "--remote"], { events: installable });
+  cli.serveListing(MINE, mySkills, "7d6e5f4a3b2c1d");
   const nav = page.getByRole("navigation", { name: "Main" });
   const badge = (name: string) =>
     rowLine(page, name).getByText("New", { exact: true });
@@ -864,12 +910,12 @@ test("new skills, of shared sources and the hub: a count on Sources, a dot on th
   await expect(nav.getByText("2 new", { exact: true })).toBeVisible();
   await expect(dot("acme/skills")).toHaveCount(0);
   await expect(dot("zeta/tools")).toBeAttached();
-  await expect(dot("Hub")).toBeAttached();
+  await expect(dot("me/own-skills")).toBeAttached();
   await expect(badge("forms")).toBeVisible();
   await expect(badge("slides")).toBeVisible();
   await expect(row(page, "forms")).toHaveAccessibleDescription(/^New\./u);
   await expect(badge("pdf")).toHaveCount(0);
-  await pill(page, "Hub").click();
+  await pill(page, "me/own-skills").click();
   await expect(badge("release-notes")).toBeVisible();
   await expect(badge("my-pdf")).toHaveCount(0);
   await pill(page, "zeta/tools").click();
@@ -1257,7 +1303,7 @@ test("search asks serve once per settled query and shows only the latest answer"
   await expect(row(page, "artifacts")).toBeVisible();
 
   // The matching answer takes the place of the source's card and listing: the open source's
-  // matches, each source and Hub counting its own.
+  // matches, each source counting its own.
   await cli.serveEmit([
     {
       query: "pdf",
@@ -1270,7 +1316,7 @@ test("search asks serve once per settled query and shows only the latest answer"
   expect(await skillNames(grid(page, "acme/skills"))).toEqual(["docx"]);
   await expect(pill(page, "acme/skills")).toHaveText("acme/skills1");
   await expect(pill(page, "zeta/tools")).toHaveText("zeta/tools1");
-  await expect(pill(page, "Hub")).toHaveText("Hub0");
+  await expect(pill(page, "me/own-skills")).toHaveText("me/own-skills0");
 
   // Another source shows its matches, and the search stays.
   await pill(page, "zeta/tools").click();
@@ -1303,63 +1349,6 @@ test("search asks serve once per settled query and shows only the latest answer"
   await expect.poll(() => cli.serveRequests.length).toBe(4);
   await expect(row(page, "artifacts")).toBeVisible();
   await expect(page.getByText("No skills match")).toHaveCount(0);
-});
-
-/** A fork on the hub as a search answers it: under the hub's URL, by its branch's name. */
-const hubFork = (name: string): SearchResult => ({
-  description: `The ${name} skill`,
-  name,
-  source: HUB,
-  subpath: "",
-  tree: `t-${name}`,
-});
-
-test("a search covers your skills on the hub: its answer alone gives Hub its count and the ones to install that match", async ({
-  cli,
-  page,
-}) => {
-  await openSources(cli, page);
-  const field = page.getByRole("searchbox", { name: "Search all sources" });
-  await field.fill("pdf");
-  await expect.poll(() => cli.serveRequests.length).toBe(1);
-  await cli.serveEmit([
-    {
-      query: "pdf",
-      request_id: lastSearch(cli).request_id,
-      results: [
-        ...docResults,
-        // A fork this machine holds already is not one to install.
-        hubFork("held-pdf"),
-        { ...hubFork("team-pdf"), installable: {} },
-      ],
-      type: "search",
-    },
-  ]);
-  // Hub counts with the other pills, from the answer: a search runs no read of your skills on the hub.
-  await expect(pill(page, "acme/skills")).toHaveText("acme/skills1");
-  await expect(pill(page, "Hub")).toHaveText("Hub1");
-  expect(commandLines(cli)).not.toContain("skill list --remote");
-
-  // Hub lists the match while the read that opening it starts has not ended.
-  const read = cli.register(["skill", "list", "--remote"], {
-    events: installable,
-    holdAfter: 0,
-  });
-  await pill(page, "Hub").click();
-  await read.started;
-  await expect(rowLine(page, "team-pdf")).toContainText("hub skill");
-  expect(await skillNames(grid(page, "Hub"))).toEqual(["team-pdf"]);
-  await expect(details(page)).toBeHidden();
-  read.release();
-
-  await field.fill("");
-  await expect(
-    details(page).getByRole("heading", { name: "me/hub" })
-  ).toBeVisible();
-  expect(await skillNames(grid(page, "Hub"))).toEqual([
-    "my-pdf",
-    "release-notes",
-  ]);
 });
 
 test("Add source closes at once and shows the source loading, then opens it fully preselected", async ({
@@ -1407,9 +1396,9 @@ test("Add source closes at once and shows the source loading, then opens it full
   await expect(loading).toHaveText("northwind/skills");
   // It takes the place the source's own pill will take, so nothing moves once it is added.
   expect(await names(sourcesRow(page))).toEqual([
-    "Hub",
     "acme/skills",
     "zeta/tools",
+    "me/own-skills",
     "Stop adding northwind/skills",
   ]);
   adding.release();
@@ -1423,9 +1412,9 @@ test("Add source closes at once and shows the source loading, then opens it full
   );
   await expect(field).toHaveValue("");
   expect(await names(sourcesRow(page))).toEqual([
-    "Hub",
     "acme/skills",
     "zeta/tools",
+    "me/own-skills",
     "northwind/skills",
   ]);
   // Its listing is read once the inventory lists the source.
@@ -1473,13 +1462,12 @@ test("Add source shows a source git cannot reach, and the CLI's refusals, in a t
     ],
     exitCode: 3,
   });
-  cli.register(["source", "add", "me/hub"], {
+  cli.register(["source", "add", "acme/skills#gone"], {
     events: [
       {
         code: "refused",
-        hint: "run 'agentx skill list --remote' to see its skills, then 'agentx skill add --name <name>' to install one",
-        message:
-          "https://github.com/me/hub is the hub: it holds one branch per skill rather than skills on one branch",
+        hint: "",
+        message: "https://github.com/acme/skills has no branch or tag gone",
         type: "error",
       },
     ],
@@ -1500,47 +1488,17 @@ test("Add source shows a source git cannot reach, and the CLI's refusals, in a t
   await expect(toasts(page).getByRole("listitem")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Add source" }).click();
-  await urlField(page).fill("me/hub");
+  await urlField(page).fill("acme/skills#gone");
   await dialog(page).getByRole("button", { name: "Add" }).click();
-  // The CLI's hint names commands: the toast names the place in the app instead.
   await expect(
     toasts(page).getByText(
-      "https://github.com/me/hub is the hub: it holds one branch per skill rather than skills on one branch. See and install its skills under Hub.",
+      "https://github.com/acme/skills has no branch or tag gone.",
       { exact: true }
     )
   ).toBeVisible();
   expect(commandLines(cli).slice(-2)).toEqual([
     "source add bad/repo",
-    "source add me/hub",
-  ]);
-});
-
-test("Hub lists the hub's installable skills and adds by name", async ({
-  cli,
-  page,
-}) => {
-  await openSources(cli, page);
-  await pill(page, "Hub").click();
-  await expect(row(page, "release-notes")).toBeVisible();
-  expect(await skillNames(grid(page, "Hub"))).toEqual([
-    "my-pdf",
-    "release-notes",
-  ]);
-  await expect(rowLine(page, "my-pdf")).toContainText("from acme/skills");
-  // Your skills on the hub open to their description alone.
-  await row(page, "release-notes").click();
-  await expect(opened(page, "release-notes")).toHaveText("hub skill");
-
-  const add = cli.register(["skill", "add", "--name", "release-notes"], {
-    events: [{ name: "release-notes", type: "library_skill" }],
-  });
-  await check(page, "release-notes").click();
-  await bar(page).getByRole("button", { name: "Add 1" }).click();
-  await add.started;
-  await expect(toasts(page).getByText("Added 1 skill")).toBeVisible();
-  expect(commandLines(cli)).toEqual([
-    "skill list --remote",
-    "skill add --name release-notes",
+    "source add acme/skills#gone",
   ]);
 });
 
@@ -1551,7 +1509,7 @@ test("the selection stays across sources, and Add adds each source's part, with 
   await openSources(cli, page);
   await selectAll(page).click();
   await expect(selectAll(page)).toHaveAccessibleName("All 4 selected");
-  await pill(page, "Hub").click();
+  await pill(page, "me/own-skills").click();
   await expect(row(page, "release-notes")).toBeVisible();
   await check(page, "release-notes").click();
   await expect(
@@ -1574,8 +1532,8 @@ test("the selection stays across sources, and Add adds each source's part, with 
     "--except",
     "xlsx",
   ];
-  const hub = ["skill", "add", "--name", "release-notes"];
-  // Each add warns of the same hub skill: the toast lists it once.
+  const mine = ["skill", "add", MINE, "--name", "release-notes"];
+  // Each add warns of the same skill: the toast lists it once.
   const warning =
     "/home/me/.agents/skills/notes is in the way of notes's library symlink";
   cli.register(all, {
@@ -1587,7 +1545,7 @@ test("the selection stays across sources, and Add adds each source's part, with 
     ],
     logs: [{ level: "warn", message: warning }],
   });
-  cli.register(hub, {
+  cli.register(mine, {
     events: [{ name: "release-notes", type: "library_skill" }],
     logs: [{ level: "warn", message: warning }],
   });
@@ -1599,21 +1557,17 @@ test("the selection stays across sources, and Add adds each source's part, with 
   await expect(toast.getByText(warning)).toHaveCount(1);
   await expect(bar(page)).toBeHidden();
   expect(commandLines(cli)).toEqual(
-    expect.arrayContaining([all.join(" "), hub.join(" ")])
+    expect.arrayContaining([all.join(" "), mine.join(" ")])
   );
 });
 
-test("Refresh all fetches every source in one run, then reads your skills, pending until it ends", async ({
+test("Refresh all fetches every source in one run, pending until it ends", async ({
   cli,
   page,
 }) => {
   await openSources(cli, page);
   const fetch = cli.register(["source", "fetch", "--all"], {
     events: [{ id: ACME_ID, type: "source", url: ACME }],
-    holdAfter: 0,
-  });
-  const read = cli.register(["skill", "list", "--remote"], {
-    events: installable,
     holdAfter: 0,
   });
   const refreshAll = page.getByRole("button", { name: "Refresh all" });
@@ -1626,10 +1580,6 @@ test("Refresh all fetches every source in one run, then reads your skills, pendi
   await expect(refreshAll).toHaveAttribute("aria-busy", "true");
   await expect(refreshAll).toBeDisabled();
   fetch.release();
-  // Pending until your skills are read again too.
-  await read.started;
-  await expect(refreshAll).toBeDisabled();
-  read.release();
   await expect(refreshAll).toBeEnabled();
   // The new fetch comes with the inventory that follows it.
   const now = new Date().toISOString();
@@ -1645,10 +1595,7 @@ test("Refresh all fetches every source in one run, then reads your skills, pendi
   await expect(fact(page, "Fetched")).toHaveText("just now");
   // The fetch moved no source to another commit, so no listing is read again.
   expect(cli.listingsRead).toEqual([ACME]);
-  expect(commandLines(cli)).toEqual([
-    "source fetch --all",
-    "skill list --remote",
-  ]);
+  expect(commandLines(cli)).toEqual(["source fetch --all"]);
 });
 
 test("Remove with its installed skills removes each skill, then the source", async ({

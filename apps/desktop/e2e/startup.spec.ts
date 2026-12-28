@@ -145,7 +145,7 @@ const veil = (page: Page) =>
   page.getByRole("main").locator("> [data-launch-veil]");
 
 /**
- * Launches with one hub skill, waits until its inventory and its read are kept for the next
+ * Launches with one skill of this machine, waits until its inventory and its read are kept for the next
  * launch, then restarts the app with `doctor` held. Returns the held doctor and the command lines of the
  * restart, the reads of the skill included.
  */

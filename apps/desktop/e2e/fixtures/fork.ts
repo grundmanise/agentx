@@ -11,13 +11,13 @@ import {
 } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 import { inventory, LIBRARY } from "./agents.ts";
-import { HUB, ACME } from "./skills.ts";
+import { ACME } from "./skills.ts";
 
 export { inventory } from "./agents.ts";
 
 const WORKTREES = "/home/me/.agentx/worktrees";
 
-/** A hub skill with its skill folder outside the library, in Claude Code and Universal. */
+/** A skill of this machine with its skill folder outside the library, in Claude Code and Universal. */
 const ownEntry = (
   name: string,
   hash: string,
@@ -36,7 +36,6 @@ const ownEntry = (
     },
     ...universalPlacements(name),
   ],
-  source: HUB,
   state: "current",
   ...from,
 });
@@ -61,7 +60,7 @@ const fromPdf: Partial<LibraryEntry> = {
   upstream_subpath: "pdf",
 };
 
-/** After `skill fork pdf`: pdf is a hub skill, in its place. */
+/** After `skill fork pdf`: pdf is a skill of this machine, in its place. */
 export const pdfForkedInPlace = {
   ...inventory,
   library: inventory.library.map((e) =>

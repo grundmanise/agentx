@@ -1,17 +1,21 @@
-// Publishing a skill from the Skills detail pane: the banners that say a skill's edits are only on
-// this machine, the Publish dialog they open, and the toast of each outcome of `skill publish`.
+// Publishing a skill from the Skills detail pane: the banners that say a skill or its edits are only
+// on this machine, the Publish dialog they open, with the source of a first publish, and the toast
+// of each outcome of `skill publish`.
 // Every button's command line is asserted as the mocked CLI recorded it.
 import type { Locator, Page } from "@playwright/test";
 
 import type { PublishOutcome, Source } from "#/cli/events.gen.ts";
 
 import {
+  ACME_ID,
   inventoryWith,
+  MINE_ID,
+  readOnlySources,
   showReads,
   sources,
-  sourcesWithoutHub,
+  sourcesWithoutDefault,
 } from "./fixtures/publish.ts";
-import { HUB, ACME } from "./fixtures/skills.ts";
+import { ACME, MINE } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { InlineEvent, MockCli, Reply } from "./harness/cli.ts";
 
@@ -35,8 +39,13 @@ const pane = (page: Page, name: string) =>
     .getByRole("region", { name: "Skill details" })
     .getByRole("article", { name });
 const banner = (article: Locator) => article.getByRole("note");
-const dialog = (page: Page) =>
-  page.getByRole("dialog", { name: "Publish changes" });
+const dialog = (page: Page) => page.getByRole("dialog", { name: /^Publish/u });
+
+/** The source `name` among those the Publish dialog lets the user pick. */
+const source = (shown: Locator, name: string) =>
+  shown
+    .getByRole("radiogroup", { name: "Publish to" })
+    .getByRole("radio", { exact: true, name });
 
 /** Opens a skill on the fixture machine, with every read registered. */
 const openSkill = async (
@@ -59,8 +68,10 @@ const openSkill = async (
 };
 
 /** Opens the Publish dialog of `name` from its banner's button. */
-const openDialog = async (page: Page, name: string, button = "Publish") => {
-  await banner(pane(page, name)).getByRole("button", { name: button }).click();
+const openDialog = async (page: Page, name: string) => {
+  await banner(pane(page, name))
+    .getByRole("button", { name: "Publish" })
+    .click();
   const shown = dialog(page);
   await expect(shown).toBeVisible();
   return shown;
@@ -79,7 +90,7 @@ const publishReply = (
     events.push({
       name,
       outcome,
-      source: HUB,
+      source: name === "review" ? ACME : MINE,
       type: "publish",
     });
   }
@@ -91,39 +102,17 @@ const publishReply = (
 };
 
 test.describe("banners", () => {
-  test("your skill, edited since it was published: Edits not published, with Publish", async ({
-    cli,
-    page,
-  }) => {
-    await openSkill(cli, page, "changelog");
-    const note = banner(pane(page, "changelog"));
-    await expect(note).toHaveAccessibleName("Edits not published");
-    await expect(note).toContainText("Publish to share your latest version.");
-    await expect(note.getByRole("button")).toHaveText(["Publish"]);
-  });
-
-  test("your skill, never published, with a hub: Not published, with Publish", async ({
+  test("a skill of this machine: Only on this machine, with Publish", async ({
     cli,
     page,
   }) => {
     await openSkill(cli, page, "draft");
     const note = banner(pane(page, "draft"));
-    await expect(note).toHaveAccessibleName("Not published");
-    await expect(note).toContainText("Publish it to use it on other machines.");
+    await expect(note).toHaveAccessibleName("Only on this machine");
+    await expect(note).toContainText(
+      "Publish it to use it on other machines or share it."
+    );
     await expect(note.getByRole("button")).toHaveText(["Publish"]);
-  });
-
-  test("your skill, never published, with no hub: Open Settings", async ({
-    cli,
-    page,
-  }) => {
-    await openSkill(cli, page, "draft", sourcesWithoutHub);
-    const note = banner(pane(page, "draft"));
-    await expect(note).toHaveAccessibleName("Not published");
-    await expect(note).toContainText("Set a hub to publish it.");
-    await expect(note.getByRole("button")).toHaveText(["Open Settings"]);
-    await note.getByRole("button", { name: "Open Settings" }).click();
-    await expect(page).toHaveURL(/#\/settings$/u);
   });
 
   test("an edited skill of a writable source: Edits not published, with Publish", async ({
@@ -174,7 +163,7 @@ test.describe("the Publish dialog", () => {
     ).toContainText("edited");
     const shown = await openDialog(page, "changelog");
     await expect(shown).toContainText(
-      "The changelog skill will be published to your hub."
+      "The changelog skill will be published to me/own-skills."
     );
     const field = shown.getByRole("textbox", { name: "What changed" });
     await expect(field).toHaveValue("Edit SKILL.md and add examples.md");
@@ -249,7 +238,7 @@ test.describe("the Publish dialog", () => {
     const shown = await openDialog(page, "changelog");
     const run = cli.register(["skill", "publish", "changelog"], {
       events: [
-        { current: 1, phase: "fetch", subject: HUB, type: "progress" },
+        { current: 1, phase: "fetch", subject: MINE, type: "progress" },
         {
           current: 1,
           phase: "publish",
@@ -259,7 +248,7 @@ test.describe("the Publish dialog", () => {
         {
           name: "changelog",
           outcome: "pushed",
-          source: HUB,
+          source: MINE,
           type: "publish",
         },
       ],
@@ -267,24 +256,29 @@ test.describe("the Publish dialog", () => {
     });
     await shown.getByRole("button", { name: "Publish" }).click();
     await run.started;
-    await expect(shown.getByRole("status")).toHaveText("Fetching me/hub…");
+    await expect(shown.getByRole("status")).toHaveText(
+      "Fetching me/own-skills…"
+    );
     await expect(shown.getByRole("button", { name: "Publish" })).toBeDisabled();
     run.release();
     await expect(
       toasts(page).getByText("Published changelog skill")
     ).toBeVisible();
   });
+});
 
-  test("your skill never published: Publish from its banner, listing every file as new", async ({
+test.describe("the first publish of a skill of this machine", () => {
+  test("the Default is picked, another writable source can be, and every file is listed as new", async ({
     cli,
     page,
   }) => {
     await openSkill(cli, page, "draft");
     const shown = await openDialog(page, "draft");
-    await expect(shown).toContainText(
-      "The draft skill will be published to your hub."
-    );
-    // Never published: every file goes, even of a fork that matches the commit that created it.
+    await expect(shown).toHaveAccessibleName("Publish draft");
+    await expect(shown.getByRole("radio")).toHaveCount(2);
+    await expect(source(shown, "me/own-skills Default")).toBeChecked();
+    await expect(shown.getByRole("checkbox")).toHaveCount(0);
+    // Every file goes, even of a fork that matches the commit that created it.
     await expect(shown.getByRole("listitem")).toHaveText([
       "SKILL.mdnew",
       "assets/logo.pngnew",
@@ -292,33 +286,92 @@ test.describe("the Publish dialog", () => {
       "reference/forms.mdnew",
     ]);
     cli.register(
-      ["skill", "publish", "draft"],
+      ["skill", "publish", "draft", "--to", ACME_ID],
       publishReply("draft", "pushed")
     );
+    await source(shown, "acme/skills").click();
     await shown.getByRole("button", { name: "Publish" }).click();
     await expect(toasts(page).getByText("Published draft skill")).toBeVisible();
-    expect(later(cli)).toEqual([["skill", "publish", "draft", "--json"]]);
+    expect(later(cli)).toEqual([
+      ["skill", "publish", "draft", "--to", ACME_ID, "--json"],
+    ]);
   });
 
-  test("an edited skill of a writable source: Publish to its source", async ({
+  test("with no Default: a source must be picked, and can be made the default", async ({
     cli,
     page,
   }) => {
-    await openSkill(cli, page, "review");
-    const shown = await openDialog(page, "review");
-    await expect(shown).toContainText(
-      "The review skill will be published to acme/skills."
-    );
-    await expect(shown.getByRole("listitem")).toHaveCount(3);
+    await openSkill(cli, page, "draft", sourcesWithoutDefault);
+    const shown = await openDialog(page, "draft");
+    await expect(shown.getByRole("radio", { checked: true })).toHaveCount(0);
+    const publish = shown.getByRole("button", { name: "Publish" });
+    await expect(publish).toBeDisabled();
+    await source(shown, "me/own-skills").click();
+    await shown.getByRole("switch", { name: "Make this the default" }).click();
     cli.register(
-      ["skill", "publish", "review"],
-      publishReply("review", "pushed")
+      ["skill", "publish", "draft", "--to", MINE_ID],
+      publishReply("draft", "pushed")
+    );
+    cli.register(["source", "default", MINE_ID]);
+    await publish.click();
+    await expect(toasts(page).getByText("Published draft skill")).toBeVisible();
+    expect(later(cli)).toEqual([
+      ["skill", "publish", "draft", "--to", MINE_ID, "--json"],
+      ["source", "default", MINE_ID, "--json"],
+    ]);
+  });
+
+  test("a source that holds the name: the CLI's reason, and the default stays unset", async ({
+    cli,
+    page,
+  }) => {
+    await openSkill(cli, page, "draft", sourcesWithoutDefault);
+    const shown = await openDialog(page, "draft");
+    await source(shown, "me/own-skills").click();
+    await shown.getByRole("switch", { name: "Make this the default" }).click();
+    cli.register(
+      ["skill", "publish", "draft", "--to", MINE_ID],
+      publishReply("draft", undefined, {
+        error: {
+          code: "refused",
+          message: `${MINE} already holds a skill called draft, so yours was not published`,
+          type: "error",
+        },
+        exitCode: 6,
+      })
     );
     await shown.getByRole("button", { name: "Publish" }).click();
     await expect(
-      toasts(page).getByText("Published review skill")
+      toasts(page).getByText("already holds a skill called draft")
     ).toBeVisible();
-    expect(later(cli).at(-1)).toEqual(["skill", "publish", "review", "--json"]);
+    expect(later(cli)).toEqual([
+      ["skill", "publish", "draft", "--to", MINE_ID, "--json"],
+    ]);
+  });
+
+  test("with no source to publish to: Add source adds one, then the dialog opens again", async ({
+    cli,
+    page,
+  }) => {
+    await openSkill(cli, page, "draft", readOnlySources);
+    const shown = await openDialog(page, "draft");
+    await expect(shown).toContainText(
+      "You have no source to publish to. Add one you can push to."
+    );
+    await shown.getByRole("button", { name: "Add source" }).click();
+    const add = page.getByRole("dialog", { name: "Add source" });
+    await add.getByRole("textbox").fill("me/own-skills");
+    const run = cli.register(["source", "add", "me/own-skills"], {
+      events: [{ access: "writable", id: MINE_ID, type: "source", url: MINE }],
+      holdAfter: 0,
+    });
+    await add.getByRole("button", { name: "Add" }).click();
+    await run.started;
+    await cli.serveEmit([
+      { ...inventoryWith(sourcesWithoutDefault), scan_counter: 2 },
+    ]);
+    run.release();
+    await expect(source(dialog(page), "me/own-skills")).toBeVisible();
   });
 });
 
@@ -341,61 +394,7 @@ test.describe("outcomes", () => {
     ).toBeVisible();
   });
 
-  for (const [outcome, exitCode] of [
-    ["behind", 0],
-    ["moved", 6],
-  ] as const) {
-    test(`${outcome}: a newer version on the hub, and Update runs skill update <name>`, async ({
-      cli,
-      page,
-    }) => {
-      await openSkill(cli, page, "changelog");
-      const shown = await openDialog(page, "changelog");
-      cli.register(
-        ["skill", "publish", "changelog"],
-        publishReply("changelog", outcome, {
-          exitCode,
-          ...(exitCode === 0
-            ? {
-                logs: [
-                  {
-                    level: "warn",
-                    message:
-                      "changelog has nothing to publish; the hub holds changes published from another machine",
-                  },
-                ],
-              }
-            : {
-                error: {
-                  code: "refused",
-                  hint: "run 'agentx skill update changelog' to get them, then publish again",
-                  message:
-                    "changelog has changes published from another machine, so it was not published",
-                  type: "error",
-                },
-              }),
-        })
-      );
-      await shown.getByRole("button", { name: "Publish" }).click();
-      const toast = toasts(page).getByText(
-        "There is a newer version of changelog skill on the hub. Update it first, then publish your changes."
-      );
-      await expect(toast).toBeVisible();
-      cli.register(["skill", "update", "changelog"], {
-        events: [{ ok: true, type: "result" }],
-      });
-      await toasts(page).getByRole("button", { name: "Update" }).click();
-      await expect(
-        toasts(page).getByText("Updated changelog skill")
-      ).toBeVisible();
-      expect(later(cli).slice(-2)).toEqual([
-        ["skill", "publish", "changelog", "--json"],
-        ["skill", "update", "changelog", "--json"],
-      ]);
-    });
-  }
-
-  test("moved, for a skill of a source: a newer version in the source, with Update", async ({
+  test("moved: a newer version in the source, and Update runs skill update <name>", async ({
     cli,
     page,
   }) => {
@@ -419,10 +418,15 @@ test.describe("outcomes", () => {
         "There is a newer version of review skill in acme/skills. Update it first, then publish your changes."
       )
     ).toBeVisible();
-    await expect(
-      toasts(page).getByRole("button", { name: "Update" })
-    ).toBeVisible();
-    expect(later(cli).at(-1)).toEqual(["skill", "publish", "review", "--json"]);
+    cli.register(["skill", "update", "review"], {
+      events: [{ ok: true, type: "result" }],
+    });
+    await toasts(page).getByRole("button", { name: "Update" }).click();
+    await expect(toasts(page).getByText("Updated review skill")).toBeVisible();
+    expect(later(cli).slice(-2)).toEqual([
+      ["skill", "publish", "review", "--json"],
+      ["skill", "update", "review", "--json"],
+    ]);
   });
 
   for (const [outcome, exitCode, code, message, hint, sentence] of [
@@ -430,17 +434,17 @@ test.describe("outcomes", () => {
       "declined",
       6,
       "refused",
-      "the hub declined skills/changelog: protected branch",
-      "once the hub takes it, run 'agentx skill publish changelog' again",
-      "The hub declined skills/changelog: protected branch. Publish again once the hub takes it.",
+      `${MINE} declined main: protected branch`,
+      `once ${MINE} takes it, run 'agentx skill publish changelog' again`,
+      `${MINE} declined main: protected branch. Publish again once ${MINE} takes it.`,
     ],
     [
       "denied",
       3,
       "source",
-      `the hub ${HUB} did not let this machine push skills/changelog: permission denied`,
+      `${MINE} did not let this machine push to it: permission denied`,
       "check that the git credential helper or SSH key used for it may push there",
-      `The hub ${HUB} did not let this machine push skills/changelog: permission denied. Check that the git credential helper or SSH key used for it may push there.`,
+      `${MINE} did not let this machine push to it: permission denied. Check that the git credential helper or SSH key used for it may push there.`,
     ],
   ] as const) {
     test(`${outcome} (exit ${exitCode}): the CLI's message, and its hint in the app's words`, async ({
@@ -525,29 +529,5 @@ test.describe("outcomes", () => {
     await expect
       .poll(() => later(cli).at(-1))
       .toEqual(["source", "add", ACME, "--json"]);
-  });
-
-  test("exit 6 with no hub: Set a hub, with Open Settings", async ({
-    cli,
-    page,
-  }) => {
-    await openSkill(cli, page, "changelog");
-    const shown = await openDialog(page, "changelog");
-    cli.register(
-      ["skill", "publish", "changelog"],
-      publishReply("changelog", undefined, {
-        error: {
-          code: "refused",
-          hint: "run 'agentx source add <url> --hub' to set your hub",
-          message: "no hub is set",
-          type: "error",
-        },
-        exitCode: 6,
-      })
-    );
-    await shown.getByRole("button", { name: "Publish" }).click();
-    await expect(toasts(page).getByText("Set a hub to publish")).toBeVisible();
-    await toasts(page).getByRole("button", { name: "Open Settings" }).click();
-    await expect(page).toHaveURL(/#\/settings$/u);
   });
 });

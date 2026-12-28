@@ -1,6 +1,6 @@
 // The Create skill dialog, from the Skills header: the name checked as the CLI
 // checks it, `skill new` with `--description` only when one is given, the new skill selected under
-// Hub once the inventory that follows lists it, Open editor on the Created toast, or its SKILL.md
+// This machine once the inventory that follows lists it, Open editor on the Created toast, or its SKILL.md
 // opened in the editor chosen in Settings when Open editor after creating a skill is on, and a
 // refused name's message under Name. And the Add skill dialog, which Add opens:
 // Find skills runs `source skills` on the pasted link, the skills picked (and searched) go to the
@@ -50,8 +50,8 @@ const later = (cli: MockCli) =>
 const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
 const row = (page: Page, name: string) =>
   list(page).getByRole("button", { exact: true, name });
-const hubGroup = (page: Page) =>
-  list(page).getByRole("region", { name: /^Hub/u });
+const machineGroup = (page: Page) =>
+  list(page).getByRole("region", { name: /^This machine/u });
 const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })
@@ -159,7 +159,7 @@ test("Create in the Skills header runs skill new with the description and select
     `|${NEW_SKILL}`,
   ]);
   await expect(
-    hubGroup(page).getByRole("button", { exact: true, name: NEW_SKILL })
+    machineGroup(page).getByRole("button", { exact: true, name: NEW_SKILL })
   ).toHaveAttribute("aria-current", "true");
   await expect(pane(page, NEW_SKILL)).toBeVisible();
   expect(page.url()).toContain(`#/skills/${NEW_SKILL}`);
@@ -495,7 +495,7 @@ test("Create skill runs skill new without --description when it is empty", async
   await answerRefresh(cli);
   await expect(page.getByRole("heading", { name: "Skills" })).toBeVisible();
   await expect(
-    hubGroup(page).getByRole("button", { exact: true, name: NEW_SKILL })
+    machineGroup(page).getByRole("button", { exact: true, name: NEW_SKILL })
   ).toHaveAttribute("aria-current", "true");
   await expect(pane(page, NEW_SKILL)).toBeVisible();
   expect(later(cli)).toEqual([["skill", "new", NEW_SKILL, "--json"]]);
@@ -648,7 +648,7 @@ test("Create offers Open editor on its toast and opens no editor by itself", asy
 
   await answerRefresh(cli);
   await expect(
-    hubGroup(page).getByRole("button", { exact: true, name: NEW_SKILL })
+    machineGroup(page).getByRole("button", { exact: true, name: NEW_SKILL })
   ).toHaveAttribute("aria-current", "true");
   expect(cli.editorOpens).toEqual([]);
 
@@ -682,7 +682,7 @@ test("with Open editor after creating a skill on, Create opens the new skill's S
 
   await answerRefresh(cli);
   await expect(
-    hubGroup(page).getByRole("button", { exact: true, name: NEW_SKILL })
+    machineGroup(page).getByRole("button", { exact: true, name: NEW_SKILL })
   ).toHaveAttribute("aria-current", "true");
   await expect
     .poll(() => cli.editorOpens)

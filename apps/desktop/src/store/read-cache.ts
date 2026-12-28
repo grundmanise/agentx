@@ -8,7 +8,7 @@ import { createStorage } from "unstorage";
 import indexedDbDriver from "unstorage/drivers/indexedb";
 
 /** The kinds of read kept, each under its own keys. */
-export type ReadKind = "installable" | "skill" | "skill-md";
+export type ReadKind = "skill" | "skill-md";
 
 /** How much the kept reads may hold, in UTF-16 code units of their JSON: about 25 MB. */
 export const CACHE_BYTES = 25 * 1024 * 1024;

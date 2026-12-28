@@ -1,8 +1,7 @@
-// The machine the Publish tests run against: a hub skill edited since it was
-// published, one never published, an edited skill of a source this machine can write to, an
-// edited skill of a read-only source and a skill of a source as it was installed. The inventory
-// lists the hub and both sources, or, on the second machine, both sources without the hub.
-// Inline events with only the fields the tests check.
+// The machine the Publish tests run against: an edited skill of each of two sources this machine
+// can write to, one of them the Default, a skill of this machine, an edited skill of a read-only
+// source and a skill of a source as it was installed. Inline events with only the fields the tests
+// check.
 import type {
   DiffEvent,
   LibraryEntry,
@@ -12,7 +11,7 @@ import type {
 
 import { universalPlacements } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
-import { HUB, ACME, configurations, filesOf, ZETA } from "./skills.ts";
+import { ACME, configurations, filesOf, MINE, ZETA } from "./skills.ts";
 
 /** Placed in Claude Code and in Universal, and seen by the two clients that read it. */
 const placements = (name: string): LibraryPlacement[] => [
@@ -24,19 +23,6 @@ const placements = (name: string): LibraryPlacement[] => [
   },
   ...universalPlacements(name),
 ];
-
-const hubSkill = (
-  name: string,
-  fields: Partial<LibraryEntry> = {}
-): LibraryEntry => ({
-  content_hash: `h-${name}`,
-  kind: "managed",
-  name,
-  placements: placements(name),
-  source: HUB,
-  state: "current",
-  ...fields,
-});
 
 const ofSource = (
   name: string,
@@ -54,25 +40,39 @@ const ofSource = (
 });
 
 export const library: LibraryEntry[] = [
-  hubSkill("changelog", { state: "modified" }),
-  hubSkill("draft", { drift: ["not published"] }),
+  ofSource("changelog", MINE, "modified"),
+  {
+    content_hash: "h-draft",
+    drift: ["not published"],
+    kind: "managed",
+    name: "draft",
+    placements: placements("draft"),
+    state: "current",
+  },
   ofSource("lint", ZETA, "modified"),
   ofSource("pdf", ACME, "current"),
   ofSource("review", ACME, "modified"),
 ];
 
-const hub: Source = { hub: true, id: "2222222222222222", url: HUB };
+export const MINE_ID = "2222222222222222";
+export const ACME_ID = "1111111111111111";
 
-const shared: Source[] = [
-  { access: "writable", id: "1111111111111111", url: ACME },
-  { access: "read-only", id: "3333333333333333", url: ZETA },
-];
+const mine: Source = { access: "writable", id: MINE_ID, url: MINE };
+const acme: Source = { access: "writable", id: ACME_ID, url: ACME };
+const zeta: Source = {
+  access: "read-only",
+  id: "3333333333333333",
+  url: ZETA,
+};
 
-/** The sources the inventory lists: the hub and two shared sources. */
-export const sources: Source[] = [hub, ...shared];
+/** The sources the inventory lists: two to publish to, the user's own the Default, and one not. */
+export const sources: Source[] = [{ ...mine, default: true }, acme, zeta];
 
-/** The sources the inventory lists on a machine with no hub set. */
-export const sourcesWithoutHub: Source[] = shared;
+/** The same sources, none of them the Default. */
+export const sourcesWithoutDefault: Source[] = [mine, acme, zeta];
+
+/** The sources of a machine that can publish to none. */
+export const readOnlySources: Source[] = [zeta];
 
 /** The serve child's first inventory on this machine, which lists `listed` as its sources. */
 export const inventoryWith = (listed = sources) =>

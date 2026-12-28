@@ -8,7 +8,6 @@ import type {
   InventoryEvent,
   LibraryCandidate,
   LibraryEntry,
-  LibraryHubAhead,
   LibraryPlacement,
   Plugin,
   PluginOccurrence,
@@ -16,7 +15,6 @@ import type {
   SkillNode,
   SkillSet,
 } from "#/cli/events.gen.ts";
-import { formatDate } from "#/lib/dates.ts";
 import {
   byConfigurationThenPath,
   descriptionOf,
@@ -28,12 +26,15 @@ import {
 } from "#/screens/skills/sightings.ts";
 import type { Sighting } from "#/screens/skills/sightings.ts";
 
-/** A hub skill whose skill folder is gone: its files cannot be read until it is relinked. */
+/** A skill whose skill folder is gone: its files cannot be read until it is relinked. */
 export const folderMissing = (row: { entry?: LibraryEntry }) =>
   row.entry?.folder_missing === true;
 
-/** Where a skill comes from, which decides its group, origin and Details. */
-export type SkillKindName = "hub" | "source" | "plugin" | "disk";
+/**
+ * Where a skill comes from, which decides its group, origin and Details: a source, this machine
+ * until its first publish, a plugin, or a folder agentx does not manage.
+ */
+export type SkillKindName = "machine" | "source" | "plugin" | "disk";
 
 /** A placement of a row's library entry. */
 export interface RowPlacement extends LibraryPlacement {
@@ -74,8 +75,6 @@ export interface SkillRow {
   enabled: boolean;
   /** Edited since its base version, or edits not yet published. */
   modified: boolean;
-  /** A hub skill whose branch the hub holds. */
-  published: boolean;
   /** The configurations that see the skill, in inventory order: agents, not Universal itself. */
   agents: string[];
   /** Whether Universal, or an agent that reads it, sees it. */
@@ -116,10 +115,10 @@ export const logicalId = (row: SkillRow) => row.node?.logical_id;
  *
  * - `import`: one installed from a source, by agentx or by another tool, which `skill import`
  *   places over the folder: the copy that tool made, or one an earlier import left.
- * - `hub`: a hub skill, which the folder is in the way of.
+ * - `machine`: a skill of this machine, which the folder is in the way of.
  * - `unmanaged`: another unmanaged skill, imported or removed first.
  */
-export type NameInLibrary = "import" | "hub" | "unmanaged";
+export type NameInLibrary = "import" | "machine" | "unmanaged";
 
 /** The skills of one plugin, under their own header in the PLUGINS group. */
 export interface Subgroup {
@@ -189,54 +188,39 @@ export const shortSource = (url: string): string => {
 /** The first seven characters of a commit id. */
 export const shortId = (id: string) => id.slice(0, 7);
 
+const kindOf = (entry: LibraryEntry): SkillKindName => {
+  if (entry.kind === "unmanaged") {
+    return "disk";
+  }
+  return entry.subpath === undefined ? "machine" : "source";
+};
+
 /**
- * The one update of a library skill, as its inventory entry says it (docs/spec/cli-contract.md,
- * `library_skill`): what another of your machines published to the hub that a hub skill lacks,
- * else the newer version the last update check found, from its source or its upstream. A hub
- * skill takes one update at a time, the hub's first, so it has `hub` or `upstream`, never both.
+ * The update of a library skill, as its inventory entry says it (docs/spec/cli-contract.md,
+ * `library_skill`): the newer version the last update check found, in its source or its upstream.
  */
 export interface UpdateOffer {
   name: string;
   entry: LibraryEntry;
-  /** What another machine published to the hub. */
-  hub?: LibraryHubAhead;
-  /** The newer version from the skill's source, or a hub skill's upstream. */
-  upstream?: LibraryCandidate;
+  candidate: LibraryCandidate;
 }
 
-/** The update the inventory entry offers, if any: what the hub holds first, else the candidate. */
-export const offerOf = (entry: LibraryEntry): UpdateOffer | undefined => {
-  if (entry.hub_ahead !== undefined) {
-    return { entry, hub: entry.hub_ahead, name: entry.name };
-  }
-  return entry.candidate === undefined
+/** The update the inventory entry offers, if any. */
+export const offerOf = (entry: LibraryEntry): UpdateOffer | undefined =>
+  entry.candidate === undefined
     ? undefined
-    : { entry, name: entry.name, upstream: entry.candidate };
-};
-
-/** Whether an update is what another of your machines published to a hub skill. */
-export const fromAnotherMachine = (update: UpdateOffer) =>
-  update.hub !== undefined;
-
-/** When another machine published an update, when the CLI dates it. */
-export const newerTime = (update: UpdateOffer) => update.hub?.time;
+    : { candidate: entry.candidate, entry, name: entry.name };
 
 /**
- * The two versions of an update, base then newer, each by its short content hash. An update from
- * another machine has no base version, so it names the newer alone, by its date when the CLI dates
- * it, else by the hub commit's short id.
+ * Where an update of a skill comes from: its source, or for a fork of this machine, the source of
+ * the skill it was forked from.
  */
-export const updateVersions = (update: UpdateOffer): string => {
-  const time = newerTime(update);
-  const newer =
-    time === undefined
-      ? shortId(update.hub?.commit ?? update.upstream?.content_hash ?? "")
-      : formatDate(time);
-  if (fromAnotherMachine(update)) {
-    return newer;
-  }
-  return `${shortId(update.entry.source_hash ?? "")} → ${newer}`;
-};
+export const updateSourceOf = (entry: LibraryEntry) =>
+  kindOf(entry) === "source" ? entry.source : entry.upstream;
+
+/** The two versions of an update, base then newer, each by its short content hash. */
+export const updateVersions = ({ candidate, entry }: UpdateOffer): string =>
+  `${shortId(entry.source_hash ?? "")} → ${shortId(candidate.content_hash)}`;
 
 /**
  * A skill `skill import` cannot adopt, as the inventory lists it, with the path the library
@@ -311,7 +295,7 @@ const recordedOf = ({ adoptable, machine }: InventoryEvent) => {
   return recorded;
 };
 
-export const GROUP_HUB = "hub";
+export const GROUP_MACHINE = "machine";
 export const GROUP_PLUGINS = "plugins";
 export const GROUP_DISK = "disk";
 export const GROUP_BUILT_IN = "built-in";
@@ -320,7 +304,7 @@ const SOURCE_PREFIX = "source:";
 const groupNames: Record<string, string> = {
   [GROUP_DISK]: "Unmanaged",
   [GROUP_PLUGINS]: "Plugins",
-  [GROUP_HUB]: "Hub",
+  [GROUP_MACHINE]: "This machine",
   [GROUP_BUILT_IN]: "Built in",
 };
 
@@ -331,16 +315,9 @@ export const groupName = (key: string) =>
 /** The caption of a group: its name, uppercase like every caption. */
 export const groupLabel = (key: string) => groupName(key);
 
-const kindOf = (entry: LibraryEntry): SkillKindName => {
-  if (entry.kind === "unmanaged") {
-    return "disk";
-  }
-  return entry.subpath === undefined ? "hub" : "source";
-};
-
 const groupOf = (kind: SkillKindName, entry: LibraryEntry) => {
-  if (kind === "hub") {
-    return GROUP_HUB;
+  if (kind === "machine") {
+    return GROUP_MACHINE;
   }
   if (kind === "disk") {
     return GROUP_DISK;
@@ -363,8 +340,9 @@ const repositoryName = (url: string) => {
 
 /**
  * The node a library entry is seen as, by its origin and its name: a skill of a shared source by
- * the source and the last segment of its subpath, the repository's name for one at the root; a hub
- * skill and an unmanaged one by the entry's name.
+ * the source and the last segment of its subpath, the repository's name for one at the root; a
+ * skill of this machine, whose origin the CLI calls `hub`, and an unmanaged one by the entry's
+ * name.
  */
 const nodeOf = (entry: LibraryEntry, nodes: SkillNode[]) => {
   const kind = kindOf(entry);
@@ -381,7 +359,7 @@ const nodeOf = (entry: LibraryEntry, nodes: SkillNode[]) => {
         n.name === name
     );
   }
-  const origin = kind === "hub" ? "hub" : "machine";
+  const origin = kind === "machine" ? "hub" : "machine";
   return nodes.find((n) => n.origin.kind === origin && n.name === entry.name);
 };
 
@@ -580,7 +558,6 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
     ],
   };
   const placed = entry.placements.map((p) => p.configuration);
-  const drift = entry.drift ?? [];
   const row: SkillRow = {
     agents: uniqueInOrder(
       placed.filter((id) => id !== UNIVERSAL),
@@ -596,7 +573,6 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
     kind,
     modified: entry.state === "modified",
     name: entry.name,
-    published: kind === "hub" && !drift.includes("not published"),
     sets: c.sets.get(node?.logical_id ?? "") ?? [],
     sightings,
     universal: placed.some((id) => c.universal.has(id)),
@@ -616,8 +592,7 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
   if (kind === "disk" && recorded !== undefined) {
     row.recorded = recorded;
   }
-  const original =
-    kind === "hub" ? originalOf(entry, c.inventory.library) : undefined;
+  const original = originalOf(entry, c.inventory.library);
   if (original !== undefined) {
     row.forkedFrom = original.name;
   }
@@ -658,7 +633,7 @@ const nameInLibraryOf = (
   recorded: Recorded | undefined
 ): NameInLibrary => {
   if (entry.kind === "managed") {
-    return entry.subpath === undefined ? "hub" : "import";
+    return entry.subpath === undefined ? "machine" : "import";
   }
   return recorded?.source !== undefined &&
     recorded.managed !== true &&
@@ -694,7 +669,6 @@ const nodeRow = (
     modified: false,
     name: node.name,
     node,
-    published: false,
     sets: c.sets.get(node.logical_id) ?? [],
     sightings,
     universal: sightings.some((o) => c.universal.has(o.configuration)),
@@ -838,7 +812,7 @@ const pluginSubgroups = (rows: SkillRow[]): Subgroup[] => {
 };
 
 /**
- * The rows in groups: HUB, each source A to Z by its short form, PLUGINS, UNMANAGED, then BUILT
+ * The rows in groups: THIS MACHINE, each source A to Z by its short form, PLUGINS, UNMANAGED, then BUILT
  * IN, each sorted in `order`. PLUGINS holds one subgroup per plugin. A group with no row is left
  * out.
  */
@@ -849,7 +823,7 @@ export const groupRows = (rows: SkillRow[], order: SortOrder): Group[] => {
     (a, b) => groupLabel(a).localeCompare(groupLabel(b))
   );
   const ordered = [
-    GROUP_HUB,
+    GROUP_MACHINE,
     ...sources,
     GROUP_PLUGINS,
     GROUP_DISK,
@@ -880,7 +854,7 @@ export const forksOf = (row: Pick<SkillRow, "name">, rows: SkillRow[]) =>
   );
 
 export type Show =
-  | "hub"
+  | "machine"
   | "plugins"
   | "unmanaged"
   | "built-in"
@@ -909,7 +883,7 @@ export const filterCount = (f: Filters) =>
 /** The group each SHOW choice keeps, for the choices that keep one group. */
 const showGroups: Record<Exclude<Show, "updates" | "no-set">, string> = {
   "built-in": GROUP_BUILT_IN,
-  hub: GROUP_HUB,
+  machine: GROUP_MACHINE,
   plugins: GROUP_PLUGINS,
   unmanaged: GROUP_DISK,
 };
@@ -961,7 +935,7 @@ export const showCounts = (
   return {
     all: count(),
     "built-in": count("built-in"),
-    hub: count("hub"),
+    machine: count("machine"),
     "no-set": count("no-set"),
     plugins: count("plugins"),
     unmanaged: count("unmanaged"),
@@ -975,10 +949,10 @@ export const originOf = (row: SkillRow): string => {
     case "source": {
       return shortSource(row.entry?.source ?? "");
     }
-    case "hub": {
+    case "machine": {
       const upstream = row.entry?.upstream;
       return upstream === undefined
-        ? "hub skill"
+        ? groupName(GROUP_MACHINE)
         : `from ${shortSource(upstream)}`;
     }
     case "plugin": {
@@ -1000,7 +974,7 @@ export const originOf = (row: SkillRow): string => {
 
 const kindWords: Record<SkillKindName, string> = {
   disk: "Unmanaged",
-  hub: "Hub skill",
+  machine: "This machine",
   plugin: "Plugin skill",
   source: "Skill",
 };
@@ -1201,7 +1175,6 @@ export const entryVersionOf = (entry: LibraryEntry) =>
     entry.state ?? "",
     entry.source_hash ?? "",
     (entry.drift ?? []).join(","),
-    entry.hub_ahead?.commit ?? "",
     entry.candidate?.content_hash ?? "",
     entry.pending_merge === true ? "merging" : "",
   ].join(":");

@@ -6,23 +6,23 @@ import type { Source } from "#/cli/events.gen.ts";
 import type { InlineEvent } from "../harness/cli.ts";
 
 export const LIBRARY = "/home/me/.agentx/skills";
-export const HUB = "https://github.com/me/agentx-hub";
-export const NEW_HUB = "https://github.com/me/work-hub";
+const MINE = "https://github.com/me/own-skills";
+export const WORK = "https://github.com/me/work-skills";
 export const TEAM = "https://github.com/team/skills";
 export const VENDOR = "https://github.com/vendor/skills";
 
 /** The file the user picks in the open dialog. */
 export const SNAPSHOT = "/home/me/Downloads/agentx-snapshot.json";
 
-/** This machine's sources before the import: its hub and one shared source, both fetched. */
+/** This machine's sources before the import: two, both fetched. */
 export const sourcesBefore: Source[] = [
   {
     access: "writable",
-    hub: true,
-    id: "s-hub",
+    commit: "b2b2b2b2b2b2",
+    id: "s-mine",
     last_fetched: "2026-11-05T10:00:00Z",
     skills: 3,
-    url: HUB,
+    url: MINE,
   },
   {
     commit: "a1a1a1a1a1a1",
@@ -33,15 +33,14 @@ export const sourcesBefore: Source[] = [
 ];
 
 /**
- * The sources after the import: the imported settings set another hub and a pinned
+ * The sources after the import: the imported settings add one and a pinned
  * team source, neither fetched here, and keep the vendor source, which this machine has fetched.
  */
 export const sourcesAfterImport: Source[] = [
   {
-    hub: true,
-    id: "s-new-hub",
+    id: "s-work",
     last_fetched: "2026-11-01T09:00:00Z",
-    url: NEW_HUB,
+    url: WORK,
   },
   {
     id: "s-team",
@@ -115,7 +114,7 @@ export const imported: InlineEvent[] = [
     kind: "managed",
     name: "brand",
     placements: [],
-    source: NEW_HUB,
+    source: WORK,
     state: "present",
     type: "import_skill",
   },

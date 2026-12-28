@@ -74,6 +74,7 @@ import {
 } from "#/screens/skills/sightings.ts";
 import { SkillRowItem } from "#/screens/skills/skill-row.tsx";
 import { checkUpdates, useCheckingUpdates } from "#/screens/skills/updates.ts";
+import { defaultSource } from "#/screens/skills/writable.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 
 /** What the agent chip says: the one agent chosen, or how many choices, one per tag. */
@@ -771,6 +772,12 @@ const SkillGroups = ({
                           level="group"
                           label={group.label}
                           title={group.source}
+                          mark={
+                            group.source !== undefined &&
+                            defaultSource(sources)?.url === group.source
+                              ? "Default"
+                              : undefined
+                          }
                           count={group.rows.length}
                           action={groupAction(
                             group,

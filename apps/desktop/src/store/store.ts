@@ -9,7 +9,6 @@ import type {
   ConflictEvent,
   DiffEvent,
   HistoryEvent,
-  InstallableSkillEvent,
   InventoryEvent,
   ListedSkill,
   MachineEvent,
@@ -96,11 +95,6 @@ export interface AppState {
    */
   listings: Record<string, Listing>;
   /**
-   * Your skills on the hub that this machine has not installed, from
-   * `skill list --remote`; undefined until read.
-   */
-  installable: InstallableSkillEvent[] | undefined;
-  /**
    * What `skill show` read of each skill so far, by the row's key: its files, its unpublished
    * edits, what its update changes and its history. The detail pane reads a skill when it is
    * selected; the Publish dialog and the What's new sheet show the same read.
@@ -165,7 +159,6 @@ export const useAppStore = create<AppState>()(() => ({
   applied: undefined,
   conflicts: {},
   freshness: { kind: "stale" },
-  installable: undefined,
   inventory: undefined,
   listings: {},
   pending: {},

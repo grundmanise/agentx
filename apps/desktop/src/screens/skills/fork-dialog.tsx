@@ -65,12 +65,11 @@ interface Refusal {
 }
 
 /**
- * The refusal of a fork of `target` that failed: the CLI's message, and its hint in the dialog's
+ * The refusal of a fork that failed: the CLI's message, and its hint in the dialog's
  * words (`forkHint`), for the form as the refusal leaves it.
  */
 const refusalOf = (
   outcome: Outcome,
-  target: string,
   form: ForkFields,
   keep: string[]
 ): Refusal => {
@@ -80,9 +79,7 @@ const refusalOf = (
     noResultOf(outcome) ??
     `agentx skill fork exited with code ${outcome.exitCode ?? "none"}`;
   const hint =
-    error === undefined
-      ? undefined
-      : forkHint(error, outcome.exitCode, target, form);
+    error === undefined ? undefined : forkHint(error, outcome.exitCode, form);
   return {
     keep,
     problem: hint === undefined ? { message } : { hint, message },
@@ -206,7 +203,6 @@ const ForkForm = ({ row }: { row: SkillRow }) => {
     setRefusal(
       refusalOf(
         outcome,
-        target,
         formAfter(outcome.exitCode, renaming, name),
         renaming ? [row.name, name] : [row.name]
       )
