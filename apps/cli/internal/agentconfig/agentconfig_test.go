@@ -129,10 +129,12 @@ func TestTheOptionsOfASchema(t *testing.T) {
 {"path":["env","ANTHROPIC_MODEL"],"type":"string"}
 {"path":["hooks"],"type":"object"}
 {"path":["hooks","Stop"],"type":"any"}
+{"path":["includeCoAuthoredBy"],"type":"boolean","description":"Deprecated: use another"}
 {"path":["model"],"type":"string","description":"The model to use, e.g. opus"}
 {"path":["permissions"],"type":"object"}
 {"path":["permissions","allow"],"type":"list","description":"What runs without asking"}
 {"path":["permissions","defaultMode"],"type":"string","choices":["plan"]}
+{"path":["policyHelper"],"type":"object"}
 {"path":["statusLine"],"type":"object"}
 {"path":["statusLine","command"],"type":"string"}
 {"path":["statusLine","look"],"type":"object"}
@@ -284,6 +286,8 @@ func TestCredentialInAText(t *testing.T) {
 		"https://example.com/mcp?api%5Fkey=abc123":                     true,
 		"curl -u me:s3cret-word https://example.com":                   true,
 		"curl --user=me:s3cret-word https://example.com":               true,
+		"npm_" + "m9Xq2LwZ7vRt4KpY8sBn3HdF6jGc1TaE5uWo":                true,
+		"glpat-" + "x7Kq2LwZ9vRt4KpY8sBn":                              true,
 
 		"https://example.com/mcp?region=eu&readonly=true": false,
 		"curl -H \"X-API-Key: $KEY\" https://example.com": false,
