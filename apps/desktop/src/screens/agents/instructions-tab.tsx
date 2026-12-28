@@ -48,7 +48,7 @@ const readingText = (u: UniversalInstructions) => {
     return "Always reads it";
   }
   if (u.reason !== undefined) {
-    return problemSentence({ message: u.reason });
+    return problemSentence({ message: u.reason }).replace(/\.$/u, "");
   }
   const file = fileName(u.file ?? "");
   if (u.how === "import") {
