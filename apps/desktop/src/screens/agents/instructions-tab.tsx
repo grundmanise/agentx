@@ -1,7 +1,8 @@
 // The Instructions tab: the texts an agent reads before every session. Universal's is one file,
-// which every agent can be made to read; another agent's are the files of its own. A file shows as
-// it reads and is edited as the Markdown it is. A text being edited is a draft (`drafts.ts`), and a
-// save says which text it was written from, so a file that changed meanwhile is never overwritten.
+// which every agent can be made to read; another agent's are the files of its own. The files show
+// as a skill's do (`skills/files.tsx`), and are edited in place. A text being edited is a draft
+// (`drafts.ts`), and a save says which text it was written from, so a file that changed meanwhile is
+// never overwritten.
 import { useEffect, useRef, useState } from "react";
 
 import type {
@@ -10,8 +11,14 @@ import type {
   UniversalInstructions,
 } from "#/cli/events.gen.ts";
 import { AgentLogo } from "#/components/agent-logo.tsx";
-import { Markdown } from "#/components/markdown.tsx";
+import { CodePane } from "#/components/code-pane.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "#/components/ui/accordion.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
@@ -222,108 +229,201 @@ const FileNote = ({ file }: { file: InstructionFile }) => {
   );
 };
 
-const FileBody = ({ file }: { file: InstructionFile }) => {
-  if (file.error !== undefined) {
-    return <ProblemText problem={{ message: file.error }} />;
+/** What a file's row opens: its lines, as a file of a skill shows them, or the user's text of it. */
+const FileBody = ({
+  agent,
+  file,
+  draft,
+  focus,
+}: {
+  agent: string;
+  file: InstructionFile;
+  draft: Draft | undefined;
+  focus: boolean;
+}) => {
+  if (file.error !== undefined || draft !== undefined) {
+    return (
+      <div className="bg-code-bg p-file-row flex flex-col gap-3">
+        {file.error !== undefined && (
+          <ProblemText problem={{ message: file.error }} />
+        )}
+        {draft !== undefined && (
+          <FileEditor agent={agent} file={file} draft={draft} focus={focus} />
+        )}
+      </div>
+    );
   }
-  return file.text.trim() === "" ? (
-    <p className="type-secondary text-text-hint m-0">This file is empty</p>
-  ) : (
-    <Markdown text={file.text} />
+  return (
+    <CodePane
+      path={file.path}
+      label={`Content of ${fileName(file.path)}`}
+      content={file.text}
+    />
   );
 };
 
-const FileBlock = ({
+const FileItem = ({
   event,
   file,
+  open,
+  focus,
+  onEdit,
   now,
 }: {
   event: AgentEvent;
   file: InstructionFile;
+  open: boolean;
+  focus: boolean;
+  onEdit: () => void;
   now: number;
 }) => {
   const key = draftKey(event.id, "file", file.path);
   const draft = useDraft(key);
-  const [opened, setOpened] = useState(false);
   const shown = useShownPath();
-  const edit = () => {
-    setOpened(true);
-    setDraft(key, { base: file.hash, text: file.text });
-  };
   const last = event.history.changes.find((c) => c.file === file.path);
-  if (!file.exists && draft === undefined) {
-    return (
-      <article className="flex items-center gap-3">
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="type-row-name text-text-primary">
-            {event.id === UNIVERSAL
-              ? "No universal instructions yet"
-              : "No instructions yet"}
-          </span>
-          <span className="type-technical-sm text-text-caption truncate">
-            {shown(file.path)}
-          </span>
-        </span>
-        <Button
-          variant="secondary"
-          size="sm"
-          track="agents.file-create"
-          onClick={edit}
-        >
-          Create file
-        </Button>
-      </article>
-    );
-  }
   return (
-    <article aria-label={fileName(file.path)} className="flex flex-col gap-3">
-      <div className="flex min-h-8.5 items-center gap-3">
+    <AccordionItem value={file.path}>
+      <AccordionTrigger
+        variant="list"
+        track="agents.file-toggle"
+        label={fileName(file.path)}
+        open={open}
+        action={
+          <span className="flex items-center gap-3">
+            {last !== undefined && file.exists && (
+              <span className="type-secondary flex items-center gap-1.5">
+                <Who change={last} />
+                <When at={last.at} now={now} />
+              </span>
+            )}
+            {file.error !== undefined && (
+              <Button
+                variant="ghost"
+                size="sm"
+                track="agents.file-open"
+                onClick={() => {
+                  void openInEditor(file.path, event.id);
+                }}
+              >
+                Open in editor
+              </Button>
+            )}
+            {file.error === undefined && draft === undefined && (
+              <Button
+                variant="ghost"
+                size="sm"
+                track="agents.file-edit"
+                aria-label={`Edit ${fileName(file.path)}`}
+                onClick={() => {
+                  setDraft(key, { base: file.hash, text: file.text });
+                  onEdit();
+                }}
+              >
+                Edit
+              </Button>
+            )}
+          </span>
+        }
+      >
         {file.exists ? (
-          <FileLink agent={event.id} path={file.path} />
+          <span className="pointer-events-auto flex min-w-0">
+            <FileLink agent={event.id} path={file.path} />
+          </span>
         ) : (
           <span className="type-technical-sm text-text-caption truncate">
             {shown(file.path)}
           </span>
         )}
         <FileNote file={file} />
-        <span className="flex-1" />
-        {last !== undefined && file.exists && (
-          <span className="type-secondary flex min-w-0 items-center gap-1.5">
-            <Who change={last} />
-            <When at={last.at} now={now} />
-          </span>
-        )}
-        {file.error !== undefined && (
-          <Button
-            variant="ghost"
-            size="sm"
-            track="agents.file-open"
-            onClick={() => {
-              void openInEditor(file.path, event.id);
-            }}
-          >
-            Open in editor
-          </Button>
-        )}
-        {file.error === undefined && draft === undefined && (
-          <Button
-            variant="ghost"
-            size="sm"
-            track="agents.file-edit"
-            aria-label={`Edit ${fileName(file.path)}`}
-            onClick={edit}
-          >
-            Edit
-          </Button>
-        )}
-      </div>
-      {file.error !== undefined && <FileBody file={file} />}
-      {draft === undefined ? (
-        file.error === undefined && <FileBody file={file} />
-      ) : (
-        <FileEditor agent={event.id} file={file} draft={draft} focus={opened} />
-      )}
+      </AccordionTrigger>
+      <AccordionContent>
+        <FileBody agent={event.id} file={file} draft={draft} focus={focus} />
+      </AccordionContent>
+    </AccordionItem>
+  );
+};
+
+/** The place of a file that is not there, and the button that starts it. */
+const NoFile = ({
+  agent,
+  file,
+  onEdit,
+}: {
+  agent: string;
+  file: InstructionFile;
+  onEdit: () => void;
+}) => {
+  const shown = useShownPath();
+  return (
+    <article className="rounded-file-card border-card-border bg-card-bg px-file-row flex items-center gap-3 border py-3">
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="type-row-name text-text-primary">
+          {agent === UNIVERSAL
+            ? "No universal instructions yet"
+            : "No instructions yet"}
+        </span>
+        <span className="type-technical-sm text-text-caption truncate">
+          {shown(file.path)}
+        </span>
+      </span>
+      <Button
+        variant="secondary"
+        size="sm"
+        track="agents.file-create"
+        onClick={() => {
+          setDraft(draftKey(agent, "file", file.path), {
+            base: file.hash,
+            text: file.text,
+          });
+          onEdit();
+        }}
+      >
+        Create file
+      </Button>
     </article>
+  );
+};
+
+/** The files in one card, a row each, open until the user closes them. */
+const Files = ({
+  event,
+  files,
+  editing,
+  onEdit,
+  now,
+}: {
+  event: AgentEvent;
+  files: InstructionFile[];
+  /** The file whose text the user just began to edit, which takes the focus. */
+  editing: string | null;
+  onEdit: (path: string) => void;
+  now: number;
+}) => {
+  const [closed, setClosed] = useState<string[]>([]);
+  const paths = files.map((f) => f.path);
+  return (
+    <Accordion
+      label="Instructions files"
+      value={paths.filter((path) => !closed.includes(path))}
+      onValueChange={(open) => {
+        setClosed(paths.filter((path) => !open.includes(path)));
+      }}
+    >
+      {files.map((file) => (
+        <FileItem
+          key={file.path}
+          event={event}
+          file={file}
+          open={!closed.includes(file.path)}
+          focus={editing === file.path}
+          onEdit={() => {
+            setClosed(closed.filter((path) => path !== file.path));
+            onEdit(file.path);
+          }}
+          now={now}
+        />
+      ))}
+    </Accordion>
   );
 };
 
@@ -440,6 +540,7 @@ export const InstructionsTab = ({
 }) => {
   const { instructions, universal } = event;
   const drafts = useDraftNames(event.id, "file");
+  const [editing, setEditing] = useState<string | null>(null);
   // A file that went away while its text was edited keeps its place for that text.
   const gone = drafts
     .filter((path) => !instructions.some((f) => f.path === path))
@@ -450,15 +551,37 @@ export const InstructionsTab = ({
     ),
     ...gone,
   ];
+  const shown = files.filter((f) => f.exists || drafts.includes(f.path));
+  const missing = files.filter((f) => !shown.includes(f));
   return (
     <Pane>
-      <div className="max-w-markdown divide-shell-divider flex flex-col divide-y px-3 [&>*]:py-6 [&>*]:first:pt-1">
+      <div className="divide-shell-divider flex flex-col divide-y px-3 [&>*]:py-6 [&>*]:first:pt-1">
         {universal !== null && (
           <ReadsUniversal event={event} universal={universal} />
         )}
-        {files.map((file) => (
-          <FileBlock key={file.path} event={event} file={file} now={now} />
-        ))}
+        {files.length > 0 && (
+          <div className="flex flex-col gap-3">
+            {shown.length > 0 && (
+              <Files
+                event={event}
+                files={shown}
+                editing={editing}
+                onEdit={setEditing}
+                now={now}
+              />
+            )}
+            {missing.map((file) => (
+              <NoFile
+                key={file.path}
+                agent={event.id}
+                file={file}
+                onEdit={() => {
+                  setEditing(file.path);
+                }}
+              />
+            ))}
+          </div>
+        )}
         {event.id === UNIVERSAL && <Readers event={event} />}
       </div>
     </Pane>

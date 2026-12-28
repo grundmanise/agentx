@@ -502,8 +502,6 @@ Each row is a type token: a role with its face, size, weight, line height, track
 | `type.technical-sm` | mono | 12 | 400 |  |  |  | Details values (`text.secondary`), file status in the History sheet, the count beside a group header |
 | `type.code` | mono | 12.5 | 400 | 1.75 |  |  | Code pane |
 | `type.markdown-code` | mono | 0.9em |  |  |  |  | A code span in inline Markdown, sized to the text around it |
-| `type.markdown` | sans | 14 | 400 | 1.6 |  |  | A Markdown file as it reads (`text.secondary`) |
-| `type.markdown-heading` | sans | 14 | 600 | 1.6 |  |  | Its headings (`text.primary`) |
 | `type.brand` | sans | 14 | 600 |  | -0.01em |  | Product name in the sidebar |
 | `type.machine-label` | sans | 12 | 400 |  |  |  | Machine label under the product name (`text.muted`) |
 | `type.nav` | sans | 14 | 500 |  |  |  | Nav item |
@@ -678,7 +676,6 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `input.label-gap` | 8 | `gap-input-label` | Label → field |
 | `input.textarea-height` | 88 | `h-textarea` | Create dialog description |
 | `input.inline-height` | 30 | `h-7.5` | An option's value on the Agents page |
-| `markdown.max-width` | 860 | `max-w-markdown` | The widest a line of a Markdown file gets |
 | `add-search.height` | 40 | `h-add-search` | Search field of the Sources screen, across the page |
 
 ### Cards, banners, tiles
@@ -1302,7 +1299,7 @@ An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table
 - What is typed and not saved is kept per agent, in memory, and shows again with its field: no change of agent, tab or page asks about it or loses it.
 - Config lists the options the file sets, or all the agent has in sections (§6 "Group header (lists)") of which General is open; the search looks through all of them. `agents.option-columns`: the key in `type.technical` over what it does in `type.row-desc`, the value, who changed it last. A value is edited in place: a switch, a menu of its choices, or a field (§6 "Inputs"), which saves on Enter or as it is left and takes back what was typed on Escape. A list, an object or a long text shows its size and opens a text area under its row, with Save. An option that is not set shows its default, dimmed. A credential shows as it is, or covered (§6 "Covered value"). The last row, which stays in view under the options that scroll, is Add option: a click anywhere on it turns it into fields in the columns of the table, for a name and a value, with a menu of Text and Number, Cancel and Add. The value goes to the file as it was typed. The changes of an option open under its row, each with Undo or Restore.
 - A configuration file that does not parse shows an attention alert (§6 "Alert") with where, and Open in editor, in place of the options.
-- Instructions shows each file as it reads (§6 "Markdown"), with Edit, over a row with a switch that makes the agent read the universal instructions and says what that changes. Universal lists every agent with that switch. A switch that would replace a file with a text has that file beside it, and asks first in a confirm dialog. One the CLI cannot change is disabled, with its reason. Under the list, a neutral Alert (§6 "Alert") holds a prompt for any other agent, with a Copy button. When a file changes while its text is edited, an alert over the text offers to load the new text or to keep one's own.
+- Instructions shows its files in one card, a row each, open, over the Code pane, as a skill's files are (§6 "File list"). At the end of a row, always shown: who changed the file last and when, and Edit, which puts a text area in place of the Code pane. A file that is not there has a card with its place and Create file. Above the files is a row with a switch that makes the agent read the universal instructions and says what that changes. Universal lists every agent with that switch. A switch that would replace a file with a text has that file beside it, and asks first in a confirm dialog. One the CLI cannot change is disabled, with its reason. Under the list, a neutral Alert (§6 "Alert") holds a prompt for any other agent, with a Copy button. When a file changes while its text is edited, an alert over the text offers to load the new text or to keep one's own.
 - History lists every change, `agents.change-columns`: when, who, the option or file, what went struck through before what came, and Undo, or Restore for a change a later one replaced, while the row is pointed at or holds the focus. A segmented control filters it by who. A changed instructions file opens its lines in a Code pane under the row.
 - Who is "You" in `text.secondary`, for a change made in agentx, or "Outside agentx" in `text.hint`, whose tooltip says who that can be.
 
@@ -1328,10 +1325,6 @@ The sheet frame (§6 "Sheet") (`src/app/activity-log.tsx`): the last lines of th
 ### Inline Markdown
 
 A skill's description is one line of Markdown from its SKILL.md, so wherever it shows (a Skills row, the detail header, the Sources rows, the Add skill dialog) it renders its inline Markdown with `InlineMarkdown` (`src/components/inline-markdown.tsx`), read by marked's inline lexer. It renders inline elements only, so the line keeps its own type, colour, truncation or line clamp. A code span is `type.markdown-code` in `markdown.code-text` on `markdown.code-bg`, `markdown.code-radius`, 4px side padding; strong text is 600 in `markdown.strong`; emphasis is italic and strikethrough is struck. A link shows its text, as the line sits in a row that opens on a click. Block syntax stays as written. Accessible names and descriptions use the text without its Markdown (`markdownText`).
-
-### Markdown
-
-A Markdown file as it reads (`src/components/markdown.tsx`), such as an agent's instructions: `type.markdown` in `text.secondary`, at most `markdown.max-width` wide, headings all in `type.markdown-heading` `text.primary`, since the file's name above it is the title. Code blocks and front matter are `type.technical-sm` on `code.bg` with a 1px `code.border`. Inline elements look as in inline Markdown (§6 "Inline Markdown"), and an https link opens in the browser. marked's lexer reads the file and the app draws the tokens, so no HTML of the file becomes part of the page: it shows as written, and an image shows its alt text.
 
 ### File list (detail pane FILES)
 

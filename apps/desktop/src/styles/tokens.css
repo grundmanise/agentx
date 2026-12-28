@@ -838,7 +838,6 @@
   --min-height-file-open: calc(
     var(--height-file-row) + var(--min-height-code) + 2px
   );
-  --max-width-markdown: 860px;
   --height-code: 340px;
   --gap-code: 12px;
   --gap-hunk: 12px;
@@ -982,19 +981,6 @@
 @utility type-markdown-code {
   font-family: var(--font-mono);
   font-size: 0.9em;
-}
-/* An instructions file as it reads (DESIGN.md §6 "Markdown"). */
-@utility type-markdown {
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 1.6;
-}
-@utility type-markdown-heading {
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 1.6;
 }
 @utility type-brand {
   font-family: var(--font-sans);

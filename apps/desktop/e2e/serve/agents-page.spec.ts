@@ -176,7 +176,9 @@ test("an option and the instructions are written to the agent's own files, and U
   const text = claude.getByRole("textbox", { name: "CLAUDE.md" });
   await text.fill("# Rules\n\nWrite short answers.\n");
   await claude.getByRole("button", { exact: true, name: "Save" }).click();
-  await expect(claude.getByRole("heading", { name: "Rules" })).toBeVisible();
+  await expect(claude.getByLabel("Content of CLAUDE.md")).toContainText(
+    "# Rules"
+  );
   expect(readFileSync(instructions, "utf-8")).toBe(
     "# Rules\n\nWrite short answers.\n"
   );

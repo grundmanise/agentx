@@ -478,7 +478,9 @@ test("Universal lists the agents that read its instructions, and a switch change
 }) => {
   await openAgents(cli, page, "/#/agents/universal");
   await showTab(page, "Instructions");
-  await expect(sheet(page).getByRole("strong")).toHaveText("metric");
+  await expect(sheet(page).getByLabel("Content of AGENTS.md")).toContainText(
+    "**metric**"
+  );
   cli.register(["agent", "universal", "codex", "off"], {
     events: [
       {
