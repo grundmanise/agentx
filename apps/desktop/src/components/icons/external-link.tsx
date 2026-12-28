@@ -1,7 +1,7 @@
 import { iconSizes } from "#/components/icons/icon-props.ts";
 import type { IconProps } from "#/components/icons/icon-props.ts";
 
-/** An arrow leaving a box, for what opens in another app: a link in the browser, a file in the editor. Stroke icon on a 24 grid in the parent's text colour (DESIGN.md §7). */
+/** An arrow leaving a box, for a link that opens in the browser. Stroke icon on a 24 grid in the parent's text colour (DESIGN.md §7). */
 export const ExternalLinkIcon = ({ size = "md" }: IconProps) => (
   <svg
     width={iconSizes[size]}

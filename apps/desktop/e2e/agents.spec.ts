@@ -754,35 +754,28 @@ test("a configuration file that does not parse says where, and opens in the edit
     ]);
 });
 
-test("the files of an agent open in the editor and show in Finder", async ({
+test("the path of a file of the agent opens it in the editor", async ({
   cli,
   page,
 }) => {
   await openClaude(cli, page);
-  const open = (name: string) =>
-    sheet(page).getByRole("button", { name: `Open ${name} in editor` });
-  const show = (name: string) =>
-    sheet(page).getByRole("button", { name: `Show ${name} in` });
-  const config = "/home/me/.claude-code/settings.json";
-  const instructions = "/home/me/.claude-code/CLAUDE.md";
+  const path = (name: string) =>
+    sheet(page).getByRole("link", { name: `~/.claude-code/${name}` });
 
   await showTab(page, "Config");
-  await open("settings.json").click();
-  await show("settings.json").click();
+  await path("settings.json").click();
   await showTab(page, "Instructions");
-  await open("CLAUDE.md").click();
-  await show("CLAUDE.md").click();
+  await path("CLAUDE.md").click();
 
   await expect
     .poll(() => cli.editorOpens)
     .toEqual(
-      [config, instructions].map((path) => ({
+      ["settings.json", "CLAUDE.md"].map((name) => ({
         agent: "claude-code",
         editor: { kind: "system" },
-        path,
+        path: `/home/me/.claude-code/${name}`,
       }))
     );
-  await expect.poll(() => cli.reveals).toEqual([[config], [instructions]]);
 });
 
 test("History says who changed what, by filter, with the lines of a file and Undo", async ({
