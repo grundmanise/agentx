@@ -315,12 +315,12 @@ func TestUniversalOnAndOffLeavesTheFilesAsTheyWere(t *testing.T) {
 			m := newMachine(t, files)
 			a := m.agent(tt.id)
 			equal(t, "reads it at first", a.Universal().Reads, false)
-			if err := a.SetUniversal(true); err != nil {
+			if err := a.ReadUniversal(false); err != nil {
 				t.Fatal(err)
 			}
 			equal(t, "reads it", a.Universal().Reads, true)
 			equal(t, "the file", m.text(tt.file), tt.on)
-			if err := a.SetUniversal(false); err != nil {
+			if err := a.LeaveUniversal(nil); err != nil {
 				t.Fatal(err)
 			}
 			equal(t, "reads it at last", a.Universal().Reads, false)
@@ -339,15 +339,55 @@ func TestUniversalOffTakesOutEveryEntry(t *testing.T) {
 	m := newMachine(t, map[string]string{".config/opencode/opencode.json": ""})
 	a := m.agent("opencode")
 	m.set(a, "instructions", `["~/.agents/AGENTS.md","a.md","`+m.path(".agents/AGENTS.md")+`"]`)
-	if err := a.SetUniversal(true); err != nil {
+	if err := a.ReadUniversal(false); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "the universal file", m.text(".agents/AGENTS.md"), "")
-	if err := a.SetUniversal(false); err != nil {
+	if err := a.LeaveUniversal(nil); err != nil {
 		t.Fatal(err)
 	}
 	equal(t, "reads it", a.Universal().Reads, false)
 	equal(t, "instructions", string(m.option(a, "instructions").Value), `["a.md"]`)
+}
+
+func TestUniversalReplacesAFileOnlyWhenAsked(t *testing.T) {
+	t.Parallel()
+	for name, tt := range map[string]struct {
+		files map[string]string
+		file  string
+	}{
+		"a file with a text":              {map[string]string{".codex/AGENTS.md": "mine"}, ".codex/AGENTS.md"},
+		"a symlink to another file":       {map[string]string{".codex/AGENTS.md": "-> ../notes.md", "notes.md": "mine"}, ".codex/AGENTS.md"},
+		"a file it reads instead of that": {map[string]string{".codex/AGENTS.md": "other", ".codex/AGENTS.override.md": "mine"}, ".codex/AGENTS.override.md"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			tt.files[".agents/AGENTS.md"] = "# All\n"
+			m := newMachine(t, tt.files)
+			a := m.agent("codex")
+			u := a.Universal()
+			equal(t, "replaces", u.Replaces, true)
+			equal(t, "file", u.File, m.path(tt.file))
+			var no *Refused
+			if err := a.ReadUniversal(false); !errors.As(err, &no) {
+				t.Fatalf("without replace: %v", err)
+			}
+			equal(t, "the file still", m.text(tt.file), "mine")
+			if err := a.ReadUniversal(true); err != nil {
+				t.Fatal(err)
+			}
+			equal(t, "the file", m.text(tt.file), "# All\n")
+			equal(t, "reads it", a.Universal().Reads, true)
+			if err := a.LeaveUniversal([]byte("mine")); err != nil {
+				t.Fatal(err)
+			}
+			equal(t, "the file at last", m.text(tt.file), "mine")
+			equal(t, "the universal file", m.text(".agents/AGENTS.md"), "# All\n")
+			if _, there := tt.files["notes.md"]; there {
+				equal(t, "the file it linked to", m.text("notes.md"), "mine")
+			}
+		})
+	}
 }
 
 func TestUniversalSaysWhyItCannotChange(t *testing.T) {
@@ -361,12 +401,10 @@ func TestUniversalSaysWhyItCannotChange(t *testing.T) {
 		reason string
 	}{
 		"it always reads it":                {"cline", nil, true, false, "it always reads it"},
-		"its file is not empty":             {"codex", map[string]string{".codex/AGENTS.md": "mine"}, false, false, "~/.codex/AGENTS.md is not empty"},
-		"its file links elsewhere":          {"codex", map[string]string{".codex/AGENTS.md": "-> ../notes.md"}, false, false, "~/.codex/AGENTS.md links to another file"},
-		"it reads another file instead":     {"codex", map[string]string{".codex/AGENTS.override.md": "mine"}, false, false, "it reads ~/.codex/AGENTS.override.md instead of ~/.codex/AGENTS.md"},
+		"its file is not a text":            {"codex", map[string]string{".codex/AGENTS.md": "\xff"}, false, false, "~/.codex/AGENTS.md is not a UTF-8 text"},
 		"its own file is empty":             {"codex", map[string]string{".codex/AGENTS.md": "\n"}, false, true, ""},
 		"a relative link":                   {"codex", map[string]string{".codex/config.toml": "", ".codex/AGENTS.md": "-> ../.agents/AGENTS.md"}, true, true, ""},
-		"another agent's link":              {"antigravity-cli", map[string]string{".gemini/GEMINI.md": "-> .agents/AGENTS.md"}, true, false, "~/.gemini/GEMINI.md leads to it"},
+		"another agent's link":              {"antigravity-cli", map[string]string{".gemini/GEMINI.md": "-> .agents/AGENTS.md"}, true, false, "~/.gemini/GEMINI.md links to it"},
 		"an import within a text":           {"claude-code", map[string]string{".claude/CLAUDE.md": "See @~/.agents/AGENTS.md."}, true, false, "~/.claude/CLAUDE.md imports it in the middle of a line"},
 		"an import in code":                 {"claude-code", map[string]string{".claude/CLAUDE.md": "```\n@~/.agents/AGENTS.md\n```\n`@~/.agents/AGENTS.md`"}, false, true, ""},
 		"an import in code that shows code": {"claude-code", map[string]string{".claude/CLAUDE.md": "````\n```\n@~/.agents/AGENTS.md\n```\n````"}, false, true, ""},

@@ -15,7 +15,7 @@ Each agent client keeps its options in one file, in its own format, and its glob
 - What agentx knows of a client's options, their types and choices, is a list built into the binary and generated from the schema the maker publishes. A client without a published schema has no list: agentx shows what its file sets and takes any value. An option a list does not have is shown and can be changed the same way. A client whose files are not documented is not guessed at.
 - Values are given as the file has them, credentials included: the file is the user's own, on their own machine. Each one that holds a credential says so, for a client that hides them on screen. None of it goes into telemetry, the hub or a snapshot.
 - An instructions file is written only over the text the user started from, by its hash.
-- `~/.agents/AGENTS.md` is Universal's instructions file. An agent that does not read it by default is made to by the least its client offers: an import line, an option, or a symlink where the agent's file is missing or empty. Whether it reads it is read from those files, never remembered.
+- `~/.agents/AGENTS.md` is Universal's instructions file. An agent that does not read it by default is made to by the least its client offers: an import line, an option, or a symlink in place of the agent's file. A file that holds a text is replaced only when the user asks for that, and turning it off puts the text back from the history (ADR 0030). Whether it reads it is read from those files, never remembered.
 
 ## Why
 

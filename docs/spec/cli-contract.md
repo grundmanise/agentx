@@ -118,6 +118,7 @@ Every run emits exactly one `result` as its last stdout event, after any `error`
 | `universal.how` | string | how the agent comes to read them: `always` when it reads them itself, `import` by a line in its own file, `option` by an option in its configuration file, `link` by a symlink in place of its own file |
 | `universal.file` | string | the file of the agent's that `agent universal` changes; absent for `always` |
 | `universal.changeable` | boolean | whether `agent universal` can change it |
+| `universal.replaces` | boolean | `true` when turning it on puts a symlink in place of `file`, which holds a text or is a symlink to another file, and so needs `--replace`; absent otherwise |
 | `universal.reason` | string | why it cannot; absent when it can |
 | `readers` | array | for Universal, every other detected configuration whose files agentx knows, each with its `id`, its `name` and its `universal` as above; `[]` for every other agent |
 | `history` | object | what changed in the agent's files since agentx first read them (see **History** under [Agent files](#agent-files)) |
@@ -597,13 +598,13 @@ For every other client `known` is `false`: `agent show` says so, and every comma
 
 `agentx agent write <agent> [<file>] --base <hash>` gives one of the files `instructions` lists, or without a name the first, the text on stdin. `--base` is the `hash` of the text the new one was written from; when the file holds another by now, or is there against a base of `absent`, the command is exit code 6 and writes nothing. A file whose lines all end in `\r\n` keeps them when the text comes without.
 
-`agentx agent universal <agent> <on|off>` makes an agent read `~/.agents/AGENTS.md`, or stop:
+`agentx agent universal <agent> <on|off> [--replace]` makes an agent read `~/.agents/AGENTS.md`, or stop:
 
 - `import`: the line `@~/.agents/AGENTS.md` at the top of the instructions file.
 - `option`: the entry `~/.agents/AGENTS.md` in OpenCode's `instructions` option.
-- `link`: a symlink in place of the instructions file, only when that file is missing or holds nothing but white space.
+- `link`: a symlink in place of the instructions file. When that file holds more than white space, or is a symlink to another file, on is exit code 6 without `--replace`.
 
-Off takes away exactly that. On makes an empty `~/.agents/AGENTS.md` when there is none. Where on or off would mean replacing, moving or merging a text of the user's, `changeable` is `false`, `reason` says why, and the command is exit code 6.
+Off takes away exactly that, and puts back the text a symlink replaced, as the history has it, in a file. The file another symlink led to is never changed. On makes an empty `~/.agents/AGENTS.md` when there is none. Where on or off would mean moving or merging a text, `changeable` is `false`, `reason` says why, and the command is exit code 6.
 
 **What an edit keeps.** An edit replaces the bytes of one value and leaves every other byte: comments, order, indentation, trailing commas, line endings and options agentx does not know. A comment inside a value goes with it; one beside a removed option stays. Before it is written, the new text is parsed again and compared with the old one, and an edit that changed anything but its option is refused. A file that does not parse is never written: exit code 6 with the line and column, without quoting the file. A list written as TOML `[[tables]]` is not edited, only removed whole.
 

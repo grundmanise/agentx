@@ -94,6 +94,16 @@ func TestAgentInstructionsUniversal(t *testing.T) {
 
 	readers := h.agent(h.run("--json", "agent", "show", "universal"))["readers"].([]any)
 	equal(t, "Codex reads it", readers[1].(map[string]any)["universal"].(map[string]any)["reads"], any(true))
+	h.mustRun("agent", "universal", "codex", "off")
+
+	file := filepath.Join(h.home, ".codex", "AGENTS.md")
+	writeFile(t, file, "# Mine\n")
+	equal(t, "exit", h.run("agent", "universal", "codex", "on").exit, exitRefused.exit)
+	equal(t, "what Codex still reads", fileBody(t, file), "# Mine\n")
+	h.mustRun("agent", "universal", "codex", "on", "--replace")
+	equal(t, "what Codex reads instead", fileBody(t, file), "# All\n")
+	h.mustRun("agent", "universal", "codex", "off")
+	equal(t, "what Codex reads again", fileBody(t, file), "# Mine\n")
 }
 
 func TestAgentHistory(t *testing.T) {
