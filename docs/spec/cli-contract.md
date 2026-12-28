@@ -103,7 +103,7 @@ Every run emits exactly one `result` as its last stdout event, after any `error`
 | `config.format` | string | `json`, comments and trailing commas allowed, or `toml` |
 | `config.exists` | boolean | whether the file is there |
 | `config.error` | string | why the file cannot be read or edited, such as the line it does not parse at; absent otherwise, and `options` then holds no value |
-| `config.options` | array | every option of the schema the client's maker publishes and every other one the file sets, sorted by `key`; only what the file sets for a client without a published schema |
+| `config.options` | array | every option and group of the schema the client's maker publishes and every other one the file sets, by name, each group followed by what is in it; only what the file sets for a client without a published schema |
 | `instructions` | array | its global instructions files that exist, in the order the client reads them, with the file agentx would make first when there is none |
 | `instructions[].path` | string | the file |
 | `instructions[].exists` | boolean | whether it is there |
@@ -125,15 +125,18 @@ Each entry of `config.options`:
 
 | Field | Type | Meaning |
 |---|---|---|
-| `key` | string | the names on the way to the option, joined by dots, such as `permissions.allow`; the part before the first dot is its group |
+| `path` | array of strings | the names on the way to the option, its own last, each as it is in the file, such as `["permissions", "allow"]` |
 | `type` | string | `boolean`, `enum`, `integer`, `number`, `string`, `list` (of strings), `object` or `any` |
 | `accepts` | array of strings | the JSON types the option takes besides the one `type` names; absent when there is none |
 | `choices` | array of strings | the values of an `enum`; for a `string`, values the maker names without ruling out others; absent otherwise |
 | `default` | string, number or boolean | what the client does when the option is not set, as its maker says; absent when unknown |
 | `description` | string | one sentence; absent when unknown |
-| `listed` | boolean | whether the published schema has the option; `false` for one agentx knows from the file alone |
-| `value` | any JSON value | what the file sets; absent when the file does not set the option |
+| `listed` | boolean | whether the published schema has the option by its name; `false` for one agentx knows from the file alone |
+| `group` | boolean | `true` for a group, which is an object in the file or, while the file does not set it, one in the schema; absent otherwise |
+| `set` | boolean | whether the file has it |
+| `value` | any JSON value | what the file sets; absent when the file does not set the option, and for a group |
 | `secret` | boolean | `true` when `value` is a credential or holds one, for a client that hides them on screen; absent otherwise |
+| `warning` | string | how what the file has goes against the schema: `is not in the schema`, or `takes ` and what the option takes; absent when it does not, and for what is in a group that has one |
 
 `machine`, emitted by every `agentx machine` command, and the `machine` field of the [inventory](#inventory):
 
@@ -402,7 +405,7 @@ An update another machine published to a hub skill, see **Checking for updates**
 | Exit | Code | Meaning |
 |---|---|---|
 | 0 | `ok` | success |
-| 1 | `usage` | a usage error: unknown command, bad flag, missing argument, a value an option does not take, a required environment variable not set or an environment variable not valid |
+| 1 | `usage` | a usage error: unknown command, bad flag, missing argument, a required environment variable not set or an environment variable not valid |
 | 2 | `git` | git is missing or older than 2.40 |
 | 3 | `source` | a source or the hub is unreachable or authentication failed, the hub or a shared source did not let this machine push, the hub refused to delete a fork's branch, or `agentx update` could not reach GitHub or read what it sent |
 | 4 | `pending_merge` | a pending merge blocks the action, or was left by it |
@@ -578,7 +581,7 @@ For every other client `known` is `false`: `agent show` says so, and every comma
 
 **Schemas.** `agentx agent show <agent> --fetch` first brings the machine's copy of the agent's schema, `cache/schemas/<id>.json` in agentx home, up to date with the version installed here. OpenAI and Google publish one schema per release: agentx runs the first `codex` or `gemini` on `PATH` with `--version` and fetches the schema of that release, or the latest one when there is no such program or it prints no version. Claude Code and OpenCode publish the latest alone. A copy of a release's schema is not fetched again; the latest one is asked for with the `ETag` of the copy. A schema that cannot be fetched, as for a release without one, is exit code 3, and the copy there is stays. The request carries nothing about the machine or its files.
 
-`agentx agent set <agent> <option> [<value>]` sets one option. The value is JSON; for an option of type `string` or `enum` anything that is neither a quoted JSON string nor of another JSON type the option accepts is the text itself. Without a value on the command line it is read from stdin, less the newline a text ends with. `agentx agent unset <agent> <option>` takes the option out, and is a no-op when the file does not set it. An option the client's published schema does not have is exit code 1 unless the file sets it already or `--unlisted` is given, and so is a value of a type the option does not take or, for an `enum`, one that is not a choice. While the machine has no schema of the client, any option and any value is taken, and a value that is not JSON is a text. An option goes where its key says: a key the schema does not have is a name in the deepest object of the file, or group of the schema, its dotted beginning names, and else a name at the top. Before the first fetch for a client whose maker publishes a schema, a dotted key that would go to the top is exit code 1 unless `--unlisted` is given.
+`agentx agent set <agent> <option> [<value>]` sets one option. The name is taken as it is given, dots included. An option in a group is named with `--in <group>`, given once for each group on the way, from the outermost; a group the file does not have is made. A value that is JSON is set as that, `{}` making an empty group, and any other as a text. Without a value on the command line it is read from stdin, a text less the newline it ends with. `agentx agent unset <agent> <option>`, with `--in` too, takes the option or the whole group out, and is a no-op when the file does not set it. The schema refuses nothing: an option it does not have, in a group that names its options and does not say it takes others, and a value the option does not take are set, with one `warning:`.
 
 `agentx agent write <agent> [<file>] --base <hash>` gives one of the files `instructions` lists, or without a name the first, the text on stdin. `--base` is the `hash` of the text the new one was written from; when the file holds another by now, or is there against a base of `absent`, the command is exit code 6 and writes nothing. A file whose lines all end in `\r\n` keeps them when the text comes without.
 
@@ -594,7 +597,7 @@ Off takes away exactly that. On makes an empty `~/.agents/AGENTS.md` when there 
 
 **Writing.** An edit reads the file, checks it and replaces it by temp file, fsync and rename under the lock, and rewrites `version` like every mutation. It is not journaled: it writes one file. A symlink stays one and the file it leads to is written, with the permissions it had. A read-only file, a file larger than 1 MB, one that is not UTF-8, and one that changed between the read and the write are exit code 6. A new configuration file is readable by its owner alone.
 
-**Credentials.** `agent show` gives every value as the file has it, and says with `secret` which ones are a credential or hold one, so that a client can hide them on screen. A value is one when a name on the way to it names a credential, such as `apiKey`, `token`, `password` or `authorization`, when it is in a map of environment variables or headers under a name the option list does not know, or when the text itself looks like a credential, such as one that starts with `ghp_`, a URL with a password or an `api_key` in its query, or a command that sends an `X-API-Key` header. Nothing of either kind of file goes into telemetry, the hub or a snapshot.
+**Credentials.** `agent show` gives every value as the file has it, and says with `secret` which ones are a credential or hold one, so that a client can hide them on screen. A value is one when a name on the way to it names a credential, such as `apiKey`, `token`, `password` or `authorization`, when it is a text or a number in a group of environment variables, headers or credentials and the schema does not list its name, or when the text itself looks like a credential, such as one that starts with `ghp_`, a URL with a password or an `api_key` in its query, or a command that sends an `X-API-Key` header. Nothing of either kind of file goes into telemetry, the hub or a snapshot.
 
 ## Machine identity
 

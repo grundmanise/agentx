@@ -2,6 +2,7 @@ package agentconfig
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"slices"
 	"strings"
@@ -21,9 +22,10 @@ const (
 	TypeAny     = "any" // any JSON value
 )
 
-// Option is one option of an agent client, as its maker's schema has it.
+// Option is one option of an agent client, or a group of them, as its maker's
+// schema has it.
 type Option struct {
-	Key         string          `json:"key"`                   // the names on the way to it, joined by dots
+	Path        []string        `json:"path"`                  // the names on the way to it, its own last, each as it is in the file
 	Type        string          `json:"type"`                  // one of the types above
 	Accepts     []string        `json:"accepts,omitempty"`     // the JSON types it takes besides the one Type says
 	Choices     []string        `json:"choices,omitempty"`     // the values of an enum; for a string, values the maker names without ruling out others
@@ -31,106 +33,103 @@ type Option struct {
 	Description string          `json:"description,omitempty"` // one sentence
 }
 
-// optionList is the options of one agent client, for looking keys up.
-type optionList struct {
-	options []Option
-	byKey   map[string]*Option
-	groups  map[string]bool // the objects options are in
-}
+// deepest is how many groups deep the options a file does not set are listed:
+// a schema can lead back to itself.
+const deepest = 5
 
-// readLists are the lists of the schemas read so far, by path.
-var readLists sync.Map
+// readSchemas are the schemas read so far, by path.
+var readSchemas sync.Map
 
-// readList is the list made of the schema in a file as it was at a time.
-type readList struct {
+// readSchema is a schema made of a file as it was at a time.
+type readSchema struct {
 	written time.Time
 	size    int64
-	list    *optionList
+	schema  *schema
 }
 
-// list is the options of the client, by the copy of its schema this machine
-// has: empty without one.
-func (a Agent) list() *optionList {
+// schema is what the maker of the client says of its options, by the copy of
+// the schema this machine has. Without one it says nothing of any.
+func (a Agent) schema() *schema {
 	path := a.schemaPath()
 	info, err := os.Stat(path)
 	if err != nil {
-		return newList(nil)
+		return &schema{}
 	}
-	if held, ok := readLists.Load(path); ok {
-		if r := held.(readList); r.written.Equal(info.ModTime()) && r.size == info.Size() {
-			return r.list
+	if held, ok := readSchemas.Load(path); ok {
+		if r := held.(readSchema); r.written.Equal(info.ModTime()) && r.size == info.Size() {
+			return r.schema
 		}
 	}
-	l := newList(schemaSources[a.ID].options(a.Schema().Doc))
-	readLists.Store(path, readList{info.ModTime(), info.Size(), l})
-	return l
+	s := parseSchema(a.Schema().Doc, schemaSources[a.ID].drop)
+	readSchemas.Store(path, readSchema{info.ModTime(), info.Size(), s})
+	return s
 }
 
-func newList(options []Option) *optionList {
-	l := &optionList{options: options, byKey: map[string]*Option{}, groups: map[string]bool{}}
-	for i := range l.options {
-		o := &l.options[i]
-		l.byKey[o.Key] = o
-		for at := strings.LastIndexByte(o.Key, '.'); at > 0; at = strings.LastIndexByte(o.Key[:at], '.') {
-			l.groups[o.Key[:at]] = true
+// values is every option in the group at path that the schema p has or that v,
+// what the file has there, sets, and those of each group in it after the group.
+func (s *schema) values(path []string, p map[string]any, v *Value) []OptionValue {
+	names := map[string]bool{}
+	for name, about := range s.properties(p) {
+		if len(path) < deepest && !s.hides(name, s.resolve(object(about)), len(path) == 0) {
+			names[name] = true
 		}
 	}
-	return l
-}
-
-// setting is an option a file gives a value.
-type setting struct {
-	path  []string
-	value *Value
-}
-
-// settings is every option values sets, by key. An object the list has
-// options in is not one itself: what it holds is. Anything else the list
-// does not name is an option too, whole.
-func (l *optionList) settings(values *Value) map[string]setting {
-	out := map[string]setting{}
-	var walk func(path []string, v *Value)
-	walk = func(path []string, v *Value) {
-		for i, name := range v.Keys {
-			if i != v.index(name) || len(path) == 0 && name == "$schema" {
-				continue
+	if v != nil && v.Kind == Object {
+		for _, name := range v.Keys {
+			names[name] = true
+		}
+	}
+	var out []OptionValue
+	for _, name := range slices.Sorted(maps.Keys(names)) {
+		if len(path) == 0 && name == "$schema" {
+			continue
+		}
+		about, listed, fits := s.below(p, name)
+		o := OptionValue{Option: s.option(about), Listed: listed}
+		o.Path = below(path, name)
+		var set *Value
+		if v != nil {
+			set = v.lookup([]string{name})
+		}
+		if set == nil {
+			o.Group = o.Type == TypeObject
+		} else {
+			o.show(set, listed, fits)
+		}
+		out = append(out, o)
+		if o.Group {
+			if o.Warning != "" {
+				about = nil
 			}
-			at := below(path, name)
-			key := strings.Join(at, ".")
-			if l.groups[key] && l.byKey[key] == nil && v.Items[i].Kind == Object {
-				walk(at, v.Items[i])
-				continue
-			}
-			out[key] = setting{path: at, value: v.Items[i]}
+			out = append(out, s.values(o.Path, about, set)...)
 		}
 	}
-	walk(nil, values)
 	return out
 }
 
-// path is where an option values does not set as one goes: a listed one where
-// its key says, and any other, as a name with a dot in it may be, below the
-// groups or the objects of values its key begins with.
-func (l *optionList) path(key string, values *Value) []string {
-	if l.byKey[key] != nil {
-		return strings.Split(key, ".")
+// show puts the value the file gives the option in it.
+func (o *OptionValue) show(v *Value, listed, fits bool) {
+	o.Set, o.Group = true, v.Kind == Object
+	if !fits {
+		o.Warning = "is not in the schema"
+	} else if want := o.check(v); want != "" {
+		o.Warning = "takes " + want
 	}
-	for at := strings.LastIndexByte(key, '.'); at > 0; at = strings.LastIndexByte(key[:at], '.') {
-		group := strings.Split(key[:at], ".")
-		if in := values.lookup(group); l.groups[key[:at]] || in != nil && in.Kind == Object {
-			return append(group, key[at+1:])
-		}
+	if !listed && o.Type == TypeAny {
+		o.Type = typeOf(v)
 	}
-	return []string{key}
+	if !o.Group {
+		o.Value, o.Secret = json.RawMessage(v.String()), secret(o.Path, v, listed)
+	}
 }
 
-// check says what is wrong with v as the option's value, "" for nothing.
+// check says what the option takes when that is not v, and else "".
 func (o *Option) check(v *Value) string {
 	have := v.jsonType()
-	if slices.Contains(o.Accepts, have) || have == "integer" && slices.Contains(o.Accepts, TypeNumber) {
+	if have == "null" || slices.Contains(o.Accepts, have) || have == "integer" && slices.Contains(o.Accepts, TypeNumber) {
 		return ""
 	}
-	ok, want := false, ""
+	ok, want := true, ""
 	switch o.Type {
 	case TypeBoolean:
 		ok, want = have == "boolean", "true or false"
@@ -141,7 +140,7 @@ func (o *Option) check(v *Value) string {
 	case TypeString:
 		ok, want = have == "string", "a text"
 	case TypeObject:
-		ok, want = have == "object", "a JSON object"
+		ok, want = have == "object", "a group of options"
 	case TypeList:
 		ok, want = have == "array", "a list of texts"
 		for _, item := range v.Items {
@@ -150,11 +149,12 @@ func (o *Option) check(v *Value) string {
 	case TypeEnum:
 		s, isText := v.str()
 		ok, want = isText && slices.Contains(o.Choices, s), "one of "+strings.Join(o.Choices, ", ")
-	default:
-		ok, want = have != "null", "a value"
 	}
 	if ok {
 		return ""
 	}
 	return want
 }
+
+// NameOf is an option in words, by the names on the way to it.
+func NameOf(path []string) string { return strings.Join(path, " \u203a ") }

@@ -322,8 +322,11 @@ export interface SettingsSource {
 
 export interface AgentOptionValue extends AgentOption {
   listed: boolean;
+  group?: boolean;
+  set: boolean;
   value?: unknown;
   secret?: boolean;
+  warning?: string;
 }
 
 export interface LibraryCandidate {
@@ -432,7 +435,7 @@ export interface Installable {
 }
 
 export interface AgentOption {
-  key: string;
+  path: string[];
   type: AgentOptionType;
   accepts?: string[];
   choices?: string[];

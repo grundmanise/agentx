@@ -63,11 +63,11 @@ func TestAgentSet(t *testing.T) {
 	version := mutationVersion(t, h)
 
 	h.mustRun("agent", "set", "claude-code", "model", "sonnet")
-	h.agent(h.runWith(`["Read"]`, "--json", "agent", "set", "claude-code", "permissions.allow"))
+	h.agent(h.runWith(`["Read"]`, "--json", "agent", "set", "claude-code", "allow", "--in", "permissions"))
 	equal(t, "the file", fileBody(t, file),
 		"{\n  // mine\n  \"model\": \"sonnet\",\n  \"permissions\": {\n    \"allow\": [\n      \"Read\"\n    ]\n  },\n}\n")
 	equal(t, "version", mutationVersion(t, h), version+2)
-	h.mustRun("agent", "unset", "claude-code", "permissions.allow")
+	h.mustRun("agent", "unset", "claude-code", "allow", "--in", "permissions")
 
 	h.mustRun("agent", "set", "codex", "model", "gpt-2")
 	contains(t, "a text of an agent without a schema", fileBody(t, filepath.Join(h.home, ".codex", "config.toml")), `model = "gpt-2"`)
@@ -76,21 +76,19 @@ func TestAgentSet(t *testing.T) {
 		t.Errorf("an object was set as a text: %s", body)
 	}
 
-	for _, args := range [][]string{
-		{"agent", "set", "claude-code", "mdoel", "x"},
-		{"agent", "set", "claude-code", "permissions.allow", "Read"},
-		{"agent", "set", "claude-code", "permissions.allow", "3"},
-		{"agent", "universal", "claude-code", "yes"},
-	} {
-		equal(t, "exit", h.run(args...).exit, exitUsage.exit)
-	}
+	out := h.run("agent", "set", "claude-code", "b", "x", "--in", "a.b")
+	equal(t, "exit", out.exit, 0)
+	contains(t, "stderr", out.stderr, "warning: a.b is not in the schema")
+	contains(t, "the file", fileBody(t, file), `"a.b": {`)
+
+	equal(t, "exit", h.run("agent", "universal", "claude-code", "yes").exit, exitUsage.exit)
 	for _, args := range [][]string{
 		{"agent", "set", "cursor", "model", "x"},
 		{"agent", "write", "claude-code", "--base", "absent"},
 	} {
 		equal(t, "exit", h.run(args...).exit, exitRefused.exit)
 	}
-	equal(t, "version", mutationVersion(t, h), version+5)
+	equal(t, "version", mutationVersion(t, h), version+6)
 }
 
 func TestAgentUniversalWithoutAnAgentThatUsesItsSkills(t *testing.T) {
@@ -144,7 +142,7 @@ func TestAgentShowFetchesTheOptionsOfTheInstalledVersion(t *testing.T) {
 		var keys []string
 		e := h.agent(h.run(append([]string{"--json", "agent", "show", "codex"}, args...)...))
 		for _, o := range e["config"].(map[string]any)["options"].([]any) {
-			keys = append(keys, o.(map[string]any)["key"].(string))
+			keys = append(keys, o.(map[string]any)["path"].([]any)[0].(string))
 		}
 		return strings.Join(keys, " ")
 	}

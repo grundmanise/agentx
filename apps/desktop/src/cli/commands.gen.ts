@@ -16,13 +16,15 @@ export const GLOBAL_FLAGS: CliFlags = {
 // with its own flags.
 export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
   "agent set": {
-    unlisted: false,
+    in: true,
   },
   "agent show": {
     fetch: false,
   },
   "agent universal": {},
-  "agent unset": {},
+  "agent unset": {
+    in: true,
+  },
   "agent write": {
     base: true,
   },

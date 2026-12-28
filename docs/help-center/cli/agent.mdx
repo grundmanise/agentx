@@ -15,8 +15,8 @@ agentx agent show claude-code
 
 ```text
 Options  /home/me/.claude/settings.json
-  model              "opus"
-  permissions.allow  ["Bash(git status)"]
+  model                "opus"
+  permissions › allow  ["Bash(git status)"]
 Instructions
   /home/me/.claude/CLAUDE.md
   does not read /home/me/.agents/AGENTS.md
@@ -38,32 +38,36 @@ The values are shown as the file has them, API keys and passwords included. Keep
 
 ```sh
 agentx agent set claude-code model opus
-agentx agent set claude-code permissions.allow '["Bash(git status)"]'
+agentx agent set claude-code allow '["Bash(git status)"]' --in permissions
 ```
 
-Give a text as it is, and any other value as JSON. To keep a credential out of your shell's history, leave the value out and give it on stdin:
+The name goes into the file as you type it, dots included. To set an option in a group, name the group with `--in`. For a group in a group, add `--in` once for each, the outermost first.
+
+Give a text as it is, and any other value as JSON. `{}` makes an empty group. To keep a credential out of your shell's history, leave the value out and give it on stdin:
 
 ```sh
-agentx agent set claude-code env.ANTHROPIC_API_KEY < key.txt
+agentx agent set claude-code ANTHROPIC_API_KEY --in env < key.txt
 ```
 
 Only that option changes. Your comments, the order and every other option stay as they are. If the file is a symlink, such as one into your dotfiles, it stays one, and agentx writes the file it leads to.
 
-agentx changes nothing and tells you why when:
+agentx changes nothing and tells you why when the file does not parse or is read-only.
 
-- the file does not parse. Fix the line it names first.
-- the option does not take the value.
-- the agent has no such option. To set an option agentx does not list, add `--unlisted`. When the agent's maker publishes no schema, agentx sets any option.
-- agentx has not fetched the agent's options, and the name has a dot in it, such as `env.ANTHROPIC_API_KEY`, but the file has no `env` yet. Fetch the options first.
-- the file is read-only.
+An option that isn't in the schema of the agent's maker, or that takes another value, is set all the same, and agentx warns you. `agentx agent show` marks it too:
+
+```text
+Options  /home/me/.claude/settings.json
+  modle  "opus"  is not in the schema
+```
 
 ## Go back to the default
 
 ```sh
 agentx agent unset claude-code model
+agentx agent unset claude-code allow --in permissions
 ```
 
-This takes the option out of the file.
+This takes the option out of the file. Give the name of a group to take out the whole group.
 
 ## Write instructions
 
