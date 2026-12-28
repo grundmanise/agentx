@@ -53,7 +53,7 @@ const columns: Column<Row>[] = [
 ];
 
 /** The rows sorted, but for Universal, which stays first. */
-const arranged = (rows: Row[], sort: Sort | undefined) => [
+const arranged = (rows: Row[], sort: Sort) => [
   ...rows.filter(({ c }) => c.id === UNIVERSAL),
   ...sortRows(
     rows.filter(({ c }) => c.id !== UNIVERSAL),
@@ -67,7 +67,10 @@ export const AgentsScreen = () => {
   const id = useRouteKey();
   const [tab, setTab] = useState<AgentTab>("skills");
   const now = useNow();
-  const { sort, onSort } = useTableSort("agents");
+  const { sort, onSort } = useTableSort("agents", {
+    column: "Agent",
+    down: false,
+  });
   const skills = inventory === undefined ? [] : projectRows({ inventory });
   const agents =
     inventory === undefined

@@ -1,12 +1,15 @@
 import { useState } from "react";
 
 import { RefreshIcon } from "#/components/icons/refresh.tsx";
+import { SortHead } from "#/components/sort-head.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { useRouteAgent } from "#/lib/agent-route.ts";
 import { formatDate } from "#/lib/dates.ts";
 import { useOpenedItem } from "#/lib/opened-item.ts";
 import { useRouteKey } from "#/lib/route-key.ts";
+import { sortRows, useTableSort } from "#/lib/table-sort.ts";
+import type { Column } from "#/lib/table-sort.ts";
 import { AgentFilterPopover } from "#/screens/plugins/filter-popover.tsx";
 import { checkTools, useChecking } from "#/screens/servers/check-tools.ts";
 import {
@@ -22,7 +25,12 @@ import { useAppStore } from "#/store/store.ts";
 const none: ServerRow[] = [];
 const noAgents: string[] = [];
 
-const columns = ["Server", "Transport", "Tools", "Agents"];
+const columns: Column<ServerRow>[] = [
+  { by: (row) => row.name, title: "Server" },
+  { by: (row) => row.transports.join(", "), title: "Transport" },
+  { by: (row) => row.tools, down: true, title: "Tools" },
+  { by: (row) => row.agents.length, down: true, title: "Agents" },
+];
 
 /**
  * The ghost Check tools. While the check runs it is pending (DESIGN.md §6): a `Spinner` takes the
@@ -70,6 +78,10 @@ export const ServersScreen = () => {
     rows.some((r) => r.declaredBy.includes(c.id))
   );
   const [agents, setAgents] = useState(noAgents);
+  const { sort, onSort } = useTableSort("servers", {
+    column: "Server",
+    down: false,
+  });
   useRouteAgent((agent) => {
     setAgents([agent]);
   });
@@ -124,18 +136,19 @@ export const ServersScreen = () => {
           <thead className="bg-shell-content-bg sticky top-0 flex flex-col">
             <tr className="grid-cols-server gap-x-table-col h-table-header px-table-row border-shell-divider grid items-center border-b">
               {columns.map((column) => (
-                <th
-                  key={column}
-                  scope="col"
-                  className="type-table-header text-table-header-text p-0 text-left"
-                >
-                  {column}
+                <th key={column.title} scope="col" className="flex min-w-0 p-0">
+                  <SortHead
+                    column={column}
+                    sort={sort}
+                    onSort={onSort}
+                    track="servers.sort"
+                  />
                 </th>
               ))}
             </tr>
           </thead>
           <tbody className="flex flex-col pt-1">
-            {shown.map((row) => (
+            {sortRows(shown, columns, sort).map((row) => (
               <ServerRowItem
                 key={row.key}
                 row={row}

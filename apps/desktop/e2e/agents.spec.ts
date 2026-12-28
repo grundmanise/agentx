@@ -144,7 +144,7 @@ test("the keyboard opens an agent, goes to the next and closes it, and a field k
   ).toHaveAttribute("aria-current", "true");
 
   await page.keyboard.press("ArrowDown");
-  await expect(title(page, "Cursor")).toBeVisible();
+  await expect(title(page, "Codex")).toBeVisible();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(title(page, "Universal")).toBeVisible();
@@ -426,8 +426,8 @@ test("options are in groups that open and close, and the search opens them", asy
   await openClaude(cli, page);
   const names = sheet(page).getByRole("tabpanel").getByRole("listitem");
   await expect(names).toHaveText([
-    /^model/u,
     /^env/u,
+    /^model/u,
     /^permissions/u,
     /^sandbox/u,
   ]);
@@ -446,7 +446,7 @@ test("options are in groups that open and close, and the search opens them", asy
   await expect(names).toHaveText([/^permissions/u, /^allow/u]);
 });
 
-test("a click on a column sorts by it, and the arrow keys follow the agents' order", async ({
+test("a table starts sorted, a click on a column sorts by it, and the arrow keys follow the agents' order", async ({
   cli,
   page,
 }) => {
@@ -454,12 +454,19 @@ test("a click on a column sorts by it, and the arrow keys follow the agents' ord
   const rows = sheet(page).getByRole("tabpanel").getByRole("listitem");
   const column = (name: RegExp) =>
     sheet(page).getByRole("tabpanel").getByRole("button", { name });
-  await column(/^Option/u).click();
+  await expect(column(/^Option/u)).toHaveAccessibleName("Option sorted up");
   await expect(rows).toHaveText([
     /^env/u,
     /^model/u,
     /^permissions/u,
     /^sandbox/u,
+  ]);
+  await column(/^Option/u).click();
+  await expect(rows).toHaveText([
+    /^sandbox/u,
+    /^permissions/u,
+    /^model/u,
+    /^env/u,
   ]);
   await column(/^Last change/u).click();
   await expect(rows).toHaveText([
@@ -476,7 +483,6 @@ test("a click on a column sorts by it, and the arrow keys follow the agents' ord
 
   // The agents behind the open one sort too, all but Universal.
   const agents = page.getByRole("table", { name: "Agents" });
-  await agents.getByRole("button", { exact: true, name: "Agent" }).click();
   await agents.getByRole("button", { name: "Agent sorted up" }).click();
   await expect(title(page, "Claude Code")).toBeVisible();
   await expect(agents.locator("tbody").getByRole("row").nth(0)).toContainText(

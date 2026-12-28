@@ -23,11 +23,6 @@ const rows: Row[] = [
 
 const cases = [
   {
-    names: ["skill-10", "beta", "Alpha", "", "skill-9"],
-    of: "nothing",
-    sort: undefined,
-  },
-  {
     names: ["Alpha", "beta", "skill-9", "skill-10", ""],
     of: "a text, whatever its case, with its numbers as numbers",
     sort: { column: "Name", down: false },
@@ -53,7 +48,7 @@ for (const { names, of, sort } of cases) {
   });
 }
 
-test("clicks on a column sort one way, then the other, then not at all", () => {
+test("clicks on a column sort one way, then the other, then as the table starts", () => {
   const first = nextSort(when, { column: "Name", down: false });
   assert.deepEqual(first, { column: "When", down: true });
   const second = nextSort(when, first);
