@@ -22,7 +22,6 @@ import (
 func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 	var to []string
 	var asCopy, force bool
-	var machine string
 	cmd := &cobra.Command{
 		Use:         "place <name>",
 		Short:       "Place a skill, or put its placements back",
@@ -40,28 +39,17 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 			"move the directory elsewhere first.\n\n" +
 			"A symlink agentx did not make is left as it is, with a warning. --force replaces\n" +
 			"it with the placement and keeps the folder it points to.\n\n" +
-			"If a hub skill's folder is missing, its files are restored in the library first.\n\n" +
-			"With --machine cloud, place the skill on the cloud machine instead: the skill's\n" +
-			"entry, which follows the latest version, is committed to the branch\n" +
-			"machines/cloud of the hub and pushed, and nothing on this machine's\n" +
-			"disk changes. Without --to, it is placed in every configuration this machine\n" +
-			"enables. With --copy, the snapshot's copy_mode records a copy in those\n" +
-			"configurations, so the cloud machine places a copy there. --force is refused.",
+			"If a hub skill's folder is missing, its files are restored in the library first.",
 		Example: examples(
 			"agentx skill place pdf", "put back its placements in every client",
 			"agentx skill place pdf --to cursor", "place it in one client",
 			"agentx skill place pdf --force", "replace a directory that holds other content",
-			"agentx skill place pdf --machine cloud --to claude-code", "place it on the cloud machine",
 		),
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if cmd.Flags().Changed("machine") {
-				return inv.placeOnMachine(cmd.Context(), machine, args[0], to, asCopy, force)
-			}
 			return inv.skillPlace(cmd.Context(), args[0], to, asCopy, force)
 		},
 	}
-	cmd.Flags().StringVar(&machine, "machine", "", "place the skill on this machine instead, by its branch on the hub; only cloud is accepted")
 	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place the skill in, instead of every one; give it again for each")
 	cmd.Flags().BoolVar(&asCopy, "copy", false, "place a copy instead of a symlink")
 	cmd.Flags().BoolVar(&force, "force", false,

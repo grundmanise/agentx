@@ -21,7 +21,6 @@ import (
 func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 	var from []string
 	var remote bool
-	var machine string
 	cmd := &cobra.Command{
 		Use:         "remove <name> [--remote]",
 		Short:       "Remove a skill from a client or from the machine",
@@ -52,27 +51,18 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 			"Other machines keep it until it is removed there.\n\n" +
 			"For a skill of a source you can push to, --remote first deletes its folder from\n" +
 			"the source, in one commit under your Git identity. Publish your edits first, and\n" +
-			"update the skill when its source changed it.\n\n" +
-			"With --machine cloud, remove the skill from the cloud machine instead: the\n" +
-			"configurations --from names are taken out of the skill's entry on the branch\n" +
-			"machines/cloud of the hub, or, without --from, the entry is deleted, and the commit is pushed. Nothing on this\n" +
-			"machine's disk changes.",
+			"update the skill when its source changed it.",
 		Example: examples(
 			"agentx skill remove pdf", "take the skill off this machine",
 			"agentx skill remove pdf --from claude-code", "remove only its placement in one client",
 			"agentx skill remove pdf --from universal", "remove it from every client that reads ~/.agents/skills",
 			"agentx skill remove release-notes --remote", "also delete it from the hub or its source",
-			"agentx skill remove pdf --machine cloud", "remove it from the cloud machine",
 		),
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if cmd.Flags().Changed("machine") {
-				return inv.removeFromMachine(cmd.Context(), machine, args[0], from, remote)
-			}
 			return inv.skillRemove(cmd.Context(), args[0], from, remote)
 		},
 	}
-	cmd.Flags().StringVar(&machine, "machine", "", "remove the skill from this machine instead, by its branch on the hub; only cloud is accepted")
 	cmd.Flags().StringArrayVar(&from, "from", nil,
 		"remove only the placement in this configuration; give it again for each")
 	cmd.Flags().BoolVar(&remote, "remote", false, "delete the skill from the hub or its source too")

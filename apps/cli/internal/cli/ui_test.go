@@ -200,7 +200,7 @@ func TestHelpSections(t *testing.T) {
 			"  agentx skill add anthropics/skills --name pdf  install one skill into every client\n" +
 			"  agentx skill new release-notes                 create a hub skill\n" +
 			"  agentx skill check-updates                     see what changed upstream before you update\n" +
-			"  agentx snapshot save --machine cloud           seed the cloud machine with this one's skills\n" +
+			"  agentx snapshot save                           save the settings, skills and placements to a file\n" +
 			"\nGlobal flags:\n" +
 			"      --color string  colour the text output: on or off; left out, a terminal gets colour and a pipe does not\n" +
 			"      --json          write newline-delimited JSON events to stdout\n" +
@@ -709,15 +709,15 @@ func TestHelpGolden(t *testing.T) {
 	h.env["COLUMNS"] = "80"
 	out = h.run("skill", "place", "--help")
 	equal(t, "exit", out.exit, 0)
-	contains(t, "stdout", out.stdout, "      --machine string  place the skill on this machine instead, by its branch\n                        on the hub; only cloud is accepted\n")
+	contains(t, "stdout", out.stdout, "      --to stringArray  the configuration to place the skill in, instead of\n")
 	for _, line := range strings.Split(out.stdout, "\n") {
 		if strings.HasPrefix(line, "      --") && len(line) > 80 {
 			t.Errorf("a flag row runs past 80 columns: %q", line)
 		}
 	}
 	out = h.run("--json", "skill", "place", "--help")
-	contains(t, "stderr", out.stderr, "      --machine string  place the skill on this machine instead, by its branch\n")
+	contains(t, "stderr", out.stderr, "      --to stringArray  the configuration to place the skill in, instead of\n")
 	delete(h.env, "COLUMNS")
 	out = h.run("skill", "place", "--help")
-	contains(t, "stdout", out.stdout, "      --machine string  place the skill on this machine instead, by its branch on the hub; only cloud is accepted\n")
+	contains(t, "stdout", out.stdout, "      --to stringArray  the configuration to place the skill in, instead of every one; give it again for each\n")
 }

@@ -169,20 +169,16 @@ type snapshotPlugin struct {
 }
 
 // exportEvent reports the snapshot agentx snapshot save wrote. The entries
-// themselves are in the file or on the branch; the event says where it is
-// and how many skills it holds: a file by its path, or the cloud machine's
-// branch on the hub by the machine id and the commit that holds it.
+// themselves are in the file; the event says where it is and how many
+// skills it holds.
 type exportEvent struct {
 	event
-	Path    string `json:"path,omitempty"`    // the file, absent for the cloud machine's branch
-	Machine string `json:"machine,omitempty"` // the machine whose branch holds it, cloud; absent for a file
-	Commit  string `json:"commit,omitempty"`  // the tip of machines/cloud now, absent for a file
-	Skills  int    `json:"skills"`
+	Path   string `json:"path"`
+	Skills int    `json:"skills"`
 }
 
 // defaultSnapshot is the name of the file agentx snapshot save writes when no name
-// is given: snapshot.json in the library, the name the cloud machine's
-// branch holds it under too.
+// is given: snapshot.json in the library.
 const defaultSnapshot = "snapshot"
 
 // newSnapshotCommand groups the commands that save a snapshot of this
@@ -195,8 +191,7 @@ func newSnapshotCommand(inv *invocation) *cobra.Command {
 		Args:        cobra.NoArgs,
 		Example: examples(
 			"agentx snapshot save", "write snapshot.json to the library",
-			"agentx snapshot save --machine cloud", "seed the cloud machine with this one's skills",
-			"agentx snapshot apply --machine cloud", "apply the cloud machine's snapshot",
+			"agentx snapshot apply snapshot.json", "apply a snapshot file, after confirming",
 		),
 		RunE: needSubcommand(inv, "no snapshot command given", "run 'agentx snapshot --help' to list commands"),
 	}
@@ -207,39 +202,25 @@ func newSnapshotCommand(inv *invocation) *cobra.Command {
 
 func newSnapshotSaveCommand(inv *invocation) *cobra.Command {
 	var force bool
-	var machine string
 	cmd := &cobra.Command{
-		Use:         "save [<name> | --machine cloud]",
-		Short:       "Save a snapshot to the library or the hub",
-		Annotations: map[string]string{annotationSection: "machines", annotationSynopsis: "[<name>]|--machine cloud"},
+		Use:         "save [<name>]",
+		Short:       "Save a snapshot to the library",
+		Annotations: map[string]string{annotationSection: "machines"},
 		Example: examples(
 			"agentx snapshot save", "write snapshot.json to the library",
 			"agentx snapshot save work-laptop --force", "write work-laptop.json, replacing one that is there",
-			"agentx snapshot save --machine cloud", "seed the cloud machine with this one's skills",
 		),
 		Args: func(cmd *cobra.Command, args []string) error {
 			switch {
 			case len(args) > 1:
 				return fail(exitUsage, "snapshot save takes at most one argument, the snapshot's name",
 					"run 'agentx snapshot save --help' for usage")
-			case machine != "" && len(args) == 1:
-				return fail(exitUsage, "a name and --machine cannot both be given",
-					"give the name, or --machine to save the snapshot to the hub")
-			case machine != "":
-				return cloudOnly(machine)
 			case len(args) == 1:
 				return snapshotName(args[0])
 			}
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if machine != "" {
-				if force {
-					return fail(exitUsage, "--force overwrites a file, and --machine writes no file",
-						"drop --force: the cloud machine's branch takes a new commit on the one it holds")
-				}
-				return inv.exportToMachine(cmd.Context(), machine)
-			}
 			name := defaultSnapshot
 			if len(args) == 1 {
 				name = args[0]
@@ -248,7 +229,6 @@ func newSnapshotSaveCommand(inv *invocation) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "replace the file when one of that name is there")
-	cmd.Flags().StringVar(&machine, "machine", "", "write the cloud machine's skills to the branch machines/cloud of the hub instead; only cloud is accepted")
 	// The long help names the file the export writes, which is known before
 	// the command runs: help is printed before the root's PersistentPreRunE
 	// resolves the directories, so it resolves them itself.
@@ -277,10 +257,7 @@ func (inv *invocation) exportHelp() string {
 		"The snapshot goes to the library, as snapshot.json or as <name>.json:\n" +
 		file + "\n" +
 		"The snapshot keeps each MCP server's command, arguments and URL as written,\n" +
-		"which can hold a token. Keep it private.\n\n" +
-		"With --machine cloud, seed the cloud machine with this machine's skills: the\n" +
-		"skills with their versions and placements, the hub and the copy settings are\n" +
-		"committed to the branch machines/cloud of the hub, and nothing else."
+		"which can hold a token. Keep it private."
 }
 
 // snapshotName holds the name of a snapshot to a file name the library can
@@ -302,23 +279,6 @@ func snapshotName(name string) error {
 // <name>.json in the library, beside the skills.
 func (inv *invocation) snapshotPath(name string) string {
 	return filepath.Join(inv.dirs.Library, name+".json")
-}
-
-// importArgs holds import to one place a snapshot is read from: a file,
-// the one argument, or the cloud machine's branch, named with --machine,
-// and never both.
-func importArgs(args []string, machine string) error {
-	switch {
-	case machine != "" && len(args) > 0:
-		return fail(exitUsage, "a file and --machine cannot both be given",
-			"give the file, or --machine to apply the snapshot from the hub")
-	case machine != "":
-		return cloudOnly(machine)
-	case len(args) != 1:
-		return fail(exitUsage, "snapshot apply takes one argument, the file to read, or --machine cloud",
-			"run 'agentx snapshot apply --help' for usage")
-	}
-	return nil
 }
 
 // export writes the snapshot to path, a file in the library.

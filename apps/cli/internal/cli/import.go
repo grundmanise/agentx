@@ -50,14 +50,12 @@ type importSkillEvent struct {
 
 func newSnapshotApplyCommand(inv *invocation) *cobra.Command {
 	var yes bool
-	var machine string
 	cmd := &cobra.Command{
-		Use:         "apply (<file> | --machine cloud)",
+		Use:         "apply <file>",
 		Short:       "Apply a snapshot: settings, skills and placements",
-		Annotations: map[string]string{annotationSection: "machines", annotationSynopsis: "<file>|--machine cloud"},
+		Annotations: map[string]string{annotationSection: "machines"},
 		Example: examples(
 			"agentx snapshot apply ~/Downloads/snapshot.json", "apply a snapshot file, after confirming",
-			"agentx snapshot apply --machine cloud", "apply the cloud machine's snapshot",
 			"agentx snapshot apply snapshot.json --yes", "apply without asking, for a script",
 		),
 		Long: "Apply the snapshot at <file> to this machine, after confirming: replace the\n" +
@@ -77,44 +75,30 @@ func newSnapshotApplyCommand(inv *invocation) *cobra.Command {
 			"included, is added as 'agentx source add' adds it, at the pin the\n" +
 			"settings hold. A source that cannot be reached is a warning, and the snapshot\n" +
 			"is applied without it.\n\n" +
-			"With --machine cloud, read the cloud machine's snapshot from the branch\n" +
-			"machines/cloud of the hub instead of a file, fetching that one branch and\n" +
-			"pushing nothing, so a credential that can only read is enough, and apply it\n" +
-			"as a file's.\n\n" +
 			"The command asks once before it changes anything. Pass --yes to apply without\n" +
 			"asking, which is required whenever it cannot ask: with --json, or when either\n" +
 			"stream is not a terminal.",
 		Args: func(cmd *cobra.Command, args []string) error {
-			return importArgs(args, machine)
+			if len(args) != 1 {
+				return fail(exitUsage, "snapshot apply takes one argument, the file to read", "run 'agentx snapshot apply --help' for usage")
+			}
+			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			path := ""
-			if len(args) > 0 {
-				path = args[0]
-			}
-			return inv.importSnapshot(cmd.Context(), path, machine, yes, cmd.InOrStdin())
+			return inv.importSnapshot(cmd.Context(), args[0], yes, cmd.InOrStdin())
 		},
 	}
 	cmd.Flags().BoolVar(&yes, "yes", false, "apply the snapshot without asking")
-	cmd.Flags().StringVar(&machine, "machine", "", "read the cloud machine's snapshot from the branch machines/cloud of the hub instead of a file; only cloud is accepted")
 	return cmd
 }
 
-// importSnapshot reads a snapshot and applies it, see applySnapshot. The
-// snapshot is the file at path, or, when machine names the cloud machine,
-// what its branch on the hub holds, see importMachine, whose name,
-// machines/cloud, then stands for the file in every line.
+// importSnapshot reads the snapshot at path and applies it, see
+// applySnapshot.
 //
 // The snapshot is read and validated whole before anything is locked, so
 // that a snapshot agentx will not accept costs the machine nothing at all.
-func (inv *invocation) importSnapshot(ctx context.Context, path, machine string, yes bool, in io.Reader) error {
-	var doc snapshot
-	var err error
-	if machine != "" {
-		doc, path, err = inv.importMachine(ctx, machine)
-	} else {
-		doc, err = readExport(path)
-	}
+func (inv *invocation) importSnapshot(ctx context.Context, path string, yes bool, in io.Reader) error {
+	doc, err := readExport(path)
 	if err != nil {
 		return err
 	}
@@ -185,8 +169,7 @@ func readExport(path string) (snapshot, error) {
 	return decodeSnapshot(path, b)
 }
 
-// decodeSnapshot reads b, the snapshot path names, a file or a machine's
-// branch on the hub, as readExport describes. A snapshot is one
+// decodeSnapshot reads b, the snapshot at path, as readExport describes. A snapshot is one
 // machine's whole state, so it always holds that machine's settings, and
 // the entries of hub skills are read against the hub they
 // set.
@@ -245,12 +228,8 @@ func decodeStrictly(b []byte, v any) error {
 // sanitised the way every value agentx did not write is before it is
 // printed: a snapshot from another machine may hold anything.
 func notAnExport(path, why string) error {
-	return fail(exitRefused, path+" is not an agentx snapshot: "+sanitised(why), notAnExportHint)
+	return fail(exitRefused, path+" is not an agentx snapshot: "+sanitised(why), "give the path of a snapshot 'agentx snapshot save' wrote")
 }
-
-// notAnExportHint is the hint of notAnExport, which a machine's branch
-// replaces with its own.
-const notAnExportHint = "give the path of a snapshot 'agentx snapshot save' wrote"
 
 // validSettings refuses a settings object agentx would not have written
 // itself, since importing it would leave the machine with a settings file

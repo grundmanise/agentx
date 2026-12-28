@@ -273,7 +273,7 @@ func TestExportHelpNamesTheFile(t *testing.T) {
 		out := h.run(args...)
 		equal(t, strings.Join(args, " ")+": exit", out.exit, 0)
 		contains(t, "stdout", out.stdout, "The snapshot goes to the library, as snapshot.json or as <name>.json:\n  "+h.snapshotPath(defaultSnapshot)+"\n")
-		contains(t, "stdout", out.stdout, "Usage:\n  agentx snapshot save [<name> | --machine cloud] [flags]\n")
+		contains(t, "stdout", out.stdout, "Usage:\n  agentx snapshot save [<name>] [flags]\n")
 	}
 }
 

@@ -424,9 +424,7 @@ func TestRemoteSelection(t *testing.T) {
 // holds no branch pushes main first, one commit of the empty tree that
 // every machine writes alike, so that a host making the first branch
 // pushed its default never makes it a skill's; the skill's branch can
-// then be deleted. A hub holding a branch already, and the cloud
-// machine's first snapshot on an empty hub, are given main only when it
-// holds none.
+// then be deleted. A hub holding a branch already is given none.
 func TestTheFirstPushToAnEmptyHubStartsItOnMain(t *testing.T) {
 	t.Parallel()
 	const start = "agentx <agentx@localhost> 946684800 " + treeid.EmptyTree + " Start the hub"
@@ -453,10 +451,4 @@ func TestTheFirstPushToAnEmptyHubStartsItOnMain(t *testing.T) {
 	held.mustRun("skill", "publish", "alpha")
 	equal(t, "the branches of a hub that held one", remoteGit(t, held, other, "for-each-ref", "--format=%(refname)"),
 		"refs/heads/skills/alpha\nrefs/heads/trunk")
-
-	cloud, _ := installHarness(t)
-	empty := newHubRemote(t, cloud)
-	cloud.setHub(empty)
-	cloud.mustRun("snapshot", "save", "--machine", "cloud")
-	equal(t, "main on a hub the cloud snapshot was saved to first", remoteGit(t, cloud, empty, "log", "--format=%an <%ae> %at %T %s", "refs/heads/main"), start)
 }
