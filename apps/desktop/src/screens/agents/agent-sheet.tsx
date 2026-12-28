@@ -157,10 +157,6 @@ const tabNames = {
   skills: "Skills",
 } satisfies Record<AgentTab, string>;
 
-/** The tabs that end with how many the agent has. */
-const counted = (tab: AgentTab) =>
-  tab === "skills" || tab === "servers" || tab === "plugins";
-
 /** What the agent's own files hold: its options, its instructions or what changed in them. */
 const FilesTab = ({
   id,
@@ -260,9 +256,9 @@ const Agent = ({
           {order.map((t) => (
             <TabsTrigger key={t} value={t} track={`agents.tab-${t}`}>
               {tabNames[t]}
-              {counted(t) && (
+              {counts[t] !== undefined && (
                 <span className="type-technical-sm text-text-hint">
-                  {counts[t] ?? (universal ? 0 : "–")}
+                  {counts[t]}
                 </span>
               )}
             </TabsTrigger>

@@ -37,13 +37,19 @@ const pluginClients = new Set([
   "grok",
 ]);
 
-/** Whether agentx knows which MCP servers the configuration has. Universal, a folder, has none. */
-export const readsServers = (c: Configuration) =>
-  c.id === UNIVERSAL || serverClients.has(c.client);
-
-/** Whether agentx knows which plugins the configuration has. Universal, a folder, has none. */
-export const readsPlugins = (c: Configuration) =>
-  c.id === UNIVERSAL || pluginClients.has(c.client);
+/** What the MCP servers or the plugins of the configuration say when it has none to list. */
+export const noneText = (c: Configuration, of: "servers" | "plugins") => {
+  if (c.id === UNIVERSAL) {
+    return "Universal holds only skills and instructions";
+  }
+  const [clients, what] =
+    of === "servers"
+      ? ([serverClients, "MCP servers"] as const)
+      : ([pluginClients, "plugins"] as const);
+  return clients.has(c.client)
+    ? `No ${what}`
+    : `agentx cannot read the ${what} of ${c.name}`;
+};
 
 /** The rows of `skills` that the configuration sees. */
 export const skillsOf = (skills: SkillRow[], c: Configuration) =>

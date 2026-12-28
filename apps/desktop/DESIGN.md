@@ -268,7 +268,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `list.guide` | `gray-700` | 1px guide line down the left of what a list's section toggle holds, under its chevron (§6 "Group header (lists)") |
 | `subgroup.hover` | `gray-920` | A section toggle under the pointer: a plugin's header, a source's header in the Update skills dialog |
 | `table.row-hover` | `gray-930` | Hover on Inbox update rows, server rows, agents and what an agent's sheet lists; the open agent's row |
-| `table.header-text` | `gray-500` | Column captions |
+| `table.header-text` | `gray-200` | Column titles, lighter than the text of the rows under them |
 | `add-skill.row-hover` | `gray-880` | Hover on a skill row of the Add skill dialog |
 | `update-skills.row-hover` | `gray-880` | Hover on a skill row of the Update skills dialog, before its run |
 
@@ -479,6 +479,7 @@ Each row is a type token: a role with its face, size, weight, line height, track
 | `type.row-name` | sans | 14 | 500 |  |  |  | Row name |
 | `type.row-desc` | sans | 12.5 | 400 |  |  |  | Row description (`text.muted`, single line, ellipsis) |
 | `type.secondary` | sans | 13 | 400 |  |  |  | Secondary line (`text.hint`) |
+| `type.table-header` | sans | 13 | 500 |  |  |  | Column titles of every table (`table.header-text`) |
 | `type.button` | sans | 14 |  |  |  |  | Buttons; the variant sets the weight (600 primary, 500 others) |
 | `type.button-sm` | sans | 13.5 |  |  |  |  | Small buttons |
 | `type.pill` | sans | 11.5 | 600 |  |  |  | Pills, the letter of a monogram logo |
@@ -595,7 +596,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `table.header-height` | 40 | `h-table-header` | Sticky header (servers, agents) |
 | `table.row-padding` | 16 | `p-table-row` | Server rows, agents |
 | `table.col-gap` | 24 | `gap-x-table-col` |  |
-| `server.columns` | 1fr 170 130 120 | `grid-cols-server` | The columns of the server header row and rows: SERVER · TRANSPORT · TOOLS · AGENTS |
+| `server.columns` | 1fr 170 130 120 | `grid-cols-server` | The columns of the server header row and rows: Server · Transport · Tools · Agents |
 | `agents.columns` | 1.9fr 52 52 52 1.1fr (at least 92) 72 1.1fr (at least 108) 76 | `grid-cols-agent` | The columns of the Agents table |
 | `agents.option-columns` | 1.5fr 1fr 150 32 | `grid-cols-agent-option` | The columns of an agent's options |
 | `agents.change-columns` | 104 150 1fr 1.5fr 84 | `grid-cols-agent-change` | The columns of an agent's history |
@@ -1131,7 +1132,7 @@ Variant `side` is vertical tabs: a column of one-line rows beside the content, `
 
 ### Empty
 
-shadcn's Empty (`src/components/ui/empty.tsx`): what a tab of an agent shows in place of its content. Centred in the room it has, an `xl` icon in `text.hint` in a tile (`card.bg`, 1px `card.border`, `card.radius`) over one line in `type.row-name`. A list that only its search or filter empties keeps a plain line where its rows were.
+shadcn's Empty (`src/components/ui/empty.tsx`): what a tab of an agent shows in place of its content. At the top left of the room it has, close under the tabs, an `xl` icon in `text.hint` in a tile (`card.bg`, 1px `card.border`, `card.radius`) and one line in `type.row-name` beside it. A list that only its search or filter empties keeps a plain line where its rows were.
 
 ### Plugins screen
 
@@ -1256,7 +1257,7 @@ The sheet frame (§6 "Sheet"), for what an update changes before the user takes 
 
 ### Sheet (agent)
 
-An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table stays readable and live, and a click on another row shows that agent in the same sheet. The `agent.logo` logo and the name with Remove after it. Two ghost icon buttons before Close go to the agent above and below in the table, and so do the arrow keys, unless a field, a menu, a tab list, a segmented control or a dialog takes them. The tab stays while the agent changes. Then the tabs Skills, MCP servers and Plugins, these three with their counts, Instructions, Config and History. Every agent has all of them, so none moves while the agent changes: a count is 0 when there is nothing, and an en dash when agentx cannot read it. A tab with nothing to show is an Empty (§6 "Empty") with its own icon.
+An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table stays readable and live, and a click on another row shows that agent in the same sheet. The `agent.logo` logo and the name with Remove after it. Two ghost icon buttons before Close go to the agent above and below in the table, and so do the arrow keys, unless a field, a menu, a tab list, a segmented control or a dialog takes them. The tab stays while the agent changes. Then the tabs Skills, MCP servers and Plugins, these three with their counts, Instructions, Config and History. Every agent has all of them, so none moves while the agent changes: a count is 0 when there is nothing, and there is none where there could never be one: MCP servers and plugins of Universal, or of an agent whose own agentx cannot read. A tab with nothing to show is an Empty (§6 "Empty") with its own icon.
 
 - Skills, MCP servers and Plugins each list what the agent has, as it alone has it, in a table A to Z whose captions pin to its top: a skill, its description and where it comes from (`agents.skill-columns`); a server over its URL or command, its transport and its tools, or "Turned off" (`agents.server-columns`); a plugin with its tile, what it brings and its version (`agents.plugin-columns`). They are read-only: a click anywhere on a row opens the skill, the server or the plugin on its own screen, which drops a filter that hides it.
 - Over the skills, how the agent holds them, in a block of its own (`card.bg`, 1px `card.border`, `card.radius`): its name in `type.row-name` over what the choice means in `type.secondary` `text.hint`, and at the right a segmented control of Symlink and Copy. An agent that reads Universal's folder has no such control: it sees what Universal holds. A change of the control converts the skills already there too, but for a copy edited in place, and the toast that confirms it says how many it kept.

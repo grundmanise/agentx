@@ -9,12 +9,7 @@ import { InlineMarkdown } from "#/components/inline-markdown.tsx";
 import { RowButton } from "#/components/row-button.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
-import {
-  readsPlugins,
-  readsServers,
-  serversOf,
-  skillsOf,
-} from "#/screens/agents/counts.ts";
+import { noneText, serversOf, skillsOf } from "#/screens/agents/counts.ts";
 import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
 import { Pane } from "#/screens/agents/pane.tsx";
 import { PlacementControl } from "#/screens/agents/placement-control.tsx";
@@ -79,7 +74,7 @@ const Contents = ({
               <th
                 key={column}
                 scope="col"
-                className="type-secondary text-table-header-text p-0 text-left font-normal"
+                className="type-table-header text-table-header-text p-0 text-left"
               >
                 {column}
               </th>
@@ -177,11 +172,7 @@ export const ServersTab = ({
     of="servers"
     label="MCP servers"
     columns={["Server", "Transport", "Tools"]}
-    empty={
-      readsServers(c)
-        ? "No MCP servers"
-        : `agentx cannot read the MCP servers of ${c.name}`
-    }
+    empty={noneText(c, "servers")}
   >
     {serversOf(inventory, c).map((row) => (
       <ContentsRow
@@ -219,11 +210,7 @@ export const PluginsTab = ({
     of="plugins"
     label="Plugins"
     columns={["Plugin", "Contents", "Version"]}
-    empty={
-      readsPlugins(c)
-        ? "No plugins"
-        : `agentx cannot read the plugins of ${c.name}`
-    }
+    empty={noneText(c, "plugins")}
   >
     {sorted(
       projectPlugins(inventory).filter((row) => row.configuration === c.id),

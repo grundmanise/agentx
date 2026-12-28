@@ -22,7 +22,7 @@ import { useAppStore } from "#/store/store.ts";
 const none: ServerRow[] = [];
 const noAgents: string[] = [];
 
-const columns = ["SERVER", "TRANSPORT", "TOOLS", "AGENTS"];
+const columns = ["Server", "Transport", "Tools", "Agents"];
 
 /**
  * The ghost Check tools. While the check runs it is pending (DESIGN.md §6): a `Spinner` takes the
@@ -127,7 +127,7 @@ export const ServersScreen = () => {
                 <th
                   key={column}
                   scope="col"
-                  className="type-caption text-table-header-text p-0 text-left font-normal"
+                  className="type-table-header text-table-header-text p-0 text-left"
                 >
                   {column}
                 </th>

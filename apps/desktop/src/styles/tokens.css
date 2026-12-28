@@ -266,7 +266,7 @@
   /* The line under a group's or a plugin's chevron, down the rows nested under it. */
   --color-list-guide: var(--gray-700);
   --color-table-row-hover: var(--gray-930);
-  --color-table-header-text: var(--gray-500);
+  --color-table-header-text: var(--gray-200);
   --color-add-skill-row-hover: var(--gray-880);
   --color-update-skills-row-hover: var(--gray-880);
 
@@ -916,6 +916,11 @@
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 400;
+}
+@utility type-table-header {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
 }
 @utility type-button {
   font-family: var(--font-sans);

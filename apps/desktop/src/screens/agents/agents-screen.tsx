@@ -58,7 +58,7 @@ export const AgentsScreen = () => {
                   <th
                     key={column}
                     scope="col"
-                    className="type-secondary text-table-header-text p-0 text-left font-normal"
+                    className="type-table-header text-table-header-text p-0 text-left"
                   >
                     {column}
                   </th>

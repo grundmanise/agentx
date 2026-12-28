@@ -222,7 +222,7 @@ export const ConfigTab = ({
         {config.exists && <FileLink agent={event.id} path={config.path} />}
       </div>
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="grid-cols-agent-option border-shell-divider type-secondary text-table-header-text -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">
+        <div className="grid-cols-agent-option border-shell-divider type-table-header text-table-header-text -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">
           {columns.map((column) => (
             <span key={column}>{column}</span>
           ))}

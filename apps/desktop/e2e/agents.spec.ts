@@ -614,14 +614,16 @@ test("every agent has every tab, and one with nothing to show says so", async ({
   await openAgents(cli, page, "/#/agents/universal");
   await expect(sheet(page).getByRole("tab")).toHaveText([
     "Skills7",
-    "MCP servers0",
-    "Plugins0",
+    "MCP servers",
+    "Plugins",
     "Instructions",
     "Config",
     "History",
   ]);
   await showTab(page, "MCP servers");
-  await expect(sheet(page).getByText("No MCP servers")).toBeVisible();
+  await expect(
+    sheet(page).getByText("Universal holds only skills and instructions")
+  ).toBeVisible();
   await showTab(page, "Config");
   await expect(
     sheet(page).getByText("Universal has no configuration file")
