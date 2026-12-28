@@ -20,7 +20,7 @@ const agentOf = (state: unknown): string | undefined =>
 
 /** Shows the screen at `path` filtered to `agent`: a configuration id, or the Skills screen's Universal. */
 export const openForAgent = (path: string, agent: string) => {
-  navigateTo(path, { agent } satisfies AgentState);
+  navigateTo(path, { state: { agent } satisfies AgentState });
 };
 
 /** Calls `apply` with the agent the route names, once for each navigation that names one. */

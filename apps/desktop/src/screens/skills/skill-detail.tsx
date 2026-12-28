@@ -16,6 +16,7 @@ import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
 import { AgentsSection } from "#/screens/skills/agents-section.tsx";
 import { BannerView } from "#/screens/skills/banner-view.tsx";
 import { bannerFor } from "#/screens/skills/banners.ts";
+import { DetailSets } from "#/screens/skills/detail-sets.tsx";
 import { detailsOf, originPage } from "#/screens/skills/details.ts";
 import type { Detail } from "#/screens/skills/details.ts";
 import { canEdit, skillFile } from "#/screens/skills/edit.ts";
@@ -336,6 +337,7 @@ export const SkillDetail = ({
         />
         {banner !== undefined && <BannerView row={row} banner={banner} />}
         {row.description !== "" && <SkillDescription text={row.description} />}
+        <DetailSets row={row} />
       </header>
       <section aria-label="Agents">
         <AgentsSection row={row} configurations={configurations} />

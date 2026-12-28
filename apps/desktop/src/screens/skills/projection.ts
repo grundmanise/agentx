@@ -14,6 +14,7 @@ import type {
   PluginOccurrence,
   RefusedAdoption,
   SkillNode,
+  SkillSet,
 } from "#/cli/events.gen.ts";
 import { formatDate } from "#/lib/dates.ts";
 import {
@@ -112,7 +113,12 @@ export interface SkillRow {
   nameInLibrary?: NameInLibrary;
   /** The other skills an agent knows by the same name, see `agentNameOf`. */
   sameName?: SkillRow[];
+  /** The sets the skill is in, by name. */
+  sets: SkillSet[];
 }
+
+/** What a set keeps the skill of `row` by; undefined for a skill no scan has seen, which no set can hold. */
+export const logicalId = (row: SkillRow) => row.node?.logical_id;
 
 /**
  * The library skill a client's folder of the same name meets:
@@ -431,6 +437,8 @@ interface Context extends ProjectionInput {
   names: Map<string, LibraryEntry>;
   /** The unmanaged skills another tool installed, by name. */
   recorded: Map<string, Recorded>;
+  /** The sets of each skill, by its logical id. */
+  sets: Map<string, SkillSet[]>;
 }
 
 /** The last segment of a placement's path: the skill directory's own name. */
@@ -557,6 +565,17 @@ const ofEntry = (entry: LibraryEntry, c: Context) => (o: Sighting) =>
   entry.placements.some((p) => p.path === o.path) ||
   sameFolder(entry)(o);
 
+/** The sets of each skill, by its logical id, in the inventory's order: by name. */
+const setsBySkill = ({ sets }: InventoryEvent) => {
+  const bySkill = new Map<string, SkillSet[]>();
+  for (const set of sets) {
+    for (const id of set.skills) {
+      bySkill.set(id, [...(bySkill.get(id) ?? []), set]);
+    }
+  }
+  return bySkill;
+};
+
 const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
   const kind = kindOf(scanned);
   const node = nodeOf(scanned, c.inventory.skills);
@@ -600,6 +619,7 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
     name: entry.name,
     pills: pillsOf(entry, kind),
     published: kind === "hub" && !drift.includes("not published"),
+    sets: c.sets.get(node?.logical_id ?? "") ?? [],
     sightings,
     universal: placed.some((id) => c.universal.has(id)),
   };
@@ -698,6 +718,7 @@ const nodeRow = (
     node,
     pills: [],
     published: false,
+    sets: c.sets.get(node.logical_id) ?? [],
     sightings,
     universal: sightings.some((o) => c.universal.has(o.configuration)),
   };
@@ -760,6 +781,7 @@ export const projectRows = (input: ProjectionInput): SkillRow[] => {
     names: new Map(inventory.library.map((entry) => [entry.name, entry])),
     order: inventory.configurations.map((cfg) => cfg.id),
     recorded: recordedOf(inventory),
+    sets: setsBySkill(inventory),
     sightings,
     universal: new Set(
       inventory.configurations
@@ -880,10 +902,16 @@ export const forksOf = (row: Pick<SkillRow, "name">, rows: SkillRow[]) =>
     compareNames
   );
 
-export type Show = "hub" | "plugins" | "unmanaged" | "built-in" | "updates";
+export type Show =
+  | "hub"
+  | "plugins"
+  | "unmanaged"
+  | "built-in"
+  | "updates"
+  | "no-set";
 
 export interface Filters {
-  /** A case-insensitive substring of the name. */
+  /** A case-insensitive substring of the name, or, among every skill, of the name of a set it is in. */
   name: string;
   /** Keeps the skills any of the choices keeps; none keeps every skill. */
   show: Show[];
@@ -902,18 +930,28 @@ export const filterCount = (f: Filters) =>
   (f.show.length > 0 ? 1 : 0) + (f.agents.length > 0 ? 1 : 0);
 
 /** The group each SHOW choice keeps, for the choices that keep one group. */
-const showGroups: Record<Exclude<Show, "updates">, string> = {
+const showGroups: Record<Exclude<Show, "updates" | "no-set">, string> = {
   "built-in": GROUP_BUILT_IN,
   hub: GROUP_HUB,
   plugins: GROUP_PLUGINS,
   unmanaged: GROUP_DISK,
 };
 
+const matchesOne = (row: SkillRow, show: Show) => {
+  if (show === "updates") {
+    return row.hasUpdate;
+  }
+  return show === "no-set"
+    ? row.sets.length === 0
+    : row.group === showGroups[show];
+};
+
 const matchesShow = (row: SkillRow, shows: Show[]) =>
-  shows.length === 0 ||
-  shows.some((show) =>
-    show === "updates" ? row.hasUpdate : row.group === showGroups[show]
-  );
+  shows.length === 0 || shows.some((show) => matchesOne(row, show));
+
+const matchesName = (row: SkillRow, needle: string, inSet: boolean) =>
+  row.name.toLowerCase().includes(needle) ||
+  (!inSet && row.sets.some((s) => s.name.toLowerCase().includes(needle)));
 
 const matchesAgents = (row: SkillRow, agents: string[]) =>
   agents.length === 0 ||
@@ -921,12 +959,15 @@ const matchesAgents = (row: SkillRow, agents: string[]) =>
     id === UNIVERSAL ? row.universal : row.agents.includes(id)
   );
 
-/** The rows that pass every filter. */
-export const filterRows = (rows: SkillRow[], f: Filters) => {
+/**
+ * The rows that pass every filter. The search finds the skills of a set by the set's name too,
+ * but not `inSet`, where every row is in the open set and none shows its sets.
+ */
+export const filterRows = (rows: SkillRow[], f: Filters, inSet = false) => {
   const needle = f.name.trim().toLowerCase();
   return rows.filter(
     (row) =>
-      (needle === "" || row.name.toLowerCase().includes(needle)) &&
+      (needle === "" || matchesName(row, needle, inSet)) &&
       matchesShow(row, f.show) &&
       matchesAgents(row, f.agents)
   );
@@ -935,13 +976,16 @@ export const filterRows = (rows: SkillRow[], f: Filters) => {
 /** How many rows each SHOW choice alone would leave, and none, with the other filters as they are. */
 export const showCounts = (
   rows: SkillRow[],
-  f: Filters
+  f: Filters,
+  inSet = false
 ): Record<Show | "all", number> => {
-  const count = (...show: Show[]) => filterRows(rows, { ...f, show }).length;
+  const count = (...show: Show[]) =>
+    filterRows(rows, { ...f, show }, inSet).length;
   return {
     all: count(),
     "built-in": count("built-in"),
     hub: count("hub"),
+    "no-set": count("no-set"),
     plugins: count("plugins"),
     unmanaged: count("unmanaged"),
     updates: count("updates"),

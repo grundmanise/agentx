@@ -53,6 +53,16 @@
   }
 }
 
+/* While skills are dragged onto a set (src/screens/skills/drag.ts), the pointer holds them wherever
+   it is, and the screens, which take no drop, show no hover or tooltip under it. */
+[data-dragging],
+[data-dragging] * {
+  cursor: grabbing !important;
+}
+[data-dragging] main {
+  pointer-events: none;
+}
+
 /* Reduced motion (DESIGN.md §8): every animation and transition ends at once, and still sends
    its end event; a spinner still turns. Outside the layers, so it wins over the utilities. */
 @media (prefers-reduced-motion: reduce) {

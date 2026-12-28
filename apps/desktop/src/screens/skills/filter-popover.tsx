@@ -26,6 +26,7 @@ import {
   showCounts,
 } from "#/screens/skills/projection.ts";
 import type { Filters, Show, SkillRow } from "#/screens/skills/projection.ts";
+import { useSets } from "#/screens/skills/sets.ts";
 import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
 
 const shows: { value: Show; label: string }[] = [
@@ -35,6 +36,11 @@ const shows: { value: Show; label: string }[] = [
   { label: groupName(GROUP_BUILT_IN), value: "built-in" },
   { label: "Updates", value: "updates" },
 ];
+
+const notInSet: { value: Show; label: string } = {
+  label: "Not in a set",
+  value: "no-set",
+};
 
 /** The names of the clients that read Universal, for the Universal choice. */
 export const universalNames = (universal: Configuration[]) =>
@@ -162,23 +168,30 @@ export const AgentChoices = ({
 /**
  * The Filter button and its popover: SHOW (every skill, or any of the fixed groups and the skills
  * with an update), AGENTS (any of, Universal standing for itself and every client that reads it),
- * and Reset filters while any is applied. It scrolls when the window has no room for all of it.
+ * and Reset filters while any is applied. SHOW has the skills in no set too, among every skill once
+ * there is a set. It scrolls when the window has no room for all of it.
  */
 export const FilterPopover = ({
   rows,
   configurations,
   filters,
+  inSet,
   onChange,
 }: {
   /** Every row, before the filters: the SHOW counts come from them. */
   rows: SkillRow[];
   configurations: Configuration[];
   filters: Filters;
+  /** Whether the list is an open set's. */
+  inSet: boolean;
   onChange: (filters: Filters) => void;
 }) => {
   const [open, setOpen] = useState(false);
-  const counts = showCounts(rows, filters);
+  const counts = showCounts(rows, filters, inSet);
   const count = filterCount(filters);
+  // It stays while it is on, so that it can be turned off once the last set is gone.
+  const hasSets = useSets().length > 0 || filters.show.includes("no-set");
+  const choices = hasSets && !inSet ? [...shows, notInSet] : shows;
 
   const toggleAgent = (agent: string, checked: boolean) => {
     onChange({
@@ -199,7 +212,7 @@ export const FilterPopover = ({
           <ChoicePills
             track="skills-filter.show"
             all={{ count: counts.all, label: "All skills" }}
-            options={shows.map((s) => ({ ...s, count: counts[s.value] }))}
+            options={choices.map((s) => ({ ...s, count: counts[s.value] }))}
             values={filters.show}
             onChange={(show) => {
               onChange({ ...filters, show });

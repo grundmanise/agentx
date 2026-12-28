@@ -9,14 +9,18 @@ import type {
   SkillNode,
   SkillOccurrence,
   SkillOrigin,
+  SkillSet,
 } from "#/cli/events.gen.ts";
 import { importOf } from "#/screens/skills/placements.ts";
 import {
+  filterRows,
   glyphOf,
   locationsOf,
+  noFilters,
   projectRows,
   showArgsOf,
 } from "#/screens/skills/projection.ts";
+import type { Filters } from "#/screens/skills/projection.ts";
 import { clashText, removableCopy, sightsOf } from "#/screens/skills/sights.ts";
 
 const libraryPath = "/home/me/.agentx/skills";
@@ -617,4 +621,37 @@ test("a folder under another name whose SKILL.md gives a library skill's name is
     copyOf: "pdf",
     why: 'There is already a "pdf" skill in your library',
   });
+});
+
+test("the skills of a set are found by the set's name among every skill, and by their own in the open set", () => {
+  const idOf = (name: string) =>
+    inventory.skills.find((s) => s.name === name)?.logical_id ?? "";
+  const reports: SkillSet = {
+    color: "blue",
+    name: "Reports",
+    skills: [idOf("commit-helper"), idOf("pdf"), "skill:gone"],
+  };
+  const taxes: SkillSet = {
+    color: "red",
+    name: "Taxes",
+    skills: [idOf("pdf")],
+  };
+  const rows = projectRows({
+    inventory: { ...inventory, sets: [reports, taxes] },
+  });
+  const setsOf = (name: string) =>
+    rows.find((r) => r.name === name)?.sets.map((s) => s.name);
+  assert.deepEqual(setsOf("pdf"), ["Reports", "Taxes"]);
+  assert.deepEqual(setsOf("commit-helper"), ["Reports"]);
+
+  const found = (filters: Partial<Filters>, inSet?: boolean) =>
+    filterRows(rows, { ...noFilters, ...filters }, inSet).map((r) => r.name);
+  assert.deepEqual(found({ name: "report" }), ["pdf", "commit-helper"]);
+  assert.deepEqual(found({ name: "report" }, true), []);
+  assert.deepEqual(
+    found({ show: ["no-set"] }),
+    rows
+      .map((r) => r.name)
+      .filter((name) => !["commit-helper", "pdf"].includes(name))
+  );
 });
