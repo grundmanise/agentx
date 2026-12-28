@@ -183,9 +183,14 @@ export const states: State[] = [
       );
       await sheet.getByRole("tab", { name: "Config" }).click();
       await sheet.getByRole("radio", { name: /^All/u }).click();
-      await expect(
-        sheet.getByRole("button", { name: /^General/u })
-      ).toBeVisible();
+      await sheet
+        .getByRole("button", { exact: true, name: "permissions" })
+        .click();
+      await sheet
+        .getByRole("button", { name: "Add option" })
+        .first()
+        .scrollIntoViewIfNeeded();
+      await expect(sheet.getByText("defaultMode")).toBeVisible();
       return sheet;
     },
     presets: ["typical"],

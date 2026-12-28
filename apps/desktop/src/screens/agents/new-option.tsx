@@ -106,18 +106,20 @@ export const NewOption = ({
   if (name === undefined) {
     return (
       <Row className={rowClass(group)}>
-        <span className="group-hover/add:bg-table-row-hover text-text-hint relative flex items-center gap-2 px-3 py-3">
+        <span className="group-hover/add:bg-table-row-hover text-text-hint relative flex px-3 py-3">
           <Indent group={group} />
-          <AddIcon size="xs" />
-          <RowButton
-            name="Add option"
-            current={false}
-            ring
-            track="agents.option-add"
-            onClick={() => {
-              setDraft(fields.name, { text: "" });
-            }}
-          />
+          <span className="flex items-center gap-2">
+            <AddIcon size="xs" />
+            <RowButton
+              name="Add option"
+              current={false}
+              ring
+              track="agents.option-add"
+              onClick={() => {
+                setDraft(fields.name, { text: "" });
+              }}
+            />
+          </span>
         </span>
       </Row>
     );

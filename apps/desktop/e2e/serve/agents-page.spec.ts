@@ -171,6 +171,29 @@ test("an option and the instructions are written to the agent's own files, and U
   await expect(model).toHaveValue("");
   expect(readFileSync(settings, "utf-8")).toBe(before);
 
+  await claude.getByRole("textbox", { name: "Search options" }).fill("");
+  const form = claude.getByRole("form", { name: "New option" });
+  const add = claude.getByRole("button", { name: "Add option" });
+  await add.click();
+  await form.getByRole("textbox", { name: "Option" }).fill("--my.group");
+  await form.getByRole("button", { name: /^Type of the value/u }).click();
+  await page.getByRole("menuitem", { name: "Group" }).click();
+  await form.getByRole("button", { name: "Add" }).click();
+  await expect(
+    claude.getByRole("button", { exact: true, name: "--my.group" })
+  ).toHaveAttribute("aria-expanded", "true");
+  await add.first().click();
+  await form.getByRole("textbox", { name: "Option" }).fill("a.b");
+  await form.getByRole("textbox", { name: "Value" }).fill("x");
+  await form.getByRole("button", { name: "Add" }).click();
+  await expect(
+    claude.getByRole("textbox", { name: "--my.group \u203A a.b" })
+  ).toHaveValue("x");
+  expect(JSON.parse(readFileSync(settings, "utf-8"))).toEqual({
+    ...JSON.parse(before),
+    "--my.group": { "a.b": "x" },
+  });
+
   await claude.getByRole("tab", { name: "Instructions" }).click();
   await claude.getByRole("button", { name: "Create file" }).click();
   const text = claude.getByRole("textbox", { name: "CLAUDE.md" });
@@ -186,7 +209,7 @@ test("an option and the instructions are written to the agent's own files, and U
 
   await claude.getByRole("tab", { name: "History" }).click();
   await expect(claude.getByRole("tabpanel").getByRole("listitem")).toHaveCount(
-    3
+    5
   );
   expect(journal(machine)).toEqual([]);
 });
