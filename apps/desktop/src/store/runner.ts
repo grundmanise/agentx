@@ -23,6 +23,7 @@ import { doctorRule } from "#/lib/app-hint.ts";
 import { navigateTo } from "#/lib/navigate.ts";
 import { noResultOf, skillNamesOf } from "#/lib/problem-text.ts";
 import { runChecksAction } from "#/startup/startup.ts";
+import { agentClock, keepAgents } from "#/store/agent-reads.ts";
 import { holdForWrite, inAction, withUpdate } from "#/store/feed.ts";
 import { useAppStore } from "#/store/store.ts";
 import type { Problem } from "#/store/store.ts";
@@ -71,6 +72,8 @@ export interface CommandOptions {
   onLog?: (log: LogEvent) => void;
   /** Stops the command when it passes. */
   deadlineMs?: number;
+  /** The text the command reads on stdin, such as an option's value or a file's new text. */
+  stdin?: string;
   /**
    * The control shows a failure itself, where it happened: the runner then shows no error toast
    * and no "Stopped".
@@ -166,7 +169,11 @@ const follow = async (
   await follow(reader, followers);
 };
 
-const problemOf = (args: readonly string[], outcome: Outcome): Problem => {
+/** Why a command failed, as the CLI said it, or in the app's words when it said nothing. */
+export const problemOf = (
+  args: readonly string[],
+  outcome: Outcome
+): Problem => {
   const noResult = noResultOf(outcome);
   if (noResult !== undefined) {
     return { message: noResult };
@@ -324,7 +331,11 @@ export const agentx = async (
   options: CommandOptions
 ): Promise<Outcome> => {
   const read = options.sideEffect === false;
-  const started = run(args, { deadlineMs: options.deadlineMs });
+  const startedAt = agentClock();
+  const started = run(args, {
+    deadlineMs: options.deadlineMs,
+    stdin: options.stdin,
+  });
   const action = inAction();
   const scanned = read || action ? undefined : holdForWrite();
   setPending(options.label, started.runId);
@@ -358,6 +369,7 @@ export const agentx = async (
   await scanned?.();
   withUpdate(() => {
     keepConflicts(outcome.events);
+    keepAgents(outcome.events, { read, startedAt });
     report(args, options, outcome);
   });
   const release = () => {

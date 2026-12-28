@@ -270,7 +270,7 @@
   /* The line under a group's or a plugin's chevron, down the rows nested under it. */
   --color-list-guide: var(--gray-700);
   --color-table-row-hover: var(--gray-930);
-  --color-table-header-text: var(--gray-500);
+  --color-table-header-text: var(--gray-200);
   --color-add-skill-row-hover: var(--gray-880);
   --color-update-skills-row-hover: var(--gray-880);
 
@@ -325,7 +325,6 @@
   --color-card-bg: var(--gray-950);
   --color-card-border: var(--gray-870);
   --color-card-title: var(--gray-50);
-  --color-card-text: var(--gray-300);
   --color-card-tag: var(--gray-500);
   --color-card-subrow-hover: var(--gray-930);
   --color-add-card-hover-border: var(--gray-700);
@@ -334,9 +333,6 @@
   --color-add-card-status-added: var(--color-accent-primary);
   --color-add-card-status-taken: var(--gray-400);
   --color-add-card-status-remove: var(--color-accent-danger);
-  --color-agent-card-hover-border: var(--gray-700);
-  --color-agent-card-selected-bg: rgb(212 255 79 / 0.06);
-  --color-agent-card-selected-border: rgb(212 255 79 / 0.5);
   --color-round-check-bg: var(--color-accent-primary);
   --color-round-check-ring: var(--gray-700);
   --color-source-card-bg: var(--gray-950);
@@ -349,7 +345,6 @@
   --color-source-card-fact-value: var(--gray-50);
   --color-banner-title: var(--gray-50);
   --color-banner-text: var(--gray-300);
-  --color-card-chip-ring: var(--color-card-bg);
 
   /* Overlays */
   --color-overlay-bg: var(--gray-940);
@@ -532,6 +527,7 @@
   --radius-shell-command: 9999px;
   --radius-shell-panel: 14px;
   --radius-input: 9999px;
+  --radius-textarea: 12px;
   --radius-row: 12px;
   --radius-set-dot: 50%;
   --radius-set-chip: 9999px;
@@ -541,8 +537,6 @@
   --radius-card-tile: 10px;
   --radius-file-card: 16px;
   --radius-banner: 18px;
-  --radius-agent-card: 20px;
-  --radius-agent-column: 12px;
   --radius-tabs-list: 10px;
   --radius-tabs-trigger: 8px;
   --radius-add-card: 16px;
@@ -700,6 +694,23 @@
   --padding-table-row: 16px;
   --gap-table-col: 24px;
   --grid-template-columns-server: 1fr 170px 130px 120px;
+  /* The Agents page: its table, and the options, changes and an option's changes in its sheet. */
+  --grid-template-columns-agent: minmax(0, 1.9fr) 52px 52px 52px
+    minmax(92px, 1.1fr) 72px minmax(108px, 1.1fr) 76px;
+  --grid-template-columns-agent-option: minmax(0, 1.5fr) minmax(0, 1fr) 150px
+    32px;
+  --grid-template-columns-agent-change: 104px 150px minmax(0, 1fr)
+    minmax(0, 1.5fr) 84px;
+  --grid-template-columns-agent-option-change: 104px 150px minmax(0, 1fr) auto;
+  --grid-template-columns-agent-skill: minmax(0, 1fr) minmax(0, 1.6fr)
+    minmax(0, 0.8fr);
+  --grid-template-columns-agent-server: minmax(0, 1fr) 110px 130px;
+  --grid-template-columns-agent-plugin: minmax(0, 1.2fr) minmax(0, 1fr) 110px;
+  --width-agent-placement: 170px;
+  --width-agent-search: 260px;
+  --width-agent-view: 220px;
+  --width-agent-filter: 380px;
+  --width-agent-name: 130px;
 
   /* Buttons, pills, controls */
   --padding-button-primary: 20px;
@@ -750,12 +761,7 @@
   --gap-banner-text: 3px;
   /* The narrowest an alert banner's text gets before its buttons wrap under it. */
   --container-banner-text: 240px;
-  --padding-agent-card: 22px;
-  --gap-agent-card: 12px;
-  --size-agent-card-logo: 44px;
-  --width-universal-lead: 260px;
-  /* Client columns of the Universal card: as many as fit at 220px or wider, sharing the row. */
-  --grid-template-columns-universal: repeat(auto-fit, minmax(220px, 1fr));
+  --size-agent-logo: 44px;
   --size-plugin-tile: 40px;
   --size-plugin-row-tile: 28px;
   --gap-plugin-details: 40px;
@@ -779,6 +785,7 @@
   --min-width-menu: 240px;
   --padding-menu: 6px;
   --width-sheet: 1120px;
+  --width-sheet-beside: min(940px, 65vw);
   --min-width-sheet: 420px;
   --max-width-sheet: 90vw;
   --width-sheet-handle: 8px;
@@ -794,7 +801,6 @@
   --max-height-palette-list: 420px;
   --max-height-adopt-list: 420px;
   --height-progress: 6px;
-  --max-height-confirm-list: 200px;
   --max-height-agent-picker-list: 320px;
   --max-height-add-skill-list: 264px;
   --width-add-skill-search: 224px;
@@ -941,6 +947,11 @@
   font-size: 13px;
   font-weight: 400;
 }
+@utility type-table-header {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+}
 @utility type-button {
   font-family: var(--font-sans);
   font-size: 14px;
@@ -955,6 +966,10 @@
   font-weight: 400;
   letter-spacing: 0.16em;
   text-transform: uppercase;
+}
+/* A text shown as dots, such as a password. */
+@utility text-covered {
+  -webkit-text-security: disc;
 }
 @utility type-code {
   font-family: var(--font-mono);
@@ -1054,11 +1069,6 @@
   font-size: 16px;
   font-weight: 500;
 }
-@utility type-agent-card-name {
-  font-family: var(--font-sans);
-  font-size: 16px;
-  font-weight: 600;
-}
 @utility type-banner-title {
   font-family: var(--font-sans);
   font-size: 14px;
@@ -1153,6 +1163,10 @@
 /* sheet.width: the width the user dragged a sheet to, else its default. */
 @utility w-sheet-dragged {
   width: var(--sheet-dragged-width, var(--width-sheet));
+}
+/* sheet.beside-width: the same for a sheet beside the page. */
+@utility w-sheet-beside-dragged {
+  width: var(--sheet-dragged-width, var(--width-sheet-beside));
 }
 
 /* 7. The Code pane's line numbers and change markers (DESIGN.md §6 "Code pane"): a row's

@@ -153,7 +153,7 @@ test("every palette action does what it says, from the keyboard alone", async ({
   await expect(
     page.getByRole("heading", { exact: true, level: 1, name: "Agents" })
   ).toBeVisible();
-  const goose = page.getByRole("heading", { exact: true, name: "Goose" });
+  const goose = page.getByRole("row", { exact: true, name: "Goose" });
   await expect(goose).toHaveCount(0);
   mkdirSync(path.join(machine.home, agents.goose.config));
   const detected = await scan(machine);

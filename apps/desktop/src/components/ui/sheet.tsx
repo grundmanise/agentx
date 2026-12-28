@@ -2,10 +2,11 @@
 // The design has one sheet, at the right edge, so there is no `side`: the content keeps the right
 // side's classes, which slide it in and out. Its parts keep shadcn's names and `data-slot`
 // attributes and take no `className`; the close is our ghost Button, in the header. Every sheet has
-// a handle on its left edge that drags its width, which each sheet keeps.
+// a handle on its left edge that drags its width, which each sheet keeps. A sheet is `modal`, or
+// `beside` the page: the page then has no scrim and stays live under it.
 import { cva } from "class-variance-authority";
 import { Dialog as SheetPrimitive } from "radix-ui";
-import { useLayoutEffect, useRef, useState } from "react";
+import { createContext, use, useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 
 import { CloseIcon } from "#/components/icons/close.tsx";
@@ -16,8 +17,27 @@ import type { OwnProps } from "#/lib/utils.ts";
 import { keepSheetWidth, sheetWidth } from "#/store/sheet.ts";
 import type { SheetName } from "#/store/sheet.ts";
 
-const Sheet = ({ ...props }: OwnProps<typeof SheetPrimitive.Root>) => (
-  <SheetPrimitive.Root data-slot="sheet" {...props} />
+/**
+ * How a sheet stands to the page: `modal`, over a scrim that keeps the page out of reach, or
+ * `beside` it, with no scrim, so that the page can be read and clicked while the sheet is open.
+ */
+type SheetKind = "modal" | "beside";
+
+const Kind = createContext<SheetKind>("modal");
+
+const Sheet = ({
+  kind = "modal",
+  ...props
+}: Omit<OwnProps<typeof SheetPrimitive.Root>, "modal"> & {
+  kind?: SheetKind;
+}) => (
+  <Kind value={kind}>
+    <SheetPrimitive.Root
+      data-slot="sheet"
+      modal={kind === "modal"}
+      {...props}
+    />
+  </Kind>
 );
 
 const SheetTrigger = ({
@@ -66,14 +86,64 @@ const SheetOverlay = ({
   />
 );
 
+const widthVariants = cva("", {
+  variants: {
+    kind: { beside: "w-sheet-beside-dragged", modal: "w-sheet-dragged" },
+  },
+});
+
+/** What lies over a sheet beside the page: a click on it is no click on the page. */
+const OVER_SHEET =
+  "[data-sonner-toaster], [data-radix-popper-content-wrapper], [role=dialog], [role=alertdialog], [data-slot$=overlay]";
+
+const FIELDS = "input, textarea, [contenteditable=true]";
+
+const isIn = (target: EventTarget | null, selector: string) =>
+  target instanceof Element && target.closest(selector) !== null;
+
 /**
- * `sheet.width`, which the user drags between `sheet.min-width` and `sheet.max-width`, inset
+ * What a sheet beside the page does with the focus, clicks and Escape: it takes the focus itself
+ * as it opens, stays open while the focus moves to the page or a click lands on something over it,
+ * and leaves Escape in a field to the field. A click on the page closes it unless the caller's
+ * `onPointerDownOutside` prevents that.
+ */
+const besideProps = ({
+  onPointerDownOutside,
+}: Pick<
+  OwnProps<typeof SheetPrimitive.Content>,
+  "onPointerDownOutside"
+>): Partial<OwnProps<typeof SheetPrimitive.Content>> => ({
+  onEscapeKeyDown: (event) => {
+    if (isIn(event.target, FIELDS)) {
+      event.preventDefault();
+    }
+  },
+  onFocusOutside: (event) => {
+    event.preventDefault();
+  },
+  onOpenAutoFocus: (event) => {
+    event.preventDefault();
+    if (event.currentTarget instanceof HTMLElement) {
+      event.currentTarget.focus();
+    }
+  },
+  onPointerDownOutside: (event) => {
+    if (isIn(event.detail.originalEvent.target, OVER_SHEET)) {
+      event.preventDefault();
+    } else {
+      onPointerDownOutside?.(event);
+    }
+  },
+});
+
+/**
+ * `sheet.width`, or `sheet.beside-width` beside the page, which the user drags between `sheet.min-width` and `sheet.max-width`, inset
  * `sheet.inset` from the top, right and bottom, `sheet.bg` with `sheet.border`, `sheet.radius`,
  * `overlay.shadow` and `sheet.padding`. It slides in from past the window's right edge, and back
  * out, with shadcn's own classes (DESIGN.md §8), and takes no clicks while it closes.
  */
 const SHEET_CONTENT =
-  "rounded-sheet border-sheet-border bg-sheet-bg shadow-overlay top-sheet right-sheet bottom-sheet py-sheet-y px-sheet w-sheet-dragged min-w-sheet max-w-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right-sheet data-[state=open]:slide-in-from-right-sheet fixed flex flex-col gap-6 overflow-hidden border transition ease-in-out outline-none data-[state=closed]:pointer-events-none! data-[state=closed]:duration-300 data-[state=open]:duration-500";
+  "rounded-sheet border-sheet-border bg-sheet-bg shadow-overlay top-sheet right-sheet bottom-sheet py-sheet-y px-sheet min-w-sheet max-w-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right-sheet data-[state=open]:slide-in-from-right-sheet fixed flex flex-col gap-6 overflow-hidden border transition ease-in-out outline-none data-[state=closed]:pointer-events-none! data-[state=closed]:duration-300 data-[state=open]:duration-500";
 
 /** The CSS variable that `w-sheet-dragged` reads, set on the sheet. */
 const DRAGGED_WIDTH = "--sheet-dragged-width";
@@ -226,12 +296,18 @@ const SheetPopup = ({
   over?: SheetLayer;
 }) => {
   const returnFocus = useReturnFocus(onCloseAutoFocus);
+  const kind = use(Kind);
   return (
     <SheetPrimitive.Content
       data-slot="sheet-content"
-      className={cn(SHEET_CONTENT, layerVariants({ over }))}
+      className={cn(
+        SHEET_CONTENT,
+        layerVariants({ over }),
+        widthVariants({ kind })
+      )}
       onCloseAutoFocus={returnFocus}
       {...props}
+      {...(kind === "beside" && besideProps(props))}
     >
       {children}
       <ResizeHandle name={name} />
@@ -251,15 +327,23 @@ const SheetContent = ({
   over?: SheetLayer;
 }) => (
   <SheetPortal>
-    <SheetOverlay over={over} />
+    {use(Kind) === "modal" && <SheetOverlay over={over} />}
     <SheetPopup over={over} {...props} />
   </SheetPortal>
 );
 
-/** The title and the description, with a ghost Close at the top right. */
-const SheetHeader = ({ children }: { children: ReactNode }) => (
+/** The title and the description, with a ghost Close at the top right, after `actions`. */
+const SheetHeader = ({
+  actions,
+  children,
+}: {
+  /** Icon buttons before Close, such as the ones that go to the previous and the next item. */
+  actions?: ReactNode;
+  children: ReactNode;
+}) => (
   <div data-slot="sheet-header" className="flex items-start gap-3">
     <div className="flex min-w-0 flex-1 flex-col gap-1">{children}</div>
+    {actions}
     <SheetClose asChild>
       <Button
         variant="ghost"

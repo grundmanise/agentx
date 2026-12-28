@@ -11,6 +11,7 @@ import type {
 } from "#/cli/events.gen.ts";
 import { countsOf } from "#/screens/agents/counts.ts";
 import { projectPlugins, shortVersion } from "#/screens/plugins/projection.ts";
+import { projectRows } from "#/screens/skills/projection.ts";
 
 test("a commit id shows as its first seven characters, any other version as it is", () => {
   assert.equal(
@@ -185,11 +186,18 @@ test("a plugin installed in two agents is a row in each, with what that install 
 
 test("each agent counts the plugin installed in it", () => {
   for (const c of inventory.configurations) {
-    assert.equal(countsOf(inventory, c).plugins, 1, c.id);
+    assert.equal(
+      countsOf(inventory, projectRows({ inventory }), c).plugins,
+      1,
+      c.id
+    );
   }
   const [claude] = inventory.configurations;
   assert.ok(claude !== undefined);
-  assert.equal(countsOf(inventory, claude).servers, 1);
+  assert.equal(
+    countsOf(inventory, projectRows({ inventory }), claude).servers,
+    1
+  );
 });
 
 test("a plugin folder two agents read is a row in each, and each agent counts it", () => {
@@ -228,7 +236,15 @@ test("a plugin folder two agents read is a row in each, and each agent counts it
     ]
   );
   for (const c of shared.configurations) {
-    assert.equal(countsOf(shared, c).plugins, 1, c.id);
-    assert.equal(countsOf(shared, c).skills, 1, c.id);
+    assert.equal(
+      countsOf(shared, projectRows({ inventory: shared }), c).plugins,
+      1,
+      c.id
+    );
+    assert.equal(
+      countsOf(shared, projectRows({ inventory: shared }), c).skills,
+      1,
+      c.id
+    );
   }
 });

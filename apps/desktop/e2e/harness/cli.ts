@@ -410,6 +410,12 @@ const field = (args: unknown, key: string): unknown =>
     ? Reflect.get(args, key)
     : undefined;
 
+/** The agent whose own file `editor_open` was asked to open, when it named one. */
+const agentOf = (args: unknown) => {
+  const agent = field(args, "agent");
+  return agent === undefined ? {} : { agent };
+};
+
 interface Pending {
   reply: Reply;
   /** Dispatches "started" with the run id, and "resume" with "release" or "cancel". */
@@ -433,6 +439,8 @@ export class MockCli {
   readonly cancels: string[] = [];
   /** The deadline of every run, in order; null for a run with none. */
   readonly deadlines: (number | null)[] = [];
+  /** The text each run that was given one read on stdin, by its command line without --json. */
+  readonly stdins: { args: string[]; text: string }[] = [];
   /**
    * Every refresh and search request the page sent serve, in order, as the store made it: a JSON
    * object with `type`, `request_id` and, for a search, `query`.
@@ -450,7 +458,8 @@ export class MockCli {
    * Every file the app opened in an editor, in order, with the editor: `{ kind: "system" }` for
    * the opener plugin's open, else the editor the saved preferences held when `editor_open` ran.
    */
-  readonly editorOpens: { path: string; editor: unknown }[] = [];
+  readonly editorOpens: { path: string; editor: unknown; agent?: unknown }[] =
+    [];
   /** The source URL of every listing request the page sent serve, in order. */
   readonly listingsRead: string[] = [];
   /** The request id of every refresh and search request, in order. */
@@ -1109,6 +1118,7 @@ export class MockCli {
               ? field(this.preferences, "editor")
               : { kind: "system" },
           path,
+          ...agentOf(args),
         });
         if (this.failingOpens) {
           throw new Error(`couldn't open ${path}`);
@@ -1215,6 +1225,10 @@ export class MockCli {
       const runArgs = field(params, "args");
       const deadline = field(params, "deadline_ms");
       this.deadlines.push(typeof deadline === "number" ? deadline : null);
+      const stdin = field(params, "stdin");
+      if (typeof stdin === "string" && Array.isArray(runArgs)) {
+        this.stdins.push({ args: runArgs.map(String), text: stdin });
+      }
       // Serve answers a run when it ends; it reads the next line meanwhile.
       void this.run(
         Array.isArray(runArgs) ? runArgs.map(String) : [],

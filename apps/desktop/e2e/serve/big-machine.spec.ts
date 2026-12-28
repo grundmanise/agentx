@@ -107,19 +107,12 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
     ).toHaveCount(1);
   }
   await open(page, "Agents");
-  await expect(
-    page.getByRole("button", { name: /^More actions for /u })
-  ).toHaveCount(40);
-  for (const { name } of inventory.configurations.filter(
-    (c) => c.id !== "universal"
-  )) {
+  const agents = page.getByRole("table", { name: "Agents" });
+  // Each agent, Universal and the header row.
+  await expect(agents.getByRole("row")).toHaveCount(42);
+  for (const { name } of inventory.configurations) {
     // oxlint-disable-next-line no-await-in-loop -- one agent after another
-    await expect(
-      page.getByRole("button", {
-        exact: true,
-        name: `More actions for ${name}`,
-      })
-    ).toHaveCount(1);
+    await expect(agents.getByRole("row", { exact: true, name })).toHaveCount(1);
   }
 
   // Serve's update check and store maintenance at start hold the home lock for long on this machine,

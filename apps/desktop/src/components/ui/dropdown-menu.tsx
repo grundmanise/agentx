@@ -37,19 +37,28 @@ const DropdownMenuTrigger = ({
   <DropdownMenuPrimitive.Trigger data-slot="dropdown-menu-trigger" {...props} />
 );
 
+// Where the menu opens: below its trigger, aligned to its start or its end.
+const menuPlacements = {
+  "below-end": { align: "end", side: "bottom" },
+  "below-start": { align: "start", side: "bottom" },
+} as const;
+
 /**
  * `menu.min-width`, `menu.radius`, `overlay.bg` with `overlay.border`, `menu.shadow` and
- * `menu.padding`, `menu.offset` below its trigger and aligned to its end,
- * `popover.window-inset` from the window's edges. No taller or wider than `menu.max-height` and
- * `menu.max-width`, the room the window has for it: past that it scrolls.
+ * `menu.padding`, `menu.offset` below its trigger and aligned to its end or its start
+ * (`placement`), `popover.window-inset` from the window's edges. No taller or wider than
+ * `menu.max-height` and `menu.max-width`, the room the window has for it: past that it scrolls.
  */
 const DropdownMenuContent = ({
+  placement = "below-end",
   ...props
-}: PlacedProps<typeof DropdownMenuPrimitive.Content>) => (
+}: PlacedProps<typeof DropdownMenuPrimitive.Content> & {
+  placement?: keyof typeof menuPlacements;
+}) => (
   <DropdownMenuPrimitive.Portal>
     <DropdownMenuPrimitive.Content
       data-slot="dropdown-menu-content"
-      align="end"
+      {...menuPlacements[placement]}
       // menu.offset
       sideOffset={4}
       // popover.window-inset

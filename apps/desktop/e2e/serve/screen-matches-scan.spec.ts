@@ -258,8 +258,16 @@ const choices = (
     agent && {
       run: async () => {
         await open(page, "Agents");
-        await page
-          .getByRole("article", { exact: true, name: agent.name })
+        // The screen comes back with the agent it had open, which may be this one.
+        const sheet = page.getByRole("dialog", { name: agent.name });
+        if (!(await sheet.isVisible())) {
+          await page
+            .getByRole("table", { name: "Agents" })
+            .getByRole("button", { exact: true, name: agent.name })
+            .click();
+        }
+        await sheet.getByRole("tab", { name: "Skills" }).click();
+        await sheet
           .getByRole("radio", {
             name: agent.placement === "copy" ? "Symlink" : "Copy",
           })
@@ -366,7 +374,7 @@ const matchesScan = async (page: Page, machine: Machine, subject: Subject) => {
       );
       await expect(
         page
-          .getByRole("article", { exact: true, name: subject.agent })
+          .getByRole("dialog", { name: subject.agent })
           .getByRole("radio", { name: "Copy" })
       ).toBeChecked({ checked: agent?.placement === "copy", timeout: 1000 });
       return;

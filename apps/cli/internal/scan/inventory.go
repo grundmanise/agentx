@@ -327,6 +327,7 @@ type ServerOccurrence struct {
 	HandshakeErr  *HandshakeError `json:"handshake_error,omitempty"`
 	Plugin        string          `json:"plugin,omitempty"`
 	Enabled       *bool           `json:"enabled,omitempty"` // false only when the client records the server as turned off
+	Secret        bool            `json:"secret,omitempty"`  // the command, its arguments or the URL holds a credential
 }
 
 // HandshakeError is why the last handshake of a declaration failed: this

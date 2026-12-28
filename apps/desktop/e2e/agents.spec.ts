@@ -1,155 +1,812 @@
-// The Agents page: every configuration the scan detected, with its counts from the inventory's
-// edges, the Placement control, which runs `config placement <id> symlink|copy` and offers
-// Convert, and Remove in the menu of a card and of each column of the Universal card, which
-// confirms and runs `config remove <id> --yes`.
-import type { Locator, Page } from "@playwright/test";
+// The Agents page: the table of every configuration the scan detected, with its counts from the
+// inventory's edges and what its own files hold, and the agent beside it, where its options and
+// instructions are edited through `agent set`, `unset`, `write` and `universal`, its placement
+// changed (`config placement`) and the agent removed (`config remove <id> --yes`).
+import type { Page } from "@playwright/test";
+
+import type { AgentFileChange } from "#/cli/events.gen.ts";
 
 import {
+  claudeAgent,
+  claudeWith,
+  claudeWithMore,
+  claudeWrote,
+  codexAgent,
+  cursorAgent,
+  geminiAgent,
+  group,
   inventory,
-  manyAgentsInventory,
-  manyConfigurations,
+  universalAgent,
+  withFiles,
 } from "./fixtures/agents.ts";
 import { registerShowReads } from "./fixtures/skills.ts";
-import {
-  expect,
-  test,
-  universalConfiguration,
-  universalPath,
-} from "./harness/cli.ts";
+import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
-const launchLines = [
-  ["version", "--json"],
-  ["doctor", "--json"],
-];
-
-const isLaunch = (line: string[]) =>
-  launchLines.some((known) => known.join(" ") === line.join(" "));
-
-/** The command lines the page ran. */
-const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
+/** The command lines the page ran, but the launch's and its reads. */
+const later = (cli: MockCli) =>
+  cli.commands.filter(
+    ([first, second]) =>
+      first !== "version" &&
+      first !== "doctor" &&
+      !(first === "agent" && second === "show")
+  );
 
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
-const card = (page: Page, name: string) =>
-  page.getByRole("article", { exact: true, name });
+const table = (page: Page) => page.getByRole("table", { name: "Agents" });
+const row = (page: Page, name: string) =>
+  table(page).getByRole("row", { exact: true, name });
+const sheet = (page: Page) => page.getByRole("dialog");
+const title = (page: Page, name: string) =>
+  sheet(page).getByRole("heading", { level: 2, name });
 
-const openAgents = async (cli: MockCli, page: Page) => {
-  cli.onServeStart({ events: [inventory] });
-  await page.goto("/#/agents");
-  await expect(page.getByRole("heading", { name: "Agents" })).toBeVisible();
-  await expect(card(page, "Claude Code")).toBeVisible();
+const openAgents = async (
+  cli: MockCli,
+  page: Page,
+  route = "/#/agents",
+  claude = claudeAgent
+) => {
+  cli.onServeStart({ events: [withFiles] });
+  for (const event of [universalAgent, claude, cursorAgent, codexAgent]) {
+    cli.register(["agent", "show", event.id], { events: [event] });
+  }
+  await page.goto(route);
+  await expect(row(page, "Claude Code")).toBeVisible();
 };
 
-test("lists the Universal card first, then the direct agents, with their counts", async ({
+const showTab = async (page: Page, name: string) => {
+  await sheet(page).getByRole("tab", { name }).click();
+};
+
+/** The button of a group of options, which opens and closes it. */
+const groupButton = (page: Page, name: string) =>
+  sheet(page).getByRole("button", { exact: true, name });
+
+const openGroup = async (page: Page, name: string) => {
+  await groupButton(page, name).click();
+  await expect(groupButton(page, name)).toHaveAttribute(
+    "aria-expanded",
+    "true"
+  );
+};
+
+const openClaude = async (cli: MockCli, page: Page, claude = claudeAgent) => {
+  await openAgents(cli, page, "/#/agents/claude-code", claude);
+  await showTab(page, "Config");
+  await expect(
+    sheet(page).getByRole("textbox", { exact: true, name: "model" })
+  ).toHaveValue("opus");
+};
+
+test("lists every agent, Universal first, with its counts and what its files hold", async ({
   cli,
   page,
 }) => {
   await openAgents(cli, page);
-  await expect(
-    page.getByRole("region", { name: "Direct agents" }).getByRole("article")
-  ).toHaveCount(4);
-  await expect(card(page, "Claude Code")).toMatchAriaSnapshot(`
-    - article "Claude Code":
-      - heading "Claude Code" [level=2]
-      - link "/home/me/.claude-code"
-      - paragraph:
-        - link "5 skills":
-          - /url: "#/skills"
-        - text: ·
-        - link "1 server":
-          - /url: "#/servers"
-        - text: ·
-        - link "1 plugin":
-          - /url: "#/plugins"
-      - radiogroup "Placement":
-        - radio "Symlink" [checked]
-        - radio "Copy"
-  `);
-  await expect(card(page, "Cursor")).toContainText(
-    "3 skills · 1 server · 0 plugins"
+  const rows = table(page).getByRole("row");
+  await expect(rows).toHaveCount(8);
+  await expect(rows.nth(1)).toHaveAccessibleName("Universal");
+  await expect(rows.nth(1).getByRole("cell")).toHaveText([
+    "Universal~/.agents/skills",
+    "7",
+    "–",
+    "–",
+    "AGENTS.md",
+    "–",
+    /^You/u,
+    "",
+  ]);
+  await expect(row(page, "Claude Code")).toContainText(
+    "511CLAUDE.md +14 changed"
   );
-  await expect(card(page, "GitHub Copilot")).toContainText(
-    "0 skills · 0 servers · 0 plugins"
-  );
-
-  const universal = card(page, "Universal");
-  await expect(
-    universal.getByRole("region", { exact: true, name: "Universal" })
-  ).toMatchAriaSnapshot(`
-    - region "Universal":
-      - heading "Universal" [level=2]
-      - link "${universalPath}"
-      - text: A skills folder other agents read
-      - paragraph:
-        - link "7 skills":
-          - /url: "#/skills"
-      - radiogroup "Placement":
-        - radio "Symlink" [checked]
-        - radio "Copy"
-  `);
-  // Universal's own column, then one per agent that reads its folder, with no placement.
-  await expect(universal.getByRole("region")).toHaveCount(3);
-  await expect(
-    universal.getByRole("region", { name: "Codex" }).getByRole("radiogroup")
-  ).toHaveCount(0);
-  await expect(universal.getByRole("region", { name: "Codex" })).toContainText(
-    "7 skills · 1 server"
-  );
-  await expect(
-    universal.getByRole("region", { name: "Gemini CLI" })
-  ).toContainText("7 skills · 0 servers");
-  // The Universal card comes first, above the grid of direct agents.
-  const universalBox = await universal.boundingBox();
-  const gridBox = await page
-    .getByRole("region", { name: "Direct agents" })
-    .boundingBox();
-  expect(universalBox?.y).toBeLessThan(gridBox?.y ?? 0);
+  // A client agentx knows no files of, and one whose configuration file does not parse.
+  await expect(row(page, "Cursor")).toContainText("310–––");
+  await expect(row(page, "Codex")).toContainText("Universal–No changes yet");
 });
 
-test("the Universal card wraps many agents into rows and stacks three logos", async ({
+test("a count opens its screen filtered to that agent", async ({
   cli,
   page,
 }) => {
-  const configurations = [
-    ...manyConfigurations
-      .filter((c) => c.id !== "universal")
-      .slice(0, 24)
-      .map((c, i) => ({
-        ...c,
-        placement: i >= 4 ? ("universal" as const) : ("symlink" as const),
-        reads_universal: i >= 4,
-      })),
-    universalConfiguration(),
-  ];
-  cli.onServeStart({ events: [{ ...manyAgentsInventory(), configurations }] });
-  await page.goto("/#/agents");
-  const universal = card(page, "Universal");
-  // Universal's own column, then the 20 agents that read its folder.
-  await expect(universal.getByRole("region")).toHaveCount(21);
-  await expect(universal.getByText("+17", { exact: true })).toBeVisible();
-  // The columns wrap into rows, and every column stays inside the card.
-  const box = await universal.boundingBox();
-  const first = await universal.getByRole("region").first().boundingBox();
-  const last = await universal.getByRole("region").last().boundingBox();
-  expect((last?.x ?? 0) + (last?.width ?? 0)).toBeLessThanOrEqual(
-    (box?.x ?? 0) + (box?.width ?? 0)
-  );
-  expect(last?.y).toBeGreaterThan(first?.y ?? 0);
+  // The Skills screen selects its first skill and reads it.
+  registerShowReads(cli);
+  await openAgents(cli, page);
+  const agents = page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Agents" });
+  const chip = page.getByRole("button", { name: "Clear agents" }).locator("..");
+
+  await row(page, "Claude Code").getByTitle("1 server").click();
+  await expect(page).toHaveURL(/#\/servers$/u);
+  await expect(chip).toContainText("Claude Code");
+
+  // An agent that reads Universal's folder: its skills are Universal's.
+  await agents.click();
+  await row(page, "Codex").getByTitle("7 skills").click();
+  await expect(page).toHaveURL(/#\/skills$/u);
+  await expect(chip).toContainText("Universal");
+
+  await agents.click();
+  await expect(row(page, "Cursor").getByRole("link")).toHaveCount(2);
 });
 
-test("choosing Copy on a card runs config placement, the control follows the next inventory, and Convert converts the skills already there", async ({
+test("the keyboard opens an agent, goes to the next and closes it, and a field keeps its keys", async ({
   cli,
   page,
 }) => {
   await openAgents(cli, page);
-  const control = card(page, "Cursor").getByRole("radiogroup", {
-    name: "Placement",
+  await page.getByRole("button", { exact: true, name: "Claude Code" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(title(page, "Claude Code")).toBeVisible();
+  await expect(sheet(page)).toBeFocused();
+  await expect(
+    row(page, "Claude Code").getByRole("button").first()
+  ).toHaveAttribute("aria-current", "true");
+
+  await page.keyboard.press("ArrowDown");
+  await expect(title(page, "Cursor")).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(title(page, "Universal")).toBeVisible();
+  await expect(
+    sheet(page).getByRole("button", { name: "Previous agent" })
+  ).toBeDisabled();
+  await page.goBack();
+  await expect(title(page, "Claude Code")).toBeVisible();
+
+  await showTab(page, "Config");
+  const model = sheet(page).getByRole("textbox", {
+    exact: true,
+    name: "model",
   });
+  await model.fill("son");
+  await model.press("ArrowDown");
+  await model.press("Escape");
+  await expect(model).toHaveValue("opus");
+  await model.press("Escape");
+  await expect(title(page, "Claude Code")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { exact: true, name: "Claude Code" })
+  ).toBeFocused();
+  expect(later(cli)).toEqual([]);
+});
+
+test("a click on a row switches the agent and keeps the tab, and one beside the table closes it", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page);
+  await row(page, "Claude Code")
+    .getByRole("button", { name: /^History of/u })
+    .click();
+  const history = sheet(page).getByRole("tab", { name: "History" });
+  await expect(history).toHaveAttribute("aria-selected", "true");
+  await row(page, "Codex").click({ position: { x: 100, y: 10 } });
+  await expect(title(page, "Codex")).toBeVisible();
+  await expect(history).toHaveAttribute("aria-selected", "true");
+
+  await page.getByRole("heading", { exact: true, name: "Agents" }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/agents$/u);
+});
+
+test("a value is saved as it is typed in, shows once, and Undo puts the old one back", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  const model = sheet(page).getByRole("textbox", {
+    exact: true,
+    name: "model",
+  });
+  const set = ["agent", "set", "claude-code", "--", "model"];
+  cli.register(set, { events: [claudeWith(["model"], "sonnet")] });
+  cli.register(["agent", "show", "claude-code"], {
+    events: [claudeWith(["model"], "sonnet")],
+  });
+  await model.fill("sonnet");
+  await model.press("Enter");
+  await expect(
+    toasts(page).getByText("Saved to ~/.claude-code/settings.json")
+  ).toBeVisible();
+  await expect(model).toHaveValue("sonnet");
+
+  cli.register(set, { events: [claudeAgent] });
+  cli.register(["agent", "show", "claude-code"], { events: [claudeAgent] });
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(model).toHaveValue("opus");
+  expect(cli.stdins).toEqual([
+    { args: set, text: '"sonnet"' },
+    { args: set, text: '"opus"' },
+  ]);
+
+  // Out of the file it goes, and back in.
+  cli.register(
+    ["agent", "unset", "claude-code", "--in=sandbox", "--", "enabled"],
+    {
+      events: [claudeWith(["sandbox", "enabled"])],
+    }
+  );
+  const sandbox = sheet(page)
+    .getByRole("listitem")
+    .filter({ hasText: "enabled" });
+  await openGroup(page, "sandbox");
+  await sandbox.hover();
+  await sandbox.getByRole("button", { name: /^More actions/u }).click();
+  await page.getByRole("menuitem", { name: "Reset to default" }).click();
+  await expect(sandbox).toHaveCount(0);
+});
+
+test("a credential shows as it is, and as dots once Settings hides them", async ({
+  cli,
+  page,
+}) => {
+  const change = {
+    at: "2026-01-02T03:04:05Z",
+    by: "you",
+    file: "~/.claude-code/settings.json",
+    id: 9,
+    new: "made-up",
+    old: "made-up-before",
+    option: ["env", "DOCS_TOKEN"],
+    secret: true,
+  } satisfies AgentFileChange;
+  await openClaude(cli, page);
+  cli.register(["agent", "show", "claude-code"], {
+    events: [
+      {
+        ...claudeAgent,
+        history: { ...claudeAgent.history, changes: [change] },
+      },
+    ],
+  });
+  const secret = sheet(page).getByLabel("env › DOCS_TOKEN", { exact: true });
+  await openGroup(page, "env");
+  await expect(secret).toHaveValue("made-up");
+  await expect(secret).toHaveCSS("-webkit-text-security", "none");
+
+  await page.goto("/#/settings");
+  await page.getByRole("switch", { name: "Hide sensitive values" }).click();
+  await page.goto("/#/agents/claude-code");
+  await expect(secret).toHaveCSS("-webkit-text-security", "disc");
+  await secret.focus();
+  await expect(secret).toHaveCSS("-webkit-text-security", "disc");
+  await sheet(page)
+    .getByRole("button", { name: "Show env › DOCS_TOKEN" })
+    .click();
+  await expect(secret).toHaveCSS("-webkit-text-security", "none");
+  await sheet(page)
+    .getByRole("button", { name: "Hide env › DOCS_TOKEN" })
+    .click();
+  await expect(secret).toHaveCSS("-webkit-text-security", "disc");
+
+  await sheet(page).getByRole("tab", { name: "History" }).click();
+  const covered = sheet(page).getByText(/^made-up/u);
+  await expect(covered).toHaveText(["made-up-before", "made-up"]);
+  await expect(covered.first()).toHaveCSS("-webkit-text-security", "disc");
+  await expect(covered.last()).toHaveCSS("-webkit-text-security", "disc");
+  await covered.last().hover();
+  await sheet(page)
+    .getByRole("button", { name: "Show env › DOCS_TOKEN" })
+    .click();
+  await expect(covered.first()).toHaveCSS("-webkit-text-security", "none");
+  await expect(covered.last()).toHaveCSS("-webkit-text-security", "none");
+  await expect(sheet(page).getByRole("button", { name: "Undo" })).toBeVisible();
+});
+
+test("an option added by hand goes to the file as it was typed, as a text or a number", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  await sheet(page).getByRole("button", { name: "Add option" }).click();
+  const form = sheet(page).getByRole("form", { name: "New option" });
+  const name = form.getByRole("textbox", { name: "Option" });
+  const value = form.getByRole("textbox", { name: "Value" });
+  const add = form.getByRole("button", { name: "Add" });
+  const chooseNumber = async () => {
+    await form.getByRole("button", { name: "Type of the value: Text" }).click();
+    await page.getByRole("menuitem", { name: "Number" }).click();
+  };
+  await expect(name).toBeFocused();
+  await name.fill("model");
+  await add.click();
+  await expect(form.getByRole("alert")).toHaveText("model is there already.");
+
+  await name.fill("my.limit");
+  await value.fill("1.0x");
+  await chooseNumber();
+  await add.click();
+  await expect(form.getByRole("alert")).toHaveText("This is not a number.");
+
+  // Another agent and back: what was typed is still there.
+  await row(page, "Codex").click({ position: { x: 100, y: 10 } });
+  await expect(title(page, "Codex")).toBeVisible();
+  await row(page, "Claude Code").click({ position: { x: 100, y: 10 } });
+  await expect(name).toHaveValue("my.limit");
+
+  const set = ["agent", "set", "claude-code", "--", "my.limit"];
+  cli.register(set, { events: [claudeAgent] });
+  await value.fill("1.0");
+  await value.press("Enter");
+  await expect(form).toHaveCount(0);
+
+  await sheet(page).getByRole("button", { name: "Add option" }).click();
+  await name.fill("my.limit");
+  await value.fill("1.0 ");
+  await value.press("Enter");
+  await expect(form).toHaveCount(0);
+  expect(cli.stdins).toEqual([
+    { args: set, text: "1.0" },
+    { args: set, text: '"1.0 "' },
+  ]);
+});
+
+test("a list that changed while it was edited is not overwritten", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  await openGroup(page, "permissions");
+  await sheet(page)
+    .getByRole("button", { name: "permissions › allow: 1 entry" })
+    .click();
+  const list = sheet(page).getByRole("textbox", {
+    name: "permissions › allow",
+  });
+  await list.fill("Read\nEdit");
+  const theirs = claudeWith(["permissions", "allow"], ["Read", "Write"]);
+  cli.register(["agent", "unset", "claude-code", "--", "model"], {
+    events: [theirs],
+  });
+  cli.register(["agent", "show", "claude-code"], { events: [theirs] });
+  const model = sheet(page).getByRole("textbox", {
+    exact: true,
+    name: "model",
+  });
+  await model.fill("");
+  await model.press("Enter");
+  await expect(sheet(page).getByRole("note")).toContainText(
+    "permissions › allow changed since you started"
+  );
+  await expect(list).toHaveValue("Read\nEdit");
+  await expect(
+    sheet(page).getByRole("button", { name: "Save" })
+  ).toBeDisabled();
+  await sheet(page).getByRole("button", { name: "Load the new text" }).click();
+  await expect(list).toHaveValue("Read\nWrite");
+});
+
+test("a refused value stays in its field, with why", async ({ cli, page }) => {
+  await openClaude(cli, page);
+  cli.register(
+    ["agent", "set", "claude-code", "--in=permissions", "--", "allow"],
+    {
+      events: [
+        {
+          code: "refused",
+          message:
+            "~/.claude-code/settings.json cannot be edited: it is read-only",
+          type: "error",
+        },
+      ],
+      exitCode: 6,
+    }
+  );
+  await openGroup(page, "permissions");
+  await sheet(page)
+    .getByRole("button", { name: "permissions › allow: 1 entry" })
+    .click();
+  const list = sheet(page).getByRole("textbox", {
+    name: "permissions › allow",
+  });
+  await expect(list).toBeFocused();
+  await list.fill("Read\nBash(git status)");
+
+  // Another agent and back: the text is still there.
+  await row(page, "Codex").click({ position: { x: 100, y: 10 } });
+  await expect(title(page, "Codex")).toBeVisible();
+  await row(page, "Claude Code").click({ position: { x: 100, y: 10 } });
+  await expect(list).toHaveValue("Read\nBash(git status)");
+
+  await sheet(page).getByRole("button", { name: "Save" }).click();
+  await expect(sheet(page).getByRole("alert")).toContainText("it is read-only");
+  await expect(list).toHaveValue("Read\nBash(git status)");
+  expect(cli.stdins.map((s) => s.text)).toEqual([
+    '["Read","Bash(git status)"]',
+  ]);
+});
+
+test("options are in groups that open and close, and the search opens them", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  const names = sheet(page).getByRole("tabpanel").getByRole("listitem");
+  await expect(names).toHaveText([
+    /^model/u,
+    /^env/u,
+    /^permissions/u,
+    /^sandbox/u,
+  ]);
+  await openGroup(page, "sandbox");
+  await expect(names).toHaveCount(6);
+  await expect(names.nth(4)).toContainText("enabled");
+  await expect(names.nth(5)).toContainText("Add option");
+  await groupButton(page, "sandbox").click();
+  await expect(names).toHaveCount(4);
+  await sheet(page).getByRole("radio", { name: "All 5" }).click();
+  await expect(names).toHaveCount(5);
+  const search = sheet(page).getByRole("textbox", { name: "Search options" });
+  await search.fill("session starts");
+  await expect(names).toHaveText([/^model/u]);
+  await search.fill("allow");
+  await expect(names).toHaveText([/^permissions/u, /^allow/u]);
+});
+
+test("a click on a column sorts by it, and the arrow keys follow the agents' order", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  const rows = sheet(page).getByRole("tabpanel").getByRole("listitem");
+  const column = (name: RegExp) =>
+    sheet(page).getByRole("tabpanel").getByRole("button", { name });
+  await column(/^Option/u).click();
+  await expect(rows).toHaveText([
+    /^env/u,
+    /^model/u,
+    /^permissions/u,
+    /^sandbox/u,
+  ]);
+  await column(/^Last change/u).click();
+  await expect(rows).toHaveText([
+    /^permissions/u,
+    /^model/u,
+    /^env/u,
+    /^sandbox/u,
+  ]);
+
+  await showTab(page, "History");
+  await expect(rows).toContainText(["CLAUDE.md", "permissions", "model"]);
+  await column(/^When/u).click();
+  await expect(rows).toContainText(["model", "permissions", "CLAUDE.md"]);
+
+  // The agents behind the open one sort too, all but Universal.
+  const agents = page.getByRole("table", { name: "Agents" });
+  await agents.getByRole("button", { exact: true, name: "Agent" }).click();
+  await agents.getByRole("button", { name: "Agent sorted up" }).click();
+  await expect(title(page, "Claude Code")).toBeVisible();
+  await expect(agents.locator("tbody").getByRole("row").nth(0)).toContainText(
+    "Universal"
+  );
+  await page.keyboard.press("ArrowUp");
+  await expect(title(page, "Codex")).toBeVisible();
+});
+
+test("a group is added, and an option in it, by the names as they were typed", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  const made = group("my.group");
+  const add = ["agent", "set", "claude-code", "--", "my.group"];
+  cli.register(add, { events: [claudeWithMore(made)] });
+  cli.register(["agent", "show", "claude-code"], {
+    events: [claudeWithMore(made)],
+  });
+  const form = sheet(page).getByRole("form", { name: "New option" });
+  const name = form.getByRole("textbox", { name: "Option" });
+  await sheet(page).getByRole("button", { name: "Add option" }).click();
+  await name.fill("my.group");
+  await form.getByRole("button", { name: "Type of the value: Text" }).click();
+  await page.getByRole("menuitem", { name: "Group" }).click();
+  await expect(form.getByRole("textbox", { name: "Value" })).toHaveCount(0);
+  await form.getByRole("button", { name: "Add" }).click();
+
+  // It shows open, with a row that adds to it.
+  await expect(groupButton(page, "my.group")).toHaveAttribute(
+    "aria-expanded",
+    "true"
+  );
+  const inside = ["agent", "set", "claude-code", "--in=my.group", "--", " a.b"];
+  cli.register(inside, { events: [claudeWithMore(made)] });
+  await sheet(page).getByRole("button", { name: "Add option" }).first().click();
+  await name.fill(" a.b");
+  await form.getByRole("textbox", { name: "Value" }).fill("x");
+  await name.press("Enter");
+  await expect(form).toHaveCount(0);
+  expect(cli.stdins).toEqual([
+    { args: add, text: "{}" },
+    { args: inside, text: '"x"' },
+  ]);
+});
+
+test("what goes against the schema has a triangle and is saved all the same", async ({
+  cli,
+  page,
+}) => {
+  const odd = claudeWithMore(
+    {
+      listed: true,
+      path: ["sandbox", "retries"],
+      set: true,
+      type: "integer",
+      value: "many",
+      warning: "takes a whole number",
+    },
+    {
+      listed: false,
+      path: ["modle"],
+      set: true,
+      type: "any",
+      value: "opus",
+      warning: "is not in the schema",
+    }
+  );
+  await openClaude(cli, page, odd);
+  const rows = sheet(page).getByRole("tabpanel").getByRole("listitem");
+  const modle = rows.filter({ hasText: "modle" });
+  await expect(modle).toContainText("is not in the schema");
+  await expect(rows.filter({ hasText: "sandbox" })).toContainText(
+    "not in the schema"
+  );
+  await openGroup(page, "sandbox");
+  await expect(rows.filter({ hasText: "retries" })).toContainText(
+    "takes a whole number"
+  );
+  const set = ["agent", "set", "claude-code", "--in=sandbox", "--", "retries"];
+  cli.register(set, { events: [odd] });
+  const retries = sheet(page).getByRole("textbox", {
+    name: "sandbox › retries",
+  });
+  await retries.fill("a few");
+  await retries.press("Enter");
+  await expect(toasts(page).getByText("Saved to")).toBeVisible();
+  expect(cli.stdins).toEqual([{ args: set, text: '"a few"' }]);
+});
+
+/** The command that writes CLAUDE.md over the text `base` names. */
+const write = (base: string) => [
+  "agent",
+  "write",
+  "claude-code",
+  "/home/me/.claude-code/CLAUDE.md",
+  "--base",
+  base,
+];
+
+test("a file that changed while it was edited keeps the user's text until they choose", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  await sheet(page).getByRole("tab", { name: "Instructions" }).click();
+  await sheet(page).getByRole("button", { name: "Edit CLAUDE.md" }).click();
+  const text = sheet(page).getByRole("textbox", { name: "CLAUDE.md" });
+  const save = sheet(page).getByRole("button", { name: "Save" });
+  await text.fill("Mine.\n");
+
+  cli.register(write("hash-now"), {
+    events: [
+      {
+        code: "refused",
+        message:
+          "~/.claude-code/CLAUDE.md changed since it was read, so it was not written",
+        type: "error",
+      },
+    ],
+    exitCode: 6,
+  });
+  cli.register(["agent", "show", "claude-code"], {
+    events: [claudeWrote("Theirs.\n", "hash-theirs")],
+  });
+  await save.click();
+  await expect(sheet(page).getByRole("note")).toContainText(
+    "CLAUDE.md changed since you started"
+  );
+  await expect(text).toHaveValue("Mine.\n");
+  await expect(save).toBeDisabled();
+  await sheet(page).getByRole("button", { name: "Load the new text" }).click();
+  await expect(text).toHaveValue("Theirs.\n");
+  await toasts(page).getByRole("button", { name: "Undo" }).click();
+  await expect(text).toHaveValue("Mine.\n");
+
+  await sheet(page).getByRole("button", { name: "Keep my text" }).click();
+  const mine = claudeWrote("Mine.\n", "hash-mine");
+  cli.register(write("hash-theirs"), { events: [mine] });
+  cli.register(["agent", "show", "claude-code"], { events: [mine] });
+  await save.click();
+  await expect(sheet(page).getByText("Mine.")).toBeVisible();
+
+  // Undo writes the text that was there over the one just written.
+  const theirs = claudeWrote("Theirs.\n", "hash-theirs");
+  cli.register(write("hash-mine"), { events: [theirs] });
+  cli.register(["agent", "show", "claude-code"], { events: [theirs] });
+  await toasts(page)
+    .getByRole("listitem")
+    .filter({ hasText: "Saved to" })
+    .getByRole("button", { name: "Undo" })
+    .click();
+  await expect(sheet(page).getByText("Theirs.")).toBeVisible();
+  expect(cli.stdins.map((s) => s.text)).toEqual([
+    "Mine.\n",
+    "Mine.\n",
+    "Theirs.\n",
+  ]);
+});
+
+test("Universal lists the agents that read its instructions, and a switch changes one", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page, "/#/agents/universal");
+  await showTab(page, "Instructions");
+  await expect(sheet(page).getByLabel("Content of AGENTS.md")).toContainText(
+    "**metric**"
+  );
+  cli.register(["agent", "universal", "codex", "off"], {
+    events: [
+      {
+        ...codexAgent,
+        universal: codexAgent.universal && {
+          ...codexAgent.universal,
+          reads: false,
+        },
+      },
+    ],
+  });
+  cli.register(["agent", "show", "universal"], {
+    events: [
+      {
+        ...universalAgent,
+        readers: universalAgent.readers.map((r) => ({
+          ...r,
+          universal: { ...r.universal, reads: false },
+        })),
+      },
+    ],
+  });
+  const codex = sheet(page).getByRole("switch", { name: "Codex" });
+  await expect(codex).toBeChecked();
+  await codex.click();
+  await expect(
+    toasts(page).getByText("Codex no longer reads the universal instructions")
+  ).toBeVisible();
+  await expect(codex).not.toBeChecked();
+});
+
+test("a switch that would replace an agent's file asks first", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page, "/#/agents/universal");
+  await showTab(page, "Instructions");
+  await expect(
+    sheet(page).getByText("Already reads ~/.gemini/GEMINI.md")
+  ).toBeVisible();
+  const gemini = sheet(page).getByRole("switch", { name: "Gemini CLI" });
+  const confirm = page.getByRole("alertdialog", {
+    name: "Replace GEMINI.md?",
+  });
+  await gemini.click();
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(gemini).not.toBeChecked();
+
+  const reading = {
+    ...geminiAgent,
+    universal: geminiAgent.universal && {
+      ...geminiAgent.universal,
+      reads: true,
+      replaces: false,
+    },
+  };
+  cli.register(["agent", "universal", "gemini-cli", "on", "--replace"], {
+    events: [reading],
+  });
+  await gemini.click();
+  await confirm.getByRole("button", { name: "Replace" }).click();
+  await expect(
+    toasts(page).getByText("Gemini CLI now reads the universal instructions")
+  ).toBeVisible();
+  await expect(toasts(page).getByRole("button", { name: "Undo" })).toBeHidden();
+  expect(later(cli)).toEqual([
+    ["agent", "universal", "gemini-cli", "on", "--replace", "--json"],
+  ]);
+});
+
+test("Universal has a prompt to copy into any other agent", async ({
+  cli,
+  context,
+  page,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await openAgents(cli, page, "/#/agents/universal");
+  await showTab(page, "Instructions");
+  await sheet(page).getByRole("button", { name: "Copy prompt" }).click();
+  await expect(sheet(page).getByText("Copied")).toBeAttached();
+  expect(
+    await page.evaluate(async () => await navigator.clipboard.readText())
+  ).toContain("~/.agents/AGENTS.md");
+});
+
+test("a configuration file that does not parse says where, and opens in the editor", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page, "/#/agents/codex");
+  await showTab(page, "Config");
+  await expect(sheet(page).getByRole("note")).toContainText(
+    "Line 2, column 1 is not valid TOML."
+  );
+  await sheet(page).getByRole("button", { name: "Open in editor" }).click();
+  await expect
+    .poll(() => cli.editorOpens)
+    .toEqual([
+      {
+        agent: "codex",
+        editor: { kind: "system" },
+        path: "/home/me/.codex/config.toml",
+      },
+    ]);
+});
+
+test("History says who changed what, by filter, with the lines of a file and Undo", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  await sheet(page).getByRole("tab", { name: "History" }).click();
+  const changes = sheet(page).getByRole("listitem");
+  await expect(changes).toHaveCount(3);
+  await changes.first().getByRole("button", { name: "Edited" }).click();
+  await expect(
+    sheet(page).getByRole("region", { name: "Changes of CLAUDE.md" })
+  ).toContainText("very");
+
+  await sheet(page).getByRole("radio", { name: "Outside" }).click();
+  await expect(changes).toHaveCount(1);
+  await expect(changes).toContainText("Outside agentx");
+  cli.register(
+    ["agent", "set", "claude-code", "--in=permissions", "--", "allow"],
+    {
+      events: [claudeWith(["permissions", "allow"], ["Read", "Edit"])],
+    }
+  );
+  await changes.hover();
+  await changes.getByRole("button", { name: "Undo" }).click();
+  await expect(toasts(page).getByText("Saved to")).toBeVisible();
+  expect(cli.stdins.map((s) => s.text)).toEqual(['["Read","Edit"]']);
+
+  // The change is no longer the last word, so its row goes back to what it brought.
+  await changes.hover();
+  await expect(changes.getByRole("button", { name: "Restore" })).toBeVisible();
+});
+
+test("choosing Copy converts the skills already there, and the control follows the next inventory", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page, "/#/agents/cursor");
+  const control = sheet(page).getByRole("radiogroup", { name: "Installed as" });
   const copy = control.getByRole("radio", { name: "Copy" });
-  const placement = cli.register(["config", "placement", "cursor", "copy"], {
-    events: [{ type: "settings" }],
-    holdAfter: 0,
-  });
+  const placement = cli.register(
+    ["config", "placement", "cursor", "copy", "--convert"],
+    {
+      events: [
+        { type: "settings" },
+        {
+          ok: true,
+          summary: "cursor now places copies, 2 skills converted, 1 skipped",
+          type: "result",
+        },
+      ],
+      holdAfter: 0,
+    }
+  );
 
   await copy.click();
   await placement.started;
@@ -159,13 +816,14 @@ test("choosing Copy on a card runs config placement, the control follows the nex
   await expect(control.getByRole("radio", { name: "Symlink" })).toBeChecked();
   placement.release();
   await expect(
-    toasts(page).getByText("Cursor now gets copies of new skills")
+    toasts(page).getByText(
+      "Converted 2 skills in Cursor to copies. Kept 1 edited copy"
+    )
   ).toBeVisible();
-  await expect.poll(() => cli.serveRequests.length).toBe(1);
   await cli.serveEmit([
     {
-      ...inventory,
-      configurations: inventory.configurations.map((c) =>
+      ...withFiles,
+      configurations: withFiles.configurations.map((c) =>
         c.id === "cursor" ? { ...c, placement: "copy" } : c
       ),
       scan_counter: 2,
@@ -174,155 +832,57 @@ test("choosing Copy on a card runs config placement, the control follows the nex
   await expect(copy).toBeChecked();
   await expect(control).not.toHaveAttribute("aria-busy");
 
-  // The toast offers to convert the symlinks Cursor already holds.
-  cli.register(["config", "placement", "cursor", "copy", "--convert"], {
-    events: [
-      { type: "settings" },
-      {
-        ok: true,
-        summary: "cursor now places copies, 2 skills converted, 1 skipped",
-        type: "result",
-      },
-    ],
-  });
-  await toasts(page).getByRole("button", { name: "Convert existing" }).click();
-  await expect.poll(() => cli.serveRequests.length).toBe(2);
-  await cli.serveEmit([{ ...inventory, scan_counter: 3 }]);
-  await expect(
-    toasts(page).getByText(
-      "Converted 2 skills in Cursor to copies. Kept 1 edited copy"
-    )
-  ).toBeVisible();
-  expect(later(cli)).toEqual([
-    ["config", "placement", "cursor", "copy", "--json"],
-    ["config", "placement", "cursor", "copy", "--convert", "--json"],
-  ]);
+  // An agent that reads Universal's folder has no placement of its own.
+  await row(page, "Codex").click({ position: { x: 100, y: 10 } });
+  await expect(title(page, "Codex")).toBeVisible();
+  await expect(control).toHaveCount(0);
 });
 
-/** The inventory with `configurations`, as the scan after the last refresh gives it. */
-const answered = (
-  cli: MockCli,
-  configurations: typeof inventory.configurations
-) => [
-  { ...inventory, configurations, scan_counter: cli.requestIds.length + 1 },
-];
-
-/** The inventory once the configuration `id` is gone. */
-const without = (cli: MockCli, id: string) =>
-  answered(
-    cli,
-    inventory.configurations.filter((c) => c.id !== id)
+test("a tab with nothing to show says so, and Universal has only the tabs that apply to it", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page, "/#/agents/cursor");
+  await showTab(page, "Config");
+  const unknown = sheet(page).getByText(
+    "agentx does not know where Cursor keeps its options"
   );
+  await expect(unknown).toBeVisible();
 
-/** What `config remove <id> --yes` answers once it has deleted the configuration's directory. */
-const removed = (id: string) => {
-  const c = inventory.configurations.find((known) => known.id === id);
-  return {
-    events: [
-      {
-        id,
-        name: c?.name ?? "",
-        path: c?.path ?? "",
-        type: "config_removal" as const,
-      },
-      { type: "settings" as const },
-    ],
-  };
-};
-
-/** Opens the menu of the configuration `name` in `within` and selects Remove. */
-const selectRemove = async (page: Page, within: Locator, name: string) => {
-  await within
-    .getByRole("button", { name: `More actions for ${name}` })
-    .click();
-  await page.getByRole("menuitem", { name: "Remove" }).click();
-};
-
-test("Universal's placement runs config placement for Universal", async ({
-  cli,
-  page,
-}) => {
-  await openAgents(cli, page);
-  const lead = card(page, "Universal").getByRole("region", {
-    exact: true,
-    name: "Universal",
-  });
-  cli.register(["config", "placement", "universal", "copy"], {
-    events: [{ type: "settings" }],
-  });
-  await lead.getByRole("radio", { name: "Copy" }).click();
+  await row(page, "Universal").click({ position: { x: 100, y: 10 } });
+  await expect(sheet(page).getByRole("tab")).toHaveText([
+    "Skills7",
+    "Instructions",
+    "History",
+  ]);
   await expect(
-    toasts(page).getByText("Universal now gets copies of new skills")
+    sheet(page).getByRole("table", { name: "Skills" })
   ).toBeVisible();
-  expect(later(cli)).toEqual([
-    ["config", "placement", "universal", "copy", "--json"],
-  ]);
+
+  // The tab comes back with an agent that has it.
+  await row(page, "Cursor").click({ position: { x: 100, y: 10 } });
+  await expect(unknown).toBeVisible();
 });
 
-test("Remove on a card confirms with the directory and runs config remove", async ({
+test("Remove confirms with the directory, runs config remove and closes the agent", async ({
   cli,
   page,
 }) => {
-  await openAgents(cli, page);
-  cli.register(
-    ["config", "remove", "github-copilot", "--yes"],
-    removed("github-copilot")
-  );
-  await selectRemove(page, card(page, "GitHub Copilot"), "GitHub Copilot");
-  await expect(page.getByRole("alertdialog")).toMatchAriaSnapshot(`
-    - alertdialog "Remove GitHub Copilot?":
-      - heading "Remove GitHub Copilot?" [level=2]
-      - paragraph: Its configuration directory is deleted from this machine, with everything in it.
-      - paragraph: /home/me/.github-copilot
-      - button "Cancel"
-      - button "Remove"
-  `);
-
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Remove" })
-    .click();
-  await expect(toasts(page).getByText("Removed GitHub Copilot")).toBeVisible();
-  expect(later(cli)).toEqual([
-    ["config", "remove", "github-copilot", "--yes", "--json"],
-  ]);
-  await expect.poll(() => cli.serveRequests.length).toBe(1);
-  await cli.serveEmit(without(cli, "github-copilot"));
-  await expect(card(page, "GitHub Copilot")).toHaveCount(0);
-});
-
-test("Remove on a column of the Universal card removes that agent", async ({
-  cli,
-  page,
-}) => {
-  await openAgents(cli, page);
-  cli.register(["config", "remove", "codex", "--yes"], removed("codex"));
-  const column = card(page, "Universal").getByRole("region", { name: "Codex" });
-  await selectRemove(page, column, "Codex");
-  const dialog = page.getByRole("alertdialog", { name: "Remove Codex?" });
-  await expect(dialog).toContainText("/home/me/.codex");
-  await dialog.getByRole("button", { name: "Remove" }).click();
-  await expect(toasts(page).getByText("Removed Codex")).toBeVisible();
-  expect(later(cli)).toEqual([
-    ["config", "remove", "codex", "--yes", "--json"],
-  ]);
-});
-
-test("Cancel in the Remove dialog runs nothing", async ({ cli, page }) => {
-  await openAgents(cli, page);
-  await selectRemove(page, card(page, "Devin"), "Devin");
-  const dialog = page.getByRole("alertdialog", { name: "Remove Devin?" });
+  await openAgents(cli, page, "/#/agents/cursor");
+  await expect(title(page, "Cursor")).toBeVisible();
+  const args = ["config", "remove", "cursor", "--yes"];
+  await expect(
+    row(page, "Universal").getByRole("button", { name: /^Remove/u })
+  ).toHaveCount(0);
+  await sheet(page).getByRole("button", { name: "Remove Cursor" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "Remove Cursor?" });
+  await expect(dialog).toContainText("/home/me/.cursor");
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(dialog).toBeHidden();
+  await expect(dialog).toHaveCount(0);
+  await expect(title(page, "Cursor")).toBeVisible();
   expect(later(cli)).toEqual([]);
-});
 
-test("a removal that fails shows the CLI's error, with a hint in the app's words", async ({
-  cli,
-  page,
-}) => {
-  await openAgents(cli, page);
-  cli.register(["config", "remove", "github-copilot", "--yes"], {
+  cli.register(args, {
     events: [
       {
         code: "refused",
@@ -334,166 +894,98 @@ test("a removal that fails shows the CLI's error, with a hint in the app's words
     ],
     exitCode: 6,
   });
-  await selectRemove(page, card(page, "GitHub Copilot"), "GitHub Copilot");
-  await page
-    .getByRole("alertdialog", { name: "Remove GitHub Copilot?" })
-    .getByRole("button", { name: "Remove" })
-    .click();
+  await sheet(page).getByRole("button", { name: "Remove Cursor" }).click();
+  await dialog.getByRole("button", { name: "Remove" }).click();
   await expect(toasts(page).getByRole("listitem")).toContainText(
     "A ref moved before the mutation changed anything, so nothing was changed. Remove it again."
   );
-});
 
-/** A click on the card, or the Universal column, `within`, clear of its controls and text. */
-const select = async (within: Locator) => {
-  await within.click({ position: { x: 100, y: 10 } });
-};
-
-test("a click on cards selects them, and the bar removes them in one command", async ({
-  cli,
-  page,
-}) => {
-  await openAgents(cli, page);
-  const bar = page.getByRole("toolbar", { name: "Selected agents" });
-  const universal = card(page, "Universal");
-
-  await select(card(page, "GitHub Copilot"));
-  await expect(
-    card(page, "GitHub Copilot").getByRole("button", {
-      name: "Select GitHub Copilot",
-    })
-  ).toHaveAttribute("aria-pressed", "true");
-  await select(universal.getByRole("region", { name: "Codex" }));
-  await expect(bar).toContainText("2 selected");
-  await bar.getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByRole("alertdialog")).toMatchAriaSnapshot(`
-    - alertdialog "Remove 2 agents?":
-      - heading "Remove 2 agents?" [level=2]
-      - paragraph: Their configuration directories are deleted from this machine, with everything in them.
-      - list:
-        - listitem: /home/me/.codex
-        - listitem: /home/me/.github-copilot
-      - button "Cancel"
-      - button "Remove"
-  `);
-  cli.register(["config", "remove", "codex", "github-copilot", "--yes"], {
-    events: [
-      ...removed("codex").events.filter((e) => e.type === "config_removal"),
-      ...removed("github-copilot").events,
-    ],
-  });
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Remove" })
-    .click();
-  await expect(
-    toasts(page).getByText("Removed Codex and GitHub Copilot")
-  ).toBeVisible();
-  expect(later(cli)).toEqual([
-    ["config", "remove", "codex", "github-copilot", "--yes", "--json"],
-  ]);
-});
-
-test("an agent's path shows it in Finder without selecting it, and a column's divider is outside its selection", async ({
-  cli,
-  page,
-}) => {
-  await openAgents(cli, page);
-  const cursor = card(page, "Cursor");
-  await cursor.getByRole("link", { name: "/home/me/.cursor" }).click();
-  await expect.poll(() => cli.reveals).toEqual([["/home/me/.cursor"]]);
-  await expect(
-    cursor.getByRole("button", { name: "Select Cursor" })
-  ).toHaveAttribute("aria-pressed", "false");
-
-  const codex = card(page, "Universal").getByRole("region", { name: "Codex" });
-  const toggle = codex.getByRole("button", { name: "Select Codex" });
-  const box = await codex.boundingBox();
-  if (box === null) {
-    throw new Error("not visible");
-  }
-  await page.mouse.click(box.x, box.y + box.height / 2);
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await page.mouse.click(box.x + box.width - 4, box.y + box.height / 2);
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-});
-
-test("a count opens its screen filtered to that agent, without selecting the card", async ({
-  cli,
-  page,
-}) => {
-  // The Skills screen selects its first skill and reads it.
-  registerShowReads(cli);
-  await openAgents(cli, page);
-  const sidebar = page.getByRole("navigation", { name: "Main" });
-  const agentsChip = page
-    .getByRole("button", { name: "Clear agents" })
-    .locator("..");
-  const claude = card(page, "Claude Code");
-
-  await claude.getByRole("link", { name: "5 skills" }).click();
-  await expect(page).toHaveURL(/#\/skills$/u);
-  await expect(agentsChip).toContainText("Claude Code");
-
-  await sidebar.getByRole("link", { name: "Agents" }).click();
-  await expect(
-    claude.getByRole("button", { name: "Select Claude Code" })
-  ).toHaveAttribute("aria-pressed", "false");
-  await claude.getByRole("link", { name: "1 server" }).click();
-  await expect(page).toHaveURL(/#\/servers$/u);
-  await expect(agentsChip).toContainText("Claude Code");
-  const servers = page.getByRole("table", { name: "MCP servers" });
-  await expect(servers.getByRole("row")).toHaveCount(2);
-  await expect(servers.getByRole("row", { name: "filesystem" })).toBeVisible();
-
-  await sidebar.getByRole("link", { name: "Agents" }).click();
-  await claude.getByRole("link", { name: "1 plugin" }).click();
-  await expect(page).toHaveURL(/#\/plugins$/u);
-  await expect(agentsChip).toContainText("Claude Code");
-
-  // A count of 0 opens nothing.
-  await sidebar.getByRole("link", { name: "Agents" }).click();
-  await expect(
-    card(page, "Cursor").getByRole("link", { name: "0 plugins" })
-  ).toHaveCount(0);
-
-  // A Universal column: its skills are the library's, its servers its own.
-  const codex = card(page, "Universal").getByRole("region", { name: "Codex" });
-  await codex.getByRole("link", { name: "7 skills" }).click();
-  await expect(page).toHaveURL(/#\/skills$/u);
-  await expect(agentsChip).toContainText("Universal");
-
-  await sidebar.getByRole("link", { name: "Agents" }).click();
-  await codex.getByRole("link", { name: "1 server" }).click();
-  await expect(page).toHaveURL(/#\/servers$/u);
-  await expect(agentsChip).toContainText("Codex");
-  await expect(servers.getByRole("row")).toHaveCount(2);
-  await expect(servers.getByRole("row", { name: "github" })).toBeVisible();
-});
-
-test("an agent whose skills folder links to Universal's: a column of the Universal card, with no placement of its own", async ({
-  cli,
-  page,
-}) => {
-  cli.onServeStart({
+  cli.register(args, {
     events: [
       {
-        ...inventory,
-        configurations: inventory.configurations.map((c) =>
-          c.id === "claude-code" ? { ...c, placement: "universal" as const } : c
-        ),
+        id: "cursor",
+        name: "Cursor",
+        path: "/home/me/.cursor",
+        type: "config_removal",
       },
+      { type: "settings" },
     ],
   });
-  await page.goto("/#/agents");
+  await sheet(page).getByRole("button", { name: "Remove Cursor" }).click();
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(toasts(page).getByText("Removed Cursor")).toBeVisible();
+  await expect(sheet(page)).toHaveCount(0);
+  await cli.serveEmit([
+    {
+      ...inventory,
+      configurations: inventory.configurations.filter((c) => c.id !== "cursor"),
+      scan_counter: 9,
+    },
+  ]);
+  await expect(row(page, "Cursor")).toHaveCount(0);
+});
+
+test("another screen hides the open agent, and coming back shows it", async ({
+  cli,
+  page,
+}) => {
+  registerShowReads(cli);
+  await openClaude(cli, page);
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "MCP servers" })
+    .click();
+  await expect(page).toHaveURL(/#\/servers$/u);
+  await expect(sheet(page)).toHaveCount(0);
+  await page.goBack();
+  await expect(title(page, "Claude Code")).toBeVisible();
+});
+
+test("the agent's skills, servers and plugins are listed, and each row opens its own page", async ({
+  cli,
+  page,
+}) => {
+  registerShowReads(cli);
+  await openAgents(cli, page);
+  const tab = (name: string) => sheet(page).getByRole("tab", { name });
+  const rowsOf = (name: string) =>
+    sheet(page).getByRole("table", { name }).getByRole("row");
+  const openRow = async (of: string, name: string) => {
+    await page.goto("/#/agents/claude-code");
+    await tab(of).click();
+    await rowsOf(of)
+      .filter({ hasText: name })
+      .click({ position: { x: 300, y: 10 } });
+    await expect(sheet(page)).toHaveCount(0);
+  };
+
+  // The MCP servers screen is filtered to an agent without the server that is opened.
+  await row(page, "Cursor").getByTitle("1 server").click();
+  const servers = page.getByRole("table", { name: "MCP servers" });
+  await expect(servers.getByRole("row")).toHaveCount(2);
+  await openRow("MCP servers", "filesystem");
   await expect(
-    page
-      .getByRole("article", { exact: true, name: "Universal" })
-      .getByRole("region", { exact: true, name: "Claude Code" })
+    servers.getByRole("row", { exact: true, name: "filesystem" })
+  ).toBeInViewport();
+
+  await openRow("Skills", "pdf-letters");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "pdf-letters" })
   ).toBeVisible();
+
+  await openRow("Plugins", "acme-tools");
   await expect(
-    page
-      .getByRole("region", { name: "Direct agents" })
-      .getByRole("article", { exact: true, name: "Claude Code" })
-  ).toHaveCount(0);
+    page.getByRole("heading", { level: 1, name: "acme-tools" })
+  ).toBeVisible();
+
+  await page.goto("/#/agents/claude-code");
+  await tab("Skills").click();
+  await expect(rowsOf("Skills")).toHaveText([
+    "Skillsorted upDescriptionFrom",
+    /^commit-helper.*acme-tools plugin$/u,
+    /^gone.*zeta\/tools$/u,
+    /^pdf.*acme\/skills$/u,
+    /^pdf-letters.*Hub$/u,
+    /^release-notes.*Hub$/u,
+  ]);
 });

@@ -353,7 +353,7 @@ export const rpcCalls = ({
   /** The runs going, by run id: whether one was cancelled, and the connection it was sent on. */
   const runs = new Map<string, { cancelled: boolean; socket?: Peer }>();
 
-  const run: Wire["run"] = async (runId, args, deadlineMs, onLine) => {
+  const run: Wire["run"] = async (runId, args, options, onLine) => {
     const going: { cancelled: boolean; socket?: Peer } = { cancelled: false };
     runs.set(runId, going);
     const result: RunResult = {
@@ -375,7 +375,11 @@ export const rpcCalls = ({
         const answer = await socket.request(
           runId,
           "run",
-          { args, deadline_ms: deadlineMs ?? null },
+          {
+            args,
+            deadline_ms: options.deadlineMs ?? null,
+            ...(options.stdin === undefined ? {} : { stdin: options.stdin }),
+          },
           {
             onEvent: (params) => {
               const line = lineOf(params);

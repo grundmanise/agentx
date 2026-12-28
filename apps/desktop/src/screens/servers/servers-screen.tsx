@@ -5,6 +5,7 @@ import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { useRouteAgent } from "#/lib/agent-route.ts";
 import { formatDate } from "#/lib/dates.ts";
+import { useOpenedItem } from "#/lib/opened-item.ts";
 import { useRouteKey } from "#/lib/route-key.ts";
 import { AgentFilterPopover } from "#/screens/plugins/filter-popover.tsx";
 import { checkTools, useChecking } from "#/screens/servers/check-tools.ts";
@@ -21,7 +22,7 @@ import { useAppStore } from "#/store/store.ts";
 const none: ServerRow[] = [];
 const noAgents: string[] = [];
 
-const columns = ["SERVER", "TRANSPORT", "TOOLS", "AGENTS"];
+const columns = ["Server", "Transport", "Tools", "Agents"];
 
 /**
  * The ghost Check tools. While the check runs it is pending (DESIGN.md §6): a `Spinner` takes the
@@ -56,7 +57,7 @@ const CheckTools = ({ rows }: { rows: ServerRow[] }) => {
  * the agents that declare it. Read-only: Check tools runs a scan with a handshake, and is there
  * only while a server is declared; nothing here edits, starts or stops a server. No environment
  * or header value is ever shown. The route may name a server (`/servers/<logical id>`), as
- * the Plugins screen does when a server is clicked: that row scrolls into view. The Filter shows
+ * another screen does when a server is clicked there: that row scrolls into view. The Filter shows
  * the servers the checked agents declare, on or off; the Agents page opens it filtered to one.
  */
 export const ServersScreen = () => {
@@ -73,6 +74,11 @@ export const ServersScreen = () => {
     setAgents([agent]);
   });
   const shown = filterServers(rows, agents);
+  useOpenedItem((key) => {
+    if (!shown.some((r) => r.key === key)) {
+      setAgents(noAgents);
+    }
+  });
   return (
     <div className="px-page pb-page gap-page-title flex h-full flex-col overflow-auto">
       <header className="pt-page-top flex items-end justify-between gap-3">
@@ -121,7 +127,7 @@ export const ServersScreen = () => {
                 <th
                   key={column}
                   scope="col"
-                  className="type-caption text-table-header-text p-0 text-left font-normal"
+                  className="type-table-header text-table-header-text p-0 text-left"
                 >
                   {column}
                 </th>

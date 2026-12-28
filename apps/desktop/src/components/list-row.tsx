@@ -1,7 +1,7 @@
 import { useId } from "react";
 import type { MouseEvent, ReactNode } from "react";
 
-import { trackAttribute } from "#/lib/track.ts";
+import { RowButton } from "#/components/row-button.tsx";
 import type { Tracked } from "#/lib/track.ts";
 import { cn } from "#/lib/utils.ts";
 
@@ -36,26 +36,20 @@ export const ListRow = ({
   return (
     <div
       className={cn(
-        "rounded-row py-row pr-row-right pl-row-left group/list-row gap-row has-[[data-slot=list-row-name]:focus-visible]:outline-shell-focus-ring relative flex w-full items-start has-[[data-slot=list-row-name]:focus-visible]:outline-2 has-[[data-slot=list-row-name]:focus-visible]:outline-offset-2 has-[[data-slot=list-row-name]:focus-visible]:outline-solid",
+        "rounded-row py-row pr-row-right pl-row-left group/list-row gap-row has-[[data-slot=row-button]:focus-visible]:outline-shell-focus-ring relative flex w-full items-start has-[[data-slot=row-button]:focus-visible]:outline-2 has-[[data-slot=row-button]:focus-visible]:outline-offset-2 has-[[data-slot=row-button]:focus-visible]:outline-solid",
         selected
           ? "bg-row-selected-bg before:bg-row-selected-bar before:rounded-pill before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-0.5"
           : "hover:bg-row-hover"
       )}
     >
       {children(
-        <button
-          type="button"
-          data-slot="list-row-name"
-          {...trackAttribute(track)}
-          aria-describedby={
-            description === undefined ? undefined : descriptionId
-          }
-          aria-current={selected ? "true" : undefined}
+        <RowButton
+          name={name}
+          current={selected}
+          describedBy={description === undefined ? undefined : descriptionId}
           onClick={onSelect}
-          className="type-row-name text-row-name truncate text-left outline-none after:absolute after:inset-0"
-        >
-          {name}
-        </button>
+          track={track}
+        />
       )}
       {description !== undefined && (
         <span id={descriptionId} className="sr-only">

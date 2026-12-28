@@ -285,7 +285,7 @@ export const ChoicePills = <T extends string>({
 );
 
 /**
- * A segmented control of equal segments, one selected: the placement on an agent client card. While `busy`, its command runs: it is disabled and says so. A click on
+ * A segmented control of equal segments, one selected: how skills reach an agent, on its sheet. While `busy`, its command runs: it is disabled and says so. A click on
  * any segment is sent under `track`.
  */
 export const Segmented = <T extends string>({

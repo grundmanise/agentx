@@ -146,13 +146,13 @@ const openBoth = async (
   return tab;
 };
 
-/** Copy in the Placement control of Junie's card. */
+/** Copy under Installed as in Junie's sheet. */
 const junieCopy = (page: Page) =>
   page
-    .getByRole("article", { exact: true, name: "Junie" })
+    .getByRole("dialog", { name: "Junie" })
     .getByRole("radio", { name: "Copy" });
 
-const copiesToJunie = "Junie now gets copies of new skills";
+const copiesToJunie = /^Converted \d+ skills? in Junie to copies$/u;
 
 /** Creates a skill with the Create skill dialog of the Skills header. */
 const createSkill = async (page: Page, name: string) => {
@@ -304,7 +304,7 @@ test.describe("on a typical machine", () => {
       "/#/sources",
       machine,
       openPage,
-      "/#/agents"
+      "/#/agents/junie"
     );
     await addSourceIn(app, "slowpoke/skills");
     await expect.poll(() => slow.waiting()).toBe(true);
@@ -323,6 +323,7 @@ test.describe("on a typical machine", () => {
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { exact: true, name: "Agents" })
       .click();
+    await app.getByRole("button", { exact: true, name: "Junie" }).click();
     await expect(junieCopy(app)).toBeChecked();
     await tab
       .getByRole("navigation", { name: "Main" })
@@ -353,17 +354,17 @@ test.describe("on a typical machine", () => {
     serve,
   }) => {
     cli.serveAt(serve);
-    await page.goto("/#/agents");
+    await page.goto("/#/agents/junie");
     const junie = junieCopy(page);
     await expect(junie).not.toBeChecked();
     const shell = await holdLock(machine);
     try {
       await junie.click();
       await expect
-        .poll(() => running("config placement junie copy"))
+        .poll(() => running("config placement junie copy --convert"))
         .toBe(true);
       await page.waitForTimeout(2000);
-      expect(running("config placement junie copy")).toBe(true);
+      expect(running("config placement junie copy --convert")).toBe(true);
     } finally {
       shell.kill();
     }

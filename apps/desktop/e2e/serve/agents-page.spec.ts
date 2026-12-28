@@ -1,8 +1,8 @@
 // The Agents screen and a skill's AGENTS chips, against the real serve: an agent's placement and
-// its conversion, Remove, also for several agents at once, a folder the agent holds by hand, and
-// Universal's row. Each step lands in the agent's skills folder and in `agentx scan --json`, and
+// its conversion, Remove, an option and a text written to the agent's files, a folder the agent
+// holds by hand, and Universal's row. Each step lands in the agent's skills folder and in `agentx scan --json`, and
 // shows with no reload.
-import { cpSync, readdirSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Page } from "@playwright/test";
@@ -24,8 +24,10 @@ import type { Machine } from "../harness/serve.ts";
 test.use({ preset: "typical" });
 
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
-const card = (page: Page, name: string) =>
-  page.getByRole("article", { exact: true, name });
+const row = (page: Page, name: string) =>
+  page
+    .getByRole("table", { name: "Agents" })
+    .getByRole("row", { exact: true, name });
 
 /**
  * Stops the page's clock, so the toast showing stays for the screenshot, with what the CLI said
@@ -87,26 +89,23 @@ test("an agent gets copies, converts the skills it holds and a new one, then goe
 }) => {
   const folder = path.join(machine.home, ".gemini", "config", "skills");
   const before = await placedIn(machine, "antigravity");
-  await page.goto("/#/agents");
-  const antigravity = card(page, "Antigravity");
-
-  const placement = antigravity.getByRole("radiogroup", { name: "Placement" });
-  await placement.getByRole("radio", { name: "Copy" }).click();
-  await expect(
-    toasts(page).getByText("Antigravity now gets copies of new skills")
-  ).toBeVisible();
-  await expect(placement.getByRole("radio", { name: "Copy" })).toBeChecked();
-  const copying = await configuration(machine, "antigravity");
-  expect(copying?.placement).toBe("copy");
-  // The skills already there stay links until the toast converts them.
   expect(new Set(Object.values(skillsFolder(folder)))).toEqual(
     new Set(["symlink"])
   );
-  await toasts(page).getByRole("button", { name: "Convert existing" }).click();
+  await page.goto("/#/agents/antigravity");
+  const antigravity = page.getByRole("dialog", { name: "Antigravity" });
+
+  const placement = antigravity.getByRole("radiogroup", {
+    name: "Installed as",
+  });
+  await placement.getByRole("radio", { name: "Copy" }).click();
   const count = Object.keys(before).length;
   await expect(
     toasts(page).getByText(`Converted ${count} skills in Antigravity to copies`)
   ).toBeVisible();
+  await expect(placement.getByRole("radio", { name: "Copy" })).toBeChecked();
+  const copying = await configuration(machine, "antigravity");
+  expect(copying?.placement).toBe("copy");
   expect(skillsFolder(folder)).toEqual(
     Object.fromEntries(Object.keys(before).map((name) => [name, "folder"]))
   );
@@ -125,10 +124,8 @@ test("an agent gets copies, converts the skills it holds and a new one, then goe
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { exact: true, name: "Agents" })
     .click();
-  await antigravity
-    .getByRole("button", { name: "More actions for Antigravity" })
-    .click();
-  await page.getByRole("menuitem", { name: "Remove" }).click();
+  // The screen comes back as it was left, with the agent open.
+  await antigravity.getByRole("button", { name: "Remove Antigravity" }).click();
   await page
     .getByRole("alertdialog", { name: "Remove Antigravity?" })
     .getByRole("button", { name: "Remove" })
@@ -136,6 +133,7 @@ test("an agent gets copies, converts the skills it holds and a new one, then goe
   const removed = toasts(page).getByText("Removed Antigravity");
   await expect(removed).toBeVisible();
   await expect(antigravity).toHaveCount(0);
+  await expect(row(page, "Antigravity")).toHaveCount(0);
   expect(onDisk(path.join(machine.home, ".gemini", "antigravity"))).toBe(
     "nothing"
   );
@@ -145,53 +143,75 @@ test("an agent gets copies, converts the skills it holds and a new one, then goe
   await expectScreen(page, machine, "agent-removed.png");
 });
 
-test("several agents selected at once go together", async ({
+test("an option and the instructions are written to the agent's own files, and Undo takes them back", async ({
   machine,
   page,
 }) => {
-  await page.goto("/#/agents");
-  const bar = page.getByRole("toolbar", { name: "Selected agents" });
-  const universal = card(page, "Universal");
-  // A click on a card, or on a column of the Universal card, away from its links, selects it.
-  const select = async (name: string) => {
-    await page
-      .getByRole("main")
-      .getByRole(name === "Codex" ? "region" : "article", {
-        exact: true,
-        name,
-      })
-      .click({ position: { x: 100, y: 10 } });
-  };
+  const settings = path.join(machine.home, ".claude", "settings.json");
+  const instructions = path.join(machine.home, ".claude", "CLAUDE.md");
+  const before = readFileSync(settings, "utf-8");
+  await page.goto("/#/agents/claude-code");
+  const claude = page.getByRole("dialog", { name: "Claude Code" });
+  const undo = toasts(page).getByRole("button", { name: "Undo" });
 
-  await select("Codex");
-  await select("Junie");
-  await expect(bar).toContainText("2 selected");
-  await bar.getByRole("button", { exact: true, name: "Remove" }).click();
-  const dialog = page.getByRole("alertdialog", { name: "Remove 2 agents?" });
-  await expect(dialog.getByRole("listitem")).toHaveText([
-    path.join(machine.home, ".codex"),
-    path.join(machine.home, ".junie"),
-  ]);
-  await dialog.getByRole("button", { exact: true, name: "Remove" }).click();
-  const removed = toasts(page).getByText("Removed Codex and Junie");
-  await expect(removed).toBeVisible();
-  await expect(universal.getByRole("region", { name: "Codex" })).toHaveCount(0);
-  await expect(card(page, "Junie")).toHaveCount(0);
-  expect(onDisk(path.join(machine.home, ".codex"))).toBe("nothing");
-  expect(onDisk(path.join(machine.home, ".junie"))).toBe("nothing");
-  const inventory = await scan(machine);
-  const left = inventory.configurations.map((c) => c.id);
-  expect(left).not.toContain("codex");
-  expect(left).not.toContain("junie");
+  await claude.getByRole("tab", { name: "Config" }).click();
+  await claude.getByRole("textbox", { name: "Search options" }).fill("model");
+  const model = claude.getByRole("textbox", { exact: true, name: "model" });
+  await model.fill("opus");
+  await model.press("Enter");
+  await expect(
+    toasts(page).getByText("Saved to ~/.claude/settings.json")
+  ).toBeVisible();
+  await expect(model).toHaveValue("opus");
+  expect(JSON.parse(readFileSync(settings, "utf-8"))).toEqual({
+    ...JSON.parse(before),
+    model: "opus",
+  });
+  await undo.click();
+  await expect(model).toHaveValue("");
+  expect(readFileSync(settings, "utf-8")).toBe(before);
+
+  await claude.getByRole("textbox", { name: "Search options" }).fill("");
+  const form = claude.getByRole("form", { name: "New option" });
+  const add = claude.getByRole("button", { name: "Add option" });
+  await add.click();
+  await form.getByRole("textbox", { name: "Option" }).fill("--my.group");
+  await form.getByRole("button", { name: /^Type of the value/u }).click();
+  await page.getByRole("menuitem", { name: "Group" }).click();
+  await form.getByRole("button", { name: "Add" }).click();
+  await expect(
+    claude.getByRole("button", { exact: true, name: "--my.group" })
+  ).toHaveAttribute("aria-expanded", "true");
+  await add.first().click();
+  await form.getByRole("textbox", { name: "Option" }).fill("a.b");
+  await form.getByRole("textbox", { name: "Value" }).fill("x");
+  await form.getByRole("button", { name: "Add" }).click();
+  await expect(
+    claude.getByRole("textbox", { name: "--my.group \u203A a.b" })
+  ).toHaveValue("x");
+  expect(JSON.parse(readFileSync(settings, "utf-8"))).toEqual({
+    ...JSON.parse(before),
+    "--my.group": { "a.b": "x" },
+  });
+
+  await claude.getByRole("tab", { name: "Instructions" }).click();
+  await claude.getByRole("button", { name: "Create file" }).click();
+  const text = claude.getByRole("textbox", { name: "CLAUDE.md" });
+  await text.fill("# Rules\n\nWrite short answers.\n");
+  await claude.getByRole("button", { exact: true, name: "Save" }).click();
+  await expect(claude.getByLabel("Content of CLAUDE.md")).toContainText(
+    "# Rules"
+  );
+  expect(readFileSync(instructions, "utf-8")).toBe(
+    "# Rules\n\nWrite short answers.\n"
+  );
+  await expect(row(page, "Claude Code")).toContainText("CLAUDE.md");
+
+  await claude.getByRole("tab", { name: "History" }).click();
+  await expect(claude.getByRole("tabpanel").getByRole("listitem")).toHaveCount(
+    5
+  );
   expect(journal(machine)).toEqual([]);
-  await toastGone(removed);
-  // A click scrolls the list as far as its card needs, which differs from run to run.
-  await page
-    .getByRole("heading", { exact: true, level: 1, name: "Agents" })
-    .evaluate((title) => {
-      title.parentElement?.scrollTo(0, 0);
-    });
-  await expectScreen(page, machine, "agents-removed.png");
 });
 
 test("a skill folder the agent holds by hand stays when the skill is turned off there", async ({

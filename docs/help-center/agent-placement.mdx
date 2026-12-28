@@ -1,6 +1,6 @@
 ---
 title: "Choose symlink or copy for an agent"
-description: "Choose on the Agents page of the desktop app whether an agent gets each new skill as a symlink to your shared library or as its own copy."
+description: "Choose on the Agents page of the desktop app whether an agent gets its skills as symlinks to your shared library or as its own copies."
 ---
 
 agentx keeps your skills in one library, `~/.agentx/skills`. It places each skill in every agent, Universal included, as a symlink to the library by default. Choose a copy instead for an agent client that does not follow symlinks.
@@ -10,9 +10,9 @@ This page uses the terms library, placement and Universal. See the [glossary](ht
 ## Choose symlink or copy
 
 1. Open **Agents**.
-2. On the agent's card, under **Placement**, select **Symlink** or **Copy**.
+2. Select the agent, then select **Symlink** or **Copy** under **Installed as** in its **Skills** tab.
 
-The control shows your choice once agentx has saved it. Hover the control to see what each choice means.
+The control shows your choice once agentx has saved it, and the line beside it says what the choice means.
 
 ## What each choice means
 
@@ -25,27 +25,16 @@ The control shows your choice once agentx has saved it. Hover the control to see
 
 ## What changes
 
-The choice applies to the skills agentx places in that agent from now on: when you add, create or fork a skill, or place a skill there. Skills already in the agent keep how they were placed until you convert them.
-
-## Convert the skills already in an agent
-
-1. Select **Symlink** or **Copy** on the agent's card.
-2. In the message that confirms the change, select **Convert existing**.
-
-agentx turns each skill already in the agent into the kind you chose. It keeps a copy you edited in place as a copy, so your edits stay, and says how many it kept. To discard those edits, open the skill, expand **Agents**, turn the agent off, then turn it on again.
+The choice applies to the skills already in the agent and to every skill agentx places there later. agentx turns each skill already there into the kind you chose. It keeps a copy you edited in place as a copy, so your edits stay, and says how many it kept. To discard those edits, open the skill, expand **Agents**, turn the agent off, then turn it on again.
 
 ## From the command line
 
-`agentx config placement` does the same:
-
-```sh
-agentx config placement kiro-cli copy
-```
-
-Add `--convert` to also convert the skills already in the agent:
+`agentx config placement` with `--convert` does the same:
 
 ```sh
 agentx config placement kiro-cli copy --convert
 ```
+
+Without `--convert`, the skills already in the agent stay as they are.
 
 See [`agentx config`](/cli/config).

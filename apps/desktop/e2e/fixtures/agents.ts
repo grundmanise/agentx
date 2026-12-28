@@ -3,6 +3,8 @@
 // it, with MCP servers and the inventory's edges, which the Agents page counts from, and an
 // hub among the sources.
 import type {
+  AgentEvent,
+  AgentOptionValue,
   Configuration,
   Edge,
   InventoryEvent,
@@ -199,3 +201,253 @@ export const manyAgentsInventory = (pdfIn: string[] = []) =>
 
 /** The library's path on this machine. */
 export const LIBRARY = "/home/me/.agentx/skills";
+
+const HOME = "/home/me";
+const UNIVERSAL_FILE = `${HOME}/.agents/AGENTS.md`;
+const SETTINGS = `${HOME}/.claude-code/settings.json`;
+const CLAUDE_MD = `${HOME}/.claude-code/CLAUDE.md`;
+
+const hour = (at: number) => `2026-10-02T${String(at).padStart(2, "0")}:00:00Z`;
+
+const facts: Record<string, Configuration["files"]> = {
+  "claude-code": {
+    config: { exists: true, path: SETTINGS, set: 4 },
+    instructions: [CLAUDE_MD, `${HOME}/.claude-code/rules/go.md`],
+    last_change: { at: hour(9), by: "outside" },
+    universal: false,
+  },
+  codex: {
+    config: {
+      error: "line 2, column 1 is not valid TOML",
+      exists: true,
+      path: `${HOME}/.codex/config.toml`,
+      set: 0,
+    },
+    instructions: [],
+    last_change: null,
+    universal: true,
+  },
+  universal: {
+    config: null,
+    instructions: [UNIVERSAL_FILE],
+    last_change: { at: hour(8), by: "you" },
+    universal: null,
+  },
+};
+
+/** The inventory with what agentx says of the own files of Claude Code, Codex and Universal. */
+export const withFiles = {
+  ...inventory,
+  configurations: configurations.map((c) => ({
+    ...c,
+    files: facts[c.id] ?? null,
+  })),
+} satisfies InlineEvent;
+
+type InlineAgent = Omit<AgentEvent, "schema_version">;
+
+const agentEvent = (id: string, event: Partial<InlineAgent>): InlineAgent => ({
+  config: null,
+  history: { changes: [], texts: {} },
+  id,
+  instructions: [],
+  known: true,
+  name: configurations.find((c) => c.id === id)?.name ?? id,
+  path: `${HOME}/.${id}`,
+  readers: [],
+  type: "agent",
+  universal: null,
+  ...event,
+});
+
+/** A group of options that the file has. */
+export const group = (...path: string[]): AgentOptionValue => ({
+  group: true,
+  listed: true,
+  path,
+  set: true,
+  type: "object",
+});
+
+/** Claude Code: a few options, set and not, one secret, its CLAUDE.md and three changes. */
+export const claudeAgent = agentEvent("claude-code", {
+  config: {
+    exists: true,
+    format: "json",
+    options: [
+      {
+        choices: ["low", "high"],
+        default: "low",
+        listed: true,
+        path: ["effortLevel"],
+        set: false,
+        type: "enum",
+      },
+      group("env"),
+      {
+        listed: false,
+        path: ["env", "DOCS_TOKEN"],
+        secret: true,
+        set: true,
+        type: "string",
+        value: "made-up",
+      },
+      {
+        description: "The model a session starts with",
+        listed: true,
+        path: ["model"],
+        set: true,
+        type: "string",
+        value: "opus",
+      },
+      group("permissions"),
+      {
+        listed: true,
+        path: ["permissions", "allow"],
+        set: true,
+        type: "list",
+        value: ["Read"],
+      },
+      group("sandbox"),
+      {
+        default: false,
+        listed: true,
+        path: ["sandbox", "enabled"],
+        set: true,
+        type: "boolean",
+        value: true,
+      },
+    ],
+    path: SETTINGS,
+  },
+  history: {
+    changes: [
+      {
+        at: hour(9),
+        by: "you",
+        file: CLAUDE_MD,
+        id: 3,
+        new_text: "hash-now",
+        old_text: "hash-before",
+      },
+      {
+        at: hour(8),
+        by: "outside",
+        file: SETTINGS,
+        id: 2,
+        new: ["Read"],
+        old: ["Read", "Edit"],
+        option: ["permissions", "allow"],
+      },
+      {
+        at: hour(7),
+        by: "you",
+        file: SETTINGS,
+        id: 1,
+        new: "opus",
+        old: "haiku",
+        option: ["model"],
+      },
+    ],
+    texts: { "hash-before": "Be brief.\n", "hash-now": "Be very brief.\n" },
+  },
+  instructions: [
+    {
+      exists: true,
+      hash: "hash-now",
+      path: CLAUDE_MD,
+      text: "Be very brief.\n",
+    },
+  ],
+  universal: {
+    changeable: true,
+    file: CLAUDE_MD,
+    how: "import",
+    path: UNIVERSAL_FILE,
+    reads: false,
+  },
+});
+
+/** Claude Code once the option at `path` is `value`, or taken out for undefined. */
+export const claudeWith = (path: string[], value?: unknown): InlineAgent => ({
+  ...claudeAgent,
+  config: claudeAgent.config && {
+    ...claudeAgent.config,
+    options: claudeAgent.config.options.map((option) => {
+      if (option.path.join("/") !== path.join("/")) {
+        return option;
+      }
+      const { value: _, ...unset } = option;
+      return value === undefined
+        ? { ...unset, set: false }
+        : { ...unset, set: true, value };
+    }),
+  },
+});
+
+/** Claude Code once its file has `options` too. */
+export const claudeWithMore = (
+  ...options: AgentOptionValue[]
+): InlineAgent => ({
+  ...claudeAgent,
+  config: claudeAgent.config && {
+    ...claudeAgent.config,
+    options: [...claudeAgent.config.options, ...options],
+  },
+});
+
+/** Claude Code once its CLAUDE.md says `text`, which `hash` names. */
+export const claudeWrote = (text: string, hash: string): InlineAgent => ({
+  ...claudeAgent,
+  instructions: [{ exists: true, hash, path: CLAUDE_MD, text }],
+});
+
+/** Codex, whose configuration file does not parse and whose AGENTS.md is a link to Universal's. */
+export const codexAgent = agentEvent("codex", {
+  config: {
+    error: "line 2, column 1 is not valid TOML",
+    exists: true,
+    format: "toml",
+    options: [{ listed: true, path: ["model"], set: false, type: "string" }],
+    path: `${HOME}/.codex/config.toml`,
+  },
+  universal: {
+    changeable: true,
+    file: `${HOME}/.codex/AGENTS.md`,
+    how: "link",
+    path: UNIVERSAL_FILE,
+    reads: true,
+  },
+});
+
+/** Gemini CLI, which has a GEMINI.md with a text. */
+export const geminiAgent = agentEvent("gemini-cli", {
+  universal: {
+    changeable: true,
+    file: `${HOME}/.gemini/GEMINI.md`,
+    how: "link",
+    path: UNIVERSAL_FILE,
+    reads: false,
+    replaces: true,
+  },
+});
+
+/** Universal: the file every agent can be made to read, and those that agentx knows. */
+export const universalAgent = agentEvent("universal", {
+  instructions: [
+    {
+      exists: true,
+      hash: "hash-universal",
+      path: UNIVERSAL_FILE,
+      text: "# Everyone\n\nUse the **metric** system.\n",
+    },
+  ],
+  path: universalConfiguration().path,
+  readers: [claudeAgent, codexAgent, geminiAgent].flatMap(
+    ({ id, name, universal }) =>
+      universal === null ? [] : [{ id, name, universal }]
+  ),
+});
+
+/** An agent whose files agentx does not know. */
+export const cursorAgent = agentEvent("cursor", { known: false });

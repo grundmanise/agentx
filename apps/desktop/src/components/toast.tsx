@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { toast } from "sonner";
 import type { ExternalToast } from "sonner";
 
@@ -58,10 +58,15 @@ export interface ToastAction extends Tracked {
   onClick: () => void;
 }
 
+/** Keeps the focus where it is: Sonner sends one that enters a toast back later, over an open menu. */
+const keepFocus = (event: MouseEvent) => {
+  event.preventDefault();
+};
+
 /**
  * A toast's action, such as Undo, Retry or Cancel, as the app's small plain button (DESIGN.md §6
  * "Buttons") in place of Sonner's: Sonner shows an element given as its action as it is, at the end
- * of the toast's row. A click runs the action and takes the toast away.
+ * of the toast's row. A click runs the action and takes the toast away, and leaves the focus.
  */
 const actionButton = (id: string | number, action: ToastAction | undefined) =>
   action === undefined ? undefined : (
@@ -70,6 +75,7 @@ const actionButton = (id: string | number, action: ToastAction | undefined) =>
         variant="plain"
         size="sm"
         track={action.track}
+        onMouseDown={keepFocus}
         onClick={() => {
           toast.dismiss(id);
           action.onClick();

@@ -12,7 +12,11 @@ import type {
   SkillOccurrence,
 } from "#/cli/events.gen.ts";
 import { detailsOf } from "#/screens/skills/details.ts";
-import { adoptArgs, importOf } from "#/screens/skills/placements.ts";
+import {
+  adoptArgs,
+  convertedText,
+  importOf,
+} from "#/screens/skills/placements.ts";
 import { originOf, projectRows } from "#/screens/skills/projection.ts";
 
 /** What the inventory says of the skills the Skills CLI installed: `lists` of one of its entries. */
@@ -334,4 +338,23 @@ test("a client's own folder named as a managed skill another tool recorded names
     key: "Installed by",
     value: `Skills CLI · ${source}`,
   });
+});
+
+/** The toast after Junie was set to copies, from the summary of the command. */
+const copiesToast = (summary: string) =>
+  convertedText(
+    [{ ok: true, schema_version: 1, summary, type: "result" }],
+    "Junie",
+    "copy"
+  );
+
+test("the toast of a placement change says what was converted, or what the agent gets from now on", () => {
+  assert.equal(
+    copiesToast("junie now places copies, 1 skill converted, 2 skipped"),
+    "Converted 1 skill in Junie to copies. Kept 2 edited copies"
+  );
+  assert.equal(
+    copiesToast("junie now places copies, 0 skills converted"),
+    "Junie now gets copies"
+  );
 });

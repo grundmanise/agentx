@@ -78,6 +78,36 @@ test("a command line is quoted for a shell, with its credentials replaced", () =
   }
 });
 
+test("an agent's event keeps nothing of the agent's own files", () => {
+  const event = {
+    config: {
+      exists: true,
+      format: "json",
+      options: [
+        {
+          listed: true,
+          path: ["model"],
+          set: true,
+          type: "string",
+          value: "sk-live-123",
+        },
+      ],
+      path: "/home/me/.claude/settings.json",
+    },
+    history: { changes: [], texts: { h: "a private rule" } },
+    id: "claude-code",
+    instructions: [],
+    known: true,
+    name: "Claude Code",
+    path: "/home/me/.claude",
+    readers: [],
+    schema_version: 8,
+    type: "agent",
+    universal: null,
+  } satisfies CliEvent;
+  assert.equal(eventLine(event), "agent");
+});
+
 test("an event keeps no file content and no patch, only their length", () => {
   const file = {
     binary: false,

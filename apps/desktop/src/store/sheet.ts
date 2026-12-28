@@ -4,7 +4,7 @@
 // Anything unreadable is ignored: the sheet then opens at its default.
 
 /** The sheets, each of which keeps its own width. */
-export type SheetName = "activity-log" | "history" | "whats-new";
+export type SheetName = "activity-log" | "agent" | "history" | "whats-new";
 
 const KEY = "agentx.sheet-widths";
 

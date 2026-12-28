@@ -104,6 +104,16 @@ func credentialIn(s string) bool {
 	return false
 }
 
+// ServerCredential reports whether the command line or the URL of an MCP
+// server holds a credential.
+func ServerCredential(command string, args []string, url string) bool {
+	line := &Value{Kind: List, Items: []*Value{Text(command), Text(url)}}
+	for _, arg := range args {
+		line.Items = append(line.Items, Text(arg))
+	}
+	return holdsCredential([]string{"args"}, line)
+}
+
 // secret reports whether v, the value of the option at path, is a credential
 // or holds one. In a group whose name is a credential's, such as an
 // environment or headers, a name the schema does not list may be anyone's.

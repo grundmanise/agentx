@@ -309,7 +309,7 @@ export const PluginDetail = ({
             {tabs.map((t) => (
               <TabsTrigger key={t.value} value={t.value} track={t.track}>
                 {t.label}
-                <span className="type-technical-sm text-text-caption">
+                <span className="type-technical-sm text-text-hint">
                   {t.count}
                 </span>
               </TabsTrigger>

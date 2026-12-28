@@ -57,6 +57,8 @@ export interface Run {
 export interface RunOptions {
   /** Stops the run when it passes; the result then has timedOut. */
   deadlineMs?: number;
+  /** The text the command reads on stdin. It is in no line of the activity log. */
+  stdin?: string;
 }
 
 export interface Resolution {
@@ -163,7 +165,7 @@ export interface Wire {
   run: (
     runId: string,
     args: readonly string[],
-    deadlineMs: number | undefined,
+    options: RunOptions,
     onLine: (line: RunLine) => void
   ) => Promise<RunResult>;
   cancel: (runId: string) => MaybePromise<boolean>;
@@ -239,12 +241,7 @@ export const run = (
   const lines = channel<RunLine>();
   const start = async (): Promise<RunResult> => {
     try {
-      const result = await wire.run(
-        runId,
-        args,
-        options.deadlineMs,
-        lines.push
-      );
+      const result = await wire.run(runId, args, options, lines.push);
       logCommandEnd(logged, result);
       return result;
     } catch (error) {

@@ -76,6 +76,7 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   await expect(cards).toHaveText([
     /^This machine/u,
     /^Hub/u,
+    /^Presentation/u,
     /^Skills/u,
     /^Editor/u,
     /^App/u,

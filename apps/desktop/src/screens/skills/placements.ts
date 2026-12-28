@@ -386,7 +386,7 @@ export const placedNowhere = (events: CliEvent[]): boolean =>
 /**
  * The toast after `config placement <id> <mode> --convert`, from its result: `<id> now places
  * <mode>s, <k> skills converted[, <s> skipped]`. A skipped skill is a copy edited in place, which
- * the CLI keeps.
+ * the CLI keeps. With none to convert, it says what the agent gets from now on.
  */
 export const convertedText = (
   events: CliEvent[],
@@ -396,7 +396,11 @@ export const convertedText = (
   const summary = summaryOf(events);
   const converted = firstNumber(summary, /(?<n>\d+) skills? converted/u) ?? 0;
   const skipped = firstNumber(summary, /(?<n>\d+) skipped/u) ?? 0;
-  const text = `Converted ${plural(converted, "skill")} in ${agent} to ${mode === "copy" ? "copies" : "symlinks"}`;
+  const kind = mode === "copy" ? "copies" : "symlinks";
+  const text =
+    converted > 0
+      ? `Converted ${plural(converted, "skill")} in ${agent} to ${kind}`
+      : `${agent} now gets ${kind}`;
   return skipped > 0
     ? `${text}. Kept ${skipped} edited ${skipped === 1 ? "copy" : "copies"}`
     : text;

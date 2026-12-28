@@ -80,7 +80,7 @@ const alignVariants = {
 // A column caption in `table.header-text`; `sticky` pins it to the top of a scrolling table, on
 // the content background so rows pass under it.
 const tableHeadVariants = cva(
-  "text-table-header-text px-2 pb-1.5 align-bottom font-normal wrap-break-word",
+  "type-table-header text-table-header-text px-2 pb-1.5 align-bottom wrap-break-word",
   {
     defaultVariants: { align: "start", sticky: false },
     variants: {

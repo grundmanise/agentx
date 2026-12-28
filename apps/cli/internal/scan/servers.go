@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/grundmanise/agentx/apps/cli/internal/agentconfig"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/mcp"
 )
@@ -136,6 +137,7 @@ func (s *Scan) composeServers() map[string]home.Handshake {
 			Handshake:     d.fresh != nil,
 			HandshakeErr:  failed,
 			Plugin:        d.plugin,
+			Secret:        agentconfig.ServerCredential(d.server.Command, d.server.Args, d.server.URL),
 		}
 		if d.disabled {
 			occ.Enabled = new(bool)

@@ -208,6 +208,24 @@ impl Supervisor {
         }
     }
 
+    /// What one run of the CLI that only reads wrote to stdout. An exit code other than 0 is an
+    /// error.
+    pub async fn read(&self, args: &[&str]) -> Result<String, String> {
+        let shell = self.shell().await;
+        let args: Vec<String> = args.iter().map(|arg| (*arg).to_owned()).collect();
+        let output = self
+            .command(&shell, &args)?
+            .stdin(Stdio::null())
+            .kill_on_drop(true)
+            .output()
+            .await
+            .map_err(|err| err.to_string())?;
+        if !output.status.success() {
+            return Err(ended(output.status.code(), None));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+
     fn command(&self, shell: &Shell, args: &[String]) -> Result<Command, String> {
         let (cli, _) = shell
             .cli

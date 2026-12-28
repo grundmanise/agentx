@@ -1,6 +1,6 @@
-// The editor a skill opens in (ADR 0013). The app finds the editors it knows on this machine, and
-// opens a skill's file in one of them or with a command line the user typed. The system's default
-// application is the opener plugin's, which the frontend calls itself. Nothing here runs a shell:
+// The editor a skill's file and an agent's own files open in (ADR 0013). The app finds the editors
+// it knows on this machine, and opens a file in one of them or with a command line the user typed.
+// The system's default application is the opener plugin's. Nothing here runs a shell:
 // a command line is split into a program and its arguments, the file's path is appended, and the
 // program runs with the login shell's environment, as the CLI does, so a program the user's
 // terminal finds is found here too.
@@ -275,6 +275,24 @@ pub fn in_scope(file: &Path, roots: &[PathBuf]) -> bool {
         .any(|root| file != root && file.starts_with(&root))
 }
 
+/// The files of an agent that may be opened: its configuration file and its instructions files, as
+/// the `agent` event that `agentx agent show` wrote to `stdout` declares them. None without one.
+pub fn agent_files(stdout: &str) -> Vec<PathBuf> {
+    let Some(event) = stdout
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find(|event| event["type"] == "agent")
+    else {
+        return Vec::new();
+    };
+    let instructions = event["instructions"].as_array().into_iter().flatten();
+    std::iter::once(&event["config"])
+        .chain(instructions)
+        .filter_map(|file| file["path"].as_str())
+        .map(PathBuf::from)
+        .collect()
+}
+
 /// How long a started editor is watched: one that exits within it with a failure did not open the
 /// file. A launcher that hands the file to a running editor exits at once with success, and one
 /// that keeps running, such as `code --wait`, is left to run.
@@ -513,6 +531,27 @@ mod tests {
         assert!(!in_scope(&library.join("mine/SKILL.md"), &[]));
 
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn agent_files_are_the_ones_the_event_declares() {
+        let stdout = concat!(
+            r#"{"type":"agent","path":"/home/me/.codex","config":{"path":"/home/me/.codex/config.toml"},"#,
+            r#""instructions":[{"path":"/home/me/.codex/AGENTS.md","link_to":"/home/me/.agents/AGENTS.md"}],"#,
+            r#""history":{"changes":[{"file":"/home/me/.codex/old.md"}]}}"#,
+            "\n",
+            r#"{"type":"result","ok":true}"#,
+            "\n"
+        );
+        assert_eq!(
+            agent_files(stdout),
+            [
+                PathBuf::from("/home/me/.codex/config.toml"),
+                PathBuf::from("/home/me/.codex/AGENTS.md"),
+            ]
+        );
+        assert!(agent_files(r#"{"type":"agent","config":null,"instructions":[]}"#).is_empty());
+        assert!(agent_files("not JSON\n").is_empty());
     }
 
     #[tokio::test]

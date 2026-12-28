@@ -270,8 +270,8 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `subgroup.source` | `gray-600` | The marketplace at the right end of a plugin's header. Below 4.5:1 on purpose: it is a secondary hint, and the plugin's name and count stay the first things read |
 | `list.guide` | `gray-700` | 1px guide line down the left of what a list's section toggle holds, under its chevron (§6 "Group header (lists)") |
 | `subgroup.hover` | `gray-920` | A section toggle under the pointer: a plugin's header, a source's header in the Update skills dialog |
-| `table.row-hover` | `gray-930` | Hover on Inbox update rows, server rows |
-| `table.header-text` | `gray-500` | Column captions |
+| `table.row-hover` | `gray-930` | Hover on Inbox update rows, server rows, agents and what an agent's sheet lists; the open agent's row |
+| `table.header-text` | `gray-200` | Column titles, lighter than the text of the rows under them |
 | `add-skill.row-hover` | `gray-880` | Hover on a skill row of the Add skill dialog |
 | `update-skills.row-hover` | `gray-880` | Hover on a skill row of the Update skills dialog, before its run |
 
@@ -325,10 +325,9 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 
 | Token | Primitive | Element |
 | --- | --- | --- |
-| `card.bg` | `gray-950` | Inbox card, agent client card, file-tree card, expanded review file card, a skill's card on the Sources list, a notification |
+| `card.bg` | `gray-950` | Inbox card, file-tree card, expanded review file card, a skill's card on the Sources list, a notification |
 | `card.border` | `gray-870` |  |
 | `card.title` | `gray-50` |  |
-| `card.text` | `gray-300` |  |
 | `card.tag` | `gray-500` | Mono tag beside a card title |
 | `card.subrow-hover` | `gray-930` | Sub-rows inside the App card |
 | `add-card.hover-border` | `gray-700` | Border of a skill's card on the Sources list while hovered (the card is `card.bg` with a `card.border`) |
@@ -337,9 +336,6 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `add-card.status-added` | `accent.primary` | Skill status: already added |
 | `add-card.status-taken` | `gray-400` | Skill status: name taken |
 | `add-card.status-remove` | `accent.danger` | Remove, in place of Added while hovered |
-| `agent-card.hover-border` | `gray-700` | Border of an Agents page card, or a Universal column, while hovered |
-| `agent-card.selected-bg` | `lime-400/6` | A selected Agents page card or Universal column |
-| `agent-card.selected-border` | `lime-400/50` |  |
 | `round-check.bg` | `accent.primary` | Fill of a selected round check (check `on-accent`), §6 "Round check" |
 | `round-check.ring` | `gray-700` | Ring of a round check that is not selected |
 | `source-card.bg` | `gray-950` | Card of the open source on Sources |
@@ -352,7 +348,6 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `source-card.fact-value` | `gray-50` | Fact value |
 | `banner.title` | `gray-50` | Banner title (bg/border/tile from `tone.*`) |
 | `banner.text` | `gray-300` |  |
-| `card.chip-ring` | `card.bg` | 2px ring behind overlapping agent client logos on a card (the Universal card) |
 
 #### Overlays (dialog, popover, palette, sheet, toast, floating bar)
 
@@ -497,6 +492,7 @@ Each row is a type token: a role with its face, size, weight, line height, track
 | `type.row-name` | sans | 14 | 500 |  |  |  | Row name |
 | `type.row-desc` | sans | 12.5 | 400 |  |  |  | Row description (`text.muted`, single line, ellipsis) |
 | `type.secondary` | sans | 13 | 400 |  |  |  | Secondary line (`text.hint`) |
+| `type.table-header` | sans | 13 | 500 |  |  |  | Column titles of every table (`table.header-text`) |
 | `type.button` | sans | 14 |  |  |  |  | Buttons; the variant sets the weight (600 primary, 500 others) |
 | `type.button-sm` | sans | 13.5 |  |  |  |  | Small buttons |
 | `type.pill` | sans | 11.5 | 600 |  |  |  | Pills, the letter of a monogram logo |
@@ -518,7 +514,6 @@ Each row is a type token: a role with its face, size, weight, line height, track
 | `type.detail-desc` | sans | 14.5 | 400 | 1.5 |  |  | Detail pane description (`text.muted`, `text-wrap:pretty`), selectable |
 | `type.banner-title` | sans | 14 | 500 |  |  |  | Banner title (`banner.title`); its text is `type.secondary` in `banner.text` |
 | `type.source-name` | sans | 16 | 500 |  |  |  | Source name on the card of the open source (`source-card.name`) |
-| `type.agent-card-name` | sans | 16 | 600 |  |  |  | Agent client name on an Agents page card, and the Universal card's title |
 | `type.timeline-entry` | sans | 13.5 | 400 | 20px |  |  | Timeline entry subject (`text.primary`); its line height is `timeline.line`, so the chevron beside it sits on the first line |
 | `type.timeline-meta` | sans | 12 | 400 |  |  |  | Timeline entry meta (`text.caption`) |
 | `type.notice` | sans | 13 | 400 | 1.5 |  |  | Stale bar text |
@@ -612,10 +607,22 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `subgroup.nested` | 56 | `pl-subgroup-nested` | Left inset of two levels of nesting: a plugin's rows, whose glyph sits under the plugin's name |
 | `list.guide-inset` | 20 | `left-list-guide` | The guide line's offset from the list's left edge, under a group's chevron |
 | `list.guide-nested-inset` | 48 | `left-list-guide-nested` | The second guide line's offset, under a plugin's chevron |
-| `table.header-height` | 40 | `h-table-header` | Sticky header (servers) |
-| `table.row-padding` | 16 | `p-table-row` | Server rows |
+| `table.header-height` | 40 | `h-table-header` | Sticky header (servers, agents) |
+| `table.row-padding` | 16 | `p-table-row` | Server rows, agents |
 | `table.col-gap` | 24 | `gap-x-table-col` |  |
-| `server.columns` | 1fr 170 130 120 | `grid-cols-server` | The columns of the server header row and rows: SERVER · TRANSPORT · TOOLS · AGENTS |
+| `server.columns` | 1fr 170 130 120 | `grid-cols-server` | The columns of the server header row and rows: Server · Transport · Tools · Agents |
+| `agents.columns` | 1.9fr 52 52 52 1.1fr (at least 92) 72 1.1fr (at least 108) 76 | `grid-cols-agent` | The columns of the Agents table |
+| `agents.option-columns` | 1.5fr 1fr 150 32 | `grid-cols-agent-option` | The columns of an agent's options |
+| `agents.change-columns` | 104 150 1fr 1.5fr 84 | `grid-cols-agent-change` | The columns of an agent's history |
+| `agents.skill-columns` | 1fr 1.6fr 0.8fr | `grid-cols-agent-skill` | The columns of an agent's skills |
+| `agents.server-columns` | 1fr 110 130 | `grid-cols-agent-server` | The columns of an agent's MCP servers |
+| `agents.plugin-columns` | 1.2fr 1fr 110 | `grid-cols-agent-plugin` | The columns of an agent's plugins |
+| `agents.option-change-columns` | 104 150 1fr auto | `grid-cols-agent-option-change` | The columns of one option's changes |
+| `agents.search-width` | 260 | `w-agent-search` | Search field over an agent's options |
+| `agents.view-width` | 220 | `w-agent-view` | Changed and All beside it |
+| `agents.placement-width` | 170 | `w-agent-placement` | Symlink and Copy |
+| `agents.filter-width` | 380 | `w-agent-filter` | Everyone, You and Outside over an agent's history |
+| `agents.name-width` | 130 | `w-agent-name` | An agent's name in the list of agents that read the universal instructions |
 
 ### Buttons, pills, controls
 
@@ -668,6 +675,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `input.search-padding` | 0 14 0 34 | `py-0 pr-input-search-right pl-input-search-left` | Room for the icon |
 | `input.label-gap` | 8 | `gap-input-label` | Label → field |
 | `input.textarea-height` | 88 | `h-textarea` | Create dialog description |
+| `input.inline-height` | 30 | `h-7.5` | An option's value on the Agents page |
 | `add-search.height` | 40 | `h-add-search` | Search field of the Sources screen, across the page |
 
 ### Cards, banners, tiles
@@ -685,11 +693,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `banner.text-width` | 240 | `min-w-banner-text basis-banner-text` | The narrowest an alert banner's text gets; narrower, its buttons wrap under it |
 | `banner.tile` | 32–34 |  |  |
 | `banner.text-gap` | 3 | `gap-banner-text` | Title → text |
-| `agent-card.padding` | 22 | `p-agent-card` | Agents page cards |
-| `agent-card.gap` | 12 | `gap-agent-card` | Grid gap |
-| `agent-card.logo` | 44 | `size-agent-card-logo` |  |
-| `universal-card.lead-width` | 260 | `w-universal-lead` | Lead column of the Universal card |
-| `universal-card.column-min-width` | 220 | `grid-cols-universal` | Narrowest client column of the Universal card |
+| `agent.logo` | 44 | `size-agent-logo` | The logo beside an agent's name in its sheet |
 | `plugin.tile` | 40 | `size-plugin-tile` | Plugin icon or monogram tile in the detail pane |
 | `plugin.row-tile` | 28 | `size-plugin-row-tile` | Plugin icon or monogram tile in a Plugins list row |
 | `plugin-details.gap` | 12 40 | `gap-y-plugin-details-y gap-x-plugin-details` | Between the details under a plugin's name (row, column) |
@@ -726,6 +730,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `hover-card.max-height` | the room from its trigger to the window's edge, less `popover.window-inset` | `max-h-hover-card` | Radix measures it, so it is a utility in `tokens.css` with no theme value; the hover card scrolls past it |
 | `tooltip.text-max-width` | 280 | `max-w-tooltip-text` | A tooltip that explains a term (`size="text"`); past it the sentence wraps |
 | `sheet.width` | the width the user dragged the sheet to, else 1120 | `w-sheet-dragged` | Every sheet: History, What's new and Activity log. The drag sets the variable on the sheet, so it is a utility in `tokens.css` that falls back to the theme value `--width-sheet` |
+| `sheet.beside-width` | the width the user dragged the sheet to, else 940 and at most 65% of the window | `w-sheet-beside-dragged` | A sheet beside the page, the same way, with `--width-sheet-beside` |
 | `sheet.min-width` | 420 | `min-w-sheet` | The narrowest a sheet drags to |
 | `sheet.max-width` | 90% of the window | `max-w-sheet` | The widest a sheet drags to, and opens at in a narrow window |
 | `sheet.handle-width` | 8 | `w-sheet-handle` | The drag handle on a sheet's left edge |
@@ -739,7 +744,6 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `adopt.list-max-height` | 420 | `max-h-adopt-list` | The adopt dialog's list of skills: it grows with its rows, so a reason under a skill shows whole, and scrolls past this |
 | `progress.height` | 6 | `h-progress` | The progress bar (§6 "Progress bar") |
 | `progress.value` | how far the bar is, 0 to 1, which it sets on itself | `w-progress-value` | The bar's fill. It changes with each step of the run, so it is a utility in `tokens.css` with no theme value |
-| `confirm.list-max-height` | 200 | `max-h-confirm-list` | The paths a confirm dialog lists, such as removing several agents; it scrolls past it |
 | `agent-picker.list-max-height` | 320 | `max-h-agent-picker-list` | The agent picker's list; it scrolls past it |
 | `add-skill.list-max-height` | 264 | `max-h-add-skill-list` | The Add skill dialog's lists of skills found and of agents; they scroll past it |
 | `add-skill.search-width` | 224 | `w-add-skill-search` | The search field beside the Add skill dialog's select-all row |
@@ -822,6 +826,7 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `shell.command-radius` | 9999 | Command field |
 | `shell.panel-radius` | 14 | Main panel |
 | `input.radius` | 9999 | Inputs and search fields |
+| `textarea.radius` | 12 | Text area |
 | `row.radius` | 12 | Split list rows |
 | `table.row-radius` | 14 | Server rows |
 | `popover.row-radius` | 10 | Popover rows, Reset button |
@@ -831,8 +836,6 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `card.tile-radius` | 10 | Icon tile |
 | `file-card.radius` | 16 | File tree card |
 | `banner.radius` | 18 |  |
-| `agent-card.radius` | 20 | Agents page cards |
-| `agent-column.radius` | 12 | A Universal column's hover and selected surface |
 | `add-card.radius` | 16 | A skill's card on the Sources list, and its row's focus outline |
 | `round-check.radius` | 50% | Hit area and focus outline of a round check |
 | `source-card.radius` | 18 | Card of the open source on Sources |
@@ -962,12 +965,12 @@ A control whose command runs is pending like a switch (§6 "Switch"): disabled a
 
 ### Agent client logo chip
 
-Round, `logo.bg`, inner padding by size (`logo.padding*`), the image contained. Sizes: 16 (filter chip), 20 (list rows, popover, collapsed AGENTS), 24 (server rows), 44 (agent client cards). Stacked logos overlap by `logo.overlap` with a `logo.ring` ring in the parent's background. Every logo names its client on hover in the Tooltip (§6 "Tooltip"), which opens at once. A logo whose control already shows the name or carries its own Tooltip (a toggle row, a logo toggle) shows none.
+Round, `logo.bg`, inner padding by size (`logo.padding*`), the image contained. Sizes: 16 (filter chip), 20 (list rows, popover, collapsed AGENTS), 24 (server rows), 44 (an agent's sheet, alone, never in a stack). Stacked logos overlap by `logo.overlap` with a `logo.ring` ring in the parent's background. Every logo names its client on hover in the Tooltip (§6 "Tooltip"), which opens at once. A logo whose control already shows the name or carries its own Tooltip (a toggle row, a logo toggle) shows none.
 
 - The logos are bundled (`src/assets/logos`) and never fetched. Each is the client's official mark as the vendor publishes it, never one drawn for the app.
 - A logo is never dimmed or greyed. A client that is off says so in text and in the title, and a server row shows only the agents that have the server on.
 
-- A stack that hides some clients ends with "+n" in `type.technical-sm` `text.hint`, 4px after the last logo (6px for 24 and 28px logos); after 44px logos, in `type.agent-card-name` `card.text`, 12px after. Pointing at the stack opens an agent list card (`AgentListCard`): a hover card (§6 "Hover card") that lists every client, drawn and hidden, a 16px logo beside each name in `type.secondary` `text.primary`, in two columns that scroll past `agent-list.max-height`. The card is as wide as the list, at most `popover.width`, so the list sits 14px inside every edge: the first logo 14px from the top, the longest name 14px from the right. The list runs to the card's top and bottom edges: its 10px padding (plus the row's own 5px above its logo) sits inside the scroll, at its start and end, so a scrolled row is cut at the card's edge, and a row cut at the bottom says the list scrolls. Its logos then name no client in a Tooltip of their own. It opens below the stack, ending at its right edge; for a stack inside a menu, it opens beside the menu instead, so it covers none of the menu's rows. Like a tooltip, a hover card stacks over a menu.
+- A stack that hides some clients ends with "+n" in `type.technical-sm` `text.hint`, 4px after the last logo (6px for 24 and 28px logos). Pointing at the stack opens an agent list card (`AgentListCard`): a hover card (§6 "Hover card") that lists every client, drawn and hidden, a 16px logo beside each name in `type.secondary` `text.primary`, in two columns that scroll past `agent-list.max-height`. The card is as wide as the list, at most `popover.width`, so the list sits 14px inside every edge: the first logo 14px from the top, the longest name 14px from the right. The list runs to the card's top and bottom edges: its 10px padding (plus the row's own 5px above its logo) sits inside the scroll, at its start and end, so a scrolled row is cut at the card's edge, and a row cut at the bottom says the list scrolls. Its logos then name no client in a Tooltip of their own. It opens below the stack, ending at its right edge; for a stack inside a menu, it opens beside the menu instead, so it covers none of the menu's rows. Like a tooltip, a hover card stacks over a menu.
 
 ### Agent filter chip
 
@@ -1142,44 +1145,35 @@ While files or folders are dragged over the app's window, `src/app/drop-to-hub.t
 
 A CLI refusal of what a field holds shows under the field as one paragraph, the message then the hint, in `type.notice` `tone.danger.fg`, as an alert (`src/components/problem-text.tsx`). `src/lib/problem-text.ts` sentence-cases each part and ends it with a full stop, and changes nothing else: commands, paths and the skill names the field knows keep the CLI's spelling. When the CLI's hint names a flag or a command, the field shows a hint in the app's own words that names its own control (`src/lib/app-hint.ts`). The error toast says a refusal the same way.
 
-### Agent client card (Agents page)
+### Agents table (Agents page)
 
-One card per agent configuration that takes a placement of its own, Universal aside (§6 "Universal card"), in a 4-column grid with `agent-card.gap`: `card.bg`, 1px `card.border`, `agent-card.radius`, `agent-card.padding`.
+Every agent configuration in one table, one row each: Universal first, the folder other agents read, then the others by how much they are used (`src/lib/agent-popularity.ts`). A column title sorts the others (§6 "Column title"); Universal stays first. The page title with the number of agents after it, `type.technical` `text.caption`. The columns are `agents.columns`: Agent, Skills, Servers, Plugins, Instructions, Config, Last change, and Remove. The rows reach `table.row-padding` past the title, so their text lines up with it.
 
-- Top row: the `agent-card.logo` logo on the left, the menu button on the right.
-- Then the name in `type.agent-card-name` `card.title`; the configuration path in `type.technical` `text.caption`, one line with an ellipsis; the counts in `type.secondary` `card.text`, numbers in `text.primary` 500. Each count but 0 is a link that underlines on hover and opens its screen, Skills, MCP servers or Plugins, with the agent filter set to that agent alone and the other filters cleared.
-- Last, at the card's foot so it lines up across a row: the placement, a `type.caption` `text.caption` caption over a full-width segmented control (§6 "Segmented control", on a card) with Symlink and Copy, the selected segment `segmented.neutral-selected`. A segmented control, not a switch or a menu: two named choices that both show at once, and it fits the narrowest card at the minimum window. Its `title` explains both choices.
-- The placement decides only how later placements in the configuration are made (an add, a place, a create, a fork): skills already placed keep their kind, so the counts do not move either. When the configuration holds skills of the other kind, the toast that confirms the change offers Convert existing, which converts them (`--convert`); its own toast counts what it converted and the edited copies it kept. A toast action and not a dialog: the change itself changes no file, so it needs no confirmation, and converting is the choice the user makes after it. The control shows the inventory's `placement` and is pending until the inventory that follows the command arrives.
+- A row: the 28px logo, the name in `type.row-name` over the folder in `type.technical-sm` `text.caption`, the counts, the agent's first instructions file and how many more, how many options its configuration file sets, and who changed one of its files last, over when. "–" stands where a value does not apply or cannot be read, so 0 is a real zero. A count but 0 opens its screen with the agent filter set to that agent alone; Instructions, Config and Last change open the agent at that tab.
+- A click anywhere else on the row, or Enter on the name (`src/components/row-button.tsx`), opens the agent beside the table (§6 "Sheet (agent)"). The open agent's row keeps `table.row-hover` with a 2px `row.selected-bar` at its left edge, and the table scrolls it into view.
+- Remove, a danger button, shows while the row is pointed at or holds the focus. Universal has none: the CLI refuses to remove it. It opens a confirm dialog with the directory that is deleted in `type.technical` `text.caption`, a ghost cancel and a danger confirm. The dialog closes at once and the button is disabled until the inventory that follows arrives, which takes the row away.
 
-### Removing an agent configuration (Agents page)
+### Column title
 
-- Every card and every client column of the Universal card has a ghost icon button with the `MoreIcon`, at the top right of a card and at the right of the name in a column, that opens a menu (§6 "Menu") with Remove. Universal's lead column has none: the CLI refuses to remove Universal, the folder other agents read.
-- Remove opens a confirm dialog: the directory that is deleted in `type.technical` `text.caption`, a ghost cancel and a danger confirm. The app asks nothing else: the user decides what goes, and the CLI deletes the directory whatever it holds.
-- The dialog closes at once and the menu button is disabled until the inventory that follows has arrived; the card goes with that inventory.
-
-### Selecting agents (Agents page)
-
-- A click on a card, or on a client column of the Universal card, selects it, anywhere but its controls and its path. The path is a link in `text.caption` that underlines on hover, shows the full path as its title and shows the directory in Finder. Each holds a `Toggle` with no mark of its own that covers it under its controls (`kind="agent-card"`, `kind="agent-column"`), so the keyboard reaches it and a screen reader hears "Select <name>"; its focus outline rings the card or column.
-- A card's border is `agent-card.hover-border` while hovered; a selected card takes `agent-card.selected-bg` and a `agent-card.selected-border` border. A column has no surface of its own, so the toggle draws one from just right of its divider to just short of the next (`agent-column.radius`), its hit area the same box, with the same hover border and the same selected fill and border.
-- While any agent is selected, the floating bar (§4 "Overlays") counts them, then holds a danger Remove and a ghost icon button that clears the selection. Remove opens the confirm dialog of removing an agent, which lists every directory it deletes, and runs one `config remove <id>... --yes`, which clears the selection. The bar's buttons are disabled, with a spinner before the count, until the inventory after its command arrives.
+A column title that sorts its table (`src/components/sort-head.tsx`), in every table of the Agents page and of its sheet: `type.table-header` `table.header-text`, `text.primary` under the pointer. The column the table is sorted by has a 12px arrow after its title, down for the newest, the most or Z first. The first click on a text sorts A to Z, on a date the newest first and on a count the most first; the next turns it around and the third goes back to the table's own order (`src/lib/table-sort.ts`). A row with nothing in the column goes last both ways. The order stays, in memory, from one agent, tab or page to the next.
 
 ### Round check
 
 A 20px ring in `round-check.ring`, filled with `round-check.bg` and an `on-accent` check when selected (`src/components/round-check.tsx`), in a 32px `Toggle` hit area (`round-check.radius`) that draws its focus outline inside. It selects a skill card on Sources (`kind="check"`).
 
-### Universal card (Agents page)
-
-One full-width card above the grid, the same surface, for the Universal configuration, whose folder is `~/.agents/skills`, and every configuration that reads that folder or whose own skills folder links to it. A lead column `universal-card.lead-width` wide is Universal's own card: the clients' logos stacked (`agent-card.logo`, ringed in `card.chip-ring`), at most three then "+n", whose hover lists every client (the agent list card); the title in `type.agent-card-name`, Universal's path, a line in `type.secondary` `card.text` and its skill count, which opens Skills filtered to Universal; at its foot, the placement, as on a card. The placement means what it means on a card (§6 "Agent client card"). Then one column per client behind a 1px `shell.divider` on its left: name, path and counts. The skill count opens Skills filtered to Universal, the server count MCP servers filtered to that client. The columns share the rest of the width and wrap into more rows when a row would make them narrower than `universal-card.column-min-width`. A column has no placement: its client sees what Universal holds, and has no placement of its own.
-
 ### Tabs
 
-shadcn's Tabs (`src/components/ui/tabs.tsx`) with its default look on our tokens: a `tabs.list-bg` track, `tabs.list-radius`, `tabs.list-height`, `tabs.list-padding`, as wide as its tabs; each tab `type.tab` in `tabs.text`, `tabs.trigger-radius`; the active one on `tabs.active-bg` with a 1px `tabs.active-border` edge and `tabs.active-text`. The active tab's content follows `tabs.gap` below. A tab can end with a count in `type.technical-sm` `text.caption`. With `fill` on `Tabs` and on each `TabsContent`, the tabs take the rest of the column's height and pass it to the content; what scrolls is the content's own child, such as a `Table` with `scroll`. A tall panel with no such child is clipped, not scrolled.
+shadcn's Tabs (`src/components/ui/tabs.tsx`) with its default look on our tokens: a `tabs.list-bg` track, `tabs.list-radius`, `tabs.list-height`, `tabs.list-padding`, as wide as its tabs; each tab `type.tab` in `tabs.text`, `tabs.trigger-radius`; the active one on `tabs.active-bg` with a 1px `tabs.active-border` edge and `tabs.active-text`. The active tab's content follows `tabs.gap` below. A tab can end with a count in `type.technical-sm` `text.hint`. With `fill` on `Tabs` and on each `TabsContent`, the tabs take the rest of the column's height and pass it to the content; what scrolls is the content's own child, such as a `Table` with `scroll`. A tall panel with no such child is clipped, not scrolled.
 
 Variant `side` is vertical tabs: a column of one-line rows beside the content, `type.technical` in `file-row.path`, `button` radius, `file-row.hover` under the pointer and on the active tab, whose text is `file-row.path-open`. The merge dialog's files use it (§6 "Merge dialog").
 
+### Empty
+
+shadcn's Empty (`src/components/ui/empty.tsx`): what a tab of an agent shows in place of its content. Centred across the top of the room it has, close under the tabs, an `xl` icon in `text.hint` in a tile (`card.bg`, 1px `card.border`, `card.radius`) over one line in `type.row-name`. A list that only its search or filter empties keeps a plain line where its rows were.
+
 ### Plugins screen
 
-The Plugins screen (`src/screens/plugins`) is a split, as Skills is: the list column on the left, the open plugin on the right. It is read-only: nothing on it installs, removes, enables or disables a plugin.
+The Plugins screen (`src/screens/plugins`) is a split, as Skills is: the list column on the left, the open plugin, which the route names (`/plugins/<key>`), on the right. It is read-only: nothing on it installs, removes, enables or disables a plugin.
 
 - The list column: the serif title and the plugin count, the search field (§6 "Inputs"), then the filter row: the Filter button, whose popover holds AGENTS, the agent configurations that hold a plugin, each its own choice with no Universal (§6 "Popover (Filter)"), the agents chip while any is checked, the expand toggle and the sort toggle (§6 "Skills list"). The expand toggle reads Collapse all while any group is open and collapses every group to its header, with the open plugin kept in the detail pane; it reads Expand all while all are collapsed and opens every group. It is disabled while the filters list no plugin. The sort toggle is A-Z by name at first, and each click flips between A-Z and Z-A. Disabled plugins sort with the rest and read as washed out.
 - The plugins, one row per plugin in one agent configuration in one version, are grouped by agent configuration, A to Z by its name. A group header is a section toggle (§6 "Group header (lists)", `level="group"`): the chevron, the configuration's 16px logo, its name and count. It pins to the top while its group shows, and a click collapses or expands the group. Every group is open at first; a plugin opened from Also installed in opens its group. The rows follow the nesting pattern there: inset by `subgroup.indent`, with the `list.guide` line under the chevron (`LIST_GUIDE`). A row (`src/components/list-row.tsx`) holds the `plugin.row-tile` tile, the name, the Disabled pill when the client turned the plugin off, and the version at the right end in `type.technical-sm` `text.hint`; under them, how many skills, servers and hooks it brings, in `type.row-desc`. A disabled plugin's name and counts are at `row.off`; its tile is not.
@@ -1244,7 +1238,7 @@ A list of entries, no dots or connector. Subject `type.timeline-entry` `text.pri
 
 ### Menu
 
-A list of actions under a button (`src/components/ui/dropdown-menu.tsx`): `menu.min-width`, `menu.radius`, `overlay.bg` with 1px `overlay.border` and `menu.shadow`, `menu.padding`, `menu.offset` below its trigger and aligned to its end, `popover.window-inset` from the window's edges. It flips above its trigger when there is more room there, is at most `menu.max-height` high and scrolls past it, and is at most `menu.max-width` wide. A row is `menu.row-radius`, `menu.row-hover` when pointed at or focused, with a `type.body` `text.primary` line over a `type.technical-sm` `text.caption` line such as a path. In Show in Finder's menu, a place's first line starts with its agent's 20px logo; a place of several agents, such as symlinks that lead to one place, is one row, its line the agents' logos stacked (ringed in `overlay.chip-ring`), at most four, then "+n" for the rest, which opens an agent list card (`AgentListCard`) to the menu's left. Universal is the logos of the agents that read its folder, first in the menu and in the stack; while none does, it is its own logo and name. A symlink's caption is a neutral pill (§6 "Pills (status)") at the right of its first line, centred on it: Symlink, or Library when it leads into the library. Escape, its trigger or a click outside closes it. The menu is not modal: the page under it stays live, so a click outside also acts on what it hits, as with a popover. A modal menu makes the whole page inert while it is open, which costs a style recalculation of every element when it opens and again when it closes, so it lags on a long list. No animation.
+A list of actions under a button (`src/components/ui/dropdown-menu.tsx`): `menu.min-width`, `menu.radius`, `overlay.bg` with 1px `overlay.border` and `menu.shadow`, `menu.padding`, `menu.offset` below its trigger and aligned to its end, or to its start for a value in a table, `popover.window-inset` from the window's edges. It flips above its trigger when there is more room there, is at most `menu.max-height` high and scrolls past it, and is at most `menu.max-width` wide. A row is `menu.row-radius`, `menu.row-hover` when pointed at or focused, with a `type.body` `text.primary` line over a `type.technical-sm` `text.caption` line such as a path. In Show in Finder's menu, a place's first line starts with its agent's 20px logo; a place of several agents, such as symlinks that lead to one place, is one row, its line the agents' logos stacked (ringed in `overlay.chip-ring`), at most four, then "+n" for the rest, which opens an agent list card (`AgentListCard`) to the menu's left. Universal is the logos of the agents that read its folder, first in the menu and in the stack; while none does, it is its own logo and name. A symlink's caption is a neutral pill (§6 "Pills (status)") at the right of its first line, centred on it: Symlink, or Library when it leads into the library. Escape, its trigger or a click outside closes it. The menu is not modal: the page under it stays live, so a click outside also acts on what it hits, as with a popover. A modal menu makes the whole page inert while it is open, which costs a style recalculation of every element when it opens and again when it closes, so it lags on a long list. No animation.
 
 ### Button group
 
@@ -1280,10 +1274,11 @@ shadcn's Hover Card (`src/components/ui/hover-card.tsx`) shows rich content, suc
 
 ### Sheet
 
-Every sheet (History, What's new, Activity log) has the same frame and the same default width.
+Every sheet has the same frame. The modal ones (History, What's new, Activity log) share a default width.
 
 - `sheet.width`, `sheet.inset` from the top, right and bottom, `sheet.bg` with 1px `sheet.border`, `sheet.radius`, `overlay.shadow`, `sheet.padding`, over `shell.scrim`. Title `type.dialog-title`, the subject's name under it in `type.technical` `text.caption`, a ghost close at the top right; Escape closes it too.
 - A `sheet.handle-width` handle on its left edge drags its width between `sheet.min-width` and `sheet.max-width`. The handle shows `sheet.handle` on hover and while it drags, and `shell.focus-ring` on focus. A double click or Home brings back the default. Each sheet keeps the width the user left it at in localStorage, so it opens at that width after the app restarts too.
+- `kind="beside"` is a sheet beside the page (the agent's on Agents), `sheet.beside-width` wide with no scrim: the page stays readable and live. It takes the focus itself on opening, so no control in it shows a focus ring or a tooltip unasked. A click on the page closes it, except where the caller keeps it open, such as on a row that switches what it shows; a click on what lies over it (a toast, a menu, a dialog) does not. Escape closes it, except in a field, where the field takes it.
 
 ### Sheet (History)
 
@@ -1297,6 +1292,20 @@ The sheet frame (§6 "Sheet"), for what an update changes before the user takes 
 - While the changes are read, every file the update check lists has its row, open unless the user closed it, over the loading pane of the File list (§6 "File list"), as high as its stand-in, with the spinner in the first one only. When the patches come in, the stand-ins fade out over them, so the blocks keep their place.
 - A patch with no lines to show and a failed read each say so in `type.secondary` `text.hint`; a failed read adds the CLI's message in `type.technical-sm` `text.caption` and raises no error toast.
 - An update from another machine cannot be diffed before it is taken: the sheet lists its files in the same card, status and path, with no chevron.
+
+### Sheet (agent)
+
+An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table stays readable and live, and a click on another row shows that agent in the same sheet. The `agent.logo` logo and the name with Remove after it. Two ghost icon buttons before Close go to the agent above and below in the table, and so do the arrow keys, unless a field, a menu, a tab list, a segmented control or a dialog takes them. The tab stays while the agent changes. Then the tabs Skills, MCP servers and Plugins, these three with their counts, Instructions, Config and History. Every agent has all of them, so none moves from one agent to the next, but for Universal, which has Skills, Instructions and History only; on a tab it does not have, it shows its first, and the tab comes back with the next agent. A count is 0 when there is nothing, and there is none where agentx does not read them. A tab with nothing to show is an Empty (§6 "Empty") with its own icon.
+
+- Skills, MCP servers and Plugins each list what the agent has, as it alone has it, in a table A to Z whose captions pin to its top: a skill, its description and where it comes from (`agents.skill-columns`); a server over its URL or command, its transport and its tools, or "Turned off" (`agents.server-columns`); a plugin with its tile, what it brings and its version (`agents.plugin-columns`). They are read-only: a click anywhere on a row opens the skill, the server or the plugin on its own screen, which drops a filter that hides it.
+- Over the skills, how the agent holds them, in a block of its own (`card.bg`, 1px `card.border`, `card.radius`): its name in `type.row-name` over what the choice means in `type.secondary` `text.hint`, and at the right a segmented control of Symlink and Copy. An agent that reads Universal's folder has no such control: it sees what Universal holds. A change of the control converts the skills already there too, but for a copy edited in place, and the toast that confirms it says how many it kept.
+- Every change is one command, saved as it is made, with a toast that names the file and offers Undo. There is no Undo for a file that did not exist. What a command changed shows when the inventory after it arrives, with the toast, once.
+- What is typed and not saved is kept per agent, in memory, and shows again with its field: no change of agent, tab or page asks about it or loses it.
+- Config lists the options the file sets, or all the agent has; the search looks through all of them. Options are in the groups the file has them in, to any depth, after the options in no group. A group is a row like the others: how many options it holds in place of a value, with a chevron after it as after a value that opens, and its last change, that of any option in it. A click anywhere on it opens it, and it stays open for the agent until the app quits. What it holds stands 20px further in; the other columns keep their places. A `shell.divider` line stands between the options and groups at the top alone, so an open group reads as one block. The search shows what matches with its groups open. `agents.option-columns`: the name, as the file has it, in `type.technical` over what it does in `type.row-desc`, the value, who changed it last. A value is edited in place: a switch, a menu of its choices, or a field (§6 "Inputs"), which saves on Enter or as it is left and takes back what was typed on Escape. A list, an object or a long text shows its size and opens a text area under its row, with Save. An option that is not set shows its default, dimmed. An empty text that is set says so, dimmed. One that goes against the agent's schema has a 12px triangle in `accent.attention` after its name, with no tooltip, and so does a closed group that holds one; it is saved all the same. A credential shows as it is, or covered (§6 "Covered value"). The last row, which stays in view under the options that scroll, is Add option: a click anywhere on it turns it into fields in the columns of the table, for a name and a value, with a menu of Text, Number and Group before the value, and Cancel and Add; a group takes no value and shows open. Sorted by a column (§6 "Column title"), a group stands among the options beside it, and the options in it are sorted too. An open group ends in the same row in `type.secondary` `text.hint`, which adds to that group. The value goes to the file as it was typed. The changes of an option open under its row, each with Undo or Restore.
+- A configuration file that does not parse shows an attention alert (§6 "Alert") with where, and Open in editor, in place of the options.
+- Instructions shows its files in one card, a row each, open, over the Code pane, as a skill's files are (§6 "File list"). At the end of a row, always shown: who changed the file last and when, and Edit, which puts a text area in place of the Code pane. A file that is not there has a card with its place and Create file. Above the files is a row with a switch that makes the agent read the universal instructions and says what that changes. Universal lists every agent with that switch. A switch that would replace a file with a text has that file beside it, and asks first in a confirm dialog. One the CLI cannot change is disabled, with its reason. Under the list, a neutral Alert (§6 "Alert") holds a prompt for any other agent, with a Copy button. When a file changes while its text is edited, an alert over the text offers to load the new text or to keep one's own.
+- History lists every change, the newest first, `agents.change-columns`: when, who, the option or file, what went struck through before what came, and Undo, or Restore for a change a later one replaced, while the row is pointed at or holds the focus. A segmented control filters it by who. A changed instructions file opens its lines in a Code pane under the row.
+- Who is "You" in `text.secondary`, for a change made in agentx, or "Outside agentx" in `text.hint`, whose tooltip says who that can be.
 
 ### Sheet (Activity log)
 
@@ -1339,14 +1348,22 @@ A key or key combination such as `esc` or `⌘K` (`KbdGroup` and `Kbd`, `src/com
 
 `input.height`, `input.bg`, `input.border`, `input.radius`, padding 0 `input.padding-x`, `type.input`; focus `input.border-focus`. `type.input-mono` for URLs and commands. Search fields are shadcn's Input Group (`src/components/ui/input-group.tsx`): the magnifier on the left, in `input.placeholder` like the placeholder. List search field (Input `list-search`): `input.search-height`, `input.radius`, `input.search-padding`, `type.secondary`, the `xs` magnifier. Sources search (Input `search`): `add-search.height`, the same radius and padding, `type.input`, the `sm` magnifier. The name of a set in the sidebar (Input `nav`): 32 high, `shell.nav-radius`, `type.nav`, its text where the nav item's label is.
 
+- An option's value in a row (Input `inline`): `input.inline-height`, `type.technical-sm`, no border and no fill until it is pointed at (`input.border`) or holds the focus (`input.bg`), so a list of fields reads as a list of values.
+- A text of several lines (`src/components/ui/textarea.tsx`): `input.bg`, `input.border`, `textarea.radius`, `type.code`, as tall as its `rows`, the same focus and danger borders.
+
+### Covered value
+
+A value that holds a credential, while Hide sensitive values is on (§6 "Settings"): an agent's option in Config and History, and the URL or command of an MCP server. It shows as dots (`text-covered`), also while its field holds the focus. While it is pointed at or holds the focus, an `xs` eye follows the last dot (`src/components/reveal-button.tsx`): a click shows the value, and a click on the crossed-out eye covers it again.
+
 ### Settings
 
-The Settings page (`src/screens/settings`): the serif page title, then one card per area, `settings.card-gap` apart and at most `settings.max-width` wide: This machine, Hub, Skills, Editor, App, Snapshot.
+The Settings page (`src/screens/settings`): the serif page title, then one card per area, `settings.card-gap` apart and at most `settings.max-width` wide: This machine, Hub, Presentation, Skills, Editor, App, Snapshot.
 
 - A card is shadcn's Card (`src/components/ui/card.tsx`, `SettingsCard` in `src/screens/settings/section.tsx`): `card.bg` with a 1px `card.border` and `card.radius`, padded `settings.card-padding`: its title in `type.settings-label` `text.primary`, then its rows, a 1px `card.border` hairline between two of them. A card with nothing to show is left out.
 - A row is shadcn's Item (`src/components/ui/item.tsx`, `SettingsRow`), `settings.row-padding` above and below: the setting's name in `type.body` `text.primary` over its line in `type.secondary` `text.muted` at the left, its control at the right (a switch, small buttons, a value), up to three fifths of the row. What shows under the row, such as a field, a hint or a result, comes `settings.row-gap` below it. A switch row is a label, so a click anywhere on it toggles the switch (§6 "Switch").
 - Inputs are `input.height`; a field at the right of a row is `settings.control-width` wide. Paths and ids are `type.technical`, ids in `text.hint`.
 - A failure under a field is a refusal under a field (§6 "Refusal under a field").
+- Presentation holds Hide sensitive values, off by default, which covers every value that holds a credential (§6 "Covered value"). It is about the screen alone; nothing else changes.
 - This machine: the label field, the machine id, then where the library is and how much the store takes. The store is measured each time Settings shows, and its value says so until the measurement ends.
 - Editor holds an app preference, not a machine setting (ADR 0013): it runs no command and saves the moment it changes. A radio group (§6 "Radio group") lists the editors found on this machine, and one chosen before that is gone since, so the choice still shows. A custom command is a mono input under the group, saved on Enter or when it loses focus, with a hint under it in `type.secondary` `text.hint`. Under them, the Open editor after creating a skill switch, off by default, another app preference.
 - App holds app preferences too (ADR 0013, ADR 0019). Its first row is the app's name and version, then under it when the app last checked, as a date and time ("Last checked Dec 1 at 09:42"; Not checked yet before a check), then two inline links: Release notes, this version's GitHub release (none for a build that is no release, 0.0.0), and All releases, the releases page. At the right one button: Check for updates, secondary, which reads Checking… and is pending (§6) while it runs; with no update, a plain toast says so. Once a check finds an update, the line says it is available, Release notes becomes What's new, both until the app restarts, and the button follows the title bar (§6 "App update (title bar)"): Update, primary; Installing with the percent from 0%, `aria-busy`, the percent in a slot as wide as "100%" as on the pill; Restart to update, primary. It is one button through every phase, from Check for updates on: a morph button (§6 "Morph button"), so its width and colours ease to the next phase's. Either the pill or this button starts the install, and both show its phases; the download shows on the pill's rim alone. Then Update track, a segmented control (§6 "Segmented control", on the card) of Stable and Nightly, Nightly by default in a nightly build and Stable in a release; a change checks again in the background, so the title bar follows it. Then the Automatic update checks switch row, on by default. On macOS the last row is Terminal command: where `agentx` runs from in a terminal, with Install, which links the app's CLI as `~/.local/bin/agentx` and, when the login shell's `PATH` lacks that folder, adds it in the shell's startup file (no administrator's password), or Remove once that link is there. Another `agentx` that comes first on `PATH` is named with its path, and the row has no button: Install would not run, and the app's own link, if there, stays until the other one is removed. Install replaces only the app's own link or a link to nothing, never another `agentx`. A browser has no app, so there the card is left out. The wording is in `src/screens/settings/app.tsx`.
@@ -1435,7 +1452,7 @@ Nothing loops forever, and nothing waits on purpose. Two things loop, each only 
 - File row: the meta and the Show in Finder button swap by opacity in `.15s`.
 - Files read (`animate-code-reveal`, `animate-code-loading-out`): when a skill's files come in, the blurred stand-in SKILL.md and its spinner fade out while the real SKILL.md fades in, its blur going from `code.loading-blur` to none, both `.3s ease-out`. A skill whose files are already read shows them at once.
 - Dialogs and the palette: shadcn's own open and close classes (tw-animate-css). The content fades and zooms from 95% in `.2s`, and back the same way when it closes; its `shell.scrim-strong` fades in and out in `.15s`.
-- Sheets (History, What's new, Activity log): shadcn's own open and close classes for a sheet on the right side (tw-animate-css), in the one `Sheet` (`src/components/ui/sheet.tsx`). The sheet slides in from past the window's right edge (`sheet.slide`: its width plus `sheet.inset`) in `.5s`, and back out in `.3s`, `ease-in-out`, and takes no clicks on the way out; its `shell.scrim` fades in and out with it.
+- Sheets: shadcn's own open and close classes for a sheet on the right side (tw-animate-css), in the one `Sheet` (`src/components/ui/sheet.tsx`). The sheet slides in from past the window's right edge (`sheet.slide`: its width plus `sheet.inset`) in `.5s`, and back out in `.3s`, `ease-in-out`, and takes no clicks on the way out; the `shell.scrim` of a modal one fades in and out with it.
 - Popovers (the sync status, the Filter popovers): shadcn's own open and close classes. The popover fades in and zooms from 95% at `popover.origin`, sliding 8px in from its trigger's side, in `.15s`; it fades and zooms out the same way when it closes, and takes no clicks on the way out.
 - Floating bar (`animate-floating-bar`, `animate-floating-bar-out`): it slides up from below the window's bottom edge (its height plus `floating-bar.offset`) as it fades in, `.28s` ease-out, when it appears. Once nothing is selected and no install runs, it slides back down below the edge as it fades out, `.22s` ease-in, still showing what it last showed, and takes no clicks on the way out (`src/screens/sources/action-bar.tsx`, `FloatingActionBar`). Selected again before it is gone, it stays.
 - Progress rim (`src/components/progress-rim/progress-rim.tsx`, `rim-progress.ts`, `rim-shader.ts`): the progress of a long command on the rim of a pill. While `skill add` runs, two arcs of light grow on the floating bar's border from its bottom centre, up each side, and meet at the top. A WebGL shader draws them on a canvas 26px larger than the bar on each side: a thin line in `floating-bar.rim` with `floating-bar.rim-flow` drifting through it, a soft glow outward that breathes, light that is faint at the tail and brightest at the head, and a 42px soft leading edge. The rim fades in over `.5s`. It never shows the CLI's steps as they come, since they arrive in bursts (three per skill and a rescan): it creeps toward 90% on its own, as a browser's loading bar does, and the steps only raise the floor it eases toward, at most 16% a second, so it never jumps and never reads as done before the run is. When the run ends, the end takes `1.79s`, and each phase is a share of it, so the whole end gets longer or shorter at once: the rim eases into 100% over the first 67% and the two arcs join from 33.5% to 83.8%; from 67% to 90.5% a bright band sweeps from the top centre back down both sides (smootherstep), its light rising fast and falling away; from 92.2% the rim fades out (smootherstep). Only then does the bar close if no skill is selected. A stopped or failed run drains back toward the bottom centre fast (`8` a second) and fades as it goes: it takes `.31s`, and fades from 16% of it (smootherstep). Reduced motion turns the sweep into one brief brightening of the whole rim. Reduced motion keeps the light still; the progress itself still grows. When the pill changes size, the rim is drawn again at the new size before the pill is shown, so it never blinks out. Without WebGL nothing is drawn and the bar keeps the same timing. The same rim, `sm`, runs on the title bar's sync pill while Publish all runs (§6 "Publish status (title bar)"): a canvas 14px larger than the pill, with a glow and head at 0.45 of the size and 0.55 of the brightness, so it reads as a hint beside the label, which still counts the skills. On so small a pill the joined ring would outshine the sweep, so as its arcs join the ring turns faint (its line at 0.45 of the light and 0.8 of the width, its glow at 0.15) and the band, unchanged, stands out from it.

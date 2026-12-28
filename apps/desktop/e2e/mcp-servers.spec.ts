@@ -75,10 +75,10 @@ test.describe("rows", () => {
       "slack",
     ]);
     await expect(table(page).getByRole("columnheader")).toHaveText([
-      "SERVER",
-      "TRANSPORT",
-      "TOOLS",
-      "AGENTS",
+      "Server",
+      "Transport",
+      "Tools",
+      "Agents",
     ]);
 
     // A remote server declared by two agents: its URL, one pill, serve's tool count, two logos.

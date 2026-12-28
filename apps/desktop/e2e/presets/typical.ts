@@ -5,6 +5,7 @@ import { firstClass } from "./agents.ts";
 import {
   addAgents,
   agentx,
+  claudeOptions,
   claudePlugins,
   claudeServers,
   codexConfig,
@@ -185,6 +186,52 @@ export const typical = (m: Machine): void => {
       command: "docker",
       env: { DATABASE_URL: "postgres://localhost:5432/app" },
       type: "stdio",
+    },
+  });
+  claudeOptions(m, {
+    agent: { description: "Agent that runs the main thread", type: "string" },
+    allowedHttpHookUrls: {
+      description: "URLs that hooks may call",
+      items: { type: "string" },
+      type: "array",
+    },
+    alwaysThinkingEnabled: {
+      description: "Think before every answer",
+      type: "boolean",
+    },
+    autoUpdatesChannel: {
+      default: "latest",
+      description: "Release channel to follow",
+      enum: ["stable", "latest"],
+    },
+    cleanupPeriodDays: {
+      default: 30,
+      description: "Days to keep sessions",
+      type: "integer",
+    },
+    enabledPlugins: {
+      additionalProperties: { type: "boolean" },
+      description: "Plugins that are on",
+      type: "object",
+    },
+    env: {
+      properties: {
+        ANTHROPIC_API_KEY: { type: "string" },
+        ANTHROPIC_MODEL: { description: "Model to use", type: "string" },
+      },
+      type: "object",
+    },
+    model: { description: "Model that new sessions use", type: "string" },
+    permissions: {
+      properties: {
+        allow: {
+          description: "Tools that run without a question",
+          items: { type: "string" },
+          type: "array",
+        },
+        defaultMode: { enum: ["default", "acceptEdits", "plan"] },
+      },
+      type: "object",
     },
   });
   codexConfig(m, {
