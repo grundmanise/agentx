@@ -9,7 +9,7 @@ An agent's options and instructions are changed by the user, by agentx, by the c
 
 ## Decision
 
-- agentx keeps, per agent, what its files last said and each change since, in agentx home and nowhere else. A change is of one option or one instructions file, with what was there before, so that it can be undone.
+- agentx keeps, per agent, what its files last said and each change since, in agentx home and nowhere else. A change is of one option or one instructions file, with what was there before, so that it can be undone. A group of options that came or went whole, such as an MCP server, is one change.
 - agentx records its own changes as it makes them, as the user's. Any other is found by comparing the files with the last record, when serve scans and when the history is asked for, and is "outside agentx".
 - A credential is kept as any other value, so that its change can be undone. The history is a file only its owner can read, as the agent's own is, and is never in telemetry, the hub or a snapshot.
 

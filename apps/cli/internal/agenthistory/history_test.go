@@ -1,6 +1,7 @@
 package agenthistory
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -81,7 +82,7 @@ func TestRecord(t *testing.T) {
 	changes, texts := m.record(Outside)
 	equal(t, "changes", len(changes), 3)
 	text, model, token := changes[0], changes[1], changes[2]
-	equal(t, "option", model.Option, "model")
+	equal(t, "option", strings.Join(model.Option, " "), "model")
 	equal(t, "values", string(model.Old)+" "+string(model.New), `"opus" "sonnet"`)
 	equal(t, "when", model.At, stamp(at))
 	equal(t, "who", model.By, Outside)
@@ -109,6 +110,26 @@ func TestRecord(t *testing.T) {
 		t.Fatal(err)
 	}
 	equal(t, "who can read the history", info.Mode().Perm(), 0o600)
+}
+
+func TestAGroupThatComesOrGoesIsOneChange(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t)
+	last := func(text string) string {
+		m.write(".claude/settings.json", text, time.Now())
+		changes, _ := m.record(Outside)
+		var out []string
+		for _, c := range changes {
+			out = append(out, fmt.Sprintf("%s: %s to %s %t", agentconfig.NameOf(c.Option), string(c.Old), string(c.New), c.Secret))
+		}
+		return strings.Join(out, "\n")
+	}
+	equal(t, "at first", last(`{}`), "")
+	first := `mcp › a:  to {"command":"x","env":{"K":"s"}} true`
+	equal(t, "a group with several options", last(`{"mcp": {"a": {"command": "x", "env": {"K": "s"}}}}`), first)
+	second := `mcp › a › command: "x" to "y" false`
+	equal(t, "one option in it", last(`{"mcp": {"a": {"command": "y", "env": {"K": "s"}}}}`), second+"\n"+first)
+	equal(t, "the group gone", last(`{}`), `mcp › a: {"command":"y","env":{"K":"s"}} to  true`+"\n"+second+"\n"+first)
 }
 
 func TestRecordLeavesOutWhatIsUniversals(t *testing.T) {

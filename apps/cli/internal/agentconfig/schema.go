@@ -14,7 +14,7 @@ import (
 )
 
 // schemaSource is where the maker of an agent client publishes the JSON
-// schema of its configuration file, and how much of it is a list of options.
+// schema of its configuration file.
 type schemaSource struct {
 	latest string
 	// release is where the schema of one release is, with * for its version,
@@ -22,15 +22,12 @@ type schemaSource struct {
 	// publishes the latest alone.
 	release, program string
 
-	depth int             // how many objects deep the options go; what lies deeper is an object's value
-	whole map[string]bool // objects that are one option for all that
-	drop  map[string]bool // what a file of the user's does not take
+	drop map[string]bool // what a file of the user's does not take
 }
 
 var schemaSources = map[string]schemaSource{
 	"claude-code": {
-		latest: "https://json.schemastore.org/claude-code-settings.json", depth: 1,
-		whole: set("hooks"),
+		latest: "https://json.schemastore.org/claude-code-settings.json",
 		// Per https://code.claude.com/docs/en/settings-reference.md the first
 		// takes effect in managed settings alone, which not every description
 		// says, and the others are read from ~/.claude.json.
@@ -43,14 +40,14 @@ var schemaSources = map[string]schemaSource{
 	"codex": {
 		latest:  "https://raw.githubusercontent.com/openai/codex/main/codex-rs/core/config.schema.json",
 		release: "https://raw.githubusercontent.com/openai/codex/rust-v*/codex-rs/core/config.schema.json",
-		program: "codex", depth: 1,
+		program: "codex",
 	},
 	"gemini-cli": {
 		latest:  "https://raw.githubusercontent.com/google-gemini/gemini-cli/main/schemas/settings.schema.json",
 		release: "https://raw.githubusercontent.com/google-gemini/gemini-cli/v*/schemas/settings.schema.json",
-		program: "gemini", depth: 3,
+		program: "gemini",
 	},
-	"opencode": {latest: "https://opencode.ai/config.json", depth: 1},
+	"opencode": {latest: "https://opencode.ai/config.json"},
 }
 
 func set(keys ...string) map[string]bool {
@@ -99,7 +96,7 @@ func (a Agent) SchemaURL(version string) string {
 // SaveSchema keeps s as the machine's copy, unless it names no option. Call
 // it under the lock of agentx home.
 func (a Agent) SaveSchema(s Schema) error {
-	if len(schemaSources[a.ID].options(s.Doc)) == 0 {
+	if read := parseSchema(s.Doc, nil); len(read.properties(read.doc)) == 0 {
 		return errors.New("the schema at " + s.URL + " names no option")
 	}
 	b, err := json.Marshal(s)
@@ -112,22 +109,21 @@ func (a Agent) SaveSchema(s Schema) error {
 	return home.WriteFile(a.schemaPath(), b, 0o644)
 }
 
-// options is every option the schema doc names, by key.
-func (source schemaSource) options(doc []byte) []Option {
-	s := schema{schemaSource: source}
-	if json.Unmarshal(doc, &s.doc) != nil {
-		return nil
-	}
-	s.walk(object(s.resolve(s.doc)["properties"]), "", 0)
-	slices.SortFunc(s.options, func(a, b Option) int { return cmp.Compare(a.Key, b.Key) })
-	return s.options
+// schema is a maker's schema, read. A part of it that says nothing, as every
+// part of the zero schema does, takes any name and any value.
+type schema struct {
+	doc  map[string]any
+	drop map[string]bool
+	hash string // of its text
 }
 
-// schema reads the options out of a maker's schema.
-type schema struct {
-	schemaSource
-	doc     map[string]any
-	options []Option
+func parseSchema(text []byte, drop map[string]bool) *schema {
+	s := &schema{drop: drop}
+	if json.Unmarshal(text, &s.doc) != nil {
+		return &schema{}
+	}
+	s.hash = Hash(text)
+	return s
 }
 
 func object(v any) map[string]any { m, _ := v.(map[string]any); return m }
@@ -169,35 +165,62 @@ var (
 	outdated = regexp.MustCompile(`(?i)\bdeprecated\b|\blegacy\b.*\buse\b`)
 )
 
-func (s *schema) walk(properties map[string]any, prefix string, depth int) {
-	for name, v := range properties {
-		p := s.resolve(object(v))
-		key := prefix + name
-		about := cmp.Or(text(p["description"]), text(p["markdownDescription"]), text(p["title"]))
-		if name == "$schema" || strings.Contains(name, ".") || s.drop[key] || p["deprecated"] == true ||
-			managed.MatchString(about) || outdated.MatchString(sentence(about)) {
-			continue
+// hides reports whether an option is left out while the file does not set it:
+// one the maker has given up, or that no file of the user's takes.
+func (s *schema) hides(name string, p map[string]any, top bool) bool {
+	about := describe(p)
+	return top && s.drop[name] || p["deprecated"] == true || managed.MatchString(about) || outdated.MatchString(sentence(about))
+}
+
+func describe(p map[string]any) string {
+	return cmp.Or(text(p["description"]), text(p["markdownDescription"]), text(p["title"]))
+}
+
+// shapes are the forms a property can have: its alternatives, or itself.
+func (s *schema) shapes(p map[string]any) []map[string]any {
+	p = s.resolve(p)
+	var out []map[string]any
+	for _, word := range []string{"anyOf", "oneOf"} {
+		alternatives, _ := p[word].([]any)
+		for _, a := range alternatives {
+			out = append(out, s.shapes(object(a))...)
 		}
-		o := s.option(p)
-		o.Key = key
-		if inner := object(p["properties"]); o.Type == TypeObject && len(inner) > 0 && depth < s.depth && !s.whole[key] {
-			s.walk(inner, key+".", depth+1)
-			continue
-		}
-		o.Description = sentence(about)
-		if d, ok := p["default"]; ok && d != nil {
-			switch d := d.(type) {
-			case []any, map[string]any:
-			case string:
-				if d != "" {
-					o.Default, _ = json.Marshal(d)
-				}
-			default:
-				o.Default, _ = json.Marshal(d)
+	}
+	if len(out) == 0 || p["properties"] != nil {
+		out = append(out, p)
+	}
+	return out
+}
+
+// properties are the options of a group by name.
+func (s *schema) properties(p map[string]any) map[string]any {
+	out := map[string]any{}
+	for _, shape := range s.shapes(p) {
+		for name, about := range object(shape["properties"]) {
+			if _, ok := out[name]; !ok {
+				out[name] = about
 			}
 		}
-		s.options = append(s.options, o)
 	}
+	return out
+}
+
+// below is what the schema says of the option name in the group p. listed is
+// whether it has it by its name, and fits whether the group takes it: one that
+// names its options takes no other unless it says what those are.
+func (s *schema) below(p map[string]any, name string) (about map[string]any, listed, fits bool) {
+	if about, ok := s.properties(p)[name]; ok {
+		return s.resolve(object(about)), true, true
+	}
+	for _, shape := range s.shapes(p) {
+		if more, ok := shape["additionalProperties"].(map[string]any); ok {
+			return s.resolve(more), false, true
+		}
+		if shape["properties"] == nil && shape["additionalProperties"] != false && slices.Contains([]string{TypeAny, TypeObject}, s.typed(shape).Type) {
+			fits = true
+		}
+	}
+	return nil, false, fits
 }
 
 // jsonTypes is what a value of each option type is in JSON.
@@ -207,15 +230,29 @@ var jsonTypes = map[string]string{
 	TypeObject: "object",
 }
 
-// option is the type and choices of a property. Of alternatives, choices and
-// then the first one say the type, and the option accepts the rest too.
+// option is what a property says of an option.
 func (s *schema) option(p map[string]any) Option {
+	o := s.typed(p)
+	o.Description = sentence(describe(p))
+	switch d := p["default"].(type) {
+	case nil, []any, map[string]any:
+	default:
+		if d != "" {
+			o.Default, _ = json.Marshal(d)
+		}
+	}
+	return o
+}
+
+// typed is the type and choices of a property. Of alternatives, choices and
+// then the first one say the type, and the option accepts the rest too.
+func (s *schema) typed(p map[string]any) Option {
 	for _, word := range []string{"anyOf", "oneOf"} {
 		alternatives, _ := p[word].([]any)
 		var out Option
 		var others []string
 		for _, a := range alternatives {
-			o := s.option(s.resolve(object(a)))
+			o := s.typed(s.resolve(object(a)))
 			switch {
 			case text(s.resolve(object(a))["type"]) == "null":
 			case o.Type == TypeAny:
@@ -283,7 +320,7 @@ func (s *schema) option(p map[string]any) Option {
 	if types[0] == "array" {
 		o.Type = TypeList
 		items := s.resolve(object(p["items"]))
-		if item := s.option(items); len(item.Accepts) > 0 || item.Type != TypeString && item.Type != TypeEnum {
+		if item := s.typed(items); len(item.Accepts) > 0 || item.Type != TypeString && item.Type != TypeEnum {
 			o.Type, o.Accepts = TypeAny, nil
 		}
 	}
