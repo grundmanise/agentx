@@ -214,6 +214,9 @@ test("a hidden value shows no text, is replaced by what is typed and offers no U
   const secret = sheet(page).getByLabel("env.DOCS_TOKEN", { exact: true });
   await expect(secret).toHaveValue("");
   await expect(secret).toHaveAttribute("placeholder", "Hidden");
+  await secret.fill("m");
+  await secret.fill("");
+  await secret.press("Enter");
   const set = ["agent", "set", "claude-code", "env.DOCS_TOKEN", "--unlisted"];
   cli.register(set, { events: [claudeAgent] });
   await secret.fill("made-up");
@@ -224,6 +227,53 @@ test("a hidden value shows no text, is replaced by what is typed and offers no U
   );
   await expect(secret).toHaveValue("");
   expect(cli.stdins).toEqual([{ args: set, text: '"made-up"' }]);
+
+  // Taken out it is gone for good, so that asks first.
+  const unset = ["agent", "unset", "claude-code", "env.DOCS_TOKEN"];
+  cli.register(unset, { events: [claudeWith("env.DOCS_TOKEN")] });
+  await sheet(page)
+    .getByRole("button", { name: "More actions for env.DOCS_TOKEN" })
+    .click();
+  await page.getByRole("menuitem", { name: "Remove" }).click();
+  expect(later(cli)).toHaveLength(1);
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: "Remove" })
+    .click();
+  await expect(secret).toHaveCount(0);
+  expect(later(cli).at(-1)).toEqual([...unset, "--json"]);
+});
+
+test("a list that changed while it was edited is not overwritten", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  await sheet(page)
+    .getByRole("button", { name: "permissions.allow: 1 entry" })
+    .click();
+  const list = sheet(page).getByRole("textbox", { name: "permissions.allow" });
+  await list.fill("Read\nEdit");
+  const theirs = claudeWith("permissions.allow", ["Read", "Write"]);
+  cli.register(["agent", "unset", "claude-code", "model"], {
+    events: [theirs],
+  });
+  cli.register(["agent", "show", "claude-code"], { events: [theirs] });
+  const model = sheet(page).getByRole("textbox", {
+    exact: true,
+    name: "model",
+  });
+  await model.fill("");
+  await model.press("Enter");
+  await expect(sheet(page).getByRole("note")).toContainText(
+    "permissions.allow changed since you started"
+  );
+  await expect(list).toHaveValue("Read\nEdit");
+  await expect(
+    sheet(page).getByRole("button", { name: "Save" })
+  ).toBeDisabled();
+  await sheet(page).getByRole("button", { name: "Load the new text" }).click();
+  await expect(list).toHaveValue("Read\nWrite");
 });
 
 test("a refused value stays in its field, with why", async ({ cli, page }) => {
@@ -428,6 +478,10 @@ test("History says who changed what, by filter, with the lines of a file and Und
   await changes.getByRole("button", { name: "Undo" }).click();
   await expect(toasts(page).getByText("Saved to")).toBeVisible();
   expect(cli.stdins.map((s) => s.text)).toEqual(['["Read","Edit"]']);
+
+  // The change is no longer the last word, so its row goes back to what it brought.
+  await changes.hover();
+  await expect(changes.getByRole("button", { name: "Restore" })).toBeVisible();
 });
 
 test("choosing Copy runs config placement, the control follows the next inventory, and Convert converts the skills already there", async ({

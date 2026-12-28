@@ -86,8 +86,8 @@ const onArrowKey = (event: KeyboardEvent) => {
 };
 
 const stepButtons = [
-  { by: -1, key: "↑", label: "Previous agent", track: "agents.previous" },
-  { by: 1, key: "↓", label: "Next agent", track: "agents.next" },
+  { by: -1, key: "←", label: "Previous agent", track: "agents.previous" },
+  { by: 1, key: "→", label: "Next agent", track: "agents.next" },
 ] as const;
 
 const Steps = ({ id, inventory }: { id: string; inventory: InventoryEvent }) =>
@@ -104,7 +104,7 @@ const Steps = ({ id, inventory }: { id: string; inventory: InventoryEvent }) =>
             stepAgent(by);
           }}
         >
-          <span className={cn("flex", by === -1 ? "-rotate-90" : "rotate-90")}>
+          <span className={cn("flex", by === -1 && "rotate-180")}>
             <ChevronIcon size="sm" />
           </span>
         </Button>

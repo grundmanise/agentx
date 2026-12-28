@@ -12,20 +12,12 @@ import type {
 import { AgentLogo } from "#/components/agent-logo.tsx";
 import { Markdown } from "#/components/markdown.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
-import { notify } from "#/components/toast.tsx";
-import {
-  Alert,
-  AlertAction,
-  AlertContent,
-  AlertDescription,
-  AlertTile,
-  AlertTitle,
-} from "#/components/ui/alert.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
 import { openInEditor } from "#/lib/editor.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
+import { ChangedSince } from "#/screens/agents/changed-since.tsx";
 import {
   draftKey,
   dropDraft,
@@ -91,56 +83,6 @@ const UniversalSwitch = ({
   );
 };
 
-/** The file changed while the user edited it: their text stays, and they choose. */
-const ChangedSince = ({
-  file,
-  draft,
-  onDraft,
-}: {
-  file: InstructionFile;
-  draft: Draft;
-  onDraft: (draft: Draft) => void;
-}) => (
-  <Alert tone="attention">
-    <AlertTile tone="attention" />
-    <AlertContent>
-      <AlertTitle>{`${fileName(file.path)} changed since you started`}</AlertTitle>
-      <AlertDescription>
-        Your text is still here and not saved.
-      </AlertDescription>
-    </AlertContent>
-    <AlertAction>
-      <Button
-        variant="ghost"
-        size="sm"
-        track="agents.file-load"
-        onClick={() => {
-          onDraft({ base: file.hash, text: file.text });
-          notify("Loaded the new text", {
-            label: "Undo",
-            onClick: () => {
-              onDraft(draft);
-            },
-            track: "agent-toast.undo-load",
-          });
-        }}
-      >
-        Load the new text
-      </Button>
-      <Button
-        variant="secondary"
-        size="sm"
-        track="agents.file-keep"
-        onClick={() => {
-          onDraft({ base: file.hash, text: draft.text });
-        }}
-      >
-        Keep my text
-      </Button>
-    </AlertAction>
-  </Alert>
-);
-
 /** The rows of a file's editor: as many as its text, but no more than fit the sheet. */
 const MIN_ROWS = 8;
 const MAX_ROWS = 24;
@@ -170,8 +112,9 @@ const FileEditor = ({
     <div className="flex flex-col gap-3">
       {changed && !pending && (
         <ChangedSince
-          file={file}
+          name={fileName(file.path)}
           draft={draft}
+          now={{ base: file.hash, text: file.text }}
           onDraft={(next) => {
             setDraft(key, next);
           }}

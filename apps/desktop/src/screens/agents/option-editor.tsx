@@ -8,6 +8,7 @@ import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
+import { ChangedSince } from "#/screens/agents/changed-since.tsx";
 import {
   draftKey,
   dropDraft,
@@ -17,7 +18,7 @@ import {
 } from "#/screens/agents/drafts.ts";
 import type { Draft } from "#/screens/agents/drafts.ts";
 import { optionLabel, saveOptionDraft } from "#/screens/agents/edit.ts";
-import { editText, HIDDEN } from "#/screens/agents/options.ts";
+import { baseOf, editText, HIDDEN } from "#/screens/agents/options.ts";
 import type { EditorKind } from "#/screens/agents/options.ts";
 import { usePending } from "#/store/runner.ts";
 
@@ -109,6 +110,8 @@ export const OptionEditor = ({
   }, [focus]);
   const key = draftKey(agent, "option", option.key);
   const pending = usePending(optionLabel(agent, option.key));
+  const base = baseOf(option);
+  const changed = draft.base !== undefined && draft.base !== base;
   const hint = [
     hints[kind],
     option.hidden === true
@@ -119,6 +122,16 @@ export const OptionEditor = ({
     .join(". ");
   return (
     <div ref={editor} className="col-span-full flex flex-col gap-2 py-1">
+      {changed && !pending && (
+        <ChangedSince
+          name={option.key}
+          draft={draft}
+          now={{ base, text: editText(option) }}
+          onDraft={(next) => {
+            setDraft(key, next);
+          }}
+        />
+      )}
       <Textarea
         ref={area}
         aria-label={option.key}
@@ -130,7 +143,7 @@ export const OptionEditor = ({
         )}
         value={draft.text}
         onChange={(e) => {
-          setDraft(key, { text: e.target.value });
+          setDraft(key, { base: draft.base ?? base, text: e.target.value });
         }}
       />
       <div className="flex items-center gap-2">
@@ -156,7 +169,7 @@ export const OptionEditor = ({
           variant="primary"
           size="sm"
           track="agents.option-save"
-          disabled={pending || draft.text === editText(option)}
+          disabled={pending || changed || draft.text === editText(option)}
           aria-busy={pending}
           onClick={() => {
             void saveOptionDraft(agent, option);

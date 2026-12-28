@@ -87,9 +87,12 @@ const FileDiff = ({
   );
 };
 
-interface Undo {
+/** The way back a change offers. */
+interface Way {
   /** The label of the control the command belongs to. */
   label: string;
+  /** "Undo" while the change is the last word, "Restore" once a later one followed it. */
+  name: "Restore" | "Undo";
   title: string;
   run: () => Promise<unknown>;
 }
@@ -102,28 +105,42 @@ const optionOf = (event: AgentEvent, key: string): AgentOptionValue =>
     type: "any",
   };
 
-const optionUndo = (
+const words = (latest: boolean, what: "text" | "value") =>
+  latest
+    ? ({
+        name: "Undo",
+        title: `Put back the ${what} from before this change`,
+      } as const)
+    : ({
+        name: "Restore",
+        title: `Go back to the ${what} this change brought`,
+      } as const);
+
+const optionWay = (
   event: AgentEvent,
-  { hidden, old }: AgentFileChange,
+  { hidden, old, new: brought }: AgentFileChange,
   key: string
-): Undo | undefined => {
+): Way | undefined => {
   const option = optionOf(event, key);
+  const latest = sameValue(brought, option.value);
+  const value = latest ? old : brought;
   return event.config === null ||
     event.config.error !== undefined ||
     hidden === true ||
-    sameValue(old, option.value)
+    sameValue(value, option.value)
     ? undefined
     : {
+        ...words(latest, "value"),
         label: optionLabel(event.id, key),
-        run: async () => await saveOption(event.id, option, old),
-        title: "Put back the value from before this change",
+        run: async () => await saveOption(event.id, option, value),
       };
 };
 
-const universalUndo = (event: AgentEvent, on: boolean): Undo | undefined =>
+const universalWay = (event: AgentEvent, on: boolean): Way | undefined =>
   event.universal?.changeable === true && event.universal.reads !== on
     ? {
         label: universalLabel(event.id),
+        name: "Undo",
         run: async () => await setUniversal(event, on),
         title: on
           ? "Read the universal instructions again"
@@ -132,51 +149,56 @@ const universalUndo = (event: AgentEvent, on: boolean): Undo | undefined =>
     : undefined;
 
 /**
- * How to undo a change; undefined when the app does not know what was there before it, or it is
- * there now.
+ * How to take back a change that nothing followed, or to go back to one that a later one replaced,
+ * so that neither drops a later change unsaid. Undefined when the app does not know what was there,
+ * or it is there now.
  */
-const undoOf = (
+const wayOf = (
   event: AgentEvent,
   change: AgentFileChange,
   file: InstructionFile | undefined
-): Undo | undefined => {
+): Way | undefined => {
   if (change.option !== undefined) {
-    return optionUndo(event, change, change.option);
+    return optionWay(event, change, change.option);
   }
-  const { new_text: now, old_text: old = ABSENT } = change;
+  const { new_text: now = ABSENT, old_text: old = ABSENT } = change;
   if (now === AS_UNIVERSAL || old === AS_UNIVERSAL) {
-    return universalUndo(event, old === AS_UNIVERSAL);
+    return universalWay(event, old === AS_UNIVERSAL);
   }
-  const text = event.history.texts[old];
+  const latest = now === file?.hash;
+  const wanted = latest ? old : now;
+  const text = event.history.texts[wanted];
   if (
     file === undefined ||
     file.error !== undefined ||
     text === undefined ||
-    old === file.hash
+    wanted === file.hash
   ) {
     return undefined;
   }
   return {
+    ...words(latest, "text"),
     label: fileLabel(event.id, change.file),
     run: async () => await writeFile(event.id, file, text),
-    title: "Put back the text from before this change",
   };
 };
 
-const UndoButton = ({ undo }: { undo: Undo }) => {
-  const pending = usePending(undo.label);
+const WayButton = ({ way }: { way: Way }) => {
+  const pending = usePending(way.label);
   return (
     <Button
       variant="ghost"
       size="target"
-      track="agents.change-undo"
-      title={undo.title}
+      track={
+        way.name === "Undo" ? "agents.change-undo" : "agents.change-restore"
+      }
+      title={way.title}
       disabled={pending}
       onClick={() => {
-        void undo.run();
+        void way.run();
       }}
     >
-      Undo
+      {way.name}
     </Button>
   );
 };
@@ -192,7 +214,7 @@ const ChangeRow = ({
 }) => {
   const [open, setOpen] = useState(false);
   const shown = useShownPath();
-  const undo = undoOf(
+  const way = wayOf(
     event,
     change,
     event.instructions.find((f) => f.path === change.file)
@@ -236,7 +258,7 @@ const ChangeRow = ({
         <ChangedValue change={change} />
       )}
       <span className="flex justify-end opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
-        {undo !== undefined && <UndoButton undo={undo} />}
+        {way !== undefined && <WayButton way={way} />}
       </span>
       {open && (
         <div className="border-code-border rounded-textarea col-span-full min-w-0 overflow-hidden border">

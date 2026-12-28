@@ -72,6 +72,10 @@ export const editText = (o: AgentOptionValue): string => {
     : JSON.stringify(o.value, null, 2);
 };
 
+/** What a draft of a list, an object or a long text is written from, to tell a newer value by. */
+export const baseOf = (o: AgentOptionValue): string =>
+  JSON.stringify(o.value ?? null);
+
 /**
  * What a typed text stands for: a value, `undefined` for an empty text, which takes the option out,
  * or why it is none.

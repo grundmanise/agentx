@@ -7,7 +7,7 @@ import type { Problem } from "#/store/store.ts";
 
 export interface Draft {
   text: string;
-  /** For a file, the hash of the text the draft was written from. */
+  /** What the draft was written from: the hash of a file's text, or an option's value as JSON. */
   base?: string;
   /** Why it could not be saved. */
   problem?: Problem;

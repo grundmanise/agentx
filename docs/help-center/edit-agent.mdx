@@ -12,7 +12,7 @@ agentx knows the files of Claude Code, Codex, the Grok Build CLI, GitHub Copilot
 Open **Agents**. Each row holds one agent: its skills, MCP servers and plugins, its instructions file, how many options are set, and who changed it last. A dash means the value does not apply to that agent, or agentx cannot read it.
 
 - Select a number to see those skills, servers or plugins.
-- Select a row to open the agent beside the table. Select another row, or press `↑` or `↓`, to go to another agent.
+- Select a row to open the agent beside the table. Select another row, or press an arrow key, to go to another agent.
 - Press `Esc` or select an empty spot of the page to close it.
 
 ## Change an option
@@ -25,9 +25,11 @@ Only that option changes in the file. A message confirms the change; select **Un
 
 To take an option out of the file, open its **⋯** menu and select **Reset to default**.
 
-A credential shows as **Hidden**. Type a new value to replace it. agentx keeps no copy of the old one, so this change has no **Undo**.
+A credential shows as **Hidden**. Type a new value to replace it. agentx keeps no copy of the old one, so this change has no **Undo**, and agentx asks before it removes one.
 
 If the file does not parse, agentx tells you which line to mend and does not change the file. Select **Open in editor** to fix it.
+
+If an agent changes a list while you edit it, agentx keeps your text and saves nothing until you choose which one to keep.
 
 ## Edit the instructions
 
@@ -51,7 +53,7 @@ The line beside each agent says what turning it on does. An agent that has instr
 
 ## See who changed what
 
-Open the agent and select **History**. It lists each change with its time, who made it, and what was there before. Choose **You**, **Agents** or **Outside** to see only those changes, and select **Undo** on a row to put back what was there before it.
+Open the agent and select **History**. It lists each change with its time, who made it, and what was there before. Choose **You**, **Agents** or **Outside** to see only those changes, and select **Undo** on a row to put back what was there before it. A change that a later one replaced has **Restore** instead, which goes back to what that change brought.
 
 To see the changes of one option, open its **⋯** menu in **Config** and select **History**.
 

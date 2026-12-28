@@ -17,7 +17,7 @@ import {
 } from "#/screens/agents/drafts.ts";
 import type { Draft } from "#/screens/agents/drafts.ts";
 import { isOpen } from "#/screens/agents/open.ts";
-import { parseText, sameValue } from "#/screens/agents/options.ts";
+import { HIDDEN, parseText, sameValue } from "#/screens/agents/options.ts";
 import { fileName, homeOf, shownPath } from "#/screens/agents/paths.ts";
 import { loadAgent } from "#/store/loaders.ts";
 import { agentx, problemOf } from "#/store/runner.ts";
@@ -110,8 +110,9 @@ const keepUnsaved = (
 };
 
 /**
- * Saves what the user typed for `option`, when it says another value than the file has. What cannot
- * be saved stays in the field, with why.
+ * Saves what the user typed for `option`, when it says another value than the file has. A
+ * credential's field starts empty, so an empty one keeps the credential. What cannot be saved stays
+ * in the field, with why.
  */
 export const saveOptionDraft = async (
   agent: string,
@@ -126,6 +127,10 @@ export const saveOptionDraft = async (
       optionLabel(agent, option.key)
     )
   ) {
+    return;
+  }
+  if (option.value === HIDDEN && draft.text === "") {
+    dropDraft(key);
     return;
   }
   const parsed = parseText(option, draft.text);

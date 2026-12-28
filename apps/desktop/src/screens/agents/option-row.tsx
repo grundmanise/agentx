@@ -22,6 +22,7 @@ import {
 import { optionLabel, saveOption } from "#/screens/agents/edit.ts";
 import { FieldValue, OptionEditor } from "#/screens/agents/option-editor.tsx";
 import {
+  baseOf,
   editorOf,
   editText,
   isSet,
@@ -30,6 +31,7 @@ import {
   valueText,
 } from "#/screens/agents/options.ts";
 import { ChangedValue, LastChange, When, Who } from "#/screens/agents/who.tsx";
+import { Confirm } from "#/screens/settings/confirm.tsx";
 import { usePending } from "#/store/runner.ts";
 
 interface OptionProps {
@@ -157,7 +159,7 @@ const LargeValue = ({
         aria-expanded={open}
         onClick={() => {
           if (!open) {
-            setDraft(key, { text: editText(option) });
+            setDraft(key, { base: baseOf(option), text: editText(option) });
             onOpen();
           } else if (draftOf(key)?.text === editText(option)) {
             dropDraft(key);
@@ -227,36 +229,60 @@ const RowMenu = ({
   agent,
   option,
   onHistory,
-}: OptionProps & { onHistory: () => void }) => (
-  <DropdownMenu>
-    <DropdownMenuTrigger asChild>
-      <Button
-        variant="ghost"
-        size="icon"
-        track="agents.option-menu"
-        aria-label={`More actions for ${option.key}`}
-      >
-        <MoreIcon />
-      </Button>
-    </DropdownMenuTrigger>
-    <DropdownMenuContent>
-      <DropdownMenuItem track="agents.option-history" onSelect={onHistory}>
-        <span className="type-body text-text-primary">History</span>
-      </DropdownMenuItem>
-      <DropdownMenuItem
-        track="agents.option-reset"
-        onSelect={() => {
-          dropDraft(draftKey(agent, "option", option.key));
-          void saveOption(agent, option);
+}: OptionProps & { onHistory: () => void }) => {
+  const [confirming, setConfirming] = useState(false);
+  const action = option.listed ? "Reset to default" : "Remove";
+  const reset = () => {
+    dropDraft(draftKey(agent, "option", option.key));
+    void saveOption(agent, option);
+  };
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            track="agents.option-menu"
+            aria-label={`More actions for ${option.key}`}
+          >
+            <MoreIcon />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuItem track="agents.option-history" onSelect={onHistory}>
+            <span className="type-body text-text-primary">History</span>
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            track="agents.option-reset"
+            onSelect={() => {
+              if (option.hidden === true) {
+                setConfirming(true);
+              } else {
+                reset();
+              }
+            }}
+          >
+            <span className="type-body text-text-primary">{action}</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Confirm
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Remove ${option.key}?`}
+        description="It holds a credential that agentx keeps no copy of, so this can't be undone."
+        action="Remove"
+        track="remove-option-dialog.confirm"
+        cancelTrack="remove-option-dialog.cancel"
+        onConfirm={() => {
+          setConfirming(false);
+          reset();
         }}
-      >
-        <span className="type-body text-text-primary">
-          {option.listed ? "Reset to default" : "Remove"}
-        </span>
-      </DropdownMenuItem>
-    </DropdownMenuContent>
-  </DropdownMenu>
-);
+      />
+    </>
+  );
+};
 
 const noChanges: AgentFileChange[] = [];
 
