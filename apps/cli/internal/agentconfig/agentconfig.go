@@ -1,8 +1,7 @@
 // Package agentconfig reads and edits the files an agent client is set up
 // with: its configuration file, option by option, and its global
-// instruction files. An edit changes what it is about and nothing else, a
-// file that does not parse is never written, and a credential never leaves
-// the package.
+// instruction files. An edit changes what it is about and nothing else, and
+// a file that does not parse is never written.
 package agentconfig
 
 import (

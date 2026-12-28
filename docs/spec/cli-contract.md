@@ -133,7 +133,7 @@ Each entry of `config.options`:
 | `description` | string | one sentence; absent when unknown |
 | `listed` | boolean | whether the client's maker lists the option; `false` for one agentx knows from the file alone |
 | `value` | any JSON value | what the file sets; absent when the file does not set the option |
-| `hidden` | boolean | `true` when `value` holds a credential, written as `(hidden)`; absent otherwise |
+| `secret` | boolean | `true` when `value` is a credential or holds one, for a client that hides them on screen; absent otherwise |
 
 `machine`, emitted by every `agentx machine` command, and the `machine` field of the [inventory](#inventory):
 
@@ -581,7 +581,7 @@ Off takes away exactly that. On makes an empty `~/.agents/AGENTS.md` when there 
 
 **Writing.** An edit reads the file, checks it and replaces it by temp file, fsync and rename under the lock, and rewrites `version` like every mutation. It is not journaled: it writes one file. A symlink stays one and the file it leads to is written, with the permissions it had. A read-only file, a file larger than 1 MB, one that is not UTF-8, and one that changed between the read and the write are exit code 6. A new configuration file is readable by its owner alone.
 
-**Credentials.** No command prints one. A value is hidden when a name on the way to it names a credential, such as `apiKey`, `token`, `password` or `authorization`, when it is in a map of environment variables or headers under a name the option list does not know, or when the text itself looks like a credential, such as one that starts with `ghp_`, a URL with a password or an `api_key` in its query, or a command that sends an `X-API-Key` header. `(hidden)` stands in its place, inside an object or a list too, and given back in a value it keeps what the file has there, so that a client can edit the rest of an object. Where the file has nothing hidden, `(hidden)` is exit code 1. An instructions file is a text for agents and is shown as it is. Nothing of either kind of file goes into telemetry, the hub or a snapshot.
+**Credentials.** `agent show` gives every value as the file has it, and says with `secret` which ones are a credential or hold one, so that a client can hide them on screen. A value is one when a name on the way to it names a credential, such as `apiKey`, `token`, `password` or `authorization`, when it is in a map of environment variables or headers under a name the option list does not know, or when the text itself looks like a credential, such as one that starts with `ghp_`, a URL with a password or an `api_key` in its query, or a command that sends an `X-API-Key` header. Nothing of either kind of file goes into telemetry, the hub or a snapshot.
 
 ## Machine identity
 

@@ -306,7 +306,7 @@ export interface SettingsSource {
 export interface AgentOptionValue extends AgentOption {
   listed: boolean;
   value?: unknown;
-  hidden?: boolean;
+  secret?: boolean;
 }
 
 export interface LibraryCandidate {
