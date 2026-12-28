@@ -24,18 +24,18 @@ const collator = new Intl.Collator(undefined, {
 const isNothing = (value: number | string | undefined) =>
   value === undefined || value === "";
 
-/** A copy of `rows` sorted by a column; rows that tie keep their order. */
+/** A copy of `rows` sorted by a column; rows that tie, or with no `sort` all, keep their order. */
 export const sortRows = <Row>(
   rows: readonly Row[],
   columns: readonly Column<Row>[],
-  sort: Sort
+  sort: Sort | undefined
 ): Row[] => {
-  const column = columns.find(({ title }) => title === sort.column);
+  const column = columns.find(({ title }) => title === sort?.column);
   if (column === undefined) {
     return [...rows];
   }
   const keyed = rows.map((row) => ({ row, value: column.by(row) }));
-  const way = sort.down ? -1 : 1;
+  const way = sort?.down === true ? -1 : 1;
   keyed.sort((a, b) => {
     if (isNothing(a.value) || isNothing(b.value)) {
       return Number(isNothing(a.value)) - Number(isNothing(b.value));
@@ -50,9 +50,9 @@ export const sortRows = <Row>(
 /** What a click on a column sorts by: it, then the other way, then what the table starts sorted by. */
 export const nextSort = (
   { title, down = false }: Pick<Column<never>, "down" | "title">,
-  sort: Sort
+  sort: Sort | undefined
 ): Sort | undefined => {
-  if (sort.column !== title) {
+  if (sort?.column !== title) {
     return { column: title, down };
   }
   return sort.down === down ? { column: title, down: !down } : undefined;
@@ -60,8 +60,11 @@ export const nextSort = (
 
 const useSorts = create<Partial<Record<string, Sort>>>(() => ({}));
 
-/** What `table` is sorted by, `standard` until a click says otherwise, and what sorts it. */
-export const useTableSort = (table: string, standard: Sort) => {
+/**
+ * What `table` is sorted by, `standard` until a click says otherwise, and what sorts it. With no
+ * `standard`, the table starts in an order that no column holds.
+ */
+export const useTableSort = (table: string, standard?: Sort) => {
   const sort = useSorts((sorts) => sorts[table]) ?? standard;
   return {
     onSort: (column: Pick<Column<never>, "down" | "title">) => {

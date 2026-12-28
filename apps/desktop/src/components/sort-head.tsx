@@ -13,10 +13,10 @@ export const SortHead = ({
 }: Tracked & {
   column: Pick<Column<never>, "down" | "title">;
   /** What the table is sorted by. */
-  sort: Sort;
+  sort: Sort | undefined;
   onSort: (column: Pick<Column<never>, "down" | "title">) => void;
 }) => {
-  const sorted = sort.column === column.title;
+  const sorted = sort?.column === column.title;
   return (
     <Button
       variant="column"

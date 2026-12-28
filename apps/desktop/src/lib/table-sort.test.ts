@@ -23,6 +23,11 @@ const rows: Row[] = [
 
 const cases = [
   {
+    names: ["skill-10", "beta", "Alpha", "", "skill-9"],
+    of: "nothing",
+    sort: undefined,
+  },
+  {
     names: ["Alpha", "beta", "skill-9", "skill-10", ""],
     of: "a text, whatever its case, with its numbers as numbers",
     sort: { column: "Name", down: false },

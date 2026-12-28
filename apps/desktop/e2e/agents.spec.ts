@@ -144,7 +144,7 @@ test("the keyboard opens an agent, goes to the next and closes it, and a field k
   ).toHaveAttribute("aria-current", "true");
 
   await page.keyboard.press("ArrowDown");
-  await expect(title(page, "Codex")).toBeVisible();
+  await expect(title(page, "Cursor")).toBeVisible();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(title(page, "Universal")).toBeVisible();
@@ -483,6 +483,7 @@ test("a table starts sorted, a click on a column sorts by it, and the arrow keys
 
   // The agents behind the open one sort too, all but Universal.
   const agents = page.getByRole("table", { name: "Agents" });
+  await agents.getByRole("button", { exact: true, name: "Agent" }).click();
   await agents.getByRole("button", { name: "Agent sorted up" }).click();
   await expect(title(page, "Claude Code")).toBeVisible();
   await expect(agents.locator("tbody").getByRole("row").nth(0)).toContainText(
