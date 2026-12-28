@@ -433,6 +433,8 @@ export class MockCli {
   readonly cancels: string[] = [];
   /** The deadline of every run, in order; null for a run with none. */
   readonly deadlines: (number | null)[] = [];
+  /** The text each run that was given one read on stdin, by its command line without --json. */
+  readonly stdins: { args: string[]; text: string }[] = [];
   /**
    * Every refresh and search request the page sent serve, in order, as the store made it: a JSON
    * object with `type`, `request_id` and, for a search, `query`.
@@ -1214,6 +1216,10 @@ export class MockCli {
       const runArgs = field(params, "args");
       const deadline = field(params, "deadline_ms");
       this.deadlines.push(typeof deadline === "number" ? deadline : null);
+      const stdin = field(params, "stdin");
+      if (typeof stdin === "string" && Array.isArray(runArgs)) {
+        this.stdins.push({ args: runArgs.map(String), text: stdin });
+      }
       // Serve answers a run when it ends; it reads the next line meanwhile.
       void this.run(
         Array.isArray(runArgs) ? runArgs.map(String) : [],

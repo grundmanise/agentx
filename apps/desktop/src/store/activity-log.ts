@@ -9,7 +9,8 @@
 // as its JSON. A line is made safe to show when it is recorded: credentials in a URL are
 // replaced, its user and password as the CLI replaces them and the values of its query parameters
 // that name a credential, an inventory is counted rather than kept, a file's content and a patch
-// are left out, and long values and long lines are cut, so the log never holds a secret.
+// are left out, an agent's options, instructions and history are never kept, and long values and
+// long lines are cut, so the log never holds a secret.
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
@@ -149,8 +150,14 @@ const kept = (value: unknown, countLists: boolean): unknown => {
   return value;
 };
 
-/** One event as a line: its type, then its other fields as JSON. */
+/**
+ * One event as a line: its type, then its other fields as JSON. An `agent` event is its type alone:
+ * it holds the values and the texts of the agent's own files.
+ */
 export const eventLine = (event: { type: string }): string => {
+  if (event.type === "agent") {
+    return "agent";
+  }
   const {
     type,
     schema_version: _,

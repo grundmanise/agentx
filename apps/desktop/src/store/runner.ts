@@ -71,6 +71,8 @@ export interface CommandOptions {
   onLog?: (log: LogEvent) => void;
   /** Stops the command when it passes. */
   deadlineMs?: number;
+  /** The text the command reads on stdin, such as an option's value or a file's new text. */
+  stdin?: string;
   /**
    * The control shows a failure itself, where it happened: the runner then shows no error toast
    * and no "Stopped".
@@ -324,7 +326,10 @@ export const agentx = async (
   options: CommandOptions
 ): Promise<Outcome> => {
   const read = options.sideEffect === false;
-  const started = run(args, { deadlineMs: options.deadlineMs });
+  const started = run(args, {
+    deadlineMs: options.deadlineMs,
+    stdin: options.stdin,
+  });
   const action = inAction();
   const scanned = read || action ? undefined : holdForWrite();
   setPending(options.label, started.runId);
