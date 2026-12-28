@@ -1,0 +1,90 @@
+name: Agent options
+
+# Every week, writes the option lists of the agent clients (apps/cli/internal/agentconfig/options)
+# from the schemas their makers publish, tests them, and proposes what changed in one pull request.
+# That needs "Allow GitHub Actions to create and approve pull requests" in the repository's settings,
+# and its checks start once a maintainer approves them.
+on:
+  schedule:
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+concurrency: agent-options
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: Update the option lists
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BRANCH: change/agent-option-lists
+      LISTS: apps/cli/internal/agentconfig/options
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: apps/cli/go.mod
+          cache-dependency-path: apps/cli/go.sum
+
+      - name: Write the lists
+        working-directory: apps/cli
+        run: go run ./internal/agentconfig/generate
+
+      - name: Test
+        working-directory: apps/cli
+        run: go test ./internal/agentconfig/...
+
+      - name: Open a pull request, or update the open one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: "change(cli): update the options of the agents"
+        run: |
+          git diff --quiet -- "$LISTS" && echo "No list changed." && exit 0
+
+          changed() { # <old> <new> <heading>: the options of <new> that <old> lacks
+            jq -rn --slurpfile old "$1" --slurpfile new "$2" --arg heading "$3" \
+              '($new[0] | map(.key)) - ($old[0] | map(.key)) | select(length > 0)
+              | "- \($heading): \(map("`\(.)`") | join(", "))"'
+          }
+          {
+            echo "## What has changed"
+            echo
+            echo "The option lists, as the schemas the agents' makers publish have them now."
+            for list in $(git diff --name-only -- "$LISTS"); do
+              git show "HEAD:$list" > "$RUNNER_TEMP/old.json"
+              echo
+              echo "### $(basename "$list" .json)"
+              echo
+              changed "$RUNNER_TEMP/old.json" "$list" New
+              changed "$list" "$RUNNER_TEMP/old.json" Gone
+              jq -rn --slurpfile old "$RUNNER_TEMP/old.json" --slurpfile new "$list" \
+                '($old[0] | INDEX(.key)) as $was
+                | [$new[0][] | select($was[.key] != null and $was[.key] != .) | "`\(.key)`"]
+                | select(length > 0) | "- Other type, choices, default or description: \(join(", "))"'
+            done
+            echo
+            echo "## Why"
+            echo
+            echo "agentx shows and checks an agent's options by these lists."
+          } > "$RUNNER_TEMP/body.md"
+
+          open=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number // empty')
+          if [ -n "$open" ] && git fetch --depth 1 origin "$BRANCH" && git diff --quiet FETCH_HEAD -- "$LISTS"; then
+            echo "Pull request $open has these lists already."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --force-create "$BRANCH"
+          git commit --message "$TITLE" -- "$LISTS"
+          git push --force origin "$BRANCH"
+          if [ -n "$open" ]; then
+            gh pr edit "$open" --body-file "$RUNNER_TEMP/body.md"
+          else
+            gh pr create --base "$GITHUB_REF_NAME" --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"
+          fi

@@ -54,8 +54,8 @@ pnpm --dir apps/desktop exec playwright install chromium
 Read the ADRs and specs that touch the area you're changing before you start.
 
 The options of the agent clients whose makers publish a schema are lists in
-`apps/cli/internal/agentconfig/options`. To bring them up to date, run
-`go run ./internal/agentconfig/generate` in `apps/cli`.
+`apps/cli/internal/agentconfig/options`. The Agent options workflow brings them up to date in a pull
+request each week. To do it yourself, run `go run ./internal/agentconfig/generate` in `apps/cli`.
 
 ## Development commands
 
