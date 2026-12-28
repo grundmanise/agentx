@@ -1,6 +1,6 @@
 // What renaming a hub skill takes, as pure functions over rows: whether Rename
 // takes a skill, the command line, and a refusal's hint in the Rename dialog's own words
-// (docs/spec/cli-contract.md, "Renaming a skill").
+// (docs/spec/cli-contract.md, "Renaming a hub skill").
 import type { ErrorEvent } from "#/cli/events.gen.ts";
 import { againRule, doctorRule, rewriteHint } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";

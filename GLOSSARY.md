@@ -198,7 +198,7 @@ One machine's canonical directory of skills managed by agentx, `<agentx home>/sk
 _Avoid_: cache, vault, universal location
 
 **Skill folder**:
-The directory that holds a hub skill's files on this machine: its library entry, or the folder the library entry is a symlink to, anywhere on the machine. The library entry is the only record of where it is, and the path never leaves the machine. agentx records it on the skill's branch when a command needs it and writes an update into it; removing the skill keeps a folder outside the library.
+The directory that holds a managed skill's files on this machine: its library entry, or the folder the library entry is a symlink to, anywhere on the machine. The library entry is the only record of where it is, and the path never leaves the machine. agentx records a hub skill's on its branch when a command needs it, and writes an update into it; removing the skill keeps a folder outside the library.
 _Avoid_: worktree, checkout, skill directory (for a hub skill)
 
 **Default skills folder**:
@@ -222,7 +222,7 @@ A placement a library skill lacks in a configuration: nothing is at that configu
 _Avoid_: unplaced, orphaned
 
 **Folder missing**:
-A hub skill whose skill folder is gone: its library entry, or the folder the entry links to. agentx never looks for it; `agentx skill relink` points the entry at a folder, writing the branch tip into one that is missing or empty. Not a missing placement, which is a configuration's absent place.
+A skill whose skill folder is gone: the folder its library entry links to, or a hub skill's library entry itself. agentx never looks for it; `agentx skill relink` points the entry at a folder, writing the branch tip into one that is missing or empty. Not a missing placement, which is a configuration's absent place.
 _Avoid_: missing fork, broken fork
 
 **Universal**:

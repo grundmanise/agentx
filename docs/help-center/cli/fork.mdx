@@ -307,6 +307,8 @@ Publishing a hub skill records what Git would record in any repository: files yo
 
 A hub skill's folder is missing when its library entry is gone, or when the folder its symlink leads to is gone. `agentx skill list` lists the skill as `folder missing`; any other `agentx skill` command warns about it once before its own output. Commands that need the skill's files, such as `skill diff`, `skill publish` and `skill update`, stop with exit code 6. agentx never looks for a folder you moved.
 
+A skill you published to a source works the same way when you keep it in a folder of your own: `folder missing` and `skill relink` apply to it too.
+
 Point the skill at the folder where it is now:
 
 ```sh
@@ -352,7 +354,7 @@ agentx skill place release-notes
 
 ## Rename a hub skill
 
-Rename a hub skill with `skill rename`:
+Rename a hub skill with `skill rename`. For a skill of a shared source, see [Rename or delete a skill in its source](/cli/skill#rename-or-delete-a-skill-in-its-source).
 
 ```sh
 agentx skill rename release-notes changelog
@@ -368,7 +370,7 @@ A rename works on this machine alone. The old name's skill folder and branch go,
 - The renamed skill is a new skill that keeps every commit of the old one. Its `SKILL.md` carries the new name.
 - It is placed where the old one was, as a copy wherever the old one was a copy.
 - If the new name is taken or a merge is waiting, the rename stops and nothing changes. Your unpublished edits move to the renamed skill. See [Unpublished edits are kept](#unpublished-edits-are-kept).
-- Only your hub skills can be renamed. A skill you installed from a shared source, or one agentx does not manage, stops with exit code 6. [Import](/cli/skill-import#skills-imported-as-they-are) an unmanaged skill first.
+- A skill agentx does not manage cannot be renamed: the command stops with exit code 6. [Import](/cli/skill-import#skills-imported-as-they-are) an unmanaged skill first.
 - The renamed skill's folder is laid out in your library from its branch. Files Git ignores in the old folder, such as a local `.env`, are deleted with it. Copy the ones you want first.
 - The renamed skill shows as `modified` until you publish it under its new name.
 
