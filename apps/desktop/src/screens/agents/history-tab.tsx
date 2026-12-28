@@ -24,6 +24,7 @@ import {
   universalLabel,
   writeFile,
 } from "#/screens/agents/edit.ts";
+import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
 import { sameValue } from "#/screens/agents/options.ts";
 import { Nothing, Pane } from "#/screens/agents/pane.tsx";
 import { fileName, useShownPath } from "#/screens/agents/paths.ts";
@@ -281,6 +282,9 @@ export const HistoryTab = ({
   const changes = event.history.changes.filter(
     (c) => by === "everyone" || c.by === by
   );
+  if (event.history.changes.length === 0) {
+    return <EmptyTab tab="history" title="No changes yet" />;
+  }
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
       <div className="w-agent-filter">

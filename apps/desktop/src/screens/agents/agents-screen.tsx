@@ -27,7 +27,7 @@ const columns = [
 export const AgentsScreen = () => {
   const inventory = useAppStore((s) => s.inventory);
   const id = useRouteKey();
-  const [tab, setTab] = useState<AgentTab>("config");
+  const [tab, setTab] = useState<AgentTab>("skills");
   const now = useNow();
   const agents = inOrder(inventory?.configurations ?? []);
   const open = agents.find((c) => c.id === id);

@@ -16,6 +16,12 @@ const placements: { value: Placement; label: string }[] = [
 /** The label of a configuration's Placement control: the runner's name for it. */
 const placementLabel = (c: Configuration) => `placement ${c.id}`;
 
+/** What the choice means for the skills the agent has. */
+const placementText = {
+  copy: "Copies of its own, refreshed as you update a skill. A copy you edited stays as it is.",
+  symlink: "Links to your library, so an update or an edit shows at once.",
+} satisfies Record<Placement, string>;
+
 /** What the control decides, on hover. */
 const placementTitle = (c: Configuration) =>
   `How ${c.name} gets its skills. Symlink: ${c.name} reads them from your library, so updates show at once. Copy: ${c.name} gets its own copies, for an agent client that doesn't follow symlinks. A copy you edited stays as it is.`;
@@ -37,10 +43,23 @@ export const PlacementControl = ({ c }: { c: Configuration }) => {
     });
   };
   return (
-    <div className="flex items-center gap-3">
-      <span id={id} className="sr-only">
-        Skills
-      </span>
+    <section
+      aria-labelledby={id}
+      className="border-card-border bg-card-bg rounded-card flex flex-none items-center gap-6 border px-4 py-3"
+    >
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <span id={id} className="type-row-name text-text-primary">
+          Installed as
+        </span>
+        <span className="type-secondary text-text-hint">
+          {placementText[value]}
+        </span>
+      </div>
+      {pending && (
+        <span className="text-text-hint flex">
+          <Spinner />
+        </span>
+      )}
       <div className="w-agent-placement">
         <Segmented
           track="agents.placement"
@@ -52,11 +71,6 @@ export const PlacementControl = ({ c }: { c: Configuration }) => {
           busy={pending}
         />
       </div>
-      {pending && (
-        <span className="text-text-hint flex">
-          <Spinner />
-        </span>
-      )}
-    </div>
+    </section>
   );
 };

@@ -181,6 +181,7 @@ export const states: State[] = [
       const sheet = await opened(
         page.getByRole("dialog", { name: "Claude Code" })
       );
+      await sheet.getByRole("tab", { name: "Config" }).click();
       await sheet.getByRole("radio", { name: /^All/u }).click();
       await expect(
         sheet.getByRole("button", { name: /^General/u })

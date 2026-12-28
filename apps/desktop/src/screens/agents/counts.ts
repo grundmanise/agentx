@@ -5,16 +5,17 @@ import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
 import { fileName } from "#/screens/agents/paths.ts";
 import { projectServers } from "#/screens/servers/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 
 export interface Counts {
   skills: number;
-  /** Undefined for a client whose MCP servers or plugins agentx does not read. */
+  /** Undefined for Universal, and for a client whose MCP servers or plugins agentx does not read. */
   servers?: number;
   plugins?: number;
 }
 
 /** The clients whose MCP servers agentx reads (docs/spec/cli-contract.md, MCP servers). */
-const readsServers = new Set([
+const serverClients = new Set([
   "antigravity",
   "antigravity-cli",
   "claude-code",
@@ -28,13 +29,21 @@ const readsServers = new Set([
 ]);
 
 /** The clients whose plugins agentx reads (docs/spec/cli-contract.md, Plugins). */
-const readsPlugins = new Set([
+const pluginClients = new Set([
   "claude-code",
   "codex",
   "cursor",
   "gemini-cli",
   "grok",
 ]);
+
+/** Whether agentx knows which MCP servers the configuration has. Universal, a folder, has none. */
+export const readsServers = (c: Configuration) =>
+  c.id === UNIVERSAL || serverClients.has(c.client);
+
+/** Whether agentx knows which plugins the configuration has. Universal, a folder, has none. */
+export const readsPlugins = (c: Configuration) =>
+  c.id === UNIVERSAL || pluginClients.has(c.client);
 
 /** The rows of `skills` that the configuration sees. */
 export const skillsOf = (skills: SkillRow[], c: Configuration) =>
@@ -59,10 +68,10 @@ export const countsOf = (
   c: Configuration
 ): Counts => {
   const counts: Counts = { skills: skillsOf(skills, c).length };
-  if (readsServers.has(c.client)) {
+  if (serverClients.has(c.client)) {
     counts.servers = serversOf(inventory, c).length;
   }
-  if (readsPlugins.has(c.client)) {
+  if (pluginClients.has(c.client)) {
     counts.plugins = inventory.plugins
       .flatMap((plugin) => plugin.occurrences)
       .filter((at) => c.plugin_dirs.includes(at.path)).length;

@@ -34,6 +34,7 @@ import {
 import { openInEditor } from "#/lib/editor.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import { useDraftNames } from "#/screens/agents/drafts.ts";
+import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
 import { FileLink } from "#/screens/agents/file-link.tsx";
 import { NewOption } from "#/screens/agents/new-option.tsx";
 import { OptionRow } from "#/screens/agents/option-row.tsx";
@@ -144,9 +145,10 @@ export const ConfigTab = ({
   const { config } = event;
   if (config === null) {
     return (
-      <p className="type-secondary text-text-hint m-0">
-        {`${event.name} has no configuration file.`}
-      </p>
+      <EmptyTab
+        tab="config"
+        title={`${event.name} has no configuration file`}
+      />
     );
   }
   if (config.error !== undefined) {

@@ -9,8 +9,14 @@ import { InlineMarkdown } from "#/components/inline-markdown.tsx";
 import { RowButton } from "#/components/row-button.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
-import { serversOf, skillsOf } from "#/screens/agents/counts.ts";
-import { Nothing, Pane } from "#/screens/agents/pane.tsx";
+import {
+  readsPlugins,
+  readsServers,
+  serversOf,
+  skillsOf,
+} from "#/screens/agents/counts.ts";
+import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
+import { Pane } from "#/screens/agents/pane.tsx";
 import { PlacementControl } from "#/screens/agents/placement-control.tsx";
 import { openPlugin } from "#/screens/plugins/open.ts";
 import { PluginTile } from "#/screens/plugins/plugin-tile.tsx";
@@ -36,7 +42,9 @@ const gridVariants = cva("grid items-center gap-x-5 px-3", {
   },
 });
 
-type Kind = Required<VariantProps<typeof gridVariants>>;
+interface Kind {
+  of: NonNullable<VariantProps<typeof gridVariants>["of"]>;
+}
 
 const byName = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
@@ -56,7 +64,7 @@ const Contents = ({
   children: ReactNode[];
 }) =>
   children.length === 0 ? (
-    <Nothing>{empty}</Nothing>
+    <EmptyTab tab={of} title={empty} />
   ) : (
     <Pane>
       <table
@@ -169,7 +177,11 @@ export const ServersTab = ({
     of="servers"
     label="MCP servers"
     columns={["Server", "Transport", "Tools"]}
-    empty="No MCP servers"
+    empty={
+      readsServers(c)
+        ? "No MCP servers"
+        : `agentx cannot read the MCP servers of ${c.name}`
+    }
   >
     {serversOf(inventory, c).map((row) => (
       <ContentsRow
@@ -207,7 +219,11 @@ export const PluginsTab = ({
     of="plugins"
     label="Plugins"
     columns={["Plugin", "Contents", "Version"]}
-    empty="No plugins"
+    empty={
+      readsPlugins(c)
+        ? "No plugins"
+        : `agentx cannot read the plugins of ${c.name}`
+    }
   >
     {sorted(
       projectPlugins(inventory).filter((row) => row.configuration === c.id),

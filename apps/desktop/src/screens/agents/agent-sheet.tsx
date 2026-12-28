@@ -1,6 +1,7 @@
 // An agent beside the table (DESIGN.md §6 "Sheet (agent)"): its options, its instructions, what
-// changed in both, and the skills, MCP servers and plugins it has. The sheet covers no part of the page with a scrim, so the table stays readable
-// and a click on a row, or an arrow key, goes to another agent.
+// changed in both, and the skills, MCP servers and plugins it has. The sheet covers no part of the
+// page with a scrim, so the table stays readable and a click on a row, or an arrow key, goes to
+// another agent.
 import { useEffect, useState } from "react";
 
 import type { Configuration, InventoryEvent } from "#/cli/events.gen.ts";
@@ -35,6 +36,7 @@ import {
   SkillsTab,
 } from "#/screens/agents/contents-tabs.tsx";
 import { countsOf } from "#/screens/agents/counts.ts";
+import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
 import { HistoryTab } from "#/screens/agents/history-tab.tsx";
 import { InstructionsTab } from "#/screens/agents/instructions-tab.tsx";
 import { besideAgent, closeAgent, stepAgent } from "#/screens/agents/open.ts";
@@ -137,14 +139,14 @@ const Unread = ({ id }: { id: string }) => {
   );
 };
 
-const order: AgentTab[] = [
-  "config",
-  "instructions",
+const order = [
   "skills",
   "servers",
   "plugins",
+  "instructions",
+  "config",
   "history",
-];
+] as const satisfies AgentTab[];
 
 const tabNames = {
   config: "Config",
@@ -154,6 +156,10 @@ const tabNames = {
   servers: "MCP servers",
   skills: "Skills",
 } satisfies Record<AgentTab, string>;
+
+/** The tabs that end with how many the agent has. */
+const counted = (tab: AgentTab) =>
+  tab === "skills" || tab === "servers" || tab === "plugins";
 
 /** What the agent's own files hold: its options, its instructions or what changed in them. */
 const FilesTab = ({
@@ -171,9 +177,10 @@ const FilesTab = ({
   }
   if (!event.known) {
     return (
-      <p className="type-secondary text-text-hint m-0">
-        {`agentx does not know the files ${event.name} keeps its options and instructions in.`}
-      </p>
+      <EmptyTab
+        tab={tab}
+        title={`agentx does not know where ${event.name} keeps its options and instructions`}
+      />
     );
   }
   if (tab === "config") {
@@ -228,11 +235,6 @@ const Agent = ({
     skills,
     c
   );
-  const tabs = order.filter(
-    (t) =>
-      (t !== "config" || !universal) &&
-      ((t !== "servers" && t !== "plugins") || counts[t] !== undefined)
-  );
   return (
     <>
       <SheetHeader actions={<Steps id={c.id} inventory={inventory} />}>
@@ -246,27 +248,27 @@ const Agent = ({
       </SheetHeader>
       <Tabs
         fill
-        value={tabs.includes(tab) ? tab : tabs[0]}
+        value={tab}
         onValueChange={(value) => {
-          const to = tabs.find((t) => t === value);
+          const to = order.find((t) => t === value);
           if (to !== undefined) {
             onTab(to);
           }
         }}
       >
         <TabsList>
-          {tabs.map((t) => (
+          {order.map((t) => (
             <TabsTrigger key={t} value={t} track={`agents.tab-${t}`}>
               {tabNames[t]}
-              {counts[t] !== undefined && (
-                <span className="type-technical-sm text-text-caption">
-                  {counts[t]}
+              {counted(t) && (
+                <span className="type-technical-sm text-text-hint">
+                  {counts[t] ?? (universal ? 0 : "–")}
                 </span>
               )}
             </TabsTrigger>
           ))}
         </TabsList>
-        {tabs.map((t) => (
+        {order.map((t) => (
           <TabsContent key={t} fill value={t}>
             <TabBody
               c={c}

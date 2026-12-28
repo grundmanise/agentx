@@ -44,8 +44,13 @@ const openAgents = async (cli: MockCli, page: Page, route = "/#/agents") => {
   await expect(row(page, "Claude Code")).toBeVisible();
 };
 
+const showTab = async (page: Page, name: string) => {
+  await sheet(page).getByRole("tab", { name }).click();
+};
+
 const openClaude = async (cli: MockCli, page: Page) => {
   await openAgents(cli, page, "/#/agents/claude-code");
+  await showTab(page, "Config");
   await expect(
     sheet(page).getByRole("textbox", { exact: true, name: "model" })
   ).toHaveValue("opus");
@@ -118,7 +123,6 @@ test("the keyboard opens an agent, goes to the next and closes it, and a field k
 
   await page.keyboard.press("ArrowDown");
   await expect(title(page, "Cursor")).toBeVisible();
-  await expect(sheet(page)).toContainText("agentx does not know the files");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(title(page, "Universal")).toBeVisible();
@@ -128,6 +132,7 @@ test("the keyboard opens an agent, goes to the next and closes it, and a field k
   await page.goBack();
   await expect(title(page, "Claude Code")).toBeVisible();
 
+  await showTab(page, "Config");
   const model = sheet(page).getByRole("textbox", {
     exact: true,
     name: "model",
@@ -467,11 +472,7 @@ test("Universal lists the agents that read its instructions, and a switch change
   page,
 }) => {
   await openAgents(cli, page, "/#/agents/universal");
-  await expect(sheet(page).getByRole("tab")).toHaveText([
-    "Instructions",
-    "Skills7",
-    "History",
-  ]);
+  await showTab(page, "Instructions");
   await expect(sheet(page).getByRole("strong")).toHaveText("metric");
   cli.register(["agent", "universal", "codex", "off"], {
     events: [
@@ -509,6 +510,7 @@ test("a configuration file that does not parse says where, and opens in the edit
   page,
 }) => {
   await openAgents(cli, page, "/#/agents/codex");
+  await showTab(page, "Config");
   await expect(sheet(page).getByRole("note")).toContainText(
     "Line 2, column 1 is not valid TOML."
   );
@@ -558,8 +560,7 @@ test("choosing Copy converts the skills already there, and the control follows t
   page,
 }) => {
   await openAgents(cli, page, "/#/agents/cursor");
-  await sheet(page).getByRole("tab", { name: "Skills" }).click();
-  const control = sheet(page).getByRole("radiogroup", { name: "Skills" });
+  const control = sheet(page).getByRole("radiogroup", { name: "Installed as" });
   const copy = control.getByRole("radio", { name: "Copy" });
   const placement = cli.register(
     ["config", "placement", "cursor", "copy", "--convert"],
@@ -604,6 +605,32 @@ test("choosing Copy converts the skills already there, and the control follows t
   await row(page, "Codex").click({ position: { x: 100, y: 10 } });
   await expect(title(page, "Codex")).toBeVisible();
   await expect(control).toHaveCount(0);
+});
+
+test("every agent has every tab, and one with nothing to show says so", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page, "/#/agents/universal");
+  await expect(sheet(page).getByRole("tab")).toHaveText([
+    "Skills7",
+    "MCP servers0",
+    "Plugins0",
+    "Instructions",
+    "Config",
+    "History",
+  ]);
+  await showTab(page, "MCP servers");
+  await expect(sheet(page).getByText("No MCP servers")).toBeVisible();
+  await showTab(page, "Config");
+  await expect(
+    sheet(page).getByText("Universal has no configuration file")
+  ).toBeVisible();
+
+  await row(page, "Cursor").click({ position: { x: 100, y: 10 } });
+  await expect(
+    sheet(page).getByText("agentx does not know where Cursor keeps its options")
+  ).toBeVisible();
 });
 
 test("Remove confirms with the directory, runs config remove and closes the agent", async ({

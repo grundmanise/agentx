@@ -95,8 +95,9 @@ test("an agent gets copies, converts the skills it holds and a new one, then goe
   await page.goto("/#/agents/antigravity");
   const antigravity = page.getByRole("dialog", { name: "Antigravity" });
 
-  await antigravity.getByRole("tab", { name: "Skills" }).click();
-  const placement = antigravity.getByRole("radiogroup", { name: "Skills" });
+  const placement = antigravity.getByRole("radiogroup", {
+    name: "Installed as",
+  });
   await placement.getByRole("radio", { name: "Copy" }).click();
   const count = Object.keys(before).length;
   await expect(
@@ -153,6 +154,7 @@ test("an option and the instructions are written to the agent's own files, and U
   const claude = page.getByRole("dialog", { name: "Claude Code" });
   const undo = toasts(page).getByRole("button", { name: "Undo" });
 
+  await claude.getByRole("tab", { name: "Config" }).click();
   await claude.getByRole("textbox", { name: "Search options" }).fill("model");
   const model = claude.getByRole("textbox", { exact: true, name: "model" });
   await model.fill("opus");
