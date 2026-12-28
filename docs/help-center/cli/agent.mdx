@@ -82,6 +82,6 @@ How an agent comes to read them depends on the agent:
 | Cline | Nothing: Cline always reads it. |
 | Every other agent | Makes the agent's own file a symlink to it. |
 
-agentx never replaces your text. An agent that needs a symlink can't be turned on while its instructions file has text: move the text to `~/.agents/AGENTS.md` first, then empty the file.
+agentx never replaces your text. An agent that needs a symlink can be turned on only while its instructions file is missing or empty: move the text to `~/.agents/AGENTS.md` first, then empty the file.
 
 `off` takes away what `on` added and nothing else.
