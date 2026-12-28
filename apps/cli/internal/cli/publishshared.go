@@ -115,6 +115,9 @@ type sharedPublish struct {
 	retried bool           // the source moved the branch once between the fetch and the push, and was fetched again
 	first   bool           // the source does not hold the skill until the publish, see publishFirst; rec.Import names where it goes
 	from    lineage.Import // for a move, where the skill was before, see moveSkill
+
+	upstream *lineage.Upstream // the upstream the first publish of a fork names, see addUpstream; nil for any other
+	unnamed  string            // written before the file that names it was added
 }
 
 // moves reports whether the publish is the first half of a move.
@@ -507,6 +510,10 @@ func (inv *invocation) finishShared(ctx context.Context, p *sharedPublish, outco
 		}
 		m := home.NewMutation(inv.dirs.Home)
 		if p.first {
+			if err := inv.stageUpstreamFile(undo, m, p); err != nil {
+				m.Discard()
+				return err
+			}
 			inv.stageFirstPublish(m, p)
 		} else {
 			m.Ref(p.gitDir, lineage.ManagedRef(name), p.rec.Commit, p.imp)

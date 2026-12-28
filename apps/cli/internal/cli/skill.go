@@ -331,6 +331,8 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 		// candidate the branch already holds is no update; see AtCandidate.
 		if next, ok := rec.AtCandidate(); ok {
 			ev.Candidate = &scan.LibraryCandidate{ContentHash: next.Import.Hash}
+		} else if next, ok := rec.UpstreamCandidate(); ok { // which an update takes after it
+			ev.Candidate = &scan.LibraryCandidate{ContentHash: next.Next.Hash}
 		}
 		// A merge an update left pending is its checkout under agentx
 		// home, which the context read with one read of the directory.

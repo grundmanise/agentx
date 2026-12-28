@@ -43,7 +43,8 @@ func eventKind(k string) string {
 // with the directory there.
 //
 // A managed skill of a shared source is published to the source its import
-// commit names, at the directory it names, and has no upstream. Hub skills,
+// commit names, at the directory it names, and has an upstream when it is a
+// published fork this machine follows it for, see followUpstreams. Hub skills,
 // the ones a fork branch holds, are published to the hub, at no directory,
 // and have no source while no hub is set; one made by skill fork of a skill
 // of a shared source carries the upstream its base import commit names,
@@ -57,6 +58,9 @@ func skillOrigin(rec lineage.Record, hub string) (kind, source string, subpath *
 	case lineage.KindManaged:
 		if rec.HasImport {
 			source, subpath = rec.Import.Source, ptr(rec.Import.Path)
+		}
+		if rec.Upstream != nil {
+			upstream, upstreamSubpath = rec.Upstream.Source, ptr(rec.Upstream.Path)
 		}
 	case lineage.KindFork:
 		source = hub

@@ -571,7 +571,8 @@ func (inv *invocation) forkWarnings(records map[string]lineage.Record, except st
 }
 
 // listLineage is lineage.List for a command, which reads the branches of
-// the store at gitDir, and, the first time this run reads them, warns of
+// the store at gitDir, with the upstream each published fork follows, see
+// followUpstreams, and, the first time this run reads them, warns of
 // every hub skill whose skill folder is missing, see forkWarnings, so that
 // it is named by whatever command runs next, not only by skill list. It
 // reads files alone for the warnings. A command whose own output carries
@@ -579,6 +580,9 @@ func (inv *invocation) forkWarnings(records map[string]lineage.Record, except st
 // again, skill place, sets forksWarned first.
 func (inv *invocation) listLineage(ctx context.Context, gitDir string) (map[string]lineage.Record, error) {
 	records, err := lineage.List(ctx, inv.git, gitDir)
+	if err == nil {
+		err = inv.followUpstreams(records)
+	}
 	if err == nil && !inv.forksWarned {
 		inv.forksWarned = true
 		for _, w := range inv.forkWarnings(records, "") {

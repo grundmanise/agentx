@@ -811,6 +811,9 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 		if rec.UpstreamRemoved != "" {
 			m.Ref(fk.gitDir, lineage.UpstreamRemovedRef(name), rec.UpstreamRemoved, "")
 		}
+		if held := rec.UpstreamCommit(); held != "" { // the fork follows the skill, not the skill's own upstream
+			m.Ref(fk.gitDir, lineage.UpstreamRef(name), held, "")
+		}
 	}
 	switch {
 	case fk.linked:

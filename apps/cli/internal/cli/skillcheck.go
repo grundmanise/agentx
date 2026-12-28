@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -46,11 +47,11 @@ func newSkillCheckUpdatesCommand(inv *invocation) *cobra.Command {
 	}
 }
 
-// updateAvailableEvent is one managed skill whose source, or for a forked
-// skill whose upstream, holds a newer version than its base version, or
-// whose branch another machine published to the hub: where it
-// is published to and where it came from, the version it
-// is at, a fork's being the last import merged into it, the version the
+// updateAvailableEvent is one managed skill whose source, or for a fork,
+// published to a source or not, whose upstream, holds a newer version than
+// its base version, or whose branch another machine published to the hub:
+// where it is published to and where it came from, the version it is at, a
+// fork's being the last one of its upstream merged into it, the version the
 // check pinned as its candidate and every file that version changes, each
 // path relative to the skill's directory.
 type updateAvailableEvent struct {
@@ -379,12 +380,12 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 	if err != nil {
 		return rep, err
 	}
-	bySource := inv.checkable(records, s)
+	bySource, followers := inv.checkable(records, s), inv.followers(records, s)
 	var targets []fetchTarget
 	for _, entry := range sharedSources(s.Sources) {
 		switch {
 		case only != "" && entry.URL != only:
-		case serving || only != "" || len(bySource[entry.URL]) > 0:
+		case serving || only != "" || len(bySource[entry.URL])+len(followers[entry.URL]) > 0:
 			targets = append(targets, target(entry))
 		}
 	}
@@ -413,16 +414,17 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 			if targets[i].entry.Hub {
 				continue
 			}
-			recs := bySource[res.Source.URL] // none for a source only the serve child fetches
+			recs, forks := bySource[res.Source.URL], followers[res.Source.URL] // none for a source only the serve child fetches
 			if res.Err != nil {
 				// What the fetch of that source alone would fail with; a lock or
 				// a recovery is no one source's, and fetchSources has refused
 				// those already.
-				run.failures = append(run.failures, checkFailure{source: res.Source.URL, fetch: true, skills: skillNamesOf(recs), f: fetchRefused(res)})
+				run.failures = append(run.failures, checkFailure{source: res.Source.URL, fetch: true, skills: skillNamesOf(slices.Concat(recs, forks)), f: fetchRefused(res)})
 				continue
 			}
 			fetched[res.Source.URL] = true
 			run.compare(ctx, res, recs)
+			run.compareUpstreams(ctx, res, forks)
 		}
 		return run.writeCandidates(ctx, importing)
 	}
@@ -441,7 +443,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		}
 	}
 	timed := only == "" || hubOnly // a check of one shared source, which a publish to it runs, records no time
-	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, timed, unreached, run.findings, results, fetched, stamps, records)
+	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, timed, unreached, run.findings, run.upstreams, results, fetched, stamps, records)
 	if !journaled || err == nil {
 		// Recovery of a journal that could not be finished needs the
 		// commits the staging refs hold; otherwise they are what the
@@ -477,6 +479,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		rep.idle = true
 		return rep, nil
 	}
+	rep.notes = run.notes
 	checked := map[string]bool{} // the skills the check recorded a verdict for
 	for _, fd := range run.findings {
 		rec, ok := live[fd.name]
@@ -495,6 +498,9 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 				rep.notes = append(rep.notes, path.Join(fd.v.skill.Subpath, d)+" is not a regular file and is left out of the update of "+fd.name)
 			}
 		}
+	}
+	for _, fd := range run.upstreams {
+		checked[fd.name] = true
 	}
 	rep.checked = len(checked)
 	if acc.fetched && added[acc.entry.URL] { // a skill both sources checked is counted once
@@ -516,6 +522,12 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 	if rep.updates, err = inv.describeCandidates(ctx, gitDir, hub.URL, announced); err != nil {
 		return rep, err
 	}
+	upstream, err := inv.describeUpstreams(ctx, gitDir, live, run.upstreams)
+	if err != nil {
+		return rep, err
+	}
+	rep.updates = append(rep.updates, upstream...)
+	sort.SliceStable(rep.updates, func(i, j int) bool { return rep.updates[i].Name < rep.updates[j].Name })
 	if acc.fetched && added[acc.entry.URL] {
 		for _, ev := range acc.updates {
 			// The branch moved, by an update that took the remote's commits
@@ -785,6 +797,9 @@ type checkRun struct {
 	versions []*imported
 	owners   map[*imported][]lineage.Record
 	failures []checkFailure
+
+	upstreams []upstreamFinding // what it found for published forks in their upstreams
+	notes     []string
 }
 
 // compare decides what the commit a fetch brought holds for every managed
@@ -987,7 +1002,7 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 // as recorded: unreached is the hub's URL when its fetch failed, and ""
 // otherwise.
 func (inv *invocation) recordCheck(
-	ctx context.Context, gitDir string, timed bool, unreached string, findings []finding, results []source.Result, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
+	ctx context.Context, gitDir string, timed bool, unreached string, findings []finding, upstreams []upstreamFinding, results []source.Result, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
 ) (
 	live, hubSkills map[string]lineage.Record, added, moved map[string]bool, recorded time.Time, journaled bool, err error,
 ) {
@@ -1061,6 +1076,7 @@ func (inv *invocation) recordCheck(
 			}
 			live[fd.name] = rec
 		}
+		stageUpstreams(m, gitDir, live, upstreams)
 		applied := m.Apply(inv.refs(ctx))
 		journaled = m.Journaled()
 		if applied != nil || !timed || added[unreached] || len(stamped) == 0 {

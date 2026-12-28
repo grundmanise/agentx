@@ -16,7 +16,8 @@ import (
 // skills/<name>, see sharedPublish. From then on the skill is a managed
 // skill of the source: its branch in the store gives way to an import
 // branch, and its sets follow it to its new id, in one journaled mutation.
-// Its skill folder stays where it is and is not written to.
+// Its skill folder stays where it is, and only the first publish of a fork
+// writes to it: the file that names the fork's upstream, see addUpstream.
 
 // publishFolder is the folder of a source a first publish puts skills in.
 const publishFolder = "skills"
@@ -65,9 +66,6 @@ func (inv *invocation) publishFirst(ctx context.Context, name string, entry home
 	case rec.Kind != lineage.KindFork: // a journal finished above published it
 		return publishedAlready(name, rec)
 	}
-	if rec.Fork != nil && rec.Fork.Base != "" {
-		return fail(exitRefused, sanitised(name)+" is a fork of a skill of "+shownURL(rec.Fork.Import.Source)+", and a source cannot record that yet, so it was not published", "")
-	}
 	site, err := inv.forkSiteOf(ctx, p.gitDir, rec)
 	if err != nil {
 		return err
@@ -91,6 +89,11 @@ func (inv *invocation) publishFirst(ctx context.Context, name string, entry home
 	}
 	if p.written = j.written; j.clean {
 		p.written = site.sub
+	}
+	if base, ok := rec.ForkBase(); ok {
+		if err := inv.addUpstream(ctx, p, base); err != nil {
+			return err
+		}
 	}
 	p.rec = rec
 	p.rec.Import = lineage.Import{Source: entry.URL, Path: path.Join(publishFolder, name)}

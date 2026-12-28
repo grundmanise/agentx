@@ -3,10 +3,13 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
+	"github.com/grundmanise/agentx/apps/cli/internal/testshim"
 )
 
 // TestPublishANewSkillToASource publishes skills made on this machine: the
@@ -224,4 +227,209 @@ func TestPublishANewSkillRefusals(t *testing.T) {
 	out := h.run("skill", "publish", "gamma", "--to", s.url)
 	equal(t, "exit", out.exit, exitUsage.exit)
 	contains(t, "stderr", out.stderr, "is published to "+s.url+" already")
+}
+
+// publishedForkHarness is forkUpdateHarness with alpha forked, edited and
+// published to team, a second source, which was empty.
+func publishedForkHarness(t *testing.T) (h *harness, upstream, team *sourceRepo) {
+	t.Helper()
+	h, upstream, _ = forkUpdateHarness(t)
+	h.withIdentity("Ada Lovelace", "ada@example.com")
+	team = h.newSourceRepo("team", true)
+	h.mustRun("source", "add", team.url)
+	h.mustRun("skill", "fork", "alpha")
+	writeFile(t, filepath.Join(h.library, "alpha", "notes.md"), forkNotes("two", "two, mine"))
+	h.mustRun("skill", "publish", "alpha", "--to", team.url)
+	return h, upstream, team
+}
+
+// originOf is what the file that names the upstream of the skill called name
+// holds in the library.
+func originOf(t *testing.T, h *harness, name string) lineage.Upstream {
+	t.Helper()
+	up, ok := lineage.ParseUpstream([]byte(fileBody(t, filepath.Join(h.library, name, lineage.UpstreamFile))))
+	if !ok {
+		t.Fatalf("%s names no upstream", name)
+	}
+	return up
+}
+
+// deniedShim is a receive-pack that lets nobody write.
+func deniedShim(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "denied")
+	testshim.Write(t, path, "#!/bin/sh\necho 'ERROR: Permission to acme/skills.git denied to someone.' >&2\nexit 128\n")
+	return path
+}
+
+// TestPublishAForkToASource publishes a fork, placed as a copy, to an empty
+// source, which leaves it unedited there and in the copy, and follows its
+// upstream from then on: a check offers the upstream's change, an update
+// merges it as an edit, after the change its own source got meanwhile, and a
+// publish takes it to the source. A machine that can only read the source
+// gets the skill with no upstream.
+func TestPublishAForkToASource(t *testing.T) {
+	t.Parallel()
+	h, s, first := forkUpdateHarness(t)
+	h.withIdentity("Ada Lovelace", "ada@example.com")
+	team := h.newSourceRepo("team", true)
+	h.mustRun("source", "add", team.url)
+	h.mustRun("skill", "fork", "alpha")
+	notes := filepath.Join(h.library, "alpha", "notes.md")
+	copied := filepath.Join(h.home, ".claude", "skills", "alpha")
+	writeFile(t, notes, forkNotes("two", "two, mine"))
+	h.mustRun("skill", "place", "alpha", "--copy")
+
+	published := h.librarySkill(h.mustRun("--json", "skill", "publish", "alpha", "--to", team.url).stdout, "alpha")
+	equal(t, "kind", published["kind"], lineage.KindManaged)
+	equal(t, "state", published["state"], stateCurrent)
+	equal(t, "source", published["source"], team.url)
+	equal(t, "upstream", published["upstream"], s.url)
+	equal(t, "upstream_subpath", published["upstream_subpath"], "skills/alpha")
+	equal(t, "what the source holds", team.query("ls-tree", "-r", "--name-only", "main"), "skills/alpha/.agentx-origin.json\nskills/alpha/SKILL.md\nskills/alpha/notes.md")
+	was := originOf(t, h, "alpha")
+	equal(t, "the upstream's commit", was.Commit, first)
+	equal(t, "the copy", fileBody(t, filepath.Join(copied, lineage.UpstreamFile)), string(was.File()))
+
+	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream"))
+	second := s.commit("second version")
+	ev := h.updateOf(h.mustRun("--json", "skill", "check-updates").stdout, "alpha")
+	equal(t, "the update's kind", ev["kind"], lineage.KindManaged)
+	equal(t, "the update's source", ev["source"], team.url)
+	equal(t, "the update's upstream", ev["upstream"], s.url)
+	equal(t, "the update's source_hash", ev["source_hash"], was.Hash)
+	equal(t, "the update's files", files(ev), "modified notes.md")
+	equal(t, "the candidate listed", h.listed("alpha")["candidate"].(map[string]any)["content_hash"], ev["candidate_hash"])
+	contains(t, "the diff", h.mustRun("skill", "diff", "alpha", "--update").stdout, "+seven, upstream")
+
+	team.run("checkout", "--force", "main", "--", ".")
+	team.write("skills/alpha/extra.md", "from another machine\n")
+	team.commit("Add extra")
+	h.mustRun("skill", "check-updates")
+	h.mustRun("skill", "update", "--all")
+	equal(t, "the merged notes", fileBody(t, notes), forkNotes("two", "two, mine", "seven", "seven, upstream"))
+	equal(t, "the source's own change", fileBody(t, filepath.Join(h.library, "alpha", "extra.md")), "from another machine\n")
+	equal(t, "the copy's notes", fileBody(t, filepath.Join(copied, "notes.md")), fileBody(t, notes))
+	now := originOf(t, h, "alpha")
+	equal(t, "the upstream's commit after the update", now.Commit, second)
+	equal(t, "the upstream's hash after the update", now.Hash, ev["candidate_hash"])
+	updated := h.listed("alpha")
+	equal(t, "the state after the update", updated["state"], stateModified)
+	equal(t, "the candidate after the update", updated["candidate"], nil)
+	equal(t, "the ref of the update", h.ref(lineage.UpstreamRef("alpha")), "")
+
+	h.mustRun("skill", "publish", "alpha")
+	equal(t, "the state after the publish", h.listed("alpha")["state"], stateCurrent)
+	contains(t, "check", h.mustRun("skill", "check-updates").stdout, "no update available")
+
+	reader := newHarness(t)
+	reader.build(t, fixture{dirs: []string{".claude"}})
+	reader.rewrite(s)
+	reader.env["GIT_CONFIG_COUNT"] = "1"
+	reader.env["GIT_CONFIG_KEY_0"] = "remote." + gitx.CheckRemote + ".receivepack"
+	reader.env["GIT_CONFIG_VALUE_0"] = deniedShim(t)
+	reader.mustRun("source", "add", s.url)
+	reader.mustRun("skill", "add", team.url, "--all")
+	equal(t, "the reader's notes", fileBody(t, filepath.Join(reader.library, "alpha", "notes.md")), fileBody(t, notes))
+	s.write("skills/alpha/notes.md", forkNotes("eight", "eight, upstream"))
+	s.commit("third version")
+	contains(t, "the reader's check", reader.mustRun("skill", "check-updates").stdout, "no update available")
+	read := reader.listed("alpha")
+	equal(t, "the reader's state", read["state"], stateCurrent)
+	equal(t, "the reader's upstream", read["upstream"], nil)
+}
+
+// TestAPublishedForkConflictsWithItsUpstream leaves the merge with the
+// upstream pending, gives it up, and applies it each way there is. The skill
+// keeps its files and stays on its version of its own source all along.
+func TestAPublishedForkConflictsWithItsUpstream(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name  string
+		args  []string
+		notes string
+	}{
+		{"continue", []string{"--continue"}, forkNotes("two", "two, both")},
+		{"theirs", []string{"--theirs"}, forkNotes("two", "two, upstream")},
+		{"keep local", []string{"--keep-local", "notes.md"}, forkNotes("two", "two, mine")},
+		{"keep remote", []string{"--keep-remote", "notes.md"}, forkNotes("two", "two, upstream")},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			h, s, _ := publishedForkHarness(t)
+			notes := filepath.Join(h.library, "alpha", "notes.md")
+			branch, was := h.ref(lineage.ManagedRef("alpha")), originOf(t, h, "alpha")
+			s.write("skills/alpha/notes.md", forkNotes("two", "two, upstream"))
+			second := s.commit("second version")
+			h.mustRun("skill", "check-updates")
+
+			out := h.run("--json", "skill", "update", "alpha")
+			equal(t, "exit", out.exit, exitPendingMerge.exit)
+			equal(t, "the files that conflict", conflictPaths(h.one(out.stdout, "conflict")), "notes.md")
+			equal(t, "pending_merge", h.listed("alpha")["pending_merge"], true)
+			h.mustRun("skill", "update", "alpha", "--abort")
+			equal(t, "the notes once given up", fileBody(t, notes), forkNotes("two", "two, mine"))
+			equal(t, "the upstream once given up", originOf(t, h, "alpha"), was)
+
+			equal(t, "exit of the update run again", h.run("skill", "update", "alpha").exit, exitPendingMerge.exit)
+			writeFile(t, filepath.Join(pendingCheckout(h, "alpha"), "alpha", "notes.md"), forkNotes("two", "two, both"))
+			h.mustRun(append([]string{"skill", "update", "alpha"}, tt.args...)...)
+			equal(t, "the notes", fileBody(t, notes), tt.notes)
+			equal(t, "the upstream's commit", originOf(t, h, "alpha").Commit, second)
+			equal(t, "the import branch", h.ref(lineage.ManagedRef("alpha")), branch)
+			equal(t, "the ref of the update", h.ref(lineage.UpstreamRef("alpha")), "")
+			noCheckout(t, h, "alpha")
+		})
+	}
+}
+
+// TestPublishAForkOfAPublishedFork forks a published fork under another name
+// and publishes it to the source both live in: it follows the skill it was
+// forked from, not that skill's own upstream.
+func TestPublishAForkOfAPublishedFork(t *testing.T) {
+	t.Parallel()
+	h, _, team := publishedForkHarness(t)
+	h.mustRun("skill", "fork", "alpha", "--name", "gamma")
+	equal(t, "the fork's upstream", h.listed("gamma")["upstream"], team.url)
+	h.mustRun("skill", "publish", "gamma", "--to", team.url)
+	up := originOf(t, h, "gamma")
+	equal(t, "gamma's source", up.Source, team.url)
+	equal(t, "gamma's path", up.Path, "skills/alpha")
+
+	writeFile(t, filepath.Join(h.library, "alpha", "notes.md"), forkNotes("two", "two, mine", "seven", "seven, mine"))
+	h.mustRun("skill", "publish", "alpha")
+	equal(t, "gamma's update", files(h.updateOf(h.mustRun("--json", "skill", "check-updates").stdout, "gamma")), "modified notes.md")
+	contains(t, "stdout", h.mustRun("skill", "update", "gamma").stdout, " of "+team.url)
+	equal(t, "gamma's notes", fileBody(t, filepath.Join(h.library, "gamma", "notes.md")), forkNotes("two", "two, mine", "seven", "seven, mine"))
+	equal(t, "gamma's source after the update", originOf(t, h, "gamma").Source, team.url)
+}
+
+// TestPublishAForkBehindItsUpstream refuses the first publish of a fork
+// whose version no commit this machine knows of holds, until an update. Its
+// skill folder is linked from the library, and gets the file there.
+func TestPublishAForkBehindItsUpstream(t *testing.T) {
+	t.Parallel()
+	h, s, _ := forkUpdateHarness(t)
+	h.withIdentity("Ada Lovelace", "ada@example.com")
+	team := h.newSourceRepo("team", true)
+	h.mustRun("source", "add", team.url)
+	folder := t.TempDir()
+	h.mustRun("config", "skills-folder", folder)
+	h.mustRun("skill", "fork", "alpha", "--name", "gamma")
+	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream"))
+	s.commit("second version")
+	h.mustRun("skill", "check-updates")
+	if err := os.Remove(filepath.Join(h.agentx, "installs.json")); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	out := h.run("skill", "publish", "gamma", "--to", team.url)
+	equal(t, "exit", out.exit, exitRefused.exit)
+	contains(t, "stderr", out.stderr, "gamma is behind "+s.url)
+	h.mustRun("skill", "update", "gamma")
+	h.mustRun("skill", "publish", "gamma", "--to", team.url)
+	equal(t, "the state", h.listed("gamma")["state"], stateCurrent)
+	equal(t, "the files left in the folder", strings.Join(hiddenEntries(t, folder), " "), "")
+	if _, err := os.Stat(filepath.Join(folder, "gamma", lineage.UpstreamFile)); err != nil {
+		t.Error(err)
+	}
 }

@@ -22,7 +22,8 @@ import (
 // resolved with git, see judgePending and judgeForkCompletion. With theirs
 // true, a skill of a shared source gives the merge up, its checkout
 // removed unread as --abort removes it, and the update replaces the
-// library directory with the update, its edits dropped; a fork's checkout
+// library directory with the update, its edits dropped; a fork's checkout,
+// and that of a published fork's merge with its upstream,
 // is set to MERGE_HEAD's tree, so its merge resolves to the update. The
 // library directory, every placement and every branch stay as they are
 // until the update.
@@ -44,7 +45,7 @@ func (inv *invocation) settleMerge(ctx context.Context, name string, theirs bool
 		if err != nil {
 			return storeFailure(err)
 		}
-		if values[lineage.ForkRef(name)] != "" {
+		if values[lineage.ForkRef(name)] != "" || inv.mergesUpstream(ctx, gitDir, path) {
 			return inv.takeTheirs(ctx, name, path)
 		}
 		inv.leaveCheckout(path)
@@ -165,7 +166,7 @@ func (inv *invocation) readPending(ctx context.Context, rec lineage.Record, path
 	return pendingState{mine: p.mine, theirs: p.theirs, unmerged: p.unmerged, tree: p.tree}, err
 }
 
-// takeTheirs sets the checkout at path of the merge pending for the fork
+// takeTheirs sets the checkout at path of the merge pending for the skill
 // called name to the update it merges, MERGE_HEAD, in its index and its
 // work tree, every edit dropped. A merge already committed in the checkout
 // has no MERGE_HEAD, and is refused.

@@ -181,7 +181,8 @@ func (inv *invocation) diffOf(ctx context.Context, gitDir string, rec lineage.Re
 // skillDiffUpdate shows what 'agentx skill update <name>' would apply, as
 // the store holds it now: it reads nothing else, writes nothing and never
 // reaches the network. A managed skill's update is the one the last check
-// found, see lineage.Record.AtCandidate. A fork's is its hub step when it has one,
+// found, see lineage.Record.AtCandidate, or, for a published fork up to
+// date with its source, the one from its upstream. A fork's is its hub step when it has one,
 // else that update, see forkDiffUpdate. A skill with neither has nothing
 // to show, and the refusal says how to look for an update.
 func (inv *invocation) skillDiffUpdate(ctx context.Context, name string) error {
@@ -206,6 +207,14 @@ func (inv *invocation) diffUpdateOf(ctx context.Context, gitDir string, rec line
 		return err
 	}
 	c, ok := rec.AtCandidate()
+	if u, follows := rec.UpstreamCandidate(); !ok && follows {
+		files, err := inv.upstreamDiff(ctx, gitDir, rec, u)
+		if err != nil {
+			return err
+		}
+		inv.reportUpdateDiff(name, diffStepUpstream, lineage.Record{Import: u.Base.Import()}, lineage.Record{Import: u.Next.Import()}, files)
+		return nil
+	}
 	if !ok {
 		return noUpdateRefusal(name)
 	}
