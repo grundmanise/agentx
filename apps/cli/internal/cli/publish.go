@@ -294,7 +294,7 @@ func (inv *invocation) publish(ctx context.Context, named []string, message stri
 		what := "no skill has edits to record"
 		switch {
 		case len(named) == 1 && recordedBefore:
-			what = "the edits of " + sanitised(named[0]) + " were already recorded in commits of their own, which a rename or an update from upstream keeps"
+			what = "the edits of " + sanitised(named[0]) + " were already recorded in separate commits, which a rename or an update from upstream keeps"
 		case len(named) == 1:
 			what = sanitised(named[0]) + " has no edits to record"
 		}

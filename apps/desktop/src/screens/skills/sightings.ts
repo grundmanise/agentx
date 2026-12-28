@@ -14,7 +14,7 @@ import type {
 /** The id of the Universal configuration: ~/.agents/skills, which many agents read besides their own. */
 export const UNIVERSAL = "universal";
 
-/** Whether `c` sees the skills placed in Universal and has no placement of its own. */
+/** Whether `c` sees the skills placed in Universal, so it has no placement. */
 export const seesUniversal = (c: Configuration) => c.placement === "universal";
 
 /** `items` in their order, those whose agent, which `agentOf` names by id, is Universal first. */
