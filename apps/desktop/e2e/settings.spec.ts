@@ -74,9 +74,9 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   await openSettings(cli, page);
   const cards = page.getByRole("main").getByRole("region");
   await expect(cards).toHaveText([
-    /^General/u,
     /^This machine/u,
     /^Hub/u,
+    /^General/u,
     /^Skills/u,
     /^Editor/u,
     /^App/u,

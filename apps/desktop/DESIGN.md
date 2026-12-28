@@ -1310,7 +1310,7 @@ A key or key combination such as `esc` or `⌘K` (`KbdGroup` and `Kbd`, `src/com
 
 ### Settings
 
-The Settings page (`src/screens/settings`): the serif page title, then one card per area, `settings.card-gap` apart and at most `settings.max-width` wide: General, This machine, Hub, Skills, Editor, App, Snapshot.
+The Settings page (`src/screens/settings`): the serif page title, then one card per area, `settings.card-gap` apart and at most `settings.max-width` wide: This machine, Hub, General, Skills, Editor, App, Snapshot.
 
 - A card is shadcn's Card (`src/components/ui/card.tsx`, `SettingsCard` in `src/screens/settings/section.tsx`): `card.bg` with a 1px `card.border` and `card.radius`, padded `settings.card-padding`: its title in `type.settings-label` `text.primary`, then its rows, a 1px `card.border` hairline between two of them. A card with nothing to show is left out.
 - A row is shadcn's Item (`src/components/ui/item.tsx`, `SettingsRow`), `settings.row-padding` above and below: the setting's name in `type.body` `text.primary` over its line in `type.secondary` `text.muted` at the left, its control at the right (a switch, small buttons, a value), up to three fifths of the row. What shows under the row, such as a field, a hint or a result, comes `settings.row-gap` below it. A switch row is a label, so a click anywhere on it toggles the switch (§6 "Switch").
