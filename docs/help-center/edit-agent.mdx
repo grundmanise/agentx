@@ -1,0 +1,62 @@
+---
+title: "Edit an agent's options and instructions"
+description: "See what each agent is set up with on the Agents page of the desktop app, change its options and instructions, and undo a change."
+---
+
+An agent keeps its options in a file of its own, such as `~/.claude/settings.json`, and its global instructions in another, such as `~/.claude/CLAUDE.md`. The Agents page shows both and edits them where they are.
+
+agentx knows the files of Claude Code, Codex, the Grok Build CLI, GitHub Copilot, Gemini CLI, Devin, OpenCode, Junie, Cline and Antigravity CLI. For another agent, the page shows its skills, MCP servers and plugins only.
+
+## See every agent
+
+Open **Agents**. Each row holds one agent: its skills, MCP servers and plugins, its instructions file, how many options are set, and who changed it last. A dash means the value does not apply to that agent, or agentx cannot read it.
+
+- Select a number to see those skills, servers or plugins.
+- Select a row to open the agent beside the table. Select another row, or press `↑` or `↓`, to go to another agent.
+- Press `Esc` or select an empty spot of the page to close it.
+
+## Change an option
+
+1. Open the agent and select **Config**.
+2. Find the option. **Set** lists the options the file sets and **All** lists every option the agent has. The search looks through all of them.
+3. Change the value. A switch or a menu saves at once, a field saves when you press `Enter` or leave it, and a list saves when you select **Save**.
+
+Only that option changes in the file. A message confirms the change; select **Undo** in it to take the change back.
+
+To take an option out of the file, open its **⋯** menu and select **Reset to default**.
+
+A credential shows as **Hidden**. Type a new value to replace it. agentx keeps no copy of the old one, so this change has no **Undo**.
+
+If the file does not parse, agentx tells you which line to mend and does not change the file. Select **Open in editor** to fix it.
+
+## Edit the instructions
+
+1. Open the agent and select **Instructions**.
+2. Select **Edit** beside the file, or **Create file** when there is none.
+3. Change the text, then select **Save**.
+
+Text you have not saved stays while you look at another agent or page, until you quit the app.
+
+If the file changed while you edited it, agentx keeps your text and saves nothing. Select **Load the new text** to start again from the file, or **Keep my text** to save yours over it.
+
+## Share one set of instructions
+
+`~/.agents/AGENTS.md` holds your universal instructions, for any agent you choose.
+
+1. Open **Universal**.
+2. Write the instructions and select **Save**.
+3. Under **Agents that read it**, turn on each agent.
+
+The line beside each agent says what turning it on does. An agent that has instructions of its own may need them moved first; the line then says so.
+
+## See who changed what
+
+Open the agent and select **History**. It lists each change with its time, who made it, and what was there before. Choose **You**, **Agents** or **Outside** to see only those changes, and select **Undo** on a row to put back what was there before it.
+
+To see the changes of one option, open its **⋯** menu in **Config** and select **History**.
+
+[See who changed what](/cli/agent#see-who-changed-what) explains how agentx tells who made a change, and how long it keeps it.
+
+## From the command line
+
+`agentx agent` does the same. See [`agentx agent`](/cli/agent).
