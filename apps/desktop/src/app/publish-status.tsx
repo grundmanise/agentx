@@ -1,6 +1,6 @@
 // The sync status at the right of the title bar, once there is a source this machine can publish to:
 // how many of its skills hold edits not published, or that it is synced. A click opens a popover
-// that lists them by source, with Publish all, and says when the sources were last checked. It runs
+// that lists them by source, with Publish for each source and Publish all, and says when the sources were last checked. It runs
 // no check itself: serve checks on its own, and Check updates on the Skills screen checks by hand.
 import { useState } from "react";
 
@@ -16,6 +16,7 @@ import {
   SyncRow,
   SyncRows,
 } from "#/components/sync-list.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import {
   Popover,
   PopoverContent,
@@ -98,6 +99,23 @@ export const PublishStatus = () => {
             <SyncGroup
               key={to.source.id}
               caption={`To ${shortSource(to.source.url)}`}
+              action={
+                outgoing.length > 1 && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    aria-label={`Publish to ${shortSource(to.source.url)}`}
+                    disabled={publishing}
+                    track="sync.publish-source"
+                    onClick={() => {
+                      setOpen(false);
+                      void publishAll(to.names);
+                    }}
+                  >
+                    Publish
+                  </Button>
+                )
+              }
             >
               <SyncRows>
                 {to.names.map((name) => (

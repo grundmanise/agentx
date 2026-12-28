@@ -8,20 +8,25 @@ import type { ReactNode } from "react";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 
-/** A group of rows under its caption, named by it. */
+/** A group of rows under its caption, named by it, with what acts on the whole group at the right. */
 export const SyncGroup = ({
   caption,
+  action,
   children,
 }: {
   caption: string;
+  action?: ReactNode;
   children: ReactNode;
 }) => {
   const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-1">
-      <h3 id={id} className="type-caption text-popover-caption m-0 mb-1 px-2">
-        {caption}
-      </h3>
+      <div className="mb-1 flex items-center justify-between gap-6 px-2">
+        <h3 id={id} className="type-caption text-popover-caption m-0 truncate">
+          {caption}
+        </h3>
+        {action}
+      </div>
       {children}
     </section>
   );

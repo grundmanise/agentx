@@ -271,6 +271,21 @@ test.describe("publish", () => {
     ]);
   });
 
+  test("Publish beside a source publishes its skills alone", async ({
+    cli,
+    page,
+  }) => {
+    launch(cli);
+    answer(cli, OUTGOING[2], "pushed");
+    await page.goto("/");
+    await status(page).click();
+    await popover(page)
+      .getByRole("button", { name: "Publish to acme/skills" })
+      .click();
+    await expect(toasts(page)).toContainText("Published 1 skill");
+    expect(publishes(cli)).toEqual([["skill", "publish", "review", "--json"]]);
+  });
+
   test("a skill its source changed: the others are published, and Update runs skill update", async ({
     cli,
     page,
