@@ -62,23 +62,38 @@
         }
       },
       "statusLine": {
-        "type": "object",
-        "properties": {
-          "type": {
-            "const": "command"
-          },
-          "command": {
-            "type": "string"
-          },
-          "look": {
+        "anyOf": [
+          {
             "type": "object",
             "properties": {
-              "color": {
+              "type": {
+                "const": "command"
+              },
+              "command": {
+                "type": "string"
+              },
+              "look": {
+                "type": "object",
+                "properties": {
+                  "color": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "text"
+              },
+              "text": {
                 "type": "string"
               }
             }
           }
-        }
+        ]
       },
       "hooks": {
         "type": "object",

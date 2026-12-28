@@ -192,14 +192,27 @@ func (s *schema) shapes(p map[string]any) []map[string]any {
 	return out
 }
 
-// properties are the options of a group by name.
+// properties are the options of a group by name. One that several of the
+// group's forms have takes what any of them says, in the words of the first.
 func (s *schema) properties(p map[string]any) map[string]any {
 	out := map[string]any{}
+	forms := map[string][]any{}
 	for _, shape := range s.shapes(p) {
 		for name, about := range object(shape["properties"]) {
-			if _, ok := out[name]; !ok {
-				out[name] = about
+			forms[name] = append(forms[name], about)
+		}
+	}
+	for name, abouts := range forms {
+		out[name] = abouts[0]
+		if len(abouts) > 1 {
+			first := s.resolve(object(abouts[0]))
+			either := map[string]any{"anyOf": abouts}
+			for _, word := range []string{"description", "markdownDescription", "title", "deprecated", "default"} {
+				if first[word] != nil {
+					either[word] = first[word]
+				}
 			}
+			out[name] = either
 		}
 	}
 	return out
@@ -260,7 +273,11 @@ func (s *schema) typed(p map[string]any) Option {
 			case out.Type == "":
 				out = o
 			case o.Type == TypeEnum && out.Type == TypeEnum:
-				out.Choices = append(out.Choices, o.Choices...)
+				for _, choice := range o.Choices {
+					if !slices.Contains(out.Choices, choice) {
+						out.Choices = append(out.Choices, choice)
+					}
+				}
 			case o.Type == TypeEnum && out.Type == TypeString,
 				o.Type == TypeString && out.Type == TypeEnum:
 				out.Type, out.Choices = TypeString, append(out.Choices, o.Choices...)
