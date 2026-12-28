@@ -1137,9 +1137,9 @@ test.describe("the detail pane", () => {
       "title",
       "No longer in zeta/tools"
     );
-    // The header: name, origin, the action row (Fork, Remove), the banner, then the description.
+    // The header: name, origin, the action row (Fork, Remove), the banner, the description, then its sets.
     await expect(titleRow).toHaveText(
-      /^Skill · Enabledgonezeta\/toolsForkRemoveNo longer in zeta\/tools.*Lint SQL migrations before they run$/u
+      /^Skill · Enabledgonezeta\/toolsForkRemoveNo longer in zeta\/tools.*Lint SQL migrations before they runAdd to set$/u
     );
 
     // The adoption banner says where the skill came from.

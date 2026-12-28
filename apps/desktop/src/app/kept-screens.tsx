@@ -11,6 +11,7 @@ import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 
 import { allScreens } from "#/app/screens.ts";
+import { currentRoute } from "#/lib/navigate.ts";
 
 /** The screen whose path `pathname` is, or is under. */
 export const screenOf = (pathname: string) =>
@@ -22,16 +23,29 @@ export const screenOf = (pathname: string) =>
  * showing, and what going back to it opens. */
 const useLastLocations = create<Record<string, Location>>()(() => ({}));
 
-const routeOf = (path: string, at: Location | undefined) =>
-  at === undefined ? path : `${at.pathname}${at.search}`;
+/**
+ * The route that opens the screen at `path` from `pathname`: as the user left it, its own path
+ * until it shows. From the screen itself it leaves out the query, such as the set Skills shows.
+ */
+const routeOf = (path: string, pathname: string, at: Location | undefined) => {
+  if (at === undefined) {
+    return path;
+  }
+  return screenOf(pathname)?.path === path
+    ? at.pathname
+    : `${at.pathname}${at.search}`;
+};
 
-/** The route that opens the screen at `path` as the user left it: its own path until it shows. */
-export const useLastRoute = (path: string) =>
-  useLastLocations((locations) => routeOf(path, locations[path]));
+export const useLastRoute = (path: string) => {
+  const { pathname } = useLocation();
+  return useLastLocations((locations) =>
+    routeOf(path, pathname, locations[path])
+  );
+};
 
 /** The same, read outside React, as the palette does when an item runs. */
 export const lastRoute = (path: string) =>
-  routeOf(path, useLastLocations.getState()[path]);
+  routeOf(path, currentRoute().pathname, useLastLocations.getState()[path]);
 
 /** Every screen visited so far, the current route's shown and the others hidden. */
 export const KeptScreens = ({

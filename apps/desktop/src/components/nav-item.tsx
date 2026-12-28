@@ -1,0 +1,229 @@
+// The parts of the sidebar's nav (DESIGN.md §4 "Sidebar"): a link to a place, a button that looks
+// like one, and the field a set is named in, each in the same box.
+import { cva } from "class-variance-authority";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+
+import { Input } from "#/components/ui/input.tsx";
+import { Spinner } from "#/components/ui/spinner.tsx";
+import { isComposing } from "#/lib/composing.ts";
+import { trackAttribute } from "#/lib/track.ts";
+import type { Tracked } from "#/lib/track.ts";
+
+const navItemVariants = cva(
+  "rounded-shell-nav type-nav gap-nav-icon flex min-w-0 flex-none items-center px-2.5 text-left focus-visible:-outline-offset-2",
+  {
+    variants: {
+      active: {
+        false: "text-shell-nav-text hover:text-text-primary",
+        true: "bg-shell-nav-active-bg text-shell-nav-active-text",
+      },
+      nested: { false: "h-nav", true: "h-8" },
+      // What is dragged is over the item: letting go drops it there.
+      over: {
+        false: "",
+        true: "bg-shell-nav-drop-bg outline-shell-nav-drop-border text-text-primary outline-2 -outline-offset-2 outline-solid",
+      },
+    },
+  }
+);
+
+interface NavItemProps extends Tracked {
+  /** Takes the item's text colour, so it brightens with the label. */
+  icon: ReactNode;
+  label: string;
+  nested?: boolean;
+  /** What a drag that ends on the item drops onto (src/screens/skills/drag.ts); none takes no drop. */
+  drop?: string;
+  /** Whether what is dragged is over the item. */
+  over?: boolean;
+}
+
+/** The icon, the label, which truncates, and what sits at the item's right end. */
+const NavContent = ({
+  icon,
+  label,
+  end,
+}: Pick<NavItemProps, "icon" | "label"> & { end?: ReactNode }) => (
+  <>
+    <span className="flex size-4 flex-none items-center justify-center">
+      {icon}
+    </span>
+    <span className="min-w-0 flex-1 truncate">{label}</span>
+    {end}
+  </>
+);
+
+/** A link of the nav, with a pill or a count at its right end, within the link. */
+export const NavLink = ({
+  to,
+  active,
+  icon,
+  label,
+  end,
+  nested = false,
+  drop,
+  over = false,
+  track,
+}: NavItemProps & {
+  to: string;
+  active: boolean;
+  end?: ReactNode;
+}) => {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (active) {
+      ref.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [active]);
+  return (
+    <Link
+      ref={ref}
+      to={to}
+      {...trackAttribute(track)}
+      aria-current={active ? "page" : undefined}
+      data-drop={drop}
+      className={navItemVariants({ active, nested, over })}
+    >
+      <NavContent icon={icon} label={label} end={end} />
+    </Link>
+  );
+};
+
+/** A nav item that does something in place and goes nowhere. */
+export const NavButton = ({
+  icon,
+  label,
+  nested = false,
+  drop,
+  over = false,
+  onClick,
+  track,
+}: NavItemProps & { onClick: () => void }) => (
+  <button
+    type="button"
+    {...trackAttribute(track)}
+    data-drop={drop}
+    onClick={onClick}
+    className={navItemVariants({ active: false, nested, over })}
+  >
+    <NavContent icon={icon} label={label} />
+  </button>
+);
+
+/** How many of a nav item's things there are, or a `Spinner` while a command changes them. */
+export const NavCount = ({ n, pending }: { n: number; pending: boolean }) =>
+  pending ? (
+    <span className="text-text-muted flex">
+      <Spinner />
+    </span>
+  ) : (
+    <span className="type-technical-sm text-shell-nav-count">{n}</span>
+  );
+
+/**
+ * The field a nested nav item becomes while its name is typed, in the item's place. Enter or
+ * leaving the field saves, and Escape cancels. While it saves, it keeps the name and ends with a
+ * `Spinner`.
+ */
+export const NavNameField = ({
+  icon,
+  label,
+  initial = "",
+  placeholder,
+  maxLength,
+  onSave,
+  onCancel,
+}: {
+  icon: ReactNode;
+  /** The field's name for a screen reader. */
+  label: string;
+  initial?: string;
+  placeholder?: string;
+  maxLength: number;
+  /**
+   * Saves the name typed, trimmed and not empty; false when it was not saved. `leaving` when the
+   * focus went elsewhere, and not on Enter.
+   */
+  onSave: (name: string, leaving: boolean) => Promise<boolean>;
+  onCancel: () => void;
+}) => {
+  const [value, setValue] = useState(initial);
+  const [saving, setSaving] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  // Enter saves, and then the field loses the focus: it saves once.
+  const done = useRef(false);
+  useEffect(() => {
+    ref.current?.select();
+  }, []);
+
+  const cancel = () => {
+    done.current = true;
+    onCancel();
+  };
+  const save = async (leaving: boolean) => {
+    if (done.current) {
+      return;
+    }
+    const name = value.trim();
+    if (name === "" || name === initial) {
+      if (leaving || name !== "") {
+        cancel();
+      }
+      return;
+    }
+    done.current = true;
+    setSaving(true);
+    if (await onSave(name, leaving)) {
+      return;
+    }
+    if (leaving) {
+      onCancel();
+      return;
+    }
+    done.current = false;
+    setSaving(false);
+    ref.current?.select();
+  };
+
+  return (
+    <div className="relative flex flex-none">
+      <span className="pointer-events-none absolute inset-y-0 left-2.5 m-auto flex size-4 items-center justify-center">
+        {icon}
+      </span>
+      <Input
+        ref={ref}
+        kind="nav"
+        autoFocus
+        aria-label={label}
+        aria-busy={saving ? true : undefined}
+        placeholder={placeholder}
+        maxLength={maxLength}
+        readOnly={saving}
+        value={value}
+        onChange={(e) => {
+          setValue(e.target.value.replaceAll(/\p{Cc}/gu, ""));
+        }}
+        onBlur={() => {
+          void save(true);
+        }}
+        onKeyDown={(e) => {
+          if (isComposing(e)) {
+            return;
+          }
+          if (e.key === "Enter") {
+            void save(false);
+          } else if (e.key === "Escape" && !saving) {
+            cancel();
+          }
+        }}
+      />
+      {saving && (
+        <span className="text-text-muted absolute inset-y-0 right-2.5 flex items-center">
+          <Spinner />
+        </span>
+      )}
+    </div>
+  );
+};
