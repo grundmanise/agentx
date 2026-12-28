@@ -43,7 +43,7 @@ agentx agent set claude-code allow '["Bash(git status)"]' --in permissions
 
 The name goes into the file as you type it, dots included. To set an option in a group, name the group with `--in`. For a group in a group, add `--in` once for each, the outermost first.
 
-Give a text as it is, and any other value as JSON. `{}` makes an empty group. To keep a credential out of your shell's history, leave the value out and give it on stdin:
+Give a text as it is, and any other value as JSON. A text that is valid JSON too, such as `true` or `12`, needs quotes: `'"true"'`. `{}` makes an empty group. To keep a credential out of your shell's history, leave the value out and give it on stdin:
 
 ```sh
 agentx agent set claude-code ANTHROPIC_API_KEY --in env < key.txt

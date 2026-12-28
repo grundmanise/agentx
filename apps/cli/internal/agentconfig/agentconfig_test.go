@@ -147,6 +147,34 @@ func TestTheOptionsOfASchema(t *testing.T) {
 	equal(t, "the options", strings.Join(got, "\n"), want)
 }
 
+func TestASchemaThatLeadsBackToItself(t *testing.T) {
+	t.Parallel()
+	a := newMachine(t, nil).agent("codex")
+	doc := `{
+  "$defs": {
+    "list": {"anyOf": [{"type": "string"}, {"type": "array", "items": {"$ref": "#/$defs/list"}}]},
+    "group": {"anyOf": [{"type": "object", "properties": {"x": {"$ref": "#/$defs/list"}}}, {"$ref": "#/$defs/group"}]}
+  },
+  "$ref": "#/$defs/group"
+}`
+	if err := a.SaveSchema(Schema{Doc: []byte(doc)}); err != nil {
+		t.Fatal(err)
+	}
+	options := a.Config().Options
+	equal(t, "options", len(options), 1)
+	equal(t, "type", options[0].Type, TypeAny)
+}
+
+func TestUnsetOfWhatIsNotSetWritesNothing(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t, nil)
+	a := m.agent("claude-code")
+	if err := a.Set([]string{"model"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "there is a file", a.Config().Exists, false)
+}
+
 func TestASchemaWithoutOptionsIsNotKept(t *testing.T) {
 	t.Parallel()
 	a := newMachine(t, nil).agent("codex")

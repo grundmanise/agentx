@@ -89,6 +89,8 @@ func TestAgentSet(t *testing.T) {
 		equal(t, "exit", h.run(args...).exit, exitRefused.exit)
 	}
 	equal(t, "version", mutationVersion(t, h), version+6)
+	out = h.run("agent", "set", "claude-code", "permissions", `{"allow":1}`)
+	contains(t, "stderr", out.stderr, "warning: permissions \u203a allow takes a list of texts")
 }
 
 func TestAgentUniversalWithoutAnAgentThatUsesItsSkills(t *testing.T) {
