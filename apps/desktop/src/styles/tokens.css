@@ -928,6 +928,10 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
 }
+/* A text shown as dots, such as a password. */
+@utility text-covered {
+  -webkit-text-security: disc;
+}
 @utility type-code {
   font-family: var(--font-mono);
   font-size: 12.5px;

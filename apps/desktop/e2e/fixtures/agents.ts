@@ -259,7 +259,7 @@ const agentEvent = (id: string, event: Partial<InlineAgent>): InlineAgent => ({
   ...event,
 });
 
-/** Claude Code: a few options, set and not, one hidden, its CLAUDE.md and three changes. */
+/** Claude Code: a few options, set and not, one secret, its CLAUDE.md and three changes. */
 export const claudeAgent = agentEvent("claude-code", {
   config: {
     exists: true,
@@ -273,11 +273,11 @@ export const claudeAgent = agentEvent("claude-code", {
         type: "enum",
       },
       {
-        hidden: true,
         key: "env.DOCS_TOKEN",
         listed: false,
+        secret: true,
         type: "string",
-        value: "(hidden)",
+        value: "made-up",
       },
       {
         description: "The model a session starts with",

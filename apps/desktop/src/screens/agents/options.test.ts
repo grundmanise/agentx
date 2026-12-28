@@ -6,7 +6,6 @@ import {
   changeText,
   editorOf,
   editText,
-  HIDDEN,
   parseText,
 } from "#/screens/agents/options.ts";
 
@@ -27,15 +26,13 @@ test("an option is edited as its type says, or as JSON when its value is of anot
     [option("list", [{ matcher: "*" }]), "json"],
     [option("object", true), "json"],
     [option("any", "text"), "text"],
-    [option("string", HIDDEN), "text"],
   ];
   for (const [o, kind] of cases) {
     assert.equal(editorOf(o), kind, JSON.stringify(o));
   }
 });
 
-test("a typed text is the value it stands for, and a credential never starts as text", () => {
-  assert.equal(editText(option("string", HIDDEN)), "");
+test("a typed text is the value it stands for", () => {
   assert.equal(editText(option("list", ["a", "b"])), "a\nb");
   assert.deepEqual(parseText(option("list"), "a\n\n b \n"), {
     value: ["a", " b "],

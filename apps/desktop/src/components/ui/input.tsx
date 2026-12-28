@@ -11,8 +11,10 @@ import type { OwnProps } from "#/lib/utils.ts";
 const inputVariants = cva(
   "rounded-input text-input-text focus:border-input-border-focus aria-invalid:border-input-border-invalid w-full min-w-0 border outline-none",
   {
-    defaultVariants: { kind: "default" },
+    defaultVariants: { covered: false, kind: "default" },
     variants: {
+      // Dots in place of the text until the field holds the focus.
+      covered: { false: "", true: "not-focus:text-covered" },
       kind: {
         // `input.height`, `input.padding-x`.
         default: "border-input-border bg-input-bg h-input px-input type-input",
@@ -37,14 +39,14 @@ const inputVariants = cva(
 
 export type InputProps = OwnProps<"input"> & VariantProps<typeof inputVariants>;
 
-/** Style comes only from `kind`: Input takes no `className` or `style`. */
-const Input = ({ kind, type = "text", ...props }: InputProps) => (
+/** Style comes only from `kind` and `covered`: Input takes no `className` or `style`. */
+const Input = ({ covered, kind, type = "text", ...props }: InputProps) => (
   <input
     data-slot="input"
     type={type}
     spellCheck={false}
     autoComplete="off"
-    className={inputVariants({ kind })}
+    className={inputVariants({ covered, kind })}
     {...props}
   />
 );

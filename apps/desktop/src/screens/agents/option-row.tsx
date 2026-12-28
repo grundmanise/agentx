@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
+import { useHideSecrets } from "#/lib/hide-secrets.ts";
 import { cn } from "#/lib/utils.ts";
 import {
   draftKey,
@@ -31,7 +32,6 @@ import {
   valueText,
 } from "#/screens/agents/options.ts";
 import { ChangedValue, LastChange, When, Who } from "#/screens/agents/who.tsx";
-import { Confirm } from "#/screens/settings/confirm.tsx";
 import { usePending } from "#/store/runner.ts";
 
 interface OptionProps {
@@ -84,11 +84,23 @@ const ValueText = ({
 }: {
   option: AgentOptionValue;
   text: string;
-}) => (
-  <span className={cn("truncate", isSet(option) ? "" : "text-text-caption")}>
-    {text}
-  </span>
-);
+}) => {
+  const [hideSecrets] = useHideSecrets();
+  return (
+    <span
+      className={cn(
+        "truncate",
+        !isSet(option) && "text-text-caption",
+        hideSecrets &&
+          option.secret === true &&
+          typeof option.value === "string" &&
+          "text-covered"
+      )}
+    >
+      {text}
+    </span>
+  );
+};
 
 const ChoiceValue = ({ agent, option }: OptionProps) => {
   const pending = usePending(optionLabel(agent, option.key));
@@ -205,7 +217,7 @@ const OptionChanges = ({
               <Who change={change} />
             </span>
             <ChangedValue change={change} />
-            {change.hidden !== true && !sameValue(value, option.value) && (
+            {!sameValue(value, option.value) && (
               <Button
                 variant="ghost"
                 size="target"
@@ -230,57 +242,34 @@ const RowMenu = ({
   option,
   onHistory,
 }: OptionProps & { onHistory: () => void }) => {
-  const [confirming, setConfirming] = useState(false);
   const action = option.listed ? "Reset to default" : "Remove";
-  const reset = () => {
-    dropDraft(draftKey(agent, "option", option.key));
-    void saveOption(agent, option);
-  };
   return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            track="agents.option-menu"
-            aria-label={`More actions for ${option.key}`}
-          >
-            <MoreIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem track="agents.option-history" onSelect={onHistory}>
-            <span className="type-body text-text-primary">History</span>
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            track="agents.option-reset"
-            onSelect={() => {
-              if (option.hidden === true) {
-                setConfirming(true);
-              } else {
-                reset();
-              }
-            }}
-          >
-            <span className="type-body text-text-primary">{action}</span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      <Confirm
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={`Remove ${option.key}?`}
-        description="It holds a credential that agentx keeps no copy of, so this can't be undone."
-        action="Remove"
-        track="remove-option-dialog.confirm"
-        cancelTrack="remove-option-dialog.cancel"
-        onConfirm={() => {
-          setConfirming(false);
-          reset();
-        }}
-      />
-    </>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          track="agents.option-menu"
+          aria-label={`More actions for ${option.key}`}
+        >
+          <MoreIcon />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem track="agents.option-history" onSelect={onHistory}>
+          <span className="type-body text-text-primary">History</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          track="agents.option-reset"
+          onSelect={() => {
+            dropDraft(draftKey(agent, "option", option.key));
+            void saveOption(agent, option);
+          }}
+        >
+          <span className="type-body text-text-primary">{action}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 };
 

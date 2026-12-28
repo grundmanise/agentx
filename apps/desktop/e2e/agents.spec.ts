@@ -206,42 +206,46 @@ test("a value is saved as it is typed in, shows once, and Undo puts the old one 
   await expect(sandbox).toHaveCount(0);
 });
 
-test("a hidden value shows no text, is replaced by what is typed and offers no Undo", async ({
+test("a credential shows as it is, and as dots once Settings hides them", async ({
   cli,
   page,
 }) => {
+  const change = {
+    at: "2026-01-02T03:04:05Z",
+    by: "you",
+    file: "~/.claude-code/settings.json",
+    id: 9,
+    new: "made-up",
+    old: "made-up-before",
+    option: "env.DOCS_TOKEN",
+    secret: true,
+  } as const;
   await openClaude(cli, page);
+  cli.register(["agent", "show", "claude-code"], {
+    events: [
+      {
+        ...claudeAgent,
+        history: { ...claudeAgent.history, changes: [change] },
+      },
+    ],
+  });
   const secret = sheet(page).getByLabel("env.DOCS_TOKEN", { exact: true });
-  await expect(secret).toHaveValue("");
-  await expect(secret).toHaveAttribute("placeholder", "Hidden");
-  await secret.fill("m");
-  await secret.fill("");
-  await secret.press("Enter");
-  const set = ["agent", "set", "claude-code", "env.DOCS_TOKEN", "--unlisted"];
-  cli.register(set, { events: [claudeAgent] });
-  await secret.fill("made-up");
-  await secret.press("Enter");
-  await expect(toasts(page).getByText("Saved to")).toBeVisible();
-  await expect(toasts(page).getByRole("button", { name: "Undo" })).toHaveCount(
-    0
-  );
-  await expect(secret).toHaveValue("");
-  expect(cli.stdins).toEqual([{ args: set, text: '"made-up"' }]);
+  await expect(secret).toHaveValue("made-up");
+  await expect(secret).toHaveCSS("-webkit-text-security", "none");
 
-  // Taken out it is gone for good, so that asks first.
-  const unset = ["agent", "unset", "claude-code", "env.DOCS_TOKEN"];
-  cli.register(unset, { events: [claudeWith("env.DOCS_TOKEN")] });
-  await sheet(page)
-    .getByRole("button", { name: "More actions for env.DOCS_TOKEN" })
-    .click();
-  await page.getByRole("menuitem", { name: "Remove" }).click();
-  expect(later(cli)).toHaveLength(1);
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Remove" })
-    .click();
-  await expect(secret).toHaveCount(0);
-  expect(later(cli).at(-1)).toEqual([...unset, "--json"]);
+  await page.goto("/#/settings");
+  await page.getByRole("switch", { name: "Hide passwords and keys" }).click();
+  await page.goto("/#/agents/claude-code");
+  await expect(secret).toHaveCSS("-webkit-text-security", "disc");
+  await secret.focus();
+  await expect(secret).toHaveCSS("-webkit-text-security", "none");
+
+  await sheet(page).getByRole("tab", { name: "History" }).click();
+  const covered = sheet(page).getByText(/^made-up/u);
+  await expect(covered).toHaveText(["made-up-before", "made-up"]);
+  await expect(covered.first()).toHaveCSS("-webkit-text-security", "disc");
+  await expect(covered.last()).toHaveCSS("-webkit-text-security", "disc");
+  await expect(sheet(page).getByRole("button", { name: "Undo" })).toBeVisible();
 });
 
 test("a list that changed while it was edited is not overwritten", async ({

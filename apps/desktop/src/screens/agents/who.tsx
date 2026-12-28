@@ -14,6 +14,8 @@ import {
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { formatAgo } from "#/lib/dates.ts";
+import { useHideSecrets } from "#/lib/hide-secrets.ts";
+import { cn } from "#/lib/utils.ts";
 import { changeText } from "#/screens/agents/options.ts";
 import { useAppStore } from "#/store/store.ts";
 
@@ -95,22 +97,27 @@ export const LastChange = ({
 
 /** What a change of an option did: what went struck through, then what came. */
 export const ChangedValue = ({ change }: { change: AgentFileChange }) => {
+  const [hideSecrets] = useHideSecrets();
+  const covered = hideSecrets && change.secret === true;
   const { gone, came } = changeText(change);
-  // Two credentials that differ look the same.
-  const alike = change.hidden === true && gone === came;
   return (
     <span className="type-technical-sm line-clamp-2 min-w-0 wrap-anywhere">
-      {alike ? (
-        <span className="text-text-caption">Hidden value changed</span>
-      ) : (
-        <>
-          {gone !== undefined && (
-            <del className="text-text-caption mr-2">{gone}</del>
+      {gone !== undefined && (
+        <del
+          className={cn("text-text-caption mr-2", covered && "text-covered")}
+        >
+          {gone}
+        </del>
+      )}
+      {came !== undefined && (
+        <span
+          className={cn(
+            "text-text-primary",
+            covered && change.new !== undefined && "text-covered"
           )}
-          {came !== undefined && (
-            <span className="text-text-primary">{came}</span>
-          )}
-        </>
+        >
+          {came}
+        </span>
       )}
     </span>
   );

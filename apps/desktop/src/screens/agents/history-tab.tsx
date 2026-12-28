@@ -118,7 +118,7 @@ const words = (latest: boolean, what: "text" | "value") =>
 
 const optionWay = (
   event: AgentEvent,
-  { hidden, old, new: brought }: AgentFileChange,
+  { old, new: brought }: AgentFileChange,
   key: string
 ): Way | undefined => {
   const option = optionOf(event, key);
@@ -126,7 +126,6 @@ const optionWay = (
   const value = latest ? old : brought;
   return event.config === null ||
     event.config.error !== undefined ||
-    hidden === true ||
     sameValue(value, option.value)
     ? undefined
     : {

@@ -1,6 +1,5 @@
 // The commands that change an agent's own files, one per change, each with an Undo on its toast
-// that runs the opposite one. There is no Undo where the app does not know what was there: a
-// credential, which the CLI never prints, and a file that did not exist.
+// that runs the opposite one. There is no Undo for a file that did not exist.
 import type {
   AgentEvent,
   AgentOptionValue,
@@ -17,7 +16,7 @@ import {
 } from "#/screens/agents/drafts.ts";
 import type { Draft } from "#/screens/agents/drafts.ts";
 import { isOpen } from "#/screens/agents/open.ts";
-import { HIDDEN, parseText, sameValue } from "#/screens/agents/options.ts";
+import { parseText, sameValue } from "#/screens/agents/options.ts";
 import { fileName, homeOf, shownPath } from "#/screens/agents/paths.ts";
 import { loadAgent } from "#/store/loaders.ts";
 import { agentx, problemOf } from "#/store/runner.ts";
@@ -73,19 +72,17 @@ export const saveOption = async (
   value?: unknown,
   { undoable = true, ownFailure = false }: Saving = {}
 ): Promise<Problem | undefined> => {
-  const { key, listed, hidden = false, value: old } = option;
+  const { key, listed, value: old } = option;
   const args =
     value === undefined
       ? ["agent", "unset", agent, key]
       : ["agent", "set", agent, key, ...(listed ? [] : ["--unlisted"])];
   return await change(args, {
-    action:
-      undoable && !hidden
-        ? undo(
-            async () =>
-              await saveOption(agent, option, old, { undoable: false })
-          )
-        : undefined,
+    action: undoable
+      ? undo(
+          async () => await saveOption(agent, option, old, { undoable: false })
+        )
+      : undefined,
     label: optionLabel(agent, key),
     ownFailure,
     ...(value === undefined ? {} : { stdin: JSON.stringify(value) }),
@@ -110,9 +107,8 @@ const keepUnsaved = (
 };
 
 /**
- * Saves what the user typed for `option`, when it says another value than the file has. A
- * credential's field starts empty, so an empty one keeps the credential. What cannot be saved stays
- * in the field, with why.
+ * Saves what the user typed for `option`, when it says another value than the file has. What cannot
+ * be saved stays in the field, with why.
  */
 export const saveOptionDraft = async (
   agent: string,
@@ -127,10 +123,6 @@ export const saveOptionDraft = async (
       optionLabel(agent, option.key)
     )
   ) {
-    return;
-  }
-  if (option.value === HIDDEN && draft.text === "") {
-    dropDraft(key);
     return;
   }
   const parsed = parseText(option, draft.text);

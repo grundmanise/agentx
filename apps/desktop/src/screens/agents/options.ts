@@ -3,9 +3,6 @@
 import type { AgentFileChange, AgentOptionValue } from "#/cli/events.gen.ts";
 import { plural } from "#/lib/plural.ts";
 
-/** What the CLI writes in place of a credential, and takes back to keep it. */
-export const HIDDEN = "(hidden)";
-
 /** How an option's value is edited: `lines` is a list with one entry per line, `area` a long text. */
 export type EditorKind =
   | "area"
@@ -47,7 +44,7 @@ export const editorOf = (o: AgentOptionValue): EditorKind => {
   }
   const { value } = o;
   if (typeof value === "string") {
-    if (kind === "choice" && value !== HIDDEN) {
+    if (kind === "choice") {
       return kind;
     }
     return NEW_LINE.test(value) ? "area" : "text";
@@ -59,9 +56,9 @@ export const editorOf = (o: AgentOptionValue): EditorKind => {
   return fits ? kind : "json";
 };
 
-/** The text an editor of a value starts from; a credential's is empty. */
+/** The text an editor of a value starts from. */
 export const editText = (o: AgentOptionValue): string => {
-  if (!isSet(o) || o.value === HIDDEN) {
+  if (!isSet(o)) {
     return "";
   }
   if (typeof o.value === "string") {
@@ -114,9 +111,6 @@ export const valueText = (value: unknown): string => {
   }
   if (typeof value === "boolean") {
     return value ? "On" : "Off";
-  }
-  if (value === HIDDEN) {
-    return "Hidden";
   }
   if (value === "") {
     return "Empty";

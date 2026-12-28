@@ -8,6 +8,7 @@ import { ProblemText } from "#/components/problem-text.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Input } from "#/components/ui/input.tsx";
 import { Textarea } from "#/components/ui/textarea.tsx";
+import { useHideSecrets } from "#/lib/hide-secrets.ts";
 import { ChangedSince } from "#/screens/agents/changed-since.tsx";
 import {
   draftKey,
@@ -18,7 +19,7 @@ import {
 } from "#/screens/agents/drafts.ts";
 import type { Draft } from "#/screens/agents/drafts.ts";
 import { optionLabel, saveOptionDraft } from "#/screens/agents/edit.ts";
-import { baseOf, editText, HIDDEN } from "#/screens/agents/options.ts";
+import { baseOf, editText } from "#/screens/agents/options.ts";
 import type { EditorKind } from "#/screens/agents/options.ts";
 import { usePending } from "#/store/runner.ts";
 
@@ -36,18 +37,18 @@ export const FieldValue = ({
   const key = draftKey(agent, "option", option.key);
   const draft = useDraft(key);
   const pending = usePending(optionLabel(agent, option.key));
-  const hidden = option.value === HIDDEN;
+  const [hideSecrets] = useHideSecrets();
   return (
     <span className="-ml-2 flex min-w-0 flex-col gap-1">
       <Input
         kind="inline"
-        type={hidden ? "password" : "text"}
+        covered={hideSecrets && option.secret === true}
         inputMode={number ? "decimal" : "text"}
         aria-label={option.key}
         aria-busy={pending}
         aria-invalid={draft?.problem !== undefined}
         readOnly={pending}
-        placeholder={hidden ? "Hidden" : placeholder}
+        placeholder={placeholder}
         value={draft?.text ?? editText(option)}
         onChange={(e) => {
           setDraft(key, { text: e.target.value });
@@ -100,6 +101,7 @@ export const OptionEditor = ({
   /** Whether it takes the focus as it opens. */
   focus: boolean;
 }) => {
+  const [hideSecrets] = useHideSecrets();
   const editor = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -112,14 +114,6 @@ export const OptionEditor = ({
   const pending = usePending(optionLabel(agent, option.key));
   const base = baseOf(option);
   const changed = draft.base !== undefined && draft.base !== base;
-  const hint = [
-    hints[kind],
-    option.hidden === true
-      ? `${HIDDEN} keeps the value the file has`
-      : undefined,
-  ]
-    .filter((part) => part !== undefined)
-    .join(". ");
   return (
     <div ref={editor} className="col-span-full flex flex-col gap-2 py-1">
       {changed && !pending && (
@@ -134,6 +128,7 @@ export const OptionEditor = ({
       )}
       <Textarea
         ref={area}
+        covered={hideSecrets && option.secret === true}
         aria-label={option.key}
         aria-invalid={draft.problem !== undefined}
         readOnly={pending}
@@ -149,7 +144,7 @@ export const OptionEditor = ({
       <div className="flex items-center gap-2">
         <span className="type-secondary text-text-hint min-w-0 flex-1">
           {draft.problem === undefined ? (
-            hint
+            hints[kind]
           ) : (
             <ProblemText problem={draft.problem} keep={[option.key]} />
           )}
