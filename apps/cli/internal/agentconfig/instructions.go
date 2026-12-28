@@ -223,6 +223,9 @@ func (a Agent) Universal() *Universal {
 		if (instead == "" || path == instead) && a.IsUniversal(path) {
 			u.Reads = true
 			to, _ := os.Readlink(path)
+			if !filepath.IsAbs(to) {
+				to = filepath.Join(filepath.Dir(path), to)
+			}
 			if u.Changeable = a.reads == ReadsLink && path == main && to == u.Path; !u.Changeable {
 				u.Reason = a.tilde(path) + " leads to it"
 			}
