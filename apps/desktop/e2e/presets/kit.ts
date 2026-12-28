@@ -379,6 +379,17 @@ export interface ClaudePlugin {
   servers?: Record<string, object>;
 }
 
+/** The options Claude Code has, as agentx keeps the schema it fetched. */
+export const claudeOptions = (
+  m: Machine,
+  properties: Record<string, unknown>
+): void => {
+  writeText(
+    path.join(m.home, ".agentx", "cache", "schemas", "claude-code.json"),
+    JSON.stringify({ schema: { properties } })
+  );
+};
+
 /**
  * Installs Claude Code plugins as Claude Code does: each bundle in the plugin cache, the install
  * records, the enabled state in settings.json, and the marketplaces' GitHub repos.

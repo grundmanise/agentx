@@ -2,13 +2,7 @@
 // its conversion, Remove, an option and a text written to the agent's files, a folder the agent
 // holds by hand, and Universal's row. Each step lands in the agent's skills folder and in `agentx scan --json`, and
 // shows with no reload.
-import {
-  cpSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import type { Page } from "@playwright/test";
@@ -156,12 +150,6 @@ test("an option and the instructions are written to the agent's own files, and U
   const settings = path.join(machine.home, ".claude", "settings.json");
   const instructions = path.join(machine.home, ".claude", "CLAUDE.md");
   const before = readFileSync(settings, "utf-8");
-  const schemas = path.join(machine.home, ".agentx", "cache", "schemas");
-  mkdirSync(schemas, { recursive: true });
-  writeFileSync(
-    path.join(schemas, "claude-code.json"),
-    JSON.stringify({ schema: { properties: { model: { type: "string" } } } })
-  );
   await page.goto("/#/agents/claude-code");
   const claude = page.getByRole("dialog", { name: "Claude Code" });
   const undo = toasts(page).getByRole("button", { name: "Undo" });
