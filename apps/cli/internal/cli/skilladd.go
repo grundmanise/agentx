@@ -1466,16 +1466,10 @@ func librarySkills(library string) map[string]scan.LibrarySkill {
 	return byName
 }
 
-// librarySkill reads one directory of the library, for the commands that
-// work on a single name and have no batch to amortise a whole read over.
+// librarySkill reads one skill of the library, for the commands that work
+// on a single name.
 func librarySkill(library, name string) (scan.LibrarySkill, bool) {
-	skills, _ := readLibrary(library)
-	for _, s := range skills {
-		if s.Name == name {
-			return s, true
-		}
-	}
-	return scan.LibrarySkill{}, false
+	return scan.ReadLibrarySkill(library, name)
 }
 
 // printInstalled writes the confirmation of one skill and one row per
