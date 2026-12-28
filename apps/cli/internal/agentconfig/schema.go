@@ -21,22 +21,10 @@ type schemaSource struct {
 	// which program --version prints. Both are empty for a maker that
 	// publishes the latest alone.
 	release, program string
-
-	drop map[string]bool // what a file of the user's does not take
 }
 
 var schemaSources = map[string]schemaSource{
-	"claude-code": {
-		latest: "https://json.schemastore.org/claude-code-settings.json",
-		// Per https://code.claude.com/docs/en/settings-reference.md the first
-		// takes effect in managed settings alone, which not every description
-		// says, and the others are read from ~/.claude.json.
-		drop: set(
-			"policyHelper",
-			"autoConnectIde", "autoInstallIdeExtension", "diffTool", "externalEditorContext",
-			"permissionExplainerEnabled", "teammateDefaultModel",
-		),
-	},
+	"claude-code": {latest: "https://json.schemastore.org/claude-code-settings.json"},
 	"codex": {
 		latest:  "https://raw.githubusercontent.com/openai/codex/main/codex-rs/core/config.schema.json",
 		release: "https://raw.githubusercontent.com/openai/codex/rust-v*/codex-rs/core/config.schema.json",
@@ -48,14 +36,6 @@ var schemaSources = map[string]schemaSource{
 		program: "gemini",
 	},
 	"opencode": {latest: "https://opencode.ai/config.json"},
-}
-
-func set(keys ...string) map[string]bool {
-	out := map[string]bool{}
-	for _, key := range keys {
-		out[key] = true
-	}
-	return out
 }
 
 // Schema is a maker's schema as this machine last fetched it.
@@ -96,7 +76,7 @@ func (a Agent) SchemaURL(version string) string {
 // SaveSchema keeps s as the machine's copy, unless it names no option. Call
 // it under the lock of agentx home.
 func (a Agent) SaveSchema(s Schema) error {
-	if read := parseSchema(s.Doc, nil); len(read.properties(read.doc)) == 0 {
+	if read := parseSchema(s.Doc); len(read.properties(read.doc)) == 0 {
 		return errors.New("the schema at " + s.URL + " names no option")
 	}
 	b, err := json.Marshal(s)
@@ -113,12 +93,11 @@ func (a Agent) SaveSchema(s Schema) error {
 // part of the zero schema does, takes any name and any value.
 type schema struct {
 	doc  map[string]any
-	drop map[string]bool
 	hash string // of its text
 }
 
-func parseSchema(text []byte, drop map[string]bool) *schema {
-	s := &schema{drop: drop}
+func parseSchema(text []byte) *schema {
+	s := &schema{}
 	if json.Unmarshal(text, &s.doc) != nil {
 		return &schema{}
 	}
@@ -160,18 +139,6 @@ func (s *schema) resolve(p map[string]any) map[string]any {
 	return p
 }
 
-var (
-	managed  = regexp.MustCompile(`(?i)^\s*\((windows |admin/)?managed settings?[ ,)/]`)
-	outdated = regexp.MustCompile(`(?i)\bdeprecated\b|\blegacy\b.*\buse\b`)
-)
-
-// hides reports whether an option is left out while the file does not set it:
-// one the maker has given up, or that no file of the user's takes.
-func (s *schema) hides(name string, p map[string]any, top bool) bool {
-	about := describe(p)
-	return top && s.drop[name] || p["deprecated"] == true || managed.MatchString(about) || outdated.MatchString(sentence(about))
-}
-
 func describe(p map[string]any) string {
 	return cmp.Or(text(p["description"]), text(p["markdownDescription"]), text(p["title"]))
 }
@@ -207,7 +174,7 @@ func (s *schema) properties(p map[string]any) map[string]any {
 		if len(abouts) > 1 {
 			first := s.resolve(object(abouts[0]))
 			either := map[string]any{"anyOf": abouts}
-			for _, word := range []string{"description", "markdownDescription", "title", "deprecated", "default"} {
+			for _, word := range []string{"description", "markdownDescription", "title", "default"} {
 				if first[word] != nil {
 					either[word] = first[word]
 				}
