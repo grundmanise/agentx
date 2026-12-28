@@ -69,6 +69,8 @@ func TestAgentSet(t *testing.T) {
 	equal(t, "version", mutationVersion(t, h), version+2)
 	h.mustRun("agent", "unset", "claude-code", "permissions.allow")
 
+	h.mustRun("agent", "set", "codex", "model", "gpt-2")
+	contains(t, "a text of an agent without a schema", fileBody(t, filepath.Join(h.home, ".codex", "config.toml")), `model = "gpt-2"`)
 	h.mustRun("agent", "set", "codex", "approval_policy", `{"granular":{"rules":true}}`)
 	if body := fileBody(t, filepath.Join(h.home, ".codex", "config.toml")); strings.Contains(body, `"{`) {
 		t.Errorf("an object was set as a text: %s", body)
@@ -88,7 +90,7 @@ func TestAgentSet(t *testing.T) {
 	} {
 		equal(t, "exit", h.run(args...).exit, exitRefused.exit)
 	}
-	equal(t, "version", mutationVersion(t, h), version+4)
+	equal(t, "version", mutationVersion(t, h), version+5)
 }
 
 func TestAgentUniversalWithoutAnAgentThatUsesItsSkills(t *testing.T) {

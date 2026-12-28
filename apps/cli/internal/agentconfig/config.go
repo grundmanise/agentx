@@ -169,9 +169,14 @@ func (a Agent) Set(e Edit) error {
 }
 
 // TextOption reports whether the option takes a text and not v, nil for what
-// is no JSON, so that one given without quotes is one.
+// is no JSON, so that one given without quotes is one. Without a list, what
+// is no JSON is a text.
 func (a Agent) TextOption(key string, v *Value) bool {
-	o := a.list().byKey[key]
+	list := a.list()
+	if len(list.options) == 0 {
+		return v == nil
+	}
+	o := list.byKey[key]
 	return o != nil && (o.Type == TypeString || o.Type == TypeEnum) &&
 		(v == nil || v.jsonType() != "string" && o.check(v) != "")
 }
