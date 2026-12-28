@@ -52,7 +52,7 @@ test("a list of hundreds of skills holds only the rows near what shows, and brin
   // The group and each plugin's subgroup say how many rows they have, and each row its place
   // among its plugin's.
   await expect(
-    list(page).getByRole("region", { name: `PLUGINS (${PLUGIN_SKILL_COUNT})` })
+    list(page).getByRole("region", { name: `Plugins (${PLUGIN_SKILL_COUNT})` })
   ).toBeVisible();
   await expect(
     list(page)
@@ -313,10 +313,10 @@ test("plugins' subgroups start collapsed, but the opened skill's; one toggle col
     });
   const plugins = list(page).getByRole("button", {
     exact: true,
-    name: `PLUGINS ${PLUGIN_SKILL_COUNT}`,
+    name: `Plugins ${PLUGIN_SKILL_COUNT}`,
   });
   await expect(toggle(first.plugin)).toHaveAttribute("aria-expanded", "true");
-  await expect(toggle("ACME-TOOLS", 1)).toHaveAttribute(
+  await expect(toggle("acme-tools", 1)).toHaveAttribute(
     "aria-expanded",
     "false"
   );
@@ -336,7 +336,7 @@ test("plugins' subgroups start collapsed, but the opened skill's; one toggle col
   // With all collapsed it reads Expand all: it opens every group and every plugin's subgroup.
   await page.getByRole("button", { name: "Expand all" }).click();
   await expect(plugins).toHaveAttribute("aria-expanded", "true");
-  await expect(toggle("ACME-TOOLS", 1)).toHaveAttribute(
+  await expect(toggle("acme-tools", 1)).toHaveAttribute(
     "aria-expanded",
     "true"
   );
@@ -364,7 +364,7 @@ test("while the list scrolls, the header of its group and of its plugin stay pin
   await openAt(cli, page, start.name);
   const listBox = await list(page).boundingBox();
   const top = listBox?.y ?? 0;
-  const group = list(page).getByText("PLUGINS", { exact: true });
+  const group = list(page).getByText("Plugins", { exact: true });
   const header = (plugin: string) =>
     list(page).getByRole("button", {
       exact: true,
@@ -375,7 +375,7 @@ test("while the list scrolls, the header of its group and of its plugin stay pin
     const box = await element.boundingBox();
     return (box?.y ?? 0) - top;
   };
-  // Far into PLUGINS, its header sits at the top of the list and the plugin's header under it.
+  // Far into Plugins, its header sits at the top of the list and the plugin's header under it.
   expect(await below(group)).toBeGreaterThanOrEqual(0);
   expect(await below(group)).toBeLessThan(20);
   expect(await below(header(start.plugin))).toBeGreaterThan(20);
@@ -428,8 +428,8 @@ test("a group's pinned header draws over the rows that scroll under it", async (
   page,
 }) => {
   await openAt(cli, page, unmanagedSkillName(25));
-  const caption = list(page).getByText("UNMANAGED", { exact: true });
-  const glyph = list(page)
+  const caption = list(page).getByText("Unmanaged", { exact: true });
+  const checkbox = list(page)
     .getByRole("listitem")
     .filter({
       has: page.getByRole("button", {
@@ -437,10 +437,9 @@ test("a group's pinned header draws over the rows that scroll under it", async (
         name: unmanagedSkillName(21),
       }),
     })
-    .locator("[title]")
-    .first();
-  // Scrolled so the row's glyph sits behind the group's pinned header.
-  const from = await glyph.boundingBox();
+    .getByRole("checkbox");
+  // Scrolled so the row's checkbox sits behind the group's pinned header.
+  const from = await checkbox.boundingBox();
   const to = await caption.boundingBox();
   await list(page).evaluate(
     (nav, by) => {
@@ -451,10 +450,10 @@ test("a group's pinned header draws over the rows that scroll under it", async (
       (to?.y ?? 0) -
       (to?.height ?? 0) / 2
   );
-  // What shows at the glyph's place is the header, not the glyph.
+  // What shows at the checkbox's place is the header, not the checkbox.
   await expect
     .poll(async () => {
-      const box = await glyph.boundingBox();
+      const box = await checkbox.boundingBox();
       return await page.evaluate(
         ([x, y]) =>
           document.elementFromPoint(x, y)?.closest("[data-rail]") !== null,

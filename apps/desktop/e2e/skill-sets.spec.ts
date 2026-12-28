@@ -152,7 +152,7 @@ test("a source's header dropped on New set names a set of its skills and opens i
   await openSkills(cli, page);
   await dragOver(
     page,
-    list(page).getByRole("button", { name: /^ACME\/SKILLS/u }),
+    list(page).getByRole("button", { name: /^acme\/skills/u }),
     main(page).getByRole("button", { name: "New set" })
   );
   await page.mouse.up();

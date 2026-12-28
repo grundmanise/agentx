@@ -1,5 +1,5 @@
 import type { SkillSet } from "#/cli/events.gen.ts";
-import { SetTag } from "#/components/set-tag.tsx";
+import { SetDot, SetTag } from "#/components/set-tag.tsx";
 import {
   Tooltip,
   TooltipContent,
@@ -43,7 +43,14 @@ export const RowSets = ({
             </span>
           </TooltipTrigger>
           <TooltipContent>
-            {hidden.map((s) => s.name).join(", ")}
+            <span className="flex flex-col gap-1">
+              {hidden.map(({ color, name }) => (
+                <span key={name} className="flex items-center gap-1.5">
+                  <SetDot color={color} size="sm" />
+                  {name}
+                </span>
+              ))}
+            </span>
           </TooltipContent>
         </Tooltip>
       )}

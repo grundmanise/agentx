@@ -67,7 +67,7 @@ export const FilterChip = ({
   clearLabel: string;
   onClear: () => void;
 }) => (
-  <span className="rounded-pill bg-filter-chip-bg type-button-sm text-filter-chip-text h-filter inline-flex min-w-0 items-center gap-2 pr-1 pl-2">
+  <span className="rounded-button bg-filter-chip-bg type-button-sm text-filter-chip-text h-filter inline-flex min-w-0 items-center gap-2 pr-1 pl-2">
     {children}
     <Button
       variant="filter-chip"
@@ -117,7 +117,7 @@ export const FilterTagsChip = ({
   <div className="group/tags relative inline-flex min-w-0">
     <span
       aria-hidden
-      className="rounded-pill bg-filter-chip-bg type-button-sm text-filter-chip-text h-filter inline-flex min-w-0 items-center gap-2 pr-3 pl-2 group-focus-within/tags:invisible group-hover/tags:invisible"
+      className="rounded-button bg-filter-chip-bg type-button-sm text-filter-chip-text h-filter inline-flex min-w-0 items-center gap-2 pr-3 pl-2 group-focus-within/tags:invisible group-hover/tags:invisible"
     >
       {summary}
       <span className="truncate">{label}</span>

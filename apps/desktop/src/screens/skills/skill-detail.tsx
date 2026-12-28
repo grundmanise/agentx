@@ -5,7 +5,6 @@ import { InfoTip } from "#/components/info-tip.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { PathsPopover } from "#/components/paths-popover.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
-import { SkillGlyph } from "#/components/skill-glyph.tsx";
 import { BadgeButton } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
@@ -28,8 +27,6 @@ import { openSkill } from "#/screens/skills/open.ts";
 import { removeName } from "#/screens/skills/placements.ts";
 import {
   folderMissing,
-  glyphOf,
-  glyphTitle,
   originOf,
   readVersionOf,
   showArgsOf,
@@ -47,7 +44,7 @@ import { sourcesOf, useAppStore } from "#/store/store.ts";
 import type { SkillRead } from "#/store/store.ts";
 
 const Caption = ({ children }: { children: string }) => (
-  <h2 className="type-caption text-text-caption m-0">{children}</h2>
+  <h2 className="type-caption text-text-primary m-0">{children}</h2>
 );
 
 /**
@@ -164,7 +161,7 @@ const RemoveButton = ({
     <MorphButton
       morph={pending}
       track="skill-detail.remove"
-      variant="danger"
+      variant="danger-quiet"
       size="sm"
       disabled={pending}
       aria-busy={pending ? true : undefined}
@@ -268,12 +265,6 @@ export const SkillDetail = ({
     >
       <header className="gap-detail-header flex flex-col">
         <div className="flex flex-wrap items-center gap-3">
-          <SkillGlyph
-            shape={glyphOf(row)}
-            update={row.hasUpdate}
-            title={glyphTitle(row)}
-            size={18}
-          />
           <h1
             aria-label={row.name}
             className="type-skill-name text-text-primary m-0 break-all select-text"
@@ -297,14 +288,7 @@ export const SkillDetail = ({
                 openSkill(fork.key);
               }}
             >
-              <SkillGlyph
-                shape="fork"
-                size={12}
-                tone="inherit"
-                title={`Forked as ${fork.name}`}
-                decorative
-              />
-              {fork.name}
+              Forked as {fork.name}
             </BadgeButton>
           ))}
           {/* The action row, at the title row's right end: Publish and the rest come with the

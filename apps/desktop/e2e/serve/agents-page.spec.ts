@@ -1,4 +1,4 @@
-// The Agents screen and a skill's AGENTS chips, against the real serve: an agent's placement and
+// The Agents screen and a skill's Agents chips, against the real serve: an agent's placement and
 // its conversion, Remove, an option and a text written to the agent's files, a folder the agent
 // holds by hand, and Universal's row. Each step lands in the agent's skills folder and in `agentx scan --json`, and
 // shows with no reload.

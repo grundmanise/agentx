@@ -122,8 +122,8 @@ export const Sidebar = () => (
             <NavItem screen={s} />
           )}
           {s.children !== undefined && (
-            // Nested screens hang off a `shell.nav-tree` rule under their parent's icon.
-            <div className="gap-nav border-shell-nav-tree ml-4.5 flex min-h-0 flex-col border-l pl-2">
+            // Nested screens stand further in, under their parent's label.
+            <div className="gap-nav flex min-h-0 flex-col pl-7">
               {s.children.map((child) => (
                 <NavItem
                   key={child.path}

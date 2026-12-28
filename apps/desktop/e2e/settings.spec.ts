@@ -85,7 +85,7 @@ test("each card shows what the store holds", async ({ cli, page }) => {
 
   const thisMachine = section(page, "This machine");
   await expect(thisMachine).toContainText(
-    "Shown on skills you publish from here."
+    "Shown on skills you publish from here"
   );
   await expect(thisMachine).toContainText(MACHINE_ID);
   await expect(thisMachine).toContainText(`Library${libraryPath}`);
@@ -381,7 +381,7 @@ test("Default skills folder: Choose… sets the folder picked, Use library goes 
     .locator('[data-slot="item"]')
     .filter({ hasText: "Default skills folder" });
   await expect(row).toContainText(
-    "Where skills you create or install on this machine go."
+    "Where skills you create or install on this machine go"
   );
   await expect(row).toContainText("Library");
 

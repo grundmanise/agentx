@@ -5,7 +5,6 @@ import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 
 const dotVariants = cva("rounded-set-dot block flex-none", {
-  defaultVariants: { size: "sm" },
   variants: {
     color: {
       amber: "bg-set-amber",
@@ -30,7 +29,7 @@ export const SetDot = ({
 }: {
   color: SetColor;
   /** 6px beside a row's text, 8 in the sidebar, a chip and a picker, 12 as a swatch or by a title. */
-  size?: "sm" | "md" | "lg";
+  size: "sm" | "md" | "lg";
 }) => <span aria-hidden className={dotVariants({ color, size })} />;
 
 interface SetButtonProps extends Tracked {
@@ -53,7 +52,7 @@ export const SetTag = ({ color, name, onClick, track }: SetButtonProps) => (
     onClick={onClick}
     className="type-row-desc text-set-tag-text hover:text-text-primary max-w-row-tag relative flex min-w-0 items-center gap-1.5 only:max-w-full"
   >
-    <SetDot color={color} />
+    <SetDot color={color} size="sm" />
     <span className="truncate">{name}</span>
   </button>
 );

@@ -231,7 +231,6 @@ export const SkillsScreen = () => {
     <div className="relative flex min-h-0 flex-1">
       <SkillList
         set={set}
-        allRows={allRows}
         rows={rows}
         groups={groups}
         configurations={configurations}

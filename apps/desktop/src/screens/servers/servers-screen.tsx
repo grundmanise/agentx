@@ -34,7 +34,7 @@ const CheckTools = ({ rows }: { rows: ServerRow[] }) => {
   const when = latestCheck(rows);
   return (
     <Button
-      variant="ghost"
+      variant="secondary"
       size="sm"
       track="servers.check-tools"
       aria-busy={checking}
@@ -84,7 +84,6 @@ export const ServersScreen = () => {
       <header className="pt-page-top flex items-end justify-between gap-3">
         <div className="flex items-baseline gap-3">
           <h1 className="type-page-title text-text-primary m-0">MCP servers</h1>
-          <span className="type-caption text-text-caption">Read-only</span>
         </div>
         {rows.length > 0 && <CheckTools rows={rows} />}
       </header>
@@ -113,7 +112,7 @@ export const ServersScreen = () => {
       {shown.length === 0 ? (
         <p className="type-secondary text-text-hint m-0">
           {rows.length === 0
-            ? "No MCP servers found in your agents."
+            ? "No MCP servers found in your agents"
             : "No servers match"}
         </p>
       ) : (
