@@ -123,6 +123,10 @@
         "type": "boolean",
         "description": "Deprecated: use another"
       },
+      "diffTool": {
+        "type": "string",
+        "description": "Where to display file diffs. See https://code.claude.com/docs/en/settings#global-config-settings"
+      },
       "policyHelper": {
         "type": "object"
       }
