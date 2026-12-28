@@ -146,10 +146,10 @@ const openBoth = async (
   return tab;
 };
 
-/** Copy in the Placement control of Junie's card. */
+/** Copy in the New skills control of Junie's sheet. */
 const junieCopy = (page: Page) =>
   page
-    .getByRole("article", { exact: true, name: "Junie" })
+    .getByRole("dialog", { name: "Junie" })
     .getByRole("radio", { name: "Copy" });
 
 const copiesToJunie = "Junie now gets copies of new skills";
@@ -304,7 +304,7 @@ test.describe("on a typical machine", () => {
       "/#/sources",
       machine,
       openPage,
-      "/#/agents"
+      "/#/agents/junie"
     );
     await addSourceIn(app, "slowpoke/skills");
     await expect.poll(() => slow.waiting()).toBe(true);
@@ -323,6 +323,7 @@ test.describe("on a typical machine", () => {
       .getByRole("navigation", { name: "Main" })
       .getByRole("link", { exact: true, name: "Agents" })
       .click();
+    await app.getByRole("button", { exact: true, name: "Junie" }).click();
     await expect(junieCopy(app)).toBeChecked();
     await tab
       .getByRole("navigation", { name: "Main" })
@@ -353,7 +354,7 @@ test.describe("on a typical machine", () => {
     serve,
   }) => {
     cli.serveAt(serve);
-    await page.goto("/#/agents");
+    await page.goto("/#/agents/junie");
     const junie = junieCopy(page);
     await expect(junie).not.toBeChecked();
     const shell = await holdLock(machine);

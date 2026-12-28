@@ -175,6 +175,21 @@ export const states: State[] = [
   screen("skills", "skills", "Skills"),
   screen("sources", "sources", "Sources"),
   screen("agents", "agents", "Agents"),
+  {
+    name: "agent",
+    open: async (page) => {
+      const sheet = await opened(
+        page.getByRole("dialog", { name: "Claude Code" })
+      );
+      await sheet.getByRole("radio", { name: /^All/u }).click();
+      await expect(
+        sheet.getByRole("button", { name: /^General/u })
+      ).toBeVisible();
+      return sheet;
+    },
+    presets: ["typical"],
+    route: "agents/claude-code",
+  },
   screen("mcp-servers", "servers", "MCP servers"),
   // Heavy's plugins are typical's.
   screen("plugins", "plugins", "Plugins", ["empty", "typical"]),

@@ -82,14 +82,14 @@ test("every screen shows the machine as agentx scan reports it", async ({
   );
 
   await open(page, "Agents");
-  await expect(
-    page.getByRole("button", { name: /^More actions for /u })
-  ).toHaveCount(
-    inventory.configurations.filter((c) => c.id !== "universal").length
+  const agents = page.getByRole("table", { name: "Agents" });
+  // Each agent, and the header row.
+  await expect(agents.getByRole("row")).toHaveCount(
+    inventory.configurations.length + 1
   );
   await allVisible(
     inventory.configurations.map((agent) =>
-      page.getByRole("heading", { exact: true, name: agent.name })
+      agents.getByRole("row", { exact: true, name: agent.name })
     )
   );
 
