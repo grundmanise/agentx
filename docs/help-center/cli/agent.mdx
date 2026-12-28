@@ -3,7 +3,7 @@ title: "agentx agent"
 description: "See and change an agent's own options and instructions, in the agent's own files."
 ---
 
-An agent keeps its options in a file of its own, such as `~/.claude/settings.json`, and its global instructions in another, such as `~/.claude/CLAUDE.md`. `agentx agent` reads and edits those files where they are.
+An agent keeps its options in one file, such as `~/.claude/settings.json`, and its global instructions in another, such as `~/.claude/CLAUDE.md`. `agentx agent` reads and edits those files where they are.
 
 agentx knows the files of Claude Code, Codex, the Grok Build CLI, GitHub Copilot, Gemini CLI, Devin, OpenCode, Junie, Cline and Antigravity CLI. For another agent, `agentx agent show` says that it does not know them.
 
@@ -82,7 +82,7 @@ How an agent comes to read them depends on the agent:
 | Cline | Nothing: Cline always reads it. |
 | Every other agent | Makes the agent's own file a symlink to it. |
 
-agentx never replaces instructions of yours. An agent that needs a symlink and has instructions of its own can't be turned on: move your text to `~/.agents/AGENTS.md` first and empty the agent's file.
+agentx never replaces your text. An agent that needs a symlink can't be turned on while its instructions file has text: move the text to `~/.agents/AGENTS.md` first, then empty the file.
 
 `off` takes away what `on` added and nothing else.
 

@@ -5,7 +5,7 @@ date: 2026-12-27
 
 # agentx edits an agent's own files in place
 
-Each agent client keeps its options in a file of its own, in its own format, and its global instructions in another. To see what an agent is set up with, or to change it on purpose, the user has to know every file and every option. agentx already reads these files for MCP servers and plugins.
+Each agent client keeps its options in one file, in its own format, and its global instructions in another. To see what an agent is set up with, or to change it on purpose, the user has to know every file and every option. agentx already reads these files for MCP servers and plugins.
 
 ## Decision
 
@@ -15,11 +15,11 @@ Each agent client keeps its options in a file of its own, in its own format, and
 - What agentx knows of a client's options, their types and choices, is a list built into the binary and generated from the schema the maker publishes. A client without a published schema has no list: agentx shows what its file sets and takes any value. An option a list does not have is shown and can be changed the same way. A client whose files are not documented is not guessed at.
 - Values are given as the file has them, credentials included: the file is the user's own, on their own machine. Each one that holds a credential says so, for a client that hides them on screen. None of it goes into telemetry, the hub or a snapshot.
 - An instructions file is written only over the text the user started from, by its hash.
-- `~/.agents/AGENTS.md` is Universal's instructions file. An agent that does not read it by itself is made to by the least its client offers: an import line, an option, or a symlink where the agent has no file of its own. Whether it reads it is read from those files, never remembered.
+- `~/.agents/AGENTS.md` is Universal's instructions file. An agent that does not read it by default is made to by the least its client offers: an import line, an option, or a symlink where the agent's file is missing or empty. Whether it reads it is read from those files, never remembered.
 
 ## Why
 
-The files belong to the user and to the client. Both write them, and a dotfiles repository may hold them. A tool that owned them, or wrote them from a model of its own, would lose what that model leaves out, and the model is always behind the client's next release.
+The files belong to the user and to the client. Both write them, and a dotfiles repository may hold them. A tool that owned them, or wrote them from a model it keeps, would lose what that model leaves out, and the model is always behind the client's next release.
 
 Editing bytes rather than writing the parsed file out again keeps a comment where it was. Comparing the result catches a mistake of the editor itself before the file has it.
 
