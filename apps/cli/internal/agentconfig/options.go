@@ -37,6 +37,10 @@ type Option struct {
 // a schema can lead back to itself.
 const deepest = 5
 
+// globalConfig is in what Claude Code's schema says of an option that a
+// settings file cannot set: a link to the part of its docs on ~/.claude.json.
+const globalConfig = "settings#global-config-settings"
+
 // readSchemas are the schemas read so far, by path.
 var readSchemas sync.Map
 
@@ -95,6 +99,9 @@ func (s *schema) values(path []string, p map[string]any, v *Value) []OptionValue
 			o.Group = o.Type == TypeObject
 		} else {
 			o.show(set, listed, fits)
+			if o.Warning == "" && len(path) == 0 && strings.Contains(describe(about), globalConfig) {
+				o.Warning = "has no effect here: Claude Code reads it from ~/.claude.json"
+			}
 		}
 		out = append(out, o)
 		if o.Group {

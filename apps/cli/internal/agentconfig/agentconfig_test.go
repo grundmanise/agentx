@@ -124,6 +124,7 @@ func TestTheOptionsOfASchema(t *testing.T) {
 		got = append(got, string(b))
 	}
 	want := `{"path":["autoUpdatesChannel"],"type":"enum","choices":["stable","latest"],"default":"latest"}
+{"path":["diffTool"],"type":"string","description":"Where to display file diffs"}
 {"path":["env"],"type":"object"}
 {"path":["env","ANTHROPIC_API_KEY"],"type":"string"}
 {"path":["env","ANTHROPIC_MODEL"],"type":"string"}
@@ -168,6 +169,7 @@ func TestConfigShowsWhatTheFileSets(t *testing.T) {
   "permissions": {"allow": ["Read"], "ask.me": true},
   "env": {"ANTHROPIC_MODEL": "opus", "MINE": "a", "N": 1},
   "statusLine": "date",
+  "diffTool": "terminal",
   "new.group": {"in": {"side": 1}, "empty": {}},
 }`})
 	var got []string
@@ -188,6 +190,7 @@ func TestConfigShowsWhatTheFileSets(t *testing.T) {
 		got = append(got, line)
 	}
 	equal(t, "what is set", strings.Join(got, "\n"), `autoUpdatesChannel = "never", takes one of stable, latest
+diffTool = "terminal", has no effect here: Claude Code reads it from ~/.claude.json
 env:
 env › ANTHROPIC_MODEL = "opus"
 env › MINE = "a", not listed
