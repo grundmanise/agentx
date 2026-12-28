@@ -188,14 +188,14 @@ func invalidNameRow(dir string) string {
 // ownRepoRow is the row of a skill whose folder is a Git repository of its
 // own, repo being its .git. Pure.
 func ownRepoRow(repo string) string {
-	return "a Git repository of its own. To import it, move " + quotedPath(repo) + " out of the folder"
+	return "a Git repository. To import it, move " + quotedPath(repo) + " out of the folder"
 }
 
 // ownRepoRefusal refuses to adopt the skill called name, whose folder is a
 // Git repository of its own, repo being its .git: moved with the folder,
 // git run in the skill would find that repository and not agentx's.
 func ownRepoRefusal(name, repo string) *failure {
-	return refuse(exitRefused, sanitised(name)+" is a Git repository of its own, which agentx cannot import",
+	return refuse(exitRefused, sanitised(name)+" is a Git repository, which agentx cannot import",
 		"move "+quotedPath(repo)+" out of the folder, then run '"+adoptCommand(name)+"' again").listed(ownRepoRow(repo))
 }
 
@@ -974,7 +974,7 @@ func (inv *invocation) reportAdoptedOwn(ctx context.Context, fk *forking, done p
 	_, links := inv.adoptSites(fk.target)
 	for _, link := range links {
 		if !sameTarget(link, lib.Path) {
-			out.warn(quotedPath(link) + " is a link of your own and was kept")
+			out.warn(quotedPath(link) + " is a link agentx did not make, so it was kept")
 		}
 	}
 	from := ""

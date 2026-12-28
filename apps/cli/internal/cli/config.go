@@ -37,7 +37,7 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 			"agentx config list", "every setting",
 			`agentx config set label "work laptop"`, "name this machine",
 			"agentx config placement cursor copy", "place copies in one client instead of symlinks",
-			"agentx config skills-folder ~/Code/skills", "put new hub skills in a folder of your own",
+			"agentx config skills-folder ~/Code/skills", "put new hub skills in a folder you choose",
 			"agentx config remove adal", "delete the configuration directory of a client, after confirming",
 		),
 		RunE: needSubcommand(inv, "no config command given", "run 'agentx config --help' to list commands"),
@@ -219,7 +219,7 @@ func placedWord(copies bool) string {
 func (inv *invocation) placementIsUniversal(id string) error {
 	for _, c := range scan.Detect(inv.dirs) {
 		if c.Slug() == id && scan.UsesUniversal(c, inv.dirs) {
-			return fail(exitUsage, c.Name()+" sees the skills placed in Universal, so it has no placement mode of its own",
+			return fail(exitUsage, c.Name()+" sees the skills placed in Universal, so it has no placement mode",
 				"choose symlink or copy for universal")
 		}
 	}
