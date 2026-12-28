@@ -148,7 +148,7 @@ Each entry of `history.changes`, one option, one group or one instructions file:
 |---|---|---|
 | `id` | integer | names the change among those of the agent; a later change has a greater one |
 | `at` | string | when, RFC 3339 in UTC |
-| `by` | string | who: `you` for a change made in agentx, `outside` for any other |
+| `by` | string | who: `you` for a change of an option made in agentx, `outside` for any other; absent for an instructions file |
 | `file` | string | the file |
 | `option` | array of strings | the names on the way to the option or the group; absent for an instructions file |
 | `old`, `new` | any JSON value | the value before and after, each absent where the option was not set |
@@ -818,7 +818,7 @@ A configuration:
 | `files.config` | object or null | its configuration file: `path`, `exists`, `set`, the number of options it sets, `schema`, the hash of the [schema](#agent-files) this machine knows its options from, absent without one, and `error`, why it cannot be read, absent when it can; `null` for a client without one |
 | `files.instructions` | array of strings | the global instructions files of its own that are there and that it reads; one that leads to the universal instructions is not its own |
 | `files.universal` | boolean or null | whether it reads the universal instructions; `null` for Universal itself |
-| `files.last_change` | object or null | the last change of its `history`: `at`, `by`, `agent`, `session` and `title` as in the [`agent`](#event-types) event; `null` for none |
+| `files.last_change` | object or null | the last change of its `history`: `at` and `by` as in the [`agent`](#event-types) event; `null` for none |
 
 A configuration is named by its `id`, which is unique within a scan: the edges from the machine and to its servers, and its servers' occurrences, name it so. Skill and plugin occurrences name no configuration: which configurations see one is the join of its path with their `skill_dirs` or `plugin_dirs`.
 

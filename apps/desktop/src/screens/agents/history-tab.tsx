@@ -1,5 +1,5 @@
 // The History tab: every change of an agent's options and instructions that agentx knows of, newest
-// first, with who made it. A change of an instructions file opens the lines it changed in place.
+// first, with who made a change of an option. A change of an instructions file opens the lines it changed in place.
 import { useId, useState } from "react";
 
 import type {
@@ -38,7 +38,7 @@ import { fileName, useShownPath } from "#/screens/agents/paths.ts";
 import { byText, ChangedValue, When, Who } from "#/screens/agents/who.tsx";
 import { usePending } from "#/store/runner.ts";
 
-type By = "everyone" | AgentChange["by"];
+type By = "everyone" | NonNullable<AgentChange["by"]>;
 
 const filters: { label: string; value: By }[] = [
   { label: "Everyone", value: "everyone" },

@@ -445,10 +445,14 @@ func (inv *invocation) printAgent(ev agentEvent) {
 // shownChanges is how many of the newest changes agent show prints.
 const shownChanges = 10
 
-// authorName is who made a change, for a person to read.
+// authorName is who made a change, for a person to read; "" for a change of
+// an instructions file, which names nobody.
 func authorName(by string) string {
-	if by == agenthistory.You {
+	switch by {
+	case agenthistory.You:
 		return "You"
+	case agenthistory.Outside:
+		return "Outside agentx"
 	}
-	return "Outside agentx"
+	return ""
 }
