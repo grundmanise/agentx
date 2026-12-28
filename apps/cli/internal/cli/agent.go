@@ -209,9 +209,9 @@ func newAgentUniversalCommand(inv *invocation) *cobra.Command {
 		Annotations: map[string]string{annotationSection: "settings"},
 		Long: "Make an agent read ~/.agents/AGENTS.md with its own instructions, or stop. On\n" +
 			"adds what the agent needs for it: an import line in Claude Code's CLAUDE.md,\n" +
-			"an entry of OpenCode's instructions option, or, for another agent without a\n" +
-			"file of its own, a symlink in its place. Off takes that away again. A text of\n" +
-			"yours is never replaced.",
+			"an entry of OpenCode's instructions option, or, for another agent, a symlink in\n" +
+			"place of its instructions file when that is missing or empty. Off takes that\n" +
+			"away again. Your text is never replaced.",
 		Args:    cobra.ExactArgs(2),
 		Example: examples("agentx agent universal codex on", "make Codex read it"),
 		RunE: func(cmd *cobra.Command, args []string) error {

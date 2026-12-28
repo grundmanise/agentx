@@ -553,7 +553,7 @@ Git config in the store holds only what git owns: remotes and tracking branches.
 
 ## Agent files
 
-An agent client is set up with files of its own: a configuration file and global instructions files. `agentx agent` reads and edits them where they are and keeps no copy it works from ([ADR 0029](../adr/0029-agentx-edits-an-agents-own-files-in-place.md)). Every command names one detected configuration by its id, else exit code 5, and answers with an [`agent`](#event-types) event.
+An agent client is set up with a configuration file and global instructions files. `agentx agent` reads and edits them where they are and keeps no copy it works from ([ADR 0029](../adr/0029-agentx-edits-an-agents-own-files-in-place.md)). Every command names one detected configuration by its id, else exit code 5, and answers with an [`agent`](#event-types) event.
 
 agentx knows these files, each below the client's configuration directory, which follows the environment variables the scan honours:
 
