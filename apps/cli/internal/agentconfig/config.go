@@ -177,9 +177,10 @@ func (a Agent) Set(e Edit) error {
 	return a.write(f, next.text, 0o600)
 }
 
-// TextOption reports whether the option takes a text, so that one given
-// without quotes is one.
-func (a Agent) TextOption(key string) bool {
+// TextOption reports whether the option takes a text and not v, nil for what
+// is no JSON, so that one given without quotes is one.
+func (a Agent) TextOption(key string, v *Value) bool {
 	o := optionsOf(a.ID).byKey[key]
-	return o != nil && (o.Type == TypeString || o.Type == TypeEnum)
+	return o != nil && (o.Type == TypeString || o.Type == TypeEnum) &&
+		(v == nil || v.jsonType() != "string" && o.check(v) != "")
 }

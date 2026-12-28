@@ -180,12 +180,15 @@ type listOp struct {
 // hold in one order. Between two kept items as many as both sides have are
 // replaced, and the rest inserted or removed.
 func listOps(old, new []*Value) []listOp {
+	oldKeys, newKeys := canonicals(old), canonicals(new)
+	if slices.Equal(oldKeys, newKeys) {
+		return nil
+	}
 	n, m := len(old), len(new)
 	common := make([][]int, n+1)
 	for i := range common {
 		common[i] = make([]int, m+1)
 	}
-	oldKeys, newKeys := canonicals(old), canonicals(new)
 	for i := n - 1; i >= 0; i-- {
 		for j := m - 1; j >= 0; j-- {
 			if oldKeys[i] == newKeys[j] {

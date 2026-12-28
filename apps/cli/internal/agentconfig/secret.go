@@ -2,6 +2,7 @@ package agentconfig
 
 import (
 	"errors"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -32,10 +33,14 @@ var credentialText = regexp.MustCompile(`(?i)\bbearer\s+[\w.~+/=-]{8,}|\b(sk|pk|
 // variable of a command, after a flag, and in a header a command sends. A
 // value that starts with $ or { is a reference, and holds nothing itself.
 var namedValues = []*regexp.Regexp{
-	regexp.MustCompile(`(?:^|[\s"'(?&;])-{0,2}([A-Za-z_][\w.-]*)=["']?[^\s"'&${]`),
+	regexp.MustCompile(`(?:^|[\s"'(?&;])-{0,2}([A-Za-z_][\w.%-]*)=["']?[^\s"'&${]`),
 	regexp.MustCompile(`(?:^|[\s"'(])--?([A-Za-z][\w-]*)\s+["']?[^\s"'${-]`),
 	regexp.MustCompile(`(?:-H|--header)[\s=]*["']?([A-Za-z][\w-]*):\s*[^\s"'${]`),
 }
+
+// userPassword is a user name with a password after the flag curl takes them
+// under. The numbers docker takes there, and a URL, are none.
+var userPassword = regexp.MustCompile(`(?:^|[\s"'(])(?:-u\s*|--user(?:\s+|=))["']?[^\s"':${]*[^\s"':${\d][^\s"':${]*:[^\s"'${/]`)
 
 // credentialFlag is a command line argument that names a credential or a
 // header, and after = holds it.
@@ -85,12 +90,16 @@ func credentialName(name string) bool {
 
 // credentialIn reports whether the text s holds a credential.
 func credentialIn(s string) bool {
-	if credentialText.MatchString(s) {
+	if credentialText.MatchString(s) || userPassword.MatchString(s) {
 		return true
 	}
 	for _, named := range namedValues {
 		for _, m := range named.FindAllStringSubmatch(s, -1) {
-			if credentialName(m[1]) {
+			name, err := url.QueryUnescape(m[1])
+			if err != nil {
+				name = m[1]
+			}
+			if credentialName(name) {
 				return true
 			}
 		}
@@ -130,7 +139,7 @@ func hide(path []string, v *Value) (*Value, bool) {
 		if secret || credentialName(name) {
 			return hideAll(v)
 		}
-		out, hidden, next := &Value{Kind: List}, false, false
+		out, hidden, next, before := &Value{Kind: List}, false, false, ""
 		for _, item := range v.Items {
 			s, isText := item.str()
 			held := false
@@ -142,12 +151,14 @@ func hide(path []string, v *Value) (*Value, bool) {
 				if next = flag[2] == ""; !next {
 					item, held = Text(Hidden), true
 				}
+			case isText && userPassword.MatchString(before+" "+s):
+				item, held, next = Text(Hidden), true, false
 			default:
 				next = false
 				item, held = hide(below(path, ""), item)
 			}
 			out.Items = append(out.Items, item)
-			hidden = hidden || held
+			hidden, before = hidden || held, s
 		}
 		return out, hidden
 	}
@@ -214,21 +225,51 @@ func restore(v, shown, old *Value) (*Value, error) {
 	return out, nil
 }
 
-// counterpart is which item of shown the item i of items was: the one that
-// reads the same, the one in its place when several do or when only their
-// text changed, and -1 when it cannot be told.
+// counterpart is which item of shown the item i of items was, -1 when it
+// cannot be told. That is the one that reads the same or, when several do,
+// the one after the same flag, or else the one with the same items before or
+// after it. When none does, only its text changed.
 func counterpart(shown, items []*Value, i int) int {
-	var same []int
+	var same, flagged []int
+	flag := flagBefore(items, i)
 	for j, item := range shown {
-		if Equal(item, items[i]) {
-			same = append(same, j)
+		if !Equal(item, items[i]) {
+			continue
+		}
+		same = append(same, j)
+		if flag != "" && flagBefore(shown, j) == flag {
+			flagged = append(flagged, j)
 		}
 	}
 	switch {
+	case len(same) == 0 && len(shown) == len(items):
+		return i
 	case len(same) == 1:
 		return same[0]
-	case slices.Contains(same, i), len(same) == 0 && len(shown) == len(items):
+	case len(flagged) == 1:
+		return flagged[0]
+	}
+	fromEnd := i + len(shown) - len(items)
+	before := slices.Contains(same, i) && slices.EqualFunc(shown[:i], items[:i], Equal)
+	after := slices.Contains(same, fromEnd) && slices.EqualFunc(shown[fromEnd+1:], items[i+1:], Equal)
+	switch {
+	case before && after && i != fromEnd:
+		return -1
+	case before:
 		return i
+	case after:
+		return fromEnd
 	}
 	return -1
+}
+
+// flagBefore is the command line flag before the item i, "" for none.
+func flagBefore(items []*Value, i int) string {
+	if i == 0 {
+		return ""
+	}
+	if s, _ := items[i-1].str(); strings.HasPrefix(s, "-") {
+		return s
+	}
+	return ""
 }
