@@ -43,9 +43,9 @@ import { usePending } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
 
 /** What makes the agent read the universal instructions, or why the app can't change that. */
-const readingText = (name: string, u: UniversalInstructions) => {
+const readingText = (u: UniversalInstructions) => {
   if (u.how === "always") {
-    return `${name} reads it itself`;
+    return "Always reads it";
   }
   if (u.reason !== undefined) {
     return problemSentence({ message: u.reason });
@@ -222,7 +222,7 @@ const FileBlock = ({
           <span className="type-row-name text-text-primary">
             {event.id === UNIVERSAL
               ? "No universal instructions yet"
-              : "No instructions of its own"}
+              : "No instructions yet"}
           </span>
           <span className="type-technical-sm text-text-caption truncate">
             {shown(file.path)}
@@ -305,7 +305,7 @@ const ReadsUniversal = ({
         Read the universal instructions
       </span>
       <span className="type-secondary text-text-hint">
-        {readingText(event.name, universal)}
+        {readingText(universal)}
       </span>
     </span>
     <Button
@@ -353,7 +353,7 @@ const Readers = ({ event }: { event: AgentEvent }) => {
               {name}
             </span>
             <span className="text-text-hint min-w-0 flex-1 truncate">
-              {readingText(name, universal)}
+              {readingText(universal)}
             </span>
             <UniversalSwitch
               agent={{ id, name }}

@@ -18,7 +18,7 @@ const placementLabel = (c: Configuration) => `placement ${c.id}`;
 
 /** What the choice means for the skills the agent has. */
 const placementText = {
-  copy: "Copies of its own, refreshed as you update a skill. A copy you edited stays as it is.",
+  copy: "Copies from your library, refreshed when you update a skill. A copy you edited stays as it is.",
   symlink: "Links to your library, so an update or an edit shows at once.",
 } satisfies Record<Placement, string>;
 
