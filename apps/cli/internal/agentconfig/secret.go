@@ -87,7 +87,7 @@ func credentialName(name string) bool {
 
 // credentialIn reports whether the text s holds a credential.
 func credentialIn(s string) bool {
-	if credentialText.MatchString(s) || userPassword.MatchString(s) {
+	if credentialText.MatchString(s) || userPassword.MatchString(s) || serviceKeyIn(s) {
 		return true
 	}
 	for _, named := range namedValues {

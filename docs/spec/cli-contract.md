@@ -575,7 +575,7 @@ agentx knows these files, each below the client's configuration directory, which
 | `cline` | `data/settings/global-settings.json` | `rules/*.md`, and `~/Cline/Rules/*.md` | `always` |
 | `universal` | none | `~/.agents/AGENTS.md` | |
 
-For every other client `known` is `false`: `agent show` says so, and every command that changes something is exit code 6. The options of `claude-code`, `codex`, `gemini-cli` and `opencode` come from the JSON schema the maker publishes, as this machine last fetched it, see **Schemas** below. For any other client, and before the first fetch, the options are those the file sets. A deprecated option, and one only an administrator can set, is not listed.
+For every other client `known` is `false`: `agent show` says so, and every command that changes something is exit code 6. The options of `claude-code`, `codex`, `gemini-cli` and `opencode` come from the JSON schema the maker publishes, as this machine last fetched it, see **Schemas** below. For any other client, and before the first fetch, the options are those the file sets. Every option the schema has is listed, deprecated ones and those only an administrator can set included.
 
 `agentx agent show <agent>` prints the options the file sets, the instructions files and whether the agent reads the universal instructions. With `--json` it carries every option and the texts.
 
@@ -597,7 +597,7 @@ Off takes away exactly that. On makes an empty `~/.agents/AGENTS.md` when there 
 
 **Writing.** An edit reads the file, checks it and replaces it by temp file, fsync and rename under the lock, and rewrites `version` like every mutation. It is not journaled: it writes one file. A symlink stays one and the file it leads to is written, with the permissions it had. A read-only file, a file larger than 1 MB, one that is not UTF-8, and one that changed between the read and the write are exit code 6. A new configuration file is readable by its owner alone.
 
-**Credentials.** `agent show` gives every value as the file has it, and says with `secret` which ones are a credential or hold one, so that a client can hide them on screen. A value is one when a name on the way to it names a credential, such as `apiKey`, `token`, `password` or `authorization`, when it is a text or a number in a group of environment variables, headers or credentials and the schema does not list its name, or when the text itself looks like a credential, such as one that starts with `ghp_`, a URL with a password or an `api_key` in its query, or a command that sends an `X-API-Key` header. Nothing of either kind of file goes into telemetry, the hub or a snapshot.
+**Credentials.** `agent show` gives every value as the file has it, and says with `secret` which ones are a credential or hold one, so that a client can hide them on screen. A value is one when a name on the way to it names a credential, such as `apiKey`, `token`, `password` or `authorization`, when it is a text or a number in a group of environment variables, headers or credentials and the schema does not list its name, or when the text itself looks like a credential, such as one that starts with `ghp_`, a URL with a password or an `api_key` in its query, or a command that sends an `X-API-Key` header. How the keys of some 200 services look comes from the rules of [gitleaks](https://github.com/gitleaks/gitleaks), a copy of which is in `apps/cli/internal/agentconfig/gitleaks`. Nothing of either kind of file goes into telemetry, the hub or a snapshot.
 
 ## Machine identity
 

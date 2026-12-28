@@ -60,7 +60,7 @@ func (a Agent) schema() *schema {
 			return r.schema
 		}
 	}
-	s := parseSchema(a.Schema().Doc, schemaSources[a.ID].drop)
+	s := parseSchema(a.Schema().Doc)
 	readSchemas.Store(path, readSchema{info.ModTime(), info.Size(), s})
 	return s
 }
@@ -69,8 +69,8 @@ func (a Agent) schema() *schema {
 // what the file has there, sets, and those of each group in it after the group.
 func (s *schema) values(path []string, p map[string]any, v *Value) []OptionValue {
 	names := map[string]bool{}
-	for name, about := range s.properties(p) {
-		if len(path) < deepest && !s.hides(name, s.resolve(object(about)), len(path) == 0) {
+	if len(path) < deepest {
+		for name := range s.properties(p) {
 			names[name] = true
 		}
 	}
