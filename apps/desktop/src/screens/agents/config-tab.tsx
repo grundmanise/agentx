@@ -268,6 +268,11 @@ export const ConfigTab = ({
             </Nothing>
           )}
           {addRow([])}
+          {event.options_in_app === true && (
+            <p className="type-secondary text-text-hint m-0 px-3 py-6">
+              {`Other options are set and kept in the ${event.name} app`}
+            </p>
+          )}
         </Pane>
       </div>
     </div>
