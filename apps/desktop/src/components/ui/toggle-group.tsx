@@ -68,7 +68,7 @@ const ToggleGroupItem = ({
   <ToggleGroupPrimitive.Item
     {...trackAttribute(track)}
     data-slot="toggle-group-item"
-    className="focus-visible:outline-shell-focus-ring rounded-segmented type-segment data-[state=off]:text-segmented-text data-[state=off]:enabled:hover:text-text-primary data-[state=on]:bg-segmented-neutral-selected data-[state=on]:text-text-primary inline-flex h-6 flex-1 cursor-pointer items-center justify-center px-2.5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-default"
+    className="focus-visible:outline-shell-focus-ring rounded-segment type-segment data-[state=off]:text-segmented-text data-[state=off]:enabled:hover:text-text-primary data-[state=on]:bg-segmented-neutral-selected data-[state=on]:text-text-primary inline-flex h-6 flex-1 cursor-pointer items-center justify-center px-2.5 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid disabled:cursor-default"
     {...props}
   >
     <span className="text-box-cap">{children}</span>

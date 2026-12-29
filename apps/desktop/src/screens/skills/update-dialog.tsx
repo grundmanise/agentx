@@ -501,7 +501,7 @@ const Heading = ({
       <>
         <DialogTitle>Updates available</DialogTitle>
         <DialogDescription>
-          Update the selected skills to their latest version.
+          Update the selected skills to their latest version
         </DialogDescription>
       </>
     );

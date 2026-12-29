@@ -179,7 +179,7 @@ export const ApplySnapshotRow = () => {
   return (
     <SettingsRow
       name="Apply snapshot"
-      line="Load settings and skills from a snapshot."
+      line="Load settings and skills from a snapshot"
       control={
         <MorphButton
           morph={pending}
@@ -205,7 +205,7 @@ export const ApplySnapshotRow = () => {
           }
         }}
         title="Apply this snapshot?"
-        description="This will replace your current settings, install missing skills and may update existing skills."
+        description="This will replace your current settings, install missing skills and may update existing skills"
         detail={picked}
         action="Apply"
         track="apply-snapshot-dialog.confirm"

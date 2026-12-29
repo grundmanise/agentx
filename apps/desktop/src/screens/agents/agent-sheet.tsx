@@ -239,7 +239,13 @@ const Agent = ({
   );
   return (
     <>
-      <SheetHeader actions={<Steps id={c.id} order={order} />}>
+      <SheetHeader
+        actions={
+          <div className="flex gap-1">
+            <Steps id={c.id} order={order} />
+          </div>
+        }
+      >
         <div className="flex items-center gap-4">
           <AgentLogo client={c} size={44} tooltip={false} decorative />
           <div className="flex min-w-0 flex-1 items-center gap-3">

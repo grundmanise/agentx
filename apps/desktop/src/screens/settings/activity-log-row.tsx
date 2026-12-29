@@ -7,7 +7,7 @@ import { openActivityLog } from "#/store/activity-log.ts";
 export const ActivityLogRow = () => (
   <SettingsRow
     name="Activity log"
-    line="The last commands the app ran, with the failures in red."
+    line="The last commands the app ran, with the failures in red"
     control={
       <Button
         variant="secondary"
