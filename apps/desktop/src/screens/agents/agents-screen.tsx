@@ -1,8 +1,8 @@
 // The Agents page (DESIGN.md §6 "Agents table"): every agent configuration the scan detected, one
-// row each, Universal first. A row opens the agent beside the table, where its options and its
-// instructions are edited (`agent-sheet.tsx`); the route names the open agent, `/agents/<id>`. The
-// tab it shows belongs to the page and not to the agent, so it stays while the user goes from one
-// agent to the next.
+// row each. A row opens the agent beside the table, where its options and its instructions are
+// edited (`agent-sheet.tsx`); the route names the open agent, `/agents/<id>`. The tab it shows
+// belongs to the page and not to the agent, so it stays while the user goes from one agent to the
+// next.
 import { useState } from "react";
 
 import type { Configuration } from "#/cli/events.gen.ts";
@@ -31,6 +31,9 @@ interface Row {
   counts: Counts;
 }
 
+/** When an agent with no changes yet changed: before all others. */
+const NEVER = "1970-01-01T00:00:00Z";
+
 const columns: Column<Row>[] = [
   { by: ({ c }) => c.name, title: "Agent" },
   { by: ({ counts }) => counts.skills, down: true, title: "Skills" },
@@ -39,28 +42,28 @@ const columns: Column<Row>[] = [
   {
     by: ({ c }) => {
       const { text } = instructionsCell(c);
-      return text === "None" || text === "–" ? undefined : text;
+      return text === "–" ? undefined : text;
     },
     title: "Instructions",
   },
   {
-    by: ({ c }) =>
-      c.files?.last_change ? Date.parse(c.files.last_change.at) : undefined,
+    by: ({ c: { files } }) =>
+      files ? Date.parse(files.last_change?.at ?? NEVER) : undefined,
     down: true,
     title: "Last change",
   },
 ];
 
-/** The rows sorted, the most used agent first until they are, but for Universal, which stays first. */
+/** The rows sorted, the most used agent first until they are; Universal leads the ones it ties with. */
 const arranged = (rows: Row[], sort: Sort | undefined) => {
-  const others = rows.filter(({ c }) => c.id !== UNIVERSAL);
-  others.sort(
-    (a, b) => totalOf(b.counts) - totalOf(a.counts) || byPopularity(a.c, b.c)
+  const byUse = [...rows];
+  byUse.sort(
+    (a, b) =>
+      totalOf(b.counts) - totalOf(a.counts) ||
+      Number(b.c.id === UNIVERSAL) - Number(a.c.id === UNIVERSAL) ||
+      byPopularity(a.c, b.c)
   );
-  return [
-    ...rows.filter(({ c }) => c.id === UNIVERSAL),
-    ...sortRows(others, columns, sort),
-  ];
+  return sortRows(byUse, columns, sort);
 };
 
 export const AgentsScreen = () => {

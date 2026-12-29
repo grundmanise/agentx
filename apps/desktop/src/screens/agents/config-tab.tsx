@@ -259,19 +259,24 @@ export const ConfigTab = ({
             </span>
           ))}
         </div>
-        <Pane>
+        <Pane
+          after={
+            <>
+              {addRow([])}
+              {event.options_in_app === true && (
+                <p className="type-secondary text-text-hint m-0 px-3 py-6">
+                  {`Other options are set and kept in the ${event.name} app`}
+                </p>
+              )}
+            </>
+          }
+        >
           {shown.length > 0 ? (
             <ul className="m-0 flex list-none flex-col p-0">{rows(shown)}</ul>
           ) : (
             <Nothing>
               {searching ? "No options match" : "No options changed"}
             </Nothing>
-          )}
-          {addRow([])}
-          {event.options_in_app === true && (
-            <p className="type-secondary text-text-hint m-0 px-3 py-6">
-              {`Other options are set and kept in the ${event.name} app`}
-            </p>
           )}
         </Pane>
       </div>

@@ -22,6 +22,7 @@ import {
   withFiles,
 } from "./fixtures/agents.ts";
 import { registerShowReads } from "./fixtures/skills.ts";
+import { entrancesOnReturn } from "./harness/animations.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
@@ -86,17 +87,17 @@ const openClaude = async (cli: MockCli, page: Page, claude = claudeAgent) => {
   ).toHaveValue("opus");
 };
 
-test("lists every agent, Universal first and then the most used, with its counts and what its files hold", async ({
+test("lists every agent, the most used first, with its counts and what its files hold", async ({
   cli,
   page,
 }) => {
   await openAgents(cli, page);
   const rows = table(page).getByRole("row");
   await expect(rows).toHaveCount(8);
-  await expect(rows.nth(1)).toHaveAccessibleName("Universal");
-  await expect(rows.nth(2)).toHaveAccessibleName("Codex");
+  await expect(rows.nth(1)).toHaveAccessibleName("Codex");
+  await expect(rows.nth(2)).toHaveAccessibleName("Universal");
   await expect(rows.nth(3)).toHaveAccessibleName("Claude Code");
-  await expect(rows.nth(1).getByRole("cell")).toHaveText([
+  await expect(rows.nth(2).getByRole("cell")).toHaveText([
     "Universal~/.agents/skills",
     "7",
     "–",
@@ -155,14 +156,14 @@ test("the keyboard opens an agent, goes to the next and closes it, and a field k
   ).toHaveAttribute("aria-current", "true");
 
   await page.keyboard.press("ArrowUp");
-  await expect(title(page, "Codex")).toBeVisible();
-  await page.keyboard.press("ArrowUp");
   await expect(title(page, "Universal")).toBeVisible();
+  await page.keyboard.press("ArrowUp");
+  await expect(title(page, "Codex")).toBeVisible();
   await expect(
     sheet(page).getByRole("button", { name: "Previous agent" })
   ).toBeDisabled();
   await page.goBack();
-  await expect(title(page, "Codex")).toBeVisible();
+  await expect(title(page, "Universal")).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await expect(title(page, "Claude Code")).toBeVisible();
 
@@ -493,16 +494,25 @@ test("a table starts sorted, a click on a column sorts by it, and the arrow keys
   await column(/^When/u).click();
   await expect(rows).toContainText(["model", "permissions", "CLAUDE.md"]);
 
-  // The agents behind the open one sort too, all but Universal.
+  // The agents behind the open one sort too.
   const agents = page.getByRole("table", { name: "Agents" });
   await agents.getByRole("button", { exact: true, name: "Agent" }).click();
   await agents.getByRole("button", { name: "Agent sorted up" }).click();
   await expect(title(page, "Claude Code")).toBeVisible();
-  await expect(agents.locator("tbody").getByRole("row").nth(0)).toContainText(
-    "Universal"
-  );
+  const names = agents.locator("tbody").getByRole("row");
+  await expect(names.nth(0)).toContainText("Universal");
   await page.keyboard.press("ArrowUp");
   await expect(title(page, "Codex")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // An agent with no changes yet counts as the oldest, and a dash comes last both ways.
+  await agents.getByRole("button", { name: /^Last change/u }).click();
+  await expect(names.nth(0)).toContainText("Claude Code");
+  await expect(names.nth(2)).toContainText("No changes yet");
+  await expect(names.nth(-1)).toContainText("Devin");
+  await agents.getByRole("button", { name: /^Last change/u }).click();
+  await expect(names.nth(0)).toContainText("No changes yet");
+  await expect(names.nth(3)).toContainText("Claude Code");
+  await expect(names.nth(-1)).toContainText("Devin");
 });
 
 test("a group is added, and an option in it, by the names as they were typed", async ({
@@ -978,7 +988,7 @@ test("Remove confirms with the directory, runs config remove and closes the agen
   await expect(row(page, "Cursor")).toHaveCount(0);
 });
 
-test("another screen hides the open agent, and coming back shows it", async ({
+test("another screen hides the open agent, and coming back shows it in its place, with no slide", async ({
   cli,
   page,
 }) => {
@@ -990,7 +1000,7 @@ test("another screen hides the open agent, and coming back shows it", async ({
     .click();
   await expect(page).toHaveURL(/#\/servers$/u);
   await expect(sheet(page)).toHaveCount(0);
-  await page.goBack();
+  expect(await entrancesOnReturn(page, "[role=dialog]")).toEqual([]);
   await expect(title(page, "Claude Code")).toBeVisible();
 });
 
