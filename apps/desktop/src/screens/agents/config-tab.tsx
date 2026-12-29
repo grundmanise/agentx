@@ -259,7 +259,7 @@ export const ConfigTab = ({
             </span>
           ))}
         </div>
-        <Pane>
+        <Pane after={addRow([])}>
           {shown.length > 0 ? (
             <ul className="m-0 flex list-none flex-col p-0">{rows(shown)}</ul>
           ) : (
@@ -267,7 +267,6 @@ export const ConfigTab = ({
               {searching ? "No options match" : "No options changed"}
             </Nothing>
           )}
-          {addRow([])}
         </Pane>
       </div>
     </div>

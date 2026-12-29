@@ -6,16 +6,19 @@ import type { ReactNode, Ref } from "react";
  */
 export const Pane = ({
   children,
+  after,
   ref,
 }: {
   children: ReactNode;
+  /** A row that follows the others, in view while they scroll. */
+  after?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 }) => (
-  <div
-    ref={ref}
-    className="-mx-3 min-h-0 flex-1 scroll-pb-12 overflow-y-auto overscroll-contain"
-  >
-    {children}
+  <div className="-mx-3 flex min-h-0 flex-1 flex-col">
+    <div ref={ref} className="min-h-0 overflow-y-auto overscroll-contain">
+      {children}
+    </div>
+    {after}
   </div>
 );
 

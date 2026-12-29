@@ -292,13 +292,7 @@ const Agent = ({
   );
 };
 
-/** The agent `c` beside the table; closed while there is none. */
-export const AgentSheet = ({
-  c,
-  order,
-  inventory,
-  ...tabs
-}: {
+interface AgentSheetProps {
   c: Configuration | undefined;
   /** The ids of the agents, as the table has them. */
   order: string[];
@@ -307,8 +301,9 @@ export const AgentSheet = ({
   now: number;
   tab: AgentTab;
   onTab: (tab: AgentTab) => void;
-}) => {
-  const shown = useScreenShown();
+}
+
+const ShownSheet = ({ c, order, inventory, ...tabs }: AgentSheetProps) => {
   // The sheet shows the agent until it is closed for good, after its way out.
   const [kept, setKept] = useState(c);
   if (c !== undefined && c !== kept) {
@@ -322,6 +317,11 @@ export const AgentSheet = ({
     }
   }, [id, inventory]);
   const open = id !== undefined;
+  // An agent that is open as the page comes back is in its place at once.
+  const [still, setStill] = useState(open);
+  if (still && !open) {
+    setStill(false);
+  }
   useEffect(() => {
     const onKeyDown = onArrowKey(order);
     if (open) {
@@ -331,9 +331,6 @@ export const AgentSheet = ({
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [open, order]);
-  if (!shown) {
-    return null;
-  }
   return (
     <Sheet
       kind="beside"
@@ -346,6 +343,7 @@ export const AgentSheet = ({
     >
       <SheetContent
         name="agent"
+        still={still}
         aria-describedby={undefined}
         onPointerDownOutside={(event) => {
           const { target } = event.detail.originalEvent;
@@ -377,3 +375,7 @@ export const AgentSheet = ({
     </Sheet>
   );
 };
+
+/** The agent `c` beside the table while the page shows; closed while there is none. */
+export const AgentSheet = (props: AgentSheetProps) =>
+  useScreenShown() && <ShownSheet {...props} />;
