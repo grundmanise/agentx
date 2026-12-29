@@ -70,7 +70,7 @@ func (m machine) agent(id string) Agent {
 	dir := map[string]string{
 		"claude-code": ".claude", "codex": ".codex", "gemini-cli": ".gemini", "antigravity-cli": ".gemini/antigravity-cli",
 		"opencode": ".config/opencode", "github-copilot": ".copilot", "cline": ".cline", "devin": ".config/devin",
-		"grok": ".grok", "junie": ".junie", "universal": ".agents",
+		"cursor": ".cursor", "grok": ".grok", "junie": ".junie", "universal": ".agents",
 	}[id]
 	a, ok := For(id, m.path(dir), m.dirs)
 	if !ok {
@@ -403,6 +403,30 @@ func TestWriteInstructions(t *testing.T) {
 	if err := a.WriteInstructions(m.path(".claude/settings.json"), Absent, []byte("d")); !errors.As(err, &bad) {
 		t.Errorf("a write to another file gave %v", err)
 	}
+}
+
+func TestTheFilesOfBothGrokBuilds(t *testing.T) {
+	t.Parallel()
+	m := newMachine(t, map[string]string{
+		".cursor/permissions.json": "{\n  // mine\n  \"terminalAllowlist\": [\"pnpm test\"],\n}\n",
+		".cursor/rules/a.mdc":      "Be brief\n",
+		".cursor/rules/go/b.mdc":   "tabs\n",
+		".cursor/rules/c.md":       "not a rule of the app\n",
+		".grok/AGENTS.md":          "Mine\n",
+		".grok/rules/a.md":         "Be brief\n",
+		".grok/rules/go/b.md":      "not read\n",
+	})
+	for id, want := range map[string]string{
+		"cursor": ".cursor/rules/a.mdc .cursor/rules/go/b.mdc",
+		"grok":   ".grok/AGENTS.md .grok/rules/a.md",
+	} {
+		var got []string
+		for _, path := range m.agent(id).InstructionPaths() {
+			got = append(got, strings.TrimPrefix(path, m.dirs.User+"/"))
+		}
+		equal(t, id, strings.Join(got, " "), want)
+	}
+	equal(t, "an option", string(m.option(m.agent("cursor"), "terminalAllowlist").Value), `["pnpm test"]`)
 }
 
 func TestUniversalOnAndOffLeavesTheFilesAsTheyWere(t *testing.T) {

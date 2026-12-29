@@ -517,6 +517,7 @@ export interface AgentFacts {
   config: AgentConfigFacts | null;
   instructions: string[];
   universal: boolean | null;
+  account_instructions?: string;
 }
 
 export interface AgentChange {
@@ -597,6 +598,7 @@ export interface AgentEvent {
   config: AgentConfig | null;
   instructions: InstructionFile[];
   universal: UniversalInstructions | null;
+  account_instructions?: string;
   readers: UniversalReader[];
   history: AgentHistory;
 }
