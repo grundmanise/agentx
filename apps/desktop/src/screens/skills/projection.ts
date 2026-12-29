@@ -32,16 +32,8 @@ import type { Sighting } from "#/screens/skills/sightings.ts";
 export const folderMissing = (row: { entry?: LibraryEntry }) =>
   row.entry?.folder_missing === true;
 
-/** Where a skill comes from, which decides its group, glyph, origin and Details. */
+/** Where a skill comes from, which decides its group, origin and Details. */
 export type SkillKindName = "hub" | "source" | "plugin" | "disk";
-
-/** A row's status pill: a hub skill not yet published, or one whose skill folder is missing. */
-export type PillKind = "not-published" | "folder-missing";
-
-export interface Pill {
-  kind: PillKind;
-  label: string;
-}
 
 /** A placement of a row's library entry. */
 export interface RowPlacement extends LibraryPlacement {
@@ -84,7 +76,6 @@ export interface SkillRow {
   modified: boolean;
   /** A hub skill whose branch the hub holds. */
   published: boolean;
-  pills: Pill[];
   /** The configurations that see the skill, in inventory order: agents, not Universal itself. */
   agents: string[];
   /** Whether Universal, or an agent that reads it, sees it. */
@@ -338,7 +329,7 @@ export const groupName = (key: string) =>
   groupNames[key] ?? shortSource(key.slice(SOURCE_PREFIX.length));
 
 /** The caption of a group: its name, uppercase like every caption. */
-export const groupLabel = (key: string) => groupName(key).toUpperCase();
+export const groupLabel = (key: string) => groupName(key);
 
 const kindOf = (entry: LibraryEntry): SkillKindName => {
   if (entry.kind === "unmanaged") {
@@ -359,18 +350,6 @@ const groupOf = (kind: SkillKindName, entry: LibraryEntry) => {
 
 const uniqueInOrder = (ids: string[], order: string[]) =>
   order.filter((id) => ids.includes(id));
-
-const pillsOf = (entry: LibraryEntry, kind: SkillKindName): Pill[] => {
-  const drift = entry.drift ?? [];
-  const pills: Pill[] = [];
-  if (entry.folder_missing === true) {
-    pills.push({ kind: "folder-missing", label: "Folder missing" });
-  }
-  if (kind === "hub" && drift.includes("not published")) {
-    pills.push({ kind: "not-published", label: "Not published" });
-  }
-  return pills;
-};
 
 /** The name of a source's repository: the last segment of its URL. */
 const repositoryName = (url: string) => {
@@ -617,7 +596,6 @@ const entryRow = (scanned: LibraryEntry, c: Context): SkillRow => {
     kind,
     modified: entry.state === "modified",
     name: entry.name,
-    pills: pillsOf(entry, kind),
     published: kind === "hub" && !drift.includes("not published"),
     sets: c.sets.get(node?.logical_id ?? "") ?? [],
     sightings,
@@ -716,7 +694,6 @@ const nodeRow = (
     modified: false,
     name: node.name,
     node,
-    pills: [],
     published: false,
     sets: c.sets.get(node.logical_id) ?? [],
     sightings,
@@ -844,7 +821,7 @@ const pluginSubgroups = (rows: SkillRow[]): Subgroup[] => {
       const marketplace = row.plugin?.marketplace;
       subgroup = {
         key,
-        label: pluginNameOf(row).toUpperCase(),
+        label: pluginNameOf(row),
         rows: [],
         ...(marketplace === undefined || marketplace === ""
           ? {}
@@ -1028,26 +1005,12 @@ const kindWords: Record<SkillKindName, string> = {
   source: "Skill",
 };
 
-/** What the glyph's title says: the skill's kind and whether an agent client sees it. */
-export const glyphTitle = (row: SkillRow): string => {
+/** The kind of a skill, or that it is edited, and whether an agent client sees it. */
+export const kindAndPlace = (row: SkillRow): string => {
   const kind = row.builtIn === undefined ? kindWords[row.kind] : "Built in";
   const what = row.modified ? "Edited" : kind;
   const where = row.enabled ? "Enabled" : "Not in any agent";
   return `${what} · ${where}`;
-};
-
-/** The glyph a row leads with. */
-export type Glyph = "dot" | "pencil" | "fork";
-
-export const glyphOf = (
-  row: Pick<SkillRow, "modified" | "kind" | "entry">
-): Glyph => {
-  if (row.modified) {
-    return "pencil";
-  }
-  return row.kind === "hub" && row.entry?.upstream !== undefined
-    ? "fork"
-    : "dot";
 };
 
 /**

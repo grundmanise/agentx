@@ -40,8 +40,6 @@
   --gray-800: #2c2c31;
   --gray-700: #3a3a41;
   --gray-600: #4a4a52;
-  --gray-500: #80808b;
-  --gray-400: #86868e;
   --gray-300: #8b8b93;
   --gray-250: #a0a0a8;
   --gray-200: #b4b4bb;
@@ -112,8 +110,8 @@
   --color-accent-theirs: var(--blue-400);
   --color-on-accent: var(--gray-990);
   --color-tone-primary-fg: var(--color-accent-primary);
-  --color-tone-primary-bg: rgb(212 255 79 / 0.08);
-  --color-tone-primary-border: rgb(212 255 79 / 0.25);
+  --color-tone-primary-bg: var(--gray-910);
+  --color-tone-primary-border: var(--gray-800);
   --color-tone-attention-fg: var(--color-accent-attention);
   --color-tone-attention-bg: rgb(255 193 94 / 0.08);
   --color-tone-attention-border: rgb(255 193 94 / 0.25);
@@ -121,8 +119,8 @@
   --color-tone-danger-bg: rgb(255 123 114 / 0.08);
   --color-tone-danger-border: rgb(255 123 114 / 0.25);
   --color-tone-yours-fg: var(--color-accent-yours);
-  --color-tone-yours-bg: rgb(182 156 255 / 0.08);
-  --color-tone-yours-border: rgb(182 156 255 / 0.25);
+  --color-tone-yours-bg: var(--gray-910);
+  --color-tone-yours-border: var(--gray-800);
   --color-tone-neutral-fg: var(--gray-300);
   --color-tone-neutral-bg: var(--gray-910);
   --color-tone-neutral-border: var(--gray-800);
@@ -132,8 +130,8 @@
   --color-text-secondary: var(--gray-200);
   --color-text-body: var(--gray-150);
   --color-text-muted: var(--gray-300);
-  --color-text-hint: var(--gray-400);
-  --color-text-caption: var(--gray-500);
+  --color-text-hint: var(--gray-300);
+  --color-text-caption: var(--gray-300);
   --color-text-disabled: var(--gray-600);
   --color-text-faint: var(--gray-700);
 
@@ -156,9 +154,8 @@
   --color-shell-nav-text: var(--gray-300);
   --color-shell-nav-active-bg: var(--gray-910);
   --color-shell-nav-active-text: var(--gray-50);
-  --color-shell-nav-tree: var(--gray-800);
   --color-shell-nav-badge-bg: var(--color-accent-primary);
-  --color-shell-nav-count: var(--gray-500);
+  --color-shell-nav-count: var(--gray-300);
   /* A set in the sidebar with dragged skills over it: `lime-400` at 8% inside an accent edge. */
   --color-shell-nav-drop-bg: rgb(212 255 79 / 0.08);
   --color-shell-nav-drop-border: var(--color-accent-primary);
@@ -187,7 +184,7 @@
   --color-source-pill-bg: var(--gray-910);
   --color-source-pill-active-bg: var(--gray-50);
   --color-source-pill-active-text: var(--color-on-accent);
-  --color-source-pill-count: var(--gray-400);
+  --color-source-pill-count: var(--gray-300);
   --color-source-pill-active-count: var(--gray-600);
 
   /* Status pills */
@@ -199,8 +196,6 @@
   --color-pill-neutral-text: var(--gray-200);
   --color-pill-removed-bg: rgb(255 123 114 / 0.12);
   --color-pill-removed-text: var(--color-accent-danger);
-  --color-pill-folder-missing-bg: rgb(255 123 114 / 0.12);
-  --color-pill-folder-missing-text: var(--color-accent-danger);
   --color-pill-disabled-bg: rgb(255 193 94 / 0.1);
   --color-pill-disabled-text: var(--color-accent-attention);
   --color-pill-version-bg: var(--gray-880);
@@ -212,11 +207,11 @@
   --color-input-border-focus: var(--gray-700);
   --color-input-border-invalid: var(--color-accent-danger);
   --color-input-text: var(--gray-50);
-  --color-input-placeholder: var(--gray-500);
+  --color-input-placeholder: var(--gray-300);
   --color-switch-on-track: var(--color-accent-primary);
   --color-switch-on-knob: var(--color-on-accent);
   --color-switch-off-track: var(--gray-850);
-  --color-switch-off-knob: var(--gray-400);
+  --color-switch-off-knob: var(--gray-300);
   --color-progress-track: var(--gray-800);
   --color-progress-fill: var(--color-text-muted);
   --color-progress-done: var(--color-tone-primary-fg);
@@ -256,19 +251,18 @@
   /* Lists and rows */
   --color-row-hover: var(--gray-920);
   --color-row-selected-bg: var(--gray-900);
-  --color-row-selected-bar: var(--color-accent-primary);
   --color-row-name: var(--gray-50);
   --color-row-desc: var(--gray-300);
+  --color-row-edited: var(--gray-300);
   --color-row-chip-ring: var(--color-shell-content-bg);
-  --color-group-label: var(--gray-300);
-  --color-group-count: var(--gray-500);
-  --color-group-divider-label: var(--gray-500);
-  --color-subgroup-label: var(--gray-400);
-  --color-subgroup-count: var(--gray-500);
+  --color-group-label: var(--gray-100);
+  --color-group-count: var(--gray-300);
+  --color-group-divider-label: var(--gray-300);
+  --color-subgroup-label: var(--gray-100);
+  --color-subgroup-count: var(--gray-300);
   --color-subgroup-source: var(--gray-600);
   --color-subgroup-hover: var(--gray-920);
   /* The line under a group's or a plugin's chevron, down the rows nested under it. */
-  --color-list-guide: var(--gray-700);
   --color-table-row-hover: var(--gray-930);
   --color-table-header-text: var(--gray-200);
   --color-add-skill-row-hover: var(--gray-880);
@@ -285,15 +279,6 @@
   --color-set-blue: var(--blue-200);
   --color-set-violet: var(--violet-200);
   --color-set-pink: var(--pink-200);
-  --color-set-tag-text: var(--gray-200);
-  --color-set-chip-bg: var(--gray-920);
-  --color-set-chip-hover: var(--gray-880);
-  --color-set-chip-text: var(--gray-200);
-
-  /* Skill glyph */
-  --color-glyph-idle: var(--gray-400);
-  --color-glyph-update: var(--color-accent-primary);
-  --color-glyph-edited: var(--color-accent-attention);
 
   /* Agent logos and toggle rows */
   --color-logo-bg: var(--white);
@@ -325,23 +310,21 @@
   --color-card-bg: var(--gray-950);
   --color-card-border: var(--gray-870);
   --color-card-title: var(--gray-50);
-  --color-card-tag: var(--gray-500);
+  --color-card-tag: var(--gray-300);
   --color-card-subrow-hover: var(--gray-930);
   --color-add-card-hover-border: var(--gray-700);
   --color-add-card-selected-bg: rgb(212 255 79 / 0.06);
   --color-add-card-selected-border: rgb(212 255 79 / 0.5);
   --color-add-card-status-added: var(--color-accent-primary);
-  --color-add-card-status-taken: var(--gray-400);
+  --color-add-card-status-taken: var(--gray-300);
   --color-add-card-status-remove: var(--color-accent-danger);
   --color-round-check-bg: var(--color-accent-primary);
   --color-round-check-ring: var(--gray-700);
   --color-source-card-bg: var(--gray-950);
   --color-source-card-border: var(--gray-870);
   --color-source-card-divider: var(--gray-870);
-  --color-source-card-tile-bg: var(--gray-880);
-  --color-source-card-tile-text: var(--gray-200);
   --color-source-card-name: var(--gray-50);
-  --color-source-card-fact-label: var(--gray-400);
+  --color-source-card-fact-label: var(--gray-300);
   --color-source-card-fact-value: var(--gray-50);
   --color-banner-title: var(--gray-50);
   --color-banner-text: var(--gray-300);
@@ -354,14 +337,14 @@
   --color-floating-bar-rim: var(--color-accent-primary);
   --color-floating-bar-rim-flow: var(--teal-200);
   --color-popover-row-hover: var(--gray-880);
-  --color-popover-caption: var(--gray-500);
+  --color-popover-caption: var(--gray-100);
   --color-menu-row-hover: var(--gray-880);
   --color-palette-row-text: var(--gray-150);
   --color-palette-row-active: var(--gray-870);
-  --color-palette-icon: var(--gray-400);
+  --color-palette-icon: var(--gray-300);
   --color-palette-icon-active: var(--color-accent-primary);
   --color-dialog-title: var(--gray-50);
-  --color-dialog-subtitle: var(--gray-400);
+  --color-dialog-subtitle: var(--gray-300);
   --color-sheet-bg: var(--gray-960);
   --color-sheet-border: var(--gray-850);
   --color-sheet-handle: var(--gray-700);
@@ -383,13 +366,13 @@
   --color-code-bg: var(--gray-980);
   --color-code-filler: var(--gray-940);
   --color-code-border: var(--gray-890);
-  --color-code-line-number: var(--gray-400);
-  --color-code-frontmatter: var(--gray-400);
+  --color-code-line-number: var(--gray-300);
+  --color-code-frontmatter: var(--gray-300);
   --color-code-heading: var(--gray-50);
   --color-code-list: var(--gray-150);
   --color-code-prose: var(--gray-250);
   --color-code-strong: var(--gray-100);
-  --color-code-context: var(--gray-500);
+  --color-code-context: var(--gray-300);
   --color-markdown-code-bg: var(--gray-850);
   --color-markdown-code-text: var(--gray-200);
   --color-markdown-strong: var(--gray-150);
@@ -397,7 +380,7 @@
   --color-file-row-divider: var(--gray-890);
   --color-file-row-path: var(--gray-200);
   --color-file-row-path-open: var(--gray-50);
-  --color-file-row-meta: var(--gray-500);
+  --color-file-row-meta: var(--gray-300);
   --color-file-row-edited-label: var(--color-accent-attention);
   --color-diff-added-bg: rgb(212 255 79 / 0.12);
   --color-diff-removed-bg: rgb(255 123 114 / 0.08);
@@ -413,13 +396,13 @@
   --color-diff-theirs-word: rgb(124 183 255 / 0.3);
   --color-diff-file-pending: var(--color-accent-attention);
   --color-diff-file-done: var(--color-accent-primary);
-  --color-diff-file-merged: var(--gray-500);
+  --color-diff-file-merged: var(--gray-300);
   --color-diff-progress-done: var(--color-accent-primary);
   --color-diff-progress-pending: var(--gray-850);
 
   /* Timeline */
   --color-timeline-connector: var(--gray-800);
-  --color-timeline-meta: var(--gray-500);
+  --color-timeline-meta: var(--gray-300);
 
   /* Startup checks */
   --color-check-pass-bg: rgb(212 255 79 / 0.12);
@@ -427,19 +410,17 @@
   --color-check-fail-bg: rgb(255 123 114 / 0.12);
   --color-check-fail-mark: var(--color-accent-danger);
   --color-check-wait-bg: var(--gray-880);
-  --color-check-wait-mark: var(--gray-500);
+  --color-check-wait-mark: var(--gray-300);
   --color-check-label: var(--gray-50);
   --color-check-label-pending: var(--gray-300);
-  --color-check-detail: var(--gray-400);
+  --color-check-detail: var(--gray-300);
 
   /* MCP servers */
-  --color-server-transport-bg: var(--gray-880);
-  --color-server-transport-text: var(--gray-200);
-  --color-server-command: var(--gray-500);
+  --color-server-command: var(--gray-300);
   --color-server-tools: var(--gray-200);
   --color-server-tools-auth: var(--color-accent-attention);
   --color-server-tools-fail: var(--color-accent-danger);
-  --color-server-tools-none: var(--gray-500);
+  --color-server-tools-none: var(--gray-300);
   --color-server-versions: var(--color-accent-attention);
 
   /* Easing (DESIGN.md §8): `ease-in-out`, the sheet's slide. */
@@ -507,30 +488,30 @@
   --shadow-overlay: 0 40px 100px -20px rgb(0 0 0 / 0.8);
   --shadow-popover: 0 24px 60px -12px rgb(0 0 0 / 0.7);
   --shadow-menu: 0 24px 60px -12px rgb(0 0 0 / 0.7);
-  --shadow-status-published: 0 0 0 3px rgb(212 255 79 / 0.15);
-  --shadow-status-pending: 0 0 0 3px rgb(182 156 255 / 0.18);
 
   /* Radii (DESIGN.md §5): `rounded-card`. */
-  --radius-button: 9999px;
-  --radius-pill: 9999px;
+  --radius-button: 10px;
+  --radius-pill: 6px;
   --radius-switch: 9999px;
   --radius-checkbox: 50%;
-  --radius-segmented: 9999px;
+  --radius-segmented: 10px;
+  --radius-segment: 8px;
   --radius-logo: 50%;
+  --radius-logo-toggle: 9999px;
+  --radius-progress: 9999px;
   --radius-agent-picker-row: 10px;
   --radius-add-skill-row: 10px;
   --radius-update-skills-row: 10px;
   --radius-shell-nav: 10px;
   --radius-shell-logo: 8px;
-  --radius-shell-status: 9999px;
+  --radius-shell-status: 10px;
   --radius-shell-status-dot: 50%;
-  --radius-shell-command: 9999px;
+  --radius-shell-command: 10px;
   --radius-shell-panel: 14px;
-  --radius-input: 9999px;
+  --radius-input: 10px;
   --radius-textarea: 12px;
   --radius-row: 12px;
   --radius-set-dot: 50%;
-  --radius-set-chip: 9999px;
   --radius-drag-label: 10px;
   --radius-table-row: 14px;
   --radius-card: 18px;
@@ -544,7 +525,6 @@
   --radius-merge-dot: 50%;
   --radius-merge-frame: 12px;
   --radius-source-card: 18px;
-  --radius-source-card-tile: 10px;
   --radius-hunk: 14px;
   --radius-hunk-pane: 10px;
   --radius-diff-segment: 4px;
@@ -558,9 +538,9 @@
   --radius-popover-row: 10px;
   --radius-menu: 12px;
   --radius-menu-row: 8px;
-  --radius-key-hint: 9999px;
+  --radius-key-hint: 6px;
   --radius-toast: 12px;
-  --radius-floating-bar: 9999px;
+  --radius-floating-bar: 16px;
   --radius-check-mark: 50%;
   --radius-check-hint: 8px;
   --radius-startup-logo: 12px;
@@ -626,7 +606,7 @@
   --gap-nav: 2px;
   --gap-nav-icon: 11px;
   --padding-nav-field: 36px;
-  --max-width-row-tag: 110px;
+  --max-width-row-tag: 130px;
   --max-width-drag-label: 260px;
   --max-width-set-choice: 200px;
   --width-command: 460px;
@@ -665,17 +645,16 @@
   --max-height-detail-desc: 3lh;
 
   /* Lists and rows */
-  --padding-row: 11px;
+  --padding-row: 12px;
   --padding-row-right: 12px;
   --padding-row-left: 14px;
   --gap-row: 12px;
-  --gap-row-line: 3px;
-  --gap-row-tags: 10px;
+  --gap-row-line: 2px;
+  --gap-row-tags: 6px;
   --gap-row-inline: 8px;
   --gap-rows: 2px;
   --padding-rows: 2px;
-  --padding-row-tags-top: 1px;
-  --width-row-glyph: 18px;
+  --padding-row-tags-top: 4px;
   --padding-group: 14px;
   --padding-group-top: 4px;
   --padding-group-bottom: 8px;
@@ -686,10 +665,8 @@
   --padding-subgroup-x: 14px;
   --padding-subgroup-y: 6px;
   --padding-subgroup-top: 8px;
-  --padding-subgroup-indent: 28px;
-  --padding-subgroup-nested: 56px;
-  --inset-list-guide: 20px;
-  --inset-list-guide-nested: 48px;
+  --padding-subgroup-indent: 20px;
+  --padding-subgroup-nested: 40px;
   --height-table-header: 40px;
   --padding-table-row: 16px;
   --gap-table-col: 24px;
@@ -730,8 +707,6 @@
   --height-agent-toggle: 30px;
   --padding-agent-toggle: 8px;
   --gap-agent-toggle: 8px;
-  --padding-caption-toggle-hang: 36px;
-  --margin-caption-toggle-hang: var(--padding-caption-toggle-hang);
   --ring-width-logo: 2px;
   --padding-logo-sm: 3px;
   --padding-logo-lg: 5px;
@@ -905,15 +880,15 @@
 }
 @utility type-check-detail {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.5;
 }
 @utility type-skill-name {
   font-family: var(--font-sans);
-  font-size: 30px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 @utility type-body {
   font-family: var(--font-sans);
@@ -937,7 +912,7 @@
 }
 @utility type-row-desc {
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
 }
 @utility type-secondary {
@@ -956,14 +931,12 @@
 }
 @utility type-button-sm {
   font-family: var(--font-sans);
-  font-size: 13.5px;
+  font-size: 13px;
 }
 @utility type-caption {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 400;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
 }
 /* A text shown as dots, such as a password. */
 @utility text-covered {
@@ -971,7 +944,7 @@
 }
 @utility type-code {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.75;
 }
@@ -984,7 +957,6 @@
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 @utility type-machine-label {
   font-family: var(--font-sans);
@@ -1008,12 +980,12 @@
 }
 @utility type-key-hint {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 400;
 }
 @utility type-palette-input {
   font-family: var(--font-sans);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 400;
 }
 @utility type-palette-hint {
@@ -1034,7 +1006,7 @@
 }
 @utility type-technical {
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 400;
 }
 @utility type-technical-sm {
@@ -1044,12 +1016,12 @@
 }
 @utility type-pill {
   font-family: var(--font-sans);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
 }
 @utility type-segment {
   font-family: var(--font-sans);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
 }
 /* A label's box from its cap height to its baseline, so a box that centres it centres its letters. */
@@ -1058,7 +1030,7 @@
 }
 @utility type-detail-desc {
   font-family: var(--font-sans);
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 400;
   line-height: 1.5;
 }
@@ -1074,7 +1046,7 @@
 }
 @utility type-timeline-entry {
   font-family: var(--font-sans);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 400;
   line-height: 20px;
 }
@@ -1085,25 +1057,19 @@
 }
 @utility type-server-name {
   font-family: var(--font-sans);
-  font-size: 14.5px;
-  font-weight: 500;
-}
-@utility type-transport-pill {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: 14px;
   font-weight: 500;
 }
 @utility type-plugin-name {
   font-family: var(--font-sans);
-  font-size: 30px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 @utility type-plugin-tile {
   font-family: var(--font-sans);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: -0.01em;
 }
 @utility type-tab {
   font-family: var(--font-sans);

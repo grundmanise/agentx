@@ -298,7 +298,7 @@ const PublishForm = ({
         />
       </div>
       <section aria-label="Files" className="flex flex-col gap-2.5">
-        <h3 className="type-caption text-text-caption m-0">Files</h3>
+        <h3 className="type-caption text-text-primary m-0">Files</h3>
         <ChangedFiles files={files} />
       </section>
       <DialogFooter>

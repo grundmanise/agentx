@@ -151,7 +151,7 @@ const DropdownMenuChoice = ({
 const DropdownMenuLabel = ({ children }: { children: ReactNode }) => (
   <DropdownMenuPrimitive.Label
     data-slot="dropdown-menu-label"
-    className="type-caption text-text-caption px-2.5 pt-1.5 pb-1"
+    className="type-caption text-text-primary px-2.5 pt-1.5 pb-1"
   >
     {children}
   </DropdownMenuPrimitive.Label>

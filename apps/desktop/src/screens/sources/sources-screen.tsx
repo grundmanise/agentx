@@ -678,11 +678,12 @@ export const SourcesScreen = () => {
         ref={scroller}
         className="pt-page-top px-page pb-page gap-page-title flex min-h-0 flex-1 flex-col overflow-auto"
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-end justify-between gap-4">
           <h1 className="type-page-title text-text-primary m-0">Sources</h1>
           <div className="gap-button flex items-center">
             <Button
               variant="secondary"
+              size="sm"
               track="sources.refresh-all"
               aria-busy={refreshing}
               disabled={refreshing || pills.length === 0}
@@ -690,11 +691,12 @@ export const SourcesScreen = () => {
                 void onRefreshAll();
               }}
             >
-              {refreshing ? <Spinner /> : <RefreshIcon />}
+              {refreshing ? <Spinner /> : <RefreshIcon size="sm" />}
               Refresh all
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               track="sources.add"
               onClick={() => {
                 setDialogOpen(true);

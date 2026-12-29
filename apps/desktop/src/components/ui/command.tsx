@@ -103,7 +103,7 @@ const CommandGroup = ({
 }: OwnProps<typeof CommandPrimitive.Group>) => (
   <CommandPrimitive.Group
     data-slot="command-group"
-    className="[&_[cmdk-group-heading]]:type-caption [&_[cmdk-group-heading]]:text-text-muted [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5"
+    className="[&_[cmdk-group-heading]]:type-caption [&_[cmdk-group-heading]]:text-text-primary [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1.5"
     {...props}
   />
 );

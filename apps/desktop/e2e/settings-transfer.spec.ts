@@ -68,7 +68,7 @@ test("saves under the name given and toasts the path the CLI wrote", async ({
   await expect(
     page.getByRole("region", { exact: true, name: "Snapshot" })
   ).toContainText(
-    "Save your settings and library to back up or move to another machine."
+    "Save your settings and library to back up or move to another machine"
   );
   const name = section.getByRole("textbox", { name: "File name" });
   await expect(name).toHaveValue("agentx-snapshot");
@@ -144,7 +144,7 @@ test("asks before it replaces a file in the library, then saves with --force", a
   });
   await expect(confirm).toBeVisible();
   await expect(confirm).toContainText(
-    "A file with this name is already in your library."
+    "A file with this name is already in your library"
   );
   expect(later(cli)).toEqual([
     ["snapshot", "save", "agentx-snapshot", "--json"],
@@ -177,7 +177,7 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
   await openSettings(cli, page);
   const section = applySnapshot(page);
   await expect(section).toContainText(
-    "Load settings and skills from a snapshot."
+    "Load settings and skills from a snapshot"
   );
   const applyButton = section.getByRole("button", { name: "Apply…" });
   await applyButton.click();
@@ -187,7 +187,7 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
   });
   await expect(confirm).toBeVisible();
   await expect(confirm.getByRole("paragraph")).toHaveText([
-    "This will replace your current settings, install missing skills and may update existing skills.",
+    "This will replace your current settings, install missing skills and may update existing skills",
     SNAPSHOT,
   ]);
   expect(cli.openDialogs).toEqual([

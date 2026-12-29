@@ -21,14 +21,12 @@ import {
 } from "#/components/agent-logo.tsx";
 import { AgentToggle } from "#/components/agent-toggle.tsx";
 import { CaptionToggle } from "#/components/caption-toggle.tsx";
-import { LIST_GUIDE } from "#/components/list-guide.ts";
 import { notify } from "#/components/toast.tsx";
 import type { ToastAction } from "#/components/toast.tsx";
 import {
   Collapsible,
   CollapsibleContent,
 } from "#/components/ui/collapsible.tsx";
-import { cn } from "#/lib/utils.ts";
 import { adopt } from "#/screens/skills/actions.tsx";
 import {
   inertReason,
@@ -181,12 +179,7 @@ const SeenBy = ({ clients }: { clients: Configuration[] }) => {
   const shown = clients.slice(0, MAX_LOGOS);
   const rest = clients.slice(shown.length);
   return (
-    <div
-      className={cn(
-        "-ml-caption-toggle-hang pl-caption-toggle-hang relative flex flex-wrap items-center gap-y-1.5 pt-2",
-        LIST_GUIDE
-      )}
-    >
+    <div className="flex flex-wrap items-center gap-y-1.5 pt-2">
       {shown.map((c) => (
         <span key={c.id} className="-mr-1.5 flex">
           <RaisedLogo client={c} size={20} ring />
@@ -263,7 +256,7 @@ export const AgentsSection = ({
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <div className="-ml-caption-toggle-hang flex">
+      <div className="flex">
         <CaptionToggle
           track="skill-agents.expand"
           label="Agents"
@@ -272,14 +265,7 @@ export const AgentsSection = ({
       </div>
       {!open && seenBy.length > 0 && <SeenBy clients={seenBy} />}
       <CollapsibleContent asChild>
-        <div
-          className={cn(
-            "-ml-caption-toggle-hang pl-caption-toggle-hang relative grid grid-cols-3 gap-x-2 pt-2",
-            LIST_GUIDE
-          )}
-        >
-          {rows}
-        </div>
+        <div className="grid grid-cols-3 gap-x-2 pt-2">{rows}</div>
       </CollapsibleContent>
     </Collapsible>
   );

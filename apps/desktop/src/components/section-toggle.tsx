@@ -55,7 +55,7 @@ const actionVariants = cva("flex", {
   },
 });
 
-const countVariants = cva("type-technical-sm", {
+const countVariants = cva("type-technical-sm whitespace-nowrap", {
   variants: {
     level: { group: "text-group-count", subgroup: "text-subgroup-count" },
   },
@@ -63,8 +63,8 @@ const countVariants = cva("type-technical-sm", {
 
 /**
  * The header of a section that collapses, within a list (DESIGN.md §6 "Group header (lists)"):
- * a flat, full-width row with no fill at rest, a chevron that turns down while the section is
- * open, the section's caption, its count and, at the right end, a dim detail such as a plugin's
+ * a flat, full-width row with no fill at rest, the section's caption, its count, a chevron that
+ * points up while the section is open and, at the right end, a dim detail such as a plugin's
  * marketplace. It tints on hover. It is the `CollapsibleTrigger` of the shadcn `Collapsible`
  * that holds it, which holds the open state: a click collapses or expands the section, which
  * `aria-expanded` reports, and the chevron follows the trigger's `data-state`. It is named by its
@@ -85,7 +85,7 @@ export const SectionToggle = ({
   level = "subgroup",
   track,
 }: Tracked & {
-  /** The section's caption, uppercase like every caption. */
+  /** The section's caption. */
   label: string;
   /** A small mark before the caption, such as an agent's logo. */
   icon?: ReactNode;
@@ -117,9 +117,6 @@ export const SectionToggle = ({
           level,
         })}
       >
-        <span className="text-text-caption flex group-data-[state=open]/toggle:rotate-90">
-          <ChevronIcon size="xs" />
-        </span>
         {icon !== undefined && <span className="flex flex-none">{icon}</span>}
         {title === undefined ? (
           caption
@@ -133,6 +130,9 @@ export const SectionToggle = ({
         {count !== undefined && (
           <span className={countVariants({ level })}>{count}</span>
         )}
+        <span className="text-text-caption flex flex-none rotate-90 group-data-[state=open]/toggle:-rotate-90">
+          <ChevronIcon size="2xs" />
+        </span>
         {detail !== undefined && (
           <span
             title={detail}
