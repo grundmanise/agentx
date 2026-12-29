@@ -5,10 +5,11 @@ import { openSet } from "#/screens/skills/open.ts";
 import { logicalId } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { SetPicker } from "#/screens/skills/set-picker.tsx";
+import { removeFromSet } from "#/screens/skills/sets.ts";
 
 /**
  * The sets of the skill in the detail pane: a pill for each, which opens the set with the skill
- * selected, and the picker that changes them, "Add to set" until there is one. Nothing for a skill
+ * selected and has a cross that takes the skill out of it, and the picker that changes them, "Add to set" until there is one. Nothing for a skill
  * no set can hold.
  */
 export const DetailSets = ({ row }: { row: SkillRow }) =>
@@ -23,6 +24,9 @@ export const DetailSets = ({ row }: { row: SkillRow }) =>
           name={name}
           onClick={() => {
             openSet(name, row.key);
+          }}
+          onRemove={() => {
+            void removeFromSet(name, [row]);
           }}
         />
       ))}
