@@ -752,14 +752,18 @@ test("History says who changed an option, by filter, with the lines of a file an
   await sheet(page).getByRole("tab", { name: "History" }).click();
   const changes = sheet(page).getByRole("listitem");
   await expect(changes).toHaveCount(3);
-  await changes.first().getByRole("button", { name: "Edited" }).click();
+  await expect(changes.first()).toContainText("CLAUDE.md+1−1");
+  await changes.first().getByRole("button", { name: "CLAUDE.md" }).click();
   await expect(
     sheet(page).getByRole("region", { name: "Changes of CLAUDE.md" })
   ).toContainText("very");
 
-  await sheet(page).getByRole("radio", { name: "Outside" }).click();
+  await sheet(page).getByRole("button", { name: "Filter Who" }).click();
+  await page.getByRole("checkbox", { name: "You" }).click();
+  await page.keyboard.press("Escape");
   await expect(changes).toHaveCount(1);
   await expect(changes).toContainText("Outside agentx");
+  await expect(changes.getByTitle("− Edit")).toBeVisible();
   cli.register(
     ["agent", "set", "claude-code", "--in=permissions", "--", "allow"],
     {

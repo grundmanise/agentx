@@ -223,11 +223,11 @@ const OptionChanges = ({
             key={change.id}
             className="grid-cols-agent-option-change grid min-h-12 items-center gap-x-5 px-3.5 py-2"
           >
-            <When at={change.at} now={now} />
+            <ChangedValue change={change} />
             <span className="flex min-w-0">
               <Who change={change} />
             </span>
-            <ChangedValue change={change} />
+            <When at={change.at} now={now} />
             {!sameValue(value, option.value) && (
               <Button
                 variant="ghost"
