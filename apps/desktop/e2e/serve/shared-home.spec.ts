@@ -325,10 +325,9 @@ test.describe("on a typical machine", () => {
       .click();
     await app.getByRole("button", { exact: true, name: "Junie" }).click();
     await expect(junieCopy(app)).toBeChecked();
-    await tab
-      .getByRole("navigation", { name: "Main" })
-      .getByRole("link", { exact: true, name: "Sources" })
-      .click();
+    const nav = tab.getByRole("navigation", { name: "Main" });
+    await nav.getByRole("link", { exact: true, name: "Skills" }).click();
+    await nav.getByRole("link", { exact: true, name: "Sources" }).click();
     await expect(
       tab
         .getByRole("group", { name: "Sources" })

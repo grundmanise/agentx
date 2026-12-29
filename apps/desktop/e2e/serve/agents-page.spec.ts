@@ -63,10 +63,12 @@ const placedIn = async (machine: Machine, id: string) => {
 
 /** Installs `name` from the source `slug` with the Add skills bar of Sources, to its chosen agents. */
 const install = async (page: Page, slug: string, name: string) => {
-  await page
-    .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { exact: true, name: "Sources" })
-    .click();
+  const nav = page.getByRole("navigation", { name: "Main" });
+  await nav
+    .getByRole("link", { exact: true, name: "Skills" })
+    // Its update pill sits over its right half.
+    .click({ position: { x: 16, y: 8 } });
+  await nav.getByRole("link", { exact: true, name: "Sources" }).click();
   await page
     .getByRole("group", { name: "Sources" })
     .getByRole("button", { name: slug })

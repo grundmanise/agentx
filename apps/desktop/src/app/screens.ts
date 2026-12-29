@@ -16,8 +16,13 @@ export interface Screen {
    */
   track: string;
   icon: IconComponent;
-  /** The screens nested under this one in the sidebar, each at its own path. */
+  /**
+   * The screens nested under this one, each at its own path. The sidebar shows them only while this
+   * screen or one of them shows.
+   */
   children?: Screen[];
+  /** Whether the item sits at the bottom of the sidebar, away from the others. */
+  atBottom?: boolean;
 }
 
 /**
@@ -26,7 +31,7 @@ export interface Screen {
  */
 export const SOURCES_PATH = "/sources";
 
-/** Sidebar order: Skills with Sources under it, Agents, MCPs, Plugins, Settings. */
+/** Sidebar order: Skills with Sources under it, Agents, MCPs, Plugins, and Settings at the bottom. */
 export const screens: Screen[] = [
   {
     children: [
@@ -51,6 +56,7 @@ export const screens: Screen[] = [
   },
   { icon: PluginsIcon, label: "Plugins", path: "/plugins", track: "plugins" },
   {
+    atBottom: true,
     icon: SettingsIcon,
     label: "Settings",
     path: "/settings",

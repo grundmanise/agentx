@@ -731,7 +731,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `floating-bar.offset` | 24 | `bottom-floating-bar` | From the bottom edge |
 | `floating-bar.height` | 56 | `h-floating-bar` |  |
 | `notification.width` | 340 | `src/styles/index.css` | A notification (§6 "Notification") |
-| `notification.offset` | 24 | `NotificationToaster` | From the window's bottom and left edges |
+| `notification.offset` | 60 24 | `NotificationToaster` | From the window's bottom and left edges |
 
 ### Code, diff, timeline, startup
 
@@ -1187,7 +1187,7 @@ Its kind (`ToastKind` in `src/components/toast.tsx`) sets its icon and its tint,
 
 ### Notification
 
-A message that floats over the screens and waits for an answer, such as the telemetry prompt: a toast in a second Sonner toaster (`NotificationToaster`, `src/components/ui/sonner.tsx`), in the bottom-left corner of the window, `notification.offset` from its bottom and left edges, `notification.width` wide. The toast is the app's own card, `toast.custom`: an Alert (§6 "Alert") in the `card` tone with its icon tile and `popover.shadow`. It stays until it is answered (no timeout, no swipe), slides in as Sonner's toasts do, and takes no focus, so the rest of the app stays live. The toaster has no hotkey, so Alt+T stays the toasts'. Its region is named Notifications; the toasts' region is named Messages. Its buttons never read as a call to action. A report that needs no answer is a toast (§6 "Toast"), not a notification.
+A message that floats over the screens and waits for an answer, such as the telemetry prompt: a toast in a second Sonner toaster (`NotificationToaster`, `src/components/ui/sonner.tsx`), in the bottom-left corner of the window, `notification.offset` from its bottom and left edges, so that it stands above Settings in the sidebar, `notification.width` wide. The toast is the app's own card, `toast.custom`: an Alert (§6 "Alert") in the `card` tone with its icon tile and `popover.shadow`. It stays until it is answered (no timeout, no swipe), slides in as Sonner's toasts do, and takes no focus, so the rest of the app stays live. The toaster has no hotkey, so Alt+T stays the toasts'. Its region is named Notifications; the toasts' region is named Messages. Its buttons never read as a call to action. A report that needs no answer is a toast (§6 "Toast"), not a notification.
 
 ### Telemetry prompt
 
@@ -1375,7 +1375,7 @@ Left of the publish status, `button.gap` apart (`src/app/app-update-status.tsx`,
 
 ### Sidebar
 
-The nav items in sidebar order, `shell.nav-gap` apart. A screen nested under another, Sources under Skills, sits under its parent, its icon under its parent's label, 32 high. A parent is active on its own routes and not on its nested screen's: Skills is active on a skill and on Update review, Sources alone on its page.
+The nav items in sidebar order, `shell.nav-gap` apart, with Settings at the bottom of the sidebar. A nav item can have a submenu under it: the screens nested under it, such as Sources under Skills, and what else belongs there, each with its icon under the parent's label, 32 high. A submenu shows only while its parent or one of its nested screens does. A parent is active on its own routes and not on its nested screen's: Skills is active on a skill and on Update review, Sources alone on its page.
 
 The sets (§6 "Sets") come after Sources, by name, each 32 high with its dot in the icon's place and the count of its skills at the end, a `Spinner` while a command changes the set. Then comes New set, there with no set too. When the window has no room for them all, the sets alone scroll, and the open one is brought into view. An open set is the active item, in place of Skills. A double click on a set renames it, and a right-click opens its menu. New set, and a set that is renamed, turns into a field in its own place (Input `nav`): Enter or leaving it saves, Escape cancels, and it stays, pending, until the inventory with the name arrives. The dot of a set that is renamed is a ghost `chip` button that opens the ten colours in a menu; the one picked shows on the dot at once, is saved with the name, and gives the focus back to the field.
 
