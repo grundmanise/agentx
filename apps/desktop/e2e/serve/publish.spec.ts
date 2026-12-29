@@ -72,7 +72,7 @@ const inLibrary = (machine: Machine, name: string) => {
   );
 };
 
-/** What the title bar counts: the edited skills of a source the user can publish to. */
+/** The edited skills of a source the user can publish to, which the title bar counts. */
 const edited = async (machine: Machine) => {
   const { library, sources } = await scan(machine);
   const writable = new Set(
@@ -152,8 +152,8 @@ test.describe("on a machine with a default source", () => {
       .fill("Write up an incident: timeline, cause and follow-ups");
     await create.getByRole("button", { exact: true, name: "Create" }).click();
     await expect(pane(page, "incident-notes")).toBeVisible();
-    // A skill never published is not counted.
-    await expect(syncPill(page)).toHaveText("1 to publish");
+    // A skill never published counts too.
+    await expect(syncPill(page)).toHaveText("2 to publish");
     await publish(page, "incident-notes", "Only on this machine");
     await expect(
       toasts(page).getByText("Published incident-notes skill")

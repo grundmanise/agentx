@@ -59,8 +59,8 @@ export interface PublishItem {
 
 /**
  * Every skill there is something to publish of, in name order: the skills of writable sources with
- * edits, and the skills of this machine whose folder is there. A publish of several takes the checked ones: at first
- * those with edits, since a new skill is shared only once the user checks it.
+ * edits, and the skills of this machine whose folder is there. A publish of several takes the
+ * checked ones: at first every one that has a source to go to.
  */
 export const publishItems = (
   rows: SkillRow[],
@@ -82,7 +82,7 @@ export const publishItems = (
       : writable.find((s) => s.url === row.entry?.source);
     return [
       {
-        checked: target !== undefined && (choice?.checked ?? !fresh),
+        checked: target !== undefined && (choice?.checked ?? true),
         fresh,
         message: choice?.message ?? "",
         row,

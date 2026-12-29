@@ -70,7 +70,7 @@ const listed = (
     item.checked,
   ]);
 
-test("publishItems: the edited skills of writable sources, checked, and the new ones, which go to the Default", () => {
+test("publishItems: the edited skills of writable sources and the new ones, which go to the Default, all checked", () => {
   assert.deepEqual(
     listed([
       ...sources.slice(0, 1),
@@ -78,7 +78,7 @@ test("publishItems: the edited skills of writable sources, checked, and the new 
     ]),
     [
       ["docx", "acme", true],
-      ["draft", "team", false],
+      ["draft", "team", true],
       ["notes", "team", true],
       ["pdf", "acme", true],
     ]
@@ -89,16 +89,12 @@ test("publishItems: with no Default, a new skill goes to the only source, or wai
   assert.deepEqual(listed([source("acme", "writable")])[1], [
     "draft",
     "acme",
-    false,
+    true,
   ]);
-  assert.deepEqual(listed(sources, { draft: { checked: true } })[1], [
-    "draft",
-    undefined,
-    false,
-  ]);
+  assert.deepEqual(listed(sources)[1], ["draft", undefined, false]);
   assert.deepEqual(
-    listed(sources, { draft: { checked: true, to: "team" } })[1],
-    ["draft", "team", true]
+    listed(sources, { draft: { checked: false, to: "team" } })[1],
+    ["draft", "team", false]
   );
   assert.deepEqual(listed([source("vendor", "read-only")]), []);
 });

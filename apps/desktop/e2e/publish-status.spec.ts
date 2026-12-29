@@ -1,7 +1,7 @@
 // The sync status at the right of the title bar: its states from the inventory, the popover it opens
 // with what there is to publish by source, the publish of the skills checked there, one at a time,
-// the dialog that edits how one is published, and when the sources were last checked. Every click's command line is asserted as the mocked CLI
-// recorded it.
+// the dialog that edits how one is published, the setting that leaves new skills out, and when the
+// sources were last checked. Every click's command line is asserted as the mocked CLI recorded it.
 import type { Page } from "@playwright/test";
 
 import type { PublishOutcome } from "#/cli/events.gen.ts";
@@ -34,7 +34,7 @@ const pane = (page: Page, name: string) =>
     .getByRole("region", { name: "Skill details" })
     .getByRole("article", { name });
 
-/** The edited skills of the fixture machine, which start checked, in order, each with its source. */
+/** The edited skills of the fixture machine, in order, each with its source. */
 const OUTGOING = [
   ["changelog", MINE],
   ["notes", MINE],
@@ -50,9 +50,10 @@ const publishButton = (page: Page) =>
 const checkbox = (page: Page, name: string) =>
   popover(page).getByRole("checkbox", { exact: true, name });
 
-/** Opens the popover and publishes the skills checked at first. */
-const publishChecked = async (page: Page) => {
+/** Opens the popover and publishes the edited skills, without the new one. */
+const publishEdited = async (page: Page) => {
   await status(page).click();
+  await checkbox(page, "draft").click();
   await publishButton(page).click();
 };
 
@@ -93,17 +94,17 @@ const answer = (
   });
 
 test.describe("states", () => {
-  test("counts the edited skills of every source it can publish to, which a screen reader is told", async ({
+  test("counts the edited and the new skills, which a screen reader is told", async ({
     cli,
     page,
   }) => {
     launch(cli);
     await page.goto("/");
-    await expect(status(page)).toHaveText("3 to publish");
+    await expect(status(page)).toHaveText("4 to publish");
     // The Skills screen may still show its own status while it reads the first skill's files.
     await expect(
       page.getByRole("status").filter({ hasText: "to publish" })
-    ).toHaveText("3 to publish");
+    ).toHaveText("4 to publish");
   });
 
   test("no source to publish to: no status", async ({ cli, page }) => {
@@ -134,12 +135,12 @@ test.describe("states", () => {
 
     cli.register(["doctor"]);
     await page.getByRole("button", { name: "Retry" }).click();
-    await expect(status(page)).toHaveText("3 to publish");
+    await expect(status(page)).toHaveText("4 to publish");
   });
 });
 
 test.describe("popover", () => {
-  test("lists the edited skills, checked, and the new ones, not checked, by the source they go to", async ({
+  test("lists the edited and the new skills, checked, by the source they go to", async ({
     cli,
     page,
   }) => {
@@ -151,7 +152,7 @@ test.describe("popover", () => {
     ).toHaveCount(3);
     await expect(checkbox(page, "changelog")).toBeChecked();
     await expect(checkbox(page, "notes")).toBeChecked();
-    await expect(checkbox(page, "draft")).not.toBeChecked();
+    await expect(checkbox(page, "draft")).toBeChecked();
     await expect(
       group(page, "To me/own-skills")
         .getByRole("listitem")
@@ -160,9 +161,8 @@ test.describe("popover", () => {
     await expect(
       group(page, "To acme/skills").getByRole("checkbox", { name: "review" })
     ).toBeChecked();
-    await expect(popover(page)).toContainText("Not checked yet");
 
-    for (const name of ["changelog", "notes", "review"]) {
+    for (const name of ["changelog", "draft", "notes", "review"]) {
       // oxlint-disable-next-line no-await-in-loop -- one click at a time
       await popover(page).getByText(name, { exact: true }).click();
     }
@@ -186,10 +186,45 @@ test.describe("popover", () => {
       },
     ]);
     await status(page).hover();
-    await expect(page.getByRole("tooltip")).toHaveText("Checked 5 minutes ago");
+    await expect(page.getByRole("tooltip")).toHaveText(
+      "Sources checked 5 minutes ago"
+    );
     await status(page).click();
     await expect(popover(page)).toContainText("Everything is synced");
-    await expect(popover(page)).toContainText("Checked 5 minutes ago");
+    await expect(popover(page)).toContainText("Sources checked 5 minutes ago");
+  });
+
+  test("synced, and no check ended yet: the popover and the tooltip name no time", async ({
+    cli,
+    page,
+  }) => {
+    launch(cli, "synced");
+    await page.goto("/");
+    await status(page).hover();
+    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await status(page).click();
+    await expect(popover(page)).toHaveText("Everything is synced");
+  });
+
+  test("List new skills to publish off, in Settings: a new skill is neither counted nor listed", async ({
+    cli,
+    page,
+  }) => {
+    launch(cli);
+    await page.goto("/#/settings");
+    await expect(status(page)).toHaveText("4 to publish");
+    const setting = page.getByRole("switch", {
+      name: "List new skills to publish",
+    });
+    await expect(setting).toBeChecked();
+    await setting.click();
+    await expect(status(page)).toHaveText("3 to publish");
+    await status(page).click();
+    await expect(popover(page).getByRole("checkbox")).toHaveCount(3);
+    await expect(checkbox(page, "draft")).toHaveCount(0);
+
+    await page.reload();
+    await expect(status(page)).toHaveText("3 to publish");
   });
 
   test("what a check found comes with the time of that check, in one change", async ({
@@ -202,7 +237,7 @@ test.describe("popover", () => {
     });
     await page.goto("/");
     await status(page).click();
-    await expect(popover(page)).toContainText("Checked 5 minutes ago");
+    await expect(popover(page)).toContainText("Sources checked 5 minutes ago");
 
     // Each pair of the status and the popover's check time, as the page draws them from here on.
     await page.evaluate(() => {
@@ -212,11 +247,11 @@ test.describe("popover", () => {
         const label = document.querySelector(
           'header button[aria-expanded="true"]'
         )?.textContent;
-        const checked = /(?:Not checked yet|Checked .*?)(?=Publish$|$)/u.exec(
+        const checked = /Sources checked .*$/u.exec(
           document.querySelector('[role="dialog"][aria-label="Sync"]')
             ?.textContent ?? ""
         )?.[0];
-        const state = `${label}, ${checked}`;
+        const state = `${label}, ${checked ?? "no time"}`;
         if (seen.at(-1) !== state) {
           seen.push(state);
         }
@@ -243,8 +278,8 @@ test.describe("popover", () => {
     ]);
     await expect(checkbox(page, "notes")).toBeChecked();
     expect(await page.evaluate(() => window.syncStates)).toEqual([
-      "Synced, Checked 5 minutes ago",
-      "1 to publish, Checked just now",
+      "Synced, Sources checked 5 minutes ago",
+      "1 to publish, no time",
     ]);
   });
 });
@@ -265,7 +300,7 @@ test.describe("publish", () => {
     });
     answer(cli, review, "pushed");
     await page.goto("/");
-    await publishChecked(page);
+    await publishEdited(page);
     await run.started;
     await expect(status(page)).toHaveText("Publishing 2 of 3");
     await expect(status(page)).toHaveAttribute("aria-busy", "true");
@@ -282,7 +317,7 @@ test.describe("publish", () => {
     ]);
   });
 
-  test("Edit picks where a new skill goes and what changed: Done checks it and runs nothing, Publish sends it all", async ({
+  test("Edit picks where a new skill goes and what changed: Done checks it and runs nothing, Publish sends them all", async ({
     cli,
     page,
   }) => {
@@ -300,6 +335,7 @@ test.describe("publish", () => {
     await status(page).click();
     await checkbox(page, "changelog").click();
     await checkbox(page, "notes").click();
+    await checkbox(page, "draft").click();
 
     const first = await edit(page, "draft", "Publish draft");
     await expect(
@@ -348,7 +384,7 @@ test.describe("publish", () => {
       events: [{ name: "notes", state: "current", type: "library_skill" }],
     });
     await page.goto("/");
-    await publishChecked(page);
+    await publishEdited(page);
     const toast = toasts(page);
     await expect(toast).toContainText(
       "Published 2 of 3 skills. There is a newer version of notes skill in me/own-skills. Update it first, then publish your changes."
@@ -374,7 +410,7 @@ test.describe("publish", () => {
     });
     answer(cli, review, "pushed");
     await page.goto("/");
-    await publishChecked(page);
+    await publishEdited(page);
     const toast = toasts(page).getByRole("listitem");
     await expect(toast).toContainText("Published 2 of 3 skills");
     await expect(toast).toContainText(
@@ -392,7 +428,7 @@ test.describe("publish", () => {
       answer(cli, skill, "up to date");
     }
     await page.goto("/");
-    await publishChecked(page);
+    await publishEdited(page);
     await expect(toasts(page)).toContainText(
       "No skills were published. They already match the published versions."
     );

@@ -1,9 +1,9 @@
 // The sync status at the right of the title bar, once there is a source this machine can publish to:
-// how many of its skills hold edits not published, or that it is synced. A click opens a popover
-// that lists them, and the skills never published, by the source they go to, each with a checkbox
-// and Edit, which opens the Publish dialog on it. Publish publishes the checked ones. It says when
-// the sources were last checked, and runs no check itself: serve checks on its own, and Check
-// updates on the Skills screen checks by hand.
+// how many skills there are to publish, those with edits and, unless Settings leaves them out, those
+// never published, or that it is synced. A click opens a popover that lists them by the source they
+// go to, each with a checkbox and Edit, which opens the Publish dialog on it. Publish publishes the
+// checked ones. While synced it says when the sources were last checked, and it runs no check
+// itself: serve checks on its own, and Check updates on the Skills screen checks by hand.
 import { useState } from "react";
 
 import { MorphButton } from "#/components/morph-button.tsx";
@@ -25,6 +25,7 @@ import {
 } from "#/components/ui/popover.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { formatAgo } from "#/lib/dates.ts";
+import { useListNewSkills } from "#/lib/list-new-skills.ts";
 import { useNow } from "#/lib/now.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
 import { EditPublishDialog } from "#/screens/skills/publish-dialog.tsx";
@@ -51,9 +52,12 @@ export const usePublishItems = (): PublishItem[] | undefined => {
   const rows = useSkillRows();
   const sources = useAppStore(sourcesOf);
   const choices = usePublishChoices();
+  const [listNew] = useListNewSkills();
   return writableSources(sources).length === 0
     ? undefined
-    : publishItems(rows, sources, choices);
+    : publishItems(rows, sources, choices).filter(
+        (item) => listNew || !item.fresh
+      );
 };
 
 /** The items by where they go, in the order of the first of each, those with no source yet last. */
@@ -86,22 +90,26 @@ export const PublishStatus = () => {
   if (items === undefined) {
     return null;
   }
-  const edited = items.filter((item) => !item.fresh).length;
+  const synced = items.length === 0;
   const checkedItems = items.filter((item) => item.checked);
   const edit = items.find((item) => item.row.key === editing);
   const ago =
     lastChecked === undefined ? undefined : formatAgo(lastChecked, now);
-  const checked = ago === undefined ? "Not checked yet" : `Checked ${ago}`;
-  const label = edited === 0 ? "Synced" : `${edited} to publish`;
+  const lastCheck = ago === undefined ? undefined : `Sources checked ${ago}`;
+  const label = synced ? "Synced" : `${items.length} to publish`;
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <StatusButton
-            tone={edited === 0 ? "synced" : "pending"}
+            tone={synced ? "synced" : "pending"}
             label={publishing ? publishingLabel(progress) : label}
             // The tooltip would cover the popover, and says nothing while the publish runs.
-            tooltip={publishing || open || edited > 0 ? [] : [checked]}
+            tooltip={
+              publishing || open || !synced || lastCheck === undefined
+                ? []
+                : [lastCheck]
+            }
             busy={publishing}
             rim={rim}
             onRimSettled={settlePublishRim}
@@ -109,8 +117,12 @@ export const PublishStatus = () => {
           />
         </PopoverTrigger>
         <PopoverContent aria-label="Sync" placement="below-end" width="fit">
-          {items.length === 0 && <SyncNote>Everything is synced</SyncNote>}
-          {items.length > 0 && (
+          {synced ? (
+            <>
+              <SyncNote>Everything is synced</SyncNote>
+              {lastCheck !== undefined && <SyncNote>{lastCheck}</SyncNote>}
+            </>
+          ) : (
             <SyncGroups>
               {groupsOf(items).map(([url, group]) => (
                 <SyncGroup
@@ -138,8 +150,8 @@ export const PublishStatus = () => {
               ))}
             </SyncGroups>
           )}
-          <SyncFooter checked={checked}>
-            {items.length > 0 && (
+          {!synced && (
+            <SyncFooter>
               <MorphButton
                 morph={publishing}
                 variant="primary"
@@ -155,8 +167,8 @@ export const PublishStatus = () => {
                 {publishing && <Spinner />}
                 Publish
               </MorphButton>
-            )}
-          </SyncFooter>
+            </SyncFooter>
+          )}
           {/* Inside the popover, which it leaves open. */}
           {edit !== undefined && (
             <EditPublishDialog

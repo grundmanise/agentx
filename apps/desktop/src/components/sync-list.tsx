@@ -1,7 +1,7 @@
 // The parts of the sync popover that the title bar's status opens (DESIGN.md §6 "Publish status
 // (title bar)"): the groups, which scroll when the window has no room for them all, a group of
-// skills under its caption, a row for each skill, a short line, and the footer that says when the
-// sources were last checked and holds the popover's button. Each is a closed part: it takes what it
+// skills under its caption, a row for each skill, a short line, and the footer that holds the
+// popover's button. Each is a closed part: it takes what it
 // shows and what to call, never a class.
 import { useId } from "react";
 import type { ReactNode } from "react";
@@ -99,16 +99,7 @@ export const SyncNote = ({ children }: { children: ReactNode }) => (
   <p className="type-secondary text-text-muted m-0 px-2">{children}</p>
 );
 
-/** When the sources were last checked, and the popover's button at its right. */
-export const SyncFooter = ({
-  checked,
-  children,
-}: {
-  checked: string;
-  children?: ReactNode;
-}) => (
-  <div className="flex flex-none items-center justify-between gap-6 px-2">
-    <p className="type-secondary text-text-hint m-0">{checked}</p>
-    {children}
-  </div>
+/** The popover's button, at its end. */
+export const SyncFooter = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-none justify-end px-2">{children}</div>
 );

@@ -1,6 +1,6 @@
 // Publishing skills: what the Publish dialog of one skill (publish-dialog.tsx) and the publish of
-// several at once share. The title bar's popover publishes the skills checked there, and the
-// palette's Publish all every skill with edits: one `skill publish <name>` after another
+// several at once share. The title bar's popover and the palette's Publish publish the skills
+// checked in that popover: one `skill publish <name>` after another
 // (docs/spec/cli-contract.md, "Publishing"). One toast says how it went, in the words the dialog
 // uses for one skill; the list redraws from the inventory that follows. What the user set for a
 // skill in the popover is kept until the skill is published, or the app closes.

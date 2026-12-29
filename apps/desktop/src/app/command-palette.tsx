@@ -89,9 +89,8 @@ const skillItems = (rows: SkillRow[]): PaletteItem[] =>
     }));
 
 /**
- * The ⌘K palette: Actions, Go to and Skills. Publish all shows while the title bar counts skills
- * to publish, and publishes every one it counts. Check skills for
- * updates runs Check updates, which opens the Update skills dialog when it finds one. With nothing
+ * The ⌘K palette: Actions, Go to and Skills. Publish shows while skills are checked in the
+ * list of the title bar's publish status, and publishes them. Check skills for updates runs Check updates, which opens the Update skills dialog when it finds one. With nothing
  * typed, SKILLS lists the first four skills.
  */
 export const CommandPalette = ({
@@ -113,7 +112,7 @@ export const CommandPalette = ({
   }
   const rows = useSkillRows();
   const sync = usePublishItems();
-  const outgoing = sync?.filter((item) => !item.fresh) ?? [];
+  const outgoing = sync?.filter((item) => item.checked) ?? [];
 
   const actions: PaletteItem[] = [];
   if (outgoing.length > 0) {
@@ -121,12 +120,12 @@ export const CommandPalette = ({
       group: "Actions",
       hint: skillsWord(outgoing.length),
       icon: ArrowUpIcon,
-      id: "action:publish-all",
-      label: "Publish all",
+      id: "action:publish",
+      label: "Publish",
       run: () => {
         void publishAll(outgoing);
       },
-      track: "palette.publish-all",
+      track: "palette.publish",
     });
   }
   actions.push(
