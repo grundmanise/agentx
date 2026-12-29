@@ -22,7 +22,7 @@ Instructions
   does not read /home/me/.agents/AGENTS.md
 ```
 
-The list holds the options the file sets. With [`--json`](/cli/output#json-output) you also get the text of each instructions file and every option agentx knows, with its type, choices and default.
+The list holds the options the file sets. For Grok Build, that is `~/.cursor/permissions.json`: its other options are set and kept in the Grok Build app, where agentx cannot read them. With [`--json`](/cli/output#json-output) you also get the text of each instructions file and every option agentx knows, with its type, choices and default.
 
 agentx knows the options of Claude Code, Codex, Gemini CLI and OpenCode from the schemas their makers publish. To get them, add `--fetch`. For Codex and Gemini CLI you get the options of the version you have installed, and for Claude Code and OpenCode the latest ones:
 

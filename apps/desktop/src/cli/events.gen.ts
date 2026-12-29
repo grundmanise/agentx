@@ -596,6 +596,7 @@ export interface AgentEvent {
   path: string;
   known: boolean;
   config: AgentConfig | null;
+  options_in_app?: boolean;
   instructions: InstructionFile[];
   universal: UniversalInstructions | null;
   account_instructions?: string;

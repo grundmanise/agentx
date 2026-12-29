@@ -878,6 +878,22 @@ test("a tab with nothing to show says so, and Universal has only the tabs that a
   await expect(unknown).toBeVisible();
 });
 
+test("an agent that keeps options in its app says so, under those of its file", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page, "/#/agents/cursor");
+  await showTab(page, "Config");
+  const inApp = sheet(page).getByText(
+    "Other options are set and kept in the Cursor app"
+  );
+  await expect(inApp).toBeVisible();
+
+  await row(page, "Claude Code").click({ position: { x: 100, y: 10 } });
+  await expect(sheet(page).getByLabel("Search options")).toBeVisible();
+  await expect(inApp).toHaveCount(0);
+});
+
 test("an agent that keeps instructions in the user's account says so, beside its files", async ({
   cli,
   page,

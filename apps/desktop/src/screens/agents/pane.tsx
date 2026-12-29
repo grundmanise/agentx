@@ -10,7 +10,7 @@ export const Pane = ({
   ref,
 }: {
   children: ReactNode;
-  /** A row that follows the others, in view while they scroll. */
+  /** What follows the rows, in view while they scroll. */
   after?: ReactNode;
   ref?: Ref<HTMLDivElement>;
 }) => (

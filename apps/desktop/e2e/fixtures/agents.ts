@@ -455,7 +455,7 @@ export const universalAgent = agentEvent("universal", {
   ),
 });
 
-/** Cursor, which keeps its User Rules in the account and has no rule file on this machine. */
+/** Cursor, which keeps its User Rules in the account, options in its app, and has no rule file here. */
 export const cursorAgent = agentEvent("cursor", {
   account_instructions: "User Rules",
   config: {
@@ -464,6 +464,7 @@ export const cursorAgent = agentEvent("cursor", {
     options: [],
     path: `${HOME}/.cursor/permissions.json`,
   },
+  options_in_app: true,
 });
 
 /** Cursor once it has a rule file too. */

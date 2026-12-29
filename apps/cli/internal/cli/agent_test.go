@@ -43,6 +43,8 @@ func TestAgentShow(t *testing.T) {
 
 	e = h.agent(h.run("--json", "agent", "show", "cursor"))
 	equal(t, "what is in the account", e["account_instructions"], any("User Rules"))
+	equal(t, "options in the app", e["options_in_app"], any(true))
+	contains(t, "stdout", h.run("agent", "show", "cursor").stdout, "other options are set and kept in the Grok Build app")
 	equal(t, "universal", e["universal"], nil)
 	equal(t, "making it read the universal file", h.run("agent", "universal", "cursor", "on").exit, exitRefused.exit)
 
