@@ -12,7 +12,7 @@ export const PresentationCard = () => {
     <SettingsCard title="Presentation">
       <SettingsRow
         name="Hide sensitive values"
-        line="Do not reveal passwords, keys and other sensitive data in the app."
+        line="Do not reveal passwords, keys and other sensitive data in the app"
         lineId={`${id}-line`}
         htmlFor={id}
         control={

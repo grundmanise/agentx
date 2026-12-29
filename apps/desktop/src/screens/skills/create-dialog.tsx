@@ -334,7 +334,7 @@ export const CreateSkillDialog = ({
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Create skill</DialogTitle>
-        <DialogDescription>Add a new skill to your agents.</DialogDescription>
+        <DialogDescription>Add a new skill to your agents</DialogDescription>
       </DialogHeader>
       <CreateSkillForm
         onClose={() => {

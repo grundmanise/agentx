@@ -347,7 +347,7 @@ const table: BannerRule[] = [
           action: { kind: "edited" },
           text: `Publish to share them on ${shortSource(source)}.`,
           title: "Edits not published",
-          tone: "attention",
+          tone: "yours",
         };
       }
       return {
@@ -356,7 +356,7 @@ const table: BannerRule[] = [
             ? "Updates keep your edits."
             : `${filesWord(n)} ${n === 1 ? "differs" : "differ"} from ${shortSource(source)}. Updates keep your edits.`,
         title: "Edited locally",
-        tone: "attention",
+        tone: "neutral",
       };
     },
     when: (row) => row.kind === "source" && row.modified,

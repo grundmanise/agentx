@@ -1,4 +1,4 @@
-// Dragging skills onto a set in the sidebar: a row of the list, the checked rows with one of
+// Dragging skills onto a set in the sidebar: a row of the list, the picked rows with one of
 // them, or a header with every skill listed under it. It uses pointer events, since a browser
 // drag cannot start on a button everywhere, and a plain click still clicks. What a drag ends on is the
 // element under the pointer with a `data-drop`. Moving the pointer changes the store only when the

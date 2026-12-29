@@ -1,6 +1,6 @@
 // The Create skill dialog, from the Skills header: the name checked as the CLI
 // checks it, `skill new` with `--description` only when one is given, the new skill selected under
-// HUB once the inventory that follows lists it, Open editor on the Created toast, or its SKILL.md
+// Hub once the inventory that follows lists it, Open editor on the Created toast, or its SKILL.md
 // opened in the editor chosen in Settings when Open editor after creating a skill is on, and a
 // refused name's message under Name. And the Add skill dialog, which Add opens:
 // Find skills runs `source skills` on the pasted link, the skills picked (and searched) go to the
@@ -51,7 +51,7 @@ const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
 const row = (page: Page, name: string) =>
   list(page).getByRole("button", { exact: true, name });
 const hubGroup = (page: Page) =>
-  list(page).getByRole("region", { name: /^HUB/u });
+  list(page).getByRole("region", { name: /^Hub/u });
 const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })
@@ -122,7 +122,7 @@ test("Create in the Skills header runs skill new with the description and select
   cli.answersRefreshes = false;
   await openDialog(cli, page);
   await expect(
-    dialog(page).getByText("Add a new skill to your agents.")
+    dialog(page).getByText("Add a new skill to your agents")
   ).toBeVisible();
   await expect(nameField(page)).toBeFocused();
   await expect(createButton(page)).toBeDisabled();

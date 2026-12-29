@@ -363,8 +363,8 @@ test("View source on a source's group in Skills opens Sources on that source", a
   cli.serveListing(ZETA, []);
   cli.register(["skill", "show", "letters"], { events: filesOf("letters") });
   await page.goto("/#/skills");
-  const zeta = page.getByRole("region", { name: "ZETA/TOOLS (1)" });
-  await zeta.getByRole("button", { name: /^ZETA\/TOOLS/u }).hover();
+  const zeta = page.getByRole("region", { name: "zeta/tools (1)" });
+  await zeta.getByRole("button", { name: /^zeta\/tools/u }).hover();
   await zeta.getByRole("button", { exact: true, name: "View source" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Sources" })

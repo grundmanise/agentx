@@ -1,6 +1,6 @@
 // Fork in the Skills detail pane: which skills offer it, the command line each choice in the Fork
 // dialog produces, and the refusal that keeps the dialog open; then what each agent sees of the
-// skills of one name, which AGENTS offers. The screen redraws from the inventory that follows: the
+// skills of one name, which Agents offers. The screen redraws from the inventory that follows: the
 // fork is selected once serve reports it.
 import type { Page } from "@playwright/test";
 
@@ -144,7 +144,7 @@ test("Use a different name: Fork runs skill fork <name> --name <new> and selects
   await expect(
     page
       .getByRole("navigation", { name: "Skills" })
-      .getByRole("region", { name: "HUB" })
+      .getByRole("region", { name: "Hub" })
       .getByRole("button", { exact: true, name: "my-pdf" })
   ).toHaveAttribute("aria-current", "true");
   expect(forks(cli)).toEqual([
@@ -301,7 +301,7 @@ test("refused in place with Use a different name on: the hint leaves the switch 
   ]);
 });
 
-test("a plugin's skill: Use a different name starts on; turned off, Fork runs skill fork <plugin>:<skill> and AGENTS says who sees more than one skill", async ({
+test("a plugin's skill: Use a different name starts on; turned off, Fork runs skill fork <plugin>:<skill> and Agents says who sees more than one skill", async ({
   cli,
   page,
 }) => {

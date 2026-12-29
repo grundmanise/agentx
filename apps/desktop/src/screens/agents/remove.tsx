@@ -61,7 +61,7 @@ export const RemoveButton = ({
   return (
     <>
       <Button
-        variant="danger"
+        variant="danger-quiet"
         size={size}
         track="agents.remove"
         aria-label={`Remove ${c.name}`}
