@@ -51,7 +51,7 @@ func (inv *invocation) publishFirst(ctx context.Context, p *publishing, entry ho
 	name, rec := p.name, p.rec
 	p.entry, p.first = entry, true
 	if !entry.Default {
-		p.again += " --to " + shellWord(entry.URL)
+		p.again = skillCommand("publish", name, "--to", shellWord(entry.URL))
 	}
 	site, err := inv.forkSiteOf(ctx, p.gitDir, rec)
 	if err != nil {
