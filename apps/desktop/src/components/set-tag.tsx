@@ -1,6 +1,7 @@
 import { cva } from "class-variance-authority";
 
 import type { SetColor } from "#/cli/events.gen.ts";
+import { CloseIcon } from "#/components/icons/close.tsx";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 
@@ -33,7 +34,7 @@ export const SetDot = ({
 }) => <span aria-hidden className={dotVariants({ color, size })} />;
 
 const pillVariants = cva(
-  "rounded-pill bg-pill-neutral-bg hover:bg-pill-neutral-hover type-row-desc text-pill-neutral-text relative flex min-w-0 items-center gap-1.5 px-2",
+  "rounded-pill bg-pill-neutral-bg hover:bg-pill-neutral-hover type-row-desc text-pill-neutral-text group/pill relative flex min-w-0",
   {
     variants: {
       size: {
@@ -46,13 +47,16 @@ const pillVariants = cva(
 
 /**
  * A set of a skill, as a pill that opens it: its dot and its name, cut short when it is too long.
- * On a row it sits above the row's own hit area.
+ * On a row it sits above the row's own hit area. With `onRemove`, a cross that takes the skill out of
+ * the set lies over the dot while the pill is pointed at or the cross has the focus, and nothing
+ * in the pill moves.
  */
 export const SetPill = ({
   color,
   name,
   size,
   onClick,
+  onRemove,
   track,
 }: Tracked & {
   color: SetColor;
@@ -60,16 +64,31 @@ export const SetPill = ({
   /** 20px high on a row, 22 in the detail header, as every pill. */
   size: "row" | "detail";
   onClick: () => void;
+  onRemove?: () => void;
 }) => (
-  <button
-    type="button"
-    {...trackAttribute(track)}
-    aria-label={`Open set ${name}`}
-    title={name}
-    onClick={onClick}
-    className={pillVariants({ size })}
-  >
-    <SetDot color={color} size="sm" />
-    <span className="truncate">{name}</span>
-  </button>
+  <span className={pillVariants({ size })}>
+    <button
+      type="button"
+      {...trackAttribute(track)}
+      aria-label={`Open set ${name}`}
+      title={name}
+      onClick={onClick}
+      className="rounded-pill flex min-w-0 items-center gap-1.5 px-2"
+    >
+      <SetDot color={color} size="sm" />
+      <span className="truncate">{name}</span>
+    </button>
+    {onRemove && (
+      <button
+        type="button"
+        {...trackAttribute("skill.remove-from-set")}
+        aria-label={`Remove from ${name}`}
+        title={`Remove from ${name}`}
+        onClick={onRemove}
+        className="rounded-pill hover:text-text-primary absolute inset-y-0 left-0 flex w-5 items-center justify-center bg-inherit pl-0.5 opacity-0 group-hover/pill:opacity-100 focus-visible:opacity-100"
+      >
+        <CloseIcon size="3xs" />
+      </button>
+    )}
+  </span>
 );
