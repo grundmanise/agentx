@@ -19,6 +19,7 @@ func agentHome(t *testing.T) *harness {
 		".claude/CLAUDE.md":     "# Mine\n",
 		".codex/config.toml":    "model = \"gpt\"\n",
 		".cursor/mcp.json":      "{}",
+		".config/crush/x":       "",
 	}})
 	schema := fileBody(t, filepath.Join("..", "agentconfig", "testdata", "claude-code.json"))
 	writeFile(t, mkdirs(t, filepath.Join(h.agentx, "cache", "schemas"), "claude-code.json"), schema)
@@ -41,6 +42,11 @@ func TestAgentShow(t *testing.T) {
 	equal(t, "reads", e["universal"].(map[string]any)["reads"], any(false))
 
 	e = h.agent(h.run("--json", "agent", "show", "cursor"))
+	equal(t, "what is in the account", e["account_instructions"], any("User Rules"))
+	equal(t, "universal", e["universal"], nil)
+	equal(t, "making it read the universal file", h.run("agent", "universal", "cursor", "on").exit, exitRefused.exit)
+
+	e = h.agent(h.run("--json", "agent", "show", "crush"))
 	equal(t, "known", e["known"], any(false))
 
 	e = h.agent(h.run("--json", "agent", "show", "universal"))
@@ -83,7 +89,7 @@ func TestAgentSet(t *testing.T) {
 
 	equal(t, "exit", h.run("agent", "universal", "claude-code", "yes").exit, exitUsage.exit)
 	for _, args := range [][]string{
-		{"agent", "set", "cursor", "model", "x"},
+		{"agent", "set", "crush", "model", "x"},
 		{"agent", "write", "claude-code", "--base", "absent"},
 	} {
 		equal(t, "exit", h.run(args...).exit, exitRefused.exit)

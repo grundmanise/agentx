@@ -211,9 +211,10 @@ func likeLines(old, text []byte) []byte {
 const importLine = "@~/.agents/AGENTS.md"
 
 // Universal says whether the agent reads the universal file, from what the
-// files say now. It is nil for the universal agent itself.
+// files say now. It is nil for the universal agent itself, and for a client
+// agentx cannot make read it.
 func (a Agent) Universal() *Universal {
-	if a.ID == UniversalID {
+	if a.reads == "" {
 		return nil
 	}
 	u := &Universal{Path: UniversalFile(a.dirs), How: a.reads}
@@ -377,8 +378,10 @@ func (a Agent) LeaveUniversal() error {
 func (a Agent) changeable(on bool) (*Universal, error) {
 	u := a.Universal()
 	switch {
-	case u == nil:
+	case a.ID == UniversalID:
 		return nil, invalid("%s is the universal file's own agent", a.ID)
+	case u == nil:
+		return nil, refused("agentx cannot make %s read %s", a.ID, a.tilde(UniversalFile(a.dirs)))
 	case u.Reads != on && !u.Changeable:
 		return nil, refused("%s: %s", a.ID, u.Reason)
 	}
