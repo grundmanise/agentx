@@ -178,7 +178,7 @@ test("a fork published on one machine installs on another, which takes its next 
   const refused = await forkMeetingNotes(other);
   await expect(
     refused.getByText(
-      `The store already holds ${fork} as a skill of a shared source. Choose another name.`
+      `The store already holds ${fork} as a skill of a source. Choose another name.`
     )
   ).toBeVisible();
   expect(journal(machine)).toEqual([]);
