@@ -123,9 +123,7 @@ export const ServersScreen = () => {
       )}
       {shown.length === 0 ? (
         <p className="type-secondary text-text-hint m-0">
-          {rows.length === 0
-            ? "No MCPs found in your agents"
-            : "No MCPs match"}
+          {rows.length === 0 ? "No MCPs found in your agents" : "No MCPs match"}
         </p>
       ) : (
         <table
