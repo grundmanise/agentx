@@ -476,6 +476,30 @@
       transform: translateY(calc(100% + var(--inset-floating-bar)));
     }
   }
+  /* shadcn's `collapsible-down` and `collapsible-up`, which also give the submenu's contents their
+     full height (`min-h-submenu`) while it folds, so the fold covers them and never squeezes them. */
+  --animate-submenu-open: submenu-open 0.2s ease-out;
+  --animate-submenu-close: submenu-close 0.2s ease-out;
+  @keyframes submenu-open {
+    from {
+      --submenu-folding: 1;
+      height: 0;
+    }
+    to {
+      --submenu-folding: 1;
+      height: var(--radix-collapsible-content-height);
+    }
+  }
+  @keyframes submenu-close {
+    from {
+      --submenu-folding: 1;
+      height: var(--radix-collapsible-content-height);
+    }
+    to {
+      --submenu-folding: 1;
+      height: 0;
+    }
+  }
 
   /* Blurs (DESIGN.md §4, code): `blur-code-loading`. */
   --blur-code-loading: 8px;
@@ -793,9 +817,11 @@
   /* A toast's gap from the title bar above it and from the window's right edge. */
   --inset-toast: 24px;
   --height-floating-bar: 56px;
-  /* A notification: its width, and its gap from the window's bottom and left edges. */
+  /* A notification: its width, and its gap from the window's left edge and its bottom edge, where
+     it stands above Settings in the sidebar. */
   --width-notification: 340px;
   --inset-notification: 24px;
+  --inset-notification-bottom: 60px;
 
   /* Code, diff, timeline, startup */
   --padding-code: 14px;
@@ -1089,6 +1115,12 @@
 
 /* 6. Sizes a library measures or the user drags (DESIGN.md §4 "Overlays"). A theme value cannot
    hold them: the variable exists only on the element the library or the drag sets it on. */
+/* The submenu's full height, while it folds. */
+@utility min-h-submenu {
+  min-height: calc(
+    var(--submenu-folding, 0) * var(--radix-collapsible-content-height, 0px)
+  );
+}
 /* popover.max-height: the room between the popover's anchor and the window's edge. */
 @utility max-h-popover {
   max-height: var(--radix-popover-content-available-height);

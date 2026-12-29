@@ -42,8 +42,8 @@ export const NOTIFICATIONS = "notifications";
 
 /**
  * Where notifications show (DESIGN.md §6 "Notification"): a second toaster, bottom left,
- * `notification.offset` from the window's bottom and left edges; `src/styles/index.css` makes it
- * `notification.width` wide. A notification waits for an answer, so it is never in the toasts'
+ * `notification.offset` from the window's edges, above Settings in the sidebar;
+ * `src/styles/index.css` makes it `notification.width` wide. A notification waits for an answer, so it is never in the toasts'
  * one-at-a-time queue. It has no hotkey, so Alt+T still goes to the toasts. Screen readers hear
  * its region as Notifications and the toasts' as Messages.
  */
@@ -53,7 +53,7 @@ export const NotificationToaster = () => (
     theme="dark"
     position="bottom-left"
     offset={{
-      bottom: "var(--inset-notification)",
+      bottom: "var(--inset-notification-bottom)",
       left: "var(--inset-notification)",
     }}
     hotkey={[]}

@@ -152,6 +152,7 @@ const searchFor = async (page: Page, name: string) => {
 
 /** Opens the source of `url` on the Sources screen. */
 const openSource = async (page: Page, url: string) => {
+  await open(page, "Skills");
   await open(page, "Sources");
   await sourcePill(page, url.slice(github.length)).click();
 };

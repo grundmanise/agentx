@@ -118,6 +118,7 @@ test("2,000 skills from 50 sources and 40 agents: the lists, scrolling, search a
   // Serve's update check and store maintenance at start hold the home lock for long on this machine,
   // and an add waits for them.
   await startupDone(page, { timeout: 120_000 });
+  await open(page, "Skills");
   await open(page, "Sources");
   await sourcePill(page, "team-50/skills").click();
   await page

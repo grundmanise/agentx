@@ -9,6 +9,7 @@ import {
   NavNameField,
 } from "#/components/nav-item.tsx";
 import { SetDot } from "#/components/set-tag.tsx";
+import { Separator } from "#/components/ui/separator.tsx";
 import { DROP_NEW_SET, dropOnSet, useDrag } from "#/screens/skills/drag.ts";
 import { openSet, setPath } from "#/screens/skills/open.ts";
 import { useSkillRows } from "#/screens/skills/rows.ts";
@@ -167,6 +168,9 @@ export const SidebarSets = () => {
   }
   return (
     <>
+      <div className="px-2.5 py-0.5">
+        <Separator />
+      </div>
       {sets.length > 0 && (
         <ul
           aria-label="Sets"

@@ -914,6 +914,7 @@ test("new skills: a count on Sources, a dot on their sources until opened, a New
       },
     ],
   });
+  cli.register(["skill", "show", "letters"], { events: filesOf("letters") });
   cli.serveListing(ACME, acmeSkills, acme.commit);
   cli.serveListing(ZETA, [
     { description: "Lint SQL", name: "lint", subpath: "lint", tree: "t-lint" },
@@ -923,7 +924,7 @@ test("new skills: a count on Sources, a dot on their sources until opened, a New
   const badge = (name: string) =>
     rowLine(page, name).getByText("New", { exact: true });
   const dot = (label: string) => pill(page, label).getByTitle("New skills");
-  await page.goto("/#/plugins");
+  await page.goto("/#/skills");
   await expect(nav.getByText("4 new", { exact: true })).toBeVisible();
   // acme opens first, so its new skills are seen: its dot goes, zeta's stays.
   await nav.getByRole("link", { name: /^Sources/u }).click();

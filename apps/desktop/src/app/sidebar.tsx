@@ -9,8 +9,13 @@ import { AgentxMark } from "#/components/agentx-mark.tsx";
 import { ArrowUpIcon } from "#/components/icons/arrow-up.tsx";
 import { NavLink } from "#/components/nav-item.tsx";
 import { Badge, BadgeButton } from "#/components/ui/badge.tsx";
+import {
+  Collapsible,
+  CollapsibleContent,
+} from "#/components/ui/collapsible.tsx";
 import { plural } from "#/lib/plural.ts";
 import { trackAttribute } from "#/lib/track.ts";
+import { cn } from "#/lib/utils.ts";
 import { useOpenSet } from "#/screens/skills/sets.ts";
 import { UpdateSkillsDialog } from "#/screens/skills/update-dialog.tsx";
 import {
@@ -94,6 +99,64 @@ const NewSkillsPill = () => {
   return n === 0 ? null : <Badge tone="update">{`${n} new`}</Badge>;
 };
 
+/**
+ * A screen's nav item and its submenu: the screens nested under it, then `children`. The submenu
+ * shows only while the screen or one nested under it does, and folds open and closed.
+ */
+const NavSection = ({
+  screen,
+  pill,
+  badges,
+  children,
+}: {
+  screen: Screen;
+  /** What lies over the item's right end, beside its link. */
+  pill?: ReactNode;
+  /** The pill in a nested screen's link, by the screen's path. */
+  badges?: Record<string, ReactNode>;
+  /** What the submenu holds after the nested screens. */
+  children?: ReactNode;
+}) => {
+  const current = screenOf(useLocation().pathname);
+  const nested = screen.children ?? [];
+  const open = current !== undefined && [screen, ...nested].includes(current);
+  const submenu = nested.length > 0 || children !== undefined;
+  return (
+    <Collapsible asChild open={open}>
+      <div
+        className={cn(
+          "flex flex-col",
+          submenu ? "min-h-0" : "flex-none",
+          screen.atBottom === true && "mt-auto"
+        )}
+      >
+        <div className="relative flex flex-none flex-col">
+          <NavItem screen={screen} />
+          {pill}
+        </div>
+        {submenu && (
+          <CollapsibleContent asChild>
+            <div className="data-[state=open]:animate-submenu-open data-[state=closed]:animate-submenu-close flex min-h-0 flex-col overflow-clip data-[state=closed]:pointer-events-none">
+              {/* Nested items stand further in, under their parent's label. */}
+              <div className="gap-nav min-h-submenu flex flex-col pt-0.5 pl-7">
+                {nested.map((s) => (
+                  <NavItem
+                    key={s.path}
+                    screen={s}
+                    nested
+                    badge={badges?.[s.path]}
+                  />
+                ))}
+                {children}
+              </div>
+            </div>
+          </CollapsibleContent>
+        )}
+      </div>
+    </Collapsible>
+  );
+};
+
 export const Sidebar = () => (
   <aside className="bg-shell-bg w-sidebar gap-nav pt-sidebar-top pr-sidebar-right pb-sidebar pl-sidebar flex flex-none flex-col">
     <div className="flex items-center gap-2.5 px-2.5 pt-1 pb-5.5">
@@ -103,42 +166,21 @@ export const Sidebar = () => (
         <MachineLabel />
       </div>
     </div>
-    <nav aria-label="Main" className="gap-nav flex min-h-0 flex-col">
-      {screens.map((s) => (
-        <div
-          key={s.path}
-          className={
-            s.children === undefined
-              ? "gap-nav flex flex-none flex-col"
-              : "gap-nav flex min-h-0 flex-col"
-          }
-        >
-          {s.path === "/skills" ? (
-            <div className="relative flex flex-none flex-col">
-              <NavItem screen={s} />
-              <UpdatePill />
-            </div>
-          ) : (
-            <NavItem screen={s} />
-          )}
-          {s.children !== undefined && (
-            // Nested screens stand further in, under their parent's label.
-            <div className="gap-nav flex min-h-0 flex-col pl-7">
-              {s.children.map((child) => (
-                <NavItem
-                  key={child.path}
-                  screen={child}
-                  nested
-                  badge={
-                    child.path === SOURCES_PATH ? <NewSkillsPill /> : undefined
-                  }
-                />
-              ))}
-              {s.path === "/skills" && <SidebarSets />}
-            </div>
-          )}
-        </div>
-      ))}
+    <nav aria-label="Main" className="gap-nav flex min-h-0 flex-1 flex-col">
+      {screens.map((s) =>
+        s.path === "/skills" ? (
+          <NavSection
+            key={s.path}
+            screen={s}
+            pill={<UpdatePill />}
+            badges={{ [SOURCES_PATH]: <NewSkillsPill /> }}
+          >
+            <SidebarSets />
+          </NavSection>
+        ) : (
+          <NavSection key={s.path} screen={s} />
+        )
+      )}
     </nav>
     <UpdateSkillsDialog />
   </aside>

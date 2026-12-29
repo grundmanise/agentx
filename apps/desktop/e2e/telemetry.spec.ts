@@ -192,7 +192,7 @@ test.describe("the question", () => {
         const box = await prompt(page).boundingBox();
         return box && [box.x, box.y + box.height];
       })
-      .toEqual([24, height - 24]);
+      .toEqual([24, height - 60]);
 
     // Not modal: the rest of the app works while it asks.
     await page.getByRole("link", { name: "Settings" }).click();
