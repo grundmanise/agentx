@@ -1,6 +1,6 @@
 // The History tab: every change of an agent's options and instructions that agentx knows of, newest
 // first, with who made a change of an option. A change of an instructions file opens the lines it changed in place.
-import { useId, useState } from "react";
+import { useState } from "react";
 
 import type {
   AgentChange,
@@ -8,11 +8,12 @@ import type {
   AgentFileChange,
   InstructionFile,
 } from "#/cli/events.gen.ts";
-import { CodePane, textPatch } from "#/components/code-pane.tsx";
-import { Segmented } from "#/components/filter-controls.tsx";
+import { CodePane, parsePatch, textPatch } from "#/components/code-pane.tsx";
+import { FilterHead } from "#/components/filter-head.tsx";
 import { ChevronIcon } from "#/components/icons/chevron.tsx";
 import { SortHead } from "#/components/sort-head.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { plural } from "#/lib/plural.ts";
 import { sortRows, useTableSort } from "#/lib/table-sort.ts";
 import type { Column } from "#/lib/table-sort.ts";
 import { cn } from "#/lib/utils.ts";
@@ -27,12 +28,7 @@ import {
   writeFile,
 } from "#/screens/agents/edit.ts";
 import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
-import {
-  changeText,
-  nameOf,
-  sameValue,
-  valueAt,
-} from "#/screens/agents/options.ts";
+import { nameOf, sameValue, valueAt } from "#/screens/agents/options.ts";
 import { Nothing, Pane } from "#/screens/agents/pane.tsx";
 import { fileName, useShownPath } from "#/screens/agents/paths.ts";
 import { byText, ChangedValue, When, Who } from "#/screens/agents/who.tsx";
@@ -43,7 +39,7 @@ type By = "everyone" | NonNullable<AgentChange["by"]>;
 const filters: { label: string; value: By }[] = [
   { label: "Everyone", value: "everyone" },
   { label: "You", value: "you" },
-  { label: "Outside", value: "outside" },
+  { label: "Outside agentx", value: "outside" },
 ];
 
 /** What a change of an instructions file did to it, in words. */
@@ -70,6 +66,56 @@ const textOf = (event: AgentEvent, name: string | undefined) => {
     return "";
   }
   return event.history.texts[name];
+};
+
+/** How many of the lines that went, and of those that came, a change of a file shows in its row. */
+const SHOWN_LINES = 2;
+
+/** The first lines a change of a file changed, or in words what it did when there are none. */
+const ChangedLines = ({
+  event,
+  change,
+}: {
+  event: AgentEvent;
+  change: AgentFileChange;
+}) => {
+  const old = textOf(event, change.old_text);
+  const now = textOf(event, change.new_text);
+  const lines =
+    old === undefined || now === undefined
+      ? []
+      : parsePatch(textPatch(old, now))
+          .flatMap((hunk) => hunk.lines)
+          .filter(({ kind, text }) => kind !== "context" && text.trim() !== "");
+  if (lines.length === 0) {
+    return (
+      <span className="type-secondary text-text-hint truncate">
+        {fileChangeText(change)}
+      </span>
+    );
+  }
+  const first = (["removed", "added"] as const).flatMap((of) =>
+    lines.filter(({ kind }) => kind === of).slice(0, SHOWN_LINES)
+  );
+  const more = lines.length - first.length;
+  return (
+    <span className="type-technical-sm flex max-w-full min-w-0 flex-col items-start gap-0.5">
+      {first.map(({ kind, text }, i) =>
+        kind === "removed" ? (
+          <del key={i} className="text-text-caption max-w-full truncate">
+            {text}
+          </del>
+        ) : (
+          <span key={i} className="text-text-primary max-w-full truncate">
+            {text}
+          </span>
+        )
+      )}
+      {more > 0 && (
+        <span className="text-text-caption">{plural(more, "more line")}</span>
+      )}
+    </span>
+  );
 };
 
 /** The lines a change of a file changed. */
@@ -224,44 +270,50 @@ const ChangeRow = ({
     change,
     event.instructions.find((f) => f.path === change.file)
   );
+  const name = (
+    <span
+      title={
+        change.option === undefined
+          ? shown(change.file)
+          : `${nameOf(change.option)} in ${shown(change.file)}`
+      }
+      className="type-technical text-text-primary max-w-full truncate"
+    >
+      {whatOf(change)}
+    </span>
+  );
   return (
-    <li className="group/row grid-cols-agent-change type-secondary hover:bg-table-row-hover grid min-h-12 items-center gap-x-5 gap-y-2 px-3 py-2">
-      <When at={change.at} now={now} />
+    <li className="group/row grid-cols-agent-change type-secondary hover:bg-table-row-hover grid min-h-12 items-start gap-x-5 gap-y-2 px-3 py-2.5">
+      {change.option === undefined ? (
+        <Button
+          variant="plain"
+          size="cell"
+          track="agents.change-open"
+          aria-expanded={open}
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          <span className="flex max-w-full min-w-0 flex-col items-start gap-1">
+            <span className="text-text-primary flex max-w-full items-center gap-1.5">
+              {name}
+              <span className={cn("flex", open ? "-rotate-90" : "rotate-90")}>
+                <ChevronIcon size="2xs" />
+              </span>
+            </span>
+            {!open && <ChangedLines event={event} change={change} />}
+          </span>
+        </Button>
+      ) : (
+        <span className="flex min-w-0 flex-col items-start gap-1">
+          {name}
+          <ChangedValue change={change} />
+        </span>
+      )}
       <span className="flex min-w-0">
         <Who change={change} />
       </span>
-      <span
-        title={
-          change.option === undefined
-            ? shown(change.file)
-            : `${nameOf(change.option)} in ${shown(change.file)}`
-        }
-        className="type-technical text-text-primary truncate"
-      >
-        {whatOf(change)}
-      </span>
-      {change.option === undefined ? (
-        <span className="flex min-w-0">
-          <Button
-            variant="plain"
-            size="cell"
-            track="agents.change-open"
-            aria-expanded={open}
-            onClick={() => {
-              setOpen(!open);
-            }}
-          >
-            <span className="type-secondary truncate">
-              {fileChangeText(change)}
-            </span>
-            <span className={cn("flex", open ? "-rotate-90" : "rotate-90")}>
-              <ChevronIcon size="2xs" />
-            </span>
-          </Button>
-        </span>
-      ) : (
-        <ChangedValue change={change} />
-      )}
+      <When at={change.at} now={now} />
       <span className="flex justify-end opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100">
         {way !== undefined && <WayButton way={way} />}
       </span>
@@ -275,19 +327,9 @@ const ChangeRow = ({
 };
 
 const columns: Column<AgentFileChange>[] = [
-  { by: ({ at }) => Date.parse(at), down: true, title: "When" },
+  { by: whatOf, title: "Change" },
   { by: byText, title: "Who" },
-  { by: whatOf, title: "Option or file" },
-  {
-    by: (change) => {
-      if (change.option === undefined) {
-        return fileChangeText(change);
-      }
-      const { came, gone } = changeText(change);
-      return came ?? gone;
-    },
-    title: "Change",
-  },
+  { by: ({ at }) => Date.parse(at), down: true, title: "When" },
 ];
 
 export const HistoryTab = ({
@@ -297,7 +339,6 @@ export const HistoryTab = ({
   event: AgentEvent;
   now: number;
 }) => {
-  const label = useId();
   const [by, setBy] = useState<By>("everyone");
   const { sort, onSort } = useTableSort("agent history", {
     column: "When",
@@ -310,49 +351,44 @@ export const HistoryTab = ({
     return <EmptyTab tab="history" title="No changes yet" />;
   }
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="w-agent-filter">
-        <span id={label} className="sr-only">
-          Changes by
-        </span>
-        <Segmented<By>
-          track="agents.history-by"
-          labelledBy={label}
-          options={filters}
-          value={by}
-          onChange={setBy}
-        />
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="grid-cols-agent-change border-shell-divider -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">
-          {columns.map((column) => (
-            <span key={column.title} className="flex min-w-0">
-              <SortHead
-                column={column}
-                sort={sort}
-                onSort={onSort}
-                track="agents.sort-history"
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid-cols-agent-change border-shell-divider -mx-3 grid flex-none gap-x-5 border-b px-3 py-2">
+        {columns.map((column) => (
+          <span key={column.title} className="flex min-w-0 items-center gap-2">
+            <SortHead
+              column={column}
+              sort={sort}
+              onSort={onSort}
+              track="agents.sort-history"
+            />
+            {column.title === "Who" && (
+              <FilterHead<By>
+                title={column.title}
+                options={filters}
+                value={by}
+                onChange={setBy}
+                track="agents.history-by"
               />
-            </span>
-          ))}
-        </div>
-        <Pane>
-          {changes.length === 0 ? (
-            <Nothing>No changes</Nothing>
-          ) : (
-            <ul className="divide-shell-divider m-0 flex list-none flex-col divide-y p-0">
-              {sortRows(changes, columns, sort).map((change) => (
-                <ChangeRow
-                  key={change.id}
-                  event={event}
-                  change={change}
-                  now={now}
-                />
-              ))}
-            </ul>
-          )}
-        </Pane>
+            )}
+          </span>
+        ))}
       </div>
+      <Pane>
+        {changes.length === 0 ? (
+          <Nothing>No changes</Nothing>
+        ) : (
+          <ul className="divide-shell-divider m-0 flex list-none flex-col divide-y p-0">
+            {sortRows(changes, columns, sort).map((change) => (
+              <ChangeRow
+                key={change.id}
+                event={event}
+                change={change}
+                now={now}
+              />
+            ))}
+          </ul>
+        )}
+      </Pane>
     </div>
   );
 };

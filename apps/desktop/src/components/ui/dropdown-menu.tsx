@@ -1,11 +1,12 @@
 // shadcn/ui Dropdown Menu (`pnpm dlx shadcn@latest add dropdown-menu`), on our tokens: DESIGN.md
 // §6 "Menu". Its parts keep shadcn's names and `data-slot` attributes and take no `className`;
-// its animation classes are dropped (DESIGN.md §8). The radio group is a row of swatches, the colours of
-// a set. The design has no checkbox or nested menus and no shortcuts, so those parts are left out
+// its animation classes are dropped (DESIGN.md §8). A radio group is a row of swatches, the colours of
+// a set, or a column of choices, such as a column's filter. The design has no checkbox or nested menus and no shortcuts, so those parts are left out
 // until a design needs them.
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
+import { CheckIcon } from "#/components/icons/check.tsx";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 import type { OwnProps, PlacedProps } from "#/lib/utils.ts";
@@ -117,6 +118,35 @@ const DropdownMenuRadioItem = ({
   </DropdownMenuPrimitive.RadioItem>
 );
 
+/** A few choices as rows, one of them made. */
+const DropdownMenuChoices = ({
+  ...props
+}: OwnProps<typeof DropdownMenuPrimitive.RadioGroup>) => (
+  <DropdownMenuPrimitive.RadioGroup
+    data-slot="dropdown-menu-choices"
+    {...props}
+  />
+);
+
+/** A row of the menu with a check at its right end while it is the choice. */
+const DropdownMenuChoice = ({
+  track,
+  children,
+  ...props
+}: OwnProps<typeof DropdownMenuPrimitive.RadioItem> & Tracked) => (
+  <DropdownMenuPrimitive.RadioItem
+    {...trackAttribute(track)}
+    data-slot="dropdown-menu-choice"
+    className="rounded-menu-row focus:bg-menu-row-hover type-body text-text-primary flex cursor-default items-center justify-between gap-3 px-2.5 py-2 outline-none select-none"
+    {...props}
+  >
+    {children}
+    <DropdownMenuPrimitive.ItemIndicator>
+      <CheckIcon size="xs" />
+    </DropdownMenuPrimitive.ItemIndicator>
+  </DropdownMenuPrimitive.RadioItem>
+);
+
 /** A caption over a group of rows, `type.caption` in `text.caption`. */
 const DropdownMenuLabel = ({ children }: { children: ReactNode }) => (
   <DropdownMenuPrimitive.Label
@@ -145,6 +175,8 @@ export {
   DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuItem,
+  DropdownMenuChoices,
+  DropdownMenuChoice,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
