@@ -78,7 +78,7 @@ const openClaude = async (cli: MockCli, page: Page, claude = claudeAgent) => {
   ).toHaveValue("opus");
 };
 
-test("lists every agent, Universal first, with its counts and what its files hold", async ({
+test("lists every agent, Universal first and then the most used, with its counts and what its files hold", async ({
   cli,
   page,
 }) => {
@@ -86,22 +86,23 @@ test("lists every agent, Universal first, with its counts and what its files hol
   const rows = table(page).getByRole("row");
   await expect(rows).toHaveCount(8);
   await expect(rows.nth(1)).toHaveAccessibleName("Universal");
+  await expect(rows.nth(2)).toHaveAccessibleName("Codex");
+  await expect(rows.nth(3)).toHaveAccessibleName("Claude Code");
   await expect(rows.nth(1).getByRole("cell")).toHaveText([
     "Universal~/.agents/skills",
     "7",
     "–",
     "–",
     "AGENTS.md",
-    "–",
-    /^You/u,
+    /ago$/u,
     "",
   ]);
   await expect(row(page, "Claude Code")).toContainText(
-    "511CLAUDE.md +14 changed"
+    /511CLAUDE\.md \+1Outside/u
   );
   // A client agentx knows no files of, and one whose configuration file does not parse.
-  await expect(row(page, "Cursor")).toContainText("310–––");
-  await expect(row(page, "Codex")).toContainText("Universal–No changes yet");
+  await expect(row(page, "Cursor")).toContainText("310––");
+  await expect(row(page, "Codex")).toContainText("UniversalNo changes yet");
 });
 
 test("a count opens its screen filtered to that agent", async ({
@@ -116,7 +117,7 @@ test("a count opens its screen filtered to that agent", async ({
     .getByRole("link", { name: "Agents" });
   const chip = page.getByRole("button", { name: "Clear agents" }).locator("..");
 
-  await row(page, "Claude Code").getByTitle("1 server").click();
+  await row(page, "Claude Code").getByTitle("1 MCP").click();
   await expect(page).toHaveURL(/#\/servers$/u);
   await expect(chip).toContainText("Claude Code");
 
@@ -143,15 +144,16 @@ test("the keyboard opens an agent, goes to the next and closes it, and a field k
     row(page, "Claude Code").getByRole("button").first()
   ).toHaveAttribute("aria-current", "true");
 
-  await page.keyboard.press("ArrowDown");
-  await expect(title(page, "Cursor")).toBeVisible();
   await page.keyboard.press("ArrowUp");
+  await expect(title(page, "Codex")).toBeVisible();
   await page.keyboard.press("ArrowUp");
   await expect(title(page, "Universal")).toBeVisible();
   await expect(
     sheet(page).getByRole("button", { name: "Previous agent" })
   ).toBeDisabled();
   await page.goBack();
+  await expect(title(page, "Codex")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
   await expect(title(page, "Claude Code")).toBeVisible();
 
   await showTab(page, "Config");
@@ -426,8 +428,8 @@ test("options are in groups that open and close, and the search opens them", asy
   await openClaude(cli, page);
   const names = sheet(page).getByRole("tabpanel").getByRole("listitem");
   await expect(names).toHaveText([
-    /^model/u,
     /^env/u,
+    /^model/u,
     /^permissions/u,
     /^sandbox/u,
   ]);
@@ -446,7 +448,7 @@ test("options are in groups that open and close, and the search opens them", asy
   await expect(names).toHaveText([/^permissions/u, /^allow/u]);
 });
 
-test("a click on a column sorts by it, and the arrow keys follow the agents' order", async ({
+test("a table starts sorted, a click on a column sorts by it, and the arrow keys follow the agents' order", async ({
   cli,
   page,
 }) => {
@@ -454,12 +456,19 @@ test("a click on a column sorts by it, and the arrow keys follow the agents' ord
   const rows = sheet(page).getByRole("tabpanel").getByRole("listitem");
   const column = (name: RegExp) =>
     sheet(page).getByRole("tabpanel").getByRole("button", { name });
-  await column(/^Option/u).click();
+  await expect(column(/^Option/u)).toHaveAccessibleName("Option sorted up");
   await expect(rows).toHaveText([
     /^env/u,
     /^model/u,
     /^permissions/u,
     /^sandbox/u,
+  ]);
+  await column(/^Option/u).click();
+  await expect(rows).toHaveText([
+    /^sandbox/u,
+    /^permissions/u,
+    /^model/u,
+    /^env/u,
   ]);
   await column(/^Last change/u).click();
   await expect(rows).toHaveText([
@@ -568,74 +577,31 @@ test("what goes against the schema has a triangle and is saved all the same", as
   expect(cli.stdins).toEqual([{ args: set, text: '"a few"' }]);
 });
 
-/** The command that writes CLAUDE.md over the text `base` names. */
-const write = (base: string) => [
-  "agent",
-  "write",
-  "claude-code",
-  "/home/me/.claude-code/CLAUDE.md",
-  "--base",
-  base,
-];
-
-test("a file that changed while it was edited keeps the user's text until they choose", async ({
+test("Create file makes the file, empty, and opens it in the editor", async ({
   cli,
   page,
 }) => {
-  await openClaude(cli, page);
-  await sheet(page).getByRole("tab", { name: "Instructions" }).click();
-  await sheet(page).getByRole("button", { name: "Edit CLAUDE.md" }).click();
-  const text = sheet(page).getByRole("textbox", { name: "CLAUDE.md" });
-  const save = sheet(page).getByRole("button", { name: "Save" });
-  await text.fill("Mine.\n");
-
-  cli.register(write("hash-now"), {
-    events: [
-      {
-        code: "refused",
-        message:
-          "~/.claude-code/CLAUDE.md changed since it was read, so it was not written",
-        type: "error",
-      },
-    ],
-    exitCode: 6,
+  const path = "/home/me/.claude-code/CLAUDE.md";
+  const written = claudeWrote("", "hash-empty");
+  await openClaude(cli, page, {
+    ...written,
+    instructions: written.instructions.map((file) =>
+      file.path === path ? { ...file, exists: false, hash: "absent" } : file
+    ),
   });
-  cli.register(["agent", "show", "claude-code"], {
-    events: [claudeWrote("Theirs.\n", "hash-theirs")],
-  });
-  await save.click();
-  await expect(sheet(page).getByRole("note")).toContainText(
-    "CLAUDE.md changed since you started"
-  );
-  await expect(text).toHaveValue("Mine.\n");
-  await expect(save).toBeDisabled();
-  await sheet(page).getByRole("button", { name: "Load the new text" }).click();
-  await expect(text).toHaveValue("Theirs.\n");
-  await toasts(page).getByRole("button", { name: "Undo" }).click();
-  await expect(text).toHaveValue("Mine.\n");
-
-  await sheet(page).getByRole("button", { name: "Keep my text" }).click();
-  const mine = claudeWrote("Mine.\n", "hash-mine");
-  cli.register(write("hash-theirs"), { events: [mine] });
-  cli.register(["agent", "show", "claude-code"], { events: [mine] });
-  await save.click();
-  await expect(sheet(page).getByText("Mine.")).toBeVisible();
-
-  // Undo writes the text that was there over the one just written.
-  const theirs = claudeWrote("Theirs.\n", "hash-theirs");
-  cli.register(write("hash-mine"), { events: [theirs] });
-  cli.register(["agent", "show", "claude-code"], { events: [theirs] });
-  await toasts(page)
-    .getByRole("listitem")
-    .filter({ hasText: "Saved to" })
-    .getByRole("button", { name: "Undo" })
-    .click();
-  await expect(sheet(page).getByText("Theirs.")).toBeVisible();
-  expect(cli.stdins.map((s) => s.text)).toEqual([
-    "Mine.\n",
-    "Mine.\n",
-    "Theirs.\n",
-  ]);
+  await showTab(page, "Instructions");
+  const write = ["agent", "write", "claude-code", path, "--base", "absent"];
+  const writing = cli.register(write, { events: [written], holdAfter: 0 });
+  const create = sheet(page).getByRole("button", { name: "Create file" });
+  await create.click();
+  await writing.started;
+  await expect(create).toBeDisabled();
+  await expect(create).toHaveAttribute("aria-busy", "true");
+  writing.release();
+  await expect
+    .poll(() => cli.editorOpens)
+    .toEqual([{ agent: "claude-code", editor: { kind: "system" }, path }]);
+  expect(cli.stdins).toEqual([{ args: write, text: "" }]);
 });
 
 test("Universal lists the agents that read its instructions, and a switch changes one", async ({
@@ -754,7 +720,31 @@ test("a configuration file that does not parse says where, and opens in the edit
     ]);
 });
 
-test("History says who changed what, by filter, with the lines of a file and Undo", async ({
+test("the path of a file of the agent opens it in the editor", async ({
+  cli,
+  page,
+}) => {
+  await openClaude(cli, page);
+  const path = (name: string) =>
+    sheet(page).getByRole("link", { name: `~/.claude-code/${name}` });
+
+  await showTab(page, "Config");
+  await path("settings.json").click();
+  await showTab(page, "Instructions");
+  await path("CLAUDE.md").click();
+
+  await expect
+    .poll(() => cli.editorOpens)
+    .toEqual(
+      ["settings.json", "CLAUDE.md"].map((name) => ({
+        agent: "claude-code",
+        editor: { kind: "system" },
+        path: `/home/me/.claude-code/${name}`,
+      }))
+    );
+});
+
+test("History says who changed an option, by filter, with the lines of a file and Undo", async ({
   cli,
   page,
 }) => {
@@ -762,14 +752,18 @@ test("History says who changed what, by filter, with the lines of a file and Und
   await sheet(page).getByRole("tab", { name: "History" }).click();
   const changes = sheet(page).getByRole("listitem");
   await expect(changes).toHaveCount(3);
-  await changes.first().getByRole("button", { name: "Edited" }).click();
+  await expect(changes.first()).toContainText("CLAUDE.md+1−1");
+  await changes.first().getByRole("button", { name: "CLAUDE.md" }).click();
   await expect(
     sheet(page).getByRole("region", { name: "Changes of CLAUDE.md" })
   ).toContainText("very");
 
-  await sheet(page).getByRole("radio", { name: "Outside" }).click();
+  await sheet(page).getByRole("button", { name: "Filter Who" }).click();
+  await page.getByRole("checkbox", { name: "You" }).click();
+  await page.keyboard.press("Escape");
   await expect(changes).toHaveCount(1);
   await expect(changes).toContainText("Outside agentx");
+  await expect(changes.getByTitle("− Edit")).toBeVisible();
   cli.register(
     ["agent", "set", "claude-code", "--in=permissions", "--", "allow"],
     {
@@ -933,7 +927,7 @@ test("another screen hides the open agent, and coming back shows it", async ({
   await openClaude(cli, page);
   await page
     .getByRole("navigation", { name: "Main" })
-    .getByRole("link", { name: "MCP servers" })
+    .getByRole("link", { name: "MCPs" })
     .click();
   await expect(page).toHaveURL(/#\/servers$/u);
   await expect(sheet(page)).toHaveCount(0);
@@ -959,11 +953,11 @@ test("the agent's skills, servers and plugins are listed, and each row opens its
     await expect(sheet(page)).toHaveCount(0);
   };
 
-  // The MCP servers screen is filtered to an agent without the server that is opened.
-  await row(page, "Cursor").getByTitle("1 server").click();
-  const servers = page.getByRole("table", { name: "MCP servers" });
+  // The MCPs screen is filtered to an agent without the server that is opened.
+  await row(page, "Cursor").getByTitle("1 MCP").click();
+  const servers = page.getByRole("table", { name: "MCPs" });
   await expect(servers.getByRole("row")).toHaveCount(2);
-  await openRow("MCP servers", "filesystem");
+  await openRow("MCPs", "filesystem");
   await expect(
     servers.getByRole("row", { exact: true, name: "filesystem" })
   ).toBeInViewport();

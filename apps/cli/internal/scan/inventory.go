@@ -115,10 +115,10 @@ type AgentFiles struct {
 	LastChange *AgentChange `json:"last_change"` // the last one agentx recorded; null for none
 }
 
-// AgentChange is when an agent's files changed, and who changed them.
+// AgentChange is when an agent's files changed, and who changed an option.
 type AgentChange struct {
-	At string `json:"at"` // RFC 3339 in UTC
-	By string `json:"by"` // you or outside
+	At string `json:"at"`           // RFC 3339 in UTC
+	By string `json:"by,omitempty"` // you or outside; absent for an instructions file
 }
 
 // ReadsPlugin reports whether the agent reads the plugin folder at path.

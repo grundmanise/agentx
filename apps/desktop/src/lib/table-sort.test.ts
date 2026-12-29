@@ -53,7 +53,7 @@ for (const { names, of, sort } of cases) {
   });
 }
 
-test("clicks on a column sort one way, then the other, then not at all", () => {
+test("clicks on a column sort one way, then the other, then as the table starts", () => {
   const first = nextSort(when, { column: "Name", down: false });
   assert.deepEqual(first, { column: "When", down: true });
   const second = nextSort(when, first);

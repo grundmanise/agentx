@@ -169,8 +169,8 @@ test("long, emoji, right-to-left and HTML names stay inside the skills, agents, 
   ).toBeVisible();
   await expectScreen(page, machine, "agents.png");
 
-  await nav.getByRole("link", { exact: true, name: "MCP servers" }).click();
-  const servers = page.getByRole("table", { name: "MCP servers" });
+  await nav.getByRole("link", { exact: true, name: "MCPs" }).click();
+  const servers = page.getByRole("table", { name: "MCPs" });
   const inventory = await scan(machine);
   for (const server of inventory.mcp_servers) {
     // oxlint-disable-next-line no-await-in-loop -- one server at a time

@@ -67,13 +67,11 @@ test("filters by substring and runs the active row with Enter", async ({
   page,
 }) => {
   await page.keyboard.press("Control+K");
-  await page.keyboard.type("SERV");
-  await expect(page.getByRole("option")).toHaveText(["MCP servers"]);
+  await page.keyboard.type("mcp");
+  await expect(page.getByRole("option")).toHaveText(["MCPs"]);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeHidden();
-  await expect(
-    page.getByRole("heading", { name: "MCP servers" })
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "MCPs" })).toBeVisible();
 });
 
 test("says when nothing matches", async ({ page }) => {

@@ -455,8 +455,8 @@ export class MockCli {
   /** Every Tauri command the page called, in order: the supervisor's and the plugins'. */
   readonly calls: string[] = [];
   /**
-   * Every file the app opened in an editor, in order, with the editor: `{ kind: "system" }` for
-   * the opener plugin's open, else the editor the saved preferences held when `editor_open` ran.
+   * Every path the app opened in an editor, in order, with the editor the saved preferences held
+   * when `editor_open` ran.
    */
   readonly editorOpens: { path: string; editor: unknown; agent?: unknown }[] =
     [];
@@ -1105,18 +1105,14 @@ export class MockCli {
   /** The Rust shell's own commands beside the supervisor's: the editor and the app's preferences. */
   private handleShell(command: string, args: unknown): unknown {
     switch (command) {
-      case "plugin:opener|open_path":
       case "editor_open": {
         const path = String(field(args, "path"));
-        if (command === "editor_open" && field(args, "editor") !== undefined) {
+        if (field(args, "editor") !== undefined) {
           return this.refuse("editor_open takes the path alone");
         }
         this.editorOpens.push({
-          // The Rust side opens with the editor the preferences hold; the call names only the file.
-          editor:
-            command === "editor_open"
-              ? field(this.preferences, "editor")
-              : { kind: "system" },
+          // The Rust side opens with the editor the preferences hold; the call names only the path.
+          editor: field(this.preferences, "editor"),
           path,
           ...agentOf(args),
         });

@@ -19,7 +19,7 @@ A directory following the Agent Skills standard, containing a SKILL.md with fron
 _Avoid_: prompt, command, rule
 
 **MCP server**:
-One server declared in an agent configuration. What it exposed to a handshake, its tool signature, is one of its versions, recorded on it and never part of its identity.
+One server declared in an agent configuration. What it exposed to a handshake, its tool signature, is one of its versions, recorded on it and never part of its identity. The app lists them as MCPs.
 
 **Plugin**:
 A bundle of skills, MCP servers, hooks and subagents installed from a marketplace into an agent client. Identified across machines by its marketplace and plugin name; on one machine it is one physical asset, however many agent configurations read it and in whichever versions, each folder it is installed in one of its occurrences. Whether a client installs it itself is the plugin's, from its marketplace; which agents read a folder, and whether each has the plugin turned on, are the agent configuration's ([ADR 0027](docs/adr/0027-a-skill-is-named-by-its-origin-and-its-name.md)).
@@ -269,7 +269,7 @@ The one file in agentx home holding what only this machine decides: its label, t
 _Avoid_: config, preferences, local state
 
 **App preference**:
-A choice the desktop app alone makes on this machine, such as the editor a skill opens in. The app keeps it in its own config directory; it is never a machine setting, the CLI never reads it, and a snapshot does not carry it.
+A choice the desktop app alone makes on this machine, such as the editor files open in. The app keeps it in its own config directory; it is never a machine setting, the CLI never reads it, and a snapshot does not carry it.
 _Avoid_: app setting, machine setting
 
 **Activity log**:

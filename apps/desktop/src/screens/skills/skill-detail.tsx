@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Configuration } from "#/cli/events.gen.ts";
 import { InfoTip } from "#/components/info-tip.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
+import { PathLink } from "#/components/path-link.tsx";
 import { PathsPopover } from "#/components/paths-popover.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
 import { BadgeButton } from "#/components/ui/badge.tsx";
@@ -11,7 +12,6 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
 import { openInEditor } from "#/lib/editor.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
-import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
 import { AgentsSection } from "#/screens/skills/agents-section.tsx";
 import { BannerView } from "#/screens/skills/banner-view.tsx";
 import { bannerFor } from "#/screens/skills/banners.ts";
@@ -48,7 +48,7 @@ const Caption = ({ children }: { children: string }) => (
 );
 
 /**
- * A value of DETAILS: a link that opens its URL in the browser, or shows its directory in Finder,
+ * A value of DETAILS: a link that opens its URL in the browser, or its directory in the editor,
  * when it has one. Like every value, it is selectable.
  */
 const DetailValue = ({ detail }: { detail: Detail }) => {
@@ -65,19 +65,21 @@ const DetailValue = ({ detail }: { detail: Detail }) => {
       />
     );
   }
-  const page = link.kind === "page";
+  if (link.kind === "path") {
+    return (
+      <PathLink track="skill-detail.open-detail-link" path={link.path}>
+        {value}
+      </PathLink>
+    );
+  }
   return (
     <SelectableLink
       track="skill-detail.open-detail-link"
-      href={page ? link.url : `file://${link.path}`}
-      title={page ? link.url : showInLabel()}
+      href={link.url}
+      title={link.url}
       tone="secondary"
       onOpen={() => {
-        if (page) {
-          void openInBrowser(link.url);
-        } else {
-          void revealInFinder(link.path);
-        }
+        void openInBrowser(link.url);
       }}
     >
       {value}

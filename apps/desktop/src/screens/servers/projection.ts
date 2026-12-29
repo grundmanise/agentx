@@ -1,4 +1,4 @@
-// What the MCP servers screen shows, projected from the store and nothing else: one row per
+// What the MCPs screen shows, projected from the store and nothing else: one row per
 // logical server, however many agent configurations declare it and in however many versions. Pure
 // functions over the applied inventory's `mcp_servers` nodes, which carry what each declaration
 // last answered a handshake with and why its last handshake failed, so that every later change
@@ -223,13 +223,13 @@ const summaryParts: [HandshakeReason, string][] = [
 ];
 
 /**
- * What the toast of a check says: "Checked {n} servers · {k} need sign-in, {m} unreachable",
- * leaving out the parts that are zero, or "Checked {n} servers" when no handshake failed. Every
+ * What the toast of a check says: "Checked {n} MCPs · {k} need sign-in, {m} unreachable",
+ * leaving out the parts that are zero, or "Checked {n} MCPs" when no handshake failed. Every
  * count is of servers: a server whose declarations all fail the same way counts once.
  */
 export const checkSummary = (servers: McpServer[]): string => {
   const failures = failuresIn(servers);
-  const checked = `Checked ${plural(distinct(servers.map((n) => n.logical_id)).length, "server", "servers")}`;
+  const checked = `Checked ${plural(distinct(servers.map((n) => n.logical_id)).length, "MCP", "MCPs")}`;
   const parts = summaryParts
     .map(([reason, words]) => ({
       count: distinct(

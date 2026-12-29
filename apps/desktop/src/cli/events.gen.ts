@@ -343,7 +343,7 @@ export interface AgentOptionValue extends AgentOption {
 export interface AgentFileChange {
   id: number;
   at: string;
-  by: ChangeAuthor;
+  by?: ChangeAuthor;
   file: string;
   option?: string[];
   old?: unknown;
@@ -542,7 +542,7 @@ export interface AgentFacts {
 
 export interface AgentChange {
   at: string;
-  by: ChangeAuthor;
+  by?: ChangeAuthor;
 }
 
 export interface McpTool {
