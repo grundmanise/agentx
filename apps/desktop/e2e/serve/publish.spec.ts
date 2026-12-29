@@ -1,5 +1,5 @@
 // Publishing your own skills to a source: a new skill from its Publish dialog, then edits from the
-// title bar's Publish all, a skill another machine published to first, and a source that takes no
+// title bar's Publish, a skill another machine published to first, and a source that takes no
 // push. The source's folder of each skill holds what the library holds once it is published, the
 // title bar counts what `agentx scan --json` says is edited, and a refusal loses nothing.
 import { spawnSync } from "node:child_process";
@@ -72,7 +72,7 @@ const inLibrary = (machine: Machine, name: string) => {
   );
 };
 
-/** What the title bar counts: the edited skills of a source the user can publish to. */
+/** The edited skills of a source the user can publish to, which the title bar counts. */
 const edited = async (machine: Machine) => {
   const { library, sources } = await scan(machine);
   const writable = new Set(
@@ -95,7 +95,7 @@ const pane = (page: Page, name: string) =>
     .getByRole("region", { name: "Skill details" })
     .getByRole("article", { name });
 const syncPill = (page: Page) =>
-  page.getByRole("banner").getByRole("button", { name: /to publish|Synced/u });
+  page.getByRole("banner").getByRole("button", { name: /publish/u });
 
 const openSkill = async (page: Page, name: string) => {
   await page
@@ -135,7 +135,7 @@ const memo = async (machine: Machine) => {
 test.describe("on a machine with a default source", () => {
   test.use({ preset: "typical" });
 
-  test("a new skill from its Publish dialog, then edits to it and another from Publish all", async ({
+  test("a new skill from its Publish dialog, then edits to it and another from the title bar", async ({
     machine,
     page,
   }) => {
@@ -152,8 +152,8 @@ test.describe("on a machine with a default source", () => {
       .fill("Write up an incident: timeline, cause and follow-ups");
     await create.getByRole("button", { exact: true, name: "Create" }).click();
     await expect(pane(page, "incident-notes")).toBeVisible();
-    // A skill never published is not counted.
-    await expect(syncPill(page)).toHaveText("1 to publish");
+    // A skill never published counts too.
+    await expect(syncPill(page)).toHaveText("2 to publish");
     await publish(page, "incident-notes", "Only on this machine");
     await expect(
       toasts(page).getByText("Published incident-notes skill")
@@ -182,18 +182,17 @@ test.describe("on a machine with a default source", () => {
 
     await syncPill(page).click();
     await page
-      .getByRole("dialog", { name: "Sync" })
-      .getByRole("button", { exact: true, name: "Publish all" })
+      .getByRole("dialog", { name: "Publish" })
+      .getByRole("button", { exact: true, name: "Publish" })
       .click();
     await expect(toasts(page).getByText("Published 2 skills")).toBeVisible();
-    await expect(syncPill(page)).toHaveText("Synced");
+    await expect(syncPill(page)).toHaveText("All published");
     expect(await edited(machine)).toBe(0);
     for (const name of ["incident-notes", "standup-summary"]) {
       expect(inSource(machine, name)).toEqual(inLibrary(machine, name));
     }
     expect(commitsOf(machine, "incident-notes")).toBe(2);
     await expect(pane(page, "incident-notes").getByRole("note")).toHaveCount(0);
-    // The focus leaves the title bar's pill, whose tooltip says when the sources were checked.
     await openSkill(page, "incident-notes");
     await quiet(page);
     expect(journal(machine)).toEqual([]);

@@ -20,7 +20,7 @@ const dot = cva("rounded-shell-status-dot size-2 flex-none", {
     tone: {
       none: "bg-text-hint",
       pending: "bg-shell-status-pending",
-      synced: "bg-shell-status-published",
+      published: "bg-shell-status-published",
     },
   },
 });
@@ -30,8 +30,8 @@ const noop = () => {
   // Nothing to do once the rim has faded.
 };
 
-/** The dot's colour: no state to show, something to publish, or synced. */
-export type StatusTone = "none" | "pending" | "synced";
+/** The dot's colour: no state to show, something to publish, or everything published. */
+export type StatusTone = "none" | "pending" | "published";
 
 /**
  * A status at the right of the title bar (DESIGN.md §6 "Publish status (title bar)", "App
@@ -119,7 +119,7 @@ export const StatusButton = ({
 };
 
 /**
- * The sync status for a screen reader: a polite live region beside the button, never inside it,
+ * The publish status for a screen reader: a polite live region beside the button, never inside it,
  * where a live region may go unread. It holds the summary the button shows, so a change the
  * background check brings is announced; the button keeps its own name.
  */

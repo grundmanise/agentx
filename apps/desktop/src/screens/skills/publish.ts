@@ -1,8 +1,9 @@
 // Publishing skills: what the Publish dialog of one skill (publish-dialog.tsx) and the publish of
-// every skill at once share. Publish all, which the title bar's sync popover and the palette run,
-// is one `skill publish <name>` after another, for each skill of a writable source edited since it
-// was published (docs/spec/cli-contract.md, "Publishing"). One toast says how it went, in the words
-// the dialog uses for one skill; the list redraws from the inventory that follows.
+// several at once share. The title bar's popover and the palette's Publish publish the skills
+// checked in that popover: one `skill publish <name>` after another
+// (docs/spec/cli-contract.md, "Publishing"). One toast says how it went, in the words the dialog
+// uses for one skill; the list redraws from the inventory that follows. What the user set for a
+// skill in the popover is kept until the skill is published, or the app closes.
 import { create } from "zustand";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
@@ -22,14 +23,56 @@ import { shortSource } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { currentRows } from "#/screens/skills/rows.ts";
 import { addSource, updateSkill } from "#/screens/skills/updates.ts";
+import type { PublishChoice, PublishItem } from "#/screens/skills/writable.ts";
 import { asOneUpdate } from "#/store/feed.ts";
 import type { Outcome } from "#/store/runner.ts";
 import { agentx, problemOf } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
 import type { Problem } from "#/store/store.ts";
 
-/** The label of Publish all, which shows as pending while its publish runs. */
+/** The label of a publish of several skills, which shows as pending while it runs. */
 export const PUBLISH_ALL = "publish all";
+
+const useChoicesStore = create<{ choices: Record<string, PublishChoice> }>()(
+  () => ({ choices: {} })
+);
+
+/** What the user set in the popover, by the skill's name. */
+export const usePublishChoices = () => useChoicesStore((s) => s.choices);
+
+/** Keeps `choice` for the skill `name`, over what was set for it before. */
+export const choosePublish = (name: string, choice: PublishChoice) => {
+  useChoicesStore.setState(({ choices }) => ({
+    choices: { ...choices, [name]: { ...choices[name], ...choice } },
+  }));
+};
+
+/** Forgets what was set for the skill `name`, which is published. */
+export const forgetPublishChoice = (name: string) => {
+  useChoicesStore.setState(({ choices }) => ({
+    choices: Object.fromEntries(
+      Object.entries(choices).filter(([key]) => key !== name)
+    ),
+  }));
+};
+
+/**
+ * The command line of a publish: `--to` names the source of a first publish by its id, and
+ * `--message` is there only when What changed holds more than spaces.
+ */
+export const publishArgs = (
+  name: string,
+  { message, to }: { message: string; to?: string }
+) => {
+  const text = message.trim();
+  return [
+    "skill",
+    "publish",
+    name,
+    ...(to === undefined ? [] : ["--to", to]),
+    ...(text === "" ? [] : ["--message", text]),
+  ];
+};
 
 /**
  * The hints of `skill publish` that name a command, matched whole, and the app's words for each.
@@ -119,8 +162,9 @@ const declined = (
   };
 };
 
-/** What stays when a source declines a skill's edits. */
-const EDITS_STAY = "Your edits stay on this machine";
+/** What stays when a source declines a skill, a new one or its edits. */
+const stays = (fresh: boolean) =>
+  fresh ? "It stays on this machine" : "Your edits stay on this machine";
 
 /**
  * The error toast of a failed publish of `row` that the source declined, or whose hint names a
@@ -131,11 +175,7 @@ export const publishFailure = (
   outcome: Outcome,
   row: SkillRow
 ): ErrorToast | undefined => {
-  const refused = declined(
-    outcome,
-    row.name,
-    row.kind === "machine" ? "It stays on this machine" : EDITS_STAY
-  );
+  const refused = declined(outcome, row.name, stays(row.kind === "machine"));
   if (refused !== undefined) {
     return refused;
   }
@@ -166,14 +206,14 @@ export const changedElsewhere = (name: string, url: string) =>
 export const alreadyPublished = (name: string) =>
   `${name} skill was not published. It already matches the published version.`;
 
-/** The toast of a Publish all that pushed no skill. */
+/** The toast of a publish of several that pushed no skill. */
 const NONE_PUBLISHED =
   "No skills were published. They already match the published versions.";
 
 const plural = (n: number, one: string, many: string) =>
   n === 1 ? `${n} ${one}` : `${n} ${many}`;
 
-/** How far the running Publish all got: the skill under way, of how many. */
+/** How far the running publish of several got: the skill under way, of how many. */
 interface Progress {
   current: number;
   total: number;
@@ -183,13 +223,13 @@ const useProgressStore = create<{ progress?: Progress; rim?: RimRun }>()(
   () => ({})
 );
 
-/** How far the running Publish all got; undefined while none runs. */
+/** How far the running publish of several got; undefined while none runs. */
 export const usePublishProgress = () => useProgressStore((s) => s.progress);
 
-/** The Publish all the title bar's rim shows: while it runs, then until the rim has faded. */
+/** The publish the title bar's rim shows: while it runs, then until the rim has faded. */
 export const usePublishRim = () => useProgressStore((s) => s.rim);
 
-/** The rim has faded: it shows no run until the next Publish all. */
+/** The rim has faded: it shows no run until the next publish of several. */
 export const settlePublishRim = () => {
   useProgressStore.setState({ rim: undefined });
 };
@@ -208,15 +248,16 @@ const updateAction = (name: string): ToastAction | undefined => {
       };
 };
 
-/** One skill's publish within Publish all. */
+/** One skill's publish within a publish of several. */
 interface Published {
   name: string;
+  fresh: boolean;
   outcome: Outcome;
   event: PublishEvent | undefined;
 }
 
 /**
- * The toast of a Publish all that ended: how many skills it published, a skill its source changed
+ * The toast of a publish of several that ended: how many skills it published, a skill its source changed
  * with Update, or, for any other failure, the first one's reason in the words of one skill's.
  */
 const reportPublishAll = (runs: Published[]) => {
@@ -227,7 +268,7 @@ const reportPublishAll = (runs: Published[]) => {
   const count = `Published ${pushed} of ${plural(runs.length, "skill", "skills")}`;
   if (other !== undefined) {
     const problem =
-      declined(other.outcome, other.name, EDITS_STAY) ??
+      declined(other.outcome, other.name, stays(other.fresh)) ??
       withAppHint(
         problemOf(["skill", "publish"], other.outcome),
         publishHintRules
@@ -262,33 +303,37 @@ const reportPublishAll = (runs: Published[]) => {
 };
 
 /**
- * Publish all: one `skill publish <name>` after another, as one update of the screen. A skill that
+ * Publishes `items`, one `skill publish <name>` after another, as one update of the screen. A skill that
  * cannot be published leaves the others to go on. Its progress shows in the title bar while it
  * runs, then one toast says how it went.
  */
-export const publishAll = async (names: readonly string[]) => {
+export const publishAll = async (items: readonly PublishItem[]) => {
   if (
-    names.length === 0 ||
+    items.length === 0 ||
     Object.hasOwn(useAppStore.getState().pending, PUBLISH_ALL)
   ) {
     return;
   }
-  const total = names.length;
+  const total = items.length;
   const runs: Published[] = [];
   await asOneUpdate(async () => {
-    for (const [i, name] of names.entries()) {
+    for (const [i, { fresh, message, row, target }] of items.entries()) {
+      const { name } = row;
       useProgressStore.setState({
         progress: { current: i + 1, total },
         rim: { fraction: i / total, state: "running" },
       });
       // oxlint-disable-next-line no-await-in-loop -- one command at a time, in order
-      const outcome = await agentx(["skill", "publish", name], {
-        label: PUBLISH_ALL,
-        ownFailure: true,
-        stayOnConflict: true,
-      });
+      const outcome = await agentx(
+        publishArgs(name, { message, to: fresh ? target?.id : undefined }),
+        { label: PUBLISH_ALL, ownFailure: true, stayOnConflict: true }
+      );
+      if (outcome.exitCode === EXIT_CODES.ok) {
+        forgetPublishChoice(name);
+      }
       runs.push({
         event: outcome.events.find((e) => e.type === "publish"),
+        fresh,
         name,
         outcome,
       });

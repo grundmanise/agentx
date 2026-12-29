@@ -41,7 +41,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { formatAgo } from "#/lib/dates.ts";
 import { useOnNewKey } from "#/lib/new-key.ts";
+import { useNow } from "#/lib/now.ts";
 import { openSource } from "#/lib/source-route.ts";
 import { AddSkillDialog } from "#/screens/skills/add-skill-dialog.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
@@ -193,9 +195,21 @@ export const AgentFilterChip = ({
   );
 };
 
+/** When the sources were last checked for updates; nothing until a check ended. */
+const LastChecked = () => {
+  const lastChecked = useAppStore((s) => s.inventory?.updates_checked);
+  const now = useNow();
+  const ago =
+    lastChecked === undefined ? undefined : formatAgo(lastChecked, now);
+  return ago === undefined ? null : (
+    <span className="text-text-muted block">Last checked {ago}</span>
+  );
+};
+
 /**
  * The ghost Check updates, an icon button as square as Add's three-dots trigger and named by its
- * label, which its tooltip shows. While the check runs it is pending (DESIGN.md §6): a `Spinner`
+ * label, which its tooltip shows over when the sources were last checked, by serve or by hand.
+ * While the check runs it is pending (DESIGN.md §6): a `Spinner`
  * takes the refresh icon's place until the check ends.
  */
 const CheckUpdates = () => {
@@ -216,7 +230,10 @@ const CheckUpdates = () => {
           {running ? <Spinner /> : <RefreshIcon />}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>Check updates</TooltipContent>
+      <TooltipContent>
+        Check updates
+        <LastChecked />
+      </TooltipContent>
     </Tooltip>
   );
 };

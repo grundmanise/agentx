@@ -49,24 +49,24 @@ test("the groups read Actions, Go to, Skills", async ({ cli, page }) => {
 });
 
 test.describe("Actions", () => {
-  test("with skills to publish: Publish all, with its count", async ({
+  test("with skills to publish: Publish, with how many are checked", async ({
     cli,
     page,
   }) => {
     launch(cli);
     await openPalette(page);
     await expect(group(page, "Actions").getByRole("option")).toHaveText([
-      /^Publish all/u,
+      /^Publish/u,
       "Add skill",
       "Create skill",
       "Check skills for updates",
       "Rescan this machine",
       "Show activity log",
     ]);
-    await expect(option(page, "Publish all")).toContainText("3 skills");
+    await expect(option(page, "Publish")).toContainText("4 skills");
   });
 
-  test("with nothing to publish: no Publish all", async ({ cli, page }) => {
+  test("with nothing to publish: no Publish", async ({ cli, page }) => {
     launch(cli, "synced", { update: false });
     await openPalette(page);
     await expect(group(page, "Actions").getByRole("option")).toHaveText([
@@ -78,17 +78,14 @@ test.describe("Actions", () => {
     ]);
   });
 
-  test("with no source to publish to: no Publish all", async ({
-    cli,
-    page,
-  }) => {
+  test("with no source to publish to: no Publish", async ({ cli, page }) => {
     launch(cli, "read-only");
     await openPalette(page);
     // Once the skills show, the inventory is in.
     await expect(
       group(page, "Skills").getByRole("option").first()
     ).toBeVisible();
-    await expect(option(page, "Publish all")).toHaveCount(0);
+    await expect(option(page, "Publish")).toHaveCount(0);
   });
 
   test("Check skills for updates runs skill check-updates", async ({

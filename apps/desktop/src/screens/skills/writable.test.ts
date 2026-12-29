@@ -1,11 +1,11 @@
-// Which skills Publish all publishes and where a skill can move to, from the sources this machine
+// Which skills there is something to publish of and where a skill can move to, from the sources this machine
 // can write to.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { LibraryEntry, Source } from "#/cli/events.gen.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
-import { moveTargets, toPublish } from "#/screens/skills/writable.ts";
+import { moveTargets, publishItems } from "#/screens/skills/writable.ts";
 
 const source = (id: string, access: Source["access"]): Source => ({
   access,
@@ -59,14 +59,44 @@ const rows = [
   { ...row("clean", "acme"), modified: false },
 ];
 
-test("toPublish: the edited skills of each writable source, never one of this machine", () => {
+/** What `publishItems` lists: each skill, where it goes and whether it is checked. */
+const listed = (
+  from: Source[],
+  choices: Parameters<typeof publishItems>[2] = {}
+) =>
+  publishItems(rows, from, choices).map((item) => [
+    item.row.name,
+    item.target?.id,
+    item.checked,
+  ]);
+
+test("publishItems: the edited skills of writable sources and the new ones, which go to the Default, all checked", () => {
   assert.deepEqual(
-    toPublish(rows, sources).map((to) => [to.source.id, to.names]),
+    listed([
+      ...sources.slice(0, 1),
+      { ...source("team", "writable"), default: true },
+    ]),
     [
-      ["acme", ["docx", "pdf"]],
-      ["team", ["notes"]],
+      ["docx", "acme", true],
+      ["draft", "team", true],
+      ["notes", "team", true],
+      ["pdf", "acme", true],
     ]
   );
+});
+
+test("publishItems: with no Default, a new skill goes to the only source, or waits for a pick", () => {
+  assert.deepEqual(listed([source("acme", "writable")])[1], [
+    "draft",
+    "acme",
+    true,
+  ]);
+  assert.deepEqual(listed(sources)[1], ["draft", undefined, false]);
+  assert.deepEqual(
+    listed(sources, { draft: { checked: false, to: "team" } })[1],
+    ["draft", "team", false]
+  );
+  assert.deepEqual(listed([source("vendor", "read-only")]), []);
 });
 
 test("moveTargets: the other writable sources, for a skill of a writable source", () => {

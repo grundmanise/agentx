@@ -9,8 +9,10 @@
 // anything; the run's progress shows until it ends. The toast follows the `publish` event's outcome
 // and the exit code; a failure the toast does not name keeps the runner's error toast, the CLI's
 // message then its hint as one sentence-cased paragraph, the skill's name keeping its case, and the
-// hint in the app's words where the CLI's names a command (`publishFailure` in publish.ts).
-import { useId, useState } from "react";
+// hint in the app's words where the CLI's names a command (`publishFailure` in publish.ts). The title
+// bar's popover opens the same dialog to edit one of the skills it lists: Done in place of Publish
+// keeps the source and the message for the publish of the popover, and runs nothing.
+import { useEffect, useId, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 import type { DiffEvent, ProgressEvent, Source } from "#/cli/events.gen.ts";
@@ -36,14 +38,23 @@ import type { SkillRow } from "#/screens/skills/projection.ts";
 import {
   alreadyPublished,
   changedElsewhere,
+  choosePublish,
+  forgetPublishChoice,
+  publishArgs,
   publishFailure,
 } from "#/screens/skills/publish.ts";
 import { SourceChoice } from "#/screens/skills/source-choice.tsx";
-import { defaultSource, writableSources } from "#/screens/skills/writable.ts";
+import {
+  defaultSource,
+  firstTarget,
+  writableSources,
+} from "#/screens/skills/writable.ts";
+import type { PublishItem } from "#/screens/skills/writable.ts";
 import { AddSourceDialog } from "#/screens/sources/add-source-dialog.tsx";
 import { addSource } from "#/screens/sources/add-source.ts";
 import { defaultArgs, defaultLabel } from "#/screens/sources/default.ts";
 import { asOneUpdate } from "#/store/feed.ts";
+import { loadSkill } from "#/store/loaders.ts";
 import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
@@ -60,24 +71,6 @@ const update = (name: string) => {
     label: updateLabel(name),
     success: `Updated ${name} skill`,
   });
-};
-
-/**
- * The command line of a publish: `--to` names the source of a first publish by its id, and
- * `--message` is there only when What changed holds more than spaces.
- */
-export const publishArgs = (
-  name: string,
-  { message, to }: { message: string; to?: string }
-) => {
-  const text = message.trim();
-  return [
-    "skill",
-    "publish",
-    name,
-    ...(to === undefined ? [] : ["--to", to]),
-    ...(text === "" ? [] : ["--message", text]),
-  ];
 };
 
 /** What What changed says a publish does to a file, by its status in the `diff` event of the edit. */
@@ -245,26 +238,32 @@ const PublishForm = ({
   row,
   files,
   sources,
+  item,
   onClose,
 }: {
   row: SkillRow;
   files: FilesState;
   /** The sources a first publish can go to; undefined for a skill that has its source. */
   sources: Source[] | undefined;
+  /** What is set for the skill in the popover, when the form edits that. */
+  item?: PublishItem;
   onClose: () => void;
 }) => {
   const { name } = row;
   const fieldId = useId();
   const defaultId = useId();
   // Undefined until the user types: the field then shows the summary.
-  const [typed, setTyped] = useState<string | undefined>();
+  const [typed, setTyped] = useState(
+    item === undefined || item.message === "" ? undefined : item.message
+  );
   const message = typed ?? changeSummary(row, files);
   const [progress, setProgress] = useState<ProgressEvent | undefined>();
   const pending = usePending(publishLabel(name));
   const [running, setRunning] = useState(false);
-  const preset = sources === undefined ? undefined : defaultSource(sources);
   const [to, setTo] = useState(
-    preset?.id ?? (sources?.length === 1 ? sources[0]?.id : undefined)
+    sources === undefined
+      ? undefined
+      : (item?.target ?? firstTarget(sources))?.id
   );
   const [asDefault, setAsDefault] = useState(false);
   const noTarget = sources !== undefined && to === undefined;
@@ -293,7 +292,19 @@ const PublishForm = ({
     if (outcome !== undefined) {
       reportPublish(name, outcome);
     }
+    if (outcome?.exitCode === EXIT_CODES.ok) {
+      forgetPublishChoice(name);
+    }
     onClose();
+  };
+
+  const submit = () => {
+    if (item === undefined) {
+      void publish();
+    } else if (!noTarget) {
+      choosePublish(name, { checked: true, message, to });
+      onClose();
+    }
   };
 
   return (
@@ -301,7 +312,7 @@ const PublishForm = ({
       className="gap-dialog flex flex-col"
       onSubmit={(e) => {
         e.preventDefault();
-        void publish();
+        submit();
       }}
     >
       {sources !== undefined && (
@@ -314,7 +325,7 @@ const PublishForm = ({
             track="publish-dialog.pick-source"
             onPick={setTo}
           />
-          {preset === undefined && (
+          {item === undefined && defaultSource(sources) === undefined && (
             <label htmlFor={defaultId} className="flex items-center gap-3">
               <span className="type-body text-text-primary min-w-0 flex-1">
                 Make this the default
@@ -366,7 +377,7 @@ const PublishForm = ({
           aria-busy={running ? true : undefined}
         >
           {running && <Spinner />}
-          Publish
+          {item === undefined ? "Publish" : "Done"}
         </MorphButton>
       </DialogFooter>
     </form>
@@ -381,15 +392,18 @@ const PublishForm = ({
 const PublishDialog = ({
   row,
   files,
+  item,
   open,
   onOpenChange,
   onAddSource,
 }: {
   row: SkillRow;
   files: FilesState;
+  /** What is set for the skill in the popover, when the dialog edits that. */
+  item?: PublishItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddSource: () => void;
+  onAddSource?: () => void;
 }) => {
   const all = useAppStore(sourcesOf);
   const sources = row.kind === "machine" ? writableSources(all) : undefined;
@@ -441,12 +455,45 @@ const PublishDialog = ({
           row={row}
           files={files}
           sources={sources}
+          item={item}
           onClose={() => {
             close(false);
           }}
         />
       </DialogContent>
     </Dialog>
+  );
+};
+
+/**
+ * The Publish dialog of a skill in the title bar's popover, open while it is mounted: Done keeps
+ * what it holds for the popover's publish, and checks the skill.
+ */
+export const EditPublishDialog = ({
+  item,
+  onClose,
+}: {
+  item: PublishItem;
+  onClose: () => void;
+}) => {
+  const { row } = item;
+  const read = useAppStore((s) => s.skillReads[row.key]);
+  const version = readVersionOf(row);
+  useEffect(() => {
+    void loadSkill(row.key, [row.name], version);
+  }, [row.key, row.name, version]);
+  return (
+    <PublishDialog
+      row={row}
+      files={changedOf(row, read)}
+      item={item}
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
+      }}
+    />
   );
 };
 

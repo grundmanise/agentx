@@ -206,7 +206,7 @@ test("a later launch shows the kept inventory at once under a frosted pane", asy
   await expect(progress(page)).toHaveCount(0);
   expect(commands()).toEqual(launchLines);
 
-  // The sidebar, the command field and the sync status are out of reach, and ⌘K opens nothing.
+  // The sidebar, the command field and the publish status are out of reach, and ⌘K opens nothing.
   await expect(page.locator("[inert] nav[aria-label='Main']")).toBeVisible();
   await expect(page.locator("header [inert]")).toHaveCount(2);
   await page.keyboard.press("Control+K");

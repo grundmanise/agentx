@@ -80,7 +80,7 @@ test("every palette action does what it says, from the keyboard alone", async ({
   ).toBeVisible();
 
   const own = remote(machine, "example-dev/own-skills").bare;
-  await run(page, "Publish all");
+  await run(page, "Publish");
   await expect(toasts(page).getByText("Published 1 skill")).toBeVisible();
   expect(shown(own, "main", "skills/standup-summary/SKILL.md")).toContain(
     "Keep it under five lines."

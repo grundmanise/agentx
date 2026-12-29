@@ -1,7 +1,7 @@
 import { iconSizes } from "#/components/icons/icon-props.ts";
 import type { IconProps } from "#/components/icons/icon-props.ts";
 
-/** An arrow pointing up, for Publish all in the palette. Stroke icon on a 24 grid in the parent's text colour (DESIGN.md §7). */
+/** An arrow pointing up, for Publish in the palette. Stroke icon on a 24 grid in the parent's text colour (DESIGN.md §7). */
 export const ArrowUpIcon = ({ size = "md" }: IconProps) => (
   <svg
     width={iconSizes[size]}
