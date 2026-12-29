@@ -1,7 +1,6 @@
 // The History tab: every change of an agent's options and instructions that agentx knows of, newest
 // first, with who made a change of an option. A change of an instructions file opens the lines it changed in place.
 import { useMemo, useState } from "react";
-import type { ReactNode } from "react";
 
 import type {
   AgentChange,
@@ -33,7 +32,6 @@ import {
   writeFile,
 } from "#/screens/agents/edit.ts";
 import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
-import { fileEdit } from "#/screens/agents/file-edit.ts";
 import { nameOf, sameValue, valueAt } from "#/screens/agents/options.ts";
 import { Nothing, Pane } from "#/screens/agents/pane.tsx";
 import { fileName, useShownPath } from "#/screens/agents/paths.ts";
@@ -73,58 +71,47 @@ const textOf = (event: AgentEvent, name: string | undefined) => {
   return event.history.texts[name];
 };
 
-/** How many of the sections an edit touched its row names. */
-const SHOWN_SECTIONS = 3;
-
-const editOf = (old: string, now: string) => {
-  const [before, after] = [linesOf(old), linesOf(now)];
-  return fileEdit(before, after, lineChanges(before, after));
+/** How many lines came and went between two texts. */
+const lineCounts = (old: string, now: string) => {
+  const changes = lineChanges(linesOf(old), linesOf(now));
+  return {
+    added: changes.reduce((n, c) => n + c.newTo - c.newFrom, 0),
+    removed: changes.reduce((n, c) => n + c.to - c.from, 0),
+  };
 };
 
-/** What a change did to a file: how many lines came and went, over the sections they are in. */
+/** What a change did to a file, however large: how many lines came and went, or, in words, the rest. */
 const FileChange = ({
   event,
   change,
-  name,
 }: {
   event: AgentEvent;
   change: AgentFileChange;
-  /** The file, with the mark that it opens. */
-  name: ReactNode;
 }) => {
   const old = textOf(event, change.old_text);
   const now = textOf(event, change.new_text);
-  const edit = useMemo(
+  const counts = useMemo(
     () =>
-      old === undefined || now === undefined ? undefined : editOf(old, now),
+      old === undefined || now === undefined ? undefined : lineCounts(old, now),
     [old, now]
   );
   const did = fileChangeText(change);
-  const sections = edit?.sections ?? [];
-  const more = sections.length - SHOWN_SECTIONS;
   return (
-    <span className="flex max-w-full min-w-0 flex-col items-start gap-1">
-      <span className="flex max-w-full items-center gap-2">
-        {name}
-        {edit !== undefined && (
-          <span className="type-technical-sm flex flex-none gap-1.5">
-            {edit.added > 0 && (
-              <span className="text-tone-primary-fg">{`+${edit.added}`}</span>
-            )}
-            {edit.removed > 0 && (
-              <span className="text-tone-danger-fg">{`−${edit.removed}`}</span>
-            )}
-          </span>
-        )}
-      </span>
-      {(did !== "Edited" || edit === undefined || sections.length > 0) && (
-        <span className="type-secondary text-text-hint max-w-full truncate">
-          {did === "Edited" && sections.length > 0
-            ? `${sections.slice(0, SHOWN_SECTIONS).join(", ")}${more > 0 ? ` and ${more} more` : ""}`
-            : did}
+    <>
+      {counts !== undefined && (
+        <span className="type-technical-sm flex flex-none gap-1.5">
+          {counts.added > 0 && (
+            <span className="text-tone-primary-fg">{`+${counts.added}`}</span>
+          )}
+          {counts.removed > 0 && (
+            <span className="text-tone-danger-fg">{`−${counts.removed}`}</span>
+          )}
         </span>
       )}
-    </span>
+      {(did !== "Edited" || counts === undefined) && (
+        <span className="type-secondary text-text-hint truncate">{did}</span>
+      )}
+    </>
   );
 };
 
@@ -293,7 +280,7 @@ const ChangeRow = ({
     </span>
   );
   return (
-    <li className="group/row grid-cols-agent-change type-secondary hover:bg-table-row-hover grid min-h-12 items-start gap-x-5 gap-y-2 px-3 py-2.5">
+    <li className="group/row grid-cols-agent-change type-secondary hover:bg-table-row-hover grid min-h-12 items-center gap-x-5 gap-y-2 px-3 py-2">
       {change.option === undefined ? (
         <Button
           variant="plain"
@@ -304,22 +291,19 @@ const ChangeRow = ({
             setOpen(!open);
           }}
         >
-          <FileChange
-            event={event}
-            change={change}
-            name={
-              <span className="text-text-primary flex min-w-0 items-center gap-1.5">
-                {name}
-                <span className={cn("flex", open ? "-rotate-90" : "rotate-90")}>
-                  <ChevronIcon size="2xs" />
-                </span>
+          <span className="flex max-w-full items-center gap-2.5">
+            <span className="text-text-primary flex min-w-0 items-center gap-1.5">
+              {name}
+              <span className={cn("flex", open ? "-rotate-90" : "rotate-90")}>
+                <ChevronIcon size="2xs" />
               </span>
-            }
-          />
+            </span>
+            <FileChange event={event} change={change} />
+          </span>
         </Button>
       ) : (
-        <span className="flex min-w-0 flex-col items-start gap-1">
-          {name}
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex max-w-3/5 flex-none">{name}</span>
           <ChangedValue change={change} />
         </span>
       )}
