@@ -15,7 +15,7 @@ The Tailwind theme holds only these tokens. `tokens.css` resets Tailwind's whole
 
 ## 1. Character
 
-A dark, quiet desktop tool. One accent (lime) carries the accent and action signals; everything else is near-black and grey. Serif for page titles only; a mono face for anything technical (paths, ids, dates, captions). Surfaces are flat: elevation comes from one shade step and, on floating layers, a soft black shadow. No gradients, no emoji, no icon-per-row decoration. The page declares `color-scheme: dark`, so the system draws native controls such as scrollbars for a dark background; the app never styles a scrollbar.
+A dark, quiet desktop tool. One accent (lime) carries the accent and action signals; everything else is near-black and grey. Serif for page titles only; a mono face for anything technical (paths, ids, dates, commands). Surfaces are flat: elevation comes from one shade step and, on floating layers, a soft black shadow. No gradients, no emoji, no icon-per-row decoration. The page declares `color-scheme: dark`, so the system draws native controls such as scrollbars for a dark background; the app never styles a scrollbar.
 
 ## 2. Color
 
@@ -45,8 +45,6 @@ Grey ramp (dark → light):
 | `gray-800` | `#2c2c31` |
 | `gray-700` | `#3a3a41` |
 | `gray-600` | `#4a4a52` |
-| `gray-500` | `#80808b` |
-| `gray-400` | `#86868e` |
 | `gray-300` | `#8b8b93` |
 | `gray-250` | `#a0a0a8` |
 | `gray-200` | `#b4b4bb` |
@@ -102,26 +100,26 @@ Grouped by element. Each token points at one primitive, or at a meaning token wh
 
 Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 
-| Tone             | fg                 | bg             | border          |
-| ---------------- | ------------------ | -------------- | --------------- |
-| `tone.primary`   | `accent.primary`   | `lime-400/8`   | `lime-400/25`   |
-| `tone.attention` | `accent.attention` | `amber-400/8`  | `amber-400/25`  |
-| `tone.danger`    | `accent.danger`    | `red-400/8`    | `red-400/25`    |
-| `tone.yours`     | `accent.yours`     | `violet-400/8` | `violet-400/25` |
-| `tone.neutral`   | `gray-300`         | `gray-910`     | `gray-800`      |
+| Tone             | fg                 | bg            | border         |
+| ---------------- | ------------------ | ------------- | -------------- |
+| `tone.primary`   | `accent.primary`   | `gray-910`    | `gray-800`     |
+| `tone.attention` | `accent.attention` | `amber-400/8` | `amber-400/25` |
+| `tone.danger`    | `accent.danger`    | `red-400/8`   | `red-400/25`   |
+| `tone.yours`     | `accent.yours`     | `gray-910`    | `gray-800`     |
+| `tone.neutral`   | `gray-300`         | `gray-910`    | `gray-800`     |
 
 #### Text (shared across elements)
 
-| Token | Primitive | Element |
-| --- | --- | --- |
-| `text.primary` | `gray-50` | Titles, body, values |
-| `text.secondary` | `gray-200` | Secondary text, Details values |
-| `text.body` | `gray-150` | Card copy, palette rows |
-| `text.muted` | `gray-300` | Descriptions, banner text |
-| `text.hint` | `gray-400` | Helper text, Details keys, overflow counts |
-| `text.caption` | `gray-500` | Uppercase mono captions, chevrons, line counts |
-| `text.disabled` | `gray-600` | Disabled text and glyphs, inactive dots |
-| `text.faint` | `gray-700` | Line numbers |
+| Token            | Primitive  | Element                                    |
+| ---------------- | ---------- | ------------------------------------------ |
+| `text.primary`   | `gray-50`  | Titles, body, values                       |
+| `text.secondary` | `gray-200` | Secondary text, Details values             |
+| `text.body`      | `gray-150` | Card copy, palette rows                    |
+| `text.muted`     | `gray-300` | Descriptions, banner text                  |
+| `text.hint`      | `gray-300` | Helper text, Details keys, overflow counts |
+| `text.caption`   | `gray-300` | Chevrons, counts, meta                     |
+| `text.disabled`  | `gray-600` | Disabled text and glyphs, inactive dots    |
+| `text.faint`     | `gray-700` | Line numbers                               |
 
 #### Window and shell
 
@@ -141,16 +139,13 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `shell.nav-text` | `gray-300` | Inactive nav item; `text.primary` on hover |
 | `shell.nav-active-bg` | `gray-910` | Active nav item |
 | `shell.nav-active-text` | `gray-50` | Active nav item label |
-| `shell.nav-tree` | `gray-800` | 1px rule to the left of the nav items nested under another |
-| `shell.nav-count` | `gray-500` | Count at the end of a set's nav item |
+| `shell.nav-count` | `gray-300` | Count at the end of a set's nav item |
 | `shell.nav-drop-bg` | `lime-400/8` | A set, or New set, with dragged skills over it (§6 "Sets") |
 | `shell.nav-drop-border` | `accent.primary` | Its 2px outline |
 | `shell.nav-badge-bg` | `accent.primary` | Inbox count badge (digits `on-accent`) |
 | `shell.topbar-text` | `gray-300` | Command field placeholder and icon (`text.secondary` on hover), hub status label |
-| `shell.status-published` | `accent.primary` | Hub status dot, nothing to publish (halo `lime-400/15`) |
-| `shell.status-pending` | `accent.yours` | Hub status dot, skills to publish (halo `violet-400/18`) |
-| `shell.status-published-halo` | `0 0 0 3px lime-400/15` | The halo around the published dot (`shadow-status-published`) |
-| `shell.status-pending-halo` | `0 0 0 3px violet-400/18` | The halo around the to-publish dot (`shadow-status-pending`) |
+| `shell.status-published` | `accent.primary` | Hub status dot, nothing to publish |
+| `shell.status-pending` | `accent.yours` | Hub status dot, skills to publish |
 | `shell.logo-mark` | `accent.primary` | The X in the product mark |
 | `shell.logo-bg` | `gray-990` | Product mark tile |
 | `shell.logo-ring` | `gray-860` | 1px ring around the product mark |
@@ -176,7 +171,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `source-pill.bg` | `gray-910` | Source pill on Sources, inactive (label `text.secondary`) |
 | `source-pill.active-bg` | `gray-50` | Source pill on Sources, active |
 | `source-pill.active-text` | `on-accent` |  |
-| `source-pill.count` | `gray-400` | Skill count after the name of an inactive source pill: 4.8:1 on `source-pill.bg` |
+| `source-pill.count` | `gray-300` | Skill count after the name of an inactive source pill: 5.1:1 on `source-pill.bg` |
 | `source-pill.active-count` | `gray-600` | Skill count on the active source pill: 7.5:1 on `source-pill.active-bg`, the one use of `gray-600` as text, on a light fill |
 
 #### Status pills
@@ -186,13 +181,11 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `pill.update-bg` | `accent.primary` | Update pill |
 | `pill.update-text` | `on-accent` |  |
 | `pill.update-hover` | `accent.primary-hover` | The sidebar's update pill under the pointer |
-| `pill.neutral-bg` | `gray-860` | Not-published pill, fork pill, Read-only |
+| `pill.neutral-bg` | `gray-860` | Fork pill, a skill's set, Read-only |
 | `pill.neutral-hover` | `gray-800` |  |
 | `pill.neutral-text` | `gray-200` |  |
 | `pill.removed-bg` | `red-400/12` | Removed-from-source pill |
 | `pill.removed-text` | `accent.danger` |  |
-| `pill.folder-missing-bg` | `red-400/12` | Folder missing pill, a hub skill whose skill folder is gone |
-| `pill.folder-missing-text` | `accent.danger` |  |
 | `pill.disabled-bg` | `amber-400/10` | Disabled plugin pill |
 | `pill.disabled-text` | `accent.attention` |  |
 | `pill.version-bg` | `gray-880` | Plugin version |
@@ -207,11 +200,11 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `input.border-focus` | `gray-700` |  |
 | `input.border-invalid` | `accent.danger` | A field marked `aria-invalid`, focused or not |
 | `input.text` | `gray-50` |  |
-| `input.placeholder` | `gray-500` | Placeholder text and leading icon |
+| `input.placeholder` | `gray-300` | Placeholder text and leading icon |
 | `switch.on-track` | `accent.primary` | Switch on (full and compact) |
 | `switch.on-knob` | `on-accent` |  |
 | `switch.off-track` | `gray-850` | Switch off |
-| `switch.off-knob` | `gray-400` |  |
+| `switch.off-knob` | `gray-300` |  |
 | `progress.track` | `gray-800` | The progress bar's track while its run goes |
 | `progress.fill` | `text.muted` | Its fill while the run goes |
 | `progress.done` | `tone.primary.fg` | Once the run ended, the share that succeeded |
@@ -227,7 +220,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | --- | --- | --- |
 | `segmented.track-bg` | `gray-980` | Track |
 | `segmented.track-border` | `gray-870` |  |
-| `segmented.text` | `gray-50` | Unselected segment; `gray-400` once another segment is chosen |
+| `segmented.text` | `gray-50` | Unselected segment |
 | `segmented.yours-selected` | `accent.yours` | Your side chosen (label `on-accent`) |
 | `segmented.theirs-selected` | `accent.theirs` | Base version or update side chosen |
 | `segmented.both-selected` | `gray-50` | Both sides kept |
@@ -257,18 +250,17 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | Token | Primitive | Element |
 | --- | --- | --- |
 | `row.hover` | `gray-920` | Skills row hover |
-| `row.selected-bg` | `gray-900` | Selected Skills row |
-| `row.selected-bar` | `accent.primary` | 2px bar on the selected row |
+| `row.selected-bg` | `gray-900` | Selected row of a list, and the open agent's row |
 | `row.name` | `gray-50` | Row name, enabled |
 | `row.desc` | `gray-300` | Description line |
+| `row.edited` | `gray-300` | Pencil of an edited skill |
 | `row.chip-ring` | `shell.content-bg` | 2px ring behind overlapping agent client logos in rows |
-| `group.label` | `gray-300` | Source group caption |
-| `group.count` | `gray-500` | Count beside the caption |
-| `group.divider-label` | `gray-500` | Caption of the sub-group of skills in no agent client |
-| `subgroup.label` | `gray-400` | Caption of a section toggle: a plugin's subgroup under PLUGINS, a source in the Update skills dialog |
-| `subgroup.count` | `gray-500` | Count beside a plugin's caption |
+| `group.label` | `gray-100` | Source group caption |
+| `group.count` | `gray-300` | Count beside the caption |
+| `group.divider-label` | `gray-300` | Caption of the sub-group of skills in no agent client |
+| `subgroup.label` | `gray-100` | Caption of a section toggle: a plugin's subgroup under Plugins, a source in the Update skills dialog |
+| `subgroup.count` | `gray-300` | Count beside a plugin's caption |
 | `subgroup.source` | `gray-600` | The marketplace at the right end of a plugin's header. Below 4.5:1 on purpose: it is a secondary hint, and the plugin's name and count stay the first things read |
-| `list.guide` | `gray-700` | 1px guide line down the left of what a list's section toggle holds, under its chevron (§6 "Group header (lists)") |
 | `subgroup.hover` | `gray-920` | A section toggle under the pointer: a plugin's header, a source's header in the Update skills dialog |
 | `table.row-hover` | `gray-930` | Hover on Inbox update rows, server rows, agents and what an agent's sheet lists; the open agent's row |
 | `table.header-text` | `gray-200` | Column titles, lighter than the text of the rows under them |
@@ -280,18 +272,6 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | Token | Primitive | Element |
 | --- | --- | --- |
 | `set.red` … `set.pink` | `red-200`, `orange-200`, `amber-200`, `lime-200`, `green-200`, `teal-200`, `sky-200`, `blue-200`, `violet-200`, `pink-200` | A set's dot, in the ten colours the CLI names. Pale, so that a set's lime is never read as the accent |
-| `set.tag-text` | `gray-200` | A set's name on a row |
-| `set.chip-bg` | `gray-920` | A set's chip in the detail pane |
-| `set.chip-hover` | `gray-880` | The chip under the pointer |
-| `set.chip-text` | `gray-200` | Its name |
-
-#### Skill glyph
-
-| Token | Primitive | Element |
-| --- | --- | --- |
-| `glyph.idle` | `gray-400` | Dot or fork glyph: no action to take |
-| `glyph.update` | `accent.primary` | Dot or fork glyph of a skill with an update to apply |
-| `glyph.edited` | `accent.attention` | Pencil glyph |
 
 #### Agent client logos and toggle rows
 
@@ -328,23 +308,21 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `card.bg` | `gray-950` | Inbox card, file-tree card, expanded review file card, a skill's card on the Sources list, a notification |
 | `card.border` | `gray-870` |  |
 | `card.title` | `gray-50` |  |
-| `card.tag` | `gray-500` | Mono tag beside a card title |
+| `card.tag` | `gray-300` | Mono tag beside a card title |
 | `card.subrow-hover` | `gray-930` | Sub-rows inside the App card |
 | `add-card.hover-border` | `gray-700` | Border of a skill's card on the Sources list while hovered (the card is `card.bg` with a `card.border`) |
 | `add-card.selected-bg` | `lime-400/6` | A selected skill's card |
 | `add-card.selected-border` | `lime-400/50` |  |
 | `add-card.status-added` | `accent.primary` | Skill status: already added |
-| `add-card.status-taken` | `gray-400` | Skill status: name taken |
+| `add-card.status-taken` | `gray-300` | Skill status: name taken |
 | `add-card.status-remove` | `accent.danger` | Remove, in place of Added while hovered |
 | `round-check.bg` | `accent.primary` | Fill of a selected round check (check `on-accent`), §6 "Round check" |
 | `round-check.ring` | `gray-700` | Ring of a round check that is not selected |
 | `source-card.bg` | `gray-950` | Card of the open source on Sources |
 | `source-card.border` | `gray-870` |  |
 | `source-card.divider` | `gray-870` | Rule above the facts strip, and between its facts |
-| `source-card.tile-bg` | `gray-880` | Owner tile |
-| `source-card.tile-text` | `gray-200` | Owner's initial on the tile |
 | `source-card.name` | `gray-50` | Source name |
-| `source-card.fact-label` | `gray-400` | Fact label (Skills, Branch, Commit, Fetched) |
+| `source-card.fact-label` | `gray-300` | Fact label (Skills, Branch, Commit, Fetched) |
 | `source-card.fact-value` | `gray-50` | Fact value |
 | `banner.title` | `gray-50` | Banner title (bg/border/tile from `tone.*`) |
 | `banner.text` | `gray-300` |  |
@@ -361,15 +339,15 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `overlay.shadow` | `0 40px 100px -20px black/80` | Dialog, palette, sheet |
 | `popover.shadow` | `0 24px 60px -12px black/70` |  |
 | `popover.row-hover` | `gray-880` |  |
-| `popover.caption` | `gray-500` | Group captions |
+| `popover.caption` | `gray-100` | Group captions |
 | `menu.row-hover` | `gray-880` | Menu row pointed at or focused |
 | `menu.shadow` | `0 24px 60px -12px black/70` | Menu |
 | `palette.row-text` | `gray-150` |  |
 | `palette.row-active` | `gray-870` |  |
-| `palette.icon` | `gray-400` | Search icon and row icons |
+| `palette.icon` | `gray-300` | Search icon and row icons |
 | `palette.icon-active` | `accent.primary` | Row icon in the selected row |
 | `dialog.title` | `gray-50` |  |
-| `dialog.subtitle` | `gray-400` |  |
+| `dialog.subtitle` | `gray-300` |  |
 | `sheet.bg` | `gray-960` | History sheet body |
 | `sheet.border` | `gray-850` |  |
 | `sheet.handle` | `gray-700` | A sheet's handle on hover and while it drags |
@@ -392,13 +370,13 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `code.bg` | `gray-980` | Code pane, hunk block, the activity log's block of lines |
 | `code.filler` | `gray-940` | The empty side of a row of the merge dialog, under the shorter side of a change |
 | `code.border` | `gray-890` | Hunk block border, output block border |
-| `code.line-number` | `gray-400` | Line numbers: 5.3:1 on `code.bg`. On the added tint, where it falls to 4:1, a line number takes `code.prose` |
-| `code.frontmatter` | `gray-400` | Front-matter and keys |
+| `code.line-number` | `gray-300` | Line numbers: 5.3:1 on `code.bg`. On the added tint, where it falls to 4:1, a line number takes `code.prose` |
+| `code.frontmatter` | `gray-300` | Front-matter and keys |
 | `code.heading` | `gray-50` | Markdown headings |
 | `code.list` | `gray-150` | List items |
 | `code.prose` | `gray-250` | Prose |
 | `code.strong` | `gray-100` | Code in diff panes |
-| `code.context` | `gray-500` | Context lines around a change |
+| `code.context` | `gray-300` | Context lines around a change |
 | `markdown.code-bg` | `gray-850` | A code span in inline Markdown, such as a skill's description |
 | `markdown.code-text` | `gray-200` | Its text: 7.3:1 on `markdown.code-bg` |
 | `markdown.strong` | `gray-150` | Strong text in inline Markdown, brighter than the muted text around it |
@@ -406,7 +384,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `file-row.divider` | `gray-890` |  |
 | `file-row.path` | `gray-200` | Path |
 | `file-row.path-open` | `gray-50` | Path of the file whose pane is open |
-| `file-row.meta` | `gray-500` | Line count or size at the row's end |
+| `file-row.meta` | `gray-300` | Line count or size at the row's end |
 | `file-row.edited-label` | `accent.attention` | Status of a file the user changed |
 | `diff.added-bg` | `lime-400/12` | Added line tint (marker `accent.primary`) |
 | `diff.removed-bg` | `red-400/8` | Removed line tint (marker `accent.danger`) |
@@ -422,7 +400,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `diff.theirs-word` | `blue-400/30` | Its changed text |
 | `diff.file-pending` | `accent.attention` | File dot while changes remain |
 | `diff.file-done` | `accent.primary` | File dot when every change is decided |
-| `diff.file-merged` | `gray-500` | File dot of a file that merged with no conflict and no side picked |
+| `diff.file-merged` | `gray-300` | File dot of a file that merged with no conflict and no side picked |
 | `diff.progress-done` | `accent.primary` | Progress segment, decided |
 | `diff.progress-pending` | `gray-850` | Progress segment, pending |
 
@@ -431,7 +409,7 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | Token | Primitive | Element |
 | --- | --- | --- |
 | `timeline.connector` | `gray-800` | 1px line between the chevrons of the History sheet |
-| `timeline.meta` | `gray-500` | Relative time under an entry |
+| `timeline.meta` | `gray-300` | Relative time under an entry |
 
 #### Startup checks
 
@@ -442,31 +420,29 @@ Tone triples `{ fg, bg, border }` for banners, notices and icon tiles:
 | `check.fail-bg` | `red-400/12` | Failure mark tile |
 | `check.fail-mark` | `accent.danger` |  |
 | `check.wait-bg` | `gray-880` | Pending mark tile |
-| `check.wait-mark` | `gray-500` |  |
+| `check.wait-mark` | `gray-300` |  |
 | `check.label` | `gray-50` | Check title |
 | `check.label-pending` | `gray-300` | Check title while waiting or running |
-| `check.detail` | `gray-400` | Mono detail line |
+| `check.detail` | `gray-300` | Mono detail line |
 
 #### MCP servers
 
 | Token | Primitive | Element |
 | --- | --- | --- |
-| `server.transport-bg` | `gray-880` | Transport pill |
-| `server.transport-text` | `gray-200` |  |
-| `server.command` | `gray-500` | Command / URL under the name |
+| `server.command` | `gray-300` | Command / URL under the name |
 | `server.tools` | `gray-200` | Tool count |
 | `server.tools-auth` | `accent.attention` | A server that needs sign-in |
 | `server.tools-fail` | `accent.danger` | A server whose handshake failed |
-| `server.tools-none` | `gray-500` | A server not checked yet |
+| `server.tools-none` | `gray-300` | A server not checked yet |
 | `server.versions` | `accent.attention` | Version count when agent configurations disagree |
 
 ### Contrast rules
 
-Every text colour token reaches at least 4.5:1 (WCAG AA) on the backgrounds it is used on: the shell, page, card, sheet, overlay (palette, dialog, popover, toast), input and code backgrounds, the row and table hover fills, and the button and pill fills. The tightest pairs are `text.caption` (`gray-500`) on `row.hover` at 4.54:1 and `text.muted` (`gray-300`) on `palette.row-active` at 4.69:1.
+Every text colour token reaches at least 4.5:1 (WCAG AA) on the backgrounds it is used on: the shell, page, card, sheet, overlay (palette, dialog, popover, toast), input and code backgrounds, the row and table hover fills, and the button and pill fills. The tightest pair is `text.muted` (`gray-300`) on `palette.row-active` at 4.69:1.
 
 - Body text is `text.primary`–`text.muted`. `text.hint` and `text.caption` are for helper text, keys, captions, counts, meta and placeholders.
-- `text.hint` and `text.caption` reach 4.5:1 on the surfaces and hover fills above, not on lighter fills. On `palette.row-active`, a button fill or a pill, use `text.muted` or lighter: a palette row's hint turns `text.muted` while the row is selected.
-- `gray-500` is the darkest grey for text a person needs to read. `text.disabled` and `text.faint` (`gray-600`, `gray-700`) stay below 4.5:1, so use them only for disabled controls, which WCAG exempts, and for line numbers and marks that are not content.
+- A caption, the title of a section or of a group, is lighter and heavier than the text under it: `type.caption` in `text.primary`, `group.label`, `subgroup.label` or `popover.caption`.
+- `gray-300` is the darkest grey for text a person needs to read. `text.disabled` and `text.faint` (`gray-600`, `gray-700`) stay below 4.5:1, so use them only for disabled controls, which WCAG exempts, and for line numbers and marks that are not content.
 - Check a new pairing before you use it, and keep it at 4.5:1 or more.
 - Never put alpha-muted text on accent fills.
 
@@ -483,45 +459,44 @@ Each row is a type token: a role with its face, size, weight, line height, track
 | `type.review-title` | serif | 52 | 400 |  |  |  | Review title |
 | `type.dialog-title` | serif | 36 | 400 |  |  |  | Dialog and sheet title, the drop overlay's title |
 | `type.startup-title` | serif | 48 | 400 | 1 | -0.02em |  | Startup title |
-| `type.check-detail` | mono | 12.5 | 400 | 1.5 |  |  | Startup check detail (`check.detail`) |
+| `type.check-detail` | mono | 13 | 400 | 1.5 |  |  | Startup check detail (`check.detail`) |
 | `type.check-hint` | sans | 13 | 400 | 1.5 |  |  | Startup check hint callout (`text.secondary`) |
-| `type.skill-name` | sans | 30 | 600 |  | -0.035em |  | Detail pane skill name, selectable |
+| `type.skill-name` | sans | 28 | 500 |  | -0.01em |  | Detail pane skill name, selectable |
 | `type.body` | sans | 14 | 400 |  |  |  | Body, palette rows |
 | `type.input` | sans | 14 | 400 |  |  |  | Text inputs and search fields |
 | `type.input-mono` | mono | 14 | 400 |  |  |  | Inputs that take a URL or a command |
 | `type.row-name` | sans | 14 | 500 |  |  |  | Row name |
-| `type.row-desc` | sans | 12.5 | 400 |  |  |  | Row description (`text.muted`, single line, ellipsis) |
+| `type.row-desc` | sans | 13 | 400 |  |  |  | Row description (`text.muted`, single line, ellipsis) |
 | `type.secondary` | sans | 13 | 400 |  |  |  | Secondary line (`text.hint`) |
 | `type.table-header` | sans | 13 | 500 |  |  |  | Column titles of every table (`table.header-text`) |
 | `type.button` | sans | 14 |  |  |  |  | Buttons; the variant sets the weight (600 primary, 500 others) |
-| `type.button-sm` | sans | 13.5 |  |  |  |  | Small buttons |
-| `type.pill` | sans | 11.5 | 600 |  |  |  | Pills, the letter of a monogram logo |
-| `type.segment` | sans | 12.5 | 500 |  |  |  | Segmented control labels |
-| `type.caption` | mono | 10.5 | 400 |  | 0.16em | upper | Captions (`text.caption`) |
-| `type.technical` | mono | 12.5 | 400 |  |  |  | Paths, ids, dates, commands; a skill's origin in the detail header (`text.caption`) |
+| `type.button-sm` | sans | 13 |  |  |  |  | Small buttons |
+| `type.pill` | sans | 12 | 600 |  |  |  | Pills, the letter of a monogram logo |
+| `type.segment` | sans | 13 | 500 |  |  |  | Segmented control labels |
+| `type.caption` | sans | 13 | 500 |  |  |  | Titles of sections and groups (`text.primary`), in sentence case |
+| `type.technical` | mono | 13 | 400 |  |  |  | Paths, ids, dates, commands; a skill's origin in the detail header (`text.caption`) |
 | `type.technical-sm` | mono | 12 | 400 |  |  |  | Details values (`text.secondary`), file status in the History sheet, the count beside a group header |
-| `type.code` | mono | 12.5 | 400 | 1.75 |  |  | Code pane |
+| `type.code` | mono | 13 | 400 | 1.75 |  |  | Code pane |
 | `type.markdown-code` | mono | 0.9em |  |  |  |  | A code span in inline Markdown, sized to the text around it |
-| `type.brand` | sans | 14 | 600 |  | -0.01em |  | Product name in the sidebar |
+| `type.brand` | sans | 14 | 600 |  |  |  | Product name in the sidebar |
 | `type.machine-label` | sans | 12 | 400 |  |  |  | Machine label under the product name (`text.muted`) |
 | `type.nav` | sans | 14 | 500 |  |  |  | Nav item |
 | `type.command-field` | sans | 13 | 400 |  |  |  | Command field placeholder |
-| `type.key-hint` | mono | 11 | 400 |  |  |  | Key hint (`esc`, `⌘K`) |
+| `type.key-hint` | mono | 12 | 400 |  |  |  | Key hint (`esc`, `⌘K`) |
 | `type.status` | sans | 13 | 500 |  |  |  | Publish status label in the title bar (`shell.topbar-text`) |
-| `type.palette-input` | sans | 17 | 400 |  |  |  | Palette search input |
+| `type.palette-input` | sans | 16 | 400 |  |  |  | Palette search input |
 | `type.palette-hint` | mono | 12 | 400 |  |  |  | Hint at the end of a palette row, keys in the palette footer |
 | `type.palette-footer` | sans | 12 | 400 |  |  |  | Palette footer (`text.hint`) |
-| `type.detail-desc` | sans | 14.5 | 400 | 1.5 |  |  | Detail pane description (`text.muted`, `text-wrap:pretty`), selectable |
+| `type.detail-desc` | sans | 14 | 400 | 1.5 |  |  | Detail pane description (`text.muted`, `text-wrap:pretty`), selectable |
 | `type.banner-title` | sans | 14 | 500 |  |  |  | Banner title (`banner.title`); its text is `type.secondary` in `banner.text` |
 | `type.source-name` | sans | 16 | 500 |  |  |  | Source name on the card of the open source (`source-card.name`) |
-| `type.timeline-entry` | sans | 13.5 | 400 | 20px |  |  | Timeline entry subject (`text.primary`); its line height is `timeline.line`, so the chevron beside it sits on the first line |
+| `type.timeline-entry` | sans | 13 | 400 | 20px |  |  | Timeline entry subject (`text.primary`); its line height is `timeline.line`, so the chevron beside it sits on the first line |
 | `type.timeline-meta` | sans | 12 | 400 |  |  |  | Timeline entry meta (`text.caption`) |
 | `type.notice` | sans | 13 | 400 | 1.5 |  |  | Stale bar text |
-| `type.server-name` | sans | 14.5 | 500 |  |  |  | Server name in a server row (`text.primary`) |
-| `type.transport-pill` | mono | 11.5 | 500 |  |  |  | Transport pill (`server.transport-text` on `server.transport-bg`) |
+| `type.server-name` | sans | 14 | 500 |  |  |  | Server name in a server row (`text.primary`) |
 | `type.settings-label` | sans | 14 | 500 |  |  |  | Settings section label (`text.primary`); the line under it is `type.secondary` in `text.muted` |
-| `type.plugin-name` | sans | 30 | 600 |  | -0.035em |  | Detail pane plugin name, selectable |
-| `type.plugin-tile` | sans | 17 | 600 |  | -0.01em |  | The letter of a plugin's monogram tile |
+| `type.plugin-name` | sans | 28 | 500 |  | -0.01em |  | Detail pane plugin name, selectable |
+| `type.plugin-tile` | sans | 16 | 600 |  |  |  | The letter of a plugin's monogram tile |
 | `type.tab` | sans | 14 | 500 |  |  |  | Tab labels |
 | `type.version-pill` | mono | 12 | 500 |  |  |  | A plugin's version pill |
 
@@ -571,7 +546,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `detail.padding` | 34 40 48 | `pt-detail-top px-detail pb-detail-bottom` | Detail pane content |
 | `detail.max-width` | 900 | `max-w-detail` |  |
 | `detail.section-gap` | 28 | `gap-detail-section` | Header → agents → files → details/history |
-| `detail.header-gap` | 12 | `gap-detail-header` | Name row (with the action row at its right end) → notices → description: the warning of skills that share a name, then the banner |
+| `detail.header-gap` | 12 | `gap-detail-header` | Name row (with the action row at its right end) → sets → notices → description: the warning of skills that share a name, then the banner |
 | `detail.columns-gap` | 40 | `gap-detail-columns` | Details ↔ History |
 | `detail.kv-gap` | 12 12 | `gap-detail-kv` | Details key/value grid (row, column) |
 | `detail.kv-key-width` | 96 | `w-detail-key` |  |
@@ -587,26 +562,23 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 
 | Token | px | Class | Element |
 | --- | --- | --- | --- |
-| `row.padding` | 11 12 11 14 | `py-row pr-row-right pl-row-left` | Split list row |
-| `row.gap` | 12 | `gap-row` | Glyph → text |
-| `row.line-gap` | 3 | `gap-row-line` | Name row → description |
-| `row.tags-gap` | 10 | `gap-row-tags` | Between the sets on a row |
-| `row.tags-top` | 1 | `pt-row-tags-top` | Above the line of sets, besides `row.line-gap` |
-| `row.tag-max-width` | 110 | `max-w-row-tag` | A set on a row that shows several; one alone takes the line |
+| `row.padding` | 12 12 12 14 | `py-row pr-row-right pl-row-left` | Split list row |
+| `row.gap` | 12 | `gap-row` | Plugin tile → text |
+| `row.line-gap` | 2 | `gap-row-line` | Name row → description |
+| `row.tags-gap` | 6 | `gap-row-tags` | Between the sets on a row |
+| `row.tags-top` | 4 | `pt-row-tags-top` | Above the line of sets, besides `row.line-gap` |
+| `row.tag-max-width` | 130 | `max-w-row-tag` | A set on a row that shows several; one alone takes the line |
 | `row.inline-gap` | 8 | `gap-row-inline` | Name → pills → chips |
 | `row.spacing` | 2 | `gap-rows`, `pt-rows` | Between rows; `pt-rows` on a row of the Skills list, which places each row itself |
-| `row.glyph-col` | 18 | `w-row-glyph` | Glyph column |
-| `row.off` | 50% | `opacity-row-off` | Opacity of a row in no agent client, and of a disabled plugin's row on Plugins: washed out |
+| `row.off` | 50% | `opacity-row-off` | Opacity of a row in no agent client, and of a disabled plugin's row on Plugins: washed out, unless the skill has an error |
 | `group.padding` | 4 14 8 | `pt-group-top px-group pb-group-bottom` | Group header |
 | `group.spacing` | 16 | `pt-group-spacing` | Above each group but the first, outside its pinned header |
 | `group.header-height` | 30 | `min-h-group-header`, `top-group-header` | Least height of a group header; a plugin's header pins this far down, under its group's |
 | `group.gap` | 8 | `gap-group` | Label → count |
-| `subgroup.padding` | 6 14 | `py-subgroup-y px-subgroup-x` | A section toggle: a plugin's header under PLUGINS, a source's header in the Update skills dialog |
+| `subgroup.padding` | 6 14 | `py-subgroup-y px-subgroup-x` | A section toggle: a plugin's header under Plugins, a source's header in the Update skills dialog |
 | `subgroup.spacing` | 8 | `pt-subgroup-top` | Above a plugin's header, but the first in its group |
-| `subgroup.indent` | 28 | `pl-subgroup-indent` | Left inset of one level of nesting under a section toggle: a group's rows and plugin headers in the Skills list, clear of the group's guide line, and a source's rows in the Update skills dialog |
-| `subgroup.nested` | 56 | `pl-subgroup-nested` | Left inset of two levels of nesting: a plugin's rows, whose glyph sits under the plugin's name |
-| `list.guide-inset` | 20 | `left-list-guide` | The guide line's offset from the list's left edge, under a group's chevron |
-| `list.guide-nested-inset` | 48 | `left-list-guide-nested` | The second guide line's offset, under a plugin's chevron |
+| `subgroup.indent` | 20 | `pl-subgroup-indent` | Left inset of one level of nesting under a section toggle: a group's rows and plugin headers in the Skills list, and a source's rows in the Update skills dialog |
+| `subgroup.nested` | 40 | `pl-subgroup-nested` | Left inset of two levels of nesting: a plugin's rows |
 | `table.header-height` | 40 | `h-table-header` | Sticky header (servers, agents) |
 | `table.row-padding` | 16 | `p-table-row` | Server rows, agents |
 | `table.col-gap` | 24 | `gap-x-table-col` |  |
@@ -657,7 +629,6 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `agent-toggle.height` | 30 | `h-agent-toggle` | Agent client toggle row |
 | `agent-toggle.padding` | 8 | `px-agent-toggle` |  |
 | `agent-toggle.gap` | 8 | `gap-agent-toggle` | Logo → name → switch |
-| `caption-toggle.hang` | 36 | `-ml-caption-toggle-hang`, `pl-caption-toggle-hang` | How far a caption toggle's chevron hangs left of the caption |
 | `logo.overlap` | −6 to −8 |  | Negative margin between stacked logos |
 | `logo.ring` | 2 | `ring-logo` | Ring width |
 | `logo.padding` | 3–5 |  | Inner padding by size (3 at 20px, 4 at 24–26, 5 at 28) |
@@ -804,28 +775,30 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 
 | Token | px | Element |
 | --- | --- | --- |
-| `button.radius` | 9999 | All buttons |
+| `button.radius` | 10 | All buttons, the filter chip, source pills, choice pills |
 | `button.icon-radius` | 6 or 50% | Small icon buttons |
-| `pill.radius` | 9999 | Status pills, filter chip, source pills, version pill |
+| `pill.radius` | 6 | Status pills, version pill, the tags of the filter chip's panel |
 | `switch.radius` | 9999 | Track and knob |
 | `checkbox.radius` | 50% | Popover checkbox |
-| `segmented.radius` | 9999 | Track and segments |
+| `segmented.radius` | 10 | Track |
+| `segmented.segment-radius` | 8 | A segment |
 | `tabs.list-radius` | 10 | Track of the tabs |
 | `tabs.trigger-radius` | 8 | A tab |
 | `logo.radius` | 50% | Agent client logo |
+| `logo.toggle-radius` | 9999 | The ring of a logo toggle |
+| `progress.radius` | 9999 | Progress bar |
 | `agent-picker.row-radius` | 10 | Row of the agent picker |
 | `add-skill.row-radius` | 10 | Skill row of the Add skill dialog |
 | `update-skills.row-radius` | 10 | Skill row of the Update skills dialog |
 | `shell.nav-radius` | 10 | Nav item |
 | `set.dot-radius` | 50% | A set's dot |
-| `set.chip-radius` | 9999 | A set's chip in the detail pane |
 | `drag-label.radius` | 10 | The label beside the pointer while skills are dragged |
 | `shell.logo-radius` | 8 | Sidebar product mark |
-| `shell.status-radius` | 9999 | Hub status |
+| `shell.status-radius` | 10 | Hub status |
 | `shell.status-dot-radius` | 50% | The publish status dot (`rounded-shell-status-dot`) |
-| `shell.command-radius` | 9999 | Command field |
+| `shell.command-radius` | 10 | Command field |
 | `shell.panel-radius` | 14 | Main panel |
-| `input.radius` | 9999 | Inputs and search fields |
+| `input.radius` | 10 | Inputs and search fields |
 | `textarea.radius` | 12 | Text area |
 | `row.radius` | 12 | Split list rows |
 | `table.row-radius` | 14 | Server rows |
@@ -839,7 +812,6 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `add-card.radius` | 16 | A skill's card on the Sources list, and its row's focus outline |
 | `round-check.radius` | 50% | Hit area and focus outline of a round check |
 | `source-card.radius` | 18 | Card of the open source on Sources |
-| `source-card.tile-radius` | 10 | Its owner tile |
 | `hunk.radius` | 14 | Hunk block |
 | `hunk.pane-radius` | 10 | Yours / theirs panes (outer corners only) |
 | `diff.segment-radius` | 4 | Progress segment |
@@ -852,9 +824,9 @@ Radii are scoped the same way. Same-named steps across elements are independent.
 | `log.output-radius` | 10 | The activity log's block of lines |
 | `palette.radius` | 20 |  |
 | `palette.row-radius` | 12 | Palette rows |
-| `key-hint.radius` | 9999 | Key hint |
+| `key-hint.radius` | 6 | Key hint |
 | `toast.radius` | 12 | Sonner's `--border-radius` |
-| `floating-bar.radius` | 9999 |  |
+| `floating-bar.radius` | 16 |  |
 | `check.mark-radius` | 50% | Startup status circle |
 | `check.hint-radius` | 8 | Startup check hint callout (`tone.danger` for a failure, `tone.attention` for a warning: bg + 1px border) |
 | `startup.logo-radius` | 12 | Product mark on the startup layer |
@@ -871,19 +843,20 @@ Finder in this file means the platform's file manager. `src/lib/reveal.ts` names
 
 ### Values
 
-The value of a label/value pair (a `<dd>`: the skill's Details, a source's facts, Settings › Storage) is selectable, so it can be copied; its label is not. A value that is a link (`src/components/selectable-link.tsx`) opens on a click, while a drag across it selects its text and opens nothing.
+The value of a label/value pair (a `<dd>`: the skill's Details, Settings › Storage) is selectable, so it can be copied; its label is not. A value that is a link (`src/components/selectable-link.tsx`) opens on a click, while a drag across it selects its text and opens nothing.
 
 ### Buttons (height / padding / colours)
 
 - **Primary** – `button.primary-height` / 0 `button.primary-padding-x` / `button.primary-bg`, `button.primary-text`, 600; hover `button.primary-hover`. Disabled: `opacity:.3` and inert, never a grey fill.
 - **Secondary** – `button.secondary-height` / 0 `button.secondary-padding-x` / `button.secondary-bg`, `button.secondary-text`, 500; hover `button.secondary-hover`.
 - **Ghost** – `button.ghost-height` / 0 `button.ghost-padding-x` / `button.ghost-bg`, `button.ghost-text` (or `text.muted`); hover `button.ghost-hover`, `text.primary`.
-- **Small, wrapping** – for a label that may wrap, such as Show all under HISTORY: at least 34 high, 6 `button.ghost-padding-x`, left-aligned; the label wraps in `timeline.line` lines and the button grows with them, never clipped or scrolled.
+- **Small, wrapping** – for a label that may wrap, such as Show all under History: at least 34 high, 6 `button.ghost-padding-x`, left-aligned; the label wraps in `timeline.line` lines and the button grows with them, never clipped or scrolled.
 - **Plain, inline** – no fill, no padding, no radius, as tall as its text; `button.ghost-text`, hover `text.primary`. For a line of text that expands, such as an entry of the History sheet; small (`sm`) with its padding, a toast's action (§6 "Toast action").
 - **Accent, inline** – the plain inline shape in `accent.primary`, 500, hover `accent.primary-hover`. Only for the call to action at the end of a list's group header, such as Import all, so it sits apart from the plain inline buttons, and for See more at the end of a long description in the detail pane.
 - **Group label, inline** – the plain inline shape in `group.label`, 500, hover `text.primary`. Only for an action a list's group header shows on hover, such as View source, so it reads as part of the header.
 - **Link, inline** – the plain inline shape in `text.secondary`, 500, hover `text.primary` and underlined. Only for a link-like action inside a line of text that opens something, such as See changes on a row of the Update skills dialog.
-- **Danger** – ghost in `button.danger-text` on `button.danger-bg`; hover `button.danger-hover`.
+- **Danger** – ghost in `button.danger-text` on `button.danger-bg`; hover `button.danger-hover`. For the confirm of a dialog.
+- **Quiet danger** – secondary at rest; hover `button.danger-text` on `button.danger-hover`. For a button that opens such a dialog, such as Remove or Unlink.
 - **Icon** – `button.icon-size` square, `button.radius` or `button.icon-radius`, `button.ghost-bg`; hover `button.ghost-hover`.
 - **Morph button** – a button that turns into another (`MorphButton`, `src/components/morph-button.tsx`, on `useMorph` in `src/lib/use-morph.ts`, which the title bar's app update pill uses too): when the state it shows changes, its width and colours ease from the old look to the new over `.2s`, ease-out, instead of jumping. The new label shows at once, clipped while the width catches up; a change in the middle of an ease starts from where it is. Reduced motion changes at once. For a button whose label, spinner or variant follows a state, such as the App section's update button (§6 "Settings") and a pending button whose spinner goes inside it (§6).
 - **Filter row** – the controls of a list's filter row (§2.2 "Filter row"), `Button` variants: the Filter button (`filter`, `filter.height` / 12 / `filter.bg`, `filter.text`, 500; hover `text.primary`; `filter-active` with `filter.active-bg`, `filter.active-text` while a filter is applied, its count a `Badge`, §6 "Pills (status)"); the sort toggle (`filter-toggle`, 28 / 8) and the expand toggle (`filter-toggle`, a 28 square) in `filter.sort-text` on `button.ghost-bg`, hover `button.ghost-hover`, `text.primary`, disabled at 50% like a pending segmented control; a filter chip's cross (`filter-chip`, a 22 square inside the chip, no fill of its own, hover `filter.chip-hover`, `text.primary`).
@@ -899,21 +872,19 @@ A primary button whose command can be stopped, such as Add on the Add skills bar
 
 ### Stop pill
 
-A source pill whose command runs, such as a source being added (`src/components/stop-pill.tsx`): `source-pill.bg`, `pill.radius`, `type.button-sm` `text.secondary`, a `sm` `Spinner` before its label. Pointing at it or focusing it swaps the spinner for an `xs` cross in the same cell, so nothing moves; a click stops the command. It is `aria-busy` and named by what a click does, such as Stop adding acme/skills.
+A source pill whose command runs, such as a source being added (`src/components/stop-pill.tsx`): `source-pill.bg`, `button.radius`, `type.button-sm` `text.secondary`, a `sm` `Spinner` before its label. Pointing at it or focusing it swaps the spinner for an `xs` cross in the same cell, so nothing moves; a click stops the command. It is `aria-busy` and named by what a click does, such as Stop adding acme/skills.
 
 ### Pills (status)
 
 shadcn's Badge (`src/components/ui/badge.tsx`); a pill that is a button is `BadgeButton`, the Badge on a `<button>`. Height `pill.height`, padding 0 `pill.padding-x`, `pill.radius`, `type.pill`; a plugin's version takes `type.version-pill`. The same Badge draws the Filter button's round count badge (`filter-count`: `filter.badge`, `filter.badge-bg`), `type.key-hint` `on-accent`.
 
-- Not published: `pill.neutral-*`. A hub skill the hub holds no branch of.
-- Folder missing: `pill.folder-missing-*`. A hub skill whose skill folder is gone.
-- Duplicate: `pill.neutral-*`. A skill that an agent sees beside another skill of the same name, the one each SKILL.md gives. A skill row carries these three status pills and no other.
+- Update: `pill.update-*`. A skill with an update to apply. The one pill a skill row carries.
 - Disabled (plugin): `pill.disabled-*`.
 - Version (plugin): `pill.version-*`.
-- Fork: `pill.neutral-*`, hover `pill.neutral-hover`, the 12px fork glyph then the fork's name. In the detail header of the original of a fork made under a new name, one per fork; it opens the fork.
+- Fork: `pill.neutral-*`, hover `pill.neutral-hover`, "Forked as" and the fork's name. In the detail header of the original of a fork made under a new name, one per fork; it opens the fork.
 - Update (sidebar): `pill.update-*`, hover `pill.update-hover`, 20 high, the `2xs` arrow-up icon then how many updates the app offers. §6 "Sidebar" places it.
 
-A skill row whose banner (§6 "Banner (detail pane)") has tone `attention` or `danger` shows an `AlertTriangleIcon` (`xs`) in `tone.attention.fg` after the name and pill, whatever the banner's tone; its accessible name is the banner's title. A row whose pill already says the banner's title, Folder missing, shows no triangle. The banner tile keeps the circled `AlertIcon`. Other banner tones put nothing on the row.
+An edited skill has a `PencilIcon` (`xs`) in `row.edited` right after its name on the row, titled Edited locally: one that holds edits its source or the hub lacks, the `modified` of its `state`, whatever its source. The last thing after the name and the Update pill is an `AlertTriangleIcon` (`xs`), when something is wrong with the skill: in `tone.danger.fg` when its banner (§6 "Banner (detail pane)") has tone `danger`, such as Folder missing, else in `tone.attention.fg`, when the banner has tone `attention` or an agent sees the skill beside another of the same name, the one each SKILL.md gives (Duplicate). Its accessible name and tooltip are the banner's title, Duplicate, or both. The banner tile keeps the circled `AlertIcon`. Nothing else puts a mark on the row: a fork and a skill never published say so in the detail pane.
 
 ### Switch
 
@@ -921,13 +892,13 @@ A skill row whose banner (§6 "Banner (detail pane)") has tone `attention` or `d
 
 ### Caption toggle
 
-The heading of a detail pane section that collapses (`src/components/caption-toggle.tsx`), the trigger of a shadcn Collapsible: a `xs` chevron in `text.caption`, the caption in `type.caption` `text.caption`, then its count in `type.technical-sm` `text.hint`, `group.gap` apart, `group.padding` on the left. Its chevron hangs left of the caption by `caption-toggle.hang`, so the caption lines up with the pane's other captions, and the open section's list runs a `list.guide` line under the chevron (§6 "Group header (lists)"). `row.radius`, `subgroup.hover` under the pointer. The chevron turns 90° while the section is open, with no transition.
+The heading of a detail pane section that collapses (`src/components/caption-toggle.tsx`), the trigger of a shadcn Collapsible: the caption in `type.caption` `text.primary`, its count in `type.technical-sm` `text.hint`, then a `2xs` chevron in `text.caption`, `group.gap` apart. Its 8px padding hangs out on the left, so the caption lines up with the pane's other captions. `row.radius`, `subgroup.hover` under the pointer. The chevron points down, and up while the section is open, with no transition.
 
-### Agents (detail pane AGENTS)
+### Agents (detail pane Agents)
 
 A caption toggle (§6 "Caption toggle") with the count of agent clients that see the skill out of all of them, so the count matches the logos. It starts collapsed on every skill.
 
-Collapsed, a line under the caption shows the logos of the clients that see the skill, inset like the open list with the guide line under the chevron: 20px, `logo.overlap` apart, each overlapping the one before it. Bundled logos come before monograms; among the bundled logos, Universal's clients come first; each part runs by name. At most 30 logos; a "+n" in `type.technical-sm` `text.hint` stands for the rest, and its hover card lists them (§6 "Hover card"). In a narrow pane the logos wrap. Each logo names its client in a Tooltip and, pointed at, rises 4px above its neighbours, like an icon in the Dock; the box that takes the pointer stays in place. Nothing shows under the caption when no client sees the skill.
+Collapsed, a line under the caption shows the logos of the clients that see the skill: 20px, `logo.overlap` apart, each overlapping the one before it. Bundled logos come before monograms; among the bundled logos, Universal's clients come first; each part runs by name. At most 30 logos; a "+n" in `type.technical-sm` `text.hint` stands for the rest, and its hover card lists them (§6 "Hover card"). In a narrow pane the logos wrap. Each logo names its client in a Tooltip and, pointed at, rises 4px above its neighbours, like an icon in the Dock; the box that takes the pointer stays in place. Nothing shows under the caption when no client sees the skill.
 
 Open, the logos give way to a list in three columns, inset the same way: Universal first, then every other client by name, the same order on every skill whatever is on. The clients that read Universal's folder have no row of their own: Universal's row stands for them. Each is a toggle row (`src/components/agent-toggle.tsx`): one button, `agent-toggle.height`, `agent-toggle.padding`, `agent-toggle.gap`, `row.radius`; a 16px logo (Universal's first three clients, stacked), the name in `type.secondary`, a compact switch at the end.
 
@@ -951,7 +922,7 @@ The "+n" button opens the agent picker, a dialog (§6 "Dialog") titled by where 
 
 ### Checkbox (popover)
 
-shadcn's Checkbox (`src/components/ui/checkbox.tsx`). 16×16 round, inset ring 1.5px `checkbox.ring`; checked: `checkbox.checked-bg` fill, `checkbox.check` mark; mixed, for a box that stands for several of which some are checked: the same fill with a `checkbox.check` dash. In a dialog the same mark sits beside a `type.body` `text.primary` label, with a `type.secondary` `text.muted` line under it when the choice needs explaining. A row of the Filter popover's AGENTS is the label of its checkbox, so the whole row is the hit target and shows the focus ring.
+shadcn's Checkbox (`src/components/ui/checkbox.tsx`). 16×16 round, inset ring 1.5px `checkbox.ring`; checked: `checkbox.checked-bg` fill, `checkbox.check` mark; mixed, for a box that stands for several of which some are checked: the same fill with a `checkbox.check` dash. In a dialog the same mark sits beside a `type.body` `text.primary` label, with a `type.secondary` `text.muted` line under it when the choice needs explaining. A row of the Filter popover's Agents is the label of its checkbox, so the whole row is the hit target and shows the focus ring.
 
 ### Radio group
 
@@ -959,13 +930,13 @@ One choice among a few (`src/components/ui/radio-group.tsx`): a column of rows `
 
 ### Segmented control
 
-shadcn's Toggle Group (`src/components/ui/toggle-group.tsx`), one of: the segments are radios, Tab reaches the chosen one, the arrow keys move between them and Space or Enter chooses. One segment is always chosen: a click on the chosen one does nothing. Track `segmented.track-bg`, `segmented.track-border`, `segmented.radius`, `segmented.padding`, `segmented.gap`. Segments `segmented.height`, `segmented.radius`, `type.segment`. The selected segment fills with its meaning colour (`segmented.*-selected`) and `on-accent`; the others are transparent in `segmented.text`.
+shadcn's Toggle Group (`src/components/ui/toggle-group.tsx`), one of: the segments are radios, Tab reaches the chosen one, the arrow keys move between them and Space or Enter chooses. One segment is always chosen: a click on the chosen one does nothing. Track `segmented.track-bg`, `segmented.track-border`, `segmented.radius`, `segmented.padding`, `segmented.gap`. Segments `segmented.height`, `segmented.segment-radius`, `type.segment`. The selected segment fills with its meaning colour (`segmented.*-selected`) and `on-accent`; the others are transparent in `segmented.text`.
 
 A control whose command runs is pending like a switch (§6 "Switch"): disabled at 50% opacity, `aria-busy`, with a `Spinner` beside its label, until the inventory that follows arrives.
 
 ### Agent client logo chip
 
-Round, `logo.bg`, inner padding by size (`logo.padding*`), the image contained. Sizes: 16 (filter chip), 20 (list rows, popover, collapsed AGENTS), 24 (server rows), 44 (an agent's sheet, alone, never in a stack). Stacked logos overlap by `logo.overlap` with a `logo.ring` ring in the parent's background. Every logo names its client on hover in the Tooltip (§6 "Tooltip"), which opens at once. A logo whose control already shows the name or carries its own Tooltip (a toggle row, a logo toggle) shows none.
+Round, `logo.bg`, inner padding by size (`logo.padding*`), the image contained. Sizes: 16 (filter chip), 20 (list rows, popover, collapsed Agents), 24 (server rows), 44 (an agent's sheet, alone, never in a stack). Stacked logos overlap by `logo.overlap` with a `logo.ring` ring in the parent's background. Every logo names its client on hover in the Tooltip (§6 "Tooltip"), which opens at once. A logo whose control already shows the name or carries its own Tooltip (a toggle row, a logo toggle) shows none.
 
 - The logos are bundled (`src/assets/logos`) and never fetched. Each is the client's official mark as the vendor publishes it, never one drawn for the app.
 - A logo is never dimmed or greyed. A client that is off says so in text and in the title, and a server row shows only the agents that have the server on.
@@ -982,44 +953,36 @@ A client with no bundled logo shows two letters of its name, drawn as an image l
 
 ### Sets
 
-A set is its dot and its name wherever it shows (`src/components/set-tag.tsx`): the dot is 6px on a row, 8 in the sidebar, a chip and a picker, 12 as a swatch. The name alone tells one set from another, so the colour is never the only sign.
+A set is its dot and its name wherever it shows (`src/components/set-tag.tsx`): the dot is 6px in a pill, 8 in the sidebar and a picker, 12 as a swatch and by the title of an open set. The name alone tells one set from another, so the colour is never the only sign.
 
-- **On a row**, among every skill: one line under the description, in `type.row-desc`, at most three sets, then "+n" with the rest in its tooltip. A row in no set has no such line. Inside an open set no row shows its sets.
-- **In the detail pane**: a chip per set under the description, 28 high, and a round ghost button that opens the picker; with no set, a ghost button with a label.
-- **The picker** (`src/screens/skills/set-picker.tsx`): a popover with 8px padding, a list search field, a checkbox row per set and, for a name no set has, a row that makes it. For several skills a set that holds some of them has a dash. A row whose command runs ends with a `Spinner`.
+- **On a row**, among every skill: one line of pills under the description (`pill.neutral-*`, `pill.radius`, 20 high, `type.row-desc`), at most three sets, then "+n" with the rest in its tooltip. A row in no set has no such line. Inside an open set no row shows its sets.
+- **In the detail pane**: the same pills, 22 high, between the name and the notices, then a ghost icon button as tall that opens the picker; with no set, a ghost button with a label.
+- **The picker** (`src/screens/skills/set-picker.tsx`): a popover with 8px padding, a list search field, a checkbox row per set and, for a name no set has, a row that makes it. A row whose command runs ends with a `Spinner`.
 - **The menu of an open set**, a `MoreIcon` button in the place of the Skills header's actions: Rename, the ten colours as a radio group of swatches in one row, the set's ringed, and Delete in `tone.danger.fg`. Delete asks nothing, since no skill goes and the toast has Undo.
 
-**Dragging.** A row drags its skill, a checked row every checked one, and a group's or plugin's header the skills listed under it, onto a set in the sidebar or onto New set. A press is a drag once the pointer has moved 6px, so a click still selects. A label with the skill's name or the count follows the pointer, on the menu's surface, the item under it takes `shell.nav-drop-bg` and `shell.nav-drop-border`, and the list of sets scrolls while the pointer is at its top or bottom edge. Escape gives up. The screens take no pointer meanwhile, so nothing tints or opens under a drag, and a move of the pointer renders nothing but the two items the target leaves and enters. The picker does the same without dragging.
+**Dragging.** A row drags its skill, a picked row every picked one, and a group's or plugin's header the skills listed under it, onto a set in the sidebar or onto New set. A press is a drag once the pointer has moved 6px, so a click still selects. A label with the skill's name or the count follows the pointer, on the menu's surface, the item under it takes `shell.nav-drop-bg` and `shell.nav-drop-border`, and the list of sets scrolls while the pointer is at its top or bottom edge. Escape gives up. The screens take no pointer meanwhile, so nothing tints or opens under a drag, and a move of the pointer renders nothing but the two items the target leaves and enters. The picker does the same without dragging.
 
-**Several at once.** A checkbox takes the glyph's place in a row while the row is pointed at or the box has the focus, and in every row while any is checked. Cmd or Ctrl with a click checks a row too. The floating bar (§4 "Overlays") counts the checked skills, then holds Add to set, which opens the picker, inside an open set Remove from set, and a ghost icon button that clears the checks. The checks go when the picker closes after a pick, and when another set opens.
+**Several at once.** Cmd or Ctrl with a click picks a row, or drops it again, and a drag of a picked row takes every picked one. While any is picked, `row.selected-bg` marks the picked rows alone. A click without the key, or j, k or an arrow, opens a skill and clears the picks, and so does opening another set.
 
-### Skill glyph (16px, leading the row)
-
-The dot and fork glyphs say one thing: whether there is an action to take. `glyph.update` (the accent) when the skill has an update to apply, else `glyph.idle`. Whether a skill is enabled is not the glyph's to say: a row in no agent client is washed out (`row.off`) instead.
-
-- dot (filled) – any other skill: one of a shared source, a hub skill made with Create or imported, an unmanaged one.
-- pencil – edited locally; `glyph.edited`.
-- fork – a hub skill forked from a skill of a source, which takes that source's updates.
+### Sort and expand toggles
 
 Sort toggle, at the right end of the filter row: the list always sorts by name within each group, whatever the state, and the toggle always shows it in `filter.sort-text` on `button.ghost-bg`, so it never reads as unselected. A-Z with the arrow at first; each click flips between A-Z and Z-A (the arrow turned). Disabled skills sort with the rest and read as washed out.
 
 Expand toggle, just before the sort toggle: a 28px icon button in `filter.sort-text` on `button.ghost-bg`, like the sort toggle, with its name in a tooltip. It opens or closes every section of the list at once, groups and plugins' subgroups alike. Collapse all (two chevrons pointing together) while any group is open: it collapses every group to its header, and the detail pane keeps the selected skill. Expand all (two chevrons pointing apart) while all are collapsed: it opens every group and every plugin's subgroup the filters list. Disabled while the filters list no skill.
 
-- fork marker (12px, after the pill and the alert triangle) – the original of a fork made under a new name, in `text.caption`, one per fork. A marker, not a control: the fork is listed once, under hub skills.
-
 ### Group header (lists)
 
-Every group's header is a section toggle (`src/components/section-toggle.tsx`, `level="group"`), the trigger of a shadcn Collapsible (`src/components/ui/collapsible.tsx`) that holds the group, like a plugin's below but with `group.padding` and the group's colours: a `xs` chevron in `text.caption`, `type.caption` in `group.label`, then the count in `group.count`. A click collapses or expands the group's rows (`aria-expanded`, with `aria-controls` naming the rows); a collapsed group keeps its header and count, and j/k skip its rows. Every group is open when the app starts, and the list keeps which are collapsed while another screen shows. A skill selected in a collapsed group, such as one another screen opens, opens its group. A source's group shows only the source's short form, so its label shows the source's full URL in a tooltip (§6 "Tooltip"), above the label and aligned to its start, after `tooltip.title-delay`. `group.padding`, with `group.spacing` above each group but the first, and at least `group.header-height` tall. A header can end with one control at its right edge: the Unmanaged group's Import all, an accent inline button (§6 "Buttons") in `type.button-sm`, as tall as its text, while the group holds a skill `skill import` can take. It opens the adopt dialog (§6 "Adopt dialog") for every such skill, whichever tool installed it, or none. A source's group ends with View source, a group label inline button (§6 "Buttons"), shown only while its header is pointed at or holds the focus, and keeping its space while hidden. It opens Sources with that source's pill open and no search. No header holds a control to open or close every section: the expand toggle in the filter row does that for the whole list.
+Every group's header is a section toggle (`src/components/section-toggle.tsx`, `level="group"`), the trigger of a shadcn Collapsible (`src/components/ui/collapsible.tsx`) that holds the group, like a plugin's below but with `group.padding` and the group's colours: `type.caption` in `group.label`, the count in `group.count`, then a `2xs` chevron in `text.caption` that points down, and up while the group is open. A click collapses or expands the group's rows (`aria-expanded`, with `aria-controls` naming the rows); a collapsed group keeps its header and count, and j/k skip its rows. Every group is open when the app starts, and the list keeps which are collapsed while another screen shows. A skill selected in a collapsed group, such as one another screen opens, opens its group. A source's group shows only the source's short form, so its label shows the source's full URL in a tooltip (§6 "Tooltip"), above the label and aligned to its start, after `tooltip.title-delay`. `group.padding`, with `group.spacing` above each group but the first, and at least `group.header-height` tall. A header can end with one control at its right edge: the Unmanaged group's Import all, an accent inline button (§6 "Buttons") in `type.button-sm`, as tall as its text, while the group holds a skill `skill import` can take. It opens the adopt dialog (§6 "Adopt dialog") for every such skill, whichever tool installed it, or none. A source's group ends with View source, a group label inline button (§6 "Buttons"), shown only while its header is pointed at or holds the focus, and keeping its space while hidden. It opens Sources with that source's pill open and no search. No header holds a control to open or close every section: the expand toggle in the filter row does that for the whole list.
 
-Nesting: what a group holds is inset by `subgroup.indent`, a few pixels clear of the guide line, so a row's fill never touches it, and a 1px `list.guide` line runs down the left of it, under the group's chevron (`list.guide-inset`). A plugin's rows sit one level further in (`subgroup.nested`), with a second line under the plugin's chevron (`list.guide-nested-inset`). Each placed item draws its own piece of the line (`src/components/list-guide.ts`), so the line runs on through the rows and the spaces between them. Any other grouped list with section toggles uses the same pattern: the tokens and `LIST_GUIDE` / `LIST_GUIDE_NESTED`.
+Nesting: what a group holds is inset by `subgroup.indent`, so its text stands 20px further in than the group's caption, and a plugin's rows one level further (`subgroup.nested`). The inset alone says what is in a group: no line runs beside the rows, and none runs between them. Any other grouped list with section toggles uses the same pattern.
 
-The PLUGINS group holds one subgroup per plugin, A to Z by the plugin's name; a plugin installed in several agent clients is one subgroup. Its header (`src/components/section-toggle.tsx`) is a flat, full-width row, not a button with a fill: `subgroup.padding`, `row.radius`, no fill at rest and `subgroup.hover` under the pointer; a `xs` chevron in `text.caption`, the plugin's name in `type.caption` `subgroup.label`, then the count in `type.technical-sm` `subgroup.count`, `group.gap` apart. The plugin's marketplace sits at the header's right end in `type.technical-sm` `subgroup.source`, in the space the name and count leave: it truncates first when the column is narrow and disappears when no space is left, and its tooltip shows it in full. The plugin's name truncates only once the marketplace is gone. It tells apart two plugins of one name from two marketplaces, which are two subgroups. The version is left out: one subgroup can hold several agent clients' installs, each at its own version. It sits `subgroup.indent` in from its group's header, so its chevron sits under the group's caption. `subgroup.spacing` above each header but the first in its group, outside its pinned header. The plugin's rows are inset by `subgroup.nested`, so each row's glyph sits under the plugin's name and the rows read as inside its section; their hover and selected fill start at the inset. A click collapses or expands the plugin's rows (`aria-expanded`); the chevron turns 90° while they show, with no transition. A collapsed subgroup keeps its header and count, and j/k skip its rows. Every subgroup is collapsed when the app starts, and the list keeps which are open while another screen shows. The subgroup of a skill that is selected while collapsed, such as one another screen opens, opens so the list shows the skill. Collapsing it again keeps it collapsed. Each row's place (`aria-posinset`, `aria-setsize`) is among its plugin's rows.
+The Plugins group holds one subgroup per plugin, A to Z by the plugin's name; a plugin installed in several agent clients is one subgroup. Its header (`src/components/section-toggle.tsx`) is a flat, full-width row, not a button with a fill: `subgroup.padding`, `row.radius`, no fill at rest and `subgroup.hover` under the pointer; the plugin's name in `type.caption` `subgroup.label`, the count in `type.technical-sm` `subgroup.count`, then the chevron, `group.gap` apart. The plugin's marketplace sits at the header's right end in `type.technical-sm` `subgroup.source`, in the space the name and count leave: it truncates first when the column is narrow and disappears when no space is left, and its tooltip shows it in full. The plugin's name truncates only once the marketplace is gone. It tells apart two plugins of one name from two marketplaces, which are two subgroups. The version is left out: one subgroup can hold several agent clients' installs, each at its own version. It sits `subgroup.indent` in from its group's header, so its name lines up with the names of the skills in other groups. `subgroup.spacing` above each header but the first in its group, outside its pinned header. The plugin's rows are inset by `subgroup.nested`, so the rows read as inside its section; their hover and selected fill start at the inset. A click collapses or expands the plugin's rows (`aria-expanded`); the chevron points up while they show, with no transition. A collapsed subgroup keeps its header and count, and j/k skip its rows. Every subgroup is collapsed when the app starts, and the list keeps which are open while another screen shows. The subgroup of a skill that is selected while collapsed, such as one another screen opens, opens so the list shows the skill. Collapsing it again keeps it collapsed. Each row's place (`aria-posinset`, `aria-setsize`) is among its plugin's rows.
 
 The section toggle also heads a source in the Update skills dialog (§6 "Update skills dialog"), with no count, and once its run ended, the skills skipped. There it can end with one control at its right end, `subgroup.padding` from the edge, beside the toggle and outside it, so a click on the control toggles nothing; the whole row then takes `subgroup.hover`.
 
 ### Alert
 
-shadcn's Alert (`src/components/ui/alert.tsx`): `Alert` with its `tone` (`attention`, `danger`, `neutral`, `primary`, `yours`, and `card`, on `card.bg` with a 1px `card.border` and a `tone.neutral.fg` tile, for a notification), `AlertTile`, `AlertContent` holding `AlertTitle` and `AlertDescription`, and `AlertAction`. In its `banner` layout, a box: `banner.radius`, `banner.padding`, `tone.*.bg` with a 1px `tone.*.border`; a `banner.tile` icon tile in `tone.*.fg` (the `RefreshIcon` for an update, the `StethoscopeIcon` for the telemetry prompt, the `AlertIcon` otherwise); title `type.banner-title` `banner.title`, text `type.secondary` `banner.text`; its buttons on the right, vertically centred, wrapping to a line of their own under the text, still on the right, when they would leave the text narrower than `banner.text-width` (240px). That wrap is why the box is a wrapping flex row and not shadcn's grid. The detail pane's banner, the notice under AGENTS when an agent sees more than one skill of a name (with Remove duplicate when one of them is a copy agentx does not manage beside a skill it does) and each notification are alert banners; nothing else draws a box like it.
+shadcn's Alert (`src/components/ui/alert.tsx`): `Alert` with its `tone` (`attention`, `danger`, `neutral`, `primary`, `yours`, and `card`, on `card.bg` with a 1px `card.border` and a `tone.neutral.fg` tile, for a notification), `AlertTile`, `AlertContent` holding `AlertTitle` and `AlertDescription`, and `AlertAction`. In its `banner` layout, a box: `banner.radius`, `banner.padding`, `tone.*.bg` with a 1px `tone.*.border`; a `banner.tile` icon tile in `tone.*.fg` (the `RefreshIcon` for an update, the `StethoscopeIcon` for the telemetry prompt, the `AlertIcon` otherwise); title `type.banner-title` `banner.title`, text `type.secondary` `banner.text`; its buttons on the right, vertically centred, wrapping to a line of their own under the text, still on the right, when they would leave the text narrower than `banner.text-width` (240px). That wrap is why the box is a wrapping flex row and not shadcn's grid. The detail pane's banner, the notice under Agents when an agent sees more than one skill of a name (with Remove duplicate when one of them is a copy agentx does not manage beside a skill it does) and each notification are alert banners; nothing else draws a box like it.
 
 A banner's role is `note`, named by its title, not shadcn's `alert`: a screen reader would announce an alert each time a skill opens. In its `bar` layout, the stale bar (§6 "Stale bar"), it is an `<output>`, a polite status region.
 
@@ -1043,14 +1006,15 @@ An alert banner (§6 "Alert").
 | A source that is gone, or a skill gone from its source       | `danger`    |
 | A skill in no agent                                          | `neutral`   |
 | A hub skill with unpublished edits, or never published       | `yours`     |
-| A skill of a source edited locally                           | `attention` |
+| A skill of a source the user can write to, edited            | `yours`     |
+| A skill of any other source, edited                          | `neutral`   |
 
 ### Banner actions and dialogs (detail pane)
 
 - A banner's actions are small buttons on its right, one command or one dialog each: ghost by default, primary for the action that applies the update, danger ghost for one that discards work. A destructive action opens a confirm dialog first.
 - Adopt and Update are banner buttons only: a skill row carries no call-to-action pill. Every unmanaged skill has a banner. One the CLI can adopt has the adopt action, whether another tool recorded it or not. One it cannot adopt, a skill whose record the CLI refuses, a skill of a project, a symlink in a client's skills directory or a folder whose name the library holds another skill under, has a banner that says why, in the CLI's words for a refused record, and the chips' toast offers no action. When a library skill is in the way, the banner's action opens it.
 - The banner of a skill of a source edited locally only informs, with a publish action when this machine can write to the source. It has no fork action: Fork is in the action row.
-- The banner of a hub skill whose skill folder is missing comes first, with Relink…, a ghost button that opens the native open dialog for a folder, starting in the folder that held the skill's, then runs one command. The pane leaves out FILES and HISTORY, which read the folder, and DETAILS shows where the folder was, as text with no link.
+- The banner of a hub skill whose skill folder is missing comes first, with Relink…, a ghost button that opens the native open dialog for a folder, starting in the folder that held the skill's, then runs one command. The pane leaves out Files and History, which read the folder, and Details shows where the folder was, as text with no link.
 - The banner of a skill gone from its source only informs. It has no fork action either: Fork is in the action row.
 - A command refused because the target folder holds another version opens a confirm dialog, with the path in `type.technical` `text.caption` and a primary confirm: replacing it is what the banner asks for.
 - The action row sits on the title row, pushed to its right end (`margin-left:auto`), centred on the row and wrapping when it is full, with `button.gap` 6 between its buttons. Remove, last, is a danger ghost button; its dialog lists the agents the skill leaves in `type.body` `text.secondary`, then, in a line of the same style, the agents that still see it through a link or a folder under another name, which Remove leaves, with a danger confirm. Remove takes every folder of the skill under its name, so a skill only agents' own folders hold has Remove too; it takes that skill's links under its name as well, and a last line in the same style names the folder they lead to, which stays. Past `dialog.max-height`, only that list scrolls; the title, the consequence and the buttons stay.
@@ -1077,11 +1041,11 @@ Fork is a secondary small button in the action row, before Remove, for a skill o
 
 Rename is a secondary small button in the action row, before Remove, for a hub skill. The title is a question. A mono Name field holds the skill's name, selected, so typing replaces it; its naming rule shows under it in `text.hint` while the name breaks it, and the confirm is disabled until the field holds another valid name. A rename that succeeds closes the dialog and selects the skill under its new name.
 
-### What each agent sees (detail pane AGENTS)
+### What each agent sees (detail pane Agents)
 
 Where the agents find a skill of the selected skill's name, from the inventory alone: which places hold one, and which agents see each. It never says which of two skills an agent uses, since that is the agent's own rule.
 
-- When some agent sees more than one skill of the name, an alert banner (§6 "Alert") under the chips in `attention`: its title says how many skills of the name there are, and its line that agents seeing more than one may pick the wrong skill, ending with Details: the line's type and colour with a dashed underline, plain text that opens a hover card (§6 "Hover card") on hover. Copies with the same content outside a plugin are one skill, so an agent that sees only such copies sees one; a plugin's skill is a skill of its own, whatever its content. The banner has no button, and the hover card only explains: Rename is in the action row. With no agent seeing more than one, AGENTS shows nothing of this.
+- When some agent sees more than one skill of the name, an alert banner (§6 "Alert") under the chips in `attention`: its title says how many skills of the name there are, and its line that agents seeing more than one may pick the wrong skill, ending with Details: the line's type and colour with a dashed underline, plain text that opens a hover card (§6 "Hover card") on hover. Copies with the same content outside a plugin are one skill, so an agent that sees only such copies sees one; a plugin's skill is a skill of its own, whatever its content. The banner has no button, and the hover card only explains: Rename is in the action row. With no agent seeing more than one, Agents shows nothing of this.
 - The hover card: its title in `type.secondary` `text.primary` 500, then a table (`src/components/ui/table.tsx`). A column for each place, the library first, then each plugin, then each agent's own folder, its caption in `table.header-text`; a check in `tone.primary.fg` where the row's agents see the skill, an en dash in `text.hint` where they do not. The agents that see more than one skill come first, a row each on `tone.attention.bg`; then the agents that see one, a row for those that see the same one, their names joined. Rows are `type.secondary` `text.secondary`, a 1px `shell.divider` rule above each. While some row is highlighted, a `text.muted` line under the table says what the highlight means.
 
 ### Path
@@ -1090,11 +1054,11 @@ A path on this machine, a file's or a folder's, is a link that opens it in the e
 
 ### Publish dialog (detail pane)
 
-Under the subtitle, an optional message field, then FILES (`type.caption` `text.caption`): one row per changed file, the path in `type.technical` `text.secondary` and its status in `type.technical-sm` `file-row.edited-label`. While the files are read, or when there are none or they cannot be read, one line in `type.secondary` `text.hint` takes their place. While the publish runs the field is disabled and the footer's left side shows its progress in `type.secondary` `text.hint`; the dialog closes when the command ends and its outcome is a toast.
+Under the subtitle, an optional message field, then Files (`type.caption` `text.primary`): one row per changed file, the path in `type.technical` `text.secondary` and its status in `type.technical-sm` `file-row.edited-label`. While the files are read, or when there are none or they cannot be read, one line in `type.secondary` `text.hint` takes their place. While the publish runs the field is disabled and the footer's left side shows its progress in `type.secondary` `text.hint`; the dialog closes when the command ends and its outcome is a toast.
 
 ### Adopt dialog
 
-A bulk adopt, Import in the app's words, confirms in a dialog titled "Import N skills", with no subtitle (`src/screens/skills/adopt-dialog.tsx`). Import all in the Unmanaged group's header and Import in Settings cover every unmanaged skill `skill import` can take and runs `skill import --all`. The list grows with its rows, so a reason under a skill shows whole, up to `adopt.list-max-height`; it scrolls past that, and gives up room when the window is short, so the dialog stays inside the window. The rows are as tall as a mark, so the dialog keeps its size while the run goes; once it ends, the list fits the reasons it shows. Its groups are 8 apart and its rows have 6 above and below. Its groups follow the grouped list pattern (§6 "Group header (lists)"): a section toggle with its caption and count, its rows inset under it with the guide line, each row's content a further 14 in (`pl-row-left`, the left of `row.padding`), as in the Skills list. Each row is the skill's name in `type.body` `text.primary`, and where it is from at its right end in `type.technical-sm` `text.caption`: its record's source in short form, the agent whose folder holds it, or Library. Every group starts open, and keeps the open state it has through the three phases.
+A bulk adopt, Import in the app's words, confirms in a dialog titled "Import N skills", with no subtitle (`src/screens/skills/adopt-dialog.tsx`). Import all in the Unmanaged group's header and Import in Settings cover every unmanaged skill `skill import` can take and runs `skill import --all`. The list grows with its rows, so a reason under a skill shows whole, up to `adopt.list-max-height`; it scrolls past that, and gives up room when the window is short, so the dialog stays inside the window. The rows are as tall as a mark, so the dialog keeps its size while the run goes; once it ends, the list fits the reasons it shows. Its groups are 8 apart and its rows have 6 above and below. Its groups follow the grouped list pattern (§6 "Group header (lists)"): a section toggle with its caption and count, its rows inset under it, each row's content a further 14 in (`pl-row-left`, the left of `row.padding`), as in the Skills list. Each row is the skill's name in `type.body` `text.primary`, and where it is from at its right end in `type.technical-sm` `text.caption`: its record's source in short form, the agent whose folder holds it, or Library. Every group starts open, and keeps the open state it has through the three phases.
 
 The dialog changes only between three phases, since the run reports steps, not skills, and says how each skill ended only once it ends:
 
@@ -1102,7 +1066,7 @@ The dialog changes only between three phases, since the run reports steps, not s
 - While it runs: the list stays as it was. The footer's left side (`DialogStatus`) shows "Importing x of N", x the skills the run is done with, each counted once its install step ends or, for a skill imported as it is, once it lands, over a progress bar (§6 "Progress bar") filled to x of N, which creeps toward the next skill while the run works on it. Import shows a `Spinner` and is disabled, at the same width. Nothing closes the dialog: Escape and a click outside do nothing.
 - Once it ended: the same groups. Each origin's count becomes "k of N", the skills it imported of its own, and a mark before its caption says how the group went: a check in `tone.primary.fg` when it imported all, a cross in `tone.danger.fg` when it imported none, an `AlertTriangleIcon` in `tone.attention.fg` when it imported some. Each row gets a check or a cross before the name, with why under the name of one that failed, in `type.secondary` `text.hint`: "No longer in source", "Couldn't reach source" or the CLI's reason; the row shows the source, so the reason leaves it out. "Can't be imported" and its rows take no mark: it was known before the run that they would not be imported. A mark's title and accessible name say what it means. The footer says "Imported k of N" over the bar, which shows the imported share in `progress.done` and the rest in `progress.failed`. The button turns into Done, at the same width, and closes the dialog.
 
-Folders dropped on the window (§6 "Drop overlay") open the same dialog, its title about adding to the hub, over the drop overlay's blur and `drop.scrim` in place of `shell.scrim-strong`, there at once with no fade, so the drop and the dialog read as one step, on what adding them would do, which `skill import --dry-run` says without changing anything. While it reads them, the rows are the folders dropped, by name, with no group header; the footer's left side says it collects the skills, and the footer holds Cancel and Add, pending (§6) and disabled. Then the rows are the skills Add would add: first, with no group header and no guide line, the skills whose folders stay where they are; then a group for each other thing that becomes of a folder: it moves to the skills folder, the skill installs from its source, or the installed skill replaces it; each skill by name with the folder that holds its skill folder at the right end, `~` for the home folder, and, for a folder that moves or a skill installed from its source, where to or from on a line under it in `type.secondary` `text.hint`. The folders it would not add come last, in a group of their own, each with why in the app's words, a command the CLI names left out. Add, a morph button (§6 "Morph button") at least `dialog.cta-min-width` wide, names the count of skills and runs `skill import` over those skill folders; the dialog then follows the run as above, from its second phase, its status counting the skills added, without Cancel. Cancel, Escape or a click outside before Add closes the dialog and changes nothing. When nothing can be added, or the CLI could not say, the footer holds Close alone, secondary, with the refusal paragraph for the latter.
+Folders dropped on the window (§6 "Drop overlay") open the same dialog, its title about adding to the hub, over the drop overlay's blur and `drop.scrim` in place of `shell.scrim-strong`, there at once with no fade, so the drop and the dialog read as one step, on what adding them would do, which `skill import --dry-run` says without changing anything. While it reads them, the rows are the folders dropped, by name, with no group header; the footer's left side says it collects the skills, and the footer holds Cancel and Add, pending (§6) and disabled. Then the rows are the skills Add would add: first, with no group header, the skills whose folders stay where they are; then a group for each other thing that becomes of a folder: it moves to the skills folder, the skill installs from its source, or the installed skill replaces it; each skill by name with the folder that holds its skill folder at the right end, `~` for the home folder, and, for a folder that moves or a skill installed from its source, where to or from on a line under it in `type.secondary` `text.hint`. The folders it would not add come last, in a group of their own, each with why in the app's words, a command the CLI names left out. Add, a morph button (§6 "Morph button") at least `dialog.cta-min-width` wide, names the count of skills and runs `skill import` over those skill folders; the dialog then follows the run as above, from its second phase, its status counting the skills added, without Cancel. Cancel, Escape or a click outside before Add closes the dialog and changes nothing. When nothing can be added, or the CLI could not say, the footer holds Close alone, secondary, with the refusal paragraph for the latter.
 
 It shows the result, so no toast does; the activity log (§6 "Sheet (Activity log)") has the run's command and how it ended. A run that fails before it reports any skill is a refusal paragraph (§6 "Refusal under a field") above the footer, the list as before the run, and Done. The dialog never shows the CLI's warnings as they are: a skill's own shows as why under its row, and a warning about no skill of the dialog stays in the activity log.
 
@@ -1112,13 +1076,13 @@ While files or folders are dragged over the app's window, `src/app/drop-to-hub.t
 
 ### Progress bar
 
-`src/components/ui/progress.tsx`, on shadcn's Progress (Radix): a bar `progress.height` high, `rounded-pill`, as wide as its slot, such as the import dialog's footer. While its run goes, `progress.fill` grows over `progress.track` as far as the run is, the same share as the count beside it says. While it waits for the next step, it creeps toward it, slower as it gets closer, and stops at 90% of the way: it never shows more than the count. Each new value resets the creep from there. With reduced motion it does not creep. Once the run ended, it shows at once the share that succeeded in `progress.done` and the rest in `progress.failed`. It sets its value on itself (`progress.value`), so a solid bar reads the same for 2 skills or 200.
+`src/components/ui/progress.tsx`, on shadcn's Progress (Radix): a bar `progress.height` high, `progress.radius`, as wide as its slot, such as the import dialog's footer. While its run goes, `progress.fill` grows over `progress.track` as far as the run is, the same share as the count beside it says. While it waits for the next step, it creeps toward it, slower as it gets closer, and stops at 90% of the way: it never shows more than the count. Each new value resets the creep from there. With reduced motion it does not creep. Once the run ended, it shows at once the share that succeeded in `progress.done` and the rest in `progress.failed`. It sets its value on itself (`progress.value`), so a solid bar reads the same for 2 skills or 200.
 
 ### Update skills dialog
 
 `src/screens/skills/update-dialog.tsx`, which the sidebar's update pill opens (§6 "Sidebar"), and so does Check updates (§6 "Skills header", §6 "Command palette") when the check ends with an update offered: its progress toast then goes, so no toast and the dialog show together. It lists every skill the last update check found an update for, all selected; a skill with a pending merge is left out, since its banner finishes the merge first. Its structure: title, subtitle, the select-all row of Sources (§6 "Sources screen") when the list holds two skills or more, the list, the footer.
 
-- The list scrolls past `update-skills.list-max-height`. It groups the skills by where the update comes from, the upstream for a fork, else the skill's source, one group per URL even when two share a short form, A to Z by the source's short form, the rows of each A to Z by name. Each group is a section that collapses: its header is the section toggle (§6 "Group header (lists)", `src/components/section-toggle.tsx`), a `xs` chevron and the short form in `type.caption` `subgroup.label`, the full URL as its tooltip, no count. A click on it collapses or expands the group's rows (`aria-expanded`); every group is open when the dialog opens, and Update opens them all again. The header has no Select all or Deselect all: the select-all row above the list selects every skill, and the rows one by one. The rows sit `subgroup.indent` in from the header, as a plugin's rows do under theirs, so they read as inside their source's section; their hover starts at the inset. Groups sit 12 apart.
+- The list scrolls past `update-skills.list-max-height`. It groups the skills by where the update comes from, the upstream for a fork, else the skill's source, one group per URL even when two share a short form, A to Z by the source's short form, the rows of each A to Z by name. Each group is a section that collapses: its header is the section toggle (§6 "Group header (lists)", `src/components/section-toggle.tsx`), the short form in `type.caption` `subgroup.label` and the chevron, the full URL as its tooltip, no count. A click on it collapses or expands the group's rows (`aria-expanded`); every group is open when the dialog opens, and Update opens them all again. The header has no Select all or Deselect all: the select-all row above the list selects every skill, and the rows one by one. The rows sit `subgroup.indent` in from the header, as a plugin's rows do under theirs, so they read as inside their source's section; their hover starts at the inset. Groups sit 12 apart.
 - A row is the whole hit target, `update-skills.row-radius`, hover `update-skills.row-hover`. Its first line opens with a 16 slot, centred on the name and `gap-2` before it (`button.icon-gap`, as an icon before a label): before the run it holds the round checkbox (§6 "Checkbox (popover)"), and in the run the row's state takes its place, so no name or note moves when the run starts. Then the name in `type.body` `text.primary`, then, `·` apart in `type.secondary` `text.caption`, when the newer version was published in `type.secondary` `text.hint` (relative within a month, its full date and time as the tooltip; left out when the CLI dates it not) and See changes, a link inline button (§6 "Buttons"). A row is two lines at most, so it keeps its height through the run: under the first, one `type.notice` line at most, starting under the name, truncated with an ellipsis and its full text as the native tooltip. Before and during the run, a skill with local edits says there that the update merges with the edits, in `tone.attention.fg`.
 - The name is a label of the checkbox whose hit area covers the row; See changes and the checkbox sit above it, so a click on See changes toggles nothing. It opens the What's new sheet (§6 "Sheet (What's new)") of that update, on the dialog's layer and above it: Escape closes the sheet first, then the dialog. The sheet has no trigger, so on close it puts the focus back on that See changes, or on the confirm when the row is gone.
 - The footer's left side says when the last check ran, in `type.secondary` `text.hint`. The confirm counts the selection: "Update all N" when every one of two or more is selected, else the number of skills, and plain and disabled at none. Enter confirms; on open the confirm has the focus.
@@ -1150,8 +1114,8 @@ A CLI refusal of what a field holds shows under the field as one paragraph, the 
 Every agent configuration in one table, one row each: Universal first, the folder other agents read, then the others by how many skills, MCP servers and plugins they have in total, the most first; agents that tie stand by `src/lib/agent-popularity.ts`. A column title sorts the others (§6 "Column title"); Universal stays first. The page title with the number of agents after it, `type.technical` `text.caption`. The columns are `agents.columns`: Agent, Skills, Servers, Plugins, Instructions, Last change, and Remove. The rows reach `table.row-padding` past the title, so their text lines up with it.
 
 - A row: the 28px logo, the name in `type.row-name` over the folder in `type.technical-sm` `text.caption`, the counts, the agent's first instructions file and how many more, and who changed one of its files last, over when. "–" stands where a value does not apply or cannot be read, so 0 is a real zero. A count but 0 opens its screen with the agent filter set to that agent alone; Instructions and Last change open the agent at that tab.
-- A click anywhere else on the row, or Enter on the name (`src/components/row-button.tsx`), opens the agent beside the table (§6 "Sheet (agent)"). The open agent's row keeps `table.row-hover` with a 2px `row.selected-bar` at its left edge, and the table scrolls it into view.
-- Remove, a danger button, shows while the row is pointed at or holds the focus. Universal has none: the CLI refuses to remove it. It opens a confirm dialog with the directory that is deleted in `type.technical` `text.caption`, a ghost cancel and a danger confirm. The dialog closes at once and the button is disabled until the inventory that follows arrives, which takes the row away.
+- A click anywhere else on the row, or Enter on the name (`src/components/row-button.tsx`), opens the agent beside the table (§6 "Sheet (agent)"). The open agent's row has `row.selected-bg`, and the table scrolls it into view.
+- Remove, a quiet danger button, shows while the row is pointed at or holds the focus. Universal has none: the CLI refuses to remove it. It opens a confirm dialog with the directory that is deleted in `type.technical` `text.caption`, a ghost cancel and a danger confirm. The dialog closes at once and the button is disabled until the inventory that follows arrives, which takes the row away.
 
 ### Column title
 
@@ -1175,8 +1139,8 @@ shadcn's Empty (`src/components/ui/empty.tsx`): what a tab of an agent shows in 
 
 The Plugins screen (`src/screens/plugins`) is a split, as Skills is: the list column on the left, the open plugin, which the route names (`/plugins/<key>`), on the right. It is read-only: nothing on it installs, removes, enables or disables a plugin.
 
-- The list column: the serif title and the plugin count, the search field (§6 "Inputs"), then the filter row: the Filter button, whose popover holds AGENTS, the agent configurations that hold a plugin, each its own choice with no Universal (§6 "Popover (Filter)"), the agents chip while any is checked, the expand toggle and the sort toggle (§6 "Skills list"). The expand toggle reads Collapse all while any group is open and collapses every group to its header, with the open plugin kept in the detail pane; it reads Expand all while all are collapsed and opens every group. It is disabled while the filters list no plugin. The sort toggle is A-Z by name at first, and each click flips between A-Z and Z-A. Disabled plugins sort with the rest and read as washed out.
-- The plugins, one row per plugin in one agent configuration in one version, are grouped by agent configuration, A to Z by its name. A group header is a section toggle (§6 "Group header (lists)", `level="group"`): the chevron, the configuration's 16px logo, its name and count. It pins to the top while its group shows, and a click collapses or expands the group. Every group is open at first; a plugin opened from Also installed in opens its group. The rows follow the nesting pattern there: inset by `subgroup.indent`, with the `list.guide` line under the chevron (`LIST_GUIDE`). A row (`src/components/list-row.tsx`) holds the `plugin.row-tile` tile, the name, the Disabled pill when the client turned the plugin off, and the version at the right end in `type.technical-sm` `text.hint`; under them, how many skills, servers and hooks it brings, in `type.row-desc`. A disabled plugin's name and counts are at `row.off`; its tile is not.
+- The list column: the serif title and the plugin count, the search field (§6 "Inputs"), then the filter row: the Filter button, whose popover holds Agents, the agent configurations that hold a plugin, each its own choice with no Universal (§6 "Popover (Filter)"), the agents chip while any is checked, the expand toggle and the sort toggle (§6 "Skills list"). The expand toggle reads Collapse all while any group is open and collapses every group to its header, with the open plugin kept in the detail pane; it reads Expand all while all are collapsed and opens every group. It is disabled while the filters list no plugin. The sort toggle is A-Z by name at first, and each click flips between A-Z and Z-A. Disabled plugins sort with the rest and read as washed out.
+- The plugins, one row per plugin in one agent configuration in one version, are grouped by agent configuration, A to Z by its name. A group header is a section toggle (§6 "Group header (lists)", `level="group"`): the configuration's 16px logo, its name, count and the chevron. It pins to the top while its group shows, and a click collapses or expands the group. Every group is open at first; a plugin opened from Also installed in opens its group. The rows follow the nesting pattern there: inset by `subgroup.indent`. A row (`src/components/list-row.tsx`) holds the `plugin.row-tile` tile, the name, the Disabled pill when the client turned the plugin off, and the version at the right end in `type.technical-sm` `text.hint`; under them, how many skills, servers and hooks it brings, in `type.row-desc`. A disabled plugin's name and counts are at `row.off`; its tile is not.
 - The detail pane: the `plugin.tile` tile, the name in `type.plugin-name`, the version pill and the Disabled pill. Under them, one row of details that wraps, `plugin-details.gap` apart, each a `type.secondary` `text.hint` label over its value in `type.technical-sm` `text.secondary`: the agent, always with its logo; the marketplace; the path, after a `xs` folder icon in `text.caption`, a link that opens the plugin's directory in the editor (§6 "Path"); and, when other agents hold the same plugin from the same marketplace, each of them with its logo and version, a link that opens it.
 - Then the tabs (§6 "Tabs"): Skills, MCP servers and Hooks, each with its count, and only those the plugin has; a plugin with none has no tabs. Each tab is a table (`src/components/ui/table.tsx`): a skill and its description, a server and its transport, a hook and its event. A skill's name opens it in Skills, a server's in MCP servers; a hook opens nothing. The name column is `plugin.name-col` wide and the other column takes the rest. A name wraps to at most 2 lines: a longer one ends in an ellipsis, and pointing at it shows the whole name in a tooltip. A description renders its inline Markdown (§6 "Inline Markdown"), shows at most 2 lines and ends in an ellipsis past them, with no tooltip.
 - Only the table scrolls. The title, the details and the tabs stay in place, and the table's column captions pin to its top on `shell.content-bg`, so rows pass under them.
@@ -1252,7 +1216,7 @@ The Skills list column's header: the page title and the skill count on the left;
 
 The rows of the Skills list column, in their groups (§6 "Group header"). Only the headers and rows near the part of the list that shows are in the document, so a machine with hundreds of skills scrolls as one with a dozen. The list places each drawn header and row at its own offset, with the heights and `row.spacing` the tokens give; the library that does this (`@tanstack/react-virtual`) writes the offsets and the list's height on the elements itself. A group's label carries its full count, and each row its place in its group (`aria-posinset`, `aria-setsize`). The selected row comes into view below the pinned headers when the selection changes: by a key, a click, or a route another screen opened.
 
-While the list scrolls, the header of the group that shows at the top stays pinned there with `position: sticky`, on `shell.content-bg`, and in PLUGINS the header of the plugin pins `group.header-height` under it. Each stays pinned while its group or plugin shows; the next header pushes it out, and a plugin's header slides under its group's. A click on a pinned plugin's header collapses or expands it and keeps it at the top.
+While the list scrolls, the header of the group that shows at the top stays pinned there with `position: sticky`, on `shell.content-bg`, and in Plugins the header of the plugin pins `group.header-height` under it. Each stays pinned while its group or plugin shows; the next header pushes it out, and a plugin's header slides under its group's. A click on a pinned plugin's header collapses or expands it and keeps it at the top.
 
 ### Tooltip
 
@@ -1270,7 +1234,7 @@ shadcn's Hover Card (`src/components/ui/hover-card.tsx`) shows rich content, suc
 
 - SHOW has a choice for the skills in no set, among every skill, once there is a set.
 - The popover never leaves the window: it is at most `popover.max-height` high and scrolls inside that.
-- AGENTS lists Universal first, then every other agent by name. A machine can have dozens of agent configurations, so the group shows six rows, plus every row that is checked or was since the popover opened, and a small ghost button under them that shows the rest and hides them again. With seven rows or fewer it shows them all and no button.
+- Agents lists Universal first, then every other agent by name. A machine can have dozens of agent configurations, so the group shows six rows, plus every row that is checked or was since the popover opened, and a small ghost button under them that shows the rest and hides them again. With seven rows or fewer it shows them all and no button.
 
 ### Sheet
 
@@ -1295,7 +1259,7 @@ The sheet frame (§6 "Sheet"), for what an update changes before the user takes 
 
 ### Sheet (agent)
 
-An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table stays readable and live, and a click on another row shows that agent in the same sheet. The `agent.logo` logo and the name with Remove after it. Two ghost icon buttons before Close go to the agent above and below in the table, and so do the arrow keys, unless a field, a menu, a tab list, a segmented control or a dialog takes them. The tab stays while the agent changes. Then the tabs Skills, MCP servers and Plugins, these three with their counts, Instructions, Config and History. Every agent has all of them, so none moves from one agent to the next, but for Universal, which has Skills, Instructions and History only; on a tab it does not have, it shows its first, and the tab comes back with the next agent. A count is 0 when there is nothing, and there is none where agentx does not read them. A tab with nothing to show is an Empty (§6 "Empty") with its own icon.
+An agent of the Agents page, in a sheet beside the page (§6 "Sheet"): the table stays readable and live, and a click on another row shows that agent in the same sheet. The `agent.logo` logo and the name with Remove after it. Two ghost icon buttons, `gap-1` apart so that they read as a pair, before Close go to the agent above and below in the table, and so do the arrow keys, unless a field, a menu, a tab list, a segmented control or a dialog takes them. The tab stays while the agent changes. Then the tabs Skills, MCP servers and Plugins, these three with their counts, Instructions, Config and History. Every agent has all of them, so none moves from one agent to the next, but for Universal, which has Skills, Instructions and History only; on a tab it does not have, it shows its first, and the tab comes back with the next agent. A count is 0 when there is nothing, and there is none where agentx does not read them. A tab with nothing to show is an Empty (§6 "Empty") with its own icon.
 
 - Skills, MCP servers and Plugins each list what the agent has, as it alone has it, in a table A to Z whose captions pin to its top: a skill, its description and where it comes from (`agents.skill-columns`); a server over its URL or command, its transport and its tools, or "Turned off" (`agents.server-columns`); a plugin with its tile, what it brings and its version (`agents.plugin-columns`). They are read-only: a click anywhere on a row opens the skill, the server or the plugin on its own screen, which drops a filter that hides it.
 - Over the skills, how the agent holds them, in a block of its own (`card.bg`, 1px `card.border`, `card.radius`): its name in `type.row-name` over what the choice means in `type.secondary` `text.hint`, and at the right a segmented control of Symlink and Copy. An agent that reads Universal's folder has no such control: it sees what Universal holds. A change of the control converts the skills already there too, but for a copy edited in place, and the toast that confirms it says how many it kept.
@@ -1330,7 +1294,7 @@ The sheet frame (§6 "Sheet") (`src/app/activity-log.tsx`): the last lines of th
 
 A skill's description is one line of Markdown from its SKILL.md, so wherever it shows (a Skills row, the detail header, the Sources rows, the Add skill dialog) it renders its inline Markdown with `InlineMarkdown` (`src/components/inline-markdown.tsx`), read by marked's inline lexer. It renders inline elements only, so the line keeps its own type, colour, truncation or line clamp. A code span is `type.markdown-code` in `markdown.code-text` on `markdown.code-bg`, `markdown.code-radius`, 4px side padding; strong text is 600 in `markdown.strong`; emphasis is italic and strikethrough is struck. A link shows its text, as the line sits in a row that opens on a click. Block syntax stays as written. Accessible names and descriptions use the text without its Markdown (`markdownText`).
 
-### File list (detail pane FILES)
+### File list (detail pane Files)
 
 A `card.bg` card, `file-card.radius`, 1px `card.border`, one row per file: `file-row.height`, `file-row.padding-x`, a 1px `file-row.divider` between rows, `file-row.hover` on hover or focus.
 
@@ -1378,7 +1342,7 @@ The Settings page (`src/screens/settings`): the serif page title, then one card 
 
 At the right end of the title bar (`src/app/publish-status.tsx`, drawn by `src/components/status-button.tsx`): a pill `shell.status-height` high, `shell.status-radius`, with the ghost button's fill (`button.ghost-bg`, hover `button.ghost-hover` with the label in `text.secondary`), since it is a button and every button has a resting shape. An 8px dot (`shell.status-dot-radius`) in a 16px box, then the label in `type.status` `shell.topbar-text`, with tabular figures so a count or percent that changes keeps its width. It shows how this machine stands with the hub, and never runs a check: serve checks on its own, and Check updates in the Skills header (§6 "Skills header") is the one check by hand.
 
-- States, from the inventory's library, the Sources slice and the update candidates: no hub (dot `text.hint`; goes to Settings); something to publish, incoming, or both, the two counts side by side (`shell.status-pending` with `shell.status-pending-halo`); and synced, nothing either way (`shell.status-published` with `shell.status-published-halo`). Every state but the first opens the popover.
+- States, from the inventory's library, the Sources slice and the update candidates: no hub (dot `text.hint`; goes to Settings); something to publish, incoming, or both, the two counts side by side (`shell.status-pending`); and synced, nothing either way (`shell.status-published`). Every state but the first opens the popover.
 - To publish counts hub skills edited since they were published and those never published, with the predicates the Skills screen's banners use (`hasEditsToPublish` and `notPublished` in `src/screens/skills/banners.ts`), so the title bar and the Skills screen never disagree. Incoming counts the update candidates of hub skills that another machine published (`fromAnotherMachine`) to the hub set now, for skills still in the library. Serve's own checks add to the candidates, and Check updates replaces them.
 - A tooltip (§6 "Tooltip"), aligned to the pill's end, says what the counts hold, one line for each, or for synced, when the hub was last checked. The pill keeps its label as its accessible name. No tooltip while the popover is open or a publish runs.
 - Beside the pill, never inside it, a visually hidden polite live region (an `output`, whose role is `status`: `StatusAnnouncement`) holds the summary label, so a screen reader announces a change a background check brings. It never holds the publish's progress.
@@ -1401,7 +1365,7 @@ Left of the sync status, `button.gap` apart (`src/app/app-update-status.tsx`, wh
 
 ### Sidebar
 
-The nav items in sidebar order, `shell.nav-gap` apart. A screen nested under another, Sources under Skills, sits under its parent, indented to its parent's icon, behind a 1px `shell.nav-tree` rule, 32 high. A parent is active on its own routes and not on its nested screen's: Skills is active on a skill and on Update review, Sources alone on its page.
+The nav items in sidebar order, `shell.nav-gap` apart. A screen nested under another, Sources under Skills, sits under its parent, its icon under its parent's label, 32 high. A parent is active on its own routes and not on its nested screen's: Skills is active on a skill and on Update review, Sources alone on its page.
 
 The sets (§6 "Sets") come after Sources, by name, each 32 high with its dot in the icon's place and the count of its skills at the end, a `Spinner` while a command changes the set. Then comes New set, there with no set too. When the window has no room for them all, the sets alone scroll, and the open one is brought into view. An open set is the active item, in place of Skills. New set, and a set that is renamed, turns into a field in its own place (Input `nav`): Enter or leaving it saves, Escape cancels, and it stays, pending, until the inventory with the name arrives.
 
@@ -1412,11 +1376,11 @@ While the last update check found an update the app offers (one with no pending 
 The Sources screen (`src/screens/sources`), under Skills: the serif page title with Refresh all and Add source, the search field, the source pills, the card of the open source, then the select-all row and the skill list.
 
 - The header: the page title, and at its right, `button.gap` apart, Refresh all and Add source, both secondary. Refresh all runs one `source fetch --all`, then reads Hub's skills again (`skill list --remote`) when there is a hub; until both end it is pending (§6): `aria-busy` and disabled, with a `Spinner` in the refresh icon's place, so it keeps its size. It is disabled while there is no source.
-- A source pill (`source-pill.*`, `pill.radius`) holds the accent dot (`tone.primary.fg`; the pill's text colour on the active pill) of a source with new skills the user has not seen, the source's short name, and its skill count in `type.technical-sm` (`source-pill.count`, `source-pill.active-count` on the active pill), which the inventory gives for every fetched source, so every pill's count shows and changes in the same frame. The open source's skills come from serve's `listing`, which serve answers from memory for the commit the inventory gives the source.
+- A source pill (`source-pill.*`, `button.radius`) holds the accent dot (`tone.primary.fg`; the pill's text colour on the active pill) of a source with new skills the user has not seen, the source's short name, and its skill count in `type.technical-sm` (`source-pill.count`, `source-pill.active-count` on the active pill), which the inventory gives for every fetched source, so every pill's count shows and changes in the same frame. The open source's skills come from serve's `listing`, which serve answers from memory for the commit the inventory gives the source.
 - The pills: Hub first when there is a hub, then the shared sources in the order they were added. The first shared source is open until another pill is opened, Hub when there is none.
 - Add source opens a dialog with one mono field. Add closes it at once, and `source add` runs while the user goes on: each link being added is a Stop pill (§6 "Stop pill") after the source pills, the place its source's pill will take, so nothing moves when the source's own pill replaces it. The new source then opens with every skill selected, unless another pill was opened meanwhile. A failure is an error toast in the CLI's words, a source git cannot reach as "Couldn't reach {link}".
 - Search looks across every source and your skills on the hub (serve's `search`). While its answer shows, each pill counts its matches in place of its skills, 0 included: Hub counts the matches on the hub that the answer says this machine can install. The list holds the open source's matches, and a click on another pill shows that source's matches. Clearing the field ends the search, and so do Refresh all and a source added with Add source; opening the Add source dialog does not.
-- The card of the open source: `source-card.bg`, a 1px `source-card.border`, `source-card.radius`. Its top row is a 36px owner tile (`source-card.tile-*`, `source-card.tile-radius`, the owner's initial in `type.source-name`), the name in `type.source-name`, then a neutral Read-only pill when access is limited, and under them the full URL with its `#pin` in `type.technical-sm` `text.muted`, a link that opens the repository in the browser, underlined on hover; at its right, Refresh (secondary) and Remove (danger), `button.gap` apart. Under it, after a 1px `source-card.divider` rule, a strip of four facts, each a `type.secondary` `source-card.fact-label` label over a `type.technical-sm` value in `source-card.fact-value`, a never-fetched source's Fetched in `tone.attention.fg`. The name, the URL and the facts' values are selectable, so they can be copied; a drag across the URL selects it and opens nothing. The card shows tags only for limits: a source you can write to has none. While a search's answer shows, the card folds away (§8 "Sources search") and the matches take its place; Hub's card has no Remove, since Settings manages the hub.
+- The card of the open source: `source-card.bg`, a 1px `source-card.border`, `source-card.radius`. The name in `type.source-name`, then a neutral Read-only pill when access is limited, and under them the full URL with its `#pin` in `type.technical-sm` `text.muted`, a link that opens the repository in the browser, underlined on hover; at its right, Refresh (secondary) and Remove (quiet danger), `button.gap` apart. Under it, after a 1px `source-card.divider` rule, a strip of four facts, each a `type.secondary` `source-card.fact-label` label over a `type.technical-sm` value in `source-card.fact-value`, a never-fetched source's Fetched in `tone.attention.fg`. The name, the URL and the facts' values are selectable, so they can be copied; a drag across the URL selects it and opens nothing. The card shows tags only for limits: a source you can write to has none. While a search's answer shows, the card folds away (§8 "Sources search") and the matches take its place; Hub's card has no Remove, since Settings manages the hub.
 - The select-all row: one checkbox (§6 "Checkbox (popover)"), checked, mixed or not as the selection is, its label in `type.secondary` `text.secondary` counting the selection. In Sources the selection spans sources: opening another pill keeps it, the row counts the open list's part, the floating bar counts the whole, and clearing the row deselects only the open list's cards. Add runs one `skill add` per source, `--all` for each source whose listing was selected whole. In Sources it sits at the right: the label, then the checkbox, centred over the round checks of the cards. The Add skill and Update skills dialogs keep the checkbox first, at the left, over their column of checkboxes.
 - The skill list: one column, a card per skill, `add-card.spacing` apart, A to Z by name whatever their state, so a card keeps its place when its skill is added or removed. Each card is an accordion item (`src/components/ui/accordion.tsx`, variant `list`): `card.bg`, a 1px `card.border`, `add-card.radius`, `add-card.hover-border` on hover; a selected skill's card `add-card.selected-bg` and `add-card.selected-border`.
 - A closed card is one row of `file-row.height`, `file-row.padding-x`: a chevron in `file-row.meta` (turns 90° when open, as in the File list), the name in `type.row-name` `text.primary`, then one line of the description in `type.row-desc` `text.muted`, both truncated, the description filling the rest of the row. At the end, the round check (§6 "Round check"). A skill this machine holds already has its status there instead, in `type.secondary` 500: Added (`add-card.status-added`), Name taken (`add-card.status-taken`) when another skill holds its name. When this machine recorded it in the inventory's installs (a source's skill by its source and subpath), Added reads Added on and the date its skill was last added, all in `add-card.status-added`, and a card that can be selected shows the date its skill was last removed before the check, in `type.technical-sm` `file-row.meta`, as the row's meta, so the check keeps its place. An open Name taken card says under its row what holds the name and how to free it, for example "Your library has xlsx skill from zeta/tools. Remove or rename it to add this skill.", the name of that library skill a `text.primary` underlined link that opens it on the Skills screen.
@@ -1427,14 +1391,14 @@ The Sources screen (`src/screens/sources`), under Skills: the serif page title w
 
 ### Command palette
 
-The ⌘K palette (`src/app/command-palette.tsx`): ACTIONS, GO TO, SKILLS, in that order, each under its caption. A row is its icon in `palette.icon`, its label in `type.body` and an optional hint in `type.palette-hint`; typing keeps the rows whose label holds the text.
+The ⌘K palette (`src/app/command-palette.tsx`): Actions, Go to, Skills, in that order, each under its caption. A row is its icon in `palette.icon`, its label in `type.body` and an optional hint in `type.palette-hint`; typing keeps the rows whose label holds the text.
 
-- ACTIONS shows an action only when it has something to act on: Publish all while the publish status counts skills to publish, for the same skills as the status's Publish all. The palette's check for updates is Check updates of the Skills header (§6 "Skills header"). The action that opens the activity log is last.
-- SKILLS lists every skill in the Skills list's order, its origin as the hint; while nothing is typed, only the first four, so the actions and screens stay in view.
+- Actions shows an action only when it has something to act on: Publish all while the publish status counts skills to publish, for the same skills as the status's Publish all. The palette's check for updates is Check updates of the Skills header (§6 "Skills header"). The action that opens the activity log is last.
+- Skills lists every skill in the Skills list's order, its origin as the hint; while nothing is typed, only the first four, so the actions and screens stay in view.
 
 ## 7. Iconography
 
-Stroke icons on a 24 grid, `stroke-width` 1.75–2.25, round caps and joins. Fill only for the dot glyph. No icon fonts, no emoji.
+Stroke icons on a 24 grid, `stroke-width` 1.75–2.25, round caps and joins. No fills. No icon fonts, no emoji.
 
 An icon is a hand-written React component that takes the text colour; an illustration (such as the agentx mark) is an SVG file in `src/assets` shown as `<img>`.
 
@@ -1456,7 +1420,7 @@ Nothing loops forever, and nothing waits on purpose. Two things loop, each only 
 - Sheets: shadcn's own open and close classes for a sheet on the right side (tw-animate-css), in the one `Sheet` (`src/components/ui/sheet.tsx`). The sheet slides in from past the window's right edge (`sheet.slide`: its width plus `sheet.inset`) in `.5s`, and back out in `.3s`, `ease-in-out`, and takes no clicks on the way out; the `shell.scrim` of a modal one fades in and out with it.
 - Popovers (the sync status, the Filter popovers): shadcn's own open and close classes. The popover fades in and zooms from 95% at `popover.origin`, sliding 8px in from its trigger's side, in `.15s`; it fades and zooms out the same way when it closes, and takes no clicks on the way out.
 - Floating bar (`animate-floating-bar`, `animate-floating-bar-out`): it slides up from below the window's bottom edge (its height plus `floating-bar.offset`) as it fades in, `.28s` ease-out, when it appears. Once nothing is selected and no install runs, it slides back down below the edge as it fades out, `.22s` ease-in, still showing what it last showed, and takes no clicks on the way out (`src/screens/sources/action-bar.tsx`, `FloatingActionBar`). Selected again before it is gone, it stays.
-- Progress rim (`src/components/progress-rim/progress-rim.tsx`, `rim-progress.ts`, `rim-shader.ts`): the progress of a long command on the rim of a pill. While `skill add` runs, two arcs of light grow on the floating bar's border from its bottom centre, up each side, and meet at the top. A WebGL shader draws them on a canvas 26px larger than the bar on each side: a thin line in `floating-bar.rim` with `floating-bar.rim-flow` drifting through it, a soft glow outward that breathes, light that is faint at the tail and brightest at the head, and a 42px soft leading edge. The rim fades in over `.5s`. It never shows the CLI's steps as they come, since they arrive in bursts (three per skill and a rescan): it creeps toward 90% on its own, as a browser's loading bar does, and the steps only raise the floor it eases toward, at most 16% a second, so it never jumps and never reads as done before the run is. When the run ends, the end takes `1.79s`, and each phase is a share of it, so the whole end gets longer or shorter at once: the rim eases into 100% over the first 67% and the two arcs join from 33.5% to 83.8%; from 67% to 90.5% a bright band sweeps from the top centre back down both sides (smootherstep), its light rising fast and falling away; from 92.2% the rim fades out (smootherstep). Only then does the bar close if no skill is selected. A stopped or failed run drains back toward the bottom centre fast (`8` a second) and fades as it goes: it takes `.31s`, and fades from 16% of it (smootherstep). Reduced motion turns the sweep into one brief brightening of the whole rim. Reduced motion keeps the light still; the progress itself still grows. When the pill changes size, the rim is drawn again at the new size before the pill is shown, so it never blinks out. Without WebGL nothing is drawn and the bar keeps the same timing. The same rim, `sm`, runs on the title bar's sync pill while Publish all runs (§6 "Publish status (title bar)"): a canvas 14px larger than the pill, with a glow and head at 0.45 of the size and 0.55 of the brightness, so it reads as a hint beside the label, which still counts the skills. On so small a pill the joined ring would outshine the sweep, so as its arcs join the ring turns faint (its line at 0.45 of the light and 0.8 of the width, its glow at 0.15) and the band, unchanged, stands out from it.
+- Progress rim (`src/components/progress-rim/progress-rim.tsx`, `rim-progress.ts`, `rim-shader.ts`): the progress of a long command on the rim of a bar, along its corners. While `skill add` runs, two arcs of light grow on the floating bar's border from its bottom centre, up each side, and meet at the top. A WebGL shader draws them on a canvas 26px larger than the bar on each side: a thin line in `floating-bar.rim` with `floating-bar.rim-flow` drifting through it, a soft glow outward that breathes, light that is faint at the tail and brightest at the head, and a 42px soft leading edge. The rim fades in over `.5s`. It never shows the CLI's steps as they come, since they arrive in bursts (three per skill and a rescan): it creeps toward 90% on its own, as a browser's loading bar does, and the steps only raise the floor it eases toward, at most 16% a second, so it never jumps and never reads as done before the run is. When the run ends, the end takes `1.79s`, and each phase is a share of it, so the whole end gets longer or shorter at once: the rim eases into 100% over the first 67% and the two arcs join from 33.5% to 83.8%; from 67% to 90.5% a bright band sweeps from the top centre back down both sides (smootherstep), its light rising fast and falling away; from 92.2% the rim fades out (smootherstep). Only then does the bar close if no skill is selected. A stopped or failed run drains back toward the bottom centre fast (`8` a second) and fades as it goes: it takes `.31s`, and fades from 16% of it (smootherstep). Reduced motion turns the sweep into one brief brightening of the whole rim. Reduced motion keeps the light still; the progress itself still grows. When the pill changes size, the rim is drawn again at the new size before the pill is shown, so it never blinks out. Without WebGL nothing is drawn and the bar keeps the same timing. The same rim, `sm`, runs on the title bar's sync pill while Publish all runs (§6 "Publish status (title bar)"): a canvas 14px larger than the pill, with a glow and head at 0.45 of the size and 0.55 of the brightness, so it reads as a hint beside the label, which still counts the skills. On so small a pill the joined ring would outshine the sweep, so as its arcs join the ring turns faint (its line at 0.45 of the light and 0.8 of the width, its glow at 0.15) and the band, unchanged, stands out from it.
 - Drop overlay (`animate-fade-in`, `animate-drop-zone`): the overlay fades in in `.2s` while its icon and words fade in from 98% scale, `.24s` `cubic-bezier(0.22, 1, 0.36, 1)`; it goes at once.
 - Startup check running (`animate-check-spin`): the status ring turns once a second, linear, until the check settles.
 - Pending controls (`Spinner` in `src/components/ui/spinner.tsx`, `animate-check-spin`): the same ring, once a second, linear, for the whole command; a control with a leading icon, such as Check updates or Check tools, shows it in the icon's place, so a long check reads as busy past its first second.

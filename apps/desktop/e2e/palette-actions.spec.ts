@@ -1,4 +1,4 @@
-// The palette's ACTIONS and SKILLS beside GO TO: which actions show when, the command line each
+// The palette's Actions and Skills beside Go to: which actions show when, the command line each
 // one runs as the mocked CLI recorded it, Rescan's one refresh request to serve, and the
 // skills with their origin.
 import type { Page } from "@playwright/test";
@@ -38,24 +38,24 @@ const refreshes = (cli: MockCli) =>
     );
   });
 
-test("the groups read ACTIONS, GO TO, SKILLS", async ({ cli, page }) => {
+test("the groups read Actions, Go to, Skills", async ({ cli, page }) => {
   launch(cli);
   await openPalette(page);
   const groups = palette(page).getByRole("group");
   await expect(groups).toHaveCount(3);
-  await expect(groups.nth(0)).toHaveAccessibleName("ACTIONS");
-  await expect(groups.nth(1)).toHaveAccessibleName("GO TO");
-  await expect(groups.nth(2)).toHaveAccessibleName("SKILLS");
+  await expect(groups.nth(0)).toHaveAccessibleName("Actions");
+  await expect(groups.nth(1)).toHaveAccessibleName("Go to");
+  await expect(groups.nth(2)).toHaveAccessibleName("Skills");
 });
 
-test.describe("ACTIONS", () => {
+test.describe("Actions", () => {
   test("with skills to publish: Publish all, with its count", async ({
     cli,
     page,
   }) => {
     launch(cli);
     await openPalette(page);
-    await expect(group(page, "ACTIONS").getByRole("option")).toHaveText([
+    await expect(group(page, "Actions").getByRole("option")).toHaveText([
       /^Publish all/u,
       "Add skill",
       "Create skill",
@@ -69,7 +69,7 @@ test.describe("ACTIONS", () => {
   test("with nothing to publish: no Publish all", async ({ cli, page }) => {
     launch(cli, "synced", { update: false });
     await openPalette(page);
-    await expect(group(page, "ACTIONS").getByRole("option")).toHaveText([
+    await expect(group(page, "Actions").getByRole("option")).toHaveText([
       "Add skill",
       "Create skill",
       "Check skills for updates",
@@ -83,7 +83,7 @@ test.describe("ACTIONS", () => {
     await openPalette(page);
     // Once the skills show, the inventory is in.
     await expect(
-      group(page, "SKILLS").getByRole("option").first()
+      group(page, "Skills").getByRole("option").first()
     ).toBeVisible();
     await expect(option(page, "Publish all")).toHaveCount(0);
   });
@@ -135,14 +135,14 @@ test.describe("Rescan this machine", () => {
   });
 });
 
-test.describe("SKILLS", () => {
+test.describe("Skills", () => {
   test("with nothing typed, the first four skills with their origin", async ({
     cli,
     page,
   }) => {
     launch(cli);
     await openPalette(page);
-    const rows = group(page, "SKILLS").getByRole("option");
+    const rows = group(page, "Skills").getByRole("option");
     await expect(rows).toHaveText([
       "changeloghub skill",
       "drafthub skill",

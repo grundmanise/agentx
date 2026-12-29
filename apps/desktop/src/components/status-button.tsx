@@ -19,8 +19,8 @@ const dot = cva("rounded-shell-status-dot size-2 flex-none", {
   variants: {
     tone: {
       none: "bg-text-hint",
-      pending: "bg-shell-status-pending shadow-status-pending",
-      synced: "bg-shell-status-published shadow-status-published",
+      pending: "bg-shell-status-pending",
+      synced: "bg-shell-status-published",
     },
   },
 });

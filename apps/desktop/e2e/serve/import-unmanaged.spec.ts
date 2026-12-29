@@ -52,7 +52,7 @@ const importAll = async (page: Page) => {
   await page.setViewportSize({ height: 2400, width: 1280 });
   await page
     .getByRole("navigation", { name: "Skills" })
-    .getByRole("region", { name: /^UNMANAGED/u })
+    .getByRole("region", { name: /^Unmanaged/u })
     .getByRole("button", { name: "Import all" })
     .click();
   await page.setViewportSize({ height: 720, width: 1280 });

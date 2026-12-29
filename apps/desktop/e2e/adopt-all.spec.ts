@@ -31,7 +31,7 @@ import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
 const unmanaged = (page: Page) =>
-  list(page).getByRole("region", { name: /^UNMANAGED/u });
+  list(page).getByRole("region", { name: /^Unmanaged/u });
 const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })
@@ -177,7 +177,7 @@ test.describe("Import in the Skills card of Settings", () => {
     await page.goto("/#/settings");
     const section = settingsSection(page);
     await expect(section).toContainText(
-      "Let agentx manage skills other tools installed."
+      "Let agentx manage skills other tools installed"
     );
     await expect(section).toContainText("No skills to import");
   });
