@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { entrancesOnReturn } from "./harness/animations.ts";
 import { expect, test } from "./harness/cli.ts";
 
 const main = (page: Page) => page.getByRole("navigation", { name: "Main" });
@@ -86,6 +87,21 @@ test("moves between screens from the sidebar, with the submenu of Skills only wh
 
   await main(page).getByRole("link", { name: "Skills" }).click();
   await expect(main(page).getByRole("link", { name: "Sources" })).toBeVisible();
+});
+
+test("the submenu of Skills folds open as Skills shows again", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(main(page).getByRole("link", { name: "Sources" })).toBeVisible();
+  await main(page).getByRole("link", { name: "Agents" }).click();
+  await expect(main(page).getByRole("link", { name: "Sources" })).toHaveCount(
+    0
+  );
+
+  expect(
+    await entrancesOnReturn(page, "nav [data-slot=collapsible-content]")
+  ).toEqual(["submenu-open"]);
 });
 
 test("keeps Skills active on a screen nested under it", async ({ page }) => {
