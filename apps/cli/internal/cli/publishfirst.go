@@ -147,14 +147,12 @@ func (inv *invocation) stageFirstPublish(m *home.Mutation, p *publishing) {
 	}})
 }
 
-// recordFirstPublish notes, once stageFirstPublish is applied, that the skill is its
-// source's now, and moves the source's own ref to the commit published, so
-// that the source lists the skill before its next fetch.
+// recordFirstPublish notes, once stageFirstPublish is applied, that the skill
+// is its source's now.
 func (inv *invocation) recordFirstPublish(p *publishing) {
 	was := home.OwnInstall(p.name)
 	if p.moves() {
 		was = home.SourceInstall(p.name, p.from.Source, p.from.Dir())
 	}
 	inv.recordInstalls([]home.Install{p.install()}, []home.Install{was})
-	inv.followCommit(&p.sourceCommit)
 }

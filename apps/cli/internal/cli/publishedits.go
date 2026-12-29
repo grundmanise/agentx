@@ -469,7 +469,8 @@ func (inv *invocation) pushPublish(ctx context.Context, p *publishing) error {
 // published, and deletes its update candidate when that is the same
 // commit, as a check run after the push pinned it; one journaled mutation
 // with each ref's value as read before as its expected old value. The
-// version installed is then recorded, with the commit that holds it. The
+// version installed is then recorded, with the commit that holds it, and the
+// source's own ref moves to that commit, see followCommit. The
 // source holds the commit already, so the finish waits for a lock another
 // command holds, for a while, and an interrupt does not stop it. When it
 // still cannot move the import branch, a ref that moved meanwhile, by an
@@ -512,6 +513,7 @@ func (inv *invocation) finishPublish(ctx context.Context, p *publishing, outcome
 		}
 		return err
 	})
+	inv.followCommit(&p.sourceCommit)
 	if !journaled || err == nil {
 		// Recovery of a journal that could not be finished needs the
 		// import commit the staging ref holds.

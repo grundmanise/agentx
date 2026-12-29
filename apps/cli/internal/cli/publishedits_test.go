@@ -75,6 +75,7 @@ func TestPublishToASource(t *testing.T) {
 	equal(t, "source", ev["source"], s.url)
 	equal(t, "branch", ev["branch"], "main")
 	equal(t, "commit", ev["commit"], tip)
+	equal(t, "the source's own ref", h.sourceRef(s.url), tip)
 	equal(t, "the commit and its one parent", s.query("rev-list", "--parents", "-n", "1", tip), tip+" "+first)
 	equal(t, "what it changes", s.query("diff-tree", "-r", "--name-only", "--no-commit-id", first, tip), "skills/alpha/new.md\nskills/alpha/notes.md")
 	equal(t, "its author, committer and message", s.query("log", "-1", "--format=%an <%ae>|%cn <%ce>|%B", tip),
