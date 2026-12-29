@@ -1,4 +1,6 @@
 // Which agent the Agents page has open: the one its route names, `/agents/<id>`.
+import type { NavigateOptions } from "react-router";
+
 import { navigateTo } from "#/lib/navigate.ts";
 
 const PATH = "/agents";
@@ -15,8 +17,9 @@ export const openAgent = (id: string) => {
   navigateTo(`${PATH}/${encodeURIComponent(id)}`);
 };
 
-export const closeAgent = () => {
-  navigateTo(PATH);
+/** Shows the table alone; with `replace`, in place of an agent that is gone. */
+export const closeAgent = (options?: Pick<NavigateOptions, "replace">) => {
+  navigateTo(PATH, options);
 };
 
 /** The agent `by` rows from `id` in the table, `order` by their ids; undefined past either end. */

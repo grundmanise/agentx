@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
 
 import { lastRoute } from "#/app/kept-screens.tsx";
 import { usePublishItems } from "#/app/publish-status.tsx";
@@ -22,6 +21,7 @@ import {
   CommandList,
   CommandShortcut,
 } from "#/components/ui/command.tsx";
+import { navigateTo } from "#/lib/navigate.ts";
 import type { Tracked } from "#/lib/track.ts";
 import { AddSkillDialog } from "#/screens/skills/add-skill-dialog.tsx";
 import { CreateSkillDialog } from "#/screens/skills/create-dialog.tsx";
@@ -100,7 +100,6 @@ export const CommandPalette = ({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) => {
-  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -187,7 +186,7 @@ export const CommandPalette = ({
     label: s.label,
     run: () => {
       // The screen as the user left it, as from the sidebar.
-      void navigate(lastRoute(s.path));
+      navigateTo(lastRoute(s.path));
     },
     track: `palette.go-${s.track}`,
   }));

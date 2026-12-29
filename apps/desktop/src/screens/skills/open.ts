@@ -2,6 +2,8 @@
 // command runner on exit code 4 all come here. The Skills screen selects the skill its route names
 // and scrolls to it, and shows the skills of the set the route names, or every skill when it names
 // none: `/skills/<key>?set=<name>`.
+import type { NavigateOptions } from "react-router";
+
 import { currentRoute, navigateTo } from "#/lib/navigate.ts";
 import { currentRows } from "#/screens/skills/rows.ts";
 
@@ -42,8 +44,14 @@ export const followRename = (from: string, to: string) => {
   }
 };
 
-/** Shows the Skills screen with `key` selected: within the set it shows when the skill is in it. */
-export const openSkill = (key: string) => {
+/**
+ * Shows the Skills screen with `key` selected: within the set it shows when the skill is in it.
+ * With `replace`, the skill the route names is gone, and nothing goes back to it.
+ */
+export const openSkill = (
+  key: string,
+  options?: Pick<NavigateOptions, "replace">
+) => {
   const { pathname, search: query } = currentRoute();
   const { set } = skillsRoute(pathname, query);
   const row = currentRows().find((r) => r.key === key);
@@ -51,6 +59,7 @@ export const openSkill = (key: string) => {
     skillPath(
       key,
       row?.sets.some((s) => s.name === set) === true ? set : undefined
-    )
+    ),
+    options
   );
 };
