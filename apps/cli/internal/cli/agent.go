@@ -23,12 +23,14 @@ type agentEvent struct {
 	event
 	ID           string                        `json:"id"`
 	Name         string                        `json:"name"`
-	Path         string                        `json:"path"`         // the configuration directory
-	Known        bool                          `json:"known"`        // whether agentx knows the agent's own files; without it the fields below are empty
-	Config       *agentconfig.Config           `json:"config"`       // null for an agent without a configuration file agentx knows
-	Instructions []agentconfig.InstructionFile `json:"instructions"` // the file agentx would write first, there or not
-	Universal    *agentconfig.Universal        `json:"universal"`    // null for universal itself
-	Readers      []universalReader             `json:"readers"`      // of universal: the other detected agents agentx can tell it for
+	Path         string                        `json:"path"`                           // the configuration directory
+	Known        bool                          `json:"known"`                          // whether agentx knows the agent's own files; without it the fields below are empty
+	Config       *agentconfig.Config           `json:"config"`                         // null for an agent without a configuration file agentx knows
+	OptionsInApp bool                          `json:"options_in_app,omitempty"`       // whether the agent keeps its other options in its app, where agentx cannot read them
+	Instructions []agentconfig.InstructionFile `json:"instructions"`                   // the file agentx would write first, there or not
+	Universal    *agentconfig.Universal        `json:"universal"`                      // null for universal itself, and for an agent agentx cannot make read it
+	Account      string                        `json:"account_instructions,omitempty"` // what the agent calls the instructions it keeps in the user's account, where agentx cannot read them
+	Readers      []universalReader             `json:"readers"`                        // of universal: the other detected agents agentx can tell it for
 	History      agentHistory                  `json:"history"`
 }
 
@@ -325,11 +327,16 @@ func (inv *invocation) agentEvent(c scan.Client, a agentconfig.Agent) (agentEven
 		return ev, err
 	}
 	ev.History.Changes, ev.History.Texts = h.List()
-	ev.Config, ev.Instructions, ev.Universal = a.Config(), a.Instructions(), a.Universal()
+	ev.Config, ev.Instructions, ev.Universal, ev.Account = a.Config(), a.Instructions(), a.Universal(), a.AccountInstructions()
+	ev.OptionsInApp = a.OptionsInApp()
 	if ev.ID == scan.UniversalID {
 		for _, other := range scan.Detect(inv.dirs) {
-			if b, ok := agentconfig.For(other.Slug(), other.ConfigDir(inv.dirs), inv.dirs); ok && other.Slug() != ev.ID {
-				ev.Readers = append(ev.Readers, universalReader{ID: other.Slug(), Name: other.Name(), Universal: *b.Universal()})
+			b, ok := agentconfig.For(other.Slug(), other.ConfigDir(inv.dirs), inv.dirs)
+			if !ok {
+				continue
+			}
+			if u := b.Universal(); u != nil {
+				ev.Readers = append(ev.Readers, universalReader{ID: other.Slug(), Name: other.Name(), Universal: *u})
 			}
 		}
 	}
@@ -396,6 +403,9 @@ func (inv *invocation) printAgent(ev agentEvent) {
 			inv.out.print("  none set")
 		}
 		inv.out.render(t, "  ")
+		if ev.OptionsInApp {
+			inv.out.print("  other options are set and kept in the " + ev.Name + " app")
+		}
 	}
 	inv.out.print(inv.out.paint(heading, "Instructions"))
 	files := &table{}
@@ -412,6 +422,9 @@ func (inv *invocation) printAgent(ev agentEvent) {
 		files.add(c(quotedPath(filepath.Clean(f.Path)), plain), c(note, muted))
 	}
 	inv.out.render(files, "  ")
+	if ev.Account != "" {
+		inv.out.print("  keeps your " + ev.Account + " in your " + ev.Name + " account")
+	}
 	if ev.Universal != nil {
 		note := "does not read "
 		if ev.Universal.Reads {

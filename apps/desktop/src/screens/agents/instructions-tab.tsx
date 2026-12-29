@@ -28,6 +28,7 @@ import {
   setUniversal,
   universalLabel,
 } from "#/screens/agents/edit.ts";
+import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
 import { FileLink } from "#/screens/agents/file-link.tsx";
 import { openAgent } from "#/screens/agents/open.ts";
 import { Pane } from "#/screens/agents/pane.tsx";
@@ -361,10 +362,17 @@ export const InstructionsTab = ({
   event: AgentEvent;
   now: number;
 }) => {
-  const { instructions, universal } = event;
+  const { account_instructions, instructions, universal } = event;
   const files = instructions.filter((f) => !isUniversal(f, universal));
   const shown = files.filter((f) => f.exists);
   const missing = files.filter((f) => !f.exists);
+  const account =
+    account_instructions === undefined
+      ? undefined
+      : `Your ${account_instructions} are in your ${event.name} account`;
+  if (account !== undefined && files.length === 0 && universal === null) {
+    return <EmptyTab tab="instructions" title={account} />;
+  }
   return (
     <Pane>
       <div className="divide-shell-divider flex flex-col divide-y px-3 [&>*]:py-6 [&>*]:first:pt-1">
@@ -379,6 +387,9 @@ export const InstructionsTab = ({
             {missing.map((file) => (
               <NoFile key={file.path} agent={event.id} file={file} />
             ))}
+            {account !== undefined && (
+              <p className="type-secondary text-text-hint m-0">{account}</p>
+            )}
           </div>
         )}
         {event.id === UNIVERSAL && <Readers event={event} />}

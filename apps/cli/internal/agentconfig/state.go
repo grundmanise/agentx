@@ -150,7 +150,10 @@ func (v *Value) count() int {
 type Facts struct {
 	Config       *ConfigFacts `json:"config"`       // null for a client without a configuration file agentx knows
 	Instructions []string     `json:"instructions"` // the instruction files of its own that are there and that it reads
-	Universal    *bool        `json:"universal"`    // whether it reads the universal file; null for universal itself
+	Universal    *bool        `json:"universal"`    // whether it reads the universal file; null for universal itself, and for a client agentx cannot make read it
+	// Account is what the client calls the instructions it keeps in the
+	// user's account, absent for one that keeps none there.
+	Account string `json:"account_instructions,omitempty"`
 }
 
 // ConfigFacts are what an inventory says of a configuration file.
@@ -164,7 +167,7 @@ type ConfigFacts struct {
 
 // Facts reads the agent's files.
 func (a Agent) Facts() Facts {
-	facts := Facts{Instructions: []string{}}
+	facts := Facts{Instructions: []string{}, Account: a.account}
 	if path := a.ConfigPath(); path != "" {
 		facts.Config = &ConfigFacts{Path: path, Schema: a.schema().hash}
 		d, f, err := a.document(path)

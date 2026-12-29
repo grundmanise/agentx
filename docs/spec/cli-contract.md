@@ -104,6 +104,7 @@ Every run emits exactly one `result` as its last stdout event, after any `error`
 | `config.exists` | boolean | whether the file is there |
 | `config.error` | string | why the file cannot be read or edited, such as the line it does not parse at; absent otherwise, and `options` then holds no value |
 | `config.options` | array | every option and group of the schema the client's maker publishes and every other one the file sets, by name, each group followed by what is in it; only what the file sets for a client without a published schema |
+| `options_in_app` | boolean | `true` when the client is an app that keeps its other options in itself, where agentx cannot read them, as Grok Build does; absent otherwise |
 | `instructions` | array | its global instructions files that exist, in the order the client reads them, with the file agentx would make first when there is none |
 | `instructions[].path` | string | the file |
 | `instructions[].exists` | boolean | whether it is there |
@@ -112,7 +113,7 @@ Every run emits exactly one `result` as its last stdout event, after any `error`
 | `instructions[].text` | string | its text |
 | `instructions[].hash` | string | the SHA-256 of the text, or `absent` for a file that is not there: what `agent write` takes as `--base` |
 | `instructions[].error` | string | why the text cannot be read; absent otherwise |
-| `universal` | object or null | whether the agent reads the universal instructions, `null` for Universal itself |
+| `universal` | object or null | whether the agent reads the universal instructions, `null` for Universal itself and for an agent agentx cannot make read them |
 | `universal.path` | string | the universal instructions, `~/.agents/AGENTS.md` |
 | `universal.reads` | boolean | whether the agent reads them, from what its files say now |
 | `universal.how` | string | how the agent comes to read them: `always` when it reads them itself, `import` by a line in its own file, `option` by an option in its configuration file, `link` by a symlink in place of its own file |
@@ -120,7 +121,8 @@ Every run emits exactly one `result` as its last stdout event, after any `error`
 | `universal.changeable` | boolean | whether `agent universal` can change it |
 | `universal.replaces` | boolean | `true` when turning it on puts a symlink in place of `file`, which holds a text or is a symlink to another file, and so needs `--replace`; absent otherwise |
 | `universal.reason` | string | why it cannot; absent when it can |
-| `readers` | array | for Universal, every other detected configuration whose files agentx knows, each with its `id`, its `name` and its `universal` as above; `[]` for every other agent |
+| `account_instructions` | string | what the agent calls the instructions it keeps in the user's account, where agentx cannot read them; absent for an agent that keeps none there |
+| `readers` | array | for Universal, every other detected configuration agentx can make read its file, each with its `id`, its `name` and its `universal` as above; `[]` for every other agent |
 | `history` | object | what changed in the agent's files since agentx first read them (see **History** under [Agent files](#agent-files)) |
 | `history.changes` | array | the changes, newest first; `[]` for none |
 | `history.texts` | object | by hash, the texts the changes name |
@@ -552,7 +554,8 @@ agentx knows these files, each below the client's configuration directory, which
 |---|---|---|---|
 | `claude-code` | `settings.json` | `CLAUDE.md`, `rules/**/*.md` | `import` |
 | `codex` | `config.toml` | `AGENTS.md`; `AGENTS.override.md` instead of it while it holds a text | `link` |
-| `grok` | `config.toml` | `AGENTS.md`, `Agents.md`, `AGENT.md`, `CLAUDE.md`, `Claude.md`, `CLAUDE.local.md` | `link` |
+| `grok` | `config.toml` | `AGENTS.md`, `Agents.md`, `AGENT.md`, `CLAUDE.md`, `Claude.md`, `CLAUDE.local.md`, `rules/*.md` | `link` |
+| `cursor` | `permissions.json` | `rules/**/*.mdc` | |
 | `github-copilot` | `settings.json` | `copilot-instructions.md`, `instructions/**/*.instructions.md` | `link` |
 | `gemini-cli` | `settings.json` | `GEMINI.md`, or the names its `context.fileName` option gives | `link` |
 | `antigravity-cli` | `settings.json` | `AGENTS.md` and `GEMINI.md` in `~/.gemini` and in `~/.gemini/config`, `~/.gemini/config/rules/*.md` | `link` |
@@ -561,6 +564,8 @@ agentx knows these files, each below the client's configuration directory, which
 | `junie` | `config.json` | `AGENTS.md` | `link` |
 | `cline` | `data/settings/global-settings.json` | `rules/*.md`, and `~/Cline/Rules/*.md` | `always` |
 | `universal` | none | `~/.agents/AGENTS.md` | |
+
+Grok Build (`cursor`) keeps its User Rules in the user's account, where agentx cannot read them: `account_instructions` holds the name it gives them. agentx cannot make it read the universal instructions, so its `universal` is `null` and `agent universal` is exit code 6.
 
 For every other client `known` is `false`: `agent show` says so, and every command that changes something is exit code 6. The options of `claude-code`, `codex`, `gemini-cli` and `opencode` come from the JSON schema the maker publishes, as this machine last fetched it, see **Schemas** below. For any other client, and before the first fetch, the options are those the file sets. Every option the schema has is listed, deprecated ones and those only an administrator can set included.
 
@@ -784,7 +789,8 @@ A configuration:
 | `files` | object or null | what the agent is set up with in its [own files](#agent-files); `null` for a client whose files agentx does not know |
 | `files.config` | object or null | its configuration file: `path`, `exists`, `set`, the number of options it sets, `schema`, the hash of the [schema](#agent-files) this machine knows its options from, absent without one, and `error`, why it cannot be read, absent when it can; `null` for a client without one |
 | `files.instructions` | array of strings | the global instructions files of its own that are there and that it reads; one that leads to the universal instructions is not its own |
-| `files.universal` | boolean or null | whether it reads the universal instructions; `null` for Universal itself |
+| `files.universal` | boolean or null | whether it reads the universal instructions; `null` for Universal itself and for a client agentx cannot make read them |
+| `files.account_instructions` | string | what the client calls the instructions it keeps in the user's account; absent for a client that keeps none there |
 | `files.last_change` | object or null | the last change of its `history`: `at` and `by` as in the [`agent`](#event-types) event; `null` for none |
 
 A configuration is named by its `id`, which is unique within a scan: the edges from the machine and to its servers, and its servers' occurrences, name it so. Skill and plugin occurrences name no configuration: which configurations see one is the join of its path with their `skill_dirs` or `plugin_dirs`.

@@ -227,6 +227,13 @@ const facts: Record<string, Configuration["files"]> = {
     last_change: null,
     universal: true,
   },
+  cursor: {
+    account_instructions: "User Rules",
+    config: { exists: false, path: `${HOME}/.cursor/permissions.json`, set: 0 },
+    instructions: [],
+    last_change: null,
+    universal: null,
+  },
   universal: {
     config: null,
     instructions: [UNIVERSAL_FILE],
@@ -235,7 +242,7 @@ const facts: Record<string, Configuration["files"]> = {
   },
 };
 
-/** The inventory with what agentx says of the own files of Claude Code, Codex and Universal. */
+/** The inventory with what agentx says of the own files of the agents that have facts. */
 export const withFiles = {
   ...inventory,
   configurations: configurations.map((c) => ({
@@ -448,5 +455,30 @@ export const universalAgent = agentEvent("universal", {
   ),
 });
 
+/** Cursor, which keeps its User Rules in the account, options in its app, and has no rule file here. */
+export const cursorAgent = agentEvent("cursor", {
+  account_instructions: "User Rules",
+  config: {
+    exists: false,
+    format: "json",
+    options: [],
+    path: `${HOME}/.cursor/permissions.json`,
+  },
+  options_in_app: true,
+});
+
+/** Cursor once it has a rule file too. */
+export const cursorWithRule: InlineAgent = {
+  ...cursorAgent,
+  instructions: [
+    {
+      exists: true,
+      hash: "hash-rule",
+      path: `${HOME}/.cursor/rules/brief.mdc`,
+      text: "---\nalwaysApply: true\n---\n\nBe brief.\n",
+    },
+  ],
+};
+
 /** An agent whose files agentx does not know. */
-export const cursorAgent = agentEvent("cursor", { known: false });
+export const unknownAgent = agentEvent("devin", { known: false });
