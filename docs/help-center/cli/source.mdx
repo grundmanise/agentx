@@ -302,12 +302,13 @@ agentx source default me/skills
 - There is one default at most, and none until you pick it.
 - Run `agentx source default` to see it, and `agentx source default --clear` to have none.
 - The default changes nothing else: skills you already published keep their source.
+- agentx refuses a source you can only read, with exit code 3.
 
 ## Exit codes
 
 For what each code means, see [Exit codes](/cli/output#exit-codes). These causes are special to `agentx source`:
 
 - `1`: the URL is not one of the accepted forms, or its `#<ref>` and its tree URL name different refs. Also: `source fetch`, `source skills` or `source read` names a ref other than the source's pin; `source fetch` was given both sources and `--all`, or neither; or `source default` was given both a source and `--clear`.
-- `3`: the source, or the repository `source skills` lists, cannot be reached, is not a git repository, or needs credentials git does not have. The hint names the fix. From `source fetch` over several sources, it also means they failed for different reasons. Read the warnings.
+- `3`: the source, or the repository `source skills` lists, cannot be reached, is not a git repository, or needs credentials git does not have; or `source default` was given a source you can only read. The hint names the fix. From `source fetch` over several sources, it also means they failed for different reasons. Read the warnings.
 - `5`: the pinned ref or the path does not exist in the source, the path given to `source read` holds no skill, the source is not on this machine, or what this machine holds of it is incomplete. For an id of a source you removed, the hint names the `agentx source add` command that brings it back.
 - `8`: the store in agentx home cannot be read or written. Run `agentx doctor`.

@@ -142,7 +142,7 @@ func TestSourceAddNormalisesEveryURLForm(t *testing.T) {
 // TestSourceAddOverAnotherTransport: a repository added over SSH and then
 // over HTTPS is one source. The second add moves it to the new address and
 // checks its access again, and the source keeps its pin and the Default,
-// and its skill its id, its set and its updates. An import commit names the
+// which it can be once git lets this machine write to it, and its skill its id, its set and its updates. An import commit names the
 // repository and not how the machine reaches it.
 func TestSourceAddOverAnotherTransport(t *testing.T) {
 	t.Parallel()
@@ -158,6 +158,10 @@ func TestSourceAddOverAnotherTransport(t *testing.T) {
 	h.env["GIT_CONFIG_VALUE_0"] = denied
 
 	contains(t, "the first add", h.mustRun("source", "add", "git@example.com:acme/skills.git#main").stdout, "added source "+overSSH)
+	out := h.run("source", "default", overHTTPS)
+	equal(t, "a read-only Default: exit", out.exit, exitSource.exit)
+	contains(t, "a read-only Default", out.stderr, overSSH+" is read-only for this machine")
+	delete(h.env, "GIT_CONFIG_COUNT")
 	h.mustRun("source", "default", overHTTPS)
 	h.mustRun("skill", "add", overHTTPS, "--name", "alpha")
 	h.mustRun("set", "create", "Work", "alpha")
@@ -175,7 +179,6 @@ func TestSourceAddOverAnotherTransport(t *testing.T) {
 	equal(t, "access", entry()["access"], home.AccessReadOnly)
 	contains(t, "source list", h.mustRun("source", "list").stdout, overSSH+" (default)")
 
-	delete(h.env, "GIT_CONFIG_COUNT")
 	contains(t, "the second add", h.mustRun("source", "add", overHTTPS).stdout, "re-fetched "+overHTTPS+" pinned to main, already at ")
 	equal(t, "address after the second add", entry()["address"], nil)
 	equal(t, "pin after it", entry()["pin"], "main")
