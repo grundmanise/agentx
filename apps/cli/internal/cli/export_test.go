@@ -95,7 +95,7 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, leaked := range []string{
-		description, body, secret, "SKILL.md", "notes.md", h.library, filepath.Join(h.home, ".claude"),
+		description, body, secret, `"access`, "SKILL.md", "notes.md", h.library, filepath.Join(h.home, ".claude"),
 		"physical_id", "logical_id", "content_hash", "edges", "warnings", "drift", "instance_id", "scan_counter",
 	} {
 		if bytes.Contains(raw, []byte(leaked)) {
@@ -111,7 +111,7 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 
 	doc := h.readExportFile(file)
 	equal(t, "the snapshot's fields", keysOf(doc), "configurations,machine,mcp_servers,plugins,schema_version,settings,skills")
-	equal(t, "schema_version", doc["schema_version"], float64(5))
+	equal(t, "schema_version", doc["schema_version"], float64(6))
 	equal(t, "machine.label", doc["machine"].(map[string]any)["label"], "test-host")
 	confs := doc["configurations"].([]any)
 	// Codex reads ~/.agents/skills, so Universal is detected beside it.
@@ -273,17 +273,16 @@ func TestExportHelpNamesTheFile(t *testing.T) {
 		out := h.run(args...)
 		equal(t, strings.Join(args, " ")+": exit", out.exit, 0)
 		contains(t, "stdout", out.stdout, "The snapshot goes to the library, as snapshot.json or as <name>.json:\n  "+h.snapshotPath(defaultSnapshot)+"\n")
-		contains(t, "stdout", out.stdout, "Usage:\n  agentx snapshot save [<name> | --machine cloud] [flags]\n")
+		contains(t, "stdout", out.stdout, "Usage:\n  agentx snapshot save [<name>] [flags]\n")
 	}
 }
 
 // TestExportLeavesOutWhatItsReaderRefuses: a library directory whose name
-// no branch can carry, and one whose import branch carries no lineage,
-// which would read as a hub skill, are no entries this very
-// CLI's reader accepts, and the reader refuses the whole snapshot, so one
-// stray directory cost the settings restore too. Each is left out and said
-// out loud instead, and so is what export cannot read of the library, as
-// skill list says it.
+// no branch can carry, and one whose import branch carries no lineage, are
+// no entries this very CLI's reader accepts, and the reader refuses the
+// whole snapshot, so one stray directory cost the settings restore too.
+// Each is left out and said out loud instead, and so is what export cannot
+// read of the library, as skill list says it.
 func TestExportLeavesOutWhatItsReaderRefuses(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -353,7 +352,7 @@ func TestExportRefusesADirectoryWithAHintThatHelps(t *testing.T) {
 	contains(t, "stderr", again.stderr, "pass --force to overwrite it")
 	equal(t, "the file", readText(t, file), "not an export\n")
 	equal(t, "with --force", h.run("snapshot", "save", "backup", "--force").exit, 0)
-	equal(t, "schema_version", h.readExportFile(file)["schema_version"], float64(5))
+	equal(t, "schema_version", h.readExportFile(file)["schema_version"], float64(6))
 }
 
 // TestSnapshotPluginsJoinOccurrencesWithConfigurations lists a plugin once

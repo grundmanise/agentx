@@ -14,12 +14,12 @@ import (
 )
 
 // agentx skill import <folder> adopts a skill folder in its place: the
-// folder stays where it is, its files become the first commit of a hub
-// skill named after it, and its library entry becomes a symlink to it. A
-// folder that holds no SKILL.md of its own and holds skill folders adopts
-// each of them. A folder in an agent client's own skills directory is
-// imported by its name instead, as it always was: it moves to the default
-// skills folder.
+// folder stays where it is, its files become the first commit of a skill of
+// this machine named after it, and its library entry becomes a symlink to
+// it. A folder that holds no SKILL.md of its own and holds skill folders
+// adopts each of them. A folder in an agent client's own skills directory
+// is imported by its name instead, as it always was: it moves to the
+// default skills folder.
 
 // splitFolderArgs splits the arguments of agentx skill import into the
 // skill names and the folders, see isFolderArg, each in the order given.

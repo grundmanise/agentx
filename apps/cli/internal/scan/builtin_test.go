@@ -62,7 +62,7 @@ func TestSkillsAreNamedByTheirOrigin(t *testing.T) {
 		CopyMode:  map[string][]string{"notes": {"claude-code"}},
 		Origins: map[string]Origin{
 			"commit": {Kind: OriginSource, Source: "https://github.com/acme/skills", Name: "git-commit"},
-			"notes":  {Kind: OriginHub, Name: "notes"},
+			"notes":  {Kind: OriginOwn, Name: "notes"},
 		},
 	}).Inventory()
 
@@ -76,7 +76,7 @@ func TestSkillsAreNamedByTheirOrigin(t *testing.T) {
 		"visualize":     {id("skill", "plugin", id("plugin", "openai-bundled", "visualize"), "visualize"), SkillOrigin{Kind: OriginPlugin, Plugin: id("plugin", "openai-bundled", "visualize")}},
 		"gh-fix-ci":     {id("skill", "plugin", github, "gh-fix-ci"), SkillOrigin{Kind: OriginPlugin, Plugin: github}},
 		"git-commit":    {id("skill", "source", "https://github.com/acme/skills", "git-commit"), SkillOrigin{Kind: OriginSource, Source: "https://github.com/acme/skills"}},
-		"notes":         {id("skill", "hub", "notes"), SkillOrigin{Kind: OriginHub}},
+		"notes":         {id("skill", "own", "notes"), SkillOrigin{Kind: OriginOwn}},
 		"draft":         {id("skill", "machine", "m", "draft"), SkillOrigin{Kind: OriginMachine}},
 	}
 	nodes := map[string]Skill{}
@@ -94,8 +94,9 @@ func TestSkillsAreNamedByTheirOrigin(t *testing.T) {
 	}
 
 	// The library entry, Universal's symlink to it and claude-code's are
-	// one skill at three paths; the copy kept of a hub skill holds a second
-	// version, and so does a directory of an unmanaged library skill's name.
+	// one skill at three paths; the copy kept of a skill of this machine
+	// holds a second version, and so does a directory of an unmanaged
+	// library skill's name.
 	commit := nodes["git-commit"]
 	if len(commit.Occurrences) != 3 || len(commit.Versions) != 1 {
 		t.Errorf("git-commit: occurrences %+v, versions %+v; want 3 occurrences of 1 version", commit.Occurrences, commit.Versions)

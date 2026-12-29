@@ -9,12 +9,24 @@ const files = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 /** What this machine is called in an entry's meta line. */
 const HERE = isMac ? "this Mac" : "this machine";
 
+/** The name in a commit's author, `<name> <<email>>`. */
+const authorName = (author: string) => author.replace(/ *<[^>]*>$/u, "");
+
 /**
- * What the meta line of an entry says: the date when it has one, the machine that wrote the commit when known (this
- * one by name, another by the start of its id) and the number of files it changed, when any.
+ * What the meta line of an entry says: the date when it has one, the author's name in the
+ * history of a source, `shared`, which others publish to as well, the machine that wrote the commit
+ * when known (this one by name, another by the start of its id) and the number of files it changed,
+ * when any.
  */
-export const metaOf = (e: HistoryEvent, here: string | undefined) => {
+export const metaOf = (
+  e: HistoryEvent,
+  here: string | undefined,
+  shared = false
+) => {
   const parts = e.time === undefined ? [] : [formatDate(e.time)];
+  if (shared) {
+    parts.push(authorName(e.author));
+  }
   if (e.machine !== undefined) {
     parts.push(e.machine === here ? HERE : e.machine.slice(0, 8));
   }

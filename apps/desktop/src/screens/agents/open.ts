@@ -1,8 +1,5 @@
 // Which agent the Agents page has open: the one its route names, `/agents/<id>`.
-import type { Configuration } from "#/cli/events.gen.ts";
-import { byPopularity } from "#/lib/agent-popularity.ts";
 import { navigateTo } from "#/lib/navigate.ts";
-import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 
 const PATH = "/agents";
 
@@ -20,13 +17,6 @@ export const openAgent = (id: string) => {
 
 export const closeAgent = () => {
   navigateTo(PATH);
-};
-
-/** The agents in the order of the table until it is sorted: Universal, then the most used first. */
-export const inOrder = (configurations: readonly Configuration[]) => {
-  const others = configurations.filter((c) => c.id !== UNIVERSAL);
-  others.sort(byPopularity);
-  return [...configurations.filter((c) => c.id === UNIVERSAL), ...others];
 };
 
 /** The agent `by` rows from `id` in the table, `order` by their ids; undefined past either end. */

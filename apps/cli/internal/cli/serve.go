@@ -5,9 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
-	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync/atomic"
@@ -28,15 +25,14 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/vercel"
 )
 
-// updateCheckEvent ends the report of an update check of the serve child
-// that no inventory carries the time of: one that fetched nothing because
-// the hub holds what the last fetch of it left, and one that did not end
-// well. A check that ended well and fetched emits none: the inventory that
-// follows carries its time as updates_checked, with what it found.
+// updateCheckEvent says when a check of the writable sources that found
+// nothing new ended, see serveChecks.writable, since no inventory follows
+// it: home.SetChecked then holds that time. A check that fetched emits none:
+// the inventory that follows carries its time as updates_checked, with what
+// it found.
 type updateCheckEvent struct {
 	event
 	CheckedAt string `json:"checked_at"` // when the check ended, RFC 3339 in UTC
-	OK        bool   `json:"ok"`         // whether the check ended well, see home.SetChecked, which then holds checked_at
 }
 
 // startupDoneEvent says that the work the serve child runs at start has
@@ -46,13 +42,10 @@ type startupDoneEvent struct {
 	event
 }
 
-// hubCheckInterval is how long the serve child waits, once the report
-// of one check is made, before it checks the hub again, see
-// serveChecks.hub. hubCheckEvery is what serve waits, which a test
-// shortens.
-const hubCheckInterval = 10 * time.Minute
-
-var hubCheckEvery = hubCheckInterval
+// writableCheckEvery is how long the serve child waits, once the report of
+// one check is made, before it checks the writable sources, see
+// serveChecks.writable. A test shortens it.
+var writableCheckEvery = 10 * time.Minute
 
 func newServeCommand(inv *invocation) *cobra.Command {
 	return &cobra.Command{
@@ -147,15 +140,15 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 		return err
 	}
 	defer door.close()
-	checks := &serveChecks{inv: inv, requests: methods.requests}
+	checks := &serveChecks{inv: inv, requests: methods.requests, failing: map[string]bool{}}
 	return serve.Run(ctx, serve.Options{
 		Scan:         inv.serveScan,
 		Index:        inv.sourceIndex,
 		Watch:        inv.watched(),
 		Requests:     methods.requests,
 		Check:        checks.startup,
-		Recheck:      checks.hub,
-		RecheckEvery: hubCheckEvery,
+		Recheck:      checks.writable,
+		RecheckEvery: writableCheckEvery,
 		Jobs:         []serve.Job{inv.maintenanceJob, inv.schemasJob},
 		StartupDone: func() {
 			inv.out.emit(startupDoneEvent{event: newEvent("startup_done")})
@@ -182,151 +175,128 @@ func (inv *invocation) serveFailed(err error) {
 	inv.out.fail(f)
 }
 
-// serveChecks are the update checks of the serve child: the full check it
-// runs once, as soon as its initial inventory is out, see startup, and the
-// check of the hub alone it repeats while it runs, see hub.
-// serve runs one at a time and makes each report on its loop's goroutine,
-// so failing needs no lock.
+// serveChecks are the update checks of the serve child: the check of every
+// source it runs once, as soon as its initial inventory is out, see
+// startup, and the check of the writable sources it repeats while it runs,
+// see writable. serve runs one at a time and makes each report on its
+// loop's goroutine, so failing needs no lock.
 type serveChecks struct {
 	inv      *invocation
-	requests *serve.Requests // what asks the loop for the rescan after a check that wrote, see rescan
-	// failing is set while the checks fail to reach the hub, or
-	// fail as a whole: the check that starts failing warns, and those after
-	// it stay quiet until one succeeds again.
-	failing bool
+	requests *serve.Requests // what asks the loop for the rescan after a check that fetched
+	// failing holds each source the last check of it could not fetch, by
+	// canonical URL: the check that starts failing warns, and those after it
+	// stay quiet until one succeeds again.
+	failing map[string]bool
 }
 
-// startup is the serve child's update check at start: the check skill
-// check-updates runs, the hub included, over every source of
-// the settings rather than only the sources a managed skill came from, so
-// that one pass fetches each source once, whether or not a skill was
-// installed from it, and the source index follows what they hold now. It
-// reports nothing as it goes and never ends serve:
-// the report it returns is made on the loop's goroutine and carries a
-// warning for each thing the check could not check, and its update_check
-// when it did not end well, see ended. A
-// machine with no source runs no git at all. A source the settings name
-// and this machine never fetched is fetched too, into a store created for
-// it when there is none. The rescan it asks for once it
-// fetched, see rescan, brings the candidates and markers it wrote
-// into the next inventory, with what the hub holds that a fork lacks, the
-// time the check ended, and every source ref it moved into the source index.
+// startup is the check skill check-updates runs, over every
+// source of the settings rather than only the sources a managed skill came
+// from, so that one pass fetches each source once, whether or not a skill
+// was installed from it, and the source index follows what they hold now. It
+// reports nothing as it goes and never ends serve: the report it returns is
+// made on the loop's goroutine and carries a warning for each thing the
+// check could not check. A machine with no source runs no git at all. A
+// source the settings name and this machine never fetched is fetched too,
+// into a store created for it when there is none.
+//
+// Once a check that fetched has written, it asks requests for a scan and
+// waits for it, so that the inventory that carries what the check wrote, the
+// candidates, the markers and the time it ended, goes out also when serve
+// cannot watch for changes, and the source index follows every source ref it
+// moved. A scan that fails is reported as every rescan's is.
 func (c *serveChecks) startup(ctx context.Context) func() {
 	rep, err := c.inv.checkUpdates(ctx, true, "")
-	fetched := err == nil && len(rep.refreshed) > 0
-	c.rescan(ctx, fetched)
-	return func() {
-		if err == nil && rep.idle {
-			return // nothing to check, and nothing was
-		}
-		c.inv.reportServeCheck(rep, err)
-		c.failing = err != nil || rep.hubFailed
-		c.ended(rep, err, fetched)
-	}
-}
-
-// rescan asks the loop for a scan once a check that fetched has written,
-// and waits for it, so that the inventory that carries what the check
-// wrote, the time it ended among it, goes out also when serve cannot watch
-// for changes. A scan that fails is reported as every rescan's is.
-func (c *serveChecks) rescan(ctx context.Context, fetched bool) {
-	if fetched && c.requests != nil {
+	if err == nil && len(rep.refreshed) > 0 {
 		_, _ = c.requests.Refresh(ctx)
 	}
-}
-
-// ended ends the report of a check that fetched, or failed: a check that
-// ended well and fetched wrote its time under the lock, and the inventory
-// of the rescan carries it, so it emits nothing; any other emits an
-// update_check that is not ok.
-func (c *serveChecks) ended(rep checkReport, err error, fetched bool) {
-	if err == nil && fetched && !rep.recorded.IsZero() {
-		return
-	}
-	c.inv.reportUpdateCheck(time.Now(), false)
-}
-
-// hub is the check the serve child repeats while it runs, see
-// hubCheckEvery: what another machine published to hub skills
-// since the last fetch of the hub. With no hub set,
-// or no store, it runs no git and reports nothing. Otherwise one
-// git ls-remote asks the hub for its fork branches, see
-// gitx.Runner.ForkTips, and when they are what the remote-tracking
-// branches the last fetch left hold, read in one for-each-ref, it fetches
-// nothing, takes no lock and asks for no rescan: its report writes the time
-// it ended, see home.SetChecked, and emits an update_check with that time,
-// both on the loop's goroutine, between two scans, so that no inventory
-// after the event carries an earlier time. When they differ, it runs the
-// update check of the hub alone, see checkUpdates: one fetch of
-// it, outside the lock, one write of its last_fetched and of the time the
-// check ended, under the lock, waited for as the check at start waits, and
-// the comparison of hub skills placed here with what it holds. Its report
-// is that check's: its warnings, and its update_check when it did not end
-// well, and the rescan it asks for once it
-// fetched, see rescan, brings what the hub holds that a fork lacks and the
-// time of the check into the
-// next inventory. A failure is a
-// warning prefixed "update check: " when the checks start failing, and
-// none while they go on failing, see serveChecks.failing.
-func (c *serveChecks) hub(ctx context.Context) func() {
-	inv := c.inv
-	entry, remote, set, err := inv.hubSource()
-	if err == nil && !set {
-		return nil
-	}
-	if err == nil {
-		if _, err := os.Stat(gitx.StorePath(inv.dirs.Home)); err != nil {
-			return nil // no store yet: nothing was ever fetched into one
-		}
-	}
-	var rep checkReport
-	if err == nil {
-		rep, err = inv.checkHubRemote(ctx, entry.URL, remote)
-	}
-	fetched := err == nil && len(rep.refreshed) > 0 // a check of the hub alone fetches only the hub
-	c.rescan(ctx, fetched)
 	return func() {
-		if err == nil && rep.idle {
-			return
-		}
-		if err == nil && rep.unchanged {
-			at := time.Now()
-			if err = home.SetChecked(inv.dirs.Home, at); err == nil {
-				c.failing = false
-				inv.reportUpdateCheck(at, true)
-				return
+		c.inv.reportServeCheck(rep, err)
+		for _, cf := range rep.failures {
+			if cf.fetch {
+				c.failing[cf.source] = true
 			}
 		}
-		failed := err != nil || rep.hubFailed
-		if !failed || !c.failing {
-			inv.reportServeCheck(rep, err)
-		}
-		c.failing = failed
-		c.ended(rep, err, fetched)
 	}
 }
 
-// checkHubRemote is the hub check of the serve child, see
-// serveChecks.hub, of the hub at url, the git remote
-// called remote in the store: a report that is unchanged, neither idle
-// nor fetched, when the hub holds the fork branches its
-// remote-tracking branches hold, and otherwise the report of the update
-// check of the hub alone. An ls-remote that fails is reported
-// as a fetch of the hub that failed.
-func (inv *invocation) checkHubRemote(ctx context.Context, url, remote string) (checkReport, error) {
-	theirs, err := inv.git.ForkTips(ctx, url)
+// writable is the check the serve child repeats while it runs, see
+// writableCheckEvery: what others, or another machine, published to the
+// sources this machine can write to. Each is asked with one ls-remote, see
+// source.Moved, and only one that moved is fetched and compared, see
+// checkUpdates. With no writable source it runs no git and reports nothing.
+//
+// A check that reached every one of them records when it ended, see
+// home.SetChecked. One that fetched then asks for a scan and waits for it,
+// as startup does, and the inventory carries that time. One that found
+// nothing new takes no lock, asks for no scan and emits an update_check
+// with that time instead. A source that starts failing is a warning, see
+// serveChecks.failing.
+func (c *serveChecks) writable(ctx context.Context) func() {
+	inv := c.inv
+	s, err := inv.loadSettings()
 	if err != nil {
-		f := uncheckedHub(url, fmt.Errorf("%w: %v", source.ErrUnreachable, err))
-		return checkReport{hubFailed: true, failures: []checkFailure{{source: url, fetch: true, f: f}}}, nil
+		return nil // the scan says so
 	}
-	ours, err := lineage.ListRemote(ctx, inv.git, gitx.StorePath(inv.dirs.Home), remote)
+	type sourceCheck struct {
+		url    string
+		rep    checkReport
+		err    error
+		failed bool // the source was not reached, or its check failed as a whole
+	}
+	var checks []sourceCheck
+	reached, fetched := true, false
+	for _, entry := range s.Sources {
+		if entry.Access != home.AccessWritable {
+			continue
+		}
+		rep, err := inv.checkMoved(ctx, entry)
+		failed := err != nil || slices.ContainsFunc(rep.failures, func(cf checkFailure) bool { return cf.fetch })
+		checks = append(checks, sourceCheck{url: entry.URL, rep: rep, err: err, failed: failed})
+		reached = reached && !failed
+		fetched = fetched || len(rep.refreshed) > 0
+	}
+	if len(checks) == 0 {
+		return nil
+	}
+	at := time.Now()
+	if reached {
+		if err := home.SetChecked(inv.dirs.Home, at); err != nil {
+			inv.out.debugf("recording when the sources were checked: %v", err)
+			reached = false
+		}
+	}
+	if fetched {
+		_, _ = c.requests.Refresh(ctx)
+	}
+	return func() {
+		for _, check := range checks {
+			if !check.failed || !c.failing[check.url] {
+				inv.reportServeCheck(check.rep, check.err)
+			}
+			c.failing[check.url] = check.failed
+		}
+		if reached && !fetched {
+			inv.out.emit(updateCheckEvent{event: newEvent("update_check"), CheckedAt: at.UTC().Format(time.RFC3339)})
+			inv.out.print(inv.out.paint(heading, "check"), ": ", inv.out.paint(okStyle, "ok"))
+		}
+	}
+}
+
+// checkMoved is the update check of the one source entry names, made only
+// when the source moved since its last fetch, see source.Moved; otherwise
+// its report is empty. A source that cannot be asked is reported as a fetch
+// of it that failed.
+func (inv *invocation) checkMoved(ctx context.Context, entry home.Source) (checkReport, error) {
+	src := sourceOf(entry)
+	moved, err := source.Moved(ctx, inv.git, inv.dirs.Home, src)
 	if err != nil {
-		return checkReport{}, storeFailure(err)
+		f := fetchRefused(source.Result{Source: src, Err: err})
+		return checkReport{failures: []checkFailure{{source: entry.URL, fetch: true, f: f}}}, nil
 	}
-	if maps.Equal(theirs, ours) {
-		return checkReport{unchanged: true}, nil
+	if !moved {
+		return checkReport{}, nil
 	}
-	return inv.checkUpdates(ctx, true, url)
+	return inv.checkUpdates(ctx, true, entry.URL)
 }
 
 // reportServeCheck reports what an update check of the serve child found,
@@ -346,17 +316,6 @@ func (inv *invocation) reportServeCheck(rep checkReport, err error) {
 	}
 }
 
-// reportUpdateCheck emits the update_check event that ends the report of
-// a check that ended at at, and its line without --json.
-func (inv *invocation) reportUpdateCheck(at time.Time, ok bool) {
-	inv.out.emit(updateCheckEvent{event: newEvent("update_check"), CheckedAt: at.UTC().Format(time.RFC3339), OK: ok})
-	status, style := "ok", okStyle
-	if !ok {
-		status, style = "failed", failStyle
-	}
-	inv.out.print(inv.out.paint(heading, "check"), ": ", inv.out.paint(style, status))
-}
-
 // watched is everything serve watches, the one list of it: agentx home,
 // which holds the version file every mutation rewrites, the store, and
 // everything the scan reads, see scan.Watched. The library and every
@@ -367,14 +326,9 @@ func (inv *invocation) reportUpdateCheck(at time.Time, ok bool) {
 // The reflogs of the fork branches are a tree too: a commit made with git
 // on a fork's branch writes nothing in its skill folder or in agentx home,
 // only in the store, where it appends to its branch's reflog, so
-// that is how serve learns the fork moved. So are the reflogs of the
-// remote-tracking branches: a publish with nothing to record, as of a
-// commit made with git, moves only the hub's branch as the
-// store tracks it, which is what a fork's state is judged against,
-// see unpublished. Those reflog trees appear with the first ref of their
-// kind, a skill's first publish creating logs/refs/remotes and every
-// directory below it at once, so logs and logs/refs are watched too: the
-// directory appearing there is the signal, and a sync takes the new tree in.
+// that is how serve learns the fork moved. That tree appears with the first
+// fork branch, so logs and logs/refs are watched too: the directory
+// appearing there is the signal, and a sync takes the new tree in.
 //
 // The directories that hold the other tools' install records are watched
 // too, see recordDirs: an inventory says which skills those records name,
@@ -386,7 +340,7 @@ func (inv *invocation) watched() serve.WatchSet {
 	in := scan.Watched(inv.dirs)
 	set := serve.WatchSet{
 		Dirs:  append([]string{h, gitx.StorePath(h), logs, refs}, inv.recordDirs()...),
-		Trees: append([]string{filepath.Join(refs, "heads", "skills"), filepath.Join(refs, "remotes")}, in.Skills...),
+		Trees: append([]string{filepath.Join(refs, "heads", "skills")}, in.Skills...),
 		Files: in.Files,
 	}
 	for _, f := range in.Folders {
@@ -418,45 +372,6 @@ func (inv *invocation) recordDirs() []string {
 	return dirs
 }
 
-// indexedHub is the hub as the source index reads it: its URL, the tips
-// of its forks' branches the store holds, from the last fetch of it, and
-// the forks among them this machine can install, as skill list --remote
-// lists them, see installableAmong, read from the store alone: one
-// for-each-ref of its own branches, and a walk of each tip serve has not
-// walked. No hub is the zero Hub, and so is a store that does not exist
-// yet, which holds no branch of it.
-func (inv *invocation) indexedHub(ctx context.Context, gitDir string, sources []home.Source) (source.Hub, error) {
-	for _, entry := range sources {
-		if !entry.Hub {
-			continue
-		}
-		if _, err := os.Stat(gitDir); errors.Is(err, fs.ErrNotExist) {
-			return source.Hub{URL: entry.URL}, nil
-		}
-		tips, err := lineage.ListRemote(ctx, inv.git, gitDir, source.RemoteName(source.ID(entry.URL)))
-		if err != nil {
-			return source.Hub{}, err
-		}
-		if len(tips) == 0 {
-			return source.Hub{URL: entry.URL, Tips: tips}, nil
-		}
-		records, err := inv.forkRecords(ctx, gitDir)
-		if err != nil {
-			return source.Hub{}, err
-		}
-		events, _, err := inv.installableAmong(ctx, gitDir, entry.URL, tips, records)
-		if err != nil {
-			return source.Hub{}, err
-		}
-		installable := make(map[string]source.Installable, len(events))
-		for _, ev := range events {
-			installable[ev.Name] = source.Installable{Upstream: ev.Upstream, UpstreamSubpath: ev.UpstreamSubpath}
-		}
-		return source.Hub{URL: entry.URL, Tips: tips, Installable: installable}, nil
-	}
-	return source.Hub{}, nil
-}
-
 // sourceIndex builds the index serve answers searches from: the sources of
 // the machine settings, each listed from its ref in the store. The
 // settings are read under the shared lock, as a scan reads them, so a
@@ -469,17 +384,11 @@ func (inv *invocation) sourceIndex(ctx context.Context, prev *source.Index) (idx
 		if err != nil {
 			return err
 		}
-		shared := sharedSources(s.Sources)
-		urls := make([]string, 0, len(shared))
-		for _, src := range shared {
+		urls := make([]string, 0, len(s.Sources))
+		for _, src := range s.Sources {
 			urls = append(urls, src.URL)
 		}
-		gitDir := gitx.StorePath(inv.dirs.Home)
-		hub, err := inv.indexedHub(ctx, gitDir, s.Sources)
-		if err != nil {
-			return err
-		}
-		idx, warnings, err = source.BuildIndex(ctx, inv.git, inv.dirs.Home, urls, hub, prev)
+		idx, warnings, err = source.BuildIndex(ctx, inv.git, inv.dirs.Home, urls, prev)
 		return err
 	})
 	return idx, warnings, err

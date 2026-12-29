@@ -455,16 +455,17 @@ export const editSkill = (m: Machine, skill: Skill): void => {
   );
 };
 
-/** Creates an empty bare repo and adds it as the hub, the account remote hub skills go to. */
-export const hub = (m: Machine, slug: string): Remote => {
+/** Creates an empty bare repo and adds it as the default source, where the user's own skills are published. */
+export const ownSource = (m: Machine, slug: string): Remote => {
   const r = remote(m, slug);
-  agentx(m, "source", "add", r.url, "--hub");
-  m.made.push(`hub ${r.url}`);
+  agentx(m, "source", "add", r.url);
+  agentx(m, "source", "default", r.url);
+  m.made.push(`default source ${r.url}`);
   return r;
 };
 
-/** Creates a hub skill from agentx's template, then writes its content as a person does. */
-export const newHubSkill = (m: Machine, skill: Skill): void => {
+/** Creates a skill of this machine from agentx's template, then writes its content as a person does. */
+export const newSkill = (m: Machine, skill: Skill): void => {
   agentx(m, "skill", "new", skill.name);
   editSkill(m, skill);
 };

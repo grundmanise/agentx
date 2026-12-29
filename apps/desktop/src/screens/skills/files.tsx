@@ -9,6 +9,7 @@ import type {
 import { AgentLogo, LogoStack } from "#/components/agent-logo.tsx";
 import { CodePane, codeLines } from "#/components/code-pane.tsx";
 import { FolderIcon } from "#/components/icons/folder.tsx";
+import { PathLink } from "#/components/path-link.tsx";
 import { SplitButton } from "#/components/split-button.tsx";
 import {
   Accordion,
@@ -431,7 +432,8 @@ const Reading = ({
 /**
  * FILES in the detail pane: every file of the skill from the pane's read, `read`, as an accordion
  * with SKILL.md first and open. The read's edits say which files were edited, added or removed
- * since the version the skill is compared with, and each pane shows the edits tinted. `heading` is
+ * since the version the skill is compared with, and each pane shows the edits tinted. The path of a
+ * file on disk opens it in the editor. `heading` is
  * the section's caption.
  */
 export const FilesSection = ({
@@ -449,6 +451,7 @@ export const FilesSection = ({
 }) => {
   const library = useAppStore((s) => s.inventory?.machine.library);
   const locations = locationsOf(row, configurations, library);
+  const [place] = locations;
   const [open, setOpen] = useState<string[]>([SKILL_MD]);
   // The file whose places menu is open, whose row keeps its control shown.
   const [menuOf, setMenuOf] = useState<string | undefined>();
@@ -505,7 +508,21 @@ export const FilesSection = ({
                     ) : undefined
                   }
                 >
-                  <span className={pathClass(isOpen)}>{file.path}</span>
+                  <span className={pathClass(isOpen)}>
+                    {file.file !== undefined && place !== undefined ? (
+                      <span className="pointer-events-auto">
+                        <PathLink
+                          track="skill-files.open-file"
+                          path={`${place.directory}/${file.path}`}
+                          tone="inherit"
+                        >
+                          {file.path}
+                        </PathLink>
+                      </span>
+                    ) : (
+                      file.path
+                    )}
+                  </span>
                   {file.diff !== undefined && (
                     <span className="type-technical-sm text-file-row-edited-label flex-none">
                       {fileStatusLabels[file.diff.status]}

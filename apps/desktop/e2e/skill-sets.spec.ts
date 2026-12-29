@@ -1,5 +1,6 @@
 // Sets on the Skills screen: dragging skills onto one in the sidebar, the set a route opens, the
-// picker of the detail pane, several skills at once, the menu of an open set and the sets of a new
+// picker of the detail pane, several skills at once, the menu of a set, its rename, the cross on a
+// skill's pill and the sets of a new
 // skill. Every change is one `agentx set` command, and shows with the inventory that follows it.
 import type { Locator, Page } from "@playwright/test";
 
@@ -152,7 +153,7 @@ test("a source's header dropped on New set names a set of its skills and opens i
   await openSkills(cli, page);
   await dragOver(
     page,
-    list(page).getByRole("button", { name: /^ACME\/SKILLS/u }),
+    list(page).getByRole("button", { name: /^acme\/skills/u }),
     main(page).getByRole("button", { name: "New set" })
   );
   await page.mouse.up();
@@ -252,46 +253,30 @@ test("the detail pane's picker makes a set of a new name with the skill in it", 
   ).toBeVisible();
 });
 
-test("the checked skills go into a set together, and out of the open one", async ({
+test("a drag of a picked skill takes every picked one into the set", async ({
   cli,
   page,
 }) => {
   await openSkills(cli, page);
-  const bar = page.getByRole("toolbar", { name: "Selected skills" });
-  await row(page, "pdf").hover();
-  await page.getByRole("checkbox", { exact: true, name: "Select pdf" }).click();
+  const picked = /^Selected\./u;
+  await row(page, "pdf").click({ modifiers: ["ControlOrMeta"] });
+  await expect(row(page, "pdf")).toHaveAccessibleDescription(picked);
+  // A click alone opens the skill and clears the picks.
+  await row(page, "pdf").click();
+  await expect(row(page, "pdf")).not.toHaveAccessibleDescription(picked);
+
+  await row(page, "pdf").click({ modifiers: ["ControlOrMeta"] });
   await row(page, "review").click({ modifiers: ["ControlOrMeta"] });
-  await expect(bar).toContainText("2 selected");
-  await bar.getByRole("button", { name: "Add to set" }).click();
-  const added = [
-    { ...clientWork, skills: [LETTERS, NOTES, PDF, REVIEW] },
-    writing,
-  ];
+  await dragOver(page, row(page, "review"), setItem(page, "Client work"));
   await change(
     cli,
     ["set", "add", "--", "Client work", PDF, REVIEW],
-    added,
+    [{ ...clientWork, skills: [LETTERS, NOTES, PDF, REVIEW] }, writing],
     async () => {
-      await page.getByRole("checkbox", { name: "Client work" }).click();
+      await page.mouse.up();
     }
   );
   await expect(toasts(page)).toContainText("Added 2 skills to Client work");
-  await page.keyboard.press("Escape");
-  await expect(bar).toBeHidden();
-
-  await setItem(page, "Client work").click();
-  await row(page, "pdf").click({ modifiers: ["ControlOrMeta"] });
-  await row(page, "review").click({ modifiers: ["ControlOrMeta"] });
-  await change(
-    cli,
-    ["set", "remove", "--", "Client work", PDF, REVIEW],
-    sets,
-    async () => {
-      await bar.getByRole("button", { name: "Remove from set" }).click();
-    }
-  );
-  await expect(row(page, "pdf")).toBeHidden();
-  await expect(bar).toBeHidden();
 });
 
 test("the menu renames the open set, which stays open, and Undo makes a deleted one again", async ({
@@ -337,6 +322,148 @@ test("the menu renames the open set, which stays open, and Undo makes a deleted 
     }
   );
   await expect(title(page, "Clients")).toBeVisible();
+});
+
+test("a set is renamed by a double click on it in the sidebar", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page);
+  await setItem(page, "Client work").dblclick();
+  const field = page.getByRole("textbox", { name: "New name for Client work" });
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Client work");
+  await page.keyboard.press("Escape");
+  await expect(setItem(page, "Client work")).toBeVisible();
+});
+
+test("the dot of a set being renamed opens the colors, and the one picked is saved with the name", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page);
+  const field = page.getByRole("textbox", { name: "New name for Client work" });
+  const dot = main(page).getByRole("button", { name: "Color" });
+  const swatches = page.getByRole("menu").getByRole("menuitemradio");
+  const pick = async (name: string) => {
+    await dot.click();
+    await page.getByRole("menuitemradio", { name }).click();
+    await expect(swatches).toHaveCount(0);
+    await expect(field).toBeFocused();
+  };
+
+  // Escape closes the colors first, then gives up the name and the color.
+  await setItem(page, "Client work").dblclick();
+  await field.fill("Clients");
+  await dot.click();
+  await expect(swatches).toHaveCount(10);
+  await page.keyboard.press("Escape");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Clients");
+  await pick("Pink");
+  await page.keyboard.press("Escape");
+  await expect(setItem(page, "Client work")).toBeVisible();
+  expect(setCommands(cli)).toEqual([]);
+
+  // A color alone is saved too, by a click elsewhere with the colors still open.
+  await setItem(page, "Client work").dblclick();
+  await pick("Pink");
+  await dot.click();
+  await expect(swatches).toHaveCount(10);
+  const pink = { ...clientWork, color: "pink" as const };
+  await change(
+    cli,
+    ["set", "edit", "--color", "pink", "--", "Client work"],
+    [pink, writing],
+    async () => {
+      await title(page, "Client work").click();
+    }
+  );
+  await expect(setItem(page, "Client work")).toBeVisible();
+
+  await setItem(page, "Client work").dblclick();
+  await pick("Teal");
+  await field.fill("Clients");
+  await change(
+    cli,
+    [
+      "set",
+      "edit",
+      "--name",
+      "Clients",
+      "--color",
+      "teal",
+      "--",
+      "Client work",
+    ],
+    [{ ...clientWork, color: "teal", name: "Clients" }, writing],
+    async () => {
+      await page.keyboard.press("Enter");
+    }
+  );
+  await expect(setItem(page, "Clients")).toBeVisible();
+});
+
+test("a right-click on a set in the sidebar opens its menu, and opens no set", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page);
+  await setItem(page, "Writing").click({ button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem")).toHaveText(["Rename", "Delete set"]);
+  await expect(menu.getByRole("menuitemradio", { name: "Red" })).toBeChecked();
+  await expect(title(page, "Skills")).toBeVisible();
+
+  await menu.getByRole("menuitem", { name: "Rename" }).click();
+  await expect(menu).toBeHidden();
+  await expect(
+    page.getByRole("textbox", { name: "New name for Writing" })
+  ).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await setItem(page, "Writing").click({ button: "right" });
+  await change(
+    cli,
+    ["set", "delete", "--", "Writing"],
+    [clientWork],
+    async () => {
+      await menu.getByRole("menuitem", { name: "Delete set" }).click();
+    }
+  );
+  await expect(setItem(page, "Writing")).toHaveCount(0);
+});
+
+test("the cross on a set's pill takes the skill out of it, and moves nothing as it shows", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page);
+  await row(page, "pdf-letters").click();
+  const setsOf = pane(page, "pdf-letters").getByRole("region", {
+    name: "Sets",
+  });
+  const pill = setsOf.getByRole("button", { name: "Open set Writing" });
+  const cross = setsOf.getByRole("button", { name: "Remove from Writing" });
+  await expect(cross).toHaveCSS("opacity", "0");
+  const before = await pill.boundingBox();
+  await pill.hover();
+  await expect(cross).toHaveCSS("opacity", "1");
+  expect(await pill.boundingBox()).toEqual(before);
+
+  await change(
+    cli,
+    ["set", "remove", "--", "Writing", LETTERS],
+    [clientWork, { ...writing, skills: [] }],
+    async () => {
+      await cross.click();
+    }
+  );
+  await expect(pill).toHaveCount(0);
+  await expect(toasts(page)).toContainText("Removed pdf-letters from Writing");
+  await expect(
+    toasts(page).getByRole("button", { name: "Undo" })
+  ).toBeVisible();
 });
 
 test("a new skill goes into the sets picked for it, in one update", async ({

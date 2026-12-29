@@ -114,7 +114,7 @@ func TestSkillHistoryListsEveryCommit(t *testing.T) {
 		name, message string
 		exit          int
 	}{
-		{"mine", "mine is not a skill of the hub, so it has no history", 6},
+		{"mine", "mine is not managed by agentx, so it has no history", 6},
 		{"nowhere", `the library holds no skill called "nowhere"`, 5},
 	} {
 		out := h.run("--json", "skill", "history", c.name)
@@ -189,8 +189,8 @@ func TestHistoryOrigin(t *testing.T) {
 		{"a source's skill", created, imported("https://github.com/acme/skills", "skills/pdf"),
 			&forkOrigin{Kind: originSource, Skill: "pdf", Source: "https://github.com/acme/skills", Path: "skills/pdf", URL: "https://github.com/acme/skills",
 				SkillURL: "https://github.com/acme/skills/tree/HEAD/skills/pdf"}},
-		{"a skill at an SSH source's root", created, imported("ssh://git@gitlab.com/acme/pdf", ""),
-			&forkOrigin{Kind: originSource, Skill: "pdf", Source: "ssh://git@gitlab.com/acme/pdf", URL: "https://gitlab.com/acme/pdf",
+		{"a skill at a source's root", created, imported("https://gitlab.com/acme/pdf", ""),
+			&forkOrigin{Kind: originSource, Skill: "pdf", Source: "https://gitlab.com/acme/pdf", URL: "https://gitlab.com/acme/pdf",
 				SkillURL: "https://gitlab.com/acme/pdf/-/tree/HEAD"}},
 		{"a local source's skill", created, imported("file:///srv/skills", "pdf"),
 			&forkOrigin{Kind: originSource, Skill: "pdf", Source: "file:///srv/skills", Path: "pdf"}},

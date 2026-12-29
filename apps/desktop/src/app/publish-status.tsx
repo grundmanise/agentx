@@ -1,11 +1,8 @@
-// The sync status at the right of the title bar: how this machine stands with the hub,
-// from the inventory's library and the Sources slice. With no hub
-// set, it says so and a click goes to Settings, where one is set. Otherwise it counts what
-// there is to publish (hub skills edited since they were published, and those never
-// published) and what is incoming (hub skills changed on your other machines), or says it
-// is synced; a click opens a popover that lists both, with Publish all, and says when the hub
-// was last checked. It runs no check itself: serve checks on its own, and Check updates on
-// the Skills screen checks by hand.
+// The publish status at the right of the title bar, once there is a source this machine can publish to:
+// how many skills there are to publish, those with edits and, unless Settings leaves them out, those
+// never published, or that all are published. A click opens a popover that lists them by the source they
+// go to, each with a checkbox and Edit, which opens the Publish dialog on it. Publish publishes the
+// checked ones. What there is to pull shows elsewhere: the sidebar's update pill.
 import { useState } from "react";
 
 import { MorphButton } from "#/components/morph-button.tsx";
@@ -13,13 +10,12 @@ import {
   StatusAnnouncement,
   StatusButton,
 } from "#/components/status-button.tsx";
-import type { StatusTone } from "#/components/status-button.tsx";
 import {
   SyncFooter,
   SyncGroup,
+  SyncGroups,
   SyncNote,
   SyncRow,
-  SyncRows,
 } from "#/components/sync-list.tsx";
 import {
   Popover,
@@ -27,237 +23,148 @@ import {
   PopoverTrigger,
 } from "#/components/ui/popover.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { WithReason } from "#/components/with-reason.tsx";
-import { formatAgo } from "#/lib/dates.ts";
-import { navigateTo } from "#/lib/navigate.ts";
-import { useNow } from "#/lib/now.ts";
-import { hubOf, readOnlyHubReason } from "#/screens/skills/banners.ts";
-import { openSkill } from "#/screens/skills/open.ts";
+import { useListNewSkills } from "#/lib/list-new-skills.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
-import type { SkillRow } from "#/screens/skills/projection.ts";
+import { EditPublishDialog } from "#/screens/skills/publish-dialog.tsx";
 import {
+  choosePublish,
   PUBLISH_ALL,
   publishAll,
-  toPublish,
   settlePublishRim,
+  usePublishChoices,
   usePublishProgress,
   usePublishRim,
 } from "#/screens/skills/publish.ts";
-import type { ToPublish } from "#/screens/skills/publish.ts";
 import { useSkillRows } from "#/screens/skills/rows.ts";
+import { publishItems, writableSources } from "#/screens/skills/writable.ts";
+import type { PublishItem } from "#/screens/skills/writable.ts";
 import { usePending } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 
 /**
- * The status, as the store says it: no hub, or with one, the skills to publish and
- * those incoming, each in name order.
+ * Every skill there is something to publish of, with what the user set for it; undefined while
+ * there is no source to publish to.
  */
-export type SyncState =
-  | { kind: "no-hub" }
-  | {
-      kind: "hub";
-      url: string;
-      /** Why Publish all does nothing, while the hub is read-only. */
-      readOnly?: string;
-      outgoing: ToPublish[];
-      /** Hub skills whose branch on the hub holds what another machine published. */
-      incoming: SkillRow[];
-    };
-
-/** The sync status from the store; undefined until the first inventory, which carries the sources. */
-export const useSyncState = (): SyncState | undefined => {
+export const usePublishItems = (): PublishItem[] | undefined => {
   const rows = useSkillRows();
-  const inventory = useAppStore((s) => s.inventory);
-  const hub = useAppStore((s) => hubOf(sourcesOf(s)));
-  const readOnly = useAppStore((s) => readOnlyHubReason(sourcesOf(s)));
-  if (inventory === undefined) {
-    return undefined;
-  }
-  if (hub === undefined) {
-    return { kind: "no-hub" };
-  }
-  // Only what another machine published to this hub, for a hub skill in the library: a hub
-  // skill published to a hub set before this one is not incoming.
-  const incoming = rows.filter(
-    (row) =>
-      row.kind === "hub" &&
-      row.entry?.hub_ahead !== undefined &&
-      row.entry.source === hub.url
-  );
-  incoming.sort((a, b) => a.name.localeCompare(b.name));
-  return {
-    incoming,
-    kind: "hub",
-    outgoing: toPublish(rows),
-    readOnly,
-    url: hub.url,
-  };
+  const sources = useAppStore(sourcesOf);
+  const choices = usePublishChoices();
+  const [listNew] = useListNewSkills();
+  return writableSources(sources).length === 0
+    ? undefined
+    : publishItems(rows, sources, choices).filter(
+        (item) => listNew || !item.fresh
+      );
 };
 
-/** What the label says while Publish all runs, from its progress. */
-const publishingLabel = (progress?: { current: number; total?: number }) =>
-  progress?.total === undefined
+/** The items by where they go, in the order of the first of each, those with no source yet last. */
+const groupsOf = (items: readonly PublishItem[]) => {
+  const groups = new Map<string, PublishItem[]>();
+  for (const item of items) {
+    const url = item.target?.url ?? "";
+    groups.set(url, [...(groups.get(url) ?? []), item]);
+  }
+  const sorted = [...groups];
+  sorted.sort(([a], [b]) => Number(a === "") - Number(b === ""));
+  return sorted;
+};
+
+/** What the label says while a publish of several runs, from its progress. */
+const publishingLabel = (progress?: { current: number; total: number }) =>
+  progress === undefined
     ? "Publishing…"
     : `Publishing ${progress.current} of ${progress.total}`;
 
-/** "2 edited · 1 new", leaving out a part that counts none. */
-const outgoingLine = (outgoing: ToPublish[]) => {
-  const edited = outgoing.filter((s) => s.kind === "edited").length;
-  const added = outgoing.length - edited;
-  return [
-    ...(edited > 0 ? [`${edited} edited`] : []),
-    ...(added > 0 ? [`${added} new`] : []),
-  ].join(" · ");
-};
-
-/** The pill's tone, label and tooltip lines with a hub set. */
-const describe = (
-  outgoing: ToPublish[],
-  incoming: SkillRow[],
-  checked: string | undefined
-): { tone: StatusTone; label: string; tooltip: string[] } => {
-  const n = outgoing.length;
-  const m = incoming.length;
-  if (n === 0 && m === 0) {
-    return {
-      label: "Synced",
-      tone: "synced",
-      tooltip: [
-        `Synced with your hub · ${checked === undefined ? "not checked yet" : `checked ${checked}`}`,
-      ],
-    };
-  }
-  return {
-    label: [
-      ...(n > 0 ? [`${n} to publish`] : []),
-      ...(m > 0 ? [`${m} incoming`] : []),
-    ].join(" · "),
-    tone: "pending",
-    tooltip: [
-      ...(n > 0 ? [outgoingLine(outgoing)] : []),
-      ...(m > 0 ? ["Changed on your other machines"] : []),
-    ],
-  };
-};
-
 export const PublishStatus = () => {
-  const state = useSyncState();
+  const items = usePublishItems();
   const publishing = usePending(PUBLISH_ALL);
   const progress = usePublishProgress();
   const rim = usePublishRim();
-  const lastChecked = useAppStore((s) => s.inventory?.updates_checked);
-  const now = useNow();
   const [open, setOpen] = useState(false);
-  if (state === undefined) {
+  const [editing, setEditing] = useState<string | undefined>();
+  if (items === undefined) {
     return null;
   }
-  if (state.kind === "no-hub") {
-    return (
-      <>
-        <StatusButton
-          tone="none"
-          label="Set up sync"
-          tooltip={["Connect a hub to sync skills"]}
-          track="sync.set-up"
-          onClick={() => {
-            navigateTo("/settings");
-          }}
-        />
-        <StatusAnnouncement text="Set up sync" />
-      </>
-    );
-  }
-  const { incoming, outgoing, readOnly, url } = state;
-  const checked =
-    lastChecked === undefined ? undefined : formatAgo(lastChecked, now);
-  const shown = describe(outgoing, incoming, checked);
+  const published = items.length === 0;
+  const checkedItems = items.filter((item) => item.checked);
+  const edit = items.find((item) => item.row.key === editing);
+  const label = published ? "All published" : `${items.length} to publish`;
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <StatusButton
-            tone={shown.tone}
-            label={publishing ? publishingLabel(progress) : shown.label}
-            // The tooltip would cover the popover, and says nothing while the publish runs.
-            tooltip={publishing || open ? [] : shown.tooltip}
+            tone={published ? "published" : "pending"}
+            label={publishing ? publishingLabel(progress) : label}
             busy={publishing}
             rim={rim}
             onRimSettled={settlePublishRim}
             track="sync.open"
           />
         </PopoverTrigger>
-        <PopoverContent aria-label="Sync" placement="below-end" width="fit">
-          {outgoing.length === 0 && incoming.length === 0 && (
-            <SyncNote>Everything is synced</SyncNote>
+        <PopoverContent aria-label="Publish" placement="below-end" width="fit">
+          {published ? (
+            <SyncNote>No skills to publish</SyncNote>
+          ) : (
+            <SyncGroups>
+              {groupsOf(items).map(([url, group]) => (
+                <SyncGroup
+                  key={url}
+                  caption={
+                    url === "" ? "No source picked" : `To ${shortSource(url)}`
+                  }
+                >
+                  {group.map(({ checked: picked, fresh, row, target }) => (
+                    <SyncRow
+                      key={row.key}
+                      name={row.name}
+                      fresh={fresh}
+                      checked={picked}
+                      disabled={publishing || target === undefined}
+                      onToggle={() => {
+                        choosePublish(row.name, { checked: !picked });
+                      }}
+                      onEdit={() => {
+                        setEditing(row.key);
+                      }}
+                    />
+                  ))}
+                </SyncGroup>
+              ))}
+            </SyncGroups>
           )}
-          {outgoing.length > 0 && (
-            <SyncGroup caption="To publish">
-              <SyncRows>
-                {outgoing.map((skill) => (
-                  <SyncRow
-                    key={skill.name}
-                    name={skill.name}
-                    meta={skill.kind}
-                    track="sync.outgoing-open"
-                    onOpen={() => {
-                      openSkill(skill.name);
-                    }}
-                  />
-                ))}
-              </SyncRows>
-              <div className="mt-2 flex justify-end px-2">
-                <WithReason reason={readOnly}>
-                  <MorphButton
-                    morph={publishing}
-                    variant="primary"
-                    size="sm"
-                    aria-busy={publishing}
-                    track="sync.publish-all"
-                    aria-disabled={readOnly === undefined ? undefined : true}
-                    onClick={
-                      readOnly === undefined
-                        ? () => {
-                            setOpen(false);
-                            void publishAll(
-                              outgoing.map((skill) => skill.name)
-                            );
-                          }
-                        : undefined
-                    }
-                  >
-                    {publishing && <Spinner />}
-                    Publish all
-                  </MorphButton>
-                </WithReason>
-              </div>
-            </SyncGroup>
+          {!published && (
+            <SyncFooter>
+              <MorphButton
+                morph={publishing}
+                variant="primary"
+                size="sm"
+                disabled={publishing || checkedItems.length === 0}
+                aria-busy={publishing}
+                track="sync.publish"
+                onClick={() => {
+                  setOpen(false);
+                  void publishAll(checkedItems);
+                }}
+              >
+                {publishing && <Spinner />}
+                Publish
+              </MorphButton>
+            </SyncFooter>
           )}
-          {incoming.length > 0 && (
-            <SyncGroup caption="Incoming">
-              <SyncRows>
-                {incoming.map((row) => (
-                  <SyncRow
-                    key={row.name}
-                    name={row.name}
-                    track="sync.incoming-open"
-                    onOpen={() => {
-                      openSkill(row.name);
-                    }}
-                  />
-                ))}
-              </SyncRows>
-            </SyncGroup>
+          {/* Inside the popover, which it leaves open. */}
+          {edit !== undefined && (
+            <EditPublishDialog
+              item={edit}
+              onClose={() => {
+                setEditing(undefined);
+              }}
+            />
           )}
-          <SyncFooter
-            remote={shortSource(url)}
-            checked={
-              checked === undefined ? "Not checked yet" : `Checked ${checked}`
-            }
-          />
         </PopoverContent>
       </Popover>
       {/* The summary alone, never the publish's progress, so a screen reader hears each change once. */}
-      <StatusAnnouncement text={shown.label} />
+      <StatusAnnouncement text={label} />
     </>
   );
 };

@@ -11,7 +11,6 @@ import (
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
-	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
 func newSkillDiffCommand(inv *invocation) *cobra.Command {
@@ -28,18 +27,14 @@ func newSkillDiffCommand(inv *invocation) *cobra.Command {
 			"file turned into a symlink included. Files git ignores do not. Nothing is\n" +
 			"written to the library. With --update, show instead what\n" +
 			"'agentx skill update <name>' would apply: what the update\n" +
-			"'" + checkUpdatesCommand + "' found changes in the base version, or for a hub\n" +
-			"skill, what another machine published to the hub as last fetched, which its\n" +
-			"update takes in before the update from upstream.\n\n" +
-			"For a hub skill, show its unpublished edits: how its skill directory\n" +
-			"differs from its last published version, the newest commit of its branch the\n" +
-			"hub holds as last fetched, or from the commit that created it when the\n" +
-			"hub holds none, so edits an update or a fork recorded show until they\n" +
-			"are published; or, with --commit <id>, how it differs from that commit.",
+			"'" + checkUpdatesCommand + "' found changes in the base version.\n\n" +
+			"A skill of this machine is compared with the commit that created it.\n\n" +
+			"With --commit <id>, show how the skill differs from that commit instead, one\n" +
+			"'agentx skill history' lists.",
 		Example: examples(
 			"agentx skill diff pdf", "edits not yet published",
 			"agentx skill diff pdf --update", "what an update would apply",
-			"agentx skill diff release-notes --commit e07d5b2", "a hub skill against a commit",
+			"agentx skill diff release-notes --commit e07d5b2", "a skill against a commit",
 		),
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -55,7 +50,7 @@ func newSkillDiffCommand(inv *invocation) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&update, "update", false, "show what an update would apply")
-	cmd.Flags().StringVar(&commit, "commit", "", "compare a hub skill with this commit instead of its last published version")
+	cmd.Flags().StringVar(&commit, "commit", "", "compare with this commit, one 'agentx skill history' lists")
 	return cmd
 }
 
@@ -69,15 +64,7 @@ type diffEvent struct {
 	Status string `json:"status"` // added, modified or deleted
 	Patch  string `json:"patch"`
 	Update bool   `json:"update,omitempty"` // true on a diff of what an update would apply; absent on a diff of edits
-	Step   string `json:"step,omitempty"`   // the update of a fork it is: hub or upstream; absent otherwise
 }
-
-// The updates of a fork a diff of an update can be, see forkDiffUpdate: one
-// at a time, the hub step first.
-const (
-	diffStepHub      = "hub"      // the hub step: what another machine published
-	diffStepUpstream = "upstream" // the merge of the update from upstream
-)
 
 // The statuses of a file in a diff: what the second version did to it.
 const (
@@ -104,10 +91,10 @@ type fileDiff struct {
 // modified: a directory holding something git cannot record is not the
 // base version, even when every path git can record is.
 //
-// A hub skill is compared with its last published version, or
+// A skill of this machine is compared with the commit that created it, or
 // with the commit given, see forkDiff.
 func (inv *invocation) skillDiff(ctx context.Context, name, commit string) error {
-	gitDir, rec, held, err := inv.hubRecord(ctx, name)
+	gitDir, rec, held, err := inv.branchRecord(ctx, name)
 	if err != nil {
 		return err
 	}
@@ -116,7 +103,7 @@ func (inv *invocation) skillDiff(ctx context.Context, name, commit string) error
 
 // diffOf is skillDiff of the skill called name, rec being the branch the
 // store at gitDir holds for it and held whether it holds one, see
-// hubRecord.
+// branchRecord.
 func (inv *invocation) diffOf(ctx context.Context, gitDir string, rec lineage.Record, held bool, name, commit string) error {
 	if held && rec.Kind == lineage.KindFork {
 		return inv.forkDiff(ctx, gitDir, rec, commit)
@@ -125,8 +112,8 @@ func (inv *invocation) diffOf(ctx context.Context, gitDir string, rec lineage.Re
 	if !ok {
 		return inv.noLibrarySkill(name)
 	}
-	if commit != "" {
-		return notAForkRefusal(name, held)
+	if commit != "" && !held {
+		return notAForkRefusal(name)
 	}
 	if err := managedRefusal(name, rec, held); err != nil {
 		return err
@@ -138,8 +125,16 @@ func (inv *invocation) diffOf(ctx context.Context, gitDir string, rec lineage.Re
 	against := "its base version at " + short(rec.Import.Hash)
 	subject := diffSubject{plain: name, painted: inv.out.paint(heading, sanitised(name))}
 	base := baseVersion(rec)
+	if commit != "" {
+		v, id, drop, err := inv.sourceVersion(ctx, gitDir, rec, name, commit)
+		if err != nil {
+			return err
+		}
+		defer drop()
+		base, against = v, "commit "+short(id)
+	}
 	if fastHolds(tree, inv.systemFilesIgnored(), base) {
-		inv.reportDiff(subject, name, "", against, nil, 0)
+		inv.reportDiff(subject, name, against, nil, 0)
 		return nil
 	}
 	for _, p := range tree.Unrecordable {
@@ -164,21 +159,22 @@ func (inv *invocation) diffOf(ctx context.Context, gitDir string, rec lineage.Re
 			return storeFailure(err)
 		}
 	}
-	inv.reportDiff(subject, name, "", against, files, len(tree.Unrecordable))
+	inv.reportDiff(subject, name, against, files, len(tree.Unrecordable))
 	return nil
 }
 
 // skillDiffUpdate shows what 'agentx skill update <name>' would apply, as
 // the store holds it now: it reads nothing else, writes nothing and never
 // reaches the network. A managed skill's update is the one the last check
-// found, see lineage.Record.AtCandidate. A fork's is its hub step when it has one,
-// else that update, see forkDiffUpdate. A skill with neither has nothing
-// to show, and the refusal says how to look for an update.
+// found, see lineage.Record.AtCandidate, or, for a published fork up to
+// date with its source, the one from its upstream, and for a skill of this
+// machine see forkDiffUpdate. A skill with neither has nothing to show, and
+// the refusal says how to look for an update.
 func (inv *invocation) skillDiffUpdate(ctx context.Context, name string) error {
 	if _, ok := librarySkill(inv.dirs.Library, name); !ok {
 		return inv.noLibrarySkill(name)
 	}
-	gitDir, rec, held, err := inv.hubRecord(ctx, name)
+	gitDir, rec, held, err := inv.branchRecord(ctx, name)
 	if err != nil {
 		return err
 	}
@@ -187,7 +183,7 @@ func (inv *invocation) skillDiffUpdate(ctx context.Context, name string) error {
 
 // diffUpdateOf is skillDiffUpdate of the library skill called name, rec
 // being the branch the store at gitDir holds for it and held whether it
-// holds one, see hubRecord.
+// holds one, see branchRecord.
 func (inv *invocation) diffUpdateOf(ctx context.Context, gitDir string, rec lineage.Record, held bool, name string) error {
 	if held && rec.Kind == lineage.KindFork {
 		return inv.forkDiffUpdate(ctx, gitDir, rec)
@@ -196,6 +192,14 @@ func (inv *invocation) diffUpdateOf(ctx context.Context, gitDir string, rec line
 		return err
 	}
 	c, ok := rec.AtCandidate()
+	if u, follows := rec.UpstreamCandidate(); !ok && follows {
+		files, err := inv.upstreamDiff(ctx, gitDir, rec, u)
+		if err != nil {
+			return err
+		}
+		inv.reportUpdateDiff(name, lineage.Record{Import: u.Base.Import()}, lineage.Record{Import: u.Next.Import()}, files)
+		return nil
+	}
 	if !ok {
 		return noUpdateRefusal(name)
 	}
@@ -203,7 +207,7 @@ func (inv *invocation) diffUpdateOf(ctx context.Context, gitDir string, rec line
 	if err != nil {
 		return storeFailure(err)
 	}
-	inv.reportUpdateDiff(name, "", rec, c, files)
+	inv.reportUpdateDiff(name, rec, c, files)
 	return nil
 }
 
@@ -214,49 +218,17 @@ func noUpdateRefusal(name string) error {
 		"run '"+checkUpdatesCommand+"' to look for one; it pins what it finds for this command to show")
 }
 
-// forkDiffUpdate is skill diff --update of the fork rec: the one update
-// its next update applies, since a fork takes one at a time. When the
-// hub's branch of it, as last fetched, holds commits the fork lacks, that
-// is its hub step, see judgePull: what that branch changed since the
-// commit the two share, which is what another machine published. Else it
-// is the update the last check found from its upstream, compared with the
-// fork's base version, the import commit its history names, exactly as a
-// managed skill's: what the update changes upstream, which is what
-// merging it brings in, and not how it differs from the fork's own
-// commits. Each diff event names its step. A fork with neither is refused
-// as a managed skill with no update is, or, with no upstream, as one that
-// has none to update from. A hub branch that shares no commit with the
-// fork's is compared with nothing, so every file it holds is added.
+// forkDiffUpdate is skill diff --update of the skill of this machine rec:
+// the update the last check found from its upstream, compared with its base
+// version, the import commit its history names, exactly as the update of a
+// skill of a source: what the update changes upstream, which is what
+// merging it brings in, and not how it differs from the skill's own
+// commits. One with no upstream is refused as having none to update from.
 func (inv *invocation) forkDiffUpdate(ctx context.Context, gitDir string, rec lineage.Record) error {
 	name := rec.Name
-	tip, base, err := inv.hubAheadOf(ctx, gitDir, rec)
+	rec, err := inv.withLineage(ctx, gitDir, rec)
 	if err != nil {
 		return err
-	}
-	if tip != "" {
-		dir, _, err := inv.forkDir(ctx, gitDir, rec)
-		if err != nil {
-			return err
-		}
-		from, against := treeid.EmptyTree, "an empty skill (the two share no commit)"
-		if base != "" {
-			from, against = base+":"+dir, "the version both share at "+short(base)
-		}
-		files, err := diffTrees(ctx, inv.git, gitDir, from, tip+":"+dir)
-		if err != nil {
-			return storeFailure(err)
-		}
-		at := " at " + short(tip)
-		subject := diffSubject{plain: "what the hub holds of " + name + at, painted: "what the hub holds of " + inv.out.paint(heading, sanitised(name)) + at, update: true}
-		inv.reportDiff(subject, name, diffStepHub, against, files, 0)
-		return nil
-	}
-	if rec.Fork == nil {
-		recs := map[string]lineage.Record{name: rec}
-		if err := lineage.ReadForks(ctx, inv.git, gitDir, recs, inv.forkWalks); err != nil {
-			return storeFailure(err)
-		}
-		rec = recs[name]
 	}
 	forkBase, f := forkBaseRecord(rec)
 	if f != nil {
@@ -270,45 +242,16 @@ func (inv *invocation) forkDiffUpdate(ctx context.Context, gitDir string, rec li
 	if err != nil {
 		return storeFailure(err)
 	}
-	inv.reportUpdateDiff(name, diffStepUpstream, forkBase, c, files)
+	inv.reportUpdateDiff(name, forkBase, c, files)
 	return nil
 }
 
-// hubAheadOf is the hub's branch of the fork rec, as the last fetch
-// of the hub left its remote-tracking branch, and the commit the two share,
-// when that branch holds commits the fork's lacks, see hubAhead: what
-// the hub step of the fork's update takes in. Both are "" when it holds
-// none, the hub holds no branch of the fork, or no hub is set. A branch
-// that shares no commit with the fork's is returned with base "", and the
-// hub step merges it with no merge base, see judgePull.
-func (inv *invocation) hubAheadOf(ctx context.Context, gitDir string, rec lineage.Record) (tip, base string, err error) {
-	_, remote, set, err := inv.hubSource()
-	if err != nil || !set {
-		return "", "", err
-	}
-	out, err := inv.git.Isolated(ctx, gitDir, "for-each-ref", "--format=%(objectname)", lineage.RemoteForkRef(remote, rec.Name))
-	if err != nil {
-		return "", "", storeFailure(err)
-	}
-	tip = strings.TrimSpace(out)
-	if tip == "" || tip == rec.Commit {
-		return "", "", nil
-	}
-	if base, err = mergeBase(ctx, inv.git, gitDir, rec.Commit, tip); err != nil {
-		return "", "", storeFailure(err)
-	}
-	if base == tip { // nothing the fork lacks
-		return "", "", nil
-	}
-	return tip, base, nil
-}
-
 // reportUpdateDiff reports files, what the update c, the candidate of
-// the base version rec, changes in it, as the diff of step.
-func (inv *invocation) reportUpdateDiff(name, step string, rec, c lineage.Record, files []fileDiff) {
+// the base version rec, changes in it.
+func (inv *invocation) reportUpdateDiff(name string, rec, c lineage.Record, files []fileDiff) {
 	at := " at " + short(c.Import.Hash)
 	subject := diffSubject{plain: "the update of " + name + at, painted: "the update of " + inv.out.paint(heading, sanitised(name)) + at, update: true}
-	inv.reportDiff(subject, name, step, "its base version at "+short(rec.Import.Hash), files, 0)
+	inv.reportDiff(subject, name, "its base version at "+short(rec.Import.Hash), files, 0)
 }
 
 // diffSubject is what a diff's line says was compared with a base version:
@@ -322,17 +265,15 @@ type diffSubject struct {
 
 // reportDiff emits one diff event per file of the skill called name and
 // prints the diffs under one line that says what was compared with what.
-// step names the step of an update the diff is, for a fork's, see
-// forkDiffUpdate, and is "" for every other diff.
 // subject names what was compared, against the version it was compared
 // with, and unrecordable is how many paths of the library directory git
 // cannot record, which no diff shows and each of which makes the directory
 // another version all the same: the line counts them, and it says the two
 // match only when there are neither diffs nor such paths.
-func (inv *invocation) reportDiff(subject diffSubject, name, step, against string, files []fileDiff, unrecordable int) {
+func (inv *invocation) reportDiff(subject diffSubject, name, against string, files []fileDiff, unrecordable int) {
 	out := inv.out
 	for _, f := range files {
-		out.emit(diffEvent{event: newEvent("diff"), Name: name, Path: f.path, Status: f.status, Patch: f.patch, Update: subject.update, Step: step})
+		out.emit(diffEvent{event: newEvent("diff"), Name: name, Path: f.path, Status: f.status, Patch: f.patch, Update: subject.update})
 	}
 	var in, painted string // what the line says it differs in, bare and painted
 	switch {

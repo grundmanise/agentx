@@ -196,7 +196,7 @@ export const states: State[] = [
     presets: ["typical"],
     route: "agents/claude-code",
   },
-  screen("mcp-servers", "servers", "MCP servers"),
+  screen("mcp-servers", "servers", "MCPs"),
   // Heavy's plugins are typical's.
   screen("plugins", "plugins", "Plugins", ["empty", "typical"]),
   screen("settings", "settings", "Settings"),

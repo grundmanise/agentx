@@ -1,12 +1,12 @@
 // A value that stands for several paths, such as "15 locations": pointing at it opens a hover card
-// that lists each path, and a click on a path shows it in Finder.
+// that lists each path, and a click on a path opens it in the editor.
 import { FolderIcon } from "#/components/icons/folder.tsx";
 import {
   HoverCard,
   HoverCardContent,
   HoverCardTrigger,
 } from "#/components/ui/hover-card.tsx";
-import { revealInFinder } from "#/lib/reveal.ts";
+import { openInEditor } from "#/lib/editor.ts";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 
@@ -34,9 +34,9 @@ export const PathsPopover = ({
             <button
               type="button"
               {...trackAttribute(track)}
-              title={path}
+              title={`Open in editor: ${path}`}
               onClick={() => {
-                void revealInFinder(path);
+                void openInEditor(path);
               }}
               className="group hover:bg-popover-row-hover rounded-popover-row type-technical-sm text-text-secondary hover:text-text-primary flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent px-2.5 py-1.5 text-left"
             >

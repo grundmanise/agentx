@@ -80,8 +80,8 @@ type adoptionEvent struct {
 }
 
 // phaseFetch is the step a run reports for one source it fetches: the one
-// agentx skill import adds, and the ones source fetch, check-updates, publish and
-// the hub commands fetch.
+// agentx skill import adds, and the ones source fetch, check-updates and
+// publish fetch.
 const phaseFetch = "fetch"
 
 // adoptSelection is what one run of agentx skill import was asked to do: nothing
@@ -134,7 +134,7 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"agentx skill import --from skillshare --all", "import every skill Skillshare installed",
 			"agentx skill import pdf xlsx", "import two skills by name",
 			"agentx skill import notes", "import an unmanaged skill no tool installed",
-			"agentx skill import ~/Code/skills/pdf", "add a skill to your hub",
+			"agentx skill import ~/Code/skills/pdf", "import a skill from a folder",
 			"agentx skill import ~/Code/skills --dry-run", "see what adding a skill would do",
 		),
 		Long: "Import the unmanaged skills on this machine, so that agentx manages them: the\n" +
@@ -148,7 +148,7 @@ func newSkillImportCommand(inv *invocation) *cobra.Command {
 			"an edit made to the other tool's copy is gone, and so does the copy that tool\n" +
 			"made in an agent client's skills directory. A skill installed from a place\n" +
 			"agentx cannot install from, such as a local folder, is imported with its files\n" +
-			"as they are: it becomes a hub skill and gets no updates. A folder an agent\n" +
+			"as they are: it becomes a skill of this machine and gets no updates. A folder an agent\n" +
 			"client's skills directory still holds under the name of a skill agentx\n" +
 			"installed from a source, as an earlier import left it, gets that skill placed\n" +
 			"over it.\n\n" +
@@ -216,9 +216,10 @@ func (s adoptSelection) check() error {
 // --all, a skill that cannot be adopted is listed and fails nothing, see
 // adoptChosen; one named as an argument is the run's to answer for. A skill
 // named as an argument that no record covers is one of those, adopted as a
-// hub skill with its files as they are, see planAdoption; every one named
-// is planned before anything changes and made first, so that the answer of
-// the batch, which may adopt some and refuse others, is the run's.
+// skill of this machine with its files as they are, see planAdoption; every
+// one named is planned before anything changes and made first, so that the
+// answer of the batch, which may adopt some and refuse others, is the
+// run's.
 //
 // Without a flag it is a preview and writes nothing at all: it takes no
 // lock, creates neither agentx home nor the store, and reaches for
@@ -549,7 +550,7 @@ type candidate struct {
 	fail   *failure             // the refusal, which is how a run asked to adopt it answers
 	// asItIs says the record names nowhere agentx can install the skill
 	// from, and this machine holds a folder of it to keep: adopting it
-	// makes that folder a hub skill, see planAdoption.
+	// makes that folder a skill of this machine, see planAdoption.
 	asItIs bool
 }
 
@@ -668,7 +669,7 @@ func sameSourceSkill(rec lineage.Record, r record) bool {
 // judge decides what can be done with one candidate from what is on this
 // machine alone: what the store already knows about the name, what
 // the record rules out, and whether it names a source agentx can fetch. A
-// name that is a hub skill, or a managed skill the
+// name that is a skill of this machine, or a managed skill the
 // library holds, is managed already. A record that names no source agentx
 // can install from leaves the folder this machine holds of the skill to be
 // adopted as it is, see judgeAsItIs, which sites finds the folders for.
@@ -991,7 +992,6 @@ func (inv *invocation) adoptChosen(ctx context.Context, covered []*candidate, lo
 	b := newBatch(inv, selected)
 	b.verb, b.mixed = "imported", "run 'agentx skill import' to see what is left, and import the rest one at a time"
 	b.listsRefused = all
-	inv.publishHintOnce = all
 	for _, c := range judged {
 		b.drop(c.rec.name, stepsPerSkill, c.fail)
 	}
@@ -1007,11 +1007,6 @@ func (inv *invocation) adoptChosen(ctx context.Context, covered []*candidate, lo
 		summaries = append(summaries, inv.summary)
 	}
 	inv.summary = strings.Join(summaries, "; ")
-	if inv.publishHintDue {
-		out := inv.out
-		out.print("Imported skills stay on this machine until you publish them: run ", out.paint(label, "'agentx source add <url> --hub'"),
-			", then ", out.paint(label, "'agentx skill publish <name>'"), ".")
-	}
 	inv.reportAdopted(b, covered, kept)
 	adopted := len(b.done) + len(kept)
 	if all {
@@ -1098,11 +1093,11 @@ func (inv *invocation) reportUnadopted(left []unadopted, adopted int, mixed bool
 }
 
 // adoptAsItIs adopts each skill of names with its files as they are, see
-// planAdoption: the folder this machine holds of it becomes a hub skill.
-// Each is reported as it lands. One that is refused is dropped from the
-// batch with its refusal, and takes no step of the batch's budget, which
-// counts the steps of an install. It returns the names that landed, each
-// with the name it landed under, and what the result says of each.
+// planAdoption: the folder this machine holds of it becomes a skill of this
+// machine. Each is reported as it lands. One that is refused is dropped
+// from the batch with its refusal, and takes no step of the batch's budget,
+// which counts the steps of an install. It returns the names that landed,
+// each with the name it landed under, and what the result says of each.
 func (inv *invocation) adoptAsItIs(ctx context.Context, b *batch, names []string) (kept map[string]string, summaries []string, err error) {
 	kept = map[string]string{}
 	for _, name := range names {
@@ -1273,7 +1268,7 @@ func (inv *invocation) adoptListing(ctx context.Context, url string, cands []*ca
 		return listing, entry.LastFetched, nil, nil
 	}
 	entry := cands[0].entry
-	pinned := source.Source{URL: url, Ref: entry.Pin}
+	pinned := sourceOf(entry)
 	if listing, err = source.List(ctx, inv.git, inv.sourceRepo(url), source.Source{URL: url}); err != nil {
 		return listing, "", failureOf(sourceFailure(err, pinned)), nil
 	}
@@ -1316,9 +1311,9 @@ func (inv *invocation) adoptPrefetch(ctx context.Context, b *batch, urls []strin
 			// later install from it, so records of two refs of it cannot
 			// be answered in silence.
 			inv.out.warn(fmt.Sprintf("%s was installed at more than one ref (%s); it is added pinned to %s. To change the pin, run 'agentx source add %s#<ref>' and import again",
-				url, strings.Join(pinNames(recorded), ", "), pinName(pin), url))
+				url, strings.Join(pinNames(recorded), ", "), pinName(pin), cands[0].src.GitURL()))
 		}
-		a, err := inv.beginAdd(ctx, source.Source{URL: url, Ref: pin})
+		a, err := inv.beginAdd(ctx, source.Source{URL: url, Address: cands[0].src.Address, Ref: pin})
 		adds[url] = &adoptAdd{a: a, err: err}
 		if err != nil {
 			continue

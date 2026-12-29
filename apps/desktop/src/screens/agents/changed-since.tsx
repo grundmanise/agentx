@@ -18,10 +18,10 @@ export const ChangedSince = ({
   now,
   onDraft,
 }: {
-  /** The file or the option. */
+  /** The option. */
   name: string;
   draft: Draft;
-  /** A draft of what the file has now. */
+  /** A draft of the value the file has now. */
   now: Draft;
   onDraft: (draft: Draft) => void;
 }) => (

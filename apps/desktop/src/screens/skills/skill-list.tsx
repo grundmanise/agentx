@@ -21,8 +21,8 @@ import {
 } from "#/components/filter-controls.tsx";
 import { RefreshIcon } from "#/components/icons/refresh.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
-import { LIST_GUIDE, LIST_GUIDE_NESTED } from "#/components/list-guide.ts";
 import { SectionToggle } from "#/components/section-toggle.tsx";
+import { SetDot } from "#/components/set-tag.tsx";
 import { SplitButton } from "#/components/split-button.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -41,7 +41,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
+import { formatAgo } from "#/lib/dates.ts";
 import { useOnNewKey } from "#/lib/new-key.ts";
+import { useNow } from "#/lib/now.ts";
 import { openSource } from "#/lib/source-route.ts";
 import { AddSkillDialog } from "#/screens/skills/add-skill-dialog.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
@@ -50,7 +52,7 @@ import { CreateSkillDialog } from "#/screens/skills/create-dialog.tsx";
 import { startDrag } from "#/screens/skills/drag.ts";
 import { FilterPopover } from "#/screens/skills/filter-popover.tsx";
 import { importPlan } from "#/screens/skills/import-plan.ts";
-import { forksOf, GROUP_DISK, nextOrder } from "#/screens/skills/projection.ts";
+import { GROUP_DISK, nextOrder } from "#/screens/skills/projection.ts";
 import type {
   Filters,
   Group,
@@ -74,6 +76,7 @@ import {
 } from "#/screens/skills/sightings.ts";
 import { SkillRowItem } from "#/screens/skills/skill-row.tsx";
 import { checkUpdates, useCheckingUpdates } from "#/screens/skills/updates.ts";
+import { defaultSource } from "#/screens/skills/writable.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 
 /** What the agent chip says: the one agent chosen, or how many choices, one per tag. */
@@ -86,6 +89,16 @@ const agentChipLabel = (agents: string[], chosen: Configuration[]): string => {
     return "Universal";
   }
   return chosen[0]?.name ?? one;
+};
+
+/** What the list says when it shows no skill: there is `none`, or the search and filters hide all. */
+const emptyList = (none: boolean, inSet: boolean) => {
+  if (!none) {
+    return "No skills match";
+  }
+  return inSet
+    ? "No skills yet. Open Skills and drag some onto this set."
+    : "No skills yet";
 };
 
 /** How many logos the agent chip shows at rest: its tags name the rest. */
@@ -182,9 +195,21 @@ export const AgentFilterChip = ({
   );
 };
 
+/** When the sources were last checked for updates; nothing until a check ended. */
+const LastChecked = () => {
+  const lastChecked = useAppStore((s) => s.inventory?.updates_checked);
+  const now = useNow();
+  const ago =
+    lastChecked === undefined ? undefined : formatAgo(lastChecked, now);
+  return ago === undefined ? null : (
+    <span className="text-text-muted block">Last checked {ago}</span>
+  );
+};
+
 /**
  * The ghost Check updates, an icon button as square as Add's three-dots trigger and named by its
- * label, which its tooltip shows. While the check runs it is pending (DESIGN.md §6): a `Spinner`
+ * label, which its tooltip shows over when the sources were last checked, by serve or by hand.
+ * While the check runs it is pending (DESIGN.md §6): a `Spinner`
  * takes the refresh icon's place until the check ends.
  */
 const CheckUpdates = () => {
@@ -205,7 +230,10 @@ const CheckUpdates = () => {
           {running ? <Spinner /> : <RefreshIcon />}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>Check updates</TooltipContent>
+      <TooltipContent>
+        Check updates
+        <LastChecked />
+      </TooltipContent>
     </Tooltip>
   );
 };
@@ -416,15 +444,12 @@ const estimatedHeight = (item: Item | undefined, tags: boolean) => {
   if (item?.kind === "gap") {
     return item.above === "group" ? 16 : 8;
   }
-  if (item?.kind === "header") {
-    return 30;
-  }
-  if (item?.kind === "subheader") {
-    return 28;
+  if (item?.kind === "header" || item?.kind === "subheader") {
+    return 32;
   }
   return (
-    (item?.row.description === "" ? 44 : 66) +
-    (tags && item !== undefined && item.row.sets.length > 0 ? 22 : 0)
+    (item?.row.description === "" ? 46 : 68) +
+    (tags && item !== undefined && item.row.sets.length > 0 ? 26 : 0)
   );
 };
 
@@ -446,7 +471,7 @@ const OVERSCAN = 8;
 
 /** A drawn space above a group or plugin: the list sets its offset from the top. */
 const PLACED_GAP_GROUP = "pt-group-spacing absolute top-0 left-0 w-full";
-const PLACED_GAP_SUBGROUP = `pt-subgroup-top absolute top-0 left-0 w-full ${LIST_GUIDE}`;
+const PLACED_GAP_SUBGROUP = "pt-subgroup-top absolute top-0 left-0 w-full";
 /**
  * A group's rail: the list sets its offset from the top. It keeps no height; its span covers the
  * group, lets the pointer through to the rows under it, and holds the group's header, which pins
@@ -460,15 +485,20 @@ const RAIL_SUBGROUP = "absolute top-0 left-0 z-5 h-0 w-full";
 const RAIL_SPAN = "pointer-events-none absolute top-0 left-0 w-full";
 /** A header in its rail: the list's background behind it, and the pointer on it. */
 const PINNED_GROUP = "bg-shell-content-bg pointer-events-auto sticky top-0";
-/** A plugin's header, inset under its group's caption, beside its group's guide line. */
-const PINNED_SUBGROUP = `bg-shell-content-bg top-group-header pl-subgroup-indent pointer-events-auto sticky flex ${LIST_GUIDE}`;
-/** A row of a group, inset so its glyph sits under the group's caption. */
-const PLACED_ROW = `pl-subgroup-indent absolute top-0 left-0 isolate flex w-full ${LIST_GUIDE}`;
+/** A plugin's header, inset under its group's caption. */
+const PINNED_SUBGROUP =
+  "bg-shell-content-bg top-group-header pl-subgroup-indent pointer-events-auto sticky flex";
+/** A row of a group, inset so its fill sits under the group's caption. */
+const PLACED_ROW =
+  "pl-subgroup-indent absolute top-0 left-0 isolate flex w-full";
 /** A row after the first of its group, `row.spacing` below the row before it. */
-const PLACED_ROW_AFTER = `pt-rows pl-subgroup-indent absolute top-0 left-0 isolate flex w-full ${LIST_GUIDE}`;
-/** A row of a plugin's subgroup, inset so its glyph sits under the plugin's name. */
-const PLACED_SUBROW = `pl-subgroup-nested absolute top-0 left-0 isolate flex w-full ${LIST_GUIDE_NESTED}`;
-const PLACED_SUBROW_AFTER = `pt-rows pl-subgroup-nested absolute top-0 left-0 isolate flex w-full ${LIST_GUIDE_NESTED}`;
+const PLACED_ROW_AFTER =
+  "pt-rows pl-subgroup-indent absolute top-0 left-0 isolate flex w-full";
+/** A row of a plugin's subgroup, inset so its fill sits under the plugin's name. */
+const PLACED_SUBROW =
+  "pl-subgroup-nested absolute top-0 left-0 isolate flex w-full";
+const PLACED_SUBROW_AFTER =
+  "pt-rows pl-subgroup-nested absolute top-0 left-0 isolate flex w-full";
 
 /** Where a row is placed: after the first of its block, `row.spacing` lower; in a subgroup, further in. */
 const placedRow = (item: { at: number; subgroup?: Subgroup }) => {
@@ -476,22 +506,6 @@ const placedRow = (item: { at: number; subgroup?: Subgroup }) => {
     return item.at === 0 ? PLACED_ROW : PLACED_ROW_AFTER;
   }
   return item.at === 0 ? PLACED_SUBROW : PLACED_SUBROW_AFTER;
-};
-
-const NO_FORKS: SkillRow[] = [];
-
-/**
- * The forks made under a new name, by the name of the skill each was forked from and in name
- * order, as `forksOf` gives them for one skill: read once for the list, not once per row.
- */
-const forksByOriginal = (rows: SkillRow[]) => {
-  const forks = new Map<string, SkillRow[]>();
-  for (const row of rows) {
-    if (row.forkedFrom !== undefined && !forks.has(row.forkedFrom)) {
-      forks.set(row.forkedFrom, forksOf({ name: row.forkedFrom }, rows));
-    }
-  }
-  return forks;
 };
 
 /** The drawn part of a group's rows, or of one plugin's: its header when that is drawn, and its drawn rows. */
@@ -555,22 +569,19 @@ const drawnGroups = (items: Item[], indexes: number[]): DrawnGroup[] => {
  * row comes into view when the selection changes.
  */
 const SkillGroups = ({
-  allRows,
   rows,
   groups,
   configurations,
   inSet,
   selectedKey,
-  checked,
+  picked,
   onSelect,
-  onCheck,
+  onPick,
   onAdoptAll,
   collapse,
   onToggleGroup,
   onToggle,
 }: {
-  /** Every row, in the open set or not: a row's forks may be outside it. */
-  allRows: SkillRow[];
   /** The rows of the list, before the filters. */
   rows: SkillRow[];
   /** The rows that pass the filters, grouped. */
@@ -579,10 +590,10 @@ const SkillGroups = ({
   /** Whether the list is an open set's. */
   inSet: boolean;
   selectedKey: string | undefined;
-  /** The checked rows, by their keys. */
-  checked: ReadonlySet<string>;
+  /** The picked rows, by their keys. */
+  picked: ReadonlySet<string>;
   onSelect: (row: SkillRow) => void;
-  onCheck: (row: SkillRow) => void;
+  onPick: (row: SkillRow) => void;
   /** Opens the import dialog for every unmanaged skill. */
   onAdoptAll: () => void;
   /** The collapsed groups and the open plugin subgroups. */
@@ -596,17 +607,16 @@ const SkillGroups = ({
   const sources = useAppStore(sourcesOf);
   const conflicts = useAppStore((s) => s.conflicts);
   const facts = useMemo(() => ({ conflicts, sources }), [conflicts, sources]);
-  const forks = useMemo(() => forksByOriginal(allRows), [allRows]);
-  // The same functions on every render, which call the latest `onSelect` and `onCheck`.
-  const latest = useRef({ onCheck, onSelect });
+  // The same functions on every render, which call the latest `onSelect` and `onPick`.
+  const latest = useRef({ onPick, onSelect });
   useEffect(() => {
-    latest.current = { onCheck, onSelect };
-  }, [onCheck, onSelect]);
+    latest.current = { onPick, onSelect };
+  }, [onPick, onSelect]);
   const select = useCallback((row: SkillRow) => {
     latest.current.onSelect(row);
   }, []);
-  const check = useCallback((row: SkillRow) => {
-    latest.current.onCheck(row);
+  const pick = useCallback((row: SkillRow) => {
+    latest.current.onPick(row);
   }, []);
   const scroller = useRef<HTMLElement>(null);
   const items = useMemo(() => itemsOf(groups, collapse), [groups, collapse]);
@@ -692,19 +702,25 @@ const SkillGroups = ({
   };
 
   // The selected row comes into view when the selection changes (a key press, a click, or a route
-  // another screen opened) and when the filters list it again. A list that changes around the
-  // same selected row stays where it is, and so does a list shown again after another screen. The
-  // first time, such as a skill the Plugins screen opens, the row comes to the top, under its pinned
-  // headers; after that the list scrolls as little as it can.
+  // another screen opened), when it goes to another group, such as the source it is published to,
+  // and when the filters list it again. A list that changes around the same selected row stays where
+  // it is, and so does a list shown again after another screen. The first time, such as a skill the
+  // Plugins screen opens, the row comes to the top, under its pinned headers; after that the list
+  // scrolls as little as it can.
   const scrolled = useRef(false);
-  useOnNewKey(selectedIndex === -1 ? undefined : selectedKey, () => {
+  const selectedItem = items[selectedIndex];
+  const selectedPlace =
+    selectedItem?.kind === "row"
+      ? `${selectedItem.group.key} ${selectedItem.key}`
+      : undefined;
+  useOnNewKey(selectedPlace, () => {
     virtualizer.scrollToIndex(selectedIndex, {
       align: scrolled.current ? "auto" : "start",
     });
     scrolled.current = true;
   });
 
-  // A press on a row may drag its skill, with the other checked ones when it is checked, and one on
+  // A press on a row may drag its skill, with the other picked ones when it is picked, and one on
   // a header the skills listed under it.
   const drag = (e: PointerEvent<HTMLElement>) => {
     const placed =
@@ -717,8 +733,8 @@ const SkillGroups = ({
     }
     startDrag(e, () => {
       if (item.kind === "row") {
-        return checked.has(item.row.key)
-          ? rows.filter((row) => checked.has(row.key))
+        return picked.has(item.row.key)
+          ? rows.filter((row) => picked.has(row.key))
           : [item.row];
       }
       return (item.kind === "header" ? item.group : item.subgroup).rows;
@@ -733,15 +749,12 @@ const SkillGroups = ({
     <nav
       ref={scroller}
       aria-label="Skills"
-      data-checking={checked.size > 0 ? "" : undefined}
       onPointerDown={drag}
-      className="group/skills pr-split-list-right pb-split-list-bottom pl-split-list-left min-h-0 flex-1 overflow-auto pt-0"
+      className="pr-split-list-right pb-split-list-bottom pl-split-list-left min-h-0 flex-1 overflow-auto pt-0"
     >
       {groups.length === 0 ? (
         <p className="type-secondary text-text-hint m-0 py-10 text-center">
-          {inSet && rows.length === 0
-            ? "No skills yet. Open Skills and drag some onto this set."
-            : "No skills match"}
+          {emptyList(rows.length === 0, inSet)}
         </p>
       ) : (
         <div ref={virtualizer.containerRef} className="relative">
@@ -790,6 +803,12 @@ const SkillGroups = ({
                           level="group"
                           label={group.label}
                           title={group.source}
+                          mark={
+                            group.source !== undefined &&
+                            defaultSource(sources)?.url === group.source
+                              ? "Default"
+                              : undefined
+                          }
                           count={group.rows.length}
                           action={groupAction(
                             group,
@@ -820,14 +839,18 @@ const SkillGroups = ({
                             >
                               <SkillRowItem
                                 row={item.row}
-                                forks={forks.get(item.row.name) ?? NO_FORKS}
                                 configurations={configurations}
                                 facts={facts}
                                 selected={item.row.key === selectedKey}
                                 tags={!inSet}
-                                checked={checked.has(item.row.key)}
+                                picked={picked.has(item.row.key)}
+                                lit={
+                                  picked.size > 0
+                                    ? picked.has(item.row.key)
+                                    : item.row.key === selectedKey
+                                }
                                 onSelect={select}
-                                onCheck={check}
+                                onPick={pick}
                               />
                             </li>
                           ))}
@@ -937,21 +960,22 @@ const Title = ({ set }: { set: SkillSet | undefined }) =>
   ) : (
     <h1
       title={set.name}
-      className="type-page-title text-text-primary m-0 -my-1 truncate py-1"
+      className="type-page-title text-text-primary m-0 -my-1 flex min-w-0 items-baseline gap-3 py-1"
     >
-      {set.name}
+      <span className="self-center">
+        <SetDot color={set.color} size="lg" />
+      </span>
+      <span className="truncate">{set.name}</span>
     </h1>
   );
 
 /**
  * The left column of the Skills screen: title and count, Check updates, Add and Create, the search field, the
  * filter row, and the rows in their groups. An open set has its own name for a title and its menu in place of the
- * actions. A fork made under a new name is one row, in YOUR
- * SKILLS; its original carries a marker for it.
+ * actions.
  */
 export const SkillList = ({
   set,
-  allRows,
   rows,
   groups,
   configurations,
@@ -960,9 +984,9 @@ export const SkillList = ({
   order,
   onOrder,
   selectedKey,
-  checked,
+  picked,
   onSelect,
-  onCheck,
+  onPick,
   collapse,
   onToggleGroup,
   onToggle,
@@ -970,8 +994,6 @@ export const SkillList = ({
 }: {
   /** The open set; the list holds every skill when there is none. */
   set: SkillSet | undefined;
-  /** Every row, in the open set or not. */
-  allRows: SkillRow[];
   /** The rows of the list, before the filters. */
   rows: SkillRow[];
   /** The rows that pass the filters, grouped. */
@@ -982,10 +1004,10 @@ export const SkillList = ({
   order: SortOrder;
   onOrder: (order: SortOrder) => void;
   selectedKey: string | undefined;
-  /** The checked rows, by their keys. */
-  checked: ReadonlySet<string>;
+  /** The picked rows, by their keys. */
+  picked: ReadonlySet<string>;
   onSelect: (row: SkillRow) => void;
-  onCheck: (row: SkillRow) => void;
+  onPick: (row: SkillRow) => void;
   /** The collapsed groups and the open plugin subgroups. */
   collapse: Sections;
   /** Collapses or expands a group, by its key. */
@@ -1083,15 +1105,14 @@ export const SkillList = ({
       </div>
       <SkillGroups
         key={set?.name ?? ""}
-        allRows={allRows}
         rows={rows}
         groups={groups}
         configurations={configurations}
         inSet={set !== undefined}
         selectedKey={selectedKey}
-        checked={checked}
+        picked={picked}
         onSelect={onSelect}
-        onCheck={onCheck}
+        onPick={onPick}
         collapse={collapse}
         onToggleGroup={onToggleGroup}
         onToggle={onToggle}
@@ -1100,7 +1121,6 @@ export const SkillList = ({
         }}
       />
       {/* The last rows stay clear of the floating bar. */}
-      {checked.size > 0 && <div className="h-floating-bar flex-none" />}
       <AdoptDialog open={adopting} onOpenChange={setAdopting} />
     </section>
   );

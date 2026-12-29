@@ -34,7 +34,7 @@ func recordedInstall(rec lineage.Record) home.Install {
 	case rec.Kind == lineage.KindManaged && rec.HasImport && rec.Import.Source != "":
 		return home.SourceInstall(rec.Name, rec.Import.Source, rec.Import.Dir())
 	case rec.Kind == lineage.KindFork:
-		return home.HubInstall(rec.Name)
+		return home.OwnInstall(rec.Name)
 	}
 	return home.Install{}
 }

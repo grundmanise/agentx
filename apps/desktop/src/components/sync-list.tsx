@@ -1,14 +1,23 @@
-// The parts of the sync popover that the title bar's status opens (DESIGN.md §6 "Publish status
-// (title bar)"): a group of skills under its caption, a row for each skill, a short line, and the
-// footer that names the hub and when it was last checked. Each is a closed part: it
-// takes what it shows and what to call, never a class.
+// The parts of the popover that the title bar's status opens (DESIGN.md §6 "Publish status
+// (title bar)"): the groups, which scroll when the window has no room for them all, a group of
+// skills under its caption, a row for each skill, a short line, and the footer that holds the
+// popover's button. Each is a closed part: it takes what it
+// shows and what to call, never a class.
 import { useId } from "react";
 import type { ReactNode } from "react";
 
-import { trackAttribute } from "#/lib/track.ts";
-import type { Tracked } from "#/lib/track.ts";
+import { Badge } from "#/components/ui/badge.tsx";
+import { Button } from "#/components/ui/button.tsx";
+import { Checkbox } from "#/components/ui/checkbox.tsx";
 
-/** A group of rows under its caption, named by it: To publish, Incoming. */
+/** The groups, which give up height before the footer does. */
+export const SyncGroups = ({ children }: { children: ReactNode }) => (
+  <div className="gap-popover flex min-h-0 flex-col overflow-y-auto">
+    {children}
+  </div>
+);
+
+/** The rows of a group under its caption, named by it. */
 export const SyncGroup = ({
   caption,
   children,
@@ -18,85 +27,79 @@ export const SyncGroup = ({
 }) => {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-1">
-      <h3 id={id} className="type-caption text-popover-caption m-0 mb-1 px-2">
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h3
+        id={id}
+        className="type-caption text-popover-caption m-0 truncate px-2"
+      >
         {caption}
       </h3>
-      {children}
+      <ul className="m-0 flex list-none flex-col p-0">{children}</ul>
     </section>
   );
 };
 
-/** The rows of a group, one skill each. */
-export const SyncRows = ({ children }: { children: ReactNode }) => (
-  <ul className="m-0 flex list-none flex-col p-0">{children}</ul>
-);
-
-const row =
-  "rounded-popover-row flex h-8 w-full items-center justify-between gap-2.5 px-2 text-left";
-
 /**
- * A skill in a group: its name, and what the group says of it at the right. With `onOpen` the
- * row is a button that opens the skill, a click on which is sent under `track`, one name for
- * every row of the group.
+ * A skill in a group. Its name is the checkbox's label, whose hit area covers the row, so a click
+ * anywhere on it checks the skill, but on Edit, which sits above it.
  */
 export const SyncRow = ({
   name,
-  meta,
-  onOpen,
-  track,
-}: Tracked & {
+  fresh,
+  checked,
+  disabled,
+  onToggle,
+  onEdit,
+}: {
   name: string;
-  meta?: string;
-  onOpen?: () => void;
+  /** Whether the skill was never published, which a pill says. */
+  fresh: boolean;
+  checked: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+  onEdit: () => void;
 }) => {
-  const content = (
-    <>
-      <span className="type-secondary text-text-primary truncate">{name}</span>
-      {meta !== undefined && (
-        <span className="type-secondary text-text-muted flex-none">{meta}</span>
-      )}
-    </>
-  );
+  const id = useId();
   return (
-    <li>
-      {onOpen === undefined ? (
-        <div className={row}>{content}</div>
-      ) : (
-        <button
-          type="button"
-          {...trackAttribute(track)}
-          onClick={onOpen}
-          className="rounded-popover-row hover:bg-popover-row-hover focus-visible:outline-shell-focus-ring flex h-8 w-full cursor-pointer items-center justify-between gap-2.5 px-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+    <li className="rounded-popover-row hover:bg-popover-row-hover relative flex h-8 items-center gap-2 px-2">
+      {/* Above the name's hit area, which comes after it. */}
+      <span className="relative z-10 flex flex-none">
+        <Checkbox
+          track="sync.toggle-skill"
+          id={id}
+          checked={checked}
+          disabled={disabled}
+          onCheckedChange={onToggle}
+        />
+      </span>
+      <label
+        htmlFor={id}
+        className="type-secondary text-text-primary min-w-0 cursor-pointer truncate after:absolute after:inset-0"
+      >
+        {name}
+      </label>
+      {fresh && <Badge tone="neutral">New</Badge>}
+      <span className="relative ml-auto flex pl-4">
+        <Button
+          track="sync.edit-skill"
+          variant="link"
+          size="inline"
+          aria-label={`Edit ${name}`}
+          onClick={onEdit}
         >
-          {content}
-        </button>
-      )}
+          <span className="type-secondary">Edit</span>
+        </Button>
+      </span>
     </li>
   );
 };
 
-/** One short line in the popover, such as what the synced state says. */
+/** One short line in the popover, such as that there is nothing to publish. */
 export const SyncNote = ({ children }: { children: ReactNode }) => (
   <p className="type-secondary text-text-muted m-0 px-2">{children}</p>
 );
 
-/**
- * The hub's short form at the left, when it was last checked at the right. The remote
- * never truncates: the popover widens to fit it, and in a window too narrow even for that, the
- * time wraps under it.
- */
-export const SyncFooter = ({
-  remote,
-  checked,
-}: {
-  remote: string;
-  checked: string;
-}) => (
-  <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-2">
-    <span className="type-technical-sm text-text-caption break-all">
-      {remote}
-    </span>
-    <span className="type-secondary text-text-hint flex-none">{checked}</span>
-  </div>
+/** The popover's button, at its end. */
+export const SyncFooter = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-none justify-end px-2">{children}</div>
 );

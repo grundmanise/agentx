@@ -33,7 +33,7 @@ export interface Detail {
 export const VERSION_TIP =
   "The id of the version installed from the source. The same version has the same id on every machine.";
 
-/** What a hub skill's Folder means. */
+/** What the Folder of a skill of this machine means. */
 export const FOLDER_TIP =
   "The folder that holds the skill's files on this machine. Agents read it through the library.";
 
@@ -46,12 +46,7 @@ const pageLink = (url: string | undefined): DetailLink | undefined =>
  * from. Other skills have none.
  */
 export const originPage = (row: SkillRow): string | undefined => {
-  let url: string | undefined;
-  if (row.kind === "source") {
-    url = row.entry?.source;
-  } else if (row.kind === "hub") {
-    url = row.entry?.upstream;
-  }
+  const url = row.entry?.source ?? row.entry?.upstream;
   return url?.startsWith("https://") === true ? url : undefined;
 };
 
@@ -66,7 +61,7 @@ const linked = (detail: Detail, link: DetailLink | undefined): Detail =>
 const at = (source: string, subpath: string | undefined) =>
   subpath === undefined || subpath === "" ? source : `${source}/${subpath}`;
 
-/** A hub skill's skill folder, as a link to the library resolves, when the CLI names none. */
+/** The skill folder of a skill of this machine, as a link to the library resolves, when the CLI names none. */
 const skillFolderOf = (row: SkillRow): string | undefined =>
   (row.sightings.find((o) => o.kind === "symlink") ?? row.sightings[0])
     ?.resolved_path;
@@ -86,6 +81,27 @@ const lastChange = (versions: SkillVersionEvent[]): Detail | undefined => {
   };
 };
 
+/**
+ * Where a fork comes from: the skill's folder in the repository it was forked from, as the fork's
+ * name in HISTORY opens; the repository when the host's pages are unknown.
+ */
+const forkDetails = (entry: LibraryEntry): Detail[] => {
+  if (entry.upstream === undefined) {
+    return [];
+  }
+  const forkedAt = skillPage(
+    entry.upstream,
+    "HEAD",
+    entry.upstream_subpath ?? ""
+  );
+  return [
+    linked(
+      { key: "Forked from", value: at(entry.upstream, entry.upstream_subpath) },
+      pageLink(forkedAt ?? entry.upstream)
+    ),
+  ];
+};
+
 const sourceDetails = (
   entry: LibraryEntry,
   versions: SkillVersionEvent[]
@@ -95,6 +111,7 @@ const sourceDetails = (
       { key: "Source", value: at(entry.source ?? "", entry.subpath) },
       pageLink(entry.source)
     ),
+    ...forkDetails(entry),
   ];
   const change = lastChange(versions);
   if (change !== undefined) {
@@ -119,32 +136,8 @@ const sourceDetails = (
   return details;
 };
 
-const hubDetails = (row: SkillRow, entry: LibraryEntry): Detail[] => {
-  const details: Detail[] = [];
-  if (entry.upstream !== undefined) {
-    // The skill's folder in the repository it was forked from, as the fork's name in HISTORY
-    // opens; the repository when the host's pages are unknown.
-    const forkedAt = skillPage(
-      entry.upstream,
-      "HEAD",
-      entry.upstream_subpath ?? ""
-    );
-    details.push(
-      linked(
-        {
-          key: "Forked from",
-          value: at(entry.upstream, entry.upstream_subpath),
-        },
-        pageLink(forkedAt ?? entry.upstream)
-      )
-    );
-  }
-  details.push(
-    linked(
-      { key: "Published to", value: entry.source ?? "Not published" },
-      pageLink(entry.source)
-    )
-  );
+const machineDetails = (row: SkillRow, entry: LibraryEntry): Detail[] => {
+  const details = forkDetails(entry);
   const folder = entry.skill_folder ?? skillFolderOf(row);
   if (folder !== undefined) {
     const detail = { key: "Folder", tip: FOLDER_TIP, value: folder };
@@ -227,8 +220,8 @@ export const detailsOf = (
     case "source": {
       return entry === undefined ? [] : sourceDetails(entry, versions);
     }
-    case "hub": {
-      return entry === undefined ? [] : hubDetails(row, entry);
+    case "machine": {
+      return entry === undefined ? [] : machineDetails(row, entry);
     }
     case "plugin": {
       return pluginDetails(row, configurations);

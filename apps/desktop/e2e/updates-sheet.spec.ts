@@ -1,15 +1,12 @@
 // The What's new sheet: See changes on an update's banner opens it with what the read of the
 // selected skill, `skill show <name>`, says its update changes, one block per changed file with
-// its status, its path and the patch with the diff tints. A hub skill takes one update at a time:
-// what another machine published comes before a newer version from upstream. Escape and Close
-// close it.
+// its status, its path and the patch with the diff tints. Escape and Close close it.
 import type { Page } from "@playwright/test";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
 
 import { registerShowReads, showReads } from "./fixtures/skills.ts";
 import {
-  lettersHubDiffs,
   lettersUpdateDiffs,
   pdfUpdateDiffs,
   updateDiffsOf,
@@ -210,15 +207,11 @@ test.describe("the What's new sheet", () => {
       .toBe("line 3");
   });
 
-  test("shows what another machine published to the hub, with its patch", async ({
-    cli,
-    page,
-  }) => {
+  test("shows a file an update adds, with its patch", async ({ cli, page }) => {
     await open(cli, page, "release-notes");
     await seeChanges(page, "release-notes").click();
     await expect(sheet(page)).toBeVisible();
     await expect(sheet(page)).toContainText("release-notes");
-    await expect(sheet(page)).toContainText("Oct 1");
     await expect(blockLine(page, "template.md")).toContainText("added");
     await expect(
       patch(page, "template.md").locator("ins", { hasText: "# Release notes" })
@@ -228,28 +221,7 @@ test.describe("the What's new sheet", () => {
     await expect(sheet(page)).toHaveCount(0);
   });
 
-  test("a fork behind its hub with a newer upstream: only what the hub holds, which its update takes in first", async ({
-    cli,
-    page,
-  }) => {
-    const library = updatesLibrary.map((entry) =>
-      entry.name === "pdf-letters"
-        ? { ...entry, hub_ahead: { commit: "77e1d0c0ffee" } }
-        : entry
-    );
-    await open(cli, page, "pdf-letters", { events: lettersHubDiffs }, library);
-    await seeChanges(page, "pdf-letters").click();
-    // One update, under no caption: the hub's version, by its short id.
-    await expect(sheet(page)).toContainText("77e1d0c");
-    await expect(blockLine(page, "template.md")).toContainText("added");
-    await expect(block(page, "examples.md")).toHaveCount(0);
-    await expect(sheet(page)).not.toContainText("New version from");
-    await expect(sheet(page)).not.toContainText(
-      "Published from another machine"
-    );
-  });
-
-  test("reads the changes again when a hub update moved the base of an update from upstream", async ({
+  test("reads the changes again when an update moved the base of the next one", async ({
     cli,
     page,
   }) => {
@@ -259,7 +231,7 @@ test.describe("the What's new sheet", () => {
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toHaveCount(0);
 
-    // The hub update took in a newer version of the original, and the same candidate stays: its
+    // The update took in a newer version of the original, and the same candidate stays: its
     // update now changes SKILL.md alone.
     cli.register(
       ["skill", "show", "pdf-letters"],

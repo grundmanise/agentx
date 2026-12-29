@@ -19,8 +19,8 @@ import (
 // with the store and its size, which the inventory leaves out: every git
 // write changes the size, and a scan reports no change of it. The store
 // and its size are absent until the repo is created. Sources is the folder
-// of the repositories of the shared sources, see source.ReposDir, with
-// their size, absent while the machine has no shared source.
+// of the repositories of the sources, see source.ReposDir, with
+// their size, absent while the machine has no source.
 type machineEvent struct {
 	event
 	scan.Machine

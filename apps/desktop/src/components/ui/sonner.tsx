@@ -12,7 +12,7 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 
 /**
  * Where toasts show (DESIGN.md §6 "Toast"): top right, `toast.offset` below the title bar and
- * from the window's right edge, so a toast never covers the title bar's sync status. One at a
+ * from the window's right edge, so a toast never covers the title bar's publish status. One at a
  * time, tinted by outcome with Sonner's rich colours. Both lengths are the tokens' own CSS
  * variables, so the toast follows the title bar's height.
  */

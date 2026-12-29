@@ -11,9 +11,9 @@ import {
 } from "#/components/progress-rim/rim-shader.ts";
 
 /**
- * Each size: the room around the pill for the glow, in px; how wide the glow and head are; how
+ * Each size: the room around the bar for the glow, in px; how wide the glow and head are; how
  * bright the glow is; and how the joined, full ring draws beside the growing arcs: its glow, its
- * line's light and its line's width, each as a share. On the small pill the full ring is faint, so
+ * line's light and its line's width, each as a share. On the small one the full ring is faint, so
  * the sweep's band stands out from it.
  */
 const SIZES = {
@@ -97,12 +97,12 @@ const compile = (canvas: HTMLCanvasElement): Program | undefined => {
 };
 
 /**
- * A command's progress on the rim of a pill (DESIGN.md §8 "Progress rim"): two arcs of drifting
+ * A command's progress on the rim of a bar (DESIGN.md §8 "Progress rim"): two arcs of drifting
  * light grow from the bottom centre, up each side, as far as `stepRim` says, and meet at the top
  * when the run ends; then the rim fades and `onSettled` is called. A run that stops drains back
  * instead. It draws on a WebGL canvas outside React's renders, once a frame, only while a run is
- * shown; without WebGL it draws nothing but still keeps the run's time. Place it in the pill, a
- * positioned element it measures. `md` suits the floating bar; `sm`, a quieter glow, a small
+ * shown; without WebGL it draws nothing but still keeps the run's time. Place it in the bar, a
+ * positioned element whose size and corners it measures. `md` suits the floating bar; `sm`, a quieter glow, a small
  * control. The canvas carries the drawn share in `data-progress`.
  */
 export const ProgressRim = ({
@@ -117,7 +117,7 @@ export const ProgressRim = ({
   const { fullGlow, fullLine, fullWidth, pad, scale, strength } = SIZES[size];
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const programRef = useRef<Program | null>(null);
-  const sizeRef = useRef({ dpr: 1, h: 0, w: 0 });
+  const sizeRef = useRef({ dpr: 1, h: 0, radius: 0, w: 0 });
   const paintRef = useRef<(() => void) | null>(null);
   // Read once a frame, outside React's renders.
   const currentRun = useEffectEvent(() => run);
@@ -125,8 +125,8 @@ export const ProgressRim = ({
     onSettled();
   });
 
-  // The pill's size, border included; the canvas sits `pad` outside it. A new size clears the
-  // canvas, so the frame is painted again before the pill is.
+  // The bar's size and corners, border included; the canvas sits `pad` outside it. A new size clears the
+  // canvas, so the frame is painted again before the bar is.
   useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const bar = canvas?.parentElement ?? null;
@@ -141,7 +141,10 @@ export const ProgressRim = ({
       c.style.height = `${h + 2 * pad}px`;
       c.width = Math.round((w + 2 * pad) * dpr);
       c.height = Math.round((h + 2 * pad) * dpr);
-      sizeRef.current = { dpr, h, w };
+      const corner = Number(
+        getComputedStyle(b).borderTopLeftRadius.replace("px", "")
+      );
+      sizeRef.current = { dpr, h, radius: Math.min(corner, h / 2, w / 2), w };
     };
     const observer = new ResizeObserver(() => {
       if (canvas !== null && bar !== null) {
@@ -186,7 +189,7 @@ export const ProgressRim = ({
           return;
         }
         const { gl, uniform } = program;
-        const { dpr, h, w } = sizeRef.current;
+        const { dpr, h, radius, w } = sizeRef.current;
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.clearColor(0, 0, 0, 0);
         gl.clear(gl.COLOR_BUFFER_BIT);
@@ -208,6 +211,7 @@ export const ProgressRim = ({
         gl.uniform1f(uniform("uFullLine"), fullLine);
         gl.uniform1f(uniform("uFullWidth"), fullWidth);
         gl.uniform2f(uniform("uBar"), w, h);
+        gl.uniform1f(uniform("uRadius"), radius);
         gl.uniform3f(uniform("uLight"), ...light);
         gl.uniform3f(uniform("uFlow"), ...flow);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

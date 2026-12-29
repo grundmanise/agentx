@@ -1,4 +1,4 @@
-// The default machine: the ten first-class agents, two sources, a hub, an
+// The default machine: the ten first-class agents, two sources and the user's own, an
 // update waiting upstream, skills no tool manages, one the skills CLI installed, MCP servers and
 // a Claude Code plugin.
 import { firstClass } from "./agents.ts";
@@ -12,9 +12,9 @@ import {
   commit,
   cursorServers,
   editSkill,
-  hub,
   laterDate,
-  newHubSkill,
+  newSkill,
+  ownSource,
   skillTree,
   skillsCliInstall,
   sourceRepo,
@@ -321,9 +321,9 @@ export const typical = (m: Machine): void => {
   );
   m.made.push("installed 10 skills from the two sources");
 
-  hub(m, "example-dev/agentx-hub");
-  newHubSkill(m, releaseNotes);
-  newHubSkill(m, standupSummary);
+  ownSource(m, "example-dev/own-skills");
+  newSkill(m, releaseNotes);
+  newSkill(m, standupSummary);
   agentx(
     m,
     "skill",
@@ -332,20 +332,19 @@ export const typical = (m: Machine): void => {
     "--name",
     "changelog-house-style"
   );
-  agentx(
-    m,
-    "skill",
-    "publish",
+  for (const name of [
     "release-notes",
     "standup-summary",
-    "changelog-house-style"
-  );
+    "changelog-house-style",
+  ]) {
+    agentx(m, "skill", "publish", name);
+  }
   editSkill(m, {
     ...standupSummary,
     body: `${standupSummary.body}\n## Format\n\nKeep it under five lines.\n`,
   });
   m.made.push(
-    "hub skills: release-notes, standup-summary (unpublished edits), changelog-house-style (fork)"
+    "own skills: release-notes, standup-summary (unpublished edits), changelog-house-style (fork)"
   );
 
   commit(

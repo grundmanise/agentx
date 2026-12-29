@@ -241,7 +241,7 @@ const UpdateTrackRow = ({ track }: { track: UpdateTrack }) => {
   return (
     <SettingsRow
       name="Update track"
-      line="Nightly gets fixes and features first, but could be less stable."
+      line="Nightly gets fixes and features first, but could be less stable"
       lineId={`${id}-line`}
       control={
         <ToggleGroup
@@ -272,7 +272,7 @@ const AutomaticChecks = ({ checked }: { checked: boolean }) => {
   return (
     <SettingsRow
       name="Automatic update checks"
-      line="After the app starts and once a day."
+      line="After the app starts and once a day"
       lineId={`${id}-line`}
       htmlFor={id}
       control={
@@ -302,7 +302,7 @@ const commandLine = ({ first, linked }: CliCommand): string => {
   if (linked) {
     return `Installed at ${LINK}, which is not on PATH.`;
   }
-  return "Use agentx CLI from your terminal.";
+  return "Use agentx CLI from your terminal";
 };
 
 const TerminalCommandRow = () => {

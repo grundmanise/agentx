@@ -25,10 +25,10 @@ type Merge struct {
 // CommitDir commits tree, a tree git wrote of a library directory, as the
 // "mine" of a merge: the commit's tree wraps it in one entry named dir, the
 // upstream directory, as an import tree wraps a version, and its one
-// parent is parent, so that merge-tree compares the directory with its
-// base version path for path. One mktree and one commit-tree, in the
-// isolated environment, whose fixed identity and date make the same tree
-// on the same parent the same commit.
+// parent is parent, none when it is "", so that merge-tree compares the
+// directory with its base version path for path. One mktree and one
+// commit-tree, in the isolated environment, whose fixed identity and date
+// make the same tree on the same parent the same commit.
 func CommitDir(ctx context.Context, r *gitx.Runner, gitDir, dir, tree, parent, message string) (string, error) {
 	wrapped, err := mktree(ctx, r, gitDir, []string{treeInput([]string{entryLine(source.DirMode, tree, dir)})})
 	if err != nil {
@@ -37,7 +37,11 @@ func CommitDir(ctx context.Context, r *gitx.Runner, gitDir, dir, tree, parent, m
 	if want := treeid.Wrap(dir, tree); wrapped[0] != want {
 		return "", fmt.Errorf("git wrote the tree around %s as %s, not %s", dir, wrapped[0], want)
 	}
-	out, err := r.IsolatedInputAt(ctx, gitDir, gitx.FixedDate, strings.NewReader(message), "commit-tree", wrapped[0], "-p", parent)
+	args := []string{"commit-tree", wrapped[0]}
+	if parent != "" {
+		args = append(args, "-p", parent)
+	}
+	out, err := r.IsolatedInputAt(ctx, gitDir, gitx.FixedDate, strings.NewReader(message), args...)
 	return strings.TrimSpace(out), err
 }
 

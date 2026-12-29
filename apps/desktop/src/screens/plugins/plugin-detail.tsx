@@ -5,7 +5,8 @@ import type { Configuration } from "#/cli/events.gen.ts";
 import { AgentLogo } from "#/components/agent-logo.tsx";
 import { FolderIcon } from "#/components/icons/folder.tsx";
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
-import { SelectableLink } from "#/components/selectable-link.tsx";
+import { PathLink } from "#/components/path-link.tsx";
+import { SortHead } from "#/components/sort-head.tsx";
 import { Badge, BadgeButton } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -28,7 +29,8 @@ import {
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
-import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
+import { sortRows, useTableSort } from "#/lib/table-sort.ts";
+import type { Column } from "#/lib/table-sort.ts";
 import { cn } from "#/lib/utils.ts";
 import { PluginTile } from "#/screens/plugins/plugin-tile.tsx";
 import { shortVersion } from "#/screens/plugins/projection.ts";
@@ -108,7 +110,7 @@ const ItemName = ({ name, onOpen }: { name: string; onOpen?: () => void }) => {
 
 /**
  * A tab's table: a name column `plugin.name-col` wide and a second one that takes the rest. A
- * skill's or server's name is a link that opens it in Skills or MCP servers; a hook opens nothing.
+ * skill's or server's name is a link that opens it in Skills or MCPs; a hook opens nothing.
  * With `markdown`, the second column renders its inline Markdown, as a skill's description does.
  */
 const ItemTable = ({
@@ -123,48 +125,67 @@ const ItemTable = ({
   items: PluginItem[];
   onOpen?: (item: PluginItem) => void;
   markdown?: boolean;
-}) => (
-  <Table aria-label={label} scroll layout="fixed">
-    <colgroup>
-      <col className="w-plugin-name-col" />
-      <col />
-    </colgroup>
-    <TableHeader>
-      <TableRow tone="header">
-        <TableHead sticky>{columns[0]}</TableHead>
-        <TableHead sticky>{columns[1]}</TableHead>
-      </TableRow>
-    </TableHeader>
-    <TableBody>
-      {items.map((item) => (
-        <TableRow key={item.key}>
-          <TableCell scope="row">
-            <ItemName
-              name={item.name}
-              onOpen={
-                onOpen === undefined
-                  ? undefined
-                  : () => {
-                      onOpen(item);
-                    }
-              }
-            />
-          </TableCell>
-          <TableCell>
-            <span className="text-text-muted line-clamp-2">
-              {markdown ? <InlineMarkdown text={item.meta} /> : item.meta}
-            </span>
-          </TableCell>
+}) => {
+  const [name, meta] = columns;
+  const sorted: Column<PluginItem>[] = [
+    { by: (item) => item.name, title: name },
+    { by: (item) => item.meta, title: meta },
+  ];
+  const { sort, onSort } = useTableSort(`plugin ${label}`, {
+    column: name,
+    down: false,
+  });
+  return (
+    <Table aria-label={label} scroll layout="fixed">
+      <colgroup>
+        <col className="w-plugin-name-col" />
+        <col />
+      </colgroup>
+      <TableHeader>
+        <TableRow tone="header">
+          {sorted.map((column) => (
+            <TableHead key={column.title} sticky>
+              <SortHead
+                column={column}
+                sort={sort}
+                onSort={onSort}
+                track="plugin-detail.sort"
+              />
+            </TableHead>
+          ))}
         </TableRow>
-      ))}
-    </TableBody>
-  </Table>
-);
+      </TableHeader>
+      <TableBody>
+        {sortRows(items, sorted, sort).map((item) => (
+          <TableRow key={item.key}>
+            <TableCell scope="row">
+              <ItemName
+                name={item.name}
+                onOpen={
+                  onOpen === undefined
+                    ? undefined
+                    : () => {
+                        onOpen(item);
+                      }
+                }
+              />
+            </TableCell>
+            <TableCell>
+              <span className="text-text-muted line-clamp-2">
+                {markdown ? <InlineMarkdown text={item.meta} /> : item.meta}
+              </span>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+};
 
 /**
  * The open plugin (DESIGN.md §6 "Plugins screen"): its tile, name, version and Disabled pills;
  * under them one wrapped row of details, the agent with its logo, the marketplace, the path, which
- * shows it in Finder, and the other agents that hold the same plugin; then a tab for each of its
+ * opens it in the editor, and the other agents that hold the same plugin; then a tab for each of its
  * skills, MCP servers and hooks that it has, each a table. Only the table scrolls: the title,
  * details and tabs stay put, and the table's column captions pin to its top.
  */
@@ -193,7 +214,7 @@ export const PluginDetail = ({
       },
       {
         count: row.servers.length,
-        label: "MCP servers",
+        label: "MCPs",
         track: "plugin-detail.tab-servers",
         value: "servers",
       },
@@ -256,17 +277,7 @@ export const PluginDetail = ({
             <span className="text-text-caption flex flex-none">
               <FolderIcon size="xs" />
             </span>
-            <SelectableLink
-              href={`file://${row.path}`}
-              title={showInLabel()}
-              tone="secondary"
-              track="plugin-detail.path-reveal"
-              onOpen={() => {
-                void revealInFinder(row.path);
-              }}
-            >
-              {row.path}
-            </SelectableLink>
+            <PathLink track="plugin-detail.path-open" path={row.path} />
           </Detail>
           {twins.length > 0 && (
             <Detail label="Also installed in">
@@ -328,8 +339,8 @@ export const PluginDetail = ({
           </TabsContent>
           <TabsContent value="servers" fill>
             <ItemTable
-              label="MCP servers"
-              columns={["Server", "Transport"]}
+              label="MCPs"
+              columns={["MCP", "Transport"]}
               items={row.servers}
               onOpen={(item) => {
                 openServer(item.key);

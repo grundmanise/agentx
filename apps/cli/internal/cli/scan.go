@@ -244,7 +244,7 @@ func (inv *invocation) scanMachine(ctx context.Context, project string, handshak
 				// lock the library was read under, so that an entry never
 				// pairs the library's directory with placements or content
 				// from the other side of a mutation.
-				read := newSkillContext(ctx, inv, records, s, copyMode)
+				read := newSkillContext(inv, records, s, copyMode)
 				read.observeAll(ctx, inv, sc.Library())
 				listing = &read
 				// A managed skill the library no longer holds has no entry
@@ -558,15 +558,15 @@ func (inv *invocation) keepHashes() {
 
 // origins are where the library skills records holds come from, by name: a
 // managed skill's source and the directory its import commit holds it
-// under, and a hub skill's name. An unmanaged skill, and a managed one
-// whose import commit carries no lineage, has none: the scan names it by
-// this machine.
+// under, and the name of a skill of this machine. An unmanaged skill, and a
+// managed one whose import commit carries no lineage, has none: the scan
+// names it by this machine.
 func origins(records map[string]lineage.Record) map[string]scan.Origin {
 	out := map[string]scan.Origin{}
 	for name, rec := range records {
 		switch {
 		case rec.Kind == lineage.KindFork:
-			out[name] = scan.Origin{Kind: scan.OriginHub, Name: name}
+			out[name] = scan.Origin{Kind: scan.OriginOwn, Name: name}
 		case rec.Kind == lineage.KindManaged && rec.HasImport:
 			out[name] = scan.Origin{Kind: scan.OriginSource, Source: rec.Import.Source, Name: rec.Import.Dir()}
 		}

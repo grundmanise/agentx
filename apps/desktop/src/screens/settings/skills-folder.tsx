@@ -1,4 +1,4 @@
-// Default skills folder, in the Skills card of Settings: where a hub skill agentx creates or
+// Default skills folder, in the Skills card of Settings: where a skill agentx creates or
 // installs on this machine goes, the inventory's `skills_folder` setting, or the library while it
 // is absent. Choose… picks a folder in the open dialog and runs `config skills-folder <folder>`;
 // Use library, shown only while a folder is set, runs `config skills-folder --library`. Each is
@@ -32,13 +32,13 @@ export const SkillsFolderRow = () => {
     }
     await agentx(["config", "skills-folder", picked], {
       label: CHOOSE_LABEL,
-      success: `New hub skills go in ${picked}`,
+      success: `New skills go in ${picked}`,
     });
   };
   return (
     <SettingsRow
       name="Default skills folder"
-      line="Where skills you create or install on this machine go."
+      line="Where skills you create or install on this machine go"
       control={
         <>
           <span
@@ -60,7 +60,7 @@ export const SkillsFolderRow = () => {
               onClick={() => {
                 void agentx(["config", "skills-folder", "--library"], {
                   label: LIBRARY_LABEL,
-                  success: "New hub skills go in the library",
+                  success: "New skills go in the library",
                 });
               }}
             >

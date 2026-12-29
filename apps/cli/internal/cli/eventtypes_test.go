@@ -53,10 +53,7 @@ var eventTypes = []struct {
 	{"conflict", conflictEvent{}},
 	{"export", exportEvent{}},
 	{"import_skill", importSkillEvent{}},
-	{"machine_skill", machineSkillEvent{}},
-	{"pull", pullEvent{}},
 	{"publish", publishEvent{}},
-	{"installable_skill", installableSkillEvent{}},
 	{"set", setEvent{}},
 	{"error", errorEvent{}},
 	{"result", resultEvent{}},
@@ -128,7 +125,7 @@ var valueLists = []valueList{
 		{scan.LibraryEntry{}, "State"},
 	}},
 	{name: "DriftState", open: true, values: []string{
-		driftDisplaced, driftMissing, driftSourceRemoved, driftUpstreamRemoved, driftNotPublished,
+		driftDisplaced, driftMissing, driftSourceRemoved, driftUpstreamRemoved,
 	}, fields: []fieldRef{
 		{scan.LibraryEntry{}, "Drift"},
 	}},
@@ -165,7 +162,7 @@ var valueLists = []valueList{
 	{name: "SkillOccurrenceKind", values: []string{scan.KindSymlink, scan.KindCopy, scan.KindDirectory}, fields: []fieldRef{
 		{scan.SkillOccurrence{}, "Kind"},
 	}},
-	{name: "SkillOriginKind", values: []string{scan.OriginSource, scan.OriginHub, scan.OriginPlugin, scan.OriginAgent, scan.OriginMachine}, fields: []fieldRef{
+	{name: "SkillOriginKind", values: []string{scan.OriginSource, scan.OriginOwn, scan.OriginPlugin, scan.OriginAgent, scan.OriginMachine}, fields: []fieldRef{
 		{scan.SkillOrigin{}, "Kind"},
 	}},
 	{name: "Transport", values: []string{mcp.TransportStdio, mcp.TransportSSE, mcp.TransportStreamableHTTP}, fields: []fieldRef{
@@ -185,9 +182,6 @@ var valueLists = []valueList{
 	{name: "FileStatus", values: []string{diffAdded, diffModified, diffDeleted}, fields: []fieldRef{
 		{diffEvent{}, "Status"}, {changedFile{}, "Status"},
 	}},
-	{name: "DiffStep", values: []string{diffStepHub, diffStepUpstream}, fields: []fieldRef{
-		{diffEvent{}, "Step"},
-	}},
 	{name: "DoctorStatus", values: []string{rowOK, rowWarn, rowFail, rowInfo}, fields: []fieldRef{
 		{doctorEvent{}, "Status"},
 	}},
@@ -204,12 +198,9 @@ var valueLists = []valueList{
 		{errorEvent{}, "Code"},
 	}},
 	{name: "PublishOutcome", values: []string{
-		publishPushed, publishUpToDate, publishBehind, publishMoved, publishDeclined, publishDenied, publishRefused,
+		publishPushed, publishUpToDate, publishMoved, publishDeclined, publishDenied, publishRefused,
 	}, fields: []fieldRef{
 		{publishEvent{}, "Outcome"},
-	}},
-	{name: "PullOutcome", values: []string{pullFastForward, pullMerged, pullConflict, pullRefused}, fields: []fieldRef{
-		{pullEvent{}, "Outcome"},
 	}},
 	{name: "AdoptionState", values: []string{adoptCandidate, adoptAdopted, adoptManaged, adoptRefused}, fields: []fieldRef{
 		{adoptionEvent{}, "State"}, {folderImportEvent{}, "State"},

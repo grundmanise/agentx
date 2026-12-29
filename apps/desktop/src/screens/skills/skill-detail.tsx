@@ -3,16 +3,15 @@ import { useEffect, useState } from "react";
 import type { Configuration } from "#/cli/events.gen.ts";
 import { InfoTip } from "#/components/info-tip.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
+import { PathLink } from "#/components/path-link.tsx";
 import { PathsPopover } from "#/components/paths-popover.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
-import { SkillGlyph } from "#/components/skill-glyph.tsx";
 import { BadgeButton } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
 import { openInEditor } from "#/lib/editor.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
-import { revealInFinder, showInLabel } from "#/lib/reveal.ts";
 import { AgentsSection } from "#/screens/skills/agents-section.tsx";
 import { BannerView } from "#/screens/skills/banner-view.tsx";
 import { bannerFor } from "#/screens/skills/banners.ts";
@@ -24,12 +23,11 @@ import { FilesSection } from "#/screens/skills/files.tsx";
 import { ForkButton } from "#/screens/skills/fork-dialog.tsx";
 import { canFork } from "#/screens/skills/fork.ts";
 import { HistorySection } from "#/screens/skills/history.tsx";
+import { MoveMenu } from "#/screens/skills/move-dialog.tsx";
 import { openSkill } from "#/screens/skills/open.ts";
 import { removeName } from "#/screens/skills/placements.ts";
 import {
   folderMissing,
-  glyphOf,
-  glyphTitle,
   originOf,
   readVersionOf,
   showArgsOf,
@@ -41,17 +39,38 @@ import { canRename } from "#/screens/skills/rename.ts";
 import { SightsNotice } from "#/screens/skills/sights-view.tsx";
 import { SkillDescription } from "#/screens/skills/skill-description.tsx";
 import { VersionsSection } from "#/screens/skills/versions.tsx";
-import { loadSkill } from "#/store/loaders.ts";
+import { inWritableSource, moveTargets } from "#/screens/skills/writable.ts";
+import { loadHistory, loadSkill } from "#/store/loaders.ts";
 import { usePending } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 import type { SkillRead } from "#/store/store.ts";
 
+/**
+ * How long a skill stays open before its source's history is fetched, so that the arrow keys go
+ * through the list without a fetch per skill.
+ */
+const HISTORY_DELAY_MS = 500;
+
+/**
+ * What the pane shows of the skill of `key`: its read, with the history its source gave since for
+ * the same version in place of the one read.
+ */
+const useSkillRead = (key: string): SkillRead | undefined => {
+  const read = useAppStore((s) => s.skillReads[key]);
+  const fetched = useAppStore((s) => s.skillHistories[key]);
+  return read === undefined ||
+    read.failed === true ||
+    fetched?.version !== read.version
+    ? read
+    : { ...read, history: fetched.history };
+};
+
 const Caption = ({ children }: { children: string }) => (
-  <h2 className="type-caption text-text-caption m-0">{children}</h2>
+  <h2 className="type-caption text-text-primary m-0">{children}</h2>
 );
 
 /**
- * A value of DETAILS: a link that opens its URL in the browser, or shows its directory in Finder,
+ * A value of DETAILS: a link that opens its URL in the browser, or its directory in the editor,
  * when it has one. Like every value, it is selectable.
  */
 const DetailValue = ({ detail }: { detail: Detail }) => {
@@ -68,19 +87,21 @@ const DetailValue = ({ detail }: { detail: Detail }) => {
       />
     );
   }
-  const page = link.kind === "page";
+  if (link.kind === "path") {
+    return (
+      <PathLink track="skill-detail.open-detail-link" path={link.path}>
+        {value}
+      </PathLink>
+    );
+  }
   return (
     <SelectableLink
       track="skill-detail.open-detail-link"
-      href={page ? link.url : `file://${link.path}`}
-      title={page ? link.url : showInLabel()}
+      href={link.url}
+      title={link.url}
       tone="secondary"
       onOpen={() => {
-        if (page) {
-          void openInBrowser(link.url);
-        } else {
-          void revealInFinder(link.path);
-        }
+        void openInBrowser(link.url);
       }}
     >
       {value}
@@ -89,8 +110,8 @@ const DetailValue = ({ detail }: { detail: Detail }) => {
 };
 
 /**
- * HISTORY: a hub skill's commits, or the versions this machine held of a skill of a source. Other
- * skills have none, and show no section.
+ * HISTORY: the commits of a skill of this machine and of one whose source gives them, or the
+ * versions this machine held of a skill of a source. Other skills have none, and show no section.
  */
 const History = ({
   row,
@@ -99,13 +120,16 @@ const History = ({
   row: SkillRow;
   read: SkillRead | undefined;
 }) => {
-  if (row.kind !== "hub" && row.kind !== "source") {
+  if (row.kind !== "machine" && row.kind !== "source") {
     return null;
   }
+  const commits =
+    row.kind === "machine" ||
+    (read?.failed === undefined && (read?.history ?? []).length > 0);
   return (
     <section aria-label="History" className="flex flex-col gap-3">
       <Caption>History</Caption>
-      {row.kind === "hub" ? (
+      {commits ? (
         <HistorySection row={row} read={read} />
       ) : (
         <VersionsSection row={row} read={read} />
@@ -164,7 +188,7 @@ const RemoveButton = ({
     <MorphButton
       morph={pending}
       track="skill-detail.remove"
-      variant="danger"
+      variant="danger-quiet"
       size="sm"
       disabled={pending}
       aria-busy={pending ? true : undefined}
@@ -200,17 +224,44 @@ const EditButton = ({ row }: { row: SkillRow }) => {
   );
 };
 
+/** The action row, at the title row's right end. */
+const ActionRow = ({
+  row,
+  onRemove,
+}: {
+  row: SkillRow;
+  onRemove: () => void;
+}) => {
+  const sources = useAppStore(sourcesOf);
+  const targets = folderMissing(row) ? [] : moveTargets(row, sources);
+  return (
+    <div
+      aria-label="Actions"
+      className="ml-auto flex flex-wrap items-center gap-1.5 empty:hidden"
+    >
+      {canEdit(row, sources) && <EditButton row={row} />}
+      {canFork(row) && <ForkButton row={row} />}
+      {canRename(row, sources) && <RenameButton row={row} />}
+      {removeName(row) !== undefined && (
+        <RemoveButton row={row} onClick={onRemove} />
+      )}
+      {targets.length > 0 && <MoveMenu row={row} targets={targets} />}
+    </div>
+  );
+};
+
 /**
  * The right pane: what the CLI reports about one skill. It makes one read per version of the skill,
  * `skill show`, for all it shows beyond the inventory: FILES, HISTORY and what the banner says of
  * the skill's edits and of its update. Header: the title row with the name, origin
  * (unless the banner says where the skill came from), a pill per fork made from it under a new
  * name, which opens that fork, and at its right end the action row (Edit for a skill the user may
- * write to, Fork for a skill of a source or a plugin's, Rename for a hub skill, Remove for a
- * skill `skill remove` takes; the other actions come with the changes that add them); then the description. No
+ * write to, Fork for a skill of a source or a plugin's, Rename for a skill of this machine or of a
+ * writable source, Remove for a skill `skill remove` takes, and a menu that moves a skill of a
+ * writable source to another one); then the description. No
  * status pill: the banner is the status. One banner, with its button; AGENTS, whose rows add and
  * remove placements, and, when some agent sees more than one skill of this name, a notice whose
- * Details shows what each agent sees; FILES; then DETAILS and HISTORY side by side. A hub skill
+ * Details shows what each agent sees; FILES; then DETAILS and HISTORY side by side. A skill
  * whose folder is missing shows neither FILES nor HISTORY: its banner offers Relink…. Every control runs one
  * command and redraws from the inventory that follows.
  */
@@ -236,13 +287,27 @@ export const SkillDetail = ({
   // The pane's read: this version's, or, while that is read, the one of the version before, which
   // FILES and HISTORY keep showing until this version's replaces it.
   const version = readVersionOf(row);
-  const read = useAppStore((s) => s.skillReads[row.key]);
+  const read = useSkillRead(row.key);
   useEffect(() => {
     const args = showArgsOf(row);
     if (args !== undefined) {
       void loadSkill(row.key, args, version);
     }
   }, [row, version]);
+  // A skill whose folder is missing has no files to read, and no history read with them.
+  const missing = folderMissing(row);
+  const fetchesHistory = !missing && inWritableSource(row, sources);
+  const { key, name } = row;
+  useEffect(() => {
+    const timer = fetchesHistory
+      ? setTimeout(() => {
+          void loadHistory(key, name, version);
+        }, HISTORY_DELAY_MS)
+      : undefined;
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [fetchesHistory, key, name, version]);
   // The banner says of the edits and of the update only what this version's read says.
   const current =
     read?.failed === undefined && read?.version === version ? read : undefined;
@@ -259,8 +324,6 @@ export const SkillDetail = ({
         : [...new Set(current.update.map((d) => d.path))],
   });
   const details = detailsOf(row, configurations, current?.versions);
-  // A hub skill whose folder is missing has no files to read, and no history read with them.
-  const missing = folderMissing(row);
   return (
     <article
       aria-label={row.name}
@@ -268,12 +331,6 @@ export const SkillDetail = ({
     >
       <header className="gap-detail-header flex flex-col">
         <div className="flex flex-wrap items-center gap-3">
-          <SkillGlyph
-            shape={glyphOf(row)}
-            update={row.hasUpdate}
-            title={glyphTitle(row)}
-            size={18}
-          />
           <h1
             aria-label={row.name}
             className="type-skill-name text-text-primary m-0 break-all select-text"
@@ -297,36 +354,18 @@ export const SkillDetail = ({
                 openSkill(fork.key);
               }}
             >
-              <SkillGlyph
-                shape="fork"
-                size={12}
-                tone="inherit"
-                title={`Forked as ${fork.name}`}
-                decorative
-              />
-              {fork.name}
+              Forked as {fork.name}
             </BadgeButton>
           ))}
-          {/* The action row, at the title row's right end: Publish and the rest come with the
-              changes that add them. */}
-          <div
-            aria-label="Actions"
-            className="ml-auto flex flex-wrap items-center gap-1.5 empty:hidden"
-          >
-            {canEdit(row) && <EditButton row={row} />}
-            {canFork(row) && <ForkButton row={row} />}
-            {canRename(row) && <RenameButton row={row} />}
-            {removeName(row) !== undefined && (
-              <RemoveButton
-                row={row}
-                onClick={() => {
-                  setRemoveOpen(true);
-                }}
-              />
-            )}
-          </div>
+          <ActionRow
+            row={row}
+            onRemove={() => {
+              setRemoveOpen(true);
+            }}
+          />
         </div>
-        {/* Every notice sits under the name, above the description: the warning first. */}
+        <DetailSets row={row} />
+        {/* Every notice sits under the name and the sets, above the description: the warning first. */}
         <SightsNotice
           row={row}
           sameName={sameName}
@@ -337,7 +376,6 @@ export const SkillDetail = ({
         />
         {banner !== undefined && <BannerView row={row} banner={banner} />}
         {row.description !== "" && <SkillDescription text={row.description} />}
-        <DetailSets row={row} />
       </header>
       <section aria-label="Agents">
         <AgentsSection row={row} configurations={configurations} />

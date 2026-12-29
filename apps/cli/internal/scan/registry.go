@@ -29,9 +29,7 @@ func Slugs() []string {
 }
 
 // Lookup is the registered client whose slug is id, ok false when the
-// registry knows none: a configuration id names its client this way on any
-// machine, including one whose disk agentx cannot read, such as the cloud
-// machine.
+// registry knows none.
 func Lookup(id string) (c Client, ok bool) {
 	for _, c := range registry {
 		if c.Slug() == id {

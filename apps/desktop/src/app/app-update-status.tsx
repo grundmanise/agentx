@@ -1,4 +1,4 @@
-// The app update in the title bar, left of the sync status (DESIGN.md §6 "App update (title
+// The app update in the title bar, left of the publish status (DESIGN.md §6 "App update (title
 // bar)"), while the last check found one (`app-update.ts`): "Update to latest version", whose
 // click installs it and whose tooltip names the version, then "Installing 42%" (0% until the
 // download's size is known) with the download on its rim, then "Restart to update", whose click

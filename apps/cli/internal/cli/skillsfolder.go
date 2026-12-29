@@ -12,13 +12,13 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
 
-// A hub skill agentx creates or installs on this machine, by skill new,
-// skill fork, an install from the hub or an import of a skill in an agent
-// client's own skills directory, goes in the default skills folder, the
-// skills_folder machine setting: <default skills folder>/<name>, its
-// library entry a symlink to it. While the setting is absent the default
-// skills folder is the library, and the skill folder is the library entry
-// itself. Changing the setting moves nothing already there.
+// A skill of this machine agentx creates, by skill new, skill fork or an
+// import of a skill in an agent client's own skills directory, goes in the
+// default skills folder, the skills_folder machine setting: <default skills
+// folder>/<name>, its library entry a symlink to it. While the setting is
+// absent the default skills folder is the library, and the skill folder is
+// the library entry itself. Changing the setting moves nothing already
+// there.
 
 // isFolderArg reports whether arg names a folder rather than a skill: it
 // holds a path separator, or starts with . or ~, which no skill name does.
@@ -73,7 +73,7 @@ type libraryFolder struct {
 
 // libraryFolders are the visible entries of the library that are or lead
 // to a folder, each with that folder by its real path: the skill folders
-// of the hub skills and the folders of every other library skill. A
+// of the skills of this machine and the folders of every other library skill. A
 // symlink that leads nowhere has the folder it names, as far as that
 // exists, see realPath: a skill whose folder is missing keeps its place.
 func (inv *invocation) libraryFolders() []libraryFolder {
@@ -130,10 +130,10 @@ func (inv *invocation) placeRefusal(folder, name string, holding bool) error {
 	return nil
 }
 
-// newSkillFolder is the skill folder of a hub skill called name that
-// agentx creates or installs on this machine: <default skills folder>/<name>,
-// or its library entry while the machine settings name no default skills
-// folder, or name one that is the library by its real path.
+// newSkillFolder is the skill folder of a skill of this machine called name
+// that agentx creates or installs on this machine: <default skills
+// folder>/<name>, or its library entry while the machine settings name no
+// default skills folder, or name one that is the library by its real path.
 func (inv *invocation) newSkillFolder(name string) (string, error) {
 	s, err := inv.loadSettings()
 	if err != nil {
@@ -145,12 +145,12 @@ func (inv *invocation) newSkillFolder(name string) (string, error) {
 	return filepath.Join(s.SkillsFolder, name), nil
 }
 
-// folderRoom refuses folder, the skill folder a hub skill is about to be
-// put in outside the library, when anything is there already, when it is
-// in an agent client's own skills directory, and when it is no place for
-// a skill folder, see placeRefusal, and makes the folder that holds it.
-// nil for a folder that is the library entry, libPath, which newSkillRoom
-// judges.
+// folderRoom refuses folder, the skill folder a skill of this machine is
+// about to be put in outside the library, when anything is there already,
+// when it is in an agent client's own skills directory, and when it is no
+// place for a skill folder, see placeRefusal, and makes the folder that
+// holds it. nil for a folder that is the library entry, libPath, which
+// newSkillRoom judges.
 func (inv *invocation) folderRoom(folder, libPath string) error {
 	if err := inv.folderRoomRefusal(folder, libPath); err != nil || folder == libPath {
 		return err
@@ -183,9 +183,9 @@ func (inv *invocation) folderRoomRefusal(folder, libPath string) error {
 	return nil
 }
 
-// layNewFolder plans, into m, the skill folder of a new hub skill: what is
-// staged beside folder is published there, and a folder outside the
-// library gets the library entry, libPath, as a symlink to it.
+// layNewFolder plans, into m, the skill folder of a new skill of this
+// machine: what is staged beside folder is published there, and a folder
+// outside the library gets the library entry, libPath, as a symlink to it.
 func layNewFolder(m *home.Mutation, libPath, folder, staged, fingerprint string) {
 	m.Publish(folder, staged, fingerprint)
 	if folder != libPath {
@@ -197,16 +197,16 @@ func newSkillsFolderCommand(inv *invocation) *cobra.Command {
 	var library bool
 	cmd := &cobra.Command{
 		Use:         "skills-folder <folder>|--library",
-		Short:       "Choose the folder new hub skills go in",
+		Short:       "Choose the folder new skills of your own go in",
 		Annotations: map[string]string{annotationSection: "settings", annotationSynopsis: "<folder>"},
-		Long: "Choose where new hub skills go on this machine: the ones you create, fork,\n" +
-			"install from the hub or import from an agent's skills folder. A skill goes in\n" +
-			"<folder>/<name>. With --library, the default, it goes in the library. Skills\n" +
-			"already on this machine do not move.",
+		Long: "Choose where new skills of your own go on this machine: the ones you create,\n" +
+			"fork or import from an agent's skills folder. A skill goes in <folder>/<name>.\n" +
+			"With --library, the default, it goes in the library. Skills already on this\n" +
+			"machine do not move.",
 		Args: cobra.MaximumNArgs(1),
 		Example: examples(
-			"agentx config skills-folder ~/Code/skills", "new hub skills go in ~/Code/skills",
-			"agentx config skills-folder --library", "new hub skills go in the library again",
+			"agentx config skills-folder ~/Code/skills", "new skills go in ~/Code/skills",
+			"agentx config skills-folder --library", "new skills go in the library again",
 		),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if library == (len(args) == 1) {
@@ -241,7 +241,7 @@ func newSkillsFolderCommand(inv *invocation) *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&library, "library", false, "put new hub skills in the library, the default")
+	cmd.Flags().BoolVar(&library, "library", false, "put new skills in the library, the default")
 	return cmd
 }
 

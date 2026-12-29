@@ -11,8 +11,8 @@ import { directoryName, sightingOf } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 
 /**
- * Whether the detail pane offers Fork: for a skill of a source and a plugin's skill. A hub
- * skill is already one, and `skill fork` refuses an unmanaged skill, which Adopt takes
+ * Whether the detail pane offers Fork: for a skill of a source and a plugin's skill. A
+ * skill of this machine is the user's own already, and `skill fork` refuses an unmanaged skill, which Adopt takes
  * over.
  */
 export const canFork = (row: SkillRow) =>
@@ -99,19 +99,12 @@ const orBeside = (hint: string, form: ForkFields) => {
  * start of its message, as the contract words it. The way out the CLI names, forking beside the
  * skill with `--name <new>`, is the switch and the name field, named as the form stands.
  */
-const inPlaceHint = (
-  message: string,
-  target: string,
-  form: ForkFields
-): string | undefined => {
+const inPlaceHint = (message: string, form: ForkFields): string | undefined => {
   if (/^.+ is a symlink to .+; forking .+ keeps the skill /u.test(message)) {
     return orBeside(
       "replace the link with the directory it points to, then fork again",
       form
     );
-  }
-  if (message === `${target} is already a hub skill`) {
-    return besideWays[form] ?? "choose another name";
   }
   return undefined;
 };
@@ -149,9 +142,8 @@ const forkHintRules = (form: ForkFields): HintRule[] => [
 export const forkHint = (
   error: ErrorEvent,
   exitCode: number | null,
-  target: string,
   form: ForkFields
 ): string | undefined =>
   (exitCode === EXIT_CODES.refused && error.code === "refused"
-    ? inPlaceHint(error.message, target, form)
+    ? inPlaceHint(error.message, form)
     : undefined) ?? rewriteHint(error.hint, forkHintRules(form));

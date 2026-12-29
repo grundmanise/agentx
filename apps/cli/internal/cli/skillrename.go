@@ -14,23 +14,19 @@ import (
 func newSkillRenameCommand(inv *invocation) *cobra.Command {
 	return &cobra.Command{
 		Use:         "rename <old> <new>",
-		Short:       "Rename a hub skill",
+		Short:       "Rename a skill",
 		Annotations: map[string]string{annotationSection: "skills"},
-		Long: "Rename the skill called <old>, a hub skill, to <new> on this machine,\n" +
-			"placed where <old> was. The renamed skill keeps the history of <old>, and a\n" +
-			"commit on top writes the new name into SKILL.md. Everything the rename needs\n" +
-			"is checked before anything changes, so a merge pending or a name that cannot\n" +
-			"be used change nothing.\n" +
-			"Unpublished edits are recorded on the old branch first, and the renamed skill\n" +
-			"keeps them, still unpublished. Files git ignores in the old skill folder are deleted\n" +
-			"with it. The rename stays on this machine until <new> is first published, by\n" +
-			"name or by a bare publish, which pushes skills/<new> to the hub and\n" +
-			"deletes skills/<old> there when <new> holds everything it holds. Only that first\n" +
-			"publish of <new> does: an old branch it keeps or cannot delete is warned of\n" +
-			"once; delete it with 'agentx skill remove <old> --remote'. Another machine keeps\n" +
-			"<old> until it is removed there, and sees <new> as a skill to install.",
+		Long: "Rename the skill called <old> to <new>, placed where <old> was. Everything the\n" +
+			"rename needs is checked before anything changes.\n\n" +
+			"A skill of a source you can push to is renamed there first: one commit under\n" +
+			"your Git identity moves its folder to the new name and writes the name into\n" +
+			"SKILL.md. Publish your edits first, and update the skill when its source\n" +
+			"changed it. Another machine sees <old> gone and <new> as a skill to install.\n\n" +
+			"A skill of this machine keeps the history of <old>, and a commit on top writes\n" +
+			"the new name into SKILL.md. Its edits are recorded first. Files git ignores in\n" +
+			"the old skill folder are deleted with it.",
 		Example: examples(
-			"agentx skill rename release-notes changelog", "rename it here; the next publish renames the branch",
+			"agentx skill rename release-notes changelog", "rename it",
 		),
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -39,37 +35,43 @@ func newSkillRenameCommand(inv *invocation) *cobra.Command {
 	}
 }
 
-// skillRename renames old, a hub skill, to newName on this
-// machine. It is the fork of a fork followed by the fork's removal, each
-// its own journaled mutation; the fork step writes a rename's commit on
-// top of old's history, see makeFork, so newName's branch holds that
-// history, and the publish that creates newName's branch on the hub
-// deletes old's there once newName holds it, see dropRenamed. Before
-// either step
-// runs, everything either would refuse is asked: what skill fork refuses
-// of old and of newName, see planFork, an unmanaged skill, which is sent
-// to agentx skill import, among them, and what skill remove refuses of old, see
-// judgeForkRemoval. Old's unpublished edits are recorded on its
-// branch only then, as the fork is made, see makeFork, so a refused
-// rename records nothing. A removal that fails once the fork is made says
-// so, names both skills and the command that finishes the rename.
-// Nothing is fetched or pushed.
+// skillRename renames old to newName: a skill of a source there and on this
+// machine, see renameInSource, and a skill of this machine here alone,
+// which the rest of this says. It is the fork of a fork followed by the
+// fork's removal, each its own journaled mutation; the fork step writes a
+// rename's commit on top of old's history, see makeFork, so newName's
+// branch holds that history. Before either step runs, everything either
+// would refuse is asked: what skill fork refuses of old and of newName, see
+// planFork, an unmanaged skill, which is sent to agentx skill import, among
+// them, and what skill remove refuses of old, see judgeForkRemoval. Old's
+// unpublished edits are recorded on its branch only then, as the fork is
+// made, see makeFork, so a refused rename records nothing. A removal that
+// fails once the fork is made says so, names both skills and the command
+// that finishes the rename.
 func (inv *invocation) skillRename(ctx context.Context, old, newName string) error {
 	if old == newName {
 		return fail(exitUsage, sanitised(old)+" already has that name", "give the new name the skill should have")
+	}
+	if err := inv.finishJournals(ctx); err != nil {
+		return err
+	}
+	if _, rec, ok, err := inv.branchRecord(ctx, old); err != nil {
+		return err
+	} else if ok && rec.Kind == lineage.KindManaged {
+		return inv.renameInSource(ctx, rec, newName)
 	}
 	fk, err := inv.planFork(ctx, old, newName, modeRename)
 	if err != nil {
 		return err
 	}
 	if fk.src.kind != lineage.KindFork {
-		return fail(exitRefused, sanitised(old)+" is not a skill of the hub, so it cannot be renamed",
+		return fail(exitRefused, sanitised(old)+" is not managed by agentx, so it cannot be renamed",
 			"fork it under the new name with '"+skillCommand("fork", old, "--name", newName)+"', then remove it with '"+skillCommand("remove", old)+"'")
 	}
 	if err := inv.keepCopies(fk); err != nil {
 		return err
 	}
-	r, err := inv.judgeForkRemoval(ctx, old, false)
+	r, err := inv.judgeForkRemoval(ctx, old)
 	if err != nil {
 		return err
 	}

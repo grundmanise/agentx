@@ -74,7 +74,7 @@ const LabelField = ({ label }: { label: string }) => {
   return (
     <SettingsRow
       name="Label"
-      line="Shown on skills you publish from here."
+      line="Shown in the sidebar"
       htmlFor={id}
       control={
         <span className="w-settings-control flex">
@@ -132,7 +132,7 @@ export const ThisMachineCard = () => {
       <StorageRows />
       <SettingsRow
         name="Diagnostics"
-        line="Check the app and machine setup."
+        line="Check the app and machine setup"
         control={
           <Button
             variant="secondary"

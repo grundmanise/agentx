@@ -177,7 +177,11 @@ test("the page's serve dies mid-install, and the page reconnects to the next one
       .getByRole("region", { name: "Skills list" })
       .getByText(String(inventory.skills.length), { exact: true })
   ).toBeVisible();
+  // The list draws the rows near its viewport only.
+  const filter = page.getByRole("searchbox", { name: "Filter skills by name" });
+  await filter.fill("pr-summary");
   await expect(skillRow(page, "pr-summary")).toBeVisible();
+  await filter.clear();
 
   await page.keyboard.press("Control+K");
   await page

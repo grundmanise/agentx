@@ -39,11 +39,12 @@ const popoverContentVariants = cva(
         rows: "p-2",
       },
       // `popover.width`; with `fit`, at least that and as wide as its content needs, up to
-      // `popover.max-width`, so a line that must show in full, such as the sync popover's hub,
-      // widens it.
+      // `popover.max-width`, so a line that must show in full, such as a source's short form,
+      // widens it; with `menu`, `menu.min-width`, for a few short rows.
       width: {
         fit: "min-w-popover max-w-popover w-max",
         fixed: "w-popover",
+        menu: "min-w-menu",
       },
     },
   }

@@ -184,11 +184,11 @@ func (d *doctor) run(ctx context.Context) error {
 	commit, mergeErr, probeErr := gitx.Probe(ctx, inv.git)
 	switch {
 	case probeErr != nil:
-		d.row("fork_merges", rowFail, "cannot merge upstream changes into hub skills: cannot set up the probe repository: "+probeErr.Error(), verbose)
+		d.row("fork_merges", rowFail, "cannot merge upstream changes into skills of this machine: cannot set up the probe repository: "+probeErr.Error(), verbose)
 	case mergeErr != nil:
-		d.row("fork_merges", rowFail, "cannot merge upstream changes into hub skills: "+mergeErr.Error(), verbose)
+		d.row("fork_merges", rowFail, "cannot merge upstream changes into skills of this machine: "+mergeErr.Error(), verbose)
 	default:
-		d.row("fork_merges", rowOK, "upstream changes can be merged into hub skills", "")
+		d.row("fork_merges", rowOK, "upstream changes can be merged into skills of this machine", "")
 	}
 	switch {
 	case commit == "":
@@ -262,7 +262,7 @@ func (d *doctor) run(ctx context.Context) error {
 		d.row("store", rowOK, gitDir+" opens", "")
 		// These read the store, so they follow the row that says it
 		// can be read and are left out when it cannot.
-		d.sourceRemotes(ctx, gitDir)
+		d.sourceRemotes(ctx)
 		d.stagedImports(ctx, gitDir)
 	}
 

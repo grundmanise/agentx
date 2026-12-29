@@ -121,7 +121,7 @@ const nameHas = (needle: string) => (r: ScanRow) =>
 test.describe("on a machine with 40 agents and 330 skills", () => {
   test.use({ preset: "heavy" });
 
-  test("the name filter, SHOW, AGENTS, the sort and j and k keep the rows agentx scan computes", async ({
+  test("the name filter, SHOW, Agents, the sort and j and k keep the rows agentx scan computes", async ({
     machine,
     page,
   }) => {
@@ -204,9 +204,7 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
     await page
       .getByRole("searchbox", { name: "Search all sources" })
       .fill(query);
-    // The hub holds a branch a skill, which `source skills` does not list.
-    const inventory = await scan(machine);
-    const sources = inventory.sources.filter((source) => source.hub !== true);
+    const { sources } = await scan(machine);
     const found = await Promise.all(
       sources.map(async (source) => {
         const listed = await skillsOf(machine, source.url);
@@ -224,7 +222,7 @@ test.describe("on a machine with 40 agents and 330 skills", () => {
         };
       })
     );
-    expect(found.filter((source) => source.names.length > 0)).toHaveLength(2);
+    expect(found.filter((source) => source.names.length > 0)).toHaveLength(3);
     for (const { names, pill } of found) {
       // oxlint-disable-next-line no-await-in-loop -- one source after the other
       await expect(sourcePill(page, pill)).toHaveText(`${pill}${names.length}`);

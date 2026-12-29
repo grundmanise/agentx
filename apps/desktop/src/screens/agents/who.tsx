@@ -1,4 +1,5 @@
-// Who changed an agent's file, and when: the user in agentx, or somebody outside it.
+// Who changed an agent's option, the user in agentx or somebody outside it, and when a change was
+// made. A change of an instructions file names nobody.
 import type { AgentChange, AgentFileChange } from "#/cli/events.gen.ts";
 import { RevealButton } from "#/components/reveal-button.tsx";
 import {
@@ -11,12 +12,17 @@ import { useCovered } from "#/lib/hide-sensitive.ts";
 import { cn } from "#/lib/utils.ts";
 import { changeText, nameOf } from "#/screens/agents/options.ts";
 
-/** Who made a change, in words. */
-export const byText = ({ by }: Pick<AgentChange, "by">) =>
-  by === "you" ? "You" : "Outside agentx";
+const names = { outside: "Outside agentx", you: "You" };
 
-export const Who = ({ change }: { change: Pick<AgentChange, "by"> }) =>
-  change.by === "you" ? (
+/** Who made a change, in words; undefined for a change of an instructions file. */
+export const byText = ({ by }: Pick<AgentChange, "by">) =>
+  by === undefined ? undefined : names[by];
+
+export const Who = ({ change }: { change: Pick<AgentChange, "by"> }) => {
+  if (change.by === undefined) {
+    return <span className="text-text-caption">–</span>;
+  }
+  return change.by === "you" ? (
     <span className="text-text-secondary">{byText(change)}</span>
   ) : (
     <Tooltip>
@@ -28,6 +34,7 @@ export const Who = ({ change }: { change: Pick<AgentChange, "by"> }) =>
       </TooltipContent>
     </Tooltip>
   );
+};
 
 /** When a change was made, such as "2 hours ago", and the whole date on hover. */
 export const When = ({ at, now }: { at: string; now: number }) => (
@@ -40,7 +47,7 @@ export const When = ({ at, now }: { at: string; now: number }) => (
   </time>
 );
 
-/** The last change of an agent or an option: who made it, over when. */
+/** The last change of an agent or an option: who made it, if it says, over when. */
 export const LastChange = ({
   change,
   now,
@@ -49,20 +56,29 @@ export const LastChange = ({
   now: number;
 }) => (
   <span className="type-secondary flex min-w-0 flex-col gap-0.5">
-    <span className="flex min-w-0">
-      <Who change={change} />
-    </span>
+    {change.by !== undefined && (
+      <span className="flex min-w-0">
+        <Who change={change} />
+      </span>
+    )}
     <When at={change.at} now={now} />
   </span>
 );
 
-/** What a change of an option did: what went struck through, then what came. */
+/** What a change of an option did, on one line: what went struck through, then what came. */
 export const ChangedValue = ({ change }: { change: AgentFileChange }) => {
   const { covered, reveal } = useCovered(change.secret === true);
   const { gone, came } = changeText(change);
+  const whole = [
+    gone === undefined ? [] : `− ${gone}`,
+    came === undefined ? [] : `+ ${came}`,
+  ].flat();
   return (
     <span className="group/covered flex min-w-0 items-center gap-1">
-      <span className="type-technical-sm line-clamp-2 min-w-0 wrap-anywhere">
+      <span
+        title={covered ? undefined : whole.join("\n")}
+        className="type-technical-sm min-w-0 truncate"
+      >
         {gone !== undefined && (
           <del
             className={cn("text-text-caption mr-2", covered && "text-covered")}

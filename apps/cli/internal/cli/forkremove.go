@@ -19,22 +19,13 @@ import (
 // files included, and the journal retains it until the removal is
 // complete, so a removal that stops part way loses nothing a recovery
 // cannot put back. A library entry that is a symlink to a skill folder
-// elsewhere goes alone: the folder is the user's, and stays. With --remote
-// the hub's branch is deleted as well, after the removal here,
-// and nothing on any other machine changes either way: a machine that
-// installed the fork keeps it until it is removed there too.
+// elsewhere goes alone: the folder is the user's, and stays.
 
 // forkRemoval is the removal of one fork, as it is judged before the lock.
 type forkRemoval struct {
 	name   string
 	gitDir string
-	tip    string // what the fork's branch held when it was judged; "" when this machine has no fork of the name
-	remote bool   // the hub's branch goes too
-	url    string // the hub's, with remote
-	// hub is the hub's git remote in the store,
-	// with remote.
-	hub   string
-	there string // what the hub's branch held at the fetch; "" when it holds none
+	tip    string // what the fork's branch held when it was judged
 	// guard is the fork's skill folder as it was judged clean, when the
 	// removal must find it still clean under its lock: skill rename
 	// removes the fork it has just forked, and an edit made in between
@@ -53,10 +44,10 @@ type forkGuard struct {
 }
 
 // removeFork removes the fork called name, see judgeForkRemoval, and
-// reports it. handled is false when name is no fork of this machine and
-// remote is not asked for: the removal is then the one of any other skill.
-func (inv *invocation) removeFork(ctx context.Context, name string, remote bool) (handled bool, err error) {
-	r, err := inv.judgeForkRemoval(ctx, name, remote)
+// reports it. handled is false when name is no fork of this machine: the
+// removal is then the one of any other skill.
+func (inv *invocation) removeFork(ctx context.Context, name string) (handled bool, err error) {
+	r, err := inv.judgeForkRemoval(ctx, name)
 	if r == nil && err == nil {
 		return false, nil
 	}
@@ -66,121 +57,43 @@ func (inv *invocation) removeFork(ctx context.Context, name string, remote bool)
 	return true, inv.runForkRemoval(ctx, r)
 }
 
-// judgeForkRemoval runs every refusal of a fork's removal before anything
-// changes: a merge pending for the fork, exit code 4, and with remote a
-// skill here that is no fork, see notOfTheHubRemote, and no hub, both
-// exit code 6, a hub git cannot reach, exit code 3, and a name that is no
-// fork here or there, exit code 5. It returns nil and no error when name is no fork of this machine and remote
-// is not asked for.
-func (inv *invocation) judgeForkRemoval(ctx context.Context, name string, remote bool) (*forkRemoval, error) {
+// judgeForkRemoval refuses the removal of a fork a merge is pending for,
+// exit code 4, before anything changes. It returns nil and no error when
+// name is no fork of this machine.
+func (inv *invocation) judgeForkRemoval(ctx context.Context, name string) (*forkRemoval, error) {
 	gitDir, hasRepo, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
 	if err != nil {
 		return nil, storeFailure(err)
 	}
-	values := map[string]string{}
-	if hasRepo {
-		if values, err = inv.lineageRefs(ctx, gitDir, name); err != nil {
-			return nil, err
-		}
-	}
-	if values[lineage.ForkRef(name)] == "" && !remote {
+	if !hasRepo {
 		return nil, nil
+	}
+	values, err := inv.lineageRefs(ctx, gitDir, name)
+	if err != nil || values[lineage.ForkRef(name)] == "" {
+		return nil, err
 	}
 	// A journal an earlier command left is finished first, so that what
 	// the removal judges is what the machine holds.
 	if err := inv.finishJournals(ctx); err != nil {
 		return nil, err
 	}
-	if hasRepo {
-		if values, err = inv.lineageRefs(ctx, gitDir, name); err != nil {
-			return nil, err
-		}
+	if values, err = inv.lineageRefs(ctx, gitDir, name); err != nil || values[lineage.ForkRef(name)] == "" {
+		return nil, err
 	}
-	r := &forkRemoval{name: name, gitDir: gitDir, tip: values[lineage.ForkRef(name)], remote: remote}
-	if r.tip != "" && inv.mergePending(name) {
+	if inv.mergePending(name) {
 		return nil, forkPendingRefusal(name, "removed")
 	}
-	if !remote {
-		return r, nil
-	}
-	if r.tip == "" {
-		managed := values[lineage.ManagedRef(name)]
-		if _, inLibrary := librarySkill(inv.dirs.Library, name); inLibrary || managed != "" {
-			return nil, inv.notOfTheHubRemote(ctx, gitDir, name, managed)
-		}
-	}
-	var entry home.Source
-	if gitDir, entry, r.hub, err = inv.hubRemote(ctx); err != nil {
-		return nil, err
-	}
-	r.url = entry.URL
-	if err := inv.fetchRemote(ctx, gitDir, r.hub, r.url); err != nil {
-		return nil, err
-	}
-	tips, err := lineage.ListRemote(ctx, inv.git, gitDir, r.hub)
-	if err != nil {
-		return nil, storeFailure(err)
-	}
-	r.there = tips[name]
-	if r.tip == "" && r.there == "" {
-		return nil, fail(exitNotFound, "neither this machine nor the hub holds a skill called "+sanitised(name),
-			"run 'agentx skill list --remote' to see the skills of both")
-	}
-	return r, nil
+	return &forkRemoval{name: name, gitDir: gitDir, tip: values[lineage.ForkRef(name)]}, nil
 }
 
-// notOfTheHubRemote refuses --remote for a skill this machine holds
-// that is not one of the hub's, exit code 6, before the hub is looked up or
-// fetched: a managed skill of a shared source, whose branch's tip is
-// managed, which agentx never deletes anything from, named by the source
-// that commit records, or an unmanaged skill, managed empty, which has no
-// source at all. A tip whose message git cannot read or that records no
-// source is still refused, naming no source.
-func (inv *invocation) notOfTheHubRemote(ctx context.Context, gitDir, name, managed string) error {
-	alone := "remove it from this machine with '" + skillCommand("remove", name) + "'"
-	if managed == "" {
-		return fail(exitRefused, sanitised(name)+" has no source, so there is nothing to delete remotely", alone)
-	}
-	from := "a source other than the hub"
-	if message, err := inv.git.Isolated(ctx, gitDir, "log", "-1", "--format=%B", managed); err == nil {
-		if imported, err := lineage.Parse(message); err == nil && imported.Source != "" {
-			from = shownURL(imported.Source)
-		}
-	}
-	return fail(exitRefused, sanitised(name)+" comes from "+from+", and agentx deletes skills only from the hub", alone)
-}
-
-// runForkRemoval removes the fork here, when this machine has one, then,
-// with remote, deletes the hub's branch, and reports both. A
-// remote deletion that fails after the removal here says the removal came
-// first.
+// runForkRemoval removes the fork and reports it.
 func (inv *invocation) runForkRemoval(ctx context.Context, r *forkRemoval) error {
-	var plan *removalPlan
-	done := ""
-	if r.tip != "" {
-		p, err := inv.applyForkRemoval(ctx, r)
-		if err != nil {
-			return err
-		}
-		plan = &p
-		done = sanitised(r.name) + " was removed from this machine"
+	plan, err := inv.applyForkRemoval(ctx, r)
+	if err != nil {
+		return err
 	}
-	var deleted error
-	if r.remote && r.there != "" {
-		deleted = inv.deleteRemoteFork(ctx, r, done)
-	}
-	if plan != nil {
-		plan.remote = r.remote && r.there != "" && deleted == nil
-		plan.quiet = r.quiet
-		if err := inv.reportRemoved(ctx, *plan, inv.detectedTargets()); err != nil {
-			return err
-		}
-	} else if deleted == nil {
-		branch := forkBranch(r.name)
-		inv.summary = "removed " + branch + " from the hub; this machine has no skill called " + sanitised(r.name)
-		inv.out.done("deleted " + inv.out.paint(heading, branch) + " from the hub; this machine has no skill called " + sanitised(r.name))
-	}
-	return deleted
+	plan.quiet = r.quiet
+	return inv.reportRemoved(ctx, plan, inv.detectedTargets())
 }
 
 // committedCopy reports, for a copy of the fork r removes that differs
@@ -229,12 +142,6 @@ func (inv *invocation) branchTrees(ctx context.Context, r *forkRemoval) map[stri
 		}
 	}
 	return trees
-}
-
-// forkBranch is the short name of the fork branch of the skill called
-// name, as git push and a person name it: skills/<name>.
-func forkBranch(name string) string {
-	return strings.TrimPrefix(lineage.ForkRef(sanitised(name)), "refs/heads/")
 }
 
 // applyForkRemoval removes the fork r judged as one journaled mutation,
@@ -345,7 +252,7 @@ func (inv *invocation) applyForkRemoval(ctx context.Context, r *forkRemoval) (re
 		if err := m.Apply(inv.refs(ctx)); err != nil {
 			return err
 		}
-		inv.recordInstalls(nil, []home.Install{home.HubInstall(r.name)})
+		inv.recordInstalls(nil, []home.Install{home.OwnInstall(r.name)})
 		return nil
 	})
 	back()
@@ -375,51 +282,4 @@ var errMovedWhileRemoved = errors.New("fork branch moved while it was being remo
 // path with: it is no skill folder, and it stays.
 func libraryKept(libPath, name string) string {
 	return libPath + " is not " + sanitised(name) + "'s skill folder and was kept"
-}
-
-// deleteRemoteFork deletes the hub's branch of the fork r
-// judged, leased on what the fetch read it at, see
-// gitx.DeleteRemoteBranch. done is what was already done, which the
-// failure says first. A push git could not make, and a deletion the remote
-// refused, are exit code 3, as for a fetch.
-func (inv *invocation) deleteRemoteFork(ctx context.Context, r *forkRemoval, done string) error {
-	s, err := inv.git.DeleteRemoteBranch(ctx, r.gitDir, r.hub, strings.TrimPrefix(lineage.ForkRef(r.name), "refs/heads/"), r.there)
-	if err != nil {
-		return refuse(exitSource, remoteStillHolds(r.name, done)+": "+trimGit(err.Error()),
-			"check that you can reach "+shownURL(r.url)+" with git, then run '"+skillCommand("remove", r.name, "--remote")+"' again")
-	}
-	if s.Rejected() {
-		return remoteDeleteRefusal(r.name, done, s)
-	}
-	return nil
-}
-
-// remoteStillHolds says that the hub still holds the branch of
-// the fork called name, after done, when something was.
-func remoteStillHolds(name, done string) string {
-	if done == "" {
-		return "the hub still holds " + forkBranch(name)
-	}
-	return done + ", but the hub still holds " + forkBranch(name)
-}
-
-// remoteDeleteRefusal is the answer to a deletion of the fork called
-// name's branch that the hub rejected, s being what git push
-// reported of it, after done. A hosting service refuses to delete a
-// repository's default branch, which a hub whose first push was a fork's
-// branch has that branch as, so running the command again would be
-// refused again: the hint says what to change first. A
-// branch another machine moved since the fetch is rejected as stale, and
-// running the command again fetches it anew. Pure.
-func remoteDeleteRefusal(name, done string, s gitx.PushStatus) *failure {
-	reason := s.Why()
-	again := "run '" + skillCommand("remove", name, "--remote") + "' again"
-	hint := again
-	switch {
-	case strings.Contains(reason, "current branch"):
-		hint = "make another branch the hub's default branch on its hosting service, then " + again
-	case strings.Contains(reason, "stale info"):
-		hint = "another machine moved it since the fetch; " + again + " to delete what it holds now"
-	}
-	return refuse(exitSource, remoteStillHolds(name, done)+": the hub rejected its deletion: "+sanitised(reason), hint)
 }

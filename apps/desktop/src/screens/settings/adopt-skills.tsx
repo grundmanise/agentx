@@ -20,7 +20,7 @@ export const AdoptSkillsRow = () => {
   return (
     <SettingsRow
       name="Import skills"
-      line="Let agentx manage skills other tools installed."
+      line="Let agentx manage skills other tools installed"
       control={
         none ? undefined : (
           <Button

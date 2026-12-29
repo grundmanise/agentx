@@ -7,12 +7,7 @@
 import type { Page } from "@playwright/test";
 
 import { registerShowReads, showReads } from "./fixtures/skills.ts";
-import {
-  lettersHubDiffs,
-  lettersUpdateDiffs,
-  pdfUpdateDiffs,
-  updateDiffsOf,
-} from "./fixtures/update-diffs.ts";
+import { pdfUpdateDiffs, updateDiffsOf } from "./fixtures/update-diffs.ts";
 import {
   ACME,
   allUpdates,
@@ -65,6 +60,13 @@ const pane = (page: Page, name: string) =>
 /** The Update of `name`'s banner, in the detail pane while `name` is selected. */
 const update = (page: Page, name: string) =>
   pane(page, name).getByRole("button", { exact: true, name: "Update" });
+/** The Update pill of `name`'s row in the list. */
+const updatePill = (page: Page, name: string) =>
+  page
+    .getByRole("navigation", { name: "Skills" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { exact: true, name }) })
+    .getByText("Update", { exact: true });
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const checkButton = (page: Page) =>
   page.getByRole("button", { exact: true, name: "Check updates" });
@@ -125,11 +127,12 @@ const open = async (
 };
 
 test.describe("Update", () => {
-  test("the banner's Update records skill update <name>, is pending, and leaves once it updated", async ({
+  test("the banner's Update records skill update <name>, is pending, and leaves with the row's pill once it updated", async ({
     cli,
     page,
   }) => {
     await open(cli, page, "pdf");
+    await expect(updatePill(page, "pdf")).toBeVisible();
     const run = cli.register(["skill", "update", "pdf"], {
       events: [updated("pdf", "current")],
       holdAfter: 0,
@@ -145,6 +148,7 @@ test.describe("Update", () => {
       withUpdates.filter((n) => n !== "pdf")
     );
     await expect(update(page, "pdf")).toHaveCount(0);
+    await expect(updatePill(page, "pdf")).toHaveCount(0);
     expect(later(cli)).toEqual([["skill", "update", "pdf", "--json"]]);
   });
 
@@ -297,6 +301,27 @@ test.describe("Update", () => {
 });
 
 test.describe("banners", () => {
+  test("a published fork, which takes updates from two sources: the banner names none", async ({
+    cli,
+    page,
+  }) => {
+    await open(
+      cli,
+      page,
+      "release-notes",
+      [],
+      updatesLibrary.map((entry) =>
+        entry.name === "release-notes" ? { ...entry, upstream: ACME } : entry
+      )
+    );
+    await expect(
+      pane(page, "release-notes").getByRole("note", {
+        exact: true,
+        name: "New version",
+      })
+    ).toBeVisible();
+  });
+
   const cases = [
     {
       name: "pdf",
@@ -308,7 +333,7 @@ test.describe("banners", () => {
       text: "SKILL.md · Your local edits are kept.",
       title: "New version from acme/skills",
     },
-    // A hub skill: the update comes from the upstream it was forked from.
+    // A fork: the update comes from the upstream it was forked from.
     {
       name: "pdf-letters",
       text: "SKILL.md · examples.md · Your local edits are kept.",
@@ -317,7 +342,7 @@ test.describe("banners", () => {
     {
       name: "release-notes",
       text: "template.md",
-      title: "Published from another machine",
+      title: "New version from me/own-skills",
     },
   ];
   for (const c of cases) {
@@ -331,56 +356,6 @@ test.describe("banners", () => {
       ).toBeVisible();
     });
   }
-
-  test("a hub skill with both updates: what the hub holds first, then the upstream's once it is taken in", async ({
-    cli,
-    page,
-  }) => {
-    const both = updatesLibrary.map((entry) =>
-      entry.name === "pdf-letters"
-        ? {
-            ...entry,
-            hub_ahead: { commit: "77e1d0c0ffee", time: "2026-10-01T18:30:00Z" },
-          }
-        : entry
-    );
-    await open(cli, page, "pdf-letters", withUpdates, both, {
-      ...updateDiffsOf,
-      "pdf-letters": lettersHubDiffs,
-    });
-    const hub = pane(page, "pdf-letters").getByRole("note", {
-      name: "Published from another machine",
-    });
-    await expect(hub).toBeVisible();
-    await expect(hub.getByText("template.md", { exact: true })).toBeVisible();
-    await expect(pane(page, "pdf-letters").getByRole("note")).toHaveCount(1);
-
-    cli.register(["skill", "update", "pdf-letters"], {
-      events: [updated("pdf-letters", "modified")],
-    });
-    cli.register(["skill", "show", "pdf-letters"], {
-      events: showOf("pdf-letters", lettersUpdateDiffs),
-    });
-    await update(page, "pdf-letters").click();
-    await expect(
-      toasts(page).getByText("Updated pdf-letters skill. Publish when ready.")
-    ).toBeVisible();
-    // The scan that follows: the hub holds nothing new, and the candidate stays.
-    await cli.serveEmit([{ ...inventoryOf(updatesLibrary), scan_counter: 2 }]);
-    const upstream = pane(page, "pdf-letters").getByRole("note", {
-      name: "New version from acme/skills",
-    });
-    await expect(upstream).toBeVisible();
-    await expect(
-      upstream.getByText(
-        "SKILL.md · examples.md · Your local edits are kept.",
-        {
-          exact: true,
-        }
-      )
-    ).toBeVisible();
-    expect(later(cli)).toEqual([["skill", "update", "pdf-letters", "--json"]]);
-  });
 });
 
 /** The progress of a check of 10 sources, `current` of them fetched. */
@@ -513,6 +488,24 @@ test.describe("Check updates", () => {
     await expect(checkButton(page)).toHaveAttribute("aria-busy", "false");
   });
 
+  test("its tooltip says when serve last checked, also when that check found nothing new", async ({
+    cli,
+    page,
+  }) => {
+    await open(cli, page, "pdf", []);
+    // Five and a half minutes ago: the tooltip reads the clock once a minute.
+    await cli.serveEmit([
+      {
+        checked_at: new Date(Date.now() - 330_000).toISOString(),
+        type: "update_check",
+      },
+    ]);
+    await checkButton(page).hover();
+    await expect(page.getByRole("tooltip")).toHaveText(
+      "Check updatesLast checked 5 minutes ago"
+    );
+  });
+
   test("nothing new: All skills are up to date, and the updates the inventory offered are gone with the scan that follows", async ({
     cli,
     page,
@@ -633,12 +626,14 @@ test.describe("the Update skills dialog", () => {
     // from: a fork's upstream for pdf-letters.
     await expect(dialog.getByRole("button", { expanded: true })).toHaveText([
       "acme/skills",
-      "me/hub",
+      "me/own-skills",
     ]);
     const acme = dialog.getByRole("region", { name: "acme/skills" });
     await expect(acme.getByRole("listitem")).toHaveCount(3);
     await expect(
-      dialog.getByRole("region", { name: "me/hub" }).getByRole("checkbox")
+      dialog
+        .getByRole("region", { name: "me/own-skills" })
+        .getByRole("checkbox")
     ).toHaveCount(1);
     // Every skill and the select-all row, all checked.
     await expect(dialog.getByRole("checkbox", { checked: true })).toHaveCount(
@@ -755,14 +750,16 @@ test.describe("the Update skills dialog", () => {
     const endedAcme = ended.getByRole("region", { name: "acme/skills" });
     await expect(ended.getByRole("status")).toHaveText("2 of 3 skills updated");
     // Every skill of the run stays under its source, which counts the skills updated beside its
-    // mark: some for acme/skills, where review conflicts, all for me/hub.
+    // mark: some for acme/skills, where review conflicts, all for me/own-skills.
     await expect(ended.getByRole("button", { expanded: true })).toHaveText([
       "acme/skills,1 skipped",
-      "me/hub",
+      "me/own-skills",
     ]);
     await expect(endedAcme.getByLabel("Some not updated")).toBeVisible();
     await expect(
-      ended.getByRole("region", { name: "me/hub" }).getByLabel("All updated")
+      ended
+        .getByRole("region", { name: "me/own-skills" })
+        .getByLabel("All updated")
     ).toBeVisible();
     // The warning under its row leaves out the name the row shows, as a sentence.
     await expect(endedAcme.getByRole("listitem")).toHaveText([
@@ -771,8 +768,8 @@ test.describe("the Update skills dialog", () => {
     ]);
     // release-notes updated with no warning: its row says nothing more.
     await expect(
-      ended.getByRole("region", { name: "me/hub" }).getByRole("listitem")
-    ).toHaveText(["Updated: release-notes·Oct 1"]);
+      ended.getByRole("region", { name: "me/own-skills" }).getByRole("listitem")
+    ).toHaveText(["Updated: release-notes"]);
     // pdf-letters updated with a warning: it takes the attention mark, not the updated one.
     await expect(
       ended.getByRole("listitem").filter({ hasText: "pdf-letters" })

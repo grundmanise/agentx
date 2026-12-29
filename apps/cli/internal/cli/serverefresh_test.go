@@ -136,25 +136,13 @@ func TestServeRefreshesEverySource(t *testing.T) {
 // it, its repository gone, while a commit lands in the first and source
 // fetch takes it in. The check at launch writes the second's remote again
 // and fetches it, so its skills can be searched, and nothing is warned
-// about. The hub, which is never fetched as a shared source, is warned
-// about by neither.
+// about.
 func TestServeFetchesASourceTheStoreLostWhileAnotherMoves(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	h.build(t, fixture{dirs: []string{".claude"}})
 	one, two := h.fetchSources(t)
 	if err := source.RemoveRepo(h.agentx, source.ID(two.url)); err != nil {
-		t.Fatal(err)
-	}
-	err := home.Mutate(t.Context(), h.agentx, nil, func() error {
-		settings, err := home.LoadSettings(h.agentx)
-		if err != nil {
-			return err
-		}
-		settings.SetSource(home.Source{URL: "https://example.invalid/me/forks", Hub: true})
-		return home.SaveSettings(h.agentx, settings)
-	})
-	if err != nil {
 		t.Fatal(err)
 	}
 	backdate(t, h)
@@ -292,7 +280,7 @@ func TestServeFetchesSourcesSettingsNameWithoutAStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	forgetAccess(&exported)
+	keepReach(&exported, home.Settings{})
 
 	h := newHarness(t)
 	h.build(t, fixture{dirs: []string{".claude"}})
@@ -328,101 +316,92 @@ func TestServeFetchesSourcesSettingsNameWithoutAStore(t *testing.T) {
 	}
 }
 
-// TestServeChecksTheHubRemoteWhileItRuns runs serve on machine b of
-// two that share a hub, with the hub check it repeats
-// made a few milliseconds apart. The check at launch fetches, so no
-// update_check ends it. Then, while the hub holds what b's
-// remote-tracking branches hold, each hub check is one ls-remote, fetches
-// nothing, bumps no version and ends in an update_check that is ok, with
-// the time agentx home then holds.
-// Once machine a publishes alpha, the next hub check fetches, and the next
-// inventory says what the hub holds of alpha that b lacks, with the time of
-// that check, which is no earlier than the last update_check gave. With the hub out of
-// reach, the checks warn once, however many fail, each ending in an
-// update_check that is not ok, until one reaches it again.
-func TestServeChecksTheHubRemoteWhileItRuns(t *testing.T) {
-	every := hubCheckEvery
-	hubCheckEvery = 20 * time.Millisecond
-	t.Cleanup(func() { hubCheckEvery = every })
-	a, b, _, remote := twoHomes(t)
-	url := "file://" + remote
-	calls := countingGit(t, b)
-	p := b.serve(t, "--json")
-	p.next("inventory")
-	checked := func() (e jsonEvent, at time.Time) {
+// TestServeChecksTheWritableSourcesWhileItRuns runs serve on a machine with
+// two writable sources and a read-only one, with the check it repeats made a
+// few milliseconds apart. While nothing changed, each check asks the
+// writable sources alone, fetches nothing, writes nothing under the lock and
+// ends in an update_check with the time agentx home then holds. Once a
+// colleague pushes to one, the next inventory carries the update, with a
+// time no earlier than the last update_check gave. A source out of reach
+// warns once, however many checks fail, and the other source is checked all
+// the same.
+func TestServeChecksTheWritableSourcesWhileItRuns(t *testing.T) {
+	every := writableCheckEvery
+	writableCheckEvery = 20 * time.Millisecond
+	t.Cleanup(func() { writableCheckEvery = every })
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	one, two := h.fetchSources(t)
+	h.mustRun("skill", "add", one.url, "--name", "alpha")
+	readOnly := h.newSourceRepo("read-only", true)
+	readOnly.skill("delta", "delta", "A skill of others", nil)
+	held := readOnly.commit("first version")
+	h.mustRun("source", "add", readOnly.url)
+	editSettings(t, h, func(s *home.Settings) {
+		for i := range s.Sources {
+			if s.Sources[i].URL == readOnly.url {
+				s.Sources[i].Access = home.AccessReadOnly
+			}
+		}
+	})
+
+	calls := countingGit(t, h)
+	count := func(what string) int { return strings.Count(strings.Join(calls(), "\n"), what) }
+	asked := func(s *sourceRepo) int { return count("ls-remote " + source.RemoteName(source.ID(s.url))) }
+	p := h.serve(t, "--json")
+	checked := func() time.Time {
 		t.Helper()
-		e, _ = p.nextMatching("an update_check", func(e jsonEvent) bool { return e["type"] == "update_check" })
+		e, _ := p.nextMatching("an update_check", func(e jsonEvent) bool { return e["type"] == "update_check" })
 		at, err := time.Parse(time.RFC3339, e["checked_at"].(string))
 		if err != nil {
-			t.Errorf("checked_at %q: %v", e["checked_at"], err)
+			t.Fatalf("checked_at %q: %v", e["checked_at"], err)
 		}
-		return e, at
+		return at
 	}
-	first, last := checked()
-	equal(t, "the first hub check: ok", first["ok"], true)
-	fetched := func() int { return strings.Count(strings.Join(calls(), "\n"), " fetch --") }
-	atLaunch, version := fetched(), mutationVersion(t, b)
-	if atLaunch == 0 {
-		t.Error("the check at launch fetched nothing")
-	}
-
+	last := checked()
+	atStart, version := count(" fetch --"), mutationVersion(t, h)
+	readOnly.skill("delta", "delta", "A skill of others, revised", nil)
+	readOnly.commit("second version")
 	for range 5 {
-		var e jsonEvent
-		e, last = checked()
-		equal(t, "an unchanged remote: ok", e["ok"], true)
+		last = checked()
 	}
-	equal(t, "an unchanged remote: fetches", fetched(), atLaunch)
-	equal(t, "an unchanged remote: writes", mutationVersion(t, b), version)
-	contains(t, "an unchanged remote: its git", strings.Join(calls(), "\n"), "ls-remote --refs "+url+" refs/heads/skills/*")
-	if at, ok := home.Checked(b.agentx); !ok || at.Before(last) {
+	equal(t, "nothing new: fetches", count(" fetch --"), atStart)
+	equal(t, "nothing new: writes", mutationVersion(t, h), version)
+	if asked(one) < 5 || asked(two) < 5 {
+		t.Errorf("the writable sources were asked %d and %d times, want at least 5", asked(one), asked(two))
+	}
+	equal(t, "times the read-only source was asked", asked(readOnly), 0)
+	equal(t, "the read-only source's ref", h.sourceRef(readOnly.url), held)
+	if at, ok := home.Checked(h.agentx); !ok || at.Before(last) {
 		t.Errorf("agentx home says the last check ended at %v, %v, before the update_check of %v", at, ok, last)
 	}
 
-	published := a.commitFork("alpha", forkNotes("one", "one, a"))
-	a.mustRun("skill", "publish", "alpha")
-	found, _ := p.nextMatching("inventory with what the hub holds of alpha", func(e jsonEvent) bool {
-		return e["type"] == "inventory" && libraryEntry(t, e, "alpha")["hub_ahead"] != nil
+	one.skill("skills/alpha", "alpha", "The first skill, revised", nil)
+	one.commit("second version")
+	found, _ := p.nextMatching("an inventory with alpha's update", func(e jsonEvent) bool {
+		return e["type"] == "inventory" && hasCandidate(libraryEntry(t, e, "alpha"))
 	})
-	equal(t, "what the hub holds of alpha", libraryEntry(t, found, "alpha")["hub_ahead"].(map[string]any)["commit"], published)
 	if at := checkedAt(t, found); at.Before(last) {
 		t.Errorf("the inventory says the last check ended at %v, before the update_check of %v", at, last)
 	}
-	// The same inventory carries what the check that fetched it recorded.
-	for _, src := range found["sources"].([]any) {
-		if src := src.(map[string]any); src["hub"] == true {
-			equal(t, "the time of the check that fetched the hub", found["updates_checked"], src["last_fetched"])
-		}
-	}
-	if fetched() == atLaunch {
-		t.Error("the check of a remote another machine published to fetched nothing")
-	}
 
-	away := remote + ".away"
-	if err := os.Rename(remote, away); err != nil {
+	away := two.gitDir + ".away"
+	if err := os.Rename(two.gitDir, away); err != nil {
 		t.Fatal(err)
 	}
-	// A check that began before the rename can still report ok: wait for the first that failed.
-	p.nextMatching("a hub check of the remote out of reach", func(e jsonEvent) bool {
-		return e["type"] == "update_check" && e["ok"] == false
-	})
-	for range 2 {
-		e, _ := checked()
-		equal(t, "a hub out of reach: ok", e["ok"], false)
-	}
-	if err := os.Rename(away, remote); err != nil {
+	before := asked(two)
+	awaitTrue(t, "three checks of the source out of reach", func() bool { return asked(two) > before+3 })
+	one.skill("skills/epsilon", "epsilon", "A skill added upstream", nil)
+	moved := one.commit("third version")
+	awaitTrue(t, "a fetch of the source in reach", func() bool { return h.sourceRef(one.url) == moved })
+	if err := os.Rename(away, two.gitDir); err != nil {
 		t.Fatal(err)
 	}
-	p.nextMatching("an update_check that is ok again", func(e jsonEvent) bool {
-		return e["type"] == "update_check" && e["ok"] == true
-	})
+	checked()
 	equal(t, "exit", p.close(), 0)
-	var unreached []string
-	for _, w := range warnings(b, p.stderr.String()) {
-		if strings.Contains(w, "cannot reach it") {
-			unreached = append(unreached, w)
-		}
+	if w := warnings(h, p.stderr.String()); len(w) != 1 || !strings.Contains(w[0], two.url) {
+		t.Errorf("warnings = %q, want one of %s", w, two.url)
 	}
-	equal(t, "warnings of the hub out of reach", len(unreached), 1)
 }
 
 // TestReportServeCheck: what serve's check could not check and each note

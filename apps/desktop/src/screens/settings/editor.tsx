@@ -1,5 +1,5 @@
-// Editor: the application a skill opens in when the user edits it (Create and edit, and Edit in
-// the Skills detail pane). One choice: System default, each editor found on this machine, or a
+// Editor: the application a file or a folder opens in when the user selects its path, and a new
+// skill once it is created. One choice: System default, each editor found on this machine, or a
 // custom command line, to which the file's path is added. Then the Open editor after creating a
 // skill switch: off, the Created toast offers Open editor instead. Both are the app's own
 // preferences, which come with the app's settings (`src/lib/app-settings.ts`), as the editors

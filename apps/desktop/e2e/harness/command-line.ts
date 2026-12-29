@@ -5,17 +5,23 @@
 import { CLI_COMMANDS, GLOBAL_FLAGS } from "#/cli/commands.gen.ts";
 import type { CliFlags } from "#/cli/commands.gen.ts";
 
+/** The CLI's commands. `skill move` stands here while the generated list does not hold it. */
+const commands: Record<string, CliFlags> = {
+  "skill move": { to: true },
+  ...CLI_COMMANDS,
+};
+
 const isFlag = (arg: string) => arg.startsWith("-") && arg !== "-";
 
 /** The command the leading words name: the longest run of them that is a command. */
 const commandOf = (words: readonly string[]) =>
   words
     .map((_, i) => words.slice(0, words.length - i).join(" "))
-    .find((name) => Object.hasOwn(CLI_COMMANDS, name));
+    .find((name) => Object.hasOwn(commands, name));
 
 /** Names the first word that is no command, after the words that group commands. */
 const unknownCommand = (words: readonly string[]) => {
-  const names = Object.keys(CLI_COMMANDS);
+  const names = Object.keys(commands);
   const group = words
     .map((_, i) => words.slice(0, words.length - i).join(" "))
     .find((prefix) => names.some((name) => name.startsWith(`${prefix} `)));
@@ -89,7 +95,7 @@ export const refusal = (args: readonly string[]): string | undefined => {
   if (command === undefined) {
     return unknownCommand(words);
   }
-  const flags = { ...GLOBAL_FLAGS, ...CLI_COMMANDS[command] };
+  const flags = { ...GLOBAL_FLAGS, ...commands[command] };
   // Arguments and flags may mix after the command words.
   let rest = after.slice(command.split(" ").length);
   while (rest.length > 0) {

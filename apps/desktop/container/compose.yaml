@@ -1,7 +1,7 @@
 # The serve suite of end-to-end tests, in Chromium and WebKit, against the real agentx serve built
 # from this worktree. `make test-desktop` runs it from the repository root.
 #
-# The network is on, and nothing reaches it: sources and the hub are bare repos inside the
+# The network is on, and nothing reaches it: sources are bare repos inside the
 # container, and the proxy is a closed port, so a fetch nothing redirected fails at once.
 services:
   test:

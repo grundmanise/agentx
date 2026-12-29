@@ -1,12 +1,11 @@
-// The machine the Sources tests run against: two shared sources (one pinned and read-only here,
-// fetched three days ago, one never fetched) and a hub; the listing of the first source; a library that puts one of
-// its skills in each state a card can be in; three configurations that take placements
-// and two universal ones; your skills on the hub; a search answer; and the
-// SKILL.md `source read` gives for a skill.
+// The machine the Sources tests run against: a source pinned and read-only here, fetched three days
+// ago, one never fetched, and the user's own, which this machine can write to; the listings of the
+// first and the last; a library that puts one of the first source's skills in each state a card can
+// be in; three configurations that take placements and two universal ones; a search answer; and
+// the SKILL.md `source read` gives for a skill.
 // Inline events with only the fields the tests check, typed by the generated event types.
 import type {
   Configuration,
-  InstallableSkillEvent,
   LibraryEntry,
   ListedSkill,
   SearchResult,
@@ -25,8 +24,8 @@ export const ACME = "https://github.com/acme/skills";
 export const ACME_ID = "1c9d0b7e4a2f6d38";
 export const ZETA = "https://gitlab.com/zeta/tools";
 export const ZETA_ID = "7a3b5c9e1f2d4a60";
-export const HUB = "ssh://git@github.com/me/hub";
-export const HUB_ID = "5e8a1c3b7d9f2a64";
+export const MINE = "ssh://git@github.com/me/own-skills";
+export const MINE_ID = "5e8a1c3b7d9f2a64";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -44,7 +43,7 @@ export const acme: Source = {
   url: ACME,
 };
 
-/** The sources the inventory lists: acme, zeta never fetched, the hub two hours ago. */
+/** The sources the inventory lists: acme, zeta never fetched, the user's own two hours ago. */
 export const sources: Source[] = [
   acme,
   {
@@ -54,11 +53,11 @@ export const sources: Source[] = [
   },
   {
     access: "writable",
-    hub: true,
-    id: HUB_ID,
+    commit: "7d6e5f4a3b2c1d",
+    id: MINE_ID,
     last_fetched: ago(2 * HOUR),
     skills: 2,
-    url: HUB,
+    url: MINE,
   },
 ];
 
@@ -78,6 +77,12 @@ export const acmeSkills: ListedSkill[] = [
   listed("skills/scratch", "scratch", "Scratch notes"),
   listed("skills/slides", "slides", "Build slide decks"),
   listed("skills/xlsx", "xlsx", "Read and write spreadsheets"),
+];
+
+/** The listing of the user's own source: two skills, none of them on this machine. */
+export const mySkills: ListedSkill[] = [
+  listed("skills/my-pdf", "my-pdf", "Read PDF files the way I like"),
+  listed("skills/release-notes", "release-notes", "Write release notes"),
 ];
 
 /** Four configurations that take a placement, Universal among them, and two that read Universal. */
@@ -100,8 +105,6 @@ export const library: LibraryEntry[] = [
     kind: "managed",
     name: "letters",
     placements: universalPlacements("letters"),
-    source: HUB,
-    source_hash: "h-letters",
     state: "current",
     upstream: ACME,
     upstream_subpath: "skills/letters",
@@ -143,28 +146,7 @@ export const inventory = {
   type: "inventory",
 } satisfies InlineEvent;
 
-/** Your skills on the hub: one forked from acme's pdf, one made from scratch. */
-export const installable: InstallableSkillEvent[] = [
-  {
-    commit: "4c2e9a1bbbb",
-    name: "my-pdf",
-    schema_version: 9,
-    source: HUB,
-    source_hash: "h-pdf",
-    type: "installable_skill",
-    upstream: ACME,
-    upstream_subpath: "skills/pdf",
-  },
-  {
-    commit: "9b41c07aaaa",
-    name: "release-notes",
-    schema_version: 9,
-    source: HUB,
-    type: "installable_skill",
-  },
-];
-
-/** What serve answers for "doc": one skill of each shared source, sorted by source URL then name. */
+/** What serve answers for "doc": one skill of each of two sources, sorted by source URL then name. */
 export const docResults: SearchResult[] = [
   {
     description: "Create and edit Word documents",

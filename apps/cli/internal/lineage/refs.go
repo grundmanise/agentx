@@ -41,9 +41,9 @@ const UpstreamRemovedPrefix = "refs/agentx/upstream-removed/"
 // UpstreamRemovedRef is the upstream-removed marker of the skill called name.
 func UpstreamRemovedRef(name string) string { return UpstreamRemovedPrefix + name }
 
-// The kinds of lineage record a skill has. KindFork is a hub skill, on a
-// skills/ branch, which events list as managed (see eventKind in package
-// cli).
+// The kinds of lineage record a skill has. KindFork is a skill of this
+// machine, on a skills/ branch, which events list as managed (see eventKind
+// in package cli).
 const (
 	KindManaged   = "managed"
 	KindFork      = "fork"
@@ -76,6 +76,10 @@ type Record struct {
 	Candidate       *Candidate   // the update candidate, nil when the store holds none
 	UpstreamRemoved string       // the import commit the upstream-removed marker names, "" when there is none
 	Fork            *ForkLineage // a fork's lineage, read by ReadForks; nil for a managed skill and until then
+	// Upstream is the upstream a published fork follows, which the caller
+	// reads from the skill's UpstreamFile; nil for a skill that follows none.
+	Upstream       *Upstream
+	UpstreamUpdate *UpstreamUpdate // what the last update check found there, nil when the store holds none
 }
 
 // Candidate is an update candidate: the import commit of a newer upstream
@@ -159,12 +163,12 @@ func (rec Record) CandidateCommit() string {
 // copying it.
 //
 // The same for-each-ref reads what the last update check left for each
-// skill, its candidate with the trailers of the version it pins and its
-// upstream-removed marker, so that a listing that shows them still costs
-// one git process. A marker names a source's own commit, whose message
-// says nothing agentx reads, so its message is not printed at all. A
-// candidate or a marker of a name no branch holds is no skill's and is
-// left out.
+// skill, its candidate with the trailers of the version it pins, its
+// upstream update and its upstream-removed marker, so that a listing that
+// shows them still costs one git process. A marker names a source's own
+// commit, whose message says nothing agentx reads, so its message is not
+// printed at all. A candidate or a marker of a name no branch holds is no
+// skill's and is left out.
 //
 // Nothing here reads the source refs: the lineage of a skill is what its own
 // branch says, so deleting a source ref changes no lineage. Whether the
@@ -176,13 +180,14 @@ func List(ctx context.Context, r *gitx.Runner, gitDir string) (map[string]Record
 	out, err := r.Isolated(ctx, gitDir,
 		"for-each-ref", "--format=%(refname)%00%(objectname)%00%(tree)%00%(parent)%00"+
 			"%(if:notequals="+markers+")%(refname:rstrip=1)%(then)%(contents)%(end)"+recordEnd,
-		ManagedPrefix, ForkPrefix, CandidatePrefix, UpstreamRemovedPrefix)
+		ManagedPrefix, ForkPrefix, CandidatePrefix, UpstreamRemovedPrefix, UpstreamPrefix)
 	if err != nil {
 		return nil, err
 	}
 	records := map[string]Record{}
 	candidates := map[string]Candidate{}
 	removed := map[string]string{}
+	upstream := map[string]UpstreamUpdate{}
 	for _, entry := range strings.Split(out, recordEnd) {
 		entry = strings.TrimPrefix(entry, "\n")
 		if strings.TrimSpace(entry) == "" {
@@ -208,6 +213,11 @@ func List(ctx context.Context, r *gitx.Runner, gitDir string) (map[string]Record
 		case strings.HasPrefix(rec.Ref, UpstreamRemovedPrefix):
 			removed[strings.TrimPrefix(rec.Ref, UpstreamRemovedPrefix)] = rec.Commit
 			continue
+		case strings.HasPrefix(rec.Ref, UpstreamPrefix):
+			if u, ok := parseUpdate(rec.Commit, fields[3], fields[4]); ok {
+				upstream[strings.TrimPrefix(rec.Ref, UpstreamPrefix)] = u
+			}
+			continue
 		default:
 			continue
 		}
@@ -221,6 +231,9 @@ func List(ctx context.Context, r *gitx.Runner, gitDir string) (map[string]Record
 	for name, rec := range records {
 		if c, ok := candidates[name]; ok {
 			rec.Candidate = &c
+		}
+		if u, ok := upstream[name]; ok {
+			rec.UpstreamUpdate = &u
 		}
 		rec.UpstreamRemoved = removed[name]
 		records[name] = rec

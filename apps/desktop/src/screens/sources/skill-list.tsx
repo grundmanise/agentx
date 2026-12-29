@@ -59,13 +59,9 @@ const noConfigurations: Configuration[] = [];
 /** Which read of a skill's SKILL.md a read in the store is: its subpath at its tree. */
 const versionOf = ({ subpath, tree }: SkillMdRef) => `${subpath}\u0000${tree}`;
 
-/**
- * Whether a card has what it shows when open: no SKILL.md to read, or the read of its current
- * version ended, read or not.
- */
+/** Whether a card has what it shows when open: the read of its current SKILL.md ended, read or not. */
 const isReady = (card: SkillCard, read: SkillMdRead | undefined) =>
-  card.skillMd === undefined ||
-  (read !== undefined && read.version === versionOf(card.skillMd));
+  read !== undefined && read.version === versionOf(card.skillMd);
 
 /**
  * The Remove dialog of an Added card. While open it shows the skill as the inventory has it now,
@@ -182,7 +178,7 @@ const SkillPath = ({ page, path }: { page: string; path: string }) => (
 
 /** Where a card's skill sits: its directory in the source, or the source for a skill at its root. */
 const pathOf = (card: SkillCard) => {
-  const subpath = card.skillMd?.subpath ?? "";
+  const { subpath } = card.skillMd;
   return subpath === "" ? shortSource(card.source) : subpath;
 };
 
@@ -207,41 +203,22 @@ const TakenText = ({ taken }: { taken: TakenReason }) => (
 
 /**
  * What an open row shows: why a skill that cannot be selected cannot be, and its SKILL.md, whose
- * frontmatter holds the description. One of your skills on the hub has no SKILL.md to
- * read here, so its row shows its description.
+ * frontmatter holds the description.
  */
-const Details = ({ card }: { card: SkillCard }) => {
-  const description =
-    card.skillMd === undefined && card.description !== ""
-      ? card.description
-      : undefined;
-  const header = description !== undefined || card.title !== undefined;
-  return (
-    <>
-      {header && (
-        <div className="px-file-row flex flex-col gap-2 pb-3.5">
-          {description !== undefined && (
-            <p className="type-body text-text-muted m-0 text-pretty">
-              <InlineMarkdown text={description} />
-            </p>
-          )}
-          {card.title !== undefined && (
-            <p className="type-secondary text-text-hint m-0 text-pretty">
-              {card.taken === undefined ? (
-                card.title
-              ) : (
-                <TakenText taken={card.taken} />
-              )}
-            </p>
-          )}
-        </div>
-      )}
-      {card.skillMd !== undefined && (
-        <SkillMd cardKey={card.key} name={card.name} skillMd={card.skillMd} />
-      )}
-    </>
-  );
-};
+const Details = ({ card }: { card: SkillCard }) => (
+  <>
+    {card.title !== undefined && (
+      <p className="px-file-row type-secondary text-text-hint m-0 pb-3.5 text-pretty">
+        {card.taken === undefined ? (
+          card.title
+        ) : (
+          <TakenText taken={card.taken} />
+        )}
+      </p>
+    )}
+    <SkillMd cardKey={card.key} name={card.name} skillMd={card.skillMd} />
+  </>
+);
 
 const LOADING = "Loading skill…";
 
@@ -371,16 +348,9 @@ const SkillItemView = ({
 }) => {
   const descriptionId = useId();
   const wanted = open || loading;
-  const source = card.skillMd?.source;
-  const subpath = card.skillMd?.subpath;
-  const tree = card.skillMd?.tree;
+  const { source, subpath, tree } = card.skillMd;
   useEffect(() => {
-    if (
-      wanted &&
-      source !== undefined &&
-      subpath !== undefined &&
-      tree !== undefined
-    ) {
+    if (wanted) {
       void loadSkillMd(card.key, { source, subpath, tree });
     }
   }, [wanted, card.key, source, subpath, tree]);

@@ -1,6 +1,6 @@
 // The serve suite's harness: the frontend in a browser against a real `agentx serve`, real git and
 // a home made for the test (ADR 0022). Each test gets its own HOME, built from the machine preset
-// it names (e2e/presets; empty when it names none), with the bare repos of its sources and hub
+// it names (e2e/presets; empty when it names none), with the bare repos of its sources
 // beside it, and its own serve on that home. `page` asks /agentx-serve.json for that serve's door,
 // as a page of `pnpm dev:serve` does. A test checks the screen against `agentx scan --json` and the
 // files on disk, and ends with a screenshot.

@@ -1,6 +1,6 @@
-// The skills new in the sources: each skill the inventory's arrivals say a fetch found in a shared
-// source after it was added, or on the hub as a branch another machine published, that this machine has not installed since, and that the user has
-// not seen before the app last started. Opening a source on the Sources screen sees its new
+// The skills new in the sources: each skill the inventory's arrivals say a fetch found in a source
+// after it was added, that this machine has not installed since, and that the user has not seen
+// before the app last started. Opening a source on the Sources screen sees its new
 // skills: their source loses its dot and the sidebar its count at once, and their rows keep the
 // New badge until the app starts again. Which ones were seen is kept in localStorage, so a new
 // skill the user never saw is still new after a restart. The marks are read once, when the
@@ -8,8 +8,8 @@
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 
-import type { Arrival, Install, Source } from "#/cli/events.gen.ts";
-import { HUB_SKILLS, sourceDir } from "#/screens/sources/projection.ts";
+import type { Arrival, Install } from "#/cli/events.gen.ts";
+import { sourceDir } from "#/screens/sources/projection.ts";
 import type { SkillCard, SourcePill } from "#/screens/sources/projection.ts";
 import { useAppStore } from "#/store/store.ts";
 
@@ -69,21 +69,13 @@ const useMarks = create<{
   return { done: new Set(done), seen: new Set(seen) };
 });
 
-/**
- * Whether this machine installed the arrival's skill once it arrived: a skill of a shared source by
- * its source and directory, a hub skill, whose arrival's directory is its name, by that name.
- */
-const installedSince = (
-  a: Arrival,
-  installs: readonly Install[],
-  hub: string | undefined
-) => {
+/** Whether this machine installed the arrival's skill, by its source and directory, once it arrived. */
+const installedSince = (a: Arrival, installs: readonly Install[]) => {
   const at = Date.parse(a.time);
   return installs.some(
     (i) =>
-      (i.hub === true
-        ? a.source === hub && i.name === a.dir
-        : i.source === a.source && i.dir === a.dir) &&
+      i.source === a.source &&
+      i.dir === a.dir &&
       i.added !== undefined &&
       Date.parse(i.added) >= at
   );
@@ -96,26 +88,20 @@ const noInstalls: Install[] = [];
 export const newArrivals = (
   arrivals: readonly Arrival[],
   installs: readonly Install[],
-  hub: string | undefined,
   done: ReadonlySet<string>
 ) =>
   arrivals.filter(
-    (a) => !done.has(arrivalKey(a)) && !installedSince(a, installs, hub)
+    (a) => !done.has(arrivalKey(a)) && !installedSince(a, installs)
   );
-
-/** The URL of the hub, when one is set. */
-const hubOf = (sources: readonly Source[] | undefined) =>
-  sources?.find((s) => s.hub === true)?.url;
 
 /** The new skills, seen in this run or not: the rows that show the New badge. */
 export const useNewSkills = () => {
   const arrivals = useAppStore((s) => s.inventory?.arrivals) ?? noArrivals;
   const installs = useAppStore((s) => s.inventory?.installs) ?? noInstalls;
-  const hub = useAppStore((s) => hubOf(s.inventory?.sources));
   const done = useMarks((s) => s.done);
   return useMemo(
-    () => newArrivals(arrivals, installs, hub, done),
-    [arrivals, installs, hub, done]
+    () => newArrivals(arrivals, installs, done),
+    [arrivals, installs, done]
   );
 };
 
@@ -137,12 +123,7 @@ export const seeSource = (url: string) => {
   const { inventory } = useAppStore.getState();
   const arrivals = inventory?.arrivals ?? noArrivals;
   const { done, seen } = useMarks.getState();
-  const fresh = newArrivals(
-    arrivals,
-    inventory?.installs ?? noInstalls,
-    hubOf(inventory?.sources),
-    done
-  )
+  const fresh = newArrivals(arrivals, inventory?.installs ?? noInstalls, done)
     .filter((a) => a.source === url && !seen.has(arrivalKey(a)))
     .map(arrivalKey);
   if (fresh.length === 0) {
@@ -157,22 +138,13 @@ export const seeSource = (url: string) => {
   write(marks);
 };
 
-/** Whether a card is a new skill: a hub skill's by its name, a shared source's by its directory. */
-export const useIsNew = (card: SkillCard) => {
-  const fresh = useNewSkills();
-  const hub = useAppStore((s) => hubOf(s.inventory?.sources));
-  const subpath = card.skillMd?.subpath;
-  if (card.source === HUB_SKILLS) {
-    return fresh.some((a) => a.source === hub && a.dir === card.name);
-  }
-  return (
-    subpath !== undefined &&
-    fresh.some(
-      (a) =>
-        a.source === card.source && a.dir === sourceDir(card.source, subpath)
-    )
+/** Whether a card is a new skill, by its source and directory. */
+export const useIsNew = (card: SkillCard) =>
+  useNewSkills().some(
+    (a) =>
+      a.source === card.source &&
+      a.dir === sourceDir(card.source, card.skillMd.subpath)
   );
-};
 
 /**
  * The URLs of the sources that hold new skills the user has not seen. The open pill's source,
@@ -183,14 +155,9 @@ export const useUnseenSources = (
   query: string
 ) => {
   const open = query.trim() === "" ? pill?.source.url : undefined;
-  const listed = useAppStore((s) => {
-    if (pill === undefined) {
-      return false;
-    }
-    return pill.key === HUB_SKILLS
-      ? s.installable !== undefined
-      : s.listings[pill.key] !== undefined;
-  });
+  const listed = useAppStore(
+    (s) => pill !== undefined && s.listings[pill.key] !== undefined
+  );
   const unseen = useUnseenSkills();
   const sources = useMemo(() => new Set(unseen.map((a) => a.source)), [unseen]);
   useEffect(() => {

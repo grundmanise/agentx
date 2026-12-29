@@ -753,7 +753,7 @@ func TestScanListsTheLibrary(t *testing.T) {
 		}
 	}
 	equal(t, "for-each-ref calls", refs, 2)
-	equal(t, "ls-tree calls, one per fetched shared source", trees, 1)
+	equal(t, "ls-tree calls, one per fetched source", trees, 1)
 
 	// Without --json nothing prints the library, so a text scan reads none
 	// of its lineage: the startup gate's --version is the one git it

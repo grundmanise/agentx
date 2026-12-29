@@ -150,13 +150,6 @@ func (h *harness) mustRun(args ...string) outcome {
 	return out
 }
 
-// setHub makes the repository at url the hub of h, as the
-// user does, and fails on the spot when it does not work.
-func (h *harness) setHub(url string) outcome {
-	h.t.Helper()
-	return h.mustRun("source", "add", url, "--hub")
-}
-
 // runDeadline bounds a run started with start. It is longer than
 // serveDeadline because such a run may be deliberately waiting rather than
 // hanging: a take-back waits for the agentx lock for seconds on purpose.
