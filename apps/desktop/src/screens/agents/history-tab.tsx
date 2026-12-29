@@ -34,10 +34,9 @@ import { fileName, useShownPath } from "#/screens/agents/paths.ts";
 import { byText, ChangedValue, When, Who } from "#/screens/agents/who.tsx";
 import { usePending } from "#/store/runner.ts";
 
-type By = "everyone" | NonNullable<AgentChange["by"]>;
+type By = NonNullable<AgentChange["by"]>;
 
 const filters: { label: string; value: By }[] = [
-  { label: "Everyone", value: "everyone" },
   { label: "You", value: "you" },
   { label: "Outside agentx", value: "outside" },
 ];
@@ -339,13 +338,14 @@ export const HistoryTab = ({
   event: AgentEvent;
   now: number;
 }) => {
-  const [by, setBy] = useState<By>("everyone");
+  const [by, setBy] = useState<By[]>(["you", "outside"]);
   const { sort, onSort } = useTableSort("agent history", {
     column: "When",
     down: true,
   });
   const changes = event.history.changes.filter(
-    (c) => by === "everyone" || c.by === by
+    (c) =>
+      by.length === filters.length || (c.by !== undefined && by.includes(c.by))
   );
   if (event.history.changes.length === 0) {
     return <EmptyTab tab="history" title="No changes yet" />;
@@ -365,7 +365,7 @@ export const HistoryTab = ({
               <FilterHead<By>
                 title={column.title}
                 options={filters}
-                value={by}
+                checked={by}
                 onChange={setBy}
                 track="agents.history-by"
               />

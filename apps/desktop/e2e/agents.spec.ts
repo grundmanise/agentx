@@ -754,7 +754,8 @@ test("History says who changed an option, by filter, with the lines of a file an
   ).toContainText("very");
 
   await sheet(page).getByRole("button", { name: "Filter Who" }).click();
-  await page.getByRole("menuitemradio", { name: "Outside agentx" }).click();
+  await page.getByRole("checkbox", { name: "You" }).click();
+  await page.keyboard.press("Escape");
   await expect(changes).toHaveCount(1);
   await expect(changes).toContainText("Outside agentx");
   cli.register(
