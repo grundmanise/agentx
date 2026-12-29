@@ -1353,7 +1353,7 @@ The Settings page (`src/screens/settings`): the serif page title, then one card 
 
 Two ghost icon buttons (§6 "Buttons") with arrows, 4 apart (`src/app/history-buttons.tsx`), at the main panel's left edge: clear of the traffic lights on macOS, and of a sheet beside the page. They step through the routes shown, as a browser does: a screen, a skill, a set, an agent, a server or a plugin that was opened is one step each. The route shown, opened again, is none, and a renamed or removed item gives its place to what shows after it. A button with nowhere to go is disabled. Each has a tooltip with its key.
 
-- ⌘[ and ⌘], or ⌘← and ⌘→ outside a text field, on macOS; Alt+← and Alt+→ on Linux; and a keyboard's own Back and Forward keys. They do nothing while a menu, a dialog or a sheet over the page is open. The mouse's back and forward buttons step too. In a browser, its own keys do.
+- ⌘[ and ⌘], or ⌘← and ⌘→ outside a text field, on macOS; Alt+← and Alt+→ on Linux; and a keyboard's own Back and Forward keys. They do nothing while a menu, a popover, a dialog or a sheet over the page is open. The mouse's back and forward buttons step too. In a browser, its own keys do.
 - Hidden while the startup layer shows, and out of reach until the startup checks pass, as the command field is.
 
 ### Publish status (title bar)

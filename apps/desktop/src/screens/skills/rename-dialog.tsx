@@ -109,6 +109,7 @@ const RenameForm = ({ row }: { row: SkillRow }) => {
 
   // Renames to `to`.
   const rename = async (to: string) => {
+    const place = window.location.hash;
     const outcome = await agentx(renameArgs(row.name, to), {
       keep: [row.name, to],
       label: renameLabel(row),
@@ -117,7 +118,7 @@ const RenameForm = ({ row }: { row: SkillRow }) => {
     });
     if (outcome.exitCode === EXIT_CODES.ok) {
       closeRename();
-      openSkill(to, { replace: true });
+      openSkill(to, { replace: window.location.hash === place });
       return;
     }
     // Exit 4 opens the skill whose merge is pending (src/store/runner.ts).

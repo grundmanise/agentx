@@ -36,24 +36,28 @@ const unsubscribed = () => () => {
   // The location renders the place again.
 };
 
+/** Whether a route is ahead, where the webview tells: it does after a reload too. */
+const ahead = (): boolean | undefined => window.navigation?.canGoForward;
+
 /** Whether there is a route to go back to, and one to go forward to. */
 const useHistoryEnds = () => {
   useLocation();
   const at = useSyncExternalStore(unsubscribed, place);
+  const forward = useSyncExternalStore(unsubscribed, ahead);
   const pushed = useNavigationType() === NavigationType.Push;
-  // The history does not tell its length ahead, so the last place is noted: a new route is the last.
+  // An older webview does not tell, so the last place is noted: a new route is the last.
   const [last, setLast] = useState(at);
   const end = pushed ? at : Math.max(at, last);
   if (end !== last) {
     setLast(end);
   }
-  return { back: at > 0, forward: at < end };
+  return { back: at > 0, forward: forward ?? at < end };
 };
 
 const FIELDS = "input, textarea, [contenteditable=true]";
 
-/** What keeps the keyboard while it is open: a menu, or a dialog or sheet over the page. */
-const ON_TOP = "[role=menu], [data-slot$=overlay]";
+/** What keeps the keyboard while it is open: a menu, a popover, or a dialog or sheet over the page. */
+const ON_TOP = "[role=menu], [data-slot=popover-content], [data-slot$=overlay]";
 
 /** Steps with the keyboard while `reachable`. A browser does this itself. */
 export const useHistoryKeys = (reachable: boolean) => {

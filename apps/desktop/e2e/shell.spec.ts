@@ -100,6 +100,7 @@ test("Back and Forward step through the screens shown, up to either end", async 
   await back(page).click();
   await shows(page, "Skills");
   await expect(back(page)).toBeDisabled();
+  await page.reload();
   await forward(page).click();
   await shows(page, "Plugins");
 
