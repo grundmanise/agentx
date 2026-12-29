@@ -35,7 +35,9 @@ func newSkillDiffCommand(inv *invocation) *cobra.Command {
 			"differs from its last published version, the newest commit of its branch the\n" +
 			"hub holds as last fetched, or from the commit that created it when the\n" +
 			"hub holds none, so edits an update or a fork recorded show until they\n" +
-			"are published; or, with --commit <id>, how it differs from that commit.",
+			"are published.\n\n" +
+			"With --commit <id>, show how the skill differs from that commit instead, one\n" +
+			"'agentx skill history' lists.",
 		Example: examples(
 			"agentx skill diff pdf", "edits not yet published",
 			"agentx skill diff pdf --update", "what an update would apply",
@@ -55,7 +57,7 @@ func newSkillDiffCommand(inv *invocation) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&update, "update", false, "show what an update would apply")
-	cmd.Flags().StringVar(&commit, "commit", "", "compare a hub skill with this commit instead of its last published version")
+	cmd.Flags().StringVar(&commit, "commit", "", "compare with this commit, one 'agentx skill history' lists")
 	return cmd
 }
 
@@ -125,8 +127,8 @@ func (inv *invocation) diffOf(ctx context.Context, gitDir string, rec lineage.Re
 	if !ok {
 		return inv.noLibrarySkill(name)
 	}
-	if commit != "" {
-		return notAForkRefusal(name, held)
+	if commit != "" && !held {
+		return notAForkRefusal(name)
 	}
 	if err := managedRefusal(name, rec, held); err != nil {
 		return err
@@ -138,6 +140,14 @@ func (inv *invocation) diffOf(ctx context.Context, gitDir string, rec lineage.Re
 	against := "its base version at " + short(rec.Import.Hash)
 	subject := diffSubject{plain: name, painted: inv.out.paint(heading, sanitised(name))}
 	base := baseVersion(rec)
+	if commit != "" {
+		v, id, drop, err := inv.sourceVersion(ctx, gitDir, rec, name, commit)
+		if err != nil {
+			return err
+		}
+		defer drop()
+		base, against = v, "commit "+short(id)
+	}
 	if fastHolds(tree, inv.systemFilesIgnored(), base) {
 		inv.reportDiff(subject, name, "", against, nil, 0)
 		return nil
@@ -171,7 +181,8 @@ func (inv *invocation) diffOf(ctx context.Context, gitDir string, rec lineage.Re
 // skillDiffUpdate shows what 'agentx skill update <name>' would apply, as
 // the store holds it now: it reads nothing else, writes nothing and never
 // reaches the network. A managed skill's update is the one the last check
-// found, see lineage.Record.AtCandidate. A fork's is its hub step when it has one,
+// found, see lineage.Record.AtCandidate, or, for a published fork up to
+// date with its source, the one from its upstream. A fork's is its hub step when it has one,
 // else that update, see forkDiffUpdate. A skill with neither has nothing
 // to show, and the refusal says how to look for an update.
 func (inv *invocation) skillDiffUpdate(ctx context.Context, name string) error {
@@ -196,6 +207,14 @@ func (inv *invocation) diffUpdateOf(ctx context.Context, gitDir string, rec line
 		return err
 	}
 	c, ok := rec.AtCandidate()
+	if u, follows := rec.UpstreamCandidate(); !ok && follows {
+		files, err := inv.upstreamDiff(ctx, gitDir, rec, u)
+		if err != nil {
+			return err
+		}
+		inv.reportUpdateDiff(name, diffStepUpstream, lineage.Record{Import: u.Base.Import()}, lineage.Record{Import: u.Next.Import()}, files)
+		return nil
+	}
 	if !ok {
 		return noUpdateRefusal(name)
 	}

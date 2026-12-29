@@ -132,11 +132,41 @@ func TestParse(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Parse(%q) = %v", tt.in, err)
 			}
-			want := Source{URL: tt.url, Subpath: tt.subpath, Ref: tt.ref, Stripped: tt.stripped, RefFromPath: tt.fromPath}
+			if got.GitURL() != tt.url {
+				t.Errorf("Parse(%q).GitURL() = %q, want %q", tt.in, got.GitURL(), tt.url)
+			}
+			want := Source{URL: got.URL, Address: got.Address, Subpath: tt.subpath, Ref: tt.ref, Stripped: tt.stripped, RefFromPath: tt.fromPath}
 			if got != want {
 				t.Errorf("Parse(%q) = %+v, want %+v", tt.in, got, want)
 			}
 		})
+	}
+}
+
+// TestCanonicalURL: a repository has one canonical URL over every transport
+// and for every user, and another host, port or path case is another one.
+func TestCanonicalURL(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		url string
+		in  []string
+	}{
+		{"https://github.com/acme/skills", []string{"acme/skills", "https://github.com/acme/skills.git", "git@github.com:acme/skills.git",
+			"ssh://git@github.com/acme/skills", "ssh://git@GitHub.com:22/acme/skills", "github.com:acme/skills", "http://github.com/acme/skills",
+			"git://github.com/acme/skills", "https://www.github.com/acme/skills", "ssh://git@ssh.github.com:443/acme/skills.git"}},
+		{"https://github.com/Acme/skills", []string{"Acme/skills", "git@github.com:Acme/skills"}},
+		{"https://git.example.com/team/sub/skills", []string{"git@git.example.com:team/sub/skills.git", "ssh://ana@git.example.com/team/sub/skills", "https://git.example.com/team/sub/skills"}},
+		{"ssh://git.example.com:2222/team/skills", []string{"ssh://git@git.example.com:2222/team/skills.git", "ssh://ana@git.example.com:2222/team/skills"}},
+		{"https://git.example.com:8443/team/skills", []string{"https://git.example.com:8443/team/skills.git"}},
+		{"https://github-work/acme/skills", []string{"git@github-work:acme/skills.git"}},
+		{"https://[::1]/team/skills", []string{"ssh://git@[::1]/team/skills"}},
+		{"file:///srv/skills.git", []string{"/srv/skills.git", "file:///srv/skills.git"}},
+	} {
+		for _, in := range tt.in {
+			if got, err := Parse(in); err != nil || got.URL != tt.url {
+				t.Errorf("Parse(%q).URL = %q, %v; want %q", in, got.URL, err, tt.url)
+			}
+		}
 	}
 }
 
@@ -163,7 +193,10 @@ func TestParseRoundTrip(t *testing.T) {
 			if again.ID() != first.ID() {
 				t.Errorf("id of %q is %q on the second parse, %q on the first", first.URL, again.ID(), first.ID())
 			}
-			if again.Subpath != "" || again.Ref != "" || again.Stripped || again.RefFromPath {
+			if at, err := Parse(first.GitURL()); err != nil || at.URL != first.URL || at.Address != first.Address {
+				t.Errorf("Parse(%q) = %+v, %v; the address of %+v does not parse back to it", first.GitURL(), at, err, first)
+			}
+			if again.Address != "" || again.Subpath != "" || again.Ref != "" || again.Stripped || again.RefFromPath {
 				t.Errorf("Parse(%q) = %+v; a canonical URL is the repository alone", first.URL, again)
 			}
 		})

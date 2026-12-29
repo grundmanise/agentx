@@ -106,7 +106,7 @@ const publishedElsewhere = "published from another machine"
 // pending_merge.
 const mergePending = "merge pending"
 
-// folderMissingState is what the skill list row says of a hub skill whose
+// folderMissingState is what the skill list row says of a skill whose
 // skill folder is missing, in place of its state: there is no folder to
 // judge, and the event carries it as folder_missing.
 const folderMissingState = "folder missing"
@@ -143,6 +143,7 @@ func newSkillCommand(inv *invocation) *cobra.Command {
 	cmd.AddCommand(newSkillCheckUpdatesCommand(inv))
 	cmd.AddCommand(newSkillUpdateCommand(inv))
 	cmd.AddCommand(newSkillPublishCommand(inv))
+	cmd.AddCommand(newSkillMoveCommand(inv))
 	return cmd
 }
 
@@ -277,8 +278,8 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 	}
 	ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec, hub)
 	ev.hubSkill = rec.Kind == lineage.KindFork
-	if ev.hubSkill {
-		ev.SkillFolder = entryFolder(lib.Path)
+	if folder := entryFolder(lib.Path); ev.hubSkill || folder != lib.Path {
+		ev.SkillFolder = folder
 	}
 	// The version is the base version's: a managed skill's is the import
 	// commit its branch points at, and a fork's the import commit its
@@ -330,6 +331,8 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 		// candidate the branch already holds is no update; see AtCandidate.
 		if next, ok := rec.AtCandidate(); ok {
 			ev.Candidate = &scan.LibraryCandidate{ContentHash: next.Import.Hash}
+		} else if next, ok := rec.UpstreamCandidate(); ok { // which an update takes after it
+			ev.Candidate = &scan.LibraryCandidate{ContentHash: next.Next.Hash}
 		}
 		// A merge an update left pending is its checkout under agentx
 		// home, which the context read with one read of the directory.

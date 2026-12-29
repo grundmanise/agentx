@@ -33,9 +33,14 @@ func TestSourcesRefusal(t *testing.T) {
 			forks + " is pinned to skills/pdf, and the hub is a whole repository"},
 		{"two hubs", []home.Source{hub, {URL: "https://github.com/me/more", Hub: true}},
 			"both " + forks + " and https://github.com/me/more are marked as the hub"},
+		{"two defaults", []home.Source{{URL: repo, Default: true}, {URL: "https://github.com/me/more", Default: true}},
+			"both " + repo + " and https://github.com/me/more are marked as the default"},
 		{"a shared source and the hub of one repository", []home.Source{{URL: forks, Hub: true},
-			{URL: "https://github.com/me/forks.git.backup"}, {URL: "ssh://git@github.com/me/forks"}},
-			"ssh://git@github.com/me/forks and the hub " + forks + " name one repository"},
+			{URL: "https://github.com/me/forks.git.backup"}, {URL: "ssh://github.com:2222/me/forks", Address: "ssh://git@github.com:2222/me/forks"}},
+			"ssh://git@github.com:2222/me/forks and the hub " + forks + " name one repository"},
+		{"an address over SSH", with(tree, func(s *home.Source) { s.Address = "ssh://git@github.com/acme/skills" }), ""},
+		{"the address of another repository", with(tree, func(s *home.Source) { s.Address = "ssh://git@github.com/acme/other" }),
+			repo + " has an address that is not one of that repository"},
 		{"an access agentx does not write", with(tree, func(s *home.Source) { s.Access = home.AccessUnknown }), "the access unknown"},
 		{"an access check at no time", with(tree, func(s *home.Source) { s.AccessChecked = "yesterday" }), "access checked at yesterday"},
 		{"an add at no time", with(tree, func(s *home.Source) { s.Added = "2026-10-01T09:00:00.12+02:00" }), "was added at 2026-10-01T09:00:00.12+02:00"},
@@ -80,8 +85,8 @@ func TestForkSourceRefusal(t *testing.T) {
 		{"another repository", home.Source{URL: "https://github.com/me/other"}, ""},
 		{"a shared source of the settings", home.Source{URL: "https://github.com/acme/skills"}, ""},
 		{"the hub itself", home.Source{URL: forks}, forks + " is the hub"},
-		{"its SSH URL", home.Source{URL: "ssh://git@github.com/me/forks"}, "ssh://git@github.com/me/forks names the repository of the hub " + forks},
-		{"its URL on a host alias", home.Source{URL: "ssh://git@github-work/me/forks"}, "names the repository of the hub " + forks},
+		{"its SSH URL", home.Source{URL: forks, Address: "ssh://git@github.com/me/forks"}, "ssh://git@github.com/me/forks names the repository of the hub " + forks},
+		{"its URL on a host alias", home.Source{URL: "https://github-work/me/forks", Address: "ssh://git@github-work/me/forks"}, "names the repository of the hub " + forks},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := forkSourceRefusal(s, tc.src, resolve)

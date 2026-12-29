@@ -130,7 +130,7 @@ func sourceRemotesHint(orphans, forks []string, hub string) string {
 	return hint
 }
 
-// remoteSubject is what a row calls a remote: the canonical URL the remote
+// remoteSubject is what a row calls a remote: the address the remote
 // records, or its source id when that URL is not one agentx would have
 // written. A URL agentx stored carries no user and no token (`source add`
 // canonicalises it first), and one that does not parse back to itself did
@@ -138,7 +138,7 @@ func sourceRemotesHint(orphans, forks []string, hub string) string {
 // not the remote's name, since it is what the hint's `source remove <id>`
 // accepts.
 func remoteSubject(id, url string) string {
-	if parsed, err := source.Parse(url); err == nil && !parsed.Stripped && parsed.URL == url {
+	if parsed, err := source.Parse(url); err == nil && !parsed.Stripped && parsed.GitURL() == url {
 		return url
 	}
 	return id

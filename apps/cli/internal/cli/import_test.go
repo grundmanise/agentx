@@ -868,15 +868,16 @@ func TestHubRepository(t *testing.T) {
 }
 
 // TestKeepHubRemote: settings an import writes keep this machine's
-// hub, its URL and what it found it can do there, when theirs
-// names the same repository, and keep their own otherwise.
+// hub, its address and what it found it can do there, when theirs
+// names the same repository, and keep their own otherwise, and the address
+// of a shared source both hold.
 func TestKeepHubRemote(t *testing.T) {
 	t.Parallel()
 	const shared = "https://github.com/acme/skills"
 	cloud := home.Source{URL: "https://github.com/me/agentx-hub", Hub: true, Access: home.AccessReadOnly, AccessChecked: "2026-10-02T10:00:00Z"}
-	here := home.Settings{Sources: []home.Source{cloud}}
+	here := home.Settings{Sources: []home.Source{{URL: shared, Address: "ssh://git@github.com/acme/skills"}, cloud}}
 	for _, c := range []struct {
-		name, theirs, want string
+		name, theirs, want string // the address of theirs, and of the hub kept
 	}{
 		{"its SSH URL", "ssh://git@github.com/me/agentx-hub", cloud.URL},
 		{"its own URL", cloud.URL, cloud.URL},
@@ -885,11 +886,17 @@ func TestKeepHubRemote(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			s := home.Settings{Sources: []home.Source{{URL: shared}, {URL: c.theirs, Hub: true}}}
+			theirs, err := source.Parse(c.theirs)
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := home.Settings{Sources: []home.Source{{URL: shared}, {URL: theirs.URL, Address: theirs.Address, Hub: true}}}
 			sort.Slice(s.Sources, func(i, j int) bool { return s.Sources[i].URL < s.Sources[j].URL })
+			keepAddresses(&s, here)
 			keepHubRemote(&s, here)
 			entry, _ := hubEntry(s)
-			equal(t, "the hub", entry.URL, c.want)
+			equal(t, "the shared source's address", s.Sources[s.FindSource(shared)].Address, here.Sources[0].Address)
+			equal(t, "the hub", entry.GitURL(), c.want)
 			if c.want == cloud.URL {
 				equal(t, "its access", entry.Access, cloud.Access)
 			} else {
@@ -1045,8 +1052,10 @@ func TestValidSettingsCoversEveryFieldOfTheSettings(t *testing.T) {
 		"Settings.Sources":            "badSources",
 		"Settings.CopyMode":           "badCopyMode",
 		"Source.URL":                  "sourceRefusal, through badSourceURL",
+		"Source.Address":              "sourceRefusal, through source.Parse: another address of the URL",
 		"Source.Alias":                "sourceRefusal, through badSourceURL",
 		"Source.Hub":                  "sourcesRefusal: on one entry at most, no shared source of its repository",
+		"Source.Default":              "sourcesRefusal: on one entry at most",
 		"Source.Pin":                  "sourceRefusal, through source.ValidRef",
 		"Source.Access":               "sourceRefusal: writable, read-only or absent; an import then forgets it",
 		"Source.AccessChecked":        "sourceRefusal, through fetchTime; an import then forgets it",

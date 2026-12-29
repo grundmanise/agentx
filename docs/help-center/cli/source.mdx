@@ -60,7 +60,7 @@ agentx source add owner/repo#v2
 - Without a pin, the source follows the repository's default branch. `#HEAD` does the same.
 - A `tree` URL, or a link to a `SKILL.md`, pins the ref it names, unless that ref is the default branch. For a branch with a slash in its name, such as `release/1.x`, use `#release/1.x`.
 - A link to the source's default branch, such as `https://github.com/owner/repo/tree/main/skills` when `main` is the default branch, pins nothing. It adds a new source unpinned, and a source you already added keeps its pin. The same goes for `agentx source skills`, `agentx source fetch` and [`agentx skill add`](/cli/skill#install-from-a-link).
-- To change the pin, add the source again with the new ref. If you add it again without a ref, agentx removes the pin.
+- To change the pin, add the source again with the new ref. If you add it again by the same URL without a ref, agentx removes the pin.
 - `agentx source fetch` and `agentx source skills` keep the pin. Given another `#<ref>`, or a link to a branch that is neither the pin nor the default branch, they stop with exit code 1.
 - `agentx source list` shows the pin in its branch column.
 
@@ -68,7 +68,15 @@ agentx source add owner/repo#v2
 
 The fetch runs with your own git, so the credential helper, SSH key and URL rewrites you use in a terminal apply here too. A private repository you can already clone just works.
 
-Add each source by the URL agentx should fetch from and push to. To fetch a source over HTTPS and push to it over SSH, set Git's own `url.<base>.pushInsteadOf`, for example `git config --global url.git@github.com:.pushInsteadOf https://github.com/`.
+Add each source by the URL agentx should fetch from and push to. A repository is one source whether you add it over SSH or HTTPS. To switch, add it again by the other URL:
+
+```sh
+agentx source add git@github.com:owner/repo.git
+```
+
+agentx checks your write access again. The source keeps its pin, its skills and its place as the default source. Every command takes either URL.
+
+To fetch a source over HTTPS and push to it over SSH, set Git's own `url.<base>.pushInsteadOf`, for example `git config --global url.git@github.com:.pushInsteadOf https://github.com/`.
 
 Keep tokens out of the URL. If a URL holds a user name, a password or a token, agentx drops it and warns you. In an SSH URL, agentx keeps the user name, such as `git@`, and drops only a password. Store the credential in a Git credential helper instead:
 

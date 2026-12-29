@@ -102,7 +102,7 @@ func TestExportToAMachineAndImportFromIt(t *testing.T) {
 		}
 	}
 	cloud := doc["settings"].(map[string]any)
-	equal(t, "the cloud snapshot's sources", fmt.Sprint(cloud["sources"]), "[map[hub:true url:ssh://git@example.com/me/agentx-hub]]")
+	equal(t, "the cloud snapshot's sources", fmt.Sprint(cloud["sources"]), "[map[address:ssh://git@example.com/me/agentx-hub hub:true url:https://example.com/me/agentx-hub]]")
 	equal(t, "its MCP servers and plugins", fmt.Sprint(doc["mcp_servers"], doc["plugins"]), "[] []")
 	equal(t, "the commit's subject", remoteGit(t, a, remote, "log", "-1", "--format=%s", tip), "Save cloud snapshot")
 	equal(t, "the commit's trailers", fmt.Sprintf("%+v", machineOperation(t, a, remote, tip)), fmt.Sprintf("%+v", lineage.OperationTrailers{Operation: "export"}))

@@ -424,8 +424,12 @@ func (sc skillContext) absentWarnings(inv *invocation, libs []scan.LibrarySkill)
 // absentNotice is what is said of one managed skill the library no longer
 // holds, as absentWarnings says it: what is wrong, and the two ways out. A
 // command that cannot work on such a skill refuses with the same words,
-// the ways out as its hint.
+// the ways out as its hint. A skill whose library entry is a symlink to a
+// folder that is missing is said to miss it, as a hub skill is.
 func (sc skillContext) absentNotice(inv *invocation, name string) (what, wayOut string) {
+	if rec := sc.records[name]; inv.missingFolder(rec) {
+		return folderMissingMessage(name, inv.libraryPath(name)), relinkAgain(name)
+	}
 	from := "<source>"
 	if rec := sc.records[name]; rec.HasImport {
 		from = shellWord(rec.Import.Source)

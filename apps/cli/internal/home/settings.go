@@ -1,6 +1,7 @@
 package home
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -26,17 +27,20 @@ type Settings struct {
 }
 
 // Source is one entry of the sources list: a source by its canonical URL,
-// whether it is the hub, what git lets this machine do there,
-// the ref it is pinned to and when it was last fetched. A source is fetched
-// from and pushed to at its canonical URL.
+// the address this machine reaches it at, whether it is the hub, what git
+// lets this machine do there, the ref it is pinned to and when it was last
+// fetched. The canonical URL is the same on every machine, and the address
+// keeps the transport the user gave, see GitURL.
 //
 // Alias is a second URL of the one repository the canonical URL names:
 // another name of it whose fetches map onto the canonical URL, its old URL
 // after a rename for one; nothing sets it yet, and it is never pushed to.
 type Source struct {
 	URL           string `json:"url"`
+	Address       string `json:"address,omitempty"` // absent when it is the canonical URL
 	Alias         string `json:"alias,omitempty"`
-	Hub           bool   `json:"hub,omitempty"` // the hub, which holds one branch per fork and is fetched whole; every other source is shared
+	Hub           bool   `json:"hub,omitempty"`     // the hub, which holds one branch per fork and is fetched whole; every other source is shared
+	Default       bool   `json:"default,omitempty"` // the source a first publish goes to unless it names another; at most one source has it
 	Pin           string `json:"pin,omitempty"`
 	Access        string `json:"access,omitempty"`         // AccessWritable or AccessReadOnly, absent while unknown
 	AccessChecked string `json:"access_checked,omitempty"` // RFC 3339, when access was last checked, whatever the answer
@@ -70,9 +74,12 @@ func (s Source) AccessName() string {
 	return s.Access
 }
 
+// GitURL is the URL git fetches the source from and pushes to it at.
+func (s Source) GitURL() string { return cmp.Or(s.Address, s.URL) }
+
 // Merge is s, an entry an add has just built, completed with what prev,
 // the entry the settings held for the same source, knows and the add did
-// not find out. The add decides the canonical URL, the pin, which its
+// not find out. The add decides the address and the pin, which its
 // argument names, and the time it fetched; every other field is the
 // source's memory and is kept unless the add set it. The access is kept
 // or replaced as a pair with the time of its check, so that an add whose
@@ -89,6 +96,7 @@ func (s Source) Merge(prev Source) Source {
 	if s.DefaultBranch == "" {
 		s.DefaultBranch = prev.DefaultBranch
 	}
+	s.Default = prev.Default
 	if prev.Added != "" {
 		s.Added = prev.Added
 	}
@@ -114,6 +122,25 @@ func (s *Settings) SetSource(src Source) {
 		s.Sources = append(s.Sources, src)
 	}
 	sort.Slice(s.Sources, func(i, j int) bool { return s.Sources[i].URL < s.Sources[j].URL })
+}
+
+// SetDefault makes the source with the canonical URL the Default, in place
+// of any other; "" leaves none.
+func (s *Settings) SetDefault(url string) {
+	for i := range s.Sources {
+		s.Sources[i].Default = url != "" && s.Sources[i].URL == url
+	}
+}
+
+// DefaultSource is the source a first publish goes to unless it names
+// another. ok is false when the user picked none.
+func (s Settings) DefaultSource() (entry Source, ok bool) {
+	for _, src := range s.Sources {
+		if src.Default && !src.Hub {
+			return src, true
+		}
+	}
+	return Source{}, false
 }
 
 // RemoveSource deletes the entry with the canonical URL, if any.

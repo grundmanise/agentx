@@ -352,7 +352,7 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 			}
 			ev.Skills = &n
 			inv.out.emit(ev)
-			inv.out.done("re-fetched " + inv.out.paint(heading, entry.URL) + ": " + inv.out.paint(noteStyle, plural(n, "skill")))
+			inv.out.done("re-fetched " + inv.out.paint(heading, entry.GitURL()) + ": " + inv.out.paint(noteStyle, plural(n, "skill")))
 			continue
 		}
 		n := len(listing.Skills)
@@ -418,7 +418,7 @@ func (inv *invocation) stampFetched(ctx context.Context, m *home.Mutation, gitDi
 func fetchRefusal(failed []source.Result, total int) error {
 	urls := make([]string, len(failed))
 	for i, res := range failed {
-		urls[i] = res.Source.URL
+		urls[i] = res.Source.GitURL()
 	}
 	st := commonStatus(failed)
 	if len(failed) == 1 {
@@ -472,15 +472,15 @@ func fetchFailure(res source.Result) (message, hint string) {
 func fetchRefused(res source.Result) *failure {
 	var f *failure
 	if !errors.As(sourceFailure(res.Err, res.Source), &f) {
-		return refuse(exitSource, res.Source.URL+": "+res.Err.Error(), "")
+		return refuse(exitSource, res.Source.GitURL()+": "+res.Err.Error(), "")
 	}
 	message := f.message
-	if !strings.Contains(message, res.Source.URL) {
+	if !strings.Contains(message, res.Source.GitURL()) {
 		// A local git failure is mapped by the exit code table alone, which
 		// knows no URL. In a run over several sources a warning that names
 		// none says nothing about which source it is about, and the refusal
 		// promises that the warnings name each failure.
-		message = res.Source.URL + ": " + message
+		message = res.Source.GitURL() + ": " + message
 	}
 	return refuse(f.status, message, f.hint)
 }
@@ -549,7 +549,7 @@ func sharedSources(sources []home.Source) []home.Source {
 // the settings hold. A subpath the argument carried is dropped here, since
 // a fetch covers the source whatever part of it was named.
 func target(entry home.Source) fetchTarget {
-	return fetchTarget{src: source.Source{URL: entry.URL, Ref: entry.Pin}, entry: entry}
+	return fetchTarget{src: sourceOf(entry), entry: entry}
 }
 
 // hubSkillNames is the names of the skills the hub's remote-tracking

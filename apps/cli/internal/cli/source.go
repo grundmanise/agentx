@@ -95,6 +95,7 @@ func newSourceCommand(inv *invocation) *cobra.Command {
 		RunE:        func(cmd *cobra.Command, args []string) error { return inv.sourceRead(cmd.Context(), args[0], args[1]) },
 	})
 	cmd.AddCommand(newSourceFetchCommand(inv))
+	cmd.AddCommand(newSourceDefaultCommand(inv))
 	cmd.AddCommand(&cobra.Command{
 		Use:         "remove <url|id>",
 		Short:       "Remove a source and what was fetched from it",
@@ -125,7 +126,8 @@ func newSourceAddCommand(inv *invocation) *cobra.Command {
 			"tree or SKILL.md link pins it too, unless it is the source's default branch:\n" +
 			"then a new source is added unpinned and an added one keeps its pin. A user or\n" +
 			"token in the URL is dropped. A source is fetched from and pushed to at that\n" +
-			"URL. A source holds skills in folders on one branch, unless --hub adds it\n" +
+			"URL. A repository is one source over SSH and HTTPS: adding it again by the\n" +
+			"other URL switches to it. A source holds skills in folders on one branch, unless --hub adds it\n" +
 			"as the hub, a repository with one branch per hub skill, which they are\n" +
 			"published to.",
 		Args: cobra.ExactArgs(1),
@@ -229,7 +231,13 @@ func (inv *invocation) sourceAdd(ctx context.Context, arg string, hub bool) erro
 	if i := s.FindSource(src.URL); i >= 0 {
 		entry = s.Sources[i]
 	}
-	_, _, err = inv.addSource(ctx, inv.linkPin(ctx, src, entry))
+	src = inv.linkPin(ctx, src, entry)
+	// An add at another address changes how the source is reached and keeps
+	// its pin, unless it names one.
+	if src.Ref == "" && src.Address != entry.Address {
+		src.Ref = entry.Pin
+	}
+	_, _, err = inv.addSource(ctx, src)
 	return err
 }
 
@@ -284,7 +292,7 @@ type adding struct {
 // beginAdd writes the repository and the remote of src under the lock,
 // ready for the fetch.
 func (inv *invocation) beginAdd(ctx context.Context, src source.Source) (*adding, error) {
-	a := &adding{inv: inv, src: src, want: home.Source{URL: src.URL, Pin: src.Ref}}
+	a := &adding{inv: inv, src: src, want: home.Source{URL: src.URL, Address: src.Address, Pin: src.Ref}}
 	a.started = time.Now().UTC().Format(home.AddedLayout) // a source is added when its add starts, so that adds run together keep the order they were started in
 	before, err := inv.loadSettings()
 	if err != nil {
@@ -387,7 +395,7 @@ func (a *adding) finish(ctx context.Context) (listing source.Listing, entry home
 			return cause
 		}
 		inv.out.debugf("the remote %s could not be taken back: %v", remote, err)
-		return leftBehind(cause, src.ID(), "agentx source add "+src.URL, "the repository of the source in agentx home")
+		return leftBehind(cause, src.ID(), "agentx source add "+src.GitURL(), "the repository of the source in agentx home")
 	}
 	// takeBack reverts under a lock this run is not holding, for a failure
 	// that leaves the remote written and nothing naming it. It waits for
@@ -412,7 +420,7 @@ func (a *adding) finish(ctx context.Context) (listing source.Listing, entry home
 	if err := ctx.Err(); err != nil {
 		return listing, entry, takeBack(err)
 	}
-	entry = home.Source{URL: src.URL, Pin: src.Ref, LastFetched: time.Now().UTC().Format(time.RFC3339), Added: a.started}
+	entry = home.Source{URL: src.URL, Address: src.Address, Pin: src.Ref, LastFetched: time.Now().UTC().Format(time.RFC3339), Added: a.started}
 	check.apply(&entry)
 	// The remote went in under an earlier hold of the lock. Left behind by
 	// a run that gets no further, it is a remote for a source the machine
@@ -460,7 +468,7 @@ func (a *adding) finish(ctx context.Context) (listing source.Listing, entry home
 		}
 		return listing, entry, err
 	}
-	check.report(inv, src.URL)
+	check.report(inv, src.GitURL())
 	n := len(listing.Skills)
 	ev := entryEvent(entry)
 	ev.Subpath, ev.Commit, ev.Previous, ev.Skills, ev.AccessReason = src.Subpath, listing.Commit, movedFrom(listing), &n, check.reason()
@@ -486,7 +494,7 @@ func movedFrom(listing source.Listing) string {
 // carries; a repeat says what moved, since that is the only thing the
 // command can tell the reader that they did not already know.
 func (inv *invocation) addLine(added bool, src source.Source, listing source.Listing) string {
-	name := inv.out.paint(heading, src.URL) + pinned(inv.out, src.Ref)
+	name := inv.out.paint(heading, src.GitURL()) + pinned(inv.out, src.Ref)
 	if added {
 		return "added source " + name
 	}
@@ -516,10 +524,13 @@ func (inv *invocation) sourceList(ctx context.Context) error {
 	}
 	out.print(out.paint(heading, plural(len(sources), "source")))
 	t := &table{}
-	for _, src := range sources {
-		name := "  " + src.URL
-		if src.Hub {
+	for i, src := range sources {
+		name := "  " + s.Sources[i].GitURL()
+		switch {
+		case src.Hub:
 			name += " (hub)"
+		case src.Default:
+			name += " (default)"
 		}
 		// The branch the source follows: its pin, else the branch its HEAD
 		// named at the last look, dimmed since it is only what was seen. The
@@ -632,7 +643,7 @@ func (inv *invocation) sourceSkills(ctx context.Context, arg string) error {
 		return err
 	}
 	if entry.Hub {
-		return forkSourceIs(entry.URL, entry)
+		return forkSourceIs(entry.GitURL(), entry)
 	}
 	src = inv.linkPin(ctx, src, entry)
 	if src.Ref != "" && src.Ref != entry.Pin {
@@ -665,7 +676,7 @@ func (inv *invocation) listUnadded(ctx context.Context, src source.Source) error
 	if err != nil {
 		return err
 	}
-	if f := forkSourceRefusal(s, home.Source{URL: src.URL}, inv.sshHosts(ctx)); f != nil {
+	if f := forkSourceRefusal(s, home.Source{URL: src.URL, Address: src.Address}, inv.sshHosts(ctx)); f != nil {
 		return f
 	}
 	listing, err := source.ListUnadded(ctx, inv.git, src)
@@ -673,14 +684,14 @@ func (inv *invocation) listUnadded(ctx context.Context, src source.Source) error
 	case errors.Is(err, source.ErrIncomplete):
 		// A fetch again would be refused, the source not being added: the
 		// listing is what is run again.
-		return fail(exitNotFound, src.URL+": "+err.Error(), "run 'agentx source skills "+sourceAddArg(src.URL, src.Ref)+"' again")
+		return fail(exitNotFound, src.GitURL()+": "+err.Error(), "run 'agentx source skills "+sourceAddArg(src.GitURL(), src.Ref)+"' again")
 	case errors.Is(err, source.ErrRefNotFound), errors.Is(err, source.ErrNoSubpath), errors.Is(err, source.ErrUnreachable):
 		return sourceFailure(err, src)
 	case err != nil:
 		// A failure of the run's own repository, never of the store.
 		return err
 	}
-	inv.printSourceSkills(sourceEvent{event: newEvent("source"), Source: scan.Source{ID: src.ID(), URL: src.URL}}, src, listing)
+	inv.printSourceSkills(sourceEvent{event: newEvent("source"), Source: scan.Source{ID: src.ID(), URL: src.URL, Address: src.Address}}, src, listing)
 	return nil
 }
 
@@ -693,7 +704,7 @@ func (inv *invocation) printSourceSkills(ev sourceEvent, src source.Source, list
 	id := src.ID()
 	ev.Subpath, ev.Commit, ev.Skills = src.Subpath, listing.Commit, &n
 	out.emit(ev)
-	out.print(out.paint(heading, plural(n, "skill")), " in ", out.paint(heading, src.URL), under(out, src.Subpath), " at ", short(listing.Commit))
+	out.print(out.paint(heading, plural(n, "skill")), " in ", out.paint(heading, src.GitURL()), under(out, src.Subpath), " at ", short(listing.Commit))
 	t := &table{}
 	for _, sk := range listing.Skills {
 		out.emit(sourceSkillEvent{event: newEvent("source_skill"), Source: id, Subpath: sk.Subpath, Name: sk.Name, Description: sk.Description, Tree: sk.Tree})
@@ -720,7 +731,7 @@ func (inv *invocation) sourceRead(ctx context.Context, arg, subpath string) erro
 		return err
 	}
 	if entry.Hub {
-		return forkSourceIs(entry.URL, entry)
+		return forkSourceIs(entry.GitURL(), entry)
 	}
 	if src.Ref != "" && src.Ref != entry.Pin {
 		return pinMismatch(src, entry)
@@ -733,7 +744,7 @@ func (inv *invocation) sourceRead(ctx context.Context, arg, subpath string) erro
 	}
 	read, err := source.ReadSkill(ctx, inv.git, inv.sourceRepo(src.URL), src, dir)
 	if errors.Is(err, source.ErrNoSkill) {
-		return fail(exitNotFound, src.URL+" holds no skill at "+quotedPath(subpath), "run 'agentx source skills "+src.URL+"' to see its skills")
+		return fail(exitNotFound, src.GitURL()+" holds no skill at "+quotedPath(subpath), "run 'agentx source skills "+src.GitURL()+"' to see its skills")
 	} else if err != nil {
 		return sourceFailure(err, pinned)
 	}
@@ -749,7 +760,7 @@ func (inv *invocation) sourceRead(ctx context.Context, arg, subpath string) erro
 	// they are sanitised for the terminal, as source skills sanitises them.
 	name := sanitised(read.Name)
 	inv.summary = "SKILL.md of " + name
-	out.print("SKILL.md of ", out.paint(heading, name), " in ", out.paint(heading, src.URL), under(out, sanitised(dir)), " at ", short(read.Commit))
+	out.print("SKILL.md of ", out.paint(heading, name), " in ", out.paint(heading, src.GitURL()), under(out, sanitised(dir)), " at ", short(read.Commit))
 	t := &table{}
 	f.row(t)
 	out.render(t, "  ")
@@ -765,13 +776,13 @@ func (inv *invocation) sourceRead(ctx context.Context, arg, subpath string) erro
 // the tracking configuration of every fork branch that names it, see
 // removeHub.
 func (inv *invocation) sourceRemove(ctx context.Context, arg string) error {
-	id, url, err := inv.sourceToRemove(ctx, arg)
+	id, src, err := inv.sourceToRemove(ctx, arg)
 	if err != nil {
 		return err
 	}
 	if s, err := inv.loadSettings(); err != nil {
 		return err
-	} else if i := s.FindSource(url); i >= 0 && s.Sources[i].Hub {
+	} else if i := s.FindSource(src.URL); i >= 0 && s.Sources[i].Hub {
 		return inv.removeHub(ctx, s.Sources[i])
 	}
 	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
@@ -792,18 +803,18 @@ func (inv *invocation) sourceRemove(ctx context.Context, arg string) error {
 		if err != nil {
 			return err
 		}
-		s.RemoveSource(url)
+		s.RemoveSource(src.URL)
 		if err := home.SaveSettings(inv.dirs.Home, s); err != nil {
 			return err
 		}
-		inv.dropArrivals(url)
+		inv.dropArrivals(src.URL)
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	inv.out.emit(sourceEvent{event: newEvent("source"), Source: scan.Source{ID: id, URL: url}})
-	what := url
+	inv.out.emit(sourceEvent{event: newEvent("source"), Source: scan.Source{ID: id, URL: src.URL, Address: src.Address}})
+	what := src.GitURL()
 	if what == "" {
 		what = id
 	}
@@ -815,31 +826,29 @@ func (inv *invocation) sourceRemove(ctx context.Context, arg string) error {
 // entry when there is one, else what this machine still holds under that
 // id, since an add cut short before its settings write leaves the source's
 // repository, or for the hub its remote in the store, that only remove can
-// clean up.
-func (inv *invocation) sourceToRemove(ctx context.Context, arg string) (id, url string, err error) {
+// clean up. src is empty for an id only the machine still holds.
+func (inv *invocation) sourceToRemove(ctx context.Context, arg string) (id string, src source.Source, err error) {
 	src, entry, findErr := inv.findSource(ctx, arg)
 	if findErr == nil {
-		return source.ID(entry.URL), entry.URL, nil
+		return source.ID(entry.URL), src, nil
 	}
 	if !errors.Is(findErr, errNotAdded) {
-		return "", "", findErr
+		return "", src, findErr
 	}
-	if source.IsID(arg) {
-		id = arg
-	} else {
-		id, url = src.ID(), src.URL
+	if id = arg; !source.IsID(arg) {
+		id = src.ID()
 	}
 	if source.HasRepo(inv.dirs.Home, id) {
-		return id, url, nil
+		return id, src, nil
 	}
 	gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
 	if err != nil {
-		return "", "", storeFailure(err)
+		return "", src, storeFailure(err)
 	}
 	if exists && source.Present(ctx, inv.git, gitDir, id) {
-		return id, url, nil
+		return id, src, nil
 	}
-	return "", "", findErr
+	return "", src, findErr
 }
 
 // sourceRepo is the repository of the shared source at url, see
@@ -849,8 +858,9 @@ func (inv *invocation) sourceRepo(url string) string {
 }
 
 // findSource resolves a source id or URL to its settings entry. An id must
-// match an entry; a URL is parsed and may carry a subpath. Neither being
-// known is exit 5.
+// match an entry; a URL is parsed and may carry a subpath, and names its
+// repository over whichever transport it is given. The source returned has
+// the address the entry holds. Neither being known is exit 5.
 func (inv *invocation) findSource(ctx context.Context, arg string) (source.Source, home.Source, error) {
 	s, err := inv.loadSettings()
 	if err != nil {
@@ -859,7 +869,7 @@ func (inv *invocation) findSource(ctx context.Context, arg string) (source.Sourc
 	if source.IsID(arg) {
 		for _, entry := range s.Sources {
 			if source.ID(entry.URL) == arg {
-				return source.Source{URL: entry.URL}, entry, nil
+				return source.Source{URL: entry.URL, Address: entry.Address}, entry, nil
 			}
 		}
 		return source.Source{}, home.Source{}, inv.unknownID(ctx, arg)
@@ -869,9 +879,10 @@ func (inv *invocation) findSource(ctx context.Context, arg string) (source.Sourc
 		return src, home.Source{}, err
 	}
 	if i := s.FindSource(src.URL); i >= 0 {
+		src.Address = s.Sources[i].Address
 		return src, s.Sources[i], nil
 	}
-	return src, home.Source{}, fail(exitNotFound, "no source "+src.URL, "run 'agentx source add "+src.URL+"' to add it").(*failure).wrap(errNotAdded)
+	return src, home.Source{}, fail(exitNotFound, "no source "+src.GitURL(), "run 'agentx source add "+src.GitURL()+"' to add it").(*failure).wrap(errNotAdded)
 }
 
 // errNotAdded marks the refusal of a source that has no settings entry, so
@@ -940,9 +951,9 @@ func (inv *invocation) isDefaultBranch(ctx context.Context, src source.Source, r
 	if recorded != "" && src.Ref == recorded {
 		return true
 	}
-	branch, err := inv.git.DefaultBranch(ctx, src.URL)
+	branch, err := inv.git.DefaultBranch(ctx, src.GitURL())
 	if err != nil {
-		inv.out.debugf("reading the default branch of %s: %v", src.URL, err)
+		inv.out.debugf("reading the default branch of %s: %v", src.GitURL(), err)
 		return false
 	}
 	return branch != "" && branch == src.Ref
@@ -953,8 +964,8 @@ func (inv *invocation) isDefaultBranch(ctx context.Context, src source.Source, r
 // another ref asks for something the command does not do; changing a pin
 // is what source add is for.
 func pinMismatch(src source.Source, entry home.Source) error {
-	return fail(exitUsage, fmt.Sprintf("%s is pinned to %q, not %q", src.URL, entry.Pin, src.Ref),
-		"run 'agentx source add "+src.URL+"#"+src.Ref+"' to change the pin")
+	return fail(exitUsage, fmt.Sprintf("%s is pinned to %q, not %q", src.GitURL(), entry.Pin, src.Ref),
+		"run 'agentx source add "+src.GitURL()+"#"+src.Ref+"' to change the pin")
 }
 
 // sourceFailure maps a source package error to the exit code table.
@@ -962,9 +973,9 @@ func sourceFailure(err error, src source.Source) error {
 	msg := err.Error()
 	switch {
 	case errors.Is(err, source.ErrRefNotFound):
-		what := fmt.Sprintf("%s has no ref %q", src.URL, src.Ref)
+		what := fmt.Sprintf("%s has no ref %q", src.GitURL(), src.Ref)
 		if src.Ref == "" {
-			what = src.URL + " has no branch to follow"
+			what = src.GitURL() + " has no branch to follow"
 		}
 		return fail(exitNotFound, what+": "+trimGit(msg), "pin a branch, tag or commit that exists in the source")
 	case errors.Is(err, source.ErrIncomplete):
@@ -972,20 +983,20 @@ func sourceFailure(err error, src source.Source) error {
 		// machine with its pin, and fetching it again is what fills in what
 		// is missing. An add would also rewrite the pin to whatever this
 		// argument happened to say.
-		return fail(exitNotFound, fmt.Sprintf("%s: %s", src.URL, msg), "run 'agentx source fetch "+src.URL+"' to fetch it again")
+		return fail(exitNotFound, fmt.Sprintf("%s: %s", src.GitURL(), msg), "run 'agentx source fetch "+src.GitURL()+"' to fetch it again")
 	case errors.Is(err, source.ErrNoSubpath):
-		return fail(exitNotFound, fmt.Sprintf("%s: %s", src.URL, msg), "name a directory of the repository")
+		return fail(exitNotFound, fmt.Sprintf("%s: %s", src.GitURL(), msg), "name a directory of the repository")
 	case errors.Is(err, source.ErrNotFetched):
 		// The source is in the settings, which an import leaves without
 		// anything fetched, and src.Ref is the pin they hold. source add
 		// writes the pin its argument names, so the bare URL would unpin it.
-		return fail(exitNotFound, msg, "run 'agentx source add "+sourceAddArg(src.URL, src.Ref)+"' to fetch it")
+		return fail(exitNotFound, msg, "run 'agentx source add "+sourceAddArg(src.GitURL(), src.Ref)+"' to fetch it")
 	case errors.Is(err, source.ErrUnreachable):
 		hint := "check the URL and that you can reach it; a private repository needs a git credential helper (git config credential.helper) or an SSH key"
 		if src.Stripped {
 			hint = "the user or token in the URL was dropped and agentx never stores credentials: put them in a git credential helper (git config credential.helper) and add the source again"
 		}
-		return fail(exitSource, fmt.Sprintf("%s: %s", src.URL, trimGit(msg)), hint)
+		return fail(exitSource, fmt.Sprintf("%s: %s", src.GitURL(), trimGit(msg)), hint)
 	}
 	// What is left is the store's own git failing on a local read.
 	return storeFailure(err)

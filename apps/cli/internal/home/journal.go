@@ -199,8 +199,19 @@ func (m *Mutation) hiddenIn(dir, kind string) string {
 
 // ReplaceFile stages data for the live file path.
 func (m *Mutation) ReplaceFile(path string, data []byte) error {
-	staged := m.StagePath()
-	if err := writeAtomic(staged, data); err != nil {
+	return m.replaceFrom(m.StagePath(), path, data, 0o600)
+}
+
+// ReplaceFileIn stages data for the file called name of the skill folder
+// dir, beside the folder, which may be on another file system than agentx
+// home.
+func (m *Mutation) ReplaceFileIn(dir, name string, data []byte) error {
+	return m.replaceFrom(m.Sibling(dir, "staged"), filepath.Join(dir, name), data, 0o644)
+}
+
+// replaceFrom writes data at staged, to be renamed over the live file path.
+func (m *Mutation) replaceFrom(staged, path string, data []byte, perm fs.FileMode) error {
+	if err := WriteFile(staged, data, perm); err != nil {
 		return err
 	}
 	old, err := hashFile(path)

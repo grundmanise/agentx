@@ -62,7 +62,7 @@ const (
 const phasePublish = "publish"
 
 func newSkillPublishCommand(inv *invocation) *cobra.Command {
-	var message string
+	var message, to string
 	cmd := &cobra.Command{
 		Use:         "publish [<name>...]",
 		Short:       "Publish edits to the source or the hub",
@@ -86,13 +86,17 @@ func newSkillPublishCommand(inv *invocation) *cobra.Command {
 			"the source it is installed from, changing its folder alone, and the commit is\n" +
 			"pushed there. No hub is needed. When the source changed the skill\n" +
 			"since it was installed, nothing is pushed: run 'agentx skill update <name>'\n" +
-			"first, then publish again.",
+			"first, then publish again.\n\n" +
+			"A skill made on this machine is published to a source with --to, or, on a\n" +
+			"machine with no hub, to the Default, see 'agentx source default'. It goes to\n" +
+			"skills/<name> there, and is a skill of that source from then on.",
 		Example: examples(
 			"agentx skill publish release-notes", "publish a hub skill",
 			"agentx skill publish release-notes triage", "publish two, a new one included, in one push",
 			"agentx skill publish release-notes -m \"Cover reverted PRs\"", "with your own commit message",
 			"agentx skill publish", "every hub skill the hub holds",
 			"agentx skill publish pdf", "push edits of a shared source's skill to it",
+			"agentx skill publish release-notes --to you/skills", "publish a new skill to a source",
 		),
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -102,11 +106,50 @@ func newSkillPublishCommand(inv *invocation) *cobra.Command {
 			if err := checkMessage(message); err != nil {
 				return err
 			}
-			return inv.publish(cmd.Context(), args, message)
+			if cmd.Flags().Changed("to") && to == "" {
+				return fail(exitUsage, "--to needs a source", "")
+			}
+			return inv.publishTo(cmd.Context(), args, to, message)
 		},
 	}
+	cmd.Flags().StringVar(&to, "to", "", "the source to publish a new skill to")
 	cmd.Flags().StringVarP(&message, "message", "m", "", "the message of the commit that records the edits, in place of the one agentx writes; its first line is the subject")
 	return cmd
+}
+
+// publishTo publishes the skills called named to where they go: with to, or
+// on a machine with a Default and no hub, one new skill goes to that
+// source, see publishFirst; every other publish is publish's.
+func (inv *invocation) publishTo(ctx context.Context, named []string, to, message string) error {
+	named = publishNames(named)
+	if to != "" && len(named) != 1 {
+		return fail(exitUsage, "--to publishes one skill at a time", "")
+	}
+	if len(named) != 1 {
+		return inv.publish(ctx, named, message)
+	}
+	if to == "" {
+		if _, _, hub, err := inv.hubSource(); err != nil {
+			return err
+		} else if hub {
+			return inv.publish(ctx, named, message)
+		}
+	}
+	shared, err := inv.publishable(ctx, named)
+	switch {
+	case err != nil:
+		return err
+	case shared && to == "":
+		return inv.publishShared(ctx, named[0], message)
+	}
+	entry, ok, err := inv.publishTarget(ctx, to)
+	switch {
+	case err != nil:
+		return err
+	case !ok:
+		return refuse(exitRefused, "no source to publish "+sanitised(named[0])+" to", "")
+	}
+	return inv.publishFirst(ctx, named[0], entry, message)
 }
 
 // checkMessage refuses, before anything is looked up, a message -m gives

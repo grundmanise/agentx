@@ -67,7 +67,7 @@ func (inv *invocation) skillShow(ctx context.Context, arg, configuration string)
 	for _, part := range []func() error{
 		func() error { return inv.diffOf(ctx, gitDir, rec, held, arg, "") },
 		func() error { return inv.diffUpdateOf(ctx, gitDir, rec, held, arg) },
-		func() error { return inv.historyOf(ctx, gitDir, rec, held, arg) },
+		func() error { return inv.historyOf(ctx, gitDir, rec, held, arg, false) },
 		func() error { return inv.pendingConflictOf(ctx, gitDir, rec, arg) },
 	} {
 		err := part()

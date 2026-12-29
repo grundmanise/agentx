@@ -69,7 +69,36 @@ func entryFolder(libPath string) string {
 	return libPath
 }
 
-// folderMissing refuses a command that needs the files of the hub skill
+// personFolder is the skill folder, by its real path, of the skill called
+// name when its library entry is a symlink to a folder of the person's own.
+// ok is false for an entry that is no symlink or leads to nothing, and for
+// one that leads where agentx keeps no skill folder: into another tool's
+// folder, a client's skills directory, agentx home or another skill's
+// folder.
+func (inv *invocation) personFolder(name string) (folder string, ok bool) {
+	libPath := inv.libraryPath(name)
+	if entryFolder(libPath) == libPath || inv.skillshareLink(libPath) {
+		return "", false
+	}
+	folder, ok = skillFolder(libPath)
+	if !ok || inv.placeRefusal(folder, name, false) != nil || inv.clientDirUse(filepath.Dir(folder), "") != nil {
+		return "", false
+	}
+	return folder, true
+}
+
+// missingFolder reports whether the folder that holds the files of the
+// skill whose branch is rec is missing: a hub skill's skill folder, or the
+// folder the library entry of a skill of a source is a symlink to.
+func (inv *invocation) missingFolder(rec lineage.Record) bool {
+	libPath := inv.libraryPath(rec.Name)
+	if _, ok := skillFolder(libPath); ok {
+		return false
+	}
+	return rec.Kind == lineage.KindFork || entryFolder(libPath) != libPath
+}
+
+// folderMissing refuses a command that needs the files of the skill
 // called name, whose skill folder is missing, see skillFolder, exit code 6.
 // agentx never looks for a folder that moved: skill relink points the
 // library entry at a folder, and lays the branch tip out in one that is
@@ -78,7 +107,7 @@ func folderMissing(name, libPath string) error {
 	return fail(exitRefused, folderMissingMessage(name, libPath), relinkAgain(name))
 }
 
-// folderMissingMessage says that the skill folder of the hub skill called
+// folderMissingMessage says that the skill folder of the skill called
 // name, whose library entry is libPath, is missing.
 func folderMissingMessage(name, libPath string) string {
 	return sanitised(name) + "'s skill folder " + quotedPath(entryFolder(libPath)) + " is missing"
@@ -413,22 +442,18 @@ type tipLaying struct {
 // commit's skill directory into its skill folder, as an update writes a
 // managed skill's library directory: a ref step, which moves the branch,
 // so that recovery puts back the version the branch names and no other;
-// unless the folder holds the commit already, t.held, the removal of the
-// folder, retained beside it until the mutation is verified, and the
-// publish of the new content, staged beside the folder with the files git
-// ignores in it, a .git at its root and t.kept carried in, but for a path
-// the commit holds, whose file replaces the ignored one as git checkout
-// replaces it; and the refresh of every copy placement that held what the
-// library held. It returns the mutation, for the command to
-// add steps of its own to and apply, and discard, which gives it up with
-// what it staged when the command fails before applying it.
-func (inv *invocation) layTipJournal(ctx context.Context, f forkSite, t tipLaying) (*home.Mutation, func(), error) {
+// unless the folder holds the commit already, t.held, the replacement of
+// the folder, with the files git ignores in it and t.kept carried over,
+// see replaceFolder; and the refresh of every copy placement that held what
+// the library held. It returns the mutation, for the command to add steps
+// of its own to and apply.
+func (inv *invocation) layTipJournal(ctx context.Context, f forkSite, t tipLaying) (*home.Mutation, error) {
 	// A command killed before its journal was written left what it staged
 	// with nothing to name it: beside the folder, and beside each copy it
 	// was refreshing. All of it is swept before anything is staged.
 	edit, err := inv.beginSettings()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	recorded := edit.copiesOf(f.name)
 	parent := filepath.Dir(f.folder)
@@ -440,35 +465,50 @@ func (inv *invocation) layTipJournal(ctx context.Context, f forkSite, t tipLayin
 	}
 	m := home.NewMutation(inv.dirs.Home)
 	m.Ref(f.gitDir, f.rec.Ref, f.rec.Commit, t.commit)
-	discard := m.Discard
 	if !t.held {
-		staged := m.Sibling(f.folder, "staged")
-		discard = func() {
-			_ = home.RemoveTree(staged)
+		if err := replaceFolder(m, f.folder, t.now.captured, t.laid, t.lay, append(slices.Clip(t.now.ignored), t.kept...)); err != nil {
 			m.Discard()
+			return nil, err
 		}
-		carried := append(slices.Clip(t.now.ignored), t.kept...)
-		if lexists(filepath.Join(f.folder, ".git")) {
-			carried = append(carried, ".git")
-		}
-		fingerprint, err := stageVersion(staged, t.lay, t.laid, f.folder, carried)
-		if err != nil {
-			discard()
-			return nil, nil, libraryFailure(parent, err)
-		}
-		m.Remove(f.folder, t.now.captured)
-		m.Publish(f.folder, staged, fingerprint)
 	}
 	if len(recorded) > 0 {
 		placed, err := t.placed()
 		if err != nil {
-			discard()
-			return nil, nil, err
+			m.Discard()
+			return nil, err
 		}
 		*t.done = placements{}
 		inv.refreshCopies(ctx, m, f.gitDir, f.name, t.laid, placed, t.lay, recorded, t.done)
 	}
-	return m, discard, nil
+	return m, nil
+}
+
+// replaceFolder plans, into m, the replacement of the skill's folder,
+// whose state is captured, by the version laid, which lay lays out: the
+// removal of the folder, retained beside it until the mutation is
+// verified, and the publish of the new content, see moveFolder.
+func replaceFolder(m *home.Mutation, folder, captured string, laid version, lay func(dest string) error, carried []string) error {
+	return moveFolder(m, folder, folder, captured, laid, lay, carried)
+}
+
+// moveFolder plans, into m, the replacement of the skill's folder from,
+// whose state is captured, by the version laid in the folder to: the new
+// content is staged beside to with carried and a .git at from's root
+// carried over, but for a path the version holds, whose file replaces the
+// carried one as git checkout replaces it.
+func moveFolder(m *home.Mutation, from, to, captured string, laid version, lay func(dest string) error, carried []string) error {
+	if lexists(filepath.Join(from, ".git")) {
+		carried = append(slices.Clip(carried), ".git")
+	}
+	staged := m.Sibling(to, "staged")
+	fingerprint, err := stageVersion(staged, lay, laid, from, carried)
+	if err != nil {
+		_ = home.RemoveTree(staged)
+		return libraryFailure(filepath.Dir(to), err)
+	}
+	m.Remove(from, captured)
+	m.Publish(to, staged, fingerprint)
+	return nil
 }
 
 // dirPlaceable is the content at dir, for a placement of the skill called
@@ -489,8 +529,8 @@ func forkWarning(f forkSite) string {
 	return folderMissingMessage(f.name, f.libPath) + "; " + relinkAgain(f.name)
 }
 
-// folderMissingEntries are the library_skill events of the hub skills of
-// sc whose skill folder is missing, see skillFolder, sorted by name, but
+// folderMissingEntries are the library_skill events of the skills of
+// sc whose skill folder is missing, see missingFolder, sorted by name, but
 // for a skill of listed, the library skills the caller read, whose folder
 // came back meanwhile. The library lists no skill for them, there being
 // no folder to read, but each is still the user's, so a listing reports
@@ -502,14 +542,11 @@ func (sc skillContext) folderMissingEntries(inv *invocation, listed []scan.Libra
 	for _, name := range slices.Sorted(maps.Keys(sc.records)) {
 		rec := sc.records[name]
 		libPath := inv.libraryPath(name)
-		if rec.Kind != lineage.KindFork || slices.ContainsFunc(listed, func(l scan.LibrarySkill) bool { return l.Name == name }) {
-			continue
-		}
-		if _, ok := skillFolder(libPath); ok {
+		if slices.ContainsFunc(listed, func(l scan.LibrarySkill) bool { return l.Name == name }) || !inv.missingFolder(rec) {
 			continue
 		}
 		ev := skillFromLibrary(scan.LibrarySkill{Name: name, Path: libPath}, rec, true, sc.sources, sc.hub, []placementEvent{}, observation{})
-		ev.FolderMissing = true
+		ev.FolderMissing, ev.State = true, ""
 		events = append(events, ev)
 	}
 	return events
@@ -534,7 +571,8 @@ func (inv *invocation) forkWarnings(records map[string]lineage.Record, except st
 }
 
 // listLineage is lineage.List for a command, which reads the branches of
-// the store at gitDir, and, the first time this run reads them, warns of
+// the store at gitDir, with the upstream each published fork follows, see
+// followUpstreams, and, the first time this run reads them, warns of
 // every hub skill whose skill folder is missing, see forkWarnings, so that
 // it is named by whatever command runs next, not only by skill list. It
 // reads files alone for the warnings. A command whose own output carries
@@ -542,6 +580,9 @@ func (inv *invocation) forkWarnings(records map[string]lineage.Record, except st
 // again, skill place, sets forksWarned first.
 func (inv *invocation) listLineage(ctx context.Context, gitDir string) (map[string]lineage.Record, error) {
 	records, err := lineage.List(ctx, inv.git, gitDir)
+	if err == nil {
+		err = inv.followUpstreams(records)
+	}
 	if err == nil && !inv.forksWarned {
 		inv.forksWarned = true
 		for _, w := range inv.forkWarnings(records, "") {

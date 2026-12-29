@@ -4,6 +4,7 @@
 package source
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -16,10 +17,12 @@ import (
 )
 
 // Source is one parsed source URL: the canonical URL that identifies the
-// source, the subpath a listing is scoped to and the ref the source is
-// pinned to. The URL never carries a user or a token.
+// source, the address git reaches it at, the subpath a listing is scoped to
+// and the ref the source is pinned to. Neither the URL nor the address
+// carries a token.
 type Source struct {
-	URL      string // the canonical clone URL
+	URL      string // the canonical URL, the same over every transport
+	Address  string // what git fetches from and pushes to, "" when it is URL; see GitURL
 	Subpath  string // a directory inside the repository, "" for the whole of it
 	Ref      string // the pinned branch, tag or commit, "" for the remote's default branch
 	Stripped bool   // a user or token was removed from the input
@@ -33,6 +36,9 @@ type Source struct {
 // ID is the source's id: the first 16 hex characters of the SHA-256 of its
 // canonical URL. It names the remote and the ref in the store.
 func (s Source) ID() string { return ID(s.URL) }
+
+// GitURL is the URL git fetches the source from and pushes to it at.
+func (s Source) GitURL() string { return cmp.Or(s.Address, s.URL) }
 
 // ID derives the source id of a canonical URL.
 func ID(canonical string) string {
@@ -84,9 +90,10 @@ var githubPages = map[string]bool{
 // subpath. The host is lowercased and loses its trailing dot and a port
 // that is its scheme's default, a .git suffix and a trailing slash are
 // dropped, the path keeps its percent escapes, and an embedded user or
-// token is removed. Anything else is an ErrForm. The canonical URL of what
-// Parse accepts parses back to itself: it is the source's identity, printed
-// by source list and read back by source remove and source skills.
+// token is removed: that is the address git is given, which keeps the
+// transport and, over SSH, the user. The canonical URL is the source's
+// identity, one for a repository however it is addressed, see identity, and
+// parses back to itself. Anything else is an ErrForm.
 func Parse(input string) (Source, error) {
 	var s Source
 	raw := strings.TrimSpace(input)
@@ -309,7 +316,7 @@ func (s *Source) fromURL(raw, display string) error {
 	// is where the duplicate belongs.
 	var repo, rest []string
 	switch hostname {
-	case "github.com", "www.github.com":
+	case "github.com", "www.github.com", "ssh.github.com":
 		if len(segments) < 2 {
 			return fmt.Errorf("%w: a GitHub URL needs owner/repo", ErrForm)
 		}
@@ -379,13 +386,33 @@ func (s *Source) fromURL(raw, display string) error {
 		return fmt.Errorf("%w: no repository name in %s", ErrForm, display)
 	}
 	repo[len(repo)-1] = last
+	s.URL = identity(scheme, hostname, host, port != "") + "/" + joinPath(repo)
 	if u.User != nil {
 		// User.String escapes the name, so that a user carrying an @ or a
-		// slash does not turn the canonical URL into a different one.
+		// slash does not turn the address into a different one.
 		host = u.User.String() + "@" + host
 	}
-	s.URL = scheme + "://" + host + "/" + joinPath(repo)
+	if address := scheme + "://" + host + "/" + joinPath(repo); address != s.URL {
+		s.Address = address
+	}
 	return nil
+}
+
+// identity is the scheme and host of the canonical URL of a repository
+// reached over scheme at hostname, host being hostname as a URL spells it,
+// with its port when ported says it names one that is not its scheme's
+// default. A host serves one repository at a path whatever the transport and
+// the user, so every transport reads as https, and the hosts a forge serves
+// one repository under as the one it is known by. Another port can be
+// another server, so it stays, with the scheme it belongs to. Pure.
+func identity(scheme, hostname, host string, ported bool) string {
+	if known, ok := sameHosts[hostname]; ok {
+		return "https://" + known
+	}
+	if ported {
+		return scheme + "://" + host
+	}
+	return "https://" + host
 }
 
 // skillLink reports whether the path segments after owner/repo, or after

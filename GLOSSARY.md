@@ -73,7 +73,7 @@ _Avoid_: cloud, cloud environment, virtual machine, remote machine
 ### Skill lifecycle
 
 **Source**:
-A git repository added by URL, with an access. The hub is a source. A third-party repo is a source. Stored by its canonical URL, never with an embedded user or token. A managed skill's source is where it is published to: the shared source it was installed from, or the hub for hub skills, which have none until a hub is set.
+A git repository added by URL, with an access. The hub is a source. A third-party repo is a source. Identified by its canonical URL, which is the same over SSH and HTTPS and on every machine. Its address, the URL git reaches it at, is this machine's own. Neither holds a token. A managed skill's source is where it is published to: the shared source it was installed from, or the hub for hub skills, which have none until a hub is set.
 _Avoid_: registry, marketplace, catalog, remote
 
 **Shared source**:
@@ -92,7 +92,7 @@ _Avoid_: permission, write rights, writable flag
 The branch a source's `HEAD` named when it was last looked at. Shown, never followed: an unpinned source follows whatever `HEAD` names at each fetch.
 
 **Upstream**:
-Where a forked skill came from, which its later versions come from: a source, a subpath inside it, and the version last taken. Only a skill made by `agentx skill fork` of a skill of a shared source, or of a forked skill that has an upstream, has one; its source is the hub. A skill of a shared source has no upstream: its newer versions come from its source.
+Where a forked skill came from, which its later versions come from: a source, a subpath inside it, and the version last taken. Only a skill made by `agentx skill fork` of a skill of a shared source, or of a forked skill that has an upstream, has one; its source is the hub, or the source it was published to, where a file in its folder names the upstream and only a machine that can write to the source follows it. Any other skill of a shared source has no upstream: its newer versions come from its source.
 _Avoid_: origin, parent, remote
 
 **Kind**:
@@ -153,6 +153,10 @@ _Avoid_: own skill, personal skill, the user's own skills, account skill
 An explicit user action, `agentx skill publish`, that records the edits of a hub skill as one commit on its branch in the store, then pushes the branch to its source, the hub. There is no separate commit step: edits stay on this machine until they are published. It never merges: when another machine published there first, it records and pushes nothing, and the update's hub step takes that in before the next publish. With a message, it folds what the hub lacks, the edits an update recorded included, into one commit under that message, unless a rename or an update from upstream lies between. A bare publish only updates branches the hub holds: it never creates one, and leaves out each skill not published, naming it. Publishing skills by name, one or several in one run, creates the branch of each one not published. Another machine with the same remote installs it from there, and takes later versions in with an update, a plain Git merge. Publishing a managed skill of a shared source, which only `agentx skill publish <name>` does, never a bare publish, records its edits as one commit on the branch of that source it is installed from, changing the skill's folder alone, under the user's Git identity and with no fork data, and pushes it there; the published version becomes its base. It never merges either: when the source changed the skill since it was installed, it pushes nothing, and an update takes the change in first.
 _Avoid_: sync, share, upload
 
+**Move**:
+Taking a skill from its source to another, `agentx skill move <name> --to <url|id>`: one commit adds it to `skills/<name>` in the other source, then one deletes its folder from the source it leaves. On this machine it is another logical asset from then on, with the same skill folder, placements and sets. A skill that is this machine's own is published, not moved.
+_Avoid_: transfer, migrate
+
 **Sync status**:
 Whether this machine and the hub hold the same versions of hub skills, as of the last update check: skills to publish, edited or never published, skills incoming from other machines, or synced when there are neither. Shown at the right of the desktop app's title bar. A state, never an action: publishing and updating stay the user's explicit actions.
 _Avoid_: published, up to date
@@ -198,7 +202,7 @@ One machine's canonical directory of skills managed by agentx, `<agentx home>/sk
 _Avoid_: cache, vault, universal location
 
 **Skill folder**:
-The directory that holds a hub skill's files on this machine: its library entry, or the folder the library entry is a symlink to, anywhere on the machine. The library entry is the only record of where it is, and the path never leaves the machine. agentx records it on the skill's branch when a command needs it and writes an update into it; removing the skill keeps a folder outside the library.
+The directory that holds a managed skill's files on this machine: its library entry, or the folder the library entry is a symlink to, anywhere on the machine. The library entry is the only record of where it is, and the path never leaves the machine. agentx records a hub skill's on its branch when a command needs it, and writes an update into it; removing the skill keeps a folder outside the library.
 _Avoid_: worktree, checkout, skill directory (for a hub skill)
 
 **Default skills folder**:
@@ -222,7 +226,7 @@ A placement a library skill lacks in a configuration: nothing is at that configu
 _Avoid_: unplaced, orphaned
 
 **Folder missing**:
-A hub skill whose skill folder is gone: its library entry, or the folder the entry links to. agentx never looks for it; `agentx skill relink` points the entry at a folder, writing the branch tip into one that is missing or empty. Not a missing placement, which is a configuration's absent place.
+A skill whose skill folder is gone: the folder its library entry links to, or a hub skill's library entry itself. agentx never looks for it; `agentx skill relink` points the entry at a folder, writing the branch tip into one that is missing or empty. Not a missing placement, which is a configuration's absent place.
 _Avoid_: missing fork, broken fork
 
 **Universal**:

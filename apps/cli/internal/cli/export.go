@@ -434,6 +434,9 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 			Placements: placementIDs(entry.Placements),
 		}
 		if ok {
+			if rec.Kind == lineage.KindManaged {
+				e.Upstream, e.UpstreamSubpath = "", nil // a published fork's folder names it
+			}
 			e.Commit = rec.Commit
 			if rec.Kind == lineage.KindManaged && e.Subpath != nil && e.SourceHash != "" {
 				e.SourceCommit = inv.sourceCommitOf(ctx, rec, installs)

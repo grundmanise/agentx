@@ -50,6 +50,9 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 			"with any unpublished edits. A skill folder outside the library is kept. --remote\n" +
 			"deletes its branch on the hub too, also when this machine no longer has it.\n" +
 			"Other machines keep it until it is removed there.\n\n" +
+			"For a skill of a source you can push to, --remote first deletes its folder from\n" +
+			"the source, in one commit under your Git identity. Publish your edits first, and\n" +
+			"update the skill when its source changed it.\n\n" +
 			"With --machine cloud, remove the skill from the cloud machine instead: the\n" +
 			"configurations --from names are taken out of the skill's entry on the branch\n" +
 			"machines/cloud of the hub, or, without --from, the entry is deleted, and the commit is pushed. Nothing on this\n" +
@@ -58,7 +61,7 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 			"agentx skill remove pdf", "take the skill off this machine",
 			"agentx skill remove pdf --from claude-code", "remove only its placement in one client",
 			"agentx skill remove pdf --from universal", "remove it from every client that reads ~/.agents/skills",
-			"agentx skill remove release-notes --remote", "also delete its branch on the hub",
+			"agentx skill remove release-notes --remote", "also delete it from the hub or its source",
 			"agentx skill remove pdf --machine cloud", "remove it from the cloud machine",
 		),
 		Args: cobra.ExactArgs(1),
@@ -72,7 +75,7 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 	cmd.Flags().StringVar(&machine, "machine", "", "remove the skill from this machine instead, by its branch on the hub; only cloud is accepted")
 	cmd.Flags().StringArrayVar(&from, "from", nil,
 		"remove only the placement in this configuration; give it again for each")
-	cmd.Flags().BoolVar(&remote, "remote", false, "remove a hub skill from the hub too")
+	cmd.Flags().BoolVar(&remote, "remote", false, "delete the skill from the hub or its source too")
 	return cmd
 }
 
@@ -103,23 +106,23 @@ type removalPlan struct {
 	absent  bool     // the library held no directory for the skill, only its import branch was left
 	folders bool     // the skill was only in the clients' own skills directories, see removeFolders
 	origins []string // the folders the links removeFolders deleted lead to, which stay
+	// The folder the library entry linked to, which stays.
+	folderKept string
 	// A fork's removal: the commit its branch held, whether its skill
-	// folder was the library entry and so deleted, the folder the library
-	// entry linked to, which stays, and whether the hub's branch was
-	// deleted too.
+	// folder was the library entry and so deleted.
 	fork       bool
 	branch     string
 	folderGone bool
-	folderKept string
-	remote     bool
-	quiet      bool // the lines are left out of the text output, see forkRemoval.quiet
+	remote     string // what the removal deleted beyond this machine, as the report says it; "" for nothing
+	quiet      bool   // the lines are left out of the text output, see forkRemoval.quiet
 }
 
 // skillRemove takes a skill out of the configurations --from names, or off
 // the machine when --from is absent: every placement, the library
 // directory, the import branch, its candidate ref and its copy modes. A
 // fork taken off the machine is removed by removeFork, which with remote
-// deletes its branch on the hub too.
+// deletes its branch on the hub too, and a skill of a source is deleted
+// there first with remote, see removeShared.
 //
 // The rule the whole command turns on: a placement is deleted when it is a
 // symlink into the library or a copy this machine recorded in copy_mode,
@@ -131,13 +134,30 @@ type removalPlan struct {
 func (inv *invocation) skillRemove(ctx context.Context, name string, from []string, remote bool) error {
 	if len(from) > 0 && remote {
 		return fail(exitUsage, "--remote and --from "+from[0]+" cannot both be given",
-			"--remote removes a hub skill from the machine and from the hub; drop --from to remove it whole, or --remote to remove only the placements you name")
+			"--remote removes a skill from the machine and from the hub or its source; drop --from to remove it whole, or --remote to remove only the placements you name")
+	}
+	if remote {
+		if err := inv.finishJournals(ctx); err != nil {
+			return err
+		}
+		if _, rec, ok, err := inv.hubRecord(ctx, name); err != nil {
+			return err
+		} else if ok && rec.Kind == lineage.KindManaged {
+			return inv.removeShared(ctx, rec)
+		}
 	}
 	if len(from) == 0 {
 		if handled, err := inv.removeFork(ctx, name, remote); handled {
 			return err
 		}
 	}
+	return inv.removeHere(ctx, name, from, "")
+}
+
+// removeHere is skillRemove of a skill that is no fork, from this machine
+// alone. deleted is what the command deleted elsewhere already, for the
+// report, "" for nothing.
+func (inv *invocation) removeHere(ctx context.Context, name string, from []string, deleted string) error {
 	if _, ok := librarySkill(inv.dirs.Library, name); !ok {
 		return inv.removeAbsent(ctx, name, from)
 	}
@@ -149,7 +169,7 @@ func (inv *invocation) skillRemove(ctx context.Context, name string, from []stri
 	if err != nil {
 		return storeFailure(err)
 	}
-	plan := removalPlan{name: name, whole: whole, from: targetIDs(targets)}
+	plan := removalPlan{name: name, whole: whole, from: targetIDs(targets), remote: deleted}
 	libPath := inv.libraryPath(name)
 	err = home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		// Every input is read again under the lock, and the refs before
@@ -211,6 +231,10 @@ func (inv *invocation) skillRemove(ctx context.Context, name string, from []stri
 				return err
 			}
 			m.Remove(libPath, state)
+			plan.folderKept = ""
+			if home.IsLink(state) {
+				plan.folderKept = lib.ResolvedPath
+			}
 			// Both carry the value they hold now, so a branch something
 			// else moved is refused rather than dropped. The journal
 			// deletes refs last, after the library directory and every
@@ -471,8 +495,9 @@ func (inv *invocation) removeFolders(ctx context.Context, name string, from []st
 // at, the copy modes go, and each placement goes by the rule every removal
 // deletes by, a link into the library, dangling now, or a copy this machine
 // recorded, anything else being left and named. So is whatever is still at
-// the library path: it holds no SKILL.md, so it is not the skill, and
-// agentx does not delete what it cannot tell apart from the user's own.
+// the library path, but for a symlink that leads to nothing: it holds no
+// SKILL.md, so it is not the skill, and agentx does not delete what it
+// cannot tell apart from the user's own.
 //
 // A recorded copy is often the last of the skill left on the machine, and
 // it may hold the user's changes. With no library to compare it with, it
@@ -567,7 +592,11 @@ func (inv *invocation) removeAbsent(ctx context.Context, name string, from []str
 			m.Discard()
 			return err
 		}
-		if state, err := home.State(libPath); err == nil && !home.IsAbsent(state) {
+		switch state, err := home.State(libPath); {
+		case err != nil, home.IsAbsent(state):
+		case inv.missingFolder(rec): // a symlink to a folder that is gone
+			m.Remove(libPath, state)
+		default:
 			inv.out.warn(quotedPath(libPath) + " holds no skill and was kept; move it aside before installing " + name + " again")
 		}
 		plan.managed = commit
@@ -680,13 +709,13 @@ func canonicalPath(path string) string {
 	}
 }
 
-// lineageRefs reads the import branch, the fork branch, the candidate ref
-// and the upstream-removed marker of one skill in one git process, so that
+// lineageRefs reads the import branch, the fork branch, the candidate ref,
+// the upstream update and the upstream-removed marker of one skill in one git process, so that
 // a removal knows what it has to take away and what it must refuse before
 // it plans anything.
 func (inv *invocation) lineageRefs(ctx context.Context, gitDir, name string) (map[string]string, error) {
 	values, err := inv.git.Refs(ctx).RefValues(gitDir,
-		[]string{lineage.ManagedRef(name), lineage.ForkRef(name), lineage.CandidateRef(name), lineage.UpstreamRemovedRef(name)})
+		[]string{lineage.ManagedRef(name), lineage.ForkRef(name), lineage.CandidateRef(name), lineage.UpstreamRef(name), lineage.UpstreamRemovedRef(name)})
 	if err != nil {
 		return nil, storeFailure(err)
 	}
@@ -694,12 +723,12 @@ func (inv *invocation) lineageRefs(ctx context.Context, gitDir, name string) (ma
 }
 
 // dropCheckRefs records the deletion of what the update check left for a
-// skill that leaves the machine, its candidate and its upstream-removed
-// marker, each with the value it holds now, so that nothing of the skill is
+// skill that leaves the machine, its candidate, its upstream update and its
+// upstream-removed marker, each with the value it holds now, so that nothing of the skill is
 // left under refs/agentx and a skill installed under that name later does
 // not inherit either.
 func dropCheckRefs(m *home.Mutation, gitDir, name string, values map[string]string) {
-	for _, ref := range []string{lineage.CandidateRef(name), lineage.UpstreamRemovedRef(name)} {
+	for _, ref := range []string{lineage.CandidateRef(name), lineage.UpstreamRef(name), lineage.UpstreamRemovedRef(name)} {
 		if held := values[ref]; held != "" {
 			m.Ref(gitDir, ref, held, "")
 		}
@@ -1003,8 +1032,8 @@ func (inv *invocation) printRemoved(plan removalPlan) {
 			out.print("  ", out.paint(muted, "kept the files in "+quotedPath(origin)))
 		}
 	}
-	if plan.remote {
-		out.done("deleted " + out.paint(heading, forkBranch(plan.name)) + " from the hub")
+	if plan.remote != "" {
+		out.done("deleted " + plan.remote)
 	}
 }
 
@@ -1034,9 +1063,6 @@ func removeSummary(plan removalPlan) string {
 		} else if plan.absent {
 			summary = "removed " + plan.name + ", which the library no longer held: " + andList(parts)
 		}
-		if plan.folderKept != "" {
-			summary += "; kept the files in " + plan.folderKept
-		}
 	case plan.folders:
 		summary = "removed " + plan.name + " from the clients' skills directories: " + n
 	case plan.absent:
@@ -1048,11 +1074,14 @@ func removeSummary(plan removalPlan) string {
 	default:
 		summary = "removed " + plan.name + " from " + strings.Join(plan.from, ", ") + ": " + n
 	}
+	if plan.folderKept != "" {
+		summary += "; kept the files in " + plan.folderKept
+	}
 	if len(plan.kept) > 0 {
 		summary += ", " + plural(len(plan.kept), "placement") + " left in place"
 	}
-	if plan.remote {
-		summary += "; deleted " + forkBranch(plan.name) + " from the hub"
+	if plan.remote != "" {
+		summary += "; deleted " + plan.remote
 	}
 	return summary
 }

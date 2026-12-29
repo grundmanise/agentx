@@ -19,8 +19,8 @@ SKILLS
   skill list                              List the library: sources, states and placements
   skill place <name>                      Place a skill, or put its placements back
   skill remove <name>                     Remove a skill from a client or from the machine
-  skill rename <old> <new>                Rename a hub skill
-  skill relink <name> <folder>            Tell agentx where a hub skill's folder moved to
+  skill rename <old> <new>                Rename a skill
+  skill relink <name> <folder>            Tell agentx where a skill's folder moved to
   skill diff <name>                       Show unpublished edits, or what an update changes
   skill history <name>                    List the commits or installed versions of a skill
   skill files <name>                      Read every file of a skill, with its content
@@ -36,6 +36,7 @@ UPDATES AND PUBLISHING
   skill check-updates                     Look for upstream updates and other machines' edits
   skill update <name>...                  Apply the update the last check found
   skill publish [<name>...]               Publish edits to the source or the hub
+  skill move <name>                       Move a skill to another source
 
 SOURCES
   source add <url>                        Fetch a git repository and add it as a source
@@ -43,6 +44,7 @@ SOURCES
   source skills <url|id>                  List the installable skills of a source
   source read <url|id> <subpath>          Read the SKILL.md of a skill in a source
   source fetch [<url|id>...]              Fetch sources again and report what moved
+  source default [<url|id>]               Show or pick the source new skills are published to
   source remove <url|id>                  Remove a source and what was fetched from it
 
 MACHINES

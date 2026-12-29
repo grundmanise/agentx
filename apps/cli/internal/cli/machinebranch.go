@@ -590,12 +590,12 @@ func removeFromSnapshot(snap *snapshot, name string, from []string) (whole, ok b
 func cloudSnapshot(snap snapshot) snapshot {
 	s := home.DefaultSettings()
 	if hub, ok := hubEntry(snap.Settings); ok {
-		s.SetSource(home.Source{URL: hub.URL, Hub: true})
+		s.SetSource(home.Source{URL: hub.URL, Address: hub.Address, Hub: true})
 	}
 	for _, e := range snap.Skills {
 		if i := snap.Settings.FindSource(e.Source); e.Source != "" && i >= 0 {
 			if src := snap.Settings.Sources[i]; !src.Hub && src.Pin != "" {
-				s.SetSource(home.Source{URL: src.URL, Pin: src.Pin})
+				s.SetSource(home.Source{URL: src.URL, Address: src.Address, Pin: src.Pin})
 			}
 		}
 	}

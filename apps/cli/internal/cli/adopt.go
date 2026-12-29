@@ -1273,7 +1273,7 @@ func (inv *invocation) adoptListing(ctx context.Context, url string, cands []*ca
 		return listing, entry.LastFetched, nil, nil
 	}
 	entry := cands[0].entry
-	pinned := source.Source{URL: url, Ref: entry.Pin}
+	pinned := sourceOf(entry)
 	if listing, err = source.List(ctx, inv.git, inv.sourceRepo(url), source.Source{URL: url}); err != nil {
 		return listing, "", failureOf(sourceFailure(err, pinned)), nil
 	}
@@ -1316,9 +1316,9 @@ func (inv *invocation) adoptPrefetch(ctx context.Context, b *batch, urls []strin
 			// later install from it, so records of two refs of it cannot
 			// be answered in silence.
 			inv.out.warn(fmt.Sprintf("%s was installed at more than one ref (%s); it is added pinned to %s. To change the pin, run 'agentx source add %s#<ref>' and import again",
-				url, strings.Join(pinNames(recorded), ", "), pinName(pin), url))
+				url, strings.Join(pinNames(recorded), ", "), pinName(pin), cands[0].src.GitURL()))
 		}
-		a, err := inv.beginAdd(ctx, source.Source{URL: url, Ref: pin})
+		a, err := inv.beginAdd(ctx, source.Source{URL: url, Address: cands[0].src.Address, Ref: pin})
 		adds[url] = &adoptAdd{a: a, err: err}
 		if err != nil {
 			continue

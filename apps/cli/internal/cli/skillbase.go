@@ -51,16 +51,9 @@ func managedRefusal(name string, rec lineage.Record, ok bool) error {
 	return nil
 }
 
-// notAForkRefusal refuses a flag that names one of a fork's commits, given
-// for the skill called name, which has no commits of its own: a managed
-// skill, ok being whether the store holds its branch, whose one
-// version is its base, which skill diff compares with instead, or an
-// unmanaged one.
-func notAForkRefusal(name string, ok bool) error {
-	if ok {
-		return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no commit to compare with",
-			"run '"+skillCommand("diff", name)+"' to compare with its base version")
-	}
+// notAForkRefusal refuses a flag that names a commit of a skill's history,
+// given for the unmanaged skill called name, which has none.
+func notAForkRefusal(name string) error {
 	return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no commit to compare with",
 		"import it first with '"+adoptCommand(name)+"'")
 }

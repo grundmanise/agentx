@@ -436,6 +436,17 @@ func hubRepository(url, hub string) bool {
 	return hub != "" && (url == hub || sameRepository(url, hub, nil))
 }
 
+// keepAddresses gives every source of s, the settings an import writes,
+// that here, this machine's settings, holds too the address this machine
+// reaches it at, whose credential is its own. Pure.
+func keepAddresses(s *home.Settings, here home.Settings) {
+	for i, src := range s.Sources {
+		if j := here.FindSource(src.URL); j >= 0 {
+			s.Sources[i].Address = here.Sources[j].Address
+		}
+	}
+}
+
 // keepHubRemote puts the hub of here, this machine's
 // settings, in place of the one the settings s an import writes set, when
 // both name one repository, see hubRepository: the URL is how this
@@ -849,9 +860,9 @@ func (inv *invocation) unadded(ctx context.Context, settings home.Settings) ([]h
 // sourceAddLine is the command that adds src again as the settings hold
 // it, every word of it quoted for a POSIX shell.
 func sourceAddLine(src home.Source) string {
-	line := "agentx source add " + sourceAddArg(src.URL, src.Pin)
+	line := "agentx source add " + sourceAddArg(src.GitURL(), src.Pin)
 	if src.Hub {
-		line = "agentx source add " + shellWord(sanitised(src.URL)) + " --hub"
+		line = "agentx source add " + shellWord(sanitised(src.GitURL())) + " --hub"
 	}
 	return line
 }

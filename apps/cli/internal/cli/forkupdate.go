@@ -342,7 +342,7 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 		}
 		return inv.startMerge(ctx, gitDir, name, start)
 	}
-	m, discard, err := inv.layTipJournal(ctx, site, tipLaying{
+	m, err := inv.layTipJournal(ctx, site, tipLaying{
 		commit: u.fork.commit, laid: u.fork.laid, lay: u.fork.lay, now: now, kept: kept, held: u.fork.held, done: &u.done,
 		// A copy that holds the tip's skill directory, or the one of the tip
 		// the edits this command recorded were recorded on, holds what agentx
@@ -371,7 +371,7 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 		inv.leaveCheckout(u.checkout)
 		checkout, err := home.State(u.checkout)
 		if err != nil {
-			discard()
+			m.Discard()
 			return err
 		}
 		m.Remove(u.checkout, checkout)

@@ -811,6 +811,9 @@ func (inv *invocation) forkInPlace(ctx context.Context, fk *forking, rec lineage
 		if rec.UpstreamRemoved != "" {
 			m.Ref(fk.gitDir, lineage.UpstreamRemovedRef(name), rec.UpstreamRemoved, "")
 		}
+		if held := rec.UpstreamCommit(); held != "" { // the fork follows the skill, not the skill's own upstream
+			m.Ref(fk.gitDir, lineage.UpstreamRef(name), held, "")
+		}
 	}
 	switch {
 	case fk.linked:
@@ -881,16 +884,7 @@ func (inv *invocation) reportForked(ctx context.Context, fk *forking, done place
 	if fk.mode == modeRename {
 		// The rename is one step to the user: the source's removal comes
 		// next, and the line that names both names follows it.
-		fk.renamed = func() {
-			line := "renamed " + out.paint(heading, name) + " to " + out.paint(heading, sanitised(fk.target)) + ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
-			inv.summary = "renamed " + name + " to " + sanitised(fk.target) + " in " + plural(len(done.placed), "configuration")
-			if n := len(done.skipped); n > 0 {
-				line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
-				inv.summary += ", " + plural(n, "placement") + " skipped"
-			}
-			out.done(line)
-			inv.printPlacementRows(fk.target, rows)
-		}
+		fk.renamed = func() { inv.printRenamed(name, fk.target, "", done, ev.Placements) }
 		return nil
 	}
 	line := "forked " + out.paint(heading, what) + " as " + out.paint(heading, fk.target) + ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
@@ -909,6 +903,21 @@ func (inv *invocation) reportForked(ctx context.Context, fk *forking, done place
 	}
 	inv.noHubRemoteHint(ev)
 	return nil
+}
+
+// printRenamed is the line, the summary and the placement rows of a skill
+// renamed from the name old, sanitised, to newName. where, "" for this
+// machine alone, says where else it was renamed.
+func (inv *invocation) printRenamed(old, newName, where string, done placements, places []placementEvent) {
+	out, rows := inv.out, inv.ownPlacements(newName, done.placed, places)
+	line := "renamed " + out.paint(heading, old) + " to " + out.paint(heading, sanitised(newName)) + where + ": " + out.paint(noteStyle, plural(placedRows(rows), "placement"))
+	inv.summary = "renamed " + old + " to " + sanitised(newName) + where + " in " + plural(len(done.placed), "configuration")
+	if n := len(done.skipped); n > 0 {
+		line += ", " + out.paint(warnStyle, plural(n, "placement")+" skipped")
+		inv.summary += ", " + plural(n, "placement") + " skipped"
+	}
+	out.done(line)
+	inv.printPlacementRows(newName, rows)
 }
 
 // seeBoth are the configurations that see more than one skill of one name after a

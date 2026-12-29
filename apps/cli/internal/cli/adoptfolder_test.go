@@ -137,7 +137,7 @@ func TestAdoptAFolderInItsPlace(t *testing.T) {
 	}{
 		{[]string{"notes", other}, exitRefused, "SKILL.md in " + realPath(other) + " is named xlsx, not notes"},
 		{[]string{"pdf", restored}, exitRefused, filepath.Join(h.library, "pdf") + " already holds pdf's skill folder"},
-		{[]string{"loose", other}, exitNotFound, "no hub skill called loose is on this machine"},
+		{[]string{"loose", other}, exitNotFound, "agentx manages no skill called loose on this machine"},
 		{[]string{"notes", "~/.claude/skills/notes-folder"}, exitRefused, "is Claude Code's skills directory, so it cannot hold notes's skill folder"},
 	} {
 		out := h.run(append([]string{"--json", "skill", "relink"}, c.args...)...)

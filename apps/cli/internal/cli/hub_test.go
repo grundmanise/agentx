@@ -180,7 +180,7 @@ func TestHubRefusal(t *testing.T) {
 		{"nothing", nil, ""},
 		{"the hub itself", []home.Source{want}, ""},
 		{"a shared source of the URL", []home.Source{{URL: forks}}, forks + " is a shared source"},
-		{"another URL of the repository", []home.Source{{URL: "ssh://git@github-work/me/forks"}}, "names the repository of the shared source ssh://git@github-work/me/forks"},
+		{"another URL of the repository", []home.Source{{URL: "https://github-work/me/forks", Address: "ssh://git@github-work/me/forks"}}, "names the repository of the shared source ssh://git@github-work/me/forks"},
 		{"another repository", []home.Source{{URL: "https://github.com/me/skills"}}, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

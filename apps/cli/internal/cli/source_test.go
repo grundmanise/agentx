@@ -18,6 +18,7 @@ import (
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
+	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
 	"github.com/grundmanise/agentx/apps/cli/internal/testshim"
 )
@@ -136,6 +137,60 @@ func TestSourceAddNormalisesEveryURLForm(t *testing.T) {
 	equal(t, "subpath listed", src["subpath"], "skills/beta")
 	equal(t, "commit listed", src["commit"], v1)
 	equal(t, "skills listed", len(skills), 1)
+}
+
+// TestSourceAddOverAnotherTransport: a repository added over SSH and then
+// over HTTPS is one source. The second add moves it to the new address and
+// checks its access again, and the source keeps its pin and the Default,
+// and its skill its id, its set and its updates. An import commit names the
+// repository and not how the machine reaches it.
+func TestSourceAddOverAnotherTransport(t *testing.T) {
+	t.Parallel()
+	const overSSH, overHTTPS = "ssh://git@example.com/acme/skills", "https://example.com/acme/skills"
+	h := newHarness(t)
+	h.build(t, fixture{dirs: []string{".claude"}})
+	s, _, _ := h.standardSource(true)
+	h.rewrite(s, overSSH, overHTTPS)
+	denied := filepath.Join(t.TempDir(), "denied")
+	testshim.Write(t, denied, "#!/bin/sh\necho 'ERROR: Permission to acme/skills.git denied to someone.' >&2\nexit 128\n")
+	h.env["GIT_CONFIG_COUNT"] = "1"
+	h.env["GIT_CONFIG_KEY_0"] = "remote." + gitx.CheckRemote + ".receivepack"
+	h.env["GIT_CONFIG_VALUE_0"] = denied
+
+	contains(t, "the first add", h.mustRun("source", "add", "git@example.com:acme/skills.git#main").stdout, "added source "+overSSH)
+	h.mustRun("source", "default", overHTTPS)
+	h.mustRun("skill", "add", overHTTPS, "--name", "alpha")
+	h.mustRun("set", "create", "Work", "alpha")
+	id := scanned(t, h).Skills[0].LogicalID
+	equal(t, "the skill's id", id, scan.SourceSkillID(overHTTPS, "alpha"))
+	equal(t, "the import's source", h.trailer("refs/heads/managed/alpha", "Agentx-Source"), overHTTPS)
+	entry := func() map[string]any {
+		t.Helper()
+		sources := readSettingsFile(t, h)["sources"].([]any)
+		equal(t, "sources", len(sources), 1)
+		return sources[0].(map[string]any)
+	}
+	equal(t, "url", entry()["url"], overHTTPS)
+	equal(t, "address", entry()["address"], overSSH)
+	equal(t, "access", entry()["access"], home.AccessReadOnly)
+	contains(t, "source list", h.mustRun("source", "list").stdout, overSSH+" (default)")
+
+	delete(h.env, "GIT_CONFIG_COUNT")
+	contains(t, "the second add", h.mustRun("source", "add", overHTTPS).stdout, "re-fetched "+overHTTPS+" pinned to main, already at ")
+	equal(t, "address after the second add", entry()["address"], nil)
+	equal(t, "pin after it", entry()["pin"], "main")
+	equal(t, "default after it", entry()["default"], true)
+	equal(t, "access after it", entry()["access"], home.AccessWritable)
+	equal(t, "the remote", h.sourceGit(overHTTPS, "config", "remote."+source.RemoteName(source.ID(overHTTPS))+".url"), overHTTPS)
+	equal(t, "the skill's id after it", scanned(t, h).Skills[0].LogicalID, id)
+	contains(t, "the set after it", setNow(t, h, "Work"), "alpha")
+
+	s.write("skills/alpha/notes.md", "new\n")
+	s.commit("change alpha")
+	h.mustRun("source", "fetch", overSSH)
+	h.mustRun("skill", "check-updates")
+	h.mustRun("skill", "update", "alpha")
+	equal(t, "the update", readText(t, filepath.Join(h.library, "alpha", "notes.md")), "new\n")
 }
 
 func anyOrNil(s string) any {
@@ -719,6 +774,28 @@ func TestSourceAddErrors(t *testing.T) {
 	contains(t, "stderr", out.stderr, "hint: check the URL")
 }
 
+// TestSourceAddTakesAnEmptyRepository adds a repository with no commit, a
+// writable source with no skills, whole and pinned to a branch it does not
+// hold yet, and fetches its first commit once it has one.
+func TestSourceAddTakesAnEmptyRepository(t *testing.T) {
+	t.Parallel()
+	h := newHarness(t)
+	s := h.newSourceRepo("empty", true)
+
+	src, skills := sourceEvents(t, h.events(h.mustRun("--json", "source", "add", s.url).stdout))
+	equal(t, "commit", src["commit"], source.EmptyCommit)
+	equal(t, "access", src["access"], "writable")
+	equal(t, "skills", src["skills"], float64(0))
+	equal(t, "listed", len(skills), 0)
+	h.mustRun("source", "add", s.url+"#main")
+	contains(t, "source skills", h.mustRun("source", "skills", s.url).stdout, "0 skills")
+
+	s.skill("skills/alpha", "alpha", "The first skill", nil)
+	s.commit("first version")
+	h.mustRun("source", "fetch", s.url)
+	contains(t, "source skills", h.mustRun("source", "skills", s.url).stdout, "alpha")
+}
+
 // TestSourceAccessFollowsWhatTheSourceAnswers adds a source whose
 // receive-pack answers as GitHub does to a user who may only read it, then
 // fetches it while the host wants single sign-on, then while it takes
@@ -805,8 +882,8 @@ func TestSourceAddRefusesBeforeWriting(t *testing.T) {
 		message string
 		hint    string
 	}{
-		{"the hub's repository", []string{"source", "add", "ssh://git@example.invalid/me/forks.git#main"}, 6,
-			"ssh://git@example.invalid/me/forks names the repository of the hub " + forks + ": it holds one branch per skill", "agentx skill add --name <name>"},
+		{"the hub's repository", []string{"source", "add", "ssh://git@example.invalid:2222/me/forks.git#main"}, 6,
+			"ssh://git@example.invalid:2222/me/forks names the repository of the hub " + forks + ": it holds one branch per skill", "agentx skill add --name <name>"},
 		{"a listing of the hub", []string{"source", "skills", source.ID(forks)}, 6, forks + " is the hub", "agentx skill list --remote"},
 		{"an install from the hub", []string{"skill", "add", forks + "#skills/notes"}, 6, forks + " is the hub", "agentx skill add --name <name>"},
 		{"a hub with a token", []string{"source", "add", "https://me:s3cret@example.invalid/me/other", "--hub"}, 1, "the URL carries a password or a token", "credential helper"},

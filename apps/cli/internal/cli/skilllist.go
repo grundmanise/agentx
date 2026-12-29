@@ -199,7 +199,7 @@ func placedIn(places []placementEvent) int {
 // it, or hub not set while there is none, then, for a forked
 // one, the upstream it came from. Any other skill is published to its
 // source, the URL followed by the directory in it when that is not its
-// root, or to none: an unmanaged skill, or a managed one whose import
+// root, and for a published fork its upstream, or to none: an unmanaged skill, or a managed one whose import
 // agentx cannot read. URLs and directories are sanitised, since they are
 // not agentx's words.
 func sourceCell(hubSkill bool, source string, subpath *string, upstream string, upstreamSubpath *string, hub string) cell {
@@ -207,7 +207,11 @@ func sourceCell(hubSkill bool, source string, subpath *string, upstream string, 
 		if source == "" {
 			return c("(none)", muted)
 		}
-		return c(sanitised(withSubpath(source, subpath)), plain)
+		text := sanitised(withSubpath(source, subpath))
+		if upstream != "" {
+			text += ", from " + sanitised(withSubpath(upstream, upstreamSubpath))
+		}
+		return c(text, plain)
 	}
 	text, st := "hub not set", muted
 	if hub != "" {

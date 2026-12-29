@@ -205,8 +205,10 @@ export interface Machine {
 export interface Source {
   id: string;
   url: string;
+  address?: string;
   alias?: string;
   hub?: boolean;
+  default?: boolean;
   pin?: string;
   access?: SourceAccess;
   access_checked?: string;
@@ -317,8 +319,10 @@ export interface ListedSkill {
 
 export interface SettingsSource {
   url: string;
+  address?: string;
   alias?: string;
   hub?: boolean;
+  default?: boolean;
   pin?: string;
   access?: SourceAccess;
   access_checked?: string;
@@ -697,6 +701,7 @@ export interface HistoryEvent {
   files: ChangedFile[];
   origin?: ForkOrigin;
   import?: boolean;
+  installed?: boolean;
 }
 
 export interface SkillVersionEvent {
