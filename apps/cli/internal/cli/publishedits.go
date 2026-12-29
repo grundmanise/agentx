@@ -318,7 +318,7 @@ func (inv *invocation) subtree(ctx context.Context, gitDir, commit, subpath stri
 // base version against the tree git wrote of its directory, applied to the
 // skill's folder alone, see gitx.ApplyChanges, with the tip as its one
 // parent, the user's identity as author and committer, the message -m
-// gives or `Update <folder>`, and no trailer. A commit that would change
+// gives or `Update <name>`, and no trailer. A commit that would change
 // anything but the skill's folder is an internal error, exit code 10. Then
 // the import commit of the version it holds, which has to hold what the
 // skill directory holds: a file an install of the commit would leave out
@@ -342,11 +342,7 @@ func (inv *invocation) writePublish(ctx context.Context, p *publishing) *failure
 		return inv.publishFailure(storeFailure(err))
 	}
 	if p.message == "" {
-		folder := subpath
-		if folder == "" {
-			folder = dir
-		}
-		p.message = verb + " " + folder
+		p.message = verb + " " + p.name
 	}
 	if f := inv.commitTree(ctx, &p.sourceCommit, root); f != nil {
 		return f

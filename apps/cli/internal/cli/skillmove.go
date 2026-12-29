@@ -93,7 +93,7 @@ func (inv *invocation) moveSkill(ctx context.Context, name, to string) error {
 	}
 	config := inv.git.ReadUserConfig(ctx, gitDir)
 	inv.excludes.Do(func() { inv.excludesPath = config.ExcludesFile })
-	old := &sourceCommit{name: name, done: "moved", ident: config.Ident.Sanitised(), message: "Remove " + rec.Import.Path}
+	old := &sourceCommit{name: name, done: "moved", ident: config.Ident.Sanitised(), message: "Remove " + name}
 	edited := !finishing && !inv.holdsBase(ctx, lib, rec)
 	switch err := inv.judgeMove(ctx, old, rec, edited); {
 	case finishing && errors.Is(err, errSourceMoved):

@@ -45,10 +45,10 @@ func TestMoveASkillToAnotherSource(t *testing.T) {
 	out := h.mustRun("--json", "skill", "move", "alpha", "--to", to.url)
 	added, removed := to.query("rev-parse", "main"), from.query("rev-parse", "main")
 	equal(t, "what the target holds", to.query("ls-tree", "-r", "--name-only", added), "skills/alpha/SKILL.md\nskills/alpha/notes.md")
-	equal(t, "its commit", to.query("log", "--format=%an <%ae>|%s", added), "Ada Lovelace <ada@example.com>|Add skills/alpha")
+	equal(t, "its commit", to.query("log", "--format=%an <%ae>|%s", added), "Ada Lovelace <ada@example.com>|Add alpha")
 	equal(t, "the deletion's parent", from.query("rev-parse", removed+"^"), first)
 	equal(t, "what it deletes", from.query("diff-tree", "-r", "--name-status", "--no-commit-id", removed), "D\ttools/alpha-dir/SKILL.md\nD\ttools/alpha-dir/notes.md")
-	equal(t, "its message", from.query("log", "-1", "--format=%an <%ae>|%s", removed), "Ada Lovelace <ada@example.com>|Remove tools/alpha-dir")
+	equal(t, "its message", from.query("log", "-1", "--format=%an <%ae>|%s", removed), "Ada Lovelace <ada@example.com>|Remove alpha")
 
 	published := h.eventsOfType(out.stdout, "publish")
 	equal(t, "publish events", len(published), 2)

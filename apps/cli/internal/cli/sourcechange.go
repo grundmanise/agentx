@@ -68,7 +68,7 @@ func (inv *invocation) removeFromSource(ctx context.Context, rec lineage.Record)
 	if err != nil {
 		return err
 	}
-	c.message = "Remove " + rec.Import.Path
+	c.message = "Remove " + c.name
 	if f := inv.pushChanges(ctx, &c.sourceCommit, []gitx.TreeChange{{Path: rec.Import.Path}}); f != nil {
 		return f
 	}

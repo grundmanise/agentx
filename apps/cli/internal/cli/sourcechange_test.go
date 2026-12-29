@@ -98,7 +98,7 @@ func TestRemoveASkillOfASourceThere(t *testing.T) {
 	out := h.mustRun("--json", "skill", "remove", "alpha", "--remote")
 	tip := s.query("rev-parse", "main")
 	equal(t, "the commit and its one parent", s.query("rev-list", "--parents", "-n", "1", tip), tip+" "+first)
-	equal(t, "its message", s.query("log", "-1", "--format=%B", tip), "Remove skills/alpha")
+	equal(t, "its message", s.query("log", "-1", "--format=%B", tip), "Remove alpha")
 	equal(t, "what the source holds", s.query("ls-tree", "-r", "--name-only", tip), "README.md\nskills/beta/SKILL.md\nskills/beta/notes.md")
 	contains(t, "the result", h.one(out.stdout, "result")["summary"].(string), "deleted skills/alpha from "+s.url)
 	nothingAt(t, "the library entry", filepath.Join(h.library, "alpha"))

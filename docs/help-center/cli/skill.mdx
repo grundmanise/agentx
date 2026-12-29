@@ -761,7 +761,7 @@ agentx skill publish release-notes --to acme/skills
 ```
 
 - Without `--to`, the skill goes to your [default source](/cli/source#pick-the-default-source). With no default either, publishing stops with exit code 6.
-- agentx adds the skill to `skills/<name>` in the source, as one commit with the message `Add skills/<name>`, or your own with `-m`.
+- agentx adds the skill to `skills/<name>` in the source, as one commit with the message `Add <name>`, or your own with `-m`.
 - From then on, it is a skill of that source. It keeps its folder, its agents and its sets on this machine.
 - When the source already holds another skill of that name, publishing stops with exit code 6. [Rename](/cli/fork#rename-a-skill) yours, then publish again.
 - To put a published skill in another source, [move it](#move-a-skill-to-another-source).
@@ -784,7 +784,7 @@ agentx skill publish pdf -m "Keep the original file"
 - When one skill cannot be published, the others still are. The exit code is that of the first failure.
 - agentx writes one commit on the branch the skill is installed from: the source's default branch, or the branch you pinned it to. The commit changes the skill's folder alone, and everything else on the branch stays as it is. agentx never forces a push.
 - The commit carries your own Git identity. Set it first with `git config --global user.name "Your Name"` and `git config --global user.email you@example.com`: without it, publishing stops with exit code 6. The commit carries no agentx data.
-- Give the commit a message with `-m`. Its first line is the subject. Without `-m`, the message is `Update <folder>`, such as `Update skills/pdf`, or `Update <directory name>` for a skill at the root of its repository.
+- Give the commit a message with `-m`. Its first line is the subject. Without `-m`, the message is `Update <name>`, such as `Update pdf`.
 - Afterwards the skill stays managed and shows as `current`: the version you published is the one it compares with.
 - A skill with no edits has nothing to publish. agentx says so without fetching anything.
 - When the source changed the skill since you installed it, publishing stops with exit code 6 and pushes nothing. Your edits stay where they are. Take the change in with [`agentx skill update <name>`](#update-a-skill), then publish again:

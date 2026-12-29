@@ -38,7 +38,7 @@ func TestPublishANewSkillToASource(t *testing.T) {
 	equal(t, "branch", ev["branch"], "main")
 	equal(t, "its parents", s.query("log", "-1", "--format=%P", first), "")
 	equal(t, "what it holds", s.query("ls-tree", "-r", "--name-only", first), "skills/alpha/SKILL.md")
-	equal(t, "its author and message", s.query("log", "-1", "--format=%an <%ae>|%B", first), "Ada Lovelace <ada@example.com>|Add skills/alpha")
+	equal(t, "its author and message", s.query("log", "-1", "--format=%an <%ae>|%B", first), "Ada Lovelace <ada@example.com>|Add alpha")
 	lib := h.librarySkill(out.stdout, "alpha")
 	equal(t, "kind", lib["kind"], "managed")
 	equal(t, "state", lib["state"], stateCurrent)

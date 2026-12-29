@@ -97,7 +97,7 @@ func TestPublishToASource(t *testing.T) {
 	second := s.query("rev-parse", "main")
 	contains(t, "the line", out.stdout, "published alpha to main of "+s.url+" as "+short(second))
 	equal(t, "a fast-forward onto the other clone's commit", s.query("rev-parse", second+"^"), other)
-	equal(t, "its message", s.query("log", "-1", "--format=%B", second), "Update skills/alpha")
+	equal(t, "its message", s.query("log", "-1", "--format=%B", second), "Update alpha")
 
 	// Another clone moves main between the publish's fetch and its push,
 	// in beta's folder: the lease refuses the push, and the publish fetches
@@ -250,7 +250,7 @@ func TestPublishSeveralSkills(t *testing.T) {
 	}
 	equal(t, "one refused: what went", strings.Join(went, "\n"),
 		"alpha pushed "+s.url+"\nbeta refused "+s.url+"\nnotes pushed "+team.url)
-	equal(t, "one refused: the source", s.query("log", "--format=%s", first+"..main"), "Tighten\nUpdate skills/alpha")
+	equal(t, "one refused: the source", s.query("log", "--format=%s", first+"..main"), "Tighten\nUpdate alpha")
 	equal(t, "one refused: the Default", team.query("log", "--format=%s", "main"), "Tighten")
 
 	remove(t, filepath.Join(beta, "shortcut"))
@@ -260,7 +260,7 @@ func TestPublishSeveralSkills(t *testing.T) {
 	tip := s.query("rev-parse", "main")
 	editSettings(t, h, func(st *home.Settings) { st.Sources[st.FindSource(s.url)].Access = "" }) // an access not known is no reason to leave an edit out
 	out = h.mustRun("skill", "publish")
-	equal(t, "no name: the source", s.query("log", "--format=%s", tip+"..main"), "Update skills/beta\nUpdate skills/alpha")
+	equal(t, "no name: the source", s.query("log", "--format=%s", tip+"..main"), "Update beta\nUpdate alpha")
 	if strings.Contains(out.stdout+out.stderr, "jot") {
 		t.Errorf("no name: it mentions a skill of this machine:\n%s%s", out.stdout, out.stderr)
 	}
