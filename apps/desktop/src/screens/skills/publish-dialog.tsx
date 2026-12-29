@@ -88,26 +88,27 @@ const summaryVerbs: Record<DiffEvent["status"], string> = {
 };
 
 /**
- * What What changed starts with: what the commit does to its first two files, and how many more
- * it changes ("Edit SKILL.md, add examples.md and 3 more files").
+ * What What changed starts with, which the source's log shows among other skills' commits: "Add
+ * {skill}" for a first publish, else the skill, what the commit does to its first two files, and how
+ * many more it changes ("release-notes: edit SKILL.md, add examples.md and 3 more files").
  * Empty while the files are unread or none changed.
  */
-export const changeSummary = (files: FilesState) => {
+export const changeSummary = (name: string, files: FilesState) => {
   if (files.kind !== "read" || files.diffs.length === 0) {
     return "";
   }
+  if (files.fresh === true) {
+    return `Add ${name}`;
+  }
   const said = files.diffs
     .slice(0, 2)
-    .map(
-      (d) =>
-        `${files.fresh === true ? "add" : summaryVerbs[d.status]} ${d.path}`
-    );
+    .map((d) => `${summaryVerbs[d.status]} ${d.path}`);
   const more = files.diffs.length - 2;
   const text =
     more > 0
       ? `${said.join(", ")} and ${more === 1 ? "1 more file" : `${more} more files`}`
       : said.join(" and ");
-  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+  return `${name}: ${text}`;
 };
 
 /**
@@ -249,7 +250,7 @@ const PublishForm = ({
   const defaultId = useId();
   // Undefined until the user types: the field then shows the summary, once the files are read.
   const [typed, setTyped] = useState<string | undefined>();
-  const message = typed ?? changeSummary(files);
+  const message = typed ?? changeSummary(name, files);
   const [progress, setProgress] = useState<ProgressEvent | undefined>();
   const pending = usePending(publishLabel(name));
   const [running, setRunning] = useState(false);

@@ -79,9 +79,9 @@ const openDialog = async (page: Page, name: string) => {
 
 /** What What changed starts with, by skill: the message of a publish that leaves it as it is. */
 const summaries = {
-  changelog: "Edit SKILL.md and add examples.md",
-  draft: "Add SKILL.md, add assets/logo.png and 2 more files",
-  review: "Edit SKILL.md, add notes.md and 1 more file",
+  changelog: "changelog: edit SKILL.md and add examples.md",
+  draft: "Add draft",
+  review: "review: edit SKILL.md, add notes.md and 1 more file",
 };
 
 /** A `skill publish <name>` reply: the `publish` event, and the error and logs when there are. */

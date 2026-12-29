@@ -118,7 +118,7 @@ test("a fork published on one machine installs on another, which takes its next 
   append(machine, "\n## Owners\n\nName one owner for each action item.\n");
   await publish(page, "Only on this machine");
   const published = publishedLog(machine);
-  expect(published).toEqual(["Add SKILL.md"]);
+  expect(published).toEqual([`Add ${fork}`]);
 
   mkdirSync(path.join(secondMachine.home, ".claude"));
   await agentx(secondMachine, "machine", "rename", "desktop");
@@ -146,7 +146,10 @@ test("a fork published on one machine installs on another, which takes its next 
 
   append(machine, "\n## Format\n\nOne line per decision.\n");
   await publish(page, "Edits not published");
-  expect(publishedLog(machine)).toEqual(["Edit SKILL.md", ...published]);
+  expect(publishedLog(machine)).toEqual([
+    `${fork}: edit SKILL.md`,
+    ...published,
+  ]);
 
   await other
     .getByRole("navigation", { name: "Main" })
