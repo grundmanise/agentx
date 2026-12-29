@@ -1116,11 +1116,17 @@
 }
 /* menu.max-height: the room between the menu's trigger and the window's edge. */
 @utility max-h-menu {
-  max-height: var(--radix-dropdown-menu-content-available-height);
+  max-height: var(
+    --radix-context-menu-content-available-height,
+    var(--radix-dropdown-menu-content-available-height)
+  );
 }
 /* menu.max-width: the room the window has for the menu across. */
 @utility max-w-menu {
-  max-width: var(--radix-dropdown-menu-content-available-width);
+  max-width: var(
+    --radix-context-menu-content-available-width,
+    var(--radix-dropdown-menu-content-available-width)
+  );
 }
 /* progress.value: how far a progress bar is, which the bar sets on itself. */
 @utility w-progress-value {
