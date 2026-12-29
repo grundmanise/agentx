@@ -81,6 +81,10 @@ export const countsOf = (
   return counts;
 };
 
+/** How much an agent is used: all the skills, MCP servers and plugins it has. */
+export const totalOf = ({ skills, servers = 0, plugins = 0 }: Counts) =>
+  skills + servers + plugins;
+
 /** What a cell says of an agent's files, and whether there is something of its own to open. */
 export interface FilesCell {
   text: string;
@@ -88,13 +92,10 @@ export interface FilesCell {
   title?: string;
 }
 
-/** What a cell says when it does not apply, or cannot be read. */
-export const NONE: FilesCell = { own: false, text: "–" };
-
 /** The Instructions cell: the agent's first file and how many more, or what it reads instead. */
 export const instructionsCell = ({ files }: Configuration): FilesCell => {
   if (!files) {
-    return NONE;
+    return { own: false, text: "–" };
   }
   const [first, ...more] = files.instructions;
   if (first !== undefined) {
@@ -105,20 +106,4 @@ export const instructionsCell = ({ files }: Configuration): FilesCell => {
     };
   }
   return { own: false, text: files.universal === true ? "Universal" : "None" };
-};
-
-/** The Config cell: how many options the agent's configuration file sets. */
-export const configCell = ({ files }: Configuration): FilesCell => {
-  const config = files?.config;
-  if (!config) {
-    return NONE;
-  }
-  if (config.error !== undefined) {
-    return {
-      ...NONE,
-      own: true,
-      title: `${fileName(config.path)} cannot be read: ${config.error}`,
-    };
-  }
-  return { own: true, text: `${config.set} changed` };
 };

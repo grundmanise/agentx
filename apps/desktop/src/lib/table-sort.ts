@@ -47,7 +47,7 @@ export const sortRows = <Row>(
   return keyed.map(({ row }) => row);
 };
 
-/** What a click on a column sorts by: it, then the other way, then the table's own order again. */
+/** What a click on a column sorts by: it, then the other way, then what the table starts sorted by. */
 export const nextSort = (
   { title, down = false }: Pick<Column<never>, "down" | "title">,
   sort: Sort | undefined
@@ -60,7 +60,10 @@ export const nextSort = (
 
 const useSorts = create<Partial<Record<string, Sort>>>(() => ({}));
 
-/** What `table` is sorted by, `standard` until a click says otherwise, and what sorts it. */
+/**
+ * What `table` is sorted by, `standard` until a click says otherwise, and what sorts it. With no
+ * `standard`, the table starts in an order that no column holds.
+ */
 export const useTableSort = (table: string, standard?: Sort) => {
   const sort = useSorts((sorts) => sorts[table]) ?? standard;
   return {

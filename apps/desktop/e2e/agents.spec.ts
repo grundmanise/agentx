@@ -78,7 +78,7 @@ const openClaude = async (cli: MockCli, page: Page, claude = claudeAgent) => {
   ).toHaveValue("opus");
 };
 
-test("lists every agent, Universal first, with its counts and what its files hold", async ({
+test("lists every agent, Universal first and then the most used, with its counts and what its files hold", async ({
   cli,
   page,
 }) => {
@@ -86,22 +86,23 @@ test("lists every agent, Universal first, with its counts and what its files hol
   const rows = table(page).getByRole("row");
   await expect(rows).toHaveCount(8);
   await expect(rows.nth(1)).toHaveAccessibleName("Universal");
+  await expect(rows.nth(2)).toHaveAccessibleName("Codex");
+  await expect(rows.nth(3)).toHaveAccessibleName("Claude Code");
   await expect(rows.nth(1).getByRole("cell")).toHaveText([
     "Universal~/.agents/skills",
     "7",
     "–",
     "–",
     "AGENTS.md",
-    "–",
     /^You/u,
     "",
   ]);
   await expect(row(page, "Claude Code")).toContainText(
-    "511CLAUDE.md +14 changed"
+    /511CLAUDE\.md \+1Outside/u
   );
   // A client agentx knows no files of, and one whose configuration file does not parse.
-  await expect(row(page, "Cursor")).toContainText("310–––");
-  await expect(row(page, "Codex")).toContainText("Universal–No changes yet");
+  await expect(row(page, "Cursor")).toContainText("310––");
+  await expect(row(page, "Codex")).toContainText("UniversalNo changes yet");
 });
 
 test("a count opens its screen filtered to that agent", async ({
@@ -143,15 +144,16 @@ test("the keyboard opens an agent, goes to the next and closes it, and a field k
     row(page, "Claude Code").getByRole("button").first()
   ).toHaveAttribute("aria-current", "true");
 
-  await page.keyboard.press("ArrowDown");
-  await expect(title(page, "Cursor")).toBeVisible();
   await page.keyboard.press("ArrowUp");
+  await expect(title(page, "Codex")).toBeVisible();
   await page.keyboard.press("ArrowUp");
   await expect(title(page, "Universal")).toBeVisible();
   await expect(
     sheet(page).getByRole("button", { name: "Previous agent" })
   ).toBeDisabled();
   await page.goBack();
+  await expect(title(page, "Codex")).toBeVisible();
+  await page.keyboard.press("ArrowDown");
   await expect(title(page, "Claude Code")).toBeVisible();
 
   await showTab(page, "Config");
@@ -426,8 +428,8 @@ test("options are in groups that open and close, and the search opens them", asy
   await openClaude(cli, page);
   const names = sheet(page).getByRole("tabpanel").getByRole("listitem");
   await expect(names).toHaveText([
-    /^model/u,
     /^env/u,
+    /^model/u,
     /^permissions/u,
     /^sandbox/u,
   ]);
@@ -446,7 +448,7 @@ test("options are in groups that open and close, and the search opens them", asy
   await expect(names).toHaveText([/^permissions/u, /^allow/u]);
 });
 
-test("a click on a column sorts by it, and the arrow keys follow the agents' order", async ({
+test("a table starts sorted, a click on a column sorts by it, and the arrow keys follow the agents' order", async ({
   cli,
   page,
 }) => {
@@ -454,12 +456,19 @@ test("a click on a column sorts by it, and the arrow keys follow the agents' ord
   const rows = sheet(page).getByRole("tabpanel").getByRole("listitem");
   const column = (name: RegExp) =>
     sheet(page).getByRole("tabpanel").getByRole("button", { name });
-  await column(/^Option/u).click();
+  await expect(column(/^Option/u)).toHaveAccessibleName("Option sorted up");
   await expect(rows).toHaveText([
     /^env/u,
     /^model/u,
     /^permissions/u,
     /^sandbox/u,
+  ]);
+  await column(/^Option/u).click();
+  await expect(rows).toHaveText([
+    /^sandbox/u,
+    /^permissions/u,
+    /^model/u,
+    /^env/u,
   ]);
   await column(/^Last change/u).click();
   await expect(rows).toHaveText([

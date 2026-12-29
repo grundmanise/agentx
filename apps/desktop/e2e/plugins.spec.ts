@@ -101,7 +101,7 @@ test("the list groups the plugins by agent, and the first one opens with its det
         - region "Skills":
           - table "Skills":
             - rowgroup:
-              - row "Skill Description"
+              - row "Skill sorted up Description"
             - rowgroup:
               - row "commit-helper Write commit messages the way the team does"
               - row "release-check Check a release before it ships"
@@ -110,11 +110,17 @@ test("the list groups the plugins by agent, and the first one opens with its det
   await expect(pane.getByRole("table", { name: "Hooks" })).toMatchAriaSnapshot(`
     - table "Hooks":
       - rowgroup:
-        - row "Hook Event"
+        - row "Hook sorted up Event"
       - rowgroup:
         - row "format-on-save PostToolUse"
         - row "load-context.sh SessionStart"
   `);
+  const hooks = pane.getByRole("table", { name: "Hooks" });
+  await hooks.getByRole("button", { name: "Hook sorted up" }).click();
+  await expect(hooks.getByRole("rowheader")).toHaveText([
+    "load-context.sh",
+    "format-on-save",
+  ]);
 
   // A plugin with no contents has no tabs; a local one says so.
   await row(page, "notes-local").click();

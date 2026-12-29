@@ -75,7 +75,7 @@ test.describe("rows", () => {
       "slack",
     ]);
     await expect(table(page).getByRole("columnheader")).toHaveText([
-      "Server",
+      "Serversorted up",
       "Transport",
       "Tools",
       "Agents",

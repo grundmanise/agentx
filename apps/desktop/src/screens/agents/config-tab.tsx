@@ -124,7 +124,10 @@ export const ConfigTab = ({
   const wanted = useDeferredValue(query.trim());
   const open = useOpenGroups(event.id);
   const drafts = useDraftNames(event.id, "option");
-  const { sort, onSort } = useTableSort("agent config");
+  const { sort, onSort } = useTableSort("agent config", {
+    column: "Option",
+    down: false,
+  });
   const { config } = event;
   if (config === null) {
     return (

@@ -6,6 +6,7 @@ import { AgentLogo } from "#/components/agent-logo.tsx";
 import { FolderIcon } from "#/components/icons/folder.tsx";
 import { InlineMarkdown } from "#/components/inline-markdown.tsx";
 import { PathLink } from "#/components/path-link.tsx";
+import { SortHead } from "#/components/sort-head.tsx";
 import { Badge, BadgeButton } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import {
@@ -28,6 +29,8 @@ import {
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
+import { sortRows, useTableSort } from "#/lib/table-sort.ts";
+import type { Column } from "#/lib/table-sort.ts";
 import { cn } from "#/lib/utils.ts";
 import { PluginTile } from "#/screens/plugins/plugin-tile.tsx";
 import { shortVersion } from "#/screens/plugins/projection.ts";
@@ -122,43 +125,62 @@ const ItemTable = ({
   items: PluginItem[];
   onOpen?: (item: PluginItem) => void;
   markdown?: boolean;
-}) => (
-  <Table aria-label={label} scroll layout="fixed">
-    <colgroup>
-      <col className="w-plugin-name-col" />
-      <col />
-    </colgroup>
-    <TableHeader>
-      <TableRow tone="header">
-        <TableHead sticky>{columns[0]}</TableHead>
-        <TableHead sticky>{columns[1]}</TableHead>
-      </TableRow>
-    </TableHeader>
-    <TableBody>
-      {items.map((item) => (
-        <TableRow key={item.key}>
-          <TableCell scope="row">
-            <ItemName
-              name={item.name}
-              onOpen={
-                onOpen === undefined
-                  ? undefined
-                  : () => {
-                      onOpen(item);
-                    }
-              }
-            />
-          </TableCell>
-          <TableCell>
-            <span className="text-text-muted line-clamp-2">
-              {markdown ? <InlineMarkdown text={item.meta} /> : item.meta}
-            </span>
-          </TableCell>
+}) => {
+  const [name, meta] = columns;
+  const sorted: Column<PluginItem>[] = [
+    { by: (item) => item.name, title: name },
+    { by: (item) => item.meta, title: meta },
+  ];
+  const { sort, onSort } = useTableSort(`plugin ${label}`, {
+    column: name,
+    down: false,
+  });
+  return (
+    <Table aria-label={label} scroll layout="fixed">
+      <colgroup>
+        <col className="w-plugin-name-col" />
+        <col />
+      </colgroup>
+      <TableHeader>
+        <TableRow tone="header">
+          {sorted.map((column) => (
+            <TableHead key={column.title} sticky>
+              <SortHead
+                column={column}
+                sort={sort}
+                onSort={onSort}
+                track="plugin-detail.sort"
+              />
+            </TableHead>
+          ))}
         </TableRow>
-      ))}
-    </TableBody>
-  </Table>
-);
+      </TableHeader>
+      <TableBody>
+        {sortRows(items, sorted, sort).map((item) => (
+          <TableRow key={item.key}>
+            <TableCell scope="row">
+              <ItemName
+                name={item.name}
+                onOpen={
+                  onOpen === undefined
+                    ? undefined
+                    : () => {
+                        onOpen(item);
+                      }
+                }
+              />
+            </TableCell>
+            <TableCell>
+              <span className="text-text-muted line-clamp-2">
+                {markdown ? <InlineMarkdown text={item.meta} /> : item.meta}
+              </span>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+};
 
 /**
  * The open plugin (DESIGN.md §6 "Plugins screen"): its tile, name, version and Disabled pills;
