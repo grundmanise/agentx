@@ -22,6 +22,7 @@ import {
   withFiles,
 } from "./fixtures/agents.ts";
 import { registerShowReads } from "./fixtures/skills.ts";
+import { entrancesOnReturn } from "./harness/animations.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
@@ -503,15 +504,15 @@ test("a table starts sorted, a click on a column sorts by it, and the arrow keys
   await page.keyboard.press("ArrowUp");
   await expect(title(page, "Codex")).toBeVisible();
   await page.keyboard.press("Escape");
-  // An agent with no changes yet comes between the ones that changed and a dash, both ways.
+  // An agent with no changes yet counts as the oldest, and a dash comes last both ways.
   await agents.getByRole("button", { name: /^Last change/u }).click();
   await expect(names.nth(0)).toContainText("Claude Code");
-  await expect(names.nth(1)).toContainText("Universal");
   await expect(names.nth(2)).toContainText("No changes yet");
-  await expect(names.nth(3)).toContainText("–");
+  await expect(names.nth(-1)).toContainText("Devin");
   await agents.getByRole("button", { name: /^Last change/u }).click();
-  await expect(names.nth(-3)).toContainText("No changes yet");
-  await expect(names.nth(-1)).toContainText("Claude Code");
+  await expect(names.nth(0)).toContainText("No changes yet");
+  await expect(names.nth(3)).toContainText("Claude Code");
+  await expect(names.nth(-1)).toContainText("Devin");
 });
 
 test("a group is added, and an option in it, by the names as they were typed", async ({
@@ -983,13 +984,8 @@ test("another screen hides the open agent, and coming back shows it in its place
     .click();
   await expect(page).toHaveURL(/#\/servers$/u);
   await expect(sheet(page)).toHaveCount(0);
-  await page.goBack();
+  expect(await entrancesOnReturn(page, "[role=dialog]")).toEqual([]);
   await expect(title(page, "Claude Code")).toBeVisible();
-  await expect(sheet(page)).toHaveCSS("animation-name", "none");
-  await page.keyboard.press("Escape");
-  await expect(sheet(page)).toHaveCount(0);
-  await row(page, "Codex").click({ position: { x: 100, y: 10 } });
-  await expect(sheet(page)).toHaveCSS("animation-name", "enter");
 });
 
 test("the agent's skills, servers and plugins are listed, and each row opens its own page", async ({

@@ -27,7 +27,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { useScreenShown } from "#/lib/screen-shown.ts";
 import { cn } from "#/lib/utils.ts";
 import { ConfigTab } from "#/screens/agents/config-tab.tsx";
 import {
@@ -303,7 +302,13 @@ interface AgentSheetProps {
   onTab: (tab: AgentTab) => void;
 }
 
-const ShownSheet = ({ c, order, inventory, ...tabs }: AgentSheetProps) => {
+/** The agent `c` beside the table; closed while there is none. */
+export const AgentSheet = ({
+  c,
+  order,
+  inventory,
+  ...tabs
+}: AgentSheetProps) => {
   // The sheet shows the agent until it is closed for good, after its way out.
   const [kept, setKept] = useState(c);
   if (c !== undefined && c !== kept) {
@@ -317,11 +322,6 @@ const ShownSheet = ({ c, order, inventory, ...tabs }: AgentSheetProps) => {
     }
   }, [id, inventory]);
   const open = id !== undefined;
-  // An agent that is open as the page comes back is in its place at once.
-  const [still, setStill] = useState(open);
-  if (still && !open) {
-    setStill(false);
-  }
   useEffect(() => {
     const onKeyDown = onArrowKey(order);
     if (open) {
@@ -343,7 +343,6 @@ const ShownSheet = ({ c, order, inventory, ...tabs }: AgentSheetProps) => {
     >
       <SheetContent
         name="agent"
-        still={still}
         aria-describedby={undefined}
         onPointerDownOutside={(event) => {
           const { target } = event.detail.originalEvent;
@@ -375,7 +374,3 @@ const ShownSheet = ({ c, order, inventory, ...tabs }: AgentSheetProps) => {
     </Sheet>
   );
 };
-
-/** The agent `c` beside the table while the page shows; closed while there is none. */
-export const AgentSheet = (props: AgentSheetProps) =>
-  useScreenShown() && <ShownSheet {...props} />;

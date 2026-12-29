@@ -31,14 +31,14 @@ interface Row {
   counts: Counts;
 }
 
-/** What a dash sorts as: less than none. */
-const DASH = -1;
+/** When an agent with no changes yet changed: before all others. */
+const NEVER = "1970-01-01T00:00:00Z";
 
 const columns: Column<Row>[] = [
   { by: ({ c }) => c.name, title: "Agent" },
   { by: ({ counts }) => counts.skills, down: true, title: "Skills" },
-  { by: ({ counts }) => counts.servers ?? DASH, down: true, title: "MCPs" },
-  { by: ({ counts }) => counts.plugins ?? DASH, down: true, title: "Plugins" },
+  { by: ({ counts }) => counts.servers, down: true, title: "MCPs" },
+  { by: ({ counts }) => counts.plugins, down: true, title: "Plugins" },
   {
     by: ({ c }) => {
       const { text } = instructionsCell(c);
@@ -47,12 +47,8 @@ const columns: Column<Row>[] = [
     title: "Instructions",
   },
   {
-    by: ({ c: { files } }) => {
-      if (!files) {
-        return DASH;
-      }
-      return files.last_change ? Date.parse(files.last_change.at) : 0;
-    },
+    by: ({ c: { files } }) =>
+      files ? Date.parse(files.last_change?.at ?? NEVER) : undefined,
     down: true,
     title: "Last change",
   },

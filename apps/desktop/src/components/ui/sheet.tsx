@@ -143,10 +143,7 @@ const besideProps = ({
  * out, with shadcn's own classes (DESIGN.md §8), and takes no clicks while it closes.
  */
 const SHEET_CONTENT =
-  "rounded-sheet border-sheet-border bg-sheet-bg shadow-overlay top-sheet right-sheet bottom-sheet py-sheet-y px-sheet min-w-sheet max-w-sheet data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right-sheet fixed flex flex-col gap-6 overflow-hidden border transition ease-in-out outline-none data-[state=closed]:pointer-events-none! data-[state=closed]:duration-300 data-[state=open]:duration-500";
-
-const SLIDE_IN =
-  "data-[state=open]:animate-in data-[state=open]:slide-in-from-right-sheet";
+  "rounded-sheet border-sheet-border bg-sheet-bg shadow-overlay top-sheet right-sheet bottom-sheet py-sheet-y px-sheet min-w-sheet max-w-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right-sheet data-[state=open]:slide-in-from-right-sheet fixed flex flex-col gap-6 overflow-hidden border transition ease-in-out outline-none data-[state=closed]:pointer-events-none! data-[state=closed]:duration-300 data-[state=open]:duration-500";
 
 /** The CSS variable that `w-sheet-dragged` reads, set on the sheet. */
 const DRAGGED_WIDTH = "--sheet-dragged-width";
@@ -291,15 +288,12 @@ const ResizeHandle = ({ name }: { name: SheetName }) => {
 const SheetPopup = ({
   name,
   over,
-  still = false,
   onCloseAutoFocus,
   children,
   ...props
 }: OwnProps<typeof SheetPrimitive.Content> & {
   name: SheetName;
   over?: SheetLayer;
-  /** Whether it opens in its place, with no slide. */
-  still?: boolean;
 }) => {
   const returnFocus = useReturnFocus(onCloseAutoFocus);
   const kind = use(Kind);
@@ -308,7 +302,6 @@ const SheetPopup = ({
       data-slot="sheet-content"
       className={cn(
         SHEET_CONTENT,
-        !still && SLIDE_IN,
         layerVariants({ over }),
         widthVariants({ kind })
       )}
@@ -332,8 +325,6 @@ const SheetContent = ({
 }: OwnProps<typeof SheetPrimitive.Content> & {
   name: SheetName;
   over?: SheetLayer;
-  /** Whether it opens in its place, with no slide. */
-  still?: boolean;
 }) => (
   <SheetPortal>
     {use(Kind) === "modal" && <SheetOverlay over={over} />}
