@@ -758,6 +758,7 @@ test("History says who changed an option, by filter, with the lines of a file an
   await page.keyboard.press("Escape");
   await expect(changes).toHaveCount(1);
   await expect(changes).toContainText("Outside agentx");
+  await expect(changes.getByTitle("− Edit")).toBeVisible();
   cli.register(
     ["agent", "set", "claude-code", "--in=permissions", "--", "allow"],
     {

@@ -65,13 +65,20 @@ export const LastChange = ({
   </span>
 );
 
-/** What a change of an option did: what went struck through, then what came. */
+/** What a change of an option did, on one line: what went struck through, then what came. */
 export const ChangedValue = ({ change }: { change: AgentFileChange }) => {
   const { covered, reveal } = useCovered(change.secret === true);
   const { gone, came } = changeText(change);
+  const whole = [
+    gone === undefined ? [] : `− ${gone}`,
+    came === undefined ? [] : `+ ${came}`,
+  ].flat();
   return (
     <span className="group/covered flex min-w-0 items-center gap-1">
-      <span className="type-technical-sm line-clamp-2 min-w-0 wrap-anywhere">
+      <span
+        title={covered ? undefined : whole.join("\n")}
+        className="type-technical-sm min-w-0 truncate"
+      >
         {gone !== undefined && (
           <del
             className={cn("text-text-caption mr-2", covered && "text-covered")}
