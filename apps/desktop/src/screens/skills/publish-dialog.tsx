@@ -5,12 +5,11 @@
 // source. The dialog shows the changed files from the detail pane's read of the skill (`skill
 // show`), so it opens filled: the skill's edits, or, for a skill of this machine, every file but
 // those git ignores, since the publish sends them all. Publish runs `skill publish <name>`, with
-// `--to <source>` for a first publish and `--message <text>` when What changed holds text other
-// than the summary it starts with, which says what the CLI's own message says; the run's progress
-// shows until it ends. The toast follows the `publish` event's outcome and the exit code; a failure
-// the toast does not name keeps the runner's error toast, the CLI's message then its hint as one
-// sentence-cased paragraph, the skill's name keeping its case, and the hint in the app's words
-// where the CLI's names a command (`publishFailure` in publish.ts).
+// `--to <source>` for a first publish and `--message <text>` with what What changed shows, if
+// anything; the run's progress shows until it ends. The toast follows the `publish` event's outcome
+// and the exit code; a failure the toast does not name keeps the runner's error toast, the CLI's
+// message then its hint as one sentence-cased paragraph, the skill's name keeping its case, and the
+// hint in the app's words where the CLI's names a command (`publishFailure` in publish.ts).
 import { useId, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
@@ -65,16 +64,11 @@ const update = (name: string) => {
 
 /**
  * The command line of a publish: `--to` names the source of a first publish by its id, and
- * `--message` is there only when What changed holds more than spaces and more than `summary`, the
- * text it starts with, for which the CLI writes its own message.
+ * `--message` is there only when What changed holds more than spaces.
  */
 export const publishArgs = (
   name: string,
-  {
-    message,
-    summary = "",
-    to,
-  }: { message: string; summary?: string; to?: string }
+  { message, to }: { message: string; to?: string }
 ) => {
   const text = message.trim();
   return [
@@ -82,11 +76,11 @@ export const publishArgs = (
     "publish",
     name,
     ...(to === undefined ? [] : ["--to", to]),
-    ...(text === "" || text === summary.trim() ? [] : ["--message", text]),
+    ...(text === "" ? [] : ["--message", text]),
   ];
 };
 
-/** What the CLI's message says a commit does to a file, by its status in the `diff` event of the edit. */
+/** What What changed says a publish does to a file, by its status in the `diff` event of the edit. */
 const summaryVerbs: Record<DiffEvent["status"], string> = {
   added: "add",
   deleted: "delete",
@@ -95,7 +89,7 @@ const summaryVerbs: Record<DiffEvent["status"], string> = {
 
 /**
  * What What changed starts with: what the commit does to its first two files, and how many more
- * it changes, as the CLI's own message says it ("Edit SKILL.md, add examples.md and 3 more files").
+ * it changes ("Edit SKILL.md, add examples.md and 3 more files").
  * Empty while the files are unread or none changed.
  */
 export const changeSummary = (files: FilesState) => {
@@ -253,10 +247,9 @@ const PublishForm = ({
   const { name } = row;
   const fieldId = useId();
   const defaultId = useId();
-  const summary = changeSummary(files);
   // Undefined until the user types: the field then shows the summary, once the files are read.
   const [typed, setTyped] = useState<string | undefined>();
-  const message = typed ?? summary;
+  const message = typed ?? changeSummary(files);
   const [progress, setProgress] = useState<ProgressEvent | undefined>();
   const pending = usePending(publishLabel(name));
   const [running, setRunning] = useState(false);
@@ -274,8 +267,8 @@ const PublishForm = ({
     setRunning(true);
     setProgress(undefined);
     const outcome = await asOneUpdate(async () => {
-      const ended = await agentx(publishArgs(name, { message, summary, to }), {
-        failure: (failed) => publishFailure(failed, row.entry?.source),
+      const ended = await agentx(publishArgs(name, { message, to }), {
+        failure: (failed) => publishFailure(failed, row),
         keep: [name],
         label: publishLabel(name),
         onProgress: setProgress,

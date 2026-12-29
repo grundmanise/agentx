@@ -77,6 +77,10 @@ const bannerButton = (page: Page, banner: string, button: string) =>
 const publish = async (page: Page, banner: string) => {
   await bannerButton(page, banner, "Publish").click();
   const dialog = page.getByRole("dialog", { name: /^Publish /u });
+  // The commit's message is what the field shows, which fills once the files are read.
+  await expect(
+    dialog.getByRole("textbox", { name: "What changed" })
+  ).not.toHaveValue("");
   await dialog.getByRole("button", { exact: true, name: "Publish" }).click();
   await expect(dialog).toBeHidden();
   await expect(toasts(page).getByText(`Published ${fork} skill`)).toBeVisible();
@@ -114,7 +118,7 @@ test("a fork published on one machine installs on another, which takes its next 
   append(machine, "\n## Owners\n\nName one owner for each action item.\n");
   await publish(page, "Only on this machine");
   const published = publishedLog(machine);
-  expect(published).toEqual([`Add skills/${fork}`]);
+  expect(published).toEqual(["Add SKILL.md"]);
 
   mkdirSync(path.join(secondMachine.home, ".claude"));
   await agentx(secondMachine, "machine", "rename", "desktop");
@@ -142,10 +146,7 @@ test("a fork published on one machine installs on another, which takes its next 
 
   append(machine, "\n## Format\n\nOne line per decision.\n");
   await publish(page, "Edits not published");
-  expect(publishedLog(machine)).toEqual([
-    `Update skills/${fork}`,
-    ...published,
-  ]);
+  expect(publishedLog(machine)).toEqual(["Edit SKILL.md", ...published]);
 
   await other
     .getByRole("navigation", { name: "Main" })

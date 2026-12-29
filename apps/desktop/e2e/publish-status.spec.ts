@@ -300,7 +300,7 @@ test.describe("publish", () => {
     await publishAll(page);
     const toast = toasts(page);
     await expect(toast).toContainText(
-      "There is a newer version of notes skill in me/own-skills. Update it first, then publish your changes."
+      "Published 2 of 3 skills. There is a newer version of notes skill in me/own-skills. Update it first, then publish your changes."
     );
     expect(publishes(cli)).toHaveLength(3);
     await toast.getByRole("button", { name: "Update" }).click();
@@ -327,7 +327,7 @@ test.describe("publish", () => {
     const toast = toasts(page).getByRole("listitem");
     await expect(toast).toContainText("Published 2 of 3 skills");
     await expect(toast).toContainText(
-      `${MINE} declined main: protected branch. Publish again once ${MINE} takes it.`
+      "notes skill was not published. me/own-skills does not take direct changes. Your edits stay on this machine."
     );
     expect(publishes(cli)).toHaveLength(3);
   });

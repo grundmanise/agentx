@@ -288,7 +288,7 @@ test("a source whose hook refuses the push: the app says so, and the skill stays
   await publish(page, "memo", "Only on this machine");
   await expect(
     toasts(page).getByText(
-      `${url} declined main: pre-receive hook declined: pushes are closed for review. Publish again once ${url} takes it.`
+      `memo skill was not published. ${url} declined main: pre-receive hook declined: pushes are closed for review. It stays on this machine.`
     )
   ).toBeVisible();
   await expect(

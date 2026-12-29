@@ -19,12 +19,14 @@ import {
 import type { HintRule } from "#/lib/app-hint.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
+import type { SkillRow } from "#/screens/skills/projection.ts";
 import { currentRows } from "#/screens/skills/rows.ts";
 import { addSource, updateSkill } from "#/screens/skills/updates.ts";
 import { asOneUpdate } from "#/store/feed.ts";
 import type { Outcome } from "#/store/runner.ts";
 import { agentx, problemOf } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
+import type { Problem } from "#/store/store.ts";
 
 /** The label of Publish all, which shows as pending while its publish runs. */
 export const PUBLISH_ALL = "publish all";
@@ -57,10 +59,6 @@ const publishHintRules: HintRule[] = [
     cli: /^add the source at the branch to publish to with 'agentx source add .+#<branch>', then update the skill from it and publish again$/u,
   },
   {
-    app: ({ what }) => `publish again once ${what ?? ""} takes it`,
-    cli: /^once (?<what>.+) takes it, run 'agentx skill publish .+' again$/u,
-  },
-  {
     app: ({ first }) => `${first ?? ""}, then publish again`,
     cli: /^(?<first>.+), then run 'agentx skill publish .+' again$/u,
   },
@@ -73,15 +71,51 @@ const publishHintRules: HintRule[] = [
   againRule("publish again"),
 ];
 
+/** What a Git host answers for a branch that takes changes through a pull request alone. */
+const PROTECTED = /protected branch|pull request|merge request/iu;
+
 /**
- * The error toast of a failed publish whose hint names a command: the CLI's message and its
- * warnings, the hint in the app's words, and Add source for a skill whose source was removed
- * (exit 5), `source` being that skill's. Undefined leaves the runner's own toast.
+ * A push of the skill `name` that its source declined: that the skill was not published, that the
+ * source takes no direct changes, or the CLI's reason for any other rule of its host, and `kept`,
+ * what stays. Undefined for a publish that ended otherwise.
+ */
+const declined = (
+  outcome: Outcome,
+  name: string,
+  kept: string
+): Problem | undefined => {
+  const event = outcome.events.find((e) => e.type === "publish");
+  const error = outcome.events.find((e) => e.type === "error");
+  if (event?.outcome !== "declined" || error === undefined) {
+    return undefined;
+  }
+  return {
+    hint: `${PROTECTED.test(error.message) ? `${shortSource(event.source)} does not take direct changes` : error.message}. ${kept}`,
+    message: `${name} skill was not published`,
+  };
+};
+
+/** What stays when a source declines a skill's edits. */
+const EDITS_STAY = "Your edits stay on this machine";
+
+/**
+ * The error toast of a failed publish of `row` that the source declined, or whose hint names a
+ * command: the CLI's message and its warnings, the hint in the app's words, and Add source for a
+ * skill whose source was removed (exit 5). Undefined leaves the runner's own toast.
  */
 export const publishFailure = (
   outcome: Outcome,
-  source?: string
+  row: SkillRow
 ): ErrorToast | undefined => {
+  const refused = declined(
+    outcome,
+    row.name,
+    row.kind === "machine" ? "It stays on this machine" : EDITS_STAY
+  );
+  if (refused !== undefined) {
+    return refused;
+  }
+  const source = row.entry?.source;
   const error = outcome.events.find((e) => e.type === "error");
   const hint = rewriteHint(error?.hint, publishHintRules);
   const action =
@@ -166,11 +200,14 @@ const reportPublishAll = (runs: Published[]) => {
   const failed = runs.filter((r) => r.outcome.exitCode !== EXIT_CODES.ok);
   const moved = failed.find((r) => r.event?.outcome === "moved");
   const other = failed.find((r) => r.event?.outcome !== "moved");
+  const count = `Published ${pushed} of ${plural(runs.length, "skill", "skills")}`;
   if (other !== undefined) {
-    const problem = withAppHint(
-      problemOf(["skill", "publish"], other.outcome),
-      publishHintRules
-    );
+    const problem =
+      declined(other.outcome, other.name, EDITS_STAY) ??
+      withAppHint(
+        problemOf(["skill", "publish"], other.outcome),
+        publishHintRules
+      );
     const keep = runs.map((r) => r.name);
     notifyError(
       runs.length === 1
@@ -178,14 +215,15 @@ const reportPublishAll = (runs: Published[]) => {
         : {
             hint: problemSentence(problem, { keep }),
             keep,
-            message: `Published ${pushed} of ${plural(runs.length, "skill", "skills")}`,
+            message: count,
           }
     );
     return;
   }
   if (moved?.event !== undefined) {
+    const why = changedElsewhere(moved.name, moved.event.source);
     notify(
-      changedElsewhere(moved.name, moved.event.source),
+      runs.length === 1 ? why : `${count}. ${why}`,
       updateAction(moved.name),
       { kind: "warning" }
     );

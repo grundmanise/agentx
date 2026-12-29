@@ -77,6 +77,13 @@ const openDialog = async (page: Page, name: string) => {
   return shown;
 };
 
+/** What What changed starts with, by skill: the message of a publish that leaves it as it is. */
+const summaries = {
+  changelog: "Edit SKILL.md and add examples.md",
+  draft: "Add SKILL.md, add assets/logo.png and 2 more files",
+  review: "Edit SKILL.md, add notes.md and 1 more file",
+};
+
 /** A `skill publish <name>` reply: the `publish` event, and the error and logs when there are. */
 const publishReply = (
   name: string,
@@ -153,7 +160,7 @@ test.describe("banners", () => {
 });
 
 test.describe("the Publish dialog", () => {
-  test("opens with the changed files the pane read; Publish with the summary it starts with runs skill publish <name>", async ({
+  test("opens with the changed files the pane read; Publish sends the summary it starts with", async ({
     cli,
     page,
   }) => {
@@ -166,7 +173,7 @@ test.describe("the Publish dialog", () => {
       "The changelog skill will be published to me/own-skills."
     );
     const field = shown.getByRole("textbox", { name: "What changed" });
-    await expect(field).toHaveValue("Edit SKILL.md and add examples.md");
+    await expect(field).toHaveValue(summaries.changelog);
     await expect(field).toBeFocused();
     const changed = shown.getByRole("list", { name: "Changed files" });
     await expect(changed.getByRole("listitem")).toHaveText([
@@ -174,7 +181,7 @@ test.describe("the Publish dialog", () => {
       "examples.mdadded",
     ]);
     cli.register(
-      ["skill", "publish", "changelog"],
+      ["skill", "publish", "changelog", "--message", summaries.changelog],
       publishReply("changelog", "pushed")
     );
     await shown.getByRole("button", { name: "Publish" }).click();
@@ -183,7 +190,16 @@ test.describe("the Publish dialog", () => {
     ).toBeVisible();
     await expect(shown).toBeHidden();
     // The dialog read nothing: the pane's read of the skill held its files.
-    expect(later(cli)).toEqual([["skill", "publish", "changelog", "--json"]]);
+    expect(later(cli)).toEqual([
+      [
+        "skill",
+        "publish",
+        "changelog",
+        "--message",
+        summaries.changelog,
+        "--json",
+      ],
+    ]);
   });
 
   test("Enter publishes, with the message typed", async ({ cli, page }) => {
@@ -236,24 +252,27 @@ test.describe("the Publish dialog", () => {
   test("shows the run's progress until it ends", async ({ cli, page }) => {
     await openSkill(cli, page, "changelog");
     const shown = await openDialog(page, "changelog");
-    const run = cli.register(["skill", "publish", "changelog"], {
-      events: [
-        { current: 1, phase: "fetch", subject: MINE, type: "progress" },
-        {
-          current: 1,
-          phase: "publish",
-          subject: "changelog",
-          type: "progress",
-        },
-        {
-          name: "changelog",
-          outcome: "pushed",
-          source: MINE,
-          type: "publish",
-        },
-      ],
-      holdAfter: 1,
-    });
+    const run = cli.register(
+      ["skill", "publish", "changelog", "--message", summaries.changelog],
+      {
+        events: [
+          { current: 1, phase: "fetch", subject: MINE, type: "progress" },
+          {
+            current: 1,
+            phase: "publish",
+            subject: "changelog",
+            type: "progress",
+          },
+          {
+            name: "changelog",
+            outcome: "pushed",
+            source: MINE,
+            type: "publish",
+          },
+        ],
+        holdAfter: 1,
+      }
+    );
     await shown.getByRole("button", { name: "Publish" }).click();
     await run.started;
     await expect(shown.getByRole("status")).toHaveText(
@@ -286,14 +305,31 @@ test.describe("the first publish of a skill of this machine", () => {
       "reference/forms.mdnew",
     ]);
     cli.register(
-      ["skill", "publish", "draft", "--to", ACME_ID],
+      [
+        "skill",
+        "publish",
+        "draft",
+        "--to",
+        ACME_ID,
+        "--message",
+        summaries.draft,
+      ],
       publishReply("draft", "pushed")
     );
     await source(shown, "acme/skills").click();
     await shown.getByRole("button", { name: "Publish" }).click();
     await expect(toasts(page).getByText("Published draft skill")).toBeVisible();
     expect(later(cli)).toEqual([
-      ["skill", "publish", "draft", "--to", ACME_ID, "--json"],
+      [
+        "skill",
+        "publish",
+        "draft",
+        "--to",
+        ACME_ID,
+        "--message",
+        summaries.draft,
+        "--json",
+      ],
     ]);
   });
 
@@ -309,14 +345,31 @@ test.describe("the first publish of a skill of this machine", () => {
     await source(shown, "me/own-skills").click();
     await shown.getByRole("switch", { name: "Make this the default" }).click();
     cli.register(
-      ["skill", "publish", "draft", "--to", MINE_ID],
+      [
+        "skill",
+        "publish",
+        "draft",
+        "--to",
+        MINE_ID,
+        "--message",
+        summaries.draft,
+      ],
       publishReply("draft", "pushed")
     );
     cli.register(["source", "default", MINE_ID]);
     await publish.click();
     await expect(toasts(page).getByText("Published draft skill")).toBeVisible();
     expect(later(cli)).toEqual([
-      ["skill", "publish", "draft", "--to", MINE_ID, "--json"],
+      [
+        "skill",
+        "publish",
+        "draft",
+        "--to",
+        MINE_ID,
+        "--message",
+        summaries.draft,
+        "--json",
+      ],
       ["source", "default", MINE_ID, "--json"],
     ]);
   });
@@ -330,7 +383,15 @@ test.describe("the first publish of a skill of this machine", () => {
     await source(shown, "me/own-skills").click();
     await shown.getByRole("switch", { name: "Make this the default" }).click();
     cli.register(
-      ["skill", "publish", "draft", "--to", MINE_ID],
+      [
+        "skill",
+        "publish",
+        "draft",
+        "--to",
+        MINE_ID,
+        "--message",
+        summaries.draft,
+      ],
       publishReply("draft", undefined, {
         error: {
           code: "refused",
@@ -345,7 +406,16 @@ test.describe("the first publish of a skill of this machine", () => {
       toasts(page).getByText("already holds a skill called draft")
     ).toBeVisible();
     expect(later(cli)).toEqual([
-      ["skill", "publish", "draft", "--to", MINE_ID, "--json"],
+      [
+        "skill",
+        "publish",
+        "draft",
+        "--to",
+        MINE_ID,
+        "--message",
+        summaries.draft,
+        "--json",
+      ],
     ]);
   });
 
@@ -383,7 +453,7 @@ test.describe("outcomes", () => {
     await openSkill(cli, page, "changelog");
     const shown = await openDialog(page, "changelog");
     cli.register(
-      ["skill", "publish", "changelog"],
+      ["skill", "publish", "changelog", "--message", summaries.changelog],
       publishReply("changelog", "up to date")
     );
     await shown.getByRole("button", { name: "Publish" }).click();
@@ -401,7 +471,7 @@ test.describe("outcomes", () => {
     await openSkill(cli, page, "review");
     const shown = await openDialog(page, "review");
     cli.register(
-      ["skill", "publish", "review"],
+      ["skill", "publish", "review", "--message", summaries.review],
       publishReply("review", "moved", {
         error: {
           code: "refused",
@@ -424,7 +494,7 @@ test.describe("outcomes", () => {
     await toasts(page).getByRole("button", { name: "Update" }).click();
     await expect(toasts(page).getByText("Updated review skill")).toBeVisible();
     expect(later(cli).slice(-2)).toEqual([
-      ["skill", "publish", "review", "--json"],
+      ["skill", "publish", "review", "--message", summaries.review, "--json"],
       ["skill", "update", "review", "--json"],
     ]);
   });
@@ -436,7 +506,7 @@ test.describe("outcomes", () => {
       "refused",
       `${MINE} declined main: protected branch`,
       `once ${MINE} takes it, run 'agentx skill publish changelog' again`,
-      `${MINE} declined main: protected branch. Publish again once ${MINE} takes it.`,
+      "changelog skill was not published. me/own-skills does not take direct changes. Your edits stay on this machine.",
     ],
     [
       "denied",
@@ -447,14 +517,14 @@ test.describe("outcomes", () => {
       `${MINE} did not let this machine push to it: permission denied. Check that the git credential helper or SSH key used for it may push there.`,
     ],
   ] as const) {
-    test(`${outcome} (exit ${exitCode}): the CLI's message, and its hint in the app's words`, async ({
+    test(`${outcome} (exit ${exitCode}): what the source refused, and what to do or what stays`, async ({
       cli,
       page,
     }) => {
       await openSkill(cli, page, "changelog");
       const shown = await openDialog(page, "changelog");
       cli.register(
-        ["skill", "publish", "changelog"],
+        ["skill", "publish", "changelog", "--message", summaries.changelog],
         publishReply("changelog", outcome, {
           error: { code, hint, message, type: "error" },
           exitCode,
@@ -475,7 +545,7 @@ test.describe("outcomes", () => {
     await openSkill(cli, page, "changelog");
     const shown = await openDialog(page, "changelog");
     cli.register(
-      ["skill", "publish", "changelog"],
+      ["skill", "publish", "changelog", "--message", summaries.changelog],
       publishReply("changelog", undefined, {
         error: {
           code: "internal",
@@ -503,7 +573,7 @@ test.describe("outcomes", () => {
     await openSkill(cli, page, "review");
     const shown = await openDialog(page, "review");
     cli.register(
-      ["skill", "publish", "review"],
+      ["skill", "publish", "review", "--message", summaries.review],
       publishReply("review", undefined, {
         error: {
           code: "not_found",
