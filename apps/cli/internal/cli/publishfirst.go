@@ -100,14 +100,15 @@ func (inv *invocation) judgeFirst(ctx context.Context, p *publishing) *failure {
 		return inv.publishFailure(sourceFailure(err, src))
 	}
 	for _, sk := range listing.Skills {
-		if source.SkillDir(src.URL, sk.Subpath) != p.name {
+		dir := source.SkillDir(src.URL, sk.Subpath)
+		if dir != p.name && sk.Name != p.name {
 			continue
 		}
 		versions, _, err := inv.listVersions(ctx, p.repo, src, p.tip, []source.Skill{sk})
 		if err != nil {
 			return inv.publishFailure(err)
 		}
-		if versions[0].version().ImportTree() != treeid.Wrap(p.name, p.written) {
+		if dir != p.name || versions[0].version().ImportTree() != treeid.Wrap(p.name, p.written) {
 			return refuse(exitRefused, shownURL(src.URL)+" already holds a skill called "+p.name+", so yours was not published", "")
 		}
 		p.commit, p.rec.Import.Path = p.tip, sk.Subpath

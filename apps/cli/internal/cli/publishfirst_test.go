@@ -189,10 +189,11 @@ func TestPublishANewSkillRefusals(t *testing.T) {
 	s := h.newSourceRepo("team", true)
 	h.withIdentity("Ada Lovelace", "ada@example.com")
 	s.skill("tools/alpha", "alpha", "Another skill", nil)
+	s.skill("skills/delta-tools", "delta", "Another skill", nil)
 	s.write("skills/beta/README.md", "no skill\n")
 	s.commit("first version")
 	h.mustRun("source", "add", s.url)
-	for _, name := range []string{"alpha", "beta", "gamma"} {
+	for _, name := range []string{"alpha", "beta", "gamma", "delta"} {
 		h.mustRun("skill", "new", name)
 	}
 
@@ -202,6 +203,7 @@ func TestPublishANewSkillRefusals(t *testing.T) {
 		want string
 	}{
 		{[]string{"alpha", "--to", s.url}, exitRefused.exit, "already holds a skill called alpha"},
+		{[]string{"delta", "--to", s.url}, exitRefused.exit, "already holds a skill called delta"},
 		{[]string{"beta", "--to", s.url}, exitRefused.exit, "already holds something else at"},
 		{[]string{"gamma"}, exitRefused.exit, "no source to publish gamma to"},
 		{[]string{"absent", "--to", s.url}, exitNotFound.exit, "the library holds no skill called \"absent\""},
