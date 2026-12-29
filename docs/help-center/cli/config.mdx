@@ -35,7 +35,7 @@ An empty `copy_configurations` or `skills_folder` shows as `(none)`. `sources` a
 | `ignore_system_files` | Whether agentx ignores files your operating system or editor leaves in a skill, such as `.DS_Store`, `Thumbs.db`, `*.swp` and `*~` backups. On by default. See [Files that do not count](/cli/skill#files-that-do-not-count) and [Files that stay local](/cli/fork#files-that-stay-local). |
 | `telemetry` | Whether agentx sends anonymous usage data: `on`, `off`, or `unset` until you answer. See [Usage data](/telemetry). |
 | `copy_configurations` | The configurations that get a copy of each new skill instead of a symlink. See [Choose symlink or copy](#choose-symlink-or-copy). |
-| `skills_folder` | Your default skills folder: where agentx puts a hub skill it creates or installs. Empty means your library. See [Choose where new hub skills go](#choose-where-new-hub-skills-go). |
+| `skills_folder` | Your default skills folder: where agentx puts a skill you create, fork or import. Empty means your library. See [Choose where your own skills go](#choose-where-your-own-skills-go). |
 | `sources` | The sources skills are installed from, managed with [`agentx source`](/cli/source). |
 | `copy_mode` | For each skill placed as a copy, the configurations that hold the copy. Written by `agentx skill add --copy`, `agentx skill place --copy`, `agentx skill import` for a client copy it keeps, `agentx config placement <id> copy --convert` and every placement in a configuration listed in `copy_configurations`, and cleared by `agentx skill remove` and `agentx config placement <id> symlink --convert`. |
 
@@ -109,9 +109,9 @@ hint: choose symlink or copy for universal
 
 In the desktop app, choose on the agent under **Agents**. See [Choose symlink or copy for an agent](/agent-placement).
 
-## Choose where new hub skills go
+## Choose where your own skills go
 
-agentx puts a [hub skill](/cli/fork) it creates or installs in your library by default. To use another folder, choose your default skills folder:
+agentx puts [a skill you create or fork](/cli/fork) in your library by default. To use another folder, choose your default skills folder:
 
 ```sh
 agentx config skills-folder ~/Code/skills
@@ -121,9 +121,9 @@ agentx config skills-folder ~/Code/skills
 ✓ the default skills folder is now /home/me/Code/skills
 ```
 
-From then on, `agentx skill new`, `agentx skill fork`, an install from your hub and an import of a skill in a client's own skills folder put the skill in `~/Code/skills/<name>`. Your library entry is a symlink to it, so every client still sees the skill. Skills already on this machine stay where they are.
+From then on, `agentx skill new`, `agentx skill fork` and an import of a skill in a client's own skills folder put the skill in `~/Code/skills/<name>`. Your library entry is a symlink to it, so every client still sees the skill. Skills already on this machine stay where they are.
 
-To put new hub skills in your library again:
+To put new skills in your library again:
 
 ```sh
 agentx config skills-folder --library

@@ -12,7 +12,7 @@ import {
   SKILLS_PER_PLUGIN,
   unmanagedSkillName,
 } from "./fixtures/many-skills.ts";
-import { registerShowReads } from "./fixtures/skills.ts";
+import { ACME, registerShowReads } from "./fixtures/skills.ts";
 import type { MockCli } from "./harness/cli.ts";
 import { expect, test } from "./harness/cli.ts";
 
@@ -120,6 +120,33 @@ test("the list is as the user left it after another screen: its selection and wh
   await expect(row(page, start.name)).toHaveAttribute("aria-current", "true");
   await expect(pane(page, start.name)).toBeVisible();
   expect(await list(page).evaluate((nav) => nav.scrollTop)).toBe(scrolled);
+});
+
+test("the selected skill comes into view when it goes to another group, such as the source it is published to", async ({
+  cli,
+  page,
+}) => {
+  cli.onServeStart({ events: [inventory] });
+  registerShowReads(cli, showReads);
+  await page.goto("/#/skills/release-notes");
+  const published = row(page, "release-notes");
+  await expect(published).toBeInViewport({ ratio: 1 });
+  await list(page).evaluate((nav) => {
+    nav.scrollTop = nav.scrollHeight;
+  });
+  await expect(published).not.toBeInViewport();
+  await cli.serveEmit([
+    {
+      ...inventory,
+      library: inventory.library.map((entry) =>
+        entry.name === "release-notes"
+          ? { ...entry, source: ACME, subpath: "release-notes" }
+          : entry
+      ),
+      scan_counter: 2,
+    },
+  ]);
+  await expect(published).toBeInViewport({ ratio: 1 });
 });
 
 /**

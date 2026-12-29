@@ -22,7 +22,6 @@ import (
 func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 	var to []string
 	var asCopy, force bool
-	var machine string
 	cmd := &cobra.Command{
 		Use:         "place <name>",
 		Short:       "Place a skill, or put its placements back",
@@ -40,28 +39,17 @@ func newSkillPlaceCommand(inv *invocation) *cobra.Command {
 			"move the directory elsewhere first.\n\n" +
 			"A symlink agentx did not make is left as it is, with a warning. --force replaces\n" +
 			"it with the placement and keeps the folder it points to.\n\n" +
-			"If a hub skill's folder is missing, its files are restored in the library first.\n\n" +
-			"With --machine cloud, place the skill on the cloud machine instead: the skill's\n" +
-			"entry, which follows the latest version, is committed to the branch\n" +
-			"machines/cloud of the hub and pushed, and nothing on this machine's\n" +
-			"disk changes. Without --to, it is placed in every configuration this machine\n" +
-			"enables. With --copy, the snapshot's copy_mode records a copy in those\n" +
-			"configurations, so the cloud machine places a copy there. --force is refused.",
+			"If the folder of a skill of this machine is missing, its files are restored in the library first.",
 		Example: examples(
 			"agentx skill place pdf", "put back its placements in every client",
 			"agentx skill place pdf --to cursor", "place it in one client",
 			"agentx skill place pdf --force", "replace a directory that holds other content",
-			"agentx skill place pdf --machine cloud --to claude-code", "place it on the cloud machine",
 		),
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if cmd.Flags().Changed("machine") {
-				return inv.placeOnMachine(cmd.Context(), machine, args[0], to, asCopy, force)
-			}
 			return inv.skillPlace(cmd.Context(), args[0], to, asCopy, force)
 		},
 	}
-	cmd.Flags().StringVar(&machine, "machine", "", "place the skill on this machine instead, by its branch on the hub; only cloud is accepted")
 	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place the skill in, instead of every one; give it again for each")
 	cmd.Flags().BoolVar(&asCopy, "copy", false, "place a copy instead of a symlink")
 	cmd.Flags().BoolVar(&force, "force", false,
@@ -803,19 +791,9 @@ type skillContext struct {
 	records  map[string]lineage.Record
 	modes    map[string][]string
 	sources  map[string]bool        // the canonical URL of every source the settings hold
-	hub      string                 // the hub's URL, "" when none is set
 	targets  []placeTarget          // every detected configuration a placement can be made in
 	observed map[string]observation // read ahead of the report, by skill name; see observeAll
 	merges   map[string]bool        // the skills an update left a merge pending for, see pendingMerges
-	// published is the tip of each hub skill's branch on the
-	// hub as last fetched, by name, see publishedTips.
-	published map[string]string
-	// publishedAt is the committer time of each of those tips, by name,
-	// read in the same for-each-ref.
-	publishedAt map[string]string
-	// publishedRead is false when published could not be read, so that no
-	// skill is judged not published, see publishedTips.
-	publishedRead bool
 }
 
 func (inv *invocation) skillContext(ctx context.Context) (skillContext, error) {
@@ -831,7 +809,7 @@ func (inv *invocation) skillContext(ctx context.Context) (skillContext, error) {
 	if err != nil {
 		return skillContext{}, err
 	}
-	return newSkillContext(ctx, inv, records, s, modes), nil
+	return newSkillContext(inv, records, s, modes), nil
 }
 
 // librarySkillEventFor builds the library_skill event of one library directory from the
@@ -844,7 +822,7 @@ func (sc skillContext) librarySkillEventFor(ctx context.Context, inv *invocation
 		places = filterPlacements(places, covered)
 	}
 	rec, managed := sc.records[lib.Name]
-	return skillFromLibrary(lib, rec, managed, sc.sources, sc.hub, places, sc.observationOf(ctx, inv, lib))
+	return skillFromLibrary(lib, rec, managed, sc.sources, places, sc.observationOf(ctx, inv, lib))
 }
 
 // lineageRecords are the branches of the store by skill name, a
@@ -869,6 +847,19 @@ func (inv *invocation) lineageRecords(ctx context.Context) (map[string]lineage.R
 	}
 	if err != nil {
 		return nil, storeFailure(fmt.Errorf("store %s: %w", gitDir, err))
+	}
+	return records, nil
+}
+
+// forkRecords is the lineage of the store with every fork's
+// history read, see lineage.ReadForks.
+func (inv *invocation) forkRecords(ctx context.Context, gitDir string) (map[string]lineage.Record, error) {
+	records, err := inv.listLineage(ctx, gitDir)
+	if err == nil {
+		err = lineage.ReadForks(ctx, inv.git, gitDir, records, inv.forkWalks)
+	}
+	if err != nil {
+		return nil, storeFailure(err)
 	}
 	return records, nil
 }

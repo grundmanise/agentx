@@ -1,5 +1,5 @@
-// Drop skills to add them to your hub: while folders are dragged over the window, the whole window is the drop
-// zone: an overlay blurs and dims the app under the icon, title and subtitle. Dropping
+// Dropping skills adds them to the library: while folders are dragged over the window, the whole
+// window is the drop zone: an overlay blurs and dims the app under the icon, title and subtitle. Dropping
 // first asks the CLI what adding the folders would do (`previewFolders` in
 // `src/screens/skills/adopt.ts`) and shows it in the import dialog, which adds them on Add. In a
 // browser no drag gives a path, so nothing shows. Until the startup checks pass, a drag shows
@@ -35,14 +35,14 @@ const followDrops = (setOver: (over: boolean) => void) => {
   };
 };
 
-export const DropToHub = ({ reachable }: { reachable: boolean }) => {
+export const DropSkills = ({ reachable }: { reachable: boolean }) => {
   const [over, setOver] = useState(false);
   useEffect(() => (reachable ? followDrops(setOver) : undefined), [reachable]);
   return (
     <>
       {over && (
         <output
-          aria-label="Drop skills to add them to your hub"
+          aria-label="Drop skills to add them to your library"
           className="animate-fade-in bg-drop-scrim backdrop-blur-drop pointer-events-none fixed inset-0 z-50 flex items-center justify-center"
         >
           <div className="animate-drop-zone flex flex-col items-center gap-5">
@@ -51,7 +51,7 @@ export const DropToHub = ({ reachable }: { reachable: boolean }) => {
             </span>
             <span className="flex flex-col items-center gap-2">
               <span className="type-dialog-title text-drop-title">
-                Drop skills to add them to your hub
+                Drop skills to add them to your library
               </span>
               <span className="type-body text-drop-text">
                 You can drop several skills or skill folders at once

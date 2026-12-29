@@ -56,7 +56,7 @@ const alertTones: Record<RowAlert["tone"], string> = {
 
 /**
  * One skill in the list, washed out (`row.off`) when it is in no agent client, unless it has an error: its name, a pencil
- * when it holds edits its source or the hub lacks, an Update pill when it has one, one icon when something is wrong with it, and the logos of the agent
+ * when it holds edits its source lacks, an Update pill when it has one, one icon when something is wrong with it, and the logos of the agent
  * clients that see it, then its description and its sets. Cmd or Ctrl with a click picks the row,
  * and a click alone shows the skill in the detail pane, where the banner says what
  * the icon stands for. It draws again only when one of its props changes, so the list passes it the

@@ -36,14 +36,14 @@ import {
   DialogTitle,
 } from "#/components/ui/dialog.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { formatAgo, formatDate } from "#/lib/dates.ts";
+import { formatAgo } from "#/lib/dates.ts";
 import { useNow } from "#/lib/now.ts";
 import { plural } from "#/lib/plural.ts";
 import { problemSentence } from "#/lib/problem-text.ts";
 import { cn } from "#/lib/utils.ts";
 import {
-  newerTime,
   shortSource,
+  updateSourceOf,
   updateVersions,
 } from "#/screens/skills/projection.ts";
 import type { UpdateOffer } from "#/screens/skills/projection.ts";
@@ -68,43 +68,8 @@ import type {
 import { SelectAllRow } from "#/screens/sources/select-all-row.tsx";
 import { useAppStore } from "#/store/store.ts";
 
-const DAY = 24 * 60 * 60 * 1000;
-
 /**
- * When another machine published the update, as the update check dates it: how long ago within a
- * month, else its date. Undefined for a newer upstream version, which the CLI does not date.
- */
-const publishedText = (update: UpdateOffer, now: number) => {
-  const time = newerTime(update);
-  const at = time === undefined ? Number.NaN : Date.parse(time);
-  let when: string | undefined;
-  if (time !== undefined && !Number.isNaN(at)) {
-    when = now - at < 30 * DAY ? formatAgo(time, now) : formatDate(time);
-  }
-  return when;
-};
-
-/** The newer version's date and time in full, for the tooltip of its date. */
-const publishedTitle = (time: string) =>
-  new Date(time).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-
-/**
- * Where the update comes from: the upstream of a hub skill, else the skill's source, which is the
- * hub for what another machine published.
- */
-const sourceOf = (update: UpdateOffer) => {
-  const url =
-    update.upstream === undefined
-      ? update.entry.source
-      : (update.entry.upstream ?? update.entry.source);
-  return url === undefined || url === "" ? undefined : url;
-};
-
-/**
- * The skills of one source, under its short form; `url` is undefined for those the CLI gives none.
+ * The skills of one source, under its short form; `url` is undefined for published forks.
  * `key` is the URL, as two hosts can share a short form.
  */
 interface SourceGroup {
@@ -114,19 +79,19 @@ interface SourceGroup {
   rows: UpdateRunRow[];
 }
 
-/** The label of the group of updates the CLI gives no source for. */
-const NO_SOURCE = "No source";
+/** The label of the group of updates that come from a source or an upstream (`updateSourceOf`). */
+const FORKS = "Published forks";
 
 /**
- * The rows by source, A to Z by the source's short form, the updates with no source last. Each
+ * The rows by source, A to Z by the source's short form, the published forks last. Each
  * group keeps the rows' order: A to Z by name, as the app offers the updates.
  */
 const groupsOf = (rows: readonly UpdateRunRow[]): SourceGroup[] => {
   const groups = new Map<string, SourceGroup>();
   for (const row of rows) {
-    const url = sourceOf(row.update);
+    const url = updateSourceOf(row.update.entry);
     const key = url ?? "";
-    const label = url === undefined ? NO_SOURCE : shortSource(url);
+    const label = url === undefined ? FORKS : shortSource(url);
     const group = groups.get(key) ?? { key, label, rows: [], url };
     group.rows.push(row);
     groups.set(key, group);
@@ -327,37 +292,6 @@ const noteOf = (
   return undefined;
 };
 
-/**
- * "2 days ago", with the date in full as its tooltip. Before the run it is a second
- * label of the row's checkbox, above the row's hit area so that its tooltip shows, and a click on
- * it still toggles the skill.
- */
-const Published = ({
-  text,
-  title,
-  checkbox,
-}: {
-  text: string;
-  title: string;
-  checkbox: string | undefined;
-}) =>
-  checkbox === undefined ? (
-    <span
-      title={title}
-      className="type-secondary text-text-hint whitespace-nowrap"
-    >
-      {text}
-    </span>
-  ) : (
-    <label
-      htmlFor={checkbox}
-      title={title}
-      className="type-secondary text-text-hint relative cursor-pointer whitespace-nowrap"
-    >
-      {text}
-    </label>
-  );
-
 const Dot = () => (
   <span aria-hidden className="type-secondary text-text-caption">
     ·
@@ -374,21 +308,18 @@ const Row = ({
   row,
   idle,
   ended,
-  now,
   onToggle,
   onSeeChanges,
 }: {
   row: UpdateRunRow;
   idle: boolean;
   ended: boolean;
-  now: number;
   onToggle: () => void;
   /** Opens the What's new sheet; `opener` is See changes, which gets the focus back. */
   onSeeChanges: (opener: HTMLElement) => void;
 }) => {
   const id = useId();
   const { update } = row;
-  const published = publishedText(update, now);
   const note = noteOf(row, idle, ended);
   const selected = row.status !== "skipped";
   return (
@@ -428,16 +359,6 @@ const Row = ({
               <span className="sr-only">{`${statusName(row)}: `}</span>
               {update.name}
             </span>
-          )}
-          {published !== undefined && (
-            <>
-              <Dot />
-              <Published
-                text={published}
-                title={publishedTitle(newerTime(update) ?? "")}
-                checkbox={idle ? id : undefined}
-              />
-            </>
           )}
           {idle && (
             <>
@@ -711,7 +632,6 @@ const UpdateForm = ({ onClose }: { onClose: () => void }) => {
                           row={row}
                           idle={idle}
                           ended={ended}
-                          now={now}
                           onToggle={() => {
                             toggle(row.update.name);
                           }}

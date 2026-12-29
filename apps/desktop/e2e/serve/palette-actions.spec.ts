@@ -1,5 +1,5 @@
 // Every action of the ⌘K palette, from the keyboard alone, against the real serve: each has its
-// real effect on the hub, the sources, the library and the screen, and Go to and Skills land on
+// real effect on the sources, the library and the screen, and Go to and Skills land on
 // the screen and the skill they name.
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -79,12 +79,12 @@ test("every palette action does what it says, from the keyboard alone", async ({
     page.getByRole("button", { exact: true, name: "1 to publish" })
   ).toBeVisible();
 
-  const hub = remote(machine, "example-dev/agentx-hub").bare;
+  const own = remote(machine, "example-dev/own-skills").bare;
   await run(page, "Publish all");
   await expect(toasts(page).getByText("Published 1 skill")).toBeVisible();
-  expect(
-    shown(hub, "skills/standup-summary", "standup-summary/SKILL.md")
-  ).toContain("Keep it under five lines.");
+  expect(shown(own, "main", "skills/standup-summary/SKILL.md")).toContain(
+    "Keep it under five lines."
+  );
 
   commit(
     remote(machine, "acme-labs/agent-skills"),

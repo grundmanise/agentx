@@ -114,7 +114,7 @@ func TestSkillHistoryListsEveryCommit(t *testing.T) {
 		name, message string
 		exit          int
 	}{
-		{"mine", "mine is not a skill of the hub, so it has no history", 6},
+		{"mine", "mine is not managed by agentx, so it has no history", 6},
 		{"nowhere", `the library holds no skill called "nowhere"`, 5},
 	} {
 		out := h.run("--json", "skill", "history", c.name)

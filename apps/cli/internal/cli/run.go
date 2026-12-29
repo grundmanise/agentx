@@ -33,10 +33,6 @@ type invocation struct {
 	summary  string // what the result event says about a run that succeeded
 	started  time.Time
 	command  string // the command's words, such as "skill add", once parsed; "" before
-	// publishHintOnce says a run over many skills says once, once they are
-	// done, that the skills it made hub skills are not published, see
-	// noHubRemoteHint; publishHintDue says one of them needs it said.
-	publishHintOnce, publishHintDue bool
 	// adoptForce is agentx skill import --force: an adoption replaces an agent
 	// client's folder of the skill that holds other files, see readAdoptCopies.
 	adoptForce bool
@@ -52,14 +48,11 @@ type invocation struct {
 	hashes       *scan.HashCache // the content hashes the scans of this process keep; see hashCache
 	excludes     sync.Once       // reads excludesPath, the user's core.excludesFile; see excludesFile
 	excludesPath string
-	verdicts     map[string]keptVerdict   // serve's verdicts on managed skills, by name; nil keeps none, see holdsBase
-	forkWalks    *lineage.WalkCache       // serve's fork lineages, by branch tip, shared by its goroutines; nil keeps none, see lineageRecords
-	forksWarned  bool                     // the forks to put back were warned of, or the command's own output names them; see listLineage
-	hosts        func(host string) string // the host names of the user's SSH configuration, read once per host; see sshHosts
-	unfetched    sync.Map                 // remote name -> URL of a hub whose remote was just written over one never fetched whole; see fetchForks
-	published    sync.Map                 // skill name -> the publishedBase last read for it; see tipPublished
-	forkDirs     sync.Map                 // hub skill tip -> its skill directory and that directory's tree; see forkDir
-	skillCounts  sync.Map                 // source commit -> how many skills the source holds there; see skillCount
+	verdicts     map[string]keptVerdict // serve's verdicts on managed skills, by name; nil keeps none, see holdsBase
+	forkWalks    *lineage.WalkCache     // serve's fork lineages, by branch tip, shared by its goroutines; nil keeps none, see lineageRecords
+	forksWarned  bool                   // the forks to put back were warned of, or the command's own output names them; see listLineage
+	forkDirs     sync.Map               // tip of a skill of this machine -> its skill directory and that directory's tree; see forkDir
+	skillCounts  sync.Map               // source commit -> how many skills the source holds there; see skillCount
 	posthogMu    sync.Mutex
 	posthog      posthog.Client // made by telemetryClient, closed by closeTelemetry; nil until then
 }
@@ -182,9 +175,9 @@ func newRoot(inv *invocation) *cobra.Command {
 		Annotations: map[string]string{annotationGroup: "true"},
 		Example: examples(
 			"agentx skill add anthropics/skills --name pdf", "install one skill into every client",
-			"agentx skill new release-notes", "create a hub skill",
+			"agentx skill new release-notes", "create a skill",
 			"agentx skill check-updates", "see what changed upstream before you update",
-			"agentx snapshot save --machine cloud", "seed the cloud machine with this one's skills",
+			"agentx snapshot save", "save the settings, skills and placements to a file",
 		),
 		SilenceUsage:  true,
 		SilenceErrors: true,

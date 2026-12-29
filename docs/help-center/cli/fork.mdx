@@ -1,9 +1,11 @@
 ---
-title: "Your hub skills"
-description: "Create hub skills, or fork installed ones, each with a history in the store."
+title: "Your own skills"
+description: "Create a skill, or fork an installed one, edit it, publish it and take in newer upstream versions."
 ---
 
-Your hub skills are the skills you create with `agentx skill new`, fork with `agentx skill fork` or [import as they are](/cli/skill-import#skills-imported-as-they-are) with `agentx skill import`. agentx keeps the history of each one in the [store](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md) on this machine, `~/.agentx/store.git`. To use them on your other machines, publish them to your [hub](/hub), a Git repository that may be kept by someone else. You need a hub only when you publish. Every client sees your hub skills like any other skill.
+Your own skills are the skills you create with `agentx skill new`, fork with `agentx skill fork` or [import as they are](/cli/skill-import#skills-imported-as-they-are) with `agentx skill import`. Every client sees them like any other skill.
+
+Until you publish it, such a skill is on this machine alone. agentx keeps its history in the [store](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md), `~/.agentx/store.git`. Publish it to a [source](/cli/source#publish-to-your-own-source) you can write to, and your other machines and your colleagues can install it. From then on, it is a skill of that source.
 
 A skill you fork from an installed skill keeps its upstream, the skill it came from, so you can take in newer versions later. A skill you create or import has no upstream.
 
@@ -20,21 +22,19 @@ agentx skill new release-notes --description "Write release notes from the merge
   cursor       universal  /home/me/.agents/skills/release-notes
   gemini-cli   universal  /home/me/.agents/skills/release-notes
   universal    symlink    /home/me/.agents/skills/release-notes -> /home/me/.agentx/skills/release-notes
-No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish release-notes' to publish it.
 ```
 
 The skill starts from a template: a `SKILL.md` with the name and the description in its frontmatter and a line that asks for the instructions. Open `~/.agentx/skills/release-notes/SKILL.md` in your library and write the instructions. Leave out `--description` to fill it in later.
 
 agentx links the skill into every client, as [`agentx skill add`](/cli/skill#install-a-skill) does. Each link is a placement. The `universal` row is the link in `~/.agents/skills`, which Codex, Gemini CLI and the other universal clients read. Each of them gets a row of mode `universal`, which the count leaves out. See [Universal](/cli/skill#universal).
 
-To publish the skill:
+`agentx skill list` shows `not published` in place of the skill's source. To publish it:
 
-1. Set a hub once: `agentx source add <url> --hub`. The last output line shows only while none is set.
-2. Publish the skill by name: `agentx skill publish release-notes`.
+```sh
+agentx skill publish release-notes
+```
 
-Until you publish it, `agentx skill list` shows the skill as `not published`. `agentx skill publish` with no name skips skills that you never published.
-
-`agentx skill list` shows the skill as `managed`. Its source column shows your hub URL with `(hub)`, or `hub not set`.
+It goes to your [default source](/cli/source#pick-the-default-source), or to the one you name with `--to <url>`. See [Publish a skill](/cli/skill#publish-a-skill).
 
 ### Choose a name
 
@@ -48,7 +48,7 @@ agentx refuses the name, and changes nothing, when:
 
 ## Fork a skill
 
-Fork a skill to edit it and keep a history of your edits. You can fork a skill agentx installed, a [plugin's skill](#fork-a-plugin’s-skill) or [a hub skill](#fork-a-hub-skill). An installed skill is replaced by its fork:
+Fork a skill to edit it and keep a history of your edits. You can fork a skill agentx installed, a [plugin's skill](#fork-a-plugin’s-skill) or [one of your own](#fork-one-of-your-own-skills). An installed skill is replaced by its fork:
 
 ```sh
 agentx skill fork pdf
@@ -60,7 +60,7 @@ agentx skill fork pdf
 
 - The fork takes the skill's place in your library, under the same name. Each client that has a link to the skill, Universal's included, now sees the fork. See [What each client sees after a fork](#what-each-client-sees-after-a-fork).
 - The fork keeps the skill's files as they are now, your edits included.
-- The fork is a hub skill. [Publish it](#create-a-skill) as you publish a skill you create.
+- The fork is your own skill, on this machine alone until you [publish it](#create-a-skill).
 - A fork of an installed skill remembers the version it came from, so `agentx skill list` shows its upstream after `from`, and you can update it to newer versions later.
 - [Files that stay local](#files-that-stay-local), such as a `.DS_Store`, move with the skill and are never published.
 
@@ -71,7 +71,7 @@ error: notes is not managed by agentx, so it cannot be forked
 hint: import it first with 'agentx skill import notes'
 ```
 
-Importing makes it a hub skill, with its files as they are. See [Skills imported as they are](/cli/skill-import#skills-imported-as-they-are).
+Importing makes it one of your own skills, with its files as they are. See [Skills imported as they are](/cli/skill-import#skills-imported-as-they-are).
 
 agentx cannot fork a skill in its place, and stops with exit code 6, when:
 
@@ -100,11 +100,11 @@ agentx skill fork pdf --name my-pdf
 - The fork goes into the same clients as the skill, with a copy wherever the skill has a copy.
 - Use a new name to fork a skill whose own name breaks the [naming rule](#choose-a-name), such as `My_Skill`.
 
-### Fork a hub skill
+### Fork one of your own skills
 
-A hub skill already owns its name, so fork it under a new one: `agentx skill fork my-pdf --name pdf-letters`. The new skill starts from the last commit of the one you fork and keeps its history. The new skill includes your unpublished edits. Publish it to put it on your hub. See [Unpublished edits are kept](#unpublished-edits-are-kept).
+A skill you have not published already owns its name, so fork it under a new one: `agentx skill fork my-pdf --name pdf-letters`. The new skill starts from the last commit of the one you fork and keeps its history. It includes your edits. See [Unpublished edits are kept](#unpublished-edits-are-kept).
 
-The new skill holds the skill's folder alone. A file committed with Git next to the folder on the skill's branch, such as a `README.md`, stays with the skill you forked. If the original skill's folder is missing, the fork stops with exit code 6. Lay it out again first with [`agentx skill place`](#recover-a-hub-skill).
+The new skill holds the skill's folder alone. A file committed with Git next to the folder on the skill's branch, such as a `README.md`, stays with the skill you forked. If the original skill's folder is missing, the fork stops with exit code 6. Lay it out again first with [`agentx skill place`](#recover-a-skill-folder).
 
 ### Fork a plugin's skill
 
@@ -139,23 +139,23 @@ A client sees every skill in every folder it reads. A fork changes your library,
 
 When a client has more than one skill with the same name, the client decides which one it uses, or it shows them all. agentx does not control this. To keep them apart, fork under a new name, or rename your fork.
 
-## Publish your edits
+## Edit a skill
 
-Edit a hub skill in any editor or agent, through your library. `agentx skill list` shows it as `modified` until you publish the edits. agentx publishes only when you run `agentx skill publish`.
+Edit a skill in any editor or agent, through your library. `agentx skill list` shows it as `modified` until you publish. agentx publishes only when you run `agentx skill publish`:
 
 ```sh
 agentx skill publish release-notes -m "Cover reverted pull requests"
 ```
 
-Publishing records your edits as one commit and pushes it to your hub. See [Publish a skill](/cli/skill#publish-a-skill).
+See [Publish a skill](/cli/skill#publish-a-skill).
 
 ### Unpublished edits are kept
 
-`agentx skill update`, `agentx skill fork` and `agentx skill rename` keep your unpublished edits. They save the edits first, then run. The edits stay unpublished: `agentx skill list` shows the skill as `modified`, and `agentx skill diff` shows the edits. If you edit the skill while the command runs, it stops with exit code 6. Run it again. A new skill that `agentx skill fork` makes starts from those edits, so it shows as `current`.
+`agentx skill update`, `agentx skill fork` and `agentx skill rename` keep your unpublished edits. For a skill you have not published, they save the edits first, then run. The edits stay unpublished: `agentx skill list` shows the skill as `modified`, and `agentx skill diff` shows the edits. If you edit the skill while the command runs, it stops with exit code 6. Run it again. A new skill that `agentx skill fork` makes starts from those edits, so it shows as `current`.
 
-To discard your edits before you run such a command, delete the skill's folder and restore its last commit with [`agentx skill relink <name> <folder>`](#recover-a-hub-skill). Files Git ignores, such as a local `.env`, go with the folder. Copy the ones you want first.
+To discard your edits before you run such a command, delete the skill's folder and restore its last commit with [`agentx skill relink <name> <folder>`](#recover-a-skill-folder). Files Git ignores, such as a local `.env`, go with the folder. Copy the ones you want first.
 
-To drop edits that an update, fork or rename already recorded, move the skill's branch back to the commit `agentx skill diff <name>` compares with, such as its last published version, then delete the folder and place the skill again:
+To drop edits that an update, fork or rename already recorded, move the skill's branch back to a commit that `agentx skill history <name>` lists, then delete the folder and place the skill again:
 
 ```sh
 git --git-dir ~/.agentx/store.git branch -f skills/<name> <commit>
@@ -180,8 +180,9 @@ e07d5b2  2026-10-01 09:12  Create release-notes  1 file
 - Commits are listed newest first, each with the number of files it changes in the skill. Add `--json` to see the file names.
 - An upstream version, the one the fork started from or one an update merged in, has no date: agentx names a version by its content, not by when it was made.
 - With `--json`, each commit is a `history` event with its full message, its author and the machine that wrote it. A commit with no machine was made with Git, and an upstream version has `import` set and no `time`. A file beside the skill's folder on its branch, such as a `README.md`, starts with `../`.
+- Publishing puts the skill's files in the source as one commit. This history stays behind, and the skill's history is then the source's.
 
-In the desktop app, select a hub skill in **Skills**. **History** lists its latest commits, each with its message as written, its date, the machine that made it ("this Mac", or the first 8 characters of another machine's id) and the number of files. The upstream versions agentx stored are left out. Select **Show all** to see every commit and the files each one changed. When agentx knows the web page of the skill a fork came from, such as a plugin's repository, the name of the plugin, source or skill in the commit that created the fork is a link: select it to open the page in your browser. For a fork of a source's skill on GitHub, GitLab or Bitbucket, the fork's name is a link too: it opens the skill's folder on the source's default branch. A fork made with an earlier version of agentx has no link.
+In the desktop app, select a skill of this machine in **Skills**. **History** lists its latest commits, each with its message as written, its date and the number of files. The upstream versions agentx stored are left out. Select **Show all** to see every commit and the files each one changed. When agentx knows the web page of the skill a fork came from, such as a plugin's repository, the name of the plugin, source or skill in the commit that created the fork is a link: select it to open the page in your browser. For a fork of a source's skill on GitHub, GitLab or Bitbucket, the fork's name is a link too: it opens the skill's folder on the source's default branch.
 
 For a skill of a source you can write to, `skill history` fetches the source's history and lists the commits that changed the skill's folder:
 
@@ -191,13 +192,13 @@ agentx skill history pdf
 
 ```text
 9b1d7e3  2026-12-08 09:41  Keep the original file  1 file  installed
-4c3b496  2026-10-02 14:03  Add skills/pdf  2 files
+4c3b496  2026-10-02 14:03  Add pdf  2 files
 ```
 
 - `installed` marks the version you have.
 - The list starts where the skill's folder is now. It leaves out commits from before the folder was renamed or moved.
 - The first run takes a few seconds for a source with thousands of commits. Later runs fetch only what is new. Without a connection, agentx warns and lists what it fetched before.
-- With `--json`, each commit is a `history` event, as for a hub skill.
+- With `--json`, each commit is a `history` event, as for a skill of this machine.
 
 For a skill of a source you can only read, or one whose history agentx could not fetch, `skill history` lists the versions this machine installed, newest first, with the date each one was added or updated:
 
@@ -207,10 +208,10 @@ For a skill of a source you can only read, or one whose history agentx could not
 ```
 
 - The dates are this machine's. Removing the skill clears them, and adding it again starts a new list.
-- A version installed before agentx recorded these dates shows `unknown`.
+- A version with no recorded date shows `unknown`.
 - With `--json`, each version is a `skill_version` event with its content hash. The oldest has `first` set.
 
-In the desktop app, select a skill of a source in **Skills**. **History** lists its versions as **Added** and **Updated**, each with its date and version, and **Details** shows **Last updated**.
+In the desktop app, select a skill of a source in **Skills**. **History** lists the same, with the versions as **Added** and **Updated**, and **Details** shows **Last updated**.
 
 ## See what changed
 
@@ -218,9 +219,9 @@ In the desktop app, select a skill of a source in **Skills**. **History** lists 
 agentx skill diff release-notes
 ```
 
-`skill diff` shows your unpublished edits. It compares the skill folder with the version you last published. A skill you never published is compared with the version you created, imported or forked. [Files that stay local](#files-that-stay-local) do not show.
+`skill diff` shows your unpublished edits. It compares the skill folder with the version you last published or, for a skill you never published, with the version you created, imported or forked. [Files that stay local](#files-that-stay-local) do not show.
 
-To compare with another commit, use `--commit` with an id that `agentx skill history` lists. This works for a hub skill and for a skill of a source:
+To compare with another commit, use `--commit` with an id that `agentx skill history` lists. This works for a skill of this machine and for a skill of a source:
 
 ```sh
 agentx skill diff release-notes --commit e07d5b2
@@ -240,13 +241,11 @@ agentx skill update release-notes
 ```
 
 - agentx merges the new version into your fork. Your changes are kept, and upstream changes to lines you did not touch come in.
-- The merge is committed on the skill's branch, as `release-notes: merge upstream 5d6e7f8`. Nothing is pushed: the fork shows as `modified` until you [publish](/cli/skill#publish-a-skill) it.
-- With a [hub](/hub) set, the fork takes one update at a time. If your other machines published changes to it, the update [takes in only those](/cli/skill#update-to-what-another-machine-published). Run `agentx skill update <name>` again to merge the new upstream version. If Git cannot reach the remote, agentx warns and takes the upstream version alone, unless the hub held changes for the fork when this machine last fetched it: then the update stops with exit code 3.
+- The merge is committed on the skill's branch, as `release-notes: merge upstream 5d6e7f8`. Nothing is published: the fork shows as `modified` until you [publish](/cli/skill#publish-a-skill) it.
 - Your unpublished edits are kept. See [Unpublished edits are kept](#unpublished-edits-are-kept).
 - [Files that stay local](#files-that-stay-local) are kept. If the new version holds a file at a path your ignore rules cover, that file replaces your local one, as `git checkout` does.
-- `agentx skill update --all` updates every managed skill with an update, your hub skills included.
-- A skill you created or imported, or forked from a plugin's skill, has no upstream. For such a skill, `skill update` only takes what your other machines published. Without a hub, it stops with exit code 6.
-- If two machines took different upstream versions, run `agentx source fetch` before you update.
+- `agentx skill update --all` updates every managed skill with an update, your own included.
+- A skill you created or imported, or forked from a plugin's skill, has no upstream. For such a skill, `skill update` stops with exit code 6.
 
 ### Follow the upstream of a fork you published
 
@@ -280,10 +279,7 @@ To skip Git, edit the files in the folder, save them, and run `agentx skill upda
 - If you edit the skill while the merge waits, agentx keeps the edits. If they conflict, resolve them the same way.
 - Give the merge up with `agentx skill update <name> --abort`. Your skill, its branch and the update stay as they were.
 
-A conflict with what another machine published waits the same way. The first line then reads `release-notes conflicts with the hub in 1 file`. See [Update to what another machine published](/cli/skill#update-to-what-another-machine-published).
-
-- A binary file or a symlink that both machines changed conflicts as a whole, with no markers: the waiting merge holds this machine's version. Keep it, or take the other machine's with `git checkout --theirs <file>`, then `git add` it.
-- If two machines take the same upstream version, publish from one and update the other before you edit again. Otherwise the next update can conflict. Resolve it and keep the lines you want.
+A binary file or a symlink that both sides changed conflicts as a whole, with no markers: the waiting merge holds your version. Keep it, or take the update's with `git checkout --theirs <file>`, then `git add` it.
 
 ## Where your skills live
 
@@ -292,9 +288,10 @@ A conflict with what another machine published waits the same way. The first lin
 ~/.agentx/skills/release-notes/      the skill folder
 ```
 
-- The branch is `skills/<name>` in the store. Plain `git` reads it: `git --git-dir ~/.agentx/store.git log skills/release-notes`.
+- Until you publish it, the skill's history is the branch `skills/<name>` in the store. Plain `git` reads it: `git --git-dir ~/.agentx/store.git log skills/release-notes`.
 - The skill's files are its skill folder: the skill's entry in your library. If that entry is a symlink, the skill folder is the folder it leads to. agentx reads your edits there and writes updates there.
-- agentx puts every hub skill it creates or installs in your default skills folder: your library, unless you choose another folder. See [Choose where new skills go](#choose-where-new-skills-go).
+- agentx puts every skill you create or fork in your default skills folder: your library, unless you choose another folder. See [Choose where new skills go](#choose-where-new-skills-go).
+- Publishing or moving a skill leaves its folder where it is.
 - To keep a skill folder you already have where it is, import it by its path: `agentx skill import ~/Code/skills/pdf`. See [Import a folder where it is](/cli/skill-import#import-a-folder-where-it-is).
 - A skill folder may be inside a Git repository, or be one. agentx never records the `.git` at the folder's root.
 
@@ -308,7 +305,7 @@ agentx config skills-folder ~/Code/skills
 ✓ the default skills folder is now /home/me/Code/skills
 ```
 
-From then on, `agentx skill new`, `agentx skill fork`, an install from your hub and an import of a skill in a client's own skills folder put the skill in `~/Code/skills/<name>`, and your library entry becomes a symlink to it:
+From then on, `agentx skill new`, `agentx skill fork` and an import of a skill in a client's own skills folder put the skill in `~/Code/skills/<name>`, and your library entry becomes a symlink to it:
 
 ```text
 ~/Code/skills/release-notes/         the skill folder
@@ -324,17 +321,15 @@ In the desktop app, open **Settings**. Under **Skills**, **Default skills folder
 
 agentx writes commits with your Git `user.name` and `user.email`. If you have not set them, it uses the machine label.
 
-Earlier versions of agentx kept each hub skill's files in `~/.agentx/worktrees/<name>`, with a symlink to them in your library. The first agentx command that changes anything moves those files into your library, unpublished edits and files Git ignores included, and removes `~/.agentx/worktrees`. If you were in the middle of a Git merge or rebase there, the files move as they are, conflict markers included, and the Git command ends.
-
 ### Files that stay local
 
-Publishing a hub skill records what Git would record in any repository: files your `.gitignore`, your global Git ignore file or the [`ignore_system_files`](/cli/config) list cover stay on your machine and are never published. If the skill holds a Git repository, agentx refuses to publish it. To publish anyway, list that repository in the skill's `.gitignore`.
+Publishing a skill records what Git would record in any repository: files your `.gitignore`, your global Git ignore file or the [`ignore_system_files`](/cli/config) list cover stay on your machine and are never published. If the skill holds a Git repository, agentx refuses to publish it. To publish anyway, list that repository in the skill's `.gitignore`.
 
-## Recover a hub skill
+## Recover a skill folder
 
-A hub skill's folder is missing when its library entry is gone, or when the folder its symlink leads to is gone. `agentx skill list` lists the skill as `folder missing`; any other `agentx skill` command warns about it once before its own output. Commands that need the skill's files, such as `skill diff`, `skill publish` and `skill update`, stop with exit code 6. agentx never looks for a folder you moved.
+A skill's folder is missing when its library entry is gone, or when the folder its symlink leads to is gone. `agentx skill list` lists the skill as `folder missing`; any other `agentx skill` command warns about it once before its own output. Commands that need the skill's files, such as `skill diff`, `skill publish` and `skill update`, stop with exit code 6. agentx never looks for a folder you moved.
 
-A skill you published to a source works the same way when you keep it in a folder of your own: `folder missing` and `skill relink` apply to it too.
+This covers your own skills, and a skill of a source that you keep in a folder of your own. For any other skill of a source, see [A skill whose library directory is gone](/cli/skill#a-skill-whose-library-directory-is-gone).
 
 Point the skill at the folder where it is now:
 
@@ -347,7 +342,7 @@ agentx skill relink release-notes ~/Code/skills/release-notes
 ```
 
 - Your library entry becomes a symlink to the folder. To make the library entry the folder itself, name its path: `agentx skill relink release-notes ~/.agentx/skills/release-notes`.
-- A folder that does not exist, or is empty, gets the skill's last commit on this machine. This is how you bring back a folder you deleted, wherever you want it.
+- A folder that does not exist, or is empty, gets the skill's last version on this machine, without edits you did not publish. This is how you bring back a folder you deleted, wherever you want it.
 - A folder that holds the skill keeps its files. What differs from the skill's last commit shows as unpublished edits.
 - The folder the library entry led to before is kept.
 - agentx refuses, with exit code 6, a folder whose `SKILL.md` names another skill, a folder inside `~/.agentx` or inside another skill's folder, and a folder that holds another skill's folder. The one folder inside `~/.agentx` it accepts is the skill's own library entry, such as `~/.agentx/skills/release-notes`. It also refuses to replace a library entry that is the skill's folder itself: move that folder first.
@@ -357,7 +352,7 @@ error: /home/me/.agentx/skills/notes is inside the library
 error: /home/me/.agentx/old/release-notes is inside agentx home
 ```
 
-In the desktop app, the skill's row in **Skills** shows a red warning icon. Open the skill and select **Relink…** on its banner, then pick the folder where the skill is now, or an empty folder to bring its files back there. **Details** shows the skill's **Folder** for every hub skill: select the path to show it in Finder or your file manager.
+In the desktop app, the skill's row in **Skills** shows a red warning icon. Open the skill and select **Relink…** on its banner, then pick the folder where the skill is now, or an empty folder to bring its files back there. **Details** shows the skill's **Folder**: select the path to show it in Finder or your file manager.
 
 You can also restore the skill in your library with `skill place`:
 
@@ -379,9 +374,9 @@ agentx skill place release-notes
 - If a file sits at the library entry, `skill place` stops with exit code 6 and changes nothing. Move it aside first.
 - If the skill's last commit has no `SKILL.md`, `skill place` stops with exit code 5 and changes nothing.
 
-## Rename a hub skill
+## Rename a skill
 
-Rename a hub skill with `skill rename`. For a skill of a shared source, see [Rename or delete a skill in its source](/cli/skill#rename-or-delete-a-skill-in-its-source).
+Rename a skill you have not published with `skill rename`. For a skill of a source, see [Rename or delete a skill in its source](/cli/skill#rename-or-delete-a-skill-in-its-source).
 
 ```sh
 agentx skill rename release-notes changelog
@@ -399,74 +394,40 @@ A rename works on this machine alone. The old name's skill folder and branch go,
 - If the new name is taken or a merge is waiting, the rename stops and nothing changes. Your unpublished edits move to the renamed skill. See [Unpublished edits are kept](#unpublished-edits-are-kept).
 - A skill agentx does not manage cannot be renamed: the command stops with exit code 6. [Import](/cli/skill-import#skills-imported-as-they-are) an unmanaged skill first.
 - The renamed skill's folder is laid out in your library from its branch. Files Git ignores in the old folder, such as a local `.env`, are deleted with it. Copy the ones you want first.
-- The renamed skill shows as `modified` until you publish it under its new name.
 
-In the desktop app, open a hub skill and select **Rename**, type the new name, then select **Rename**.
-
-The first publish of the new name renames it on the hub:
-
-```sh
-agentx skill publish changelog
-```
-
-```text
-✓ published changelog as 3f2a9c1
-✓ deleted skills/release-notes from the hub (renamed to changelog)
-```
-
-- The first publish under the new name removes the old name from your hub. If it cannot, it warns once. Then remove the old name with `agentx skill remove <old> --remote`.
-- Your other machines keep the old name until you remove it there. To get the new name there, run `agentx skill add --name <new>`, then `agentx skill remove <old>`.
-- If the hub refuses because the old branch is its default branch, make another branch the default, then run `agentx skill remove <old> --remote`.
+In the desktop app, open the skill and select **Rename**, type the new name, then select **Rename**.
 
 If the removal fails after the renamed skill was made, the error says so. Finish the rename with the `agentx skill remove <old>` command it names.
 
 If you edited or committed to the old skill while the rename ran, the removal stops, since the renamed skill lacks that work. To keep it, remove the renamed skill with `agentx skill remove <new>` and run the rename again, which records the edits. To drop it, run `agentx skill remove <old>`.
 
-## Remove a hub skill
+## Remove a skill
 
-Remove a hub skill from this machine with `skill remove`:
+Remove a skill you have not published with `skill remove`:
 
 ```sh
 agentx skill remove release-notes
 ```
 
-- agentx removes the skill from every client, your library and `~/.agentx`.
-- A skill folder in your library is deleted, with its unpublished edits. Publish them first to keep them.
+- agentx removes the skill from every client, your library and `~/.agentx`. Its history goes with it.
+- A skill folder in your library is deleted, with your edits. Publish the skill first to keep it.
 - If your library entry is a symlink to a folder elsewhere, agentx removes the symlink and keeps that folder.
 - If a merge is waiting, agentx does not remove the skill. Finish or abort it first.
-- The skill's branch stays on the hub, and every other machine keeps the skill until you remove it there.
 
-Add `--remote` to delete the skill's branch from the hub as well:
-
-```sh
-agentx skill remove release-notes --remote
-```
-
-- Run it again if the hub could not be reached. With the skill gone from this machine, it deletes the branch on the hub alone.
-- A hosting service refuses to delete a repository's default branch. If a skill's branch is the hub's default branch, make `main` or another branch the default on the hosting service, then run the command again.
-- If the hub's branch of that name is [another skill](/cli/skill#two-skills-with-one-name), agentx refuses to delete it.
-
-Your other machines keep the skill. The next time one of them fetches the hub, it shows the skill as `not published`, as it shows a skill you never published:
-
-- With no published version left to compare with, that machine compares the skill with the commit that created it, so it also shows as `modified` if it changed since then.
-- A bare `agentx skill publish` there skips the skill and names it, so it does not bring the branch back.
-- Remove it there with `agentx skill remove <name>`. To keep it on the hub after all, publish it by name from that machine with `agentx skill publish <name>`, which puts its branch back.
-
-To take a hub skill out of one configuration only, use `--from`, as for any skill: see [Remove a skill](/cli/skill#remove-a-skill).
+To delete a published skill from its source as well, see [Rename or delete a skill in its source](/cli/skill#rename-or-delete-a-skill-in-its-source).
 
 ## Exit codes
 
-For what each code means, see [Exit codes](/cli/output#exit-codes). For `agentx skill publish`, see the [`agentx skill` exit codes](/cli/skill#exit-codes). These causes are special to your hub skills:
+For what each code means, see [Exit codes](/cli/output#exit-codes). For `agentx skill publish`, see the [`agentx skill` exit codes](/cli/skill#exit-codes). These causes are special to your own skills:
 
 | Code | Cause | What to do |
 |---|---|---|
 | 1 | `skill remove` is given both `--remote` and `--from`; `skill rename` is given the skill's own name; the description is more than one line, holds a control character or is longer than 1024 bytes; `skill diff` is given both `--update` and `--commit`, or an empty `--commit`. | Fix the command line. |
-| 3 | `skill remove --remote` cannot reach the hub, or the remote refused to delete the skill's branch. `skill update` cannot reach the hub for a skill with no upstream, or for a skill the hub held changes for when this machine last fetched it. | Check your network and credentials, then run the command again. |
 | 4 | The skill you fork, rename or remove has a merge pending, or `skill update` left a merge for you to [resolve](#resolve-a-conflict). | Finish the merge, or give it up with `agentx skill update <name> --abort`. |
-| 5 | agentx cannot find the skill you named in your library or in a plugin. For `skill remove --remote`, the hub does not hold it either. `skill place` finds no `SKILL.md`. `skill update` names a forked skill whose upstream source you removed. | Check the name. Add a `SKILL.md`, or add the source again. |
+| 5 | agentx cannot find the skill you named in your library or in a plugin. `skill place` finds no `SKILL.md`. `skill update` names a forked skill whose upstream source you removed. | Check the name. Add a `SKILL.md`, or add the source again. |
 | 6 | The name breaks the [naming rule](#choose-a-name), or a skill or folder already has it. | Choose another name. |
-| 6 | The skill cannot be forked, renamed, updated or removed as it is. For example: it is not a hub skill; agentx does not manage it, in which case [import it](/cli/skill-import#skills-imported-as-they-are) first; an installed skill is missing from the library, so there is nothing to fork; several plugins provide the name; the skill holds a Git repository its `.gitignore` does not cover; its [skill folder is missing](#recover-a-hub-skill); or the skill has no upstream and no hub is set. | Read the message, then see the section for that command. |
+| 6 | The skill cannot be forked, renamed, updated or removed as it is. For example: agentx does not manage it, in which case [import it](/cli/skill-import#skills-imported-as-they-are) first; an installed skill is missing from the library, so there is nothing to fork; several plugins provide the name; the skill holds a Git repository its `.gitignore` does not cover; its [skill folder is missing](#recover-a-skill-folder); or the skill has no upstream to update from. | Read the message, then see the section for that command. |
 | 6 | A file sits at the skill's library entry. | Move it aside, then run the command again. |
-| 6 | `skill relink` cannot use the folder: its `SKILL.md` names another skill, it is inside `~/.agentx`, an agent's skills folder or another skill's folder, or the library entry is the skill's folder itself. | Read the message, then see [Recover a hub skill](#recover-a-hub-skill). |
+| 6 | `skill relink` cannot use the folder: its `SKILL.md` names another skill, it is inside `~/.agentx`, an agent's skills folder or another skill's folder, or the library entry is the skill's folder itself. | Read the message, then see [Recover a skill folder](#recover-a-skill-folder). |
 | 6 | The skill changed while the command ran. | Run the command again. |
 | 8 | agentx cannot read or write the store, or a forked skill's history does not say which upstream version it is based on. | Run `agentx doctor`. |

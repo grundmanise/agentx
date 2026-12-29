@@ -23,7 +23,7 @@ import (
 // sourceChange is a change of the folder of a managed skill in its source,
 // as judgeSourceChange readied it: its commit is still to be written.
 type sourceChange struct {
-	*sharedPublish
+	*publishing
 	theirs  string   // the tree of the skill's folder in the source
 	ignored []string // the files git ignores in the skill's folder here
 }
@@ -31,13 +31,13 @@ type sourceChange struct {
 // judgeSourceChange fetches the source of the managed skill rec records and
 // readies a change of its folder there, done being what the change does to
 // the skill, as a refusal says it. It refuses what a publish refuses, see
-// sharedPublishRefusal, a skill with edits not published, one that is the
+// publishRefusal, a skill with edits not published, one that is the
 // whole source and one the source changed since it was installed.
 func (inv *invocation) judgeSourceChange(ctx context.Context, rec lineage.Record, done string) (*sourceChange, error) {
 	name := sanitised(rec.Name)
-	c := &sourceChange{sharedPublish: inv.publishing(rec.Name, "")}
+	c := &sourceChange{publishing: inv.publishing(rec.Name, "")}
 	c.rec, c.done, c.again = rec, done, ""
-	j, err := inv.readShared(ctx, c.sharedPublish, true)
+	j, err := inv.readSkill(ctx, c.publishing, true)
 	switch {
 	case err != nil:
 		return nil, err
@@ -47,7 +47,7 @@ func (inv *invocation) judgeSourceChange(ctx context.Context, rec lineage.Record
 		return nil, fail(exitRefused, name+" is the whole of "+shownURL(rec.Import.Source)+", so it cannot be "+done+" there", "")
 	}
 	c.ignored = j.ignored
-	theirs, imported, f := inv.openShared(ctx, c.sharedPublish)
+	theirs, imported, f := inv.openSkill(ctx, c.publishing)
 	if f != nil {
 		return nil, f
 	}
@@ -61,14 +61,14 @@ func (inv *invocation) judgeSourceChange(ctx context.Context, rec lineage.Record
 	return c, nil
 }
 
-// removeShared deletes the managed skill rec records from its source, and
+// removeFromSource deletes the managed skill rec records from its source, and
 // then takes it off this machine as skill remove does.
-func (inv *invocation) removeShared(ctx context.Context, rec lineage.Record) error {
+func (inv *invocation) removeFromSource(ctx context.Context, rec lineage.Record) error {
 	c, err := inv.judgeSourceChange(ctx, rec, "removed")
 	if err != nil {
 		return err
 	}
-	c.message = "Remove " + rec.Import.Path
+	c.message = "Remove " + c.name
 	if f := inv.pushChanges(ctx, &c.sourceCommit, []gitx.TreeChange{{Path: rec.Import.Path}}); f != nil {
 		return f
 	}
@@ -81,11 +81,11 @@ func (inv *invocation) removeShared(ctx context.Context, rec lineage.Record) err
 	return nil
 }
 
-// renameShared renames the managed skill rec records to newName: in its
+// renameInSource renames the managed skill rec records to newName: in its
 // source, where its folder takes the new name beside the others of its
 // parent folder and its SKILL.md says it, and then on this machine, see
 // followRename.
-func (inv *invocation) renameShared(ctx context.Context, rec lineage.Record, newName string) error {
+func (inv *invocation) renameInSource(ctx context.Context, rec lineage.Record, newName string) error {
 	if refusal := forkNameRefusal(newName); refusal != "" {
 		return fail(exitRefused, refusal, "")
 	}
@@ -134,7 +134,7 @@ func (inv *invocation) renameShared(ctx context.Context, rec lineage.Record, new
 	if f := inv.commitChanges(ctx, &c.sourceCommit, changes); f != nil {
 		return f
 	}
-	v, f := inv.stageImport(ctx, c.sharedPublish, c.commit, to, newName)
+	v, f := inv.stageImport(ctx, c.publishing, c.commit, to, newName)
 	if f != nil {
 		return f
 	}

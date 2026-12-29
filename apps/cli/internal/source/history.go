@@ -28,7 +28,7 @@ func FetchHistory(ctx context.Context, r *gitx.Runner, gitDir string, s Source) 
 	if shallow(gitDir) {
 		args = append(args, "--unshallow")
 	}
-	if _, err := r.User(ctx, gitDir, append(args, name, refspecOnto(s, HistoryRef(s.ID())))...); err != nil {
+	if _, err := fetchRefs(ctx, r, gitDir, append(args, name, refspecOnto(s, HistoryRef(s.ID())))...); err != nil {
 		return fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
 	return nil

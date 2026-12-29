@@ -65,3 +65,35 @@ func TestParsePushBranch(t *testing.T) {
 		})
 	}
 }
+
+// TestMovedFrom is what ls-remote prints for the ref a source follows,
+// against what the last fetch of it left.
+func TestMovedFrom(t *testing.T) {
+	t.Parallel()
+	const (
+		held  = "1111111111111111111111111111111111111111"
+		other = "2222222222222222222222222222222222222222"
+	)
+	tests := []struct {
+		name, out, pin, held string
+		want                 bool
+	}{
+		{"HEAD holds what was fetched", held + "\tHEAD\n" + other + "\trefs/remotes/origin/HEAD\n", "", held, false},
+		{"HEAD holds another commit", other + "\tHEAD\n", "", held, true},
+		{"a branch pin holds what was fetched", held + "\trefs/heads/release\n", "release", held, false},
+		{"a name both tag and branch, which git reads as the tag", held + "\trefs/heads/v1\n" + other + "\trefs/tags/v1\n", "v1", held, true},
+		{"the pinned branch is gone", "", "release", held, true},
+		{"a commit pin, which no ref names", "", held, held, false},
+		{"still empty", "", "", EmptyCommit, false},
+		{"empty until now", other + "\tHEAD\n", "", EmptyCommit, true},
+		{"never fetched", "", "", "", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := movedFrom(tt.out, tt.pin, tt.held); got != tt.want {
+				t.Errorf("movedFrom = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

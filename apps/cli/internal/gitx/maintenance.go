@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// CompactSource repacks the repository of a shared source, a partial
+// CompactSource repacks the repository of a source, a partial
 // clone that holds its source's tip alone, into one pack of what its refs
 // reach, in the isolated environment, and drops the rest. git keeps every
 // object of a pack a filtered fetch wrote, reachable or not, even through

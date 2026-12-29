@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, all but a snapshot in a file superseded by ADR-0032
 date: 2026-10-22
 ---
 

@@ -1,37 +1,21 @@
-// The open source on the Sources screen: its card, what Refresh runs and the Remove dialog.
-// Refresh fetches a shared source, `source fetch <id>`, whose listing the screen reads again once
-// `source list` reports the new fetch; for Hub it reads your skills on the hub
-// again, `skill list --remote`, which fetches it.
+// The open source on the Sources screen: its card, what Refresh runs, its menu's change of the
+// Default and the Remove dialog. Refresh fetches the source, `source fetch <id>`, whose listing the
+// screen reads again once the inventory gives it the new commit.
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 
 import type { LibraryEntry } from "#/cli/events.gen.ts";
-import { HUB_SKILLS } from "#/screens/sources/projection.ts";
+import { defaultArgs, defaultLabel } from "#/screens/sources/default.ts";
 import type { SourcePill } from "#/screens/sources/projection.ts";
 import {
   RemoveSourceDialog,
   removeSourceLabel,
 } from "#/screens/sources/remove-source-dialog.tsx";
 import { SourceDetail } from "#/screens/sources/source-detail.tsx";
-import { loadInstallable, loadLabel } from "#/store/loaders.ts";
 import { agentx, usePending } from "#/store/runner.ts";
 
-/** The pending label of Refresh on a shared source. */
+/** The pending label of Refresh. */
 export const REFRESH_LABEL = "refresh source";
-
-/** The pending label of what Refresh runs: on Hub, the read of your skills. */
-const refreshLabel = (pill: SourcePill) =>
-  pill.key === HUB_SKILLS
-    ? loadLabel(["skill", "list", "--remote"])
-    : REFRESH_LABEL;
-
-const refresh = (pill: SourcePill) => {
-  if (pill.key === HUB_SKILLS) {
-    void loadInstallable();
-  } else {
-    void agentx(["source", "fetch", pill.key], { label: REFRESH_LABEL });
-  }
-};
 
 export const OpenSource = ({
   pill,
@@ -48,31 +32,27 @@ export const OpenSource = ({
 }) => {
   const [removing, setRemoving] = useState(false);
   const removeButton = useRef<HTMLButtonElement>(null);
-  const refreshing = usePending(refreshLabel(pill));
+  const refreshing = usePending(REFRESH_LABEL);
   const pendingRemove = usePending(removeSourceLabel(pill.source.id));
-  const onRefresh = () => {
-    refresh(pill);
-  };
-  // The hub is set, changed and detached in Settings.
-  if (pill.key === HUB_SKILLS) {
-    return (
-      <SourceDetail
-        source={pill.source}
-        skills={pill.skills}
-        now={now}
-        refreshing={refreshing}
-        onRefresh={onRefresh}
-      />
-    );
-  }
+  const { source } = pill;
+  const changingDefault = usePending(defaultLabel(source.id));
   return (
     <>
       <SourceDetail
-        source={pill.source}
+        source={source}
         skills={pill.skills}
         now={now}
         refreshing={refreshing}
-        onRefresh={onRefresh}
+        onRefresh={() => {
+          void agentx(["source", "fetch", source.id], { label: REFRESH_LABEL });
+        }}
+        changingDefault={changingDefault}
+        onChangeDefault={() => {
+          void agentx(
+            defaultArgs(source.default === true ? undefined : source.id),
+            { label: defaultLabel(source.id) }
+          );
+        }}
         removing={pendingRemove}
         onRemove={() => {
           setRemoving(true);
@@ -80,7 +60,7 @@ export const OpenSource = ({
         removeRef={removeButton}
       />
       <RemoveSourceDialog
-        source={pill.source}
+        source={source}
         library={library}
         open={removing}
         onOpenChange={setRemoving}

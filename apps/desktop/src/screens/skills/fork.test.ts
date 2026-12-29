@@ -45,14 +45,6 @@ const forkTable: [ErrorEvent, ForkFields, string | undefined][] = [
   ],
   [
     refused(
-      "pdf is already a hub skill",
-      "fork it under a new name with 'agentx skill fork pdf --name <new>'"
-    ),
-    "on",
-    "type a new name",
-  ],
-  [
-    refused(
       "Pdf is not a valid skill name",
       "fork it under a valid name with 'agentx skill fork Pdf --name <new>'"
     ),
@@ -61,7 +53,7 @@ const forkTable: [ErrorEvent, ForkFields, string | undefined][] = [
   ],
   [
     refused(
-      "the store already holds notes as a hub skill",
+      "the store already holds notes as a skill of this machine",
       "choose another name with --name <new>"
     ),
     "named",
@@ -69,7 +61,7 @@ const forkTable: [ErrorEvent, ForkFields, string | undefined][] = [
   ],
   [
     refused(
-      "the store already holds pdf as a hub skill",
+      "the store already holds pdf as a skill of this machine",
       "choose another name with --name <new>"
     ),
     "on",
@@ -104,7 +96,7 @@ const forkTable: [ErrorEvent, ForkFields, string | undefined][] = [
 
 for (const [error, form, want] of forkTable) {
   test(`forkHint(${JSON.stringify(error.hint)}, form ${form})`, () => {
-    assert.equal(forkHint(error, 6, "pdf", form), want);
+    assert.equal(forkHint(error, 6, form), want);
   });
 }
 
@@ -131,7 +123,7 @@ test("forkHint tells a refusal by exit 6 and the code refused, not by the messag
     ),
     code: "internal",
   } as const;
-  assert.equal(forkHint(error, 10, "pdf", "off"), "move .git out of the skill");
+  assert.equal(forkHint(error, 10, "off"), "move .git out of the skill");
 });
 
 const pluginRow = (name: string): SkillRow => ({
@@ -144,7 +136,6 @@ const pluginRow = (name: string): SkillRow => ({
   kind: "plugin",
   modified: false,
   name,
-  published: false,
   sets: [],
   sightings: [],
   universal: false,

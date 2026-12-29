@@ -979,7 +979,7 @@ test("the agent's skills, servers and plugins are listed, and each row opens its
     /^commit-helper.*acme-tools plugin$/u,
     /^gone.*zeta\/tools$/u,
     /^pdf.*acme\/skills$/u,
-    /^pdf-letters.*Hub$/u,
-    /^release-notes.*Hub$/u,
+    /^pdf-letters.*This machine$/u,
+    /^release-notes.*This machine$/u,
   ]);
 });

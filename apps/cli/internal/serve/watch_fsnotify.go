@@ -71,8 +71,8 @@ func (b *fsnotifyBackend) signals(path string) bool {
 	return !ok || names[filepath.Base(path)]
 }
 
-// sync adds a watch for every directory that exists now and lacks one, and
-// for the nearest existing parent of every one that does not, and drops the
+// sync watches every directory that exists now, and the nearest existing
+// parent of every one that does not, and drops the
 // watches of directories that disappeared. A file is watched through its
 // directory, where only a change to the file is a signal, unless the
 // directory is watched whole anyway. A watch fsnotify has already dropped
@@ -127,13 +127,17 @@ func (b *fsnotifyBackend) sync(set WatchSet) error {
 		}
 	}
 	for _, real := range want {
-		if b.watched[real] {
-			continue
-		}
-		if err := b.w.Add(real); err != nil {
+		// A watch belongs to the directory, not to its path, where an update
+		// puts another one. Adding the watch of the same directory again
+		// changes nothing.
+		switch err := b.w.Add(real); {
+		case errors.Is(err, fs.ErrNotExist): // gone since it was listed, which is a signal of its own
+			delete(b.watched, real)
+		case err != nil:
 			return fmt.Errorf("watch %s: %w", real, err)
+		default:
+			b.watched[real] = true
 		}
-		b.watched[real] = true
 	}
 	return nil
 }

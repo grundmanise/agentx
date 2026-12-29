@@ -41,20 +41,13 @@ func newSkillUpdateCommand(inv *invocation) *cobra.Command {
 			"version replaced is refreshed; a copy edited on its own is kept and named.\n\n" +
 			"A forked skill's update is always merged, with the upstream version it was last\n" +
 			"forked or updated from as the merge base, so its own commits are kept, and the\n" +
-			"merge is committed on its branch. The unpublished edits of a hub skill are\n" +
-			"recorded on its branch first, and stay unpublished until\n" +
-			"'agentx skill publish <name>'. A conflict waits as for a skill of a shared\n" +
-			"source, and its files do not change until it is applied. With a\n" +
-			"hub set, it is fetched first. When your other machines published a newer\n" +
-			"version of the skill, the update takes in that version alone, as a commit of its\n" +
-			"own, and the update from upstream waits for the next run. A skill made with\n" +
-			"'agentx skill new' has no upstream: its update only brings it to the latest\n" +
-			"published version.\n\n" +
+			"merge is committed on its branch. Its edits are recorded on its branch first. A\n" +
+			"conflict waits as for any other skill, and its files do not change until it is\n" +
+			"applied. A skill made with 'agentx skill new' has no upstream to update from.\n\n" +
 			"Name several skills to update them in one run, under one hold of the lock: the\n" +
 			"run goes on past a skill it cannot update, as --all does, and reports each skill\n" +
 			"as it is done with it. Pass --all instead of names to update every managed skill\n" +
-			"the last check found an update for, and every hub skill placed here that\n" +
-			"your other machines published to. Read an update before you apply it with\n" +
+			"the last check found an update for. Read an update before you apply it with\n" +
 			"'agentx skill diff <name> --update'.",
 		Example: examples(
 			"agentx skill update pdf", "apply the update found for one skill",
@@ -81,7 +74,7 @@ func newSkillUpdateCommand(inv *invocation) *cobra.Command {
 			return inv.skillUpdate(cmd.Context(), names)
 		},
 	}
-	cmd.Flags().BoolVar(&all, "all", false, "update every managed skill the last check found an update for, and every hub skill another machine published to")
+	cmd.Flags().BoolVar(&all, "all", false, "update every managed skill the last check found an update for")
 	cmd.Flags().BoolVar(&resume, "continue", false, "apply the merge pending for the skill with the files of its worktree as you left them, once no conflict marker is left")
 	cmd.Flags().BoolVar(&theirs, "theirs", false, "give the merge pending for the skill up, drop your edits and apply the update as published")
 	cmd.Flags().BoolVar(&abort, "abort", false, "give up the merge pending for the skill; its files do not change")
@@ -219,16 +212,6 @@ type updateRun struct {
 	bodies     map[string]string // what the files of every version staged hold, by blob id
 	applied    []*updating       // the skills whose update the mutation applied, by name
 	pending    []*updating       // the skills whose merge the mutation left pending, by name
-	hub        *hubFetch         // the hub as the run fetched it; nil when it did not, see fetchHub
-}
-
-// hubFetch is the hub as a run of skill update fetched it,
-// once, before it selected anything, see updateRun.fetchHub.
-type hubFetch struct {
-	entry  home.Source       // the hub's settings entry
-	remote string            // its git remote in the store
-	tips   map[string]string // the tip of each skill it holds, by name, as its remote-tracking branches hold them
-	err    error             // why git could not fetch it, which leaves the tips of the fetch before; nil when it fetched
 }
 
 // several reports whether the run was given more than one name, which
@@ -373,66 +356,20 @@ func (inv *invocation) skillUpdate(ctx context.Context, names []string) error {
 	}
 	sources := sourceURLs(s)
 
-	if err := r.fetchHub(ctx, records); err != nil {
-		return err
-	}
-	names, libs := r.selection(ctx, records)
+	names, libs := r.selection(records)
 	r.selected = len(names)
-	pulled, dropped, err := r.hubStep(ctx, names, records)
-	if err != nil {
-		return err
-	}
-	if len(pulled) > 0 {
-		if records, err = inv.forkRecords(ctx, gitDir); err != nil {
-			return err
-		}
-	}
-	if r.all {
-		names = r.afterHubStep(names, records, pulled, dropped)
-		if len(names)+len(pulled)+len(dropped) == 0 {
-			inv.summary = "nothing to update: no managed skill has an update as of the last update check; run '" + checkUpdatesCommand + "' to look again"
-			inv.out.print("Nothing to update: no managed skill has an update as of the last update check. Run ",
-				inv.out.paint(label, checkUpdatesCommand), " to look again.")
-			return nil
-		}
+	if len(names) == 0 {
+		inv.summary = "nothing to update: no managed skill has an update as of the last update check; run '" + checkUpdatesCommand + "' to look again"
+		inv.out.print("Nothing to update: no managed skill has an update as of the last update check. Run ",
+			inv.out.paint(label, checkUpdatesCommand), " to look again.")
+		return nil
 	}
 	for _, n := range names {
-		if dropped[n] {
-			continue
-		}
 		lib, held := libs[n]
 		rec, managed := records[n]
 		var u *updating
 		var f *failure
 		fork := managed && rec.Kind == lineage.KindFork
-		if fork && slices.Contains(pulled, n) {
-			// A fork takes one update at a time: the hub step moved
-			// it, so its update from upstream, if it still has one,
-			// waits for the next run.
-			inv.summary = "updated " + n + " to the latest published version"
-			if rec.Fork != nil && rec.Fork.NoUpstream {
-				inv.summary += "; it has no upstream to update from"
-			}
-			continue // ended once it is reported, see reportForks
-		}
-		if fork && r.hub != nil && rec.Fork != nil && rec.Fork.NoUpstream && !inv.mergePending(n) {
-			// A fork with no upstream is up to date when its hub step
-			// found nothing to take in; one the hub holds no branch of
-			// has nothing to take in until it is published. One with a
-			// merge pending goes on to judgeForkUpdate, the one way that
-			// completes it.
-			switch {
-			case !r.all && r.hub.tips[n] == "":
-				inv.summary = n + " has no branch on the hub; run '" + publishCommand(n) + "' to publish it"
-				inv.out.print(inv.out.paint(heading, sanitised(n)), " has no branch on the hub; run ",
-					inv.out.paint(label, publishCommand(n)), " to publish it")
-			case !r.all:
-				inv.summary = n + " is up to date with the hub"
-				inv.out.print(inv.out.paint(heading, sanitised(n)), " is up to date with the hub")
-			}
-			r.end(n)
-			continue
-		}
 		if fork {
 			u, f = inv.judgeForkUpdate(ctx, gitDir, rec, sources)
 		} else {
@@ -473,12 +410,6 @@ func (inv *invocation) skillUpdate(ctx context.Context, names []string) error {
 			return err
 		}
 	}
-	if err := inv.reportForks(ctx, pulled); err != nil {
-		return err
-	}
-	for _, n := range pulled {
-		r.end(n)
-	}
 	if len(r.applied) > 0 || len(r.pending) > 0 {
 		if err := r.report(ctx); err != nil {
 			return err
@@ -486,193 +417,9 @@ func (inv *invocation) skillUpdate(ctx context.Context, names []string) error {
 	} else if r.batch() && len(r.broken) == 0 {
 		skips, _ := r.skippedNote(inv.out)
 		inv.summary = "no skill was updated" + skips
-		if len(pulled) > 0 {
-			inv.summary = "no skill was updated from upstream" + skips
-		}
 		inv.out.print(inv.summary)
 	}
-	for _, n := range r.names {
-		r.end(n) // a skill the run said nothing more of, a fork up to date with the hub say
-	}
 	return r.failure()
-}
-
-// afterHubStep is what a run over every skill goes on to update once
-// the hub step ran, see hubStep: the skills it selected but for
-// the forks the hub step moved, whose update from upstream waits for the
-// next run, and the forks that have no update from upstream, a candidate
-// other than their base version, and no merge pending. Those were selected
-// for the hub step alone, since the hub held another tip of them,
-// and it already took in what there was: a fork with no upstream is up to
-// date then, and one the remote is behind, with commits not yet published,
-// was up to date all along, so nothing is said of either. The forks the
-// hub step dropped are left out too. The hub step already took
-// the forks left out silently off the count of skills the run set out to
-// update.
-func (r *updateRun) afterHubStep(names []string, records map[string]lineage.Record, pulled []string, dropped map[string]bool) []string {
-	var kept []string
-	for _, n := range names {
-		if dropped[n] || slices.Contains(pulled, n) {
-			continue
-		}
-		if rec, ok := records[n]; ok && rec.Kind == lineage.KindFork && !r.inv.mergePending(n) {
-			if _, update := rec.ForkCandidate(); !update {
-				continue
-			}
-		}
-		kept = append(kept, n)
-	}
-	return kept
-}
-
-// fetchHub fetches the hub once for the run, before it
-// selects anything, when one is set and the run needs it: for names, when
-// one is a fork, a skill of the hub, with no merge pending; with
-// --all, when any fork is placed on this machine, a library entry of its
-// there. A run that needs no fork, the update of a skill of a
-// shared source say, never fetches the hub, so one git cannot
-// reach neither warns nor fails it. The remote-tracking branches are read
-// once, after the fetch: --all selects from them, see selection, and the
-// hub step takes in what they hold, see hubStep. A fetch that fails
-// is no failure of the run here: the hub step answers for it from what
-// the fetch before left, and --all selects from that.
-func (r *updateRun) fetchHub(ctx context.Context, records map[string]lineage.Record) error {
-	inv := r.inv
-	need := false
-	if r.all {
-		for n, rec := range records {
-			if rec.Kind == lineage.KindFork && inv.forkPlaced(n) {
-				need = true
-				break
-			}
-		}
-	} else {
-		need = slices.ContainsFunc(r.names, func(n string) bool {
-			return records[n].Kind == lineage.KindFork && !inv.mergePending(n)
-		})
-	}
-	if !need {
-		return nil
-	}
-	entry, remote, ok, err := inv.hubSource()
-	if err != nil || !ok {
-		return err
-	}
-	if err := inv.alignHub(ctx, r.gitDir, entry); err != nil {
-		return err
-	}
-	a := &hubFetch{entry: entry, remote: remote, err: inv.fetchForks(ctx, r.gitDir, remote, false)}
-	if a.tips, err = lineage.ListRemote(ctx, inv.git, r.gitDir, remote); err != nil {
-		return storeFailure(err)
-	}
-	r.hub = a
-	return nil
-}
-
-// hubStep is the first step of a fork's update when the run fetched
-// the hub, see fetchHub: what another machine published of
-// the fork is taken in first, see syncFork, as a commit of its own. A fork
-// takes one update at a time: a fork whose branch the step moved takes no
-// update from upstream in the same run. Its candidate stays for the next
-// run, unless the new base leaves it stale, see staleCandidate. With --all
-// that covers every fork placed here that another machine published to,
-// see selection, a fork with no upstream included, which its hub step
-// alone brings up to date. A fork with a merge pending is left to the update, which
-// completes it; one whose remote branch holds nothing it lacks, or that
-// the remote holds no branch of, is left as it is, with nothing reported.
-// A fork whose hub step conflicts, and so is left pending, or is
-// refused, is dropped from the run, see drop, and its update from upstream
-// waits: dropped names them. pulled names the forks whose branch it moved,
-// in name order. A remote git could not reach drops each fork with no
-// upstream, exit code 3, since it has nothing else to update from, and
-// each fork the hub held new commits of at the last fetch, see hubAhead,
-// since its hub step comes first; for the others it is a warning, and
-// the update from upstream goes on without it.
-func (r *updateRun) hubStep(ctx context.Context, names []string, records map[string]lineage.Record) (pulled []string, dropped map[string]bool, err error) {
-	inv := r.inv
-	a := r.hub
-	if a == nil {
-		return nil, nil, nil
-	}
-	var forks []string
-	for _, n := range names {
-		if rec, ok := records[n]; ok && rec.Kind == lineage.KindFork && !inv.mergePending(n) {
-			forks = append(forks, n)
-		}
-	}
-	dropped = map[string]bool{}
-	if a.err != nil {
-		var upstream []string
-		for _, n := range forks {
-			rec := records[n]
-			if rec.Fork != nil && rec.Fork.NoUpstream || inv.hubAhead(ctx, rec, a.tips[n]) {
-				dropped[n] = true
-				r.drop(n, unreachableRemote(a.entry.URL, a.err))
-				continue
-			}
-			if _, update := rec.ForkCandidate(); update {
-				upstream = append(upstream, n)
-			}
-		}
-		why := ": " + trimGit(a.err.Error())
-		switch {
-		case len(upstream) > 0:
-			what := sanitised(upstream[0]) + " is"
-			if len(upstream) > 1 {
-				what = "your skills are"
-			}
-			inv.out.warn("could not fetch the hub " + shownURL(a.entry.URL) + ", so " + what + " updated from upstream only" + why)
-		case len(dropped) == 0:
-			inv.out.warn("could not fetch the hub " + shownURL(a.entry.URL) + ", so nothing was updated to the latest published version" + why)
-		}
-		return nil, dropped, nil
-	}
-	if len(forks) == 0 {
-		return nil, nil, nil
-	}
-	remote, err := inv.walkRemoteForks(ctx, r.gitDir, a.remote, a.tips, records, forks)
-	if err != nil {
-		return nil, nil, err
-	}
-	var failed []forkFailure
-	for _, n := range forks {
-		if tip := remote.tips[n]; tip == "" || tip == records[n].Commit {
-			continue
-		}
-		s := inv.syncFork(ctx, r.gitDir, records[n], remote)
-		if s.outcome == pullUpToDate {
-			continue // the remote is behind: the hub step took nothing in
-		}
-		inv.reportSync(s)
-		switch {
-		case s.f != nil:
-			dropped[n] = true
-			failed = append(failed, forkFailure{n, s.f})
-		case s.moved():
-			pulled = append(pulled, n)
-		}
-	}
-	// With --all, a fork the step neither moved nor dropped, with no
-	// candidate, was selected for the hub step alone and is left out
-	// of the run silently, see afterHubStep: the count of skills the
-	// run set out to update loses it before any fork is dropped, so that a
-	// drop warns only when other skills are left to update.
-	for _, n := range forks {
-		if _, update := records[n].ForkCandidate(); r.all && !update && !dropped[n] && !slices.Contains(pulled, n) {
-			r.selected--
-		}
-	}
-	for _, d := range failed {
-		r.drop(d.name, d.f)
-	}
-	return pulled, dropped, nil
-}
-
-// forkFailure is a fork the hub step gave up on, dropped once the step
-// is done with every fork.
-type forkFailure struct {
-	name string
-	f    *failure
 }
 
 // finishJournals finishes any unfinished journal before a command reads
@@ -698,18 +445,12 @@ func (inv *invocation) finishJournals(ctx context.Context) error {
 // what the library holds of each: the names it was given, or with --all
 // every managed skill with an update, a candidate agentx can read that its
 // branch does not already hold (see lineage.Record.AtCandidate), every
-// published fork with an update from its upstream, every fork
-// with one, a candidate other than its base version (see
-// lineage.Record.ForkCandidate), and, when the run fetched the hub, every
-// fork placed on this machine whose branch there differs from its own, or
-// whose merge is pending, see hubStep: one the remote is behind is
-// judged up to date there, with nothing said, see afterHubStep. A
-// remote git could not reach selects, of those, the forks with no upstream
-// it held at the last fetch and those it held new commits of then, see
-// hubAhead, which then fail, and those with a merge pending. A skill with
-// no candidate has nothing to update, an upstream-removed one included,
-// since the check that marks a skill deletes its candidate.
-func (r *updateRun) selection(ctx context.Context, records map[string]lineage.Record) ([]string, map[string]scan.LibrarySkill) {
+// published fork with an update from its upstream and every fork with one,
+// a candidate other than its base version (see
+// lineage.Record.ForkCandidate). A skill with no candidate has nothing to
+// update, an upstream-removed one included, since the check that marks a
+// skill deletes its candidate.
+func (r *updateRun) selection(records map[string]lineage.Record) ([]string, map[string]scan.LibrarySkill) {
 	libs := map[string]scan.LibrarySkill{}
 	if !r.all {
 		for _, n := range r.names {
@@ -724,7 +465,7 @@ func (r *updateRun) selection(ctx context.Context, records map[string]lineage.Re
 		_, managed := rec.AtCandidate()
 		_, fork := rec.ForkCandidate()
 		_, upstream := rec.UpstreamCandidate()
-		if managed && rec.Kind == lineage.KindManaged || upstream || fork || r.published(ctx, n, rec) {
+		if managed && rec.Kind == lineage.KindManaged || upstream || fork {
 			names = append(names, n)
 		}
 	}
@@ -733,26 +474,6 @@ func (r *updateRun) selection(ctx context.Context, records map[string]lineage.Re
 		libs = librarySkills(r.inv.dirs.Library)
 	}
 	return names, libs
-}
-
-// published reports whether rec, the record of the skill called name, is a
-// fork placed on this machine whose merge is pending, or that the hub, as
-// the run fetched it, holds another tip of. When git could not fetch it,
-// nothing is taken in from the tips the fetch before left, and a fork it
-// held is selected only when it has no upstream, or when it held commits
-// the fork lacks, see hubAhead, for the hub step to fail it, see hubStep.
-func (r *updateRun) published(ctx context.Context, name string, rec lineage.Record) bool {
-	if r.hub == nil || rec.Kind != lineage.KindFork || !r.inv.forkPlaced(name) {
-		return false
-	}
-	if r.inv.mergePending(name) {
-		return true
-	}
-	tip := r.hub.tips[name]
-	if r.hub.err != nil {
-		return tip != "" && rec.Fork != nil && rec.Fork.NoUpstream || r.inv.hubAhead(ctx, rec, tip)
-	}
-	return tip != "" && tip != rec.Commit
 }
 
 // judgeUpdate decides, before the lock, whether the skill called name can
@@ -1161,8 +882,7 @@ func (r *updateRun) apply(ctx context.Context) error {
 // updatedVersions is the version each managed skill of live is at once its
 // update is applied, for the installs file: the candidate's, with the
 // commit of its source this machine last fetched when that commit holds it.
-// A fork's is its own commits on top of a base version, which a snapshot
-// names by its hub branch, so a fork has none.
+// A fork's update records its own, see applyForkUpdate.
 func updatedVersions(ctx context.Context, inv *invocation, live []*updating) []home.Install {
 	var versions []home.Install
 	for _, u := range live {
@@ -1289,15 +1009,11 @@ func (r *updateRun) report(ctx context.Context) error {
 
 // conflictsWith is what the merge left pending for u's skill merged the
 // skill with, as the line that reports it names it: its update, from the
-// content hash of its base to the candidate's; for a fork's merge with
-// the hub, what forkUpdate.with names it; or, for a fork whose
+// content hash of its base to the candidate's; or, for a fork whose
 // completed merge was merged again with commits made while it was pending,
 // those commits.
 func (u *updating) conflictsWith() string {
-	switch {
-	case u.fork != nil && u.fork.with != "":
-		return u.fork.with
-	case u.fork != nil && u.fork.remerge:
+	if u.fork != nil && u.fork.remerge {
 		return "the commits made while its merge was pending"
 	}
 	from, to := u.versions()
@@ -1365,9 +1081,6 @@ func (r *updateRun) reportApplied(ctx context.Context) error {
 			moved += " of " + sanitised(shownURL(u.upstream.Next.Source))
 		}
 		switch {
-		case u.checkout != "" && u.fork != nil && u.rec.Import.Hash == u.next.Import.Hash:
-			// A merge the hub step left pending moves no upstream version.
-			moved = " with the merge you resolved"
 		case u.checkout != "":
 			moved += " with the merge you resolved"
 		case u.edited:

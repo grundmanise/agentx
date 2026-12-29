@@ -7,7 +7,6 @@ import {
   inventory,
   registerShowReads,
   ACME,
-  HUB,
 } from "./fixtures/skills.ts";
 import { settled } from "./harness/animations.ts";
 import {
@@ -115,7 +114,7 @@ test.describe("the list", () => {
     await openSkills(cli, page);
     await expect(page.getByLabel("9 skills")).toHaveText("9");
     expect(await names(list(page).getByRole("region"))).toEqual([
-      "Hub (3)",
+      "This machine (3)",
       "acme/skills (2)",
       "zeta/tools (1)",
       "Plugins (1)",
@@ -127,7 +126,7 @@ test.describe("the list", () => {
       .getByText("acme/skills", { exact: true })
       .hover();
     await expect(page.getByRole("tooltip")).toHaveText(ACME);
-    expect(await rowNames(group(page, "Hub (3)"))).toEqual([
+    expect(await rowNames(group(page, "This machine (3)"))).toEqual([
       "draft",
       "pdf-letters",
       "release-notes",
@@ -150,6 +149,19 @@ test.describe("the list", () => {
     ]);
   });
 
+  test("the Default source's group carries the Default mark, and no other", async ({
+    cli,
+    page,
+  }) => {
+    await openSkills(cli, page, "/#/skills", {
+      ...inventory,
+      sources: [{ default: true, id: "1111111111111111", url: ACME }],
+    });
+    await expect(
+      list(page).getByRole("button", { name: /Default/u })
+    ).toHaveText([/^acme\/skillsDefault2$/u]);
+  });
+
   test("every group collapses from its header, the keys skip it, and a skill opened in it opens it", async ({
     cli,
     page,
@@ -158,7 +170,7 @@ test.describe("the list", () => {
     const header = (name: string) =>
       list(page).getByRole("button", { exact: true, name });
     for (const name of [
-      "Hub 3",
+      "This machine 3",
       "acme/skills 2",
       "zeta/tools 1",
       "Plugins 1",
@@ -228,7 +240,7 @@ test.describe("the list", () => {
 
     const draft = row(page, "draft");
     await expect(draft).toHaveAccessibleDescription(
-      "Hub skill · Enabled. Turn a design doc into a task list"
+      "This machine · Enabled. Turn a design doc into a task list"
     );
     expect(await names(rowItem(page, "draft").getByRole("img"))).toEqual([
       "Codex",
@@ -251,7 +263,7 @@ test.describe("the list", () => {
     await expect(row(page, "review")).toHaveAccessibleDescription(
       /^Edited · Enabled\./u
     );
-    // A pencil marks the edited skills, one of a source as much as a hub skill, and no other.
+    // A pencil marks the edited skills, one of a source as much as a skill of this machine, and no other.
     await expect(
       rowItem(page, "review").getByTitle("Edited locally")
     ).toBeVisible();
@@ -409,6 +421,17 @@ test("a logo pointed at from below keeps its name in a tooltip after it rises of
 });
 
 test.describe("filters", () => {
+  test("a machine with no skills says so, not that none match", async ({
+    cli,
+    page,
+  }) => {
+    cli.onServeStart({ events: [{ ...inventory, library: [], skills: [] }] });
+    await page.goto("/#/skills");
+    await expect(
+      list(page).getByText("No skills yet", { exact: true })
+    ).toBeVisible();
+  });
+
   test("the name filter matches a substring, whatever the case, and stays while another screen shows", async ({
     cli,
     page,
@@ -422,7 +445,7 @@ test.describe("filters", () => {
     await page.getByRole("button", { name: "Filter" }).click();
     await filters(page)
       .getByRole("group", { name: "Show" })
-      .getByRole("button", { name: "Hub 1" })
+      .getByRole("button", { name: "This machine 1" })
       .click();
     await page.keyboard.press("Escape");
     expect(await rowNames(list(page))).toEqual(["pdf-letters"]);
@@ -486,7 +509,7 @@ test.describe("filters", () => {
     await expect(page.getByLabel("11 skills")).toBeVisible();
     await page.getByRole("button", { name: "Collapse all" }).click();
     expect(await names(list(page).getByRole("region"))).toEqual([
-      "Hub (3)",
+      "This machine (3)",
       "acme/skills (2)",
       "zeta/tools (1)",
       "Plugins (1)",
@@ -526,14 +549,14 @@ test.describe("filters", () => {
     await expect(show).toMatchAriaSnapshot(`
       - group "Show":
         - button "All skills 9" [pressed]
-        - button "Hub 3"
+        - button "This machine 3"
         - button "Plugins 1"
         - button "Unmanaged 2"
         - button "Built in 0"
         - button "Updates 1"
     `);
-    const hub = show.getByRole("button", { name: "Hub 3" });
-    await hub.click();
+    const own = show.getByRole("button", { name: "This machine 3" });
+    await own.click();
     expect(await rowNames(list(page))).toEqual([
       "draft",
       "pdf-letters",
@@ -541,11 +564,11 @@ test.describe("filters", () => {
     ]);
     await show.getByRole("button", { name: "Plugins 1" }).click();
     expect(await names(list(page).getByRole("region"))).toEqual([
-      "Hub (3)",
+      "This machine (3)",
       "Plugins (1)",
       "acme-tools (1)",
     ]);
-    await hub.click();
+    await own.click();
     expect(await names(list(page).getByRole("region"))).toEqual([
       "Plugins (1)",
       "acme-tools (1)",
@@ -705,7 +728,7 @@ test.describe("filters", () => {
         ),
       })),
     });
-    const personal = group(page, "Hub (3)");
+    const personal = group(page, "This machine (3)");
     // A-Z at first: by name alone, whatever the state.
     const toggle = page.getByRole("button", { name: /^(?:A-Z|Z-A)$/u });
     await expect(toggle).toHaveAccessibleName("A-Z");
@@ -726,7 +749,7 @@ test.describe("filters", () => {
     ]);
     // The groups keep their order.
     await expect(list(page).getByRole("region").first()).toHaveAccessibleName(
-      "Hub (3)"
+      "This machine (3)"
     );
     // A-Z again.
     await toggle.click();
@@ -758,7 +781,7 @@ test.describe("keyboard", () => {
       "true"
     );
     await page.keyboard.press("ArrowDown");
-    // From the last of Hub into the first source.
+    // From the last of This machine into the first source.
     await expect(row(page, "pdf")).toHaveAttribute("aria-current", "true");
     await expect(pane(page, "pdf")).toBeVisible();
     await page.keyboard.press("k");
@@ -836,7 +859,7 @@ test.describe("the detail pane", () => {
     await expect(list(page).locator("[aria-current=true]")).toHaveCount(1);
   });
 
-  test("a hub skill: its history, with Show all opening the sheet", async ({
+  test("a skill of this machine: its history, with Show all opening the sheet", async ({
     cli,
     page,
   }) => {
@@ -861,8 +884,6 @@ test.describe("the detail pane", () => {
           - term: Forked from
           - definition:
             - link "https://github.com/acme/skills/pdf"
-          - term: Published to
-          - definition: git@github.com:me/hub.git
           - term:
             - text: Folder
             - button "About Folder"
@@ -1105,7 +1126,9 @@ test.describe("the detail pane", () => {
     const banner = article.getByRole("note", {
       name: "No longer in zeta/tools",
     });
-    await expect(banner).toContainText("The source no longer has this skill.");
+    await expect(banner).toContainText(
+      "The source no longer has this skill. It may have a new name or source."
+    );
 
     await row(page, "release-notes").click();
     await pane(page, "release-notes")
@@ -1152,19 +1175,14 @@ test.describe("the detail pane", () => {
       pane(page, "scratch").getByRole("note", { name: "Added by Skills CLI" })
     ).toBeVisible();
 
-    // A skill not yet published says so in the pane alone.
+    // A skill of this machine says so in the pane alone.
     await row(page, "draft").click();
     await expect(
-      pane(page, "draft").getByRole("note", { name: "Not published" })
+      pane(page, "draft").getByRole("note", { name: "Only on this machine" })
     ).toBeVisible();
-    await expect(rowItem(page, "draft")).not.toContainText("Not published");
-    // Details says so too, in place of a remote.
-    await expect(
-      pane(page, "draft")
-        .getByRole("region", { name: "Details" })
-        .getByRole("definition")
-        .first()
-    ).toHaveText("Not published");
+    await expect(rowItem(page, "draft")).not.toContainText(
+      "Only on this machine"
+    );
   });
 
   test("control characters in a name and a description show as escapes, the details heading keeping the name as its accessible name", async ({
@@ -1394,7 +1412,7 @@ test.describe("settling a skill", () => {
   });
 });
 
-test.describe("a hub skill whose folder is missing", () => {
+test.describe("a skill of this machine whose folder is missing", () => {
   const WAS = "/home/me/Code/skills/letters";
   const MOVED_TO = "/home/me/Documents/letters";
   const missing = {
@@ -1404,7 +1422,6 @@ test.describe("a hub skill whose folder is missing", () => {
     name: "letters",
     placements: [],
     skill_folder: WAS,
-    source: HUB,
     universal: [],
   };
   const relinked = {
@@ -1434,7 +1451,7 @@ test.describe("a hub skill whose folder is missing", () => {
     );
     // Where the folder was, as text: there is nothing to show in the file manager.
     const details = article.getByRole("region", { name: "Details" });
-    await expect(details.getByRole("definition").nth(1)).toHaveText(WAS);
+    await expect(details.getByRole("definition").first()).toHaveText(WAS);
     await expect(details.getByRole("link", { name: WAS })).toHaveCount(0);
 
     cli.answerOpenDialog(MOVED_TO);

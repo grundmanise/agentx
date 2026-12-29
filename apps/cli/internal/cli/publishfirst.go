@@ -13,7 +13,7 @@ import (
 
 // The first publish of a skill made on this machine to a source adds one
 // commit to the branch of that source, which holds the skill in
-// skills/<name>, see sharedPublish. From then on the skill is a managed
+// skills/<name>, see publishEdits. From then on the skill is a managed
 // skill of the source: its branch in the store gives way to an import
 // branch, and its sets follow it to its new id, in one journaled mutation.
 // Its skill folder stays where it is, and only the first publish of a fork
@@ -37,8 +37,6 @@ func (inv *invocation) publishTarget(ctx context.Context, arg string) (entry hom
 	switch {
 	case err != nil:
 		return entry, false, err
-	case entry.Hub:
-		return entry, false, fail(exitUsage, shownURL(entry.URL)+" is the hub, not a source", "")
 	case src.Subpath != "":
 		return entry, false, fail(exitUsage, "--to takes a whole source, not a folder in it", "")
 	case src.Ref != "" && src.Ref != entry.Pin:
@@ -47,24 +45,13 @@ func (inv *invocation) publishTarget(ctx context.Context, arg string) (entry hom
 	return entry, true, nil
 }
 
-// publishFirst publishes the skill called name, which this machine alone
+// publishFirst publishes the skill p.rec records, which this machine alone
 // holds, to the source entry.
-func (inv *invocation) publishFirst(ctx context.Context, name string, entry home.Source, message string) error {
-	if err := inv.finishJournals(ctx); err != nil {
-		return err
-	}
-	p := inv.publishing(name, message)
+func (inv *invocation) publishFirst(ctx context.Context, p *publishing, entry home.Source) error {
+	name, rec := p.name, p.rec
 	p.entry, p.first = entry, true
-	records, err := inv.forkRecords(ctx, p.gitDir)
-	if err != nil {
-		return err
-	}
-	rec, ok := records[name]
-	switch {
-	case !ok:
-		return inv.noLibrarySkill(name)
-	case rec.Kind != lineage.KindFork: // a journal finished above published it
-		return publishedAlready(name, rec)
+	if !entry.Default {
+		p.again = skillCommand("publish", name, "--to", shellWord(entry.URL))
 	}
 	site, err := inv.forkSiteOf(ctx, p.gitDir, rec)
 	if err != nil {
@@ -79,7 +66,7 @@ func (inv *invocation) publishFirst(ctx context.Context, name string, entry home
 	config := inv.git.ReadUserConfig(ctx, p.gitDir)
 	inv.excludes.Do(func() { inv.excludesPath = config.ExcludesFile })
 	p.ident = config.Ident.Sanitised()
-	if f := sharedPublishRefusal(sharedPublishState{name: name, done: p.done, held: true, readable: true, added: true, url: entry.URL,
+	if f := publishRefusal(publishState{name: name, done: p.done, again: p.again, held: true, readable: true, added: true, url: entry.URL,
 		pending: inv.mergePending(name), unrecordable: tree.Unrecordable, libPath: site.folder, ident: p.ident}); f != nil {
 		return f
 	}
@@ -95,50 +82,45 @@ func (inv *invocation) publishFirst(ctx context.Context, name string, entry home
 			return err
 		}
 	}
-	p.rec = rec
 	p.rec.Import = lineage.Import{Source: entry.URL, Path: path.Join(publishFolder, name)}
-	if f := inv.judgeShared(ctx, p); f != nil {
-		return inv.reportShared(ctx, p, outcomeOf(f), f)
+	if f := inv.judgePublish(ctx, p); f != nil {
+		return inv.reportPublish(ctx, p, outcomeOf(f), f)
 	}
-	return inv.pushShared(ctx, p)
-}
-
-// publishedAlready refuses --to for a skill that has a source.
-func publishedAlready(name string, rec lineage.Record) error {
-	return fail(exitUsage, sanitised(name)+" is published to "+shownURL(rec.Import.Source)+" already, so it takes no --to", "")
+	return inv.pushPublish(ctx, p)
 }
 
 // judgeFirst fetches the source and refuses a name it already holds, or a
 // place in it that is taken, then writes the commit to push. A source that
 // holds the very files under that name took them from a run that stopped
 // after its push, and is left with nothing to push.
-func (inv *invocation) judgeFirst(ctx context.Context, p *sharedPublish) *failure {
+func (inv *invocation) judgeFirst(ctx context.Context, p *publishing) *failure {
 	src := p.source()
 	if f := inv.openSource(ctx, &p.sourceCommit); f != nil {
 		return f
 	}
 	listing, err := source.List(ctx, inv.git, p.repo, src)
 	if err != nil {
-		return inv.sharedFailure(sourceFailure(err, src))
+		return inv.publishFailure(sourceFailure(err, src))
 	}
 	for _, sk := range listing.Skills {
-		if source.SkillDir(src.URL, sk.Subpath) != p.name {
+		dir := source.SkillDir(src.URL, sk.Subpath)
+		if dir != p.name && sk.Name != p.name {
 			continue
 		}
 		versions, _, err := inv.listVersions(ctx, p.repo, src, p.tip, []source.Skill{sk})
 		if err != nil {
-			return inv.sharedFailure(err)
+			return inv.publishFailure(err)
 		}
-		if versions[0].version().ImportTree() != treeid.Wrap(p.name, p.written) {
+		if dir != p.name || versions[0].version().ImportTree() != treeid.Wrap(p.name, p.written) {
 			return refuse(exitRefused, shownURL(src.URL)+" already holds a skill called "+p.name+", so yours was not published", "")
 		}
 		p.commit, p.rec.Import.Path = p.tip, sk.Subpath
-		return inv.importShared(ctx, p, p.tip)
+		return inv.importPublished(ctx, p, p.tip)
 	}
 	for _, at := range []string{publishFolder, p.rec.Import.Path} {
 		kind, _, err := inv.entryAt(ctx, p.repo, p.tip, at)
 		if err != nil {
-			return inv.sharedFailure(storeFailure(err))
+			return inv.publishFailure(storeFailure(err))
 		}
 		if kind != "" && (at != publishFolder || kind != "tree") {
 			return refuse(exitRefused, shownURL(src.URL)+" already holds something else at "+quotedPath(at)+", so "+p.name+" was not published", "")
@@ -147,15 +129,15 @@ func (inv *invocation) judgeFirst(ctx context.Context, p *sharedPublish) *failur
 	if f := inv.findBranch(ctx, &p.sourceCommit); f != nil {
 		return f
 	}
-	return inv.writeShared(ctx, p)
+	return inv.writePublish(ctx, p)
 }
 
 // stageFirstPublish makes the skill of p a managed skill of the source it was
 // published to: its import branch holds the version published, in place of
 // its own branch or, for a move, of the version of the source it leaves,
 // and its sets follow it to its new id.
-func (inv *invocation) stageFirstPublish(m *home.Mutation, p *sharedPublish) {
-	from, was := scan.HubSkillID(p.name), ""
+func (inv *invocation) stageFirstPublish(m *home.Mutation, p *publishing) {
+	from, was := scan.OwnSkillID(p.name), ""
 	if p.moves() {
 		from, was = scan.SourceSkillID(p.from.Source, p.from.Dir()), p.rec.Commit
 	} else {
@@ -168,14 +150,12 @@ func (inv *invocation) stageFirstPublish(m *home.Mutation, p *sharedPublish) {
 	}})
 }
 
-// recordFirstPublish notes, once stageFirstPublish is applied, that the skill is its
-// source's now, and moves the source's own ref to the commit published, so
-// that the source lists the skill before its next fetch.
-func (inv *invocation) recordFirstPublish(p *sharedPublish) {
-	was := home.HubInstall(p.name)
+// recordFirstPublish notes, once stageFirstPublish is applied, that the skill
+// is its source's now.
+func (inv *invocation) recordFirstPublish(p *publishing) {
+	was := home.OwnInstall(p.name)
 	if p.moves() {
 		was = home.SourceInstall(p.name, p.from.Source, p.from.Dir())
 	}
 	inv.recordInstalls([]home.Install{p.install()}, []home.Install{was})
-	inv.followCommit(&p.sourceCommit)
 }

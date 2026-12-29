@@ -45,10 +45,10 @@ func TestMoveASkillToAnotherSource(t *testing.T) {
 	out := h.mustRun("--json", "skill", "move", "alpha", "--to", to.url)
 	added, removed := to.query("rev-parse", "main"), from.query("rev-parse", "main")
 	equal(t, "what the target holds", to.query("ls-tree", "-r", "--name-only", added), "skills/alpha/SKILL.md\nskills/alpha/notes.md")
-	equal(t, "its commit", to.query("log", "--format=%an <%ae>|%s", added), "Ada Lovelace <ada@example.com>|Add skills/alpha")
+	equal(t, "its commit", to.query("log", "--format=%an <%ae>|%s", added), "Ada Lovelace <ada@example.com>|Add alpha")
 	equal(t, "the deletion's parent", from.query("rev-parse", removed+"^"), first)
 	equal(t, "what it deletes", from.query("diff-tree", "-r", "--name-status", "--no-commit-id", removed), "D\ttools/alpha-dir/SKILL.md\nD\ttools/alpha-dir/notes.md")
-	equal(t, "its message", from.query("log", "-1", "--format=%an <%ae>|%s", removed), "Ada Lovelace <ada@example.com>|Remove tools/alpha-dir")
+	equal(t, "its message", from.query("log", "-1", "--format=%an <%ae>|%s", removed), "Ada Lovelace <ada@example.com>|Remove alpha")
 
 	published := h.eventsOfType(out.stdout, "publish")
 	equal(t, "publish events", len(published), 2)
@@ -76,7 +76,8 @@ func TestMoveASkillToAnotherSource(t *testing.T) {
 
 // TestMoveThatCannotDeleteTheSkill: when the source a skill leaves declines
 // the commit that deletes it, the skill is the other source's all the same,
-// and the refusal says that both hold it.
+// and the refusal says that both hold it. The same move run again, once the
+// source takes the commit, deletes it there.
 func TestMoveThatCannotDeleteTheSkill(t *testing.T) {
 	t.Parallel()
 	h, from, to := moveHarness(t)
@@ -95,6 +96,11 @@ func TestMoveThatCannotDeleteTheSkill(t *testing.T) {
 	equal(t, "source", lib["source"], to.url)
 	equal(t, "state", lib["state"], stateCurrent)
 	equal(t, "the source it leaves", from.query("rev-parse", "main"), first)
+
+	remove(t, filepath.Join(from.gitDir, "hooks", "pre-receive"))
+	h.mustRun("skill", "move", "alpha", "--to", to.url)
+	equal(t, "what the second run deletes", from.query("diff-tree", "-r", "--name-status", "--no-commit-id", "main"), "D\ttools/alpha-dir/SKILL.md\nD\ttools/alpha-dir/notes.md")
+	contains(t, "a third run", h.run("skill", "move", "alpha", "--to", to.url).stderr, "alpha is a skill of "+to.url+" already")
 }
 
 // TestMoveRefusals is every refusal a move has of its own, each of which

@@ -1,5 +1,5 @@
 // A big machine for the list views and their speed: 40 agents, 300 skills in four sources, most
-// of them installed into every agent, hub skills, and many MCP servers.
+// of them installed into every agent, the user's own skills, and many MCP servers.
 import { agentIds } from "./agents.ts";
 import {
   addAgents,
@@ -8,8 +8,8 @@ import {
   claudeServers,
   codexConfig,
   cursorServers,
-  hub,
-  newHubSkill,
+  newSkill,
+  ownSource,
   sourceRepo,
   unmanagedSkills,
 } from "./kit.ts";
@@ -141,14 +141,14 @@ export const heavy = (m: Machine): void => {
   m.made.push("installed 290 skills from them");
   addedMinutesApart(m, [big.url, dev.url, data.url, ops.url]);
 
-  hub(m, "example-dev/agentx-hub");
+  ownSource(m, "example-dev/own-skills");
   const own = topics.slice(0, 12).map((topic) => ({
     description: `The team's own ${topic} playbook`,
     name: `team-${topic}-playbook`,
   }));
   for (const skill of own) {
-    newHubSkill(m, skill);
+    newSkill(m, skill);
+    agentx(m, "skill", "publish", skill.name);
   }
-  agentx(m, "skill", "publish", ...own.map((skill) => skill.name));
-  m.made.push(`${own.length} hub skills, published`);
+  m.made.push(`${own.length} own skills, published`);
 };

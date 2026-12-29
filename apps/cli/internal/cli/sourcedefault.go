@@ -55,7 +55,7 @@ func (inv *invocation) showDefault() error {
 }
 
 // setDefault makes the source arg names the Default, or with "" leaves
-// none. The hub cannot be it.
+// none.
 func (inv *invocation) setDefault(ctx context.Context, arg string) error {
 	url := ""
 	if arg != "" {
@@ -63,8 +63,9 @@ func (inv *invocation) setDefault(ctx context.Context, arg string) error {
 		if err != nil {
 			return err
 		}
-		if entry.Hub {
-			return fail(exitUsage, shownURL(entry.GitURL())+" is the hub, which cannot be the default source", "")
+		// What git lets this machine do may have changed since it was recorded.
+		if entry.Access == home.AccessReadOnly && inv.git.ProbeAccess(ctx, entry.GitURL()).Access == home.AccessReadOnly {
+			return fail(exitSource, shownURL(entry.GitURL())+" is read-only for this machine, so it cannot be the default source", "")
 		}
 		url = entry.URL
 	}

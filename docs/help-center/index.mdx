@@ -12,7 +12,8 @@ description: "The inventory manager for your agents. See the skills, MCP servers
 - Installs skills from any git repository into one library, `~/.agentx/skills`, and links them into each agent client, so one update reaches every client.
 - Shows what you changed in a skill, and keeps your edits when you update it.
 - Imports the skills already on this machine: the ones the Vercel skills CLI or Skillshare installed, and the ones you put there yourself.
-- Copies this machine's settings to another machine, with a list of the skills to bring back.
+- Publishes your own skills to any git repository you can write to, so your other machines and your colleagues can install them.
+- Copies this machine's settings and skills to another machine.
 
 ## Install
 
@@ -102,10 +103,6 @@ See the [glossary](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md) 
 
 ## Learn more
 
-### Hub
-
-- [Hub](/hub): the repository that carries your hub skills between your machines.
-
 ### Inventory
 
 - [`agentx scan`](/cli/scan): list every agent configuration on this machine and the skills each one sees.
@@ -114,15 +111,16 @@ See the [glossary](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md) 
 ### Skills
 
 - [`agentx skill`](/cli/skill): install, place and remove skills, list your library, see what you changed, check for updates, update and publish.
-- [`agentx source`](/cli/source): add the git repositories you install skills from, fetch them again, list their skills and remove them. Also add your [hub](/cli/source#add-your-hub) here.
+- [`agentx source`](/cli/source): add the git repositories you install skills from, choose the one new skills are published to, fetch them again, list their skills and remove them.
 - [`agentx skill import`](/cli/skill-import): import the unmanaged skills on this machine, the ones the Vercel skills CLI or Skillshare installed and the ones no tool installed.
-- [Your hub skills](/cli/fork): create a skill, fork one, publish its edits, read its history, rename and remove it.
+- [Your own skills](/cli/fork): create a skill, fork one, publish it, read its history, rename and remove it.
+- [Sources in the app](/sources): add skills from your sources, publish your own and share them with colleagues.
 
 ### This machine
 
 - [`agentx machine`](/cli/machine): show this machine's id and label, rename it or reset the id.
 - [`agentx config`](/cli/config): list, get and set this machine's settings, choose symlink or copy for a client, and remove a configuration.
-- [`agentx snapshot save` and `agentx snapshot apply`](/cli/snapshot): save a snapshot of this machine, and apply it to another machine: its settings, its skills and where each one is placed.
+- [`agentx snapshot save` and `agentx snapshot apply`](/cli/snapshot): save a snapshot of this machine, and apply it to another machine: its settings, its skills and where each one is placed. It does not hold skills or edits you have not published.
 - [`agentx doctor`](/cli/doctor): check that this machine can run agentx.
 - [`agentx update`](/cli/update): update agentx to the latest release, or check whether one is out.
 

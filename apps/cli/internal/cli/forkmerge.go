@@ -109,15 +109,12 @@ func (inv *invocation) readForkMerge(ctx context.Context, dir string) (forkPendi
 // merged with the branch's tip in turn, on ordinary ancestry, the merge
 // base being the tip the merge started from, so that only where the new
 // commits and the completed merge overlap can conflict. That merge records
-// the base the completed one records, unless the commits made meanwhile
-// brought the fork a base of its own: then it records the completed
-// merge's when that is this machine's update candidate, and the fork's own
-// otherwise, as a merge of two histories does, see lineage.PickBase. A clean result is
-// committed and applied; one that conflicts is set up again in the same
-// checkout under the lock, showing only the overlap, and is completed in
-// turn. A branch that no longer holds the tip the merge started from at
-// all was moved outside agentx, and the merge cannot be applied, exit code
-// 6, until it is given up.
+// the base the completed one records. A clean result is committed and
+// applied; one that conflicts is set up again in the same checkout under
+// the lock, showing only the overlap, and is completed in turn. A branch
+// that no longer holds the tip the merge started from at all was moved
+// outside agentx, and the merge cannot be applied, exit code 6, until it is
+// given up.
 func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, rec lineage.Record) (*updating, *failure) {
 	name := rec.Name
 	site, err := inv.forkSiteOf(ctx, gitDir, rec)
@@ -152,46 +149,24 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	// git commit -m writes it, or one whose MERGE_MSG was edited, names no
 	// base. The base is then the one the merge was started to record: what it
 	// merges, an import, or the base the completed merge it merges again
-	// records. A merge of two histories of the fork, as the hub step
-	// starts, or a completed merge merged again records what the base rule
-	// picks of the two sides' bases instead, see lineage.PickBase, as the
-	// merge's MERGE_MSG did: the hub step never takes the fork back to an
-	// older version than the one this machine holds. The commit that completes
-	// it is written again with that base added to the user's message, see
-	// keptMessage, so that the fork does not stay on the old base and take the
-	// same update, and conflict, again.
+	// records. The commit that completes it is written again with that base
+	// added to the user's message, see keptMessage, so that the fork does not
+	// stay on the old base and take the same update, and conflict, again.
 	next := walked[recorded]
 	rewrite := resolved && recorded == "" && walked[p.theirs].Base != ""
 	if rewrite {
 		recorded, next = walked[p.theirs].Base, walked[p.theirs]
-		if recorded != p.theirs {
-			if base := lineage.PickBase(mine, next, rec.CandidateCommit()); base != recorded {
-				recorded, next = base, mine
-			}
-		}
 	}
 	u.rec = lineage.Record{Name: name, Kind: lineage.KindFork, Commit: mine.Base, Import: mine.Import}
-	u.next = lineage.Record{Name: name, Kind: lineage.KindFork, Commit: recorded, Import: next.Import}
-	// A merge whose theirs is no import commit is a merge of two histories: a
-	// completed merge merged again with the commits made while it was pending,
-	// or the hub step's merge with what the hub held.
+	u.next = lineage.Record{Name: name, Kind: lineage.KindFork, Commit: recorded, Tree: next.BaseTree, Import: next.Import, HasImport: true}
+	// A merge whose theirs is no import commit is a completed merge merged
+	// again with the commits made while it was pending.
 	u.fork.remerge = p.theirs != "" && walked[p.theirs].Base != p.theirs
 	if !resolved {
 		u.merge = lineage.Merge{Base: mine.Base, Mine: p.mine, Theirs: p.theirs}
 		if u.fork.remerge {
 			if u.merge.Base, err = mergeBase(ctx, inv.git, gitDir, p.mine, p.theirs); err != nil {
 				return nil, failureOf(storeFailure(err))
-			}
-			// A completed merge is only ever written here, so a theirs the
-			// remote-tracking branch holds is what the hub step merged,
-			// whichever command reports the merge again and however far the
-			// remote moved on since.
-			with, err := inv.mergedWithHub(ctx, gitDir, name, p.theirs)
-			if err != nil {
-				return nil, failureOf(err)
-			}
-			if with {
-				u.fork.with = "the hub"
 			}
 		} else if p.theirs != "" {
 			u.next = lineage.Record{Name: name, Kind: lineage.KindFork, Commit: p.theirs, Import: walked[p.theirs].Import}
@@ -224,7 +199,7 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	// recorded first, as a commit the branch gains: the completed merge is
 	// then merged with it, as with any commit made meanwhile.
 	u.fork.laidTip = site.rec.Commit
-	site, _, f := inv.recordFirst(ctx, &w, site, "updated", func(lost []string) *failure { return u.fork.unrecordable(site, lost) })
+	site, f := inv.recordFirst(ctx, &w, site, "updated", func(lost []string) *failure { return u.fork.unrecordable(site, lost) })
 	if f != nil {
 		return nil, f
 	}
@@ -252,15 +227,7 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	}
 	u.fork.base = recorded
 	if rec.Commit == p.mine {
-		u.fork.stale = staleCandidate(rec, u.fork.base)
 		return u, inv.layFork(ctx, u, merged)
-	}
-	if rec.Fork != nil && rec.Fork.Base != mine.Base {
-		completed := lineage.ForkLineage{Base: u.fork.base, Import: u.next.Import}
-		if base := lineage.PickBase(*rec.Fork, completed, rec.CandidateCommit()); base != u.fork.base {
-			u.fork.base = base
-			u.next = lineage.Record{Name: name, Kind: lineage.KindFork, Commit: base, Import: rec.Fork.Import}
-		}
 	}
 	u.merge = lineage.Merge{Base: p.mine, Mine: rec.Commit, Theirs: merged}
 	if u.merged, err = mergeVersions(ctx, inv.git, gitDir, u.merge); err != nil {
@@ -279,7 +246,6 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 		u.fork.start, u.fork.remerge = true, true
 		return u, nil
 	}
-	u.fork.stale = staleCandidate(rec, u.fork.base)
 	commit, err := w.commit(ctx, u.merged.tree, []string{rec.Commit, merged}, forkMessage{subject: subject, trailers: lineage.ForkTrailers{Base: u.fork.base}})
 	if err != nil {
 		return nil, failureOf(storeFailure(err))
@@ -287,19 +253,11 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 	return u, inv.layFork(ctx, u, commit)
 }
 
-// mergedWithHub reports whether theirs, what a pending merge of the fork
-// called name merged, is on the hub's remote-tracking branch of the
-// fork, as the hub step's merge is: false on a machine with no hub.
-func (inv *invocation) mergedWithHub(ctx context.Context, gitDir, name, theirs string) (bool, error) {
-	_, remote, ok, err := inv.hubSource()
-	if err != nil || !ok {
-		return false, err
-	}
-	on, err := inv.git.Isolated(ctx, gitDir, "for-each-ref", "--format=%(refname)", "--contains", theirs, lineage.RemoteForkRef(remote, name))
-	if err != nil {
-		return false, storeFailure(err)
-	}
-	return on != "", nil
+// isAncestor is whether the commit a is b or one b's history holds, as
+// git merge-base --is-ancestor says.
+func (inv *invocation) isAncestor(ctx context.Context, gitDir, a, b string) (bool, error) {
+	_, status, err := inv.git.IsolatedStatus(ctx, gitDir, 1, "merge-base", "--is-ancestor", a, b)
+	return err == nil && status == 0, err
 }
 
 // remergeIn sets a merge up again in the checkout at dir, under the lock:

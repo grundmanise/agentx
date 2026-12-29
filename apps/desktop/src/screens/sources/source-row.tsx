@@ -28,7 +28,7 @@ const NewDot = ({ pressed }: { pressed: boolean }) => (
 );
 
 /**
- * The sources row of the Sources screen: one pill per shared source and Hub, the active one
+ * The sources row of the Sources screen: one pill per source, the active one
  * lit, each with the accent dot before its name while it holds new skills the user has not
  * seen and its skill count once it is known, and a Stop pill for each source being added, in the place its own pill will take. While a search
  * shows, each counts its matches instead.

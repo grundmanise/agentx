@@ -458,12 +458,12 @@ func progressPhases(events []jsonEvent) []string {
 // --skill that cannot be adopted. A name can miss in two ways: no record
 // names it and nothing holds it, or a record holds it for a directory this
 // machine no longer has. The rest name a skill no record covers, which is
-// refused as agentx skill import refuses an unmanaged skill: one agentx manages
-// already, a name the library, the store or the hub
-// holds for another skill, directories that differ between two clients, a
-// symlink where the directory would be, and what keeps a directory from
-// moving into the library. Then folders named by their path, refused for
-// where they are and what they hold.
+// refused as agentx skill import refuses an unmanaged skill: one agentx
+// manages already, a name the library or the store holds for another skill,
+// directories that differ between two clients, a symlink where the
+// directory would be, and what keeps a directory from moving into the
+// library. Then folders named by their path, refused for where they are and
+// what they hold.
 func TestAdoptRefusesAName(t *testing.T) {
 	t.Parallel()
 	h, s, _, _ := adoptHarness(t)
@@ -472,19 +472,17 @@ func TestAdoptRefusesAName(t *testing.T) {
 		"gone":  {Source: "owner/repo", SourceType: "github", SourceURL: s.url, SkillPath: "skills/gone"},
 	})
 	h.mustRun("skill", "new", "mine")
-	h.setHub(newHubRemote(t, h))
-	// Branches for the names the store and the hub hold.
+	// Branches for the names the store holds.
 	tip := h.ref(lineage.ForkRef("mine"))
 	for _, ref := range []string{
 		lineage.ManagedRef("shared"), lineage.ManagedRef("lost"),
-		lineage.RemoteForkPrefix(hubRemoteName(t, h)) + "published",
 	} {
 		h.storeGit("update-ref", ref, tip)
 	}
 	claude, cortex := filepath.Join(h.home, ".claude", "skills"), filepath.Join(h.home, ".snowflake/cortex", "skills")
 	for _, dir := range []string{
 		filepath.Join(h.library, "shared"),
-		filepath.Join(claude, "lost"), filepath.Join(claude, "published"), filepath.Join(claude, "differs"),
+		filepath.Join(claude, "lost"), filepath.Join(claude, "differs"),
 		filepath.Join(h.home, "elsewhere"), filepath.Join(h.library, "cloned"),
 		filepath.Join(h.library, "who?"), filepath.Join(claude, "occupied"),
 	} {
@@ -519,9 +517,9 @@ func TestAdoptRefusesAName(t *testing.T) {
 	writeFile(t, mkdirs(t, filepath.Join(plugin, "skills", "tidy"), "SKILL.md"), skill("tidy", "Tidy up"))
 	// Folders named by their path: one inside agentx home, one in the
 	// library, one inside the folder a library entry links to, one holding
-	// such a folder, one under a hub skill's name, one with a repository
-	// below its root, one holding no skill, one that is not there, and two
-	// of one name.
+	// such a folder, one under the name of a skill of this machine, one
+	// with a repository below its root, one holding no skill, one that is
+	// not there, and two of one name.
 	folders := filepath.Join(h.home, "folders")
 	for _, dir := range []string{
 		filepath.Join(h.agentx, "kept"), filepath.Join(h.home, "elsewhere", "inner"),
@@ -556,9 +554,8 @@ func TestAdoptRefusesAName(t *testing.T) {
 		{"nowhere", exitNotFound, `no skill called "nowhere" can be imported: no record names it`},
 		{"gone", exitNotFound, "this machine no longer holds it"},
 		{"shared", exitRefused, "shared is already managed by agentx"},
-		{"mine", exitRefused, "mine is already a hub skill"},
+		{"mine", exitRefused, "mine is already a skill of this machine"},
 		{"lost", exitRefused, "agentx already manages a skill called lost, so " + filepath.Join(claude, "lost") + " cannot be imported under that name"},
-		{"published", exitRefused, "a skill called published is already published"},
 		{"differs", exitRefused, "differs is in several agents' skills folders, with different files: " + filepath.Join(claude, "differs") + " (claude-code), " + filepath.Join(cortex, "differs") + " (cortex)"},
 		{"linked", exitRefused, "so there is no folder of linked to import"},
 		{"liblink", exitRefused, "liblink is a symlink to " + filepath.Join(h.home, "elsewhere") + ", and agentx imports folders only"},
@@ -586,7 +583,6 @@ func TestAdoptRefusesAName(t *testing.T) {
 	all := h.run("--json", "skill", "import", "--all")
 	equal(t, "every skill: exit", all.exit, 0)
 	for _, row := range []string{
-		"published could not be imported: " + filepath.Join(claude, "published") + " has the name of a skill you already published. To import it, rename that folder",
 		"differs could not be imported: in several agents' skills folders, with different files: " + filepath.Join(claude, "differs") + " (claude-code), " + filepath.Join(cortex, "differs") + " (cortex). To import it, keep one and remove or rename the others",
 	} {
 		contains(t, "every skill: stderr", all.stderr, row)
@@ -595,7 +591,7 @@ func TestAdoptRefusesAName(t *testing.T) {
 
 // TestAdoptTakesOverAnUnmanagedSkill adopts, in one home, three skills
 // with their files as they are. One the library holds, which no tool
-// recorded, becomes a hub skill in its place: its content is the
+// recorded, becomes a skill of this machine in its place: its content is the
 // first commit of a branch of its own, by the user, and its directory
 // stays in the library as its skill folder. One three clients hold the
 // same directory of comes out of the first client's skills directory into
@@ -613,9 +609,7 @@ func TestAdoptTakesOverAnUnmanagedSkill(t *testing.T) {
 	h.withIdentity("Ada Lovelace", "ada@example.com")
 	writeFile(t, mkdirs(t, filepath.Join(h.library, "notes"), "SKILL.md"), skill("notes", "Take notes"))
 	text := h.mustRun("skill", "import", "notes")
-	// No hub is set, so the adoption ends with how to publish it.
-	equal(t, "the text output", text.stdout, "✓ imported notes\n"+
-		"No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish notes' to publish it.\n")
+	equal(t, "the text output", text.stdout, "✓ imported notes\n")
 	tip := h.ref(lineage.ForkRef("notes"))
 	equal(t, "the history", h.storeGit("rev-list", "--parents", lineage.ForkRef("notes")), tip)
 	equal(t, "the author", h.storeGit("log", "-1", "--format=%an <%ae>", tip), "Ada Lovelace <ada@example.com>")

@@ -10,12 +10,12 @@ import (
 )
 
 // TestAdoptAFolderInItsPlace imports a folder that holds two skill folders
-// and no SKILL.md of its own: each becomes a hub skill in its place, its
-// library entry a symlink to it, the .git at one's root left out of its
-// first commit. Once that folder moves, the listing and the inventory keep
-// the skill, folder missing at the path it expected; skill relink points it
-// at the folder again, and, once the folder is gone, lays the branch tip
-// out in a new one, or as the library entry itself.
+// and no SKILL.md of its own: each becomes a skill of this machine in its
+// place, its library entry a symlink to it, the .git at one's root left out
+// of its first commit. Once that folder moves, the listing and the
+// inventory keep the skill, folder missing at the path it expected; skill
+// relink points it at the folder again, and, once the folder is gone, lays
+// the branch tip out in a new one, or as the library entry itself.
 func TestAdoptAFolderInItsPlace(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)

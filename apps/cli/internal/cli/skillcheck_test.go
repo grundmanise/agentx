@@ -768,14 +768,13 @@ func TestSkillCheckSkipsARemovedSource(t *testing.T) {
 // so a fork with a commit of its own and an upstream that holds its base
 // has no update, and a skill made by skill new, which has no upstream, is
 // not checked at all. A newer upstream version is pinned as the fork's
-// candidate and reported with kind managed, the upstream it came from,
-// the coordinates of its base, no source while no hub is set,
-// and the files it changes there, which skill list shows and skill diff
-// --update reads back. A fork named otherwise than its upstream is not
-// reported as renamed by an update that keeps the upstream's name. Once
-// the upstream no longer holds the skill, the fork just has no update: the
-// candidate goes, no upstream-removed marker is written and none is
-// counted.
+// candidate and reported with kind managed, the upstream it came from, the
+// coordinates of its base, no source, and the files it changes there, which
+// skill list shows and skill diff --update reads back. A fork named
+// otherwise than its upstream is not reported as renamed by an update that
+// keeps the upstream's name. Once the upstream no longer holds the skill,
+// the fork just has no update: the candidate goes, no upstream-removed
+// marker is written and none is counted.
 func TestSkillCheckFindsAForkUpdate(t *testing.T) {
 	t.Parallel()
 	h, s, _ := checkHarness(t)
@@ -796,7 +795,7 @@ func TestSkillCheckFindsAForkUpdate(t *testing.T) {
 	equal(t, "upstream_subpath", up["upstream_subpath"], "skills/alpha")
 	for _, key := range []string{"source", "subpath"} {
 		if _, ok := up[key]; ok {
-			t.Errorf("an update of a skill with no hub to publish to carries a %s: %v", key, up[key])
+			t.Errorf("an update of a skill of this machine carries a %s: %v", key, up[key])
 		}
 	}
 	equal(t, "files", files(up), "modified SKILL.md")

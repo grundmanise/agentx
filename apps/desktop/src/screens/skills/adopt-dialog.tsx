@@ -493,9 +493,9 @@ const ImportFooter = ({
   );
 };
 
-/** "Import 38 skills", or for dropped folders "Add to hub". */
+/** "Import 38 skills", or for dropped folders "Add to library". */
 const titleOf = (skills: number, dropped: boolean) =>
-  dropped ? "Add to hub" : `Import ${plural(skills, "skill")}`;
+  dropped ? "Add to library" : `Import ${plural(skills, "skill")}`;
 
 /**
  * The import dialog over every unmanaged skill. Before the run it shows the inventory's skills;

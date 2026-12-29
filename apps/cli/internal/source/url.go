@@ -398,6 +398,16 @@ func (s *Source) fromURL(raw, display string) error {
 	return nil
 }
 
+// sameHosts are the hosts a forge serves one repository under, each mapped
+// to the host it is known by: the SSH endpoint over port 443 that a
+// firewall leaves open, and the www name of a web host.
+var sameHosts = map[string]string{
+	"ssh.github.com":       "github.com",
+	"www.github.com":       "github.com",
+	"altssh.gitlab.com":    "gitlab.com",
+	"altssh.bitbucket.org": "bitbucket.org",
+}
+
 // identity is the scheme and host of the canonical URL of a repository
 // reached over scheme at hostname, host being hostname as a URL spells it,
 // with its port when ported says it names one that is not its scheme's

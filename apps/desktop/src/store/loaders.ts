@@ -1,11 +1,7 @@
 // The slices that one-shot reads fill: the store and what screens read on demand. This machine,
 // its settings, its sources, the skills another tool installed and the time of the last update
 // check come with the inventory instead (src/store/feed.ts).
-import type {
-  CliEvent,
-  InstallableSkillEvent,
-  SkillFileEvent,
-} from "#/cli/events.gen.ts";
+import type { CliEvent, SkillFileEvent } from "#/cli/events.gen.ts";
 import { checksPass } from "#/startup/startup.ts";
 import { keepAgentProblem } from "#/store/agent-reads.ts";
 import { listing } from "#/store/feed.ts";
@@ -13,11 +9,7 @@ import { cachedRead, keepRead } from "#/store/read-cache.ts";
 import { agentx, problemOf } from "#/store/runner.ts";
 import type { CommandOptions } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
-import type { AppState, SkillRead } from "#/store/store.ts";
-
-/** The URL of the hub, as the inventory lists the sources; undefined when none is set. */
-const hubUrl = () =>
-  sourcesOf(useAppStore.getState()).find((s) => s.hub === true)?.url;
+import type { SkillRead } from "#/store/store.ts";
 
 /**
  * Whether a skill's version names its content: it starts with the content hash. A read of a
@@ -36,41 +28,6 @@ const runWhenReady = async (
 ) => {
   await checksPass();
   return await agentx(args, options);
-};
-
-// Each read's latest run: a slower earlier run of the same read does not overwrite a later one.
-const latest = new Map<string, number>();
-const running = new Map<string, Promise<void>>();
-let runs = 0;
-
-const runLoad = async (
-  args: string[],
-  read: (events: CliEvent[], state: AppState) => Partial<AppState>,
-  mine: number
-) => {
-  const key = args.join(" ");
-  const outcome = await runWhenReady(args, {
-    label: `load ${key}`,
-    sideEffect: false,
-  });
-  if (latest.get(key) !== mine) {
-    // A later run replaced this one: it ends with that run, so its caller finds the store filled.
-    await running.get(key);
-  } else if (outcome.exitCode === 0) {
-    useAppStore.setState((state) => read(outcome.events, state));
-  }
-};
-
-const load = async (
-  args: string[],
-  read: (events: CliEvent[], state: AppState) => Partial<AppState>
-) => {
-  const key = args.join(" ");
-  runs += 1;
-  latest.set(key, runs);
-  const run = runLoad(args, read, runs);
-  running.set(key, run);
-  await run;
 };
 
 /** The label of the control that loads `args`, for `usePending`. */
@@ -164,45 +121,10 @@ export const loadListing = async (id: string) => {
   }
 };
 
-/**
- * Loads your skills the hub holds that this machine has not installed:
- * `skill list --remote`, which fetches the hub. The Add screen calls it when the Your
- * skills pill opens. The list kept from an earlier launch for the same hub shows while
- * it runs.
- */
-export const loadInstallable = async () => {
-  const remote = hubUrl();
-  if (
-    remote !== undefined &&
-    useAppStore.getState().installable === undefined
-  ) {
-    const kept = await cachedRead<InstallableSkillEvent[]>(
-      "installable",
-      remote,
-      ""
-    );
-    if (
-      kept !== undefined &&
-      useAppStore.getState().installable === undefined
-    ) {
-      useAppStore.setState({ installable: kept });
-    }
-  }
-  // Only what this run read is kept: a failed run leaves the list as it was.
-  let read: InstallableSkillEvent[] | undefined;
-  await load(["skill", "list", "--remote"], (events) => {
-    read = events.filter((e) => e.type === "installable_skill");
-    return { installable: read };
-  });
-  // The list belongs to the remote set when the command ran: kept only if that is still this one.
-  const now = hubUrl();
-  if (remote !== undefined && read !== undefined && now === remote) {
-    void keepRead("installable", remote, "", read);
-  }
-};
-
 // The version of each skill that was read, or is being read: row key → version.
 const skillVersions = new Map<string, string>();
+// The version of each skill its source's history was fetched for: row key → version.
+const historyVersions = new Map<string, string>();
 
 // A skill that leaves the library is read again when it comes back, even at the same version: its
 // history starts again.
@@ -214,6 +136,7 @@ useAppStore.subscribe(({ inventory }, previous) => {
   for (const entry of previous.inventory.library) {
     if (!names.has(entry.name)) {
       skillVersions.delete(entry.name);
+      historyVersions.delete(entry.name);
     }
   }
 });
@@ -298,6 +221,42 @@ export const loadSkill = async (
     if (hashed(version)) {
       void keepRead("skill", key, version, read);
     }
+  }
+};
+
+/**
+ * Fetches the history of a skill of a writable source, once per version of the skill: `skill
+ * history <name>`, the one command that asks the source for its commits. `key` and `version` are
+ * those of `loadSkill`, whose read shows until this one answers, and after it when it fails; a
+ * failed fetch is tried again the next time the skill is selected.
+ */
+export const loadHistory = async (
+  key: string,
+  name: string,
+  version: string
+) => {
+  if (historyVersions.get(key) === version) {
+    return;
+  }
+  historyVersions.set(key, version);
+  const outcome = await runWhenReady(["skill", "history", name], {
+    label: `history ${key}`,
+    ownFailure: true,
+    sideEffect: false,
+  });
+  if (historyVersions.get(key) !== version) {
+    return;
+  }
+  if (outcome.exitCode !== 0) {
+    historyVersions.delete(key);
+    return;
+  }
+  const history = outcome.events.filter((e) => e.type === "history");
+  // None: the source gave no history, and the versions `skill show` lists stay.
+  if (history.length > 0) {
+    useAppStore.setState((s) => ({
+      skillHistories: { ...s.skillHistories, [key]: { history, version } },
+    }));
   }
 };
 

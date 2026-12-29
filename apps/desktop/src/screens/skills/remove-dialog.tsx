@@ -1,9 +1,9 @@
 // The Remove dialog (DESIGN.md §6 "Banner actions and dialogs"): what leaves the machine with the
 // skill, the agents that still see it somewhere Remove leaves, the folder its links lead to, which
-// stays, and for a hub skill, whether its branch leaves the hub too. Remove runs `skill remove
-// <name>`, with --remote when that is checked, and never offers an Undo: unpublished edits of a hub
-// skill are gone. A skill only agents' own folders hold is removed by its folder's name, every
-// folder of it and link to it at once.
+// stays, and for a skill of a writable source, whether it is deleted from the source too. Remove
+// runs `skill remove <name>`; with that checked it is Delete and adds --remote. It never offers an
+// Undo: a skill of this machine and unpublished edits are gone. A skill only agents' own folders
+// hold is removed by its folder's name, every folder of it and link to it at once.
 import { useId, useRef, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
@@ -27,7 +27,10 @@ import {
   removeArgs,
   removeName,
 } from "#/screens/skills/placements.ts";
+import { shortSource } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import { directChangesDeclined } from "#/screens/skills/publish.ts";
+import { inWritableSource } from "#/screens/skills/writable.ts";
 import { agentx } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 
@@ -59,16 +62,17 @@ const Origins = ({ origins }: { origins: string[] }) => {
   );
 };
 
-/** What is lost with the skill: the unpublished edits of a hub skill. */
-const Consequence = ({ row }: { row: SkillRow }) => {
-  if (row.kind === "hub") {
-    return (
-      <p className="type-body text-text-secondary m-0">
-        Edits you have not published are deleted.
-      </p>
-    );
+/** What is lost with the skill: a skill only this machine holds, or edits not published. */
+const lossOf = (row: SkillRow, origins: string[]) => {
+  if (row.kind === "machine") {
+    // The original folder stays, and the skill with it.
+    return origins.length === 0
+      ? "It is only on this machine, so it is deleted."
+      : undefined;
   }
-  return null;
+  return row.kind === "source" && row.modified
+    ? "Edits you have not published are deleted."
+    : undefined;
 };
 
 export const RemoveDialog = ({
@@ -91,11 +95,18 @@ export const RemoveDialog = ({
    */
   onRemoved?: () => void;
 }) => {
+  // The choice lasts one confirmation: each time the dialog opens the box starts unticked, so the
+  // source's skill goes only when it is ticked in the confirmation that removes.
   const [remote, setRemote] = useState(false);
+  const [shown, setShown] = useState(open);
+  if (open !== shown) {
+    setShown(open);
+    if (open) {
+      setRemote(false);
+    }
+  }
   const checkboxId = useId();
-  const hasHub = useAppStore((s) =>
-    sourcesOf(s).some((source) => source.hub === true)
-  );
+  const sources = useAppStore(sourcesOf);
   const { losing, keeping, origins } = removalOf(row, configurations);
   // A copy of a library skill: the library skill stays.
   const result = importOf(row);
@@ -103,22 +114,24 @@ export const RemoveDialog = ({
     result !== undefined && "copyOf" in result ? result.copyOf : undefined;
   // Whether this close is the confirmation, for `onCloseAutoFocus`.
   const removed = useRef(false);
-  // A published hub skill, when a hub is set, can leave that too.
-  const offersRemote = row.kind === "hub" && row.published && hasHub;
-  // The choice lasts one confirmation: a dialog dismissed and opened again starts unticked, so
-  // the hub's branch goes only when the box is ticked in the confirmation that removes.
-  const close = () => {
-    setRemote(false);
-    onClose();
-  };
+  const loss = lossOf(row, origins);
+  const offersRemote = inWritableSource(row, sources);
+  const deletes = offersRemote && remote;
+  const source = shortSource(row.entry?.source ?? "");
+  const title = deletes
+    ? `Delete ${row.name} from ${source}?`
+    : `Remove ${row.name} from this machine?`;
   const remove = () => {
     const base = removeArgs(removeName(row) ?? row.name);
-    const args = offersRemote && remote ? [...base, "--remote"] : base;
+    const args = deletes ? [...base, "--remote"] : base;
     const place = window.location.hash;
     const run = async () => {
       const outcome = await agentx(args, {
+        failure: directChangesDeclined,
         label: removeLabel(row),
-        success: `Removed ${row.name} skill`,
+        success: deletes
+          ? `Deleted ${row.name} from ${source}`
+          : `Removed ${row.name} skill`,
       });
       if (
         outcome.exitCode === EXIT_CODES.ok &&
@@ -129,14 +142,14 @@ export const RemoveDialog = ({
     };
     void run();
     removed.current = true;
-    close();
+    onClose();
   };
   return (
     <AlertDialog
       open={open}
       onOpenChange={(next) => {
         if (!next) {
-          close();
+          onClose();
         }
       }}
     >
@@ -148,9 +161,7 @@ export const RemoveDialog = ({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {kept === undefined
-              ? `Remove ${row.name} from this machine?`
-              : "Remove duplicate?"}
+            {kept === undefined ? title : "Remove duplicate?"}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {kept !== undefined &&
@@ -178,11 +189,13 @@ export const RemoveDialog = ({
         )}
         <Kept keeping={keeping} />
         <Origins origins={origins} />
-        <Consequence row={row} />
+        {loss !== undefined && (
+          <p className="type-body text-text-secondary m-0">{loss}</p>
+        )}
         {offersRemote && (
           <label htmlFor={checkboxId} className="flex items-start gap-2.5">
             <Checkbox
-              track="remove-dialog.toggle-delete-from-hub"
+              track="remove-dialog.toggle-delete-from-source"
               id={checkboxId}
               checked={remote}
               onCheckedChange={(checked) => {
@@ -190,7 +203,7 @@ export const RemoveDialog = ({
               }}
             />
             <span className="type-body text-text-primary">
-              Also delete it from your hub
+              {`Also delete it from ${source}`}
             </span>
           </label>
         )}
@@ -205,7 +218,7 @@ export const RemoveDialog = ({
             variant="danger"
             onClick={remove}
           >
-            Remove
+            {deletes ? "Delete" : "Remove"}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

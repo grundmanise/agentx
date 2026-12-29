@@ -37,17 +37,6 @@ func (m movedRef) Error() string { return ErrMovedBeforeApply.Error() + ": " + m
 
 func (m movedRef) Unwrap() error { return ErrMovedBeforeApply }
 
-// MovedRef is the ref an ErrMovedBeforeApply names, so that a command
-// whose mutation moves several branches can say which one moved; "" for
-// any other error.
-func MovedRef(err error) string {
-	var m movedRef
-	if errors.As(err, &m) {
-		return m.ref
-	}
-	return ""
-}
-
 func MutationsDir(dir string) string { return filepath.Join(dir, "mutations") }
 
 // journal is one mutations/<id>.json: a mutation that replaces live files

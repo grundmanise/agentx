@@ -74,7 +74,7 @@ const LabelField = ({ label }: { label: string }) => {
   return (
     <SettingsRow
       name="Label"
-      line="Shown on skills you publish from here"
+      line="Shown in the sidebar"
       htmlFor={id}
       control={
         <span className="w-settings-control flex">

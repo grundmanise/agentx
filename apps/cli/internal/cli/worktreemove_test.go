@@ -8,13 +8,13 @@ import (
 )
 
 // TestTheFirstLockedCommandMovesWorktrees: a home an earlier version of
-// agentx left, with each hub skill's directory in a worktree of the store
-// and a symlink to it in the library, is moved by the first command that
-// takes the lock. Each skill directory takes the place of its library
-// symlink, an unpublished edit and an untracked file included, the
-// worktrees and their registrations go, and the skill reads modified. A
-// worktree in the middle of a git merge is moved with its files,
-// conflict markers included.
+// agentx left, with the directory of each skill of this machine in a
+// worktree of the store and a symlink to it in the library, is moved by the
+// first command that takes the lock. Each skill directory takes the place
+// of its library symlink, an unpublished edit and an untracked file
+// included, the worktrees and their registrations go, and the skill reads
+// modified. A worktree in the middle of a git merge is moved with its
+// files, conflict markers included.
 func TestTheFirstLockedCommandMovesWorktrees(t *testing.T) {
 	t.Parallel()
 	h, lib := forkHarness(t)

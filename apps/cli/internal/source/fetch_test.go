@@ -3,14 +3,13 @@ package source_test
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
-	"github.com/grundmanise/agentx/apps/cli/internal/testshim"
 )
 
 // TestAFetchWritesNoConfig: a fetch runs outside agentx's lock, so it never
@@ -68,51 +67,51 @@ func TestAFetchWritesNoConfig(t *testing.T) {
 	}
 }
 
-// TestConfigureWritesTheRemoteOfEachKind configures one source's remote
-// as a shared source and as the hub, in turn, and reads each
-// back as the entry wants it: a key the remote does not have goes, and a
-// key a user gave a second value is set to one again. A key git cannot
-// unset fails the write.
-func TestConfigureWritesTheRemoteOfEachKind(t *testing.T) {
+// TestConfigureWritesTheRemote configures one source's remote and reads it
+// back as the entry wants it: a key a user gave a second value is set to
+// one again.
+func TestConfigureWritesTheRemote(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	git, gitDir := store(t)
 	const url = "https://github.com/acme/skills"
 	id := source.ID(url)
 	key := "remote." + source.RemoteName(id) + "."
-	hub := home.Source{URL: url, Hub: true}
-	for _, tc := range []struct {
-		name  string
-		entry home.Source
-		want  source.Remote
-	}{
-		{"a shared source", home.Source{URL: url, Pin: "v1"}, source.Remote{URL: url, Refspec: "+v1:" + source.StagingRef(id), Promisor: "true", Filter: "blob:none"}},
-		{"the hub", hub, source.Remote{URL: url, Refspec: gitx.ForkRefspec(source.RemoteName(id))}},
-	} {
-		if _, err := git.Isolated(ctx, gitDir, "config", "--add", key+"fetch", "+refs/heads/x:refs/x"); err != nil {
-			t.Fatal(err)
-		}
-		if err := source.Configure(ctx, git, gitDir, tc.entry); err != nil {
-			t.Fatalf("%s: %v", tc.name, err)
-		}
-		if got := source.Remotes(ctx, git, gitDir)[id]; got != tc.want {
-			t.Errorf("%s: the remote reads back as %+v, want %+v", tc.name, got, tc.want)
-		}
-		if tag, err := git.Isolated(ctx, gitDir, "config", "--get", key+"tagOpt"); err != nil || tag != "--no-tags" {
-			t.Errorf("%s: tagOpt = %q, %v", tc.name, tag, err)
-		}
-	}
-	// A key git cannot unset, exit 4 for a config file it cannot write,
-	// fails the write: only exit 5, the key is not there, is the state
-	// asked for.
-	gitPath, err := exec.LookPath("git")
-	if err != nil {
+	if _, err := git.Isolated(ctx, gitDir, "config", "--add", key+"fetch", "+refs/heads/x:refs/x"); err != nil {
 		t.Fatal(err)
 	}
-	bin := t.TempDir()
-	testshim.Write(t, filepath.Join(bin, "git"), "#!/bin/sh\ncase \"$*\" in *--unset-all*) exit 4;; esac\nexec '"+gitPath+"' \"$@\"\n")
-	failing := gitx.New(map[string]string{"PATH": bin, "HOME": t.TempDir()}, false, func(string, ...any) {})
-	if err := source.Configure(ctx, failing, gitDir, hub); err == nil {
-		t.Error("Configure succeeded although git could not unset the promisor settings")
+	if err := source.Configure(ctx, git, gitDir, home.Source{URL: url, Pin: "v1"}); err != nil {
+		t.Fatal(err)
+	}
+	want := source.Remote{URL: url, Refspec: "+v1:" + source.StagingRef(id), Promisor: "true", Filter: "blob:none"}
+	if got := source.Remotes(ctx, git, gitDir)[id]; got != want {
+		t.Errorf("the remote reads back as %+v, want %+v", got, want)
+	}
+	if tag, err := git.Isolated(ctx, gitDir, "config", "--get", key+"tagOpt"); err != nil || tag != "--no-tags" {
+		t.Errorf("tagOpt = %q, %v", tag, err)
+	}
+}
+
+// TestAFetchWaitsForAnotherOfItsSource: git keeps shallow.lock while a fetch
+// downloads, and a second fetch goes on once it is gone.
+func TestAFetchWaitsForAnotherOfItsSource(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	up := newRepo(t, t.TempDir(), "skills")
+	up.skill("skills/alpha", "alpha", "The first skill")
+	up.commit()
+	git, gitDir := store(t)
+	src := source.Source{URL: up.url}
+	if err := source.Configure(ctx, git, gitDir, home.Source{URL: src.URL}); err != nil {
+		t.Fatal(err)
+	}
+	lock := filepath.Join(gitDir, "shallow.lock")
+	if err := os.WriteFile(lock, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	released := time.AfterFunc(300*time.Millisecond, func() { _ = os.Remove(lock) })
+	t.Cleanup(func() { released.Stop() })
+	if _, err := source.Fetch(ctx, git, gitDir, src); err != nil {
+		t.Fatal(err)
 	}
 }

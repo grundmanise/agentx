@@ -101,7 +101,7 @@ const cases: {
   {
     footer:
       "The highlighted agent sees more than one skill and decides which one to use. To avoid clashes, make sure each agent sees only one, for example by renaming your skill.",
-    name: "the plugin's skill, seen beside a hub skill by one agent",
+    name: "the plugin's skill, seen beside a skill of this machine by one agent",
     notice: "Found 2 skills named a11y-debugging.",
     sights: sights(
       [place("library", [claude, codex]), place("plugin", [claude], "acme")],
@@ -130,7 +130,7 @@ const cases: {
   {
     footer:
       "To avoid clashes, make sure each agent sees only one, for example by uninstalling one of the plugins.",
-    name: "two plugins, no hub skills",
+    name: "two plugins, no skill of this machine",
     notice: "Found 2 skills named a11y-debugging.",
     sights: sights(
       [place("plugin", [claude], "alpha"), place("plugin", [claude], "beta")],
@@ -141,7 +141,7 @@ const cases: {
   {
     footer:
       "To avoid clashes, make sure each agent sees only one, for example by renaming your skill.",
-    name: "three skills: a hub skill and two plugins",
+    name: "three skills: a skill of this machine and two plugins",
     notice: "Found 3 skills named a11y-debugging.",
     sights: sights(
       [
@@ -213,7 +213,6 @@ const row = (
   kind: "disk",
   modified: false,
   name: "review",
-  published: false,
   sets: [],
   sightings,
   universal: false,
@@ -235,7 +234,7 @@ test("sightsOf: a fork of a plugin's skill under its name shows the plugin's cop
       name: "review",
       placements: [],
     },
-    kind: "hub",
+    kind: "machine",
   });
   const ofPlugin = row([at("claude-code", plugin, "acme")], { kind: "plugin" });
   const s = sightsOf(fork, [ofPlugin], [claudeAt]);
@@ -271,7 +270,7 @@ test("sightsOf: an agent with only the plugin's copy does not see the library's"
         },
       ],
     },
-    kind: "hub",
+    kind: "machine",
   });
   const ofPlugin = row([at("claude-code", plugin, "acme")], { kind: "plugin" });
   const s = sightsOf(fork, [ofPlugin], [claudeAt, codexReads]);
@@ -313,7 +312,7 @@ test("sightsOf: two directories in one agent's folder are two skills", () => {
 const libraryRow = (name: string): Partial<SkillRow> => ({
   agents: ["claude-code"],
   entry: { content_hash: name, kind: "managed", name, placements: [] },
-  kind: "hub",
+  kind: "machine",
   name,
 });
 

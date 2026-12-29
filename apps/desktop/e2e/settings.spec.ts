@@ -75,7 +75,6 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   const cards = page.getByRole("main").getByRole("region");
   await expect(cards).toHaveText([
     /^This machine/u,
-    /^Hub/u,
     /^Presentation/u,
     /^Skills/u,
     /^Editor/u,
@@ -84,9 +83,7 @@ test("each card shows what the store holds", async ({ cli, page }) => {
   ]);
 
   const thisMachine = section(page, "This machine");
-  await expect(thisMachine).toContainText(
-    "Shown on skills you publish from here"
-  );
+  await expect(thisMachine).toContainText("Shown in the sidebar");
   await expect(thisMachine).toContainText(MACHINE_ID);
   await expect(thisMachine).toContainText(`Library${libraryPath}`);
   await expect(thisMachine).toContainText("Store1.5 MiB");
@@ -169,7 +166,7 @@ test("Library, Store and Sources each say what they hold from an info icon their
     Library: "The folder your agents read skills from.",
     Sources:
       "A copy of each source you added, so agentx can list its skills and check them for updates.",
-    Store: "The history of every skill in your library, and the hub's skills.",
+    Store: "The history of every skill in your library.",
   };
   const shown = async (name: keyof typeof tips) => {
     await thisMachine
@@ -392,7 +389,7 @@ test("Default skills folder: Choose… sets the folder picked, Use library goes 
   });
   await row.getByRole("button", { name: "Choose…" }).click();
   await expect(
-    toasts(page).getByText(`New hub skills go in ${folder}`)
+    toasts(page).getByText(`New skills go in ${folder}`)
   ).toBeVisible();
   await scanned(cli, inventoryWith({ scanCounter: 2, skillsFolder: folder }));
   await expect(row).toContainText(folder);
@@ -402,7 +399,7 @@ test("Default skills folder: Choose… sets the folder picked, Use library goes 
   });
   await row.getByRole("button", { name: "Use library" }).click();
   await expect(
-    toasts(page).getByText("New hub skills go in the library")
+    toasts(page).getByText("New skills go in the library")
   ).toBeVisible();
   await scanned(cli, inventoryWith({ scanCounter: 3 }));
   await expect(row.getByRole("button", { name: "Use library" })).toHaveCount(0);
@@ -477,7 +474,7 @@ test("Run checks shows every check in a dialog over Settings, until Done, with C
   await expect(rows.getByText("Passed:", { exact: true })).toHaveCount(4);
   await expect(row("git 2.40 or newer")).toContainText("git 2.43.0");
   await expect(row("Store opens")).toContainText(
-    "2 hub skills, 1 from sources"
+    "2 skills of this machine, 1 from sources"
   );
   await expect(row("Watching this machine")).toContainText("Found 3 agents");
   // It stays until Done, which has the focus.

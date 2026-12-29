@@ -8,7 +8,7 @@ import {
   manyAgentsInventory,
   manyConfigurations,
 } from "./fixtures/agents.ts";
-import { filesOf, linked, registerShowReads } from "./fixtures/skills.ts";
+import { ACME, filesOf, linked, registerShowReads } from "./fixtures/skills.ts";
 import {
   configuration,
   expect,
@@ -569,7 +569,7 @@ test.describe("many agents", () => {
 });
 
 test.describe("banners", () => {
-  test("a folder named as a hub skill: the banner says why it can't be imported, and Open selects that skill", async ({
+  test("a folder named as a library skill: the banner says why it can't be imported, and Open selects that skill", async ({
     cli,
     page,
   }) => {
@@ -942,14 +942,26 @@ test.describe("a link of the user's in an agent", () => {
 });
 
 test.describe("Remove", () => {
-  test("a hub skill: the dialog lists the agents, and --remote is a choice", async ({
+  /** The fixture machine with pdf edited, in a source this machine can write to. */
+  const writable = {
+    ...inventory,
+    library: inventory.library.map((e) =>
+      e.name === "pdf" ? { ...e, state: "modified" as const } : e
+    ),
+    sources: inventory.sources.map((s) => ({
+      ...s,
+      access: "writable" as const,
+    })),
+  };
+
+  test("a skill of a writable source: the dialog lists the agents, and deleting it from the source is a choice", async ({
     cli,
     page,
   }) => {
-    await openSkill(cli, page, "pdf-letters");
-    const article = pane(page, "pdf-letters");
+    await openSkill(cli, page, "pdf", "pdf", writable);
+    const article = pane(page, "pdf");
     const dialog = page.getByRole("alertdialog", {
-      name: "Remove pdf-letters from this machine?",
+      name: "Remove pdf from this machine?",
     });
 
     await article.getByRole("button", { name: "Remove" }).click();
@@ -963,12 +975,21 @@ test.describe("Remove", () => {
       "Edits you have not published are deleted."
     );
     const remote = dialog.getByRole("checkbox", {
-      name: /^Also delete it from your hub/u,
+      name: "Also delete it from acme/skills",
     });
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
 
-    cli.register(["skill", "remove", "pdf-letters", "--remote"]);
+    cli.register(["skill", "remove", "pdf", "--remote"], {
+      events: [
+        {
+          code: "refused",
+          message: `${ACME} declined main: protected branch`,
+          type: "error",
+        },
+      ],
+      exitCode: 6,
+    });
     await article.getByRole("button", { name: "Remove" }).click();
     // The Remove button has no reason to give: the dialog says only what goes.
     await expect(
@@ -977,15 +998,29 @@ test.describe("Remove", () => {
       })
     ).toBeVisible();
     await remote.click();
-    await expect(remote).toBeChecked();
-    await dialog.getByRole("button", { name: "Remove" }).click();
-    await expect(dialog).toBeHidden();
+    const deleting = page.getByRole("alertdialog", {
+      name: "Delete pdf from acme/skills?",
+    });
+    await expect(deleting.getByRole("checkbox")).toBeChecked();
+    await deleting.getByRole("button", { name: "Delete" }).click();
+    await expect(
+      toasts(page).getByText("acme/skills does not take direct changes.", {
+        exact: true,
+      })
+    ).toBeVisible();
+
+    cli.register(["skill", "remove", "pdf", "--remote"]);
+    await article.getByRole("button", { name: "Remove" }).click();
+    await remote.click();
+    await deleting.getByRole("button", { name: "Delete" }).click();
+    await expect(deleting).toBeHidden();
     const toast = toasts(page)
       .getByRole("listitem")
-      .filter({ hasText: "Removed pdf-letters skill" });
+      .filter({ hasText: "Deleted pdf from acme/skills" });
     await expect(toast).toBeVisible();
     expect(later(cli)).toEqual([
-      ["skill", "remove", "pdf-letters", "--remote", "--json"],
+      ["skill", "remove", "pdf", "--remote", "--json"],
+      ["skill", "remove", "pdf", "--remote", "--json"],
     ]);
   });
 
@@ -993,15 +1028,13 @@ test.describe("Remove", () => {
     cli,
     page,
   }) => {
-    await openSkill(cli, page, "pdf-letters");
-    const article = pane(page, "pdf-letters");
-    const dialog = page.getByRole("alertdialog", {
-      name: "Remove pdf-letters from this machine?",
-    });
+    await openSkill(cli, page, "pdf", "pdf", writable);
+    const article = pane(page, "pdf");
+    const dialog = page.getByRole("alertdialog");
     const remote = dialog.getByRole("checkbox", {
-      name: /^Also delete it from your hub/u,
+      name: "Also delete it from acme/skills",
     });
-    cli.register(["skill", "remove", "pdf-letters"]);
+    cli.register(["skill", "remove", "pdf"]);
 
     await article.getByRole("button", { name: "Remove" }).click();
     await remote.click();
@@ -1018,13 +1051,11 @@ test.describe("Remove", () => {
     await article.getByRole("button", { name: "Remove" }).click();
     await expect(remote).not.toBeChecked();
     await dialog.getByRole("button", { name: "Remove" }).click();
-    await expect(
-      toasts(page).getByText("Removed pdf-letters skill")
-    ).toBeVisible();
-    expect(later(cli)).toEqual([["skill", "remove", "pdf-letters", "--json"]]);
+    await expect(toasts(page).getByText("Removed pdf skill")).toBeVisible();
+    expect(later(cli)).toEqual([["skill", "remove", "pdf", "--json"]]);
   });
 
-  test("a hub skill not yet published: Remove runs skill remove", async ({
+  test("a skill of this machine: the dialog says it is deleted, and offers no source", async ({
     cli,
     page,
   }) => {
@@ -1034,6 +1065,10 @@ test.describe("Remove", () => {
     const dialog = page.getByRole("alertdialog", {
       name: "Remove draft from this machine?",
     });
+    await expect(dialog).toContainText(
+      "It is only on this machine, so it is deleted."
+    );
+    await expect(dialog.getByRole("checkbox")).toHaveCount(0);
     await dialog.getByRole("button", { name: "Remove" }).click();
     await expect(toasts(page).getByText("Removed draft skill")).toBeVisible();
     expect(later(cli)).toEqual([["skill", "remove", "draft", "--json"]]);

@@ -8,12 +8,13 @@ import {
 } from "#/screens/skills/placements.ts";
 import {
   folderMissing,
-  fromAnotherMachine,
   shortSource,
   toolName,
+  updateSourceOf,
 } from "#/screens/skills/projection.ts";
 import type { RowPlacement, SkillRow } from "#/screens/skills/projection.ts";
 import { clashText, sightsOf } from "#/screens/skills/sights.ts";
+import { hasEditsToPublish } from "#/screens/skills/writable.ts";
 
 export type BannerTone =
   | "danger"
@@ -47,16 +48,9 @@ export type BannerAction =
   | { kind: "add-source"; source: string }
   /** Opens the Publish dialog, which runs `skill publish <name>`. */
   | { kind: "publish" }
-  /** Goes to Settings, where a hub is set. */
-  | { kind: "open-settings" }
   /**
-   * The button of an edited skill of a source whose source this machine can write to: Publish to
-   * {source}, which opens the Publish dialog. Fork is in the action row, not on the banner.
-   */
-  | { kind: "edited" }
-  /**
-   * Relink…: picks a folder in the open dialog, then `skill relink <name> <folder>`, for a hub
-   * skill whose skill folder is missing.
+   * Relink…: picks a folder in the open dialog, then `skill relink <name> <folder>`, for a skill
+   * whose skill folder is missing.
    */
   | { kind: "relink" };
 
@@ -79,7 +73,7 @@ type Conflicts = Record<string, ConflictEvent>;
 
 /** What the banners read besides the row: the store's sources, conflicts and the skill's diff. */
 export interface BannerFacts {
-  /** The added sources, from `source list`: the hub, and each source's access. */
+  /** The added sources, with the access of each. */
   sources: Source[];
   /** How many files the skill's edits changed, from the pane's read; undefined until it was read. */
   changedFiles?: number;
@@ -102,31 +96,6 @@ interface BannerRule {
   ) => Banner;
 }
 
-/** The hub, the one source added with `--hub`, when one is set. */
-export const hubOf = (sources: Source[]) => sources.find((s) => s.hub === true);
-
-/** Why Publish does nothing for a hub skill while the hub is read-only, as the last add or fetch of it found. */
-export const readOnlyHubReason = (sources: Source[]) => {
-  const hub = hubOf(sources);
-  return hub?.access === "read-only"
-    ? `${shortSource(hub.url)} is read-only`
-    : undefined;
-};
-
-/**
- * A hub skill edited since it was published: what a bare `skill publish` covers, and
- * what the title bar's status counts as edited.
- */
-export const hasEditsToPublish = (row: SkillRow) =>
-  row.kind === "hub" && row.modified && row.published;
-
-/**
- * A hub skill the hub holds no branch of: a publish sends every file, and
- * the title bar counts it as new.
- */
-export const notPublished = (row: SkillRow) =>
-  row.kind === "hub" && (row.entry?.drift?.includes("not published") ?? false);
-
 const filesWord = (n: number) => (n === 1 ? "1 file" : `${n} files`);
 
 const agentName = (configurations: Configuration[], id: string) =>
@@ -139,13 +108,12 @@ const changedFiles = (row: SkillRow, facts: BannerFacts) =>
     ...(row.modified ? ["Your local edits are kept."] : []),
   ].join(" · ");
 
-/**
- * Where an update comes from: its source, or for a hub skill with an upstream, the
- * upstream.
- */
-const updateOrigin = (row: SkillRow) => {
-  const upstream = row.kind === "hub" ? row.entry?.upstream : undefined;
-  return shortSource(upstream ?? row.entry?.source ?? "");
+/** What an update's banner says: where the update comes from, when that is known. */
+const updateTitle = (row: SkillRow) => {
+  const from = row.entry === undefined ? undefined : updateSourceOf(row.entry);
+  return from === undefined
+    ? "New version"
+    : `New version from ${shortSource(from)}`;
 };
 
 /** What a pending merge left to resolve, with the number of files when a `conflict` event said it. */
@@ -202,20 +170,10 @@ const table: BannerRule[] = [
       action: { kind: "update" },
       icon: "update",
       text: changedFiles(row, facts),
-      title: `New version from ${updateOrigin(row)}`,
+      title: updateTitle(row),
       tone: "primary",
     }),
-    when: (row) => row.update !== undefined && !fromAnotherMachine(row.update),
-  },
-  {
-    banner: (_row, _configurations, facts) => ({
-      action: { kind: "update" },
-      icon: "update",
-      text: (facts.updateFiles ?? []).join(" · "),
-      title: "Published from another machine",
-      tone: "primary",
-    }),
-    when: (row) => row.update !== undefined && fromAnotherMachine(row.update),
+    when: (row) => row.update !== undefined,
   },
   {
     banner: (row) => {
@@ -291,7 +249,7 @@ const table: BannerRule[] = [
   {
     // No action: Fork is in the action row.
     banner: (row) => ({
-      text: "The source no longer has this skill.",
+      text: "The source no longer has this skill. It may have a new name or source.",
       title: `No longer in ${shortSource(row.entry?.source ?? "")}`,
       tone: "danger",
     }),
@@ -309,47 +267,26 @@ const table: BannerRule[] = [
   {
     banner: () => ({
       action: { kind: "publish" },
-      text: "Publish to share your latest version.",
+      text: "Publish it to use it on other machines or share it.",
+      title: "Only on this machine",
+      tone: "yours",
+    }),
+    when: (row) => row.kind === "machine",
+  },
+  {
+    // A source the user can write to takes the edits back with Publish.
+    banner: (row) => ({
+      action: { kind: "publish" },
+      text: `Publish to share them on ${shortSource(row.entry?.source ?? "")}.`,
       title: "Edits not published",
       tone: "yours",
     }),
-    when: hasEditsToPublish,
-  },
-  {
-    banner: () => ({
-      action: { kind: "publish" },
-      text: "Publish it to use it on other machines.",
-      title: "Not published",
-      tone: "yours",
-    }),
-    when: (row, facts) =>
-      notPublished(row) && hubOf(facts.sources) !== undefined,
-  },
-  {
-    banner: () => ({
-      action: { kind: "open-settings" },
-      text: "Set a hub to publish it.",
-      title: "Not published",
-      tone: "yours",
-    }),
-    when: (row, facts) =>
-      notPublished(row) && hubOf(facts.sources) === undefined,
+    when: (row, facts) => hasEditsToPublish(row, facts.sources),
   },
   {
     banner: (row, _configurations, facts) => {
       const source = row.entry?.source ?? "";
-      const writable =
-        facts.sources.find((s) => s.url === source)?.access === "writable";
       const n = facts.changedFiles;
-      // A source the user can write to takes the edits back with Publish.
-      if (writable) {
-        return {
-          action: { kind: "edited" },
-          text: `Publish to share them on ${shortSource(source)}.`,
-          title: "Edits not published",
-          tone: "yours",
-        };
-      }
       return {
         text:
           n === undefined

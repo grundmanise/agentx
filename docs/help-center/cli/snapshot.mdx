@@ -5,11 +5,11 @@ description: "Save a snapshot of one machine, with its settings, to a file in yo
 
 `agentx snapshot save` writes a snapshot of this machine to a file in your library: your settings, your agent configurations, the skills in your library with where each one is placed, and the MCP servers and plugins agentx found. `agentx snapshot apply` applies a snapshot: it restores the settings, installs the skills, and places each one where the snapshot says.
 
-A snapshot is the whole state of one machine, so it always holds that machine's settings. A snapshot holds no skill content. For each skill it records where the skill comes from, which version you had and which configurations you placed it in. Applying it installs the content again from each skill's source, or from your [hub](/hub) for your hub skills.
+A snapshot is the whole state of one machine, so it always holds that machine's settings. A snapshot holds no skill content. For each skill it records where the skill comes from, which version you had and which configurations you placed it in. Applying it installs the content again from each skill's source. [Publish](/cli/skill#publish-a-skill) your own skills first: a skill that is only on the old machine has no source to install it from.
 
 ## Move to a new machine
 
-1. On the old machine, run `agentx snapshot save`. It writes `snapshot.json` to your library, `~/.agentx/skills` by default.
+1. On the old machine, publish the skills you want to take along with `agentx skill publish <name>`, then run `agentx snapshot save`. It writes `snapshot.json` to your library, `~/.agentx/skills` by default.
 2. Copy the file to the new machine, for example to `~/snapshot.json`.
 3. On the new machine, run `agentx snapshot apply ~/snapshot.json`, and answer `y`.
 
@@ -43,7 +43,7 @@ The file holds:
 |---|---|
 | `settings` | Your [settings](/cli/config) as `settings.json` holds them, for example the label, your sources and their pins, and copy modes. |
 | `configurations` | Each agent configuration on this machine, by its id, such as `claude-code`. |
-| `skills` | One entry for each skill in your library: its name, whether agentx manages it, where it is published (its source, or your hub for your hub skills), where a skill you forked came from (its upstream), the version it is at, and the configurations it is placed in. |
+| `skills` | One entry for each skill in your library: its name, whether agentx manages it, its source, where a skill you forked came from (its upstream), the version it is at, and the configurations it is placed in. |
 | `mcp_servers` | Each MCP server, with the tools it exposed, the configurations that declare it, and the command, arguments or URL each one declares, as written there. Only the names of environment variables and headers are kept, never their values. |
 | `plugins` | Each plugin, with its marketplace, version and configuration. |
 | `machine` | The id and label of the machine you saved it on. |
@@ -83,7 +83,7 @@ Skills updated (1)
   xlsx  Claude Code
 
 Skills skipped (1)
-  notes  was created by hand, so there is no source to install it from
+  notes  is not published, so it is only on the machine the snapshot was taken on
 
 Sources added (2)
   https://github.com/example/skills
@@ -96,9 +96,9 @@ Apply asks once. Answer `y` or `yes` to apply the whole snapshot. Any other answ
 
 | The snapshot has | What apply does |
 |---|---|
-| Settings | Replaces your settings with them, but keeps this machine's URL of your hub, see below. agentx checks write access to each source again on this machine. |
-| Sources in the settings | Adds each source this machine has not added yet, your hub included, at the pin the settings hold. Apply prints one line per source it adds. |
-| A skill this machine lacks | Installs it at the version you had. A skill of a source comes from that source, even when the source has changed the skill since, and a hub skill from your hub. |
+| Settings | Replaces your settings with them. A source this machine already has keeps the URL you added it by here, and its write access. |
+| Sources in the settings | Adds each source this machine has not added yet, at the pin the settings hold. Apply prints one line per source it adds. |
+| A skill this machine lacks | Installs it from its source at the version you had, even when the source has changed the skill since. |
 | A skill at a newer version | Updates it to that version. |
 | A skill this machine has | Places it in the configurations the snapshot names, and takes it out of the others. Only the configurations agentx detects on this machine count. |
 | A skill it cannot install | Skips it, and prints why. |
@@ -112,26 +112,21 @@ Apply only moves a skill forward:
 
 - A skill that is newer on this machine than in the snapshot stays at its version.
 - A skill you edited and did not publish stays as it is. Apply skips it and tells you to run [`agentx skill update <name>`](/cli/skill#a-skill-you-edited), which merges your edits with the newer version.
-- A skill whose history went another way on this machine is skipped too. Run `agentx skill update <name>` to merge it.
 
 Codex, Grok Build, Gemini CLI and the other universal clients see what the snapshot places in `universal`. See [Universal](/cli/skill#universal).
-
-To install your hub skills, apply needs your hub. The snapshot's settings bring it along.
-
-One repository can have more than one URL. Your laptop may reach your hub over SSH, as `git@github.com:you/agentx-hub.git`, while another machine reaches it over HTTPS, as `https://github.com/you/agentx-hub`, with a token that can only read. Apply treats both as your hub, because they have the same host and path. When the snapshot's hub is the same repository as this machine's, apply keeps this machine's URL, so each machine goes on reaching it its own way. When the snapshot names another repository, apply switches this machine to that one. A host alias from your SSH configuration, such as `github-work`, does not count as the host it stands for here, because apply reads no SSH configuration.
 
 The report groups the skills by what apply did with them, and names the agents each one is placed in now:
 
 | Section | Meaning |
 |---|---|
 | Skills added | This machine did not have the skill. Apply installed it and placed it. |
-| Skills updated | Apply moved the skill to the version the snapshot names, or to the latest version. |
+| Skills updated | Apply moved the skill to the version the snapshot names. |
 | Placements changed | The skill was at its version. Apply only placed it in, or took it out of, agents. |
 | Skills skipped | Apply left the skill as it is. Each line says why. |
 
 A section with nothing in it is left out. The last line counts the skills that were already at their version and placed as the snapshot says.
 
-Apply the same snapshot again and it changes nothing: every skill is already up to date, or skipped for the same reason as before. Apply fetches nothing for a skill the snapshot names at an exact version. It fetches a skill that follows the latest version again, and moves it forward when a newer version exists. It installs a skill it skipped once the reason is gone.
+Apply the same snapshot again and it changes nothing: every skill is already up to date, or skipped for the same reason as before. It installs a skill it skipped once the reason is gone.
 
 Apply adds every source of the settings, whether a skill of the snapshot comes from it or not, so you can install from any of them right away. It keeps each source's [pin](/cli/source#pin-a-source). A source that this machine has already added and fetched is not fetched again, so applying the same snapshot a second time does not reach the network for it.
 
@@ -144,7 +139,7 @@ Sources not added (1)
   agentx source add https://github.com/example/private#main
 ```
 
-Fix the cause, such as a missing [credential](/cli/source#credentials), then run the line as printed, or apply the snapshot again. The line keeps the source's pin, and apply quotes a URL or pin where needed, so you can paste it into bash or zsh.
+Fix the cause, such as a missing [credential](/cli/source#credentials), then run the line as printed, or apply the snapshot again. When it cannot reach a source over SSH, apply tries HTTPS. If this machine reaches the source only over SSH, add it by its SSH URL instead, then apply the snapshot again. The line keeps the source's pin, and apply quotes a URL or pin where needed, so you can paste it into bash or zsh.
 
 If apply stops part way, for example because the machine shut down, the next agentx command finishes the change apply was making. Apply the snapshot again to apply the rest, the sources it did not add included.
 
@@ -164,7 +159,7 @@ Use `--yes` in scripts, with `--json`, and wherever there is no terminal. Withou
 |---|---|
 | 5 | The file is not there. |
 | 6 | The file is not a valid agentx snapshot: it is damaged, larger than 8 MiB, from an agentx version this one cannot read, holds no settings, or holds a setting or skill entry agentx would not write. The message names the problem. Save the file again on the other machine, or upgrade agentx. |
-| 6 | The file was written by an earlier version of agentx. Apply no longer reads that format. Save the file again on the other machine with this version of agentx. |
+| 6 | The file is in the format of another version of agentx. Save it again on the other machine with this version of agentx. |
 | 6 | You answered no, or apply could not ask (no terminal, or `--json`) and you did not pass `--yes`. |
 
 A refused apply changes nothing: your settings and your skills stay exactly as they were. A skill apply skips does not make it fail: apply goes on with the others and exits with code 0.

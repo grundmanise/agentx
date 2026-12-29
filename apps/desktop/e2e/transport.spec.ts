@@ -151,7 +151,7 @@ test.describe("in the app", () => {
     await page.evaluate((u) => {
       window.transport.run(["skill", "add", u, "--tooo", "x"]);
       window.transport.run(["skill", "addd", u]);
-      window.transport.run(["skill", "list", "--remote=yes"]);
+      window.transport.run(["skill", "remove", "pdf", "--remote=yes"]);
       window.transport.run(["skill", "list"]);
     }, url);
 
@@ -160,7 +160,7 @@ test.describe("in the app", () => {
     expect(refused).toEqual([
       `"skill add ${url} --tooo x": agentx skill add has no flag --tooo`,
       `"skill addd ${url}": agentx skill has no command "addd"`,
-      `"skill list --remote=yes": --remote is a boolean flag and takes no value, but was given "yes"`,
+      `"skill remove pdf --remote=yes": --remote is a boolean flag and takes no value, but was given "yes"`,
       `"skill list": the test registered no reply`,
     ]);
     const errors = await items(page);
@@ -173,7 +173,7 @@ test.describe("in the app", () => {
     expect(cli.commands).toEqual([
       ["skill", "add", url, "--tooo", "x", "--json"],
       ["skill", "addd", url, "--json"],
-      ["skill", "list", "--remote=yes", "--json"],
+      ["skill", "remove", "pdf", "--remote=yes", "--json"],
       ["skill", "list", "--json"],
     ]);
   });

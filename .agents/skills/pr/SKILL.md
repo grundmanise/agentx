@@ -55,10 +55,10 @@ apps/cli/internal/
 sequenceDiagram
     participant User
     participant CLI as agentx
-    participant Remote as Hub
+    participant Remote as Source
     User->>CLI: skill publish
-    CLI->>Remote: push the fork's branch
-    Remote-->>CLI: new branch tip
+    CLI->>Remote: push the skill
+    Remote-->>CLI: new commit
     CLI-->>User: report the published version
 ```
 

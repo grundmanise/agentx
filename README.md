@@ -85,12 +85,13 @@ Supports 73 agents. The 10 most used agents get full support first.
 
 ## Goals and non-goals
 
-Goal: one person sees, manages and improves the skills, MCP servers and memories of all their agents, on all their machines.
+Goal: one person sees, manages and improves the skills, MCP servers and memories of all their agents, on all their machines, and shares skills with colleagues.
 
 V1, global only ([#401](https://github.com/grundmanise/agentx/issues/401)):
 
 - Manage skills across agents and machines
 - Create custom skills
+- Publish skills to any Git repository you can write to, your own or one you share with colleagues
 - Show MCP servers and plugins, read-only
 
 V2 ([#402](https://github.com/grundmanise/agentx/issues/402)):
@@ -109,12 +110,12 @@ Later:
 
 Not goals:
 
-- Distributing skills to a team or a company
+- Deciding who may read or write a repository. That stays with its Git host
 - A hosted marketplace or registry
 - Running agents, or acting as an agent runtime
 - Windows
 
-See [ADR 0020](docs/adr/0020-agentx-is-for-one-person-and-their-one-hub.md).
+See [ADR 0032](docs/adr/0032-every-skill-comes-from-a-source-and-some-sources-are-writable.md).
 
 ## Project docs
 

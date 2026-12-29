@@ -41,10 +41,7 @@ import { doctorRule } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
 import { openSkill } from "#/screens/skills/open.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
-import {
-  addSourceHintRules,
-  linkProblem,
-} from "#/screens/sources/add-source.ts";
+import { linkProblem } from "#/screens/sources/add-source.ts";
 import {
   AgentRow,
   searchAgents,
@@ -72,11 +69,10 @@ export const ADD_SKILL_LABEL = "add skill";
 export const FIND_SKILLS_LABEL = "find skills";
 
 /**
- * The hints of `source skills` and `skill add` that name a command, in the app's words: the
- * hub's skills are under Hub, and Sources shows what a source holds.
+ * The hints of `source skills` and `skill add` that name a command, in the app's words:
+ * Sources shows what a source holds.
  */
 const linkHintRules: HintRule[] = [
-  ...addSourceHintRules,
   {
     app: () => "see what the source holds under Sources",
     cli: /^run 'agentx source skills[^']*' to see what (?:it|the source) holds$/u,

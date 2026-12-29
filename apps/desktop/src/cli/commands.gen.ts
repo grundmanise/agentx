@@ -89,9 +89,7 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
     force: false,
     from: true,
   },
-  "skill list": {
-    remote: false,
-  },
+  "skill list": {},
   "skill move": {
     to: true,
   },
@@ -101,7 +99,6 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
   "skill place": {
     copy: false,
     force: false,
-    machine: true,
     to: true,
   },
   "skill publish": {
@@ -111,7 +108,6 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
   "skill relink": {},
   "skill remove": {
     from: true,
-    machine: true,
     remote: false,
   },
   "skill rename": {},
@@ -127,16 +123,12 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
     theirs: false,
   },
   "snapshot apply": {
-    machine: true,
     yes: false,
   },
   "snapshot save": {
     force: false,
-    machine: true,
   },
-  "source add": {
-    hub: false,
-  },
+  "source add": {},
   "source default": {
     clear: false,
   },

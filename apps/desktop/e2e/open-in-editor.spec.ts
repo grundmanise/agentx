@@ -1,7 +1,7 @@
-// Edit in the Skills detail pane, for a hub skill and an edited skill of a source, opens its
-// SKILL.md, and the path of a file there opens that file in the editor chosen in Settings; when the
-// editor cannot be opened, a toast offers to show the file in the file manager instead, which is Finder on
-// macOS.
+// Edit in the Skills detail pane, for a skill of this machine, a skill of a source the user can
+// write to and an edited skill of any source, opens its SKILL.md, and the path of a file there opens
+// that file in the editor chosen in Settings; when the editor cannot be opened, a toast offers to
+// show the file in the file manager instead, which is Finder on macOS.
 import type { Page } from "@playwright/test";
 
 import { inventory, registerShowReads } from "./fixtures/skills.ts";
@@ -33,6 +33,7 @@ const openSkill = async (
   await expect(pane(page, name)).toBeVisible();
 };
 
+// The action row of each skill that is not of this machine and has no edits.
 for (const [name, key, shown] of [
   ["pdf", "pdf", ["Fork", "Remove"]],
   ["gone", "gone", ["Fork", "Remove"]],

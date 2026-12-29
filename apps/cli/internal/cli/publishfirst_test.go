@@ -38,7 +38,7 @@ func TestPublishANewSkillToASource(t *testing.T) {
 	equal(t, "branch", ev["branch"], "main")
 	equal(t, "its parents", s.query("log", "-1", "--format=%P", first), "")
 	equal(t, "what it holds", s.query("ls-tree", "-r", "--name-only", first), "skills/alpha/SKILL.md")
-	equal(t, "its author and message", s.query("log", "-1", "--format=%an <%ae>|%B", first), "Ada Lovelace <ada@example.com>|Add skills/alpha")
+	equal(t, "its author and message", s.query("log", "-1", "--format=%an <%ae>|%B", first), "Ada Lovelace <ada@example.com>|Add alpha")
 	lib := h.librarySkill(out.stdout, "alpha")
 	equal(t, "kind", lib["kind"], "managed")
 	equal(t, "state", lib["state"], stateCurrent)
@@ -187,14 +187,18 @@ func TestPublishANewSkillRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := h.newSourceRepo("team", true)
-	h.withIdentity("Ada Lovelace", "ada@example.com")
 	s.skill("tools/alpha", "alpha", "Another skill", nil)
+	s.skill("skills/delta-tools", "delta", "Another skill", nil)
 	s.write("skills/beta/README.md", "no skill\n")
 	s.commit("first version")
 	h.mustRun("source", "add", s.url)
-	for _, name := range []string{"alpha", "beta", "gamma"} {
+	for _, name := range []string{"alpha", "beta", "gamma", "delta"} {
 		h.mustRun("skill", "new", name)
 	}
+	nobody := h.run("skill", "publish", "gamma", "--to", s.url)
+	equal(t, "exit", nobody.exit, exitRefused.exit)
+	contains(t, "stderr", nobody.stderr, "then run 'agentx skill publish gamma --to "+s.url+"' again")
+	h.withIdentity("Ada Lovelace", "ada@example.com")
 
 	for _, tt := range []struct {
 		args []string
@@ -202,9 +206,10 @@ func TestPublishANewSkillRefusals(t *testing.T) {
 		want string
 	}{
 		{[]string{"alpha", "--to", s.url}, exitRefused.exit, "already holds a skill called alpha"},
+		{[]string{"delta", "--to", s.url}, exitRefused.exit, "already holds a skill called delta"},
 		{[]string{"beta", "--to", s.url}, exitRefused.exit, "already holds something else at"},
 		{[]string{"gamma"}, exitRefused.exit, "no source to publish gamma to"},
-		{[]string{"gamma", "beta", "--to", s.url}, exitUsage.exit, "one skill at a time"},
+		{[]string{"absent", "--to", s.url}, exitNotFound.exit, "the library holds no skill called \"absent\""},
 	} {
 		out := h.run(append([]string{"skill", "publish"}, tt.args...)...)
 		equal(t, "exit", out.exit, tt.exit)
@@ -405,8 +410,9 @@ func TestPublishAForkOfAPublishedFork(t *testing.T) {
 }
 
 // TestPublishAForkBehindItsUpstream refuses the first publish of a fork
-// whose version no commit this machine knows of holds, until an update. Its
-// skill folder is linked from the library, and gets the file there.
+// whose version no commit this machine knows of holds, until an update. From
+// then on it can be published, its upstream moved again or not. Its skill
+// folder is linked from the library, and gets the file there.
 func TestPublishAForkBehindItsUpstream(t *testing.T) {
 	t.Parallel()
 	h, s, _ := forkUpdateHarness(t)
@@ -426,7 +432,12 @@ func TestPublishAForkBehindItsUpstream(t *testing.T) {
 	equal(t, "exit", out.exit, exitRefused.exit)
 	contains(t, "stderr", out.stderr, "gamma is behind "+s.url)
 	h.mustRun("skill", "update", "gamma")
+	taken := s.query("rev-parse", "main")
+	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream", "eight", "eight, upstream"))
+	s.commit("third version")
+	h.mustRun("skill", "check-updates")
 	h.mustRun("skill", "publish", "gamma", "--to", team.url)
+	equal(t, "the upstream's commit", originOf(t, h, "gamma").Commit, taken)
 	equal(t, "the state", h.listed("gamma")["state"], stateCurrent)
 	equal(t, "the files left in the folder", strings.Join(hiddenEntries(t, folder), " "), "")
 	if _, err := os.Stat(filepath.Join(folder, "gamma", lineage.UpstreamFile)); err != nil {

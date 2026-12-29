@@ -113,11 +113,10 @@ export const CommandPalette = ({
   }
   const rows = useSkillRows();
   const sync = useSyncState();
-  const outgoing = sync?.kind === "hub" ? sync.outgoing : [];
+  const outgoing = sync?.outgoing.flatMap((to) => to.names) ?? [];
 
   const actions: PaletteItem[] = [];
-  const readOnly = sync?.kind === "hub" ? sync.readOnly : undefined;
-  if (outgoing.length > 0 && readOnly === undefined) {
+  if (outgoing.length > 0) {
     actions.push({
       group: "Actions",
       hint: skillsWord(outgoing.length),
@@ -125,7 +124,7 @@ export const CommandPalette = ({
       id: "action:publish-all",
       label: "Publish all",
       run: () => {
-        void publishAll(outgoing.map((skill) => skill.name));
+        void publishAll(outgoing);
       },
       track: "palette.publish-all",
     });

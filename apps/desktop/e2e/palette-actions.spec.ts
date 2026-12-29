@@ -78,8 +78,11 @@ test.describe("Actions", () => {
     ]);
   });
 
-  test("with no hub: no Publish all", async ({ cli, page }) => {
-    launch(cli, "no-hub");
+  test("with no source to publish to: no Publish all", async ({
+    cli,
+    page,
+  }) => {
+    launch(cli, "read-only");
     await openPalette(page);
     // Once the skills show, the inventory is in.
     await expect(
@@ -144,10 +147,10 @@ test.describe("Skills", () => {
     await openPalette(page);
     const rows = group(page, "Skills").getByRole("option");
     await expect(rows).toHaveText([
-      "changeloghub skill",
-      "drafthub skill",
-      "noteshub skill",
-      "pdfacme/skills",
+      "draftThis machine",
+      "reviewacme/skills",
+      "changelogme/own-skills",
+      "notesme/own-skills",
     ]);
   });
 

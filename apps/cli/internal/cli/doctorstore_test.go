@@ -2,10 +2,11 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"reflect"
+	"strings"
 	"testing"
 
-	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
@@ -44,9 +45,7 @@ func TestDoctorReadsTheStoreOnlyWhenItOpens(t *testing.T) {
 // now from one a run died over. The row names the remote by its URL, or by
 // its bare source id when the URL is one agentx would not have written, here
 // one carrying a token: that id is what the hint's `source remove <id>`
-// accepts. A remote of fork branches is told to come back with --hub
-// while the settings hold no hub, and only to be cleared while
-// they hold another: sourceRemotesHint's table has the wording of each.
+// accepts.
 func TestDoctorNamesARemoteTheSettingsDoNotName(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -54,35 +53,21 @@ func TestDoctorNamesARemoteTheSettingsDoNotName(t *testing.T) {
 	h.mustRun("source", "add", s.url)
 	h.mustRun("source", "remove", s.url)
 	id := source.ID(s.url)
-	remote := source.RemoteName(id)
-	const other = "https://github.com/me/forks"
+	repo := source.RepoDir(h.agentx, id)
 
-	for _, tc := range []struct {
-		url, fetch, hub, named, hint string
-	}{
-		{s.url, "", "", s.url, "'agentx source add <url>' to add the source"},
-		{"https://user:token@github.com/owner/repo", "", "", id, "'agentx source add <url>' to add the source"},
-		// A remote of fork branches is a hub the settings lost:
-		// added back without --hub, its forks would be fetched blobless.
-		{s.url, gitx.ForkRefspec(remote), "", s.url, "'agentx source add <url> --hub' to make it the hub again"},
-		// With another hub set, it is what replacing that one
-		// left, and --hub would replace the remote the user chose.
-		{s.url, gitx.ForkRefspec(remote), other, s.url, "'agentx source remove <id>' to clear it, since 'agentx source add <url> --hub' would replace the hub " + other},
+	for _, tc := range []struct{ url, named string }{
+		{s.url, s.url},
+		{"https://user:token@github.com/owner/repo", id},
 	} {
-		// The remove took the remote with it; putting it back on its own is
-		// exactly what the killed add left: a remote, and no entry naming it.
-		h.storeGit("config", "remote."+remote+".url", tc.url)
-		if tc.fetch != "" {
-			h.storeGit("config", "remote."+remote+".fetch", tc.fetch)
-		}
-		if tc.hub != "" {
-			editSettings(t, h, func(s *home.Settings) { s.SetSource(home.Source{URL: tc.hub, Hub: true}) })
-		}
+		// The remove took the repository with it; putting it back on its
+		// own is exactly what the killed add left: a repository, and no
+		// entry naming it.
+		orphan(t, repo, id, tc.url)
 		rows, _ := doctorRows(t, h.events(h.mustRun("--json", "doctor").stdout))
 		equal(t, "source_remotes.status", rows["source_remotes"]["status"], "warn")
 		equal(t, "source_remotes.detail", rows["source_remotes"]["detail"],
 			"1 source remote the settings do not name: "+tc.named)
-		contains(t, "source_remotes.hint", rows["source_remotes"]["hint"].(string), tc.hint)
+		contains(t, "source_remotes.hint", rows["source_remotes"]["hint"].(string), "'agentx source add <url>' to add the source")
 
 		// The remedy every hint names has to work, or the hint is a dead
 		// end: removing by id clears the remote although no settings entry
@@ -90,51 +75,23 @@ func TestDoctorNamesARemoteTheSettingsDoNotName(t *testing.T) {
 		h.mustRun("source", "remove", id)
 		rows, _ = doctorRows(t, h.events(h.mustRun("--json", "doctor").stdout))
 		equal(t, "source_remotes.status after removing by id", rows["source_remotes"]["status"], "ok")
-		if tc.hub != "" {
-			editSettings(t, h, func(s *home.Settings) { s.RemoveSource(tc.hub) })
-		}
 	}
 
 	// And adding the source again writes the entry and the remote together.
-	h.storeGit("config", "remote."+remote+".url", s.url)
+	orphan(t, repo, id, s.url)
 	h.mustRun("source", "add", s.url)
 	rows, _ := doctorRows(t, h.events(h.mustRun("--json", "doctor").stdout))
 	equal(t, "source_remotes.status after adding again", rows["source_remotes"]["status"], "ok")
 	equal(t, "source_remotes.detail after adding again", rows["source_remotes"]["detail"], "1 source remote the settings name")
 }
 
-// TestSourceRemotesHint: the hint of each mix of orphan remotes, of fork
-// branches or not, with and without a hub in the settings.
-// Only one remote can be made the hub, so several of fork
-// branches are told to pick one.
-func TestSourceRemotesHint(t *testing.T) {
-	t.Parallel()
-	const hub = "https://github.com/me/forks"
-	for _, tc := range []struct {
-		name           string
-		orphans, forks []string
-		hub            string
-		want           string
-	}{
-		{"plain only", []string{"a"}, nil, "",
-			"for each, run 'agentx source add <url>' to add the source and take the remote with it, or 'agentx source remove <id>' to clear it"},
-		{"one fork", nil, []string{"f"}, "",
-			"for each, run 'agentx source add <url> --hub' to make it the hub again and take the remote with it, or 'agentx source remove <id>' to clear it"},
-		{"two forks", nil, []string{"f", "g"}, "",
-			"for f, g, which held your skills, run 'agentx source add <url> --hub' for the one to make the hub again, and 'agentx source remove <id>' for the rest"},
-		{"forks beside a hub", nil, []string{"f", "g"}, hub,
-			"for each, run 'agentx source remove <id>' to clear it, since 'agentx source add <url> --hub' would replace the hub " + hub},
-		{"both", []string{"a"}, []string{"f"}, "",
-			"for f, which held your skills, run 'agentx source add <url> --hub' to make it the hub again and take the remote with it, or 'agentx source remove <id>' to clear it; for each remote that held none, run 'agentx source add <url>' to add the source and take the remote with it, or 'agentx source remove <id>' to clear it"},
-		{"both, two forks", []string{"a"}, []string{"f", "g"}, "",
-			"for f, g, which held your skills, run 'agentx source add <url> --hub' for the one to make the hub again, and 'agentx source remove <id>' for the rest; for each remote that held none, run 'agentx source add <url>' to add the source and take the remote with it, or 'agentx source remove <id>' to clear it"},
-		{"both beside a hub", []string{"a"}, []string{"f"}, hub,
-			"for f, which held your skills, run 'agentx source remove <id>' to clear it, since 'agentx source add <url> --hub' would replace the hub " + hub + "; for each remote that held none, run 'agentx source add <url>' to add the source and take the remote with it, or 'agentx source remove <id>' to clear it"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			equal(t, "hint", sourceRemotesHint(tc.orphans, tc.forks, tc.hub), tc.want)
-		})
+// orphan makes the repository dir of the source id, whose remote is url.
+func orphan(t *testing.T, dir, id, url string) {
+	t.Helper()
+	for _, args := range [][]string{{"init", "--quiet", "--bare", dir}, {"--git-dir=" + dir, "config", "remote." + source.RemoteName(id) + ".url", url}} {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
 	}
 }
 

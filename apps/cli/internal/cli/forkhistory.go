@@ -17,16 +17,16 @@ func newSkillHistoryCommand(inv *invocation) *cobra.Command {
 		Use:         "history <name>",
 		Short:       "List the commits or installed versions of a skill",
 		Annotations: map[string]string{annotationSection: "skills"},
-		Long: "List every commit of <name>, a hub skill, newest first: the commits\n" +
-			"agentx wrote, those made with git on its branch, and the upstream imports it\n" +
-			"was forked from or merged.\n" +
+		Long: "List every commit of <name>, a skill of this machine, newest first: the\n" +
+			"commits agentx wrote, those made with git on its branch, and the upstream\n" +
+			"imports it was forked from or merged.\n" +
 			"Each names the files it changes in the skill's directory, a merge against its\n" +
 			"first parent.\n\n" +
 			"For a skill of a source you can write to, fetch the source's history and list\n" +
 			"the commits of its branch that changed the skill's folder, newest first, the\n" +
-			"installed one marked. For a skill of a read-only source, or when the source\n" +
-			"cannot be reached, list the versions this machine installed, newest first,\n" +
-			"each with when it was added or updated here. Your skills are not changed.",
+			"installed one marked. For a skill of a read-only source, or when no history of\n" +
+			"the source could be fetched, list the versions this machine installed, newest\n" +
+			"first, each with when it was added or updated here. Your skills are not changed.",
 		Example: examples(
 			"agentx skill history release-notes", "every commit, newest first",
 		),
@@ -60,7 +60,7 @@ type historyEvent struct {
 
 // forkOrigin is where a fork came from, on the event of the commit that
 // created it: kind "plugin" for a plugin's skill, "source" for a skill of a
-// shared source, and "skill" for a skill of the library or another fork.
+// source, and "skill" for a skill of the library or another fork.
 // Skill is the original skill's name; Plugin and Marketplace name the
 // plugin of a plugin's skill, Source and Path the canonical URL and the
 // directory of a source's skill, Path "" for the root. URL is where the
@@ -132,7 +132,7 @@ const historyFormat = "--format=%x01%H%x00%P%x00%aI%x00%an <%ae>%x00%B%x00"
 // the skill's directory. Nothing is
 // written, and the fork needs no skill folder on this machine.
 func (inv *invocation) skillHistory(ctx context.Context, name string) error {
-	gitDir, rec, held, err := inv.hubRecord(ctx, name)
+	gitDir, rec, held, err := inv.branchRecord(ctx, name)
 	if err != nil {
 		return err
 	}
@@ -141,7 +141,7 @@ func (inv *invocation) skillHistory(ctx context.Context, name string) error {
 
 // historyOf is skillHistory of the skill called name, rec being the branch
 // the store at gitDir holds for it and held whether it holds one, see
-// hubRecord. The history of a managed skill is its source's, fetched first
+// branchRecord. The history of a managed skill is its source's, fetched first
 // with fetch, see sourceHistory, or where there is none to list, the
 // versions this machine held of it, see versionsOf.
 func (inv *invocation) historyOf(ctx context.Context, gitDir string, rec lineage.Record, held bool, name string, fetch bool) error {
@@ -152,7 +152,7 @@ func (inv *invocation) historyOf(ctx context.Context, gitDir string, rec lineage
 		}
 		return inv.versionsOf(ctx, gitDir, rec, name)
 	case !held && inLibrary:
-		return fail(exitRefused, sanitised(name)+" is not a skill of the hub, so it has no history",
+		return fail(exitRefused, sanitised(name)+" is not managed by agentx, so it has no history",
 			"import it with '"+adoptCommand(name)+"' to give its edits a history")
 	case !held:
 		return inv.noLibrarySkill(name)

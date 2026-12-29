@@ -1,9 +1,10 @@
-// Rename, for a hub skill, in the action row: renames the skill and selects it under its
-// new name; with a name another skill has, it keeps the dialog open with the CLI's words.
+// Rename, for a skill of this machine or of a writable source, in the action row: renames the skill
+// and selects it under its new name; with a name another skill has, it keeps the dialog open with the CLI's words.
 import type { Page } from "@playwright/test";
 
 import { commitHelperForked, commitHelperRenamed } from "./fixtures/fork.ts";
-import { filesOf } from "./fixtures/skills.ts";
+import { inventory, showReads } from "./fixtures/publish.ts";
+import { filesOf, MINE } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
@@ -90,7 +91,8 @@ test("Rename with a name another skill has: the dialog stays open with the CLI's
       {
         code: "refused",
         hint: "choose another name with 'agentx skill rename commit-helper <new>'",
-        message: "the store already holds release-notes as a hub skill",
+        message:
+          "the store already holds release-notes as a skill of this machine",
         type: "error",
       },
     ],
@@ -102,11 +104,54 @@ test("Rename with a name another skill has: the dialog stays open with the CLI's
   await dialog.getByRole("button", { name: "Rename" }).click();
   const alert = dialog.getByRole("alert");
   await expect(alert).toHaveText(
-    "The store already holds release-notes as a hub skill. Choose another name."
+    "The store already holds release-notes as a skill of this machine. Choose another name."
   );
   await field.fill("changelog");
   await expect(alert).toHaveCount(0);
   expect(renames(cli)).toEqual([
     ["skill", "rename", "commit-helper", "release-notes", "--json"],
+  ]);
+});
+
+test("a skill of a writable source: the dialog says it is renamed there too, or that the source takes no direct changes", async ({
+  cli,
+  page,
+}) => {
+  cli.onServeStart({ events: [inventory] });
+  for (const read of showReads) {
+    cli.register(["skill", "show", ...read.args], { events: read.events });
+  }
+  await page.goto("/#/skills/changelog");
+  await pane(page, "changelog")
+    .getByLabel("Actions", { exact: true })
+    .getByRole("button", { name: "Rename" })
+    .click();
+  const dialog = renameDialog(page, "changelog");
+  await expect(dialog).toContainText(
+    "It is renamed in me/own-skills too, and your agents will see it under the new name."
+  );
+  cli.register(["skill", "rename", "changelog", "release-log"], {
+    events: [
+      {
+        code: "refused",
+        message: `${MINE} declined main: protected branch`,
+        type: "error",
+      },
+    ],
+    exitCode: 6,
+  });
+  await dialog.getByRole("textbox", { name: "Name" }).fill("release-log");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "me/own-skills does not take direct changes."
+  );
+  cli.register(["skill", "rename", "changelog", "release-log"], {
+    events: [{ name: "release-log", type: "library_skill" }],
+  });
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(renames(cli)).toEqual([
+    ["skill", "rename", "changelog", "release-log", "--json"],
+    ["skill", "rename", "changelog", "release-log", "--json"],
   ]);
 });

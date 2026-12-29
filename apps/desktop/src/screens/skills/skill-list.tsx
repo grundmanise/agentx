@@ -74,6 +74,7 @@ import {
 } from "#/screens/skills/sightings.ts";
 import { SkillRowItem } from "#/screens/skills/skill-row.tsx";
 import { checkUpdates, useCheckingUpdates } from "#/screens/skills/updates.ts";
+import { defaultSource } from "#/screens/skills/writable.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 
 /** What the agent chip says: the one agent chosen, or how many choices, one per tag. */
@@ -86,6 +87,16 @@ const agentChipLabel = (agents: string[], chosen: Configuration[]): string => {
     return "Universal";
   }
   return chosen[0]?.name ?? one;
+};
+
+/** What the list says when it shows no skill: there is `none`, or the search and filters hide all. */
+const emptyList = (none: boolean, inSet: boolean) => {
+  if (!none) {
+    return "No skills match";
+  }
+  return inSet
+    ? "No skills yet. Open Skills and drag some onto this set."
+    : "No skills yet";
 };
 
 /** How many logos the agent chip shows at rest: its tags name the rest. */
@@ -674,12 +685,18 @@ const SkillGroups = ({
   };
 
   // The selected row comes into view when the selection changes (a key press, a click, or a route
-  // another screen opened) and when the filters list it again. A list that changes around the
-  // same selected row stays where it is, and so does a list shown again after another screen. The
-  // first time, such as a skill the Plugins screen opens, the row comes to the top, under its pinned
-  // headers; after that the list scrolls as little as it can.
+  // another screen opened), when it goes to another group, such as the source it is published to,
+  // and when the filters list it again. A list that changes around the same selected row stays where
+  // it is, and so does a list shown again after another screen. The first time, such as a skill the
+  // Plugins screen opens, the row comes to the top, under its pinned headers; after that the list
+  // scrolls as little as it can.
   const scrolled = useRef(false);
-  useOnNewKey(selectedIndex === -1 ? undefined : selectedKey, () => {
+  const selectedItem = items[selectedIndex];
+  const selectedPlace =
+    selectedItem?.kind === "row"
+      ? `${selectedItem.group.key} ${selectedItem.key}`
+      : undefined;
+  useOnNewKey(selectedPlace, () => {
     virtualizer.scrollToIndex(selectedIndex, {
       align: scrolled.current ? "auto" : "start",
     });
@@ -720,9 +737,7 @@ const SkillGroups = ({
     >
       {groups.length === 0 ? (
         <p className="type-secondary text-text-hint m-0 py-10 text-center">
-          {inSet && rows.length === 0
-            ? "No skills yet. Open Skills and drag some onto this set."
-            : "No skills match"}
+          {emptyList(rows.length === 0, inSet)}
         </p>
       ) : (
         <div ref={virtualizer.containerRef} className="relative">
@@ -771,6 +786,12 @@ const SkillGroups = ({
                           level="group"
                           label={group.label}
                           title={group.source}
+                          mark={
+                            group.source !== undefined &&
+                            defaultSource(sources)?.url === group.source
+                              ? "Default"
+                              : undefined
+                          }
                           count={group.rows.length}
                           action={groupAction(
                             group,
