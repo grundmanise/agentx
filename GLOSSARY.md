@@ -283,8 +283,8 @@ The registered incarnation of a machine on the account service. A replacement in
 _Avoid_: epoch, session
 
 **Operation**:
-A user-requested change to one machine (install, place, remove, update), the same commands the user runs on that machine, queued until that machine's agentx executes it. Has a state: pending, claimed, applied, failed, skipped, cancelled or needs-input. Delivering an operation twice changes nothing. A bulk install is a batch of install operations, not a new kind. There is no separate move operation; a move installs on the destination first, then removes from the source after the destination confirms the requested content and placements.
-_Avoid_: task, job, command, intent, move
+A user-requested change to one machine (install, place, remove, update), the same commands the user runs on that machine, queued until that machine's agentx executes it. Has a state: pending, claimed, applied, failed, skipped, cancelled or needs-input. Delivering an operation twice changes nothing. A bulk install is a batch of install operations, not a new kind.
+_Avoid_: task, job, command, intent
 
 **Operation record**:
 The file in agentx home that holds one in-flight operation's state on the target machine until the account service has acknowledged the final state.

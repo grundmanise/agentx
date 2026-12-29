@@ -26,7 +26,7 @@ A shared source already takes a publish of an edit, as one commit on its branch.
 - Several hubs: every hub is a repository only agentx can read, and a skill would still belong to either a hub or a source, under two sets of rules.
 - Giving a new skill the Default's id before it is published: picking another Default would take the skill out of its sets, and a different skill of that name in the Default would share its id.
 - A permanent id in the skill's files: a copied folder would copy the id.
-- A pull request for each publish: a source with a protected branch declines the push today and the edits stay. It can be added later.
+- A pull request for each publish: a source with a protected branch declines the push today and the edits stay.
 
 ## Consequences
 

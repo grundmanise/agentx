@@ -137,7 +137,7 @@ The status at the right of the title bar counts your edited skills. It shows whe
 
 ## Share skills with colleagues
 
-1. Create a repository on your Git host and give your colleagues access to it there: write access to those who change the skills, read access to the others.
+1. Create a repository on your Git host and give your colleagues access to it there: write access to those who change the skills, read access to the others. The branch the source uses must accept direct pushes from the people who publish.
 2. Add it as a source, as in [Add your own source](#add-your-own-source). Keep your own source as the default if most of your new skills are for you alone.
 3. Publish a skill to it: choose it in the **Publish** dialog. To share a skill you already published to your own source, [move it](#move-rename-or-delete-a-published-skill).
 4. Your colleagues add the repository as a source and install the skills they want.
@@ -149,7 +149,7 @@ Everyone gets your changes as [updates](/cli/skill#update-a-skill). The app look
 1. On the first machine, publish your skills to your source.
 2. On the other machine, add the same source and install the skills from it. That machine can use another URL of the repository, such as HTTPS in place of SSH.
 
-After that, each machine gets the changes of the other as updates: publish on one, then update on the other. To set up a new machine with all your skills and settings at once, use a [snapshot](/cli/snapshot#move-to-a-new-machine).
+After that, each machine gets the changes of the other as updates: publish on one, then update on the other. To set up a new machine with your settings and published skills at once, use a [snapshot](/cli/snapshot#move-to-a-new-machine).
 
 ## Move, rename or delete a published skill
 
@@ -157,7 +157,9 @@ For a skill of a source you can write to, the skill's page in **Skills** has the
 
 - To move it to another source, select **⋯**, then **Move to another source**. Choose the source and select **Move**. People who installed the skill from the old source keep their copy, without updates.
 - To rename it, select **Rename**. It is renamed in the source too.
-- To delete it from the source, select **Remove**, then select **Also delete it from** with the source's name. Without that, only this machine loses the skill.
+- To delete it from the source, select **Remove**, then select **Also delete it from** with the source's name, then **Delete**. Without that, only this machine loses the skill.
+
+When the source no longer has a skill you installed, it may have a new name or source: look for it in **Sources**. Your copy stays.
 
 You can't change a skill of a source you can only read. Select **Fork** to make your own copy.
 
