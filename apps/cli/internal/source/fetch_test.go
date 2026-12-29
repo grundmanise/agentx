@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
@@ -88,5 +89,29 @@ func TestConfigureWritesTheRemote(t *testing.T) {
 	}
 	if tag, err := git.Isolated(ctx, gitDir, "config", "--get", key+"tagOpt"); err != nil || tag != "--no-tags" {
 		t.Errorf("tagOpt = %q, %v", tag, err)
+	}
+}
+
+// TestAFetchWaitsForAnotherOfItsSource: git keeps shallow.lock while a fetch
+// downloads, and a second fetch goes on once it is gone.
+func TestAFetchWaitsForAnotherOfItsSource(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	up := newRepo(t, t.TempDir(), "skills")
+	up.skill("skills/alpha", "alpha", "The first skill")
+	up.commit()
+	git, gitDir := store(t)
+	src := source.Source{URL: up.url}
+	if err := source.Configure(ctx, git, gitDir, home.Source{URL: src.URL}); err != nil {
+		t.Fatal(err)
+	}
+	lock := filepath.Join(gitDir, "shallow.lock")
+	if err := os.WriteFile(lock, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	released := time.AfterFunc(300*time.Millisecond, func() { _ = os.Remove(lock) })
+	t.Cleanup(func() { released.Stop() })
+	if _, err := source.Fetch(ctx, git, gitDir, src); err != nil {
+		t.Fatal(err)
 	}
 }

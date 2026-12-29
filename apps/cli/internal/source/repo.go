@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
@@ -278,7 +279,7 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 		drop := "delete " + staging + "\ndelete " + StagingRef(id) + "\n"
 		_, _ = r.IsolatedInput(context.WithoutCancel(ctx), gitDir, strings.NewReader(drop), "update-ref", "--stdin")
 	}()
-	if _, err := r.User(ctx, gitDir, slices.Concat(promisor(name), fetchArgs, depth, []string{"--filter=blob:none", name, refspec})...); err != nil {
+	if _, err := fetchRefs(ctx, r, gitDir, slices.Concat(promisor(name), fetchArgs, depth, []string{"--filter=blob:none", name, refspec})...); err != nil {
 		if !strings.Contains(err.Error(), "couldn't find remote ref") {
 			return Listing{}, fmt.Errorf("%w: %v", ErrUnreachable, err)
 		}
@@ -318,7 +319,7 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 			// setting allowAnySHA1InWant false does not take it back, so
 			// this is a hosting service's own policy layer, or a ref that
 			// moved and was reclaimed between the two fetches.
-			if _, err := r.User(ctx, gitDir, slices.Concat(fetchArgs, []string{"--refetch"}, depth, []string{"--no-filter", name, refspec})...); err != nil {
+			if _, err := fetchRefs(ctx, r, gitDir, slices.Concat(fetchArgs, []string{"--refetch"}, depth, []string{"--no-filter", name, refspec})...); err != nil {
 				return Listing{}, fmt.Errorf("%w: %v", ErrUnreachable, err)
 			}
 		}
@@ -991,7 +992,7 @@ func FetchObjects(ctx context.Context, r *gitx.Runner, gitDir string, s Source, 
 	// No refspec: the fallback takes the whole remote as remote.<name>.fetch
 	// configures it, so --refmap= would be refused rather than ignored.
 	args := append(baseFetchArgs(), "--refetch", "--no-filter", remote)
-	if _, err := r.User(ctx, gitDir, args...); err != nil {
+	if _, err := fetchRefs(ctx, r, gitDir, args...); err != nil {
 		return fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
 	return nil
@@ -1164,7 +1165,7 @@ func FetchCommits(ctx context.Context, r *gitx.Runner, gitDir string, s Source, 
 		}
 		_, _ = r.IsolatedInput(context.WithoutCancel(ctx), gitDir, strings.NewReader(b.String()), "update-ref", "--stdin")
 	}
-	if _, err := r.User(ctx, gitDir, args...); err != nil {
+	if _, err := fetchRefs(ctx, r, gitDir, args...); err != nil {
 		drop()
 		return func() {}, fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
@@ -1199,6 +1200,28 @@ func blobsOf(entries []skillEntry, listed []TreeEntry, dirs []string) []string {
 	}
 	return ids
 }
+
+// fetchRefs runs a fetch of refs. git takes shallow.lock for as long as such a
+// fetch of a shallow repository downloads, and fails rather than waits when
+// another fetch holds it or changed the shallow file meanwhile. Two agentx
+// can fetch one source at once, so the fetch is run again until the other is
+// done, for up to fetchPatience.
+func fetchRefs(ctx context.Context, r *gitx.Runner, gitDir string, args ...string) (string, error) {
+	for until := time.Now().Add(fetchPatience); ; {
+		out, err := r.User(ctx, gitDir, args...)
+		if err == nil || ctx.Err() != nil || time.Now().After(until) ||
+			!strings.Contains(err.Error(), "shallow.lock") && !strings.Contains(err.Error(), "shallow file has changed") {
+			return out, err
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+// fetchPatience is how long a fetch waits for another one of its source.
+const fetchPatience = 20 * time.Second
 
 // fetchIDs asks the remote for the objects with ids in one batch.
 func fetchIDs(ctx context.Context, r *gitx.Runner, gitDir, remote string, ids []string) error {
