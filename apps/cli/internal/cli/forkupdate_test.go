@@ -61,8 +61,9 @@ func forkHarness(t *testing.T) (h *harness, lib string) {
 }
 
 // commitWithGit commits files, each a path from the root of the tree of
-// the hub skill called name and its bytes, on its branch with git alone,
-// as a user can, and returns the commit, which the branch then holds.
+// the skill of this machine called name and its bytes, on its branch with
+// git alone, as a user can, and returns the commit, which the branch then
+// holds.
 func commitWithGit(t *testing.T, h *harness, name string, files map[string]string, message string) string {
 	t.Helper()
 	gitDir := gitx.StorePath(h.agentx)
@@ -80,8 +81,8 @@ func commitWithGit(t *testing.T, h *harness, name string, files map[string]strin
 	return commit
 }
 
-// forkDir is the skill folder of the hub skill called name: its library
-// entry.
+// forkDir is the skill folder of the skill of this machine called name: its
+// library entry.
 func (h *harness) forkDir(name string) string {
 	return filepath.Join(h.library, name)
 }
@@ -553,6 +554,43 @@ func TestForkUpdateRefusals(t *testing.T) {
 	equal(t, "message", h.one(out.stdout, "error")["message"],
 		"the update candidate refs/agentx/candidate/alpha holds alpha under another source or directory than its base version")
 	was.check(t, h, "the update refused over a candidate of another directory", 0)
+}
+
+// TestSkillUpdateRefusesAForkThatChangedWhileRecording edits a fork's
+// directory once the commit of its edits is written, which the read under
+// the lock finds: the update changes nothing, exit 6, and leaves no journal
+// behind.
+func TestSkillUpdateRefusesAForkThatChangedWhileRecording(t *testing.T) {
+	t.Parallel()
+	real, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, s, _ := forkUpdateHarness(t)
+	h.mustRun("skill", "fork", "alpha")
+	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream"))
+	s.commit("second version")
+	h.mustRun("skill", "check-updates")
+	tip, notes := h.ref(lineage.ForkRef("alpha")), filepath.Join(h.forkDir("alpha"), "notes.md")
+	writeFile(t, notes, forkNotes("two", "two, mine"))
+	path := h.env["PATH"]
+	stubGit(t, h, `#!/bin/sh
+case " $* " in
+*" commit-tree "*)
+	`+real+` "$@"
+	status=$?
+	echo edited meanwhile >> `+shellWord(notes)+`
+	exit $status ;;
+esac
+exec `+real+` "$@"
+`)
+	out := h.run("--json", "skill", "update", "alpha")
+	h.env["PATH"] = path
+	equal(t, "exit", out.exit, exitRefused.exit)
+	equal(t, "error", h.one(out.stdout, "error")["message"], "alpha changed while its edits were being recorded, so it was not updated")
+	equal(t, "journals", journalCount(t, h), 0)
+	equal(t, "the branch", h.ref(lineage.ForkRef("alpha")), tip)
+	equal(t, "the notes", fileBody(t, notes), forkNotes("two", "two, mine")+"edited meanwhile\n")
 }
 
 // TestSplitUnrecordable is what an update of a fork carries over of what

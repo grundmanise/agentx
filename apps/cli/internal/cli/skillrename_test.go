@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
@@ -9,39 +8,22 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
-	"github.com/grundmanise/agentx/apps/cli/internal/testshim"
 )
 
-// TestSkillRenameIsAForkAndARemoval renames a skill of the hub on machine
-// a, which published it, a version since its creation included, while
-// machine b installed it. Every refusal of either step comes before
-// anything changes: a name outside the grammar, a name another skill has, a
-// skill that is not one of the hub's and a merge pending. The rename is
-// then a fork of the skill under the new name, with the old branch's
-// commits as its history and the edit a held recorded on
-// it, still unpublished, placed where the old one was with its copy mode,
+// TestSkillRenameIsAForkAndARemoval renames a skill of this machine. Every
+// refusal of either step comes before anything changes: a name outside the
+// grammar, a name another skill has, a skill that is not managed and a
+// merge pending. The rename is then a fork of the skill under the new name,
+// with the old branch's commits as its history and the edit the old one
+// held recorded on it, placed where the old one was with its copy mode,
 // even once that recorded edit left the copy behind; and the old skill's
 // removal, which installs.json records as the old name leaving the library
-// and the new one entering it. Until it is published, the renamed skill compares with the old
-// branch on the hub, so its diff holds the edit and not what was published
-// under the old name. The hub keeps the old branch, which a, holding it
-// under the new name, neither lists as installable nor installs with --all.
-// The publish that creates the new name's branch deletes the old one there,
-// and no other publish does: a deletion the hub rejects warns, names the
-// removal that deletes it, and exits 0. Removed as the hint says, b keeps
-// its alpha and lists the renamed skill as installable, and its publish of alpha, which renamed nothing, leaves the
-// renamed skill's branch be and puts alpha's back, which a's later
-// publishes leave be too. An old branch b published to after a renamed it
-// holds changes the renamed skill lacks: a's bare publish, which covers the
-// renamed skill through that branch, keeps it, warns, and exits 0. Renamed
-// once more and published, that skill's branch, the nearest former name, is
-// deleted, and beta's kept.
+// and the new one entering it.
 func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	t.Parallel()
-	a, b, _, remote := twoHomes(t)
-	writeFile(t, filepath.Join(a.forkDir("alpha"), "published.md"), "published since its creation\n")
-	a.record("alpha")
-	a.mustRun("skill", "publish", "alpha")
+	a, _, _ := forkUpdateHarness(t)
+	a.mustRun("skill", "fork", "alpha")
+	a.commitFork("alpha", "edited since its creation\n")
 	a.mustRun("skill", "place", "alpha", "--copy")
 	writeFile(t, mkdirs(t, filepath.Join(a.library, "mine"), "SKILL.md"), skill("mine", "My own"))
 	old := a.ref(lineage.ForkRef("alpha"))
@@ -56,7 +38,7 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	}{
 		{"a name outside the grammar", []string{"alpha", "Renamed"}, 6, "Renamed"},
 		{"a name taken", []string{"alpha", "beta"}, 6, "choose another name with 'agentx skill rename alpha <new>'"},
-		{"not the hub's", []string{"mine", "yours"}, 6, "mine is not a skill of the hub, so it cannot be renamed"},
+		{"not managed", []string{"mine", "yours"}, 6, "mine is not managed by agentx, so it cannot be renamed"},
 		{"a merge pending", []string{"alpha", "renamed"}, 4, "alpha has a merge pending"},
 	} {
 		if tc.name == "a merge pending" {
@@ -72,7 +54,6 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	// behind the library, which a listing no longer counts as a placement;
 	// the rename keeps it all the same.
 	writeFile(t, filepath.Join(a.forkDir("alpha"), "notes.md"), "edited after the copy\n")
-	published := old
 
 	out := a.run("--json", "skill", "rename", "alpha", "renamed")
 	equal(t, "exit", out.exit, 0)
@@ -80,22 +61,10 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 		"renamed alpha to renamed in 1 configuration")
 	renamed := a.ref(lineage.ForkRef("renamed"))
 	recorded := a.parents(renamed)
-	equal(t, "the recorded commit's parent", a.parents(recorded), published)
+	equal(t, "the recorded commit's parent", a.parents(recorded), old)
 	equal(t, "the rename's subject", a.storeGit("log", "-1", "--format=%s", renamed), "Rename alpha to renamed")
 	equal(t, "the renamed skill's edit", fileBody(t, filepath.Join(a.forkDir("renamed"), "notes.md")), "edited after the copy\n")
-	listed := a.mustRun("--json", "skill", "list", "--remote")
-	shown := 0
-	for _, ev := range a.eventsOfType(listed.stdout, "library_skill") {
-		if ev["name"] == "renamed" {
-			shown++
-			equal(t, "the renamed skill's state, its edit and name unpublished", ev["state"], stateModified)
-		}
-	}
-	equal(t, "the renamed skill's rows", shown, 1)
-	equal(t, "a's installable skills", len(a.eventsOfType(listed.stdout, "installable_skill")), 0)
-	all := a.mustRun("skill", "add", "--all")
-	contains(t, "a's add --all", all.stdout, "holds no skill this machine lacks")
-	equal(t, "alpha, not installed again", a.ref(lineage.ForkRef("alpha")), "")
+	equal(t, "the renamed skill's state, edited since its creation", a.listed("renamed")["state"], stateModified)
 	diff := a.mustRun("skill", "diff", "renamed").stdout
 	contains(t, "the renamed skill's diff: the edit", diff, "notes.md")
 	contains(t, "its SKILL.md", fileBody(t, filepath.Join(a.forkDir("renamed"), "SKILL.md")), "name: renamed")
@@ -108,64 +77,9 @@ func TestSkillRenameIsAForkAndARemoval(t *testing.T) {
 	nothingAt(t, "the old library entry", filepath.Join(a.library, "alpha"))
 	// By its name the renamed skill is another skill: it entered the
 	// library, and the old one left it.
-	if storedInstall(t, a, home.HubInstall("renamed")).Added == "" || storedInstall(t, a, home.HubInstall("alpha")).Removed == "" {
+	if storedInstall(t, a, home.OwnInstall("renamed")).Added == "" || storedInstall(t, a, home.OwnInstall("alpha")).Removed == "" {
 		t.Error("installs.json holds no add of renamed or no removal of alpha")
 	}
-	equal(t, "the remote's old branch", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/alpha"), published)
-
-	// The hub refuses the old branch's deletion: the publish
-	// warns and goes on, still pushing renamed.
-	hook := filepath.Join(remote, "hooks", "pre-receive")
-	testshim.Write(t, hook, "#!/bin/sh\nwhile read old new ref; do [ \"$ref\" = refs/heads/skills/alpha ] && exit 1; done\nexit 0\n")
-	// -m does not fold a rename, which keeps its commit.
-	out = a.run("skill", "publish", "renamed", "-m", "Rename alpha")
-	equal(t, "a refused deletion: exit", out.exit, 0)
-	contains(t, "-m over a rename", out.stderr, "the edits of renamed were already recorded in separate commits, which a rename or an update from upstream keeps, so -m was not used")
-	contains(t, "its warning", out.stderr, "the hub still holds skills/alpha: the hub rejected its deletion")
-	contains(t, "its hint", out.stderr, "delete it with 'agentx skill remove alpha --remote'")
-	equal(t, "the remote's alpha, kept", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/alpha"), published)
-	if err := os.Remove(hook); err != nil {
-		t.Fatal(err)
-	}
-	equal(t, "the remote's renamed", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/renamed"), renamed)
-	a.mustRun("skill", "remove", "alpha", "--remote")
-	equal(t, "the remote's alpha", remoteGit(t, a, remote, "for-each-ref", "--format=%(refname)", "refs/heads/skills/alpha"), "")
-	listed = b.mustRun("--json", "skill", "list", "--remote")
-	installable := b.eventsOfType(listed.stdout, "installable_skill")
-	if len(installable) != 1 || installable[0]["name"] != "renamed" {
-		t.Errorf("b's installable skills = %v, want renamed", installable)
-	}
-	if b.ref(lineage.ForkRef("alpha")) == "" || !lexists(filepath.Join(b.library, "alpha", "SKILL.md")) {
-		t.Error("b lost its alpha")
-	}
-	// b renamed nothing: its publish of alpha leaves renamed's branch be,
-	// and puts alpha's back.
-	out = b.run("skill", "publish", "alpha")
-	equal(t, "b's publish of alpha: exit", out.exit, 0)
-	equal(t, "the remote's alpha, back", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/alpha"), b.ref(lineage.ForkRef("alpha")))
-
-	// b publishes to beta after a renamed it: the renamed skill lacks that
-	// commit, so a's publish keeps beta's branch. A bare publish covers
-	// gamma through beta's branch, which holds the same skill.
-	contains(t, "the rename's line", a.mustRun("skill", "rename", "beta", "gamma").stdout, "renamed beta to gamma")
-	theirs := b.commitFork("beta", "b's commit\n")
-	b.mustRun("skill", "publish", "beta")
-	out = a.run("skill", "publish")
-	equal(t, "a publish over a changed old branch: exit", out.exit, 0)
-	contains(t, "its warning", out.stderr, "the hub's skills/beta holds changes gamma lacks, so it was kept")
-	contains(t, "its hint", out.stderr, "install it beside gamma with 'agentx skill add --name beta', or delete it with 'agentx skill remove beta --remote'")
-	equal(t, "the remote's alpha, put back", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/alpha"), b.ref(lineage.ForkRef("alpha")))
-	equal(t, "the remote's beta", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/beta"), theirs)
-	equal(t, "the remote's gamma", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/gamma"), a.ref(lineage.ForkRef("gamma")))
-
-	// Renamed once more, its first publish deletes the nearest former
-	// name's branch, gamma's, and leaves beta's be.
-	a.mustRun("skill", "rename", "gamma", "delta")
-	out = a.mustRun("skill", "publish", "delta")
-	contains(t, "the deletion's line", out.stdout, "deleted skills/gamma from the hub (renamed to delta)")
-	equal(t, "the remote's gamma, deleted", remoteGit(t, a, remote, "for-each-ref", "--format=%(refname)", "refs/heads/skills/gamma"), "")
-	equal(t, "the remote's delta", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/delta"), a.ref(lineage.ForkRef("delta")))
-	equal(t, "the remote's beta, kept", remoteGit(t, a, remote, "rev-parse", "refs/heads/skills/beta"), theirs)
 }
 
 // TestSkillRenameNamesTheCommandThatFinishesIt: a removal that fails once

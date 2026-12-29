@@ -10,11 +10,11 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
 
-// moveWorktrees moves the skill folder of every hub skill an earlier
-// version of agentx kept in a worktree of the store, at
-// <agentx home>/worktrees/<name>/<dir>, to its library entry, under the
-// lock and once every journal is finished. It runs with the first command
-// that takes the lock, and finds nothing to do after that.
+// moveWorktrees moves the skill folder of every skill of this machine an
+// earlier version of agentx kept in a worktree of the store, at <agentx
+// home>/worktrees/<name>/<dir>, to its library entry, under the lock and
+// once every journal is finished. It runs with the first command that takes
+// the lock, and finds nothing to do after that.
 //
 // Each skill is one journal: the library's symlink into the worktree goes
 // and the skill's directory moves to the library entry as it is,
@@ -51,8 +51,8 @@ func (inv *invocation) moveWorktrees(u home.RefUpdater) error {
 	return nil
 }
 
-// moveWorktree moves the skill folder of the hub skill called name out of
-// its worktree wt, see moveWorktrees.
+// moveWorktree moves the skill folder of the skill of this machine called
+// name out of its worktree wt, see moveWorktrees.
 func (inv *invocation) moveWorktree(wt, name string, u home.RefUpdater) error {
 	entries, err := os.ReadDir(wt)
 	if err != nil {

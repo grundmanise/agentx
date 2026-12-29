@@ -110,7 +110,7 @@ func plainExport(t *testing.T) (*harness, string) {
 func TestImportRestoresTheSettingsByteForByte(t *testing.T) {
 	t.Parallel()
 	from, file := exportedFrom(t)
-	// Access is what this machine may do at a source, so an import resets it
+	// Access is what a machine may do at a source, so a snapshot leaves it out
 	// and every other byte comes back.
 	before := regexp.MustCompile(`(?m)^ *"access(_checked)?": .*\n`).ReplaceAllString(readText(t, home.SettingsPath(from.agentx)), "")
 	if strings.Contains(before, `"access`) {
@@ -214,7 +214,7 @@ func TestImportRestoresAMachine(t *testing.T) {
 
 // TestImportSkipsASkillTheLibraryLost: an entry whose branch the home
 // repo holds and whose library directory is gone is skipped with the way
-// back, skill place for a hub skill, which checks it out again; any
+// back, skill place for a skill of this machine, which checks it out again; any
 // other entry is applied.
 func TestImportSkipsASkillTheLibraryLost(t *testing.T) {
 	t.Parallel()
@@ -230,7 +230,7 @@ func TestImportSkipsASkillTheLibraryLost(t *testing.T) {
 		entry snapshotSkill
 		why   string
 	}{
-		{snapshotSkill{Name: "notes", Kind: lineage.KindManaged}, "notes is a hub skill, and the library holds no skill directory for it; check it out again from its branch with 'agentx skill place notes'"},
+		{snapshotSkill{Name: "notes", Kind: lineage.KindManaged}, "notes is a skill of this machine, and the library holds no skill directory for it; check it out again from its branch with 'agentx skill place notes'"},
 		{snapshotSkill{Name: "alpha", Kind: lineage.KindManaged}, ""},
 		{snapshotSkill{Name: "gamma", Kind: lineage.KindManaged}, ""},
 		{snapshotSkill{Name: "notes", Kind: lineage.KindUnmanaged}, ""},
@@ -243,13 +243,13 @@ func TestImportSkipsASkillTheLibraryLost(t *testing.T) {
 	}
 }
 
-// TestImportAppliesTheVersionTheSourceHolds: a skill of a shared source is
-// read at the commit of its source the import fetched. A skill the machine
-// holds is kept when it is that version already, and moves to it when the
-// entry follows; one that holds edits is left as it is and skipped with the
-// reason. An exact entry the machine lacks is installed at the version it
-// names, by its content hash: read at the source's tip when the tip holds
-// it, and otherwise at the source commit the entry names, fetched by id.
+// TestImportAppliesTheVersionTheSourceHolds: a skill of a source is read at
+// the commit of its source the import fetched. A skill the machine holds is
+// kept when it is that version already, and moves to it when it is not; one
+// that holds edits is left as it is and skipped with the reason. An entry
+// the machine lacks is installed at the version it names, by its content
+// hash: read at the source's tip when the tip holds it, and otherwise at
+// the source commit the entry names, fetched by id.
 func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -263,13 +263,14 @@ func TestImportAppliesTheVersionTheSourceHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	third := s.commit("third version")
+	h.mustRun("skill", "check-updates")
+	h.mustRun("skill", "update", "--all")
+	newer := h.exportSnapshot("newer")
+	h.mustRun("skill", "remove", "alpha")
+	h.mustRun("skill", "remove", "beta")
+	h.mustRun("snapshot", "apply", old, "--yes")
 	writeFile(t, filepath.Join(h.library, "beta", "draft.md"), "an edit\n")
-	follow := h.exportPath("follow.json")
-	writeFile(t, follow, `{"schema_version": 5, "settings": {"schema_version": 1}, "skills": [
-		{"name": "alpha", "source": "`+s.url+`", "subpath": "skills/alpha", "placements": ["claude-code", "cortex", "universal"]},
-		{"name": "beta", "source": "`+s.url+`", "subpath": "skills/beta", "placements": ["claude-code", "cortex", "universal"]}]}`)
-
-	out := h.mustRun("--json", "snapshot", "apply", follow, "--yes")
+	out := h.mustRun("--json", "snapshot", "apply", newer, "--yes")
 	did := map[string]jsonEvent{}
 	for _, e := range h.eventsOfType(out.stdout, "import_skill") {
 		did[e["name"].(string)] = e
@@ -426,18 +427,22 @@ func TestImportAsksBeforeItWrites(t *testing.T) {
 	}
 }
 
-// TestImportOfAPartialSnapshot: a writer other than export may write a
-// snapshot of the settings, names, sources and placements alone. An import
-// replaces the settings and installs the latest version of each skill it
+// TestImportOfAPartialSnapshot: a snapshot may hold the settings and the
+// skills alone. An import replaces the settings and installs each skill it
 // lists, in the configurations it names. It asks first, and refuses where
 // it cannot ask.
 func TestImportOfAPartialSnapshot(t *testing.T) {
 	t.Parallel()
 	to, s := installHarness(t)
 	to.mustRun("config", "set", "label", "old-label")
-	file := to.exportPath("partial.json")
-	writeFile(t, file, `{"schema_version": 5, "settings": {"schema_version": 1, "label": "new-label"}, "skills": [{"name": "alpha",
-		"source": "`+s.url+`", "subpath": "skills/alpha", "placements": ["claude-code"]}]}`)
+	to.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code")
+	file := editedExport(t, to, to.exportSnapshot("whole"), "partial.json", func(doc map[string]any) {
+		for _, key := range []string{"machine", "configurations", "mcp_servers", "plugins"} {
+			delete(doc, key)
+		}
+		doc["settings"].(map[string]any)["label"] = "new-label"
+	})
+	to.mustRun("skill", "remove", "alpha")
 
 	refused := to.run("snapshot", "apply", file)
 	equal(t, "without --yes", refused.exit, 6)
@@ -451,7 +456,7 @@ func TestImportOfAPartialSnapshot(t *testing.T) {
 
 // soundSnapshot is a snapshot agentx would write, with one sound entry,
 // which each case of the refusal tests below changes in one place.
-const soundSnapshot = `{"schema_version": 5,
+const soundSnapshot = `{"schema_version": 6,
  "machine": {"id": "0123456789abcdef0123456789abcdef", "label": "first-laptop"},
  "settings": {"schema_version": 1, "label": "first-laptop", "accept_operations": false,
   "ignore_system_files": true, "sources": [], "copy_mode": {}},
@@ -500,41 +505,19 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 	}
 	for name, content := range map[string]string{
 		"sound": soundSnapshot,
-		"partial": `{"schema_version": 5, "settings": {"schema_version": 1}, "skills": [
-			{"name": "alpha", "source": "https://github.com/example/skills", "subpath": "skills/alpha", "placements": ["claude-code", "cursor"]},
-			{"name": "notes", "placements": []},
+		"partial": `{"schema_version": 6, "settings": {"schema_version": 1}, "skills": [
+			{"name": "notes", "commit": "1111111111111111111111111111111111111111", "placements": []},
 			{"name": "mine", "kind": "unmanaged", "placements": ["claude-code"]}]}`,
 	} {
 		snap, err := readExport(write(name, content))
 		if err != nil {
 			t.Fatalf("the %s snapshot is refused: %v", name, err)
 		}
-		if name == "partial" && (!snap.Settings.IgnoreSystemFiles || snap.Skills[0].Kind != "managed" || len(snap.Skills[1].Placements) != 0) {
+		if name == "partial" && (!snap.Settings.IgnoreSystemFiles || snap.Skills[0].Kind != "managed" || len(snap.Skills[0].Placements) != 0) {
 			t.Errorf("the partial snapshot reads as %+v", snap)
 		}
 	}
 	edited := func(change func(map[string]any)) string { return editedSound(t, change) }
-	// hubSkill turns the record into a hub skill, a fork of
-	// alpha, with no hub set: no source, and the upstream fields
-	// in place of the source's.
-	hubSkill := func(record map[string]any) {
-		delete(record, "source")
-		delete(record, "subpath")
-		record["upstream"] = "https://github.com/example/skills"
-		record["upstream_subpath"] = "skills/alpha"
-	}
-	hubWith := func(key string, value any) string {
-		return edited(func(doc map[string]any) {
-			record := doc["skills"].([]any)[0].(map[string]any)
-			hubSkill(record)
-			if key != "" {
-				record[key] = value
-			}
-		})
-	}
-	if _, err := readExport(write("sound fork", hubWith("", nil))); err != nil {
-		t.Fatalf("the sound document of a forked skill is refused: %v", err)
-	}
 	settingsWith := func(key string, value any) string {
 		return edited(func(doc map[string]any) { doc["settings"].(map[string]any)[key] = value })
 	}
@@ -549,8 +532,8 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 		{"trailing rubbish", soundSnapshot + "}", "not an agentx snapshot"},
 		{"no version", `{"settings":{},"skills":[]}`, "carries no schema_version"},
 		{"settings of JSON null", edited(func(doc map[string]any) { doc["settings"] = nil }), "carries no settings"},
-		{"a later version", edited(func(doc map[string]any) { doc["schema_version"] = 6 }), "schema version 6, and this agentx reads version 5"},
-		{"the export document of version 1", edited(func(doc map[string]any) { doc["schema_version"] = 1 }), "schema version 1, and this agentx reads version 5"},
+		{"a later version", edited(func(doc map[string]any) { doc["schema_version"] = 7 }), "schema version 7, and this agentx reads version 6"},
+		{"the export document of version 1", edited(func(doc map[string]any) { doc["schema_version"] = 1 }), "schema version 1, and this agentx reads version 6"},
 		{"a field agentx does not know", edited(func(doc map[string]any) { doc["inventory"] = map[string]any{} }), "not an agentx snapshot"},
 		{"a server field agentx does not know", edited(func(doc map[string]any) {
 			doc["mcp_servers"] = []any{map[string]any{"name": "s", "physical_id": "x"}}
@@ -565,29 +548,15 @@ func TestReadExportRefusesWhatAgentxWouldNotWrite(t *testing.T) {
 		}), "lists no placements"},
 		{"placements out of order", recordWith("placements", []any{"cursor", "claude-code"}), "must be sorted"},
 		{"a placement that is no configuration", recordWith("placements", []any{"\u001b[31mcursor"}), "not a configuration id"},
-		{"an entry that follows with a base", edited(func(doc map[string]any) {
-			delete(doc["skills"].([]any)[0].(map[string]any), "commit")
-		}), "follows the latest version"},
-		{"an entry that follows with no folder", edited(func(doc map[string]any) {
-			e := doc["skills"].([]any)[0].(map[string]any)
-			for _, key := range []string{"commit", "source_hash", "subpath"} {
-				delete(e, key)
-			}
+		{"a skill of a source with no folder", edited(func(doc map[string]any) {
+			delete(doc["skills"].([]any)[0].(map[string]any), "subpath")
 		}), "not its folder in it"},
-		{"an entry that follows from a URL that is no source", edited(func(doc map[string]any) {
-			e := doc["skills"].([]any)[0].(map[string]any)
-			for _, key := range []string{"commit", "source_hash"} {
-				delete(e, key)
-			}
-			e["source"] = credentialed
-		}), "canonical URL of a source"},
-		{"a hub skill with a subpath", edited(func(doc map[string]any) {
+		{"a skill of a URL that is no source", recordWith("source", credentialed), "one version of its source"},
+		{"a version of no source", edited(func(doc map[string]any) {
 			delete(doc["skills"].([]any)[0].(map[string]any), "source")
-		}), "and hub skills have no subpath"},
-		{"a record of a shared source with an upstream", recordWith("upstream", "https://github.com/example/other"), "only hub skills have"},
+		}), "a version of a source and not the source"},
 		{"a record with no commit", recordWith("commit", "HEAD"), "does not name the commit"},
-		{"a record with a bad hash", recordWith("source_hash", "nonsense"), "one upstream version"},
-		{"a hub skill with a bad hash", hubWith("source_hash", "nonsense"), "one upstream version"},
+		{"a record with a bad hash", recordWith("source_hash", "nonsense"), "one version of its source"},
 		{"a record that walks out", recordWith("name", "../evil"), "not a name the library and a branch can both hold"},
 		{"a record named for a nested branch", recordWith("name", "nested/deeper"), "not a name the library and a branch can both hold"},
 		{"a record given twice", edited(func(doc map[string]any) {
@@ -789,152 +758,105 @@ func TestImportListsWhatTheStoreHas(t *testing.T) {
 }
 
 // TestRestoreStates: a record is looked up in the namespace it belongs in,
-// hub skills, with the hub or no source at all, under
-// skills/, and a shared source's under managed/. A branch of the name
-// decides the state whatever the hub holds, and the remote's
-// branch stands in only for a hub skill the store holds
-// no branch of, never for a shared source's.
+// a skill of this machine, which has no source, under skills/, and one of a
+// source under managed/.
 func TestRestoreStates(t *testing.T) {
 	t.Parallel()
-	const hub, shared = "https://github.com/me/skills", "https://github.com/example/skills"
-	fork := func(commit string) lineage.Record { return lineage.Record{Kind: lineage.KindFork, Commit: commit} }
-	managed := func(commit string) lineage.Record { return lineage.Record{Kind: lineage.KindManaged, Commit: commit} }
-	cases := []struct {
+	const team = "https://github.com/example/skills"
+	fork := map[string]lineage.Record{"notes": {Kind: lineage.KindFork, Commit: "c1"}}
+	managed := map[string]lineage.Record{"notes": {Kind: lineage.KindManaged, Commit: "c1"}}
+	for _, c := range []struct {
 		name    string
-		kind    string
-		commit  string
-		source  string
-		hub     string
+		entry   snapshotSkill
 		records map[string]lineage.Record
-		remote  map[string]string
 		want    string
 		local   string
 	}{
-		{"own, local branch only", "", "c1", hub, hub, map[string]lineage.Record{"notes": fork("c1")}, nil, restorePresent, "c1"},
-		{"own with no source", "", "c1", "", "", map[string]lineage.Record{"notes": fork("c1")}, nil, restorePresent, "c1"},
-		{"own, remote branch at its commit", "", "c1", hub, hub, nil, map[string]string{"notes": "c1"}, restorePresent, "c1"},
-		{"own, remote branch at another commit", "", "c1", hub, hub, nil, map[string]string{"notes": "c2"}, restoreDifferent, "c2"},
-		{"own, the local branch decides", "", "c1", hub, hub, map[string]lineage.Record{"notes": fork("c2")}, map[string]string{"notes": "c1"}, restoreDifferent, "c2"},
-		{"own, held as a shared source's", "", "c1", hub, hub, map[string]lineage.Record{"notes": managed("c1")}, nil, restoreDifferent, "c1"},
-		{"own that follows, at any commit", "", "", hub, hub, map[string]lineage.Record{"notes": fork("c2")}, nil, restorePresent, "c2"},
-		{"shared, its import branch", "", "c1", shared, hub, map[string]lineage.Record{"notes": managed("c1")}, nil, restorePresent, "c1"},
-		{"shared, held as a hub skill", "", "c1", shared, hub, map[string]lineage.Record{"notes": fork("c1")}, nil, restoreDifferent, "c1"},
-		{"shared, not matched against the remote", "", "c1", shared, hub, nil, map[string]string{"notes": "c1"}, restoreMissing, ""},
-		{"shared that follows, held as a hub skill", "", "", shared, hub, map[string]lineage.Record{"notes": fork("c2")}, nil, restoreDifferent, "c2"},
-		{"the hub's URL with no hub set", "", "c1", hub, "", nil, map[string]string{"notes": "c1"}, restoreMissing, ""},
-		{"neither", "", "c1", hub, hub, nil, nil, restoreMissing, ""},
-		{"unmanaged, not matched against the remote", lineage.KindUnmanaged, "", "", hub, nil, map[string]string{"notes": "c1"}, restoreMissing, ""},
-		{"unmanaged, a branch of its name", lineage.KindUnmanaged, "", "", hub, map[string]lineage.Record{"notes": fork("c1")}, nil, restoreDifferent, "c1"},
+		{"own, at its commit", snapshotSkill{Commit: "c1"}, fork, restorePresent, "c1"},
+		{"own, at another commit", snapshotSkill{Commit: "c2"}, fork, restoreDifferent, "c1"},
+		{"own, held as a source's", snapshotSkill{Commit: "c1"}, managed, restoreDifferent, "c1"},
+		{"own, not held", snapshotSkill{Commit: "c1"}, nil, restoreMissing, ""},
+		{"a source's, at its commit", snapshotSkill{Commit: "c1", Source: team}, managed, restorePresent, "c1"},
+		{"a source's, held as this machine's", snapshotSkill{Commit: "c1", Source: team}, fork, restoreDifferent, "c1"},
+		{"a source's, not held", snapshotSkill{Commit: "c1", Source: team}, nil, restoreMissing, ""},
+		{"unmanaged", snapshotSkill{Kind: lineage.KindUnmanaged}, nil, restoreMissing, ""},
+		{"unmanaged, a branch of its name", snapshotSkill{Kind: lineage.KindUnmanaged}, fork, restoreDifferent, "c1"},
+	} {
+		c.entry.Name = "notes"
+		got := restoreStates([]snapshotSkill{c.entry}, c.records)
+		equal(t, c.name+": state", got[0].State, c.want)
+		equal(t, c.name+": local commit", got[0].LocalCommit, c.local)
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
+}
+
+// TestKeepReach: settings an import writes keep how this machine reaches a
+// source both hold, and take nothing of how the other machine did.
+func TestKeepReach(t *testing.T) {
+	t.Parallel()
+	const team, other = "https://github.com/acme/skills", "https://github.com/acme/tools"
+	here := home.Settings{Sources: []home.Source{{URL: team, Address: "ssh://git@github.com/acme/skills",
+		Access: home.AccessWritable, AccessChecked: "2026-10-01T10:00:00Z"}}}
+	s := home.Settings{Sources: []home.Source{{URL: team, Access: home.AccessReadOnly},
+		{URL: other, Address: "ssh://git@github.com/acme/tools", Access: home.AccessWritable, AccessChecked: "2026-10-01T10:00:00Z"}}}
+	keepReach(&s, here)
+	equal(t, "the source both hold", s.Sources[0], here.Sources[0])
+	equal(t, "the other", s.Sources[1], home.Source{URL: other, Address: "ssh://git@github.com/acme/tools"})
+}
+
+// TestImportReachesASourceEitherWay: the snapshot of a machine that uses SSH
+// adds its source over SSH on one that can, and over HTTPS on one that cannot.
+func TestImportReachesASourceEitherWay(t *testing.T) {
+	t.Parallel()
+	const overSSH, overHTTPS = "ssh://git@example.com/acme/skills", "https://example.com/acme/skills"
+	from := newHarness(t)
+	from.build(t, fixture{dirs: []string{".claude"}})
+	s, _, _ := from.standardSource(true)
+	from.rewrite(s, overSSH)
+	from.mustRun("source", "add", overSSH)
+	from.mustRun("skill", "add", overHTTPS, "--name", "alpha")
+	from.mustRun("snapshot", "save")
+	raw := readText(t, from.snapshotPath(defaultSnapshot))
+
+	for _, tt := range []struct{ name, reached, dead, address string }{
+		{"over SSH", overSSH, overHTTPS, overSSH},
+		{"over HTTPS", overHTTPS, overSSH, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			got := restoreStates([]snapshotSkill{{Name: "notes", Kind: c.kind, Commit: c.commit, Source: c.source}}, c.records, c.remote, c.hub)
-			equal(t, "state", got[0].State, c.want)
-			equal(t, "local commit", got[0].LocalCommit, c.local)
+			h := newHarness(t)
+			h.build(t, fixture{dirs: []string{".claude"}})
+			config := "[url \"file://" + s.gitDir + "\"]\n\tinsteadOf = " + tt.reached +
+				"\n[url \"file://" + filepath.Join(h.home, "missing") + "\"]\n\tinsteadOf = " + tt.dead + "\n"
+			if err := os.WriteFile(filepath.Join(h.home, ".gitconfig"), []byte(config), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(h.home, "snapshot.json")
+			if err := os.WriteFile(file, []byte(raw), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out := h.mustRun("snapshot", "apply", file, "--yes")
+			equal(t, "warnings", out.stderr, "")
+			now, err := home.LoadSettings(h.agentx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			equal(t, "address", now.Sources[0].Address, tt.address)
+			contains(t, "the skills", h.mustRun("skill", "list").stdout, "alpha")
 		})
 	}
 }
 
-// TestHubRepository is when a source names the repository of the
-// hub: by its repository, over HTTPS and over SSH alike, and
-// never through a host alias, since a snapshot is read with no SSH
-// configuration. An entry of hub skills is one whose source does, so
-// a snapshot written where the hub is an SSH URL reads the same
-// on the cloud machine, which reaches it over HTTPS.
-func TestHubRepository(t *testing.T) {
-	t.Parallel()
-	const hub = "https://github.com/me/agentx-hub"
-	for _, c := range []struct {
-		url, hub string
-		want     bool
-	}{
-		{hub, hub, true},
-		{"ssh://git@github.com/me/agentx-hub", hub, true},
-		{"git@github.com:me/agentx-hub.git", hub, true},
-		{hub, "ssh://git@github.com:22/me/agentx-hub", true},
-		{"ssh://git@ssh.github.com:443/me/agentx-hub", hub, true},
-		{"ssh://git@github-work/me/agentx-hub", hub, false},
-		{"https://gitlab.com/me/agentx-hub", hub, false},
-		{"https://github.com/me/agentx-skills", hub, false},
-		{"file:///srv/me/agentx-hub", "ssh://git@host/srv/me/agentx-hub", false},
-		{hub, "", false},
-		{"", "", false},
-	} {
-		equal(t, c.url+" names the repository of "+c.hub, hubRepository(c.url, c.hub), c.want)
-		e := snapshotSkill{Name: "notes", Kind: lineage.KindManaged, Source: c.url}
-		equal(t, c.url+" is a hub skill against "+c.hub, hubRecord(e, c.hub), c.want || c.url == "")
-	}
-}
-
-// TestKeepHubRemote: settings an import writes keep this machine's
-// hub, its URL and what it found it can do there, when theirs
-// names the same repository, and keep their own otherwise.
-func TestKeepHubRemote(t *testing.T) {
-	t.Parallel()
-	const shared = "https://github.com/acme/skills"
-	cloud := home.Source{URL: "https://github.com/me/agentx-hub", Hub: true, Access: home.AccessReadOnly, AccessChecked: "2026-10-02T10:00:00Z"}
-	here := home.Settings{Sources: []home.Source{cloud}}
-	for _, c := range []struct {
-		name, theirs, want string
-	}{
-		{"its SSH URL", "ssh://git@github.com/me/agentx-hub", cloud.URL},
-		{"its own URL", cloud.URL, cloud.URL},
-		{"another repository", "ssh://git@github.com/me/other-hub", "ssh://git@github.com/me/other-hub"},
-		{"a host alias", "ssh://git@github-work/me/agentx-hub", "ssh://git@github-work/me/agentx-hub"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			s := home.Settings{Sources: []home.Source{{URL: shared}, {URL: c.theirs, Hub: true}}}
-			sort.Slice(s.Sources, func(i, j int) bool { return s.Sources[i].URL < s.Sources[j].URL })
-			keepHubRemote(&s, here)
-			entry, _ := hubEntry(s)
-			equal(t, "the hub", entry.URL, c.want)
-			if c.want == cloud.URL {
-				equal(t, "its access", entry.Access, cloud.Access)
-			} else {
-				equal(t, "its access", entry.Access, "")
-			}
-			if !slices.IsSortedFunc(s.Sources, func(a, b home.Source) int { return strings.Compare(a.URL, b.URL) }) {
-				t.Errorf("the sources are not sorted: %v", s.Sources)
-			}
-			if why := sourcesRefusal(s.Sources, nil); why != "" {
-				t.Errorf("the settings would be refused: %s", why)
-			}
-		})
-	}
-}
-
-// TestImportOntoAMachineWithNoStore: everything the export lists is
-// missing, and the repo is not created to find that out, also when the
-// machine's settings name a hub, as an earlier import leaves
-// them, since no fetch of it has happened there yet.
+// TestImportOntoAMachineWithNoStore: everything the snapshot lists is
+// missing, and the repo is not created to find that out.
 func TestImportOntoAMachineWithNoStore(t *testing.T) {
 	t.Parallel()
 	_, file := plainExport(t)
 	to := newHarness(t)
 	to.build(t, fixture{dirs: []string{".claude"}})
-	for _, settings := range []string{"no hub", "a hub"} {
-		if settings == "a hub" {
-			s, err := home.LoadSettings(to.agentx)
-			if err != nil {
-				t.Fatal(err)
-			}
-			s.Sources = append(s.Sources, home.Source{URL: "https://github.com/example/forks", Hub: true})
-			if err := home.SaveSettings(to.agentx, s); err != nil {
-				t.Fatal(err)
-			}
-		}
-		out := to.run("--json", "snapshot", "apply", file, "--yes")
-		equal(t, settings+": exit", out.exit, 0)
-		skills := to.eventsOfType(out.stdout, "import_skill")
-		equal(t, settings+": skills", len(skills), 1)
-		for _, e := range skills {
-			equal(t, settings+": "+e["name"].(string)+" state", e["state"], "missing")
-		}
-		if _, err := os.Stat(filepath.Join(to.agentx, "store.git")); err == nil {
-			t.Errorf("%s: the import created a store", settings)
-		}
+	out := to.mustRun("--json", "snapshot", "apply", file, "--yes")
+	equal(t, "state", to.one(out.stdout, "import_skill")["state"], "missing")
+	if _, err := os.Stat(filepath.Join(to.agentx, "store.git")); err == nil {
+		t.Error("the import created a store")
 	}
 }
 
@@ -982,7 +904,7 @@ func TestImportFillsInWhatADocumentLeavesOut(t *testing.T) {
 	to := newHarness(t)
 	to.build(t, fixture{dirs: []string{".claude"}})
 	file := to.exportPath("minimal.json")
-	writeFile(t, file, `{"schema_version":5,"machine":{"id":"0123456789abcdef0123456789abcdef","label":"other"},`+
+	writeFile(t, file, `{"schema_version":6,"machine":{"id":"0123456789abcdef0123456789abcdef","label":"other"},`+
 		`"settings":{"schema_version":1},"skills":[]}`)
 
 	out := to.run("snapshot", "apply", file, "--yes")
@@ -1012,7 +934,7 @@ func TestImportSaysWhyWithoutEchoingTheDocument(t *testing.T) {
 	h := newHarness(t)
 	h.build(t, fixture{dirs: []string{".claude"}})
 	file := h.exportPath("evil.json")
-	writeFile(t, file, "{\"schema_version\": 5, \"\\u001b[31mred\\r\": 1}")
+	writeFile(t, file, "{\"schema_version\": 6, \"\\u001b[31mred\\r\": 1}")
 
 	out := h.run("snapshot", "apply", file, "--yes")
 	equal(t, "exit", out.exit, 6)
@@ -1045,11 +967,12 @@ func TestValidSettingsCoversEveryFieldOfTheSettings(t *testing.T) {
 		"Settings.Sources":            "badSources",
 		"Settings.CopyMode":           "badCopyMode",
 		"Source.URL":                  "sourceRefusal, through badSourceURL",
+		"Source.Address":              "sourceRefusal, through source.Parse: another address of the URL; snapshot apply keeps this machine's own value",
 		"Source.Alias":                "sourceRefusal, through badSourceURL",
-		"Source.Hub":                  "sourcesRefusal: on one entry at most, no shared source of its repository",
+		"Source.Default":              "sourcesRefusal: on one entry at most",
 		"Source.Pin":                  "sourceRefusal, through source.ValidRef",
-		"Source.Access":               "sourceRefusal: writable, read-only or absent; an import then forgets it",
-		"Source.AccessChecked":        "sourceRefusal, through fetchTime; an import then forgets it",
+		"Source.Access":               "sourceRefusal: writable, read-only or absent; snapshot apply keeps this machine's own value",
+		"Source.AccessChecked":        "sourceRefusal, through fetchTime; snapshot apply keeps this machine's own value",
 		"Source.DefaultBranch":        "sourceRefusal, through source.ValidRef",
 		"Source.LastFetched":          "sourceRefusal, through fetchTime",
 		"Source.Added":                "sourceRefusal, through addedTime",
@@ -1089,7 +1012,7 @@ func TestImportRefusesADocumentNoMachineWrote(t *testing.T) {
 	before := readText(t, home.SettingsPath(h.agentx))
 
 	file := h.exportPath("enormous.json")
-	head := `{"schema_version":5,"machine":{"id":"0123456789abcdef0123456789abcdef","label":"a"},` +
+	head := `{"schema_version":6,"machine":{"id":"0123456789abcdef0123456789abcdef","label":"a"},` +
 		`"settings":{"schema_version":1,"label":"`
 	writeFile(t, file, head+strings.Repeat("L", documentLimit)+`"},"skills":[]}`)
 
@@ -1109,27 +1032,24 @@ func TestImportRefusesADocumentNoMachineWrote(t *testing.T) {
 }
 
 // TestImportAddsTheSourcesOfTheSettings: an import restores the settings
-// entry of every source, and then adds each one this machine has not
-// added, whether a skill of the snapshot comes from it or not, so that the
-// user never adds one again by hand: here the source the skills come from,
-// a pinned source no skill comes from and the hub. Each is
-// added at the pin the settings hold, reported by the source event its
-// add emits and a progress event of phase fetch, and a skill of each can
-// be installed at once. A second import of the same snapshot finds every
-// source there and fetched, and reaches no remote.
+// entry of every source, and then adds each one this machine has not added,
+// whether a skill of the snapshot comes from it or not, so that the user
+// never adds one again by hand: here the source the skills come from and a
+// pinned source no skill comes from. Each is added at the pin the settings
+// hold, reported by the source event its add emits and a progress event of
+// phase fetch, and a skill of each can be installed at once. A second
+// import of the same snapshot finds every source there and fetched, and
+// reaches no remote.
 func TestImportAddsTheSourcesOfTheSettings(t *testing.T) {
 	t.Parallel()
-	from, _ := exportedFrom(t)
-	remote := newHubRemote(t, from)
-	from.setHub(remote)
-	file := from.exportSnapshot("with-hub")
+	from, file := exportedFrom(t)
 	exported, err := home.LoadSettings(from.agentx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	i := slices.IndexFunc(exported.Sources, func(src home.Source) bool { return src.Pin != "" })
-	if i < 0 || len(exported.Sources) != 3 {
-		t.Fatalf("the exporting machine should have a pinned source among three: %+v", exported.Sources)
+	if i < 0 || len(exported.Sources) != 2 {
+		t.Fatalf("the exporting machine should have a pinned source among two: %+v", exported.Sources)
 	}
 	pinned := exported.Sources[i]
 	pins := func(s home.Settings) map[string]string {
@@ -1147,21 +1067,20 @@ func TestImportAddsTheSourcesOfTheSettings(t *testing.T) {
 	out := to.mustRun("--json", "snapshot", "apply", file, "--yes")
 	events := to.events(out.stdout)
 	equal(t, "the events", strings.Join(to.types(events), " "),
-		"settings source progress source progress source progress import_skill import_skill result")
+		"settings source progress source progress import_skill import_skill result")
 	added := map[string]jsonEvent{}
 	for n, e := range to.eventsOfType(out.stdout, "progress") {
 		equal(t, "progress phase", e["phase"], phaseFetch)
 		equal(t, "progress current", e["current"], float64(n+1))
-		equal(t, "progress total", e["total"], float64(3))
+		equal(t, "progress total", e["total"], float64(2))
 	}
 	for _, e := range to.eventsOfType(out.stdout, "source") {
 		added[e["url"].(string)] = e
 	}
 	equal(t, "the pinned source's event", added[pinned.URL]["pin"], pinned.Pin)
 	equal(t, "its skills", added[pinned.URL]["skills"], float64(1))
-	equal(t, "the hub's event", added["file://"+remote]["hub"], true)
-	if len(added) != 3 {
-		t.Errorf("the sources added are %v, want the three of the settings", added)
+	if len(added) != 2 {
+		t.Errorf("the sources added are %v, want the two of the settings", added)
 	}
 	restored, err := home.LoadSettings(to.agentx)
 	if err != nil {
@@ -1184,9 +1103,8 @@ func TestImportAddsTheSourcesOfTheSettings(t *testing.T) {
 // TestImportGoesOnWhenASourceCannotBeAdded: a source of the settings that
 // cannot be added is a warning with git's reason, and costs no other
 // source and no skill: the import adds the others, installs the skills and
-// exits 0. The add of each is taken back as source add takes it back: the
-// hub leaves no remote, and a shared source, which the settings
-// name, keeps the remote they want and nothing fetched. The text ends with
+// exits 0. One that could not be added, which the settings name, keeps
+// the remote they want and nothing fetched. The text ends with
 // the source add of each one that could not be added, with its pin, and a
 // second import tries them again, with a warning and a progress event each.
 // This is the one test of the whole text of an import's report.
@@ -1198,13 +1116,12 @@ func TestImportGoesOnWhenASourceCannotBeAdded(t *testing.T) {
 	other.skill("tools/gamma", "gamma", "The third skill", nil)
 	other.commit("one skill")
 	gone := t.TempDir()
-	shared, hub := "file://"+filepath.Join(gone, "gone.git"), "file://"+filepath.Join(gone, "gone-hub.git")
+	lost := "file://" + filepath.Join(gone, "gone.git")
 	file := editedExport(t, h, h.exportSnapshot("export"), "unreachable.json", func(doc map[string]any) {
 		settings := doc["settings"].(map[string]any)
 		sources := append(settings["sources"].([]any),
 			map[string]any{"url": other.url, "pin": "main"},
-			map[string]any{"url": shared, "pin": "v1"},
-			map[string]any{"url": hub, "hub": true})
+			map[string]any{"url": lost, "pin": "v1"})
 		slices.SortFunc(sources, func(a, b any) int {
 			return strings.Compare(a.(map[string]any)["url"].(string), b.(map[string]any)["url"].(string))
 		})
@@ -1219,30 +1136,24 @@ func TestImportGoesOnWhenASourceCannotBeAdded(t *testing.T) {
 	equal(t, "stdout", out.stdout, "✓ Snapshot applied\n\n"+
 		"Skills added (1)\n  alpha  Claude Code\n\n"+
 		"Sources added (2)\n  "+other.url+"\n  "+s.url+"\n\n"+
-		"Sources not added (2)\n"+
-		"  agentx source add "+hub+" --hub\n"+
-		"  agentx source add "+shared+"#v1\n")
-	contains(t, "stderr", out.stderr, "warning: could not add a source of the imported settings: "+shared+": git ")
-	contains(t, "stderr", out.stderr, "warning: could not add a source of the imported settings: cannot reach the hub "+hub+": ")
+		"Sources not added (1)\n"+
+		"  agentx source add "+lost+"#v1\n")
+	contains(t, "stderr", out.stderr, "warning: could not add a source of the imported settings: "+lost+": git ")
 	if !lexists(filepath.Join(to.home, ".claude", "skills", "alpha")) {
 		t.Error("alpha is not placed in claude-code")
 	}
 
-	remotes := source.Remotes(context.Background(), gitx.New(to.env, false, func(string, ...any) {}), gitx.StorePath(to.agentx))
-	if r, ok := remotes[source.ID(hub)]; ok {
-		t.Errorf("the hub that could not be added left a remote: %+v", r)
-	}
-	held := source.Remotes(context.Background(), gitx.New(to.env, false, func(string, ...any) {}), source.RepoDir(to.agentx, source.ID(shared)))
-	equal(t, "the remote of the shared source not added", held[source.ID(shared)], source.RemoteOf(home.Source{URL: shared, Pin: "v1"}))
-	if refs := to.agentxRefs() + to.sourceRefs(); strings.Contains(refs, source.Ref(source.ID(shared))) {
-		t.Errorf("the shared source not added left refs:\n%s", refs)
+	held := source.Remotes(context.Background(), gitx.New(to.env, false, func(string, ...any) {}), source.RepoDir(to.agentx, source.ID(lost)))
+	equal(t, "the remote of the source not added", held[source.ID(lost)], source.RemoteOf(home.Source{URL: lost, Pin: "v1"}))
+	if refs := to.agentxRefs() + to.sourceRefs(); strings.Contains(refs, source.Ref(source.ID(lost))) {
+		t.Errorf("the source not added left refs:\n%s", refs)
 	}
 	restored, err := home.LoadSettings(to.agentx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, src := range restored.Sources {
-		if (src.URL == shared || src.URL == hub) && (src.LastFetched != "" || src.Access != "") {
+		if src.URL == lost && (src.LastFetched != "" || src.Access != "") {
 			t.Errorf("the settings record a fetch of %s, which could not be added: %+v", src.URL, src)
 		}
 	}
@@ -1256,14 +1167,14 @@ func TestImportGoesOnWhenASourceCannotBeAdded(t *testing.T) {
 			warned = append(warned, e.Message)
 		}
 	}
-	if len(warned) != 2 || !strings.HasPrefix(warned[0], "could not add a source of the imported settings: ") {
+	if len(warned) != 1 || !strings.HasPrefix(warned[0], "could not add a source of the imported settings: ") {
 		t.Errorf("the second import warned %q, want one warning per source not added", warned)
 	}
 	// Each add that ended is a progress event, whether or not it added the
 	// source, so the last one counts up to the total.
-	equal(t, "the second import's events", strings.Join(to.types(to.events(again.stdout)), " "), "settings progress progress import_skill result")
-	last := to.eventsOfType(again.stdout, "progress")[1]
-	equal(t, "the last progress", fmt.Sprint(last["current"], " of ", last["total"]), "2 of 2")
+	equal(t, "the second import's events", strings.Join(to.types(to.events(again.stdout)), " "), "settings progress import_skill result")
+	last := to.one(again.stdout, "progress")
+	equal(t, "the last progress", fmt.Sprint(last["current"], " of ", last["total"]), "1 of 1")
 }
 
 // TestCommandsNameThePinOfASourceNeverFetched: settings can name a source
@@ -1407,15 +1318,13 @@ func TestImportWithNoSkillsStillAddsTheSources(t *testing.T) {
 	kept.skill("tools/gamma", "gamma", "The third skill", nil)
 	kept.commit("one skill")
 	gone := t.TempDir()
-	shared, hub := "file://"+filepath.Join(gone, "skills.git"), "file://"+filepath.Join(gone, "forks.git")
+	lost := "file://" + filepath.Join(gone, "skills.git")
 	file := editedExport(t, h, good, "sources-only.json", func(doc map[string]any) {
 		doc["skills"] = []any{}
 		sources := []any{
 			map[string]any{"url": kept.url, "pin": "main"},
-			map[string]any{"url": shared, "pin": "release",
+			map[string]any{"url": lost, "pin": "release",
 				"access": "writable", "access_checked": "2026-10-02T10:00:00Z", "default_branch": "main"},
-			map[string]any{"url": hub, "hub": true,
-				"access": "read-only", "access_checked": "2026-10-02T10:00:00Z"},
 		}
 		slices.SortFunc(sources, func(a, b any) int {
 			return strings.Compare(a.(map[string]any)["url"].(string), b.(map[string]any)["url"].(string))
@@ -1428,9 +1337,8 @@ func TestImportWithNoSkillsStillAddsTheSources(t *testing.T) {
 	out := to.run("snapshot", "apply", file, "--yes")
 	equal(t, "exit", out.exit, 0)
 	contains(t, "stdout", out.stdout, "Sources added (1)\n  "+kept.url+"\n")
-	contains(t, "stdout", out.stdout, "Sources not added (2)\n"+
-		"  agentx source add "+hub+" --hub\n"+
-		"  agentx source add "+shared+"#release\n")
+	contains(t, "stdout", out.stdout, "Sources not added (1)\n"+
+		"  agentx source add "+lost+"#release\n")
 
 	restored, err := home.LoadSettings(to.agentx)
 	if err != nil {
@@ -1443,8 +1351,7 @@ func TestImportWithNoSkillsStillAddsTheSources(t *testing.T) {
 		}
 	}
 	want := []home.Source{
-		{URL: hub, Hub: true},
-		{URL: shared, Pin: "release", DefaultBranch: "main"},
+		{URL: lost, Pin: "release", DefaultBranch: "main"},
 	}
 	if !reflect.DeepEqual(notAdded, want) {
 		t.Errorf("the imported sources not added are\n %+v\nwant\n %+v", notAdded, want)

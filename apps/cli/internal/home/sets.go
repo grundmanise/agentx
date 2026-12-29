@@ -122,9 +122,9 @@ func moveInSets(sets []Set, moves []SetMove) bool {
 		for _, mv := range moves {
 			at := slices.IndexFunc(s.Skills, func(sk SetSkill) bool { return sk.ID == mv.From })
 			switch {
-			case at < 0 || mv.From == mv.To.ID:
+			case at < 0 || s.Skills[at] == mv.To:
 				continue
-			case s.Has(mv.To.ID):
+			case mv.From != mv.To.ID && s.Has(mv.To.ID):
 				s.Skills = slices.Delete(s.Skills, at, at+1)
 			default:
 				s.Skills[at] = mv.To

@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted, the hub as an origin superseded by ADR-0032
 date: 2026-12-12
 ---
 

@@ -1,8 +1,7 @@
 // The What's new sheet: what an update changes, file by file, before the user takes it in. It
 // shows the read of the skill the detail pane shows (`skill show`), which it makes itself for a
 // skill not read yet, as one collapsible block per file, its status, its path and the patch in the
-// Code pane with the diff tints. A hub skill takes one update
-// at a time: what another of your machines published, else a newer version from its upstream.
+// Code pane with the diff tints.
 import { cva } from "class-variance-authority";
 import { useEffect, useState } from "react";
 

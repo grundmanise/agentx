@@ -317,7 +317,7 @@ test.describe("on a typical machine", () => {
 
     slow.open();
     await expect(
-      toasts(app).getByText("Added https://github.com/slowpoke/skills: 1 skill")
+      toasts(app).getByText("Added slowpoke/skills source")
     ).toBeVisible();
     await app
       .getByRole("navigation", { name: "Main" })
@@ -406,9 +406,7 @@ test.describe("on a typical machine", () => {
     expect(first.waiting()).toBe(true);
     first.open();
     second.open();
-    const added = toasts(app).getByText(
-      "Added https://github.com/slowpoke/first: 1 skill"
-    );
+    const added = toasts(app).getByText("Added slowpoke/first source");
     await expect(added).toBeVisible();
     const inventory = await scan(machine);
     const urls = inventory.sources.map((source) => source.url);

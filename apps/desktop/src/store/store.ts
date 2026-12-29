@@ -9,7 +9,6 @@ import type {
   ConflictEvent,
   DiffEvent,
   HistoryEvent,
-  InstallableSkillEvent,
   InventoryEvent,
   ListedSkill,
   MachineEvent,
@@ -96,16 +95,17 @@ export interface AppState {
    */
   listings: Record<string, Listing>;
   /**
-   * Your skills on the hub that this machine has not installed, from
-   * `skill list --remote`; undefined until read.
-   */
-  installable: InstallableSkillEvent[] | undefined;
-  /**
    * What `skill show` read of each skill so far, by the row's key: its files, its unpublished
    * edits, what its update changes and its history. The detail pane reads a skill when it is
    * selected; the Publish dialog and the What's new sheet show the same read.
    */
   skillReads: Record<string, SkillRead>;
+  /**
+   * The commits `skill history` last listed of each skill of a writable source, by the row's key,
+   * with the version of the skill it was run for: its source's history as fetched then, where
+   * `skill show` lists the one fetched before.
+   */
+  skillHistories: Record<string, SkillHistory>;
   /**
    * The SKILL.md of each skill of a source read so far, by the Sources card's key, from
    * `source read`: a row of the Sources list reads it when it opens.
@@ -145,6 +145,12 @@ export type SkillRead =
     }
   | { version: string; files?: undefined; failed: true; problem: Problem };
 
+/** What `skill history` listed of a skill, and the version of the skill it was run for. */
+export interface SkillHistory {
+  version: string;
+  history: HistoryEvent[];
+}
+
 /**
  * One read of `source read` for a skill of a source, kept with the version it was read for, its
  * subpath and the tree the source listed it at, so that a fetch that changes the skill never
@@ -165,13 +171,13 @@ export const useAppStore = create<AppState>()(() => ({
   applied: undefined,
   conflicts: {},
   freshness: { kind: "stale" },
-  installable: undefined,
   inventory: undefined,
   listings: {},
   pending: {},
   refreshes: {},
   serveEnd: undefined,
   serveError: undefined,
+  skillHistories: {},
   skillMds: {},
   skillReads: {},
   store: undefined,

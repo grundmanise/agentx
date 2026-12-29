@@ -6,7 +6,7 @@ description: "Import the unmanaged skills on this machine: the ones the Vercel s
 `agentx skill import` makes agentx manage the skills on this machine that it does not manage yet. How a skill is imported depends on where it came from:
 
 - **A skill another tool installed from a git source.** The Vercel skills CLI and Skillshare both record where each skill they installed came from. agentx installs the skill from that source, the way [`agentx skill add`](/cli/skill#install-a-skill) does. Afterwards agentx knows the source and can update the skill. See [Skills installed from a git source](#skills-installed-from-a-git-source).
-- **Any other skill.** A skill no tool installed, or one another tool installed from a place agentx cannot install from, such as a local folder, is imported with its files as they are. It becomes [a hub skill](/cli/fork) and gets no updates. See [Skills imported as they are](#skills-imported-as-they-are).
+- **Any other skill.** A skill no tool installed, or one another tool installed from a place agentx cannot install from, such as a local folder, is imported with its files as they are. It becomes [one of your own skills](/cli/fork) and gets no updates. See [Skills imported as they are](#skills-imported-as-they-are).
 
 agentx only reads the other tool's files. They stay as they are.
 
@@ -80,7 +80,6 @@ agentx skill import --all
   cursor       universal  /home/me/.agents/skills/pdf
   gemini-cli   universal  /home/me/.agents/skills/pdf
   universal    symlink    /home/me/.agents/skills/pdf -> /home/me/.agentx/skills/pdf
-Imported skills stay on this machine until you publish them: run 'agentx source add <url> --hub', then 'agentx skill publish <name>'.
 
 Could not import (2)
   cloned    a Git repository. To import it, move /home/me/.agents/skills/cloned/.git out of the folder
@@ -92,7 +91,7 @@ Imported 4 skills; 2 could not be imported.
 - agentx first imports the skills it keeps as they are, in alphabetical order, then installs the others from their sources.
 - `--all` lists the skills it could not import under `Could not import`, with the same reasons as the preview, and exits with code 0. Do what each row says, then run `agentx skill import --all` again.
 - If something else goes wrong, such as a source agentx cannot fetch, agentx still imports the other skills, names the one that failed and exits with a non-zero code. See [When a run stops](#when-a-run-stops).
-- The line about publishing shows while no [hub](/hub) is set. See [Publish an imported skill](#publish-an-imported-skill).
+- A skill imported as it is stays on this machine until you publish it. See [Publish an imported skill](#publish-an-imported-skill).
 - With `--from`, `--all` imports the skills that tool installed and nothing else.
 - When every skill is imported already and none is left that agentx cannot import, agentx prints `Already imported.`
 
@@ -117,13 +116,13 @@ agentx skill list
 
 ```text
 7 skills
-  cloned    unmanaged  -                                (none)                                            2 placements
-  jot       managed    current, missing, not published  hub not set                            1 placement
-  notes     managed    current, missing, not published  hub not set                            2 placements
-  pdf       managed    current                          https://github.com/anthropics/skills/skills/pdf   2 placements
-  scraper   managed    current, missing, not published  hub not set                            2 placements
-  shortcut  unmanaged  -                                (none)                                            2 placements
-  xlsx      managed    current                          https://github.com/anthropics/skills/skills/xlsx  2 placements
+  cloned    unmanaged  -                 (none)                                            2 placements
+  jot       managed    current, missing  not published                                     1 placement
+  notes     managed    current, missing  not published                                     2 placements
+  pdf       managed    current           https://github.com/anthropics/skills/skills/pdf   2 placements
+  scraper   managed    current, missing  not published                                     2 placements
+  shortcut  unmanaged  -                 (none)                                            2 placements
+  xlsx      managed    current           https://github.com/anthropics/skills/skills/xlsx  2 placements
 ```
 
 `missing` means that some of your clients do not have the skill yet: see [Skills imported as they are](#skills-imported-as-they-are).
@@ -136,7 +135,6 @@ When another tool's record names a git source, agentx:
 2. Installs the skill from that source at the version the source holds now, and places it in every client, as `agentx skill add` does.
 
 The installed version goes into your library. What the other tool left in `~/.agents/skills`, the folder the Vercel skills CLI copied or the symlink Skillshare puts there, gives way to Universal's placement, and any edit you made in there goes with it.
-
 
 ### Copies in a client's folder
 
@@ -170,7 +168,7 @@ agentx has no flag that keeps an edit. To keep one, copy the skill under a new n
    agentx skill import pdf
    ```
 
-`my-pdf` is now a hub skill and holds your edit. `pdf` holds the version its source holds.
+`my-pdf` is now your own skill and holds your edit. `pdf` holds the version its source holds.
 
 Skillshare keeps its own copy of each skill in its folder, `~/.config/skillshare/skills` by default. agentx never touches that folder, so your edits there stay.
 
@@ -187,11 +185,10 @@ agentx skill import notes
 
 ```text
 ✓ imported notes
-No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish notes' to publish it.
 ```
 
-- The skill becomes [a hub skill](/cli/fork), with its files as they are, your edits included. agentx records them as the first commit of the skill's history.
-- agentx installs and fetches nothing. The skill gets no updates from anywhere else: `agentx skill update` only takes what your other machines published.
+- The skill becomes [one of your own](/cli/fork), with its files as they are, your edits included. agentx records them as the first commit of the skill's history.
+- agentx installs and fetches nothing. The skill gets no updates.
 - [Files that stay local](/cli/fork#files-that-stay-local), such as a `.DS_Store`, move with the skill and are never published.
 - When another tool installed the skill, its record stays, since agentx never changes that tool's files. The preview then lists the skill under `Already managed by agentx`.
 
@@ -203,7 +200,7 @@ No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish n
 
 If you name a tool, such as `agentx skill import notes --from skillshare`, agentx looks at the skills that tool installed and nowhere else.
 
-The skill keeps its folder's name, such as `mattpocock__tdd`, the name Skillshare gives a skill of a group. The `name` in its `SKILL.md` stays as it is.
+The skill takes the `name` in its `SKILL.md`. See [Names that differ from the SKILL.md](#names-that-differ-from-the-skill-md).
 
 ### From your library
 
@@ -228,12 +225,11 @@ agentx skill import ~/Code/skills/pdf
 
 ```text
 ✓ imported pdf skill from /home/me/Code/skills/pdf
-No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish pdf' to publish it.
 ```
 
 - An argument that contains `/`, or starts with `.` or `~`, is a path. Any other argument is a skill name.
 - The folder stays where it is and becomes the skill's folder. Your library gets a symlink to it, `~/.agentx/skills/pdf`, and every placement links to that. See [Where your skills live](/cli/fork#where-your-skills-live).
-- The skill takes the folder's name.
+- The skill takes the folder's name. A folder whose `SKILL.md` has another `name` is [renamed to match](#names-that-differ-from-the-skill-md).
 - A folder with no `SKILL.md` at its root imports each skill folder in it: `agentx skill import ~/Code/skills` imports `~/Code/skills/pdf` and every other skill there.
 - The folder may be a Git repository, or be inside one. agentx never records the `.git` at its root. A Git repository deeper in the folder stops the import, as for any other skill.
 - A folder in a client's own skills folder, such as `~/.claude/skills/jot`, is imported as if you named the skill. See [Skills imported as they are](#skills-imported-as-they-are).
@@ -250,12 +246,12 @@ agentx cannot import a folder:
 | `agentx already manages a skill called <name>`, or `<path> already exists` | Rename the folder, then import it under the new name. |
 | `no skill found at <folder>` | Add a `SKILL.md`, or name a folder that holds skills. |
 
-If you move the folder later, point the skill at it with [`agentx skill relink`](/cli/fork#recover-a-hub-skill).
+If you move the folder later, point the skill at it with [`agentx skill relink`](/cli/fork#recover-a-skill-folder).
 
 #### Drop folders on the desktop app
 
-1. Drag one or more skill folders, or a folder of skills, from Finder or your file manager onto the desktop app's window. The window shows **Drop to add to hub**.
-2. Drop them. The **Add to hub** dialog shows each skill agentx would add, grouped by what happens to its folder, and each folder it can't add, with why. Nothing changes yet.
+1. Drag one or more skill folders, or a folder of skills, from Finder or your file manager onto the desktop app's window. The window shows **Drop skills to add them to your library**.
+2. Drop them. The **Add to library** dialog shows each skill agentx would add, grouped by what happens to its folder, and each folder it can't add, with why. Nothing changes yet.
 3. Select **Add** to add the skills, or **Cancel** to add nothing.
 
 The dialog then shows each skill it added. Select **Done** to close it. A file you drop is listed under **Can't be added**. When agentx can't add any of the folders, the dialog only offers **Close**.
@@ -296,7 +292,6 @@ agentx skill import jot
 ```text
 ✓ imported jot from /home/me/.claude/skills/jot: 1 placement
   claude-code  symlink  /home/me/.claude/skills/jot -> /home/me/.agentx/skills/jot
-No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish jot' to publish it.
 ```
 
 - The folder moves into your library, or into your [default skills folder](/cli/fork#choose-where-new-skills-go) if you chose one, and a symlink to the library takes its place. The client sees the skill as before.
@@ -308,11 +303,13 @@ No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish j
 
 ### Publish an imported skill
 
-A skill you import as it is stays on this machine until you publish it. [Publish it](/cli/fork#create-a-skill) as you publish a skill you create. While no hub is set, agentx says so after each skill you name, and once after `--all`:
+A skill you import as it is stays on this machine until you publish it to a source you can write to:
 
-```text
-Imported skills stay on this machine until you publish them: run 'agentx source add <url> --hub', then 'agentx skill publish <name>'.
+```sh
+agentx skill publish notes
 ```
+
+See [Publish a skill](/cli/skill#publish-a-skill).
 
 ## Skills agentx cannot import
 
@@ -378,8 +375,7 @@ If another skill already has the name, agentx cannot import the skill. A run tha
 |---|---|
 | A managed skill in your library, with nothing else of that name in a client's folder | Nothing: agentx already manages the skill. |
 | A managed skill in your library, while a client's folder holds another folder of that name | Rename the folder and import it under the new name. Or follow the hint to put the library's skill in its place, which discards what the folder holds. |
-| A skill agentx manages whose library folder is gone | Rename the folder and import it under the new name. Or follow the hint: put your hub skill back with `agentx skill place <name>`, or stop managing the other skill with `agentx skill remove <name>`. |
-| A skill you already published, when you import from a client's folder | Move the folder aside and install the published skill with `agentx skill add --name <name>`. Or rename the folder and import it under the new name. |
+| A skill agentx manages whose library folder is gone | Rename the folder and import it under the new name. Or follow the hint: put your own skill back with `agentx skill place <name>`, or stop managing the other skill with `agentx skill remove <name>`. |
 
 ## After importing from the Vercel skills CLI
 

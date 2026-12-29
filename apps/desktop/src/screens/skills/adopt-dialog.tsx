@@ -19,7 +19,6 @@ import { AlertTriangleIcon } from "#/components/icons/alert-triangle.tsx";
 import { CheckIcon } from "#/components/icons/check.tsx";
 import { CloseIcon } from "#/components/icons/close.tsx";
 import { InfoIcon } from "#/components/icons/info.tsx";
-import { LIST_GUIDE } from "#/components/list-guide.ts";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import { SectionToggle } from "#/components/section-toggle.tsx";
@@ -65,7 +64,7 @@ import type {
 import { useSkillRows } from "#/screens/skills/rows.ts";
 import { useAppStore } from "#/store/store.ts";
 
-const ROW = `pl-subgroup-indent relative flex min-w-0 py-1.5 pr-2 ${LIST_GUIDE}`;
+const ROW = "pl-subgroup-indent relative flex min-w-0 py-1.5 pr-2";
 const FLAT_ROW = "flex min-w-0 py-1.5 pr-2";
 
 const Imported = ({ label = "Imported" }: { label?: string }) => (
@@ -137,7 +136,7 @@ const Row = ({
   mark?: ReactNode;
   why?: string;
   details?: string[];
-  /** In no group, so with no indent or guide line. */
+  /** In no group, so with no indent. */
   flat?: boolean;
 }) => (
   <li className={flat ? FLAT_ROW : ROW}>
@@ -494,9 +493,9 @@ const ImportFooter = ({
   );
 };
 
-/** "Import 38 skills", or for dropped folders "Add to hub". */
+/** "Import 38 skills", or for dropped folders "Add to library". */
 const titleOf = (skills: number, dropped: boolean) =>
-  dropped ? "Add to hub" : `Import ${plural(skills, "skill")}`;
+  dropped ? "Add to library" : `Import ${plural(skills, "skill")}`;
 
 /**
  * The import dialog over every unmanaged skill. Before the run it shows the inventory's skills;

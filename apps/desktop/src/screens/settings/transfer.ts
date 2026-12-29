@@ -19,23 +19,18 @@ export const fileName = (path: string) =>
 
 /**
  * The sources of the settings this machine has not fetched, as `source list` reports them: a
- * shared source whose event carries no `commit` (the store holds no ref for it), and an
- * hub whose event carries no `skills` (this machine has not fetched it). Applying a
- * snapshot restores the settings entry of such a source and nothing of the source itself.
+ * source whose event carries no `commit` (the store holds no ref for it). Applying a snapshot
+ * restores the settings entry of such a source and nothing of the source itself.
  */
 export const notFetched = (sources: readonly Source[]) =>
-  sources.filter((s) =>
-    s.hub === true ? s.skills === undefined : s.commit === undefined
-  );
+  sources.filter((s) => s.commit === undefined);
 
 /**
- * The `source add` that adds `source` again as the settings hold it: the URL with `#<pin>` when it
- * is pinned, and `--hub` for the hub, which is a whole repository and has no pin.
+ * The `source add` that adds `source` again as the settings hold it: its address, over SSH or HTTPS,
+ * with `#<pin>` when it is pinned.
  */
 export const sourceAddArgs = (source: Source): string[] => {
-  if (source.hub === true) {
-    return ["source", "add", source.url, "--hub"];
-  }
+  const url = source.address ?? source.url;
   const pin = source.pin ?? "";
-  return ["source", "add", pin === "" ? source.url : `${source.url}#${pin}`];
+  return ["source", "add", pin === "" ? url : `${url}#${pin}`];
 };

@@ -23,7 +23,7 @@ import (
 // writes. It is the version of that document alone: the settings object
 // inside it carries the settings schema version, and an event carries the
 // output schema version. A reader refuses every other version.
-const snapshotSchemaVersion = 5
+const snapshotSchemaVersion = 6
 
 // settingsSchemaVersion is the version of the machine settings file this
 // CLI writes, which is what an import may restore.
@@ -43,12 +43,8 @@ const settingsSchemaVersion = home.SettingsSchemaVersion
 // that the tools of one server can be compared across machines. Nothing it
 // holds is the content of a skill.
 //
-// A snapshot always holds the settings. An export to a file writes every
-// part, with every skill it can name exactly; the cloud machine's branch
-// holds a partial one, see cloudSnapshot, and any other writer may write
-// one too, see readExport: the machine, the configurations, the servers
-// and the plugins may be left out, and so may each skill's version, an
-// entry with none following the latest version.
+// A snapshot always holds the settings. Every other part may be left out
+// of one another writer wrote, see readExport.
 //
 // The snapshot is a pure function of the machine's state: two exports of
 // an unchanged machine are byte-identical, so two snapshots can be diffed.
@@ -83,31 +79,25 @@ type snapshotConfiguration struct {
 // inventory without what describes this machine alone, its content hash,
 // its state, drift, update candidate and pending merge, and its placement
 // paths, plus the commit its branch points at, which an inventory entry
-// does not carry. Source and Subpath are where the skill is published to:
-// the source its import commit names for a skill of a shared source, and
-// the hub, with no subpath, for hub skills, absent while no
-// hub is set. Upstream and UpstreamSubpath are where a forked
-// skill came from. Commit and SourceHash are its version: the commit its
-// branch points at and the content hash of the upstream version it is
-// based on, the source's or the upstream's, the hash absent for a skill
-// based on no such version, as one skill new made has none. SourceCommit is
-// a commit of a shared source that holds that version, which a machine
-// whose fetch of the source finds a newer one there fetches it at, absent
-// when this machine does not know one. An entry with no commit
-// follows the latest version; one with a commit is exact. Placements are
-// the configurations the skill is placed in, by id, sorted: Universal, and
-// not the clients that see what it places.
+// does not carry. Source and Subpath are where the skill is published to,
+// as its import commit names them, both absent for a skill of this machine,
+// which no other machine can install: the snapshot records it, and an
+// import elsewhere skips it. Commit is what its branch points at.
+// SourceHash is the content hash of the version of the source the skill is
+// based on, and SourceCommit a commit of the source that holds that
+// version, which a machine whose fetch of the source finds a newer one
+// there fetches it at, absent when this machine does not know one.
+// Placements are the configurations the skill is placed in, by id, sorted:
+// Universal, and not the clients that see what it places.
 type snapshotSkill struct {
-	Name            string   `json:"name"`
-	Kind            string   `json:"kind"`             // managed or unmanaged; an entry that leaves it out is managed
-	Commit          string   `json:"commit,omitempty"` // what the branch points at; absent for an entry that follows
-	Source          string   `json:"source,omitempty"`
-	Subpath         *string  `json:"subpath,omitempty"` // "" for a skill at the source's root
-	Upstream        string   `json:"upstream,omitempty"`
-	UpstreamSubpath *string  `json:"upstream_subpath,omitempty"`
-	SourceHash      string   `json:"source_hash,omitempty"`
-	SourceCommit    string   `json:"source_commit,omitempty"` // a commit of the source that holds the base version, for a skill of a shared source
-	Placements      []string `json:"placements"`
+	Name         string   `json:"name"`
+	Kind         string   `json:"kind"`             // managed or unmanaged; an entry that leaves it out is managed
+	Commit       string   `json:"commit,omitempty"` // what the branch points at; absent for an unmanaged skill
+	Source       string   `json:"source,omitempty"`
+	Subpath      *string  `json:"subpath,omitempty"` // "" for a skill at the source's root
+	SourceHash   string   `json:"source_hash,omitempty"`
+	SourceCommit string   `json:"source_commit,omitempty"`
+	Placements   []string `json:"placements"`
 }
 
 // snapshotServer is one MCP server node of the inventory, without its
@@ -169,20 +159,16 @@ type snapshotPlugin struct {
 }
 
 // exportEvent reports the snapshot agentx snapshot save wrote. The entries
-// themselves are in the file or on the branch; the event says where it is
-// and how many skills it holds: a file by its path, or the cloud machine's
-// branch on the hub by the machine id and the commit that holds it.
+// themselves are in the file; the event says where it is and how many
+// skills it holds.
 type exportEvent struct {
 	event
-	Path    string `json:"path,omitempty"`    // the file, absent for the cloud machine's branch
-	Machine string `json:"machine,omitempty"` // the machine whose branch holds it, cloud; absent for a file
-	Commit  string `json:"commit,omitempty"`  // the tip of machines/cloud now, absent for a file
-	Skills  int    `json:"skills"`
+	Path   string `json:"path"`
+	Skills int    `json:"skills"`
 }
 
 // defaultSnapshot is the name of the file agentx snapshot save writes when no name
-// is given: snapshot.json in the library, the name the cloud machine's
-// branch holds it under too.
+// is given: snapshot.json in the library.
 const defaultSnapshot = "snapshot"
 
 // newSnapshotCommand groups the commands that save a snapshot of this
@@ -195,8 +181,7 @@ func newSnapshotCommand(inv *invocation) *cobra.Command {
 		Args:        cobra.NoArgs,
 		Example: examples(
 			"agentx snapshot save", "write snapshot.json to the library",
-			"agentx snapshot save --machine cloud", "seed the cloud machine with this one's skills",
-			"agentx snapshot apply --machine cloud", "apply the cloud machine's snapshot",
+			"agentx snapshot apply snapshot.json", "apply a snapshot file, after confirming",
 		),
 		RunE: needSubcommand(inv, "no snapshot command given", "run 'agentx snapshot --help' to list commands"),
 	}
@@ -207,39 +192,25 @@ func newSnapshotCommand(inv *invocation) *cobra.Command {
 
 func newSnapshotSaveCommand(inv *invocation) *cobra.Command {
 	var force bool
-	var machine string
 	cmd := &cobra.Command{
-		Use:         "save [<name> | --machine cloud]",
-		Short:       "Save a snapshot to the library or the hub",
-		Annotations: map[string]string{annotationSection: "machines", annotationSynopsis: "[<name>]|--machine cloud"},
+		Use:         "save [<name>]",
+		Short:       "Save a snapshot to the library",
+		Annotations: map[string]string{annotationSection: "machines"},
 		Example: examples(
 			"agentx snapshot save", "write snapshot.json to the library",
 			"agentx snapshot save work-laptop --force", "write work-laptop.json, replacing one that is there",
-			"agentx snapshot save --machine cloud", "seed the cloud machine with this one's skills",
 		),
 		Args: func(cmd *cobra.Command, args []string) error {
 			switch {
 			case len(args) > 1:
 				return fail(exitUsage, "snapshot save takes at most one argument, the snapshot's name",
 					"run 'agentx snapshot save --help' for usage")
-			case machine != "" && len(args) == 1:
-				return fail(exitUsage, "a name and --machine cannot both be given",
-					"give the name, or --machine to save the snapshot to the hub")
-			case machine != "":
-				return cloudOnly(machine)
 			case len(args) == 1:
 				return snapshotName(args[0])
 			}
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if machine != "" {
-				if force {
-					return fail(exitUsage, "--force overwrites a file, and --machine writes no file",
-						"drop --force: the cloud machine's branch takes a new commit on the one it holds")
-				}
-				return inv.exportToMachine(cmd.Context(), machine)
-			}
 			name := defaultSnapshot
 			if len(args) == 1 {
 				name = args[0]
@@ -248,7 +219,6 @@ func newSnapshotSaveCommand(inv *invocation) *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "replace the file when one of that name is there")
-	cmd.Flags().StringVar(&machine, "machine", "", "write the cloud machine's skills to the branch machines/cloud of the hub instead; only cloud is accepted")
 	// The long help names the file the export writes, which is known before
 	// the command runs: help is printed before the root's PersistentPreRunE
 	// resolves the directories, so it resolves them itself.
@@ -277,10 +247,7 @@ func (inv *invocation) exportHelp() string {
 		"The snapshot goes to the library, as snapshot.json or as <name>.json:\n" +
 		file + "\n" +
 		"The snapshot keeps each MCP server's command, arguments and URL as written,\n" +
-		"which can hold a token. Keep it private.\n\n" +
-		"With --machine cloud, seed the cloud machine with this machine's skills: the\n" +
-		"skills with their versions and placements, the hub and the copy settings are\n" +
-		"committed to the branch machines/cloud of the hub, and nothing else."
+		"which can hold a token. Keep it private."
 }
 
 // snapshotName holds the name of a snapshot to a file name the library can
@@ -302,23 +269,6 @@ func snapshotName(name string) error {
 // <name>.json in the library, beside the skills.
 func (inv *invocation) snapshotPath(name string) string {
 	return filepath.Join(inv.dirs.Library, name+".json")
-}
-
-// importArgs holds import to one place a snapshot is read from: a file,
-// the one argument, or the cloud machine's branch, named with --machine,
-// and never both.
-func importArgs(args []string, machine string) error {
-	switch {
-	case machine != "" && len(args) > 0:
-		return fail(exitUsage, "a file and --machine cannot both be given",
-			"give the file, or --machine to apply the snapshot from the hub")
-	case machine != "":
-		return cloudOnly(machine)
-	case len(args) != 1:
-		return fail(exitUsage, "snapshot apply takes one argument, the file to read, or --machine cloud",
-			"run 'agentx snapshot apply --help' for usage")
-	}
-	return nil
 }
 
 // export writes the snapshot to path, a file in the library.
@@ -380,6 +330,7 @@ func (inv *invocation) snapshot(ctx context.Context) (snapshot, error) {
 	}
 	s.Telemetry = ""    // consent is this machine's own: a snapshot never carries it
 	s.SkillsFolder = "" // a path never leaves the machine
+	keepReach(&s, home.Settings{})
 	return snapshot{
 		SchemaVersion:  snapshotSchemaVersion,
 		Machine:        &exportMachine{ID: id, Label: inv.label(s)},
@@ -418,41 +369,33 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 		}
 		rec, ok := sc.records[lib.Name]
 		if ok && rec.Kind == lineage.KindManaged && !rec.HasImport {
-			// An import branch whose lineage cannot be read names no
-			// source, and an entry with no source is a hub skill
-			// to the reader, which would look for it under skills/. The
-			// snapshot cannot say what it is, so it is left out and said out
-			// loud, as a name the library cannot hold is.
+			// An import branch whose lineage cannot be read names no source,
+			// and an entry with no source is a skill of this machine to the
+			// reader. The snapshot cannot say what it is, so it is left out
+			// and said out loud, as a name the library cannot hold is.
 			inv.out.warn("left " + sanitised(rec.Ref) + " out of the snapshot: its commit names no source it was imported from")
 			continue
 		}
-		entry := skillFromLibrary(lib, rec, ok, sc.sources, sc.hub, inv.placements(inventory, lib, sc.modes), observation{}).LibraryEntry
-		e := snapshotSkill{
-			Name: entry.Name, Kind: entry.Kind,
-			Source: entry.Source, Subpath: entry.Subpath, Upstream: entry.Upstream, UpstreamSubpath: entry.UpstreamSubpath,
-			SourceHash: entry.SourceHash,
-			Placements: placementIDs(entry.Placements),
-		}
-		if ok {
-			e.Commit = rec.Commit
-			if rec.Kind == lineage.KindManaged && e.Subpath != nil && e.SourceHash != "" {
-				e.SourceCommit = inv.sourceCommitOf(ctx, rec, installs)
-			}
+		e := snapshotSkill{Name: lib.Name, Kind: eventKind(rec.Kind), Commit: rec.Commit, Placements: placementIDs(inv.placements(inventory, lib, sc.modes))}
+		if ok && rec.Kind == lineage.KindManaged {
+			e.Source, e.Subpath, e.SourceHash = rec.Import.Source, ptr(rec.Import.Path), rec.Import.Hash
+			e.SourceCommit = inv.sourceCommitOf(ctx, rec, installs)
 		}
 		skills = append(skills, e)
 	}
 	return skills
 }
 
-// sourceCommitOf is a commit of the source of the managed skill rec that
-// holds its base version: the one installs records for the version this
-// machine last installed or updated it to, when that is the base version
-// still, else the commit this machine last fetched when it holds it, and
+// sourceCommitOf is a commit of the source of the managed skill rec, or of the
+// fork whose base version rec is, that holds its base version: the one
+// installs records for the version this machine last installed or updated it
+// to, when that is the base version still, else the commit this machine last fetched when it holds it, and
 // "" when neither does.
 func (inv *invocation) sourceCommitOf(ctx context.Context, rec lineage.Record, installs []home.Install) string {
 	for _, in := range installs {
-		if in.Source == rec.Import.Source && in.Dir == rec.Import.Dir() &&
-			in.Hash == rec.Import.Hash && lineage.IsObjectID(in.SourceCommit) {
+		same := in.Source == rec.Import.Source && in.Dir == rec.Import.Dir() ||
+			rec.Kind == lineage.KindFork && in.Source == "" && in.Name == rec.Name
+		if same && in.Hash == rec.Import.Hash && lineage.IsObjectID(in.SourceCommit) {
 			return in.SourceCommit
 		}
 	}

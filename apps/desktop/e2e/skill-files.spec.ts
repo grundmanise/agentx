@@ -45,7 +45,7 @@ const pane = (page: Page, name: string) =>
     .getByRole("article", { name });
 const files = (page: Page, name: string) =>
   pane(page, name).getByRole("region", { name: "Files" });
-/** The row of one file in the FILES list. */
+/** The row of one file in the Files list. */
 const fileRow = (where: Locator, path: string) =>
   where.getByRole("button", { exact: true, name: path });
 /** What the row of one file shows over its button: its path, its status and its line count. */
@@ -307,7 +307,7 @@ test("a modified skill of a source: its edits labelled and tinted, against the v
   ]);
 });
 
-test("a modified hub skill compares with what was last published", async ({
+test("a modified skill of this machine compares with what was last published", async ({
   cli,
   page,
 }) => {
@@ -457,7 +457,7 @@ test("each file on disk can be shown in the file manager from its row", async ({
     "/home/me/.claude/plugins/acme-tools/skills/commit-helper/reference/forms.md",
   ]);
 
-  // A hub skill is shown at its library entry too, which leads to its skill folder.
+  // A skill of this machine is shown at its library entry too, which leads to its skill folder.
   await row(page, "pdf-letters").click();
   await reveal(files(page, "pdf-letters"), "SKILL.md").click();
   expect(cli.reveals.at(-1)).toEqual([`${libraryPath}/pdf-letters/SKILL.md`]);

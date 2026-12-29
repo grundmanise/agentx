@@ -30,7 +30,6 @@ import { useUnseenSources } from "#/screens/sources/new-skills.ts";
 import { OpenSource } from "#/screens/sources/open-source.tsx";
 import {
   count,
-  installableCards,
   listingCards,
   pageRef,
   nameOrder,
@@ -39,7 +38,6 @@ import {
   resultCards,
   sameName,
   sourcePills,
-  HUB_SKILLS,
 } from "#/screens/sources/projection.ts";
 import type {
   AddPlan,
@@ -51,7 +49,7 @@ import { SelectAllRow } from "#/screens/sources/select-all-row.tsx";
 import { SkillList } from "#/screens/sources/skill-list.tsx";
 import { SourceRow } from "#/screens/sources/source-row.tsx";
 import { asOneUpdate, search, withUpdate } from "#/store/feed.ts";
-import { loadInstallable, loadLabel, loadListing } from "#/store/loaders.ts";
+import { loadListing } from "#/store/loaders.ts";
 import { cancelCommand, agentx, usePending } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 import type { Listing } from "#/store/store.ts";
@@ -69,16 +67,12 @@ const noCards: SkillCard[] = [];
 type Selection = ReadonlyMap<string, SkillCard>;
 const noSelection: Selection = new Map();
 
-/** The label of the read that fills Hub, for `usePending`. */
-const HUB_LOADING = loadLabel(["skill", "list", "--remote"]);
-
 /** Whether the pill that was open is gone, its source removed. */
 const isGone = (open: string | undefined, pills: SourcePill[]) =>
   open !== undefined && !pills.some((p) => p.key === open);
 
 /**
- * The open pill: the one the user opened, or else the first shared source, Hub when there is none,
- * also once the one opened was removed.
+ * The open pill: the one the user opened, or else the first, also once the one opened was removed.
  * `onGone` runs when the pill open at the last render is gone, its source removed.
  */
 const useOpenPill = (
@@ -87,10 +81,7 @@ const useOpenPill = (
   onGone: () => void
 ) => {
   const [lastOpen, setLastOpen] = useState<string | undefined>();
-  const pill =
-    pills.find((p) => p.key === active) ??
-    pills.find((p) => p.key !== HUB_SKILLS) ??
-    pills[0];
+  const pill = pills.find((p) => p.key === active) ?? pills[0];
   if (isGone(lastOpen, pills)) {
     onGone();
   }
@@ -101,37 +92,24 @@ const useOpenPill = (
 };
 
 /**
- * Loads what the open pill lists. A source's listing is asked for with each inventory, which
- * reads it only when the inventory gives the source a commit the listing held is not of. Hub's
- * skills are read when the user did not open it, as when it is the first pill.
+ * Loads what the open pill lists. Its listing is asked for with each inventory, which reads it only
+ * when the inventory gives the source a commit the listing held is not of.
  */
-const useOpenListing = (key: string | undefined, opened?: string) => {
+const useOpenListing = (key: string | undefined) => {
   const inventory = useAppStore((s) => s.inventory);
   useEffect(() => {
-    if (key === undefined || inventory === undefined) {
-      return;
-    }
-    if (key !== HUB_SKILLS) {
+    if (key !== undefined && inventory !== undefined) {
       void loadListing(key);
-    } else if (key !== opened) {
-      void loadInstallable();
     }
-  }, [key, opened, inventory]);
+  }, [key, inventory]);
 };
 
 /**
  * Refresh all: one `source fetch --all`. The inventory that follows gives each source's commit
- * and skill count. Hub lists your skills from `skill list --remote`, so they are read again,
- * whenever there is a hub.
+ * and skill count.
  */
 const refreshAll = async () => {
-  const outcome = await agentx(["source", "fetch", "--all"], {
-    label: REFRESH_ALL_LABEL,
-  });
-  const sources = sourcesOf(useAppStore.getState());
-  if (outcome.exitCode !== null && sources.some((s) => s.hub === true)) {
-    await loadInstallable();
-  }
+  await agentx(["source", "fetch", "--all"], { label: REFRESH_ALL_LABEL });
 };
 
 /** The pills, with the source Add source just added until the inventory lists it. */
@@ -147,42 +125,24 @@ const usePills = (sources: Source[]) => {
   return { pills, setJustAdded };
 };
 
-/**
- * Your skills on the hub a search matched: the matches under the hub's URL that this machine can
- * install, each with what the answer says of it.
- */
-const hubMatches = (results: SearchResult[], hub: string) =>
-  results.flatMap((r) =>
-    r.source === hub && r.installable !== undefined
-      ? [{ ...r.installable, name: r.name }]
-      : []
-  );
-
 /** Each pill's count of matches, by its key, in place of its skill count. */
 const matchCounts = (pills: SourcePill[], results: SearchResult[]) =>
   new Map(
-    pills.map((p) => [
-      p.key,
-      p.key === HUB_SKILLS
-        ? hubMatches(results, p.source.url).length
-        : results.filter((r) => r.source === p.url).length,
-    ])
+    pills.map((p) => [p.key, results.filter((r) => r.source === p.url).length])
   );
 
-/** The cards of a search's matches in the pill's source, or of your skills on the hub, A to Z. */
+/** The cards of a search's matches in the pill's source, A to Z. */
 const matchedCards = (
   pill: SourcePill,
   results: SearchResult[],
   library: LibraryEntry[]
 ): SkillCard[] =>
   nameOrder(
-    pill.key === HUB_SKILLS
-      ? installableCards(hubMatches(results, pill.source.url), library)
-      : resultCards(
-          results.filter((r) => r.source === pill.url),
-          library,
-          () => pageRef(pill.source)
-        )
+    resultCards(
+      results.filter((r) => r.source === pill.url),
+      library,
+      () => pageRef(pill.source)
+    )
   );
 
 /**
@@ -233,9 +193,6 @@ const isListed = (
 
 const noAll: ReadonlyMap<string, SkillCard[]> = new Map();
 
-/** The source a pill's cards carry: its URL, or Hub's key. */
-const sourceOf = (pill: SourcePill) => pill.url ?? HUB_SKILLS;
-
 /** The listings of `allOf` whose source `keep` keeps. */
 const only = (
   allOf: ReadonlyMap<string, SkillCard[]>,
@@ -255,19 +212,17 @@ const without = (selection: Selection, drop: (card: SkillCard) => boolean) => {
 
 /**
  * The Sources screen, under Skills: Refresh all and Add source, the sources as pills, the card of the open one with its facts,
- * Refresh and Remove, its skills as a list to open and select, search across every shared source through
+ * Refresh and Remove, its skills as a list to open and select, search across every source through
  * serve, whose matches the pills count and the list shows source by source, and the floating bar that installs the selection with `skill add`. Every list comes from the
  * CLI: the app never filters a listing itself.
  */
 export const SourcesScreen = () => {
   const sources = useAppStore(sourcesOf);
   const listings = useAppStore((s) => s.listings);
-  const installable = useAppStore((s) => s.installable);
   const library = useAppStore((s) => s.inventory?.library) ?? noEntries;
   const adding = usePending(ADD_LABEL);
   const addingLinks = useAddingSources((s) => s.links);
-  // Pending from the fetch until your skills are read again.
-  const [refreshing, setRefreshing] = useState(false);
+  const refreshing = usePending(REFRESH_ALL_LABEL);
 
   // The pill the user opened; before any, the first pill is open.
   const [active, setActive] = useState<string | undefined>();
@@ -306,12 +261,12 @@ export const SourcesScreen = () => {
     // A late preselection of a source just added must not land on the next one.
     opened.current = "";
     setActive(undefined);
-    const kept = new Set(pills.map(sourceOf));
+    const kept = new Set(pills.map((p) => p.url));
     setSelection((prev) => without(prev, (c) => !kept.has(c.source)));
     setAllOf((prev) => only(prev, (source) => kept.has(source)));
   });
 
-  useOpenListing(activePill?.key, active);
+  useOpenListing(activePill?.key);
 
   const unseenSources = useUnseenSources(activePill, query);
 
@@ -324,20 +279,12 @@ export const SourcesScreen = () => {
   };
 
   /** Makes `key` the open pill; the selection and a search stay. */
-  const select = (key: string) => {
+  const open = (key: string) => {
     opened.current = key;
     setActive(key);
     setPreselect(undefined);
     setNow(Date.now());
   };
-  const open = (key: string) => {
-    select(key);
-    // Opening Hub reads your skills again; a source's listing follows the open pill.
-    if (key === HUB_SKILLS) {
-      void loadInstallable();
-    }
-  };
-
   // View source on a skill group opens its source's pill, in place of a search.
   useRouteSource((url) => {
     const pill = pills.find((p) => p.url === url);
@@ -355,9 +302,7 @@ export const SourcesScreen = () => {
     results === undefined ? undefined : matchCounts(pills, results);
 
   const listing =
-    activePill === undefined || activePill.key === HUB_SKILLS
-      ? undefined
-      : listings[activePill.key];
+    activePill === undefined ? undefined : listings[activePill.key];
   const shownCards = (): SkillCard[] => {
     if (activePill === undefined) {
       return noCards;
@@ -365,12 +310,7 @@ export const SourcesScreen = () => {
     if (results !== undefined) {
       return matchedCards(activePill, results, library);
     }
-    if (activePill.key === HUB_SKILLS) {
-      return installable === undefined
-        ? noCards
-        : nameOrder(installableCards(installable, library));
-    }
-    return listing === undefined || activePill.url === undefined
+    return listing === undefined
       ? noCards
       : nameOrder(
           listingCards(
@@ -389,14 +329,13 @@ export const SourcesScreen = () => {
           {
             cards: shown,
             label: activePill.label,
-            source: activePill.url ?? HUB_SKILLS,
+            source: activePill.url,
           },
         ];
   const allCards = groups.flatMap((g) => g.cards);
   const selectable = allCards.filter((c) => c.status === undefined);
   const selectedCount = selectable.filter((c) => selection.has(c.key)).length;
   const selectableCount = oneOfEachName(selectable).length;
-  const loading = usePending(activeKey === HUB_SKILLS ? HUB_LOADING : "");
 
   // Each settled query asks serve once; the answer to the latest request replaces the listing.
   useEffect(() => {
@@ -423,10 +362,8 @@ export const SourcesScreen = () => {
 
   const onRefreshAll = async () => {
     changeQuery("");
-    setRefreshing(true);
-    // The command and the read never reject: a failure is an outcome.
+    // The command never rejects: a failure is an outcome.
     await refreshAll();
-    setRefreshing(false);
   };
 
   const toggleCard = (card: SkillCard) => {
@@ -455,7 +392,7 @@ export const SourcesScreen = () => {
       return next;
     });
     if (results === undefined && activePill !== undefined) {
-      const source = sourceOf(activePill);
+      const source = activePill.url;
       setAllOf((prev) => new Map(prev).set(source, shown));
     }
   };
@@ -473,7 +410,7 @@ export const SourcesScreen = () => {
     const showing = new Set(shown.map((c) => c.key));
     setSelection((prev) => without(prev, (c) => showing.has(c.key)));
     if (results === undefined && activePill !== undefined) {
-      const source = sourceOf(activePill);
+      const source = activePill.url;
       setAllOf((prev) => only(prev, (s) => s !== source));
     }
   };
@@ -646,7 +583,7 @@ export const SourcesScreen = () => {
     if (opened.current !== before) {
       return;
     }
-    select(source.id);
+    open(source.id);
     changeQuery("");
     setPreselect(source.id);
   };
@@ -658,17 +595,12 @@ export const SourcesScreen = () => {
     if (results !== undefined) {
       return shown.length === 0 ? "No skills match" : undefined;
     }
-    if (loading || activePill === undefined) {
+    if (activePill === undefined || listing === undefined || shown.length > 0) {
       return undefined;
     }
-    if (activePill.key === HUB_SKILLS) {
-      return installable !== undefined && shown.length === 0
-        ? "Every skill on your hub is on this machine"
-        : undefined;
-    }
-    return listing !== undefined && shown.length === 0
-      ? "No skills in this source"
-      : undefined;
+    return activePill.source.access === "writable"
+      ? "This source is empty. Publish a skill to it from Skills."
+      : "This source has no skills yet";
   };
   const emptyText = empty();
 
@@ -678,11 +610,12 @@ export const SourcesScreen = () => {
         ref={scroller}
         className="pt-page-top px-page pb-page gap-page-title flex min-h-0 flex-1 flex-col overflow-auto"
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-end justify-between gap-4">
           <h1 className="type-page-title text-text-primary m-0">Sources</h1>
           <div className="gap-button flex items-center">
             <Button
               variant="secondary"
+              size="sm"
               track="sources.refresh-all"
               aria-busy={refreshing}
               disabled={refreshing || pills.length === 0}
@@ -690,11 +623,12 @@ export const SourcesScreen = () => {
                 void onRefreshAll();
               }}
             >
-              {refreshing ? <Spinner /> : <RefreshIcon />}
+              {refreshing ? <Spinner /> : <RefreshIcon size="sm" />}
               Refresh all
             </Button>
             <Button
               variant="secondary"
+              size="sm"
               track="sources.add"
               onClick={() => {
                 setDialogOpen(true);

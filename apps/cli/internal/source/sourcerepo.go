@@ -13,13 +13,13 @@ import (
 )
 
 // ReposDir is the directory of agentx home that holds one bare repository
-// per shared source, see RepoDir.
+// per source, see RepoDir.
 func ReposDir(homeDir string) string { return filepath.Join(homeDir, "sources") }
 
-// RepoDir is the repository of the shared source with id: its remote, its
+// RepoDir is the repository of the source with id: its remote, its
 // fetched ref and the objects a fetch brought. A source lives here and not
-// in the store, so that the store holds only the user's own skills and the
-// hub, and removing a source removes everything it brought. It holds every
+// in the store, so that the store holds only the user's own skills, and
+// removing a source removes everything it brought. It holds every
 // object it reads, so that no cleanup of the store can take one from it.
 func RepoDir(homeDir, id string) string { return filepath.Join(ReposDir(homeDir), id+".git") }
 

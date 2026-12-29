@@ -155,7 +155,7 @@ export const importOf = (row: SkillRow): Importability | undefined => {
       // Importing the library skill of this name places it over this folder.
       return { args: adoptLine(folder) };
     }
-    case "hub": {
+    case "machine": {
       return {
         inTheWay: folder,
         why: `Your library already has a skill named ${folder}. Rename this skill to import it`,
@@ -178,8 +178,8 @@ export const importOf = (row: SkillRow): Importability | undefined => {
  * `skill import` has no way to take it:
  *
  * - a skill another tool recorded, which the CLI can adopt, is installed from its source, or
- *   becomes a hub skill with its files as they are when the record names none;
- * - a library skill no tool recorded becomes a hub skill in its place;
+ *   becomes a skill of this machine with its files as they are when the record names none;
+ * - a library skill no tool recorded becomes a skill of this machine in its place;
  * - a skill a client holds as a real directory in its own skills directory is named by that
  *   directory, which moves into the library, unless the library holds another skill under that
  *   name.
@@ -221,7 +221,7 @@ export const lockOf = (row: SkillRow): Lock | undefined => {
         : { action: "adopt", reason: `${UNMANAGED}. Import it to manage` };
     }
     case "source":
-    case "hub": {
+    case "machine": {
       return undefined;
     }
     default: {

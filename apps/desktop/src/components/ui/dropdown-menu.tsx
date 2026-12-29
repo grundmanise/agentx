@@ -6,6 +6,14 @@
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import type { ReactNode } from "react";
 
+import {
+  MENU_CONTENT,
+  MENU_ITEM,
+  MENU_RADIO_GROUP,
+  MENU_RADIO_ITEM,
+  MENU_SEPARATOR,
+  MENU_SWATCH,
+} from "#/components/ui/menu-styles.ts";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 import type { OwnProps, PlacedProps } from "#/lib/utils.ts";
@@ -63,7 +71,7 @@ const DropdownMenuContent = ({
       sideOffset={4}
       // popover.window-inset
       collisionPadding={10}
-      className="rounded-menu border-overlay-border bg-overlay-bg shadow-menu min-w-menu max-h-menu max-w-menu p-menu z-50 flex flex-col overflow-y-auto border outline-none"
+      className={MENU_CONTENT}
       {...props}
     />
   </DropdownMenuPrimitive.Portal>
@@ -83,7 +91,7 @@ const DropdownMenuItem = ({
   <DropdownMenuPrimitive.Item
     {...trackAttribute(track)}
     data-slot="dropdown-menu-item"
-    className="rounded-menu-row focus:bg-menu-row-hover flex cursor-default flex-col items-start gap-0.5 px-2.5 py-2 outline-none select-none data-disabled:pointer-events-none data-disabled:opacity-30"
+    className={MENU_ITEM}
     {...props}
   />
 );
@@ -94,7 +102,7 @@ const DropdownMenuRadioGroup = ({
 }: OwnProps<typeof DropdownMenuPrimitive.RadioGroup>) => (
   <DropdownMenuPrimitive.RadioGroup
     data-slot="dropdown-menu-radio-group"
-    className="flex justify-between px-1.5 py-1"
+    className={MENU_RADIO_GROUP}
     {...props}
   />
 );
@@ -108,12 +116,10 @@ const DropdownMenuRadioItem = ({
   <DropdownMenuPrimitive.RadioItem
     {...trackAttribute(track)}
     data-slot="dropdown-menu-radio-item"
-    className="rounded-menu-row focus:bg-menu-row-hover group/swatch flex size-6 cursor-default items-center justify-center outline-none select-none"
+    className={MENU_RADIO_ITEM}
     {...props}
   >
-    <span className="rounded-set-dot group-data-[state=checked]/swatch:outline-text-primary flex group-data-[state=checked]/swatch:outline-2 group-data-[state=checked]/swatch:outline-offset-2 group-data-[state=checked]/swatch:outline-solid">
-      {children}
-    </span>
+    <span className={MENU_SWATCH}>{children}</span>
   </DropdownMenuPrimitive.RadioItem>
 );
 
@@ -121,7 +127,7 @@ const DropdownMenuRadioItem = ({
 const DropdownMenuLabel = ({ children }: { children: ReactNode }) => (
   <DropdownMenuPrimitive.Label
     data-slot="dropdown-menu-label"
-    className="type-caption text-text-caption px-2.5 pt-1.5 pb-1"
+    className="type-caption text-text-primary px-2.5 pt-1.5 pb-1"
   >
     {children}
   </DropdownMenuPrimitive.Label>
@@ -132,7 +138,7 @@ const DropdownMenuSeparator = ({
 }: OwnProps<typeof DropdownMenuPrimitive.Separator>) => (
   <DropdownMenuPrimitive.Separator
     data-slot="dropdown-menu-separator"
-    className="bg-overlay-border my-1 h-px"
+    className={MENU_SEPARATOR}
     {...props}
   />
 );

@@ -25,8 +25,8 @@ func (h *harness) trailer(rev, key string) string {
 // the skill's directory and carries the machine, laid out as its skill
 // folder, a directory in the library, a symlink in each
 // configuration with a skills directory of its own and none in the clients
-// that read Universal's. The listing calls it a managed skill with no source,
-// since no hub is set, and no upstream. One machine's user set a git identity, which
+// that read Universal's. The listing calls it a managed skill with no source
+// and no upstream. One machine's user set a git identity, which
 // the commit carries; the other's did not, and the machine's label stands
 // in.
 func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
@@ -43,7 +43,7 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 		equal(t, "kind", ev["kind"], lineage.KindManaged)
 		for _, key := range []string{"source", "upstream"} {
 			if _, ok := ev[key]; ok {
-				t.Errorf("a new skill with no hub set lists a %s: %v", key, ev[key])
+				t.Errorf("a new skill lists a %s: %v", key, ev[key])
 			}
 		}
 
@@ -78,10 +78,6 @@ func TestSkillNewCreatesAForkFromTheTemplate(t *testing.T) {
 		"Ada Lovelace <ada@example.com>|Ada Lovelace <ada@example.com>")
 	text := a.mustRun("skill", "new", "other")
 	contains(t, "the text output", text.stdout, "✓ created other in "+filepath.Join(a.library, "other")+": 3 placements\n")
-	// With no hub set the skill is created all the same, with one
-	// line saying how to publish it. That skill publish refuses until then is
-	// TestTheHubRemoteIsSetReplacedAndDetached's.
-	contains(t, "the hint", text.stdout, "No hub is set: run 'agentx source add <url> --hub', then 'agentx skill publish other' to publish it.")
 }
 
 // TestSkillNewRefusals refuses, in one home and changing nothing, a name
@@ -101,7 +97,7 @@ func TestSkillNewRefusals(t *testing.T) {
 		says string
 	}{
 		{[]string{"My_Skill"}, exitRefused, "My_Skill is not a valid skill name: " + forkNameRule},
-		{[]string{"shout"}, exitRefused, "the store already holds Shout as a skill of a shared source, which differs from shout only by case"},
+		{[]string{"shout"}, exitRefused, "the store already holds Shout as a skill of a source, which differs from shout only by case"},
 		{[]string{"taken"}, exitRefused, "the library already holds"},
 		{[]string{"fine", "--description", "two\nlines"}, exitUsage, "--description must be one line"},
 	} {

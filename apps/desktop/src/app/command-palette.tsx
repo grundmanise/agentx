@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { lastRoute } from "#/app/kept-screens.tsx";
-import { useSyncState } from "#/app/publish-status.tsx";
+import { usePublishItems } from "#/app/publish-status.tsx";
 import { allScreens } from "#/app/screens.ts";
 import { AddIcon } from "#/components/icons/add.tsx";
 import { ArrowUpIcon } from "#/components/icons/arrow-up.tsx";
@@ -37,7 +37,7 @@ import { refresh } from "#/store/feed.ts";
 export interface PaletteItem extends Tracked {
   /** Names the row among all others: two skills can share a name. */
   id: string;
-  group: "ACTIONS" | "GO TO" | "SKILLS";
+  group: "Actions" | "Go to" | "Skills";
   label: string;
   hint?: string;
   icon: IconComponent;
@@ -45,7 +45,7 @@ export interface PaletteItem extends Tracked {
 }
 
 /** The groups, top to bottom. */
-const groupOrder: PaletteItem["group"][] = ["ACTIONS", "GO TO", "SKILLS"];
+const groupOrder: PaletteItem["group"][] = ["Actions", "Go to", "Skills"];
 
 /** How many skills SKILLS lists while nothing is typed. */
 const SKILLS_UNFILTERED = 4;
@@ -77,7 +77,7 @@ const skillItems = (rows: SkillRow[]): PaletteItem[] =>
   groupRows(rows, "asc")
     .flatMap((g) => g.rows)
     .map((row) => ({
-      group: "SKILLS",
+      group: "Skills",
       hint: originOf(row),
       icon: SkillsIcon,
       id: `skill:${row.key}`,
@@ -89,9 +89,8 @@ const skillItems = (rows: SkillRow[]): PaletteItem[] =>
     }));
 
 /**
- * The ⌘K palette: ACTIONS, GO TO and SKILLS. Publish all shows while the title bar counts skills
- * to publish, and publishes the same skills as the title bar's Publish all. Check skills for
- * updates runs Check updates, which opens the Update skills dialog when it finds one. With nothing
+ * The ⌘K palette: Actions, Go to and Skills. Publish shows while skills are checked in the
+ * list of the title bar's publish status, and publishes them. Check skills for updates runs Check updates, which opens the Update skills dialog when it finds one. With nothing
  * typed, SKILLS lists the first four skills.
  */
 export const CommandPalette = ({
@@ -112,27 +111,26 @@ export const CommandPalette = ({
     setSearch("");
   }
   const rows = useSkillRows();
-  const sync = useSyncState();
-  const outgoing = sync?.kind === "hub" ? sync.outgoing : [];
+  const sync = usePublishItems();
+  const outgoing = sync?.filter((item) => item.checked) ?? [];
 
   const actions: PaletteItem[] = [];
-  const readOnly = sync?.kind === "hub" ? sync.readOnly : undefined;
-  if (outgoing.length > 0 && readOnly === undefined) {
+  if (outgoing.length > 0) {
     actions.push({
-      group: "ACTIONS",
+      group: "Actions",
       hint: skillsWord(outgoing.length),
       icon: ArrowUpIcon,
-      id: "action:publish-all",
-      label: "Publish all",
+      id: "action:publish",
+      label: "Publish",
       run: () => {
-        void publishAll(outgoing.map((skill) => skill.name));
+        void publishAll(outgoing);
       },
-      track: "palette.publish-all",
+      track: "palette.publish",
     });
   }
   actions.push(
     {
-      group: "ACTIONS",
+      group: "Actions",
       icon: AddIcon,
       id: "action:add-skill",
       label: "Add skill",
@@ -142,7 +140,7 @@ export const CommandPalette = ({
       track: "palette.add-skill",
     },
     {
-      group: "ACTIONS",
+      group: "Actions",
       icon: PencilIcon,
       id: "action:create-skill",
       label: "Create skill",
@@ -152,7 +150,7 @@ export const CommandPalette = ({
       track: "palette.create-skill",
     },
     {
-      group: "ACTIONS",
+      group: "Actions",
       icon: RefreshIcon,
       id: "action:check-updates",
       label: "Check skills for updates",
@@ -162,7 +160,7 @@ export const CommandPalette = ({
       track: "palette.check-updates",
     },
     {
-      group: "ACTIONS",
+      group: "Actions",
       icon: FolderIcon,
       id: "action:rescan",
       label: "Rescan this machine",
@@ -172,7 +170,7 @@ export const CommandPalette = ({
       track: "palette.rescan",
     },
     {
-      group: "ACTIONS",
+      group: "Actions",
       icon: ListIcon,
       id: "action:activity-log",
       label: "Show activity log",
@@ -183,7 +181,7 @@ export const CommandPalette = ({
     }
   );
   const goTo: PaletteItem[] = allScreens.map((s) => ({
-    group: "GO TO",
+    group: "Go to",
     icon: s.icon,
     id: `go:${s.path}`,
     label: s.label,

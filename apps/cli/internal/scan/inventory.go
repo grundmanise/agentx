@@ -20,7 +20,7 @@ type Options struct {
 	Project    string              // absolute project root; empty scans user scope only
 	Copies     []string            // configuration ids whose new placements are copies
 	CopyMode   map[string][]string // skill directory name to the configuration ids holding a copy
-	Origins    map[string]Origin   // library skill name to where it comes from, for the managed skills and the hub skills
+	Origins    map[string]Origin   // library skill name to where it comes from, for the managed skills
 	Library    bool                // also list the library's own directories, for an inventory that reports them
 	Hashes     *HashCache          // the content hashes of earlier scans; nil reads every skill's files
 }
@@ -77,8 +77,9 @@ type Settings struct {
 type Source struct {
 	ID            string `json:"id"`
 	URL           string `json:"url"`
+	Address       string `json:"address,omitempty"` // what git fetches from and pushes to, absent when it is the canonical URL
 	Alias         string `json:"alias,omitempty"`
-	Hub           bool   `json:"hub,omitempty"` // the hub
+	Default       bool   `json:"default,omitempty"` // the source a first publish goes to unless it names another
 	Pin           string `json:"pin,omitempty"`
 	Access        string `json:"access,omitempty"`         // writable, read-only or unknown; absent on a removal's event, which says only what went
 	AccessChecked string `json:"access_checked,omitempty"` // when access was last checked
@@ -86,7 +87,7 @@ type Source struct {
 	LastFetched   string `json:"last_fetched,omitempty"`
 	Added         string `json:"added,omitempty"`  // when the source was first added
 	Commit        string `json:"commit,omitempty"` // the fetched commit; absent when the store holds no ref
-	Skills        *int   `json:"skills,omitempty"` // how many skills it holds at its commit, absent before a fetch; under the subpath of a listing, how many the listing found; for the hub, its skill branches as its last fetch found them
+	Skills        *int   `json:"skills,omitempty"` // how many skills it holds at its commit, absent before a fetch; under the subpath of a listing, how many the listing found
 }
 
 // Configuration is one agent configuration on this machine, named by its
@@ -113,10 +114,10 @@ type AgentFiles struct {
 	LastChange *AgentChange `json:"last_change"` // the last one agentx recorded; null for none
 }
 
-// AgentChange is when an agent's files changed, and who changed them.
+// AgentChange is when an agent's files changed, and who changed an option.
 type AgentChange struct {
-	At string `json:"at"` // RFC 3339 in UTC
-	By string `json:"by"` // you or outside
+	At string `json:"at"`           // RFC 3339 in UTC
+	By string `json:"by,omitempty"` // you or outside; absent for an instructions file
 }
 
 // ReadsPlugin reports whether the agent reads the plugin folder at path.
@@ -144,8 +145,8 @@ type Skill struct {
 
 // The kinds of a skill's origin.
 const (
-	OriginSource  = "source"  // a skill of a shared source, installed into the library
-	OriginHub     = "hub"     // a hub skill
+	OriginSource  = "source"  // a skill of a source, installed into the library
+	OriginOwn     = "own"     // a skill of this machine, not published yet
 	OriginPlugin  = "plugin"  // a plugin's skill
 	OriginAgent   = "agent"   // a skill an agent client installed itself, in its built-in skills directory
 	OriginMachine = "machine" // every other skill, this machine's own
@@ -153,7 +154,7 @@ const (
 
 // SkillOrigin is where a skill comes from, the first part of its logical id.
 type SkillOrigin struct {
-	Kind          string `json:"kind"`                    // source, hub, plugin, agent or machine
+	Kind          string `json:"kind"`                    // source, own, plugin, agent or machine
 	Source        string `json:"source,omitempty"`        // the canonical URL, for a skill of a source
 	Plugin        string `json:"plugin,omitempty"`        // the plugin's logical id, for a plugin's skill
 	Configuration string `json:"configuration,omitempty"` // the configuration whose agent installed it, for an agent's skill
@@ -170,9 +171,9 @@ type SkillVersion struct {
 // scan names the library entry, every symlink that resolves to it and every
 // copy agentx keeps of it by.
 type Origin struct {
-	Kind   string // OriginSource or OriginHub
+	Kind   string // OriginSource or OriginOwn
 	Source string // the canonical URL, for OriginSource
-	Name   string // its name in its source, or the hub skill's name
+	Name   string // its name in its source, or the name of a skill of this machine
 }
 
 // The kinds of a skill occurrence or a library placement: what is at its
@@ -224,10 +225,9 @@ type LibraryEntry struct {
 	State           string             `json:"state,omitempty"`            // current or modified, for a managed skill whose directory is its checkout
 	Drift           []string           `json:"drift,omitempty"`            // the drift states beside state, for a managed skill
 	Candidate       *LibraryCandidate  `json:"candidate,omitempty"`        // the update the last check found, from its source or its upstream
-	HubAhead        *LibraryHubAhead   `json:"hub_ahead,omitempty"`        // what another machine published to the hub that a fork's branch lacks
 	PendingMerge    bool               `json:"pending_merge,omitempty"`    // an update left a merge pending, read from <agentx home>/merges/<name>
-	SkillFolder     string             `json:"skill_folder,omitempty"`     // a hub skill's skill folder as its library entry names it: the absolute path the entry is a symlink to, or the entry itself; while folder_missing, the path it expected
-	FolderMissing   bool               `json:"folder_missing,omitempty"`   // a hub skill whose skill folder is gone: its library entry, or the folder the entry is a symlink to
+	SkillFolder     string             `json:"skill_folder,omitempty"`     // the skill's folder as its library entry names it: the absolute path the entry is a symlink to, or, for a skill of this machine, the entry itself; while folder_missing, the path it expected
+	FolderMissing   bool               `json:"folder_missing,omitempty"`   // the folder the library entry is a symlink to is gone, or, for a skill of this machine, the entry itself
 	Placements      []LibraryPlacement `json:"placements"`
 }
 
@@ -267,16 +267,6 @@ type RefusedAdoption struct {
 // the content hash that version's import commit records.
 type LibraryCandidate struct {
 	ContentHash string `json:"content_hash"`
-}
-
-// LibraryHubAhead is what the hub holds of a fork that its branch here
-// lacks, as the last fetch of the hub left its remote-tracking branch: the
-// commits another machine published, which the hub step of the fork's
-// update takes in. Commit is that branch's tip, and Time its committer
-// time, when the other machine recorded it.
-type LibraryHubAhead struct {
-	Commit string `json:"commit"`
-	Time   string `json:"time,omitempty"` // RFC 3339 in UTC
 }
 
 // LibraryPlacement is one way a configuration sees a library skill: mode is
@@ -562,12 +552,12 @@ func (s *Scan) add(a pendingAdd) *Skill {
 	return node
 }
 
-// SourceSkillID is the logical id of the skill whose directory in the shared
+// SourceSkillID is the logical id of the skill whose directory in the
 // source with the canonical URL url is named dir.
 func SourceSkillID(url, dir string) string { return id("skill", OriginSource, url, dir) }
 
-// HubSkillID is the logical id of the hub skill called name.
-func HubSkillID(name string) string { return id("skill", OriginHub, name) }
+// OwnSkillID is the logical id of the skill of this machine called name.
+func OwnSkillID(name string) string { return id("skill", OriginOwn, name) }
 
 // MachineSkillID is the logical id of the machine's own skill whose
 // directory is named dir, on the machine with the id machine.
@@ -602,8 +592,8 @@ func (s *Scan) origin(a pendingAdd, kind string) (logical, name string, origin S
 		switch o := s.Origins[lib]; o.Kind {
 		case OriginSource:
 			return SourceSkillID(o.Source, o.Name), o.Name, SkillOrigin{Kind: OriginSource, Source: o.Source}
-		case OriginHub:
-			return HubSkillID(o.Name), o.Name, SkillOrigin{Kind: OriginHub}
+		case OriginOwn:
+			return OwnSkillID(o.Name), o.Name, SkillOrigin{Kind: OriginOwn}
 		}
 	}
 	return MachineSkillID(s.MachineID, name), name, SkillOrigin{Kind: OriginMachine}

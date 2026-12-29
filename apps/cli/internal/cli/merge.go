@@ -282,8 +282,8 @@ func mergedFiles(ctx context.Context, r *gitx.Runner, gitDir, dir string, m line
 // pendingMergeOf is the merge pending in a checkout, as readMerge read it
 // into s, for the skill whose branch is rec: a managed skill's mine is
 // committed on its base, mine's parent; a fork's base is the import its
-// tip records, or, for a merge of two of its histories, as the hub step
-// starts, the base git finds in them, as its update merged them.
+// tip records, or, for a completed merge merged again, the base git finds
+// in the two, see remergeIn.
 func pendingMergeOf(ctx context.Context, r *gitx.Runner, gitDir string, rec lineage.Record, s pendingState) (lineage.Merge, error) {
 	m := lineage.Merge{Base: s.base, Mine: s.mine, Theirs: s.theirs}
 	if rec.Kind != lineage.KindFork {
@@ -300,8 +300,7 @@ func pendingMergeOf(ctx context.Context, r *gitx.Runner, gitDir string, rec line
 }
 
 // mergeBase is git's merge base of the commits a and b, "" when their
-// histories share no commit, as two machines that each created a hub skill
-// of one name leave.
+// histories share no commit, as a commit made with git can.
 func mergeBase(ctx context.Context, r *gitx.Runner, gitDir, a, b string) (string, error) {
 	out, status, err := r.IsolatedStatus(ctx, gitDir, 1, "merge-base", a, b)
 	if err != nil || status != 0 {

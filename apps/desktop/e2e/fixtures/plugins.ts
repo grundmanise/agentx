@@ -100,7 +100,7 @@ const declaration = (
   ...overrides,
 });
 
-/** The server acme-tools provides. Its name sorts last, so the MCP servers row is below the fold. */
+/** The server acme-tools provides. Its name sorts last, so the MCPs row is below the fold. */
 export const TEAM_DB = "team-db";
 
 const teamDb: McpServer = {

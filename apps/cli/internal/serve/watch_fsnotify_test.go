@@ -3,6 +3,7 @@
 package serve
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -69,4 +70,17 @@ func TestWatcherSeesARenamedSkillsFolderComeBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	signaled("a write in the returned folder")
+
+	commit := filepath.Join(skills, "commit")
+	if err := os.Mkdir(filepath.Join(agent, "next"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.Rename(commit, filepath.Join(agent, "old")), os.Rename(filepath.Join(agent, "next"), commit)); err != nil {
+		t.Fatal(err)
+	}
+	signaled("another folder put in its place")
+	if err := os.WriteFile(filepath.Join(commit, "SKILL.md"), []byte("y"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	signaled("a write in the new folder")
 }

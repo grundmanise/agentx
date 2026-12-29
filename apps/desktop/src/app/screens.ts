@@ -26,7 +26,7 @@ export interface Screen {
  */
 export const SOURCES_PATH = "/sources";
 
-/** Sidebar order: Skills with Sources under it, Agents, MCP servers, Plugins, Settings. */
+/** Sidebar order: Skills with Sources under it, Agents, MCPs, Plugins, Settings. */
 export const screens: Screen[] = [
   {
     children: [
@@ -45,7 +45,7 @@ export const screens: Screen[] = [
   { icon: AgentsIcon, label: "Agents", path: "/agents", track: "agents" },
   {
     icon: ServersIcon,
-    label: "MCP servers",
+    label: "MCPs",
     path: "/servers",
     track: "mcp-servers",
   },
@@ -68,7 +68,7 @@ export const allScreens: Screen[] = screens.flatMap((s) => [
 export const titles: Record<string, string> = {
   "/agents": "Agents",
   "/plugins": "Plugins",
-  "/servers": "MCP servers",
+  "/servers": "MCPs",
   "/settings": "Settings",
   "/skills": "Skills",
   [SOURCES_PATH]: "Sources",

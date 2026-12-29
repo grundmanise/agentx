@@ -1,25 +1,28 @@
 // The card of the open source on the Sources screen (DESIGN.md §6 "Source card"): its owner's
-// tile, its name, a Read-only tag when access is limited, its full URL with its pin beneath,
-// which opens the repository in the browser, Refresh and Remove, and a strip of facts from
-// `source list` and its listing. The name, the URL and the facts' values are selectable.
-// The Hub card has no Remove: Settings manages the hub.
+// tile, its name, a Default tag on the source a first publish goes to, a Writable or Read-only
+// tag, its full URL with its pin beneath, which opens the repository in the browser, Refresh and
+// Remove, a menu that makes a writable source the Default, and a strip of facts from the inventory
+// and its listing. The name, the URL and the facts' values are selectable.
 import type { Ref } from "react";
 
 import type { Source } from "#/cli/events.gen.ts";
+import { MoreIcon } from "#/components/icons/more.tsx";
 import { RefreshIcon } from "#/components/icons/refresh.tsx";
 import { MorphButton } from "#/components/morph-button.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "#/components/ui/dropdown-menu.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { cn } from "#/lib/utils.ts";
 import { shortId, shortSource } from "#/screens/skills/projection.ts";
-import {
-  fetchedFact,
-  ownerInitial,
-  webUrl,
-} from "#/screens/sources/projection.ts";
+import { fetchedFact, webUrl } from "#/screens/sources/projection.ts";
 
 /** The source as `source add` takes it: its URL, with `#<pin>` when pinned. */
 const fullSource = (source: Source) =>
@@ -81,12 +84,50 @@ const SourceUrl = ({ source }: { source: Source }) => {
   );
 };
 
+/** The card's menu: Make default, or Stop using as default on the Default. */
+const DefaultMenu = ({
+  source,
+  busy,
+  onChange,
+}: {
+  source: Source;
+  busy: boolean;
+  onChange: () => void;
+}) => (
+  <DropdownMenu>
+    <DropdownMenuTrigger asChild>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        track="source-detail.menu"
+        aria-label="More actions"
+        aria-busy={busy ? true : undefined}
+        disabled={busy}
+      >
+        {busy ? <Spinner /> : <MoreIcon />}
+      </Button>
+    </DropdownMenuTrigger>
+    <DropdownMenuContent>
+      <DropdownMenuItem
+        track="source-detail.toggle-default"
+        onSelect={onChange}
+      >
+        <span className="type-body text-text-primary">
+          {source.default === true ? "Stop using as default" : "Make default"}
+        </span>
+      </DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>
+);
+
 export const SourceDetail = ({
   source,
   skills,
   now,
   refreshing,
   onRefresh,
+  changingDefault,
+  onChangeDefault,
   removing,
   onRemove,
   removeRef,
@@ -99,10 +140,14 @@ export const SourceDetail = ({
   /** The source is being fetched again. */
   refreshing: boolean;
   onRefresh: () => void;
+  /** The source is being made the Default, or no longer it. */
+  changingDefault: boolean;
+  /** Makes the source the Default, or no longer it. */
+  onChangeDefault: () => void;
   /** The source is being removed. */
-  removing?: boolean;
-  /** Opens the Remove dialog; absent for the hub. */
-  onRemove?: () => void;
+  removing: boolean;
+  /** Opens the Remove dialog. */
+  onRemove: () => void;
   /** The Remove button, which focus returns to when its dialog closes. */
   removeRef?: Ref<HTMLButtonElement>;
 }) => (
@@ -111,12 +156,6 @@ export const SourceDetail = ({
     className="rounded-source-card border-source-card-border bg-source-card-bg flex flex-col border"
   >
     <div className="flex items-start gap-3.5 px-5 pt-4.5">
-      <span
-        aria-hidden
-        className="rounded-source-card-tile bg-source-card-tile-bg text-source-card-tile-text type-source-name flex size-9 flex-none items-center justify-center"
-      >
-        {ownerInitial(source.url)}
-      </span>
       <div className="flex min-h-9 min-w-0 flex-1 flex-col justify-center gap-0.5">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h2
@@ -125,6 +164,10 @@ export const SourceDetail = ({
           >
             {shortSource(source.url)}
           </h2>
+          {source.default === true && <Badge tone="neutral">Default</Badge>}
+          {source.access === "writable" && (
+            <Badge tone="neutral">Writable</Badge>
+          )}
           {source.access === "read-only" && (
             <Badge tone="neutral">Read-only</Badge>
           )}
@@ -143,20 +186,25 @@ export const SourceDetail = ({
           {refreshing ? <Spinner /> : <RefreshIcon size="sm" />}
           Refresh
         </Button>
-        {onRemove !== undefined && (
-          <MorphButton
-            morph={removing === true}
-            ref={removeRef}
-            variant="danger"
-            size="sm"
-            track="source-detail.remove"
-            aria-busy={removing}
-            disabled={removing}
-            onClick={onRemove}
-          >
-            {removing === true && <Spinner />}
-            Remove
-          </MorphButton>
+        <MorphButton
+          morph={removing}
+          ref={removeRef}
+          variant="danger-quiet"
+          size="sm"
+          track="source-detail.remove"
+          aria-busy={removing}
+          disabled={removing}
+          onClick={onRemove}
+        >
+          {removing && <Spinner />}
+          Remove
+        </MorphButton>
+        {(source.access === "writable" || source.default === true) && (
+          <DefaultMenu
+            source={source}
+            busy={changingDefault}
+            onChange={onChangeDefault}
+          />
         )}
       </div>
     </div>
@@ -165,11 +213,16 @@ export const SourceDetail = ({
         label="Skills"
         value={skills === undefined ? NONE : String(skills)}
       />
-      <Fact label="Branch" value={source.default_branch ?? NONE} />
-      <Fact
-        label="Commit"
-        value={source.commit === undefined ? NONE : shortId(source.commit)}
-      />
+      {source.default_branch !== undefined && (
+        <Fact label="Branch" value={source.default_branch} />
+      )}
+      {/* An empty repository has no commit. */}
+      {(skills !== 0 || source.default_branch !== undefined) && (
+        <Fact
+          label="Commit"
+          value={source.commit === undefined ? NONE : shortId(source.commit)}
+        />
+      )}
       <Fact
         label="Fetched"
         value={fetchedFact(source.last_fetched, now)}

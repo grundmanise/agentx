@@ -10,7 +10,7 @@ import { openForAgent } from "#/lib/agent-route.ts";
 import { useOnNewKey } from "#/lib/new-key.ts";
 import { plural } from "#/lib/plural.ts";
 import { cn } from "#/lib/utils.ts";
-import { configCell, instructionsCell } from "#/screens/agents/counts.ts";
+import { instructionsCell } from "#/screens/agents/counts.ts";
 import type { Counts, FilesCell } from "#/screens/agents/counts.ts";
 import type { AgentTab } from "#/screens/agents/open.ts";
 import { useShownPath } from "#/screens/agents/paths.ts";
@@ -21,7 +21,7 @@ import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
 /** What the counts of an agent count, and the screen each opens. */
 const countKinds = [
   { kind: "skills", noun: "skill", path: "/skills" },
-  { kind: "servers", noun: "server", path: "/servers" },
+  { kind: "servers", noun: "MCP", path: "/servers" },
   { kind: "plugins", noun: "plugin", path: "/plugins" },
 ] as const;
 
@@ -87,7 +87,7 @@ const OpenCell = ({
   </td>
 );
 
-/** The Instructions or the Config of an agent: a control only where there is something to open. */
+/** The Instructions of an agent: a control only where there is something to open. */
 const FilesOf = ({
   cell,
   ...open
@@ -139,9 +139,8 @@ export const AgentRow = ({
       aria-label={c.name}
       data-agent={c.id}
       className={cn(
-        "group/row grid-cols-agent px-table-row type-secondary text-text-hint hover:bg-table-row-hover relative grid cursor-pointer scroll-mt-10 items-center gap-x-4 py-3",
-        open &&
-          "bg-table-row-hover before:bg-row-selected-bar before:absolute before:inset-y-0 before:left-0 before:w-0.5"
+        "group/row grid-cols-agent px-table-row type-secondary text-text-hint relative grid cursor-pointer scroll-mt-10 items-center gap-x-4 py-3",
+        open ? "bg-row-selected-bg" : "hover:bg-table-row-hover"
       )}
     >
       <td className="flex min-w-0 items-center gap-3.5 p-0">
@@ -184,14 +183,6 @@ export const AgentRow = ({
         track="agents.open-instructions"
         onOpen={() => {
           onOpen("instructions");
-        }}
-      />
-      <FilesOf
-        cell={configCell(c)}
-        label={`Config of ${c.name}`}
-        track="agents.open-config"
-        onOpen={() => {
-          onOpen("config");
         }}
       />
       {last === undefined ? (

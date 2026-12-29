@@ -53,18 +53,13 @@ func TestSkillListReportsManagedAndUnmanaged(t *testing.T) {
 	after := h.run("--json", "skill", "list")
 	equal(t, "state", h.eventsOfType(after.stdout, "library_skill")[0]["state"], "modified")
 
-	// The text says where each skill is published to: a skill of a shared
-	// source its source's URL and directory; a hub skill, made by skill
-	// new or skill fork, the hub, marked as source list marks
-	// it, and a forked one the upstream it came from too; an unmanaged one
-	// none. Neither command publishes, so both read not published. A
-	// skill is placed in Claude Code, Cortex Code and Universal, and the
-	// clients that see what Universal places are not counted again; the
-	// one put in the library by hand is placed nowhere, since no client
-	// reads the library.
-	remote := newHubRemote(t, h)
-	h.setHub(remote)
-	hub := "file://" + remote
+	// The text says where each skill comes from: a skill of a source its
+	// source's URL and directory; one of this machine, made by skill new or
+	// skill fork, that it is not published, and a forked one the upstream
+	// it came from too; an unmanaged one none. A skill is placed in Claude
+	// Code, Cortex Code and Universal, and the clients that see what
+	// Universal places are not counted again; the one put in the library by
+	// hand is placed nowhere, since no client reads the library.
 	h.mustRun("skill", "new", "gamma")
 	h.mustRun("skill", "fork", "alpha", "--name", "delta")
 	upstream := managed["source"].(string) + "/" + managed["subpath"].(string)
@@ -75,8 +70,8 @@ func TestSkillListReportsManagedAndUnmanaged(t *testing.T) {
 		cells[fields[0]] = fields[1:]
 	}
 	equal(t, "alpha's row", cells["alpha"][0]+"|"+cells["alpha"][2], "managed|"+upstream)
-	equal(t, "gamma's row", strings.Join(cells["gamma"], "|"), "managed|current, not published|"+hub+" (hub)|3 placements")
-	equal(t, "delta's row", strings.Join(cells["delta"], "|"), "managed|current, not published|"+hub+" (hub), from "+upstream+"|3 placements")
+	equal(t, "gamma's row", strings.Join(cells["gamma"], "|"), "managed|current|not published|3 placements")
+	equal(t, "delta's row", strings.Join(cells["delta"], "|"), "managed|current|not published, from "+upstream+"|3 placements")
 	equal(t, "mine's row", strings.Join(cells["mine"], "|"), "unmanaged|-|(none)|0 placements")
 }
 
@@ -112,10 +107,9 @@ func TestSkillListReadsLineageFromTheBranchesAlone(t *testing.T) {
 }
 
 // TestSkillListReportsAFork reads the fork namespace too, so that a branch
-// written there is listed as a managed skill (a hub skill) rather
-// than as an unmanaged directory. The branch is made with plain git and
-// the library holds a copy of the skill under its name, which is its skill
-// folder and holds its tip.
+// written there is listed as a managed skill rather than as an unmanaged
+// directory. The branch is made with plain git and the library holds a copy
+// of the skill under its name, which is its skill folder and holds its tip.
 func TestSkillListReportsAFork(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -151,16 +145,16 @@ func TestSkillListWithoutALibrary(t *testing.T) {
 // of a listing and of an inventory over skills that differ every way drift
 // reads: alpha edited, a file of it made executable, with a candidate and a
 // pending merge; beta displaced in one configuration, missing from another,
-// removed upstream, and holding a file the system-file list names; a hub
-// skill; and a managed branch with no library directory and no
-// lineage, which a warning names; and two skills made by skill new, whose lineage
-// their own history holds, one as its tip records it and one edited. All
-// of it comes from one for-each-ref, one walk of the forks' histories and
-// the filesystem: only the two edited skills ask git, each with a
-// read-tree, an add and a write-tree, and the edited one made by skill new
-// with an ls-tree that finds its directory in its tip, the fork whose
-// skill folder holds its tip none, and the user's global ignore file is
-// read once.
+// removed upstream, and holding a file the system-file list names; a skill
+// of this machine; and a managed branch with no library directory and no
+// lineage, which a warning names; and two skills made by skill new, whose
+// lineage their own history holds, one as its tip records it and one
+// edited. All of it comes from one for-each-ref, one walk of the forks'
+// histories and the filesystem: only the two edited skills ask git, each
+// with a read-tree, an add and a write-tree, and the edited one made by
+// skill new with an ls-tree that finds its directory in its tip, the fork
+// whose skill folder holds its tip none, and the user's global ignore file
+// is read once.
 func TestSkillListSpawnsOneGitProcessWhateverTheDrift(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -240,7 +234,7 @@ func TestSkillListSpawnsOneGitProcessWhateverTheDrift(t *testing.T) {
 	before := len(calls())
 	inventory := h.inventory(t)
 	// The inventory's sources cost it one for-each-ref more, whatever their
-	// number, and one ls-tree per fetched shared source, for its skill count.
+	// number, and one ls-tree per fetched source, for its skill count.
 	count("the inventory", calls()[before:], "add add config for-each-ref for-each-ref log ls-tree ls-tree read-tree read-tree write-tree write-tree")
 	states := map[string]string{}
 	for _, e := range inventory["library"].([]any) {
@@ -252,44 +246,28 @@ func TestSkillListSpawnsOneGitProcessWhateverTheDrift(t *testing.T) {
 	contains(t, "the inventory's warnings", fmt.Sprint(inventory["warnings"]), ghost)
 }
 
-// TestSourceCell is the source column of every listing over each kind of
-// skill and each state of the hub, then each listing's row
-// passing it what its event says.
+// TestSourceCell is the source column of a listing over each kind of
+// skill.
 func TestSourceCell(t *testing.T) {
 	t.Parallel()
-	const hub, shared, up = "https://example.com/me/skills", "https://example.com/team/skills", "https://example.com/up/skills"
+	const team, up = "https://example.com/team/skills", "https://example.com/up/skills"
 	root, dir, nasty := "", "tools/pdf", "na\x1b[31msty"
-	for _, c := range []struct {
-		name            string
-		hubSkill        bool
-		source          string
-		subpath         *string
-		upstream        string
-		upstreamSubpath *string
-		hub, want       string
-	}{
-		{"unmanaged, or an import agentx cannot read", false, "", nil, "", nil, hub, "(none)"},
-		{"unmanaged, no hub", false, "", nil, "", nil, "", "(none)"},
-		{"a shared source at its root", false, shared, &root, "", nil, hub, shared},
-		{"a shared source's directory", false, shared, &dir, "", nil, hub, shared + "/tools/pdf"},
-		{"a shared source, no hub", false, shared, nil, "", nil, "", shared},
-		{"a hub skill", true, hub, nil, "", nil, hub, hub + " (hub)"},
-		{"a hub skill, forked", true, hub, nil, up, &dir, hub, hub + " (hub), from " + up + "/tools/pdf"},
-		{"a hub skill, forked from a root", true, hub, nil, up, &root, hub, hub + " (hub), from " + up},
-		{"a hub skill, no hub", true, "", nil, "", nil, "", "hub not set"},
-		{"a hub skill, forked, no hub", true, "", nil, up, nil, "", "hub not set, from " + up},
-		{"a shared source, sanitised", false, shared, &nasty, "", nil, hub, shared + "/na [31msty"},
-		{"a hub skill, sanitised", true, hub + "\x1b[1m", nil, up, &nasty, hub + "\x1b[1m", hub + " [1m (hub), from " + up + "/na [31msty"},
-	} {
-		got := sourceCell(c.hubSkill, c.source, c.subpath, c.upstream, c.upstreamSubpath, c.hub).text
-		equal(t, c.name, got, c.want)
+	managed := func(source string, subpath *string, upstream string, upstreamSubpath *string) scan.LibraryEntry {
+		return scan.LibraryEntry{Kind: lineage.KindManaged, Source: source, Subpath: subpath, Upstream: upstream, UpstreamSubpath: upstreamSubpath}
 	}
-
-	// Each listing says which skills are hub skills: skill list by the
-	// lineage, and skill list --remote lists nothing else.
-	w := &writer{}
-	equal(t, "skill list", row(w, librarySkillEvent{LibraryEntry: scan.LibraryEntry{Kind: lineage.KindManaged, Source: hub, Upstream: up}, hubSkill: true}, hub)[3].text,
-		hub+" (hub), from "+up)
-	equal(t, "skill list --remote", installableRow(w, installableSkillEvent{Name: "alpha", Source: hub, Upstream: up, UpstreamSubpath: &dir})[3].text,
-		hub+" (hub), from "+up+"/tools/pdf")
+	for _, c := range []struct {
+		name  string
+		entry scan.LibraryEntry
+		want  string
+	}{
+		{"unmanaged", scan.LibraryEntry{Kind: lineage.KindUnmanaged}, "(none)"},
+		{"of a source at its root", managed(team, &root, "", nil), team},
+		{"of a folder of a source", managed(team, &dir, "", nil), team + "/tools/pdf"},
+		{"of a source, with an upstream", managed(team, &dir, up, &root), team + "/tools/pdf, from " + up},
+		{"of this machine", managed("", nil, "", nil), "not published"},
+		{"of this machine, forked", managed("", nil, up, &dir), "not published, from " + up + "/tools/pdf"},
+		{"sanitised", managed(team, &nasty, up, &nasty), team + "/na [31msty, from " + up + "/na [31msty"},
+	} {
+		equal(t, c.name, sourceCell(c.entry).text, c.want)
+	}
 }

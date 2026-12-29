@@ -49,8 +49,8 @@ export const pdfUpdateDiffs: InlineEvent[] = [
 ];
 
 /**
- * The new version of the original pdf-letters was forked from, the update's upstream step:
- * SKILL.md edited, examples gone.
+ * The update of pdf-letters, the new version of the original it was forked from: SKILL.md edited,
+ * examples gone.
  */
 export const lettersUpdateDiffs: InlineEvent[] = [
   {
@@ -67,7 +67,6 @@ export const lettersUpdateDiffs: InlineEvent[] = [
     ].join("\n"),
     path: "SKILL.md",
     status: "modified",
-    step: "upstream",
     type: "diff",
     update: true,
   },
@@ -86,7 +85,6 @@ export const lettersUpdateDiffs: InlineEvent[] = [
     ].join("\n"),
     path: "examples.md",
     status: "deleted",
-    step: "upstream",
     type: "diff",
     update: true,
   },
@@ -113,7 +111,7 @@ export const reviewUpdateDiffs: InlineEvent[] = [
   },
 ];
 
-/** What another of your machines published to release-notes: a template added. */
+/** What release-notes' update changes: a template added. */
 export const releaseNotesUpdateDiffs: InlineEvent[] = [
   {
     name: "release-notes",
@@ -130,19 +128,10 @@ export const releaseNotesUpdateDiffs: InlineEvent[] = [
     ].join("\n"),
     path: "template.md",
     status: "added",
-    step: "hub",
     type: "diff",
     update: true,
   },
 ];
-
-/**
- * What another of your machines published to pdf-letters, when the hub holds it besides the newer
- * version from upstream: the hub step, which comes first, alone.
- */
-export const lettersHubDiffs: InlineEvent[] = releaseNotesUpdateDiffs.map(
-  (d) => ({ ...d, name: "pdf-letters" })
-);
 
 /**
  * What the read of each skill of e2e/fixtures/updates.ts says of its update, by name: the diffs, or

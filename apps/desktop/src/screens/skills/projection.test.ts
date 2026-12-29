@@ -14,7 +14,6 @@ import type {
 import { importOf } from "#/screens/skills/placements.ts";
 import {
   filterRows,
-  glyphOf,
   locationsOf,
   noFilters,
   projectRows,
@@ -244,7 +243,7 @@ test("the places of a skill come from the inventory, the library first", () => {
       library ?? undefined
     ).map((l) => [l.label, l.path, l.directory, l.symlink]);
   // A library skill: the library entry, then each placement in a skills folder, which opens
-  // where it resolves, Universal's for the agents that read it; a hub skill resolves into its
+  // where it resolves, Universal's for the agents that read it; a skill of this machine resolves into its
   // skill folder.
   assert.deepEqual(places("pdf", libraryPath), [
     ["Library", `${libraryPath}/pdf`, `${libraryPath}/pdf`, false],
@@ -542,7 +541,7 @@ test("a folder of an agent's own under a library skill's name that holds its ver
   );
 });
 
-test("a hub skill whose folder is missing: listed with its pill, and read for nothing", () => {
+test("a skill of this machine whose folder is missing: listed, and read for nothing", () => {
   const missing: LibraryEntry = {
     content_hash: "",
     folder_missing: true,
@@ -555,31 +554,8 @@ test("a hub skill whose folder is missing: listed with its pill, and read for no
     inventory: { ...inventory, library: [...inventory.library, missing] },
   });
   const row = rows.find((r) => r.name === "letters");
-  assert.equal(row?.kind, "hub");
-  assert.deepEqual(row?.pills, [
-    { kind: "folder-missing", label: "Folder missing" },
-  ]);
+  assert.equal(row?.kind, "machine");
   assert.equal(row === undefined ? "" : showArgsOf(row), undefined);
-});
-
-test("a hub skill shows the fork glyph only when it was forked from a skill of a source", () => {
-  const hub = (upstream?: string): LibraryEntry => ({
-    content_hash: "h",
-    kind: "managed",
-    name: "notes",
-    placements: [],
-    source,
-    ...(upstream === undefined ? {} : { upstream }),
-  });
-  assert.equal(
-    glyphOf({ entry: hub(source), kind: "hub", modified: false }),
-    "fork"
-  );
-  assert.equal(glyphOf({ entry: hub(), kind: "hub", modified: false }), "dot");
-  assert.equal(
-    glyphOf({ entry: hub(source), kind: "hub", modified: true }),
-    "pencil"
-  );
 });
 
 test("a folder under another name whose SKILL.md gives a library skill's name is a copy to remove", () => {

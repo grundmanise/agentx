@@ -31,7 +31,7 @@ import type { InlineEvent, MockCli } from "./harness/cli.ts";
 
 const list = (page: Page) => page.getByRole("navigation", { name: "Skills" });
 const unmanaged = (page: Page) =>
-  list(page).getByRole("region", { name: /^UNMANAGED/u });
+  list(page).getByRole("region", { name: /^Unmanaged/u });
 const pane = (page: Page, name: string) =>
   page
     .getByRole("region", { name: "Skill details" })
@@ -177,7 +177,7 @@ test.describe("Import in the Skills card of Settings", () => {
     await page.goto("/#/settings");
     const section = settingsSection(page);
     await expect(section).toContainText(
-      "Let agentx manage skills other tools installed."
+      "Let agentx manage skills other tools installed"
     );
     await expect(section).toContainText("No skills to import");
   });
@@ -466,7 +466,7 @@ test.describe("Import all in the Unmanaged header", () => {
 
 const CODE = "/home/me/Code/skills";
 const overlay = (page: Page) =>
-  page.getByRole("status", { name: "Drop skills to add them to your hub" });
+  page.getByRole("status", { name: "Drop skills to add them to your library" });
 /** A skill folder of the dry run of dropped folders, as its `folder_import` event says. */
 const previewed = (
   name: string,
@@ -480,7 +480,7 @@ const previewed = (
   type: "folder_import",
   ...fields,
 });
-/** A hub skill a run of dropped folders imported in its folder, as its `library_skill` event says. */
+/** A skill of this machine a run of dropped folders imported in its folder, as its `library_skill` event says. */
 const landed = (name: string, folder: string): InlineEvent => ({
   content_hash: `h-${name}`,
   kind: "managed",
@@ -518,7 +518,7 @@ test.describe("Folders dropped on the window", () => {
     await openSkills(cli, page);
     await cli.dragOver([`${CODE}/pdf`]);
     await expect(overlay(page)).toHaveText(
-      "Drop skills to add them to your hubYou can drop several skills or skill folders at once"
+      "Drop skills to add them to your libraryYou can drop several skills or skill folders at once"
     );
     await cli.dragLeave();
     await expect(overlay(page)).toHaveCount(0);
@@ -529,7 +529,7 @@ test.describe("Folders dropped on the window", () => {
     await expect(overlay(page)).toHaveCount(0);
     const open = dialog(page);
     await preview.started;
-    await expect(open).toHaveAccessibleName("Add to hub");
+    await expect(open).toHaveAccessibleName("Add to library");
     await expect(status(open)).toHaveText("Collecting skills");
     await expect(open.getByRole("button", { name: "Add" })).toBeDisabled();
     preview.release();

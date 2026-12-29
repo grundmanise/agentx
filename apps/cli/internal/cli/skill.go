@@ -20,13 +20,9 @@ import (
 // which is one content version found anywhere on the machine, or from a
 // sourceSkillEvent, which is one installable skill of a source. Its fields
 // are the library entry an inventory lists, so the two always say the same.
-// hubSkill, which no event carries, is whether it is a hub skill,
-// whose source is the hub: its kind alone does not say, and
-// while no hub is set neither does its source.
 type librarySkillEvent struct {
 	event
 	scan.LibraryEntry
-	hubSkill bool
 }
 
 // placementEvent is one way a configuration sees the skill: mode is what
@@ -44,9 +40,8 @@ const (
 // The two states a managed skill is listed with: its library directory
 // holds the version it was installed at, or it was edited since. Nothing
 // here decides whether an upstream moved, which a later command does. A
-// fork is listed with the same two against its branch tip: current when
-// its skill directory holds what the tip records, modified while it holds
-// edits not yet published, which a publish records on the branch.
+// skill of this machine is listed with the same two against the commit
+// that created it.
 //
 // The two are told apart the way skilltree.go compares a directory with a
 // version, so a file git ignores is no edit. A mode is content to git, so
@@ -79,26 +74,11 @@ const driftSourceRemoved = "source removed"
 // ref. The skill is kept as it is and never updated.
 const driftUpstreamRemoved = "upstream removed"
 
-// driftNotPublished is the drift state of a hub skill the
-// hub holds no branch of, under its name or a name it was
-// renamed from, as last fetched: a skill never published, one another
-// machine removed, and every one while no hub is set. It is
-// read from the remote-tracking branches and stored nowhere. A publish of
-// every skill leaves it out; publishing it by name creates the branch.
-// A former name's branch counts here as it counts for a bare publish, see
-// remoteSelection.
-const driftNotPublished = "not published"
-
 // updateAvailable is what the skill list row says of a managed skill the
 // last update check pinned a candidate for. It is not a drift state: the
 // skill has not drifted, its upstream moved on, and the event carries it as
 // candidate rather than in drift.
 const updateAvailable = "update available"
-
-// publishedElsewhere is what skill check-updates says of a hub skill whose
-// branch on the hub holds commits another machine published, which this
-// machine's branch lacks.
-const publishedElsewhere = "published from another machine"
 
 // mergePending is what the skill list row says of a managed skill an update
 // left a pending merge for. Like an update available it is no drift: the
@@ -106,7 +86,7 @@ const publishedElsewhere = "published from another machine"
 // pending_merge.
 const mergePending = "merge pending"
 
-// folderMissingState is what the skill list row says of a hub skill whose
+// folderMissingState is what the skill list row says of a skill whose
 // skill folder is missing, in place of its state: there is no folder to
 // judge, and the event carries it as folder_missing.
 const folderMissingState = "folder missing"
@@ -118,10 +98,10 @@ func newSkillCommand(inv *invocation) *cobra.Command {
 		Annotations: map[string]string{annotationGroup: "true", annotationSection: "skills"},
 		Example: examples(
 			"agentx skill add anthropics/skills --name pdf", "install one skill into every client",
-			"agentx skill list --remote", "also list your skills not installed here",
+			"agentx skill list", "list every skill with its source and state",
 			"agentx skill fork pdf --name my-pdf", "fork a skill beside the original",
 			"agentx skill check-updates", "find updates, then update <name> or --all",
-			"agentx skill publish release-notes", "push your edits to the hub",
+			"agentx skill publish release-notes", "push your edits to its source",
 		),
 		Args: cobra.NoArgs,
 		RunE: needSubcommand(inv, "no skill command given", "run 'agentx skill --help' to list commands"),
@@ -143,6 +123,7 @@ func newSkillCommand(inv *invocation) *cobra.Command {
 	cmd.AddCommand(newSkillCheckUpdatesCommand(inv))
 	cmd.AddCommand(newSkillUpdateCommand(inv))
 	cmd.AddCommand(newSkillPublishCommand(inv))
+	cmd.AddCommand(newSkillMoveCommand(inv))
 	return cmd
 }
 
@@ -257,9 +238,9 @@ func sortPlacements(p []placementEvent) {
 }
 
 // skillFromLibrary builds the event of one library skill from its lineage
-// record, the canonical URLs of the sources the settings hold, the hub's,
-// "" when none is set, the placements a scan found and what was observed
-// of its directory and of its places.
+// record, the canonical URLs of the sources the settings hold, the
+// placements a scan found and what was observed of its directory and of
+// its places.
 //
 // Every state is derived here, on every read, and nothing is ever written
 // for one: the lineage says where the skill came from and the settings say
@@ -268,17 +249,16 @@ func sortPlacements(p []placementEvent) {
 // a source is gone is its settings entry and not its ref in the home
 // repo: an entry whose ref is missing is a source this machine still has
 // and has not fetched, which is what an import leaves.
-func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, sources map[string]bool, hub string, places []placementEvent, obs observation) librarySkillEvent {
+func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, sources map[string]bool, places []placementEvent, obs observation) librarySkillEvent {
 	ev := librarySkillEvent{event: newEvent("library_skill"), LibraryEntry: scan.LibraryEntry{
 		Name: lib.Name, Kind: lineage.KindUnmanaged, ContentHash: lib.ContentHash, Placements: places,
 	}}
 	if !ok {
 		return ev
 	}
-	ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec, hub)
-	ev.hubSkill = rec.Kind == lineage.KindFork
-	if ev.hubSkill {
-		ev.SkillFolder = entryFolder(lib.Path)
+	ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec)
+	if folder := entryFolder(lib.Path); rec.Kind == lineage.KindFork || folder != lib.Path {
+		ev.SkillFolder = folder
 	}
 	// The version is the base version's: a managed skill's is the import
 	// commit its branch points at, and a fork's the import commit its
@@ -292,10 +272,9 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 	if hasBase {
 		ev.SourceHash = base.Hash
 	}
-	// A fork is compared with what the hub holds of it:
-	// modified while it has edits not yet published, see unpublished. Its drift is its placements', since what
-	// the source drift states say of a managed skill is not true of a
-	// fork, see driftOf.
+	// A skill of this machine is modified once it holds anything beyond the
+	// commit that created it, see createdAt. It has no source to drift from,
+	// so its drift is its placements'.
 	if rec.Kind == lineage.KindFork && obs.judged {
 		ev.State = stateCurrent
 		if obs.modified {
@@ -303,7 +282,6 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 		}
 		ev.Drift = driftOf(obs, false, false)
 		ev.PendingMerge = obs.pending
-		ev.HubAhead = obs.hubAhead
 	}
 	// A fork's update is a newer version of the upstream its base came
 	// from, judged against that base, whatever its own commits hold.
@@ -319,10 +297,7 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 		}
 		// The coordinates stay as the lineage has them: they are still where
 		// the skill came from, and they are what adding the source again
-		// needs. A fork is not judged this way, since the source that
-		// matters to a fork is the hub it is published to, and
-		// its third-party upstream is only where later versions are merged
-		// in from.
+		// needs.
 		ev.Drift = driftOf(obs, !sources[rec.Import.Source], rec.UpstreamRemoved != "")
 		// What the last update check found stays until a check finds
 		// otherwise, whatever the source holds by now: it is read from the
@@ -330,6 +305,8 @@ func skillFromLibrary(lib scan.LibrarySkill, rec lineage.Record, ok bool, source
 		// candidate the branch already holds is no update; see AtCandidate.
 		if next, ok := rec.AtCandidate(); ok {
 			ev.Candidate = &scan.LibraryCandidate{ContentHash: next.Import.Hash}
+		} else if next, ok := rec.UpstreamCandidate(); ok { // which an update takes after it
+			ev.Candidate = &scan.LibraryCandidate{ContentHash: next.Next.Hash}
 		}
 		// A merge an update left pending is its checkout under agentx
 		// home, which the context read with one read of the directory.

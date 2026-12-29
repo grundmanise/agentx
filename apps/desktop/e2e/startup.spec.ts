@@ -145,7 +145,7 @@ const veil = (page: Page) =>
   page.getByRole("main").locator("> [data-launch-veil]");
 
 /**
- * Launches with one hub skill, waits until its inventory and its read are kept for the next
+ * Launches with one skill of this machine, waits until its inventory and its read are kept for the next
  * launch, then restarts the app with `doctor` held. Returns the held doctor and the command lines of the
  * restart, the reads of the skill included.
  */
@@ -206,7 +206,7 @@ test("a later launch shows the kept inventory at once under a frosted pane", asy
   await expect(progress(page)).toHaveCount(0);
   expect(commands()).toEqual(launchLines);
 
-  // The sidebar, the command field and the sync status are out of reach, and ⌘K opens nothing.
+  // The sidebar, the command field and the publish status are out of reach, and ⌘K opens nothing.
   await expect(page.locator("[inert] nav[aria-label='Main']")).toBeVisible();
   await expect(page.locator("header [inert]")).toHaveCount(2);
   await page.keyboard.press("Control+K");

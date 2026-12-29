@@ -1,5 +1,5 @@
 // The Create skill tests: the Skills fixture's machine before `skill new`, and the inventory the
-// scan after it reports, with the new hub skill in the library, placed in every enabled
+// scan after it reports, with the new skill in the library, placed in every enabled
 // agent: a symlink in Claude Code, Cursor and Universal, which the two that read it see. And the
 // Add skill tests: a folder of a source not added that holds four skills, one of them installed
 // already and kept when its source was removed, what Find skills reads of it, and the machine
@@ -18,7 +18,7 @@ import {
   universalPlacements,
 } from "../harness/cli.ts";
 import type { InlineEvent } from "../harness/cli.ts";
-import { HUB, inventory, library, skills } from "./skills.ts";
+import { inventory, library, skills } from "./skills.ts";
 
 const LIBRARY = libraryPath;
 const WORKTREES = "/home/me/.agentx/worktrees";
@@ -40,14 +40,13 @@ const placements: LibraryPlacement[] = [
   ...universalPlacements(NEW_SKILL),
 ];
 
-/** The library entry `skill new` made: a hub skill, never published. */
+/** The library entry `skill new` made: a skill of this machine. */
 export const created: LibraryEntry = {
   content_hash: "h-standup",
   drift: ["not published"],
   kind: "managed",
   name: NEW_SKILL,
   placements,
-  source: HUB,
   state: "current",
 };
 
@@ -70,7 +69,7 @@ const placedNode = (
 const node = placedNode(
   NEW_SKILL,
   "h-standup",
-  { kind: "hub" },
+  { kind: "own" },
   NEW_DESCRIPTION,
   `${WORKTREES}/${NEW_SKILL}/${NEW_SKILL}`
 );

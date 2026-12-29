@@ -3,7 +3,7 @@ title: "agentx serve"
 description: "Keep watching and report whenever something changes."
 ---
 
-`agentx serve` is what the desktop app runs in the background. It scans the machine once, then rescans when a skill or agentx's own state changes. It reports again only when the inventory changed. It also checks your skills for updates when it starts. You rarely need to run it yourself.
+`agentx serve` is what the desktop app runs in the background. It scans the machine once, then rescans when a skill or agentx's own state changes. It reports again only when the inventory changed. It also checks your skills for updates when it starts, and the sources you can write to every 10 minutes. You rarely need to run it yourself.
 
 This page uses the terms [agentx home](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md) (`~/.agentx`) and [store](https://github.com/grundmanise/agentx/blob/main/GLOSSARY.md).
 
@@ -29,22 +29,19 @@ To read the inventory once, run [`agentx scan`](/cli/scan) instead.
 
 ## What counts as a change
 
-Serve watches agentx home (`~/.agentx`), the library and the skills directory of every agent client agentx knows, such as `~/.claude/skills`. It also watches the folders where the Vercel skills CLI and Skillshare record the skills they install, and a hub skill's folder outside the library, through the library's symlink to it. It also watches the clients' MCP configuration files, the files where they record plugins, and their plugin folders.
+Serve watches agentx home (`~/.agentx`), the library and the skills directory of every agent client agentx knows, such as `~/.claude/skills`. It also watches the folders where the Vercel skills CLI and Skillshare record the skills they install, and a skill's folder outside the library, through the library's symlink to it. It also watches the clients' MCP configuration files, the files where they record plugins, and their plugin folders.
 
-Serve sees a skill added, removed or edited, whatever tool made the change. It also sees an MCP server or a plugin added, removed, turned on or turned off in an agent. The next inventory shows it. The inventory also carries this machine, its settings and its sources, so a change such as `agentx config set` or `agentx source add` in a terminal reaches the desktop app too. The inventory lists the skills another tool installed that agentx does not manage, so the desktop app offers to [import](/cli/skill-import) them as soon as that tool records them. A hub skill shows as `modified` as soon as you edit it, and as `current` again once you [publish](/cli/skill#publish-a-skill) it with `agentx skill publish`. A commit you make with Git does not publish your edits. Serve never publishes or commits for you. If a hub skill's [folder is missing](/cli/fork#recover-a-hub-skill), serve leaves it missing: the inventory still lists the skill, marked as folder missing. Run `agentx skill relink <name> <folder>` to point it at its folder.
+Serve sees a skill added, removed or edited, whatever tool made the change. It also sees an MCP server or a plugin added, removed, turned on or turned off in an agent. The next inventory shows it. The inventory also carries this machine, its settings and its sources, so a change such as `agentx config set` or `agentx source add` in a terminal reaches the desktop app too. The inventory lists the skills another tool installed that agentx does not manage, so the desktop app offers to [import](/cli/skill-import) them as soon as that tool records them. A skill shows as `modified` as soon as you edit it, and as `current` again once you [publish](/cli/skill#publish-a-skill) it with `agentx skill publish`. Serve never publishes or commits for you. If a skill's [folder is missing](/cli/fork#recover-a-skill-folder), serve leaves it missing: the inventory still lists the skill, marked as folder missing. Run `agentx skill relink <name> <folder>` to point it at its folder.
 
 ## Update checks
 
-When serve starts, it checks your [managed skills](/cli/skill#list-your-skills) for updates once, right after the first inventory, as [`agentx skill check-updates`](/cli/skill#check-for-updates) does. To check again later, run `agentx skill check-updates`. The check runs in the background, so scans go on while it waits on the network.
+When serve starts, it checks your [managed skills](/cli/skill#list-your-skills) for updates once, right after the first inventory, as [`agentx skill check-updates`](/cli/skill#check-for-updates) does. The check runs in the background, so scans go on while it waits on the network.
 
-The check also:
+The check also fetches every source you added, as [`agentx source fetch --all`](/cli/source#fetch-a-source-again) does, including sources you have not installed from.
 
-- Fetches every source you added, as [`agentx source fetch --all`](/cli/source#fetch-a-source-again) does, including sources you have not installed from.
-- Fetches your hub when a hub skill is placed on this machine, and reports what your other machines published to it.
+While it runs, serve checks the sources you can write to again every 10 minutes, so you see what a colleague or your other machine published. It fetches a source only when it changed. To check read-only sources again, run `agentx skill check-updates`.
 
-The check only records what it found, and when it ended. The next inventory carries both together. Apply an update with [`agentx skill update`](/cli/skill#update-a-skill).
-
-While serve runs, it also checks your [hub](/hub) every 10 minutes for what your other machines published. This check is light: it asks the remote which versions it holds, and fetches only when they differ from what this machine last fetched. If the hub cannot be reached, serve warns once and stays quiet until a check succeeds again.
+A check only records what it found, and when it ended. Apply an update with [`agentx skill update`](/cli/skill#update-a-skill).
 
 A source that cannot be fetched, because you are offline or the repository moved, is a warning starting `update check:` that names it and any skills it left unchecked:
 
@@ -52,7 +49,7 @@ A source that cannot be fetched, because you are offline or the repository moved
 warning: update check: https://github.com/me/skills: git fetch: fatal: unable to access 'https://github.com/me/skills/': Could not resolve host: github.com; not checked: pdf
 ```
 
-Serve keeps running. Other `update check:` warnings name a skill or source the check could not check, and say what to do next.
+Serve keeps running, and checks the other sources. It warns once about a source it cannot reach, not at every check. Other `update check:` warnings name a skill or source the check could not check, and say what to do next.
 
 Serve also fetches a source that your settings name and this machine never fetched, for example because an [`agentx snapshot apply`](/cli/snapshot#apply-a-snapshot) stopped before it added it, or because you copied your settings from another machine. It keeps the source's [pin](/cli/source#pin-a-source).
 

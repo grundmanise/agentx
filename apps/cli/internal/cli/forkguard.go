@@ -3,17 +3,16 @@ package cli
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
-// A command that moves a hub skill's branch, an update of it or a fork of
+// A command that moves a fork's branch, an update of it or a fork of
 // it, records the unpublished edits its skill folder holds first, as a
 // commit of their own on the branch, see recordFirst, and then works on
-// the branch with them: they are never merged over or lost, and they stay
-// unpublished until the next publish. The hub step records nothing when
-// the hub holds the edits already, see judgePull. Under the lock, it
+// the branch with them: they are never merged over or lost. Under the lock, it
 // refuses a merge pending, exit code 4, and then edits that appeared after
 // the recording, exit code 6, each before anything changes, as git merge
 // refuses over a dirty work tree. A command that works on the edits themselves,
@@ -49,25 +48,26 @@ var errUncommitted = errors.New("unpublished edits")
 // edits its skill folder holds, judged against the tip, are recorded as
 // one commit on the branch, with a generated subject, in a journal of their
 // own, see writeRecord and applyRecord, so the command works on a tip that
-// holds them and keeps them. They stay unpublished, as edits a publish
-// whose push failed recorded do, until the next publish. It returns the
-// site with its branch at the new tip, which is the old one when there was
-// nothing to record, and the folder as judged against it.
-func (inv *invocation) recordFirst(ctx context.Context, w **forkWriter, site forkSite, what string, lost func([]string) *failure) (forkSite, siteJudged, *failure) {
-	j, f := inv.judgeRecord(ctx, site, lost)
-	if f != nil {
-		return site, siteJudged{}, f
+// holds them and keeps them. It returns the site with its branch at the new
+// tip, which is the old one when there was nothing to record.
+func (inv *invocation) recordFirst(ctx context.Context, w **forkWriter, site forkSite, what string, lost func([]string) *failure) (forkSite, *failure) {
+	c, j, f := inv.writeRecord(ctx, w, site, lost)
+	if f != nil || c == nil {
+		return site, f
 	}
-	return inv.recordJudged(ctx, w, site, j, what)
+	site, _, f = inv.applyRecord(ctx, c, what, j)
+	return site, f
 }
 
-// recordJudged is recordFirst once judgeRecord judged the folder, as j.
-func (inv *invocation) recordJudged(ctx context.Context, w **forkWriter, site forkSite, j siteJudged, what string) (forkSite, siteJudged, *failure) {
-	c, f := inv.writeJudged(ctx, w, site, j)
-	if f != nil || c == nil {
-		return site, j, f
-	}
-	return inv.applyRecord(ctx, c, what, j)
+// recording is one skill whose edits a command records: where it is, what
+// its skill folder held when it was judged, and the commit written of it,
+// which the branch moves to once the mutation is applied.
+type recording struct {
+	site     forkSite
+	captured string // the skill folder's fingerprint, taken before git read it
+	root     string // the root tree of the commit: the tip's, with the skill's directory as git wrote it
+	sub      string // the tree git wrote of the skill folder, which the commit holds at the skill's directory
+	commit   string
 }
 
 // writeRecord judges the edits of the fork at site against its tip and
@@ -81,91 +81,115 @@ func (inv *invocation) recordJudged(ctx context.Context, w **forkWriter, site fo
 // would discard it. *w is the fork commit writer: when it is nil and there
 // are edits, one is read into it, for the caller to write its own commits
 // with. The commit is nil when the folder holds the tip.
-func (inv *invocation) writeRecord(ctx context.Context, w **forkWriter, site forkSite, lost func([]string) *failure) (*committing, siteJudged, *failure) {
-	j, f := inv.judgeRecord(ctx, site, lost)
-	if f == nil {
-		var c *committing
-		if c, f = inv.writeJudged(ctx, w, site, j); f == nil {
-			return c, j, nil
-		}
-	}
-	return nil, siteJudged{}, f
-}
-
-// judgeRecord is writeRecord's judgement of the folder of the fork at
-// site against its tip, with its refusals, before anything is written.
-func (inv *invocation) judgeRecord(ctx context.Context, site forkSite, lost func([]string) *failure) (siteJudged, *failure) {
+func (inv *invocation) writeRecord(ctx context.Context, w **forkWriter, site forkSite, lost func([]string) *failure) (*recording, siteJudged, *failure) {
 	j, err := inv.judgeSite(ctx, site, false)
 	switch {
 	case err != nil:
-		return siteJudged{}, failureOf(err)
+		return nil, siteJudged{}, failureOf(err)
 	case len(j.exposed) > 0:
-		return siteJudged{}, failureOf(nestedRepoRefusal(site.name, j.exposed))
+		return nil, siteJudged{}, failureOf(nestedRepoRefusal(site.name, j.exposed))
 	}
 	if _, gone := splitUnrecordable(j.forkJudged); len(gone) > 0 && lost != nil {
-		return siteJudged{}, lost(gone)
+		return nil, siteJudged{}, lost(gone)
 	}
-	return j, nil
-}
-
-// writeJudged writes the commit that records the edits judgeRecord found,
-// j, as writeRecord says: nil when the folder holds the tip.
-func (inv *invocation) writeJudged(ctx context.Context, w **forkWriter, site forkSite, j siteJudged) (*committing, *failure) {
 	if j.clean {
-		return nil, nil
+		return nil, j, nil
 	}
 	if *w == nil {
-		var err error
 		if *w, err = inv.newForkWriter(ctx, site.gitDir); err != nil {
-			return nil, failureOf(err)
+			return nil, siteJudged{}, failureOf(err)
 		}
 	}
 	root, err := inv.forkRoot(ctx, site, j.written)
 	if err != nil {
-		return nil, failureOf(err)
+		return nil, siteJudged{}, failureOf(err)
 	}
-	c := &committing{site: site, captured: j.captured, root: root, sub: j.written}
-	if err := inv.writeCommits(ctx, *w, site.gitDir, []*committing{c}, ""); err != nil {
-		return nil, failureOf(err)
+	c := &recording{site: site, captured: j.captured, root: root, sub: j.written}
+	pair := site.rec.Tree + " " + root
+	out, err := inv.git.IsolatedInput(ctx, site.gitDir, strings.NewReader(pair+"\n"), "diff-tree", "--stdin", "-r", "-z", "--no-renames", "--name-status")
+	if err != nil {
+		return nil, siteJudged{}, failureOf(storeFailure(err))
 	}
-	return c, nil
+	changes, err := parsePairDiffs(out)
+	if err != nil {
+		return nil, siteJudged{}, failureOf(storeFailure(err))
+	}
+	files := changes[pair]
+	for i := range files {
+		files[i].Path = strings.TrimPrefix(files[i].Path, site.dir+"/")
+	}
+	if c.commit, err = (*w).commit(ctx, root, []string{site.rec.Commit}, forkMessage{subject: commitSubject(site.name, files)}); err != nil {
+		return nil, siteJudged{}, failureOf(storeFailure(err))
+	}
+	return c, j, nil
 }
 
-// applyRecord moves the fork's branch to the commit c writeRecord wrote,
-// in a journal of its own, see applyCommits, refusing in the words of a
-// command that was being what when the skill changed since it was judged,
-// j. It returns the site with its branch at the commit and the folder as
-// judged against it.
-func (inv *invocation) applyRecord(ctx context.Context, c *committing, what string, j siteJudged) (forkSite, siteJudged, *failure) {
+// applyRecord moves, under the lock and in a journal of its own, the fork's
+// branch to the commit c writeRecord wrote. The skill is read again first:
+// its branch has to hold the tip its commit was written on and its skill
+// folder has to hold what it held when it was judged, j, or it is refused
+// in the words of a command that was being what. It returns the site with
+// its branch at the commit and the folder as judged against it.
+func (inv *invocation) applyRecord(ctx context.Context, c *recording, what string, j siteJudged) (forkSite, siteJudged, *failure) {
 	site := c.site
-	var dropped *failure
-	again := func(string) string { return "run the command again" }
-	if what == "updated" {
-		again = func(name string) string {
-			return "run '" + skillCommand("update", name) + "' again to update it as it is now"
+	err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
+		if live, err := home.State(site.folder); err != nil || live != c.captured {
+			return home.ErrMovedBeforeApply
 		}
-	}
-	_, err := inv.applyCommits(ctx, site.gitDir, []*committing{c}, recordWords{what: what, again: again}, func(_ string, f *failure) { dropped = f })
+		m := home.NewMutation(inv.dirs.Home)
+		m.Ref(site.gitDir, site.rec.Ref, site.rec.Commit, c.commit)
+		return m.Apply(inv.refs(ctx))
+	})
 	switch {
+	case errors.Is(err, home.ErrMovedBeforeApply):
+		again := "run the command again"
+		if what == "updated" {
+			again = "run '" + skillCommand("update", site.name) + "' again to update it as it is now"
+		}
+		return site, siteJudged{}, refuse(exitRefused, sanitised(site.name)+" changed while its edits were being recorded, so it was not "+what, again)
 	case err != nil:
-		return site, siteJudged{}, failureOf(err)
-	case dropped != nil:
-		return site, siteJudged{}, dropped
+		return site, siteJudged{}, failureOf(mutationFailure(err))
 	}
 	site.rec.Commit, site.rec.Tree, site.sub = c.commit, c.root, c.sub
-	j.clean, j.captured, j.at = true, c.captured, site.version()
+	j.clean, j.captured = true, c.captured
 	return site, j, nil
 }
 
-// siteJudged is a hub skill's folder as judgeSite found it: the
+// commitVerbs is what the generated subject says a commit does to a file.
+var commitVerbs = map[string]string{diffAdded: "add", diffModified: "edit", diffDeleted: "delete"}
+
+// commitSubject is the subject of the commit that records a skill's edits
+// before an update or a fork: the skill, the first two files the commit
+// changes, by path, each with what it does to them, and how many more it
+// changes, as in "notes: edit SKILL.md, add examples.md and 3 more files".
+// Paths are sanitised, so the subject stays one line.
+func commitSubject(name string, files []changedFile) string {
+	var said []string
+	for _, f := range files[:min(2, len(files))] {
+		said = append(said, commitVerbs[f.Status]+" "+sanitised(f.Path))
+	}
+	var what string
+	switch len(files) {
+	case 0:
+		what = "edit"
+	case 1:
+		what = said[0]
+	case 2:
+		what = said[0] + " and " + said[1]
+	default:
+		what = said[0] + ", " + said[1] + " and " + plural(len(files)-2, "more file")
+	}
+	return name + ": " + what
+}
+
+// siteJudged is a fork's skill folder as judgeSite found it: the
 // fingerprint captured before git read it, as a journal compares it, and
-// how it compared with the version at, the fork's tip as a rule, with the
-// files git ignores in it when the caller asked for them.
+// how it compared with the fork's tip, with the files git ignores in it
+// when the caller asked for them.
 type siteJudged struct {
 	forkJudged
 	captured    string
 	wantIgnored bool
-	at          version
 }
 
 // judgeSite captures what the skill folder of f holds, as the fingerprint
@@ -175,11 +199,6 @@ type siteJudged struct {
 // over the folder asks for its ignored files, wantIgnored,
 // which the new layout carries over.
 func (inv *invocation) judgeSite(ctx context.Context, f forkSite, wantIgnored bool) (siteJudged, error) {
-	return inv.judgeSiteAt(ctx, f, f.version(), wantIgnored)
-}
-
-// judgeSiteAt is judgeSite against the version v rather than the tip.
-func (inv *invocation) judgeSiteAt(ctx context.Context, f forkSite, v version, wantIgnored bool) (siteJudged, error) {
 	captured, err := home.State(f.folder)
 	if err != nil {
 		return siteJudged{}, libraryFailure(f.folder, err)
@@ -191,11 +210,11 @@ func (inv *invocation) judgeSiteAt(ctx context.Context, f forkSite, v version, w
 	if err != nil {
 		return siteJudged{}, libraryFailure(f.folder, err)
 	}
-	j, err := inv.judgeForkTree(ctx, f.gitDir, f.folder, t, v, wantIgnored)
+	j, err := inv.judgeForkTree(ctx, f.gitDir, f.folder, t, f.version(), wantIgnored)
 	if err != nil {
 		return siteJudged{}, storeFailure(err)
 	}
-	return siteJudged{forkJudged: j, captured: captured, wantIgnored: wantIgnored, at: v}, nil
+	return siteJudged{forkJudged: j, captured: captured, wantIgnored: wantIgnored}, nil
 }
 
 // forkGuards runs, under the lock, the refusals of a command that would do
@@ -212,12 +231,11 @@ func (inv *invocation) forkGuards(ctx context.Context, f forkSite, pre siteJudge
 	return inv.siteNow(ctx, f, pre, what)
 }
 
-// siteNow is forkGuards with no merge pending to refuse: the skill
-// folder of f as it is now, judged again when it changed since pre,
-// against what pre was judged against, and refused when it holds edits
-// that version does not record, made since the command recorded the
-// ones it found. Completing a fork's pending merge asks it, since the
-// merge it completes is the one pending.
+// siteNow is forkGuards with no merge pending to refuse: the skill folder
+// of f as it is now, judged again when it changed since pre, and refused
+// when it holds edits the tip does not record, made since the command
+// recorded the ones it found. Completing a fork's pending merge asks it,
+// since the merge it completes is the one pending.
 func (inv *invocation) siteNow(ctx context.Context, f forkSite, pre siteJudged, what string) (siteJudged, error) {
 	if folder, ok := skillFolder(f.libPath); !ok {
 		return siteJudged{}, folderMissing(f.name, f.libPath)
@@ -230,7 +248,7 @@ func (inv *invocation) siteNow(ctx context.Context, f forkSite, pre siteJudged, 
 	}
 	now := pre
 	if live != pre.captured {
-		if now, err = inv.judgeSiteAt(ctx, f, pre.at, pre.wantIgnored); err != nil {
+		if now, err = inv.judgeSite(ctx, f, pre.wantIgnored); err != nil {
 			return siteJudged{}, err
 		}
 	}

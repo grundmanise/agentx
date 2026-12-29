@@ -141,10 +141,6 @@ func TestResolveWalksFirstParents(t *testing.T) {
 			commit("r", "Rename alpha to beta\n", "c"),
 			commit("c2", own("Agentx-Origin-Skill: beta"), "r")),
 			ForkLineage{Created: oid("c2"), Base: oid("i1"), BaseTree: "tree-i1", Import: imp}, ""},
-		{"renames above the creation commit, nearest first", oid("r2"), history(
-			commit("g", created), commit("r1", "Rename alpha to beta\n", "g"),
-			commit("e", "Rename this to that, an edit\n", "r1"), commit("r2", "Rename beta to gamma\n", "e")),
-			ForkLineage{Created: oid("g"), NoUpstream: true, Renamed: []string{"beta", "alpha"}}, ""},
 		{"made by skill new", oid("e"), history(commit("g", created), commit("e", "an edit\n", "g")),
 			ForkLineage{Created: oid("g"), NoUpstream: true}, ""},
 		{"a merge of an unrelated history", oid("m"), history(

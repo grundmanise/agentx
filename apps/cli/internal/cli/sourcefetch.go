@@ -11,9 +11,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
-	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
 
@@ -72,21 +70,17 @@ func (inv *invocation) sourceFetch(ctx context.Context, args []string, all bool)
 		inv.out.print("No sources. Add one with ", inv.out.paint(label, "agentx source add <url>"), ".")
 		return nil
 	}
-	gitDir, _, err := gitx.OpenStore(ctx, inv.git, inv.dirs.Home)
-	if err != nil {
-		return storeFailure(err)
-	}
 	// Each source that fetched is checked again in the worker that fetched
 	// it: a fetch the user asked for is the moment to find out whether
 	// what this machine may do there has changed.
 	checks := make([]sourceCheck, len(targets))
-	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, true, func(i int) {
+	results, stamps, err := inv.fetchSources(ctx, targets, true, func(i int) {
 		checks[i] = inv.checkSource(ctx, targets[i].entry)
-	}, nil)
+	})
 	if err != nil {
 		return err
 	}
-	err = inv.reportFetched(ctx, gitDir, targets, results, stamps, checks)
+	err = inv.reportFetched(ctx, targets, results, stamps, checks)
 	if err == nil {
 		for i, res := range results {
 			if res.Err == nil && !checks[i].ok {
@@ -112,9 +106,7 @@ func (inv *invocation) sourceFetch(ctx context.Context, args []string, all bool)
 // with current 0 before the first fetch starts, then one per source as its
 // fetch ends. then, when it is not nil, runs in the worker of
 // each target that fetched, with its index, before its progress event, see
-// source.FetchAll. beforeHub, when it is not nil, runs once every shared
-// source is fetched and before the hub is, with the results so far; an
-// error it returns ends the run.
+// source.FetchAll.
 //
 // The lock is taken before the network and released again: an unfinished
 // mutation journal is recovered, and a run that could not write the
@@ -126,40 +118,28 @@ func (inv *invocation) sourceFetch(ctx context.Context, args []string, all bool)
 // settings hold the pin and the remote is derived from them, so a run
 // interrupted between the two leaves a remote recording a ref the settings
 // do not name. The remotes are read in one git process and only one that
-// disagrees or is missing is written, which changes no pin: that is what the settings
-// say, and only source add sets it. The repository of each shared source
-// is stamped under that same hold, see source.RepoStamp, and the stamps
-// are returned by source id, so that the end of the run, finding a source
-// removed meanwhile, removes the repository it fetched into and not one an
-// add of the same source made since.
-func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets []fetchTarget, progress bool, then func(i int), beforeHub func([]source.Result) error) ([]source.Result, map[string]os.FileInfo, error) {
+// disagrees or is missing is written, which changes no pin: that is what
+// the settings say, and only source add sets it. The repository of each
+// source is stamped under that same hold, see source.RepoStamp, and the
+// stamps are returned by source id, so that the end of the run, finding a
+// source removed meanwhile, removes the repository it fetched into and not
+// one an add of the same source made since.
+func (inv *invocation) fetchSources(ctx context.Context, targets []fetchTarget, progress bool, then func(i int)) ([]source.Result, map[string]os.FileInfo, error) {
 	stamps := map[string]os.FileInfo{}
 	if err := inv.holdLock(ctx, false, func() error {
-		if err := inv.alignRemotes(ctx, gitDir, targets); err != nil {
+		if err := inv.alignRemotes(ctx, targets); err != nil {
 			return err
 		}
 		for _, t := range targets {
-			if !t.entry.Hub {
-				stamps[t.src.ID()] = source.RepoStamp(inv.dirs.Home, t.src.ID())
-			}
+			stamps[t.src.ID()] = source.RepoStamp(inv.dirs.Home, t.src.ID())
 		}
 		return nil
 	}); err != nil {
 		return nil, nil, storeFailure(err)
 	}
-	// Shared sources are fetched in parallel, without blobs, see
-	// source.FetchAll; the hub whole, once those are done, see
-	// fetchForks. results keeps the order of targets, and then and the
-	// progress events count both alike.
-	var srcs []source.Source
-	var shared, forks []int
+	srcs := make([]source.Source, len(targets))
 	for i, t := range targets {
-		if t.entry.Hub {
-			forks = append(forks, i)
-			continue
-		}
-		shared = append(shared, i)
-		srcs = append(srcs, t.src)
+		srcs[i] = t.src
 	}
 	var done func(source.Source, int)
 	if progress {
@@ -171,39 +151,7 @@ func (inv *invocation) fetchSources(ctx context.Context, gitDir string, targets 
 			inv.out.emit(progressEvent{event: newEvent("progress"), Phase: phaseFetch, Subject: s.URL, Current: finished, Total: len(targets)})
 		}
 	}
-	var sharedThen func(int)
-	if then != nil {
-		sharedThen = func(j int) { then(shared[j]) }
-	}
-	results := make([]source.Result, len(targets))
-	for j, res := range source.FetchAll(ctx, inv.git, inv.dirs.Home, srcs, sharedThen, done) {
-		results[shared[j]] = res
-	}
-	if beforeHub != nil {
-		if err := beforeHub(results); err != nil {
-			return nil, nil, err
-		}
-	}
-	for k, i := range forks {
-		t := targets[i]
-		results[i] = source.Result{Source: t.src}
-		remote := source.RemoteName(t.src.ID())
-		before, held := inv.hubSkillNames(ctx, gitDir, remote)
-		if err := inv.fetchForks(ctx, gitDir, remote, false); err != nil {
-			results[i].Err = fmt.Errorf("%w: %v", source.ErrUnreachable, err)
-		} else {
-			if after, ok := inv.hubSkillNames(ctx, gitDir, remote); ok {
-				results[i].Listing = hubListing(before, after, held)
-			}
-			if then != nil {
-				then(i)
-			}
-		}
-		if done != nil { // failed or not, as for a shared source
-			done(t.src, len(srcs)+k+1)
-		}
-	}
-	return results, stamps, nil
+	return source.FetchAll(ctx, inv.git, inv.dirs.Home, srcs, then, done), stamps, nil
 }
 
 // holdLock runs fn under the exclusive lock of agentx home; signal
@@ -218,36 +166,23 @@ func (inv *invocation) holdLock(ctx context.Context, signal bool, fn func() erro
 // alignRemotes rewrites the remote of every target that is not the one its
 // settings entry wants, see source.RemoteOf: a URL, a refspec recording
 // another pin, or promisor settings a run cut short left out. It runs under
-// the lock, since git config fails rather than waits for its own lock file,
-// and reads every remote in one git process, so a run whose remotes are
-// right costs one.
+// the lock, since git config fails rather than waits for its own lock file.
 //
-// A shared source keeps its remote in a repository of its own, see
-// source.RepoDir, and the hub in the store. A source the settings name and
-// this machine has no remote for, as settings written on another machine or
-// by hand leave it, gets its repository and its remote here, so the fetch
-// that follows brings it onto this machine. The hub's forks are fetched
-// whole from the repository; one written over a remote never fetched whole
-// is fetched with --refetch the first time, see awaitWholeFetch.
-func (inv *invocation) alignRemotes(ctx context.Context, gitDir string, targets []fetchTarget) error {
-	remotes := source.Remotes(ctx, inv.git, gitDir)
+// A source keeps its remote in a repository of its own, see source.RepoDir.
+// One the settings name and this machine has no remote for, as settings
+// written on another machine or by hand leave it, gets its repository and
+// its remote here, so the fetch that follows brings it onto this machine.
+func (inv *invocation) alignRemotes(ctx context.Context, targets []fetchTarget) error {
 	for _, t := range targets {
-		dir, held := gitDir, remotes
-		if !t.entry.Hub {
-			var err error
-			if dir, err = source.OpenRepo(ctx, inv.git, inv.dirs.Home, t.src.ID()); err != nil {
-				return err
-			}
-			held = source.Remotes(ctx, inv.git, dir)
+		dir, err := source.OpenRepo(ctx, inv.git, inv.dirs.Home, t.src.ID())
+		if err != nil {
+			return err
 		}
-		if remote := held[t.src.ID()]; remote == source.RemoteOf(t.entry) {
+		if source.Remotes(ctx, inv.git, dir)[t.src.ID()] == source.RemoteOf(t.entry) {
 			continue
 		}
 		if err := source.Configure(ctx, inv.git, dir, t.entry); err != nil {
 			return err
-		}
-		if t.entry.Hub {
-			inv.awaitWholeFetch(remotes, t.entry)
 		}
 	}
 	return nil
@@ -258,7 +193,7 @@ func (inv *invocation) alignRemotes(ctx context.Context, gitDir string, targets 
 // every result in the order the command named them, so that the parallel
 // work leaves no trace in the output. A source that failed is one warning
 // naming it; the run then refuses, naming them all.
-func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets []fetchTarget, results []source.Result, stamps map[string]os.FileInfo, checks []sourceCheck) error {
+func (inv *invocation) reportFetched(ctx context.Context, targets []fetchTarget, results []source.Result, stamps map[string]os.FileInfo, checks []sourceCheck) error {
 	now := time.Now().UTC().Format(time.RFC3339)
 	fetched := make(map[string]bool, len(results))
 	checked := make(map[string]sourceCheck, len(results))
@@ -282,7 +217,7 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 			}
 			inv.recordArrivals(s, results)
 			m := home.NewMutation(inv.dirs.Home)
-			if err := inv.stampFetched(ctx, m, gitDir, s, fetched, stamps, checked, now); err != nil {
+			if err := inv.stampFetched(m, s, fetched, stamps, checked, now); err != nil {
 				m.Discard()
 				return err
 			}
@@ -345,16 +280,6 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 		check.report(inv, res.Source.URL)
 		ev := entryEvent(entry)
 		ev.AccessReason = check.reason()
-		if entry.Hub {
-			n, _, err := inv.forkCount(ctx, gitDir, entry, source.RemoteName(res.Source.ID()))
-			if err != nil {
-				return storeFailure(err)
-			}
-			ev.Skills = &n
-			inv.out.emit(ev)
-			inv.out.done("re-fetched " + inv.out.paint(heading, entry.URL) + ": " + inv.out.paint(noteStyle, plural(n, "skill")))
-			continue
-		}
 		n := len(listing.Skills)
 		ev.Commit, ev.Previous, ev.Skills = listing.Commit, movedFrom(listing), &n
 		inv.out.emit(ev)
@@ -376,7 +301,7 @@ func (inv *invocation) reportFetched(ctx context.Context, gitDir string, targets
 // fresh once it is gone, and its repository goes when it is the one stamps
 // names, see fetchSources. The file is written whatever it holds, as one
 // write of the whole run.
-func (inv *invocation) stampFetched(ctx context.Context, m *home.Mutation, gitDir string, s home.Settings, fetched map[string]bool, stamps map[string]os.FileInfo, checked map[string]sourceCheck, now string) error {
+func (inv *invocation) stampFetched(m *home.Mutation, s home.Settings, fetched map[string]bool, stamps map[string]os.FileInfo, checked map[string]sourceCheck, now string) error {
 	var removed []string
 	for url := range fetched {
 		if i := s.FindSource(url); i >= 0 {
@@ -387,15 +312,11 @@ func (inv *invocation) stampFetched(ctx context.Context, m *home.Mutation, gitDi
 			removed = append(removed, url)
 		}
 	}
-	// A fetch that finished after the removal put the source back, its
-	// repository or, for the hub, its remote-tracking branches. Take it
-	// away again under this same lock, so that a removal a fetch raced
-	// still leaves nothing of the source.
+	// A fetch that finished after the removal put the repository of the source
+	// back. Take it away again under this same lock, so that a removal a fetch
+	// raced still leaves nothing of the source.
 	for _, url := range removed {
 		if err := source.RemoveRepoOf(inv.dirs.Home, source.ID(url), stamps[source.ID(url)]); err != nil {
-			return err
-		}
-		if err := source.Remove(ctx, inv.git, gitDir, source.ID(url)); err != nil {
 			return err
 		}
 	}
@@ -418,7 +339,7 @@ func (inv *invocation) stampFetched(ctx context.Context, m *home.Mutation, gitDi
 func fetchRefusal(failed []source.Result, total int) error {
 	urls := make([]string, len(failed))
 	for i, res := range failed {
-		urls[i] = res.Source.URL
+		urls[i] = res.Source.GitURL()
 	}
 	st := commonStatus(failed)
 	if len(failed) == 1 {
@@ -472,15 +393,15 @@ func fetchFailure(res source.Result) (message, hint string) {
 func fetchRefused(res source.Result) *failure {
 	var f *failure
 	if !errors.As(sourceFailure(res.Err, res.Source), &f) {
-		return refuse(exitSource, res.Source.URL+": "+res.Err.Error(), "")
+		return refuse(exitSource, res.Source.GitURL()+": "+res.Err.Error(), "")
 	}
 	message := f.message
-	if !strings.Contains(message, res.Source.URL) {
+	if !strings.Contains(message, res.Source.GitURL()) {
 		// A local git failure is mapped by the exit code table alone, which
 		// knows no URL. In a run over several sources a warning that names
 		// none says nothing about which source it is about, and the refusal
 		// promises that the warnings name each failure.
-		message = res.Source.URL + ": " + message
+		message = res.Source.GitURL() + ": " + message
 	}
 	return refuse(f.status, message, f.hint)
 }
@@ -528,63 +449,9 @@ func (inv *invocation) sourcesToFetch(ctx context.Context, args []string, all bo
 	return targets, nil
 }
 
-// sharedSources are the entries of sources the update check covers, and
-// serve's search index as shared sources: every one but the hub, which
-// holds no skill on one branch to check or list; the index lists its
-// forks by their branches instead. Its forks are fetched whole by the
-// commands that read them, see fetchForks; fetching it as a shared source
-// would bring its objects in without their blobs, which its forks' history
-// then lacks.
-func sharedSources(sources []home.Source) []home.Source {
-	var shared []home.Source
-	for _, entry := range sources {
-		if !entry.Hub {
-			shared = append(shared, entry)
-		}
-	}
-	return shared
-}
-
 // target is the fetch of one settings entry: the whole source at the pin
 // the settings hold. A subpath the argument carried is dropped here, since
 // a fetch covers the source whatever part of it was named.
 func target(entry home.Source) fetchTarget {
-	return fetchTarget{src: source.Source{URL: entry.URL, Ref: entry.Pin}, entry: entry}
-}
-
-// hubSkillNames is the names of the skills the hub's remote-tracking
-// branches hold, sorted, and whether the last fetch of the hub left any
-// remote-tracking branch to read: false for a hub never fetched, or one
-// the store cannot list.
-func (inv *invocation) hubSkillNames(ctx context.Context, gitDir, remote string) ([]string, bool) {
-	if _, first := inv.unfetched.Load(remote); first {
-		return nil, false
-	}
-	tips, err := lineage.ListRemote(ctx, inv.git, gitDir, remote)
-	if err != nil {
-		inv.out.debugf("the hub's branches could not be listed: %v", err)
-		return nil, false
-	}
-	names := make([]string, 0, len(tips))
-	for name := range tips {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	return names, true
-}
-
-// hubListing is what a fetch of the hub found, for recordArrivals: every
-// skill of after, the hub's skills once fetched, in Whole, and in Appeared
-// those before did not hold. A hub not read before the fetch, held false,
-// has no skill that appeared. Pure.
-func hubListing(before, after []string, held bool) source.Listing {
-	l := source.Listing{Whole: []source.Skill{}}
-	for _, name := range after {
-		sk := source.Skill{Name: name, Subpath: name}
-		l.Whole = append(l.Whole, sk)
-		if held && !slices.Contains(before, name) {
-			l.Appeared = append(l.Appeared, sk)
-		}
-	}
-	return l
+	return fetchTarget{src: sourceOf(entry), entry: entry}
 }

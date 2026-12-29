@@ -62,7 +62,7 @@ test("the list groups the plugins by agent, and the first one opens with its det
           - button "notes-local"
   `);
   await expect(row(page, "acme-tools")).toHaveAccessibleDescription(
-    "1.4.0. 2 skills · 1 server · 2 hooks"
+    "1.4.0. 2 skills · 1 MCP · 2 hooks"
   );
   await expect(row(page, "codex-review")).toHaveAccessibleDescription(
     "Disabled. 0.3.1. 1 skill"
@@ -71,7 +71,7 @@ test("the list groups the plugins by agent, and the first one opens with its det
   // The version, in `text.hint`, keeps 4.5:1 on the selected row.
   await expect(list(page).getByText("1.4.0", { exact: true })).toHaveCSS(
     "color",
-    "rgb(134, 134, 142)"
+    "rgb(139, 139, 147)"
   );
 
   // The open plugin: its icon, name and version, the details under them, then a tab for each of
@@ -95,13 +95,13 @@ test("the list groups the plugins by agent, and the first one opens with its det
         - link "/home/me/.claude/plugins/acme-tools"
       - tablist "Contents":
         - tab "Skills 2" [selected]
-        - tab "MCP servers 1"
+        - tab "MCPs 1"
         - tab "Hooks 2"
       - tabpanel "Skills 2":
         - region "Skills":
           - table "Skills":
             - rowgroup:
-              - row "Skill Description"
+              - row "Skill sorted up Description"
             - rowgroup:
               - row "commit-helper Write commit messages the way the team does"
               - row "release-check Check a release before it ships"
@@ -110,11 +110,17 @@ test("the list groups the plugins by agent, and the first one opens with its det
   await expect(pane.getByRole("table", { name: "Hooks" })).toMatchAriaSnapshot(`
     - table "Hooks":
       - rowgroup:
-        - row "Hook Event"
+        - row "Hook sorted up Event"
       - rowgroup:
         - row "format-on-save PostToolUse"
         - row "load-context.sh SessionStart"
   `);
+  const hooks = pane.getByRole("table", { name: "Hooks" });
+  await hooks.getByRole("button", { name: "Hook sorted up" }).click();
+  await expect(hooks.getByRole("rowheader")).toHaveText([
+    "load-context.sh",
+    "format-on-save",
+  ]);
 
   // A plugin with no contents has no tabs; a local one says so.
   await row(page, "notes-local").click();
@@ -130,6 +136,11 @@ test("the list groups the plugins by agent, and the first one opens with its det
       - definition:
         - link "/home/me/.cursor/plugins/local/notes-local"
   `);
+  const path = "/home/me/.cursor/plugins/local/notes-local";
+  await pane.getByRole("link", { name: path }).click();
+  await expect
+    .poll(() => cli.editorOpens)
+    .toEqual([{ editor: { kind: "system" }, path }]);
   await expect(pane.getByRole("tablist")).toHaveCount(0);
 });
 
@@ -219,7 +230,7 @@ test("a commit id as the version shows its first seven characters, with the whol
     ),
   });
   await expect(row(page, "acme-tools")).toHaveAccessibleDescription(
-    "305bdd2. 2 skills · 1 server · 2 hooks"
+    "305bdd2. 2 skills · 1 MCP · 2 hooks"
   );
   await detail(page).getByRole("button", { name: "305bdd2" }).focus();
   await expect(page.getByRole("tooltip")).toHaveText(commit);
@@ -392,18 +403,18 @@ test.describe("navigation", () => {
     ).toBeVisible();
   });
 
-  test("a server opens MCP servers with the server's row in view", async ({
+  test("a server opens MCPs with the server's row in view", async ({
     cli,
     page,
   }) => {
     await openPlugins(cli, page);
-    await detail(page).getByRole("tab", { name: "MCP servers 1" }).click();
+    await detail(page).getByRole("tab", { name: "MCPs 1" }).click();
     await detail(page)
-      .getByRole("table", { name: "MCP servers" })
+      .getByRole("table", { name: "MCPs" })
       .getByRole("button", { name: TEAM_DB })
       .click();
     await expect(page).toHaveURL(/#\/servers\/server%3Ateam-db$/u);
-    const table = page.getByRole("table", { name: "MCP servers" });
+    const table = page.getByRole("table", { name: "MCPs" });
     await expect(
       table.getByRole("row", { exact: true, name: TEAM_DB })
     ).toBeInViewport();

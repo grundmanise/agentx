@@ -7,7 +7,7 @@ import { CommandField } from "#/components/command-field.tsx";
  * bar drags the window. The right column holds the app update, when there is one, and the sync
  * status. The command field stays in the middle at its full width; when the right column has too
  * little room, the app update pill narrows and cuts its label. The startup layer hides the
- * command field and the sync status; until the startup checks pass, both are `locked`: shown, but
+ * command field and the publish status; until the startup checks pass, both are `locked`: shown, but
  * out of reach. The bar still drags the window.
  */
 export const TopBar = ({

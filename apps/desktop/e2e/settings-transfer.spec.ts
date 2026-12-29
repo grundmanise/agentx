@@ -11,7 +11,8 @@ import {
   exported,
   imported,
   LIBRARY,
-  NEW_HUB,
+  WORK,
+  WORK_SSH,
   nothingNew,
   SNAPSHOT,
   sourcesAfterImport,
@@ -68,7 +69,7 @@ test("saves under the name given and toasts the path the CLI wrote", async ({
   await expect(
     page.getByRole("region", { exact: true, name: "Snapshot" })
   ).toContainText(
-    "Save your settings and library to back up or move to another machine."
+    "Save your settings and skills to set up another machine, except what you have not published"
   );
   const name = section.getByRole("textbox", { name: "File name" });
   await expect(name).toHaveValue("agentx-snapshot");
@@ -144,7 +145,7 @@ test("asks before it replaces a file in the library, then saves with --force", a
   });
   await expect(confirm).toBeVisible();
   await expect(confirm).toContainText(
-    "A file with this name is already in your library."
+    "A file with this name is already in your library"
   );
   expect(later(cli)).toEqual([
     ["snapshot", "save", "agentx-snapshot", "--json"],
@@ -166,8 +167,8 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
   cli.answersRefreshes = false;
   cli.answerOpenDialog(SNAPSHOT);
   cli.register(["snapshot", "apply", SNAPSHOT, "--yes"], { events: imported });
-  const hubAdd = cli.register(["source", "add", NEW_HUB, "--hub"], {
-    events: [{ hub: true, id: "s-new-hub", type: "source", url: NEW_HUB }],
+  const workAdd = cli.register(["source", "add", WORK_SSH], {
+    events: [{ id: "s-work", type: "source", url: WORK }],
     holdAfter: 0,
   });
   cli.register(["source", "add", `${TEAM}#v2`], {
@@ -177,7 +178,7 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
   await openSettings(cli, page);
   const section = applySnapshot(page);
   await expect(section).toContainText(
-    "Load settings and skills from a snapshot."
+    "Load settings and skills from a snapshot"
   );
   const applyButton = section.getByRole("button", { name: "Apply…" });
   await applyButton.click();
@@ -187,7 +188,7 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
   });
   await expect(confirm).toBeVisible();
   await expect(confirm.getByRole("paragraph")).toHaveText([
-    "This will replace your current settings, install missing skills and may update existing skills.",
+    "This will replace your current settings, install missing skills and may update existing skills",
     SNAPSHOT,
   ]);
   expect(cli.openDialogs).toEqual([
@@ -218,12 +219,12 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
     .poll(() => later(cli))
     .toEqual([
       ["snapshot", "apply", SNAPSHOT, "--yes", "--json"],
-      ["source", "add", NEW_HUB, "--hub", "--json"],
+      ["source", "add", WORK_SSH, "--json"],
     ]);
   await expect(applyButton).toBeDisabled();
   await expect(applyButton).toHaveAttribute("aria-busy", "true");
   await expect(toasts(page)).not.toContainText("Applied snapshot");
-  hubAdd.release();
+  workAdd.release();
   const result = section.getByRole("region", { name: "Apply result" });
   await expect(toasts(page)).toContainText(
     "Applied snapshot agentx-snapshot.json"
@@ -238,7 +239,7 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
   await expect(applyButton).toBeEnabled();
   expect(later(cli)).toEqual([
     ["snapshot", "apply", SNAPSHOT, "--yes", "--json"],
-    ["source", "add", NEW_HUB, "--hub", "--json"],
+    ["source", "add", WORK_SSH, "--json"],
     ["source", "add", `${TEAM}#v2`, "--json"],
   ]);
   // A skipped skill carries the CLI's reason as its tooltip and description.

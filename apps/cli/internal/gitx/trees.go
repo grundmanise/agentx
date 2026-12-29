@@ -52,7 +52,7 @@ func (r *Runner) EditTree(ctx context.Context, gitDir, base string, edits []Tree
 			return "", err
 		}
 	}
-	return indexed(nil, "write-tree")
+	return indexed(nil, "write-tree", "--missing-ok") // a source's repository holds only the files it was asked for
 }
 
 // ReplaceEntry is the root tree of the commit parent with its entry dir

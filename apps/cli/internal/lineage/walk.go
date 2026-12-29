@@ -22,12 +22,7 @@ type Commit struct {
 // that is its base version, if it has one. The walk is the lineage record:
 // nothing else is kept anywhere.
 type ForkLineage struct {
-	Created string // the fork's creation commit, which skill new, skill fork or skill import wrote, see IsCreation; "" when the history holds none
-	// Renamed are the names the fork's history records it was renamed
-	// from, nearest first: the subjects skill rename writes, see
-	// RenamedFrom, read along first parents from the tip down to the
-	// creation commit.
-	Renamed    []string
+	Created    string // the fork's creation commit, which skill new, skill fork or skill import wrote, see IsCreation; "" when the history holds none
 	Base       string // the base import commit; "" for a skill made by skill new, and when Problem says why it cannot be read
 	BaseTree   string // the base's root tree, the upstream directory as its one entry
 	Import     Import // the base's coordinates, when Base is not ""
@@ -90,9 +85,6 @@ func Resolve(tip string, commits map[string]Commit) ForkLineage {
 		if !ok || IsImport(c) {
 			break
 		}
-		if old := RenamedFrom(c.Message); old != "" {
-			l.Renamed = append(l.Renamed, old)
-		}
 		var parent *Commit
 		if len(c.Parents) > 0 {
 			if p, ok := commits[c.Parents[0]]; ok {
@@ -116,7 +108,7 @@ func Resolve(tip string, commits map[string]Commit) ForkLineage {
 // a skill made by skill new or skill import, a commit that records an
 // origin, as skill fork writes of a plugin's skill, of an unmanaged skill
 // or of another fork, and a commit whose first parent is an import commit,
-// as skill fork writes of a skill of a shared source. An import commit is
+// as skill fork writes of a skill of a source. An import commit is
 // none. Pure.
 func IsCreation(c Commit, parent *Commit) bool {
 	if IsImport(c) {
@@ -244,30 +236,6 @@ type WalkCache struct {
 // NewWalkCache is an empty WalkCache.
 func NewWalkCache() *WalkCache {
 	return &WalkCache{lineages: map[string]ForkLineage{}}
-}
-
-// Walk is Walk of the tips the cache keeps no lineage of, which it then
-// keeps, with the lineages kept for the others: a commit's lineage never
-// changes. A nil WalkCache walks every tip.
-func (c *WalkCache) Walk(ctx context.Context, r *gitx.Runner, gitDir string, tips []string) (map[string]ForkLineage, error) {
-	lineages := make(map[string]ForkLineage, len(tips))
-	var missing []string
-	for _, tip := range tips {
-		if l, ok := c.get(tip); ok {
-			lineages[tip] = l
-		} else {
-			missing = append(missing, tip)
-		}
-	}
-	walked, err := Walk(ctx, r, gitDir, missing)
-	if err != nil {
-		return nil, err
-	}
-	c.put(walked)
-	for tip, l := range walked {
-		lineages[tip] = l
-	}
-	return lineages, nil
 }
 
 // get is the lineage kept for tip.

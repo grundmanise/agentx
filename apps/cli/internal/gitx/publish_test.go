@@ -65,7 +65,8 @@ func TestIndexInfo(t *testing.T) {
 // TestApplyChangesKeepsWhatTheBranchHoldsBesideTheEdits applies a skill's
 // edits, a change, an addition and a deletion, onto a root that holds a
 // file beside the skill and a symlink in it the installed version never
-// held, both of which stay.
+// held, both of which stay. Replaced as a whole, the skill's folder moves
+// with its symlink, and nothing beside it changes.
 func TestApplyChangesKeepsWhatTheBranchHoldsBesideTheEdits(t *testing.T) {
 	t.Parallel()
 	r, gitDir, _ := checkoutRepo(t)
@@ -97,6 +98,18 @@ func TestApplyChangesKeepsWhatTheBranchHoldsBesideTheEdits(t *testing.T) {
 	if body, err := r.Isolated(ctx, gitDir, "cat-file", "blob", got+":skills/pdf/SKILL.md"); err != nil || body != "two" {
 		t.Errorf("SKILL.md holds %q, %v; want the edit", body, err)
 	}
+
+	moved, err := r.Isolated(ctx, gitDir, "rev-parse", root+":skills/pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err = r.ReplaceTrees(ctx, gitDir, root, []TreeChange{{Path: "tools/pdf", Tree: moved}, {Path: "skills/pdf"}}); err != nil {
+		t.Fatal(err)
+	}
+	if listing, err = r.Isolated(ctx, gitDir, "ls-tree", "-r", "--format=%(objectmode) %(path)", got); err != nil {
+		t.Fatal(err)
+	}
+	equalString(t, "the tree with the folder moved", listing, "100644 README.md\n100644 tools/pdf/SKILL.md\n120000 tools/pdf/link\n100644 tools/pdf/old.md")
 }
 
 // TestClassifyPush reads the remote's answer to the push of one branch, as
@@ -192,39 +205,10 @@ func TestDeniedFix(t *testing.T) {
 	}
 }
 
-// TestStderrFor keeps, of a push's stderr, what a branch's answer is
-// told: the lines that name no other branch of the push.
-func TestStderrFor(t *testing.T) {
-	t.Parallel()
-	branches := []string{"skills/alpha", "skills/alpha-2", "skills/beta"}
-	stderr := "remote: no pushes on Fridays\n" +
-		"remote: Create a pull request for 'skills/beta' on GitHub by visiting:\n" +
-		"remote:      https://github.com/me/skills/pull/new/skills/beta\n" +
-		"remote: refs/heads/skills/alpha-2 is frozen\n" +
-		"remote: skills/alpha waits for skills/beta\n" +
-		"remote: myskills/beta is not a branch of the push"
-	tests := []struct{ branch, want string }{
-		{"skills/alpha", "remote: no pushes on Fridays\nremote: skills/alpha waits for skills/beta\nremote: myskills/beta is not a branch of the push"},
-		{"skills/alpha-2", "remote: no pushes on Fridays\nremote: refs/heads/skills/alpha-2 is frozen\nremote: myskills/beta is not a branch of the push"},
-		{"skills/beta", "remote: no pushes on Fridays\n" +
-			"remote: Create a pull request for 'skills/beta' on GitHub by visiting:\n" +
-			"remote:      https://github.com/me/skills/pull/new/skills/beta\n" +
-			"remote: skills/alpha waits for skills/beta\n" +
-			"remote: myskills/beta is not a branch of the push"},
-	}
-	for _, tt := range tests {
-		if got := StderrFor(stderr, tt.branch, branches); got != tt.want {
-			t.Errorf("StderrFor(%s) = %q, want %q", tt.branch, got, tt.want)
-		}
-	}
-}
-
 // TestPushBranchNeverForces pins what a publish's push asks git: one
 // commit onto one branch, leased on the commit it was read at, signing
 // nothing, running no hook, sending no thin pack and fetching nothing
-// lazily, and never forced, mirrored or carrying every branch or tag. The
-// hub's pushes, of fork branches and of a deletion, sign
-// nothing and carry no push option or tag of the user's either.
+// lazily, and never forced, mirrored or carrying every branch or tag.
 func TestPushBranchNeverForces(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -259,35 +243,5 @@ func TestPushBranchNeverForces(t *testing.T) {
 	}
 	if !contains(seen, "GIT_NO_LAZY_FETCH=1") {
 		t.Errorf("the push's environment lacks GIT_NO_LAZY_FETCH=1:\n%s", b)
-	}
-	for _, tc := range []struct {
-		name, refspec string
-		push          func()
-	}{
-		{"Push", "refs/heads/skills/pdf:refs/heads/skills/pdf", func() {
-			_, _, _, _ = r.Push(context.Background(), "/srv/store.git", "src-abc", []string{"skills/pdf"})
-		}},
-		{"DeleteRemoteBranch", ":refs/heads/skills/pdf", func() {
-			_, _ = r.DeleteRemoteBranch(context.Background(), "/srv/store.git", "src-abc", "skills/pdf", "beef")
-		}},
-	} {
-		if err := os.Remove(out); err != nil && !os.IsNotExist(err) {
-			t.Fatal(err)
-		}
-		tc.push()
-		b, err := os.ReadFile(out)
-		if err != nil {
-			t.Fatalf("%s ran no git: %v", tc.name, err)
-		}
-		line, _, _ := strings.Cut(string(b), "\n")
-		words := strings.Fields(line)
-		for _, flag := range guards {
-			if !contains(words, flag) {
-				t.Errorf("%s's push %q lacks %s", tc.name, line, flag)
-			}
-		}
-		if len(words) == 0 || words[len(words)-1] != tc.refspec {
-			t.Errorf("%s's push %q does not end with %s", tc.name, line, tc.refspec)
-		}
 	}
 }

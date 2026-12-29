@@ -6,8 +6,65 @@ import type { Recording } from "../../harness/recorder.ts";
 export const recording: Recording = {
   listings: [
     {
+      commit: "354187c571a83563d9d91268905b9a88d531df9d",
+      instance_id: "5b6ced17605d3456e850afafa14afba3",
+      skills: [
+        {
+          description: "Write reference docs for an HTTP API from its routes",
+          name: "api-docs",
+          subpath: "skills/api-docs",
+          tree: "5348ebae97c59462ed3c6bd28ff61606973cc280",
+        },
+        {
+          description: "Write a changelog entry from merged pull requests",
+          name: "changelog-writer",
+          subpath: "skills/changelog-writer",
+          tree: "087f880663fb5e99aded308c93474f0b7a8211f8",
+        },
+        {
+          description:
+            "Summarize a meeting transcript into decisions and action items",
+          name: "meeting-notes",
+          subpath: "skills/meeting-notes",
+          tree: "e03d9dbe83d042ea294aa0068eaef6a4eceeb3b0",
+        },
+        {
+          description: "Read, fill and flatten PDF forms",
+          name: "pdf-forms",
+          subpath: "skills/pdf-forms",
+          tree: "101291abf22c4b1b33c3f3e25a6cd2f0c21d366b",
+        },
+        {
+          description:
+            "Turn notes into a slide outline with one idea per slide",
+          name: "slide-outline",
+          subpath: "skills/slide-outline",
+          tree: "20992327ebf9b3a6e797143221931a9a1048fb6a",
+        },
+        {
+          description: "Tidy messy spreadsheets: headers, types and duplicates",
+          name: "spreadsheet-cleanup",
+          subpath: "skills/spreadsheet-cleanup",
+          tree: "b09768d5a43041f1ab3ee1f884f59ddecc8eacdd",
+        },
+        {
+          description: "Review SQL queries for correctness and slow joins",
+          name: "sql-review",
+          subpath: "skills/sql-review",
+          tree: "48a515e18a6783428184ac7bee421125a9b43e9e",
+        },
+        {
+          description: "Draft a test plan for a feature, with edge cases",
+          name: "test-plan",
+          subpath: "skills/test-plan",
+          tree: "004b0adb3bfd7356079c69e13f3f4ad7455c842e",
+        },
+      ],
+      source: "https://github.com/acme-labs/agent-skills",
+    },
+    {
       commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
-      instance_id: "827d4c256ad9e170fe058cd7fa840613",
+      instance_id: "5b6ced17605d3456e850afafa14afba3",
       skills: [
         {
           description: "Write reference docs for an HTTP API from its routes",
@@ -65,7 +122,7 @@ export const recording: Recording = {
     },
     {
       commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
-      instance_id: "827d4c256ad9e170fe058cd7fa840613",
+      instance_id: "5b6ced17605d3456e850afafa14afba3",
       skills: [
         {
           description: "Fix the lint errors in the changed files",
@@ -89,12 +146,12 @@ export const recording: Recording = {
       events: [
         {
           cli_version: "dev",
-          schema_version: 9,
+          schema_version: 10,
           type: "version",
         },
         {
           ok: true,
-          schema_version: 9,
+          schema_version: 10,
           type: "result",
         },
       ],
@@ -107,167 +164,167 @@ export const recording: Recording = {
         {
           check: "git",
           detail: "git 2.43.0",
-          schema_version: 9,
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "fork_merges",
-          detail: "upstream changes can be merged into hub skills",
-          schema_version: 9,
+          detail: "upstream changes can be merged into skills of this machine",
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "commit_identity",
           detail: "commits get the same id on every machine",
-          schema_version: 9,
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "home",
           detail: "/home/me/.agentx is writable",
-          schema_version: 9,
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "lock",
-          detail: "held by the agentx serve that runs this check",
-          schema_version: 9,
+          detail: "no other agentx command is running",
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "mutations",
           detail: "no interrupted changes",
-          schema_version: 9,
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "settings",
           detail: "/home/me/.agentx/settings.json is valid",
-          schema_version: 9,
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "store",
           detail: "/home/me/.agentx/store.git opens",
-          schema_version: 9,
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "source_remotes",
           detail: "3 source remotes the settings name",
-          schema_version: 9,
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "staged_imports",
           detail: "no import is left staged",
-          schema_version: 9,
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "library",
           detail: "/home/me/.agentx/skills is writable",
-          schema_version: 9,
+          schema_version: 10,
           status: "ok",
           type: "doctor",
         },
         {
           check: "client:antigravity",
           detail: "Antigravity: /home/me/.gemini/antigravity",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:claude-code",
           detail: "Claude Code: /home/me/.claude",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:cline",
           detail: "Cline: /home/me/.cline",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:codex",
           detail: "Codex: /home/me/.codex",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:cursor",
           detail: "Grok Build: /home/me/.cursor",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:devin",
           detail: "Devin: /home/me/.config/devin",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:gemini-cli",
           detail: "Gemini CLI: /home/me/.gemini",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:github-copilot",
           detail: "GitHub Copilot: /home/me/.copilot",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:junie",
           detail: "Junie: /home/me/.junie",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:opencode",
           detail: "OpenCode: /home/me/.config/opencode",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "client:universal",
           detail: "Universal: /home/me/.agents/skills",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           check: "clients",
           detail: "11 of 74 registered clients detected",
-          schema_version: 9,
+          schema_version: 10,
           status: "info",
           type: "doctor",
         },
         {
           ok: true,
-          schema_version: 9,
+          schema_version: 10,
           type: "result",
         },
       ],
@@ -279,20 +336,20 @@ export const recording: Recording = {
       events: [
         {
           access: "writable",
-          access_checked: "2026-12-27T23:50:53Z",
-          added: "2026-12-27T23:50:53.799948748Z",
+          access_checked: "2026-12-29T00:06:06Z",
+          added: "2026-12-29T00:06:06.781441342Z",
           commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
           default_branch: "main",
           id: "165047049ccd1f36",
-          last_fetched: "2026-12-27T23:50:54Z",
-          schema_version: 9,
+          last_fetched: "2026-12-29T00:06:06Z",
+          schema_version: 10,
           skills: 2,
           type: "source",
           url: "https://github.com/northwind/skills",
         },
         {
           ok: true,
-          schema_version: 9,
+          schema_version: 10,
           type: "result",
         },
       ],
@@ -318,13 +375,13 @@ export const recording: Recording = {
       events: [
         {
           access: "writable",
-          access_checked: "2026-12-27T23:50:53Z",
-          added: "2026-12-27T23:50:53.799948748Z",
+          access_checked: "2026-12-29T00:06:06Z",
+          added: "2026-12-29T00:06:06.781441342Z",
           commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
           default_branch: "main",
           id: "165047049ccd1f36",
-          last_fetched: "2026-12-27T23:50:54Z",
-          schema_version: 9,
+          last_fetched: "2026-12-29T00:06:06Z",
+          schema_version: 10,
           skills: 2,
           type: "source",
           url: "https://github.com/northwind/skills",
@@ -332,7 +389,7 @@ export const recording: Recording = {
         {
           current: 1,
           phase: "blobs",
-          schema_version: 9,
+          schema_version: 10,
           subject: "pr-summary",
           total: 4,
           type: "progress",
@@ -340,7 +397,7 @@ export const recording: Recording = {
         {
           current: 2,
           phase: "import",
-          schema_version: 9,
+          schema_version: 10,
           subject: "pr-summary",
           total: 4,
           type: "progress",
@@ -348,7 +405,7 @@ export const recording: Recording = {
         {
           current: 3,
           phase: "install",
-          schema_version: 9,
+          schema_version: 10,
           subject: "pr-summary",
           total: 4,
           type: "progress",
@@ -356,7 +413,7 @@ export const recording: Recording = {
         {
           current: 4,
           phase: "rescan",
-          schema_version: 9,
+          schema_version: 10,
           total: 4,
           type: "progress",
         },
@@ -428,7 +485,7 @@ export const recording: Recording = {
               path: "/home/me/.agents/skills/pr-summary",
             },
           ],
-          schema_version: 9,
+          schema_version: 10,
           source: "https://github.com/northwind/skills",
           source_hash:
             "2d2101b2a4bf3833772818a0e82b1c130b625bd7bf1bace5468b61452e3a8e75",
@@ -438,7 +495,7 @@ export const recording: Recording = {
         },
         {
           ok: true,
-          schema_version: 9,
+          schema_version: 10,
           summary:
             "installed pr-summary from https://github.com/northwind/skills under skills/pr-summary in 3 configurations, 1 placement as copy",
           type: "result",
@@ -452,7 +509,7 @@ export const recording: Recording = {
       events: [
         {
           ok: true,
-          schema_version: 9,
+          schema_version: 10,
           summary:
             "removed pr-summary from the library, 3 placements and its import branch",
           type: "result",
@@ -471,13 +528,13 @@ export const recording: Recording = {
       events: [
         {
           id: "165047049ccd1f36",
-          schema_version: 9,
+          schema_version: 10,
           type: "source",
           url: "https://github.com/northwind/skills",
         },
         {
           ok: true,
-          schema_version: 9,
+          schema_version: 10,
           type: "result",
         },
       ],
@@ -487,7 +544,7 @@ export const recording: Recording = {
   ],
   serve: [
     {
-      schema_version: 9,
+      schema_version: 10,
       type: "startup_done",
     },
     {
@@ -521,6 +578,8 @@ export const recording: Recording = {
             config: {
               exists: true,
               path: "/home/me/.claude/settings.json",
+              schema:
+                "ec5370ea021e137730f0064ccd11325b87272402b9ef45505bfac42167c546da",
               set: 1,
             },
             instructions: [],
@@ -565,7 +624,7 @@ export const recording: Recording = {
             config: {
               exists: true,
               path: "/home/me/.codex/config.toml",
-              set: 2,
+              set: 5,
             },
             instructions: [],
             last_change: null,
@@ -820,22 +879,22 @@ export const recording: Recording = {
       ],
       installs: [
         {
-          added: "2026-12-27T23:50:47Z",
-          hub: true,
+          added: "2026-12-29T00:06:02Z",
           name: "changelog-house-style",
+          removed: "2026-12-29T00:06:04Z",
         },
         {
-          added: "2026-12-27T23:50:46Z",
-          hub: true,
+          added: "2026-12-29T00:06:02Z",
           name: "release-notes",
+          removed: "2026-12-29T00:06:03Z",
         },
         {
-          added: "2026-12-27T23:50:47Z",
-          hub: true,
+          added: "2026-12-29T00:06:02Z",
           name: "standup-summary",
+          removed: "2026-12-29T00:06:04Z",
         },
         {
-          added: "2026-12-27T23:50:45Z",
+          added: "2026-12-29T00:06:01Z",
           dir: "api-docs",
           hash: "3f310936c550f1a640cc7cb1fe89e6acea0b012928a5dcbc023695a3ad81c043",
           name: "api-docs",
@@ -843,7 +902,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-27T23:50:44Z",
+          added: "2026-12-29T00:06:01Z",
           dir: "changelog-writer",
           hash: "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
           name: "changelog-writer",
@@ -851,7 +910,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-27T23:50:44Z",
+          added: "2026-12-29T00:06:01Z",
           dir: "meeting-notes",
           hash: "d3fda47417f891382ca73770cbef3ee7e148811783af91a66885dd42a77c7a0c",
           name: "meeting-notes",
@@ -859,7 +918,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-27T23:50:44Z",
+          added: "2026-12-29T00:06:01Z",
           dir: "pdf-forms",
           hash: "73467dde8d8504d9d355d467d081d688f98ade63cafb7fe9151d56cdef3ddb4a",
           name: "pdf-forms",
@@ -867,7 +926,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-27T23:50:45Z",
+          added: "2026-12-29T00:06:01Z",
           dir: "slide-outline",
           hash: "472a8f936182103f972e1e8a34c0ff56901e97e1c715f9e739003c7635631498",
           name: "slide-outline",
@@ -875,7 +934,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-27T23:50:44Z",
+          added: "2026-12-29T00:06:01Z",
           dir: "spreadsheet-cleanup",
           hash: "db8e791e2f3104778bfdec88f580a74335dd7f343d6a1c4d9ab5c28620836d05",
           name: "spreadsheet-cleanup",
@@ -883,7 +942,7 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-27T23:50:45Z",
+          added: "2026-12-29T00:06:01Z",
           dir: "test-plan",
           hash: "d5a7af9524be4666381eacd4382c9f02f42c5c5adb55bb1f3381dd794ad0ad41",
           name: "test-plan",
@@ -891,16 +950,40 @@ export const recording: Recording = {
           source_commit: "354187c571a83563d9d91268905b9a88d531df9d",
         },
         {
-          added: "2026-12-27T23:50:57Z",
+          added: "2026-12-29T00:06:04Z",
+          dir: "changelog-house-style",
+          hash: "f33801308c8f822f4db6cf82ded61d5ce58f53b54ebaaba870b9d4418bec02c3",
+          name: "changelog-house-style",
+          source: "https://github.com/example-dev/own-skills",
+          source_commit: "b613b77958de114dc7a47c1bf54102341ae3b2d5",
+        },
+        {
+          added: "2026-12-29T00:06:03Z",
+          dir: "release-notes",
+          hash: "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
+          name: "release-notes",
+          source: "https://github.com/example-dev/own-skills",
+          source_commit: "b585e1a0e23250d8aacf8ae987dfba16130b569a",
+        },
+        {
+          added: "2026-12-29T00:06:04Z",
+          dir: "standup-summary",
+          hash: "e48cc3faeaad572d4d392bd7206652cffc12ec2c385a7e39826fbe62b7a9b0d1",
+          name: "standup-summary",
+          source: "https://github.com/example-dev/own-skills",
+          source_commit: "92c87850c857eda5f2470e4a9fe28a60c8d999e8",
+        },
+        {
+          added: "2026-12-29T00:06:08Z",
           dir: "pr-summary",
           hash: "2d2101b2a4bf3833772818a0e82b1c130b625bd7bf1bace5468b61452e3a8e75",
           name: "pr-summary",
-          removed: "2026-12-27T23:50:59Z",
+          removed: "2026-12-29T00:06:08Z",
           source: "https://github.com/northwind/skills",
           source_commit: "a9882655f9e4379eaa58cb3de361fac1fe93e8b9",
         },
         {
-          added: "2026-12-27T23:50:46Z",
+          added: "2026-12-29T00:06:01Z",
           dir: "code-review-checklist",
           hash: "1bcdd64e790aaa74ebb8451798247beeeb0ae05eed1a6e3c3c10c8ec732a9b2e",
           name: "code-review-checklist",
@@ -908,7 +991,7 @@ export const recording: Recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
         {
-          added: "2026-12-27T23:50:46Z",
+          added: "2026-12-29T00:06:01Z",
           dir: "commit-message",
           hash: "8e7e70fc47d3d09825bc08dfb1bd3dad38beccf72e591ad8b45a97d4b6a0be6f",
           name: "commit-message",
@@ -916,7 +999,7 @@ export const recording: Recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
         {
-          added: "2026-12-27T23:50:46Z",
+          added: "2026-12-29T00:06:01Z",
           dir: "dependency-audit",
           hash: "c40f9c451e435a860ade6a0dfe89ad9020147fa466b3945c4cc9025f5c078983",
           name: "dependency-audit",
@@ -924,7 +1007,7 @@ export const recording: Recording = {
           source_commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
         },
       ],
-      instance_id: "827d4c256ad9e170fe058cd7fa840613",
+      instance_id: "5b6ced17605d3456e850afafa14afba3",
       library: [
         {
           content_hash:
@@ -1000,7 +1083,7 @@ export const recording: Recording = {
               "4beed35e74a790bf317d4d8d0640d436819ab9383140e8a1f19859c7db97d12f",
           },
           content_hash:
-            "8bb3e50e1f3c72264e1af55b7f2cc0765617e8c2288f25eca0480e77408ec345",
+            "f33801308c8f822f4db6cf82ded61d5ce58f53b54ebaaba870b9d4418bec02c3",
           kind: "managed",
           name: "changelog-house-style",
           placements: [
@@ -1071,11 +1154,11 @@ export const recording: Recording = {
               path: "/home/me/.agents/skills/changelog-house-style",
             },
           ],
-          skill_folder: "/home/me/.agentx/skills/changelog-house-style",
-          source: "https://github.com/example-dev/agentx-hub",
+          source: "https://github.com/example-dev/own-skills",
           source_hash:
-            "0357f270d3e3ec151403baef88f5aa1252d90e271bc7647b4b1ad34f47bac8a6",
+            "f33801308c8f822f4db6cf82ded61d5ce58f53b54ebaaba870b9d4418bec02c3",
           state: "current",
+          subpath: "skills/changelog-house-style",
           upstream: "https://github.com/acme-labs/agent-skills",
           upstream_subpath: "skills/changelog-writer",
         },
@@ -1634,9 +1717,11 @@ export const recording: Recording = {
               path: "/home/me/.agents/skills/release-notes",
             },
           ],
-          skill_folder: "/home/me/.agentx/skills/release-notes",
-          source: "https://github.com/example-dev/agentx-hub",
+          source: "https://github.com/example-dev/own-skills",
+          source_hash:
+            "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
           state: "current",
+          subpath: "skills/release-notes",
         },
         {
           content_hash:
@@ -1858,9 +1943,11 @@ export const recording: Recording = {
               path: "/home/me/.agents/skills/standup-summary",
             },
           ],
-          skill_folder: "/home/me/.agentx/skills/standup-summary",
-          source: "https://github.com/example-dev/agentx-hub",
+          source: "https://github.com/example-dev/own-skills",
+          source_hash:
+            "e48cc3faeaad572d4d392bd7206652cffc12ec2c385a7e39826fbe62b7a9b0d1",
           state: "modified",
+          subpath: "skills/standup-summary",
         },
         {
           content_hash:
@@ -2139,7 +2226,7 @@ export const recording: Recording = {
         },
       ],
       scan_counter: 6,
-      schema_version: 9,
+      schema_version: 10,
       sets: [],
       settings: {
         ignore_system_files: true,
@@ -2332,133 +2419,13 @@ export const recording: Recording = {
         },
         {
           logical_id:
-            "skill:d71a4858816e455df026e0cc19cef74e70981dedb438ff8ca897abaa49e6c522",
-          name: "release-notes",
-          occurrences: [
-            {
-              content_hash:
-                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
-              id: "occurrence:12aa2e15a83bb789cb542c97b0f4a57010f634191ca9eb58da826bc68e3c7b65",
-              kind: "directory",
-              path: "/home/me/.agentx/skills/release-notes",
-              resolved_path: "/home/me/.agentx/skills/release-notes",
-            },
-            {
-              content_hash:
-                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
-              id: "occurrence:277d9b632d215e98aa7aed1fcc4624b552db09693655367420ff0a72dda76812",
-              kind: "symlink",
-              path: "/home/me/.agents/skills/release-notes",
-              resolved_path: "/home/me/.agentx/skills/release-notes",
-            },
-            {
-              content_hash:
-                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
-              id: "occurrence:655ee885fee7d42063e16a0617d2a56d7871a13facc44f1522fb6f95d5089dff",
-              kind: "symlink",
-              path: "/home/me/.gemini/config/skills/release-notes",
-              resolved_path: "/home/me/.agentx/skills/release-notes",
-            },
-            {
-              content_hash:
-                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
-              id: "occurrence:78e814e7933b311d3a9c75e5d4844d844d1413a8127ac1ea301c060828b49d5a",
-              kind: "symlink",
-              path: "/home/me/.junie/skills/release-notes",
-              resolved_path: "/home/me/.agentx/skills/release-notes",
-            },
-            {
-              content_hash:
-                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
-              id: "occurrence:b543289fdc2e5f5dae509cc65cff5fc802b11e3f14bb880c67f4afd3cb80d6f7",
-              kind: "symlink",
-              path: "/home/me/.claude/skills/release-notes",
-              resolved_path: "/home/me/.agentx/skills/release-notes",
-            },
-          ],
-          origin: {
-            kind: "hub",
-          },
-          physical_id:
-            "skill:43d69ad86d0d84bc97b47615293bbea3dfad68d25ad75aadc5f0e5db35c9aa3f",
-          versions: [
-            {
-              content_hash:
-                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
-              description: "Draft release notes from merged pull requests",
-              name: "release-notes",
-            },
-          ],
-        },
-        {
-          logical_id:
-            "skill:79def637a295ae8e593f1b4b6e91b41cbbbaca0382b77dc8f3a6adc0bcd9f0c9",
-          name: "changelog-house-style",
-          occurrences: [
-            {
-              content_hash:
-                "8bb3e50e1f3c72264e1af55b7f2cc0765617e8c2288f25eca0480e77408ec345",
-              id: "occurrence:6be0664b2d17875ffcdbf7f03d10cf7349fccdf5775e0a05c6ca7cf4e493b508",
-              kind: "symlink",
-              path: "/home/me/.agents/skills/changelog-house-style",
-              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
-            },
-            {
-              content_hash:
-                "8bb3e50e1f3c72264e1af55b7f2cc0765617e8c2288f25eca0480e77408ec345",
-              id: "occurrence:715c0170b97374399af17e698c32836d5a8aa56ea565b6bdac5c7a0752e63b34",
-              kind: "symlink",
-              path: "/home/me/.gemini/config/skills/changelog-house-style",
-              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
-            },
-            {
-              content_hash:
-                "8bb3e50e1f3c72264e1af55b7f2cc0765617e8c2288f25eca0480e77408ec345",
-              id: "occurrence:9d50a4b83c451e42781bc5421c83f874c53b6235700e93bab0a66fe102cfe1af",
-              kind: "directory",
-              path: "/home/me/.agentx/skills/changelog-house-style",
-              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
-            },
-            {
-              content_hash:
-                "8bb3e50e1f3c72264e1af55b7f2cc0765617e8c2288f25eca0480e77408ec345",
-              id: "occurrence:a2f2808c8640f111e09e5d8f9a23bdaa495745494330322d386c2e98b4e7daa3",
-              kind: "symlink",
-              path: "/home/me/.junie/skills/changelog-house-style",
-              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
-            },
-            {
-              content_hash:
-                "8bb3e50e1f3c72264e1af55b7f2cc0765617e8c2288f25eca0480e77408ec345",
-              id: "occurrence:c45dd773e0fdff264330c2fe3e261a29280d629f2de21c1ec1983cbe82793ff9",
-              kind: "symlink",
-              path: "/home/me/.claude/skills/changelog-house-style",
-              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
-            },
-          ],
-          origin: {
-            kind: "hub",
-          },
-          physical_id:
-            "skill:545442a9d3377f40dddb8868ce93d58267aa842233fee7c7668fa23d19914ab2",
-          versions: [
-            {
-              content_hash:
-                "8bb3e50e1f3c72264e1af55b7f2cc0765617e8c2288f25eca0480e77408ec345",
-              description: "Write a changelog entry from merged pull requests",
-              name: "changelog-house-style",
-            },
-          ],
-        },
-        {
-          logical_id:
-            "skill:43ab3e8108b67d76ace7f9a36a6819072be5d7289b4f45494f974f4e8d42db1b",
+            "skill:95da0d006ffdc64063846a9b23c4229d5afd72f57236664c5eb82c5768d55ab6",
           name: "standup-summary",
           occurrences: [
             {
               content_hash:
                 "9514aa58d4d1c835f37763f792e3ae7ce064a95b0020015e019ed1bb46ba9c1e",
-              id: "occurrence:53ecc6f51aef116df0e59c3df7378531e04f1002fad3ce90c35533a3d82c0141",
+              id: "occurrence:1bdb9043ed392adc19f6b6f950bb934fbbe0973c614ce0c2dea2fa625cf6c186",
               kind: "directory",
               path: "/home/me/.agentx/skills/standup-summary",
               resolved_path: "/home/me/.agentx/skills/standup-summary",
@@ -2466,23 +2433,15 @@ export const recording: Recording = {
             {
               content_hash:
                 "9514aa58d4d1c835f37763f792e3ae7ce064a95b0020015e019ed1bb46ba9c1e",
-              id: "occurrence:55233c88f20ae38e1ca50adf830cf00dafd59951b7008ee5df87e54534804528",
+              id: "occurrence:3541573548d376cc4ad72e11fbd46899c82c1dc8c7bb049b1d1e0ee7f39ac12f",
               kind: "symlink",
-              path: "/home/me/.claude/skills/standup-summary",
+              path: "/home/me/.gemini/config/skills/standup-summary",
               resolved_path: "/home/me/.agentx/skills/standup-summary",
             },
             {
               content_hash:
                 "9514aa58d4d1c835f37763f792e3ae7ce064a95b0020015e019ed1bb46ba9c1e",
-              id: "occurrence:bd53d18257b4da8eced6a023042261edb9911041c58db5376bf19ea2f1d4a9b5",
-              kind: "symlink",
-              path: "/home/me/.agents/skills/standup-summary",
-              resolved_path: "/home/me/.agentx/skills/standup-summary",
-            },
-            {
-              content_hash:
-                "9514aa58d4d1c835f37763f792e3ae7ce064a95b0020015e019ed1bb46ba9c1e",
-              id: "occurrence:cd04b06a9b67d4c4c2ea54cfbc3b73a47b310665f8688fa8032c468571b86e1a",
+              id: "occurrence:79ac3fe0016b52cd1ca0f85639bacc06fbc1336d33aad370676ac79d285bdd22",
               kind: "symlink",
               path: "/home/me/.junie/skills/standup-summary",
               resolved_path: "/home/me/.agentx/skills/standup-summary",
@@ -2490,17 +2449,26 @@ export const recording: Recording = {
             {
               content_hash:
                 "9514aa58d4d1c835f37763f792e3ae7ce064a95b0020015e019ed1bb46ba9c1e",
-              id: "occurrence:e03e34fceb1c4f08be87e61da08b18af4bd7daf646349b3a88f94f859c6a3cd8",
+              id: "occurrence:a7613102ac7062d9e2dfee1d7ddb7c3c99f4de0a7dfd1643ed2d284f622ce671",
               kind: "symlink",
-              path: "/home/me/.gemini/config/skills/standup-summary",
+              path: "/home/me/.agents/skills/standup-summary",
+              resolved_path: "/home/me/.agentx/skills/standup-summary",
+            },
+            {
+              content_hash:
+                "9514aa58d4d1c835f37763f792e3ae7ce064a95b0020015e019ed1bb46ba9c1e",
+              id: "occurrence:ab8748eff429fdc2f5c2d682bf97592c4288b0d94f231a9c23e4c5309d2ed6bd",
+              kind: "symlink",
+              path: "/home/me/.claude/skills/standup-summary",
               resolved_path: "/home/me/.agentx/skills/standup-summary",
             },
           ],
           origin: {
-            kind: "hub",
+            kind: "source",
+            source: "https://github.com/example-dev/own-skills",
           },
           physical_id:
-            "skill:5b6c767afffdf6679f45a0d6eb2ecdd3d29ad5816d559ee572c3bffe8678450c",
+            "skill:5768deee40b3d1f6e2f60eac4646866d40c740aa71c503da8d51d0080b646470",
           versions: [
             {
               content_hash:
@@ -3019,6 +2987,67 @@ export const recording: Recording = {
         },
         {
           logical_id:
+            "skill:f420780f5961c551b7161e0607e92d75eab7ddf9637975c559018d516dcbd6ed",
+          name: "changelog-house-style",
+          occurrences: [
+            {
+              content_hash:
+                "f33801308c8f822f4db6cf82ded61d5ce58f53b54ebaaba870b9d4418bec02c3",
+              id: "occurrence:3bc4546248aaced8b042a7226c69bbce77ee18fc87fe606dd900d09c70959f66",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/changelog-house-style",
+              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
+            },
+            {
+              content_hash:
+                "f33801308c8f822f4db6cf82ded61d5ce58f53b54ebaaba870b9d4418bec02c3",
+              id: "occurrence:660c346a30167bdb64653e9350bf28c01e645262e7694f7200496e9d3c2cfb00",
+              kind: "symlink",
+              path: "/home/me/.gemini/config/skills/changelog-house-style",
+              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
+            },
+            {
+              content_hash:
+                "f33801308c8f822f4db6cf82ded61d5ce58f53b54ebaaba870b9d4418bec02c3",
+              id: "occurrence:916054594c160fb657c65fd8d00ee4d808e1ebc04f07e5562198430d114b8127",
+              kind: "symlink",
+              path: "/home/me/.agents/skills/changelog-house-style",
+              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
+            },
+            {
+              content_hash:
+                "f33801308c8f822f4db6cf82ded61d5ce58f53b54ebaaba870b9d4418bec02c3",
+              id: "occurrence:bdff23aa5726f33d86fc005f7ab791e534f6885b95fe4727ed151fd0d7951ef2",
+              kind: "symlink",
+              path: "/home/me/.junie/skills/changelog-house-style",
+              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
+            },
+            {
+              content_hash:
+                "f33801308c8f822f4db6cf82ded61d5ce58f53b54ebaaba870b9d4418bec02c3",
+              id: "occurrence:dcbfd23302206d53c04303b41041747d0272da6776499d94dadfe9612d7bdef1",
+              kind: "symlink",
+              path: "/home/me/.claude/skills/changelog-house-style",
+              resolved_path: "/home/me/.agentx/skills/changelog-house-style",
+            },
+          ],
+          origin: {
+            kind: "source",
+            source: "https://github.com/example-dev/own-skills",
+          },
+          physical_id:
+            "skill:e161e3b9a0af2df903398075ecccc8e68333e06216ba3b6127c315f033e9cf93",
+          versions: [
+            {
+              content_hash:
+                "f33801308c8f822f4db6cf82ded61d5ce58f53b54ebaaba870b9d4418bec02c3",
+              description: "Write a changelog entry from merged pull requests",
+              name: "changelog-house-style",
+            },
+          ],
+        },
+        {
+          logical_id:
             "skill:bd7eff7a873bbe68c86b67f6357c737eb90ab9b79b26914d4af0c7895f72ad2e",
           name: "tailwind-tokens",
           occurrences: [
@@ -3042,6 +3071,67 @@ export const recording: Recording = {
                 "dcf1da90fdb0708d99c6c526f616c363e5ac0190afdca8442d0f06b3e4a99b99",
               description: "Map design tokens to Tailwind classes",
               name: "tailwind-tokens",
+            },
+          ],
+        },
+        {
+          logical_id:
+            "skill:157bcc0fee879a0233e642b029f874da53a221e287dc8d5beb8655b6ad54aec1",
+          name: "release-notes",
+          occurrences: [
+            {
+              content_hash:
+                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
+              id: "occurrence:105747c4b80838d99939a665a73d42e55ea24b153de35dbdb00f752f9ecf57c0",
+              kind: "directory",
+              path: "/home/me/.agentx/skills/release-notes",
+              resolved_path: "/home/me/.agentx/skills/release-notes",
+            },
+            {
+              content_hash:
+                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
+              id: "occurrence:1ba92862ce25c32f39e05ec1f001f6225e9bf8dee45ee8c5318554155b6fc720",
+              kind: "symlink",
+              path: "/home/me/.gemini/config/skills/release-notes",
+              resolved_path: "/home/me/.agentx/skills/release-notes",
+            },
+            {
+              content_hash:
+                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
+              id: "occurrence:3e4108e4098b88512f16dc97bb87066c9b1dc7426bd08ee07ebbd57e408502d2",
+              kind: "symlink",
+              path: "/home/me/.junie/skills/release-notes",
+              resolved_path: "/home/me/.agentx/skills/release-notes",
+            },
+            {
+              content_hash:
+                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
+              id: "occurrence:4596a7110e6502b6067d1438ae513aa1b9329d928338c7e1223c07d37feea77f",
+              kind: "symlink",
+              path: "/home/me/.agents/skills/release-notes",
+              resolved_path: "/home/me/.agentx/skills/release-notes",
+            },
+            {
+              content_hash:
+                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
+              id: "occurrence:69b6aa9e7b14831387fea502f000c61ba03a96e2e1a8b703885e45323e2b25c0",
+              kind: "symlink",
+              path: "/home/me/.claude/skills/release-notes",
+              resolved_path: "/home/me/.agentx/skills/release-notes",
+            },
+          ],
+          origin: {
+            kind: "source",
+            source: "https://github.com/example-dev/own-skills",
+          },
+          physical_id:
+            "skill:f341bf34d115be5fe854ac64bb9077c31e35ce2e37462cd41da22157842c0c67",
+          versions: [
+            {
+              content_hash:
+                "6288aa1d93109dfd42ae46f322ff43992b46880f91f12c6c9d8cc7c50b497764",
+              description: "Draft release notes from merged pull requests",
+              name: "release-notes",
             },
           ],
         },
@@ -3080,39 +3170,40 @@ export const recording: Recording = {
       sources: [
         {
           access: "writable",
-          access_checked: "2026-12-27T23:50:44Z",
-          added: "2026-12-27T23:50:44.218313404Z",
+          access_checked: "2026-12-29T00:06:00Z",
+          added: "2026-12-29T00:06:00.721625227Z",
           commit: "3f52280cee4f84d07b9a3583a31ebeca7c35bd52",
           default_branch: "main",
           id: "589e5cbf1b5b9694",
-          last_fetched: "2026-12-27T23:50:51Z",
+          last_fetched: "2026-12-29T00:06:06Z",
           skills: 8,
           url: "https://github.com/acme-labs/agent-skills",
         },
         {
           access: "writable",
-          access_checked: "2026-12-27T23:50:46Z",
-          added: "2026-12-27T23:50:46.689695279Z",
-          hub: true,
-          id: "67bd7c5771037eaa",
-          last_fetched: "2026-12-27T23:50:51Z",
+          access_checked: "2026-12-29T00:06:01Z",
+          added: "2026-12-29T00:06:01.883195841Z",
+          commit: "b613b77958de114dc7a47c1bf54102341ae3b2d5",
+          default: true,
+          id: "85299d1f4b01b55c",
+          last_fetched: "2026-12-29T00:06:06Z",
           skills: 3,
-          url: "https://github.com/example-dev/agentx-hub",
+          url: "https://github.com/example-dev/own-skills",
         },
         {
           access: "writable",
-          access_checked: "2026-12-27T23:50:46Z",
-          added: "2026-12-27T23:50:45.925501897Z",
+          access_checked: "2026-12-29T00:06:01Z",
+          added: "2026-12-29T00:06:01.563631311Z",
           commit: "7bc7f0790d91d90059186c7cc2db57f2bb94da65",
           default_branch: "main",
           id: "a522f5c3730933f5",
-          last_fetched: "2026-12-27T23:50:51Z",
+          last_fetched: "2026-12-29T00:06:06Z",
           skills: 4,
           url: "https://github.com/paperplane-dev/skills",
         },
       ],
       type: "inventory",
-      updates_checked: "2026-12-27T23:50:51Z",
+      updates_checked: "2026-12-29T00:06:06Z",
       warnings: [],
     },
   ],

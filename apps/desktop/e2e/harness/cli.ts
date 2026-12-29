@@ -16,7 +16,8 @@
 //   });
 //
 // A command line the CLI would refuse (by src/cli/commands.gen.ts), or one with no registered
-// reply, fails the test once it ends, unless the test takes it with takeRefusals().
+// reply but `skill history`, fails the test once it ends, unless the test takes it with
+// takeRefusals().
 //
 // The app checks the machine on launch (src/startup/startup.ts), so the mock starts out with a
 // passing launch: `version` and `doctor` replies, and a serve child that sends its first inventory
@@ -455,8 +456,8 @@ export class MockCli {
   /** Every Tauri command the page called, in order: the supervisor's and the plugins'. */
   readonly calls: string[] = [];
   /**
-   * Every file the app opened in an editor, in order, with the editor: `{ kind: "system" }` for
-   * the opener plugin's open, else the editor the saved preferences held when `editor_open` ran.
+   * Every path the app opened in an editor, in order, with the editor the saved preferences held
+   * when `editor_open` ran.
    */
   readonly editorOpens: { path: string; editor: unknown; agent?: unknown }[] =
     [];
@@ -1105,18 +1106,14 @@ export class MockCli {
   /** The Rust shell's own commands beside the supervisor's: the editor and the app's preferences. */
   private handleShell(command: string, args: unknown): unknown {
     switch (command) {
-      case "plugin:opener|open_path":
       case "editor_open": {
         const path = String(field(args, "path"));
-        if (command === "editor_open" && field(args, "editor") !== undefined) {
+        if (field(args, "editor") !== undefined) {
           return this.refuse("editor_open takes the path alone");
         }
         this.editorOpens.push({
-          // The Rust side opens with the editor the preferences hold; the call names only the file.
-          editor:
-            command === "editor_open"
-              ? field(this.preferences, "editor")
-              : { kind: "system" },
+          // The Rust side opens with the editor the preferences hold; the call names only the path.
+          editor: field(this.preferences, "editor"),
           path,
           ...agentOf(args),
         });
@@ -1310,7 +1307,32 @@ export class MockCli {
     }
   }
 
+  /**
+   * Whether `args` fetch the history of a skill and the test registered no reply: the app runs that
+   * a moment after a skill of a writable source opens. The source then gives none, and `commands`
+   * leaves the run out.
+   */
+  private isUnheardHistory(args: string[]) {
+    return (
+      line(args.slice(0, 2)) === "skill history" &&
+      !this.replies.has(line(args))
+    );
+  }
+
   private async runReply(args: string[], runId: string, childId: number) {
+    if (this.isUnheardHistory(args)) {
+      await this.emitMessages(
+        [
+          {
+            id: runId,
+            jsonrpc: "2.0",
+            result: { cancelled: false, exit_code: 0, timed_out: false },
+          },
+        ],
+        childId
+      );
+      return;
+    }
     this.commands.push([...args, "--json"]);
     const notify = async (params: object[]) => {
       await this.emitMessages(

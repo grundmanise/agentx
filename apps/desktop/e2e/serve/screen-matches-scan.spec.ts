@@ -29,7 +29,7 @@ import { agentx, expect, scan, sourcePill, test } from "../harness/serve.ts";
 import type { Machine } from "../harness/serve.ts";
 import { children } from "../harness/slow-git.ts";
 
-/** Opens the AGENTS list of the skill in `details`, which starts collapsed; an open one stays open. */
+/** Opens the Agents list of the skill in `details`, which starts collapsed; an open one stays open. */
 const openAgents = async (details: Locator, timeout?: number) => {
   const toggle = details.getByRole("button", { name: /^Agents \d+ of \d+$/u });
   if ((await toggle.getAttribute("aria-expanded", { timeout })) !== "true") {
@@ -84,10 +84,10 @@ const open = async (page: Page, screen: string) => {
   ).toBeVisible();
 };
 
-/** The names of the skills each source, the hub aside, lists, by URL. */
+/** The names of the skills each source lists, by URL. */
 const listings = async (machine: Machine, inventory: InventoryEvent) => {
   const listed = new Map<string, string[]>();
-  for (const source of inventory.sources.filter((s) => s.hub !== true)) {
+  for (const source of inventory.sources) {
     // oxlint-disable-next-line no-await-in-loop -- one command at a time holds the home lock
     const out = await agentx(machine, "source", "skills", source.url, "--json");
     listed.set(
@@ -120,7 +120,7 @@ const placedIn = (entry: LibraryEntry | undefined, configuration: string) =>
 
 /**
  * How a skill's row starts its description, from scan's entry: its state (Edited), else its kind,
- * a fork (Hub skill) by its missing subpath; then whether an agent sees it.
+ * a fork (This machine) by its missing subpath; then whether an agent sees it.
  */
 const rowSays = (entry: LibraryEntry) => {
   let what = "Skill";
@@ -129,7 +129,7 @@ const rowSays = (entry: LibraryEntry) => {
   } else if (entry.kind === "unmanaged") {
     what = "Unmanaged";
   } else if (entry.subpath === undefined) {
-    what = "Hub skill";
+    what = "This machine";
   }
   const seen = entry.placements.length > 0;
   return `${what} · ${seen ? "Enabled" : "Not in any agent"}`;
@@ -189,7 +189,7 @@ const choices = (
     inventory.library.filter((skill) => skill.kind === "managed")
   );
   const placeIn = pick(own);
-  const toRefresh = pick(inventory.sources.filter((s) => s.hub !== true));
+  const toRefresh = pick(inventory.sources);
   return [
     toInstall && {
       run: async () => {

@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
@@ -150,28 +151,22 @@ type Remote struct {
 }
 
 // RemoteOf is the remote the settings entry of a source wants. Every source
-// is fetched from and pushed to at its canonical URL, so that git applies
-// the user's own url.<base>.insteadOf and pushInsteadOf to it. A shared
-// source is fetched without blobs onto its staging ref. The hub is fetched
-// whole, every fork branch onto its remote-tracking branch.
+// is fetched from and pushed to at the address it was given, so that git
+// applies the user's own url.<base>.insteadOf and pushInsteadOf to it, and
+// without blobs onto its staging ref.
 func RemoteOf(entry home.Source) Remote {
-	if entry.Hub {
-		return Remote{URL: entry.URL, Refspec: gitx.ForkRefspec(RemoteName(ID(entry.URL)))}
-	}
 	return Remote{
-		URL:      entry.URL,
+		URL:      entry.GitURL(),
 		Refspec:  Refspec(Source{URL: entry.URL, Ref: entry.Pin}),
 		Promisor: "true",
 		Filter:   "blob:none",
 	}
 }
 
-// Configure writes the remote of the source entry names into the home
-// repo, the one RemoteOf describes, with no tags. A key the remote must
-// not have is unset, so that a remote written for another kind of source
-// comes out as the entry wants it. It is safe to repeat and updates an existing
-// remote. Callers hold the lock, since git config fails rather than waits
-// for its own lock file.
+// Configure writes the remote of the source entry names into its
+// repository, the one RemoteOf describes, with no tags. It is safe to
+// repeat and updates an existing remote. Callers hold the lock, since git
+// config fails rather than waits for its own lock file.
 func Configure(ctx context.Context, r *gitx.Runner, gitDir string, entry home.Source) error {
 	name := "remote." + RemoteName(ID(entry.URL)) + "."
 	want := RemoteOf(entry)
@@ -183,22 +178,9 @@ func Configure(ctx context.Context, r *gitx.Runner, gitDir string, entry home.So
 		{"partialclonefilter", want.Filter},
 	} {
 		// --replace-all, since a key a user added a second value to cannot
-		// be set to one value otherwise; --unset-all exits 5 for a key that
-		// is not there, which is the state it is asked for. Every other
-		// status, such as 3 for a config file git cannot read or 4 for one
-		// it cannot write, is a failure.
-		if kv[1] != "" {
-			if _, err := r.Isolated(ctx, gitDir, "config", "--replace-all", name+kv[0], kv[1]); err != nil {
-				return err
-			}
-			continue
-		}
-		_, status, err := r.IsolatedStatus(ctx, gitDir, 5, "config", "--unset-all", name+kv[0])
-		if err != nil {
+		// be set to one value otherwise.
+		if _, err := r.Isolated(ctx, gitDir, "config", "--replace-all", name+kv[0], kv[1]); err != nil {
 			return err
-		}
-		if status != 0 && status != 5 {
-			return fmt.Errorf("git config --unset-all %s%s exited %d", name, kv[0], status)
 		}
 	}
 	return nil
@@ -251,10 +233,11 @@ func Remotes(ctx context.Context, r *gitx.Runner, gitDir string) map[string]Remo
 // repository, alone and without blobs, in the user's git environment, then
 // the SKILL.md blobs of every skill under the subpath in one batch, and
 // returns the listing built from them. A server that cannot filter or
-// serve single objects gets one full fetch of that commit instead. Nothing
-// reads a source's history, so none is fetched: the repository is shallow,
-// and what an earlier tip held leaves it at the next maintenance, see
-// gitx.CompactSource. The remote must be configured.
+// serve single objects gets one full fetch of that commit instead. No
+// history is fetched: the repository is shallow, and what an earlier tip
+// held leaves it at the next maintenance, see gitx.CompactSource. A source
+// whose history was asked for is the exception, see FetchHistory. The
+// remote must be configured.
 //
 // Nothing of this lands on the source ref until all of it has arrived. The
 // two fetches write a staging ref of this fetch alone, and the source ref
@@ -282,7 +265,8 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 	// pin while fetching another. --refmap= is what makes the refspec here
 	// the only one, since a refspec on the command line does not replace
 	// the configured one: git also updates that one opportunistically.
-	fetchArgs := baseFetchArgs()
+	fetchArgs := append(baseFetchArgs(), noRefmap)
+	depth := depthOf(ctx, r, gitDir, id)
 	refspec := refspecOnto(s, staging)
 	// The staging ref belongs to this fetch and goes with it, whether it
 	// finished or failed, so a failure leaves no ref behind and the objects
@@ -295,11 +279,16 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 		drop := "delete " + staging + "\ndelete " + StagingRef(id) + "\n"
 		_, _ = r.IsolatedInput(context.WithoutCancel(ctx), gitDir, strings.NewReader(drop), "update-ref", "--stdin")
 	}()
-	if _, err := r.User(ctx, gitDir, append(append(promisor(name), fetchArgs...), noRefmap, "--depth=1", "--filter=blob:none", name, refspec)...); err != nil {
-		if strings.Contains(err.Error(), "couldn't find remote ref") {
+	if _, err := fetchRefs(ctx, r, gitDir, slices.Concat(promisor(name), fetchArgs, depth, []string{"--filter=blob:none", name, refspec})...); err != nil {
+		if !strings.Contains(err.Error(), "couldn't find remote ref") {
+			return Listing{}, fmt.Errorf("%w: %v", ErrUnreachable, err)
+		}
+		if empty, lerr := holdsNoRef(ctx, r, gitDir, name); lerr != nil || !empty {
 			return Listing{}, fmt.Errorf("%w: %v", ErrRefNotFound, err)
 		}
-		return Listing{}, fmt.Errorf("%w: %v", ErrUnreachable, err)
+		if err := stageEmpty(ctx, r, gitDir, staging); err != nil {
+			return Listing{}, err
+		}
 	}
 	fetched, commit, previous, held, err := stagedAndPrevious(ctx, r, gitDir, staging, Ref(id))
 	if err != nil || commit == "" {
@@ -330,7 +319,7 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 			// setting allowAnySHA1InWant false does not take it back, so
 			// this is a hosting service's own policy layer, or a ref that
 			// moved and was reclaimed between the two fetches.
-			if _, err := r.User(ctx, gitDir, append(fetchArgs, noRefmap, "--refetch", "--depth=1", "--no-filter", name, refspec)...); err != nil {
+			if _, err := fetchRefs(ctx, r, gitDir, slices.Concat(fetchArgs, []string{"--refetch"}, depth, []string{"--no-filter", name, refspec})...); err != nil {
 				return Listing{}, fmt.Errorf("%w: %v", ErrUnreachable, err)
 			}
 		}
@@ -377,6 +366,33 @@ func FetchWith(ctx context.Context, r *gitx.Runner, gitDir string, s Source, dir
 		return Listing{}, err
 	}
 	return Listing{Commit: commit, Previous: previous, Skills: skills, Trees: trees, Whole: whole, Appeared: appeared, published: fetched, held: held}, nil
+}
+
+// EmptyCommit is the commit the source ref of an empty repository holds: a
+// commit of the empty tree with no parent, the same one everywhere. It
+// exists on this machine alone and is never pushed; the first publish to
+// the source writes the repository's first commit in its place.
+const EmptyCommit = "21331c01d197d7e3ee004ed4015add688f63cf19"
+
+// emptyMessage is the message of EmptyCommit.
+const emptyMessage = "An empty source\n"
+
+// holdsNoRef reports whether the remote called name is an empty
+// repository, one with no branch and no tag.
+func holdsNoRef(ctx context.Context, r *gitx.Runner, gitDir, name string) (bool, error) {
+	out, err := r.User(ctx, gitDir, "ls-remote", name)
+	return strings.TrimSpace(out) == "", err
+}
+
+// stageEmpty writes EmptyCommit onto the ref staging, where the fetch of a
+// repository that holds a commit puts it.
+func stageEmpty(ctx context.Context, r *gitx.Runner, gitDir, staging string) error {
+	commit, err := r.IsolatedInputAt(ctx, gitDir, gitx.FixedDate, strings.NewReader(emptyMessage), "commit-tree", treeid.EmptyTree)
+	if err != nil {
+		return err
+	}
+	_, err = r.Isolated(ctx, gitDir, "update-ref", staging, strings.TrimSpace(commit))
+	return err
 }
 
 // appearedSince is the skills of whole, a source's skills at the commit a
@@ -572,14 +588,14 @@ func List(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (Listing
 // ErrNotFetched; a repository git cannot read is that failure.
 func fetched(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (string, error) {
 	if _, err := os.Stat(gitDir); errors.Is(err, fs.ErrNotExist) {
-		return "", NotFetched(s.URL)
+		return "", NotFetched(s.GitURL())
 	}
 	_, commit, err := staged(ctx, r, gitDir, Ref(s.ID()))
 	if err != nil {
 		return "", err
 	}
 	if commit == "" {
-		return "", NotFetched(s.URL)
+		return "", NotFetched(s.GitURL())
 	}
 	return commit, nil
 }
@@ -664,7 +680,7 @@ func ListUnadded(ctx context.Context, r *gitx.Runner, s Source) (Listing, error)
 	defer os.RemoveAll(dir)
 	for _, args := range [][]string{
 		{"init", "--bare", "--quiet"},
-		{"config", "remote." + RemoteName(s.ID()) + ".url", s.URL},
+		{"config", "remote." + RemoteName(s.ID()) + ".url", s.GitURL()},
 		// No maintenance: a fetch can start an automatic gc in the
 		// background, which would still be writing into the directory as
 		// it is removed.
@@ -681,83 +697,12 @@ func ListUnadded(ctx context.Context, r *gitx.Runner, s Source) (Listing, error)
 	return Listing{Commit: listing.Commit, Skills: listing.Skills}, nil
 }
 
-// Configured reports whether the store holds the remote of the
-// source with id. A settings entry whose remote is gone, which an
-// interrupted removal leaves behind, cannot be fetched at all: git answers
-// a fetch through it by naming the remote it cannot find, which is agentx's
-// own name for the source and not the source.
-func Configured(ctx context.Context, r *gitx.Runner, gitDir, id string) bool {
-	_, err := r.Isolated(ctx, gitDir, "config", "--get", "remote."+RemoteName(id)+".url")
-	return err == nil
-}
-
-// Present reports whether the store holds a remote or a ref for the
-// source with id, which it can do without a settings entry when an add was
-// cut short.
-func Present(ctx context.Context, r *gitx.Runner, gitDir, id string) bool {
-	if Configured(ctx, r, gitDir, id) {
-		return true
-	}
-	out, err := r.Isolated(ctx, gitDir, "rev-parse", "--verify", "--quiet", Ref(id))
-	return err == nil && out != ""
-}
-
-// ResolveRef asks the source itself what one of its refs names. It is the
-// only way to reach a branch or a tag of a source: a fetch writes one ref
-// for the whole source and carries --no-tags, so the names a repository
-// publishes live nowhere in the store, whatever it has fetched.
-//
-// It is one ls-remote over the remote already configured for the source, so
-// the URL rewrites, credential helpers and SSH configuration of the user
-// apply as they do to every fetch, and the URL itself never reaches a
-// command line where a credential in it could be read. Nothing is written
-// and no object is brought: what comes back is an id, which the caller
-// looks for in the history it has.
-//
-// A name that is both a branch and a tag resolves to the tag and an
-// annotated tag to the commit it peels to, which is git's own resolution
-// order. A ref the source does not publish is the empty string and no
-// error: it is an answer about the source, not a failure to reach it.
-func ResolveRef(ctx context.Context, r *gitx.Runner, gitDir string, s Source, ref string) (string, error) {
-	if !ValidRef(ref) {
-		return "", fmt.Errorf("%w: %q", ErrRefNotFound, ref)
-	}
-	names := pinNames(ref)
-	// A pattern matches the tail of a ref name, so the peeled id of an
-	// annotated tag has to be asked for by name: refs/tags/v1 does not match
-	// refs/tags/v1^{}.
-	patterns := make([]string, 0, 2*len(names))
-	for _, name := range names {
-		patterns = append(patterns, name, name+"^{}")
-	}
-	out, err := r.User(ctx, gitDir, append([]string{"ls-remote", "--quiet", RemoteName(s.ID())}, patterns...)...)
-	if err != nil {
-		return "", fmt.Errorf("%w: %v", ErrUnreachable, err)
-	}
-	found := map[string]string{}
-	for _, line := range strings.Split(out, "\n") {
-		if id, name, ok := strings.Cut(line, "\t"); ok {
-			found[strings.TrimSpace(name)] = strings.TrimSpace(id)
-		}
-	}
-	for _, name := range names {
-		// The peeled id first: the commit an annotated tag names is a
-		// version, and the tag object itself is not.
-		for _, key := range []string{name + "^{}", name} {
-			if id := found[key]; id != "" {
-				return id, nil
-			}
-		}
-	}
-	return "", nil
-}
-
 // PushBranch is the branch of the source s a publish pushes to: the one it
 // is installed from, its pin when the pin is a branch, or the branch the
 // remote's HEAD names when it follows the default branch. It is one
 // ls-remote --symref over the remote configured for the source, in the
-// user's environment as ResolveRef's, which asks for HEAD and, with a pin,
-// for the tag and the branch of its name. A pin that is a tag, a commit or
+// user's environment, which asks for HEAD and, with a pin, for the tag and
+// the branch of its name. A pin that is a tag, a commit or
 // a name the source does not publish as a branch, and a HEAD that names
 // no branch, is ErrNotABranch: a version read from a tag or a commit has
 // no branch to take a publish.
@@ -774,6 +719,71 @@ func PushBranch(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (s
 		return "", fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
 	return parsePushBranch(out, s.Ref)
+}
+
+// Moved reports whether the source s holds something else, at the ref it
+// follows, than the last fetch of it left on its source ref, so that a
+// caller can tell whether a fetch would bring anything before it fetches.
+// It is one ls-remote over the remote configured for the source, in the
+// user's environment, which brings no object and writes nothing. A source
+// with no repository yet, or whose source ref cannot be read, has moved: a
+// fetch is what gives it one.
+func Moved(ctx context.Context, r *gitx.Runner, homeDir string, s Source) (bool, error) {
+	id := s.ID()
+	if !HasRepo(homeDir, id) {
+		return true, nil
+	}
+	gitDir := RepoDir(homeDir, id)
+	out, err := r.User(ctx, gitDir, append([]string{"ls-remote", RemoteName(id)}, followedNames(s.Ref)...)...)
+	if err != nil {
+		return false, fmt.Errorf("%w: %v", ErrUnreachable, err)
+	}
+	held, _, _ := staged(ctx, r, gitDir, Ref(id))
+	return movedFrom(out, s.Ref, held), nil
+}
+
+// followedNames are the refs a source with that pin may follow: HEAD with
+// no pin, and otherwise what the pin may name, see pinNames.
+func followedNames(pin string) []string {
+	if pin == "" {
+		return []string{"HEAD"}
+	}
+	return pinNames(pin)
+}
+
+// movedFrom reads what ls-remote printed for followedNames(pin) and reports
+// whether the source holds another object there than held, see Moved. A
+// source that publishes none of them holds what it held when it is still
+// empty, or when its pin is the commit held, which no ref names. Pure.
+func movedFrom(out, pin, held string) bool {
+	tips := map[string]string{}
+	for _, line := range strings.Split(out, "\n") {
+		if object, name, ok := strings.Cut(line, "\t"); ok {
+			tips[strings.TrimSpace(name)] = object
+		}
+	}
+	for _, name := range followedNames(pin) {
+		if tip := tips[name]; tip != "" {
+			return tip != held
+		}
+	}
+	return held == "" || held != EmptyCommit && held != pin
+}
+
+// FirstBranch is the branch a publish to the empty source s creates: its
+// pin, or main when it follows the default branch, which a hosting service
+// makes the default. A pin that is a full name of anything but a branch is
+// ErrNotABranch.
+func FirstBranch(s Source) (string, error) {
+	switch branch, ok := strings.CutPrefix(s.Ref, "refs/heads/"); {
+	case ok:
+		return branch, nil
+	case strings.HasPrefix(s.Ref, "refs/"):
+		return "", fmt.Errorf("%w: %q", ErrNotABranch, s.Ref)
+	case s.Ref != "":
+		return s.Ref, nil
+	}
+	return "main", nil
 }
 
 // pinNames are the refs a pin may name, in git's order of resolution: the
@@ -813,31 +823,6 @@ func parsePushBranch(out, pin string) (string, error) {
 		return "", fmt.Errorf("%w: %s is %s", ErrNotABranch, pin, name)
 	}
 	return "", fmt.Errorf("%w: the source holds no branch %s", ErrNotABranch, pin)
-}
-
-// Remove deletes the source's remote and ref from the store, and
-// every staging ref a fetch of it killed mid-flight can leave behind, so
-// that removing a source leaves nothing of it under refs/agentx. The refs
-// go in one update-ref transaction. The objects stay until maintenance
-// reclaims them.
-func Remove(ctx context.Context, r *gitx.Runner, gitDir, id string) error {
-	if _, err := r.Isolated(ctx, gitDir, "config", "--get", "remote."+RemoteName(id)+".url"); err == nil {
-		if _, err := r.Isolated(ctx, gitDir, "remote", "remove", RemoteName(id)); err != nil {
-			return err
-		}
-	}
-	out, err := r.Isolated(ctx, gitDir, "for-each-ref", "--format=%(refname)", StagingRefPrefix)
-	if err != nil {
-		return err
-	}
-	drop := []string{"delete " + StagingRef(id), "delete " + Ref(id)}
-	for _, ref := range strings.Split(out, "\n") {
-		if ref != StagingRef(id) && strings.HasSuffix(ref, "/"+id) {
-			drop = append(drop, "delete "+ref)
-		}
-	}
-	_, err = r.IsolatedInput(ctx, gitDir, strings.NewReader(strings.Join(drop, "\n")+"\n"), "update-ref", "--stdin")
-	return err
 }
 
 // Commits maps the id of every source of ids whose repository holds a
@@ -1007,7 +992,7 @@ func FetchObjects(ctx context.Context, r *gitx.Runner, gitDir string, s Source, 
 	// No refspec: the fallback takes the whole remote as remote.<name>.fetch
 	// configures it, so --refmap= would be refused rather than ignored.
 	args := append(baseFetchArgs(), "--refetch", "--no-filter", remote)
-	if _, err := r.User(ctx, gitDir, args...); err != nil {
+	if _, err := fetchRefs(ctx, r, gitDir, args...); err != nil {
 		return fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
 	return nil
@@ -1167,7 +1152,7 @@ func FetchCommits(ctx context.Context, r *gitx.Runner, gitDir string, s Source, 
 	name := RemoteName(s.ID())
 	run := newFetchRun()
 	var refs []string
-	args := append(append(promisor(name), baseFetchArgs()...), noRefmap, "--depth=1", "--filter=blob:none", name)
+	args := slices.Concat(promisor(name), baseFetchArgs(), []string{noRefmap}, depthOf(ctx, r, gitDir, s.ID()), []string{"--filter=blob:none", name})
 	for _, id := range ids {
 		ref := stagingRunRef(run, id)
 		refs = append(refs, ref)
@@ -1180,7 +1165,7 @@ func FetchCommits(ctx context.Context, r *gitx.Runner, gitDir string, s Source, 
 		}
 		_, _ = r.IsolatedInput(context.WithoutCancel(ctx), gitDir, strings.NewReader(b.String()), "update-ref", "--stdin")
 	}
-	if _, err := r.User(ctx, gitDir, args...); err != nil {
+	if _, err := fetchRefs(ctx, r, gitDir, args...); err != nil {
 		drop()
 		return func() {}, fmt.Errorf("%w: %v", ErrUnreachable, err)
 	}
@@ -1215,6 +1200,28 @@ func blobsOf(entries []skillEntry, listed []TreeEntry, dirs []string) []string {
 	}
 	return ids
 }
+
+// fetchRefs runs a fetch of refs. git takes shallow.lock for as long as such a
+// fetch of a shallow repository downloads, and fails rather than waits when
+// another fetch holds it or changed the shallow file meanwhile. Two agentx
+// can fetch one source at once, so the fetch is run again until the other is
+// done, for up to fetchPatience.
+func fetchRefs(ctx context.Context, r *gitx.Runner, gitDir string, args ...string) (string, error) {
+	for until := time.Now().Add(fetchPatience); ; {
+		out, err := r.User(ctx, gitDir, args...)
+		if err == nil || ctx.Err() != nil || time.Now().After(until) ||
+			!strings.Contains(err.Error(), "shallow.lock") && !strings.Contains(err.Error(), "shallow file has changed") {
+			return out, err
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+}
+
+// fetchPatience is how long a fetch waits for another one of its source.
+const fetchPatience = 20 * time.Second
 
 // fetchIDs asks the remote for the objects with ids in one batch.
 func fetchIDs(ctx context.Context, r *gitx.Runner, gitDir, remote string, ids []string) error {

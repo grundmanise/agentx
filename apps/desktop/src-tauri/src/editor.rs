@@ -1,6 +1,6 @@
-// The editor a skill's file and an agent's own files open in (ADR 0013). The app finds the editors
-// it knows on this machine, and opens a file in one of them or with a command line the user typed.
-// The system's default application is the opener plugin's. Nothing here runs a shell:
+// The editor a skill's or a plugin's files and folder and an agent's own files open in (ADR 0013).
+// The app finds the editors it knows on this machine, and opens a path in one of them or with a
+// command line the user typed. The system's default application is the opener plugin's. Nothing here runs a shell:
 // a command line is split into a program and its arguments, the file's path is appended, and the
 // program runs with the login shell's environment, as the CLI does, so a program the user's
 // terminal finds is found here too.
@@ -222,7 +222,10 @@ pub fn command_for(
 ) -> Result<Vec<String>, String> {
     let file = file.to_string_lossy().into_owned();
     match editor {
-        Editor::System => Err("the system default opens through the opener plugin".to_owned()),
+        Editor::System => match platform {
+            Platform::MacOs => Ok(vec!["/usr/bin/open".to_owned(), "-t".to_owned(), file]),
+            Platform::Linux => Err("the system default opens through the opener plugin".to_owned()),
+        },
         Editor::App { id, name } => {
             let found = detected
                 .iter()
@@ -272,17 +275,57 @@ pub fn in_scope(file: &Path, roots: &[PathBuf]) -> bool {
     roots
         .iter()
         .filter_map(|root| root.canonicalize().ok())
-        .any(|root| file != root && file.starts_with(&root))
+        .any(|root| file.starts_with(&root))
+}
+
+/// The folders of the skills and plugins on this machine, as the `inventory` event that
+/// `agentx scan` wrote to `stdout` lists them. None without one.
+pub fn scanned_folders(stdout: &str) -> Vec<PathBuf> {
+    let Some(event) = event_of(stdout, "inventory") else {
+        return Vec::new();
+    };
+    let mut folders = Vec::new();
+    for held in ["skills", "plugins"] {
+        for item in event[held].as_array().into_iter().flatten() {
+            for place in item["occurrences"].as_array().into_iter().flatten() {
+                folders.extend(place["path"].as_str().map(PathBuf::from));
+            }
+        }
+    }
+    for entry in event["library"].as_array().into_iter().flatten() {
+        folders.extend(entry["skill_folder"].as_str().map(PathBuf::from));
+        for place in entry["placements"].as_array().into_iter().flatten() {
+            folders.extend(place["path"].as_str().map(PathBuf::from));
+        }
+    }
+    folders
+}
+
+/// Whether the system's default application opens `file` by its type. On macOS that would run a
+/// script or an application that comes with a skill, so there only documents and images do, and
+/// every other file opens in the default text editor.
+pub fn opens_by_type(platform: Platform, file: &Path) -> bool {
+    const TYPES: [&str; 8] = ["md", "markdown", "pdf", "png", "jpg", "jpeg", "gif", "webp"];
+    platform == Platform::Linux
+        || file
+            .canonicalize()
+            .ok()
+            .and_then(|file| file.extension()?.to_str().map(str::to_lowercase))
+            .is_some_and(|extension| TYPES.contains(&extension.as_str()))
+}
+
+/// The first event of `kind` that the CLI wrote to `stdout`.
+fn event_of(stdout: &str, kind: &str) -> Option<serde_json::Value> {
+    stdout
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find(|event| event["type"] == kind)
 }
 
 /// The files of an agent that may be opened: its configuration file and its instructions files, as
 /// the `agent` event that `agentx agent show` wrote to `stdout` declares them. None without one.
 pub fn agent_files(stdout: &str) -> Vec<PathBuf> {
-    let Some(event) = stdout
-        .lines()
-        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
-        .find(|event| event["type"] == "agent")
-    else {
+    let Some(event) = event_of(stdout, "agent") else {
         return Vec::new();
     };
     let instructions = event["instructions"].as_array().into_iter().flatten();
@@ -527,8 +570,50 @@ mod tests {
         assert!(!in_scope(&home.join("../outside/SKILL.md"), &roots));
         assert!(!in_scope(&library.join("away/SKILL.md"), &roots));
         assert!(!in_scope(&library.join("missing/SKILL.md"), &roots));
-        assert!(!in_scope(&home, &roots));
+        assert!(in_scope(&home, &roots));
         assert!(!in_scope(&library.join("mine/SKILL.md"), &[]));
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn scanned_folders_are_the_skills_and_plugins_of_the_inventory() {
+        let stdout = concat!(
+            r#"{"type":"inventory","skills":[{"occurrences":[{"path":"/home/me/.claude/skills/pdf"}]}],"#,
+            r#""library":[{"skill_folder":"/home/me/Code/notes","placements":[{"path":"/home/me/.codex/skills/notes"}]}],"#,
+            r#""plugins":[{"occurrences":[{"path":"/home/me/.claude/plugins/cache/acme/tools"}]}],"#,
+            r#""configurations":[{"path":"/home/me/.claude"}]}"#,
+            "\n",
+        );
+        assert_eq!(
+            scanned_folders(stdout),
+            [
+                PathBuf::from("/home/me/.claude/skills/pdf"),
+                PathBuf::from("/home/me/.claude/plugins/cache/acme/tools"),
+                PathBuf::from("/home/me/Code/notes"),
+                PathBuf::from("/home/me/.codex/skills/notes"),
+            ]
+        );
+        assert!(scanned_folders("not JSON\n").is_empty());
+    }
+
+    #[test]
+    fn only_documents_and_images_open_by_type_on_macos() {
+        let dir = std::env::temp_dir().join(format!("agentx-types-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for f in ["SKILL.md", "logo.PNG", "setup.command", "run"] {
+            std::fs::write(dir.join(f), "x").unwrap();
+        }
+        // A symlink opens as what it leads to.
+        std::os::unix::fs::symlink(dir.join("setup.command"), dir.join("notes.md")).unwrap();
+        let by_type = |f: &str| opens_by_type(Platform::MacOs, &dir.join(f));
+
+        assert!(by_type("SKILL.md"));
+        assert!(by_type("logo.PNG"));
+        assert!(!by_type("setup.command"));
+        assert!(!by_type("run"));
+        assert!(!by_type("notes.md"));
+        assert!(opens_by_type(Platform::Linux, &dir.join("run")));
 
         std::fs::remove_dir_all(&dir).unwrap();
     }

@@ -1,5 +1,5 @@
 // The Create skill dialog: a name and a one-line description, which `skill new` turns into a
-// hub skill, placed in every agent (docs/help-center/cli/fork.mdx), and, once there is a set, the
+// skill of this machine, placed in every agent (docs/help-center/cli/fork.mdx), and, once there is a set, the
 // sets it goes into, the open one picked. The Skills header and the palette open it. Its Create selects the new skill once the inventory that follows
 // lists it. With Open editor after creating a skill on (Settings, Editor), it then opens its
 // SKILL.md in the editor the user chose; off, the Created toast offers Open editor. A name the CLI
@@ -34,7 +34,6 @@ import {
   SKILL_NAME_RULE,
   typedSkillName,
 } from "#/lib/skill-name.ts";
-import { skillFile } from "#/screens/skills/edit.ts";
 import { openSkill } from "#/screens/skills/open.ts";
 import { useOpenSet, useSets } from "#/screens/skills/sets.ts";
 import { asOneUpdate, withUpdate } from "#/store/feed.ts";
@@ -109,7 +108,7 @@ const createdName = (events: CliEvent[], typed: string) =>
 const editSkill = (name: string) => {
   const library = useAppStore.getState().inventory?.machine.library;
   if (library !== undefined) {
-    void openInEditor(skillFile(library, name));
+    void openInEditor(`${library}/${name}/SKILL.md`);
   }
 };
 
@@ -335,7 +334,7 @@ export const CreateSkillDialog = ({
     <DialogContent>
       <DialogHeader>
         <DialogTitle>Create skill</DialogTitle>
-        <DialogDescription>Add a new skill to your agents.</DialogDescription>
+        <DialogDescription>Add a new skill to your agents</DialogDescription>
       </DialogHeader>
       <CreateSkillForm
         onClose={() => {

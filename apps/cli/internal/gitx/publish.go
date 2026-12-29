@@ -19,11 +19,8 @@ import (
 // trees base and written, its directory as installed and as it is now,
 // applied under prefix, the skill's directory from the branch's root, ""
 // for the root itself. One diff-tree reads the change set, see IndexInfo,
-// and a throwaway index loaded with root takes it, so that every other
-// entry of root, a file agentx would not install included, stays as the
-// branch holds it. The tree is written with --missing-ok, since a
-// blobless fetch of a source leaves most of root's blobs on the remote,
-// and nothing is fetched lazily.
+// which applyIndexInfo applies, so that every other entry of root, a file
+// agentx would not install included, stays as the branch holds it.
 func (r *Runner) ApplyChanges(ctx context.Context, gitDir, root, prefix, base, written string) (string, error) {
 	noLazy := map[string]string{"GIT_NO_LAZY_FETCH": "1"}
 	diff, err := r.run(ctx, call{isolated: true, env: noLazy}, isolatedArgs(gitDir, []string{"diff-tree", "-r", "-z", "--no-renames", base, written})...)
@@ -34,6 +31,15 @@ func (r *Runner) ApplyChanges(ctx context.Context, gitDir, root, prefix, base, w
 	if err != nil {
 		return "", err
 	}
+	return r.applyIndexInfo(ctx, gitDir, root, info)
+}
+
+// applyIndexInfo is the root tree of root, a tree or a commit, with info,
+// the records update-index -z --index-info reads, applied to it through a
+// throwaway index. The tree is written with --missing-ok, since a blobless
+// fetch of a source leaves most of root's blobs on the remote, and nothing
+// is fetched lazily.
+func (r *Runner) applyIndexInfo(ctx context.Context, gitDir, root, info string) (string, error) {
 	tmp, err := os.MkdirTemp("", "agentx-index-")
 	if err != nil {
 		return "", err
@@ -50,6 +56,41 @@ func (r *Runner) ApplyChanges(ctx context.Context, gitDir, root, prefix, base, w
 	}
 	tree, err := r.run(ctx, call{isolated: true, env: indexed}, isolatedArgs(gitDir, []string{"write-tree", "--missing-ok"})...)
 	return strings.TrimSpace(tree), err
+}
+
+// TreeChange is one change of a commit: the folder at Path, from the
+// branch's root, holds Tree, or goes when Tree is "".
+type TreeChange struct{ Path, Tree string }
+
+// ReplaceTrees is the root tree of root, a tree or a commit, with every
+// change of changes made to it, whatever the folders hold, a symlink
+// included, and every other entry as it is. Each Tree is one gitDir holds.
+func (r *Runner) ReplaceTrees(ctx context.Context, gitDir, root string, changes []TreeChange) (string, error) {
+	var gone, added strings.Builder
+	for _, c := range changes {
+		out, err := r.Isolated(ctx, gitDir, "ls-tree", "-r", "-z", root, "--", c.Path)
+		if err != nil {
+			return "", err
+		}
+		for _, record := range strings.Split(out, "\x00") {
+			if meta, name, ok := strings.Cut(record, "\t"); ok {
+				id := meta[strings.LastIndexByte(meta, ' ')+1:]
+				gone.WriteString("0 " + strings.Repeat("0", len(id)) + "\t" + name + "\x00")
+			}
+		}
+		if c.Tree == "" {
+			continue
+		}
+		if out, err = r.Isolated(ctx, gitDir, "ls-tree", "-r", "-z", c.Tree); err != nil {
+			return "", err
+		}
+		for _, record := range strings.Split(out, "\x00") {
+			if meta, name, ok := strings.Cut(record, "\t"); ok {
+				added.WriteString(meta + "\t" + path.Join(c.Path, name) + "\x00")
+			}
+		}
+	}
+	return r.applyIndexInfo(ctx, gitDir, root, gone.String()+added.String())
 }
 
 // ErrUnpublishable is a change set ApplyChanges cannot take onto a branch:
@@ -266,49 +307,6 @@ func DeniedFix(reason string) DenialFix {
 // "remote: " git puts before what the host wrote taken off.
 func hostText(line string) string {
 	return strings.TrimSpace(strings.TrimPrefix(line, "remote:"))
-}
-
-// StderrFor is the stderr of a push of the branches, short names such as
-// "skills/pdf", as ClassifyPush reads it for branch: without the lines
-// that name another of the branches and not branch itself, such as the
-// link a host writes to open a pull request for each branch it took, so
-// that the host's lines a declined branch is told of are its own or the
-// push's. Pure.
-func StderrFor(stderr, branch string, branches []string) string {
-	var kept []string
-	for _, line := range strings.Split(stderr, "\n") {
-		other := false
-		for _, b := range branches {
-			if b != branch && namesBranch(line, b) {
-				other = true
-				break
-			}
-		}
-		if !other || namesBranch(line, branch) {
-			kept = append(kept, line)
-		}
-	}
-	return strings.Join(kept, "\n")
-}
-
-// namesBranch reports whether line names the branch, its short name or a
-// ref ending in it, as a whole name: "skills/pdf" in "refs/heads/skills/pdf"
-// or "'skills/pdf'", and not in "skills/pdf-2" or "myskills/pdf".
-func namesBranch(line, branch string) bool {
-	nameByte := func(c byte) bool {
-		return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-'
-	}
-	for from := 0; ; {
-		i := strings.Index(line[from:], branch)
-		if i < 0 {
-			return false
-		}
-		start, end := from+i, from+i+len(branch)
-		if (start == 0 || !nameByte(line[start-1])) && (end == len(line) || !nameByte(line[end]) && line[end] != '/') {
-			return true
-		}
-		from = start + 1
-	}
 }
 
 // CopyObjects copies into the repository at to every object the revisions

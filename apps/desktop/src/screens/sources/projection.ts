@@ -1,12 +1,11 @@
 // What the Sources screen shows, projected from the store and nothing else: the source pills
-// from the Sources slice, the facts of the open source, the cards of a listing, of your skills on
-// the hub or of a search answer, each card's state from the inventory's library, and
+// from the Sources slice, the facts of the open source, the cards of a listing or of a search
+// answer, each card's state from the inventory's library, and
 // the `skill add` command lines a selection produces. Pure functions, so that every part of the screen reads a skill the
 // same way and the tests pin the command lines.
 import type {
   Configuration,
   Install,
-  Installable,
   LibraryEntry,
   SearchResult,
   Source,
@@ -16,23 +15,17 @@ import { hostAndPath, shortSource } from "#/screens/skills/projection.ts";
 import { seesUniversal } from "#/screens/skills/sightings.ts";
 import type { Listing } from "#/store/store.ts";
 
-/** The key of the Hub pill and the source of its cards, beside the source ids and URLs. */
-export const HUB_SKILLS = "your-skills";
-
-/** The label of the Hub pill and of its cards' group. */
-export const HUB_LABEL = "Hub";
-
 export interface SourcePill {
-  /** The source id, or HUB_SKILLS. */
+  /** The source id. */
   key: string;
-  /** The source's short form, or "Hub". */
+  /** The source's short form. */
   label: string;
-  /** The canonical URL; absent for Hub. */
-  url?: string;
+  /** The canonical URL. */
+  url: string;
   lastFetched?: string;
   /** How many skills it holds, as the inventory counts them. */
   skills?: number;
-  /** The entry `source list` gave: the shared source, or the hub for Hub. */
+  /** The entry the inventory gave. */
   source: Source;
 }
 
@@ -65,44 +58,27 @@ const compareAdded = (a: SourcePill, b: SourcePill) =>
   (a.source.added ?? "").localeCompare(b.source.added ?? "");
 
 /**
- * Hub when a hub is set, then one pill per shared source in the order they were added. A pill's
- * skill count is the one the inventory gives its source.
+ * One pill per source in the order they were added. A pill's skill count is the one the inventory
+ * gives its source.
  */
 export const sourcePills = (sources: Source[]): SourcePill[] => {
-  const shared = sources
-    .filter((s) => s.hub !== true)
-    .map((s): SourcePill => {
-      const pill: SourcePill = {
-        key: s.id,
-        label: shortSource(s.url),
-        source: s,
-        url: s.url,
-      };
-      if (s.last_fetched !== undefined) {
-        pill.lastFetched = s.last_fetched;
-      }
-      if (s.skills !== undefined) {
-        pill.skills = s.skills;
-      }
-      return pill;
-    });
-  shared.sort(compareAdded);
-  const hub = sources.find((s) => s.hub === true);
-  if (hub === undefined) {
-    return shared;
-  }
-  const hubPill: SourcePill = {
-    key: HUB_SKILLS,
-    label: HUB_LABEL,
-    source: hub,
-  };
-  if (hub.last_fetched !== undefined) {
-    hubPill.lastFetched = hub.last_fetched;
-  }
-  if (hub.skills !== undefined) {
-    hubPill.skills = hub.skills;
-  }
-  return [hubPill, ...shared];
+  const pills = sources.map((s): SourcePill => {
+    const pill: SourcePill = {
+      key: s.id,
+      label: shortSource(s.url),
+      source: s,
+      url: s.url,
+    };
+    if (s.last_fetched !== undefined) {
+      pill.lastFetched = s.last_fetched;
+    }
+    if (s.skills !== undefined) {
+      pill.skills = s.skills;
+    }
+    return pill;
+  });
+  pills.sort(compareAdded);
+  return pills;
 };
 
 /** "1 skill", "2 skills". */
@@ -170,16 +146,6 @@ export const skillPage = (
 export const pageRef = (source: Source | undefined): string =>
   source?.commit ?? source?.pin ?? "HEAD";
 
-/**
- * The letter on a source's tile: the first letter or digit of its owner, the first part of the
- * URL's path, in upper case.
- */
-export const ownerInitial = (url: string): string => {
-  const parsed = hostAndPath(url);
-  const owner = parsed?.path.split("/").find((part) => part.length > 0) ?? url;
-  return (/[\p{L}\p{N}]/u.exec(owner)?.[0] ?? "?").toUpperCase();
-};
-
 /** The label of the checkbox that selects every selectable card. */
 export const selectAllLabel = (selected: number, total: number): string => {
   if (selected === 0) {
@@ -240,11 +206,11 @@ export interface TakenReason {
 
 export interface SkillCard {
   /**
-   * The card's own key: its source and name, and for a skill read from a source, its subpath, as
-   * two directories of one source can hold skills of the same name.
+   * The card's own key: its source, name and subpath, as two directories of one source can hold
+   * skills of the same name.
    */
   key: string;
-  /** Where the card installs from: the source's canonical URL, or HUB_SKILLS. */
+  /** Where the card installs from: the source's canonical URL. */
   source: string;
   name: string;
   description: string;
@@ -254,18 +220,16 @@ export interface SkillCard {
   title?: string;
   /** For a name a library skill holds: `title` around that skill's name, which opens it in Skills. */
   taken?: TakenReason;
-  /** Where its SKILL.md is read from; absent for your skills on the hub. */
-  skillMd?: SkillMdRef;
+  /** Where its SKILL.md is read from. */
+  skillMd: SkillMdRef;
   /** The skill's directory on its source's web page, when agentx knows the host's pages. */
   page?: string;
   /** Whether another skill of the card's source has its name, in any case. */
   twin?: boolean;
 }
 
-export const cardKey = (source: string, name: string, subpath?: string) =>
-  subpath === undefined
-    ? `${source}\u0000${name}`
-    : `${source}\u0000${name}\u0000${subpath}`;
+export const cardKey = (source: string, name: string, subpath: string) =>
+  `${source}\u0000${name}\u0000${subpath}`;
 
 /** Why a card is not selectable: its status, and for a name taken, the skill that holds it. */
 interface CardState {
@@ -308,18 +272,16 @@ const card = (
   name: string,
   description: string,
   state: CardState | undefined,
-  skillMd?: SkillMdRef,
+  skillMd: SkillMdRef,
   page?: string
 ): SkillCard => {
   const c: SkillCard = {
     description,
-    key: cardKey(source, name, skillMd?.subpath),
+    key: cardKey(source, name, skillMd.subpath),
     name,
+    skillMd,
     source,
   };
-  if (skillMd !== undefined) {
-    c.skillMd = skillMd;
-  }
   if (page !== undefined) {
     c.page = page;
   }
@@ -360,9 +322,7 @@ const nameKey = (c: SkillCard) => `${c.source}\u0000${c.name.toLowerCase()}`;
 const withTwins = (cards: SkillCard[]): SkillCard[] => {
   const named = new Map<string, number>();
   for (const c of cards) {
-    if (c.skillMd !== undefined) {
-      named.set(nameKey(c), (named.get(nameKey(c)) ?? 0) + 1);
-    }
+    named.set(nameKey(c), (named.get(nameKey(c)) ?? 0) + 1);
   }
   return cards.map((c) =>
     (named.get(nameKey(c)) ?? 0) > 1 ? { ...c, twin: true } : c
@@ -393,7 +353,7 @@ export const oneOfEachName = (
  * slash so that the CLI reads it as one.
  */
 const selector = (c: SkillCard): string => {
-  const subpath = c.skillMd?.subpath ?? "";
+  const { subpath } = c.skillMd;
   if (c.twin !== true || subpath === "") {
     return c.name;
   }
@@ -418,51 +378,6 @@ export const listingCards = (
         { source: s.source, subpath: s.subpath, tree: s.tree },
         skillPage(url, ref, s.subpath)
       )
-    )
-  );
-
-/**
- * One of your skills on the hub that this machine can install: its name and what its history
- * records, as an `installable_skill` event or a search result's `installable` gives them.
- */
-export type InstallableSkill = Installable & { name: string };
-
-/**
- * The state of one of your skills on the hub, by its name: a library entry of the
- * name is in the way, unless it is the same skill installed from its upstream without edits,
- * which the install replaces.
- */
-const installableStatus = (
-  skill: InstallableSkill,
-  library: LibraryEntry[]
-): CardState | undefined => {
-  const named = library.find((e) => e.name === skill.name);
-  if (named === undefined) {
-    return undefined;
-  }
-  const sameUpstream =
-    named.kind === "managed" &&
-    skill.upstream !== undefined &&
-    named.source === skill.upstream &&
-    named.subpath === (skill.upstream_subpath ?? "");
-  return sameUpstream && named.state === "current"
-    ? undefined
-    : { holder: named, status: "name-taken" };
-};
-
-/** The cards of your skills on the hub, as `skill list --remote` or a search answer gave them. */
-export const installableCards = (
-  installable: InstallableSkill[],
-  library: LibraryEntry[]
-): SkillCard[] =>
-  installable.map((s) =>
-    card(
-      HUB_SKILLS,
-      s.name,
-      s.upstream === undefined
-        ? "hub skill"
-        : `from ${shortSource(s.upstream)}`,
-      installableStatus(s, library)
     )
   );
 
@@ -518,12 +433,12 @@ export const addedName = (
   added: SkillCard,
   library: LibraryEntry[]
 ): string | undefined =>
-  added.status === "added" && added.skillMd !== undefined
+  added.status === "added"
     ? library.find(
         (e) =>
           e.kind === "managed" &&
           e.source === added.source &&
-          e.subpath === added.skillMd?.subpath
+          e.subpath === added.skillMd.subpath
       )?.name
     : undefined;
 
@@ -546,46 +461,35 @@ export const sourceDir = (url: string, subpath: string): string => {
 
 /**
  * When a card's skill last entered and last left this machine's library, from the inventory's
- * installs: a skill of a source by its source URL and directory name, wherever the source holds it
- * now, a hub skill by its name. Undefined when this machine recorded neither, as for a skill added
+ * installs, by its source URL and directory name, wherever the source holds it now. Undefined when this machine recorded neither, as for a skill added
  * before it kept the dates.
  */
 export const installOf = (
   skill: SkillCard,
   installs: Install[]
 ): Install | undefined => {
-  if (skill.source === HUB_SKILLS) {
-    return installs.find((i) => i.hub === true && i.name === skill.name);
-  }
-  const subpath = skill.skillMd?.subpath;
-  if (subpath === undefined) {
-    return undefined;
-  }
-  const dir = sourceDir(skill.source, subpath);
+  const dir = sourceDir(skill.source, skill.skillMd.subpath);
   return installs.find((i) => i.source === skill.source && i.dir === dir);
 };
 
 export interface CardGroup {
-  /** The source URL, or HUB_SKILLS. */
+  /** The source URL. */
   source: string;
-  /** The source's short form, or "Hub". */
+  /** The source's short form. */
   label: string;
   cards: SkillCard[];
 }
-
-const sourceLabel = (source: string) =>
-  source === HUB_SKILLS ? HUB_LABEL : shortSource(source);
 
 /** The cards grouped by source, the sources A to Z by label. */
 export const groupCards = (cards: SkillCard[]): CardGroup[] => {
   const sources = [...new Set(cards.map((c) => c.source))];
   sources.sort(
     (a, b) =>
-      compareLabels(sourceLabel(a), sourceLabel(b)) || a.localeCompare(b)
+      compareLabels(shortSource(a), shortSource(b)) || a.localeCompare(b)
   );
   return sources.map((source) => ({
     cards: cards.filter((c) => c.source === source),
-    label: sourceLabel(source),
+    label: shortSource(source),
     source,
   }));
 };
@@ -646,7 +550,7 @@ export const linkAdd = ({
 export interface AddPlan {
   /** The command line, without --json. */
   args: string[];
-  /** The source the command installs from: its URL, or HUB_SKILLS. */
+  /** The source the command installs from: its URL. */
   source: string;
   /** The names the command installs. */
   names: string[];
@@ -693,13 +597,7 @@ export const planAdds = ({
             ),
           ];
     return {
-      args: [
-        "skill",
-        "add",
-        ...(source === HUB_SKILLS ? [] : [source]),
-        ...selection,
-        ...to,
-      ],
+      args: ["skill", "add", source, ...selection, ...to],
       names,
       source,
     };

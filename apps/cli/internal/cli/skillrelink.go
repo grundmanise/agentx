@@ -16,9 +16,9 @@ import (
 func newSkillRelinkCommand(inv *invocation) *cobra.Command {
 	return &cobra.Command{
 		Use:         "relink <name> <folder>",
-		Short:       "Tell agentx where a hub skill's folder moved to",
+		Short:       "Tell agentx where a skill's folder moved to",
 		Annotations: map[string]string{annotationSection: "skills"},
-		Long:        "Tell agentx where a hub skill's folder moved to, or pick an empty folder to restore the skill's files there.",
+		Long:        "Tell agentx where a skill's folder moved to, or pick an empty folder to restore the skill's files there.",
 		Example: examples(
 			"agentx skill relink pdf ~/Code/skills/pdf", "pdf's folder moved to ~/Code/skills/pdf",
 			"agentx skill relink pdf ~/.agentx/skills/pdf", "restore pdf in the library",
@@ -40,7 +40,7 @@ type relinking struct {
 	write       bool   // the folder is missing or empty, and gets the branch tip
 }
 
-// skillRelink points the library entry of the hub skill called name at the
+// skillRelink points the library entry of the skill called name at the
 // folder arg names, see planRelink, as one journaled mutation: a ref step
 // holding the branch at its tip, the tip laid out in a folder that is
 // missing or empty, and the library entry made a symlink to the folder, or
@@ -118,9 +118,9 @@ func (inv *invocation) skillRelink(ctx context.Context, name, arg string) error 
 	return inv.reportRelinked(ctx, r, what)
 }
 
-// planRelink finds the hub skill called name and the folder arg names, and
+// planRelink finds the skill called name and the folder arg names, and
 // runs every refusal of the relink before anything is written: a name no
-// branch holds as a hub skill, a folder that is no folder, one inside
+// branch holds, a folder that is no folder, one inside
 // agentx home, the library or another library entry's folder, or holding
 // one, see placeRefusal, one in an agent client's own skills directory,
 // see clientDirUse, one holding a SKILL.md that names another skill
@@ -142,11 +142,8 @@ func (inv *invocation) planRelink(ctx context.Context, name, arg string) (relink
 		}
 	}
 	rec, ok := records[name]
-	switch {
-	case !ok:
-		return relinking{}, fail(exitNotFound, "no hub skill called "+sanitised(name)+" is on this machine", "")
-	case rec.Kind != lineage.KindFork:
-		return relinking{}, fail(exitRefused, sanitised(name)+" is not a hub skill", "")
+	if !ok {
+		return relinking{}, fail(exitNotFound, "agentx manages no skill called "+sanitised(name)+" on this machine", "")
 	}
 	r := relinking{site: inv.forkPlace(gitDir, rec)}
 	f := &r.site

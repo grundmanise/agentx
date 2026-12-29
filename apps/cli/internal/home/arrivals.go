@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// Arrival is when a fetch of this machine first found a skill in a shared
+// Arrival is when a fetch of this machine first found a skill in a
 // source that the commit the source was fetched at before did not hold,
 // kept in arrivals.json by the skill's logical asset (ADR 0027): the
 // source's canonical URL and the skill's directory name in it, the
@@ -31,7 +31,7 @@ type Arrival struct {
 	Time    string `json:"time"`    // RFC 3339 in UTC: when this machine's fetch first found it
 }
 
-// FetchedSource is what one fetch that moved a shared source found there,
+// FetchedSource is what one fetch that moved a source found there,
 // for RecordArrivals: Skills, every skill the source holds now, each with
 // its Dir, Subpath and Name, and Appeared, the directory names of those the
 // commit it moved from did not hold.

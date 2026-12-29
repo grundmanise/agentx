@@ -1,5 +1,5 @@
-// Package agenthistory keeps who changed what in the files of an agent
-// client, and when. For each agent it holds in agentx home what the files
+// Package agenthistory keeps what changed in the files of an agent client,
+// when, and for its options, who changed them. For each agent it holds in agentx home what the files
 // last said and the changes seen since: agentx records its own as it makes
 // them, and any other when it finds the files different.
 package agenthistory
@@ -36,9 +36,9 @@ const slack = 100 * time.Millisecond
 
 // Change is one change of one option or group, or of one instructions file.
 type Change struct {
-	ID      int             `json:"id"` // grows with every change of the agent
-	At      string          `json:"at"` // RFC 3339 in UTC
-	By      string          `json:"by"` // you or outside
+	ID      int             `json:"id"`           // grows with every change of the agent
+	At      string          `json:"at"`           // RFC 3339 in UTC
+	By      string          `json:"by,omitempty"` // you or outside; absent for an instructions file
 	File    string          `json:"file"`
 	Option  []string        `json:"option,omitempty"`   // the names on the way to it; absent for an instructions file
 	Old     json.RawMessage `json:"old,omitempty"`      // its value before, absent when it was not set
@@ -167,7 +167,7 @@ func (h *History) compare(a agentconfig.Agent, state agentconfig.State, by strin
 	if was != nil && is != nil && (was.Hash != is.Hash || was.Path != is.Path) {
 		at := h.changedAt(is.Path, by)
 		for _, d := range a.Differences(was.Values, is.Values) {
-			h.add(Change{At: at, File: is.Path, Option: d.Path, Old: d.Old, New: d.New, Secret: d.Secret}, by)
+			h.add(Change{At: at, File: is.Path, Option: d.Path, Old: d.Old, New: d.New, Secret: d.Secret, By: by})
 		}
 	}
 	paths := slices.Collect(maps.Keys(h.State.Instructions))
@@ -190,13 +190,13 @@ func (h *History) compare(a agentconfig.Agent, state agentconfig.State, by strin
 			to = agentconfig.Absent
 		}
 		if from != to {
-			h.add(Change{At: h.changedAt(path, by), File: path, OldText: from, NewText: to}, by)
+			h.add(Change{At: h.changedAt(path, by), File: path, OldText: from, NewText: to})
 		}
 	}
 }
 
-func (h *History) add(c Change, by string) {
-	c.ID, c.By = h.Next, by
+func (h *History) add(c Change) {
+	c.ID = h.Next
 	h.Next++
 	h.Changes = append(h.Changes, c)
 }
