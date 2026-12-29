@@ -65,6 +65,13 @@ const pane = (page: Page, name: string) =>
 /** The Update of `name`'s banner, in the detail pane while `name` is selected. */
 const update = (page: Page, name: string) =>
   pane(page, name).getByRole("button", { exact: true, name: "Update" });
+/** The Update pill of `name`'s row in the list. */
+const updatePill = (page: Page, name: string) =>
+  page
+    .getByRole("navigation", { name: "Skills" })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { exact: true, name }) })
+    .getByText("Update", { exact: true });
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
 const checkButton = (page: Page) =>
   page.getByRole("button", { exact: true, name: "Check updates" });
@@ -125,11 +132,12 @@ const open = async (
 };
 
 test.describe("Update", () => {
-  test("the banner's Update records skill update <name>, is pending, and leaves once it updated", async ({
+  test("the banner's Update records skill update <name>, is pending, and leaves with the row's pill once it updated", async ({
     cli,
     page,
   }) => {
     await open(cli, page, "pdf");
+    await expect(updatePill(page, "pdf")).toBeVisible();
     const run = cli.register(["skill", "update", "pdf"], {
       events: [updated("pdf", "current")],
       holdAfter: 0,
@@ -145,6 +153,7 @@ test.describe("Update", () => {
       withUpdates.filter((n) => n !== "pdf")
     );
     await expect(update(page, "pdf")).toHaveCount(0);
+    await expect(updatePill(page, "pdf")).toHaveCount(0);
     expect(later(cli)).toEqual([["skill", "update", "pdf", "--json"]]);
   });
 

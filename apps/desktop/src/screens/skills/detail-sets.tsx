@@ -1,5 +1,5 @@
 import { AddIcon } from "#/components/icons/add.tsx";
-import { SetChip } from "#/components/set-tag.tsx";
+import { SetPill } from "#/components/set-tag.tsx";
 import { Button } from "#/components/ui/button.tsx";
 import { openSet } from "#/screens/skills/open.ts";
 import { logicalId } from "#/screens/skills/projection.ts";
@@ -7,7 +7,7 @@ import type { SkillRow } from "#/screens/skills/projection.ts";
 import { SetPicker } from "#/screens/skills/set-picker.tsx";
 
 /**
- * The sets of the skill in the detail pane: a chip for each, which opens the set with the skill
+ * The sets of the skill in the detail pane: a pill for each, which opens the set with the skill
  * selected, and the picker that changes them, "Add to set" until there is one. Nothing for a skill
  * no set can hold.
  */
@@ -15,8 +15,9 @@ export const DetailSets = ({ row }: { row: SkillRow }) =>
   logicalId(row) === undefined ? null : (
     <section aria-label="Sets" className="flex flex-wrap items-center gap-1.5">
       {row.sets.map(({ color, name }) => (
-        <SetChip
+        <SetPill
           key={name}
+          size="detail"
           track="skill.open-set"
           color={color}
           name={name}
@@ -25,7 +26,7 @@ export const DetailSets = ({ row }: { row: SkillRow }) =>
           }}
         />
       ))}
-      <SetPicker rows={[row]}>
+      <SetPicker row={row}>
         {row.sets.length === 0 ? (
           <Button track="skill.add-to-set" variant="ghost" size="filter">
             <AddIcon size="xs" />
@@ -35,7 +36,7 @@ export const DetailSets = ({ row }: { row: SkillRow }) =>
           <Button
             track="skill.add-to-set"
             variant="ghost"
-            size="filter-icon"
+            size="chip"
             aria-label="Change sets"
             title="Change sets"
           >

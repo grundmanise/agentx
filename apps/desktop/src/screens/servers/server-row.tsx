@@ -123,7 +123,7 @@ export const ServerCells = ({
       {row.transports.map((transport) => (
         <span
           key={transport}
-          className="rounded-pill bg-server-transport-bg type-transport-pill text-server-transport-text inline-flex h-5 flex-none items-center px-2 whitespace-nowrap"
+          className="type-technical text-text-secondary whitespace-nowrap"
         >
           {transport}
         </span>
@@ -139,7 +139,7 @@ export const ServerCells = ({
 
 /**
  * One server in the list (DESIGN.md §4 "Lists and rows", the table tokens): name and plugin tag
- * over the URL or command, the transport pills and the versions count, the tools, and the 24px
+ * over the URL or command, the transports and the versions count, the tools, and the 24px
  * logos of the agents that have it on. Display only: nothing on a row runs a command. The row
  * another screen opened (`inView`) scrolls into view when it mounts.
  */

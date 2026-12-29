@@ -1,5 +1,5 @@
 // Every action of the ⌘K palette, from the keyboard alone, against the real serve: each has its
-// real effect on the hub, the sources, the library and the screen, and GO TO and SKILLS land on
+// real effect on the hub, the sources, the library and the screen, and Go to and Skills land on
 // the screen and the skill they name.
 import { spawnSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
