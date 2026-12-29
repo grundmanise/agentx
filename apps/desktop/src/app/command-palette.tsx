@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 
 import { lastRoute } from "#/app/kept-screens.tsx";
-import { useSyncState } from "#/app/publish-status.tsx";
+import { usePublishItems } from "#/app/publish-status.tsx";
 import { allScreens } from "#/app/screens.ts";
 import { AddIcon } from "#/components/icons/add.tsx";
 import { ArrowUpIcon } from "#/components/icons/arrow-up.tsx";
@@ -90,7 +90,7 @@ const skillItems = (rows: SkillRow[]): PaletteItem[] =>
 
 /**
  * The ⌘K palette: Actions, Go to and Skills. Publish all shows while the title bar counts skills
- * to publish, and publishes the same skills as the title bar's Publish all. Check skills for
+ * to publish, and publishes every one it counts. Check skills for
  * updates runs Check updates, which opens the Update skills dialog when it finds one. With nothing
  * typed, SKILLS lists the first four skills.
  */
@@ -112,8 +112,8 @@ export const CommandPalette = ({
     setSearch("");
   }
   const rows = useSkillRows();
-  const sync = useSyncState();
-  const outgoing = sync?.outgoing.flatMap((to) => to.names) ?? [];
+  const sync = usePublishItems();
+  const outgoing = sync?.filter((item) => !item.fresh) ?? [];
 
   const actions: PaletteItem[] = [];
   if (outgoing.length > 0) {

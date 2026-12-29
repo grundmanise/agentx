@@ -1,5 +1,5 @@
 // Publishing your own skills to a source: a new skill from its Publish dialog, then edits from the
-// title bar's Publish all, a skill another machine published to first, and a source that takes no
+// title bar's Publish, a skill another machine published to first, and a source that takes no
 // push. The source's folder of each skill holds what the library holds once it is published, the
 // title bar counts what `agentx scan --json` says is edited, and a refusal loses nothing.
 import { spawnSync } from "node:child_process";
@@ -135,7 +135,7 @@ const memo = async (machine: Machine) => {
 test.describe("on a machine with a default source", () => {
   test.use({ preset: "typical" });
 
-  test("a new skill from its Publish dialog, then edits to it and another from Publish all", async ({
+  test("a new skill from its Publish dialog, then edits to it and another from the title bar", async ({
     machine,
     page,
   }) => {
@@ -183,7 +183,7 @@ test.describe("on a machine with a default source", () => {
     await syncPill(page).click();
     await page
       .getByRole("dialog", { name: "Sync" })
-      .getByRole("button", { exact: true, name: "Publish all" })
+      .getByRole("button", { exact: true, name: "Publish" })
       .click();
     await expect(toasts(page).getByText("Published 2 skills")).toBeVisible();
     await expect(syncPill(page)).toHaveText("Synced");

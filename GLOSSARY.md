@@ -154,7 +154,7 @@ Taking a skill from its source to another, `agentx skill move <name> --to <url|i
 _Avoid_: transfer, migrate
 
 **Sync status**:
-Whether the skills of the sources the user can write to hold edits not published: skills to publish, or synced when there are none. A skill of this machine is not counted. Shown at the right of the desktop app's title bar. A state, never an action: publishing and updating stay the user's explicit actions.
+Whether the skills of the sources the user can write to hold edits not published: skills to publish, or synced when there are none. A skill of this machine is not counted, but is listed as one to publish. Shown at the right of the desktop app's title bar. A state, never an action: publishing and updating stay the user's explicit actions.
 _Avoid_: published, up to date
 
 **Update check**:

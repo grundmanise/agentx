@@ -54,11 +54,10 @@ export const library: LibraryEntry[] = [
   ofSource("review", ACME, "modified"),
 ];
 
-/** The same skills with nothing to publish. */
-export const syncedLibrary: LibraryEntry[] = library.map((entry) => ({
-  ...entry,
-  state: "current",
-}));
+/** The same skills of the sources, with nothing to publish. */
+export const syncedLibrary: LibraryEntry[] = library
+  .filter((entry) => entry.source !== undefined)
+  .map((entry) => ({ ...entry, state: "current" }));
 
 /** The inventory of `entries` and the sources `listed`, with when the last update check ended if one did. */
 export const inventoryOf = (
