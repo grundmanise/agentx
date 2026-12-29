@@ -301,11 +301,11 @@ agentx skill list
 
 ```text
 5 skills
-  docx    managed    modified, source removed  https://github.com/acme/skills/docx                                       2 placements
-  my-pdf  managed    modified, not published   this machine, from https://github.com/anthropics/skills/skills/pdf       2 placements
-  notes   managed    current                   ssh://git@github.com/me/skills/skills/notes                               2 placements
-  pdf     managed    current                   https://github.com/anthropics/skills/skills/pdf                           2 placements
-  todo    unmanaged  -                         (none)                                                                    2 placements
+  docx    managed    modified, source removed  https://github.com/acme/skills/docx                                   2 placements
+  my-pdf  managed    modified                  not published, from https://github.com/anthropics/skills/skills/pdf  2 placements
+  notes   managed    current                   ssh://git@github.com/me/skills/skills/notes                           2 placements
+  pdf     managed    current                   https://github.com/anthropics/skills/skills/pdf                       2 placements
+  todo    unmanaged  -                         (none)                                                                2 placements
 ```
 
 Each row shows the skill, its kind, whether it holds edits you have not published, its source and how many placements it has, one per configuration it is placed in. Universal's placement counts once, however many universal clients see it.
@@ -318,7 +318,7 @@ Each row shows the skill, its kind, whether it holds edits you have not publishe
 The source column shows where the skill lives:
 
 - A skill of a source shows the source's URL and the folder in it, as `notes` and `pdf` do above. Its updates come from there.
-- A skill you have not published shows `this machine`. One you forked from a skill of a source also shows its upstream after `from`, as `my-pdf` does above, and takes the updates of its upstream.
+- Your own skill, on this machine alone, shows `not published`. [Publish it](#publish-a-skill) to use it on another machine or to share it. One you forked from a skill of a source also shows its upstream after `from`, as `my-pdf` does above, and takes the updates of its upstream.
 - An unmanaged skill shows `(none)`.
 
 The state column shows:
@@ -330,7 +330,6 @@ The state column shows:
 | `missing` | A client has nothing of the skill in its own skills directory: you placed the skill with `--to`, removed it with `--from`, or the placement was deleted. A universal client is never missing a skill. Universal can be. | Place it in one client with `agentx skill place <name> --to <client>`, or in every client it is missing from with [`agentx skill place <name>`](#put-back-placements). |
 | `source removed` | The source the skill came from is no longer added on this machine. The skill keeps working. | Add the source again. See [Bring back a removed source](#bring-back-a-removed-source). |
 | `upstream removed` | The last [update check](#check-for-updates) found no folder of the skill's name in its source. The skill stays as it is, and agentx does not update it. | Nothing. The next check that finds it in the source clears the state. |
-| `not published` | Your own skill, on this machine alone. | Nothing, or [publish it](#publish-a-skill) to use it on another machine or to share it. |
 | `update available` | The last update check found a newer version in the source. Your library is unchanged. | Read it with `agentx skill diff <name> --update`, then apply it with [`agentx skill update <name>`](#update-a-skill). |
 | `merge pending` | Your edits conflict with an update. Your library directory is unchanged. | Resolve the merge and update again, or give it up. See [When your edits conflict](#when-your-edits-conflict). |
 | `folder missing` | A skill whose folder is gone: the folder its library entry links to, or the library entry itself, for your own skill. A client with a symlink placement, Universal's included, no longer sees the skill; a copy placement keeps the version last placed there. | Point it at its folder with `agentx skill relink <name> <folder>`. See [Recover a skill folder](/cli/fork#recover-a-skill-folder). |

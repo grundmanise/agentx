@@ -63,7 +63,7 @@ What one of the desktop app's reads returned, kept in the app's own storage for 
 _Avoid_: cache entry, offline data
 
 **Snapshot**:
-An inventory saved with the machine settings, in a file, as a backup of a machine or to set up another one like it. Leaves out what only describes the machine it was taken on: absolute paths, state and drift, scan counters and physical ids. `agentx snapshot save` saves it, with every entry exact, and `agentx snapshot apply` applies it: it installs and places the skills it lists, each at its version or, for an entry with no version, which follows, at the latest; it skips a skill it cannot install, such as an unmanaged skill or one that is not published, and ignores MCP servers and plugins. It may be partial; a scan's inventory is always complete.
+An inventory saved with the machine settings, in a file, as a backup of a machine or to set up another one like it. Leaves out what only describes the machine it was taken on: absolute paths, state and drift, scan counters and physical ids. `agentx snapshot save` saves it, and `agentx snapshot apply` applies it: it installs and places the skills it lists, each at its version; it skips a skill it cannot install, such as an unmanaged skill or one that is not published, and ignores MCP servers and plugins. It may be partial; a scan's inventory is always complete.
 _Avoid_: machine snapshot, machine document, export file, profile, manifest, pinned (for an entry's version)
 
 ### Skill lifecycle

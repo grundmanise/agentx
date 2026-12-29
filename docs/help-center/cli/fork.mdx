@@ -28,7 +28,7 @@ The skill starts from a template: a `SKILL.md` with the name and the description
 
 agentx links the skill into every client, as [`agentx skill add`](/cli/skill#install-a-skill) does. Each link is a placement. The `universal` row is the link in `~/.agents/skills`, which Codex, Gemini CLI and the other universal clients read. Each of them gets a row of mode `universal`, which the count leaves out. See [Universal](/cli/skill#universal).
 
-`agentx skill list` shows the skill as `managed`, `not published`, with `this machine` as its source. To publish it:
+`agentx skill list` shows `not published` in place of the skill's source. To publish it:
 
 ```sh
 agentx skill publish release-notes
