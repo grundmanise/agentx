@@ -19,6 +19,7 @@ import {
   ZETA,
   ZETA_ID,
 } from "./fixtures/sources.ts";
+import { entrancesOnReturn } from "./harness/animations.ts";
 import type { InlineEvent, MockCli } from "./harness/cli.ts";
 import { configuration, expect, test } from "./harness/cli.ts";
 import { recordedRun } from "./harness/recorder.ts";
@@ -664,13 +665,19 @@ test("opening a row reads its SKILL.md once, then opens, and links to the skill"
   expect(commandLines(cli)).toEqual([`source read ${ACME_ID} skills/docx`]);
 });
 
-test("the bar leaves once nothing is selected, and comes back if selected again while it leaves", async ({
+test("the bar stays in its place as the screen comes back, leaves once nothing is selected, and comes back if selected again while it leaves", async ({
   cli,
   page,
 }) => {
   await openSources(cli, page);
   await check(page, "docx").click();
   await expect(bar(page)).not.toHaveAttribute("data-leaving");
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Settings" })
+    .click();
+  await expect(bar(page)).toHaveCount(0);
+  expect(await entrancesOnReturn(page, "[role=toolbar]")).toEqual([]);
   await check(page, "docx").click();
   // On its way out it keeps its count, then it goes.
   await expect(bar(page)).toHaveAttribute("data-leaving", "");

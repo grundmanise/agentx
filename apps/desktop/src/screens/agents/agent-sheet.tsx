@@ -27,7 +27,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
-import { useScreenShown } from "#/lib/screen-shown.ts";
 import { cn } from "#/lib/utils.ts";
 import { ConfigTab } from "#/screens/agents/config-tab.tsx";
 import {
@@ -292,13 +291,7 @@ const Agent = ({
   );
 };
 
-/** The agent `c` beside the table; closed while there is none. */
-export const AgentSheet = ({
-  c,
-  order,
-  inventory,
-  ...tabs
-}: {
+interface AgentSheetProps {
   c: Configuration | undefined;
   /** The ids of the agents, as the table has them. */
   order: string[];
@@ -307,8 +300,15 @@ export const AgentSheet = ({
   now: number;
   tab: AgentTab;
   onTab: (tab: AgentTab) => void;
-}) => {
-  const shown = useScreenShown();
+}
+
+/** The agent `c` beside the table; closed while there is none. */
+export const AgentSheet = ({
+  c,
+  order,
+  inventory,
+  ...tabs
+}: AgentSheetProps) => {
   // The sheet shows the agent until it is closed for good, after its way out.
   const [kept, setKept] = useState(c);
   if (c !== undefined && c !== kept) {
@@ -331,9 +331,6 @@ export const AgentSheet = ({
       window.removeEventListener("keydown", onKeyDown);
     };
   }, [open, order]);
-  if (!shown) {
-    return null;
-  }
   return (
     <Sheet
       kind="beside"

@@ -12,7 +12,6 @@ import { useShallow } from "zustand/react/shallow";
 
 import { allScreens } from "#/app/screens.ts";
 import { currentRoute } from "#/lib/navigate.ts";
-import { ScreenShown } from "#/lib/screen-shown.ts";
 
 /** The screen whose path `pathname` is, or is under. */
 export const screenOf = (pathname: string) =>
@@ -48,6 +47,24 @@ export const useLastRoute = (path: string) => {
 export const lastRoute = (path: string) =>
   routeOf(path, currentRoute().pathname, useLastLocations.getState()[path]);
 
+/**
+ * Ends the entrances that the browser plays again on a screen that shows again, such as an open
+ * sheet's slide. What closes meanwhile, such as the palette, still goes its way out.
+ */
+const settleEntrances = () => {
+  for (const animation of document.getAnimations()) {
+    const { effect } = animation;
+    if (
+      animation instanceof CSSAnimation &&
+      effect instanceof KeyframeEffect &&
+      effect.getTiming().iterations !== Infinity &&
+      effect.target?.matches("[data-state=closed]") !== true
+    ) {
+      animation.finish();
+    }
+  }
+};
+
 /** Every screen visited so far, the current route's shown and the others hidden. */
 export const KeptScreens = ({
   elementOf,
@@ -66,6 +83,13 @@ export const KeptScreens = ({
       )
     )
   );
+  const path = current?.path;
+  // Before the effect that notes the location: a screen's first visit is no return.
+  useLayoutEffect(() => {
+    if (path !== undefined && path in useLastLocations.getState()) {
+      settleEntrances();
+    }
+  }, [path]);
   useLayoutEffect(() => {
     if (current !== undefined) {
       useLastLocations.setState({ [current.path]: location });
@@ -88,11 +112,9 @@ export const KeptScreens = ({
     const at = kept[i];
     return at === undefined ? null : (
       <Activity key={s.path} mode={s === current ? "visible" : "hidden"}>
-        <ScreenShown value={s === current}>
-          <Routes location={at}>
-            <Route path={`${s.path}/*`} element={elementOf(s.path)} />
-          </Routes>
-        </ScreenShown>
+        <Routes location={at}>
+          <Route path={`${s.path}/*`} element={elementOf(s.path)} />
+        </Routes>
       </Activity>
     );
   });
