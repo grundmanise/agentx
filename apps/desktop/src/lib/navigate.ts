@@ -8,19 +8,24 @@ export const setNavigate = (fn: NavigateFunction) => {
   navigate = fn;
 };
 
+/** The route the app shows, from its address. */
+export const currentRoute = () => {
+  const [pathname = "", query] = globalThis.location.hash.slice(1).split("?");
+  return { pathname, search: query === undefined ? "" : `?${query}` };
+};
+
 /**
  * Goes to `path`, with the route's `state` when given, once the app shell has mounted. With
- * `replace`, the route takes the current one's place in the history.
+ * `replace`, the route takes the current one's place in the history, as the route shown does when
+ * it opens again.
  */
 export const navigateTo = (
   path: string,
   options?: Pick<NavigateOptions, "replace" | "state">
 ) => {
-  void navigate?.(path, options);
-};
-
-/** The route the app shows, from its address. */
-export const currentRoute = () => {
-  const [pathname = "", query] = globalThis.location.hash.slice(1).split("?");
-  return { pathname, search: query === undefined ? "" : `?${query}` };
+  const { pathname, search } = currentRoute();
+  void navigate?.(path, {
+    replace: path === `${pathname}${search}`,
+    ...options,
+  });
 };

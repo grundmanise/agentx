@@ -186,11 +186,13 @@ export const SkillsScreen = () => {
       requested.current = requested.current.slice(at + 1);
     }
   }, [selectedKey]);
-  const select = (row: SkillRow) => {
+  // The skill shown, selected again, is no step of the history; `inPlace`, the one shown is gone.
+  const select = (row: SkillRow, inPlace = false) => {
+    const replace = inPlace || row.key === current.current;
     setPicked(noKeys);
     current.current = row.key;
     requested.current = [...requested.current, row.key];
-    void navigate(skillPath(row.key, set?.name));
+    void navigate(skillPath(row.key, set?.name), { replace });
   };
 
   // A skill that left the list is picked no longer.
@@ -270,7 +272,7 @@ export const SkillsScreen = () => {
                   : (nextShown(flat, at, 1, sections) ??
                     nextShown(flat, at, -1, sections));
               if (next !== undefined) {
-                select(next);
+                select(next, true);
               }
             }}
           />

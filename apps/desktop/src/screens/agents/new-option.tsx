@@ -69,13 +69,10 @@ const TypeMenu = ({
   </DropdownMenu>
 );
 
-/** The row of the options in no group stays in view under those that scroll. */
 const rowClass = (group: readonly string[]) =>
   cn(
     "group/add",
-    group.length > 0 && "relative",
-    group.length === 0 &&
-      "border-shell-divider bg-sheet-bg sticky bottom-0 z-10 border-t"
+    group.length > 0 ? "relative" : "border-shell-divider flex-none border-t"
   );
 
 /**
