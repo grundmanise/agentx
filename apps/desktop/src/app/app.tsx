@@ -9,6 +9,7 @@ import { startAppUpdateChecks } from "#/app/app-update.ts";
 import { ChecksDialog } from "#/app/checks-dialog.tsx";
 import { CommandPalette } from "#/app/command-palette.tsx";
 import { DropSkills } from "#/app/drop-skills.tsx";
+import { useHistoryKeys } from "#/app/history-buttons.tsx";
 import { KeptScreens, screenOf } from "#/app/kept-screens.tsx";
 import { LaunchProgress } from "#/app/launch-progress.tsx";
 import { SOURCES_PATH, titles } from "#/app/screens.ts";
@@ -19,7 +20,7 @@ import { TelemetryPrompt } from "#/app/telemetry-prompt.tsx";
 import { TopBar } from "#/app/top-bar.tsx";
 import { NotificationToaster, Toaster } from "#/components/ui/sonner.tsx";
 import { readAppSettings } from "#/lib/app-settings.ts";
-import { setNavigate } from "#/lib/navigate.ts";
+import { navigateTo, setNavigate } from "#/lib/navigate.ts";
 import { viewScreen } from "#/lib/telemetry.ts";
 import { cn } from "#/lib/utils.ts";
 import { AgentsScreen } from "#/screens/agents/agents-screen.tsx";
@@ -139,6 +140,7 @@ export const App = () => {
   // ⌘K / Ctrl+K toggles the palette, and ⌘, / Ctrl+, opens Settings, from anywhere but the startup
   // layer, once the checks pass. On macOS the app menu's Settings… takes ⌘, and opens it too.
   const reachable = startup.ready && !startup.open;
+  useHistoryKeys(reachable);
   useWindowEvent("keydown", (e) => {
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === "k" && reachable) {
@@ -146,17 +148,17 @@ export const App = () => {
       setPaletteOpen((open) => !open);
     } else if (mod && e.key === "," && reachable) {
       e.preventDefault();
-      void navigate("/settings");
+      navigateTo("/settings");
     }
   });
   useEffect(
     () =>
       listenAppMenu(() => {
         if (reachable) {
-          void navigate("/settings");
+          navigateTo("/settings");
         }
       }),
-    [navigate, reachable]
+    [reachable]
   );
 
   return (

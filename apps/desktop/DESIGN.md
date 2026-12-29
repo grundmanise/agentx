@@ -1349,6 +1349,13 @@ The Settings page (`src/screens/settings`): the serif page title, then one card 
 - A choice that replaces something (an existing snapshot file on Save snapshot, the machine's settings on Apply snapshot) opens a confirm dialog with a danger confirm; a picked file's path shows in `type.technical` `text.caption`.
 - The result of Apply snapshot is one `type.secondary` line per outcome: what it installed or updated in `text.secondary`, then the warnings in `tone.attention.fg` after an `AlertTriangleIcon` (`xs`). A skipped skill's name has a dotted underline and the CLI's reason as its tooltip. When nothing changed, the one line is `text.muted`.
 
+### Back and Forward (title bar)
+
+Two ghost icon buttons (§6 "Buttons") with arrows, 4 apart (`src/app/history-buttons.tsx`), at the main panel's left edge: clear of the traffic lights on macOS, and of a sheet beside the page. They step through the routes shown, as a browser does: a screen, a skill, a set, an agent, a server or a plugin that was opened is one step each. The route shown, opened again, is none, and a renamed or removed item gives its place to what shows after it. A button with nowhere to go is disabled. Each has a tooltip with its key.
+
+- ⌘[ and ⌘], or ⌘← and ⌘→ outside a text field, on macOS; Alt+← and Alt+→ on Linux; and a keyboard's own Back and Forward keys. They do nothing while a menu, a dialog or a sheet over the page is open. The mouse's back and forward buttons step too. In a browser, its own keys do.
+- Hidden while the startup layer shows, and out of reach until the startup checks pass, as the command field is.
+
 ### Publish status (title bar)
 
 At the right end of the title bar (`src/app/publish-status.tsx`, drawn by `src/components/status-button.tsx`): a pill `shell.status-height` high, `shell.status-radius`, with the ghost button's fill (`button.ghost-bg`, hover `button.ghost-hover` with the label in `text.secondary`), since it is a button and every button has a resting shape. An 8px dot (`shell.status-dot-radius`) in a 16px box, then the label in `type.status` `shell.topbar-text`, with tabular figures so a count or percent that changes keeps its width. It shows how this machine stands with the sources the user can write to, and is about publishing alone: what there is to pull shows on the sidebar's update pill (§6 "Sidebar").

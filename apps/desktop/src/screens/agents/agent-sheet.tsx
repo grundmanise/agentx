@@ -351,7 +351,7 @@ export const AgentSheet = ({
           const { target } = event.detail.originalEvent;
           if (
             target instanceof Element &&
-            target.closest("[data-agent], thead") !== null
+            target.closest("[data-agent], [data-history], thead") !== null
           ) {
             event.preventDefault();
           }

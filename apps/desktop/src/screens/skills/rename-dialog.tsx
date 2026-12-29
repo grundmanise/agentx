@@ -117,7 +117,7 @@ const RenameForm = ({ row }: { row: SkillRow }) => {
     });
     if (outcome.exitCode === EXIT_CODES.ok) {
       closeRename();
-      openSkill(to);
+      openSkill(to, { replace: true });
       return;
     }
     // Exit 4 opens the skill whose merge is pending (src/store/runner.ts).

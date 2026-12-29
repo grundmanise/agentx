@@ -924,14 +924,22 @@ test("another screen hides the open agent, and coming back shows it", async ({
   page,
 }) => {
   registerShowReads(cli);
-  await openClaude(cli, page);
+  await openAgents(cli, page);
+  await page.getByRole("button", { exact: true, name: "Claude Code" }).click();
+  await expect(title(page, "Claude Code")).toBeVisible();
   await page
     .getByRole("navigation", { name: "Main" })
     .getByRole("link", { name: "MCPs" })
     .click();
   await expect(page).toHaveURL(/#\/servers$/u);
   await expect(sheet(page)).toHaveCount(0);
-  await page.goBack();
+  await page.getByRole("button", { exact: true, name: "Back" }).click();
+  await expect(title(page, "Claude Code")).toBeVisible();
+
+  // Back again closes the agent: a click on it is no click on the page, which would close it too.
+  await page.getByRole("button", { exact: true, name: "Back" }).click();
+  await expect(sheet(page)).toHaveCount(0);
+  await page.getByRole("button", { exact: true, name: "Forward" }).click();
   await expect(title(page, "Claude Code")).toBeVisible();
 });
 

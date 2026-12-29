@@ -65,3 +65,64 @@ test("keeps Skills active on a screen nested under it", async ({ page }) => {
     main(page).getByRole("link", { name: "Skills" })
   ).toHaveAttribute("aria-current", "page");
 });
+
+const back = (page: Page) =>
+  page.getByRole("button", { exact: true, name: "Back" });
+
+const forward = (page: Page) =>
+  page.getByRole("button", { exact: true, name: "Forward" });
+
+const shows = async (page: Page, name: string) => {
+  await expect(
+    page.getByRole("heading", { exact: true, level: 1, name })
+  ).toBeVisible();
+};
+
+const go = async (page: Page, name: string) => {
+  await main(page).getByRole("link", { exact: true, name }).click();
+  await shows(page, name);
+};
+
+test("Back and Forward step through the screens shown, up to either end", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await shows(page, "Skills");
+  await expect(back(page)).toBeDisabled();
+  await expect(forward(page)).toBeDisabled();
+
+  await go(page, "Plugins");
+  await go(page, "Settings");
+  // The screen shown, opened again, is no step.
+  await page.keyboard.press("Control+,");
+  await back(page).click();
+  await shows(page, "Plugins");
+  await back(page).click();
+  await shows(page, "Skills");
+  await expect(back(page)).toBeDisabled();
+  await forward(page).click();
+  await shows(page, "Plugins");
+
+  // A new screen takes the place of what was ahead.
+  await expect(forward(page)).toBeEnabled();
+  await go(page, "MCPs");
+  await expect(forward(page)).toBeDisabled();
+});
+
+test("the keyboard goes back and forward, but not under a dialog", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await go(page, "Plugins");
+  await page.keyboard.press("Alt+ArrowLeft");
+  await shows(page, "Skills");
+  await page.keyboard.press("Alt+ArrowRight");
+  await shows(page, "Plugins");
+
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Alt+ArrowLeft");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await shows(page, "Plugins");
+});

@@ -45,7 +45,7 @@ const remove = async (c: Configuration) => {
     success: removedText,
   });
   if (exitCode === 0 && isOpen(c.id)) {
-    closeAgent();
+    closeAgent({ replace: true });
   }
 };
 
