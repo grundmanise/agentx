@@ -34,7 +34,6 @@ import {
   SKILL_NAME_RULE,
   typedSkillName,
 } from "#/lib/skill-name.ts";
-import { skillFile } from "#/screens/skills/edit.ts";
 import { openSkill } from "#/screens/skills/open.ts";
 import { useOpenSet, useSets } from "#/screens/skills/sets.ts";
 import { asOneUpdate, withUpdate } from "#/store/feed.ts";
@@ -109,7 +108,7 @@ const createdName = (events: CliEvent[], typed: string) =>
 const editSkill = (name: string) => {
   const library = useAppStore.getState().inventory?.machine.library;
   if (library !== undefined) {
-    void openInEditor(skillFile(library, name));
+    void openInEditor(`${library}/${name}/SKILL.md`);
   }
 };
 

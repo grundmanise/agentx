@@ -1,6 +1,6 @@
-// Edit in the Skills detail pane: offered for a hub skill and an edited skill of a
-// source. It opens the skill's SKILL.md in the editor chosen in Settings; when the editor cannot
-// be opened, a toast offers to show the file in the file manager instead, which is Finder on
+// Edit in the Skills detail pane, for a hub skill and an edited skill of a source, opens its
+// SKILL.md, and the path of a file there opens that file in the editor chosen in Settings; when the
+// editor cannot be opened, a toast offers to show the file in the file manager instead, which is Finder on
 // macOS.
 import type { Page } from "@playwright/test";
 
@@ -15,8 +15,10 @@ const pane = (page: Page, name: string) =>
     .getByRole("article", { name });
 const actions = (page: Page, name: string) =>
   pane(page, name).getByLabel("Actions", { exact: true });
-const editButton = (page: Page, name: string) =>
-  actions(page, name).getByRole("button", { exact: true, name: "Edit" });
+const fileLink = (page: Page, name: string, path = "SKILL.md") =>
+  pane(page, name)
+    .getByRole("region", { name: "Files" })
+    .getByRole("link", { exact: true, name: path });
 
 /** Opens a skill: a library skill by its name, any other by its row's key. */
 const openSkill = async (
@@ -31,12 +33,12 @@ const openSkill = async (
   await expect(pane(page, name)).toBeVisible();
 };
 
-// The action row of each skill that is not a hub skill and has no edits.
 for (const [name, key, shown] of [
   ["pdf", "pdf", ["Fork", "Remove"]],
   ["gone", "gone", ["Fork", "Remove"]],
   ["scratch", "scratch", ["Remove"]],
   ["commit-helper", "skill:h-commit", ["Fork"]],
+  ["review", "review", ["Edit", "Fork", "Remove"]],
 ] as const) {
   test(`the action row of ${name} shows ${shown.join(" and ")}`, async ({
     cli,
@@ -49,7 +51,7 @@ for (const [name, key, shown] of [
   });
 }
 
-test("Edit comes first in the action row and opens SKILL.md in the chosen editor", async ({
+test("a file's path opens it in the chosen editor, and its row stays as it was", async ({
   cli,
   page,
 }) => {
@@ -57,15 +59,25 @@ test("Edit comes first in the action row and opens SKILL.md in the chosen editor
   cli.answerEditors([{ id: "vscode", name: "VS Code" }]);
   cli.savePreferences({ editor: vscode });
   await openSkill(cli, page, "review");
-  await expect(actions(page, "review").getByRole("button")).toHaveText([
-    "Edit",
-    "Fork",
-    "Remove",
-  ]);
-  await editButton(page, "review").click();
+  await fileLink(page, "review").click();
   await expect
     .poll(() => cli.editorOpens)
     .toEqual([{ editor: vscode, path: `${libraryPath}/review/SKILL.md` }]);
+  await expect(
+    pane(page, "review").getByRole("button", { exact: true, name: "SKILL.md" })
+  ).toHaveAttribute("aria-expanded", "true");
+});
+
+test("Edit opens SKILL.md in the chosen editor", async ({ cli, page }) => {
+  await openSkill(cli, page, "review");
+  await actions(page, "review")
+    .getByRole("button", { exact: true, name: "Edit" })
+    .click();
+  await expect
+    .poll(() => cli.editorOpens)
+    .toEqual([
+      { editor: { kind: "system" }, path: `${libraryPath}/review/SKILL.md` },
+    ]);
 });
 
 test("an editor that cannot be opened says so in a toast whose Show in file manager shows the file", async ({
@@ -75,7 +87,7 @@ test("an editor that cannot be opened says so in a toast whose Show in file mana
   cli.savePreferences({ editor: { command: "subl -n", kind: "custom" } });
   cli.failEditorOpens();
   await openSkill(cli, page, "release-notes");
-  await editButton(page, "release-notes").click();
+  await fileLink(page, "release-notes").click();
   const path = `${libraryPath}/release-notes/SKILL.md`;
   await expect
     .poll(() => cli.editorOpens)
@@ -94,7 +106,7 @@ test("the system default that cannot open the file names the default app", async
 }) => {
   cli.failEditorOpens();
   await openSkill(cli, page, "draft");
-  await editButton(page, "draft").click();
+  await fileLink(page, "draft").click();
   await expect(
     toasts(page).getByText("Couldn't open SKILL.md in the default app")
   ).toBeVisible();
@@ -119,7 +131,7 @@ test("on macOS the file manager is Finder: the toast's action and the Files pane
       name: "Show SKILL.md in Finder",
     })
   ).toHaveAttribute("title", "Show in Finder");
-  await editButton(page, "draft").click();
+  await fileLink(page, "draft").click();
   await toasts(page)
     .getByRole("button", { exact: true, name: "Show in Finder" })
     .click();

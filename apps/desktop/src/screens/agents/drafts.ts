@@ -1,5 +1,4 @@
-// What the user typed on the Agents page and has not saved: the text of an option or of a file, per
-// agent. It is kept here, in memory, and not in the field, so that another agent, another screen or
+// What the user typed on the Agents page and has not saved: the text of an option, per agent. It is kept here, in memory, and not in the field, so that another agent, another screen or
 // a new read of the agent loses none of it: the field shows it again when it shows again.
 import { create } from "zustand";
 
@@ -7,7 +6,7 @@ import type { Problem } from "#/store/store.ts";
 
 export interface Draft {
   text: string;
-  /** What the draft was written from: the hash of a file's text, or an option's value as JSON. */
+  /** The value the draft was written from, as JSON. */
   base?: string;
   /** Why it could not be saved. */
   problem?: Problem;
@@ -15,15 +14,15 @@ export interface Draft {
 
 const useDrafts = create<Record<string, Draft>>(() => ({}));
 
-type Edited = "file" | "new" | "option";
+type Edited = "new" | "option";
 
-/** The name of what is edited: an agent's option, by its key, its file, by its path, or a field of its new option. */
+/** The name of what is edited: an agent's option, by its key, or a field of its new option. */
 export const draftKey = (agent: string, what: Edited, name: string) =>
   [agent, what, name].join("\u0000");
 
 export const useDraft = (key: string) => useDrafts((drafts) => drafts[key]);
 
-/** The names of the options or files of `agent` that have a draft. */
+/** The names of the options of `agent` that have a draft. */
 export const useDraftNames = (agent: string, what: Edited) => {
   const drafts = useDrafts();
   const start = draftKey(agent, what, "");

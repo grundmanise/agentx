@@ -38,6 +38,10 @@ If the file does not parse, agentx tells you which line to mend and does not cha
 
 If an agent changes a list while you edit it, agentx keeps your text and saves nothing until you choose which one to keep.
 
+## Open a file in your editor
+
+Open the agent, select **Config** or **Instructions**, then select the path of the file. It opens in the editor you chose in **Settings**. The path of a skill, of a file in it, or of a plugin opens the same way on the **Skills** and **Plugins** pages. With **System default**, a folder opens in the file manager, and a document or an image in the app for its type.
+
 ## See its skills, MCP servers and plugins
 
 Open the agent and select **Skills**, **MCP servers** or **Plugins**. Each lists what this agent has, and its tab shows how many. A tab with no number says that agentx does not read them for that agent yet. Select a row to open it on its own page.
@@ -45,19 +49,15 @@ Open the agent and select **Skills**, **MCP servers** or **Plugins**. Each lists
 ## Edit the instructions
 
 1. Open the agent and select **Instructions**.
-2. Select **Edit** beside the file, or **Create file** when there is none.
-3. Change the text, then select **Save**.
-
-Text you have not saved stays while you look at another agent or page, until you quit the app.
-
-If the file changed while you edited it, agentx keeps your text and saves nothing. Select **Load the new text** to start again from the file, or **Keep my text** to save yours over it.
+2. Select the path of the file, or **Create file** when there is none. The file opens in your editor.
+3. Change the text and save it there. The page shows the new text.
 
 ## Share one set of instructions
 
 `~/.agents/AGENTS.md` holds your universal instructions, for any agent you choose.
 
 1. Open **Universal**.
-2. Write the instructions and select **Save**.
+2. Under **Instructions**, select the path of the file, or **Create file**, and write the instructions in your editor.
 3. Under **Agents that read it**, turn on each agent.
 
 The line beside each agent says what turning it on does, or which file the agent reads now. If it reads another file, agentx asks before it overwrites that file.

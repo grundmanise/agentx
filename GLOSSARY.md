@@ -265,7 +265,7 @@ The one file in agentx home holding what only this machine decides: its label, t
 _Avoid_: config, preferences, local state
 
 **App preference**:
-A choice the desktop app alone makes on this machine, such as the editor a skill opens in. The app keeps it in its own config directory; it is never a machine setting, the CLI never reads it, and a snapshot does not carry it.
+A choice the desktop app alone makes on this machine, such as the editor files open in. The app keeps it in its own config directory; it is never a machine setting, the CLI never reads it, and a snapshot does not carry it.
 _Avoid_: app setting, machine setting
 
 **Activity log**:
