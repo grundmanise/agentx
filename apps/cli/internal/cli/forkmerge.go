@@ -158,7 +158,7 @@ func (inv *invocation) judgeForkCompletion(ctx context.Context, gitDir string, r
 		recorded, next = walked[p.theirs].Base, walked[p.theirs]
 	}
 	u.rec = lineage.Record{Name: name, Kind: lineage.KindFork, Commit: mine.Base, Import: mine.Import}
-	u.next = lineage.Record{Name: name, Kind: lineage.KindFork, Commit: recorded, Import: next.Import}
+	u.next = lineage.Record{Name: name, Kind: lineage.KindFork, Commit: recorded, Tree: next.BaseTree, Import: next.Import, HasImport: true}
 	// A merge whose theirs is no import commit is a completed merge merged
 	// again with the commits made while it was pending.
 	u.fork.remerge = p.theirs != "" && walked[p.theirs].Base != p.theirs

@@ -331,6 +331,9 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 	if err != nil {
 		return err
 	}
+	in := home.OwnInstall(name)
+	in.Hash, in.SourceCommit = u.next.Import.Hash, inv.fetchedHolding(ctx, u.next)
+	inv.recordVersions([]home.Install{in})
 	if u.checkout != "" {
 		if err := inv.git.RemoveCheckout(ctx, gitDir, u.checkout); err != nil {
 			inv.out.debugf("cannot remove the registration of %s, which the next command prunes: %v", u.checkout, err)

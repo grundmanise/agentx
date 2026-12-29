@@ -405,8 +405,9 @@ func TestPublishAForkOfAPublishedFork(t *testing.T) {
 }
 
 // TestPublishAForkBehindItsUpstream refuses the first publish of a fork
-// whose version no commit this machine knows of holds, until an update. Its
-// skill folder is linked from the library, and gets the file there.
+// whose version no commit this machine knows of holds, until an update. From
+// then on it can be published, its upstream moved again or not. Its skill
+// folder is linked from the library, and gets the file there.
 func TestPublishAForkBehindItsUpstream(t *testing.T) {
 	t.Parallel()
 	h, s, _ := forkUpdateHarness(t)
@@ -426,7 +427,12 @@ func TestPublishAForkBehindItsUpstream(t *testing.T) {
 	equal(t, "exit", out.exit, exitRefused.exit)
 	contains(t, "stderr", out.stderr, "gamma is behind "+s.url)
 	h.mustRun("skill", "update", "gamma")
+	taken := s.query("rev-parse", "main")
+	s.write("skills/alpha/notes.md", forkNotes("seven", "seven, upstream", "eight", "eight, upstream"))
+	s.commit("third version")
+	h.mustRun("skill", "check-updates")
 	h.mustRun("skill", "publish", "gamma", "--to", team.url)
+	equal(t, "the upstream's commit", originOf(t, h, "gamma").Commit, taken)
 	equal(t, "the state", h.listed("gamma")["state"], stateCurrent)
 	equal(t, "the files left in the folder", strings.Join(hiddenEntries(t, folder), " "), "")
 	if _, err := os.Stat(filepath.Join(folder, "gamma", lineage.UpstreamFile)); err != nil {

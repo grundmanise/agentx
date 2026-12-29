@@ -882,7 +882,7 @@ func (r *updateRun) apply(ctx context.Context) error {
 // updatedVersions is the version each managed skill of live is at once its
 // update is applied, for the installs file: the candidate's, with the
 // commit of its source this machine last fetched when that commit holds it.
-// A fork's is its own commits on top of a base version, so it has none.
+// A fork's update records its own, see applyForkUpdate.
 func updatedVersions(ctx context.Context, inv *invocation, live []*updating) []home.Install {
 	var versions []home.Install
 	for _, u := range live {

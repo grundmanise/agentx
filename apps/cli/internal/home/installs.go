@@ -24,7 +24,9 @@ import (
 // machine last installed or updated it to, by its content hash, with a
 // commit of the source that holds that version: a source's repository holds
 // only its latest commit, so this is what lets a snapshot name the commit
-// another machine fetches that version at. The file is a record of facts
+// another machine fetches that version at. For a fork of this machine it
+// keeps the version of its upstream it last took in the same way, which its
+// first publish names. The file is a record of facts
 // this machine saw happen, one writer for each machine.
 type Install struct {
 	Source       string `json:"source,omitempty"`        // the canonical URL of the source, for a skill of one
