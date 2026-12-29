@@ -582,8 +582,13 @@ test("Create file makes the file, empty, and opens it in the editor", async ({
   });
   await showTab(page, "Instructions");
   const write = ["agent", "write", "claude-code", path, "--base", "absent"];
-  cli.register(write, { events: [written] });
-  await sheet(page).getByRole("button", { name: "Create file" }).click();
+  const writing = cli.register(write, { events: [written], holdAfter: 0 });
+  const create = sheet(page).getByRole("button", { name: "Create file" });
+  await create.click();
+  await writing.started;
+  await expect(create).toBeDisabled();
+  await expect(create).toHaveAttribute("aria-busy", "true");
+  writing.release();
   await expect
     .poll(() => cli.editorOpens)
     .toEqual([{ agent: "claude-code", editor: { kind: "system" }, path }]);

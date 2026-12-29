@@ -233,9 +233,10 @@ async fn editor_open(
                 .map_err(|err| err.to_string());
         }
         if editor::opens_by_type(platform, &file) {
+            let target = file.canonicalize().map_err(|err| err.to_string())?;
             return app
                 .opener()
-                .open_path(path, None::<&str>)
+                .open_path(target.to_string_lossy(), None::<&str>)
                 .map_err(|err| err.to_string());
         }
     }
