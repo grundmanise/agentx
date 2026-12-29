@@ -673,12 +673,11 @@
   --grid-template-columns-server: 1fr 170px 130px 120px;
   /* The Agents page: its table, and the options, changes and an option's changes in its sheet. */
   --grid-template-columns-agent: minmax(0, 1.9fr) 52px 52px 52px
-    minmax(92px, 1.1fr) 72px minmax(108px, 1.1fr) 76px;
+    minmax(92px, 1.1fr) minmax(108px, 1.1fr) 76px;
   --grid-template-columns-agent-option: minmax(0, 1.5fr) minmax(0, 1fr) 150px
     32px;
-  --grid-template-columns-agent-change: 104px 150px minmax(0, 1fr)
-    minmax(0, 1.5fr) 84px;
-  --grid-template-columns-agent-option-change: 104px 150px minmax(0, 1fr) auto;
+  --grid-template-columns-agent-change: minmax(0, 1fr) 150px 104px 84px;
+  --grid-template-columns-agent-option-change: minmax(0, 1fr) 150px 104px 84px;
   --grid-template-columns-agent-skill: minmax(0, 1fr) minmax(0, 1.6fr)
     minmax(0, 0.8fr);
   --grid-template-columns-agent-server: minmax(0, 1fr) 110px 130px;
@@ -686,7 +685,6 @@
   --width-agent-placement: 170px;
   --width-agent-search: 260px;
   --width-agent-view: 220px;
-  --width-agent-filter: 380px;
   --width-agent-name: 130px;
 
   /* Buttons, pills, controls */
@@ -760,7 +758,7 @@
   --min-width-menu: 240px;
   --padding-menu: 6px;
   --width-sheet: 1120px;
-  --width-sheet-beside: min(940px, 65vw);
+  --width-sheet-beside: 65vw;
   --min-width-sheet: 420px;
   --max-width-sheet: 90vw;
   --width-sheet-handle: 8px;

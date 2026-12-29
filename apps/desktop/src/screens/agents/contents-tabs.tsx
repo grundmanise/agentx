@@ -1,4 +1,4 @@
-// The Skills, MCP servers and Plugins tabs: what the agent has of each, as it alone has it, in a
+// The Skills, MCPs and Plugins tabs: what the agent has of each, as it alone has it, in a
 // table. Read-only: a row opens the skill, the server or the plugin on its own screen.
 import { cva } from "class-variance-authority";
 import type { VariantProps } from "class-variance-authority";
@@ -183,7 +183,7 @@ export const SkillsTab = ({
 );
 
 const serverColumns: [Column<ServerRow>, ...Column<ServerRow>[]] = [
-  { by: (row) => row.name, title: "Server" },
+  { by: (row) => row.name, title: "MCP" },
   { by: (row) => row.transports.join(" "), title: "Transport" },
   {
     by: (row) => (row.turnedOff ? undefined : row.tools),
@@ -201,7 +201,7 @@ export const ServersTab = ({
 }) => (
   <Contents
     of="servers"
-    label="MCP servers"
+    label="MCPs"
     columns={serverColumns}
     rows={serversOf(inventory, c)}
     empty={noneText(c, "servers")}

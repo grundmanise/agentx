@@ -8,6 +8,7 @@ import type {
 } from "#/cli/events.gen.ts";
 import { notifyError } from "#/components/toast.tsx";
 import type { ToastAction } from "#/components/toast.tsx";
+import { openInEditor } from "#/lib/editor.ts";
 import {
   draftKey,
   draftOf,
@@ -22,8 +23,7 @@ import {
   pathKey,
   sameValue,
 } from "#/screens/agents/options.ts";
-import { fileName, homeOf, shownPath } from "#/screens/agents/paths.ts";
-import { loadAgent } from "#/store/loaders.ts";
+import { homeOf, shownPath } from "#/screens/agents/paths.ts";
 import { agentx, problemOf } from "#/store/runner.ts";
 import type { CommandOptions } from "#/store/runner.ts";
 import { useAppStore } from "#/store/store.ts";
@@ -217,7 +217,7 @@ export const writeFile = async (
   agent: string,
   file: Pick<InstructionFile, "hash" | "path" | "text">,
   text: string,
-  { undoable = true, ownFailure = false }: Saving = {}
+  { undoable = true }: Pick<Saving, "undoable"> = {}
 ): Promise<Problem | undefined> => {
   const { hash: base, path, text: old } = file;
   const args = ["agent", "write", agent, path, "--base", base];
@@ -234,34 +234,17 @@ export const writeFile = async (
         : undefined;
     },
     label: fileLabel(agent, path),
-    ownFailure,
     stdin: text,
     success: savedTo(path),
   });
 };
 
-/**
- * Saves the user's text of `file`. When the file changed since the text was started, the CLI
- * refuses it; the agent is then read again, and the draft says so beside the file's new text.
- */
-export const saveFileDraft = async (agent: string, file: InstructionFile) => {
-  const key = draftKey(agent, "file", file.path);
-  const draft = draftOf(key);
-  if (draft === undefined) {
-    return;
-  }
-  const problem = await writeFile(
-    agent,
-    { ...file, hash: draft.base ?? file.hash },
-    draft.text,
-    { ownFailure: true }
-  );
+/** Makes `file`, which is not there yet, and opens it in the editor. */
+export const createFile = async (agent: string, file: InstructionFile) => {
+  const problem = await writeFile(agent, file, "");
   if (problem === undefined) {
-    dropDraft(key);
-    return;
+    await openInEditor(file.path, agent);
   }
-  keepUnsaved(agent, fileName(file.path), { draft, key, problem });
-  await loadAgent(agent);
 };
 
 /**

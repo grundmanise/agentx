@@ -715,5 +715,4 @@ test("with the system default, Create opens SKILL.md through the opener", async 
         path: `${libraryPath}/${NEW_SKILL}/SKILL.md`,
       },
     ]);
-  expect(cli.calls).toContain("plugin:opener|open_path");
 });

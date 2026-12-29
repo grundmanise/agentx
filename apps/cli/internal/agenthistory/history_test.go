@@ -158,13 +158,13 @@ func TestHistoryIsBounded(t *testing.T) {
 	for i := range maxChanges + 10 {
 		text := strings.Repeat("x", i)
 		h.Texts[agentconfig.Hash([]byte(text))] = text
-		h.add(Change{NewText: agentconfig.Hash([]byte(text))}, Outside)
+		h.add(Change{NewText: agentconfig.Hash([]byte(text))})
 	}
 	h.trim()
 	equal(t, "changes", len(h.Changes), maxChanges)
 	equal(t, "texts", len(h.Texts), maxChanges)
 
-	h.add(Change{Old: []byte(strings.Repeat("1", maxBytes+1))}, Outside)
+	h.add(Change{Old: []byte(strings.Repeat("1", maxBytes+1))})
 	h.trim()
 	equal(t, "changes after one larger than the bound", len(h.Changes), 1)
 	equal(t, "texts", len(h.Texts), 0)

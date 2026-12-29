@@ -933,18 +933,20 @@ test.describe("the detail pane", () => {
         name: "/home/me/Code/skills/pdf-letters",
       })
       .click();
-    expect(cli.reveals).toEqual([["/home/me/Code/skills/pdf-letters"]]);
+    const folder = {
+      editor: { kind: "system" },
+      path: "/home/me/Code/skills/pdf-letters",
+    };
+    await expect.poll(() => cli.editorOpens).toEqual([folder]);
     // A folder that is gone says so.
-    cli.failReveals();
+    cli.failEditorOpens();
     await details
       .getByRole("link", {
         name: "/home/me/Code/skills/pdf-letters",
       })
       .click();
     await expect(
-      toasts(page).getByText(
-        '"/home/me/Code/skills/pdf-letters" doesn\'t exist'
-      )
+      toasts(page).getByText("Couldn't open pdf-letters in the default app")
     ).toBeVisible();
 
     await article.getByRole("button", { name: "Show all 4" }).click();
@@ -1072,7 +1074,7 @@ test.describe("the detail pane", () => {
     `);
   });
 
-  test("a skill in more than one place: Found at counts the places, lists their paths on hover, and each path shows in Finder", async ({
+  test("a skill in more than one place: Found at counts the places, lists their paths on hover, and each path opens in the editor", async ({
     cli,
     page,
   }) => {
@@ -1110,7 +1112,9 @@ test.describe("the detail pane", () => {
       "/home/me/.cursor/skills/notes",
     ]);
     await paths.filter({ hasText: library }).click();
-    await expect.poll(() => cli.reveals).toEqual([[library]]);
+    await expect
+      .poll(() => cli.editorOpens)
+      .toEqual([{ editor: { kind: "system" }, path: library }]);
   });
 
   test("an upstream-removed skill shows the banner, and a displaced placement its row", async ({

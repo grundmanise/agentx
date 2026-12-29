@@ -1,4 +1,4 @@
-// The machine the MCP servers tests run against: an inventory with a server of every kind the
+// The machine the MCPs tests run against: an inventory with a server of every kind the
 // screen shows, the configurations that declare them, and the inventory of a `scan --handshake`
 // whose tool counts differ from serve's. Inline events with only the fields the tests check, typed
 // by the generated event types. Environment variable and header names are listed as the CLI lists
