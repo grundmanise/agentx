@@ -94,7 +94,7 @@ test("lists every agent, Universal first and then the most used, with its counts
     "–",
     "–",
     "AGENTS.md",
-    /^You/u,
+    /ago$/u,
     "",
   ]);
   await expect(row(page, "Claude Code")).toContainText(
@@ -744,7 +744,7 @@ test("the path of a file of the agent opens it in the editor", async ({
     );
 });
 
-test("History says who changed what, by filter, with the lines of a file and Undo", async ({
+test("History says who changed an option, by filter, with the lines of a file and Undo", async ({
   cli,
   page,
 }) => {

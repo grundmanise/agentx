@@ -135,7 +135,7 @@ func TestAgentHistory(t *testing.T) {
 		got = append(got, fmt.Sprint(c["by"], " ", c["old"], " ", c["new"], " ", c["new_text"] != nil))
 	}
 	equal(t, "changes", strings.Join(got, "\n"),
-		"you <nil> <nil> true\noutside gpt-2 gpt-3 false\nyou gpt gpt-2 false")
+		"<nil> <nil> <nil> true\noutside gpt-2 gpt-3 false\nyou gpt gpt-2 false")
 	contains(t, "stdout", h.run("agent", "show", "codex").stdout, `Outside agentx  model`)
 }
 

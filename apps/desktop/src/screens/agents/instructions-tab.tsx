@@ -33,7 +33,7 @@ import { openAgent } from "#/screens/agents/open.ts";
 import { Pane } from "#/screens/agents/pane.tsx";
 import { fileName, useShownPath } from "#/screens/agents/paths.ts";
 import { UniversalPrompt } from "#/screens/agents/universal-prompt.tsx";
-import { When, Who } from "#/screens/agents/who.tsx";
+import { When } from "#/screens/agents/who.tsx";
 import { Confirm } from "#/screens/settings/confirm.tsx";
 import { UNIVERSAL } from "#/screens/skills/sightings.ts";
 import { usePending } from "#/store/runner.ts";
@@ -165,8 +165,7 @@ const FileItem = ({
         open={open}
         action={
           last === undefined ? undefined : (
-            <span className="type-secondary flex items-center gap-1.5">
-              <Who change={last} />
+            <span className="type-secondary flex">
               <When at={last.at} now={now} />
             </span>
           )
