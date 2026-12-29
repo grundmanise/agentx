@@ -330,7 +330,7 @@ func (sc skillContext) absentNotice(inv *invocation, name string) (what, wayOut 
 // newSkillContext is the context of a report built from what it already
 // read: the lineage, the settings and their copy modes. The configurations
 // placements can be made in are detected here, once for the whole report.
-func newSkillContext(ctx context.Context, inv *invocation, records map[string]lineage.Record, s home.Settings, modes map[string][]string) skillContext {
+func newSkillContext(inv *invocation, records map[string]lineage.Record, s home.Settings, modes map[string][]string) skillContext {
 	merges, err := inv.pendingMerges()
 	if err != nil {
 		inv.out.debugf("cannot read the pending merges: %v", err)

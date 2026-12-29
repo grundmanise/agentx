@@ -809,7 +809,7 @@ func (inv *invocation) skillContext(ctx context.Context) (skillContext, error) {
 	if err != nil {
 		return skillContext{}, err
 	}
-	return newSkillContext(ctx, inv, records, s, modes), nil
+	return newSkillContext(inv, records, s, modes), nil
 }
 
 // librarySkillEventFor builds the library_skill event of one library directory from the
