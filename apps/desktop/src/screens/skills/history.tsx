@@ -70,10 +70,13 @@ const Chevron = ({ open }: { open: boolean }) => (
 const Entry = ({
   entry,
   last,
+  shared,
   expandable = false,
 }: {
   entry: HistoryEvent;
   last: boolean;
+  /** The history is a source's: the entry names its author. */
+  shared: boolean;
   /** Shows a chevron that opens the files the commit changed. */
   expandable?: boolean;
 }) => {
@@ -133,7 +136,7 @@ const Entry = ({
         }
       >
         <span className="type-timeline-meta text-timeline-meta">
-          {metaOf(entry, here)}
+          {metaOf(entry, here, shared)}
         </span>
         {expandable && (
           <CollapsibleContent asChild>
@@ -169,12 +172,12 @@ const Entry = ({
 
 /** The History sheet: every commit of the skill, each expandable to the files it changed. */
 const HistorySheet = ({
-  name,
+  row,
   entries,
   open,
   onOpenChange,
 }: {
-  name: string;
+  row: SkillRow;
   entries: HistoryEvent[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -183,7 +186,7 @@ const HistorySheet = ({
     <SheetContent name="history">
       <SheetHeader>
         <SheetTitle>History</SheetTitle>
-        <SheetDescription>{name}</SheetDescription>
+        <SheetDescription>{row.name}</SheetDescription>
       </SheetHeader>
       {/* The entries scroll down only; a long subject wraps. */}
       <div className="min-h-0 flex-1 overflow-auto">
@@ -196,6 +199,7 @@ const HistorySheet = ({
               key={e.commit}
               entry={e}
               last={i === entries.length - 1}
+              shared={row.kind === "source"}
               expandable
             />
           ))}
@@ -246,6 +250,7 @@ export const HistorySection = ({
             key={e.commit}
             entry={e}
             last={!more && i === shown.length - 1}
+            shared={row.kind === "source"}
           />
         ))}
         {more && (
@@ -264,7 +269,7 @@ export const HistorySection = ({
         )}
       </ol>
       <HistorySheet
-        name={row.name}
+        row={row}
         entries={entries}
         open={sheetOpen}
         onOpenChange={setSheetOpen}

@@ -88,7 +88,7 @@ test("a fork's origin links its name, and only to an https page", () => {
   assert.equal(originPage(first), undefined);
 });
 
-test("the meta line names the machine, and stored upstream versions are left out", () => {
+test("the meta line names the machine, or the author in a source, and stored upstream versions are left out", () => {
   const at = {
     ...first,
     files: [{ path: "SKILL.md", status: "modified" as const }],
@@ -103,6 +103,7 @@ test("the meta line names the machine, and stored upstream versions are left out
     /· 7c41e09b · 1 file$/u
   );
   assert.match(metaOf(at, "m-1"), /^[^·]+ · 1 file$/u);
+  assert.match(metaOf(at, "m-1", true), /^[^·]+ · Me · 1 file$/u);
   // A commit that changed no file, such as a fork of an unedited skill, gives no count.
   assert.match(
     metaOf({ ...at, files: [], machine: "m-1" }, "m-1"),

@@ -16,7 +16,8 @@
 //   });
 //
 // A command line the CLI would refuse (by src/cli/commands.gen.ts), or one with no registered
-// reply, fails the test once it ends, unless the test takes it with takeRefusals().
+// reply but `skill history`, fails the test once it ends, unless the test takes it with
+// takeRefusals().
 //
 // The app checks the machine on launch (src/startup/startup.ts), so the mock starts out with a
 // passing launch: `version` and `doctor` replies, and a serve child that sends its first inventory
@@ -1310,7 +1311,32 @@ export class MockCli {
     }
   }
 
+  /**
+   * Whether `args` fetch the history of a skill and the test registered no reply: the app runs that
+   * a moment after a skill of a writable source opens. The source then gives none, and `commands`
+   * leaves the run out.
+   */
+  private isUnheardHistory(args: string[]) {
+    return (
+      line(args.slice(0, 2)) === "skill history" &&
+      !this.replies.has(line(args))
+    );
+  }
+
   private async runReply(args: string[], runId: string, childId: number) {
+    if (this.isUnheardHistory(args)) {
+      await this.emitMessages(
+        [
+          {
+            id: runId,
+            jsonrpc: "2.0",
+            result: { cancelled: false, exit_code: 0, timed_out: false },
+          },
+        ],
+        childId
+      );
+      return;
+    }
     this.commands.push([...args, "--json"]);
     const notify = async (params: object[]) => {
       await this.emitMessages(

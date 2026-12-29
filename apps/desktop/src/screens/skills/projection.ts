@@ -1165,8 +1165,8 @@ export const locationsOf = (
 
 /**
  * The version of a library skill that `skill show` is read for, from what the inventory says of
- * it: a new read when its content, its kind, its state, its drift, the base its edits are
- * compared with or the update it is offered changed.
+ * it: a new read when its content, its kind, its source, its state, its drift, the base its edits
+ * are compared with or the update it is offered changed.
  */
 export const entryVersionOf = (entry: LibraryEntry) =>
   [
@@ -1177,6 +1177,7 @@ export const entryVersionOf = (entry: LibraryEntry) =>
     (entry.drift ?? []).join(","),
     entry.candidate?.content_hash ?? "",
     entry.pending_merge === true ? "merging" : "",
+    entry.source ?? "",
   ].join(":");
 
 /** The version of a skill that `skill show` is read for: a library skill's, else its content. */

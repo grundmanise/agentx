@@ -75,6 +75,22 @@ test("Move takes a skill to the other writable source", async ({
   expect(moves(cli)).toEqual([
     ["skill", "move", "changelog", "--to", ACME_ID, "--json"],
   ]);
+
+  // The page reads the skill again, as its history is now the new source's.
+  const reads = () =>
+    cli.commands.filter((l) => l.join(" ") === "skill show changelog --json")
+      .length;
+  const before = reads();
+  await cli.serveEmit([
+    {
+      ...inventory,
+      library: inventory.library.map((entry) =>
+        entry.name === "changelog" ? { ...entry, source: ACME } : entry
+      ),
+      scan_counter: 2,
+    },
+  ]);
+  await expect.poll(reads).toBe(before + 1);
 });
 
 test("a source that holds the name: the dialog stays open with the CLI's words", async ({

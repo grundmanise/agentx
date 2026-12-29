@@ -123,6 +123,8 @@ export const loadListing = async (id: string) => {
 
 // The version of each skill that was read, or is being read: row key → version.
 const skillVersions = new Map<string, string>();
+// The version of each skill its source's history was fetched for: row key → version.
+const historyVersions = new Map<string, string>();
 
 // A skill that leaves the library is read again when it comes back, even at the same version: its
 // history starts again.
@@ -134,6 +136,7 @@ useAppStore.subscribe(({ inventory }, previous) => {
   for (const entry of previous.inventory.library) {
     if (!names.has(entry.name)) {
       skillVersions.delete(entry.name);
+      historyVersions.delete(entry.name);
     }
   }
 });
@@ -218,6 +221,42 @@ export const loadSkill = async (
     if (hashed(version)) {
       void keepRead("skill", key, version, read);
     }
+  }
+};
+
+/**
+ * Fetches the history of a skill of a writable source, once per version of the skill: `skill
+ * history <name>`, the one command that asks the source for its commits. `key` and `version` are
+ * those of `loadSkill`, whose read shows until this one answers, and after it when it fails; a
+ * failed fetch is tried again the next time the skill is selected.
+ */
+export const loadHistory = async (
+  key: string,
+  name: string,
+  version: string
+) => {
+  if (historyVersions.get(key) === version) {
+    return;
+  }
+  historyVersions.set(key, version);
+  const outcome = await runWhenReady(["skill", "history", name], {
+    label: `history ${key}`,
+    ownFailure: true,
+    sideEffect: false,
+  });
+  if (historyVersions.get(key) !== version) {
+    return;
+  }
+  if (outcome.exitCode !== 0) {
+    historyVersions.delete(key);
+    return;
+  }
+  const history = outcome.events.filter((e) => e.type === "history");
+  // None: the source gave no history, and the versions `skill show` lists stay.
+  if (history.length > 0) {
+    useAppStore.setState((s) => ({
+      skillHistories: { ...s.skillHistories, [key]: { history, version } },
+    }));
   }
 };
 

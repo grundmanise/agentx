@@ -39,11 +39,31 @@ import { canRename } from "#/screens/skills/rename.ts";
 import { SightsNotice } from "#/screens/skills/sights-view.tsx";
 import { SkillDescription } from "#/screens/skills/skill-description.tsx";
 import { VersionsSection } from "#/screens/skills/versions.tsx";
-import { moveTargets } from "#/screens/skills/writable.ts";
-import { loadSkill } from "#/store/loaders.ts";
+import { inWritableSource, moveTargets } from "#/screens/skills/writable.ts";
+import { loadHistory, loadSkill } from "#/store/loaders.ts";
 import { usePending } from "#/store/runner.ts";
 import { sourcesOf, useAppStore } from "#/store/store.ts";
 import type { SkillRead } from "#/store/store.ts";
+
+/**
+ * How long a skill stays open before its source's history is fetched, so that the arrow keys go
+ * through the list without a fetch per skill.
+ */
+const HISTORY_DELAY_MS = 500;
+
+/**
+ * What the pane shows of the skill of `key`: its read, with the history its source gave since for
+ * the same version in place of the one read.
+ */
+const useSkillRead = (key: string): SkillRead | undefined => {
+  const read = useAppStore((s) => s.skillReads[key]);
+  const fetched = useAppStore((s) => s.skillHistories[key]);
+  return read === undefined ||
+    read.failed === true ||
+    fetched?.version !== read.version
+    ? read
+    : { ...read, history: fetched.history };
+};
 
 const Caption = ({ children }: { children: string }) => (
   <h2 className="type-caption text-text-primary m-0">{children}</h2>
@@ -265,13 +285,27 @@ export const SkillDetail = ({
   // The pane's read: this version's, or, while that is read, the one of the version before, which
   // FILES and HISTORY keep showing until this version's replaces it.
   const version = readVersionOf(row);
-  const read = useAppStore((s) => s.skillReads[row.key]);
+  const read = useSkillRead(row.key);
   useEffect(() => {
     const args = showArgsOf(row);
     if (args !== undefined) {
       void loadSkill(row.key, args, version);
     }
   }, [row, version]);
+  // A skill whose folder is missing has no files to read, and no history read with them.
+  const missing = folderMissing(row);
+  const fetchesHistory = !missing && inWritableSource(row, sources);
+  const { key, name } = row;
+  useEffect(() => {
+    const timer = fetchesHistory
+      ? setTimeout(() => {
+          void loadHistory(key, name, version);
+        }, HISTORY_DELAY_MS)
+      : undefined;
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [fetchesHistory, key, name, version]);
   // The banner says of the edits and of the update only what this version's read says.
   const current =
     read?.failed === undefined && read?.version === version ? read : undefined;
@@ -288,8 +322,6 @@ export const SkillDetail = ({
         : [...new Set(current.update.map((d) => d.path))],
   });
   const details = detailsOf(row, configurations, current?.versions);
-  // A skill whose folder is missing has no files to read, and no history read with them.
-  const missing = folderMissing(row);
   return (
     <article
       aria-label={row.name}
