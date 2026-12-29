@@ -122,7 +122,7 @@ const SaveForm = () => {
         open={overwrite}
         onOpenChange={setOverwrite}
         title={`Replace ${name}.json?`}
-        description="A file with this name is already in your library."
+        description="A file with this name is already in your library"
         action="Replace"
         track="replace-snapshot-dialog.confirm"
         cancelTrack="replace-snapshot-dialog.cancel"
@@ -138,7 +138,7 @@ const SaveForm = () => {
 export const SaveSnapshotRow = () => (
   <SettingsRow
     name="Save snapshot"
-    line="Save your settings and library to back up or move to another machine."
+    line="Save your settings and library to back up or move to another machine"
   >
     <SaveForm />
   </SettingsRow>

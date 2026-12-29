@@ -213,7 +213,6 @@ const row = (
   kind: "disk",
   modified: false,
   name: "review",
-  pills: [],
   published: false,
   sets: [],
   sightings,

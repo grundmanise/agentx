@@ -6,7 +6,6 @@ import { MorphButton } from "#/components/morph-button.tsx";
 import { PathLink } from "#/components/path-link.tsx";
 import { PathsPopover } from "#/components/paths-popover.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
-import { SkillGlyph } from "#/components/skill-glyph.tsx";
 import { BadgeButton } from "#/components/ui/badge.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
@@ -25,8 +24,6 @@ import { openSkill } from "#/screens/skills/open.ts";
 import { removeName } from "#/screens/skills/placements.ts";
 import {
   folderMissing,
-  glyphOf,
-  glyphTitle,
   originOf,
   readVersionOf,
   showArgsOf,
@@ -44,7 +41,7 @@ import { sourcesOf, useAppStore } from "#/store/store.ts";
 import type { SkillRead } from "#/store/store.ts";
 
 const Caption = ({ children }: { children: string }) => (
-  <h2 className="type-caption text-text-caption m-0">{children}</h2>
+  <h2 className="type-caption text-text-primary m-0">{children}</h2>
 );
 
 /**
@@ -163,7 +160,7 @@ const RemoveButton = ({
     <MorphButton
       morph={pending}
       track="skill-detail.remove"
-      variant="danger"
+      variant="danger-quiet"
       size="sm"
       disabled={pending}
       aria-busy={pending ? true : undefined}
@@ -242,12 +239,6 @@ export const SkillDetail = ({
     >
       <header className="gap-detail-header flex flex-col">
         <div className="flex flex-wrap items-center gap-3">
-          <SkillGlyph
-            shape={glyphOf(row)}
-            update={row.hasUpdate}
-            title={glyphTitle(row)}
-            size={18}
-          />
           <h1
             aria-label={row.name}
             className="type-skill-name text-text-primary m-0 break-all select-text"
@@ -271,14 +262,7 @@ export const SkillDetail = ({
                 openSkill(fork.key);
               }}
             >
-              <SkillGlyph
-                shape="fork"
-                size={12}
-                tone="inherit"
-                title={`Forked as ${fork.name}`}
-                decorative
-              />
-              {fork.name}
+              Forked as {fork.name}
             </BadgeButton>
           ))}
           {/* The action row, at the title row's right end: Publish and the rest come with the
@@ -299,7 +283,8 @@ export const SkillDetail = ({
             )}
           </div>
         </div>
-        {/* Every notice sits under the name, above the description: the warning first. */}
+        <DetailSets row={row} />
+        {/* Every notice sits under the name and the sets, above the description: the warning first. */}
         <SightsNotice
           row={row}
           sameName={sameName}
@@ -310,7 +295,6 @@ export const SkillDetail = ({
         />
         {banner !== undefined && <BannerView row={row} banner={banner} />}
         {row.description !== "" && <SkillDescription text={row.description} />}
-        <DetailSets row={row} />
       </header>
       <section aria-label="Agents">
         <AgentsSection row={row} configurations={configurations} />

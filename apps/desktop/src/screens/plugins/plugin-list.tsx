@@ -4,7 +4,6 @@ import type { Configuration } from "#/cli/events.gen.ts";
 import { AgentLogo } from "#/components/agent-logo.tsx";
 import { ExpandToggle, SortToggle } from "#/components/filter-controls.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
-import { LIST_GUIDE } from "#/components/list-guide.ts";
 import { ListRow } from "#/components/list-row.tsx";
 import { SectionToggle } from "#/components/section-toggle.tsx";
 import { Badge } from "#/components/ui/badge.tsx";
@@ -86,8 +85,8 @@ const PluginRowView = ({
   );
 };
 
-/** A plugin's row, inset under its group's caption, beside the group's guide line. */
-const ROW = `pl-subgroup-indent relative flex ${LIST_GUIDE}`;
+/** A plugin's row, inset under its group's caption. */
+const ROW = "pl-subgroup-indent relative flex";
 /** A row after the first of its group, `row.spacing` below the row before it. */
 const ROW_AFTER = `pt-rows ${ROW}`;
 
@@ -246,7 +245,7 @@ export const PluginList = ({
       {groups.length === 0 ? (
         <p className="type-secondary text-text-hint m-0 py-10 text-center">
           {rows.length === 0
-            ? "No plugins found in your agents."
+            ? "No plugins found in your agents"
             : "No plugins match"}
         </p>
       ) : (

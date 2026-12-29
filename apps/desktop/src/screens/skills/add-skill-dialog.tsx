@@ -528,7 +528,7 @@ const AddSkillForm = ({ onClose }: { onClose: () => void }) => {
         </DialogTitle>
         <DialogDescription>
           {step === "skills"
-            ? "Find skills and install into your agents."
+            ? "Find skills and install into your agents"
             : `Choose the agents that get ${one ? "this skill" : "these skills"}.`}
         </DialogDescription>
       </DialogHeader>

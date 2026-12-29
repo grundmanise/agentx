@@ -139,9 +139,8 @@ export const AgentRow = ({
       aria-label={c.name}
       data-agent={c.id}
       className={cn(
-        "group/row grid-cols-agent px-table-row type-secondary text-text-hint hover:bg-table-row-hover relative grid cursor-pointer scroll-mt-10 items-center gap-x-4 py-3",
-        open &&
-          "bg-table-row-hover before:bg-row-selected-bar before:absolute before:inset-y-0 before:left-0 before:w-0.5"
+        "group/row grid-cols-agent px-table-row type-secondary text-text-hint relative grid cursor-pointer scroll-mt-10 items-center gap-x-4 py-3",
+        open ? "bg-row-selected-bg" : "hover:bg-table-row-hover"
       )}
     >
       <td className="flex min-w-0 items-center gap-3.5 p-0">

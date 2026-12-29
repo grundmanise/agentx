@@ -575,7 +575,7 @@ test("Install links the agentx command and Remove takes it away", async ({
   await page.goto("/#/settings");
 
   await expect(section(page)).toContainText(
-    "Use agentx CLI from your terminal."
+    "Use agentx CLI from your terminal"
   );
   await section(page).getByRole("button", { name: "Install" }).click();
   await expect(section(page)).toContainText(
@@ -583,7 +583,7 @@ test("Install links the agentx command and Remove takes it away", async ({
   );
   await section(page).getByRole("button", { name: "Remove" }).click();
   await expect(section(page)).toContainText(
-    "Use agentx CLI from your terminal."
+    "Use agentx CLI from your terminal"
   );
   expect(cli.cliCommandRuns).toEqual([
     "cli_command_install",
