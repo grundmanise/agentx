@@ -209,10 +209,24 @@ export const recolorSet = async (name: string, color: SetColor) => {
   });
 };
 
-/** Gives a set another name, which the route takes in the same update when the set is open. */
-export const renameSet = async (name: string, typed: string) => {
+/**
+ * Gives a set the name typed for it and the colour picked with it, if any. The route takes the
+ * name in the same update when the set is open.
+ */
+export const renameSet = async (
+  name: string,
+  typed: string,
+  color?: SetColor
+) => {
   const { events, exitCode } = await agentx(
-    ["set", "edit", "--name", typed, "--", name],
+    [
+      "set",
+      "edit",
+      ...(typed === name ? [] : ["--name", typed]),
+      ...(color === undefined ? [] : ["--color", color]),
+      "--",
+      name,
+    ],
     { label: setLabel(name) }
   );
   if (exitCode !== EXIT_CODES.ok) {
