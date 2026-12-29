@@ -326,7 +326,10 @@ test.describe("on a typical machine", () => {
     await app.getByRole("button", { exact: true, name: "Junie" }).click();
     await expect(junieCopy(app)).toBeChecked();
     const nav = tab.getByRole("navigation", { name: "Main" });
-    await nav.getByRole("link", { exact: true, name: "Skills" }).click();
+    await nav
+      .getByRole("link", { exact: true, name: "Skills" })
+      // Its update pill sits over its right half.
+      .click({ position: { x: 16, y: 8 } });
     await nav.getByRole("link", { exact: true, name: "Sources" }).click();
     await expect(
       tab
