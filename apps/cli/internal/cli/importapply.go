@@ -44,10 +44,6 @@ var importActions = []string{importInstalled, importUpdated, importPlaced, impor
 // unfinished journal, which the next command finishes as it finishes any
 // other, and a second run applies the rest.
 func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc snapshot, yes bool, in io.Reader) error {
-	here, err := inv.loadSettings()
-	if err != nil {
-		return err
-	}
 	records, err := inv.lineageRecords(ctx)
 	if err != nil {
 		return err
@@ -56,8 +52,6 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 	if err := inv.confirmImport(origin, doc, in, yes); err != nil {
 		return err
 	}
-	forgetAccess(&doc.Settings)
-	keepAddresses(&doc.Settings, here)
 	if err := home.Mutate(ctx, inv.dirs.Home, inv.refs(ctx), func() error {
 		now, err := inv.loadSettings()
 		if err != nil {
@@ -65,6 +59,7 @@ func (inv *invocation) applySnapshot(ctx context.Context, origin string, doc sna
 		}
 		doc.Settings.Telemetry = now.Telemetry       // consent is this machine's own
 		doc.Settings.SkillsFolder = now.SkillsFolder // a path of this machine's own
+		keepReach(&doc.Settings, now)
 		return home.SaveSettings(inv.dirs.Home, doc.Settings)
 	}); err != nil {
 		return mutationFailure(err)

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 )
 
@@ -82,6 +83,8 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 	s.commit("one skill")
 	equal(t, "source add", h.run("source", "add", s.url).exit, 0)
 	equal(t, "skill add", h.run("skill", "add", s.url, "--name", "keeper").exit, 0)
+	const address = "ssh://git@example.com/acme/private"
+	editSettings(t, h, func(s *home.Settings) { s.Sources[0].Address = address })
 
 	file := h.snapshotPath(defaultSnapshot)
 	out := h.run("--json", "snapshot", "save")
@@ -95,7 +98,7 @@ func TestExportCarriesCoordinatesAndNoContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, leaked := range []string{
-		description, body, secret, "SKILL.md", "notes.md", h.library, filepath.Join(h.home, ".claude"),
+		description, body, secret, address, `"access`, "SKILL.md", "notes.md", h.library, filepath.Join(h.home, ".claude"),
 		"physical_id", "logical_id", "content_hash", "edges", "warnings", "drift", "instance_id", "scan_counter",
 	} {
 		if bytes.Contains(raw, []byte(leaked)) {

@@ -280,7 +280,7 @@ func TestServeFetchesSourcesSettingsNameWithoutAStore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	forgetAccess(&exported)
+	keepReach(&exported, home.Settings{})
 
 	h := newHarness(t)
 	h.build(t, fixture{dirs: []string{".claude"}})

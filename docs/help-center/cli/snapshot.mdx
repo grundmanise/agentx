@@ -41,7 +41,7 @@ The file holds:
 
 | Part | What it is |
 |---|---|
-| `settings` | Your [settings](/cli/config) as `settings.json` holds them, for example the label, your sources and their pins, and copy modes. |
+| `settings` | Your [settings](/cli/config) as `settings.json` holds them, for example the label, your sources and their pins, and copy modes. It leaves out whether this machine reaches a source over SSH or HTTPS. |
 | `configurations` | Each agent configuration on this machine, by its id, such as `claude-code`. |
 | `skills` | One entry for each skill in your library: its name, whether agentx manages it, its source, where a skill you forked came from (its upstream), the version it is at, and the configurations it is placed in. |
 | `mcp_servers` | Each MCP server, with the tools it exposed, the configurations that declare it, and the command, arguments or URL each one declares, as written there. Only the names of environment variables and headers are kept, never their values. |
@@ -96,7 +96,7 @@ Apply asks once. Answer `y` or `yes` to apply the whole snapshot. Any other answ
 
 | The snapshot has | What apply does |
 |---|---|
-| Settings | Replaces your settings with them. A source this machine already has keeps the URL you added it by here. agentx checks write access to each source again on this machine. |
+| Settings | Replaces your settings with them. A source this machine already has keeps the URL you added it by here, and its write access. |
 | Sources in the settings | Adds each source this machine has not added yet, at the pin the settings hold. Apply prints one line per source it adds. |
 | A skill this machine lacks | Installs it from its source at the version you had, even when the source has changed the skill since. |
 | A skill at a newer version | Updates it to that version. |
@@ -139,7 +139,7 @@ Sources not added (1)
   agentx source add https://github.com/example/private#main
 ```
 
-Fix the cause, such as a missing [credential](/cli/source#credentials), then run the line as printed, or apply the snapshot again. The line keeps the source's pin, and apply quotes a URL or pin where needed, so you can paste it into bash or zsh.
+Fix the cause, such as a missing [credential](/cli/source#credentials), then run the line as printed, or apply the snapshot again. If this machine reaches the source over SSH, add it by its SSH URL instead, then apply the snapshot again. The line keeps the source's pin, and apply quotes a URL or pin where needed, so you can paste it into bash or zsh.
 
 If apply stops part way, for example because the machine shut down, the next agentx command finishes the change apply was making. Apply the snapshot again to apply the rest, the sources it did not add included.
 

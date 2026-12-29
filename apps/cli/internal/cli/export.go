@@ -330,6 +330,7 @@ func (inv *invocation) snapshot(ctx context.Context) (snapshot, error) {
 	}
 	s.Telemetry = ""    // consent is this machine's own: a snapshot never carries it
 	s.SkillsFolder = "" // a path never leaves the machine
+	keepReach(&s, home.Settings{})
 	return snapshot{
 		SchemaVersion:  snapshotSchemaVersion,
 		Machine:        &exportMachine{ID: id, Label: inv.label(s)},

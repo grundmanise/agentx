@@ -102,17 +102,6 @@ func (inv *invocation) importSnapshot(ctx context.Context, path string, yes bool
 	return inv.applySnapshot(ctx, path, doc, yes, in)
 }
 
-// forgetAccess takes out of s what another machine found it could do at
-// each source. Rights are a machine's own, a matter of its credentials and
-// SSH keys, so an import keeps every other field of a source and writes
-// none of its access: this machine checks it again when it adds or fetches
-// the source.
-func forgetAccess(s *home.Settings) {
-	for i := range s.Sources {
-		s.Sources[i].Access, s.Sources[i].AccessChecked = "", ""
-	}
-}
-
 // documentLimit bounds the file an import reads. A document is the settings
 // plus a few hundred bytes per skill, so a machine with thousands of them
 // is still far under this; a file above it does not describe a machine, it
@@ -384,14 +373,17 @@ func badCopyMode(s home.Settings) string {
 // on, which is published to no source.
 func (e snapshotSkill) own() bool { return e.Kind != lineage.KindUnmanaged && e.Source == "" }
 
-// keepAddresses gives every source of s, the settings an import writes,
-// that here, this machine's settings, holds too the address this machine
-// reaches it at, whose credential is its own. Pure.
-func keepAddresses(s *home.Settings, here home.Settings) {
-	for i, src := range s.Sources {
+// keepReach gives every source of s what here, this machine's settings, holds
+// of how it reaches that source: its address, over SSH or over HTTPS, and
+// what its credentials let it do there. A source here does not hold has none
+// of it, and so has every source of a snapshot. Pure.
+func keepReach(s *home.Settings, here home.Settings) {
+	for i := range s.Sources {
+		src, own := &s.Sources[i], home.Source{}
 		if j := here.FindSource(src.URL); j >= 0 {
-			s.Sources[i].Address = here.Sources[j].Address
+			own = here.Sources[j]
 		}
+		src.Address, src.Access, src.AccessChecked = own.Address, own.Access, own.AccessChecked
 	}
 }
 

@@ -110,7 +110,7 @@ func plainExport(t *testing.T) (*harness, string) {
 func TestImportRestoresTheSettingsByteForByte(t *testing.T) {
 	t.Parallel()
 	from, file := exportedFrom(t)
-	// Access is what this machine may do at a source, so an import resets it
+	// Access is what a machine may do at a source, so a snapshot leaves it out
 	// and every other byte comes back.
 	before := regexp.MustCompile(`(?m)^ *"access(_checked)?": .*\n`).ReplaceAllString(readText(t, home.SettingsPath(from.agentx)), "")
 	if strings.Contains(before, `"access`) {
@@ -789,16 +789,18 @@ func TestRestoreStates(t *testing.T) {
 	}
 }
 
-// TestKeepAddresses: settings an import writes keep the address this
-// machine reaches a source at that both hold.
-func TestKeepAddresses(t *testing.T) {
+// TestKeepReach: settings an import writes keep how this machine reaches a
+// source both hold, and take nothing of how the other machine did.
+func TestKeepReach(t *testing.T) {
 	t.Parallel()
 	const team, other = "https://github.com/acme/skills", "https://github.com/acme/tools"
-	here := home.Settings{Sources: []home.Source{{URL: team, Address: "ssh://git@github.com/acme/skills"}}}
-	s := home.Settings{Sources: []home.Source{{URL: team}, {URL: other}}}
-	keepAddresses(&s, here)
-	equal(t, "the address of the source both hold", s.Sources[0].Address, here.Sources[0].Address)
-	equal(t, "the address of the other", s.Sources[1].Address, "")
+	here := home.Settings{Sources: []home.Source{{URL: team, Address: "ssh://git@github.com/acme/skills",
+		Access: home.AccessWritable, AccessChecked: "2026-10-01T10:00:00Z"}}}
+	s := home.Settings{Sources: []home.Source{{URL: team, Access: home.AccessReadOnly},
+		{URL: other, Address: "ssh://git@github.com/acme/tools", Access: home.AccessWritable, AccessChecked: "2026-10-01T10:00:00Z"}}}
+	keepReach(&s, here)
+	equal(t, "the source both hold", s.Sources[0], here.Sources[0])
+	equal(t, "the other", s.Sources[1], home.Source{URL: other})
 }
 
 // TestImportOntoAMachineWithNoStore: everything the snapshot lists is
@@ -922,12 +924,12 @@ func TestValidSettingsCoversEveryFieldOfTheSettings(t *testing.T) {
 		"Settings.Sources":            "badSources",
 		"Settings.CopyMode":           "badCopyMode",
 		"Source.URL":                  "sourceRefusal, through badSourceURL",
-		"Source.Address":              "sourceRefusal, through source.Parse: another address of the URL",
+		"Source.Address":              "sourceRefusal, through source.Parse: another address of the URL; snapshot apply keeps this machine's own value",
 		"Source.Alias":                "sourceRefusal, through badSourceURL",
 		"Source.Default":              "sourcesRefusal: on one entry at most",
 		"Source.Pin":                  "sourceRefusal, through source.ValidRef",
-		"Source.Access":               "sourceRefusal: writable, read-only or absent; an import then forgets it",
-		"Source.AccessChecked":        "sourceRefusal, through fetchTime; an import then forgets it",
+		"Source.Access":               "sourceRefusal: writable, read-only or absent; snapshot apply keeps this machine's own value",
+		"Source.AccessChecked":        "sourceRefusal, through fetchTime; snapshot apply keeps this machine's own value",
 		"Source.DefaultBranch":        "sourceRefusal, through source.ValidRef",
 		"Source.LastFetched":          "sourceRefusal, through fetchTime",
 		"Source.Added":                "sourceRefusal, through addedTime",
