@@ -68,7 +68,7 @@ test("saves under the name given and toasts the path the CLI wrote", async ({
   await expect(
     page.getByRole("region", { exact: true, name: "Snapshot" })
   ).toContainText(
-    "Save your settings and library to back up or move to another machine"
+    "Save your settings and skills to set up another machine, except what you have not published"
   );
   const name = section.getByRole("textbox", { name: "File name" });
   await expect(name).toHaveValue("agentx-snapshot");

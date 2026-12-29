@@ -138,7 +138,7 @@ const SaveForm = () => {
 export const SaveSnapshotRow = () => (
   <SettingsRow
     name="Save snapshot"
-    line="Save your settings and library to back up or move to another machine"
+    line="Save your settings and skills to set up another machine, except what you have not published"
   >
     <SaveForm />
   </SettingsRow>
