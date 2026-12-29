@@ -10,6 +10,7 @@ import type {
 } from "#/cli/events.gen.ts";
 import { AgentLogo } from "#/components/agent-logo.tsx";
 import { CodePane } from "#/components/code-pane.tsx";
+import { MorphButton } from "#/components/morph-button.tsx";
 import { ProblemText } from "#/components/problem-text.tsx";
 import {
   Accordion,
@@ -18,6 +19,7 @@ import {
   AccordionTrigger,
 } from "#/components/ui/accordion.tsx";
 import { Button } from "#/components/ui/button.tsx";
+import { Spinner } from "#/components/ui/spinner.tsx";
 import { Switch } from "#/components/ui/switch.tsx";
 import { problemSentence } from "#/lib/problem-text.ts";
 import {
@@ -197,18 +199,20 @@ const NoFile = ({ agent, file }: { agent: string; file: InstructionFile }) => {
           {shown(file.path)}
         </span>
       </span>
-      <Button
+      <MorphButton
+        morph={pending}
         variant="secondary"
         size="sm"
         track="agents.file-create"
         disabled={pending}
-        aria-busy={pending}
+        aria-busy={pending ? true : undefined}
         onClick={() => {
           void createFile(agent, file);
         }}
       >
+        {pending && <Spinner />}
         Create file
-      </Button>
+      </MorphButton>
     </article>
   );
 };
