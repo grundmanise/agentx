@@ -108,11 +108,13 @@ const changedFiles = (row: SkillRow, facts: BannerFacts) =>
     ...(row.modified ? ["Your local edits are kept."] : []),
   ].join(" · ");
 
-/** The short form of where the row's update comes from. */
-const updateOrigin = (row: SkillRow) =>
-  shortSource(
-    (row.entry === undefined ? undefined : updateSourceOf(row.entry)) ?? ""
-  );
+/** What an update's banner says: where the update comes from, when that is known. */
+const updateTitle = (row: SkillRow) => {
+  const from = row.entry === undefined ? undefined : updateSourceOf(row.entry);
+  return from === undefined
+    ? "New version"
+    : `New version from ${shortSource(from)}`;
+};
 
 /** What a pending merge left to resolve, with the number of files when a `conflict` event said it. */
 const conflictText = (conflict: ConflictEvent | undefined) => {
@@ -168,7 +170,7 @@ const table: BannerRule[] = [
       action: { kind: "update" },
       icon: "update",
       text: changedFiles(row, facts),
-      title: `New version from ${updateOrigin(row)}`,
+      title: updateTitle(row),
       tone: "primary",
     }),
     when: (row) => row.update !== undefined,
@@ -247,7 +249,7 @@ const table: BannerRule[] = [
   {
     // No action: Fork is in the action row.
     banner: (row) => ({
-      text: "The source no longer has this skill.",
+      text: "The source no longer has this skill. It may have a new name or source.",
       title: `No longer in ${shortSource(row.entry?.source ?? "")}`,
       tone: "danger",
     }),

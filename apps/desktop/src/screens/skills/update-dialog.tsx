@@ -69,7 +69,7 @@ import { SelectAllRow } from "#/screens/sources/select-all-row.tsx";
 import { useAppStore } from "#/store/store.ts";
 
 /**
- * The skills of one source, under its short form; `url` is undefined for those the CLI gives none.
+ * The skills of one source, under its short form; `url` is undefined for published forks.
  * `key` is the URL, as two hosts can share a short form.
  */
 interface SourceGroup {
@@ -79,11 +79,11 @@ interface SourceGroup {
   rows: UpdateRunRow[];
 }
 
-/** The label of the group of updates the CLI gives no source for. */
-const NO_SOURCE = "No source";
+/** The label of the group of updates that come from a source or an upstream (`updateSourceOf`). */
+const FORKS = "Published forks";
 
 /**
- * The rows by source, A to Z by the source's short form, the updates with no source last. Each
+ * The rows by source, A to Z by the source's short form, the published forks last. Each
  * group keeps the rows' order: A to Z by name, as the app offers the updates.
  */
 const groupsOf = (rows: readonly UpdateRunRow[]): SourceGroup[] => {
@@ -91,7 +91,7 @@ const groupsOf = (rows: readonly UpdateRunRow[]): SourceGroup[] => {
   for (const row of rows) {
     const url = updateSourceOf(row.update.entry);
     const key = url ?? "";
-    const label = url === undefined ? NO_SOURCE : shortSource(url);
+    const label = url === undefined ? FORKS : shortSource(url);
     const group = groups.get(key) ?? { key, label, rows: [], url };
     group.rows.push(row);
     groups.set(key, group);

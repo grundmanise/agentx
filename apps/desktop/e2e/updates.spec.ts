@@ -301,6 +301,27 @@ test.describe("Update", () => {
 });
 
 test.describe("banners", () => {
+  test("a published fork, which takes updates from two sources: the banner names none", async ({
+    cli,
+    page,
+  }) => {
+    await open(
+      cli,
+      page,
+      "release-notes",
+      [],
+      updatesLibrary.map((entry) =>
+        entry.name === "release-notes" ? { ...entry, upstream: ACME } : entry
+      )
+    );
+    await expect(
+      pane(page, "release-notes").getByRole("note", {
+        exact: true,
+        name: "New version",
+      })
+    ).toBeVisible();
+  });
+
   const cases = [
     {
       name: "pdf",

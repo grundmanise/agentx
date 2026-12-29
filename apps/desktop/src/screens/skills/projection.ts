@@ -213,10 +213,15 @@ export const offerOf = (entry: LibraryEntry): UpdateOffer | undefined =>
 
 /**
  * Where an update of a skill comes from: its source, or for a fork of this machine, the source of
- * the skill it was forked from.
+ * the skill it was forked from. Undefined for a published fork, which takes updates from both, and
+ * whose entry does not say which one this is.
  */
-export const updateSourceOf = (entry: LibraryEntry) =>
-  kindOf(entry) === "source" ? entry.source : entry.upstream;
+export const updateSourceOf = (entry: LibraryEntry) => {
+  if (kindOf(entry) !== "source") {
+    return entry.upstream;
+  }
+  return entry.upstream === undefined ? entry.source : undefined;
+};
 
 /** The two versions of an update, base then newer, each by its short content hash. */
 export const updateVersions = ({ candidate, entry }: UpdateOffer): string =>
@@ -1172,12 +1177,12 @@ export const entryVersionOf = (entry: LibraryEntry) =>
   [
     entry.content_hash,
     entry.kind,
+    entry.source ?? "",
     entry.state ?? "",
     entry.source_hash ?? "",
     (entry.drift ?? []).join(","),
     entry.candidate?.content_hash ?? "",
     entry.pending_merge === true ? "merging" : "",
-    entry.source ?? "",
   ].join(":");
 
 /** The version of a skill that `skill show` is read for: a library skill's, else its content. */

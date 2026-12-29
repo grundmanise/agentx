@@ -7,11 +7,7 @@ import type {
   SkillVersionEvent,
 } from "#/cli/events.gen.ts";
 import { formatDate } from "#/lib/dates.ts";
-import {
-  shortId,
-  toolName,
-  updateSourceOf,
-} from "#/screens/skills/projection.ts";
+import { shortId, toolName } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import { universalFirst } from "#/screens/skills/sightings.ts";
 import { skillPage } from "#/screens/sources/projection.ts";
@@ -50,7 +46,7 @@ const pageLink = (url: string | undefined): DetailLink | undefined =>
  * from. Other skills have none.
  */
 export const originPage = (row: SkillRow): string | undefined => {
-  const url = row.entry === undefined ? undefined : updateSourceOf(row.entry);
+  const url = row.entry?.source ?? row.entry?.upstream;
   return url?.startsWith("https://") === true ? url : undefined;
 };
 

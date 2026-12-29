@@ -1111,7 +1111,9 @@ test.describe("the detail pane", () => {
     const banner = article.getByRole("note", {
       name: "No longer in zeta/tools",
     });
-    await expect(banner).toContainText("The source no longer has this skill.");
+    await expect(banner).toContainText(
+      "The source no longer has this skill. It may have a new name or source."
+    );
 
     await row(page, "release-notes").click();
     await pane(page, "release-notes")
