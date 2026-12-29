@@ -1,4 +1,5 @@
-// The path of a file in the Skills detail pane opens it in the editor chosen in Settings; when the
+// Edit in the Skills detail pane, for a hub skill and an edited skill of a source, opens its
+// SKILL.md, and the path of a file there opens that file in the editor chosen in Settings; when the
 // editor cannot be opened, a toast offers to show the file in the file manager instead, which is Finder on
 // macOS.
 import type { Page } from "@playwright/test";
@@ -37,7 +38,7 @@ for (const [name, key, shown] of [
   ["gone", "gone", ["Fork", "Remove"]],
   ["scratch", "scratch", ["Remove"]],
   ["commit-helper", "skill:h-commit", ["Fork"]],
-  ["review", "review", ["Fork", "Remove"]],
+  ["review", "review", ["Edit", "Fork", "Remove"]],
 ] as const) {
   test(`the action row of ${name} shows ${shown.join(" and ")}`, async ({
     cli,
@@ -65,6 +66,18 @@ test("a file's path opens it in the chosen editor, and its row stays as it was",
   await expect(
     pane(page, "review").getByRole("button", { exact: true, name: "SKILL.md" })
   ).toHaveAttribute("aria-expanded", "true");
+});
+
+test("Edit opens SKILL.md in the chosen editor", async ({ cli, page }) => {
+  await openSkill(cli, page, "review");
+  await actions(page, "review")
+    .getByRole("button", { exact: true, name: "Edit" })
+    .click();
+  await expect
+    .poll(() => cli.editorOpens)
+    .toEqual([
+      { editor: { kind: "system" }, path: `${libraryPath}/review/SKILL.md` },
+    ]);
 });
 
 test("an editor that cannot be opened says so in a toast whose Show in file manager shows the file", async ({

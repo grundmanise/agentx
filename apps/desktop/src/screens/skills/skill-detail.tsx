@@ -7,8 +7,10 @@ import { PathLink } from "#/components/path-link.tsx";
 import { PathsPopover } from "#/components/paths-popover.tsx";
 import { SelectableLink } from "#/components/selectable-link.tsx";
 import { BadgeButton } from "#/components/ui/badge.tsx";
+import { Button } from "#/components/ui/button.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
 import { escapeControls } from "#/lib/control-chars.ts";
+import { openInEditor } from "#/lib/editor.ts";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { AgentsSection } from "#/screens/skills/agents-section.tsx";
 import { BannerView } from "#/screens/skills/banner-view.tsx";
@@ -16,6 +18,7 @@ import { bannerFor } from "#/screens/skills/banners.ts";
 import { DetailSets } from "#/screens/skills/detail-sets.tsx";
 import { detailsOf, originPage } from "#/screens/skills/details.ts";
 import type { Detail } from "#/screens/skills/details.ts";
+import { canEdit, skillFile } from "#/screens/skills/edit.ts";
 import { FilesSection } from "#/screens/skills/files.tsx";
 import { ForkButton } from "#/screens/skills/fork-dialog.tsx";
 import { canFork } from "#/screens/skills/fork.ts";
@@ -173,11 +176,36 @@ const RemoveButton = ({
 };
 
 /**
+ * Edit, a secondary small button for a skill the user may write to (`canEdit`): it opens the
+ * skill's SKILL.md in the editor chosen in Settings and runs no command. Left out until `machine`
+ * says where the library is.
+ */
+const EditButton = ({ row }: { row: SkillRow }) => {
+  const library = useAppStore((s) => s.inventory?.machine.library);
+  if (library === undefined) {
+    return null;
+  }
+  return (
+    <Button
+      track="skill-detail.edit"
+      variant="secondary"
+      size="sm"
+      onClick={() => {
+        void openInEditor(skillFile(library, row.name));
+      }}
+    >
+      Edit
+    </Button>
+  );
+};
+
+/**
  * The right pane: what the CLI reports about one skill. It makes one read per version of the skill,
  * `skill show`, for all it shows beyond the inventory: FILES, HISTORY and what the banner says of
  * the skill's edits and of its update. Header: the title row with the name, origin
  * (unless the banner says where the skill came from), a pill per fork made from it under a new
- * name, which opens that fork, and at its right end the action row (Fork for a skill of a source or a plugin's, Rename for a hub skill, Remove for a
+ * name, which opens that fork, and at its right end the action row (Edit for a skill the user may
+ * write to, Fork for a skill of a source or a plugin's, Rename for a hub skill, Remove for a
  * skill `skill remove` takes; the other actions come with the changes that add them); then the description. No
  * status pill: the banner is the status. One banner, with its button; AGENTS, whose rows add and
  * remove placements, and, when some agent sees more than one skill of this name, a notice whose
@@ -271,6 +299,7 @@ export const SkillDetail = ({
             aria-label="Actions"
             className="ml-auto flex flex-wrap items-center gap-1.5 empty:hidden"
           >
+            {canEdit(row) && <EditButton row={row} />}
             {canFork(row) && <ForkButton row={row} />}
             {canRename(row) && <RenameButton row={row} />}
             {removeName(row) !== undefined && (
