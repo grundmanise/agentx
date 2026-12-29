@@ -607,14 +607,11 @@ const SkillGroups = ({
   const sources = useAppStore(sourcesOf);
   const conflicts = useAppStore((s) => s.conflicts);
   const facts = useMemo(() => ({ conflicts, sources }), [conflicts, sources]);
-  // The same functions on every render, which call the latest `onSelect` and `onPick`.
+  // `select` and `pick` stay the same functions on every render, and call the latest of these.
   const latest = useRef({ onPick, onSelect });
   useEffect(() => {
     latest.current = { onPick, onSelect };
   }, [onPick, onSelect]);
-  const select = useCallback((row: SkillRow) => {
-    latest.current.onSelect(row);
-  }, []);
   const pick = useCallback((row: SkillRow) => {
     latest.current.onPick(row);
   }, []);
@@ -679,6 +676,14 @@ const SkillGroups = ({
     ),
     scrollPaddingStart: pinnedHeight,
   });
+  // A click counts from where the list is now: the virtualizer learns of a scroll a frame later.
+  const select = useCallback(
+    (row: SkillRow) => {
+      virtualizer.scrollOffset = scroller.current?.scrollTop ?? null;
+      latest.current.onSelect(row);
+    },
+    [virtualizer]
+  );
   const railHeader = useRailHeader(virtualizer);
   useLayoutEffect(() => {
     sizeRails(virtualizer, sections);
