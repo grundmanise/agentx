@@ -49,6 +49,9 @@ type client struct {
 	// account is what the client calls the instructions it keeps in the
 	// user's account, where agentx cannot read them.
 	account string
+	// inApp is whether the client is an app that keeps its other options in
+	// itself, where agentx cannot read them.
+	inApp bool
 }
 
 // rules is a folder of instruction files.
@@ -73,7 +76,7 @@ var clients = map[string]client{
 		rules:        []rules{{"rules", ".md", false}}, reads: ReadsLink,
 	},
 	"cursor": {
-		config: []string{"permissions.json"}, format: JSON,
+		config: []string{"permissions.json"}, format: JSON, inApp: true,
 		rules: []rules{{"rules", ".mdc", true}}, account: "User Rules",
 	},
 	"github-copilot": {
@@ -124,6 +127,10 @@ func For(id, dir string, d home.Dirs) (a Agent, ok bool) {
 // AccountInstructions is what the client calls the instructions it keeps in
 // the user's account, "" for a client that keeps none there.
 func (a Agent) AccountInstructions() string { return a.account }
+
+// OptionsInApp is whether the client keeps options in its app, beside those
+// of its configuration file.
+func (a Agent) OptionsInApp() bool { return a.inApp }
 
 // UniversalFile is ~/.agents/AGENTS.md, the instructions every agent can
 // read.

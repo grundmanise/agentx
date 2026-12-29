@@ -26,6 +26,7 @@ type agentEvent struct {
 	Path         string                        `json:"path"`                           // the configuration directory
 	Known        bool                          `json:"known"`                          // whether agentx knows the agent's own files; without it the fields below are empty
 	Config       *agentconfig.Config           `json:"config"`                         // null for an agent without a configuration file agentx knows
+	OptionsInApp bool                          `json:"options_in_app,omitempty"`       // whether the agent keeps its other options in its app, where agentx cannot read them
 	Instructions []agentconfig.InstructionFile `json:"instructions"`                   // the file agentx would write first, there or not
 	Universal    *agentconfig.Universal        `json:"universal"`                      // null for universal itself, and for an agent agentx cannot make read it
 	Account      string                        `json:"account_instructions,omitempty"` // what the agent calls the instructions it keeps in the user's account, where agentx cannot read them
@@ -327,6 +328,7 @@ func (inv *invocation) agentEvent(c scan.Client, a agentconfig.Agent) (agentEven
 	}
 	ev.History.Changes, ev.History.Texts = h.List()
 	ev.Config, ev.Instructions, ev.Universal, ev.Account = a.Config(), a.Instructions(), a.Universal(), a.AccountInstructions()
+	ev.OptionsInApp = a.OptionsInApp()
 	if ev.ID == scan.UniversalID {
 		for _, other := range scan.Detect(inv.dirs) {
 			b, ok := agentconfig.For(other.Slug(), other.ConfigDir(inv.dirs), inv.dirs)
@@ -401,6 +403,9 @@ func (inv *invocation) printAgent(ev agentEvent) {
 			inv.out.print("  none set")
 		}
 		inv.out.render(t, "  ")
+		if ev.OptionsInApp {
+			inv.out.print("  other options are set and kept in the " + ev.Name + " app")
+		}
 	}
 	inv.out.print(inv.out.paint(heading, "Instructions"))
 	files := &table{}
