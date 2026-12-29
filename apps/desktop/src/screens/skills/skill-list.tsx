@@ -89,6 +89,16 @@ const agentChipLabel = (agents: string[], chosen: Configuration[]): string => {
   return chosen[0]?.name ?? one;
 };
 
+/** What the list says when it shows no skill: there is `none`, or the search and filters hide all. */
+const emptyList = (none: boolean, inSet: boolean) => {
+  if (!none) {
+    return "No skills match";
+  }
+  return inSet
+    ? "No skills yet. Open Skills and drag some onto this set."
+    : "No skills yet";
+};
+
 /** How many logos the agent chip shows at rest: its tags name the rest. */
 const CHIP_LOGOS = 3;
 
@@ -721,9 +731,7 @@ const SkillGroups = ({
     >
       {groups.length === 0 ? (
         <p className="type-secondary text-text-hint m-0 py-10 text-center">
-          {inSet && rows.length === 0
-            ? "No skills yet. Open Skills and drag some onto this set."
-            : "No skills match"}
+          {emptyList(rows.length === 0, inSet)}
         </p>
       ) : (
         <div ref={virtualizer.containerRef} className="relative">

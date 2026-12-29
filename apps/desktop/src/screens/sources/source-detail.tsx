@@ -213,11 +213,16 @@ export const SourceDetail = ({
         label="Skills"
         value={skills === undefined ? NONE : String(skills)}
       />
-      <Fact label="Branch" value={source.default_branch ?? NONE} />
-      <Fact
-        label="Commit"
-        value={source.commit === undefined ? NONE : shortId(source.commit)}
-      />
+      {/* An empty repository has neither. */}
+      {(skills !== 0 || source.default_branch !== undefined) && (
+        <>
+          <Fact label="Branch" value={source.default_branch ?? NONE} />
+          <Fact
+            label="Commit"
+            value={source.commit === undefined ? NONE : shortId(source.commit)}
+          />
+        </>
+      )}
       <Fact
         label="Fetched"
         value={fetchedFact(source.last_fetched, now)}

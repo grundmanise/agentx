@@ -8,7 +8,7 @@ import type { SourceEvent } from "#/cli/events.gen.ts";
 import { rewriteHint } from "#/lib/app-hint.ts";
 import type { HintRule } from "#/lib/app-hint.ts";
 import { noResultOf } from "#/lib/problem-text.ts";
-import { count } from "#/screens/sources/projection.ts";
+import { shortSource } from "#/screens/skills/projection.ts";
 import { agentx, cancelCommand } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
 import type { Problem } from "#/store/store.ts";
@@ -78,7 +78,7 @@ export const addSource = async (
     label: addSourceLabel(typed),
     success: (events) => {
       const source = events.find((e) => e.type === "source");
-      return `Added ${source?.url ?? typed}: ${count(source?.skills ?? 0, "skill")}`;
+      return `Added ${shortSource(source?.url ?? typed)} source`;
     },
   });
   setAdding(typed, false);

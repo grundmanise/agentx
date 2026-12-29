@@ -174,7 +174,9 @@ test("install a skill from a new source as a link and a copy, remove it, and rem
   );
   await page.keyboard.type("northwind/skills");
   await page.keyboard.press("Enter");
-  await expect(toasts(page).getByText(/^Added .*: 2 skills$/u)).toBeVisible();
+  await expect(
+    toasts(page).getByText("Added northwind/skills source")
+  ).toBeVisible();
 
   await press(
     page,

@@ -69,7 +69,9 @@ test("a skill installs from a new source as a link and as a copy, then goes, and
     .getByRole("textbox", { name: "Git URL or owner/name" })
     .fill("northwind/skills");
   await dialog.getByRole("button", { exact: true, name: "Add" }).click();
-  await expect(toasts(page).getByText(`Added ${url}: 2 skills`)).toBeVisible();
+  await expect(
+    toasts(page).getByText("Added northwind/skills source")
+  ).toBeVisible();
   expect(await sourceUrls(machine)).toContain(url);
 
   // A new source opens with all its skills selected, for every agent.

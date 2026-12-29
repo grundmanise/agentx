@@ -265,7 +265,7 @@ test("Make default and Stop using as default, on a source this machine can write
     .toEqual([`source default ${MINE_ID}`, "source default --clear"]);
 });
 
-test("an empty source: a sentence in place of its skills", async ({
+test("an empty source: a sentence in place of its skills, and no branch or commit", async ({
   cli,
   page,
 }) => {
@@ -273,10 +273,24 @@ test("an empty source: a sentence in place of its skills", async ({
   await pill(page, "zeta/tools").click();
   await expect(page.getByText("This source has no skills yet")).toBeVisible();
   cli.serveListing(MINE, [], "7d6e5f4a3b2c1d");
+  await cli.serveEmit([
+    {
+      ...inventory,
+      scan_counter: 2,
+      sources: sources.map(({ default_branch: branch, ...source }) =>
+        source.url === MINE
+          ? { ...source, skills: 0 }
+          : { ...source, default_branch: branch }
+      ),
+    },
+  ]);
   await pill(page, "me/own-skills").click();
   await expect(
     page.getByText("This source is empty. Publish a skill to it from Skills.")
   ).toBeVisible();
+  await expect(fact(page, "Skills")).toHaveText("0");
+  await expect(fact(page, "Branch")).toHaveCount(0);
+  await expect(fact(page, "Commit")).toHaveCount(0);
 });
 
 test("at the smallest window a long source name and URL stay inside the card, Refresh and Remove in view", async ({
@@ -1403,7 +1417,7 @@ test("Add source closes at once and shows the source loading, then opens it full
   ]);
   adding.release();
   await expect(
-    toasts(page).getByText(`Added ${newUrl}: 2 skills`)
+    toasts(page).getByText("Added northwind/skills source")
   ).toBeVisible();
   await expect(loading).toHaveCount(0);
   await expect(pill(page, "northwind/skills")).toHaveAttribute(

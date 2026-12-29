@@ -421,6 +421,17 @@ test("a logo pointed at from below keeps its name in a tooltip after it rises of
 });
 
 test.describe("filters", () => {
+  test("a machine with no skills says so, not that none match", async ({
+    cli,
+    page,
+  }) => {
+    cli.onServeStart({ events: [{ ...inventory, library: [], skills: [] }] });
+    await page.goto("/#/skills");
+    await expect(
+      list(page).getByText("No skills yet", { exact: true })
+    ).toBeVisible();
+  });
+
   test("the name filter matches a substring, whatever the case, and stays while another screen shows", async ({
     cli,
     page,

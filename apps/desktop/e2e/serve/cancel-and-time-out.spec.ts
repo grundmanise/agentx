@@ -193,7 +193,7 @@ test("a slow source add stops from its pill, runs past a deadline, and stops as 
     expect(storeSources(machine)).toEqual(before);
     await addSource(page, "northwind/skills");
   }
-  const added = toasts(page).getByText(`Added ${url}: 1 skill`);
+  const added = toasts(page).getByText("Added northwind/skills source");
   await expect(added).toBeVisible();
   await expect(sourcePill(page, "northwind/skills")).toBeVisible();
   expect(journal(machine)).toEqual([]);
