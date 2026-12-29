@@ -11,7 +11,7 @@ import {
 import { AgentChoices } from "#/screens/skills/filter-popover.tsx";
 
 /**
- * The Filter button of the Plugins list and of the MCP servers screen, and its popover: AGENTS,
+ * The Filter button of the Plugins list and of the MCPs screen, and its popover: AGENTS,
  * any of the agent configurations the screen lists, as the Skills list's popover offers them, and
  * Reset filters while any is applied.
  */

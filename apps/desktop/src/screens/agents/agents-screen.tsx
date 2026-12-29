@@ -34,7 +34,7 @@ interface Row {
 const columns: Column<Row>[] = [
   { by: ({ c }) => c.name, title: "Agent" },
   { by: ({ counts }) => counts.skills, down: true, title: "Skills" },
-  { by: ({ counts }) => counts.servers, down: true, title: "Servers" },
+  { by: ({ counts }) => counts.servers, down: true, title: "MCPs" },
   { by: ({ counts }) => counts.plugins, down: true, title: "Plugins" },
   {
     by: ({ c }) => {

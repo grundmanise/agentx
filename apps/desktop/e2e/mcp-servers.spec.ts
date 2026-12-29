@@ -27,7 +27,7 @@ const launchLines = [
   ["doctor", "--json"],
 ];
 
-const table = (page: Page) => page.getByRole("table", { name: "MCP servers" });
+const table = (page: Page) => page.getByRole("table", { name: "MCPs" });
 const row = (page: Page, name: string) =>
   table(page).getByRole("row", { exact: true, name });
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
@@ -49,13 +49,11 @@ const isLaunch = (line: string[]) =>
 /** The command lines the screen itself ran. */
 const later = (cli: MockCli) => cli.commands.filter((l) => !isLaunch(l));
 
-/** Opens the MCP servers screen on the fixture machine and waits for its rows. */
+/** Opens the MCPs screen on the fixture machine and waits for its rows. */
 const openServers = async (cli: MockCli, page: Page) => {
   cli.onServeStart({ events: [inventory] });
   await page.goto("/#/servers");
-  await expect(
-    page.getByRole("heading", { name: "MCP servers" })
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "MCPs" })).toBeVisible();
   await expect(row(page, "github")).toBeVisible();
 };
 
@@ -75,7 +73,7 @@ test.describe("rows", () => {
       "slack",
     ]);
     await expect(table(page).getByRole("columnheader")).toHaveText([
-      "Serversorted up",
+      "MCPsorted up",
       "Transport",
       "Tools",
       "Agents",
@@ -179,9 +177,7 @@ test.describe("Check tools", () => {
 
     await checkTools(page).click();
     await expect(
-      toasts(page).getByText(
-        "Checked 6 servers · 1 need sign-in, 1 unreachable"
-      )
+      toasts(page).getByText("Checked 6 MCPs · 1 need sign-in, 1 unreachable")
     ).toBeVisible();
     expect(later(cli)).toEqual([["scan", "--handshake", "--json"]]);
     expect(cli.deadlines.at(-1)).toBe(120_000);

@@ -21,7 +21,7 @@ import { seesUniversal, UNIVERSAL } from "#/screens/skills/sightings.ts";
 /** What the counts of an agent count, and the screen each opens. */
 const countKinds = [
   { kind: "skills", noun: "skill", path: "/skills" },
-  { kind: "servers", noun: "server", path: "/servers" },
+  { kind: "servers", noun: "MCP", path: "/servers" },
   { kind: "plugins", noun: "plugin", path: "/plugins" },
 ] as const;
 

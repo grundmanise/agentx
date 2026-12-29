@@ -60,11 +60,11 @@ const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/iu;
 export const shortVersion = (version: string) =>
   COMMIT.test(version) ? shortId(version) : version;
 
-/** What a plugin brings, for its row: "5 skills · 2 servers". */
+/** What a plugin brings, for its row: "5 skills · 2 MCPs". */
 export const contentsOf = (row: PluginRow) =>
   [
     row.skills.length > 0 && plural(row.skills.length, "skill"),
-    row.servers.length > 0 && plural(row.servers.length, "server"),
+    row.servers.length > 0 && plural(row.servers.length, "MCP"),
     row.hooks.length > 0 && plural(row.hooks.length, "hook"),
   ]
     .filter((part) => part !== false)
@@ -113,7 +113,7 @@ const skillsOf = (
     compareNames
   );
 
-/** The servers the plugin provides, by its edges, that the folder declares in `c`, each by the key its MCP servers row has. */
+/** The servers the plugin provides, by its edges, that the folder declares in `c`, each by the key its MCPs row has. */
 const serversOf = (
   plugin: Plugin,
   at: PluginOccurrence,

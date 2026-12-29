@@ -110,7 +110,7 @@ const ItemName = ({ name, onOpen }: { name: string; onOpen?: () => void }) => {
 
 /**
  * A tab's table: a name column `plugin.name-col` wide and a second one that takes the rest. A
- * skill's or server's name is a link that opens it in Skills or MCP servers; a hook opens nothing.
+ * skill's or server's name is a link that opens it in Skills or MCPs; a hook opens nothing.
  * With `markdown`, the second column renders its inline Markdown, as a skill's description does.
  */
 const ItemTable = ({
@@ -214,7 +214,7 @@ export const PluginDetail = ({
       },
       {
         count: row.servers.length,
-        label: "MCP servers",
+        label: "MCPs",
         track: "plugin-detail.tab-servers",
         value: "servers",
       },
@@ -339,8 +339,8 @@ export const PluginDetail = ({
           </TabsContent>
           <TabsContent value="servers" fill>
             <ItemTable
-              label="MCP servers"
-              columns={["Server", "Transport"]}
+              label="MCPs"
+              columns={["MCP", "Transport"]}
               items={row.servers}
               onOpen={(item) => {
                 openServer(item.key);
