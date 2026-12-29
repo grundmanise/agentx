@@ -200,7 +200,7 @@ agentx skill import notes
 
 If you name a tool, such as `agentx skill import notes --from skillshare`, agentx looks at the skills that tool installed and nowhere else.
 
-The skill keeps its folder's name, such as `mattpocock__tdd`, the name Skillshare gives a skill of a group. The `name` in its `SKILL.md` stays as it is.
+The skill takes the `name` in its `SKILL.md`. See [Names that differ from the SKILL.md](#names-that-differ-from-the-skill-md).
 
 ### From your library
 
@@ -229,7 +229,7 @@ agentx skill import ~/Code/skills/pdf
 
 - An argument that contains `/`, or starts with `.` or `~`, is a path. Any other argument is a skill name.
 - The folder stays where it is and becomes the skill's folder. Your library gets a symlink to it, `~/.agentx/skills/pdf`, and every placement links to that. See [Where your skills live](/cli/fork#where-your-skills-live).
-- The skill takes the folder's name.
+- The skill takes the folder's name. A folder whose `SKILL.md` has another `name` is [renamed to match](#names-that-differ-from-the-skill-md).
 - A folder with no `SKILL.md` at its root imports each skill folder in it: `agentx skill import ~/Code/skills` imports `~/Code/skills/pdf` and every other skill there.
 - The folder may be a Git repository, or be inside one. agentx never records the `.git` at its root. A Git repository deeper in the folder stops the import, as for any other skill.
 - A folder in a client's own skills folder, such as `~/.claude/skills/jot`, is imported as if you named the skill. See [Skills imported as they are](#skills-imported-as-they-are).
