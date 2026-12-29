@@ -1,6 +1,7 @@
 import { cva } from "class-variance-authority";
 
 import { patchOf } from "#/lib/text-patch.ts";
+import type { Change } from "#/lib/text-patch.ts";
 import { DefaultLinesDiffComputer } from "#/vendor/vscode-diff/index.ts";
 
 // The Code pane (DESIGN.md §6 "Code pane"): a file's lines in a grid of line number, marker and
@@ -210,6 +211,24 @@ export const linesOf = (content: string): string[] => {
   return lines;
 };
 
+/** The runs of lines that differ between the lines `old` and `now`. */
+export const lineChanges = (old: string[], now: string[]): Change[] => {
+  if (old.length === 0 || now.length === 0) {
+    return [{ from: 0, newFrom: 0, newTo: now.length, to: old.length }];
+  }
+  const { changes } = differ.computeDiff(old, now, {
+    computeMoves: false,
+    ignoreTrimWhitespace: false,
+    maxComputationTimeMs: MAX_COMPUTATION_MS,
+  });
+  return changes.map(({ original, modified }) => ({
+    from: original.startLineNumber - 1,
+    newFrom: modified.startLineNumber - 1,
+    newTo: modified.endLineNumberExclusive - 1,
+    to: original.endLineNumberExclusive - 1,
+  }));
+};
+
 /**
  * The unified diff that turns the text `before` into `after`, for two versions of a file that git
  * does not hold.
@@ -217,26 +236,7 @@ export const linesOf = (content: string): string[] => {
 export const textPatch = (before: string, after: string): string => {
   const old = linesOf(before);
   const now = linesOf(after);
-  if (old.length === 0 || now.length === 0) {
-    return patchOf(old, now, [
-      { from: 0, newFrom: 0, newTo: now.length, to: old.length },
-    ]);
-  }
-  const { changes } = differ.computeDiff(old, now, {
-    computeMoves: false,
-    ignoreTrimWhitespace: false,
-    maxComputationTimeMs: MAX_COMPUTATION_MS,
-  });
-  return patchOf(
-    old,
-    now,
-    changes.map(({ original, modified }) => ({
-      from: original.startLineNumber - 1,
-      newFrom: modified.startLineNumber - 1,
-      newTo: modified.endLineNumberExclusive - 1,
-      to: original.endLineNumberExclusive - 1,
-    }))
-  );
+  return patchOf(old, now, lineChanges(old, now));
 };
 
 const numbered = (content: string, kind: LineKind): CodeLine[] =>

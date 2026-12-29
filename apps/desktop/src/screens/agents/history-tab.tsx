@@ -1,6 +1,7 @@
 // The History tab: every change of an agent's options and instructions that agentx knows of, newest
 // first, with who made a change of an option. A change of an instructions file opens the lines it changed in place.
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
 
 import type {
   AgentChange,
@@ -8,12 +9,16 @@ import type {
   AgentFileChange,
   InstructionFile,
 } from "#/cli/events.gen.ts";
-import { CodePane, parsePatch, textPatch } from "#/components/code-pane.tsx";
+import {
+  CodePane,
+  lineChanges,
+  linesOf,
+  textPatch,
+} from "#/components/code-pane.tsx";
 import { FilterHead } from "#/components/filter-head.tsx";
 import { ChevronIcon } from "#/components/icons/chevron.tsx";
 import { SortHead } from "#/components/sort-head.tsx";
 import { Button } from "#/components/ui/button.tsx";
-import { plural } from "#/lib/plural.ts";
 import { sortRows, useTableSort } from "#/lib/table-sort.ts";
 import type { Column } from "#/lib/table-sort.ts";
 import { cn } from "#/lib/utils.ts";
@@ -28,6 +33,7 @@ import {
   writeFile,
 } from "#/screens/agents/edit.ts";
 import { EmptyTab } from "#/screens/agents/empty-tab.tsx";
+import { fileEdit } from "#/screens/agents/file-edit.ts";
 import { nameOf, sameValue, valueAt } from "#/screens/agents/options.ts";
 import { Nothing, Pane } from "#/screens/agents/pane.tsx";
 import { fileName, useShownPath } from "#/screens/agents/paths.ts";
@@ -67,51 +73,56 @@ const textOf = (event: AgentEvent, name: string | undefined) => {
   return event.history.texts[name];
 };
 
-/** How many of the lines that went, and of those that came, a change of a file shows in its row. */
-const SHOWN_LINES = 2;
+/** How many of the sections an edit touched its row names. */
+const SHOWN_SECTIONS = 3;
 
-/** The first lines a change of a file changed, or in words what it did when there are none. */
-const ChangedLines = ({
+const editOf = (old: string, now: string) => {
+  const [before, after] = [linesOf(old), linesOf(now)];
+  return fileEdit(before, after, lineChanges(before, after));
+};
+
+/** What a change did to a file: how many lines came and went, over the sections they are in. */
+const FileChange = ({
   event,
   change,
+  name,
 }: {
   event: AgentEvent;
   change: AgentFileChange;
+  /** The file, with the mark that it opens. */
+  name: ReactNode;
 }) => {
   const old = textOf(event, change.old_text);
   const now = textOf(event, change.new_text);
-  const lines =
-    old === undefined || now === undefined
-      ? []
-      : parsePatch(textPatch(old, now))
-          .flatMap((hunk) => hunk.lines)
-          .filter(({ kind, text }) => kind !== "context" && text.trim() !== "");
-  if (lines.length === 0) {
-    return (
-      <span className="type-secondary text-text-hint truncate">
-        {fileChangeText(change)}
-      </span>
-    );
-  }
-  const first = (["removed", "added"] as const).flatMap((of) =>
-    lines.filter(({ kind }) => kind === of).slice(0, SHOWN_LINES)
+  const edit = useMemo(
+    () =>
+      old === undefined || now === undefined ? undefined : editOf(old, now),
+    [old, now]
   );
-  const more = lines.length - first.length;
+  const did = fileChangeText(change);
+  const sections = edit?.sections ?? [];
+  const more = sections.length - SHOWN_SECTIONS;
   return (
-    <span className="type-technical-sm flex max-w-full min-w-0 flex-col items-start gap-0.5">
-      {first.map(({ kind, text }, i) =>
-        kind === "removed" ? (
-          <del key={i} className="text-text-caption max-w-full truncate">
-            {text}
-          </del>
-        ) : (
-          <span key={i} className="text-text-primary max-w-full truncate">
-            {text}
+    <span className="flex max-w-full min-w-0 flex-col items-start gap-1">
+      <span className="flex max-w-full items-center gap-2">
+        {name}
+        {edit !== undefined && (
+          <span className="type-technical-sm flex flex-none gap-1.5">
+            {edit.added > 0 && (
+              <span className="text-tone-primary-fg">{`+${edit.added}`}</span>
+            )}
+            {edit.removed > 0 && (
+              <span className="text-tone-danger-fg">{`−${edit.removed}`}</span>
+            )}
           </span>
-        )
-      )}
-      {more > 0 && (
-        <span className="text-text-caption">{plural(more, "more line")}</span>
+        )}
+      </span>
+      {(did !== "Edited" || edit === undefined || sections.length > 0) && (
+        <span className="type-secondary text-text-hint max-w-full truncate">
+          {did === "Edited" && sections.length > 0
+            ? `${sections.slice(0, SHOWN_SECTIONS).join(", ")}${more > 0 ? ` and ${more} more` : ""}`
+            : did}
+        </span>
       )}
     </span>
   );
@@ -293,15 +304,18 @@ const ChangeRow = ({
             setOpen(!open);
           }}
         >
-          <span className="flex max-w-full min-w-0 flex-col items-start gap-1">
-            <span className="text-text-primary flex max-w-full items-center gap-1.5">
-              {name}
-              <span className={cn("flex", open ? "-rotate-90" : "rotate-90")}>
-                <ChevronIcon size="2xs" />
+          <FileChange
+            event={event}
+            change={change}
+            name={
+              <span className="text-text-primary flex min-w-0 items-center gap-1.5">
+                {name}
+                <span className={cn("flex", open ? "-rotate-90" : "rotate-90")}>
+                  <ChevronIcon size="2xs" />
+                </span>
               </span>
-            </span>
-            {!open && <ChangedLines event={event} change={change} />}
-          </span>
+            }
+          />
         </Button>
       ) : (
         <span className="flex min-w-0 flex-col items-start gap-1">

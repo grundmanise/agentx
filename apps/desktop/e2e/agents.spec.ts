@@ -747,7 +747,7 @@ test("History says who changed an option, by filter, with the lines of a file an
   await sheet(page).getByRole("tab", { name: "History" }).click();
   const changes = sheet(page).getByRole("listitem");
   await expect(changes).toHaveCount(3);
-  await expect(changes.first()).toContainText("Be brief.Be very brief.");
+  await expect(changes.first()).toContainText("CLAUDE.md+1−1");
   await changes.first().getByRole("button", { name: "CLAUDE.md" }).click();
   await expect(
     sheet(page).getByRole("region", { name: "Changes of CLAUDE.md" })
