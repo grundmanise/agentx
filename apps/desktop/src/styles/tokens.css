@@ -758,7 +758,7 @@
   --min-width-menu: 240px;
   --padding-menu: 6px;
   --width-sheet: 1120px;
-  --width-sheet-beside: min(940px, 65vw);
+  --width-sheet-beside: 65vw;
   --min-width-sheet: 420px;
   --max-width-sheet: 90vw;
   --width-sheet-handle: 8px;

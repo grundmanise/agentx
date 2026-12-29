@@ -700,7 +700,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `hover-card.max-height` | the room from its trigger to the window's edge, less `popover.window-inset` | `max-h-hover-card` | Radix measures it, so it is a utility in `tokens.css` with no theme value; the hover card scrolls past it |
 | `tooltip.text-max-width` | 280 | `max-w-tooltip-text` | A tooltip that explains a term (`size="text"`); past it the sentence wraps |
 | `sheet.width` | the width the user dragged the sheet to, else 1120 | `w-sheet-dragged` | Every sheet: History, What's new and Activity log. The drag sets the variable on the sheet, so it is a utility in `tokens.css` that falls back to the theme value `--width-sheet` |
-| `sheet.beside-width` | the width the user dragged the sheet to, else 940 and at most 65% of the window | `w-sheet-beside-dragged` | A sheet beside the page, the same way, with `--width-sheet-beside` |
+| `sheet.beside-width` | the width the user dragged the sheet to, else 65% of the window | `w-sheet-beside-dragged` | A sheet beside the page, the same way, with `--width-sheet-beside` |
 | `sheet.min-width` | 420 | `min-w-sheet` | The narrowest a sheet drags to |
 | `sheet.max-width` | 90% of the window | `max-w-sheet` | The widest a sheet drags to, and opens at in a narrow window |
 | `sheet.handle-width` | 8 | `w-sheet-handle` | The drag handle on a sheet's left edge |
