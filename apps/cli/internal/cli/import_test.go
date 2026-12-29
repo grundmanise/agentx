@@ -800,7 +800,50 @@ func TestKeepReach(t *testing.T) {
 		{URL: other, Address: "ssh://git@github.com/acme/tools", Access: home.AccessWritable, AccessChecked: "2026-10-01T10:00:00Z"}}}
 	keepReach(&s, here)
 	equal(t, "the source both hold", s.Sources[0], here.Sources[0])
-	equal(t, "the other", s.Sources[1], home.Source{URL: other})
+	equal(t, "the other", s.Sources[1], home.Source{URL: other, Address: "ssh://git@github.com/acme/tools"})
+}
+
+// TestImportReachesASourceEitherWay: the snapshot of a machine that uses SSH
+// adds its source over SSH on one that can, and over HTTPS on one that cannot.
+func TestImportReachesASourceEitherWay(t *testing.T) {
+	t.Parallel()
+	const overSSH, overHTTPS = "ssh://git@example.com/acme/skills", "https://example.com/acme/skills"
+	from := newHarness(t)
+	from.build(t, fixture{dirs: []string{".claude"}})
+	s, _, _ := from.standardSource(true)
+	from.rewrite(s, overSSH)
+	from.mustRun("source", "add", overSSH)
+	from.mustRun("skill", "add", overHTTPS, "--name", "alpha")
+	from.mustRun("snapshot", "save")
+	raw := readText(t, from.snapshotPath(defaultSnapshot))
+
+	for _, tt := range []struct{ name, reached, dead, address string }{
+		{"over SSH", overSSH, overHTTPS, overSSH},
+		{"over HTTPS", overHTTPS, overSSH, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			h := newHarness(t)
+			h.build(t, fixture{dirs: []string{".claude"}})
+			config := "[url \"file://" + s.gitDir + "\"]\n\tinsteadOf = " + tt.reached +
+				"\n[url \"file://" + filepath.Join(h.home, "missing") + "\"]\n\tinsteadOf = " + tt.dead + "\n"
+			if err := os.WriteFile(filepath.Join(h.home, ".gitconfig"), []byte(config), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(h.home, "snapshot.json")
+			if err := os.WriteFile(file, []byte(raw), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			out := h.mustRun("snapshot", "apply", file, "--yes")
+			equal(t, "warnings", out.stderr, "")
+			now, err := home.LoadSettings(h.agentx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			equal(t, "address", now.Sources[0].Address, tt.address)
+			contains(t, "the skills", h.mustRun("skill", "list").stdout, "alpha")
+		})
+	}
 }
 
 // TestImportOntoAMachineWithNoStore: everything the snapshot lists is

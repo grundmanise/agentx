@@ -375,11 +375,12 @@ func (e snapshotSkill) own() bool { return e.Kind != lineage.KindUnmanaged && e.
 
 // keepReach gives every source of s what here, this machine's settings, holds
 // of how it reaches that source: its address, over SSH or over HTTPS, and
-// what its credentials let it do there. A source here does not hold has none
-// of it, and so has every source of a snapshot. Pure.
+// what its credentials let it do there. A source here does not hold keeps
+// its address and has no access, and so has every source of a snapshot. Pure.
 func keepReach(s *home.Settings, here home.Settings) {
 	for i := range s.Sources {
-		src, own := &s.Sources[i], home.Source{}
+		src := &s.Sources[i]
+		own := home.Source{Address: src.Address}
 		if j := here.FindSource(src.URL); j >= 0 {
 			own = here.Sources[j]
 		}

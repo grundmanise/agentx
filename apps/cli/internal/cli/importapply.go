@@ -286,13 +286,29 @@ func (r *applyRun) fetchSource(ctx context.Context, url string) (*fetchedSource,
 	}
 	fx.err, err = r.reach(ctx, url, func() error {
 		var err error
-		fx.listing, fx.entry, err = inv.addSource(ctx, fx.src)
+		fx.listing, fx.entry, err = r.add(ctx, fx.src)
 		return err
 	})
 	if err != nil {
 		return nil, err
 	}
 	return fx, nil
+}
+
+// add adds src at the address the settings hold for it. A source this
+// machine cannot reach there, as one of a snapshot of a machine that uses SSH
+// can be, is added at its URL, and the refusal is that of the address when
+// neither can be reached.
+func (r *applyRun) add(ctx context.Context, src source.Source) (source.Listing, home.Source, error) {
+	listing, entry, err := r.inv.addSource(ctx, src)
+	if f, ok := skipped(ctx, err); ok && f.status == exitSource && r.adding[src.URL] && src.Address != "" {
+		at := src
+		at.Address = ""
+		if listing, entry, err := r.inv.addSource(ctx, at); err == nil {
+			return listing, entry, nil
+		}
+	}
+	return listing, entry, err
 }
 
 // addRest adds, once the entries' sources are fetched, every source of the
@@ -310,7 +326,7 @@ func (r *applyRun) addRest(ctx context.Context) error {
 			continue
 		}
 		_, err := r.reach(ctx, src.URL, func() error {
-			_, _, err := inv.addSource(ctx, sourceOf(src))
+			_, _, err := r.add(ctx, sourceOf(src))
 			return err
 		})
 		if err != nil {
