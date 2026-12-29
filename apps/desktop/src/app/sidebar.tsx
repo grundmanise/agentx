@@ -9,6 +9,10 @@ import { AgentxMark } from "#/components/agentx-mark.tsx";
 import { ArrowUpIcon } from "#/components/icons/arrow-up.tsx";
 import { NavLink } from "#/components/nav-item.tsx";
 import { Badge, BadgeButton } from "#/components/ui/badge.tsx";
+import {
+  Collapsible,
+  CollapsibleContent,
+} from "#/components/ui/collapsible.tsx";
 import { plural } from "#/lib/plural.ts";
 import { trackAttribute } from "#/lib/track.ts";
 import { cn } from "#/lib/utils.ts";
@@ -97,7 +101,7 @@ const NewSkillsPill = () => {
 
 /**
  * A screen's nav item and its submenu: the screens nested under it, then `children`. The submenu
- * shows only while the screen or one nested under it does.
+ * shows only while the screen or one nested under it does, and folds open and closed.
  */
 const NavSection = ({
   screen,
@@ -116,29 +120,40 @@ const NavSection = ({
   const current = screenOf(useLocation().pathname);
   const nested = screen.children ?? [];
   const open = current !== undefined && [screen, ...nested].includes(current);
-  const submenu = open && (nested.length > 0 || children !== undefined);
+  const submenu = nested.length > 0 || children !== undefined;
   return (
-    <div
-      className={cn(
-        "gap-nav flex flex-col",
-        submenu ? "min-h-0" : "flex-none",
-        screen.atBottom === true && "mt-auto"
-      )}
-    >
-      <div className="relative flex flex-none flex-col">
-        <NavItem screen={screen} />
-        {pill}
-      </div>
-      {submenu && (
-        // Nested items stand further in, under their parent's label.
-        <div className="gap-nav flex min-h-0 flex-col pl-7">
-          {nested.map((s) => (
-            <NavItem key={s.path} screen={s} nested badge={badges?.[s.path]} />
-          ))}
-          {children}
+    <Collapsible asChild open={open}>
+      <div
+        className={cn(
+          "flex flex-col",
+          submenu ? "min-h-0" : "flex-none",
+          screen.atBottom === true && "mt-auto"
+        )}
+      >
+        <div className="relative flex flex-none flex-col">
+          <NavItem screen={screen} />
+          {pill}
         </div>
-      )}
-    </div>
+        {submenu && (
+          <CollapsibleContent asChild>
+            <div className="data-[state=open]:animate-submenu-open data-[state=closed]:animate-submenu-close flex min-h-0 flex-col overflow-clip data-[state=closed]:pointer-events-none">
+              {/* Nested items stand further in, under their parent's label. */}
+              <div className="gap-nav min-h-submenu flex flex-col pt-0.5 pl-7">
+                {nested.map((s) => (
+                  <NavItem
+                    key={s.path}
+                    screen={s}
+                    nested
+                    badge={badges?.[s.path]}
+                  />
+                ))}
+                {children}
+              </div>
+            </div>
+          </CollapsibleContent>
+        )}
+      </div>
+    </Collapsible>
   );
 };
 
