@@ -258,6 +258,7 @@ func TestPublishSeveralSkills(t *testing.T) {
 		writeFile(t, filepath.Join(dir, "more.md"), "more\n")
 	}
 	tip := s.query("rev-parse", "main")
+	editSettings(t, h, func(st *home.Settings) { st.Sources[st.FindSource(s.url)].Access = "" }) // an access not known is no reason to leave an edit out
 	out = h.mustRun("skill", "publish")
 	equal(t, "no name: the source", s.query("log", "--format=%s", tip+"..main"), "Update skills/beta\nUpdate skills/alpha")
 	if strings.Contains(out.stdout+out.stderr, "jot") {

@@ -780,7 +780,7 @@ agentx skill publish pdf -m "Keep the original file"
 
 - Your edits stay on this machine until you publish them. There is no separate commit step.
 - Name several skills to publish them in one run. Each one gets a commit of its own.
-- Run `agentx skill publish` with no name to publish the edits of every skill of a source you can write to. It leaves out the skills you never published.
+- Run `agentx skill publish` with no name to publish the edits of every skill of a source, but for the sources agentx knows you can only read. It leaves out the skills you never published.
 - When one skill cannot be published, the others still are. The exit code is that of the first failure.
 - agentx writes one commit on the branch the skill is installed from: the source's default branch, or the branch you pinned it to. The commit changes the skill's folder alone, and everything else on the branch stays as it is. agentx never forces a push.
 - The commit carries your own Git identity. Set it first with `git config --global user.name "Your Name"` and `git config --global user.email you@example.com`: without it, publishing stops with exit code 6. The commit carries no agentx data.

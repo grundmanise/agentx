@@ -53,7 +53,7 @@ func newSkillPublishCommand(inv *invocation) *cobra.Command {
 		Short:       "Publish edits to the source",
 		Annotations: map[string]string{annotationSection: "updates"},
 		Long: "Publish the edits of the skills named to the sources they come from, or with\n" +
-			"no name those of every skill of a source this machine can write to. Edits stay\n" +
+			"no name those of every skill of a source that is not read-only. Edits stay\n" +
 			"on this machine until you publish them. Each skill goes on its own, as one\n" +
 			"commit under your own git identity on the branch of its source, changing its\n" +
 			"folder alone; a skill that is refused does not stop the others. -m gives the\n" +
@@ -92,10 +92,9 @@ func newSkillPublishCommand(inv *invocation) *cobra.Command {
 }
 
 // publish publishes the skills called named, each once and in name order,
-// or with none every edited skill of a writable source, see
-// editedSkills. Each skill goes on its own: one of a source with its edits,
-// see publishEdits, and one of this machine to the source to names or to
-// the Default, see publishFirst. A skill that is refused does not stop the
+// or with none every edited skill of a source, see editedSkills. Each skill
+// goes on its own: one of a source with its edits, see publishEdits, and one
+// of this machine to the source to names or to the Default, see publishFirst. A skill that is refused does not stop the
 // others, and the run ends with the first one's exit code.
 func (inv *invocation) publish(ctx context.Context, named []string, to, message string) error {
 	if err := inv.finishJournals(ctx); err != nil {
@@ -160,8 +159,8 @@ func (inv *invocation) publish(ctx context.Context, named []string, to, message 
 	return nil
 }
 
-// editedSkills are the names of the library's skills of a source this
-// machine can write to that hold edits.
+// editedSkills are the names of the library's skills that hold edits, those of
+// a read-only source left out.
 func (inv *invocation) editedSkills(ctx context.Context, sc skillContext) ([]string, error) {
 	s, err := inv.loadSettings()
 	if err != nil {
@@ -169,7 +168,7 @@ func (inv *invocation) editedSkills(ctx context.Context, sc skillContext) ([]str
 	}
 	writable := map[string]bool{}
 	for _, entry := range s.Sources {
-		writable[entry.URL] = entry.Access == home.AccessWritable
+		writable[entry.URL] = entry.Access != home.AccessReadOnly
 	}
 	var names []string
 	for _, lib := range librarySkills(inv.dirs.Library) {
