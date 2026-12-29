@@ -849,7 +849,7 @@ agentx skill move release-notes --to acme/skills
 - A colleague who installed the skill from the old source keeps their copy. Their next update check says that the source [no longer holds it](#a-skill-its-source-no-longer-holds). They can install it from the new source.
 - Publish your edits before you move a skill, and update it when its source changed it. Otherwise the move stops with exit code 6 and changes nothing.
 - The move also stops when the new source holds another skill with that name.
-- If agentx cannot delete the skill from the old source, it says that both sources hold it. Your skill already belongs to the new source, so you do not need to move it again. Delete the folder from the old source with Git.
+- If agentx cannot delete the skill from the old source, it says that both sources hold it. Your skill already belongs to the new source. Run the same command again to finish the move, or delete the folder from the old source with Git.
 
 ## Remove a skill
 

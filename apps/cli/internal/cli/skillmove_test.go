@@ -76,7 +76,8 @@ func TestMoveASkillToAnotherSource(t *testing.T) {
 
 // TestMoveThatCannotDeleteTheSkill: when the source a skill leaves declines
 // the commit that deletes it, the skill is the other source's all the same,
-// and the refusal says that both hold it.
+// and the refusal says that both hold it. The same move run again, once the
+// source takes the commit, deletes it there.
 func TestMoveThatCannotDeleteTheSkill(t *testing.T) {
 	t.Parallel()
 	h, from, to := moveHarness(t)
@@ -95,6 +96,11 @@ func TestMoveThatCannotDeleteTheSkill(t *testing.T) {
 	equal(t, "source", lib["source"], to.url)
 	equal(t, "state", lib["state"], stateCurrent)
 	equal(t, "the source it leaves", from.query("rev-parse", "main"), first)
+
+	remove(t, filepath.Join(from.gitDir, "hooks", "pre-receive"))
+	h.mustRun("skill", "move", "alpha", "--to", to.url)
+	equal(t, "what the second run deletes", from.query("diff-tree", "-r", "--name-status", "--no-commit-id", "main"), "D\ttools/alpha-dir/SKILL.md\nD\ttools/alpha-dir/notes.md")
+	contains(t, "a third run", h.run("skill", "move", "alpha", "--to", to.url).stderr, "alpha is a skill of "+to.url+" already")
 }
 
 // TestMoveRefusals is every refusal a move has of its own, each of which
