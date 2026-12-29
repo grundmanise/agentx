@@ -29,6 +29,7 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { againRule, doctorRule, withAppHint } from "#/lib/app-hint.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import { directChangesDeclined } from "#/screens/skills/publish.ts";
 import { SourceChoice } from "#/screens/skills/source-choice.tsx";
 import { agentx, problemOf, stopOnClose, usePending } from "#/store/runner.ts";
 import type { Problem } from "#/store/store.ts";
@@ -85,7 +86,10 @@ const MoveForm = ({
     ) {
       onClose();
     } else if (!outcome.cancelled) {
-      setRefusal(withAppHint(problemOf(args, outcome), moveHintRules));
+      setRefusal(
+        directChangesDeclined(outcome) ??
+          withAppHint(problemOf(args, outcome), moveHintRules)
+      );
     }
   };
 

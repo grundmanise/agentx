@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 
 import { commitHelperForked, commitHelperRenamed } from "./fixtures/fork.ts";
 import { inventory, showReads } from "./fixtures/publish.ts";
-import { filesOf } from "./fixtures/skills.ts";
+import { filesOf, MINE } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
@@ -113,7 +113,7 @@ test("Rename with a name another skill has: the dialog stays open with the CLI's
   ]);
 });
 
-test("a skill of a writable source: the dialog says it is renamed there too", async ({
+test("a skill of a writable source: the dialog says it is renamed there too, or that the source takes no direct changes", async ({
   cli,
   page,
 }) => {
@@ -131,12 +131,27 @@ test("a skill of a writable source: the dialog says it is renamed there too", as
     "It is renamed in me/own-skills too, and your agents will see it under the new name."
   );
   cli.register(["skill", "rename", "changelog", "release-log"], {
-    events: [{ name: "release-log", type: "library_skill" }],
+    events: [
+      {
+        code: "refused",
+        message: `${MINE} declined main: protected branch`,
+        type: "error",
+      },
+    ],
+    exitCode: 6,
   });
   await dialog.getByRole("textbox", { name: "Name" }).fill("release-log");
   await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "me/own-skills does not take direct changes."
+  );
+  cli.register(["skill", "rename", "changelog", "release-log"], {
+    events: [{ name: "release-log", type: "library_skill" }],
+  });
+  await dialog.getByRole("button", { name: "Rename" }).click();
   await expect(dialog).toHaveCount(0);
   expect(renames(cli)).toEqual([
+    ["skill", "rename", "changelog", "release-log", "--json"],
     ["skill", "rename", "changelog", "release-log", "--json"],
   ]);
 });

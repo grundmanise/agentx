@@ -74,6 +74,30 @@ const publishHintRules: HintRule[] = [
 /** What a Git host answers for a branch that takes changes through a pull request alone. */
 const PROTECTED = /protected branch|pull request|merge request/iu;
 
+/** A push a source declined, in the CLI's words: the source, its branch and its host's reason. */
+const DECLINED = /(?<source>\S+) declined \S+: .+$/su;
+
+/**
+ * The CLI's message for a command whose push a source declined because it takes no direct changes,
+ * with that in place of the host's reason. Undefined for any other outcome.
+ */
+export const directChangesDeclined = (
+  outcome: Outcome
+): Problem | undefined => {
+  const error = outcome.events.find((e) => e.type === "error");
+  const source = DECLINED.exec(error?.message ?? "")?.groups?.source;
+  return error === undefined ||
+    source === undefined ||
+    !PROTECTED.test(error.message)
+    ? undefined
+    : {
+        message: error.message.replace(
+          DECLINED,
+          () => `${shortSource(source)} does not take direct changes`
+        ),
+      };
+};
+
 /**
  * A push of the skill `name` that its source declined: that the skill was not published, that the
  * source takes no direct changes, or the CLI's reason for any other rule of its host, and `kept`,
@@ -90,7 +114,7 @@ const declined = (
     return undefined;
   }
   return {
-    hint: `${PROTECTED.test(error.message) ? `${shortSource(event.source)} does not take direct changes` : error.message}. ${kept}`,
+    hint: `${directChangesDeclined(outcome)?.message ?? error.message}. ${kept}`,
     message: `${name} skill was not published`,
   };
 };

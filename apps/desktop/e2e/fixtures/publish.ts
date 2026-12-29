@@ -109,6 +109,7 @@ export const diffs: Record<string, DiffEvent[]> = {
   draft: [diff("draft", "SKILL.md", "added")],
   lint: [diff("lint", "SKILL.md", "modified")],
   review: [
+    diff("review", ".agentx-origin.json", "modified"),
     diff("review", "SKILL.md", "modified"),
     diff("review", "notes.md", "added"),
     diff("review", "old.md", "deleted"),

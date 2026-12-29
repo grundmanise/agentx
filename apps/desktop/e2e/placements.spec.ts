@@ -8,7 +8,7 @@ import {
   manyAgentsInventory,
   manyConfigurations,
 } from "./fixtures/agents.ts";
-import { filesOf, linked, registerShowReads } from "./fixtures/skills.ts";
+import { ACME, filesOf, linked, registerShowReads } from "./fixtures/skills.ts";
 import {
   configuration,
   expect,
@@ -980,7 +980,16 @@ test.describe("Remove", () => {
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await expect(dialog).toBeHidden();
 
-    cli.register(["skill", "remove", "pdf", "--remote"]);
+    cli.register(["skill", "remove", "pdf", "--remote"], {
+      events: [
+        {
+          code: "refused",
+          message: `${ACME} declined main: protected branch`,
+          type: "error",
+        },
+      ],
+      exitCode: 6,
+    });
     await article.getByRole("button", { name: "Remove" }).click();
     // The Remove button has no reason to give: the dialog says only what goes.
     await expect(
@@ -994,12 +1003,23 @@ test.describe("Remove", () => {
     });
     await expect(deleting.getByRole("checkbox")).toBeChecked();
     await deleting.getByRole("button", { name: "Delete" }).click();
+    await expect(
+      toasts(page).getByText("acme/skills does not take direct changes.", {
+        exact: true,
+      })
+    ).toBeVisible();
+
+    cli.register(["skill", "remove", "pdf", "--remote"]);
+    await article.getByRole("button", { name: "Remove" }).click();
+    await remote.click();
+    await deleting.getByRole("button", { name: "Delete" }).click();
     await expect(deleting).toBeHidden();
     const toast = toasts(page)
       .getByRole("listitem")
       .filter({ hasText: "Deleted pdf from acme/skills" });
     await expect(toast).toBeVisible();
     expect(later(cli)).toEqual([
+      ["skill", "remove", "pdf", "--remote", "--json"],
       ["skill", "remove", "pdf", "--remote", "--json"],
     ]);
   });

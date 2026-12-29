@@ -685,12 +685,18 @@ const SkillGroups = ({
   };
 
   // The selected row comes into view when the selection changes (a key press, a click, or a route
-  // another screen opened) and when the filters list it again. A list that changes around the
-  // same selected row stays where it is, and so does a list shown again after another screen. The
-  // first time, such as a skill the Plugins screen opens, the row comes to the top, under its pinned
-  // headers; after that the list scrolls as little as it can.
+  // another screen opened), when it goes to another group, such as the source it is published to,
+  // and when the filters list it again. A list that changes around the same selected row stays where
+  // it is, and so does a list shown again after another screen. The first time, such as a skill the
+  // Plugins screen opens, the row comes to the top, under its pinned headers; after that the list
+  // scrolls as little as it can.
   const scrolled = useRef(false);
-  useOnNewKey(selectedIndex === -1 ? undefined : selectedKey, () => {
+  const selectedItem = items[selectedIndex];
+  const selectedPlace =
+    selectedItem?.kind === "row"
+      ? `${selectedItem.group.key} ${selectedItem.key}`
+      : undefined;
+  useOnNewKey(selectedPlace, () => {
     virtualizer.scrollToIndex(selectedIndex, {
       align: scrolled.current ? "auto" : "start",
     });

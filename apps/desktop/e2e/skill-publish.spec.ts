@@ -337,8 +337,13 @@ test.describe("the first publish of a skill of this machine", () => {
     cli,
     page,
   }) => {
-    await openSkill(cli, page, "draft", sourcesWithoutDefault);
+    await openSkill(cli, page, "draft", sourcesWithoutDefault, ["draft"]);
     const shown = await openDialog(page, "draft");
+    // The message is there before the files are read.
+    await expect(shown).toContainText("Reading the files…");
+    await expect(
+      shown.getByRole("textbox", { name: "What changed" })
+    ).toHaveValue(summaries.draft);
     await expect(shown.getByRole("radio", { checked: true })).toHaveCount(0);
     const publish = shown.getByRole("button", { name: "Publish" });
     await expect(publish).toBeDisabled();

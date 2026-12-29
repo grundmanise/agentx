@@ -33,6 +33,7 @@ import {
 import { openSkill } from "#/screens/skills/open.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
+import { directChangesDeclined } from "#/screens/skills/publish.ts";
 import { renameArgs, renameHint } from "#/screens/skills/rename.ts";
 import { agentx, stopOnClose, usePending } from "#/store/runner.ts";
 import type { Outcome } from "#/store/runner.ts";
@@ -127,7 +128,7 @@ const RenameForm = ({ row }: { row: SkillRow }) => {
     if (outcome.cancelled) {
       return;
     }
-    setRefusal(refusalOf(outcome));
+    setRefusal(directChangesDeclined(outcome) ?? refusalOf(outcome));
     nameRef.current?.select();
   };
 

@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 
 import { ACME_ID, inventory, MINE_ID, showReads } from "./fixtures/publish.ts";
-import { ACME } from "./fixtures/skills.ts";
+import { ACME, MINE } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
@@ -113,6 +113,33 @@ test("a source that holds the name: the dialog stays open with the CLI's words",
   await dialog.getByRole("button", { name: "Move" }).click();
   await expect(dialog.getByRole("alert")).toHaveText(
     "git@github.com:me/own-skills.git already holds a skill called review."
+  );
+});
+
+test("a source that takes no direct changes: the dialog says so, and what a move that stopped halfway left", async ({
+  cli,
+  page,
+}) => {
+  await openSkill(cli, page, "changelog");
+  const dialog = await openMove(page, "changelog");
+  const refuse = (message: string) =>
+    cli.register(["skill", "move", "changelog", "--to", ACME_ID], {
+      events: [{ code: "refused", message, type: "error" }],
+      exitCode: 6,
+    });
+  const reason =
+    "declined main: pre-receive hook declined: error: GH006: Protected branch update failed for refs/heads/main.; error: Changes must be made through a pull request.";
+  refuse(`${ACME} ${reason}`);
+  await dialog.getByRole("button", { name: "Move" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "acme/skills does not take direct changes."
+  );
+  refuse(
+    `changelog is a skill of ${ACME} now, but ${MINE} still holds it too: ${MINE} ${reason}`
+  );
+  await dialog.getByRole("button", { name: "Move" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText(
+    `changelog is a skill of ${ACME} now, but ${MINE} still holds it too: me/own-skills does not take direct changes.`
   );
 });
 
