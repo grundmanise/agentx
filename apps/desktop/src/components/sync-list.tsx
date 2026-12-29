@@ -1,4 +1,4 @@
-// The parts of the sync popover that the title bar's status opens (DESIGN.md §6 "Publish status
+// The parts of the popover that the title bar's status opens (DESIGN.md §6 "Publish status
 // (title bar)"): the groups, which scroll when the window has no room for them all, a group of
 // skills under its caption, a row for each skill, a short line, and the footer that holds the
 // popover's button. Each is a closed part: it takes what it
@@ -94,7 +94,7 @@ export const SyncRow = ({
   );
 };
 
-/** One short line in the popover, such as what the synced state says. */
+/** One short line in the popover, such as that there is nothing to publish. */
 export const SyncNote = ({ children }: { children: ReactNode }) => (
   <p className="type-secondary text-text-muted m-0 px-2">{children}</p>
 );

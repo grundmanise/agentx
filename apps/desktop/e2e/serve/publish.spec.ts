@@ -95,7 +95,7 @@ const pane = (page: Page, name: string) =>
     .getByRole("region", { name: "Skill details" })
     .getByRole("article", { name });
 const syncPill = (page: Page) =>
-  page.getByRole("banner").getByRole("button", { name: /to publish|Synced/u });
+  page.getByRole("banner").getByRole("button", { name: /publish/u });
 
 const openSkill = async (page: Page, name: string) => {
   await page
@@ -182,18 +182,17 @@ test.describe("on a machine with a default source", () => {
 
     await syncPill(page).click();
     await page
-      .getByRole("dialog", { name: "Sync" })
+      .getByRole("dialog", { name: "Publish" })
       .getByRole("button", { exact: true, name: "Publish" })
       .click();
     await expect(toasts(page).getByText("Published 2 skills")).toBeVisible();
-    await expect(syncPill(page)).toHaveText("Synced");
+    await expect(syncPill(page)).toHaveText("All published");
     expect(await edited(machine)).toBe(0);
     for (const name of ["incident-notes", "standup-summary"]) {
       expect(inSource(machine, name)).toEqual(inLibrary(machine, name));
     }
     expect(commitsOf(machine, "incident-notes")).toBe(2);
     await expect(pane(page, "incident-notes").getByRole("note")).toHaveCount(0);
-    // The focus leaves the title bar's pill, whose tooltip says when the sources were checked.
     await openSkill(page, "incident-notes");
     await quiet(page);
     expect(journal(machine)).toEqual([]);

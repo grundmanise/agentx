@@ -1,31 +1,19 @@
-// The sync status at the right of the title bar: its states from the inventory, the popover it opens
-// with what there is to publish by source, the publish of the skills checked there, one at a time,
-// the dialog that edits how one is published, the setting that leaves new skills out, and when the
-// sources were last checked. Every click's command line is asserted as the mocked CLI recorded it.
+// The publish status at the right of the title bar: its states from the inventory, the popover it
+// opens with what there is to publish by source, the publish of the skills checked there, one at a
+// time, the dialog that edits how one is published, and the setting that leaves new skills out.
+// Every click's command line is asserted as the mocked CLI recorded it.
 import type { Page } from "@playwright/test";
 
 import type { PublishOutcome } from "#/cli/events.gen.ts";
 
-import {
-  inventoryOf,
-  launch,
-  sources,
-  syncedLibrary,
-} from "./fixtures/palette-publish.ts";
+import { launch } from "./fixtures/palette-publish.ts";
 import { ACME, MINE } from "./fixtures/skills.ts";
 import { expect, test } from "./harness/cli.ts";
 import type { MockCli } from "./harness/cli.ts";
 
-declare global {
-  interface Window {
-    /** Each pair of the sync status and the popover's check time the page drew, as a test records them. */
-    syncStates?: string[];
-  }
-}
-
 const status = (page: Page) =>
-  page.getByRole("banner").getByRole("button", { name: /publish|sync/iu });
-const popover = (page: Page) => page.getByRole("dialog", { name: "Sync" });
+  page.getByRole("banner").getByRole("button", { name: /publish/iu });
+const popover = (page: Page) => page.getByRole("dialog", { name: "Publish" });
 const group = (page: Page, name: string) =>
   popover(page).getByRole("region", { name });
 const toasts = (page: Page) => page.getByRole("region", { name: /^Messages/u });
@@ -169,41 +157,15 @@ test.describe("popover", () => {
     await expect(publishButton(page)).toBeDisabled();
   });
 
-  test("synced: says so, with when serve last checked, also when that check found nothing new", async ({
-    cli,
-    page,
-  }) => {
-    launch(cli, "synced", {
-      checked: new Date(Date.now() - 930_000).toISOString(),
-    });
-    await page.goto("/");
-    await expect(status(page)).toHaveText("Synced");
-    // Five and a half minutes ago: the status reads the clock once a minute.
-    await cli.serveEmit([
-      {
-        checked_at: new Date(Date.now() - 330_000).toISOString(),
-        type: "update_check",
-      },
-    ]);
-    await status(page).hover();
-    await expect(page.getByRole("tooltip")).toHaveText(
-      "Sources checked 5 minutes ago"
-    );
-    await status(page).click();
-    await expect(popover(page)).toContainText("Everything is synced");
-    await expect(popover(page)).toContainText("Sources checked 5 minutes ago");
-  });
-
-  test("synced, and no check ended yet: the popover and the tooltip name no time", async ({
+  test("with nothing to publish: All published, and the popover says so", async ({
     cli,
     page,
   }) => {
     launch(cli, "synced");
     await page.goto("/");
-    await status(page).hover();
-    await expect(page.getByRole("tooltip")).toHaveCount(0);
+    await expect(status(page)).toHaveText("All published");
     await status(page).click();
-    await expect(popover(page)).toHaveText("Everything is synced");
+    await expect(popover(page)).toHaveText("No skills to publish");
   });
 
   test("List new skills to publish off, in Settings: a new skill is neither counted nor listed", async ({
@@ -225,62 +187,6 @@ test.describe("popover", () => {
 
     await page.reload();
     await expect(status(page)).toHaveText("3 to publish");
-  });
-
-  test("what a check found comes with the time of that check, in one change", async ({
-    cli,
-    page,
-  }) => {
-    // Five and a half minutes ago: the status reads the clock once a minute.
-    launch(cli, "synced", {
-      checked: new Date(Date.now() - 330_000).toISOString(),
-    });
-    await page.goto("/");
-    await status(page).click();
-    await expect(popover(page)).toContainText("Sources checked 5 minutes ago");
-
-    // Each pair of the status and the popover's check time, as the page draws them from here on.
-    await page.evaluate(() => {
-      const seen: string[] = [];
-      window.syncStates = seen;
-      const record = () => {
-        const label = document.querySelector(
-          'header button[aria-expanded="true"]'
-        )?.textContent;
-        const checked = /Sources checked .*$/u.exec(
-          document.querySelector('[role="dialog"][aria-label="Sync"]')
-            ?.textContent ?? ""
-        )?.[0];
-        const state = `${label}, ${checked ?? "no time"}`;
-        if (seen.at(-1) !== state) {
-          seen.push(state);
-        }
-      };
-      record();
-      new MutationObserver(record).observe(document.body, {
-        attributes: true,
-        characterData: true,
-        childList: true,
-        subtree: true,
-      });
-    });
-    await cli.serveEmit([
-      {
-        ...inventoryOf(
-          syncedLibrary.map((entry) =>
-            entry.name === "notes" ? { ...entry, state: "modified" } : entry
-          ),
-          sources,
-          new Date().toISOString()
-        ),
-        scan_counter: 2,
-      },
-    ]);
-    await expect(checkbox(page, "notes")).toBeChecked();
-    expect(await page.evaluate(() => window.syncStates)).toEqual([
-      "Synced, Sources checked 5 minutes ago",
-      "1 to publish, no time",
-    ]);
   });
 });
 

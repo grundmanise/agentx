@@ -1,4 +1,4 @@
-// The machine the title bar's sync status and the palette tests run against: two edited skills of
+// The machine the title bar's publish status and the palette tests run against: two edited skills of
 // the user's own source and one of a source shared with others, which this machine can write to,
 // one skill of this machine, and one of a read-only source with an update the inventory offers.
 // Variants: nothing to publish, and no source to publish to. Inline events with only the fields the

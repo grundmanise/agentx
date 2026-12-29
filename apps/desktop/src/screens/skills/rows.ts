@@ -1,4 +1,4 @@
-// Every skill as a row: the Skills screen, the sidebar, the title bar's sync status and the palette
+// Every skill as a row: the Skills screen, the sidebar, the title bar's publish status and the palette
 // read every skill through the same projection (src/screens/skills/projection.ts), so
 // they count and name skills as the list does.
 

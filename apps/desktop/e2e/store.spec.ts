@@ -12,7 +12,7 @@ const launchLines = [
 const value = (page: Page, term: string) =>
   page.getByLabel(term, { exact: true });
 
-// The title bar's sync status is a status region too, for screen readers alone: the bar is the
+// The title bar's publish status is a status region too, for screen readers alone: the bar is the
 // one on screen.
 const staleBar = (page: Page) =>
   page.getByRole("status").and(page.locator(":not(.sr-only)"));

@@ -153,9 +153,9 @@ _Avoid_: sync, share, upload
 Taking a skill from its source to another, `agentx skill move <name> --to <url|id>`: one commit adds it to `skills/<name>` in the other source, then one deletes its folder from the source it leaves. On this machine it is another logical asset from then on, with the same skill folder, placements and sets. A skill of this machine is published, not moved.
 _Avoid_: transfer, migrate
 
-**Sync status**:
-Whether there are skills to publish, or synced when there are none: the skills of the sources the user can write to with edits not published, and the skills of this machine, unless the desktop app's settings leave those out. Shown at the right of the desktop app's title bar. A state, never an action: publishing and updating stay the user's explicit actions.
-_Avoid_: published, up to date
+**Publish status**:
+Whether there are skills to publish, or all are published: the skills of the sources the user can write to with edits not published, and the skills of this machine, unless the desktop app's settings leave those out. Shown at the right of the desktop app's title bar. A state, never an action: publishing and updating stay the user's explicit actions.
+_Avoid_: sync status, up to date
 
 **Update check**:
 Fetching the sources the managed skills came from, a forked skill's upstream included, and comparing each skill's base version with what its source holds now, by tree id; a fork's base version is the import commit its history names, whatever its own commits changed. It records what it found and never applies anything: a newer version becomes the skill's update candidate. Run by hand with `agentx skill check-updates`, and by the desktop app when it launches, where the same pass also fetches every other added source, so that browsing and search see what the sources hold now. While it is open, the app checks the sources this machine can write to every 10 minutes, and fetches only one that changed.

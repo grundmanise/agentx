@@ -1,9 +1,8 @@
-// The sync status at the right of the title bar, once there is a source this machine can publish to:
+// The publish status at the right of the title bar, once there is a source this machine can publish to:
 // how many skills there are to publish, those with edits and, unless Settings leaves them out, those
-// never published, or that it is synced. A click opens a popover that lists them by the source they
+// never published, or that all are published. A click opens a popover that lists them by the source they
 // go to, each with a checkbox and Edit, which opens the Publish dialog on it. Publish publishes the
-// checked ones. While synced it says when the sources were last checked, and it runs no check
-// itself: serve checks on its own, and Check updates on the Skills screen checks by hand.
+// checked ones. What there is to pull shows elsewhere: the sidebar's update pill.
 import { useState } from "react";
 
 import { MorphButton } from "#/components/morph-button.tsx";
@@ -24,9 +23,7 @@ import {
   PopoverTrigger,
 } from "#/components/ui/popover.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
-import { formatAgo } from "#/lib/dates.ts";
 import { useListNewSkills } from "#/lib/list-new-skills.ts";
-import { useNow } from "#/lib/now.ts";
 import { shortSource } from "#/screens/skills/projection.ts";
 import { EditPublishDialog } from "#/screens/skills/publish-dialog.tsx";
 import {
@@ -83,45 +80,31 @@ export const PublishStatus = () => {
   const publishing = usePending(PUBLISH_ALL);
   const progress = usePublishProgress();
   const rim = usePublishRim();
-  const lastChecked = useAppStore((s) => s.inventory?.updates_checked);
-  const now = useNow();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | undefined>();
   if (items === undefined) {
     return null;
   }
-  const synced = items.length === 0;
+  const published = items.length === 0;
   const checkedItems = items.filter((item) => item.checked);
   const edit = items.find((item) => item.row.key === editing);
-  const ago =
-    lastChecked === undefined ? undefined : formatAgo(lastChecked, now);
-  const lastCheck = ago === undefined ? undefined : `Sources checked ${ago}`;
-  const label = synced ? "Synced" : `${items.length} to publish`;
+  const label = published ? "All published" : `${items.length} to publish`;
   return (
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <StatusButton
-            tone={synced ? "synced" : "pending"}
+            tone={published ? "published" : "pending"}
             label={publishing ? publishingLabel(progress) : label}
-            // The tooltip would cover the popover, and says nothing while the publish runs.
-            tooltip={
-              publishing || open || !synced || lastCheck === undefined
-                ? []
-                : [lastCheck]
-            }
             busy={publishing}
             rim={rim}
             onRimSettled={settlePublishRim}
             track="sync.open"
           />
         </PopoverTrigger>
-        <PopoverContent aria-label="Sync" placement="below-end" width="fit">
-          {synced ? (
-            <>
-              <SyncNote>Everything is synced</SyncNote>
-              {lastCheck !== undefined && <SyncNote>{lastCheck}</SyncNote>}
-            </>
+        <PopoverContent aria-label="Publish" placement="below-end" width="fit">
+          {published ? (
+            <SyncNote>No skills to publish</SyncNote>
           ) : (
             <SyncGroups>
               {groupsOf(items).map(([url, group]) => (
@@ -150,7 +133,7 @@ export const PublishStatus = () => {
               ))}
             </SyncGroups>
           )}
-          {!synced && (
+          {!published && (
             <SyncFooter>
               <MorphButton
                 morph={publishing}

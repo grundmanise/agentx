@@ -488,6 +488,24 @@ test.describe("Check updates", () => {
     await expect(checkButton(page)).toHaveAttribute("aria-busy", "false");
   });
 
+  test("its tooltip says when serve last checked, also when that check found nothing new", async ({
+    cli,
+    page,
+  }) => {
+    await open(cli, page, "pdf", []);
+    // Five and a half minutes ago: the tooltip reads the clock once a minute.
+    await cli.serveEmit([
+      {
+        checked_at: new Date(Date.now() - 330_000).toISOString(),
+        type: "update_check",
+      },
+    ]);
+    await checkButton(page).hover();
+    await expect(page.getByRole("tooltip")).toHaveText(
+      "Check updatesLast checked 5 minutes ago"
+    );
+  });
+
   test("nothing new: All skills are up to date, and the updates the inventory offered are gone with the scan that follows", async ({
     cli,
     page,
