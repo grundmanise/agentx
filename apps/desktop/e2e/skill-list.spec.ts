@@ -122,6 +122,27 @@ test("the list is as the user left it after another screen: its selection and wh
   expect(await list(page).evaluate((nav) => nav.scrollTop)).toBe(scrolled);
 });
 
+test("a click on a row leaves the list where it is, also right after it scrolled", async ({
+  cli,
+  page,
+}) => {
+  await openAt(cli, page, unmanagedSkillName(20));
+  const below = row(page, unmanagedSkillName(24));
+  await expect(below).toBeAttached();
+  await expect(below).not.toBeInViewport();
+  await page.waitForTimeout(200);
+  // The click comes before the list's scroll event, as it does on a busy page.
+  const scrolled = await below.evaluate((button: HTMLElement) => {
+    button.scrollIntoView({ block: "center" });
+    const top = button.closest("nav")?.scrollTop;
+    button.click();
+    return top;
+  });
+  await expect(below).toHaveAttribute("aria-current", "true");
+  await expect(pane(page, unmanagedSkillName(24))).toBeVisible();
+  expect(await list(page).evaluate((nav) => nav.scrollTop)).toBe(scrolled);
+});
+
 test("the selected skill comes into view when it goes to another group, such as the source it is published to", async ({
   cli,
   page,
