@@ -23,6 +23,7 @@ const buttonVariants = cva(
         variant: [
           "accent",
           "danger",
+          "danger-quiet",
           "filter",
           "filter-active",
           "filter-chip",
@@ -88,6 +89,9 @@ const buttonVariants = cva(
         column: "text-table-header-text hover:text-text-primary",
         danger:
           "text-button-danger-text bg-button-danger-bg hover:bg-button-danger-hover font-medium",
+        // What opens a confirm dialog for a step that cannot be undone: red only under the pointer.
+        "danger-quiet":
+          "bg-button-secondary-bg text-button-secondary-text hover:bg-button-danger-hover hover:text-button-danger-text font-medium",
         // The Filter button (DESIGN.md §2.2 "Filter row"): `filter.bg` at rest, `filter.active-bg`
         // in `filter.active-text` while any filter is applied.
         filter:

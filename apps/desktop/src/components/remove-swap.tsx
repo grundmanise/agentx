@@ -27,7 +27,7 @@ export const RemoveSwap = ({
     aria-busy={busy ? true : undefined}
     disabled={busy}
     onClick={onClick}
-    className="group/swap rounded-pill focus-visible:outline-shell-focus-ring grid h-8 cursor-pointer items-center justify-items-end px-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid disabled:cursor-default"
+    className="group/swap rounded-button focus-visible:outline-shell-focus-ring grid h-8 cursor-pointer items-center justify-items-end px-1.5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-solid disabled:cursor-default"
   >
     {/* Both words share one grid cell, so the button is as wide as the longer one and the row
         never moves when they swap. */}

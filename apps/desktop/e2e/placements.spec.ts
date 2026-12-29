@@ -1,4 +1,4 @@
-// The controls of the Skills detail pane that change where a skill is: the AGENTS rows, the
+// The controls of the Skills detail pane that change where a skill is: the Agents rows, the
 // banners' buttons and Remove. Each runs exactly one command line, which the mocked CLI records,
 // and shows pending until the command ends and serve answers the refresh that follows.
 import type { Locator, Page } from "@playwright/test";
@@ -49,7 +49,7 @@ const pane = (page: Page, name: string) =>
     .getByRole("article", { name });
 const chip = (article: Locator, name: string) =>
   article.getByRole("switch", { exact: true, name });
-/** Opens the AGENTS list of the skill in `article`, which starts collapsed. */
+/** Opens the Agents list of the skill in `article`, which starts collapsed. */
 const openAgents = async (article: Locator) => {
   await article.getByRole("button", { name: /^Agents \d+ of \d+$/u }).click();
 };
@@ -448,7 +448,7 @@ test.describe("agent rows", () => {
   });
 });
 
-/** The names of the logos in the collapsed AGENTS, in order. */
+/** The names of the logos in the collapsed Agents, in order. */
 const logosInView = async (article: Locator) =>
   await article
     .getByRole("region", { name: "Agents" })

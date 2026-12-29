@@ -41,7 +41,7 @@ export const DETACH_HUB_LABEL = "detach hub";
 
 /** A confirmation: its title, its warning, Cancel and the button that goes ahead. */
 
-const LINE = "The Git repository skills publish to.";
+const LINE = "The Git repository skills publish to";
 const Confirm = ({
   open,
   onOpenChange,
@@ -269,7 +269,7 @@ const HubRow = ({ url, readOnly }: { url: string; readOnly: boolean }) => {
             </Button>
             <MorphButton
               morph={busy}
-              variant="danger"
+              variant="danger-quiet"
               size="sm"
               track="settings.hub-unlink"
               disabled={busy}

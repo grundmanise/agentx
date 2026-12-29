@@ -85,7 +85,7 @@ export const Progress = ({
       aria-label={label}
       value={Math.round(clamp(succeeded ?? value) * 100)}
       className={cn(
-        "rounded-pill h-progress flex w-full overflow-hidden",
+        "rounded-progress h-progress flex w-full overflow-hidden",
         ended ? "bg-progress-failed" : "bg-progress-track"
       )}
     >

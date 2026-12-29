@@ -121,7 +121,7 @@ const nameHas = (needle: string) => (r: ScanRow) =>
 test.describe("on a machine with 40 agents and 330 skills", () => {
   test.use({ preset: "heavy" });
 
-  test("the name filter, SHOW, AGENTS, the sort and j and k keep the rows agentx scan computes", async ({
+  test("the name filter, SHOW, Agents, the sort and j and k keep the rows agentx scan computes", async ({
     machine,
     page,
   }) => {

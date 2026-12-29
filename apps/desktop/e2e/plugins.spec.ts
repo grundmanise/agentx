@@ -71,7 +71,7 @@ test("the list groups the plugins by agent, and the first one opens with its det
   // The version, in `text.hint`, keeps 4.5:1 on the selected row.
   await expect(list(page).getByText("1.4.0", { exact: true })).toHaveCSS(
     "color",
-    "rgb(134, 134, 142)"
+    "rgb(139, 139, 147)"
   );
 
   // The open plugin: its icon, name and version, the details under them, then a tab for each of
