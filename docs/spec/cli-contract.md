@@ -104,6 +104,7 @@ Every run emits exactly one `result` as its last stdout event, after any `error`
 | `config.exists` | boolean | whether the file is there |
 | `config.error` | string | why the file cannot be read or edited, such as the line it does not parse at; absent otherwise, and `options` then holds no value |
 | `config.options` | array | every option and group of the schema the client's maker publishes and every other one the file sets, by name, each group followed by what is in it; only what the file sets for a client without a published schema |
+| `options_in_app` | boolean | `true` when the client is an app that keeps its other options in itself, where agentx cannot read them, as Grok Build does; absent otherwise |
 | `instructions` | array | its global instructions files that exist, in the order the client reads them, with the file agentx would make first when there is none |
 | `instructions[].path` | string | the file |
 | `instructions[].exists` | boolean | whether it is there |
