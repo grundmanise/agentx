@@ -187,7 +187,6 @@ func TestPublishANewSkillRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := h.newSourceRepo("team", true)
-	h.withIdentity("Ada Lovelace", "ada@example.com")
 	s.skill("tools/alpha", "alpha", "Another skill", nil)
 	s.skill("skills/delta-tools", "delta", "Another skill", nil)
 	s.write("skills/beta/README.md", "no skill\n")
@@ -196,6 +195,10 @@ func TestPublishANewSkillRefusals(t *testing.T) {
 	for _, name := range []string{"alpha", "beta", "gamma", "delta"} {
 		h.mustRun("skill", "new", name)
 	}
+	nobody := h.run("skill", "publish", "gamma", "--to", s.url)
+	equal(t, "exit", nobody.exit, exitRefused.exit)
+	contains(t, "stderr", nobody.stderr, "then run 'agentx skill publish gamma --to "+s.url+"' again")
+	h.withIdentity("Ada Lovelace", "ada@example.com")
 
 	for _, tt := range []struct {
 		args []string

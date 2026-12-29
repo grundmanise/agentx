@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -36,6 +37,7 @@ import (
 type publishState struct {
 	name         string
 	done         string     // what the command does to the skill: published, renamed or removed
+	again        string     // the command that runs a publish again, when it is not the plain one
 	library      string     // the library directory, for the refusal of a skill it does not hold
 	held         bool       // the library holds the skill's directory
 	readable     bool       // the import branch records a version agentx can read
@@ -58,7 +60,7 @@ type publishState struct {
 // under the user's own name, never the machine's. Nil is a skill whose
 // edits can be judged. Only a publish is told what to run next. Pure.
 func publishRefusal(st publishState) *failure {
-	again := "run '" + publishCommand(st.name) + "' again"
+	again := "run '" + cmp.Or(st.again, publishCommand(st.name)) + "' again"
 	hint := func(h string) string {
 		if st.done != donePublished {
 			return ""
@@ -238,7 +240,7 @@ func (inv *invocation) openSkill(ctx context.Context, p *publishing) (theirs, im
 	switch rec := records[p.name]; {
 	case rec.Commit != p.rec.Commit:
 		return "", "", refuse(exitRefused, p.name+" changed while it was being "+p.done+", so nothing was "+p.done,
-			p.hint("run '"+publishCommand(p.name)+"' again to publish it as it is now"))
+			p.hint("run '"+p.again+"' again to publish it as it is now"))
 	case rec.UpstreamRemoved != "":
 		return "", "", refuse(exitRefused, shownURL(url)+" no longer holds "+p.name+", so it cannot be "+p.done,
 			p.hint("run '"+checkUpdatesCommand+"' once the source holds it again, then publish again"))
@@ -337,7 +339,7 @@ func (inv *invocation) writePublish(ctx context.Context, p *publishing) *failure
 	case errors.Is(err, gitx.ErrUnpublishable):
 		what := strings.TrimPrefix(err.Error(), gitx.ErrUnpublishable.Error()+": ")
 		return refuse(exitRefused, what+", which a publish never pushes, so "+p.name+" was not published",
-			"replace it with the file it leads to, or remove it, then run '"+publishCommand(p.name)+"' again")
+			p.hint("replace it with the file it leads to, or remove it, then run '"+p.again+"' again"))
 	case err != nil:
 		return inv.publishFailure(storeFailure(err))
 	}
@@ -428,7 +430,7 @@ func (inv *invocation) importPublished(ctx context.Context, p *publishing, commi
 		}
 	}
 	return refuse(exitRefused, path+" cannot be published: agentx installs skills without it, so "+p.name+" was not published",
-		"move it out of the skill, then run '"+publishCommand(p.name)+"' again")
+		p.hint("move it out of the skill, then run '"+p.again+"' again"))
 }
 
 // pushPublish pushes the commit judgePublish wrote, see pushCommit: a branch
@@ -520,12 +522,12 @@ func (inv *invocation) finishPublish(ctx context.Context, p *publishing, outcome
 		f := inv.publishFailure(err)
 		return inv.reportPublish(ctx, p, outcome, refuse(f.status, shownURL(p.entry.URL)+" holds "+sanitised(name)+" now, but this machine still has it from "+
 			shownURL(p.from.Source)+", which holds it too: "+f.message, ""))
-	case errors.Is(err, home.ErrMovedBeforeApply):
+	case !p.first && errors.Is(err, home.ErrMovedBeforeApply):
 		inv.out.warnWith(sanitised(name)+" changed while it was being published, so its import branch did not move",
 			"run '"+checkUpdatesCommand+"' and '"+skillCommand("update", name)+"' to take the published version in")
-	case errors.Is(err, home.ErrLocked), errors.Is(err, home.ErrRecovery):
+	case errors.Is(err, home.ErrLocked), errors.Is(err, home.ErrRecovery), errors.Is(err, home.ErrMovedBeforeApply):
 		inv.out.warnWith(shownURL(p.rec.Import.Source)+" holds what "+sanitised(name)+" published, but its import branch was not moved: "+err.Error(),
-			"run '"+publishCommand(name)+"' again to record it")
+			p.hint("run '"+p.again+"' again to record it"))
 	case err != nil:
 		return mutationFailure(err)
 	}

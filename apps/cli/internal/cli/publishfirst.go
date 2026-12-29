@@ -50,6 +50,9 @@ func (inv *invocation) publishTarget(ctx context.Context, arg string) (entry hom
 func (inv *invocation) publishFirst(ctx context.Context, p *publishing, entry home.Source) error {
 	name, rec := p.name, p.rec
 	p.entry, p.first = entry, true
+	if !entry.Default {
+		p.again += " --to " + shellWord(entry.URL)
+	}
 	site, err := inv.forkSiteOf(ctx, p.gitDir, rec)
 	if err != nil {
 		return err
@@ -63,7 +66,7 @@ func (inv *invocation) publishFirst(ctx context.Context, p *publishing, entry ho
 	config := inv.git.ReadUserConfig(ctx, p.gitDir)
 	inv.excludes.Do(func() { inv.excludesPath = config.ExcludesFile })
 	p.ident = config.Ident.Sanitised()
-	if f := publishRefusal(publishState{name: name, done: p.done, held: true, readable: true, added: true, url: entry.URL,
+	if f := publishRefusal(publishState{name: name, done: p.done, again: p.again, held: true, readable: true, added: true, url: entry.URL,
 		pending: inv.mergePending(name), unrecordable: tree.Unrecordable, libPath: site.folder, ident: p.ident}); f != nil {
 		return f
 	}

@@ -26,10 +26,11 @@ export const notFetched = (sources: readonly Source[]) =>
   sources.filter((s) => s.commit === undefined);
 
 /**
- * The `source add` that adds `source` again as the settings hold it: the URL with `#<pin>` when it
- * is pinned.
+ * The `source add` that adds `source` again as the settings hold it: its address, over SSH or HTTPS,
+ * with `#<pin>` when it is pinned.
  */
 export const sourceAddArgs = (source: Source): string[] => {
+  const url = source.address ?? source.url;
   const pin = source.pin ?? "";
-  return ["source", "add", pin === "" ? source.url : `${source.url}#${pin}`];
+  return ["source", "add", pin === "" ? url : `${url}#${pin}`];
 };

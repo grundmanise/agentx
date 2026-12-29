@@ -12,6 +12,7 @@ import {
   imported,
   LIBRARY,
   WORK,
+  WORK_SSH,
   nothingNew,
   SNAPSHOT,
   sourcesAfterImport,
@@ -166,7 +167,7 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
   cli.answersRefreshes = false;
   cli.answerOpenDialog(SNAPSHOT);
   cli.register(["snapshot", "apply", SNAPSHOT, "--yes"], { events: imported });
-  const workAdd = cli.register(["source", "add", WORK], {
+  const workAdd = cli.register(["source", "add", WORK_SSH], {
     events: [{ id: "s-work", type: "source", url: WORK }],
     holdAfter: 0,
   });
@@ -218,7 +219,7 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
     .poll(() => later(cli))
     .toEqual([
       ["snapshot", "apply", SNAPSHOT, "--yes", "--json"],
-      ["source", "add", WORK, "--json"],
+      ["source", "add", WORK_SSH, "--json"],
     ]);
   await expect(applyButton).toBeDisabled();
   await expect(applyButton).toHaveAttribute("aria-busy", "true");
@@ -238,7 +239,7 @@ test("applies the picked snapshot after its confirm, adds the sources it names w
   await expect(applyButton).toBeEnabled();
   expect(later(cli)).toEqual([
     ["snapshot", "apply", SNAPSHOT, "--yes", "--json"],
-    ["source", "add", WORK, "--json"],
+    ["source", "add", WORK_SSH, "--json"],
     ["source", "add", `${TEAM}#v2`, "--json"],
   ]);
   // A skipped skill carries the CLI's reason as its tooltip and description.

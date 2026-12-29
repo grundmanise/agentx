@@ -8,6 +8,7 @@ import type { InlineEvent } from "../harness/cli.ts";
 export const LIBRARY = "/home/me/.agentx/skills";
 const MINE = "https://github.com/me/own-skills";
 export const WORK = "https://github.com/me/work-skills";
+export const WORK_SSH = "git@github.com:me/work-skills.git";
 export const TEAM = "https://github.com/team/skills";
 export const VENDOR = "https://github.com/vendor/skills";
 
@@ -38,6 +39,7 @@ export const sourcesBefore: Source[] = [
  */
 export const sourcesAfterImport: Source[] = [
   {
+    address: WORK_SSH,
     id: "s-work",
     last_fetched: "2026-11-01T09:00:00Z",
     url: WORK,

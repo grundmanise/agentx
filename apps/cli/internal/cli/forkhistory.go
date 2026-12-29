@@ -24,9 +24,9 @@ func newSkillHistoryCommand(inv *invocation) *cobra.Command {
 			"first parent.\n\n" +
 			"For a skill of a source you can write to, fetch the source's history and list\n" +
 			"the commits of its branch that changed the skill's folder, newest first, the\n" +
-			"installed one marked. For a skill of a read-only source, or when the source\n" +
-			"cannot be reached, list the versions this machine installed, newest first,\n" +
-			"each with when it was added or updated here. Your skills are not changed.",
+			"installed one marked. For a skill of a read-only source, or when no history of\n" +
+			"the source could be fetched, list the versions this machine installed, newest\n" +
+			"first, each with when it was added or updated here. Your skills are not changed.",
 		Example: examples(
 			"agentx skill history release-notes", "every commit, newest first",
 		),
