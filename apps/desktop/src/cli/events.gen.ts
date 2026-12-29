@@ -818,6 +818,12 @@ export interface FolderImportEvent {
   as?: string;
 }
 
+export interface UpdateCheckEvent {
+  type: "update_check";
+  schema_version: number;
+  checked_at: string;
+}
+
 export interface StartupDoneEvent {
   type: "startup_done";
   schema_version: number;
@@ -869,6 +875,7 @@ export type CliEvent =
   | DoctorEvent
   | AdoptionEvent
   | FolderImportEvent
+  | UpdateCheckEvent
   | StartupDoneEvent
   | ListeningEvent
   | OperationEvent

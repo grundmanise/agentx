@@ -62,6 +62,7 @@ var eventTypes = []struct {
 	{"doctor", doctorEvent{}},
 	{"adoption", adoptionEvent{}},
 	{"folder_import", folderImportEvent{}},
+	{"update_check", updateCheckEvent{}},
 	{"startup_done", startupDoneEvent{}},
 	{"listening", listeningEvent{}},
 }

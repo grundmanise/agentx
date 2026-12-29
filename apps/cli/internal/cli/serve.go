@@ -25,12 +25,27 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/vercel"
 )
 
+// updateCheckEvent says when a check of the writable sources that found
+// nothing new ended, see serveChecks.writable, since no inventory follows
+// it: home.SetChecked then holds that time. A check that fetched emits none:
+// the inventory that follows carries its time as updates_checked, with what
+// it found.
+type updateCheckEvent struct {
+	event
+	CheckedAt string `json:"checked_at"` // when the check ended, RFC 3339 in UTC
+}
+
 // startupDoneEvent says that the work the serve child runs at start has
 // ended: the update check at start and the maintenance after it. From then
 // on nothing it runs at start holds the lock.
 type startupDoneEvent struct {
 	event
 }
+
+// writableCheckEvery is how long the serve child waits, once the report of
+// one check is made, before it checks the writable sources, see
+// serveChecks.writable. A test shortens it.
+var writableCheckEvery = 10 * time.Minute
 
 func newServeCommand(inv *invocation) *cobra.Command {
 	return &cobra.Command{
@@ -125,13 +140,16 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 		return err
 	}
 	defer door.close()
+	checks := &serveChecks{inv: inv, requests: methods.requests, failing: map[string]bool{}}
 	return serve.Run(ctx, serve.Options{
-		Scan:     inv.serveScan,
-		Index:    inv.sourceIndex,
-		Watch:    inv.watched(),
-		Requests: methods.requests,
-		Check:    inv.startupCheck(methods.requests),
-		Jobs:     []serve.Job{inv.maintenanceJob, inv.schemasJob},
+		Scan:         inv.serveScan,
+		Index:        inv.sourceIndex,
+		Watch:        inv.watched(),
+		Requests:     methods.requests,
+		Check:        checks.startup,
+		Recheck:      checks.writable,
+		RecheckEvery: writableCheckEvery,
+		Jobs:         []serve.Job{inv.maintenanceJob, inv.schemasJob},
 		StartupDone: func() {
 			inv.out.emit(startupDoneEvent{event: newEvent("startup_done")})
 		},
@@ -157,8 +175,21 @@ func (inv *invocation) serveFailed(err error) {
 	inv.out.fail(f)
 }
 
-// startupCheck is the update check the serve child runs once, as soon as its
-// initial inventory is out: the check skill check-updates runs, over every
+// serveChecks are the update checks of the serve child: the check of every
+// source it runs once, as soon as its initial inventory is out, see
+// startup, and the check of the writable sources it repeats while it runs,
+// see writable. serve runs one at a time and makes each report on its
+// loop's goroutine, so failing needs no lock.
+type serveChecks struct {
+	inv      *invocation
+	requests *serve.Requests // what asks the loop for the rescan after a check that fetched
+	// failing holds each source the last check of it could not fetch, by
+	// canonical URL: the check that starts failing warns, and those after it
+	// stay quiet until one succeeds again.
+	failing map[string]bool
+}
+
+// startup is the check skill check-updates runs, over every
 // source of the settings rather than only the sources a managed skill came
 // from, so that one pass fetches each source once, whether or not a skill
 // was installed from it, and the source index follows what they hold now. It
@@ -173,14 +204,99 @@ func (inv *invocation) serveFailed(err error) {
 // candidates, the markers and the time it ended, goes out also when serve
 // cannot watch for changes, and the source index follows every source ref it
 // moved. A scan that fails is reported as every rescan's is.
-func (inv *invocation) startupCheck(requests *serve.Requests) serve.Job {
-	return func(ctx context.Context) func() {
-		rep, err := inv.checkUpdates(ctx, true, "")
-		if err == nil && len(rep.refreshed) > 0 {
-			_, _ = requests.Refresh(ctx)
-		}
-		return func() { inv.reportServeCheck(rep, err) }
+func (c *serveChecks) startup(ctx context.Context) func() {
+	rep, err := c.inv.checkUpdates(ctx, true, "")
+	if err == nil && len(rep.refreshed) > 0 {
+		_, _ = c.requests.Refresh(ctx)
 	}
+	return func() {
+		c.inv.reportServeCheck(rep, err)
+		for _, cf := range rep.failures {
+			if cf.fetch {
+				c.failing[cf.source] = true
+			}
+		}
+	}
+}
+
+// writable is the check the serve child repeats while it runs, see
+// writableCheckEvery: what others, or another machine, published to the
+// sources this machine can write to. Each is asked with one ls-remote, see
+// source.Moved, and only one that moved is fetched and compared, see
+// checkUpdates. With no writable source it runs no git and reports nothing.
+//
+// A check that reached every one of them records when it ended, see
+// home.SetChecked. One that fetched then asks for a scan and waits for it,
+// as startup does, and the inventory carries that time. One that found
+// nothing new takes no lock, asks for no scan and emits an update_check
+// with that time instead. A source that starts failing is a warning, see
+// serveChecks.failing.
+func (c *serveChecks) writable(ctx context.Context) func() {
+	inv := c.inv
+	s, err := inv.loadSettings()
+	if err != nil {
+		return nil // the scan says so
+	}
+	type sourceCheck struct {
+		url    string
+		rep    checkReport
+		err    error
+		failed bool // the source was not reached, or its check failed as a whole
+	}
+	var checks []sourceCheck
+	reached, fetched := true, false
+	for _, entry := range s.Sources {
+		if entry.Access != home.AccessWritable {
+			continue
+		}
+		rep, err := inv.checkMoved(ctx, entry)
+		failed := err != nil || slices.ContainsFunc(rep.failures, func(cf checkFailure) bool { return cf.fetch })
+		checks = append(checks, sourceCheck{url: entry.URL, rep: rep, err: err, failed: failed})
+		reached = reached && !failed
+		fetched = fetched || len(rep.refreshed) > 0
+	}
+	if len(checks) == 0 {
+		return nil
+	}
+	at := time.Now()
+	if reached {
+		if err := home.SetChecked(inv.dirs.Home, at); err != nil {
+			inv.out.debugf("recording when the sources were checked: %v", err)
+			reached = false
+		}
+	}
+	if fetched {
+		_, _ = c.requests.Refresh(ctx)
+	}
+	return func() {
+		for _, check := range checks {
+			if !check.failed || !c.failing[check.url] {
+				inv.reportServeCheck(check.rep, check.err)
+			}
+			c.failing[check.url] = check.failed
+		}
+		if reached && !fetched {
+			inv.out.emit(updateCheckEvent{event: newEvent("update_check"), CheckedAt: at.UTC().Format(time.RFC3339)})
+			inv.out.print(inv.out.paint(heading, "check"), ": ", inv.out.paint(okStyle, "ok"))
+		}
+	}
+}
+
+// checkMoved is the update check of the one source entry names, made only
+// when the source moved since its last fetch, see source.Moved; otherwise
+// its report is empty. A source that cannot be asked is reported as a fetch
+// of it that failed.
+func (inv *invocation) checkMoved(ctx context.Context, entry home.Source) (checkReport, error) {
+	src := sourceOf(entry)
+	moved, err := source.Moved(ctx, inv.git, inv.dirs.Home, src)
+	if err != nil {
+		f := fetchRefused(source.Result{Source: src, Err: err})
+		return checkReport{failures: []checkFailure{{source: entry.URL, fetch: true, f: f}}}, nil
+	}
+	if !moved {
+		return checkReport{}, nil
+	}
+	return inv.checkUpdates(ctx, true, entry.URL)
 }
 
 // reportServeCheck reports what an update check of the serve child found,

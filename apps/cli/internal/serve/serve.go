@@ -29,8 +29,8 @@ const (
 var ErrWatch = errors.New("cannot watch for changes")
 
 // Options wires one serve loop to the command that runs it: how to scan and
-// how to report. Check runs on a goroutine of its own, and the report it
-// returns is called from the loop's goroutine, as every other
+// how to report. Check and Recheck run on a goroutine of their own, and the
+// report each returns is called from the loop's goroutine, as every other
 // report function is.
 type Options struct {
 	Scan  func(ctx context.Context) (scan.Inventory, error)                              // one whole scan; ctx bounds its wait for the lock
@@ -45,6 +45,13 @@ type Options struct {
 	// nothing to report. nil checks nothing. The jobs start once its report
 	// is made, see Jobs.
 	Check Job
+	// Recheck is the check serve repeats while it runs, off the loop's
+	// goroutine as Check is: RecheckEvery after the report of Check is
+	// made, or after the first inventory when Check is nil, and again
+	// RecheckEvery after each report of its own. So it never runs beside
+	// itself or beside Check. nil repeats nothing.
+	Recheck      Job
+	RecheckEvery time.Duration
 	// Jobs are the other jobs serve runs once at start, such as the
 	// maintenance of the repositories: after the report of Check, or after
 	// the first inventory when Check is nil, so that none of them runs
@@ -153,10 +160,11 @@ func (r *Requests) Listing(ctx context.Context, url string) (source.Indexed, boo
 }
 
 // Job is one job serve runs off the loop's goroutine, once the first
-// inventory is out, once: Check, and then each of Jobs, beside each other.
-// The report a run returns, nil for nothing to report, is made on the
-// loop's goroutine, where every other report is. Run waits for a run still
-// going, stopped by its context, before it returns.
+// inventory is out: the checks, see Check and Recheck, and each of Jobs
+// once, beside each other, see Jobs. The report a run returns, nil
+// for nothing to report, is made on the loop's goroutine, where every other
+// report is. Run waits for a run still going, stopped by its context,
+// before it returns.
 type Job func(ctx context.Context) (report func())
 
 // Run serves until ctx is done. It reports what fails through Fail and
@@ -213,8 +221,9 @@ func Run(ctx context.Context, o Options) (err error) {
 	// rescan may not wait for it: each once, as soon as the first inventory
 	// is out, which is after the initial scan unless that one failed. The
 	// report of one that ended comes back over ended and is made here,
-	// where every other report is. Check reports over checked instead, which
-	// is what starts the jobs.
+	// where every other report is. The checks, Check and then Recheck over
+	// and over, report over checked instead, which is what times the next
+	// one: one check at a time, the next timed from the report of the last.
 	ended, checked := make(chan func()), make(chan func())
 	start := func(job Job, done chan<- func()) {
 		checking.Add(1)
@@ -228,11 +237,12 @@ func Run(ctx context.Context, o Options) (err error) {
 			}
 		}()
 	}
-	jobsStarted := false
+	var recheckC <-chan time.Time
+	jobsStarted, othersStarted := false, false
 	// starting counts the work at start that has not reported yet: the
 	// update check, and each job. Once none is left, StartupDone says so.
-	starting := 0
-	if o.Check != nil {
+	checkStarting, starting := o.Check != nil, 0
+	if checkStarting {
 		starting++
 	}
 	for _, job := range o.Jobs {
@@ -246,6 +256,10 @@ func Run(ctx context.Context, o Options) (err error) {
 		}
 	}
 	startOthers := func() {
+		if othersStarted {
+			return
+		}
+		othersStarted = true
 		for _, job := range o.Jobs {
 			if job != nil {
 				start(job, ended)
@@ -260,9 +274,12 @@ func Run(ctx context.Context, o Options) (err error) {
 		if starting == 0 {
 			startupDone()
 		}
-		if o.Check != nil {
+		switch {
+		case o.Check != nil:
 			start(o.Check, checked)
 			return
+		case o.Recheck != nil:
+			recheckC = time.After(o.RecheckEvery)
 		}
 		startOthers()
 	}
@@ -343,7 +360,16 @@ func Run(ctx context.Context, o Options) (err error) {
 				report()
 			}
 			startOthers()
-			reported()
+			if o.Recheck != nil {
+				recheckC = time.After(o.RecheckEvery)
+			}
+			if checkStarting {
+				checkStarting = false
+				reported()
+			}
+		case <-recheckC:
+			recheckC = nil
+			start(o.Recheck, checked)
 		}
 	}
 }

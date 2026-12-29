@@ -265,7 +265,7 @@ func checkRefusal(failures []checkFailure) error {
 }
 
 // checkUpdates is the update check, which skill check-updates runs and the
-// serve child runs once at start. It fetches every source a managed skill
+// serve child runs at start and for a writable source that moved. It fetches every source a managed skill
 // came from, in the user's git environment and outside the lock, compares
 // each skill's base version with what its source holds now by tree id,
 // writes the import commit of every newer version outside the lock, then
@@ -293,7 +293,8 @@ func checkRefusal(failures []checkFailure) error {
 // fetched, compared and recorded.
 //
 // only, when it is not "", is the canonical URL of the one source the
-// check covers, as a publish to that source runs it, see publishEdits: that
+// check covers, as a publish to that source runs it, see publishEdits, and
+// the serve child for a source that moved, see serveChecks.writable: that
 // source alone is fetched, whether or not a skill of it is held. "" is every
 // source, as above.
 func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only string) (checkReport, error) {

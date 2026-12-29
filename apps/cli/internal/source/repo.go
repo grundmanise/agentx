@@ -720,6 +720,55 @@ func PushBranch(ctx context.Context, r *gitx.Runner, gitDir string, s Source) (s
 	return parsePushBranch(out, s.Ref)
 }
 
+// Moved reports whether the source s holds something else, at the ref it
+// follows, than the last fetch of it left on its source ref, so that a
+// caller can tell whether a fetch would bring anything before it fetches.
+// It is one ls-remote over the remote configured for the source, in the
+// user's environment, which brings no object and writes nothing. A source
+// with no repository yet, or whose source ref cannot be read, has moved: a
+// fetch is what gives it one.
+func Moved(ctx context.Context, r *gitx.Runner, homeDir string, s Source) (bool, error) {
+	id := s.ID()
+	if !HasRepo(homeDir, id) {
+		return true, nil
+	}
+	gitDir := RepoDir(homeDir, id)
+	out, err := r.User(ctx, gitDir, append([]string{"ls-remote", RemoteName(id)}, followedNames(s.Ref)...)...)
+	if err != nil {
+		return false, fmt.Errorf("%w: %v", ErrUnreachable, err)
+	}
+	held, _, _ := staged(ctx, r, gitDir, Ref(id))
+	return movedFrom(out, s.Ref, held), nil
+}
+
+// followedNames are the refs a source with that pin may follow: HEAD with
+// no pin, and otherwise what the pin may name, see pinNames.
+func followedNames(pin string) []string {
+	if pin == "" {
+		return []string{"HEAD"}
+	}
+	return pinNames(pin)
+}
+
+// movedFrom reads what ls-remote printed for followedNames(pin) and reports
+// whether the source holds another object there than held, see Moved. A
+// source that publishes none of them holds what it held when it is still
+// empty, or when its pin is the commit held, which no ref names. Pure.
+func movedFrom(out, pin, held string) bool {
+	tips := map[string]string{}
+	for _, line := range strings.Split(out, "\n") {
+		if object, name, ok := strings.Cut(line, "\t"); ok {
+			tips[strings.TrimSpace(name)] = object
+		}
+	}
+	for _, name := range followedNames(pin) {
+		if tip := tips[name]; tip != "" {
+			return tip != held
+		}
+	}
+	return held == "" || held != EmptyCommit && held != pin
+}
+
 // FirstBranch is the branch a publish to the empty source s creates: its
 // pin, or main when it follows the default branch, which a hosting service
 // makes the default. A pin that is a full name of anything but a branch is
