@@ -58,14 +58,14 @@ func (inv *invocation) moveSkill(ctx context.Context, name, to string) error {
 	if err := inv.finishJournals(ctx); err != nil {
 		return err
 	}
-	gitDir, rec, held, err := inv.hubRecord(ctx, name)
+	gitDir, rec, held, err := inv.branchRecord(ctx, name)
 	if err != nil {
 		return err
 	}
 	lib, placed := librarySkill(inv.dirs.Library, name)
 	switch {
 	case !held:
-		return inv.unpublishable(ctx, name)
+		return inv.unpublishable(name)
 	case rec.Kind == lineage.KindFork:
 		return fail(exitUsage, sanitised(name)+" is this machine's own, so it is published to a source, not moved", "")
 	case !placed:
@@ -86,15 +86,15 @@ func (inv *invocation) moveSkill(ctx context.Context, name, to string) error {
 
 	p := inv.publishing(name, "")
 	p.entry, p.ident, p.done, p.again = entry, old.ident, old.done, ""
-	p.first, p.from, p.rec = true, rec.Import, rec
+	p.first, p.from, p.rec, p.steps = true, rec.Import, rec, 2
 	if p.written, err = inv.subtree(ctx, gitDir, rec.Commit, rec.Import.Dir()); err != nil {
 		return storeFailure(err)
 	}
 	p.rec.Import = lineage.Import{Source: entry.URL, Path: path.Join(publishFolder, name)}
-	if f := inv.judgeShared(ctx, p); f != nil {
-		return inv.reportShared(ctx, p, outcomeOf(f), f)
+	if f := inv.judgePublish(ctx, p); f != nil {
+		return inv.reportPublish(ctx, p, outcomeOf(f), f)
 	}
-	if err := inv.pushShared(ctx, p); err != nil {
+	if err := inv.pushPublish(ctx, p); err != nil {
 		return err
 	}
 	f := inv.pushChanges(ctx, old, []gitx.TreeChange{{Path: rec.Import.Path}})
@@ -154,7 +154,7 @@ func (inv *invocation) judgeMove(ctx context.Context, old *sourceCommit, rec lin
 // publish event, the library_skill event of the skill as the machine now
 // has it, and the line, or for f, why the source still holds the skill, the
 // refusal that says so.
-func (inv *invocation) reportMoved(ctx context.Context, p *sharedPublish, old *sourceCommit, f *failure) error {
+func (inv *invocation) reportMoved(ctx context.Context, p *publishing, old *sourceCommit, f *failure) error {
 	from, to := shownURL(old.entry.URL), shownURL(p.entry.URL)
 	ev := publishEvent{event: newEvent("publish"), Name: p.name, Outcome: publishPushed, Commit: old.commit, Source: old.entry.URL, Branch: old.branch}
 	if f != nil {

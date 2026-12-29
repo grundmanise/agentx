@@ -146,7 +146,7 @@ export const library: LibraryEntry[] = [
 
 /**
  * The origin a library skill's node has, by its library entry: its source, or this machine, whose
- * managed skills the CLI gives the origin `hub`.
+ * managed skills the CLI gives the origin `own`.
  */
 const originOf = (name: string): SkillNode["origin"] => {
   const entry = library.find((e) => e.name === name);
@@ -154,7 +154,7 @@ const originOf = (name: string): SkillNode["origin"] => {
     return { kind: "machine" };
   }
   return entry?.subpath === undefined
-    ? { kind: "hub" }
+    ? { kind: "own" }
     : { kind: "source", source: entry.source ?? "" };
 };
 

@@ -9,9 +9,10 @@ const table: [Problem, string][] = [
   [
     {
       hint: "choose another name",
-      message: "the store already holds release-notes as a hub skill",
+      message:
+        "the store already holds release-notes as a skill of this machine",
     },
-    "The store already holds release-notes as a hub skill. Choose another name.",
+    "The store already holds release-notes as a skill of this machine. Choose another name.",
   ],
   [{ message: "no such skill" }, "No such skill."],
   [{ hint: "try again.", message: "it failed." }, "It failed. Try again."],
@@ -41,10 +42,10 @@ const table: [Problem, string][] = [
   ],
   [
     {
-      hint: "list its skills",
-      message: "https://github.com/me/hub is the hub",
+      hint: "add it first",
+      message: "https://github.com/me/skills is not a source of this machine",
     },
-    "https://github.com/me/hub is the hub. List its skills.",
+    "https://github.com/me/skills is not a source of this machine. Add it first.",
   ],
   [{ message: "release-notes is taken" }, "release-notes is taken."],
   [{ message: "can't write ~/.agentx" }, "Can't write ~/.agentx."],

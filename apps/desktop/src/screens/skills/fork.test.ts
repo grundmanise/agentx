@@ -53,7 +53,7 @@ const forkTable: [ErrorEvent, ForkFields, string | undefined][] = [
   ],
   [
     refused(
-      "the store already holds notes as a hub skill",
+      "the store already holds notes as a skill of this machine",
       "choose another name with --name <new>"
     ),
     "named",
@@ -61,7 +61,7 @@ const forkTable: [ErrorEvent, ForkFields, string | undefined][] = [
   ],
   [
     refused(
-      "the store already holds pdf as a hub skill",
+      "the store already holds pdf as a skill of this machine",
       "choose another name with --name <new>"
     ),
     "on",

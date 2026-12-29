@@ -45,10 +45,8 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 			"the removal warns.\n\n" +
 			"A managed skill whose library directory was deleted outside agentx can still be\n" +
 			"removed without --from: its import branch and the placements agentx made go.\n\n" +
-			"Removing a hub skill deletes its skill folder when the folder is in the library,\n" +
-			"with any unpublished edits. A skill folder outside the library is kept. --remote\n" +
-			"deletes its branch on the hub too, also when this machine no longer has it.\n" +
-			"Other machines keep it until it is removed there.\n\n" +
+			"Removing a skill of this machine deletes its skill folder when the folder is in\n" +
+			"the library, with its history. A skill folder outside the library is kept.\n\n" +
 			"For a skill of a source you can push to, --remote first deletes its folder from\n" +
 			"the source, in one commit under your Git identity. Publish your edits first, and\n" +
 			"update the skill when its source changed it.",
@@ -56,7 +54,7 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 			"agentx skill remove pdf", "take the skill off this machine",
 			"agentx skill remove pdf --from claude-code", "remove only its placement in one client",
 			"agentx skill remove pdf --from universal", "remove it from every client that reads ~/.agents/skills",
-			"agentx skill remove release-notes --remote", "also delete it from the hub or its source",
+			"agentx skill remove release-notes --remote", "also delete it from its source",
 		),
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -65,7 +63,7 @@ func newSkillRemoveCommand(inv *invocation) *cobra.Command {
 	}
 	cmd.Flags().StringArrayVar(&from, "from", nil,
 		"remove only the placement in this configuration; give it again for each")
-	cmd.Flags().BoolVar(&remote, "remote", false, "delete the skill from the hub or its source too")
+	cmd.Flags().BoolVar(&remote, "remote", false, "delete the skill from its source too")
 	return cmd
 }
 
@@ -110,9 +108,8 @@ type removalPlan struct {
 // skillRemove takes a skill out of the configurations --from names, or off
 // the machine when --from is absent: every placement, the library
 // directory, the import branch, its candidate ref and its copy modes. A
-// fork taken off the machine is removed by removeFork, which with remote
-// deletes its branch on the hub too, and a skill of a source is deleted
-// there first with remote, see removeShared.
+// fork taken off the machine is removed by removeFork, and a skill of a
+// source is deleted there first with remote, see removeFromSource.
 //
 // The rule the whole command turns on: a placement is deleted when it is a
 // symlink into the library or a copy this machine recorded in copy_mode,
@@ -124,20 +121,27 @@ type removalPlan struct {
 func (inv *invocation) skillRemove(ctx context.Context, name string, from []string, remote bool) error {
 	if len(from) > 0 && remote {
 		return fail(exitUsage, "--remote and --from "+from[0]+" cannot both be given",
-			"--remote removes a skill from the machine and from the hub or its source; drop --from to remove it whole, or --remote to remove only the placements you name")
+			"--remote removes a skill from the machine and from its source; drop --from to remove it whole, or --remote to remove only the placements you name")
 	}
 	if remote {
 		if err := inv.finishJournals(ctx); err != nil {
 			return err
 		}
-		if _, rec, ok, err := inv.hubRecord(ctx, name); err != nil {
+		_, rec, ok, err := inv.branchRecord(ctx, name)
+		switch {
+		case err != nil:
 			return err
-		} else if ok && rec.Kind == lineage.KindManaged {
-			return inv.removeShared(ctx, rec)
+		case ok && rec.Kind == lineage.KindManaged:
+			return inv.removeFromSource(ctx, rec)
 		}
+		if _, inLibrary := librarySkill(inv.dirs.Library, name); !ok && !inLibrary {
+			return inv.noLibrarySkill(name)
+		}
+		return fail(exitRefused, sanitised(name)+" has no source, so there is nothing to delete remotely",
+			"remove it from this machine with '"+skillCommand("remove", name)+"'")
 	}
 	if len(from) == 0 {
-		if handled, err := inv.removeFork(ctx, name, remote); handled {
+		if handled, err := inv.removeFork(ctx, name); handled {
 			return err
 		}
 	}
@@ -182,7 +186,7 @@ func (inv *invocation) removeHere(ctx context.Context, name string, from []strin
 			if whole && values[lineage.ForkRef(name)] != "" {
 				// A fork made since it was judged: removing it is the
 				// removal of a fork, which this run did not plan.
-				return fail(exitRefused, sanitised(name)+" became a hub skill while it was being removed, so nothing was removed",
+				return fail(exitRefused, sanitised(name)+" became a skill of this machine while it was being removed, so nothing was removed",
 					"run '"+skillCommand("remove", name)+"' again")
 			}
 			// A merge an update left pending holds the library directory

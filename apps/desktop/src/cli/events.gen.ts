@@ -5,7 +5,7 @@
 
 // The output schema version this app reads. An event of another version is
 // refused.
-export const SCHEMA_VERSION = 9;
+export const SCHEMA_VERSION = 10;
 
 // What every event starts with.
 export interface Envelope {
@@ -22,7 +22,6 @@ export type DriftState =
   | "missing"
   | "source removed"
   | "upstream removed"
-  | "not published"
   | (string & Record<never, never>);
 export type SetColor =
   | "red"
@@ -51,7 +50,7 @@ export type AgentOptionType =
 export type UniversalReading = "always" | "import" | "option" | "link";
 export type ChangeAuthor = "you" | "outside";
 export type SkillOccurrenceKind = "symlink" | "copy" | "directory";
-export type SkillOriginKind = "source" | "hub" | "plugin" | "agent" | "machine";
+export type SkillOriginKind = "source" | "own" | "plugin" | "agent" | "machine";
 export type Transport = "stdio" | "sse" | "streamable-http";
 export type ToolKind = "tool" | "prompt" | "resource" | "resource_template";
 export type HandshakeReason =
@@ -62,7 +61,6 @@ export type HandshakeReason =
   | "failed";
 export type OriginKind = "plugin" | "source" | "skill";
 export type FileStatus = "added" | "modified" | "deleted";
-export type DiffStep = "hub" | "upstream";
 export type DoctorStatus = "ok" | "warn" | "fail" | "info";
 export type UpdateState = "current" | "available" | "updated";
 export type UpdateChannel = "stable" | "nightly";
@@ -85,12 +83,10 @@ export type ErrorCode =
 export type PublishOutcome =
   | "pushed"
   | "up to date"
-  | "behind"
   | "moved"
   | "declined"
   | "denied"
   | "refused";
-export type PullOutcome = "fast-forward" | "merged" | "conflict" | "refused";
 export type AdoptionState = "candidate" | "adopted" | "managed" | "refused";
 export type FolderImportAction = "keep" | "move" | "install" | "place";
 export type AdoptionProblem = "removed" | "source";
@@ -207,7 +203,6 @@ export interface Source {
   url: string;
   address?: string;
   alias?: string;
-  hub?: boolean;
   default?: boolean;
   pin?: string;
   access?: SourceAccess;
@@ -231,7 +226,6 @@ export interface LibraryEntry {
   state?: SkillState;
   drift?: DriftState[];
   candidate?: LibraryCandidate;
-  hub_ahead?: LibraryHubAhead;
   pending_merge?: boolean;
   skill_folder?: string;
   folder_missing?: boolean;
@@ -269,8 +263,6 @@ export interface SnapshotSkill {
   commit?: string;
   source?: string;
   subpath?: string;
-  upstream?: string;
-  upstream_subpath?: string;
   source_hash?: string;
   source_commit?: string;
   placements: string[];
@@ -307,7 +299,6 @@ export interface SearchResult {
   name: string;
   description: string;
   tree: string;
-  installable?: Installable;
 }
 
 export interface ListedSkill {
@@ -321,7 +312,6 @@ export interface SettingsSource {
   url: string;
   address?: string;
   alias?: string;
-  hub?: boolean;
   default?: boolean;
   pin?: string;
   access?: SourceAccess;
@@ -355,11 +345,6 @@ export interface AgentFileChange {
 
 export interface LibraryCandidate {
   content_hash: string;
-}
-
-export interface LibraryHubAhead {
-  commit: string;
-  time?: string;
 }
 
 export interface LibraryPlacement {
@@ -401,7 +386,6 @@ export interface SkillNode {
 export interface Install {
   source?: string;
   dir?: string;
-  hub?: boolean;
   name: string;
   added?: string;
   removed?: string;
@@ -452,11 +436,6 @@ export interface Plugin {
 export interface Edge {
   from: string;
   to: string;
-}
-
-export interface Installable {
-  upstream?: string;
-  upstream_subpath?: string;
 }
 
 export interface AgentOption {
@@ -671,7 +650,6 @@ export interface DiffEvent {
   status: FileStatus;
   patch: string;
   update?: boolean;
-  step?: DiffStep;
 }
 
 export interface SkillFileEvent {
@@ -726,7 +704,6 @@ export interface UpdateAvailableEvent {
   source_hash: string;
   candidate: string;
   candidate_hash: string;
-  candidate_upstream_time?: string;
   files: ChangedFile[];
 }
 
@@ -758,15 +735,6 @@ export interface ImportSkillEvent extends SnapshotSkill {
   reason?: string;
 }
 
-export interface PullEvent {
-  type: "pull";
-  schema_version: number;
-  name: string;
-  outcome: PullOutcome;
-  commit?: string;
-  base?: string;
-}
-
 export interface PublishEvent {
   type: "publish";
   schema_version: number;
@@ -775,17 +743,6 @@ export interface PublishEvent {
   commit?: string;
   source: string;
   branch?: string;
-}
-
-export interface InstallableSkillEvent {
-  type: "installable_skill";
-  schema_version: number;
-  name: string;
-  commit: string;
-  source: string;
-  upstream?: string;
-  upstream_subpath?: string;
-  source_hash?: string;
 }
 
 export interface SetEvent {
@@ -861,13 +818,6 @@ export interface FolderImportEvent {
   as?: string;
 }
 
-export interface UpdateCheckEvent {
-  type: "update_check";
-  schema_version: number;
-  checked_at: string;
-  ok: boolean;
-}
-
 export interface StartupDoneEvent {
   type: "startup_done";
   schema_version: number;
@@ -910,9 +860,7 @@ export type CliEvent =
   | ConflictEvent
   | ExportEvent
   | ImportSkillEvent
-  | PullEvent
   | PublishEvent
-  | InstallableSkillEvent
   | SetEvent
   | ErrorEvent
   | ResultEvent
@@ -921,7 +869,6 @@ export type CliEvent =
   | DoctorEvent
   | AdoptionEvent
   | FolderImportEvent
-  | UpdateCheckEvent
   | StartupDoneEvent
   | ListeningEvent
   | OperationEvent

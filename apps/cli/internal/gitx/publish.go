@@ -309,49 +309,6 @@ func hostText(line string) string {
 	return strings.TrimSpace(strings.TrimPrefix(line, "remote:"))
 }
 
-// StderrFor is the stderr of a push of the branches, short names such as
-// "skills/pdf", as ClassifyPush reads it for branch: without the lines
-// that name another of the branches and not branch itself, such as the
-// link a host writes to open a pull request for each branch it took, so
-// that the host's lines a declined branch is told of are its own or the
-// push's. Pure.
-func StderrFor(stderr, branch string, branches []string) string {
-	var kept []string
-	for _, line := range strings.Split(stderr, "\n") {
-		other := false
-		for _, b := range branches {
-			if b != branch && namesBranch(line, b) {
-				other = true
-				break
-			}
-		}
-		if !other || namesBranch(line, branch) {
-			kept = append(kept, line)
-		}
-	}
-	return strings.Join(kept, "\n")
-}
-
-// namesBranch reports whether line names the branch, its short name or a
-// ref ending in it, as a whole name: "skills/pdf" in "refs/heads/skills/pdf"
-// or "'skills/pdf'", and not in "skills/pdf-2" or "myskills/pdf".
-func namesBranch(line, branch string) bool {
-	nameByte := func(c byte) bool {
-		return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '.' || c == '_' || c == '-'
-	}
-	for from := 0; ; {
-		i := strings.Index(line[from:], branch)
-		if i < 0 {
-			return false
-		}
-		start, end := from+i, from+i+len(branch)
-		if (start == 0 || !nameByte(line[start-1])) && (end == len(line) || !nameByte(line[end]) && line[end] != '/') {
-			return true
-		}
-		from = start + 1
-	}
-}
-
 // CopyObjects copies into the repository at to every object the revisions
 // revs reach in the repository at from, commits and trees included: one
 // rev-list names them, one pack-objects packs them and one unpack-objects

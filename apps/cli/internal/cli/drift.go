@@ -8,13 +8,10 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
-	"strings"
 
-	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/home"
 	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
-	"github.com/grundmanise/agentx/apps/cli/internal/source"
 )
 
 // The drift states a managed skill's placements can be in, beside source
@@ -42,20 +39,17 @@ const (
 // library under, and every other report reads it with the rest of what it
 // reports on.
 type observation struct {
-	judged       bool     // the skill has a state: a managed skill with a base version, or a hub skill whose skill folder is there
-	modified     bool     // the directory does not hold its base version, see holdsBase, or holds edits not yet published, see unpublished
-	placed       []string // the drift states of the placements, sorted
-	pending      bool     // an update left a merge pending for the skill, see pendingMerges
-	notPublished bool     // a hub skill the hub holds no branch of, see driftNotPublished
-	// hubAhead is what the hub holds of a fork that its branch lacks, see
-	// hubAhead; nil when it holds nothing the branch lacks.
-	hubAhead *scan.LibraryHubAhead
+	judged   bool     // the skill has a state: a skill of a source with a base version, or a skill of this machine whose skill folder is there
+	modified bool     // the directory does not hold its base version, see holdsBase, or for a skill of this machine what it was created with, see createdAt
+	placed   []string // the drift states of the placements, sorted
+	pending  bool     // an update left a merge pending for the skill, see pendingMerges
 }
 
 // observe reads what a skill's drift is judged from: a managed skill's
-// directory against its base version, a hub skill's skill folder against
-// its branch tip and what the hub holds of it, see unpublished, and the
-// places of either. An unmanaged skill has nothing to drift from.
+// directory against its base version, the skill folder of a skill of this
+// machine against its branch tip and that tip against the commit that
+// created it, and the places of either. An unmanaged skill has nothing to
+// drift from.
 func (sc skillContext) observe(ctx context.Context, inv *invocation, lib scan.LibrarySkill) observation {
 	rec, ok := sc.records[lib.Name]
 	switch {
@@ -64,126 +58,19 @@ func (sc skillContext) observe(ctx context.Context, inv *invocation, lib scan.Li
 	case rec.Kind == lineage.KindManaged && rec.HasImport:
 		return observation{judged: true, modified: !inv.holdsBase(ctx, lib, rec), placed: sc.placementDrift(inv, lib), pending: sc.merges[lib.Name]}
 	case rec.Kind == lineage.KindFork:
-		var renamed []string
-		if rec.Fork != nil {
-			renamed = rec.Fork.Renamed
-		}
-		remoteTip := sc.published[publishedName(lib.Name, renamed, sc.published)]
-		modified := !inv.holdsTip(ctx, lib, rec) || !inv.tipPublished(ctx, rec, remoteTip)
-		notPublished := remoteTip == "" && sc.publishedRead
-		obs := observation{judged: true, modified: modified, placed: sc.placementDrift(inv, lib), pending: sc.merges[lib.Name], notPublished: notPublished}
-		// The hub step of an update takes in the hub's branch of the
-		// fork's own name alone, see judgePull.
-		if tip := sc.published[lib.Name]; inv.hubAhead(ctx, rec, tip) {
-			obs.hubAhead = &scan.LibraryHubAhead{Commit: tip, Time: sc.publishedAt[lib.Name]}
-		}
-		return obs
+		modified := !inv.holdsTip(ctx, lib, rec) || rec.Commit != createdAt(rec)
+		return observation{judged: true, modified: modified, placed: sc.placementDrift(inv, lib), pending: sc.merges[lib.Name]}
 	}
 	return observation{}
 }
 
-// publishedName is the name of the hub's branch that holds the published
-// versions of the fork called name, tips being the hub's branches by name
-// as last fetched: its own, and, for a renamed skill not yet published
-// under its new name, the branch of the nearest name its history records it
-// was renamed from, renamed, nearest first, see lineage.ForkLineage. So a
-// renamed skill holds nothing unpublished that was published under its old
-// name. "" when tips holds none of them. Pure.
-func publishedName(name string, renamed []string, tips map[string]string) string {
-	for _, n := range append([]string{name}, renamed...) {
-		if tips[n] != "" {
-			return n
-		}
+// createdAt is the commit that created the skill of this machine rec, the
+// one its edits are compared with, or its tip when its history names none.
+func createdAt(rec lineage.Record) string {
+	if rec.Fork != nil && rec.Fork.Created != "" {
+		return rec.Fork.Created
 	}
-	return ""
-}
-
-// tipPublished reports whether the branch tip of the fork rec is
-// published, remoteTip being the tip of its branch on the hub,
-// see publishedName: it is the version skill diff compares with, see
-// unpublished.
-func (inv *invocation) tipPublished(ctx context.Context, rec lineage.Record, remoteTip string) bool {
-	created := ""
-	if rec.Fork != nil {
-		created = rec.Fork.Created
-	}
-	return !unpublished(true, rec.Commit, remoteTip, created, func() string {
-		base, ok := inv.hubMergeBase(ctx, rec, remoteTip)
-		if !ok {
-			return remoteTip // unknown, which reads as unpublished
-		}
-		return base
-	})
-}
-
-// hubAhead reports whether remoteTip, the hub's branch of the fork rec as
-// last fetched, holds commits the fork's branch lacks: what another machine
-// published, which the hub step of the fork's update takes in, see
-// judgePull. It asks git only when the two tips differ, and then for the
-// merge base tipPublished reads too, which is kept for both.
-func (inv *invocation) hubAhead(ctx context.Context, rec lineage.Record, remoteTip string) bool {
-	if remoteTip == "" || remoteTip == rec.Commit {
-		return false
-	}
-	base, ok := inv.hubMergeBase(ctx, rec, remoteTip)
-	return ok && base != remoteTip
-}
-
-// hubMergeBase is the merge base of the fork rec's tip and remoteTip,
-// "" when they share no commit, and ok false when git could not tell, said
-// at debug level. It is kept by skill name, with the pair of commits it was
-// read for, and read again when either moves, so serve keeps one per skill
-// however long it runs.
-func (inv *invocation) hubMergeBase(ctx context.Context, rec lineage.Record, remoteTip string) (base string, ok bool) {
-	if kept, ok := inv.published.Load(rec.Name); ok {
-		if b := kept.(publishedBase); b.tip == rec.Commit && b.remoteTip == remoteTip {
-			return b.base, true
-		}
-	}
-	out, status, err := inv.git.IsolatedStatus(ctx, gitx.StorePath(inv.dirs.Home), 1, "merge-base", rec.Commit, remoteTip)
-	if err != nil {
-		inv.out.debugf("cannot tell whether the hub holds %s: %v", rec.Name, err)
-		return "", false
-	}
-	if status == 0 {
-		base = strings.TrimSpace(out)
-	}
-	inv.published.Store(rec.Name, publishedBase{tip: rec.Commit, remoteTip: remoteTip, base: base})
-	return base, true
-}
-
-// publishedBase is the merge base of a fork's tip and the hub's
-// tip of it, "" when they share no commit.
-type publishedBase struct{ tip, remoteTip, base string }
-
-// unpublished is whether a hub skill holds edits not yet
-// published, measured against the version skill diff compares it with,
-// see publishedVersion: its skill directory does not hold its branch tip,
-// holdsTip false, or the tip is not that version. The version is the
-// newest commit of its history the hub's branch of it holds,
-// remoteTip as last fetched, which mergeBase answers when the two differ:
-// the merge base of the tip and remoteTip, "" when they share no commit.
-// A skill the hub holds no branch of that shares a commit with
-// it, never published or with no hub set, is compared with
-// created, the commit skill new or skill fork wrote, so that it holds
-// nothing unpublished until it is edited, and one whose history names no
-// creation commit with its tip. Pure but for mergeBase, which is asked
-// last.
-func unpublished(holdsTip bool, tip, remoteTip, created string, mergeBase func() string) bool {
-	switch {
-	case !holdsTip:
-		return true
-	case tip == remoteTip:
-		return false
-	}
-	published := ""
-	if remoteTip != "" {
-		published = mergeBase()
-	}
-	if published == "" {
-		published = created
-	}
-	return published != "" && tip != published
+	return rec.Commit
 }
 
 // observeAll reads the observation of every skill of the library ahead of
@@ -351,16 +238,11 @@ func (p placeSite) drift(libPath string) string {
 }
 
 // driftOf is the drift list of a skill: the states of its placements,
-// source removed and upstream removed, sorted, or nil when it is in none. A
-// fork is never source removed or upstream removed: the source that
-// matters to it is the hub, and nothing marks its upstream. It
-// is not published instead when the hub holds no branch of it,
-// see driftNotPublished.
+// source removed and upstream removed, sorted, or nil when it is in none.
+// A skill of this machine is never either of the last two: it has no
+// source, and nothing marks its upstream.
 func driftOf(obs observation, sourceRemoved, upstreamRemoved bool) []string {
 	drift := append([]string(nil), obs.placed...)
-	if obs.notPublished {
-		drift = append(drift, driftNotPublished)
-	}
 	if sourceRemoved {
 		drift = append(drift, driftSourceRemoved)
 	}
@@ -410,8 +292,8 @@ func (sc skillContext) absentManaged(libs []scan.LibrarySkill) []string {
 // that the skill is gone. Whether the path is taken is read from the
 // filesystem; nothing here runs git or reads a source.
 //
-// A hub skill whose skill folder is missing is named the same way, after
-// them, see forkWarnings.
+// A skill of this machine whose skill folder is missing is named the same
+// way, after them, see forkWarnings.
 func (sc skillContext) absentWarnings(inv *invocation, libs []scan.LibrarySkill) []string {
 	var warnings []string
 	for _, name := range sc.absentManaged(libs) {
@@ -425,7 +307,7 @@ func (sc skillContext) absentWarnings(inv *invocation, libs []scan.LibrarySkill)
 // holds, as absentWarnings says it: what is wrong, and the two ways out. A
 // command that cannot work on such a skill refuses with the same words,
 // the ways out as its hint. A skill whose library entry is a symlink to a
-// folder that is missing is said to miss it, as a hub skill is.
+// folder that is missing is said to miss it, as a skill of this machine is.
 func (sc skillContext) absentNotice(inv *invocation, name string) (what, wayOut string) {
 	if rec := sc.records[name]; inv.missingFolder(rec) {
 		return folderMissingMessage(name, inv.libraryPath(name)), relinkAgain(name)
@@ -453,45 +335,11 @@ func newSkillContext(ctx context.Context, inv *invocation, records map[string]li
 	if err != nil {
 		inv.out.debugf("cannot read the pending merges: %v", err)
 	}
-	hub, _ := hubEntry(s)
-	published, at, read := inv.publishedTips(ctx, records, s)
 	return skillContext{
-		records:       records,
-		modes:         modes,
-		sources:       sourceURLs(s),
-		hub:           hub.URL,
-		targets:       withCopies(inv.detectedTargets(), s.CopyConfigurations),
-		merges:        merges,
-		published:     published,
-		publishedAt:   at,
-		publishedRead: read,
+		records: records,
+		modes:   modes,
+		sources: sourceURLs(s),
+		targets: withCopies(inv.detectedTargets(), s.CopyConfigurations),
+		merges:  merges,
 	}
-}
-
-// publishedTips is what the hub held of hub skills at its
-// last fetch, the tip of each one's branch there by name, and when it was
-// recorded, read in one for-each-ref of its remote-tracking branches, and
-// nothing when records holds none of hub skills or no hub is set. read is
-// false only when that read fails, said at debug level: the skills then
-// compare with the commits that created them, and none is judged not
-// published, as a failed read says nothing of what the hub holds.
-func (inv *invocation) publishedTips(ctx context.Context, records map[string]lineage.Record, s home.Settings) (tips, at map[string]string, read bool) {
-	hubSkill := false
-	for _, rec := range records {
-		hubSkill = hubSkill || rec.Kind == lineage.KindFork
-	}
-	entry, ok := hubEntry(s)
-	if !hubSkill || !ok {
-		return nil, nil, true
-	}
-	remote, err := lineage.ListRemoteTips(ctx, inv.git, gitx.StorePath(inv.dirs.Home), source.RemoteName(source.ID(entry.URL)))
-	if err != nil {
-		inv.out.debugf("cannot read what the hub holds: %v", err)
-		return nil, nil, false
-	}
-	tips, at = make(map[string]string, len(remote)), make(map[string]string, len(remote))
-	for name, tip := range remote {
-		tips[name], at[name] = tip.Commit, tip.Time
-	}
-	return tips, at, true
 }

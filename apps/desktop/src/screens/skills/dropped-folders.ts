@@ -91,11 +91,7 @@ export const refusalText = (reason: string, home: string | undefined) => {
       (m) => `${m.groups?.name} skill is already managed`,
     ],
     [
-      /^a skill called (?<name>.+) is already published$/u,
-      (m) => `${m.groups?.name} skill is already published`,
-    ],
-    [
-      /^agentx already manages it$| is already managed by agentx$| is already a hub skill$/u,
+      /^agentx already manages it$| is already managed by agentx$| is already a skill of this machine$/u,
       () => "Already managed",
     ],
     [/ is a Git repository, which/u, () => "Is a Git repository"],

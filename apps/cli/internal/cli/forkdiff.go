@@ -10,7 +10,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
-// forkCommit is a commit of the store a hub skill's folder is compared
+// forkCommit is a commit of the store a fork's folder is compared
 // with or put back to, as a user named it: the commit, and the tree of the
 // skill's directory in it.
 type forkCommit struct {
@@ -65,12 +65,11 @@ func (inv *invocation) resolveForkCommit(ctx context.Context, f forkSite, arg st
 	return c, nil
 }
 
-// forkDiff shows the unpublished edits of the hub skill whose branch is
-// rec: how its skill folder differs from its last published version, see
-// publishedVersion, so edits an update, a fork or a failed push recorded
-// stay in the diff until they are published, or, when commit names one,
-// from that commit, any commit of the store whose tree holds the skill's
-// directory. Every path is relative to the skill folder.
+// forkDiff shows how the skill of this machine whose branch is rec differs
+// from the commit that created it, see createdAt, so edits an update or a
+// fork recorded stay in the diff until the skill is published, or, when
+// commit names one, from that commit, any commit of the store whose tree
+// holds the skill's directory. Every path is relative to the skill folder.
 //
 // The folder is compared as state compares it with the tip: its tree id
 // in process first, and a folder holding the version costs no git;
@@ -89,9 +88,14 @@ func (inv *invocation) forkDiff(ctx context.Context, gitDir string, rec lineage.
 	}
 	v, at, against := f.version(), commit, ""
 	if commit == "" {
-		if at, against, err = inv.publishedVersion(ctx, gitDir, rec); err != nil {
+		if rec, err = inv.withLineage(ctx, gitDir, rec); err != nil {
 			return err
 		}
+		at, against = createdAt(rec), "its creation commit "
+		if rec.Fork.Created == "" {
+			against = "its last commit "
+		}
+		against += short(at)
 	}
 	if commit != "" || at != rec.Commit {
 		c, err := inv.resolveForkCommit(ctx, f, at)
@@ -109,7 +113,7 @@ func (inv *invocation) forkDiff(ctx context.Context, gitDir string, rec lineage.
 	}
 	subject := diffSubject{plain: f.name, painted: inv.out.paint(heading, sanitised(f.name))}
 	if fastHolds(t, inv.systemFilesIgnored(), v) {
-		inv.reportDiff(subject, f.name, "", against, nil, 0)
+		inv.reportDiff(subject, f.name, against, nil, 0)
 		return nil
 	}
 	files, left, err := inv.diffForkDir(ctx, f, t, v)
@@ -119,85 +123,21 @@ func (inv *invocation) forkDiff(ctx context.Context, gitDir string, rec lineage.
 	for _, p := range left {
 		inv.out.warn(quotedPath(filepath.Join(f.folder, filepath.FromSlash(p))) + " cannot be recorded by git and is left out of the diff")
 	}
-	inv.reportDiff(subject, f.name, "", against, files, len(left))
+	inv.reportDiff(subject, f.name, against, files, len(left))
 	return nil
 }
 
-// publishedVersion is the commit skill diff compares the fork whose branch
-// is rec with, and how its line names it: the newest commit of its history
-// the hub's branch holds, as the last fetch left it, which is
-// its last published version, read with one merge-base; for a renamed
-// skill not yet published under its new name, the old name's branch, see
-// publishedName. A fork the hub holds no branch of, or none
-// that shares its history, never published, removed there by another
-// machine or with no hub set, is compared with its creation
-// commit, the one skill new or skill fork wrote, and one whose history
-// holds none with its tip. Either way it is what its state is
-// judged against, see unpublished.
-func (inv *invocation) publishedVersion(ctx context.Context, gitDir string, rec lineage.Record) (string, string, error) {
-	readFork := func() error {
-		if rec.Fork != nil {
-			return nil
-		}
-		recs := map[string]lineage.Record{rec.Name: rec}
-		if err := lineage.ReadForks(ctx, inv.git, gitDir, recs, inv.forkWalks); err != nil {
-			return storeFailure(err)
-		}
-		rec = recs[rec.Name]
-		return nil
+// withLineage is the skill of this machine rec with its history read, see
+// lineage.ReadForks.
+func (inv *invocation) withLineage(ctx context.Context, gitDir string, rec lineage.Record) (lineage.Record, error) {
+	if rec.Fork != nil {
+		return rec, nil
 	}
-	_, remote, ok, err := inv.hubSource()
-	if err != nil {
-		return "", "", err
+	recs := map[string]lineage.Record{rec.Name: rec}
+	if err := lineage.ReadForks(ctx, inv.git, gitDir, recs, inv.forkWalks); err != nil {
+		return rec, storeFailure(err)
 	}
-	if ok {
-		there, err := inv.remoteForkTip(ctx, gitDir, remote, rec.Name)
-		if err != nil {
-			return "", "", err
-		}
-		// A renamed skill's history is read only when its own name has no
-		// branch there, which costs a published skill nothing.
-		if there == "" {
-			if err := readFork(); err != nil {
-				return "", "", err
-			}
-			tips := map[string]string{}
-			for _, old := range rec.Fork.Renamed {
-				if tips[old], err = inv.remoteForkTip(ctx, gitDir, remote, old); err != nil {
-					return "", "", err
-				}
-			}
-			there = tips[publishedName(rec.Name, rec.Fork.Renamed, tips)]
-		}
-		if there != "" {
-			out, status, err := inv.git.IsolatedStatus(ctx, gitDir, 1, "merge-base", rec.Commit, there)
-			if err != nil {
-				return "", "", storeFailure(err)
-			}
-			if base := strings.TrimSpace(out); status == 0 && base != "" {
-				return base, "its last published version " + short(base), nil
-			}
-		}
-	}
-	if err := readFork(); err != nil {
-		return "", "", err
-	}
-	if created := rec.Fork.Created; created != "" {
-		return created, "its creation commit " + short(created), nil
-	}
-	return rec.Commit, "its last commit " + short(rec.Commit), nil
-}
-
-// remoteForkTip is the tip of the hub's branch of the skill
-// called name, the git remote called remote, as last fetched; "" when it
-// holds none.
-func (inv *invocation) remoteForkTip(ctx context.Context, gitDir, remote, name string) (string, error) {
-	ref := lineage.RemoteForkRef(remote, name)
-	values, err := inv.git.Refs(ctx).RefValues(gitDir, []string{ref})
-	if err != nil {
-		return "", storeFailure(err)
-	}
-	return values[ref], nil
+	return recs[rec.Name], nil
 }
 
 // diffForkDir is the diff of the skill folder of f, read as t, against v,

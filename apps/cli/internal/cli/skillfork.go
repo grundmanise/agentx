@@ -23,26 +23,22 @@ func newSkillForkCommand(inv *invocation) *cobra.Command {
 	var newName string
 	cmd := &cobra.Command{
 		Use:         "fork <name>",
-		Short:       "Fork a skill into a hub skill, with a history",
+		Short:       "Fork a skill into one of your own, with a history",
 		Annotations: map[string]string{annotationSection: "skills"},
-		Long: "Fork the skill called <name>: a skill of a shared source, a skill a plugin\n" +
-			"provides, or a hub skill. The fork is a hub skill: a managed\n" +
-			"skill whose source is your hub, which 'agentx skill publish <name>'\n" +
-			"publishes it to; no hub needs to be set until then. It gets its own\n" +
-			"branch, skills/<name>, in the store, whose first commit holds the skill\n" +
-			"as it is now, edits included, and its skill folder is a directory in the\n" +
-			"library. The fork of a skill of a shared source keeps that\n" +
-			"source as its upstream, so newer versions can be merged in. An unmanaged skill\n" +
-			"is imported with 'agentx skill import <name>'.\n\n" +
+		Long: "Fork the skill called <name>: a skill of a source, a skill a plugin\n" +
+			"provides, or a skill of this machine. The fork is a skill of this machine until\n" +
+			"'agentx skill publish <name>' publishes it to a source. It gets its own branch,\n" +
+			"skills/<name>, in the store, whose first commit holds the skill as it is now,\n" +
+			"edits included, and its skill folder is a directory in the library. The fork of\n" +
+			"a skill of a source keeps that source as its upstream, so newer versions can be\n" +
+			"merged in. An unmanaged skill is imported with 'agentx skill import <name>'.\n\n" +
 			"Without --name the fork takes the skill's place: its library directory becomes\n" +
 			"the fork's skill folder and its placements stay. With --name <new>\n" +
 			"the fork is made beside the skill, under the new name, which it also writes into\n" +
 			"SKILL.md, and placed into the configurations the skill is placed in; the skill\n" +
-			"stays as it was. A hub skill, and a plugin's skill, is always forked\n" +
-			"beside it. The unpublished edits of a hub skill are recorded on its branch\n" +
-			"first, so the new skill holds them too; the skill you fork keeps showing them as\n" +
-			"unpublished until 'agentx skill publish <name>', while the new one starts from\n" +
-			"them and reads current.\n\n" +
+			"stays as it was. A skill of this machine, and a plugin's skill, is always\n" +
+			"forked beside it, and the edits of the first are recorded on its branch before\n" +
+			"that, so the new skill holds them too.\n\n" +
 			"Name a plugin's skill as <plugin>:<skill> when several plugins provide one of\n" +
 			"that name. Files git ignores are never committed.",
 		Example: examples(
@@ -109,7 +105,7 @@ type forking struct {
 	// record is the commit that records the source fork's edits, written by
 	// checkForking and applied by makeFork once nothing can refuse the
 	// fork, so a refused fork records nothing; nil when it has none.
-	record  *committing
+	record  *recording
 	writer  *forkWriter // the fork commit writer, read by checkForking for a fork's fork
 	commit  string      // the creation commit
 	targets []placeTarget
@@ -305,7 +301,7 @@ func (inv *invocation) makeFork(ctx context.Context, fk *forking) error {
 // is another skill by its name, and a managed skill forked in its own
 // place left it, its source's skill replaced by one of the user's own.
 func (fk *forking) installs() (added, removed []home.Install) {
-	added = append(added, home.HubInstall(fk.target))
+	added = append(added, home.OwnInstall(fk.target))
 	if fk.inPlace && fk.src.kind == lineage.KindManaged {
 		removed = append(removed, recordedInstall(fk.src.rec))
 	}
@@ -319,7 +315,7 @@ func (inv *invocation) setMoves(fk *forking) []home.SetMove {
 	var from string
 	switch {
 	case fk.mode == modeRename:
-		from = scan.HubSkillID(fk.src.name)
+		from = scan.OwnSkillID(fk.src.name)
 	case !fk.inPlace:
 		return nil
 	case fk.src.kind == lineage.KindManaged:
@@ -327,7 +323,7 @@ func (inv *invocation) setMoves(fk *forking) []home.SetMove {
 	default:
 		from = inv.machineSkillID(fk.src.name)
 	}
-	return []home.SetMove{{From: from, To: hubSetSkill(fk.target)}}
+	return []home.SetMove{{From: from, To: ownSetSkill(fk.target)}}
 }
 
 // checkForking runs the refusals of a fork that need no git but the
@@ -346,7 +342,7 @@ func (inv *invocation) checkForking(ctx context.Context, fk *forking, records ma
 		if named {
 			return fail(exitRefused, "the fork is already called "+sanitised(src.name), fk.takenHint(records))
 		}
-		return fail(exitRefused, sanitised(src.name)+" is already a hub skill",
+		return fail(exitRefused, sanitised(src.name)+" is already a skill of this machine",
 			"fork it under a new name with '"+skillCommand("fork", src.name, "--name", "<new>")+"'")
 	}
 	if fk.mode == modeAdopt {
@@ -368,9 +364,6 @@ func (inv *invocation) checkForking(ctx context.Context, fk *forking, records ma
 		}
 	}
 	if err := inv.checkForkName(ctx, records, fk.target, fk.except(), fk.takenHint(records)); err != nil {
-		return err
-	}
-	if err := inv.adoptClash(ctx, fk); err != nil {
 		return err
 	}
 	if src.kind == lineage.KindManaged && !src.rec.HasImport {
@@ -468,17 +461,16 @@ func (fk *forking) except() string {
 
 // inPlaceRoom refuses a fork in the skill's place that cannot keep the
 // skill's directory as its skill folder: a library entry that is a symlink
-// of the user's, since agentx keeps the skill folder of every hub skill it
-// makes in the library, and, for an adoption, a skill directory that is
-// itself a Git repository. An adoption out of an agent client's own skills
-// directory moves the directory to the library entry, which has to be on
-// the same file system, where it could only be copied, not moved, and
+// of the user's, since agentx keeps the skill folder of every skill of this
+// machine it makes in the library, and, for an adoption, a skill directory
+// that is itself a Git repository. An adoption out of an agent client's own
+// skills directory moves the directory to the library entry, which has to
+// be on the same file system, where it could only be copied, not moved, and
 // needs more, see adoptRoom; it moves to the default skills folder, see
-// newSkillFolder. A folder an adoption links in its place stays where it
-// is and needs neither, nor is a .git at its root its own repository's to
-// refuse. The directory is fk.from, and an adoption
-// says each in its own words: it has no --name to fork beside the skill
-// with.
+// newSkillFolder. A folder an adoption links in its place stays where it is
+// and needs neither, nor is a .git at its root its own repository's to
+// refuse. The directory is fk.from, and an adoption says each in its own
+// words: it has no --name to fork beside the skill with.
 func (inv *invocation) inPlaceRoom(fk *forking) error {
 	name, from, adopt := fk.src.name, fk.from, fk.mode == modeAdopt
 	state, err := home.State(from)
@@ -868,7 +860,6 @@ func (inv *invocation) reportForked(ctx context.Context, fk *forking, done place
 		out.emit(ev)
 		inv.summary = "forked " + name + "; the fork replaces it wherever it was"
 		out.done("forked " + out.paint(heading, name) + "; the fork replaces it wherever it was")
-		inv.noHubRemoteHint(ev)
 		return nil
 	}
 	ev := sc.librarySkillEventFor(ctx, inv, inventory, lib, targetIDs(done.placed))
@@ -901,7 +892,6 @@ func (inv *invocation) reportForked(ctx context.Context, fk *forking, done place
 			out.print(out.paint(infoStyle, glyphInfo), " ", strings.Join(both, ", "), " now see more than one skill named ", name, "; rename the fork with 'agentx skill rename ", name, " <new>' to keep them apart")
 		}
 	}
-	inv.noHubRemoteHint(ev)
 	return nil
 }
 

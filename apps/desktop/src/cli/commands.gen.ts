@@ -89,9 +89,7 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
     force: false,
     from: true,
   },
-  "skill list": {
-    remote: false,
-  },
+  "skill list": {},
   "skill move": {
     to: true,
   },
@@ -130,9 +128,7 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
   "snapshot save": {
     force: false,
   },
-  "source add": {
-    hub: false,
-  },
+  "source add": {},
   "source default": {
     clear: false,
   },

@@ -17,7 +17,7 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/treeid"
 )
 
-// A hub skill's files are its skill folder: its library entry, when that
+// A fork's files are its skill folder: its library entry, when that
 // is a real directory, or the folder the library entry is a symlink to,
 // wherever that is. The library entry is the only record of where the
 // folder is. The skill's branch holds the folder's files under the skill's
@@ -29,9 +29,9 @@ import (
 // throwaway index loaded from the tip's directory, and what it writes is
 // put back under the directory's name for a commit, see forkRoot.
 
-// forkSite is one hub skill as a command that works on its skill folder
-// finds it: its branch as the command read it, the skill's directory in
-// the branch's tree, its library entry and its skill folder.
+// forkSite is one skill of this machine as a command that works on its
+// skill folder finds it: its branch as the command read it, the skill's
+// directory in the branch's tree, its library entry and its skill folder.
 type forkSite struct {
 	name    string
 	gitDir  string
@@ -43,11 +43,11 @@ type forkSite struct {
 	folder  string // the skill folder, by its real path
 }
 
-// skillFolder is the skill folder of the hub skill whose library entry is
-// libPath, by its real path: the entry itself, a real directory, or the
-// folder it is a symlink to. ok is false when the folder is missing: the
-// entry is not there, or leads to nothing, or to something that is no
-// directory.
+// skillFolder is the skill folder of the skill of this machine whose
+// library entry is libPath, by its real path: the entry itself, a real
+// directory, or the folder it is a symlink to. ok is false when the folder
+// is missing: the entry is not there, or leads to nothing, or to something
+// that is no directory.
 func skillFolder(libPath string) (string, bool) {
 	real, err := filepath.EvalSymlinks(libPath)
 	if err != nil {
@@ -59,9 +59,10 @@ func skillFolder(libPath string) (string, bool) {
 	return real, true
 }
 
-// entryFolder is the skill folder of the hub skill whose library entry is
-// libPath, as the entry names it, whether it is there or not: the folder
-// the entry is a symlink to, as an absolute path, or the entry itself.
+// entryFolder is the skill folder of the skill of this machine whose
+// library entry is libPath, as the entry names it, whether it is there or
+// not: the folder the entry is a symlink to, as an absolute path, or the
+// entry itself.
 func entryFolder(libPath string) string {
 	if info, err := os.Lstat(libPath); err == nil && info.Mode()&os.ModeSymlink != 0 {
 		return linkedFolder(libPath)
@@ -88,7 +89,7 @@ func (inv *invocation) personFolder(name string) (folder string, ok bool) {
 }
 
 // missingFolder reports whether the folder that holds the files of the
-// skill whose branch is rec is missing: a hub skill's skill folder, or the
+// skill whose branch is rec is missing: a fork's skill folder, or the
 // folder the library entry of a skill of a source is a symlink to.
 func (inv *invocation) missingFolder(rec lineage.Record) bool {
 	libPath := inv.libraryPath(rec.Name)
@@ -123,8 +124,8 @@ func relinkAgain(name string) string {
 	return "run '" + command + "' to point it at its folder"
 }
 
-// forkSiteOf finds the hub skill whose branch is rec on this machine,
-// refusing one whose skill folder is missing, see folderMissing.
+// forkSiteOf finds the skill of this machine whose branch is rec on this
+// machine, refusing one whose skill folder is missing, see folderMissing.
 func (inv *invocation) forkSiteOf(ctx context.Context, gitDir string, rec lineage.Record) (forkSite, error) {
 	f := inv.forkPlace(gitDir, rec)
 	folder, ok := skillFolder(f.libPath)
@@ -135,8 +136,8 @@ func (inv *invocation) forkSiteOf(ctx context.Context, gitDir string, rec lineag
 	return f, inv.findForkDir(ctx, &f)
 }
 
-// forkPlace is the hub skill whose branch is rec, its skill folder and its
-// directory in the branch's tree still to be found.
+// forkPlace is the skill of this machine whose branch is rec, its skill
+// folder and its directory in the branch's tree still to be found.
 func (inv *invocation) forkPlace(gitDir string, rec lineage.Record) forkSite {
 	return forkSite{
 		name: rec.Name, gitDir: gitDir, rec: rec, branch: strings.TrimPrefix(rec.Ref, "refs/heads/"),
@@ -152,10 +153,10 @@ func (inv *invocation) findForkDir(ctx context.Context, f *forkSite) error {
 	return err
 }
 
-// forkDir is the skill's directory in the tree of the hub skill whose
-// branch is rec, and the tree the tip holds there, see rootDir, which a
-// run keeps by commit. A tip holding no directory or several, beside which
-// nothing tells the skill's, is the store's to sort out, exit code 8.
+// forkDir is the skill's directory in the tree of the skill of this machine
+// whose branch is rec, and the tree the tip holds there, see rootDir, which
+// a run keeps by commit. A tip holding no directory or several, beside
+// which nothing tells the skill's, is the store's to sort out, exit code 8.
 func (inv *invocation) forkDir(ctx context.Context, gitDir string, rec lineage.Record) (dir, sub string, err error) {
 	if kept, ok := inv.forkDirs.Load(rec.Commit); ok {
 		d := kept.([2]string)
@@ -194,17 +195,17 @@ func (inv *invocation) rootDir(ctx context.Context, gitDir, commit string) (dir,
 	return dir, sub, n, nil
 }
 
-// forkVersion is the tip of a hub skill's branch, rec, as a version its
+// forkVersion is the tip of a fork's branch, rec, as a version its
 // skill folder is compared with: the tree sub the tip holds at the skill's
 // directory dir.
 func forkVersion(rec lineage.Record, dir, sub string) version {
 	return version{load: rec.Commit + ":" + dir, holds: func(id string) bool { return id == sub }}
 }
 
-// version is the hub skill's tip, see forkVersion.
+// version is the fork's tip, see forkVersion.
 func (f forkSite) version() version { return forkVersion(f.rec, f.dir, f.sub) }
 
-// guessedTip is the tip of the hub skill's branch, rec, as the fast path
+// guessedTip is the tip of the fork's branch, rec, as the fast path
 // of drift compares its skill folder with it before the skill's directory
 // in the tip is known: a folder whose tree id, wrapped under the skill's
 // name or the folder's own, is the tip's tree holds the tip with no git
@@ -216,12 +217,12 @@ func guessedTip(rec lineage.Record, folder string) version {
 	}}
 }
 
-// holdsTip is drift's verdict on a hub skill: whether its skill folder,
-// where its library entry lib leads, holds its branch tip. It never fails:
-// a folder that cannot be read, or that git cannot compare, is modified,
-// and so is one holding a nested repository git would record as a link.
-// Under serve, git's verdict is kept until the folder's tree id, the tip
-// or the setting changes, see verdict.
+// holdsTip is drift's verdict on a skill of this machine: whether its skill
+// folder, where its library entry lib leads, holds its branch tip. It never
+// fails: a folder that cannot be read, or that git cannot compare, is
+// modified, and so is one holding a nested repository git would record as a
+// link. Under serve, git's verdict is kept until the folder's tree id, the
+// tip or the setting changes, see verdict.
 func (inv *invocation) holdsTip(ctx context.Context, lib scan.LibrarySkill, rec lineage.Record) bool {
 	tree, err := treeid.Read(lib.ResolvedPath)
 	if err != nil {
@@ -243,7 +244,7 @@ func (inv *invocation) holdsTip(ctx context.Context, lib scan.LibrarySkill, rec 
 	})
 }
 
-// forkJudged is how a hub skill's folder compares with a version of it,
+// forkJudged is how a fork's folder compares with a version of it,
 // the branch tip as a rule.
 type forkJudged struct {
 	clean bool // the folder holds the version, as git records it
@@ -257,7 +258,7 @@ type forkJudged struct {
 	unrecordable []string
 }
 
-// judgeFork compares a directory a hub skill's branch is to hold with v
+// judgeFork compares a directory a fork's branch is to hold with v
 // as judgeDir compares a managed skill's: the in-process tree id first,
 // then git, with the directory as a work tree of the store over a
 // throwaway index. So the tree it writes follows Git's ignore rules: the
@@ -379,8 +380,9 @@ func underIgnored(p string, ignored []string) bool {
 	return false
 }
 
-// nestedRepoRefusal refuses to commit a hub skill whose folder holds a Git
-// repository the ignore rules do not cover, naming the first one.
+// nestedRepoRefusal refuses to commit a skill of this machine whose folder
+// holds a Git repository the ignore rules do not cover, naming the first
+// one.
 func nestedRepoRefusal(name string, exposed []string) error {
 	path := exposed[0]
 	return fail(exitRefused, sanitised(name)+" holds a Git repository at "+quotedPath(path)+", which git would record as a link rather than its files",
@@ -421,7 +423,7 @@ func (inv *invocation) forkLayout(ctx context.Context, gitDir, commit, dir strin
 	return laid, func(dest string) error { return materialise(dest, base, bodies) }, nil
 }
 
-// tipLaying is what a command that moves a hub skill's branch to a new
+// tipLaying is what a command that moves a fork's branch to a new
 // tip writes into its skill folder, see layTipJournal.
 type tipLaying struct {
 	commit string // the commit the branch moves to
@@ -429,7 +431,6 @@ type tipLaying struct {
 	lay    func(dest string) error
 	now    siteJudged // the skill folder as it was judged under the lock
 	kept   []string   // what git cannot record in it that is carried over all the same, see splitUnrecordable
-	held   bool       // the skill folder holds the commit already, and is left as it is
 	// placed is what a copy placement holds when it holds what the library
 	// held before the command, which is refreshed: it is read only when the
 	// skill has copy placements.
@@ -438,15 +439,14 @@ type tipLaying struct {
 }
 
 // layTipJournal starts the one journal of a command, under the lock, that
-// moves the branch of the hub skill at f to t.commit and writes that
-// commit's skill directory into its skill folder, as an update writes a
-// managed skill's library directory: a ref step, which moves the branch,
-// so that recovery puts back the version the branch names and no other;
-// unless the folder holds the commit already, t.held, the replacement of
-// the folder, with the files git ignores in it and t.kept carried over,
-// see replaceFolder; and the refresh of every copy placement that held what
-// the library held. It returns the mutation, for the command to add steps
-// of its own to and apply.
+// moves the branch of the fork at f to t.commit and writes that commit's
+// skill directory into its skill folder, as an update writes a managed
+// skill's library directory: a ref step, which moves the branch, so that
+// recovery puts back the version the branch names and no other; the
+// replacement of the folder, with the files git ignores in it and t.kept
+// carried over, see replaceFolder; and the refresh of every copy placement
+// that held what the library held. It returns the mutation, for the command
+// to add steps of its own to and apply.
 func (inv *invocation) layTipJournal(ctx context.Context, f forkSite, t tipLaying) (*home.Mutation, error) {
 	// A command killed before its journal was written left what it staged
 	// with nothing to name it: beside the folder, and beside each copy it
@@ -465,11 +465,9 @@ func (inv *invocation) layTipJournal(ctx context.Context, f forkSite, t tipLayin
 	}
 	m := home.NewMutation(inv.dirs.Home)
 	m.Ref(f.gitDir, f.rec.Ref, f.rec.Commit, t.commit)
-	if !t.held {
-		if err := replaceFolder(m, f.folder, t.now.captured, t.laid, t.lay, append(slices.Clip(t.now.ignored), t.kept...)); err != nil {
-			m.Discard()
-			return nil, err
-		}
+	if err := replaceFolder(m, f.folder, t.now.captured, t.laid, t.lay, append(slices.Clip(t.now.ignored), t.kept...)); err != nil {
+		m.Discard()
+		return nil, err
 	}
 	if len(recorded) > 0 {
 		placed, err := t.placed()
@@ -519,9 +517,9 @@ func dirPlaceable(name, dir string) placeable {
 	return placeable{name: name, hash: hash, stage: func(dest string) error { return copyTreeTo(dir, dest) }}
 }
 
-// forkWarning is what a listing says of the hub skill f, "" when it says
-// nothing: that its skill folder is missing, and the relink that points it
-// at its folder. It reads files alone.
+// forkWarning is what a listing says of the skill of this machine f, ""
+// when it says nothing: that its skill folder is missing, and the relink
+// that points it at its folder. It reads files alone.
 func forkWarning(f forkSite) string {
 	if _, ok := skillFolder(f.libPath); ok {
 		return ""
@@ -545,16 +543,16 @@ func (sc skillContext) folderMissingEntries(inv *invocation, listed []scan.Libra
 		if slices.ContainsFunc(listed, func(l scan.LibrarySkill) bool { return l.Name == name }) || !inv.missingFolder(rec) {
 			continue
 		}
-		ev := skillFromLibrary(scan.LibrarySkill{Name: name, Path: libPath}, rec, true, sc.sources, sc.hub, []placementEvent{}, observation{})
+		ev := skillFromLibrary(scan.LibrarySkill{Name: name, Path: libPath}, rec, true, sc.sources, []placementEvent{}, observation{})
 		ev.FolderMissing, ev.State = true, ""
 		events = append(events, ev)
 	}
 	return events
 }
 
-// forkWarnings are the warnings a listing gives of the hub skills of
-// records but the one called except, sorted by name: one per skill whose
-// skill folder is missing, see forkWarning.
+// forkWarnings are the warnings a listing gives of the skills of this
+// machine of records but the one called except, sorted by name: one per
+// skill whose skill folder is missing, see forkWarning.
 func (inv *invocation) forkWarnings(records map[string]lineage.Record, except string) []string {
 	gitDir := gitx.StorePath(inv.dirs.Home)
 	var warnings []string
@@ -572,10 +570,10 @@ func (inv *invocation) forkWarnings(records map[string]lineage.Record, except st
 
 // listLineage is lineage.List for a command, which reads the branches of
 // the store at gitDir, with the upstream each published fork follows, see
-// followUpstreams, and, the first time this run reads them, warns of
-// every hub skill whose skill folder is missing, see forkWarnings, so that
-// it is named by whatever command runs next, not only by skill list. It
-// reads files alone for the warnings. A command whose own output carries
+// followUpstreams, and, the first time this run reads them, warns of every
+// skill of this machine whose skill folder is missing, see forkWarnings, so
+// that it is named by whatever command runs next, not only by skill list.
+// It reads files alone for the warnings. A command whose own output carries
 // them, skill list, an inventory and serve, or that lays the folder out
 // again, skill place, sets forksWarned first.
 func (inv *invocation) listLineage(ctx context.Context, gitDir string) (map[string]lineage.Record, error) {
@@ -592,20 +590,20 @@ func (inv *invocation) listLineage(ctx context.Context, gitDir string) (map[stri
 	return records, err
 }
 
-// noForkSkill refuses to place the hub skill f when what it would be laid
-// out from, its branch tip, holds no SKILL.md in its directory: it is no
-// skill by the rule the library lists one by, so a placement of it would
-// be one no listing shows.
+// noForkSkill refuses to place the skill of this machine f when what it
+// would be laid out from, its branch tip, holds no SKILL.md in its
+// directory: it is no skill by the rule the library lists one by, so a
+// placement of it would be one no listing shows.
 func noForkSkill(f forkSite, flags []string) error {
 	return fail(exitNotFound, sanitised(f.name)+"'s branch "+sanitised(f.branch)+" holds no SKILL.md in "+sanitised(f.dir)+", so there is no skill to place and nothing was changed",
 		"commit a SKILL.md to "+sanitised(f.dir)+" on "+sanitised(f.branch)+" in "+quotedPath(f.gitDir)+", then run '"+skillCommand("place", f.name, flags...)+"' again")
 }
 
-// restoreFork is skill place of the hub skill whose branch is rec and
-// whose skill folder is missing, see skillFolder: the branch tip is laid
-// out again as a real directory at its library entry, where nothing is or
-// a symlink that leads nowhere was, and each configuration of targets gets
-// its placement, as an install places one, skipping what it finds at a
+// restoreFork is skill place of the skill of this machine whose branch is
+// rec and whose skill folder is missing, see skillFolder: the branch tip is
+// laid out again as a real directory at its library entry, where nothing is
+// or a symlink that leads nowhere was, and each configuration of targets
+// gets its placement, as an install places one, skipping what it finds at a
 // place that is not the placement, all in one journal. agentx never looks
 // for a folder that moved.
 func (inv *invocation) restoreFork(ctx context.Context, rec lineage.Record, targets []placeTarget, asCopy, force bool, flags []string) error {

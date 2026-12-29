@@ -22,7 +22,7 @@ type sourceCheck struct {
 }
 
 // checkSource asks the source of entry what this machine may do there (see
-// gitx.ProbeAccess) and, for an unpinned shared source, which branch its HEAD
+// gitx.ProbeAccess) and, for an unpinned source, which branch its HEAD
 // names, outside the lock, at its address. The two run one after the other, so
 // that a run that checks in its fetch workers keeps to their bound. Neither
 // can fail the command: an answer that does not come is an unknown access
@@ -33,7 +33,7 @@ func (inv *invocation) checkSource(ctx context.Context, entry home.Source) sourc
 	if c.access.Access != home.AccessWritable {
 		inv.out.debugf("access to %s: %s: %s", entry.URL, c.access.Access, c.access.Reason)
 	}
-	if entry.Pin == "" && !entry.Hub && ctx.Err() == nil {
+	if entry.Pin == "" && ctx.Err() == nil {
 		branch, err := inv.git.DefaultBranch(ctx, entry.GitURL())
 		switch {
 		case err != nil:
@@ -95,20 +95,8 @@ func entryEvent(entry home.Source) sourceEvent {
 // records, the access by its reported name.
 func entrySource(entry home.Source) scan.Source {
 	return scan.Source{ID: source.ID(entry.URL), URL: entry.URL, Address: entry.Address, Alias: entry.Alias,
-		Hub: entry.Hub, Default: entry.Default, Pin: entry.Pin, Access: entry.AccessName(), AccessChecked: entry.AccessChecked,
+		Default: entry.Default, Pin: entry.Pin, Access: entry.AccessName(), AccessChecked: entry.AccessChecked,
 		DefaultBranch: entry.DefaultBranch, LastFetched: entry.LastFetched, Added: entry.Added}
-}
-
-// accessPhrase ends the confirmation of a source that was just checked with
-// what this machine may do there.
-func accessPhrase(out *writer, access string) string {
-	switch access {
-	case home.AccessWritable:
-		return "; " + out.paint(okStyle, "you can write to it")
-	case home.AccessReadOnly:
-		return "; " + out.paint(muted, "read-only for you")
-	}
-	return "; " + out.paint(muted, "write access unknown")
 }
 
 // accessWord is the access column of source list.

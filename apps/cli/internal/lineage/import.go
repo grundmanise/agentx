@@ -12,9 +12,7 @@ import (
 	"path"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
 	"github.com/grundmanise/agentx/apps/cli/internal/source"
@@ -25,8 +23,7 @@ import (
 // commit is a pure function of the version it holds and the coordinates it
 // came from, so that two machines that accept the same upstream version
 // write the same commit, whichever commit of the source they read it at.
-// Nothing about a machine, a fork, an account or the source's history
-// enters it.
+// Nothing about a machine, a fork or the source's history enters it.
 const (
 	TrailerSource   = "Agentx-Source"
 	TrailerPath     = "Agentx-Path"
@@ -101,7 +98,7 @@ func abbrev(id string) string {
 // A fourth Agentx- trailer is refused rather than ignored. The contract says
 // there are three and no more, and it means it: an import commit is a pure
 // function of the version it holds and the coordinates it came from, so a
-// message carrying anything else about a machine, a fork or an account was
+// message carrying anything else about a machine or a fork was
 // not written as an import commit, and reading it as one would credit a
 // version to a commit that does not hold it.
 func Parse(message string) (Import, error) {
@@ -634,26 +631,4 @@ func Dropped(entries []source.TreeEntry) []string {
 	}
 	sort.Strings(dropped)
 	return dropped
-}
-
-// UpstreamTime turns a committer time git printed, epoch seconds alone or
-// with the offset the commit was written with, as %(committerdate:unix)
-// prints it, into the time an event reports: RFC 3339 in UTC, the instant
-// with no offset of its own, so that the date of a version reads the same on
-// every machine. It is "" for anything else, as for a ref that holds no
-// commit, and for ImportDate, which dates every import commit and so says
-// nothing of when a version was made; an event then leaves it out.
-func UpstreamTime(when string) string {
-	epoch, _, _ := strings.Cut(strings.TrimSpace(when), " ")
-	if epoch == "" || strings.TrimLeft(epoch, "0123456789") != "" {
-		return ""
-	}
-	if fixed, _, _ := strings.Cut(ImportDate, " "); epoch == fixed {
-		return ""
-	}
-	n, err := strconv.ParseInt(epoch, 10, 64)
-	if err != nil {
-		return ""
-	}
-	return time.Unix(n, 0).UTC().Format(time.RFC3339)
 }

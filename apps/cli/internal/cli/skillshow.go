@@ -21,9 +21,8 @@ func newSkillShowCommand(inv *invocation) *cobra.Command {
 			"would apply, as 'agentx skill diff <name> --update' shows it, and its history,\n" +
 			"as 'agentx skill history <name>' lists it. A part the skill does not have is\n" +
 			"left out: an unmanaged skill has no edits to compare, a skill with no update\n" +
-			"known has none to show, and a skill that is neither of a source nor of the hub\n" +
-			"has no history. Nothing is written\n" +
-			"and nothing reaches the network.\n\n" +
+			"known has none to show, and an unmanaged skill has no history. Nothing is\n" +
+			"written and nothing reaches the network.\n\n" +
 			"<name> and --configuration are those of 'agentx skill files'. A skill a plugin\n" +
 			"provides and a skill of a configuration's own skills directory have files alone.",
 		Args: cobra.ExactArgs(1),
@@ -59,7 +58,7 @@ func (inv *invocation) skillShow(ctx context.Context, arg, configuration string)
 	if !read.library {
 		return nil
 	}
-	gitDir, rec, held, err := inv.hubRecord(ctx, arg)
+	gitDir, rec, held, err := inv.branchRecord(ctx, arg)
 	if err != nil {
 		return err
 	}

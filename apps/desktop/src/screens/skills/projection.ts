@@ -341,7 +341,7 @@ const repositoryName = (url: string) => {
 /**
  * The node a library entry is seen as, by its origin and its name: a skill of a shared source by
  * the source and the last segment of its subpath, the repository's name for one at the root; a
- * skill of this machine, whose origin the CLI calls `hub`, and an unmanaged one by the entry's
+ * skill of this machine, whose origin the CLI calls `own`, and an unmanaged one by the entry's
  * name.
  */
 const nodeOf = (entry: LibraryEntry, nodes: SkillNode[]) => {
@@ -359,7 +359,7 @@ const nodeOf = (entry: LibraryEntry, nodes: SkillNode[]) => {
         n.name === name
     );
   }
-  const origin = kind === "machine" ? "hub" : "machine";
+  const origin = kind === "machine" ? "own" : "machine";
   return nodes.find((n) => n.origin.kind === origin && n.name === entry.name);
 };
 

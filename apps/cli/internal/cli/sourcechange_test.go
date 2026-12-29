@@ -22,7 +22,7 @@ import (
 // beta, placed as a copy, stays a copy.
 func TestRenameASkillOfASource(t *testing.T) {
 	t.Parallel()
-	h, s, first := sharedPublishHarness(t)
+	h, s, first := publishHarness(t)
 	h.withIdentity("Ada Lovelace", "ada@example.com")
 	h.mustRun("set", "create", "Work", "alpha")
 	writeFile(t, filepath.Join(h.library, "alpha", ".DS_Store"), "ignored\n")
@@ -93,7 +93,7 @@ exec `+real+` "$@"
 // that takes its folder away, and from this machine.
 func TestRemoveASkillOfASourceThere(t *testing.T) {
 	t.Parallel()
-	h, s, first := sharedPublishHarness(t)
+	h, s, first := publishHarness(t)
 	h.withIdentity("Ada Lovelace", "ada@example.com")
 	out := h.mustRun("--json", "skill", "remove", "alpha", "--remote")
 	tip := s.query("rev-parse", "main")
@@ -114,7 +114,7 @@ func TestRemoveASkillOfASourceThere(t *testing.T) {
 // machine as they were.
 func TestASourceChangeRefusals(t *testing.T) {
 	t.Parallel()
-	h, s, _ := sharedPublishHarness(t)
+	h, s, _ := publishHarness(t)
 	renamed, removed := []string{"rename", "alpha", "gamma"}, []string{"remove", "alpha", "--remote"}
 	notes := filepath.Join(h.library, "alpha", "notes.md")
 	hook := filepath.Join(s.gitDir, "hooks", "pre-receive")

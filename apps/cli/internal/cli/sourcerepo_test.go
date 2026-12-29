@@ -268,7 +268,7 @@ func (h *harness) storeGit(args ...string) string {
 	return out
 }
 
-// sourceGit runs git in the repository of the shared source at url, see
+// sourceGit runs git in the repository of the source at url, see
 // source.RepoDir, as storeGit runs it in the store.
 func (h *harness) sourceGit(url string, args ...string) string {
 	h.t.Helper()

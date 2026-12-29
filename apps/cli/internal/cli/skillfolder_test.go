@@ -7,12 +7,13 @@ import (
 	"testing"
 )
 
-// TestSkillPlaceLaysOutAMissingSkillFolder: a hub skill's skill folder may
-// sit outside the library, its library entry a symlink to it, and is read
-// there: skill diff shows an edit made in it. Once that folder is deleted,
-// skill list names it as missing, skill diff refuses for it, exit 6, and
-// skill place lays the branch tip out again as a directory in the library,
-// in place of the symlink, and places it, the skill current again.
+// TestSkillPlaceLaysOutAMissingSkillFolder: the folder of a skill of this
+// machine may sit outside the library, its library entry a symlink to it,
+// and is read there: skill diff shows an edit made in it. Once that folder
+// is deleted, skill list names it as missing, skill diff refuses for it,
+// exit 6, and skill place lays the branch tip out again as a directory in
+// the library, in place of the symlink, and places it, the skill current
+// again.
 func TestSkillPlaceLaysOutAMissingSkillFolder(t *testing.T) {
 	t.Parallel()
 	h, lib := forkHarness(t)

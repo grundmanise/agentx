@@ -606,19 +606,13 @@ func (p *serveProc) nextOf(typ string) jsonEvent {
 
 // TestServeReportsForkDrift runs serve over a skill made by skill new and
 // changes it three ways, each reaching serve's inventories through the
-// watcher alone: an
-// edit saved through the library makes the fork modified, still not
-// published, skill publish makes it current and published, and, after
-// another edit, a commit of it made with git leaves it
-// modified, since nothing published it, until a publish that has nothing
-// to record but pushes the commit, which moves only the hub's
-// branch as the store tracks it. Serve itself never commits an
-// edit.
+// watcher alone: an edit saved through the library makes it modified, an
+// edit that takes it back makes it current, and a commit made with git
+// makes it modified again. Serve itself never commits an edit.
 func TestServeReportsForkDrift(t *testing.T) {
 	t.Parallel()
 	h, _ := installHarness(t)
 	h.mustRun("skill", "new", "notes")
-	h.setHub(newHubRemote(t, h))
 	p := h.serve(t, "--json")
 	first := p.next("inventory")["library"].([]any)
 	equal(t, "the fork's first state", first[0].(map[string]any)["state"], stateCurrent)
@@ -640,67 +634,13 @@ func TestServeReportsForkDrift(t *testing.T) {
 	}
 
 	tip := h.ref(lineage.ForkRef("notes"))
+	created := fileBody(t, filepath.Join(h.library, "notes", "SKILL.md"))
 	replaceFile(t, filepath.Join(h.library, "notes", "SKILL.md"), skill("notes", "Edited in an editor"))
-	expect("an edit", stateModified, driftNotPublished)
+	expect("an edit", stateModified)
 	equal(t, "the branch while serve runs", h.ref(lineage.ForkRef("notes")), tip) // serve never records an edit
-	h.mustRun("skill", "publish", "notes")
-	expect("skill publish", stateCurrent)
-	replaceFile(t, filepath.Join(h.library, "notes", "SKILL.md"), skill("notes", "Edited again"))
-	expect("another edit", stateModified)
-	commitWithGit(t, h, "notes", map[string]string{"notes/SKILL.md": skill("notes", "Edited again")}, "By hand")
-	h.mustRun("skill", "publish", "notes")
-	expect("a commit made with git, then published", stateCurrent)
+	replaceFile(t, filepath.Join(h.library, "notes", "SKILL.md"), created)
+	expect("the edit taken back", stateCurrent)
+	commitWithGit(t, h, "notes", map[string]string{"notes/SKILL.md": skill("notes", "By hand")}, "By hand")
+	expect("a commit made with git", stateModified)
 	equal(t, "exit", p.close(), 0)
-}
-
-// TestUnpublished is when a hub skill reads modified: its skill
-// directory differs from its tip, or the tip is not the version skill diff
-// compares with: the merge base of the tip and the hub's branch
-// as last fetched, which git is asked only when the two tips differ, or,
-// with no remote branch or one that shares no commit, the commit that
-// created it, and the tip itself when its history names none.
-func TestUnpublished(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name                 string
-		holdsTip             bool
-		tip, remote, created string
-		base                 string // what git says: the merge base of the tip and the remote's
-		want, asked          bool
-	}{
-		{"the tip is the remote's", true, "t", "t", "c", "", false, false},
-		{"the tip is behind the remote's", true, "t", "r", "c", "t", false, true},
-		{"the tip is ahead of or diverged from the remote's", true, "t", "r", "c", "b", true, true},
-		{"a remote branch sharing no commit, as created", true, "c", "r", "c", "", false, true},
-		{"a remote branch sharing no commit, a commit since", true, "t", "r", "c", "", true, true},
-		{"no remote branch, as created", true, "c", "", "c", "", false, false},
-		{"no remote branch, a commit since", true, "t", "", "c", "", true, false},
-		{"no remote branch, no creation commit", true, "t", "", "", "", false, false},
-		{"the folder differs", false, "t", "t", "c", "", true, false},
-	} {
-		asked := false
-		got := unpublished(tc.holdsTip, tc.tip, tc.remote, tc.created, func() string { asked = true; return tc.base })
-		equal(t, tc.name, got, tc.want)
-		equal(t, tc.name+": git asked", asked, tc.asked)
-	}
-}
-
-// TestPublishedName: a skill compares with its own name's branch on the
-// hub, and a renamed one not yet published under its new name
-// with the nearest old name's branch there.
-func TestPublishedName(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name, want string
-		renamed    []string
-		tips       map[string]string
-	}{
-		{"its own branch", "new", []string{"old"}, map[string]string{"new": "n", "old": "o"}},
-		{"renamed, not yet published", "old", []string{"old"}, map[string]string{"old": "o"}},
-		{"renamed twice, the nearest", "mid", []string{"mid", "old"}, map[string]string{"mid": "m", "old": "o"}},
-		{"renamed twice, the first name's", "old", []string{"mid", "old"}, map[string]string{"old": "o"}},
-		{"never published", "", []string{"old"}, map[string]string{"other": "x"}},
-	} {
-		equal(t, tc.name, publishedName("new", tc.renamed, tc.tips), tc.want)
-	}
 }

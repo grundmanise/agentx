@@ -23,7 +23,7 @@ import (
 // writes. It is the version of that document alone: the settings object
 // inside it carries the settings schema version, and an event carries the
 // output schema version. A reader refuses every other version.
-const snapshotSchemaVersion = 5
+const snapshotSchemaVersion = 6
 
 // settingsSchemaVersion is the version of the machine settings file this
 // CLI writes, which is what an import may restore.
@@ -43,12 +43,8 @@ const settingsSchemaVersion = home.SettingsSchemaVersion
 // that the tools of one server can be compared across machines. Nothing it
 // holds is the content of a skill.
 //
-// A snapshot always holds the settings. An export to a file writes every
-// part, with every skill it can name exactly; the cloud machine's branch
-// holds a partial one, see cloudSnapshot, and any other writer may write
-// one too, see readExport: the machine, the configurations, the servers
-// and the plugins may be left out, and so may each skill's version, an
-// entry with none following the latest version.
+// A snapshot always holds the settings. Every other part may be left out
+// of one another writer wrote, see readExport.
 //
 // The snapshot is a pure function of the machine's state: two exports of
 // an unchanged machine are byte-identical, so two snapshots can be diffed.
@@ -83,31 +79,25 @@ type snapshotConfiguration struct {
 // inventory without what describes this machine alone, its content hash,
 // its state, drift, update candidate and pending merge, and its placement
 // paths, plus the commit its branch points at, which an inventory entry
-// does not carry. Source and Subpath are where the skill is published to:
-// the source its import commit names for a skill of a shared source, and
-// the hub, with no subpath, for hub skills, absent while no
-// hub is set. Upstream and UpstreamSubpath are where a forked
-// skill came from. Commit and SourceHash are its version: the commit its
-// branch points at and the content hash of the upstream version it is
-// based on, the source's or the upstream's, the hash absent for a skill
-// based on no such version, as one skill new made has none. SourceCommit is
-// a commit of a shared source that holds that version, which a machine
-// whose fetch of the source finds a newer one there fetches it at, absent
-// when this machine does not know one. An entry with no commit
-// follows the latest version; one with a commit is exact. Placements are
-// the configurations the skill is placed in, by id, sorted: Universal, and
-// not the clients that see what it places.
+// does not carry. Source and Subpath are where the skill is published to,
+// as its import commit names them, both absent for a skill of this machine,
+// which no other machine can install: the snapshot records it, and an
+// import elsewhere skips it. Commit is what its branch points at.
+// SourceHash is the content hash of the version of the source the skill is
+// based on, and SourceCommit a commit of the source that holds that
+// version, which a machine whose fetch of the source finds a newer one
+// there fetches it at, absent when this machine does not know one.
+// Placements are the configurations the skill is placed in, by id, sorted:
+// Universal, and not the clients that see what it places.
 type snapshotSkill struct {
-	Name            string   `json:"name"`
-	Kind            string   `json:"kind"`             // managed or unmanaged; an entry that leaves it out is managed
-	Commit          string   `json:"commit,omitempty"` // what the branch points at; absent for an entry that follows
-	Source          string   `json:"source,omitempty"`
-	Subpath         *string  `json:"subpath,omitempty"` // "" for a skill at the source's root
-	Upstream        string   `json:"upstream,omitempty"`
-	UpstreamSubpath *string  `json:"upstream_subpath,omitempty"`
-	SourceHash      string   `json:"source_hash,omitempty"`
-	SourceCommit    string   `json:"source_commit,omitempty"` // a commit of the source that holds the base version, for a skill of a shared source
-	Placements      []string `json:"placements"`
+	Name         string   `json:"name"`
+	Kind         string   `json:"kind"`             // managed or unmanaged; an entry that leaves it out is managed
+	Commit       string   `json:"commit,omitempty"` // what the branch points at; absent for an unmanaged skill
+	Source       string   `json:"source,omitempty"`
+	Subpath      *string  `json:"subpath,omitempty"` // "" for a skill at the source's root
+	SourceHash   string   `json:"source_hash,omitempty"`
+	SourceCommit string   `json:"source_commit,omitempty"`
+	Placements   []string `json:"placements"`
 }
 
 // snapshotServer is one MCP server node of the inventory, without its
@@ -378,29 +368,17 @@ func (inv *invocation) snapshotSkills(ctx context.Context, sc skillContext, inve
 		}
 		rec, ok := sc.records[lib.Name]
 		if ok && rec.Kind == lineage.KindManaged && !rec.HasImport {
-			// An import branch whose lineage cannot be read names no
-			// source, and an entry with no source is a hub skill
-			// to the reader, which would look for it under skills/. The
-			// snapshot cannot say what it is, so it is left out and said out
-			// loud, as a name the library cannot hold is.
+			// An import branch whose lineage cannot be read names no source,
+			// and an entry with no source is a skill of this machine to the
+			// reader. The snapshot cannot say what it is, so it is left out
+			// and said out loud, as a name the library cannot hold is.
 			inv.out.warn("left " + sanitised(rec.Ref) + " out of the snapshot: its commit names no source it was imported from")
 			continue
 		}
-		entry := skillFromLibrary(lib, rec, ok, sc.sources, sc.hub, inv.placements(inventory, lib, sc.modes), observation{}).LibraryEntry
-		e := snapshotSkill{
-			Name: entry.Name, Kind: entry.Kind,
-			Source: entry.Source, Subpath: entry.Subpath, Upstream: entry.Upstream, UpstreamSubpath: entry.UpstreamSubpath,
-			SourceHash: entry.SourceHash,
-			Placements: placementIDs(entry.Placements),
-		}
-		if ok {
-			if rec.Kind == lineage.KindManaged {
-				e.Upstream, e.UpstreamSubpath = "", nil // a published fork's folder names it
-			}
-			e.Commit = rec.Commit
-			if rec.Kind == lineage.KindManaged && e.Subpath != nil && e.SourceHash != "" {
-				e.SourceCommit = inv.sourceCommitOf(ctx, rec, installs)
-			}
+		e := snapshotSkill{Name: lib.Name, Kind: eventKind(rec.Kind), Commit: rec.Commit, Placements: placementIDs(inv.placements(inventory, lib, sc.modes))}
+		if ok && rec.Kind == lineage.KindManaged {
+			e.Source, e.Subpath, e.SourceHash = rec.Import.Source, ptr(rec.Import.Path), rec.Import.Hash
+			e.SourceCommit = inv.sourceCommitOf(ctx, rec, installs)
 		}
 		skills = append(skills, e)
 	}

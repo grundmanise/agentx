@@ -40,7 +40,7 @@ func (inv *invocation) maintenanceJob(ctx context.Context) func() {
 // serveMaintenance maintains the store when the last maintenance is a day
 // old or more, or never ran: one repack and prune that drop what nothing
 // has referred to for a while, see gitx.PruneObjects, then the pack-refs
-// task, which packs the branches and refs. The repository of each shared
+// task, which packs the branches and refs. The repository of each
 // source is repacked to what its refs reach, see gitx.CompactSource, so
 // that it holds about what the source's tip does; an object written in
 // the last maintenanceLeft stays, as one a command running now wrote, which

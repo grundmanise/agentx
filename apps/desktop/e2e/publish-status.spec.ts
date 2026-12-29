@@ -151,27 +151,16 @@ test.describe("popover", () => {
     await expect(popover(page)).toBeVisible();
   });
 
-  test("synced: says so, with when serve last checked; a failed check leaves that time", async ({
+  test("synced: says so, with when serve last checked", async ({
     cli,
     page,
   }) => {
-    launch(cli, "synced");
+    // Five and a half minutes ago: the status reads the clock once a minute.
+    launch(cli, "synced", {
+      checked: new Date(Date.now() - 330_000).toISOString(),
+    });
     await page.goto("/");
     await expect(status(page)).toHaveText("Synced");
-    // Five and a half minutes ago: the status reads the clock once a minute.
-    const checkedAt = new Date(Date.now() - 330_000).toISOString();
-    await cli.serveEmit([
-      {
-        checked_at: checkedAt,
-        ok: true,
-        type: "update_check",
-      },
-      {
-        checked_at: new Date().toISOString(),
-        ok: false,
-        type: "update_check",
-      },
-    ]);
     await status(page).hover();
     await expect(page.getByRole("tooltip")).toHaveText("Checked 5 minutes ago");
     await status(page).click();

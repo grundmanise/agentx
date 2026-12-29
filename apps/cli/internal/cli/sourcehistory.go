@@ -10,8 +10,8 @@ import (
 )
 
 // sourceHistory lists the commits of its source's branch that changed the
-// folder of the managed skill rec, newest first, as historyOf lists a hub
-// skill's, the one that holds the version installed marked. It does so for
+// folder of the managed skill rec, newest first, as historyOf lists a
+// fork's, the one that holds the version installed marked. It does so for
 // a source this machine can write to, and starts at the folder's place now:
 // no rename is followed. With fetch, the history is fetched first, see
 // source.FetchHistory, and one that cannot be is a warning; without it, or

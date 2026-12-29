@@ -65,7 +65,7 @@ func TestSkillForkConvertsManagedSkills(t *testing.T) {
 		if storedInstall(t, h, home.SourceInstall(name, s.url, name)).Removed == "" {
 			t.Errorf("%s: no date it left the library as the source's skill", name)
 		}
-		if storedInstall(t, h, home.HubInstall(name)).Added == "" {
+		if storedInstall(t, h, home.OwnInstall(name)).Added == "" {
 			t.Errorf("%s: no date it entered the library as a fork", name)
 		}
 	}
@@ -232,7 +232,7 @@ func TestSkillForkOfAFork(t *testing.T) {
 		equal(t, what+": exit", out.exit, st.exit)
 		contains(t, what+": error", h.one(out.stdout, "error")["message"].(string), says)
 	}
-	refuses("no new name", []string{"alpha"}, exitRefused, "alpha is already a hub skill")
+	refuses("no new name", []string{"alpha"}, exitRefused, "alpha is already a skill of this machine")
 	refuses("its own name", []string{"alpha", "--name", "alpha"}, exitRefused, "the fork is already called alpha")
 	commitWithGit(t, h, "alpha", map[string]string{"README.md": "beside\n"}, "Beside the skill")
 	// A fork refused for what the edits hold records none of them.
@@ -289,7 +289,7 @@ func TestSkillForkRefusals(t *testing.T) {
 	}{
 		{[]string{"nothing"}, exitNotFound, `neither the library nor any plugin holds a skill called "nothing"`},
 		{[]string{"loose", "--name", "tight"}, exitRefused, "loose is not managed by agentx, so it cannot be forked"},
-		{[]string{"alpha", "--name", "beta"}, exitRefused, "the store already holds beta as a skill of a shared source"},
+		{[]string{"alpha", "--name", "beta"}, exitRefused, "the store already holds beta as a skill of a source"},
 		{[]string{"gamma"}, exitRefused, "is a symlink to"},
 		{[]string{"beta"}, exitRefused, "beta holds a Git repository at vendor/.git"},
 	} {

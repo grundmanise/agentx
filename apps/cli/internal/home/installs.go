@@ -14,23 +14,22 @@ import (
 
 // Install is when one skill last entered the library of this machine and
 // when it last left it, kept in installs.json by the skill's logical asset
-// (ADR 0027): a skill of a shared source by the source's canonical URL and
-// the skill's directory name in it, a hub skill by its name. A skill its
-// source moves to another folder keeps its entry, and a renamed one is
-// another skill. Only the last of each is kept: an add overwrites
+// (ADR 0027): a skill of a source by the source's canonical URL and the
+// skill's directory name in it, a skill of this machine by its name. A
+// skill its source moves to another folder keeps its entry, and a renamed
+// one is another skill. Only the last of each is kept: an add overwrites
 // added and leaves removed as it was, and a removal the other way round. An
 // unmanaged skill has no entry, since nothing but its content says which
 // skill it is. For a skill of a source it also keeps the version this
 // machine last installed or updated it to, by its content hash, with a
-// commit of the source that holds that version: a source's repository
-// holds only its latest commit, so this is what lets a snapshot name the
-// commit another machine fetches that version at. The file is a record of
-// facts this machine saw happen, one writer for each machine.
+// commit of the source that holds that version: a source's repository holds
+// only its latest commit, so this is what lets a snapshot name the commit
+// another machine fetches that version at. The file is a record of facts
+// this machine saw happen, one writer for each machine.
 type Install struct {
-	Source       string `json:"source,omitempty"`        // the canonical URL of the source, for a skill of a shared source
+	Source       string `json:"source,omitempty"`        // the canonical URL of the source, for a skill of one
 	Dir          string `json:"dir,omitempty"`           // the skill's directory name in that source, the repository's name for one at its root
-	Hub          bool   `json:"hub,omitempty"`           // for a hub skill
-	Name         string `json:"name"`                    // a hub skill's name; for a skill of a source, the library name it last had on this machine
+	Name         string `json:"name"`                    // the name of a skill of this machine; for a skill of a source, the library name it last had on this machine
 	Added        string `json:"added,omitempty"`         // RFC 3339 in UTC; absent when this machine never saw it added
 	Removed      string `json:"removed,omitempty"`       // RFC 3339 in UTC; absent when this machine never saw it removed
 	Hash         string `json:"hash,omitempty"`          // the content hash of the version last installed or updated to
@@ -44,18 +43,18 @@ func SourceInstall(name, url, dir string) Install {
 	return Install{Source: url, Dir: dir, Name: name}
 }
 
-// HubInstall is the logical asset of the hub skill called name, for
-// RecordInstalls.
-func HubInstall(name string) Install { return Install{Hub: true, Name: name} }
+// OwnInstall is the logical asset of the skill of this machine called name,
+// for RecordInstalls.
+func OwnInstall(name string) Install { return Install{Name: name} }
 
 // asset is the key an entry is kept by; "" for one that names no logical
 // asset, which is never recorded.
 func (i Install) asset() string {
 	switch {
-	case i.Hub && i.Name != "":
-		return "hub\x00" + i.Name
-	case !i.Hub && i.Source != "" && i.Dir != "":
+	case i.Source != "" && i.Dir != "":
 		return "source\x00" + i.Source + "\x00" + i.Dir
+	case i.Source == "" && i.Name != "":
+		return "own\x00" + i.Name
 	}
 	return ""
 }
@@ -137,7 +136,7 @@ func recordInto(dir string, changes func(stamp func([]Install, func(*Install, In
 			}
 			i := slices.IndexFunc(stored, func(e Install) bool { return e.asset() == key })
 			if i < 0 {
-				stored = append(stored, Install{Source: c.Source, Dir: c.Dir, Hub: c.Hub})
+				stored = append(stored, Install{Source: c.Source, Dir: c.Dir})
 				i = len(stored) - 1
 			}
 			stored[i].Name = c.Name

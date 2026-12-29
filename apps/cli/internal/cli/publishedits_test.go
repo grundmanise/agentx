@@ -16,18 +16,17 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/testshim"
 )
 
-// sharedPublishHarness is a home that installed every skill of a shared
-// source, alpha and beta, from a blobless fetch, with no hub
-// set. The source holds a README beside the skills and a symlink in
-// alpha's folder, which the install leaves out. It returns the source's
-// one commit.
-func sharedPublishHarness(t *testing.T) (*harness, *sourceRepo, string) {
+// publishHarness is a home that installed every skill of a source, alpha
+// and beta, from a blobless fetch. The source holds a README beside the
+// skills and a symlink in alpha's folder, which the install leaves out. It
+// returns the source's one commit.
+func publishHarness(t *testing.T) (*harness, *sourceRepo, string) {
 	t.Helper()
-	h, s, ids := sharedPublishHome.copy(t)
+	h, s, ids := publishHome.copy(t)
 	return h, s, ids[0]
 }
 
-var sharedPublishHome = &fixtureHome{
+var publishHome = &fixtureHome{
 	source: "shared",
 	dirs:   []string{".claude"},
 	build: func(h *harness, s *sourceRepo) []string {
@@ -44,27 +43,25 @@ var sharedPublishHome = &fixtureHome{
 	},
 }
 
-// TestPublishToASharedSource publishes an edited alpha to the shared
-// source it was installed from, on a home with no hub: one
-// commit on the source's main, whose one parent is the commit it was
-// installed at, which changes alpha's folder alone, keeps the symlink the
-// source holds there, is written by the user's identity with the message
-// -m gives and no trailer of agentx's, and no other ref reaches the
-// source; alpha stays managed and reads current. Then another clone
-// pushes to beta's folder, and a second publish of alpha fast-forwards
-// onto it, fetching the source alone although a hub git cannot
-// reach is set. A branch another clone moves in beta's folder between the
-// fetch and the push is fetched again and published on top of, unless it
-// moves again at the second push, exit 6. One moved
-// in alpha's folder is moved, exit 6, with the update hint, the edit stays
-// and the update the second check found is pinned. Once the update took the change in, a hook of the
-// source declines the push, exit 6, with the hook's message, and nothing
-// moves. Last, alpha's import branch moves while a publish runs: at the
-// fetch, nothing is published, exit 6; after the push, the publish is
-// reported with a warning and leaves the import branch as it was moved.
-func TestPublishToASharedSource(t *testing.T) {
+// TestPublishToASource publishes an edited alpha to the source it was
+// installed from: one commit on the source's main, whose one parent is the
+// commit it was installed at, which changes alpha's folder alone, keeps the
+// symlink the source holds there, is written by the user's identity with
+// the message -m gives and no trailer of agentx's, and no other ref reaches
+// the source; alpha stays managed and reads current. Then another clone
+// pushes to beta's folder, and a second publish of alpha fast-forwards onto
+// it. A branch another clone moves in beta's folder between the fetch and
+// the push is fetched again and published on top of, unless it moves again
+// at the second push, exit 6. One moved in alpha's folder is moved, exit 6,
+// with the update hint, the edit stays and the update the second check
+// found is pinned. Once the update took the change in, a hook of the source
+// declines the push, exit 6, with the hook's message, and nothing moves.
+// Last, alpha's import branch moves while a publish runs: at the fetch,
+// nothing is published, exit 6; after the push, the publish is reported
+// with a warning and leaves the import branch as it was moved.
+func TestPublishToASource(t *testing.T) {
 	t.Parallel()
-	h, s, first := sharedPublishHarness(t)
+	h, s, first := publishHarness(t)
 	h.withIdentity("Ada Lovelace", "ada@example.com")
 	installed := h.ref(lineage.ManagedRef("alpha"))
 	lib := filepath.Join(h.library, "alpha")
@@ -90,31 +87,12 @@ func TestPublishToASharedSource(t *testing.T) {
 	equal(t, "alpha's state", lib0["state"], stateCurrent)
 	equal(t, "the result", h.one(out.stdout, "result")["summary"], "published alpha")
 
-	// Another clone of the source changes beta, and a hub is
-	// set, holding a hub skill, that git cannot reach, which the
-	// publish neither fetches nor fails on.
+	// Another clone of the source changes beta.
 	s.run("reset", "--hard", "--quiet")
 	s.write("skills/beta/notes.md", "beta notes, theirs\n")
 	other := s.commit("Edit beta")
 	writeFile(t, filepath.Join(lib, "notes.md"), "alpha notes, mine again\n")
-	remote := newHubRemote(t, h)
-	h.setHub(remote)
-	h.mustRun("skill", "new", "jot") // a hub skill, which a check fetches the hub for
-	if err := os.Rename(remote, remote+".away"); err != nil {
-		t.Fatal(err)
-	}
-	out = h.mustRun("--verbose", "skill", "publish", "alpha")
-	if err := os.Rename(remote+".away", remote); err != nil {
-		t.Fatal(err)
-	}
-	if fetches(out.stderr) == 0 {
-		t.Error("the publish fetched nothing")
-	}
-	for _, line := range strings.Split(out.stderr, "\n") {
-		if strings.Contains(line, " fetch --") && strings.Contains(line, hubRemoteName(t, h)) {
-			t.Errorf("the publish fetched the hub: %s", line)
-		}
-	}
+	out = h.mustRun("skill", "publish", "alpha")
 	second := s.query("rev-parse", "main")
 	contains(t, "the line", out.stdout, "published alpha to main of "+s.url+" as "+short(second))
 	equal(t, "a fast-forward onto the other clone's commit", s.query("rev-parse", second+"^"), other)
@@ -239,17 +217,66 @@ exec `+real+` "$@"
 	}
 }
 
-// TestSharedPublishRefusesWithoutChangingAnything refuses, in one home and
-// changing nothing a skill reads, a publish to a shared source by a user
+// TestPublishSeveralSkills publishes several skills in one run, each as its
+// own commit: named, a skill of a source and one of this machine, which
+// goes to the source --to names or the Default, with one that is refused
+// between them, whose exit code the run ends with; and with no name, every
+// edited skill of a source, with a skill of this machine left out and not
+// mentioned.
+func TestPublishSeveralSkills(t *testing.T) {
+	t.Parallel()
+	h, s, first := publishHarness(t)
+	h.withIdentity("Ada Lovelace", "ada@example.com")
+	team := h.newSourceRepo("team", true)
+	h.mustRun("source", "add", team.url)
+	h.mustRun("skill", "new", "notes")
+	h.mustRun("skill", "new", "jot")
+	alpha, beta := filepath.Join(h.library, "alpha"), filepath.Join(h.library, "beta")
+	writeFile(t, filepath.Join(alpha, "notes.md"), "alpha notes, mine\n")
+
+	out := h.run("--json", "skill", "publish", "notes", "alpha", "absent", "alpha")
+	equal(t, "no Default: exit", out.exit, exitNotFound.exit)
+	contains(t, "no Default: the result", h.one(out.stdout, "result")["summary"].(string), "2 of 3 skills could not be published: absent: ")
+	h.mustRun("source", "default", team.url)
+	writeFile(t, filepath.Join(alpha, "notes.md"), "alpha notes, mine again\n")
+	link(t, "notes.md", filepath.Join(beta, "shortcut"))
+	out = h.run("--json", "skill", "publish", "notes", "beta", "alpha", "-m", "Tighten")
+	equal(t, "one refused: exit", out.exit, exitRefused.exit)
+	contains(t, "one refused: the result", h.one(out.stdout, "result")["summary"].(string), "1 of 3 skills could not be published: beta: ")
+	var went []string
+	for _, ev := range h.eventsOfType(out.stdout, "publish") {
+		went = append(went, fmt.Sprint(ev["name"], " ", ev["outcome"], " ", ev["source"]))
+	}
+	equal(t, "one refused: what went", strings.Join(went, "\n"),
+		"alpha pushed "+s.url+"\nbeta refused "+s.url+"\nnotes pushed "+team.url)
+	equal(t, "one refused: the source", s.query("log", "--format=%s", first+"..main"), "Tighten\nUpdate skills/alpha")
+	equal(t, "one refused: the Default", team.query("log", "--format=%s", "main"), "Tighten")
+
+	remove(t, filepath.Join(beta, "shortcut"))
+	for _, dir := range []string{alpha, beta, filepath.Join(h.library, "jot")} {
+		writeFile(t, filepath.Join(dir, "more.md"), "more\n")
+	}
+	tip := s.query("rev-parse", "main")
+	out = h.mustRun("skill", "publish")
+	equal(t, "no name: the source", s.query("log", "--format=%s", tip+"..main"), "Update skills/beta\nUpdate skills/alpha")
+	if strings.Contains(out.stdout+out.stderr, "jot") {
+		t.Errorf("no name: it mentions a skill of this machine:\n%s%s", out.stdout, out.stderr)
+	}
+	contains(t, "nothing left", h.mustRun("skill", "publish").stdout, "No skill has edits to publish.")
+	equal(t, "--to with no name: exit", h.run("skill", "publish", "--to", team.url).exit, exitUsage.exit)
+}
+
+// TestPublishRefusesWithoutChangingAnything refuses, in one home and
+// changing nothing a skill reads, a publish to a source by a user
 // with no git identity, before anything else; then, with one, publishes an
 // unmodified skill as up to date with nothing fetched; refuses an edit
 // that adds a symlink, which a publish never pushes; refuses a push the
 // host denies, exit 3, and one whose answer names nothing of the branch,
 // exit 3; and refuses an edit of a skill installed from a tag, which has
 // no branch to publish to.
-func TestSharedPublishRefusesWithoutChangingAnything(t *testing.T) {
+func TestPublishRefusesWithoutChangingAnything(t *testing.T) {
 	t.Parallel()
-	h, s, first := sharedPublishHarness(t)
+	h, s, first := publishHarness(t)
 	managed := h.ref(lineage.ManagedRef("alpha"))
 	out := h.run("--json", "skill", "publish", "alpha")
 	equal(t, "no identity: exit", out.exit, exitRefused.exit)
@@ -319,37 +346,37 @@ exec `+real+` "$@"
 	equal(t, "the source", s.query("for-each-ref", "--format=%(refname) %(objectname)", "refs/heads"), "refs/heads/main "+first)
 }
 
-// TestSharedPublishRefusal holds the order of the refusals a publish to a
-// shared source makes before it judges the skill's edits.
-func TestSharedPublishRefusal(t *testing.T) {
+// TestPublishRefusal holds the order of the refusals a publish to a
+// source makes before it judges the skill's edits.
+func TestPublishRefusal(t *testing.T) {
 	t.Parallel()
-	ok := sharedPublishState{name: "alpha", done: donePublished, library: "/lib", held: true, readable: true, url: "https://example.com/s", added: true,
+	ok := publishState{name: "alpha", done: donePublished, library: "/lib", held: true, readable: true, url: "https://example.com/s", added: true,
 		libPath: "/lib/alpha", ident: gitx.Ident{Name: "Ada", Email: "ada@example.com"}}
 	for _, tc := range []struct {
 		name string
-		edit func(*sharedPublishState)
+		edit func(*publishState)
 		exit status
 		says string
 	}{
-		{"nothing wrong", func(*sharedPublishState) {}, exitOK, ""},
-		{"not in the library, before all else", func(st *sharedPublishState) {
+		{"nothing wrong", func(*publishState) {}, exitOK, ""},
+		{"not in the library, before all else", func(st *publishState) {
 			st.held, st.readable, st.added, st.pending, st.removed, st.ident = false, false, false, true, true, gitx.Ident{}
 		}, exitNotFound, `the library holds no skill called "alpha" at /lib`},
-		{"an unreadable import branch", func(st *sharedPublishState) { st.readable, st.added = false, false }, exitRefused, "records no version agentx can read"},
-		{"the source removed, before a merge pending", func(st *sharedPublishState) { st.added, st.pending = false, true }, exitNotFound, "which was removed from this machine"},
-		{"a merge pending, before the marker", func(st *sharedPublishState) { st.pending, st.removed = true, true }, exitPendingMerge, "has a merge with its update pending"},
-		{"upstream removed, before what git cannot record", func(st *sharedPublishState) {
+		{"an unreadable import branch", func(st *publishState) { st.readable, st.added = false, false }, exitRefused, "records no version agentx can read"},
+		{"the source removed, before a merge pending", func(st *publishState) { st.added, st.pending = false, true }, exitNotFound, "which was removed from this machine"},
+		{"a merge pending, before the marker", func(st *publishState) { st.pending, st.removed = true, true }, exitPendingMerge, "has a merge with its update pending"},
+		{"upstream removed, before what git cannot record", func(st *publishState) {
 			st.removed, st.unrecordable = true, []string{"vendor"}
 		}, exitRefused, "no longer holds alpha"},
-		{"what git cannot record, before the identity", func(st *sharedPublishState) {
+		{"what git cannot record, before the identity", func(st *publishState) {
 			st.unrecordable, st.ident = []string{"vendor"}, gitx.Ident{}
 		}, exitRefused, "/lib/alpha/vendor"},
-		{"no name", func(st *sharedPublishState) { st.ident.Name = "" }, exitRefused, "git has no user.name and user.email"},
-		{"no email", func(st *sharedPublishState) { st.ident.Email = "" }, exitRefused, "git has no user.name and user.email"},
+		{"no name", func(st *publishState) { st.ident.Name = "" }, exitRefused, "git has no user.name and user.email"},
+		{"no email", func(st *publishState) { st.ident.Email = "" }, exitRefused, "git has no user.name and user.email"},
 	} {
 		st := ok
 		tc.edit(&st)
-		f := sharedPublishRefusal(st)
+		f := publishRefusal(st)
 		if tc.exit == exitOK {
 			if f != nil {
 				t.Errorf("%s: refused: %s", tc.name, f.message)
@@ -365,9 +392,9 @@ func TestSharedPublishRefusal(t *testing.T) {
 	}
 }
 
-// TestSharedFailure is the exit code a publish to a shared source reports
+// TestPublishFailure is the exit code a publish to a source reports
 // for an error after its publish event, the one the run would report.
-func TestSharedFailure(t *testing.T) {
+func TestPublishFailure(t *testing.T) {
 	t.Parallel()
 	inv := &invocation{dirs: home.Dirs{Home: "/home/agentx"}}
 	for _, tc := range []struct {
@@ -384,7 +411,7 @@ func TestSharedFailure(t *testing.T) {
 		{"a store git cannot read", storeFailure(errors.New("bad object")), exitStore, "agentx doctor"},
 		{"anything else", errors.New("boom"), exitInternal, ""},
 	} {
-		f := inv.sharedFailure(tc.err)
+		f := inv.publishFailure(tc.err)
 		equal(t, tc.name+": exit", f.status, tc.exit)
 		contains(t, tc.name+": hint", f.hint, tc.says)
 	}
@@ -404,13 +431,13 @@ func TestOutside(t *testing.T) {
 	}
 }
 
-// TestSharedPublishRecoversWhereItWasKilled kills a publish to a shared
+// TestPublishRecoversWhereItWasKilled kills a publish to a
 // source with SIGKILL at the two boundaries of its finish: once the source
 // took the commit, before the lock, and once the journal that moves the
 // import branch is on disk. The next publish finishes it as up to date,
 // pushing nothing again: alpha reads current, the source's main holds the
 // one commit pushed, and no candidate or journal is left.
-func TestSharedPublishRecoversWhereItWasKilled(t *testing.T) {
+func TestPublishRecoversWhereItWasKilled(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name, script string
@@ -434,7 +461,7 @@ exec %GIT% "$@"
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			h, s, first := sharedPublishHarness(t)
+			h, s, first := publishHarness(t)
 			h.withIdentity("Ada Lovelace", "ada@example.com")
 			writeFile(t, filepath.Join(h.library, "alpha", "notes.md"), "alpha notes, mine\n")
 			out := killedChild(t, h, "TestPublishChildProcess", publishChildEnv, "alpha", tc.script)

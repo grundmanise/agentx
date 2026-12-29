@@ -306,10 +306,9 @@ func TestWatchedCoversEverySkillsDirectoryOnce(t *testing.T) {
 		t.Errorf("flat directories = %v, want %v", set.Dirs, want)
 	}
 	// The reflogs of the fork branches are where a commit made with git on
-	// a fork's branch shows, and those of the remote-tracking branches
-	// where a publish that only pushes does.
+	// a fork's branch shows.
 	logs := repo + "/logs/refs"
-	if got, want := set.Trees[:4], []string{logs + "/heads/skills", logs + "/remotes", "/u/.agentx/skills", "/u/.claude/skills"}; !reflect.DeepEqual(got, want) {
+	if got, want := set.Trees[:3], []string{logs + "/heads/skills", "/u/.agentx/skills", "/u/.claude/skills"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("first trees = %v, want %v", got, want)
 	}
 	seen := map[string]bool{}

@@ -27,10 +27,10 @@ type Settings struct {
 }
 
 // Source is one entry of the sources list: a source by its canonical URL,
-// the address this machine reaches it at, whether it is the hub, what git
-// lets this machine do there, the ref it is pinned to and when it was last
-// fetched. The canonical URL is the same on every machine, and the address
-// keeps the transport the user gave, see GitURL.
+// the address this machine reaches it at, what git lets this machine do
+// there, the ref it is pinned to and when it was last fetched. The
+// canonical URL is the same on every machine, and the address keeps the
+// transport the user gave, see GitURL.
 //
 // Alias is a second URL of the one repository the canonical URL names:
 // another name of it whose fetches map onto the canonical URL, its old URL
@@ -39,7 +39,6 @@ type Source struct {
 	URL           string `json:"url"`
 	Address       string `json:"address,omitempty"` // absent when it is the canonical URL
 	Alias         string `json:"alias,omitempty"`
-	Hub           bool   `json:"hub,omitempty"`     // the hub, which holds one branch per fork and is fetched whole; every other source is shared
 	Default       bool   `json:"default,omitempty"` // the source a first publish goes to unless it names another; at most one source has it
 	Pin           string `json:"pin,omitempty"`
 	Access        string `json:"access,omitempty"`         // AccessWritable or AccessReadOnly, absent while unknown
@@ -84,8 +83,7 @@ func (s Source) GitURL() string { return cmp.Or(s.Address, s.URL) }
 // source's memory and is kept unless the add set it. The access is kept
 // or replaced as a pair with the time of its check, so that an add whose
 // check could not decide records that it looked and does not bring back
-// an answer it no longer has. The hub flag is the add's own: source
-// add --hub sets it, and only the hub is added that way.
+// an answer it no longer has.
 func (s Source) Merge(prev Source) Source {
 	if s.Alias == "" {
 		s.Alias = prev.Alias
@@ -136,7 +134,7 @@ func (s *Settings) SetDefault(url string) {
 // another. ok is false when the user picked none.
 func (s Settings) DefaultSource() (entry Source, ok bool) {
 	for _, src := range s.Sources {
-		if src.Default && !src.Hub {
+		if src.Default {
 			return src, true
 		}
 	}

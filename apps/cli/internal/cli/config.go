@@ -37,7 +37,7 @@ func newConfigCommand(inv *invocation) *cobra.Command {
 			"agentx config list", "every setting",
 			`agentx config set label "work laptop"`, "name this machine",
 			"agentx config placement cursor copy", "place copies in one client instead of symlinks",
-			"agentx config skills-folder ~/Code/skills", "put new hub skills in a folder you choose",
+			"agentx config skills-folder ~/Code/skills", "put new skills in a folder you choose",
 			"agentx config remove adal", "delete the configuration directory of a client, after confirming",
 		),
 		RunE: needSubcommand(inv, "no config command given", "run 'agentx config --help' to list commands"),
@@ -260,7 +260,7 @@ func parseBool(key, value string) (bool, error) {
 	return b, nil
 }
 
-// labelLimit bounds the machine label. A label is the name of a computer
+// labelLimit bounds the machine label. A label is the name of a machine
 // for a person to read: it is printed by config list, carried in every
 // settings event and in every export, and shown beside the machine
 // wherever the desktop app lists it. Nothing needs more than this, and

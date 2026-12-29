@@ -231,7 +231,7 @@ func TestSetsFollowASkill(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	equal(t, "what the set keeps", fmt.Sprint(sets[0].Skills), fmt.Sprint([]home.SetSkill{hubSetSkill("omega"), hubSetSkill("notes")}))
+	equal(t, "what the set keeps", fmt.Sprint(sets[0].Skills), fmt.Sprint([]home.SetSkill{ownSetSkill("omega"), ownSetSkill("notes")}))
 }
 
 // TestSetsFollowASkillToItsSource: a skill no tool recorded that an install

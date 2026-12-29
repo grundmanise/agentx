@@ -52,44 +52,6 @@ type forkUpdate struct {
 	start   bool
 	remerge bool
 	message string // the message of the commit that completes a merge left pending, its MERGE_MSG
-	// theirsRef is the ref the commit the fork takes in was read from, which
-	// has to hold theirs still under the lock: the update candidate for an
-	// update, the remote-tracking branch for the hub step; "" for a
-	// merge pending being completed, which takes in what it merged,
-	// whatever the ref holds now.
-	theirsRef, theirs string
-	// with is what a merge left pending merges, as the line that reports it
-	// names it, see updating.conflictsWith; "" for an update from upstream.
-	with string
-	// pull is set for the hub step of an update, which takes in what
-	// the hub holds and says so in its refusals; an update from
-	// upstream leaves it unset.
-	pull bool
-	// held is a fast-forward of the hub step whose skill folder holds the
-	// remote tip already, judged against it: the folder is left as it is.
-	held bool
-	// stale is the update candidate the fork's new base passed: when the
-	// commit moves the base to another import than the candidate, nothing
-	// says the candidate is still newer than that import, so it is deleted
-	// with the rest, see staleCandidate. "" when the candidate stays.
-	stale string
-}
-
-// staleCandidate is the update candidate of the fork rec that a commit
-// recording base as the fork's new base leaves behind, see
-// forkUpdate.stale: "" when the base stays as it is, when the fork has no
-// candidate agentx can read, and when the candidate is the new base, which
-// the update deletes anyway. Any other candidate is the candidate's commit:
-// the next update check pins the update again against the new base.
-func staleCandidate(rec lineage.Record, base string) string {
-	c := rec.Candidate
-	switch {
-	case base == "" || c == nil || !c.HasImport || c.Commit == base:
-		return ""
-	case rec.Fork != nil && rec.Fork.Base == base:
-		return ""
-	}
-	return c.Commit
 }
 
 // forkBaseRecord is the record of the fork rec's base version, see
@@ -164,10 +126,10 @@ func (inv *invocation) judgeForkUpdate(ctx context.Context, gitDir string, rec l
 	if err != nil {
 		return nil, failureOf(err)
 	}
-	fork := &forkUpdate{site: site, base: next.Commit, theirsRef: lineage.CandidateRef(name), theirs: next.Commit}
+	fork := &forkUpdate{site: site, base: next.Commit}
 	// Edits are recorded first, and the merge takes the tip that holds them.
 	fork.laidTip = site.rec.Commit
-	if site, _, f = inv.recordFirst(ctx, &w, site, "updated", func(lost []string) *failure { return fork.unrecordable(site, lost) }); f != nil {
+	if site, f = inv.recordFirst(ctx, &w, site, "updated", func(lost []string) *failure { return fork.unrecordable(site, lost) }); f != nil {
 		return nil, f
 	}
 	rec, fork.site = site.rec, site
@@ -234,12 +196,7 @@ func (inv *invocation) cleanSite(ctx context.Context, site forkSite, fork *forkU
 // what git cannot record and no ignore rule covers, which laying a new tip
 // out over it would discard, see unrecordableAt.
 func (f *forkUpdate) unrecordable(site forkSite, lost []string) *failure {
-	command := skillCommand("update", site.name)
-	what := "an update"
-	if f.pull {
-		what = "updating it to the latest published version"
-	}
-	return unrecordableAt(site.name, site.folder, lost, what, command)
+	return unrecordableAt(site.name, site.folder, lost, "an update", skillCommand("update", site.name))
 }
 
 // layFork sets what u's fork is updated to: commit, its branch's new tip,
@@ -267,12 +224,10 @@ func (inv *invocation) layFork(ctx context.Context, u *updating, commit string) 
 // completed a pending merge and conflicts with commits made meanwhile is
 // set up again in the same checkout, see remergeIn. Anything else is one
 // journal, see layTipJournal: the branch moved from the tip to the new
-// commit, the commit laid out in the skill folder unless it holds it
-// already, see forkUpdate.held, and every copy placement that held the tip
-// refreshed; then the checkout of a pending merge it
+// commit, the commit laid out in the skill folder, and every copy placement
+// that held the tip refreshed; then the checkout of a pending merge it
 // completes removed; and the candidate ref deleted, last, when it still
-// names the import the new commit records as the fork's base, or the
-// candidate that base passed, see forkUpdate.stale.
+// names the import the new commit records as the fork's base.
 func (r *updateRun) applyFork(ctx context.Context, u *updating) error {
 	inv := r.inv
 	restore := r.about(u.name)
@@ -306,11 +261,7 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 		return refuse(exitRefused, "the merge of "+sanitised(name)+" was given up while it was being applied, so nothing was changed",
 			"run '"+skillCommand("update", name)+"' to merge it again")
 	}
-	refs := []string{site.rec.Ref, candidate}
-	if u.fork.theirsRef != "" && u.fork.theirsRef != candidate {
-		refs = append(refs, u.fork.theirsRef)
-	}
-	values, err := inv.git.Refs(ctx).RefValues(gitDir, refs)
+	values, err := inv.git.Refs(ctx).RefValues(gitDir, []string{site.rec.Ref, candidate})
 	if err != nil {
 		return storeFailure(err)
 	}
@@ -318,14 +269,9 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 		return refuse(exitRefused, sanitised(name)+" changed while it was being updated, so nothing was changed",
 			"run '"+skillCommand("update", name)+"' again to update it as it is now")
 	}
-	switch {
-	case u.checkout != "" || u.fork.theirsRef == "" || values[u.fork.theirsRef] == u.fork.theirs:
-	case u.fork.theirsRef == candidate:
+	if u.checkout == "" && values[candidate] != u.fork.base {
 		return refuse(exitRefused, "the update candidate "+candidate+" moved while "+sanitised(name)+" was being updated, so nothing was changed",
 			"run '"+skillCommand("update", name)+"' again to apply the update the last check found")
-	default:
-		return refuse(exitRefused, "the hub's "+site.branch+" moved while "+sanitised(name)+" was being updated, so nothing was changed",
-			"run '"+skillCommand("update", name)+"' again to update it as it is now")
 	}
 	now, err := inv.siteNow(ctx, site, u.fork.judged, "updated")
 	if err != nil {
@@ -343,7 +289,7 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 		return inv.startMerge(ctx, gitDir, name, start)
 	}
 	m, err := inv.layTipJournal(ctx, site, tipLaying{
-		commit: u.fork.commit, laid: u.fork.laid, lay: u.fork.lay, now: now, kept: kept, held: u.fork.held, done: &u.done,
+		commit: u.fork.commit, laid: u.fork.laid, lay: u.fork.lay, now: now, kept: kept, done: &u.done,
 		// A copy that holds the tip's skill directory, or the one of the tip
 		// the edits this command recorded were recorded on, holds what agentx
 		// placed there, and is refreshed; one holding anything else was
@@ -376,7 +322,7 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 		}
 		m.Remove(u.checkout, checkout)
 	}
-	if now := values[candidate]; now != "" && (now == u.fork.base || now == u.fork.stale) {
+	if now := values[candidate]; now != "" && now == u.fork.base {
 		m.Ref(gitDir, candidate, now, "")
 	}
 	back := reenterReplaced(site.folder)
@@ -399,10 +345,7 @@ func (inv *invocation) applyForkUpdate(ctx context.Context, gitDir string, u *up
 // there, as for a managed skill, see conflictFailure.
 func forkConflictFailure(u *updating, checkout string) *failure {
 	with := "its update"
-	switch {
-	case u.fork.with != "":
-		with = u.fork.with
-	case u.fork.remerge:
+	if u.fork.remerge {
 		with = "the commits made while its merge was pending"
 	}
 	name := u.name

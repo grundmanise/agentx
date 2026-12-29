@@ -91,7 +91,8 @@ test("Rename with a name another skill has: the dialog stays open with the CLI's
       {
         code: "refused",
         hint: "choose another name with 'agentx skill rename commit-helper <new>'",
-        message: "the store already holds release-notes as a hub skill",
+        message:
+          "the store already holds release-notes as a skill of this machine",
         type: "error",
       },
     ],
@@ -103,7 +104,7 @@ test("Rename with a name another skill has: the dialog stays open with the CLI's
   await dialog.getByRole("button", { name: "Rename" }).click();
   const alert = dialog.getByRole("alert");
   await expect(alert).toHaveText(
-    "The store already holds release-notes as a hub skill. Choose another name."
+    "The store already holds release-notes as a skill of this machine. Choose another name."
   );
   await field.fill("changelog");
   await expect(alert).toHaveCount(0);

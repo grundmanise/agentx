@@ -28,16 +28,15 @@ const checkUpdatesCommand = "agentx skill check-updates"
 func newSkillCheckUpdatesCommand(inv *invocation) *cobra.Command {
 	return &cobra.Command{
 		Use:         "check-updates",
-		Short:       "Look for upstream updates and other machines' edits",
+		Short:       "Look for upstream updates",
 		Annotations: map[string]string{annotationSection: "updates"},
 		Long: "Fetch every added source a managed skill came from, a forked skill's upstream\n" +
 			"included, and report which skills have a newer upstream version, with the files\n" +
 			"each one changes; skills from a source you removed are skipped. A forked skill is\n" +
 			"compared by the upstream version it was last forked or updated from, whatever its\n" +
-			"own commits changed. With a hub set, hub skills placed here are\n" +
-			"also compared with what your other machines published to it. Nothing is applied:\n" +
-			"apply an update with 'agentx skill update <name>', or read an upstream one first\n" +
-			"with 'agentx skill diff <name> --update'.",
+			"own commits changed. Nothing is applied: apply an update with\n" +
+			"'agentx skill update <name>', or read it first with\n" +
+			"'agentx skill diff <name> --update'.",
 		Example: examples(
 			"agentx skill check-updates", "fetch every source and report what is newer",
 			"agentx skill check-updates && agentx skill update --all", "then apply every update",
@@ -49,41 +48,22 @@ func newSkillCheckUpdatesCommand(inv *invocation) *cobra.Command {
 
 // updateAvailableEvent is one managed skill whose source, or for a fork,
 // published to a source or not, whose upstream, holds a newer version than
-// its base version, or whose branch another machine published to the hub:
-// where it is published to and where it came from, the version it is at, a
-// fork's being the last one of its upstream merged into it, the version the
-// check pinned as its candidate and every file that version changes, each
-// path relative to the skill's directory.
+// its base version: where it is published to and where it came from, the
+// version it is at, a fork's being the last one of its upstream merged into
+// it, the version the check pinned as its candidate and every file that
+// version changes, each path relative to the skill's directory.
 type updateAvailableEvent struct {
 	event
-	Name                  string        `json:"name"`
-	Kind                  string        `json:"kind"`
-	Source                string        `json:"source,omitempty"`           // where the skill is published to
-	Subpath               *string       `json:"subpath,omitempty"`          // the directory there, for a skill of a shared source
-	Upstream              string        `json:"upstream,omitempty"`         // where a forked skill came from, which the update comes from
-	UpstreamSubpath       *string       `json:"upstream_subpath,omitempty"` // the directory there
-	SourceHash            string        `json:"source_hash"`
-	Candidate             string        `json:"candidate"`
-	CandidateHash         string        `json:"candidate_hash"`
-	CandidateUpstreamTime string        `json:"candidate_upstream_time,omitempty"` // when another machine published the update, RFC 3339 in UTC: the hub tip's committer time; absent for a newer upstream version and for a hub tip that is an import commit
-	Files                 []changedFile `json:"files"`
-
-	local string // a hub update's: the commit the skill's branch holds here
-}
-
-// fromHub reports whether ev is what the hub holds for a hub skill,
-// which another machine published, rather than a newer upstream version: it
-// names the hub as its source and carries none of the upstream fields.
-func (ev updateAvailableEvent) fromHub() bool { return ev.local != "" }
-
-// versions are the two versions an update goes from and to, as a line of
-// text names them: the content hashes for an upstream update, the skill's
-// own branch here and the hub's for one published from another machine.
-func (ev updateAvailableEvent) versions() (from, to string) {
-	if ev.fromHub() {
-		return ev.local, ev.Candidate
-	}
-	return ev.SourceHash, ev.CandidateHash
+	Name            string        `json:"name"`
+	Kind            string        `json:"kind"`
+	Source          string        `json:"source,omitempty"`           // where the skill is published to, absent for a skill of this machine
+	Subpath         *string       `json:"subpath,omitempty"`          // the directory there
+	Upstream        string        `json:"upstream,omitempty"`         // where a forked skill came from, which the update comes from
+	UpstreamSubpath *string       `json:"upstream_subpath,omitempty"` // the directory there
+	SourceHash      string        `json:"source_hash"`
+	Candidate       string        `json:"candidate"`
+	CandidateHash   string        `json:"candidate_hash"`
+	Files           []changedFile `json:"files"`
 }
 
 // changedFile is one file a change of a skill touches, an update or a
@@ -164,16 +144,6 @@ type checkReport struct {
 	removed   []removedSkill
 	failures  []checkFailure
 	notes     []string // what a candidate the check moved leaves out or calls otherwise
-	// hubFailed is set when the check set out to reach the hub and
-	// could not.
-	hubFailed bool
-	// recorded is when the check ended well, as it wrote it, see
-	// home.SetChecked: the zero time for a check that did not.
-	recorded time.Time
-	// unchanged is the hub check of the serve child that found the hub
-	// holding what the last fetch of it left, see checkHubRemote: nothing
-	// was fetched and nothing is written yet.
-	unchanged bool
 }
 
 // skillCheckUpdates is agentx skill check-updates: the update check,
@@ -237,13 +207,8 @@ func (inv *invocation) printCheck(rep checkReport) {
 		out.done(rep.summary())
 	}
 	for _, ev := range rep.updates {
-		state := updateAvailable
-		if ev.fromHub() {
-			state = publishedElsewhere
-		}
-		from, to := ev.versions()
-		out.print("  ", out.paint(heading, sanitised(ev.Name)), "  ", out.paint(warnStyle, state), "  ",
-			short(from), " -> ", short(to), "  ", out.paint(noteStyle, plural(len(ev.Files), "file")))
+		out.print("  ", out.paint(heading, sanitised(ev.Name)), "  ", out.paint(warnStyle, updateAvailable), "  ",
+			short(ev.SourceHash), " -> ", short(ev.CandidateHash), "  ", out.paint(noteStyle, plural(len(ev.Files), "file")))
 		t := &table{}
 		for _, f := range ev.Files {
 			t.add(c("    "+f.Status, muted), c(quotedPath(f.Path), plain))
@@ -307,24 +272,9 @@ func checkRefusal(failures []checkFailure) error {
 // records what it found in one mutation: the candidate and upstream-removed
 // refs and last_fetched. Nothing is applied to the library.
 //
-// The hub is checked too, see hubDue and checkHub: hub skills
-// placed here against what their other machines published. It is one more
-// target of the same fetch, fetched once the shared sources are fetched and
-// compared, and counted with them, see fetchSources; its last_fetched is
-// stamped with the others' and a fetch of it that fails is a failure in the
-// report as a shared source's is. An update found there is reported only
-// for a skill whose branch, read again under the lock, is still the commit
-// it was compared with.
-//
-// A check that ended well records when, see home.SetChecked, which an
-// inventory carries as updates_checked: one that fetched a source the
-// settings hold and reached the hub when it set out to. It is written
-// under the lock that records the rest, see recordCheck, which is taken as
-// soon as the fetch of the hub has ended: that fetch moved the
-// remote-tracking branches an inventory reads, a scan waits for the hold,
-// and so one inventory carries what the check found and its time. The
-// comparison with the hub follows the hold, see checkHub: it writes
-// nothing, and only says what the report names.
+// A check of every source that fetched one the settings hold records when,
+// see home.SetChecked, which an inventory carries as updates_checked. It is
+// written under the lock that records the rest, see recordCheck.
 //
 // serving is the serve child's check, which differs in two ways. It
 // fetches every source of the settings, a source no skill was installed
@@ -343,14 +293,9 @@ func checkRefusal(failures []checkFailure) error {
 // fetched, compared and recorded.
 //
 // only, when it is not "", is the canonical URL of the one source the
-// check covers, as a publish to that source runs it, see publishShared:
-// that source alone is fetched, whether or not a skill of it is held, and
-// the hub is neither fetched nor checked, so it can neither
-// fail nor slow that run. The hub's URL is the hub
-// alone, as the serve child's periodic check runs it, see
-// serveChecks.hub: it is fetched whether or not a hub skill
-// is placed here, no shared source is, and a machine with no store
-// is idle. "" is every source, as above.
+// check covers, as a publish to that source runs it, see publishEdits: that
+// source alone is fetched, whether or not a skill of it is held. "" is every
+// source, as above.
 func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only string) (checkReport, error) {
 	var rep checkReport
 	s, err := inv.loadSettings()
@@ -361,13 +306,11 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		rep.idle = true
 		return rep, nil
 	}
-	hub, _ := hubEntry(s)
-	hubOnly := only != "" && only == hub.URL
 	gitDir, exists, err := gitx.CheckStore(ctx, inv.git, inv.dirs.Home)
 	if err != nil {
 		return rep, storeFailure(err)
 	}
-	if !exists && (!serving || hubOnly) { // no managed skill, and nothing a source was fetched into
+	if !exists && !serving { // no managed skill, and nothing a source was fetched into
 		rep.idle = true
 		return rep, nil
 	}
@@ -376,27 +319,18 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 			return rep, storeFailure(err)
 		}
 	}
-	records, hubSkills, err := inv.checkLineage(ctx, gitDir)
+	records, err := inv.checkLineage(ctx, gitDir)
 	if err != nil {
 		return rep, err
 	}
 	bySource, followers := inv.checkable(records, s), inv.followers(records, s)
 	var targets []fetchTarget
-	for _, entry := range sharedSources(s.Sources) {
+	for _, entry := range s.Sources {
 		switch {
 		case only != "" && entry.URL != only:
 		case serving || only != "" || len(bySource[entry.URL])+len(followers[entry.URL]) > 0:
 			targets = append(targets, target(entry))
 		}
-	}
-	var acc hubCheck
-	if only == "" || hubOnly {
-		if acc, err = inv.hubDue(hubSkills, hubOnly); err != nil {
-			return rep, err
-		}
-	}
-	if acc.entry.URL != "" { // fetched last, counted with the shared sources
-		targets = append(targets, target(acc.entry))
 	}
 	if len(targets) == 0 {
 		rep.idle = true
@@ -405,45 +339,27 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 	run := &checkRun{inv: inv, gitDir: gitDir, owners: map[*imported][]lineage.Record{}}
 	fetched := map[string]bool{}
 	importing := lineage.NewRun()
-	// The shared sources are compared, and their candidates written, before
-	// the hub is fetched, so that nothing stands between the fetch that
-	// moves the hub's remote-tracking branches and the hold of the lock
-	// that records the check, see recordCheck.
-	compared := func(results []source.Result) error {
-		for i, res := range results {
-			if targets[i].entry.Hub {
-				continue
-			}
-			recs, forks := bySource[res.Source.URL], followers[res.Source.URL] // none for a source only the serve child fetches
-			if res.Err != nil {
-				// What the fetch of that source alone would fail with; a lock or
-				// a recovery is no one source's, and fetchSources has refused
-				// those already.
-				run.failures = append(run.failures, checkFailure{source: res.Source.URL, fetch: true, skills: skillNamesOf(slices.Concat(recs, forks)), f: fetchRefused(res)})
-				continue
-			}
-			fetched[res.Source.URL] = true
-			run.compare(ctx, res, recs)
-			run.compareUpstreams(ctx, res, forks)
-		}
-		return run.writeCandidates(ctx, importing)
-	}
-	results, stamps, err := inv.fetchSources(ctx, gitDir, targets, !serving, nil, compared)
+	results, stamps, err := inv.fetchSources(ctx, targets, !serving, nil)
 	if err != nil {
 		return rep, err
 	}
-	var hubResult *source.Result
-	unreached := "" // the hub, when the check set out to fetch it and could not
-	if acc.entry.URL != "" {
-		hubResult = &results[len(results)-1]
-		if hubResult.Err == nil {
-			fetched[acc.entry.URL] = true // stamped with the shared sources, under the one lock the check takes
-		} else {
-			unreached = acc.entry.URL
+	for _, res := range results {
+		recs, forks := bySource[res.Source.URL], followers[res.Source.URL] // none for a source only the serve child fetches
+		if res.Err != nil {
+			// What the fetch of that source alone would fail with; a lock or
+			// a recovery is no one source's, and fetchSources has refused
+			// those already.
+			run.failures = append(run.failures, checkFailure{source: res.Source.URL, fetch: true, skills: skillNamesOf(slices.Concat(recs, forks)), f: fetchRefused(res)})
+			continue
 		}
+		fetched[res.Source.URL] = true
+		run.compare(ctx, res, recs)
+		run.compareUpstreams(ctx, res, forks)
 	}
-	timed := only == "" || hubOnly // a check of one shared source, which a publish to it runs, records no time
-	live, hubLive, added, moved, recorded, journaled, err := inv.recordCheck(ctx, gitDir, timed, unreached, run.findings, run.upstreams, results, fetched, stamps, records)
+	if err := run.writeCandidates(ctx, importing); err != nil {
+		return rep, err
+	}
+	live, added, moved, journaled, err := inv.recordCheck(ctx, gitDir, only == "", run.findings, run.upstreams, results, fetched, stamps, records)
 	if !journaled || err == nil {
 		// Recovery of a journal that could not be finished needs the
 		// commits the staging refs hold; otherwise they are what the
@@ -452,12 +368,6 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 	}
 	if err != nil {
 		return rep, err
-	}
-	rep.recorded = recorded
-	if hubResult != nil {
-		if err := inv.checkHub(ctx, gitDir, &acc, *hubResult); err != nil {
-			return rep, err
-		}
 	}
 	// A source removed while the check ran is not one it checked, and
 	// neither is a fetch or a read of it that failed: the removal takes the
@@ -469,12 +379,11 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 			rep.refreshed[url] = true
 		}
 	}
-	for _, cf := range append(acc.failures, run.failures...) {
+	for _, cf := range run.failures {
 		if added[cf.source] {
 			rep.failures = append(rep.failures, cf)
 		}
 	}
-	rep.hubFailed = acc.entry.URL != "" && !acc.fetched && added[acc.entry.URL]
 	if len(rep.refreshed) == 0 && len(rep.failures) == 0 { // every source it set out to check was removed meanwhile
 		rep.idle = true
 		return rep, nil
@@ -503,13 +412,6 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 		checked[fd.name] = true
 	}
 	rep.checked = len(checked)
-	if acc.fetched && added[acc.entry.URL] { // a skill both sources checked is counted once
-		for _, name := range acc.skills {
-			if _, ok := hubLive[name]; ok && !checked[name] {
-				rep.checked++
-			}
-		}
-	}
 	var announced []lineage.Record
 	for name := range checked {
 		rec := live[name]
@@ -519,7 +421,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 	}
 	sort.Slice(announced, func(i, j int) bool { return announced[i].Name < announced[j].Name })
 	sort.Slice(rep.removed, func(i, j int) bool { return rep.removed[i].name < rep.removed[j].name })
-	if rep.updates, err = inv.describeCandidates(ctx, gitDir, hub.URL, announced); err != nil {
+	if rep.updates, err = inv.describeCandidates(ctx, gitDir, announced); err != nil {
 		return rep, err
 	}
 	upstream, err := inv.describeUpstreams(ctx, gitDir, live, run.upstreams)
@@ -528,185 +430,7 @@ func (inv *invocation) checkUpdates(ctx context.Context, serving bool, only stri
 	}
 	rep.updates = append(rep.updates, upstream...)
 	sort.SliceStable(rep.updates, func(i, j int) bool { return rep.updates[i].Name < rep.updates[j].Name })
-	if acc.fetched && added[acc.entry.URL] {
-		for _, ev := range acc.updates {
-			// The branch moved, by an update that took the remote's commits
-			// in, or the skill went, while the check ran: what it found is
-			// no longer what the branch here lacks.
-			if rec, ok := hubLive[ev.Name]; ok && rec.Commit == ev.local {
-				rep.updates = append(rep.updates, ev)
-			}
-		}
-		sort.SliceStable(rep.updates, func(i, j int) bool { return rep.updates[i].Name < rep.updates[j].Name })
-	}
 	return rep, nil
-}
-
-// hubCheck is what an update check found on the hub for hub skills
-// placed on this machine, see hubDue and checkHub.
-type hubCheck struct {
-	entry    home.Source      // the hub's entry; its URL is "" when nothing is checked there
-	placed   []lineage.Record // the skills compared with it, by name
-	fetched  bool             // the fetch of it succeeded
-	skills   []string         // the skills it checked, by name: placed but those failures name
-	updates  []updateAvailableEvent
-	failures []checkFailure // the fetch that failed, with the skills it left unchecked, or a skill it could not compare
-}
-
-// hubDue is what checkHub will check, read before anything is
-// fetched: hub skills, the forks of hubSkills placed on this machine,
-// and the hub's entry, whose fetch is then one target of the
-// check's, after the shared sources, see fetchSources. Nothing is due when
-// no hub is set, or, unless always, none of those skills is
-// placed here: a check of the hub alone fetches it all the same,
-// so that its remote-tracking branches hold what it holds.
-func (inv *invocation) hubDue(hubSkills map[string]lineage.Record, always bool) (hubCheck, error) {
-	var ac hubCheck
-	entry, _, ok, err := inv.hubSource()
-	if err != nil || !ok {
-		return ac, err
-	}
-	for name, rec := range hubSkills {
-		if inv.forkPlaced(name) {
-			ac.placed = append(ac.placed, rec)
-		}
-	}
-	if len(ac.placed) == 0 && !always {
-		return ac, nil
-	}
-	sort.Slice(ac.placed, func(i, j int) bool { return ac.placed[i].Name < ac.placed[j].Name })
-	ac.entry = entry
-	return ac, nil
-}
-
-// checkHub is the update check of hub skills placed on this
-// machine, see hubDue, against what the hub holds of them,
-// which is what their other machines published, once the fetch of it, res,
-// has ended. A fetch that failed is the failure of an unreachable source,
-// naming every skill it left unchecked, and costs the check nothing else.
-//
-// A skill whose remote branch holds a commit its branch here lacks is an
-// update: one merge-base per such skill, none for a skill whose remote
-// branch is its tip or that the remote holds no branch of, then one read of
-// every tree and one diff-tree of what the remote changed since the commit
-// both share, the skill's directory left off each path. A remote branch
-// that this one already holds, as one this machine published to and moved
-// on from does, is none. One that shares no commit with it, as another
-// machine that created a skill of the same name publishes, is an update
-// that changes every file it holds, compared with the empty tree, which
-// skill update merges with no merge base. A skill that cannot be
-// compared, a merge-base that fails or a branch whose directory cannot be
-// told, is a failure naming that skill alone. The event names the hub as
-// its source and the remote branch's tip as its candidate, and leaves every
-// upstream field empty: that is what tells it from an upstream's newer
-// version. Nothing is written for it: the fetch's remote-tracking branches
-// are what skill update takes in, and the caller stamps the hub's
-// last_fetched with the shared sources'.
-func (inv *invocation) checkHub(ctx context.Context, gitDir string, ac *hubCheck, res source.Result) error {
-	url := ac.entry.URL
-	if res.Err != nil {
-		ac.failures = append(ac.failures, checkFailure{source: url, fetch: true, skills: skillNamesOf(ac.placed), f: uncheckedHub(url, res.Err)})
-		return nil
-	}
-	ac.fetched = true
-	tips, err := lineage.ListRemoteTips(ctx, inv.git, gitDir, source.RemoteName(source.ID(url)))
-	if err != nil {
-		return storeFailure(err)
-	}
-	unchecked := func(rec lineage.Record, err error) error {
-		var f *failure
-		if !errors.As(err, &f) {
-			return err // a lock or a recovery, no one skill's
-		}
-		ac.failures = append(ac.failures, checkFailure{source: url, skill: true, skills: []string{rec.Name}, f: f})
-		return nil
-	}
-	type published struct {
-		rec            lineage.Record
-		dir, base, tip string
-		when           string // the tip's committer time, when the other machine recorded it
-	}
-	var behind []published
-	for _, rec := range ac.placed {
-		tip := tips[rec.Name].Commit
-		if tip == "" || tip == rec.Commit {
-			ac.skills = append(ac.skills, rec.Name)
-			continue
-		}
-		base, err := mergeBase(ctx, inv.git, gitDir, rec.Commit, tip)
-		if err != nil {
-			if err := unchecked(rec, storeFailure(err)); err != nil {
-				return err
-			}
-			continue
-		}
-		if base == tip { // nothing the branch here lacks
-			ac.skills = append(ac.skills, rec.Name)
-			continue
-		}
-		if base == "" { // no commit in common
-			base = treeid.EmptyTree
-		}
-		dir, _, err := inv.forkDir(ctx, gitDir, rec)
-		if err != nil {
-			if err := unchecked(rec, err); err != nil {
-				return err
-			}
-			continue
-		}
-		ac.skills = append(ac.skills, rec.Name)
-		behind = append(behind, published{rec: rec, dir: dir, base: base, tip: tip, when: tips[rec.Name].Time})
-	}
-	if len(behind) == 0 {
-		return nil
-	}
-	args := []string{"rev-parse"}
-	for _, p := range behind {
-		args = append(args, p.base+"^{tree}", p.tip+"^{tree}")
-	}
-	out, err := inv.git.Isolated(ctx, gitDir, args...)
-	if err != nil {
-		return storeFailure(err)
-	}
-	trees := strings.Fields(out)
-	if len(trees) != 2*len(behind) {
-		return storeFailure(fmt.Errorf("git rev-parse answered %d of %d trees", len(trees), 2*len(behind)))
-	}
-	var pairs strings.Builder
-	for i := range behind {
-		pairs.WriteString(trees[2*i] + " " + trees[2*i+1] + "\n")
-	}
-	out, err = inv.git.IsolatedInput(ctx, gitDir, strings.NewReader(pairs.String()), "diff-tree", "--stdin", "-r", "-z", "--no-renames", "--name-status")
-	if err != nil {
-		return storeFailure(err)
-	}
-	changes, err := parsePairDiffs(out)
-	if err != nil {
-		return storeFailure(err)
-	}
-	for i, p := range behind {
-		ev := updateAvailableEvent{
-			event: newEvent("update_available"), Name: p.rec.Name, Kind: eventKind(p.rec.Kind), Source: url,
-			Candidate: p.tip, CandidateUpstreamTime: p.when, Files: []changedFile{}, local: p.rec.Commit,
-		}
-		for _, f := range changes[trees[2*i]+" "+trees[2*i+1]] {
-			f.Path = strings.TrimPrefix(f.Path, p.dir+"/")
-			ev.Files = append(ev.Files, f)
-		}
-		sort.Slice(ev.Files, func(i, j int) bool { return ev.Files[i].Path < ev.Files[j].Path })
-		ac.updates = append(ac.updates, ev)
-	}
-	return nil
-}
-
-// uncheckedHub is unreachableRemote as a check reports it, in the shape
-// of a shared source's failure, the remote named first, so that the
-// refusal reads "could not check the hub <url>: ...". err is
-// the fetch's, as fetchSources wraps it.
-func uncheckedHub(url string, err error) *failure {
-	f := unreachableRemote(url, err)
-	reason := strings.TrimPrefix(err.Error(), source.ErrUnreachable.Error()+": ")
-	return refuse(f.status, "the hub "+shownURL(url)+": cannot reach it: "+trimGit(reason), f.hint)
 }
 
 // checkLineage is the lineage an update check works from, read in the one
@@ -718,31 +442,22 @@ func uncheckedHub(url string, err error) *failure {
 // keeps by tip. A fork with no base, a skill made by skill new or a fork of an
 // unmanaged or a plugin's skill, has no upstream to check and is left out,
 // as is one whose history does not say which import is its base.
-//
-// hubSkills are the hub skills, every fork, by name, each with its branch and its tip
-// as the store holds them, which is what the hub's branch of it is
-// compared with, see checkHub.
-func (inv *invocation) checkLineage(ctx context.Context, gitDir string) (records, hubSkills map[string]lineage.Record, err error) {
-	records, err = inv.listLineage(ctx, gitDir)
-	if err == nil {
-		err = lineage.ReadForks(ctx, inv.git, gitDir, records, inv.forkWalks)
-	}
+func (inv *invocation) checkLineage(ctx context.Context, gitDir string) (map[string]lineage.Record, error) {
+	records, err := inv.forkRecords(ctx, gitDir)
 	if err != nil {
-		return nil, nil, storeFailure(fmt.Errorf("store %s: %w", gitDir, err))
+		return nil, err
 	}
-	hubSkills = map[string]lineage.Record{}
 	for name, rec := range records {
 		if rec.Kind != lineage.KindFork {
 			continue
 		}
-		hubSkills[name] = rec
 		if base, ok := rec.ForkBase(); ok {
 			records[name] = base
 		} else {
 			delete(records, name)
 		}
 	}
-	return records, hubSkills, nil
+	return records, nil
 }
 
 // checkable are the skills an update check covers, by the canonical URL of
@@ -978,10 +693,9 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 
 // recordCheck writes what the check found in one mutation under the lock,
 // the only hold of it after the network, and returns the lineage as the
-// mutation left it, hub skills as that read found them, see
-// checkLineage, the sources the settings hold once the fetches are done,
+// mutation left it, the sources the settings hold once the fetches are done,
 // and the skills whose candidate it moved. When every fetch failed it reads
-// no lineage and returns no hub skills.
+// no lineage.
 //
 // The lineage is read again under the lock. A skill whose branch no longer
 // names the import commit it was compared with, or that is gone, gets
@@ -995,16 +709,14 @@ func (c *checkRun) writeCandidates(ctx context.Context, run string) error {
 // rather than overwritten: an update of the skill's own, or a removal,
 // deletes the candidate with its value just the same. The settings get
 // last_fetched for every source that fetched, and the write bumps the
-// version file once; the skills that appeared in the shared sources of
-// results are recorded under the same hold, see recordArrivals. With timed, the time of a check that fetched a source
-// the settings still hold, and reached the hub when it set out to, is
-// written before the lock is released, see home.SetChecked, and returned
-// as recorded: unreached is the hub's URL when its fetch failed, and ""
-// otherwise.
+// version file once; the skills that appeared in the sources of results are
+// recorded under the same hold, see recordArrivals. With timed, the time of
+// a check that fetched a source the settings still hold is written before
+// the lock is released, see home.SetChecked.
 func (inv *invocation) recordCheck(
-	ctx context.Context, gitDir string, timed bool, unreached string, findings []finding, upstreams []upstreamFinding, results []source.Result, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
+	ctx context.Context, gitDir string, timed bool, findings []finding, upstreams []upstreamFinding, results []source.Result, fetched map[string]bool, stamps map[string]os.FileInfo, records map[string]lineage.Record,
 ) (
-	live, hubSkills map[string]lineage.Record, added, moved map[string]bool, recorded time.Time, journaled bool, err error,
+	live map[string]lineage.Record, added, moved map[string]bool, journaled bool, err error,
 ) {
 	live, moved = records, map[string]bool{}
 	if len(fetched) == 0 {
@@ -1014,13 +726,13 @@ func (inv *invocation) recordCheck(
 		// removed while its fetch ran is not reported as one that failed.
 		s, err := inv.loadSettings()
 		if err != nil {
-			return nil, nil, nil, nil, recorded, false, err
+			return nil, nil, nil, false, err
 		}
-		return live, nil, sourceURLs(s), moved, recorded, false, nil
+		return live, sourceURLs(s), moved, false, nil
 	}
 	err = inv.holdLock(ctx, true, func() error {
 		var err error
-		if live, hubSkills, err = inv.checkLineage(ctx, gitDir); err != nil {
+		if live, err = inv.checkLineage(ctx, gitDir); err != nil {
 			return err
 		}
 		s, err := inv.loadSettings()
@@ -1034,7 +746,7 @@ func (inv *invocation) recordCheck(
 		for url := range fetched {
 			stamped[url] = true
 		}
-		if err := inv.stampFetched(ctx, m, gitDir, s, stamped, stamps, nil, at.UTC().Format(time.RFC3339)); err != nil {
+		if err := inv.stampFetched(m, s, stamped, stamps, nil, at.UTC().Format(time.RFC3339)); err != nil {
 			m.Discard()
 			return err
 		}
@@ -1079,19 +791,15 @@ func (inv *invocation) recordCheck(
 		stageUpstreams(m, gitDir, live, upstreams)
 		applied := m.Apply(inv.refs(ctx))
 		journaled = m.Journaled()
-		if applied != nil || !timed || added[unreached] || len(stamped) == 0 {
+		if applied != nil || !timed || len(stamped) == 0 {
 			return applied
 		}
-		if err := home.SetChecked(inv.dirs.Home, at); err != nil {
-			return err
-		}
-		recorded = at
-		return nil
+		return home.SetChecked(inv.dirs.Home, at)
 	})
 	if err != nil {
-		return nil, nil, nil, nil, recorded, journaled, mutationFailure(err)
+		return nil, nil, nil, journaled, mutationFailure(err)
 	}
-	return live, hubSkills, added, moved, recorded, journaled, nil
+	return live, added, moved, journaled, nil
 }
 
 // describeCandidates builds the update_available event of every record,
@@ -1100,7 +808,7 @@ func (inv *invocation) recordCheck(
 // every pair of trees from its standard input, each base version's against
 // its candidate's, so that a check that finds a hundred updates costs what
 // one that finds one costs.
-func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub string, recs []lineage.Record) ([]updateAvailableEvent, error) {
+func (inv *invocation) describeCandidates(ctx context.Context, gitDir string, recs []lineage.Record) ([]updateAvailableEvent, error) {
 	if len(recs) == 0 {
 		return nil, nil
 	}
@@ -1127,7 +835,7 @@ func (inv *invocation) describeCandidates(ctx context.Context, gitDir, hub strin
 			event: newEvent("update_available"), Name: rec.Name, SourceHash: rec.Import.Hash,
 			Candidate: c.Commit, CandidateHash: c.Import.Hash, Files: []changedFile{},
 		}
-		ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec, hub)
+		ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec)
 		prefix := rec.Import.Dir() + "/"
 		for _, f := range changes[rec.Tree+" "+c.Tree] {
 			f.Path = strings.TrimPrefix(f.Path, prefix)

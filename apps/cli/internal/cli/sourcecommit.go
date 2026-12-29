@@ -47,7 +47,7 @@ func (inv *invocation) openSource(ctx context.Context, c *sourceCommit) *failure
 	url := c.entry.URL
 	rep, err := inv.checkUpdates(ctx, false, url)
 	if err != nil {
-		return inv.sharedFailure(err)
+		return inv.publishFailure(err)
 	}
 	for _, cf := range rep.failures {
 		if cf.fetch && cf.source == url {
@@ -61,7 +61,7 @@ func (inv *invocation) openSource(ctx context.Context, c *sourceCommit) *failure
 	c.repo = inv.sourceRepo(url)
 	out, err := inv.git.Isolated(ctx, c.repo, "rev-parse", "--verify", "--end-of-options", source.Ref(source.ID(url))+"^{commit}")
 	if err != nil {
-		return inv.sharedFailure(storeFailure(err))
+		return inv.publishFailure(storeFailure(err))
 	}
 	c.tip = strings.TrimSpace(out)
 	return nil
@@ -98,7 +98,7 @@ func (inv *invocation) commitTree(ctx context.Context, c *sourceCommit, root str
 	}
 	commit, err := inv.git.CommitTreeAs(ctx, c.repo, c.ident, gitDate(time.Now(), inv.env["TZ"]), root, parents, c.message+"\n")
 	if err != nil {
-		return inv.sharedFailure(storeFailure(err))
+		return inv.publishFailure(storeFailure(err))
 	}
 	c.commit = commit
 	return nil
@@ -110,7 +110,7 @@ func (inv *invocation) commitTree(ctx context.Context, c *sourceCommit, root str
 func (inv *invocation) commitChanges(ctx context.Context, c *sourceCommit, changes []gitx.TreeChange) *failure {
 	root, err := inv.git.ReplaceTrees(ctx, c.repo, c.tip, changes)
 	if err != nil {
-		return inv.sharedFailure(storeFailure(err))
+		return inv.publishFailure(storeFailure(err))
 	}
 	return inv.commitTree(ctx, c, root)
 }
@@ -137,11 +137,11 @@ func (inv *invocation) pushChanges(ctx context.Context, c *sourceCommit, changes
 		for _, ch := range changes {
 			_, was, err := inv.entryAt(ctx, c.repo, before, ch.Path)
 			if err != nil {
-				return inv.sharedFailure(storeFailure(err))
+				return inv.publishFailure(storeFailure(err))
 			}
 			_, is, err := inv.entryAt(ctx, c.repo, c.tip, ch.Path)
 			if err != nil {
-				return inv.sharedFailure(storeFailure(err))
+				return inv.publishFailure(storeFailure(err))
 			}
 			if is != was {
 				return refuse(exitRefused, shownURL(c.entry.URL)+" changed "+quotedPath(ch.Path)+" meanwhile, so "+c.name+" was not "+c.done, "").wrap(errSourceMoved)
@@ -203,7 +203,7 @@ func (inv *invocation) followCommit(c *sourceCommit) {
 	}
 }
 
-// unreachableSource is a shared source a publish could not reach, exit
+// unreachableSource is a source a publish could not reach, exit
 // code 3.
 func unreachableSource(url string, err error) *failure {
 	return refuse(exitSource, "cannot reach "+shownURL(url)+": "+trimGit(err.Error()),

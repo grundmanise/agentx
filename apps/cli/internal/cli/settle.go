@@ -20,7 +20,7 @@ import (
 // in the checkout does, once no file that conflicted still holds a
 // conflict marker, and the update applies the merge as it applies one
 // resolved with git, see judgePending and judgeForkCompletion. With theirs
-// true, a skill of a shared source gives the merge up, its checkout
+// true, a skill of a source gives the merge up, its checkout
 // removed unread as --abort removes it, and the update replaces the
 // library directory with the update, its edits dropped; a fork's checkout,
 // and that of a published fork's merge with its upstream,
@@ -95,7 +95,7 @@ func (inv *invocation) keepCommands(ctx context.Context, gitDir, name, path stri
 	if len(keep) == 0 {
 		return nil, nil
 	}
-	_, rec, _, err := inv.hubRecord(ctx, name)
+	_, rec, _, err := inv.branchRecord(ctx, name)
 	if err != nil {
 		return nil, err
 	}

@@ -55,16 +55,13 @@ func (inv *invocation) showDefault() error {
 }
 
 // setDefault makes the source arg names the Default, or with "" leaves
-// none. The hub cannot be it.
+// none.
 func (inv *invocation) setDefault(ctx context.Context, arg string) error {
 	url := ""
 	if arg != "" {
 		_, entry, err := inv.findSource(ctx, arg)
 		if err != nil {
 			return err
-		}
-		if entry.Hub {
-			return fail(exitUsage, shownURL(entry.GitURL())+" is the hub, which cannot be the default source", "")
 		}
 		url = entry.URL
 	}

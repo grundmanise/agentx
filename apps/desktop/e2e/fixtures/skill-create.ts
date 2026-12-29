@@ -69,7 +69,7 @@ const placedNode = (
 const node = placedNode(
   NEW_SKILL,
   "h-standup",
-  { kind: "hub" },
+  { kind: "own" },
   NEW_DESCRIPTION,
   `${WORKTREES}/${NEW_SKILL}/${NEW_SKILL}`
 );

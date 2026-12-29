@@ -30,7 +30,7 @@ func storedInstall(t *testing.T, h *harness, want home.Install) home.Install {
 		t.Fatal(err)
 	}
 	for _, e := range list {
-		if e.Hub == want.Hub && e.Source == want.Source && e.Dir == want.Dir && (!want.Hub || e.Name == want.Name) {
+		if e.Source == want.Source && e.Dir == want.Dir && (want.Dir != "" || e.Name == want.Name) {
 			return e
 		}
 	}
@@ -39,12 +39,12 @@ func storedInstall(t *testing.T, h *harness, want home.Install) home.Install {
 }
 
 // TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary: skill add records
-// when a skill of a source entered the library, by its source and
-// directory name, and skill new when a hub skill did, by its name; installing
-// a skill the library already holds again adds nothing. A removal from
-// some configurations leaves the dates alone, and a removal of the whole
-// skill records when it left, keeping when it was added, which the next
-// add overwrites while the removal stays.
+// when a skill of a source entered the library, by its source and directory
+// name, and skill new when a skill of this machine did, by its name;
+// installing a skill the library already holds again adds nothing. A
+// removal from some configurations leaves the dates alone, and a removal of
+// the whole skill records when it left, keeping when it was added, which
+// the next add overwrites while the removal stays.
 func TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary(t *testing.T) {
 	t.Parallel()
 	h, s := installHarness(t)
@@ -54,9 +54,8 @@ func TestInstallsRecordWhenSkillsEnterAndLeaveTheLibrary(t *testing.T) {
 	alpha, notes := installs["alpha"], installs["notes"]
 	equal(t, "the source", alpha["source"], s.url)
 	equal(t, "the directory name", alpha["dir"], "alpha")
-	equal(t, "hub of a skill of a source", alpha["hub"], nil)
-	if notes["hub"] != true || notes["source"] != nil || notes["dir"] != nil {
-		t.Errorf("notes = %v, want it by hub and its name alone", notes)
+	if notes["source"] != nil || notes["dir"] != nil {
+		t.Errorf("notes = %v, want it by its name alone", notes)
 	}
 	for _, e := range []map[string]any{alpha, notes} {
 		if _, ok := e["added"].(string); !ok || e["removed"] != nil {

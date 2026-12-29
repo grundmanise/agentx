@@ -11,20 +11,16 @@ import (
 	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 )
 
-// TestTheChecksRunOneAtATime drives Run with a check that reports at once
-// and a recheck repeated every few milliseconds: the check starts once the
-// initial inventory is out, its report is made, and it never runs again,
-// however many refreshes serve answers after it; the recheck starts only
-// once the check's report is made, and runs again and again, never beside
-// itself or the check. A second job starts only once the check's report is
-// made too, and holds on until serve stops, which stops it, and Run returns
-// only once it has.
-func TestTheChecksRunOneAtATime(t *testing.T) {
+// TestTheCheckRunsOnceAtStart drives Run with a check that reports at once:
+// it starts once the initial inventory is out, its report is made, and it
+// never runs again, however many refreshes serve answers after it. A second
+// job starts only once the check's report is made, and holds on until serve
+// stops, which stops it, and Run returns only once it has.
+func TestTheCheckRunsOnceAtStart(t *testing.T) {
 	t.Parallel()
 	requests := NewRequests()
-	var inventories, checks, rechecks, running atomic.Int32
-	var overlapped, early atomic.Bool // a check ran beside another; the recheck ran before the check's report
-	var jobEarly atomic.Bool          // the job started before the check's report
+	var inventories, checks atomic.Int32
+	var jobEarly atomic.Bool // the job started before the check's report
 	var checkReported atomic.Bool
 	var held atomic.Bool           // the second job, still running when serve stops, ended
 	started := make(chan int32, 1) // the inventories out when the check started
@@ -40,10 +36,6 @@ func TestTheChecksRunOneAtATime(t *testing.T) {
 			Fail:      func(err error) { t.Errorf("Fail(%v)", err) },
 			Warn:      func(string) {},
 			Check: func(context.Context) func() {
-				if running.Add(1) > 1 {
-					overlapped.Store(true)
-				}
-				defer running.Add(-1)
 				if checks.Add(1) == 1 {
 					started <- inventories.Load()
 				}
@@ -52,19 +44,6 @@ func TestTheChecksRunOneAtATime(t *testing.T) {
 					reported <- struct{}{}
 				}
 			},
-			Recheck: func(context.Context) func() {
-				if running.Add(1) > 1 {
-					overlapped.Store(true)
-				}
-				defer running.Add(-1)
-				if !checkReported.Load() {
-					early.Store(true)
-				}
-				time.Sleep(time.Millisecond) // long enough for a recheck started beside it to show
-				rechecks.Add(1)
-				return nil
-			},
-			RecheckEvery: time.Millisecond,
 			Jobs: []Job{func(ctx context.Context) func() {
 				if !checkReported.Load() {
 					jobEarly.Store(true)
@@ -97,13 +76,6 @@ func TestTheChecksRunOneAtATime(t *testing.T) {
 			t.Fatalf("a refresh was answered %v", err)
 		}
 	}
-	deadline := time.Now().Add(10 * time.Second)
-	for rechecks.Load() < 3 {
-		if time.Now().After(deadline) {
-			t.Fatalf("%d rechecks within 10s, want at least 3", rechecks.Load())
-		}
-		time.Sleep(time.Millisecond)
-	}
 	cancel()
 	select {
 	case err := <-done:
@@ -118,12 +90,6 @@ func TestTheChecksRunOneAtATime(t *testing.T) {
 	}
 	if n := checks.Load(); n != 1 {
 		t.Errorf("%d checks ran, want the one at launch", n)
-	}
-	if overlapped.Load() {
-		t.Error("two checks ran at once")
-	}
-	if early.Load() {
-		t.Error("the recheck ran before the check's report was made")
 	}
 	if jobEarly.Load() {
 		t.Error("a job ran before the check's report was made")

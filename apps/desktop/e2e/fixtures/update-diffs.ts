@@ -49,8 +49,8 @@ export const pdfUpdateDiffs: InlineEvent[] = [
 ];
 
 /**
- * The new version of the original pdf-letters was forked from, the update's upstream step:
- * SKILL.md edited, examples gone.
+ * The update of pdf-letters, the new version of the original it was forked from: SKILL.md edited,
+ * examples gone.
  */
 export const lettersUpdateDiffs: InlineEvent[] = [
   {
@@ -67,7 +67,6 @@ export const lettersUpdateDiffs: InlineEvent[] = [
     ].join("\n"),
     path: "SKILL.md",
     status: "modified",
-    step: "upstream",
     type: "diff",
     update: true,
   },
@@ -86,7 +85,6 @@ export const lettersUpdateDiffs: InlineEvent[] = [
     ].join("\n"),
     path: "examples.md",
     status: "deleted",
-    step: "upstream",
     type: "diff",
     update: true,
   },

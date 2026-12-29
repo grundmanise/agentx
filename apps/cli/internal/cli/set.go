@@ -450,9 +450,9 @@ func (inv *invocation) moveInSets(m *home.Mutation, moves []home.SetMove) {
 	}
 }
 
-// hubSetSkill is the hub skill called name, as a set keeps it.
-func hubSetSkill(name string) home.SetSkill {
-	return home.SetSkill{ID: scan.HubSkillID(name), Name: name}
+// ownSetSkill is the skill of this machine called name, as a set keeps it.
+func ownSetSkill(name string) home.SetSkill {
+	return home.SetSkill{ID: scan.OwnSkillID(name), Name: name}
 }
 
 // machineSkillID is the logical id of the machine's own skill whose

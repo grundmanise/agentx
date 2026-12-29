@@ -12,9 +12,9 @@ import (
 // forkName is the Agent Skills name grammar, which every name agentx gives
 // a fork or a skill made by skill new follows: lowercase letters, digits
 // and hyphens, with no hyphen at the start or the end and no two in a row.
-// It is a strict subset of the names git accepts for a branch. A name agentx
-// takes as it finds it, an imported folder's or a hub branch's, need not
-// follow it, see heldNameRefusal: Skillshare's owner__skill folders don't.
+// It is a strict subset of the names git accepts for a branch. A name
+// agentx takes as it finds it, an imported folder's, need not follow it,
+// see heldNameRefusal: Skillshare's owner__skill folders don't.
 var forkName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // forkNameLimit is the longest name the grammar allows.
@@ -32,12 +32,11 @@ func forkNameRefusal(name string) string {
 	return ""
 }
 
-// heldNameRefusal is "" for a name the library can hold a hub skill's
+// heldNameRefusal is "" for a name the library can hold a fork's
 // directory under and the store its branch, see nameRefusal, and otherwise
-// the refusal of the name. It is all a name agentx takes as it finds it has
-// to meet: the folder name of a skill it imports, and the name of a hub
-// branch it installs. Two such names that differ only by case are kept
-// apart by nameTaken.
+// the refusal of the name. It is all a name agentx takes as it
+// finds it has to meet: the folder name of a skill it imports. Two such
+// names that differ only by case are kept apart by nameTaken.
 func heldNameRefusal(name string) string {
 	if why := nameRefusal(name); why != "" {
 		return sanitised(name) + " " + why
@@ -64,8 +63,8 @@ func nameTaken(records map[string]lineage.Record, name, except string) (lineage.
 	return lineage.Record{}, false
 }
 
-// checkForkName refuses, with exit code 6, a name agentx cannot hold a hub
-// skill under: one the library or the store cannot hold, see
+// checkForkName refuses, with exit code 6, a name agentx cannot hold a
+// skill of this machine under: one the library or the store cannot hold, see
 // heldNameRefusal, one git would not take for a branch, which that already
 // rules out and git is asked about all the same, and one the store already
 // holds a branch of, in either namespace and whatever its case. A caller
@@ -90,9 +89,9 @@ func takenRefusal(records map[string]lineage.Record, name, except, hint string) 
 	if !taken {
 		return nil
 	}
-	what := "a skill of a shared source"
+	what := "a skill of a source"
 	if rec.Kind == lineage.KindFork {
-		what = "a hub skill"
+		what = "a skill of this machine"
 	}
 	message := "the store already holds " + sanitised(rec.Name) + " as " + what
 	if rec.Name != name {

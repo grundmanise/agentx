@@ -158,14 +158,11 @@ test("why a folder cannot be added, in the app's words, without the commands the
       "Is a Git repository",
     ],
     [
-      "a skill called pdf is already published",
-      "pdf skill is already published",
-    ],
-    [
       "agentx already manages a skill called pdf, so /home/me/x/pdf cannot be imported under that name",
       "pdf skill is already managed",
     ],
     ["agentx already manages it", "Already managed"],
+    ["pdf is already a skill of this machine", "Already managed"],
     [
       "/home/me/.agentx/skills/pdf already exists",
       "~/.agentx/skills/pdf already exists",

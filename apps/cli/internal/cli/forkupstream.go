@@ -30,7 +30,7 @@ func (inv *invocation) followUpstreams(records map[string]lineage.Record) error 
 		return err
 	}
 	writable := map[string]bool{}
-	for _, src := range sharedSources(s.Sources) {
+	for _, src := range s.Sources {
 		writable[src.URL] = src.Access == home.AccessWritable
 	}
 	for name, rec := range records {
@@ -110,12 +110,12 @@ func (inv *invocation) findUpstreamUpdate(ctx context.Context, gitDir string, re
 	repo := inv.sourceRepo(src.URL)
 	drop, err := source.FetchCommits(ctx, inv.git, repo, src, []string{was.Commit})
 	if err != nil {
-		return nil, inv.sharedFailure(sourceFailure(err, src))
+		return nil, inv.publishFailure(sourceFailure(err, src))
 	}
 	defer drop()
 	tree, err := inv.subtree(ctx, repo, was.Commit, was.Path)
 	if err != nil {
-		return nil, inv.sharedFailure(storeFailure(err))
+		return nil, inv.publishFailure(storeFailure(err))
 	}
 	if tree == "" {
 		return nil, refuse(exitRefused, "commit "+short(was.Commit)+" of "+shownURL(src.URL)+" does not hold it", "")
@@ -126,13 +126,13 @@ func (inv *invocation) findUpstreamUpdate(ctx context.Context, gitDir string, re
 	}
 	run := lineage.NewRun()
 	if err := inv.writeVersions(ctx, gitDir, run, []*imported{base, next}); err != nil {
-		return nil, inv.sharedFailure(err)
+		return nil, inv.publishFailure(err)
 	}
 	defer inv.dropImporting(ctx, gitDir, run, 2)
 	now := lineage.Upstream{Source: src.URL, Path: sk.Subpath, Commit: tip, Hash: next.imp.Hash}
 	update, err := lineage.WriteUpstream(ctx, inv.git, gitDir, rec.Import.Dir(), was, now, base.commit, next.commit)
 	if err != nil {
-		return nil, inv.sharedFailure(storeFailure(err))
+		return nil, inv.publishFailure(storeFailure(err))
 	}
 	return &update, nil
 }
@@ -143,14 +143,14 @@ func (inv *invocation) versionAt(ctx context.Context, src source.Source, at stri
 	repo := inv.sourceRepo(src.URL)
 	versions, missing, err := inv.listVersions(ctx, repo, src, at, []source.Skill{sk})
 	if err != nil {
-		return nil, inv.sharedFailure(err)
+		return nil, inv.publishFailure(err)
 	}
 	if f := inv.importable(versions[0], src); f != nil {
 		return nil, f
 	}
 	var refused *failure
 	if _, err := inv.fillVersions(ctx, repo, src, versions, missing, func(_ *imported, f *failure) { refused = f }); err != nil {
-		return nil, inv.sharedFailure(err)
+		return nil, inv.publishFailure(err)
 	}
 	return versions[0], refused
 }
@@ -191,7 +191,7 @@ func (inv *invocation) describeUpstreams(ctx context.Context, gitDir string, liv
 			event: newEvent("update_available"), Name: rec.Name, SourceHash: u.Base.Hash,
 			Candidate: u.Commit, CandidateHash: u.Next.Hash, Files: []changedFile{},
 		}
-		ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec, "")
+		ev.Kind, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath = skillOrigin(rec)
 		for _, file := range files {
 			ev.Files = append(ev.Files, changedFile{Path: file.path, Status: file.status})
 		}
@@ -282,7 +282,7 @@ func (r *updateRun) takeUpstreams(ctx context.Context, sources map[string]bool) 
 
 // addUpstream makes the first publish p of a fork whose base version is
 // base name its upstream, in a file the published folder holds.
-func (inv *invocation) addUpstream(ctx context.Context, p *sharedPublish, base lineage.Record) error {
+func (inv *invocation) addUpstream(ctx context.Context, p *publishing, base lineage.Record) error {
 	installs, err := home.LoadInstalls(inv.dirs.Home)
 	if err != nil {
 		inv.out.debugf("no source commit is read from the installs file: %v", err)
@@ -304,7 +304,7 @@ func (inv *invocation) addUpstream(ctx context.Context, p *sharedPublish, base l
 // stageUpstreamFile puts the file that names the upstream of the fork p
 // published into its skill folder, and into each copy that holds what the
 // folder held, so that all of them hold the version published.
-func (inv *invocation) stageUpstreamFile(ctx context.Context, m *home.Mutation, p *sharedPublish) error {
+func (inv *invocation) stageUpstreamFile(ctx context.Context, m *home.Mutation, p *publishing) error {
 	folder, ok := skillFolder(inv.libraryPath(p.name))
 	if p.upstream == nil || !ok {
 		return nil

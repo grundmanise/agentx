@@ -41,7 +41,7 @@ func newSkillAddCommand(inv *invocation) *cobra.Command {
 	var to []string
 	var asCopy, fetch bool
 	cmd := &cobra.Command{
-		Use:         "add [<source>[/<subpath>]] [--name <name>]... [--all [--except <name>]...]",
+		Use:         "add <source>[/<subpath>] [--name <name>]... [--all [--except <name>]...]",
 		Short:       "Install skills from a source and place them",
 		Annotations: map[string]string{annotationSection: "skills", annotationSynopsis: "<source>"},
 		Long: "Install skills from a source into the library and place them in every\n" +
@@ -51,36 +51,26 @@ func newSkillAddCommand(inv *invocation) *cobra.Command {
 			"each, or take the whole source with --all and leave out what you do not want\n" +
 			"with --except. A path that holds one skill needs no --name, so a link to a\n" +
 			"skill's folder or to its SKILL.md, copied from GitHub or GitLab, installs it;\n" +
-			"a link at the source's default branch pins nothing.\n\n" +
-			"With no source, install hub skills from the hub, which is\n" +
-			"fetched every time: the ones you name with --name, or with --all every one this\n" +
-			"machine lacks. Each is the same skill, with its history, that you publish back\n" +
-			"to the same branch. 'agentx skill list --remote' lists them. A managed copy of\n" +
-			"the skill's upstream that holds its base version gives way to it and keeps its\n" +
-			"placements; any other directory the library holds of the name is refused.",
+			"a link at the source's default branch pins nothing.",
 		Example: examples(
 			"agentx skill add anthropics/skills --name pdf", "install one skill from a GitHub repository",
 			"agentx skill add https://github.com/anthropics/skills/tree/main/skills/pdf", "install one skill from a link to its folder",
 			"agentx skill add anthropics/skills --all --except pdf", "install every other skill of the source",
 			"agentx skill add owner/repo#v2 --name pdf --to cursor", "install from a pinned tag, into one client",
 			"agentx skill add anthropics/skills --name pdf --fetch", "fetch the source again first",
-			"agentx skill add --name release-notes", "install a hub skill from the hub",
 		),
-		Args: cobra.MaximumNArgs(1),
+		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Flags that contradict each other are refused before anything
 			// else, a source this run would add included.
 			if err := sel.check(); err != nil {
 				return err
 			}
-			if len(args) == 0 {
-				return inv.addFromHub(cmd.Context(), sel, to, asCopy, fetch)
-			}
 			return inv.skillAdd(cmd.Context(), args[0], sel, to, asCopy, fetch)
 		},
 	}
-	cmd.Flags().StringArrayVar(&sel.names, "name", nil, "the skill to install, by its name in the source or on the hub, or by its directory in the source; give it again for each")
-	cmd.Flags().BoolVar(&sel.all, "all", false, "install every skill the source holds, or with no source every hub skill this machine lacks")
+	cmd.Flags().StringArrayVar(&sel.names, "name", nil, "the skill to install, by its name or its directory in the source; give it again for each")
+	cmd.Flags().BoolVar(&sel.all, "all", false, "install every skill the source holds")
 	cmd.Flags().StringArrayVar(&sel.except, "except", nil, "with --all, a skill to leave out, by its name or its directory; give it again for each")
 	cmd.Flags().StringArrayVar(&to, "to", nil, "the configuration to place them in, instead of every one")
 	cmd.Flags().BoolVar(&asCopy, "copy", false, "place copies instead of symlinks")
@@ -114,9 +104,6 @@ func (inv *invocation) skillAdd(ctx context.Context, arg string, sel selection, 
 	add := false
 	switch {
 	case err == nil:
-		if entry.Hub {
-			return forkSourceIs(entry.GitURL(), entry)
-		}
 		src = inv.linkPin(ctx, src, entry)
 		if src.Ref != "" && src.Ref != entry.Pin {
 			return pinMismatch(src, entry)
@@ -1171,11 +1158,12 @@ func libraryFailure(library string, err error) error {
 
 // libraryPlan decides what the library does with the version: hold it for
 // the first time, adopt a directory that already holds exactly it, or
-// refuse a directory that holds something else. An adoption displaces whatever another tool put
-// there instead, the one case a library entry gives way without a word. The refusal's hint frees the name with skill
-// rename for a hub skill, and with skill remove for anything else,
-// which a fork under another name keeps first, or, for an unmanaged skill,
-// an adoption and a rename.
+// refuse a directory that holds something else. An adoption displaces
+// whatever another tool put there instead, the one case a library entry
+// gives way without a word. The refusal's hint frees the name with skill
+// rename for a skill of this machine, and with skill remove for anything
+// else, which a fork under another name keeps first, or, for an unmanaged
+// skill, an adoption and a rename.
 func (inv *invocation) libraryPlan(v *imported, records map[string]lineage.Record, libPath, state string) (libraryAction, *failure) {
 	switch {
 	case home.IsAbsent(state):
@@ -1197,16 +1185,16 @@ func (inv *invocation) libraryPlan(v *imported, records map[string]lineage.Recor
 		// the rename is what frees the name.
 		hint += "or, to keep it, import it with '" + adoptCommand(v.name) + "' and rename it with '" + skillCommand("rename", v.name, "<new>") + "', then install again"
 	case rec.Kind == lineage.KindFork:
-		hint = hubSkillHint(v.name)
+		hint = ownNameHint(v.name)
 	default:
 		hint += "to keep it, first fork it with '" + skillCommand("fork", v.name, "--name", "<new>") + "'"
 	}
 	return libraryAction{}, refuse(exitRefused, fmt.Sprintf("the library already holds %s at %s", v.name, inv.dirs.Library), hint)
 }
 
-// hubSkillHint frees a name a hub skill holds: by its branch,
+// ownNameHint frees a name a skill of this machine holds: by its branch,
 // which a removal of its library directory alone leaves claiming the name.
-func hubSkillHint(name string) string {
+func ownNameHint(name string) string {
 	return "rename yours with '" + skillCommand("rename", name, "<new>") + "', or remove it with '" + skillCommand("remove", name) + "', then install again"
 }
 
@@ -1228,7 +1216,7 @@ func refPlan(v *imported, records map[string]lineage.Record, libPath string, abs
 	case !ok:
 		return true, nil
 	case rec.Kind == lineage.KindFork:
-		return false, refuse(exitRefused, fmt.Sprintf("%s is a skill of the hub on this machine", v.name), hubSkillHint(v.name))
+		return false, refuse(exitRefused, fmt.Sprintf("%s is already a skill of this machine", v.name), ownNameHint(v.name))
 	case rec.Commit == v.commit: // the same version again: nothing to move
 		return false, nil
 	case v.replace:

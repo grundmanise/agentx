@@ -198,7 +198,7 @@ func TestHelpSections(t *testing.T) {
 		"\nINVENTORY AND DIAGNOSTICS\n  scan  ",
 		"\nExamples:\n" +
 			"  agentx skill add anthropics/skills --name pdf  install one skill into every client\n" +
-			"  agentx skill new release-notes                 create a hub skill\n" +
+			"  agentx skill new release-notes                 create a skill\n" +
 			"  agentx skill check-updates                     see what changed upstream before you update\n" +
 			"  agentx snapshot save                           save the settings, skills and placements to a file\n" +
 			"\nGlobal flags:\n" +

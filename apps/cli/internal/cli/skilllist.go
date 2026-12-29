@@ -5,34 +5,25 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/grundmanise/agentx/apps/cli/internal/lineage"
+	"github.com/grundmanise/agentx/apps/cli/internal/scan"
 	"github.com/spf13/cobra"
-
-	"github.com/grundmanise/agentx/apps/cli/internal/home"
 )
 
 func newSkillListCommand(inv *invocation) *cobra.Command {
-	var remote bool
-	cmd := &cobra.Command{
+	return &cobra.Command{
 		Use:         "list",
 		Short:       "List the library: sources, states and placements",
 		Annotations: map[string]string{annotationSection: "skills"},
-		Long: "List the skills in the library: each one's kind, state, source (where it is\n" +
-			"published to, and for a hub skill forked from a skill of a shared source,\n" +
-			"the upstream it came from) and placements. With --remote, fetch the hub\n" +
-			"first and list after them the skills it holds that this machine has not\n" +
-			"installed; install one with 'agentx skill add --name <name>', or all of them\n" +
-			"with 'agentx skill add --all'. A managed skill reads modified while it holds\n" +
-			"edits not yet published, whatever its source; 'agentx skill diff <name>' shows\n" +
-			"them and 'agentx skill publish <name>' publishes them.",
-		Example: examples(
-			"agentx skill list", "every skill with its source, state and placements",
-			"agentx skill list --remote", "also the hub's skills not installed here",
-		),
-		Args: cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, args []string) error { return inv.skillList(cmd.Context(), remote) },
+		Long: "List the skills in the library: each one's kind, state, source and placements.\n" +
+			"A skill of this machine has no source yet and reads not published; a fork\n" +
+			"names the upstream it came from too. A managed skill reads modified while it\n" +
+			"holds edits not yet published; 'agentx skill diff <name>' shows them and\n" +
+			"'agentx skill publish <name>' publishes them.",
+		Example: examples("agentx skill list", "every skill with its source, state and placements"),
+		Args:    cobra.NoArgs,
+		RunE:    func(cmd *cobra.Command, args []string) error { return inv.skillList(cmd.Context()) },
 	}
-	cmd.Flags().BoolVar(&remote, "remote", false, "fetch the hub and list the skills it holds that this machine has not installed")
-	return cmd
 }
 
 // skillList reports the skills of the library: what each one is, where it
@@ -48,25 +39,8 @@ func newSkillListCommand(inv *invocation) *cobra.Command {
 // nothing to list, compare or place. It is named in a warning of its own
 // after the rows, see absentWarnings, so that a branch the store
 // still holds is never silently left out.
-//
-// With remote, the hub is fetched first, outside the lock, and
-// every fork it holds that this machine has no branch of is listed after
-// the library's skills as installable, see installableSkills. Nothing else
-// in the listing reaches the network.
-func (inv *invocation) skillList(ctx context.Context, remote bool) error {
+func (inv *invocation) skillList(ctx context.Context) error {
 	inv.forksWarned = true // the warnings after the rows name them
-	var gitDir string
-	var hub home.Source
-	if remote {
-		dir, entry, name, err := inv.hubRemote(ctx)
-		if err != nil {
-			return err
-		}
-		if err := inv.fetchRemote(ctx, dir, name, entry.URL); err != nil {
-			return err
-		}
-		gitDir, hub = dir, entry
-	}
 	inventory, err := inv.scan(ctx, "", false)
 	if err != nil {
 		return err
@@ -77,14 +51,6 @@ func (inv *invocation) skillList(ctx context.Context, remote bool) error {
 	}
 	skills, warnings := readLibrary(inv.dirs.Library)
 	warnings = append(warnings, sc.absentWarnings(inv, skills)...)
-	var installable []installableSkillEvent
-	if remote {
-		var skipped []string
-		if installable, skipped, err = inv.installableSkills(ctx, gitDir, hub, sc.records); err != nil {
-			return err
-		}
-		warnings = append(warnings, skipped...)
-	}
 	events := make([]librarySkillEvent, 0, len(skills))
 	for _, lib := range skills {
 		events = append(events, sc.librarySkillEventFor(ctx, inv, inventory, lib, nil)) // every placement, not only a command's own
@@ -99,12 +65,9 @@ func (inv *invocation) skillList(ctx context.Context, remote bool) error {
 		t := &table{}
 		for _, ev := range events {
 			out.emit(ev)
-			t.add(row(out, ev, sc.hub)...)
+			t.add(row(out, ev)...)
 		}
 		out.render(t, "")
-	}
-	if remote {
-		inv.printInstallable(installable)
 	}
 	for _, w := range warnings {
 		out.warn(w)
@@ -112,29 +75,10 @@ func (inv *invocation) skillList(ctx context.Context, remote bool) error {
 	return nil
 }
 
-// printInstallable reports the skills the hub holds that this
-// machine has not installed: one installable_skill event each, and a table
-// of them after the library's, with the commands that install them.
-func (inv *invocation) printInstallable(installable []installableSkillEvent) {
-	out := inv.out
-	if len(installable) == 0 {
-		out.print("The hub holds no skill this machine has not installed.")
-		return
-	}
-	out.print(out.paint(heading, plural(len(installable), "installable skill")+" on the hub"))
-	t := &table{}
-	for _, ev := range installable {
-		out.emit(ev)
-		t.add(installableRow(out, ev)...)
-	}
-	out.render(t, "")
-	out.print("Install one with ", out.paint(label, "agentx skill add --name <name>"), ", or all of them with ", out.paint(label, "agentx skill add --all"), ".")
-}
-
 // row is one line of the human listing: the name, what agentx knows it as,
 // how it stands against its base version and whatever else it has drifted
-// by, where it is published to, see sourceCell, hub being the hub's
-// URL, and how many placements it has, one per configuration that sees it.
+// by, where it is published to, see sourceCell, and how many placements it
+// has, one per configuration that sees it.
 //
 // The name and the source are sanitised: the name of an unmanaged skill
 // is the library directory's own, which whoever put it there chose, a
@@ -149,21 +93,20 @@ func (inv *invocation) printInstallable(installable []installableSkillEvent) {
 // every row would widen every listing for the sake of a few. Both are said
 // in full, so that neither hides the other.
 //
-// An update the last check found, or what another machine published to
-// the hub that a fork lacks, is said last in the same cell, as update
+// An update the last check found is said last in the same cell, as update
 // available, and a merge an update left pending after it, as merge
 // pending: neither is drift, but both are how the skill stands against its
 // upstream, which is what the cell is about.
-func row(out *writer, ev librarySkillEvent, hub string) []cell {
+func row(out *writer, ev librarySkillEvent) []cell {
 	words := append([]string{ev.State}, ev.Drift...)
-	if ev.Candidate != nil || ev.HubAhead != nil {
+	if ev.Candidate != nil {
 		words = append(words, updateAvailable)
 	}
 	if ev.PendingMerge {
 		words = append(words, mergePending)
 	}
 	state := c(strings.Join(words, ", "), okStyle)
-	if ev.State == stateModified || len(ev.Drift) > 0 || ev.Candidate != nil || ev.HubAhead != nil || ev.PendingMerge {
+	if ev.State == stateModified || len(ev.Drift) > 0 || ev.Candidate != nil || ev.PendingMerge {
 		state.style = warnStyle
 	}
 	switch {
@@ -176,7 +119,7 @@ func row(out *writer, ev librarySkillEvent, hub string) []cell {
 		c("  "+sanitised(ev.Name), heading),
 		c(ev.Kind, muted),
 		state,
-		sourceCell(ev.hubSkill, ev.Source, ev.Subpath, ev.Upstream, ev.UpstreamSubpath, hub),
+		sourceCell(ev.LibraryEntry),
 		c(plural(placedIn(ev.Placements), "placement"), noteStyle),
 	}
 }
@@ -193,32 +136,20 @@ func placedIn(places []placementEvent) int {
 }
 
 // sourceCell is the cell of a listing that says where a skill is published
-// to, hubSkill being whether it is a hub skill and hub the URL
-// of the hub, "" when none is set. A hub skill is published
-// to the hub: its URL marked (hub), as source list marks
-// it, or hub not set while there is none, then, for a forked
-// one, the upstream it came from. Any other skill is published to its
-// source, the URL followed by the directory in it when that is not its
-// root, and for a published fork its upstream, or to none: an unmanaged skill, or a managed one whose import
-// agentx cannot read. URLs and directories are sanitised, since they are
-// not agentx's words.
-func sourceCell(hubSkill bool, source string, subpath *string, upstream string, upstreamSubpath *string, hub string) cell {
-	if !hubSkill {
-		if source == "" {
-			return c("(none)", muted)
-		}
-		text := sanitised(withSubpath(source, subpath))
-		if upstream != "" {
-			text += ", from " + sanitised(withSubpath(upstream, upstreamSubpath))
-		}
-		return c(text, plain)
+// to: its source, the URL followed by the directory in it when that is not
+// its root, or not published for a skill of this machine, then for a fork
+// the upstream it came from. An unmanaged skill is published nowhere. URLs
+// and directories are sanitised, since they are not agentx's words.
+func sourceCell(e scan.LibraryEntry) cell {
+	text, st := sanitised(withSubpath(e.Source, e.Subpath)), plain
+	switch {
+	case e.Kind == lineage.KindUnmanaged:
+		return c("(none)", muted)
+	case e.Source == "":
+		text, st = "not published", muted
 	}
-	text, st := "hub not set", muted
-	if hub != "" {
-		text, st = sanitised(hub)+" (hub)", plain
-	}
-	if upstream != "" {
-		text += ", from " + sanitised(withSubpath(upstream, upstreamSubpath))
+	if e.Upstream != "" {
+		text += ", from " + sanitised(withSubpath(e.Upstream, e.UpstreamSubpath))
 	}
 	return c(text, st)
 }

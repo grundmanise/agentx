@@ -204,7 +204,7 @@ func TestPublishANewSkillRefusals(t *testing.T) {
 		{[]string{"alpha", "--to", s.url}, exitRefused.exit, "already holds a skill called alpha"},
 		{[]string{"beta", "--to", s.url}, exitRefused.exit, "already holds something else at"},
 		{[]string{"gamma"}, exitRefused.exit, "no source to publish gamma to"},
-		{[]string{"gamma", "beta", "--to", s.url}, exitUsage.exit, "one skill at a time"},
+		{[]string{"absent", "--to", s.url}, exitNotFound.exit, "the library holds no skill called \"absent\""},
 	} {
 		out := h.run(append([]string{"skill", "publish"}, tt.args...)...)
 		equal(t, "exit", out.exit, tt.exit)

@@ -42,7 +42,7 @@ const ownEntry = (
 
 const ownNode = (name: string, hash: string, description: string) => {
   const resolved = `${WORKTREES}/${name}/${name}`;
-  return skillNode(`skill:${hash}`, name, { kind: "hub" }, description, [
+  return skillNode(`skill:${hash}`, name, { kind: "own" }, description, [
     occurrenceAt(
       `/home/me/.claude-code/skills/${name}`,
       hash,
@@ -70,7 +70,7 @@ export const pdfForkedInPlace = {
   ),
   scan_counter: 2,
   skills: inventory.skills.map((n): SkillNode =>
-    n.name === "pdf" ? { ...n, origin: { kind: "hub" } } : n
+    n.name === "pdf" ? { ...n, origin: { kind: "own" } } : n
   ),
 } satisfies InlineEvent;
 

@@ -854,64 +854,6 @@ func TestSourceAccessFollowsWhatTheSourceAnswers(t *testing.T) {
 	contains(t, "source list", h.run("source", "list").stdout, "  writable  main  ")
 }
 
-// TestSourceAddRefusesBeforeWriting is every refusal source add gives
-// before it writes anything, on one home whose settings hold the hub: a
-// shared source naming the hub's repository, exit 6, which source skills
-// gives for the hub too, and skill add of it; and a hub URL with a token or
-// a ref, exit 1. None of them creates the store.
-func TestSourceAddRefusesBeforeWriting(t *testing.T) {
-	t.Parallel()
-	h := newHarness(t)
-	const forks = "https://example.invalid/me/forks"
-	err := home.Mutate(t.Context(), h.agentx, nil, func() error {
-		settings, err := home.LoadSettings(h.agentx)
-		if err != nil {
-			return err
-		}
-		settings.SetSource(home.Source{URL: forks, Hub: true})
-		return home.SaveSettings(h.agentx, settings)
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	before := readSettingsFile(t, h)
-	for _, tc := range []struct {
-		name    string
-		args    []string
-		exit    int
-		message string
-		hint    string
-	}{
-		{"the hub's repository", []string{"source", "add", "ssh://git@example.invalid:2222/me/forks.git#main"}, 6,
-			"ssh://git@example.invalid:2222/me/forks names the repository of the hub " + forks + ": it holds one branch per skill", "agentx skill add --name <name>"},
-		{"a listing of the hub", []string{"source", "skills", source.ID(forks)}, 6, forks + " is the hub", "agentx skill list --remote"},
-		{"an install from the hub", []string{"skill", "add", forks + "#skills/notes"}, 6, forks + " is the hub", "agentx skill add --name <name>"},
-		{"a hub with a token", []string{"source", "add", "https://me:s3cret@example.invalid/me/other", "--hub"}, 1, "the URL carries a password or a token", "credential helper"},
-		{"a hub with a ref", []string{"source", "add", "https://example.invalid/me/other#main", "--hub"}, 1, "names a folder or a ref, and the hub is a whole repository", "the repository alone"},
-		{"the hub again with a ref", []string{"source", "add", forks + "#skills/notes"}, 1, "names a folder or a ref", "the repository alone"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			out := h.run(append([]string{"--json"}, tc.args...)...)
-			equal(t, "exit", out.exit, tc.exit)
-			events := h.events(out.stdout)
-			if got, want := h.types(events), []string{"error", "result"}; !reflect.DeepEqual(got, want) {
-				t.Fatalf("event types = %v, want %v\n%s", got, want, out.stderr)
-			}
-			contains(t, "error.message", events[0]["message"].(string), tc.message)
-			contains(t, "error.hint", events[0]["hint"].(string), tc.hint)
-			if strings.Contains(out.stdout+out.stderr, "s3cret") {
-				t.Errorf("the token leaked into the output:\n%s%s", out.stdout, out.stderr)
-			}
-		})
-	}
-	if !reflect.DeepEqual(readSettingsFile(t, h), before) {
-		t.Errorf("a refusal changed the settings: %v", readSettingsFile(t, h))
-	}
-	if _, err := os.Stat(gitx.StorePath(h.agentx)); !os.IsNotExist(err) {
-		t.Errorf("a refusal created the store: %v", err)
-	}
-}
-
 func TestSourceCommandsWaitForTheLock(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
@@ -947,45 +889,19 @@ func TestSourceHelpAndUsage(t *testing.T) {
 	equal(t, "exit", out.exit, 1)
 }
 
-// TestSourceRemoveKeepsTheEntryWhenGitFails and the orphan it can clean up:
-// the settings entry is the only thing that names a source, so it may not be
-// dropped while a remote of it is still there. The store holds one of its
-// URL here, as a hub add of that URL cut short leaves it.
-func TestSourceRemoveKeepsTheEntryWhenGitFails(t *testing.T) {
+// TestSourceRemove: a removal takes the repository and the settings entry of
+// the source, and the repository alone of a source no entry names.
+func TestSourceRemove(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t)
 	s, _, _ := h.standardSource(true)
-	equal(t, "add", h.run("source", "add", s.url).exit, 0)
 	id := source.ID(s.url)
-	h.storeGit("config", "remote."+source.RemoteName(id)+".url", s.url)
-
-	// git cannot write the store's config while this lock file exists.
-	lock := filepath.Join(h.agentx, "store.git", "config.lock")
-	if err := os.WriteFile(lock, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	out := h.run("--json", "source", "remove", s.url)
-	if out.exit == 0 {
-		t.Fatal("remove reported success while git could not write")
-	}
-	equal(t, "error.code", h.events(out.stdout)[0]["code"], "store")
-	if sources := readSettingsFile(t, h)["sources"].([]any); len(sources) != 1 {
-		t.Fatalf("the entry was dropped while the remote remained: %v", sources)
-	}
-
-	// With git writable again the same command finishes the job.
-	if err := os.Remove(lock); err != nil {
-		t.Fatal(err)
-	}
-	equal(t, "remove", h.run("source", "remove", s.url).exit, 0)
+	h.mustRun("source", "add", s.url)
+	h.mustRun("source", "remove", s.url)
 	equal(t, "sources", len(readSettingsFile(t, h)["sources"].([]any)), 0)
 	equal(t, "repository", source.HasRepo(h.agentx, id), false)
-	if config := h.storeGit("config", "--list", "--local"); strings.Contains(config, "src-"+id) {
-		t.Errorf("the remote is still configured:\n%s", config)
-	}
 
-	// An orphan the other way round: git state with no entry, which only
-	// remove can reach.
+	// A repository with no entry, which only remove can reach.
 	equal(t, "add", h.run("source", "add", s.url).exit, 0)
 	err := home.Mutate(t.Context(), h.agentx, nil, func() error {
 		settings, err := home.LoadSettings(h.agentx)
@@ -998,8 +914,7 @@ func TestSourceRemoveKeepsTheEntryWhenGitFails(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out = h.run("source", "remove", id)
-	equal(t, "orphan remove exit", out.exit, 0)
+	h.mustRun("source", "remove", id)
 	equal(t, "orphan repository", source.HasRepo(h.agentx, id), false)
 }
 
