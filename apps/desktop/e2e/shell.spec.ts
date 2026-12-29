@@ -5,7 +5,7 @@ import { expect, test } from "./harness/cli.ts";
 const main = (page: Page) => page.getByRole("navigation", { name: "Main" });
 
 const bottom = (box: { height: number; y: number } | null) =>
-  box === null ? undefined : box.y + box.height;
+  box === null ? Number.NaN : box.y + box.height;
 
 test("opens on Skills and lists the screens in sidebar order", async ({
   page,
@@ -42,11 +42,12 @@ test("opens on Skills and lists the screens in sidebar order", async ({
 
 test("Settings sits at the bottom of the sidebar", async ({ page }) => {
   await page.goto("/");
-  const nav = await main(page).boundingBox();
+  const sidebar = await page.getByRole("complementary").boundingBox();
   const settings = await main(page)
     .getByRole("link", { name: "Settings" })
     .boundingBox();
-  expect(bottom(settings)).toBe(bottom(nav));
+  // The sidebar's own padding is under it.
+  expect(bottom(sidebar) - bottom(settings)).toBe(14);
 });
 
 test("moves between screens from the sidebar, with the submenu of Skills only while Skills or Sources shows", async ({
