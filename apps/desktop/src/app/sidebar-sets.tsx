@@ -1,4 +1,6 @@
-import type { SkillSet } from "#/cli/events.gen.ts";
+import { useState } from "react";
+
+import type { SetColor, SkillSet } from "#/cli/events.gen.ts";
 import { AddIcon } from "#/components/icons/add.tsx";
 import {
   NavButton,
@@ -10,7 +12,7 @@ import { SetDot } from "#/components/set-tag.tsx";
 import { DROP_NEW_SET, dropOnSet, useDrag } from "#/screens/skills/drag.ts";
 import { openSet, setPath } from "#/screens/skills/open.ts";
 import { useSkillRows } from "#/screens/skills/rows.ts";
-import { SetContextMenu } from "#/screens/skills/set-menu.tsx";
+import { SetColorMenu, SetContextMenu } from "#/screens/skills/set-menu.tsx";
 import {
   createSet,
   renameSet,
@@ -23,6 +25,47 @@ import {
   useSets,
 } from "#/screens/skills/sets.ts";
 import { usePending } from "#/store/runner.ts";
+
+/**
+ * The field a set is renamed in. Its dot opens the colours, and the one picked shows on the dot at
+ * once and is saved with the name.
+ */
+const SetNameField = ({
+  set: { color, name },
+  pending,
+}: {
+  set: SkillSet;
+  pending: boolean;
+}) => {
+  const [picked, setPicked] = useState<SetColor>();
+  const [picking, setPicking] = useState(false);
+  return (
+    <NavNameField
+      icon={
+        <SetColorMenu
+          color={picked ?? color}
+          disabled={pending}
+          open={picking}
+          onOpenChange={setPicking}
+          onPick={setPicked}
+        />
+      }
+      label={`New name for ${name}`}
+      initial={name}
+      changed={picked !== undefined && picked !== color}
+      held={picking}
+      maxLength={SET_NAME_LIMIT}
+      onSave={async (typed) => {
+        const renamed = await renameSet(name, typed, picked);
+        if (renamed) {
+          stopNaming();
+        }
+        return renamed;
+      }}
+      onCancel={stopNaming}
+    />
+  );
+};
 
 /**
  * One set: a click opens it, a double click renames it, a right-click opens its menu, and skills
@@ -45,30 +88,13 @@ const SetItem = ({
   const renaming = useNaming(
     ({ naming }) => naming?.kind === "set" && naming.name === name
   );
-  const dot = <SetDot color={color} size="md" />;
-  const field = (
-    <NavNameField
-      icon={dot}
-      label={`New name for ${name}`}
-      initial={name}
-      maxLength={SET_NAME_LIMIT}
-      onSave={async (typed) => {
-        const renamed = await renameSet(name, typed);
-        if (renamed) {
-          stopNaming();
-        }
-        return renamed;
-      }}
-      onCancel={stopNaming}
-    />
-  );
   const link = (
     <NavLink
       to={setPath(name)}
       track="sidebar.set"
       nested
       active={active}
-      icon={dot}
+      icon={<SetDot color={color} size="md" />}
       label={name}
       drop={drop}
       over={over}
@@ -80,7 +106,9 @@ const SetItem = ({
   );
   return (
     <SetContextMenu set={set} disabled={renaming}>
-      <li className="flex flex-none flex-col">{renaming ? field : link}</li>
+      <li className="flex flex-none flex-col">
+        {renaming ? <SetNameField set={set} pending={pending} /> : link}
+      </li>
     </SetContextMenu>
   );
 };

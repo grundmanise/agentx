@@ -337,6 +337,73 @@ test("a set is renamed by a double click on it in the sidebar", async ({
   await expect(setItem(page, "Client work")).toBeVisible();
 });
 
+test("the dot of a set being renamed opens the colors, and the one picked is saved with the name", async ({
+  cli,
+  page,
+}) => {
+  await openSkills(cli, page);
+  const field = page.getByRole("textbox", { name: "New name for Client work" });
+  const dot = main(page).getByRole("button", { name: "Color" });
+  const swatches = page.getByRole("menu").getByRole("menuitemradio");
+  const pick = async (name: string) => {
+    await dot.click();
+    await page.getByRole("menuitemradio", { name }).click();
+    await expect(swatches).toHaveCount(0);
+    await expect(field).toBeFocused();
+  };
+
+  // Escape closes the colors first, then gives up the name and the color.
+  await setItem(page, "Client work").dblclick();
+  await field.fill("Clients");
+  await dot.click();
+  await expect(swatches).toHaveCount(10);
+  await page.keyboard.press("Escape");
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("Clients");
+  await pick("Pink");
+  await page.keyboard.press("Escape");
+  await expect(setItem(page, "Client work")).toBeVisible();
+  expect(setCommands(cli)).toEqual([]);
+
+  // A color alone is saved too, by a click elsewhere with the colors still open.
+  await setItem(page, "Client work").dblclick();
+  await pick("Pink");
+  await dot.click();
+  await expect(swatches).toHaveCount(10);
+  const pink = { ...clientWork, color: "pink" as const };
+  await change(
+    cli,
+    ["set", "edit", "--color", "pink", "--", "Client work"],
+    [pink, writing],
+    async () => {
+      await title(page, "Client work").click();
+    }
+  );
+  await expect(setItem(page, "Client work")).toBeVisible();
+
+  await setItem(page, "Client work").dblclick();
+  await pick("Teal");
+  await field.fill("Clients");
+  await change(
+    cli,
+    [
+      "set",
+      "edit",
+      "--name",
+      "Clients",
+      "--color",
+      "teal",
+      "--",
+      "Client work",
+    ],
+    [{ ...clientWork, color: "teal", name: "Clients" }, writing],
+    async () => {
+      await page.keyboard.press("Enter");
+    }
+  );
+  await expect(setItem(page, "Clients")).toBeVisible();
+});
+
 test("a right-click on a set in the sidebar opens its menu, and opens no set", async ({
   cli,
   page,

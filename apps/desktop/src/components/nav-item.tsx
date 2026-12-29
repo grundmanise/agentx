@@ -128,12 +128,14 @@ export const NavCount = ({ n, pending }: { n: number; pending: boolean }) =>
 /**
  * The field a nested nav item becomes while its name is typed, in the item's place. Enter or
  * leaving the field saves, and Escape cancels. While it saves, it keeps the name and ends with a
- * `Spinner`.
+ * `Spinner`. The icon can be a control, which is part of the field.
  */
 export const NavNameField = ({
   icon,
   label,
   initial = "",
+  changed = false,
+  held = false,
   placeholder,
   maxLength,
   onSave,
@@ -143,6 +145,10 @@ export const NavNameField = ({
   /** The field's name for a screen reader. */
   label: string;
   initial?: string;
+  /** Whether there is more to save than the name, so that `initial` is saved too. */
+  changed?: boolean;
+  /** Whether a menu of the icon has the focus, which returns to the field once this is false. */
+  held?: boolean;
   placeholder?: string;
   maxLength: number;
   /**
@@ -160,6 +166,11 @@ export const NavNameField = ({
   useEffect(() => {
     ref.current?.select();
   }, []);
+  useEffect(() => {
+    if (!held) {
+      ref.current?.focus();
+    }
+  }, [held]);
 
   const cancel = () => {
     done.current = true;
@@ -170,7 +181,7 @@ export const NavNameField = ({
       return;
     }
     const name = value.trim();
-    if (name === "" || name === initial) {
+    if (name === "" || (name === initial && !changed)) {
       if (leaving || name !== "") {
         cancel();
       }
@@ -191,8 +202,15 @@ export const NavNameField = ({
   };
 
   return (
-    <div className="relative flex flex-none">
-      <span className="pointer-events-none absolute inset-y-0 left-2.5 m-auto flex size-4 items-center justify-center">
+    <div
+      className="relative flex flex-none"
+      onBlur={({ currentTarget, relatedTarget }) => {
+        if (!held && !currentTarget.contains(relatedTarget)) {
+          void save(true);
+        }
+      }}
+    >
+      <span className="pointer-events-none absolute inset-y-0 left-2.5 m-auto flex size-4 items-center justify-center has-[button]:pointer-events-auto">
         {icon}
       </span>
       <Input
@@ -207,9 +225,6 @@ export const NavNameField = ({
         value={value}
         onChange={(e) => {
           setValue(e.target.value.replaceAll(/\p{Cc}/gu, ""));
-        }}
-        onBlur={() => {
-          void save(true);
         }}
         onKeyDown={(e) => {
           if (isComposing(e)) {
