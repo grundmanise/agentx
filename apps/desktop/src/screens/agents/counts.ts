@@ -92,7 +92,10 @@ export interface FilesCell {
   title?: string;
 }
 
-/** The Instructions cell: the agent's first file and how many more, or what it reads instead. */
+/**
+ * The Instructions cell: the agent's first file and how many more, or what it reads instead. An
+ * agent that keeps instructions in the user's account may have some that agentx cannot read.
+ */
 export const instructionsCell = ({ files }: Configuration): FilesCell => {
   if (!files) {
     return { own: false, text: "–" };
@@ -105,5 +108,11 @@ export const instructionsCell = ({ files }: Configuration): FilesCell => {
       title: files.instructions.join("\n"),
     };
   }
-  return { own: false, text: files.universal === true ? "Universal" : "None" };
+  if (files.universal === true) {
+    return { own: false, text: "Universal" };
+  }
+  return {
+    own: false,
+    text: files.account_instructions === undefined ? "None" : "–",
+  };
 };

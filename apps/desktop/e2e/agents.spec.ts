@@ -13,10 +13,12 @@ import {
   claudeWrote,
   codexAgent,
   cursorAgent,
+  cursorWithRule,
   geminiAgent,
   group,
   inventory,
   universalAgent,
+  unknownAgent,
   withFiles,
 } from "./fixtures/agents.ts";
 import { registerShowReads } from "./fixtures/skills.ts";
@@ -47,7 +49,13 @@ const openAgents = async (
   claude = claudeAgent
 ) => {
   cli.onServeStart({ events: [withFiles] });
-  for (const event of [universalAgent, claude, cursorAgent, codexAgent]) {
+  for (const event of [
+    universalAgent,
+    claude,
+    cursorAgent,
+    codexAgent,
+    unknownAgent,
+  ]) {
     cli.register(["agent", "show", event.id], { events: [event] });
   }
   await page.goto(route);
@@ -100,8 +108,10 @@ test("lists every agent, the most used first, with its counts and what its files
   await expect(row(page, "Claude Code")).toContainText(
     /511CLAUDE\.md \+1Outside/u
   );
-  // A client agentx knows no files of, and one whose configuration file does not parse.
-  await expect(row(page, "Cursor")).toContainText("310––");
+  // A client agentx knows no files of, one whose instructions are in the user's account, and one
+  // whose configuration file does not parse.
+  await expect(row(page, "Devin")).toContainText("––");
+  await expect(row(page, "Cursor")).toContainText("310–No changes yet");
   await expect(row(page, "Codex")).toContainText("UniversalNo changes yet");
 });
 
@@ -845,10 +855,10 @@ test("a tab with nothing to show says so, and Universal has only the tabs that a
   cli,
   page,
 }) => {
-  await openAgents(cli, page, "/#/agents/cursor");
+  await openAgents(cli, page, "/#/agents/devin");
   await showTab(page, "Config");
   const unknown = sheet(page).getByText(
-    "agentx does not know where Cursor keeps its options"
+    "agentx does not know where Devin keeps its options"
   );
   await expect(unknown).toBeVisible();
 
@@ -863,8 +873,41 @@ test("a tab with nothing to show says so, and Universal has only the tabs that a
   ).toBeVisible();
 
   // The tab comes back with an agent that has it.
-  await row(page, "Cursor").click({ position: { x: 100, y: 10 } });
+  await row(page, "Devin").click({ position: { x: 100, y: 10 } });
   await expect(unknown).toBeVisible();
+});
+
+test("an agent that keeps instructions in the user's account says so, beside its files", async ({
+  cli,
+  page,
+}) => {
+  await openAgents(cli, page, "/#/agents/cursor");
+  await showTab(page, "Instructions");
+  const account = sheet(page).getByText(
+    "Your User Rules are in your Cursor account"
+  );
+  await expect(account).toBeVisible();
+
+  cli.register(["agent", "show", "cursor"], { events: [cursorWithRule] });
+  await cli.serveEmit([
+    {
+      ...withFiles,
+      configurations: withFiles.configurations.map((c) =>
+        c.id === "cursor" && c.files
+          ? {
+              ...c,
+              files: {
+                ...c.files,
+                instructions: cursorWithRule.instructions.map((f) => f.path),
+              },
+            }
+          : c
+      ),
+      scan_counter: 2,
+    },
+  ]);
+  await expect(sheet(page).getByText("Be brief.")).toBeVisible();
+  await expect(account).toBeVisible();
 });
 
 test("Remove confirms with the directory, runs config remove and closes the agent", async ({

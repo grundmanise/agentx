@@ -43,7 +43,12 @@ type client struct {
 	instead string
 	// rules are folders of more instruction files, by the pattern of a name.
 	rules []rules
-	reads string // how it comes to read the universal file
+	// reads is how it comes to read the universal file, empty for a client
+	// agentx cannot make read it.
+	reads string
+	// account is what the client calls the instructions it keeps in the
+	// user's account, where agentx cannot read them.
+	account string
 }
 
 // rules is a folder of instruction files.
@@ -64,7 +69,12 @@ var clients = map[string]client{
 	},
 	"grok": {
 		config: []string{"config.toml"}, format: TOML,
-		instructions: []string{"AGENTS.md", "Agents.md", "AGENT.md", "CLAUDE.md", "Claude.md", "CLAUDE.local.md"}, reads: ReadsLink,
+		instructions: []string{"AGENTS.md", "Agents.md", "AGENT.md", "CLAUDE.md", "Claude.md", "CLAUDE.local.md"},
+		rules:        []rules{{"rules", ".md", false}}, reads: ReadsLink,
+	},
+	"cursor": {
+		config: []string{"permissions.json"}, format: JSON,
+		rules: []rules{{"rules", ".mdc", true}}, account: "User Rules",
 	},
 	"github-copilot": {
 		config: []string{"settings.json"}, format: JSON,
@@ -110,6 +120,10 @@ func For(id, dir string, d home.Dirs) (a Agent, ok bool) {
 	}
 	return Agent{ID: id, dir: dir, dirs: d, client: c}, true
 }
+
+// AccountInstructions is what the client calls the instructions it keeps in
+// the user's account, "" for a client that keeps none there.
+func (a Agent) AccountInstructions() string { return a.account }
 
 // UniversalFile is ~/.agents/AGENTS.md, the instructions every agent can
 // read.
