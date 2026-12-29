@@ -1,9 +1,9 @@
 // The Remove dialog (DESIGN.md §6 "Banner actions and dialogs"): what leaves the machine with the
 // skill, the agents that still see it somewhere Remove leaves, the folder its links lead to, which
 // stays, and for a skill of a writable source, whether it is deleted from the source too. Remove
-// runs `skill remove <name>`, with --remote when that is checked, and never offers an Undo: a skill
-// of this machine and unpublished edits are gone. A skill only agents' own folders hold is removed by its folder's name, every
-// folder of it and link to it at once.
+// runs `skill remove <name>`; with that checked it is Delete and adds --remote. It never offers an
+// Undo: a skill of this machine and unpublished edits are gone. A skill only agents' own folders
+// hold is removed by its folder's name, every folder of it and link to it at once.
 import { useId, useRef, useState } from "react";
 
 import { EXIT_CODES } from "#/cli/events.gen.ts";
@@ -106,6 +106,11 @@ export const RemoveDialog = ({
   const removed = useRef(false);
   const loss = lossOf(row, origins);
   const offersRemote = inWritableSource(row, sources);
+  const deletes = offersRemote && remote;
+  const source = shortSource(row.entry?.source ?? "");
+  const title = deletes
+    ? `Delete ${row.name} from ${source}?`
+    : `Remove ${row.name} from this machine?`;
   // The choice lasts one confirmation: a dialog dismissed and opened again starts unticked, so
   // the source's skill goes only when the box is ticked in the confirmation that removes.
   const close = () => {
@@ -114,12 +119,14 @@ export const RemoveDialog = ({
   };
   const remove = () => {
     const base = removeArgs(removeName(row) ?? row.name);
-    const args = offersRemote && remote ? [...base, "--remote"] : base;
+    const args = deletes ? [...base, "--remote"] : base;
     const place = window.location.hash;
     const run = async () => {
       const outcome = await agentx(args, {
         label: removeLabel(row),
-        success: `Removed ${row.name} skill`,
+        success: deletes
+          ? `Deleted ${row.name} from ${source}`
+          : `Removed ${row.name} skill`,
       });
       if (
         outcome.exitCode === EXIT_CODES.ok &&
@@ -149,9 +156,7 @@ export const RemoveDialog = ({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {kept === undefined
-              ? `Remove ${row.name} from this machine?`
-              : "Remove duplicate?"}
+            {kept === undefined ? title : "Remove duplicate?"}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {kept !== undefined &&
@@ -193,7 +198,7 @@ export const RemoveDialog = ({
               }}
             />
             <span className="type-body text-text-primary">
-              {`Also delete it from ${shortSource(row.entry?.source ?? "")}`}
+              {`Also delete it from ${source}`}
             </span>
           </label>
         )}
@@ -208,7 +213,7 @@ export const RemoveDialog = ({
             variant="danger"
             onClick={remove}
           >
-            Remove
+            {deletes ? "Delete" : "Remove"}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -954,7 +954,7 @@ test.describe("Remove", () => {
     })),
   };
 
-  test("a skill of a writable source: the dialog lists the agents, and --remote is a choice", async ({
+  test("a skill of a writable source: the dialog lists the agents, and deleting it from the source is a choice", async ({
     cli,
     page,
   }) => {
@@ -989,12 +989,15 @@ test.describe("Remove", () => {
       })
     ).toBeVisible();
     await remote.click();
-    await expect(remote).toBeChecked();
-    await dialog.getByRole("button", { name: "Remove" }).click();
-    await expect(dialog).toBeHidden();
+    const deleting = page.getByRole("alertdialog", {
+      name: "Delete pdf from acme/skills?",
+    });
+    await expect(deleting.getByRole("checkbox")).toBeChecked();
+    await deleting.getByRole("button", { name: "Delete" }).click();
+    await expect(deleting).toBeHidden();
     const toast = toasts(page)
       .getByRole("listitem")
-      .filter({ hasText: "Removed pdf skill" });
+      .filter({ hasText: "Deleted pdf from acme/skills" });
     await expect(toast).toBeVisible();
     expect(later(cli)).toEqual([
       ["skill", "remove", "pdf", "--remote", "--json"],
@@ -1007,9 +1010,7 @@ test.describe("Remove", () => {
   }) => {
     await openSkill(cli, page, "pdf", "pdf", writable);
     const article = pane(page, "pdf");
-    const dialog = page.getByRole("alertdialog", {
-      name: "Remove pdf from this machine?",
-    });
+    const dialog = page.getByRole("alertdialog");
     const remote = dialog.getByRole("checkbox", {
       name: "Also delete it from acme/skills",
     });
