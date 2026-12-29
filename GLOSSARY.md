@@ -158,7 +158,7 @@ Whether the skills of the sources the user can write to hold edits not published
 _Avoid_: published, up to date
 
 **Update check**:
-Fetching the sources the managed skills came from, a forked skill's upstream included, and comparing each skill's base version with what its source holds now, by tree id; a fork's base version is the import commit its history names, whatever its own commits changed. It records what it found and never applies anything: a newer version becomes the skill's update candidate. Run by hand with `agentx skill check-updates`, and by the desktop app once when it launches, where the same pass also fetches every other added source, so that browsing and search see what the sources hold now.
+Fetching the sources the managed skills came from, a forked skill's upstream included, and comparing each skill's base version with what its source holds now, by tree id; a fork's base version is the import commit its history names, whatever its own commits changed. It records what it found and never applies anything: a newer version becomes the skill's update candidate. Run by hand with `agentx skill check-updates`, and by the desktop app when it launches, where the same pass also fetches every other added source, so that browsing and search see what the sources hold now. While it is open, the app checks the sources this machine can write to every 10 minutes, and fetches only one that changed.
 _Avoid_: sync, poll
 
 **Update candidate**:
