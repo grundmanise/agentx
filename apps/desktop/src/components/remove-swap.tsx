@@ -4,9 +4,9 @@ import { cn } from "#/lib/utils.ts";
 
 /**
  * The status of a skill a Sources card holds already, Added, that turns into a red Remove while
- * hovered or focused (DESIGN.md §6 "Sources screen"): Added hides at once and Remove fades in, in
- * the same place. `label` names it, such as "Remove pdf", and its name ends with the status it
- * shows; `busy` keeps Remove shown and the button disabled while the removal runs.
+ * hovered or focused (DESIGN.md §6 "Sources screen"), at once and in the same place. `label` names
+ * it, such as "Remove pdf", and its name ends with the status it shows; `busy` keeps Remove shown
+ * and the button disabled while the removal runs.
  */
 export const RemoveSwap = ({
   status,
@@ -40,12 +40,12 @@ export const RemoveSwap = ({
     >
       {status}
     </span>
-    {/* Remove has no fill: red text that fades in while the button is hovered or focused, and
-        stays while its command runs. */}
+    {/* Remove has no fill: red text that shows while the button is hovered or focused, and stays
+        while its command runs. */}
     <span
       aria-hidden
       className={cn(
-        "type-secondary text-add-card-status-remove col-start-1 row-start-1 font-medium transition-opacity duration-150 group-hover/swap:opacity-100 group-focus-visible/swap:opacity-100",
+        "type-secondary text-add-card-status-remove col-start-1 row-start-1 font-medium group-hover/swap:opacity-100 group-focus-visible/swap:opacity-100",
         busy ? "opacity-100" : "opacity-0"
       )}
     >
