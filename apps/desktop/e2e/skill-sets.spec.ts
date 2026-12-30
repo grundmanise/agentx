@@ -146,6 +146,28 @@ test("a skill dragged onto a set is added with the inventory that follows, and U
   expect(setCommands(cli)).toHaveLength(2);
 });
 
+for (const name of ["Plugins", "Client work"]) {
+  test(`a drag over ${name} in the sidebar hovers nothing, also after Escape`, async ({
+    cli,
+    page,
+  }) => {
+    await openSkills(cli, page);
+    const link = main(page).getByRole("link", { name });
+    const hovered = main(page).locator(":is(a, button):hover");
+    const dragging = page.locator("html[data-dragging]");
+    await dragOver(page, row(page, "pdf"), link);
+    await expect(dragging).toBeVisible();
+    await expect(hovered).toHaveCount(0);
+
+    // Escape gives the drag up, with the button still down.
+    await page.keyboard.press("Escape");
+    await expect(dragging).toHaveCount(0);
+    const { x, y } = await centerOf(link);
+    await page.mouse.move(x + 2, y);
+    await expect(hovered).toHaveCount(0);
+  });
+}
+
 test("a source's header dropped on New set names a set of its skills and opens it", async ({
   cli,
   page,
