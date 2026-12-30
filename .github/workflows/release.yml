@@ -724,3 +724,32 @@ jobs:
           gh release list --limit 100 --json tagName,createdAt \
             --jq '[.[] | select(.tagName | contains("-nightly."))] | sort_by(.createdAt) | reverse | .[14:][].tagName' |
             while read -r tag; do gh release delete "$tag" --cleanup-tag --yes; done
+
+  # A run that finds nothing to release succeeds, so it posts nothing. Neither does a run cancelled
+  # by hand; a job that GitHub cancelled, such as at its time limit, counts as failed.
+  alert:
+    name: Alert on Discord
+    needs: [plan, build, desktop, desktop-linux, publish]
+    if: ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Post the failed release
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
+          CHANNEL: ${{ inputs.channel || 'nightly' }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "::warning title=Discord not alerted::add the DISCORD_RELEASE_WEBHOOK secret, see RELEASING.md"
+            exit 0
+          fi
+          jq -n '
+            (env.NEEDS | fromjson | to_entries
+              | map(select(.value.result == "failure" or .value.result == "cancelled").key) | join(", ")) as $jobs
+            | (if env.CHANNEL == "stable" then "Stable" else "Nightly" end) as $release
+            | (if env.TAG == "" then "" else " " + env.TAG end) as $tag
+            | {content: "**\($release) release\($tag) failed**\nFailed: \($jobs)\n<\(env.RUN_URL)>"}' |
+            curl -fsS --retry 3 --json @- "$WEBHOOK"

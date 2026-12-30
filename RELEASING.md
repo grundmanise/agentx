@@ -44,6 +44,10 @@ per channel, only when every platform has a signature:
 Re-running the Publish job writes the manifest again, so it repairs a missing one. An app picks its
 channel from its own version: one with `-nightly.` in it follows the nightlies.
 
+When a nightly or a stable release fails, the workflow posts the failed jobs and a link to the run to
+Discord. A check that finds nothing to release posts nothing. That includes a `main` whose CI has not
+passed.
+
 The install script is served from `https://agentx.wtf/install`, which redirects to
 [`scripts/install.sh`](scripts/install.sh) on `main`.
 
@@ -82,6 +86,7 @@ them a release still publishes, but the step that needs them shows a warning and
 | `TAURI_SIGNING_PRIVATE_KEY` | The private key of the app's updater, made by `tauri signer generate` | The release has no update manifest, so installed apps are not offered it. A stable release also leaves `releases/latest/download/latest.json` missing until the next signed one |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The password of that key | |
 | `HOMEBREW_TAP_DEPLOY_KEY` | The private half of a deploy key with write access to `grundmanise/homebrew-tap` | Stable releases don't update the Homebrew cask and formula |
+| `DISCORD_RELEASE_WEBHOOK` | The URL of a Discord channel's webhook | A failed release posts no alert |
 
 PostHog needs no secret. The macOS and Linux app jobs log in to PostHog with their OIDC token
 (`id-token: write`), which uploads the app's source maps and the macOS app's debug symbols. Set it up
@@ -138,3 +143,7 @@ ssh-keygen -t ed25519 -N "" -C "agentx release" -f homebrew_tap
 
 Add `homebrew_tap.pub` as a deploy key of `grundmanise/homebrew-tap`, with **Allow write access**
 checked, and the contents of `homebrew_tap` as `HOMEBREW_TAP_DEPLOY_KEY`. Then delete both files.
+
+To make the Discord webhook, open the channel's settings in Discord, then Integrations → Webhooks →
+New Webhook → Copy Webhook URL, and paste the URL as `DISCORD_RELEASE_WEBHOOK`. Anyone with the URL can
+post to the channel, so keep it secret.
