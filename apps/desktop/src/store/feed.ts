@@ -16,6 +16,7 @@ import { serve } from "#/cli/transport.ts";
 import type {
   ListingEvent,
   RefreshCompleteEvent,
+  RefreshRequest,
   SearchEvent,
   ServeEvent,
   ServeExit,
@@ -40,10 +41,10 @@ const errors = new Map<number, Problem>();
 const set = useAppStore.setState;
 
 /** Sends a refresh request to the active child; one that cannot be sent waits for the next child. */
-const send = async (requestId: string) => {
+const send = async (requestId: string, only?: RefreshRequest["only"]) => {
   set((s) => ({ refreshes: { ...s.refreshes, [requestId]: active } }));
   try {
-    await serve.request({ request_id: requestId, type: "refresh" });
+    await serve.request({ only, request_id: requestId, type: "refresh" });
   } catch {
     // Serve is not running: a restarted child gets the request again.
   }
@@ -95,13 +96,16 @@ const slot = <T>() => {
  * for Rescan this machine. It resolves with the request's `refresh_complete`, ok or with the error
  * the scan failed with, once the store holds the inventory of that scan: what follows a command
  * shows with the inventory, in the same frame. A request the serve child does not answer goes to
- * the next child.
+ * the next child. With `only`, serve reads what it names again and nothing else, which takes no
+ * scan of the machine.
  */
-export const refresh = async (): Promise<RefreshCompleteEvent | undefined> => {
+export const refresh = async (
+  only?: RefreshRequest["only"]
+): Promise<RefreshCompleteEvent | undefined> => {
   const requestId = crypto.randomUUID();
   const answer = slot<RefreshCompleteEvent>();
   waiters.set(requestId, answer.put);
-  await send(requestId);
+  await send(requestId, only);
   return await answer.take();
 };
 
@@ -305,12 +309,12 @@ let writing = 0;
 /**
  * Holds the inventories that arrive from now on, for a command that writes and has just started.
  * What it returns is called once the command ended: it asks for the scan that follows the
- * command, and resolves as `refresh` does.
+ * command, and takes and resolves with what `refresh` does.
  */
 export const holdForWrite = () => {
   writing += 1;
-  return async () => {
-    const answer = refresh();
+  return async (only?: RefreshRequest["only"]) => {
+    const answer = refresh(only);
     writing -= 1;
     return await answer;
   };

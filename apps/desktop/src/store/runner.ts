@@ -366,7 +366,8 @@ export const agentx = async (
       timedOut: false,
     };
   }
-  await scanned?.();
+  // An `agentx set` command changes the sets alone.
+  await scanned?.(args[0] === "set" ? "sets" : undefined);
   withUpdate(() => {
     keepConflicts(outcome.events);
     keepAgents(outcome.events, { read, startedAt });

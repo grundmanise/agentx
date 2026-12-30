@@ -7,6 +7,7 @@ import (
 	"io"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -88,6 +89,25 @@ func (inv *invocation) serveScan(ctx context.Context) (scan.Inventory, error) {
 	return inv.inventory(ctx, "", false)
 }
 
+// serveSets are the sets as the inventory lists them, read as a scan reads
+// them. An unfinished mutation journal is an error: it is the scan's to
+// recover.
+func (inv *invocation) serveSets(ctx context.Context) (sets []scan.Set, err error) {
+	err = home.ReadLocked(ctx, inv.dirs.Home, func() error {
+		journals, err := home.Journals(inv.dirs.Home)
+		if err != nil {
+			return err
+		}
+		if len(journals) > 0 {
+			return fmt.Errorf("unfinished: %s", strings.Join(journals, ", "))
+		}
+		stored, err := home.LoadSets(inv.dirs.Home)
+		sets = inventorySets(stored)
+		return err
+	})
+	return sets, err
+}
+
 // inventoryReporter reports each inventory serve emits.
 func (inv *invocation) inventoryReporter() func(scan.Inventory) {
 	return func(inventory scan.Inventory) {
@@ -144,6 +164,7 @@ func (inv *invocation) serve(ctx context.Context, stdin io.Reader) (err error) {
 	return serve.Run(ctx, serve.Options{
 		Scan:         inv.serveScan,
 		Index:        inv.sourceIndex,
+		Sets:         inv.serveSets,
 		Watch:        inv.watched(),
 		Requests:     methods.requests,
 		Check:        checks.startup,

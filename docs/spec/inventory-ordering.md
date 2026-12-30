@@ -26,6 +26,8 @@ Compute identities and drift before comparing canonical inventory data. Exclude 
 
 Serve always emits an initial whole inventory. Later unchanged background scans emit no inventory. Terminal mutations reach serve through the existing change signal and filesystem watches. If an operation requests fresh inventory, it uses the same refresh acknowledgement rule rather than waiting for a content-change event.
 
+An `agentx set` command changes the sets alone, so the desktop's `refresh` after one names them, and serve answers it with the current inventory and the sets as they are then, without a scan. Changes to anything else that serve has seen by then reach the desktop with the scan they set off. A client's toast, pending state and row follow the same rule as after a scan: they change with that inventory, in one frame.
+
 ## Consistent local reads
 
 Scans hold a shared advisory lock while reading local settings, lineage and inventory. Mutators and journal recovery hold the exclusive lock. A mutation's own post-action scan may use its already-held exclusive lock. Waiting for a lock to be free without holding it during the reads is insufficient.

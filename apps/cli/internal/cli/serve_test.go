@@ -502,7 +502,7 @@ func TestServeEndsOnCancel(t *testing.T) {
 }
 
 // A directory serve cannot watch is reported, and serve goes on: it scans
-// when it is asked to.
+// when it is asked to, and reads the sets alone when it is asked for them.
 func TestServeGoesOnWhenWatchingFails(t *testing.T) {
 	t.Parallel()
 	h := serveHarness(t)
@@ -521,6 +521,10 @@ func TestServeGoesOnWhenWatchingFails(t *testing.T) {
 	contains(t, "error.hint", e["hint"].(string), "watch limit")
 	p.next("inventory")
 	equal(t, "refresh", p.refreshed("r1")["scan_counter"], float64(1))
+	h.mustRun("set", "create", "Writing")
+	p.request("r2", "refresh", map[string]any{"only": "sets"})
+	equal(t, "sets", len(p.next("inventory")["sets"].([]any)), 1)
+	equal(t, "refresh of the sets", p.answered("r2")["scan_counter"], float64(2))
 	equal(t, "exit", p.close(), 0)
 }
 
