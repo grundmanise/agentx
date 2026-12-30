@@ -14,6 +14,7 @@ import {
   InputGroupInput,
 } from "#/components/ui/input-group.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { Toggle } from "#/components/ui/toggle.tsx";
 import { problemSentence, skillNamesOf } from "#/lib/problem-text.ts";
 import { useRouteSource } from "#/lib/source-route.ts";
 import { cn } from "#/lib/utils.ts";
@@ -26,7 +27,11 @@ import {
   useAddingSources,
 } from "#/screens/sources/add-source.ts";
 import { useAgentTargets } from "#/screens/sources/agent-targets.tsx";
-import { useUnseenSources } from "#/screens/sources/new-skills.ts";
+import {
+  isNew,
+  useNewSkills,
+  useUnseenSources,
+} from "#/screens/sources/new-skills.ts";
 import { OpenSource } from "#/screens/sources/open-source.tsx";
 import {
   count,
@@ -125,6 +130,23 @@ const usePills = (sources: Source[]) => {
   return { pills, setJustAdded };
 };
 
+/**
+ * The cards the list shows of those `listed`: all of them, or with `onlyNew` the new skills.
+ * `onNoneNew` runs when `onlyNew` has no new skill left to show, the last one added or gone.
+ */
+const useShownCards = (
+  listed: SkillCard[],
+  onlyNew: boolean,
+  onNoneNew: () => void
+) => {
+  const newSkills = useNewSkills();
+  const newCards = listed.filter((c) => isNew(c, newSkills));
+  if (onlyNew && newCards.length === 0) {
+    onNoneNew();
+  }
+  return { newCards, shown: onlyNew ? newCards : listed };
+};
+
 /** Each pill's count of matches, by its key, in place of its skill count. */
 const matchCounts = (pills: SourcePill[], results: SearchResult[]) =>
   new Map(
@@ -214,7 +236,7 @@ const without = (selection: Selection, drop: (card: SkillCard) => boolean) => {
  * The Sources screen, under Skills: Refresh all and Add source, the sources as pills, the card of the open one with its facts,
  * Refresh and Remove, its skills as a list to open and select, search across every source through
  * serve, whose matches the pills count and the list shows source by source, and the floating bar that installs the selection with `skill add`. Every list comes from the
- * CLI: the app never filters a listing itself.
+ * CLI: the app itself filters a list only to its new skills.
  */
 export const SourcesScreen = () => {
   const sources = useAppStore(sourcesOf);
@@ -228,6 +250,9 @@ export const SourcesScreen = () => {
   const [active, setActive] = useState<string | undefined>();
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<SearchResult[] | undefined>();
+  // Whether the list shows only the new skills, until another source opens or a search's matches
+  // replace the list.
+  const [onlyNew, setOnlyNew] = useState(false);
   // The selection spans sources: opening another pill keeps it.
   const [selection, setSelection] = useState<Selection>(noSelection);
   // The listings the user started from with Select all or the preselection, by source: each of
@@ -261,6 +286,7 @@ export const SourcesScreen = () => {
     // A late preselection of a source just added must not land on the next one.
     opened.current = "";
     setActive(undefined);
+    setOnlyNew(false);
     const kept = new Set(pills.map((p) => p.url));
     setSelection((prev) => without(prev, (c) => !kept.has(c.source)));
     setAllOf((prev) => only(prev, (source) => kept.has(source)));
@@ -273,8 +299,9 @@ export const SourcesScreen = () => {
   /** Sets the query; an empty one shows the listing, and the next search starts from it. */
   const changeQuery = (text: string) => {
     setQuery(text);
-    if (text.trim() === "") {
+    if (text.trim() === "" && found !== undefined) {
       setFound(undefined);
+      setOnlyNew(false);
     }
   };
 
@@ -282,6 +309,7 @@ export const SourcesScreen = () => {
   const open = (key: string) => {
     opened.current = key;
     setActive(key);
+    setOnlyNew(false);
     setPreselect(undefined);
     setNow(Date.now());
   };
@@ -303,7 +331,7 @@ export const SourcesScreen = () => {
 
   const listing =
     activePill === undefined ? undefined : listings[activePill.key];
-  const shownCards = (): SkillCard[] => {
+  const listCards = (): SkillCard[] => {
     if (activePill === undefined) {
       return noCards;
     }
@@ -321,7 +349,12 @@ export const SourcesScreen = () => {
           )
         );
   };
-  const shown = shownCards();
+  const listed = listCards();
+  const { newCards, shown } = useShownCards(listed, onlyNew, () => {
+    setOnlyNew(false);
+  });
+  // Whether the list shows every skill of the open source.
+  const whole = results === undefined && !onlyNew;
   const groups: CardGroup[] =
     activePill === undefined
       ? []
@@ -349,6 +382,7 @@ export const SourcesScreen = () => {
               const answer = await search(text);
               if (!stale && answer !== undefined) {
                 setFound(answer);
+                setOnlyNew(false);
               }
             })();
           }, SEARCH_DEBOUNCE_MS);
@@ -391,16 +425,14 @@ export const SourcesScreen = () => {
       }
       return next;
     });
-    if (results === undefined && activePill !== undefined) {
+    if (whole && activePill !== undefined) {
       const source = activePill.url;
       setAllOf((prev) => new Map(prev).set(source, shown));
     }
   };
   /** Whether the list shows the listing of the source to preselect. */
   const showsPreselect = () =>
-    preselect === activeKey &&
-    results === undefined &&
-    isListed(sources, listings, preselect);
+    preselect === activeKey && whole && isListed(sources, listings, preselect);
   if (showsPreselect()) {
     setPreselect(undefined);
     selectAll();
@@ -409,7 +441,7 @@ export const SourcesScreen = () => {
   const clear = () => {
     const showing = new Set(shown.map((c) => c.key));
     setSelection((prev) => without(prev, (c) => showing.has(c.key)));
-    if (results === undefined && activePill !== undefined) {
+    if (whole && activePill !== undefined) {
       const source = activePill.url;
       setAllOf((prev) => only(prev, (s) => s !== source));
     }
@@ -678,14 +710,28 @@ export const SourcesScreen = () => {
         {/* Over the card, so the results cover it as they move up into its place. */}
         <div className="bg-shell-content-bg gap-page-title relative z-10 flex flex-none flex-col">
           {allCards.length > 0 && (
-            <SelectAllRow
-              align="end"
-              track="sources.select-all"
-              selected={selectedCount}
-              total={selectableCount}
-              onSelectAll={selectAll}
-              onClear={clear}
-            />
+            <div className="flex items-center">
+              {newCards.length > 0 && (
+                <Toggle
+                  kind="new-skills"
+                  track="sources.new-skills"
+                  pressed={onlyNew}
+                  onPressedChange={setOnlyNew}
+                >
+                  {count(newCards.length, "new skill")}
+                </Toggle>
+              )}
+              <div className="flex-1">
+                <SelectAllRow
+                  align="end"
+                  track="sources.select-all"
+                  selected={selectedCount}
+                  total={selectableCount}
+                  onSelectAll={selectAll}
+                  onClear={clear}
+                />
+              </div>
+            </div>
           )}
           {emptyText === undefined ? (
             <SkillList
