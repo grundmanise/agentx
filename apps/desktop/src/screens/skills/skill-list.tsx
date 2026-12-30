@@ -68,7 +68,7 @@ import {
   sizeRails,
   useRailHeader,
 } from "#/screens/skills/section-rails.ts";
-import { SetMenu } from "#/screens/skills/set-menu.tsx";
+import { SetMenu, SetSwitch } from "#/screens/skills/set-menu.tsx";
 import {
   seesUniversal,
   UNIVERSAL,
@@ -1047,7 +1047,10 @@ export const SkillList = ({
               <AddSkills />
             </>
           ) : (
-            <SetMenu set={set} />
+            <>
+              <SetSwitch key={set.name} set={set} />
+              <SetMenu set={set} />
+            </>
           )}
         </div>
       </div>

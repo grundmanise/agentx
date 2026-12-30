@@ -99,6 +99,7 @@ const SetItem = ({
       label={name}
       drop={drop}
       over={over}
+      off={set.disabled}
       end={<NavCount n={count} pending={pending} />}
       onDoubleClick={() => {
         startNaming({ kind: "set", name });

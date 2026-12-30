@@ -10,6 +10,7 @@ import { Spinner } from "#/components/ui/spinner.tsx";
 import { isComposing } from "#/lib/composing.ts";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
+import { cn } from "#/lib/utils.ts";
 
 const navItemVariants = cva(
   "rounded-shell-nav type-nav gap-nav-icon flex min-w-0 flex-none items-center px-2.5 text-left focus-visible:-outline-offset-2",
@@ -45,12 +46,23 @@ const NavContent = ({
   icon,
   label,
   end,
-}: Pick<NavItemProps, "icon" | "label"> & { end?: ReactNode }) => (
+  off = false,
+}: Pick<NavItemProps, "icon" | "label"> & {
+  end?: ReactNode;
+  off?: boolean;
+}) => (
   <>
-    <span className="flex size-4 flex-none items-center justify-center">
+    <span
+      className={cn(
+        "flex size-4 flex-none items-center justify-center",
+        off && "opacity-row-off"
+      )}
+    >
       {icon}
     </span>
-    <span className="min-w-0 flex-1 truncate">{label}</span>
+    <span className={cn("min-w-0 flex-1 truncate", off && "opacity-row-off")}>
+      {label}
+    </span>
     {end}
   </>
 );
@@ -65,12 +77,15 @@ export const NavLink = ({
   nested = false,
   drop,
   over = false,
+  off = false,
   onDoubleClick,
   track,
 }: NavItemProps & {
   to: string;
   active: boolean;
   end?: ReactNode;
+  /** Whether what it opens is disabled: the icon and the label are washed out. */
+  off?: boolean;
   onDoubleClick?: () => void;
 }) => {
   const ref = useRef<HTMLAnchorElement>(null);
@@ -85,11 +100,12 @@ export const NavLink = ({
       to={to}
       {...trackAttribute(track)}
       aria-current={active ? "page" : undefined}
+      title={off ? "Disabled" : undefined}
       data-drop={drop}
       onDoubleClick={onDoubleClick}
       className={navItemVariants({ active, nested, over })}
     >
-      <NavContent icon={icon} label={label} end={end} />
+      <NavContent icon={icon} label={label} end={end} off={off} />
     </Link>
   );
 };
