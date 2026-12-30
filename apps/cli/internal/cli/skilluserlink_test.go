@@ -156,6 +156,34 @@ func TestSkillAddLeavesALinkThatOnlyResolvesIntoTheLibrary(t *testing.T) {
 	contains(t, "the result", out.stdout, "1 placement skipped")
 }
 
+// TestAPlacementReplacesALinkThatLeadsNowhere: a new skill and a later
+// placement both take the place of a link whose target does not exist.
+func TestAPlacementReplacesALinkThatLeadsNowhere(t *testing.T) {
+	t.Parallel()
+	h, _ := placementHarness(t)
+	claude := filepath.Join(h.home, ".claude", "skills", "notes")
+	universal := filepath.Join(h.universal, "notes")
+	for _, place := range []string{claude, universal} {
+		if err := os.MkdirAll(filepath.Dir(place), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		link(t, filepath.Join(h.home, "old", "notes"), place)
+	}
+
+	created := h.run("skill", "new", "notes")
+	equal(t, "exit of skill new", created.exit, 0)
+	equal(t, "stderr of skill new", created.stderr, "")
+	linksToLibrary(t, "claude-code's placement", claude, filepath.Join(h.library, "notes"))
+	linksToLibrary(t, "Universal's placement", universal, filepath.Join(h.library, "notes"))
+
+	remove(t, claude)
+	link(t, filepath.Join(h.home, "old", "notes"), claude)
+	placed := h.run("skill", "place", "notes")
+	equal(t, "exit of skill place", placed.exit, 0)
+	equal(t, "stderr of skill place", placed.stderr, "")
+	linksToLibrary(t, "claude-code's placement", claude, filepath.Join(h.library, "notes"))
+}
+
 // TestAPlacementReplacesALinkSkillshareMade: a link into the folder
 // Skillshare keeps skills in is Skillshare's and not the user's, so an
 // install and a later placement put agentx's in its place, and leave
