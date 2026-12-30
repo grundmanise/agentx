@@ -712,14 +712,16 @@ export const SourcesScreen = () => {
           {allCards.length > 0 && (
             <div className="flex items-center">
               {newCards.length > 0 && (
-                <Toggle
-                  kind="new-skills"
-                  track="sources.new-skills"
-                  pressed={onlyNew}
-                  onPressedChange={setOnlyNew}
-                >
-                  {count(newCards.length, "new skill")}
-                </Toggle>
+                <div className="-my-px flex">
+                  <Toggle
+                    kind="new-skills"
+                    track="sources.new-skills"
+                    pressed={onlyNew}
+                    onPressedChange={setOnlyNew}
+                  >
+                    {count(newCards.length, "new skill")}
+                  </Toggle>
+                </div>
               )}
               <div className="flex-1">
                 <SelectAllRow

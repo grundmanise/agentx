@@ -139,12 +139,10 @@ export const seeSource = (url: string) => {
 };
 
 /** Whether a card is one of the new skills, by its source and directory. */
-export const isNew = (card: SkillCard, arrivals: readonly Arrival[]) =>
-  arrivals.some(
-    (a) =>
-      a.source === card.source &&
-      a.dir === sourceDir(card.source, card.skillMd.subpath)
-  );
+export const isNew = (card: SkillCard, arrivals: readonly Arrival[]) => {
+  const dir = sourceDir(card.source, card.skillMd.subpath);
+  return arrivals.some((a) => a.dir === dir && a.source === card.source);
+};
 
 /** Whether a card is a new skill. */
 export const useIsNew = (card: SkillCard) => isNew(card, useNewSkills());
