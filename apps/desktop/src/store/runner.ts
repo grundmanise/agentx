@@ -38,6 +38,15 @@ export const commandOf = (args: readonly string[]): string => {
   return name ?? words[0] ?? "";
 };
 
+/** The commands that change the sets and nothing else, so that no scan of the machine follows them. */
+const SETS_ALONE: ReadonlySet<string> = new Set([
+  "set add",
+  "set create",
+  "set delete",
+  "set edit",
+  "set remove",
+]);
+
 export interface CommandOptions {
   /** Names the control: it shows as pending while the command runs, and Cancel stops it. */
   label: string;
@@ -366,8 +375,7 @@ export const agentx = async (
       timedOut: false,
     };
   }
-  // An `agentx set` command changes the sets alone.
-  await scanned?.(args[0] === "set" ? "sets" : undefined);
+  await scanned?.(SETS_ALONE.has(commandOf(args)) ? "sets" : undefined);
   withUpdate(() => {
     keepConflicts(outcome.events);
     keepAgents(outcome.events, { read, startedAt });
