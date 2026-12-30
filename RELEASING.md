@@ -45,8 +45,8 @@ Re-running the Publish job writes the manifest again, so it repairs a missing on
 channel from its own version: one with `-nightly.` in it follows the nightlies.
 
 When a nightly or a stable release fails, the workflow posts the failed jobs and a link to the run to
-Discord. A check that finds nothing to release posts nothing. That includes a `main` whose CI has not
-passed.
+Discord. It also posts once for each commit whose failed CI holds back a nightly. A check that finds
+nothing to release posts nothing.
 
 The install script is served from `https://agentx.wtf/install`, which redirects to
 [`scripts/install.sh`](scripts/install.sh) on `main`.
