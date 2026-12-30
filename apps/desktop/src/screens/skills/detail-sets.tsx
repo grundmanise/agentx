@@ -18,7 +18,6 @@ export const DetailSets = ({ row }: { row: SkillRow }) =>
       {row.sets.map(({ color, name }) => (
         <SetPill
           key={name}
-          size="detail"
           track="skill.open-set"
           color={color}
           name={name}

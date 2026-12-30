@@ -98,6 +98,7 @@ const SkillRowView = ({
     row.hasUpdate ? "Update" : "",
     alert?.title ?? "",
     markdownText(row.description),
+    tags ? row.sets.map((set) => set.name).join(", ") : "",
   ]
     .filter((part) => part !== "")
     .join(". ");
@@ -160,9 +161,7 @@ const SkillRowView = ({
               <InlineMarkdown text={row.description} />
             </span>
           )}
-          {tags && row.sets.length > 0 && (
-            <RowSets sets={row.sets} skill={row.key} />
-          )}
+          {tags && row.sets.length > 0 && <RowSets sets={row.sets} />}
         </span>
       )}
     </ListRow>

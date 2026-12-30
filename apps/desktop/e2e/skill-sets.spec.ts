@@ -198,7 +198,7 @@ test("a name left by a click elsewhere makes the set and stays where the click w
   await expect(pane(page, "review")).toBeVisible();
 });
 
-test("the open set is the route: a tag keeps its skill, back and other screens return to it, Skills leaves it", async ({
+test("the open set is the route: a pill keeps its skill, back and other screens return to it, Skills leaves it", async ({
   cli,
   page,
 }) => {
@@ -213,6 +213,11 @@ test("the open set is the route: a tag keeps its skill, back and other screens r
   await list(page)
     .getByRole("listitem")
     .filter({ has: page.getByRole("button", { exact: true, name: "notes" }) })
+    .getByText("Client work", { exact: true })
+    // The row's own hit area takes the click.
+    .click({ force: true });
+  await expect(title(page, "Skills")).toBeVisible();
+  await pane(page, "notes")
     .getByRole("button", { name: "Open set Client work" })
     .click();
   await expect(title(page, "Client work")).toBeVisible();
