@@ -42,9 +42,12 @@ import {
   TooltipTrigger,
 } from "#/components/ui/tooltip.tsx";
 import { formatAgo } from "#/lib/dates.ts";
+import { pickModeOf } from "#/lib/multi-select.ts";
+import type { PickMode, useMultiSelect } from "#/lib/multi-select.ts";
 import { useOnNewKey } from "#/lib/new-key.ts";
 import { useNow } from "#/lib/now.ts";
 import { openSource } from "#/lib/source-route.ts";
+import { startSweep } from "#/lib/sweep.ts";
 import { AddSkillDialog } from "#/screens/skills/add-skill-dialog.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
 import { useAdoptRun } from "#/screens/skills/adopt.ts";
@@ -74,6 +77,7 @@ import {
   UNIVERSAL,
   universalFirst,
 } from "#/screens/skills/sightings.ts";
+import { SkillMenu } from "#/screens/skills/skill-menu.tsx";
 import { SkillRowItem } from "#/screens/skills/skill-row.tsx";
 import { checkUpdates, useCheckingUpdates } from "#/screens/skills/updates.ts";
 import { defaultSource } from "#/screens/skills/writable.ts";
@@ -562,6 +566,8 @@ const drawnGroups = (items: Item[], indexes: number[]): DrawnGroup[] => {
   return drawn;
 };
 
+type Selection = ReturnType<typeof useMultiSelect>;
+
 /**
  * The rows in their groups, each group under its header. Only the headers and rows near the part
  * of the list that shows are in the document, so the list stays quick with hundreds of skills:
@@ -574,9 +580,9 @@ const SkillGroups = ({
   configurations,
   inSet,
   selectedKey,
-  picked,
+  selection,
   onSelect,
-  onPick,
+  onRemoved,
   onAdoptAll,
   collapse,
   onToggleGroup,
@@ -590,10 +596,11 @@ const SkillGroups = ({
   /** Whether the list is an open set's. */
   inSet: boolean;
   selectedKey: string | undefined;
-  /** The picked rows, by their keys. */
-  picked: ReadonlySet<string>;
+  /** The picked rows, by their keys, and the ways to pick them. */
+  selection: Selection;
   onSelect: (row: SkillRow) => void;
-  onPick: (row: SkillRow) => void;
+  /** Runs once Remove removed skills, by their keys, in the same update as the list without them. */
+  onRemoved: (gone: ReadonlySet<string>) => void;
   /** Opens the import dialog for every unmanaged skill. */
   onAdoptAll: () => void;
   /** The collapsed groups and the open plugin subgroups. */
@@ -608,13 +615,14 @@ const SkillGroups = ({
   const conflicts = useAppStore((s) => s.conflicts);
   const facts = useMemo(() => ({ conflicts, sources }), [conflicts, sources]);
   // `select` and `pick` stay the same functions on every render, and call the latest of these.
-  const latest = useRef({ onPick, onSelect });
+  const latest = useRef({ onSelect, selection });
   useEffect(() => {
-    latest.current = { onPick, onSelect };
-  }, [onPick, onSelect]);
-  const pick = useCallback((row: SkillRow) => {
-    latest.current.onPick(row);
+    latest.current = { onSelect, selection };
+  }, [onSelect, selection]);
+  const pick = useCallback((row: SkillRow, mode: PickMode) => {
+    latest.current.selection.pick(row.key, mode);
   }, []);
+  const { picked } = selection;
   const scroller = useRef<HTMLElement>(null);
   const items = useMemo(() => itemsOf(groups, collapse), [groups, collapse]);
   // Where the selected row is among the items, or -1 when the filters leave it out.
@@ -725,200 +733,262 @@ const SkillGroups = ({
     scrolled.current = true;
   });
 
-  // A press on a row may drag its skill, with the other picked ones when it is picked, and one on
-  // a header the skills listed under it.
-  const drag = (e: PointerEvent<HTMLElement>) => {
+  // What the list draws, by its place on the screen: a sweep and a drag read it as they go.
+  const shownItems = useRef(items);
+  useEffect(() => {
+    shownItems.current = items;
+  }, [items]);
+  const itemAt = (target: EventTarget | null) => {
     const placed =
-      e.target instanceof Element
-        ? e.target.closest<HTMLElement>("[data-index]")
+      target instanceof Element
+        ? target.closest<HTMLElement>("[data-index]")
         : null;
-    const item = items[Number(placed?.dataset.index ?? -1)];
+    return shownItems.current[Number(placed?.dataset.index ?? -1)];
+  };
+  const drawnRows = () =>
+    [...(scroller.current?.querySelectorAll("li[data-index]") ?? [])].flatMap(
+      (element) => {
+        const item = itemAt(element);
+        return item?.kind === "row"
+          ? { box: element.getBoundingClientRect(), key: item.row.key }
+          : [];
+      }
+    );
+
+  /** What a drag or a right-click on `row` is for: every picked skill when it is one of them. */
+  const withPicked = (row: SkillRow) =>
+    picked.has(row.key) ? rows.filter((r) => picked.has(r.key)) : [row];
+
+  // A press on a row may drag its skill, with the other picked ones when it is picked, and one on
+  // a header the skills listed under it. With Cmd or Ctrl held, a press on a row not picked yet
+  // picks the rows it goes over.
+  const press = (e: PointerEvent<HTMLElement>) => {
+    const item = itemAt(e.target);
     if (item === undefined || item.kind === "gap") {
       return;
     }
-    startDrag(e, () => {
-      if (item.kind === "row") {
-        return picked.has(item.row.key)
-          ? rows.filter((row) => picked.has(row.key))
-          : [item.row];
+    const mode = pickModeOf(e);
+    if (
+      item.kind === "row" &&
+      mode !== undefined &&
+      !picked.has(item.row.key)
+    ) {
+      if (
+        mode.add &&
+        !mode.range &&
+        e.button === 0 &&
+        e.pointerType !== "touch"
+      ) {
+        startSweep(e, {
+          from: item.row.key,
+          list: e.currentTarget,
+          onSweep: (to, first) => {
+            latest.current.selection.sweep(item.row.key, to, first);
+          },
+          rows: drawnRows,
+        });
       }
-      return (item.kind === "header" ? item.group : item.subgroup).rows;
+      return;
+    }
+    startDrag(e, () => {
+      const drawn = new Map(drawnRows().map(({ box, key }) => [key, box]));
+      const placeOf = (row: SkillRow) => drawn.get(row.key);
+      if (item.kind !== "row") {
+        const { rows: under } =
+          item.kind === "header" ? item.group : item.subgroup;
+        return { placeOf, rows: under };
+      }
+      return {
+        placeOf,
+        pressed: item.row.key,
+        rows: withPicked(item.row),
+      };
     });
   };
 
-  const drawn = drawnGroups(
+  const drawnItems = drawnGroups(
     items,
     virtualizer.getVirtualItems().map((v) => v.index)
   );
   return (
-    <nav
-      ref={scroller}
-      aria-label="Skills"
-      onPointerDown={drag}
-      className="pr-split-list-right pb-split-list-bottom pl-split-list-left min-h-0 flex-1 overflow-auto pt-0"
+    <SkillMenu
+      configurations={configurations}
+      rowsAt={(target) => {
+        const item = itemAt(target);
+        return item?.kind === "row" ? withPicked(item.row) : [];
+      }}
+      selection={selection}
+      onRemoved={onRemoved}
     >
-      {groups.length === 0 ? (
-        <p className="type-secondary text-text-hint m-0 py-10 text-center">
-          {emptyList(rows.length === 0, inSet)}
-        </p>
-      ) : (
-        <div ref={virtualizer.containerRef} className="relative">
-          {drawn.map(({ group, header, gaps, parts }) => (
-            <Collapsible
-              key={group.key}
-              asChild
-              open={!collapse.collapsed.has(group.key)}
-              onOpenChange={() => {
-                // Only a drawn header's toggle opens or closes the group.
-                if (header !== undefined) {
-                  toggle(header.index, () => {
-                    onToggleGroup(group.key);
-                  });
-                }
-              }}
-            >
-              <section
-                aria-label={`${group.label} (${group.rows.length})`}
-                className="contents"
+      <nav
+        ref={scroller}
+        aria-label="Skills"
+        onPointerDown={press}
+        className="pr-split-list-right pb-split-list-bottom pl-split-list-left min-h-0 flex-1 overflow-auto pt-0"
+      >
+        {groups.length === 0 ? (
+          <p className="type-secondary text-text-hint m-0 py-10 text-center">
+            {emptyList(rows.length === 0, inSet)}
+          </p>
+        ) : (
+          <div ref={virtualizer.containerRef} className="relative">
+            {drawnItems.map(({ group, header, gaps, parts }) => (
+              <Collapsible
+                key={group.key}
+                asChild
+                open={!collapse.collapsed.has(group.key)}
+                onOpenChange={() => {
+                  // Only a drawn header's toggle opens or closes the group.
+                  if (header !== undefined) {
+                    toggle(header.index, () => {
+                      onToggleGroup(group.key);
+                    });
+                  }
+                }}
               >
-                {gaps.map(({ index, item }) => (
-                  <div
-                    key={item.key}
-                    ref={virtualizer.measureElement}
-                    data-index={index}
-                    aria-hidden="true"
-                    className={
-                      item.above === "group"
-                        ? PLACED_GAP_GROUP
-                        : PLACED_GAP_SUBGROUP
-                    }
-                  />
-                ))}
-                {header !== undefined && (
-                  <div
-                    ref={virtualizer.measureElement}
-                    data-index={header.index}
-                    data-rail=""
-                    className={RAIL_GROUP}
-                  >
-                    <div className={RAIL_SPAN}>
-                      <div ref={railHeader} className={PINNED_GROUP}>
-                        <SectionToggle
-                          track="skills.toggle-group"
-                          level="group"
-                          label={group.label}
-                          title={group.source}
-                          mark={
-                            group.source !== undefined &&
-                            defaultSource(sources)?.url === group.source
-                              ? "Default"
-                              : undefined
-                          }
-                          count={group.rows.length}
-                          action={groupAction(
-                            group,
-                            sources,
-                            inSet,
-                            onAdoptAll
-                          )}
-                          revealAction={group.key !== GROUP_DISK}
-                        />
+                <section
+                  aria-label={`${group.label} (${group.rows.length})`}
+                  className="contents"
+                >
+                  {gaps.map(({ index, item }) => (
+                    <div
+                      key={item.key}
+                      ref={virtualizer.measureElement}
+                      data-index={index}
+                      aria-hidden="true"
+                      className={
+                        item.above === "group"
+                          ? PLACED_GAP_GROUP
+                          : PLACED_GAP_SUBGROUP
+                      }
+                    />
+                  ))}
+                  {header !== undefined && (
+                    <div
+                      ref={virtualizer.measureElement}
+                      data-index={header.index}
+                      data-rail=""
+                      className={RAIL_GROUP}
+                    >
+                      <div className={RAIL_SPAN}>
+                        <div ref={railHeader} className={PINNED_GROUP}>
+                          <SectionToggle
+                            track="skills.toggle-group"
+                            level="group"
+                            label={group.label}
+                            title={group.source}
+                            mark={
+                              group.source !== undefined &&
+                              defaultSource(sources)?.url === group.source
+                                ? "Default"
+                                : undefined
+                            }
+                            count={group.rows.length}
+                            action={groupAction(
+                              group,
+                              sources,
+                              inSet,
+                              onAdoptAll
+                            )}
+                            revealAction={group.key !== GROUP_DISK}
+                          />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
-                {/* The group's drawn rows and plugins, which the list places itself. */}
-                <CollapsibleContent asChild>
-                  <div className="contents">
-                    {parts.map(({ subgroup, subheader, rows: partRows }) => {
-                      const list = (
-                        <ul className="contents">
-                          {partRows.map(({ index, item }) => (
-                            <li
-                              key={item.key}
-                              ref={virtualizer.measureElement}
-                              data-index={index}
-                              aria-posinset={item.at + 1}
-                              aria-setsize={item.size}
-                              className={placedRow(item)}
-                            >
-                              <SkillRowItem
-                                row={item.row}
-                                configurations={configurations}
-                                facts={facts}
-                                selected={item.row.key === selectedKey}
-                                tags={!inSet}
-                                picked={picked.has(item.row.key)}
-                                lit={
-                                  picked.size > 0
-                                    ? picked.has(item.row.key)
-                                    : item.row.key === selectedKey
-                                }
-                                onSelect={select}
-                                onPick={pick}
-                              />
-                            </li>
-                          ))}
-                        </ul>
-                      );
-                      if (subgroup === undefined) {
-                        return <Fragment key="rows">{list}</Fragment>;
-                      }
-                      return (
-                        <Collapsible
-                          key={subgroup.key}
-                          asChild
-                          open={collapse.expanded.has(subgroup.key)}
-                          onOpenChange={() => {
-                            // Only a drawn header's toggle opens or closes the plugin.
-                            if (subheader !== undefined) {
-                              toggle(subheader.index, () => {
-                                onToggle(subgroup.key);
-                              });
-                            }
-                          }}
-                        >
-                          <section
-                            aria-label={`${subgroup.label} (${subgroup.rows.length})`}
-                            className="contents"
-                          >
-                            {subheader !== undefined && (
-                              <div
+                  )}
+                  {/* The group's drawn rows and plugins, which the list places itself. */}
+                  <CollapsibleContent asChild>
+                    <div className="contents">
+                      {parts.map(({ subgroup, subheader, rows: partRows }) => {
+                        const list = (
+                          <ul className="contents">
+                            {partRows.map(({ index, item }) => (
+                              <li
+                                key={item.key}
                                 ref={virtualizer.measureElement}
-                                data-index={subheader.index}
-                                data-rail=""
-                                className={RAIL_SUBGROUP}
+                                data-index={index}
+                                aria-posinset={item.at + 1}
+                                aria-setsize={item.size}
+                                className={placedRow(item)}
                               >
-                                <div className={RAIL_SPAN}>
-                                  <div
-                                    ref={railHeader}
-                                    className={PINNED_SUBGROUP}
-                                  >
-                                    <SectionToggle
-                                      track="skills.toggle-subgroup"
-                                      label={subgroup.label}
-                                      count={subgroup.rows.length}
-                                      detail={subgroup.marketplace}
-                                    />
+                                <SkillRowItem
+                                  row={item.row}
+                                  configurations={configurations}
+                                  facts={facts}
+                                  selected={item.row.key === selectedKey}
+                                  tags={!inSet}
+                                  picked={picked.has(item.row.key)}
+                                  lit={
+                                    picked.size > 0
+                                      ? picked.has(item.row.key)
+                                      : item.row.key === selectedKey
+                                  }
+                                  onSelect={select}
+                                  onPick={pick}
+                                />
+                              </li>
+                            ))}
+                          </ul>
+                        );
+                        if (subgroup === undefined) {
+                          return <Fragment key="rows">{list}</Fragment>;
+                        }
+                        return (
+                          <Collapsible
+                            key={subgroup.key}
+                            asChild
+                            open={collapse.expanded.has(subgroup.key)}
+                            onOpenChange={() => {
+                              // Only a drawn header's toggle opens or closes the plugin.
+                              if (subheader !== undefined) {
+                                toggle(subheader.index, () => {
+                                  onToggle(subgroup.key);
+                                });
+                              }
+                            }}
+                          >
+                            <section
+                              aria-label={`${subgroup.label} (${subgroup.rows.length})`}
+                              className="contents"
+                            >
+                              {subheader !== undefined && (
+                                <div
+                                  ref={virtualizer.measureElement}
+                                  data-index={subheader.index}
+                                  data-rail=""
+                                  className={RAIL_SUBGROUP}
+                                >
+                                  <div className={RAIL_SPAN}>
+                                    <div
+                                      ref={railHeader}
+                                      className={PINNED_SUBGROUP}
+                                    >
+                                      <SectionToggle
+                                        track="skills.toggle-subgroup"
+                                        label={subgroup.label}
+                                        count={subgroup.rows.length}
+                                        detail={subgroup.marketplace}
+                                      />
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                            )}
-                            <CollapsibleContent asChild>
-                              {list}
-                            </CollapsibleContent>
-                          </section>
-                        </Collapsible>
-                      );
-                    })}
-                  </div>
-                </CollapsibleContent>
-              </section>
-            </Collapsible>
-          ))}
-        </div>
-      )}
-    </nav>
+                              )}
+                              <CollapsibleContent asChild>
+                                {list}
+                              </CollapsibleContent>
+                            </section>
+                          </Collapsible>
+                        );
+                      })}
+                    </div>
+                  </CollapsibleContent>
+                </section>
+              </Collapsible>
+            ))}
+          </div>
+        )}
+      </nav>
+    </SkillMenu>
   );
 };
 
@@ -989,9 +1059,9 @@ export const SkillList = ({
   order,
   onOrder,
   selectedKey,
-  picked,
+  selection,
   onSelect,
-  onPick,
+  onRemoved,
   collapse,
   onToggleGroup,
   onToggle,
@@ -1009,10 +1079,11 @@ export const SkillList = ({
   order: SortOrder;
   onOrder: (order: SortOrder) => void;
   selectedKey: string | undefined;
-  /** The picked rows, by their keys. */
-  picked: ReadonlySet<string>;
+  /** The picked rows, by their keys, and the ways to pick them. */
+  selection: Selection;
   onSelect: (row: SkillRow) => void;
-  onPick: (row: SkillRow) => void;
+  /** Runs once Remove removed skills, by their keys, in the same update as the list without them. */
+  onRemoved: (gone: ReadonlySet<string>) => void;
   /** The collapsed groups and the open plugin subgroups. */
   collapse: Sections;
   /** Collapses or expands a group, by its key. */
@@ -1115,9 +1186,9 @@ export const SkillList = ({
         configurations={configurations}
         inSet={set !== undefined}
         selectedKey={selectedKey}
-        picked={picked}
+        selection={selection}
         onSelect={onSelect}
-        onPick={onPick}
+        onRemoved={onRemoved}
         collapse={collapse}
         onToggleGroup={onToggleGroup}
         onToggle={onToggle}
