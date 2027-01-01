@@ -11,7 +11,7 @@ require (
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/goccy/go-yaml v1.19.2
 	github.com/muesli/termenv v0.16.0
-	github.com/posthog/posthog-go/v2 v2.24.1
+	github.com/posthog/posthog-go/v2 v2.24.2
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/tailscale/hujson v0.0.0-20250605163823-992244df8c5a
