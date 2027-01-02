@@ -218,6 +218,7 @@ func newRoot(inv *invocation) *cobra.Command {
 	root.AddCommand(newSetCommand(inv))
 	root.AddCommand(newSourceCommand(inv))
 	root.AddCommand(newMachineCommand(inv))
+	root.AddCommand(newSyncCommand(inv))
 	root.AddCommand(newSnapshotCommand(inv))
 	root.AddCommand(newConfigCommand(inv))
 	root.AddCommand(newAgentCommand(inv))

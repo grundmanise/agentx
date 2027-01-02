@@ -268,6 +268,17 @@ export interface SnapshotSkill {
   placements: string[];
 }
 
+export interface SavedMachine {
+  id: string;
+  label: string;
+  here: boolean;
+  saved_at: string;
+  skills: number;
+  sets: number;
+  agents: string[];
+  error?: string;
+}
+
 export interface SetSkill {
   id: string;
   name: string;
@@ -739,6 +750,24 @@ export interface ImportSkillEvent extends SnapshotSkill {
   reason?: string;
 }
 
+export interface SyncEvent {
+  type: "sync";
+  schema_version: number;
+  url: string;
+  machines: SavedMachine[];
+  can_undo: boolean;
+}
+
+export interface SetupChangeEvent {
+  type: "setup_change";
+  schema_version: number;
+  kind: string;
+  name: string;
+  agent?: string;
+  action: string;
+  reason?: string;
+}
+
 export interface PublishEvent {
   type: "publish";
   schema_version: number;
@@ -871,6 +900,8 @@ export type CliEvent =
   | ConflictEvent
   | ExportEvent
   | ImportSkillEvent
+  | SyncEvent
+  | SetupChangeEvent
   | PublishEvent
   | SetEvent
   | ErrorEvent

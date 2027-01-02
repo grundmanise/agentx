@@ -142,6 +142,20 @@ export const CLI_COMMANDS: Readonly<Record<string, CliFlags>> = {
   "source read": {},
   "source remove": {},
   "source skills": {},
+  "sync apply": {
+    yes: false,
+  },
+  "sync connect": {},
+  "sync disconnect": {},
+  "sync export": {},
+  "sync import": {
+    yes: false,
+  },
+  "sync list": {},
+  "sync save": {},
+  "sync undo": {
+    yes: false,
+  },
   update: {
     check: false,
     nightly: false,

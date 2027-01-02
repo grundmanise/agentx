@@ -53,6 +53,14 @@ MACHINES
   machine                            Print this machine's id, label and agentx's paths
   machine rename <label>             Change this machine's label
   machine reset-id                   Replace this machine's id with a new random one
+  sync connect <repository>          Save this machine's setup to a private repository
+  sync save                          Save this machine's setup now
+  sync list                          List the machines that saved their setup
+  sync apply <machine>               Use the setup of another machine on this one
+  sync undo                          Go back to the setup before the last apply
+  sync export <file>                 Write this machine's setup to a file
+  sync import <file>                 Use the setup in a file on this machine
+  sync disconnect                    Stop saving this machine's setup
   snapshot save [<name>]             Save a snapshot to the library
   snapshot apply <file>              Apply a snapshot: settings, skills and placements
 
