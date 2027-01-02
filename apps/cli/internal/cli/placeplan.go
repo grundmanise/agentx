@@ -101,7 +101,7 @@ func (inv *invocation) planPlace(lib scan.LibrarySkill, detected []placeTarget, 
 		place.writes = place.word != "" || place.copy && sameTarget(p.path, lib.Path)
 		place.state, place.err = home.State(p.path)
 		if home.IsLink(place.state) && !sameTarget(p.path, lib.Path) {
-			place.writes = place.writes || force || inv.skillshareLink(p.path)
+			place.writes = place.writes || force || leadsNowhere(p.path) || inv.skillshareLink(p.path)
 		}
 		plan.places = append(plan.places, place)
 	}
