@@ -951,6 +951,70 @@ test("new skills: a count on Sources, a dot on their sources until opened, a New
   await expect(badge("lint")).toHaveCount(0);
 });
 
+test("new skills: a click on their count lists only them, Select all takes only them, and another click lists every skill", async ({
+  cli,
+  page,
+}) => {
+  const time = new Date().toISOString();
+  const arrival = (name: string) => ({
+    dir: name,
+    name,
+    source: ACME,
+    subpath: `skills/${name}`,
+    time,
+  });
+  await openSources(cli, page, {
+    ...inventory,
+    arrivals: [arrival("forms"), arrival("slides")],
+  });
+  const list = grid(page, "acme/skills");
+  const all = acmeSkills.map((s) => s.name);
+  const onlyNew = page.getByRole("button", { name: "2 new skills" });
+  await expect(onlyNew).toHaveAttribute("aria-pressed", "false");
+  await onlyNew.click();
+  await expect(onlyNew).toHaveAttribute("aria-pressed", "true");
+  expect(await skillNames(list)).toEqual(["forms", "slides"]);
+  cli.register(["skill", "add", ACME, "--name", "forms", "--name", "slides"], {
+    events: [],
+  });
+  await page.getByRole("checkbox", { name: "Select all 2" }).click();
+  await onlyNew.click();
+  expect(await skillNames(list)).toEqual(all);
+  await expect(
+    page.getByRole("checkbox", { name: "2 of 4 selected" })
+  ).toBeVisible();
+  // Another source opens with its whole list, and so does this one after it.
+  await onlyNew.click();
+  await pill(page, "me/own-skills").click();
+  await expect(row(page, "my-pdf")).toBeVisible();
+  await expect(onlyNew).toHaveCount(0);
+  await pill(page, "acme/skills").click();
+  await expect(row(page, "artifacts")).toBeVisible();
+  // A search's matches replace the filtered list until the search ends.
+  await onlyNew.click();
+  await expect(row(page, "artifacts")).toHaveCount(0);
+  const field = page.getByRole("searchbox", { name: "Search all sources" });
+  await field.fill("doc");
+  await expect.poll(() => cli.serveRequests.length).toBe(1);
+  await cli.serveEmit([
+    {
+      query: "doc",
+      request_id: lastSearch(cli).request_id,
+      results: docResults,
+      type: "search",
+    },
+  ]);
+  await expect(row(page, "docx")).toBeVisible();
+  await field.fill("");
+  await expect(row(page, "docx")).toHaveCount(0);
+  expect(await skillNames(list)).toEqual(["forms", "slides"]);
+  // The skills are added by name, as Select all covered only the new ones.
+  await bar(page).getByRole("button", { exact: true, name: "Add 2" }).click();
+  await expect
+    .poll(() => commandLines(cli))
+    .toContain(`skill add ${ACME} --name forms --name slides`);
+});
+
 test("many agents: five logos and +n, the agent picker toggles a target, two-letter monograms", async ({
   cli,
   page,
