@@ -12,6 +12,7 @@ import type {
   SearchMethodResult,
 } from "#/cli/events.gen.ts";
 import type {
+  RefreshRequest,
   RunLine,
   RunResult,
   ServeExit,
@@ -438,12 +439,15 @@ export const rpcCalls = ({
   /** Passes serve's answer to a refresh request on as the `refresh_complete` event of a child. */
   const refreshed = async (
     socket: Peer,
-    requestId: string,
+    { only, request_id: requestId }: RefreshRequest,
     onWritten: (failure?: string) => void
   ) => {
-    const answer = await socket.request(requestId, "refresh", undefined, {
-      onWritten,
-    });
+    const answer = await socket.request(
+      requestId,
+      "refresh",
+      only === undefined ? undefined : { only },
+      { onWritten }
+    );
     // A closed connection answers nothing: the next one gets the request again, as a restarted
     // child does.
     if ("closed" in answer) {
@@ -551,7 +555,7 @@ export const rpcCalls = ({
       written.put(failure === undefined ? {} : { failure });
     };
     if (r.type === "refresh") {
-      void refreshed(socket, r.request_id, onWritten);
+      void refreshed(socket, r, onWritten);
     } else if (r.type === "search") {
       void searched(socket, r.request_id, r.query, onWritten);
     } else {

@@ -60,7 +60,7 @@ const openSkills = async (cli: MockCli, page: Page, route = "/#/skills") => {
 
 let scans = 1;
 
-/** Lets `args` run, and answers the scan that follows with the sets as `after` has them. */
+/** Lets `args` run, and answers the refresh of the sets that follows with them as `after` has them. */
 const change = async (
   cli: MockCli,
   args: string[],
@@ -82,6 +82,7 @@ const change = async (
   const before = cli.serveRequests.length;
   await act();
   await expect.poll(() => cli.serveRequests.length).toBeGreaterThan(before);
+  expect(cli.serveRequests.at(-1)).toContain('"only":"sets"');
   scans += 1;
   await cli.serveEmit([
     { ...inventory, scan_counter: scans, sets: after },
