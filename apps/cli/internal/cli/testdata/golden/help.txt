@@ -31,6 +31,8 @@ SKILLS
   set delete <set>                   Delete a set and keep its skills
   set add <set> <skill>...           Add skills to a set
   set remove <set> <skill>...        Remove skills from a set
+  set disable <set>                  Take a set's skills out of every agent
+  set enable <set>                   Put a disabled set's skills back
   eval run <skill>                   Run a prompt with and without a skill
   eval list                          List the evals, the newest first
   eval show <id>                     Show an eval with the answers of its runs

@@ -15,13 +15,13 @@ import { removeFromSet } from "#/screens/skills/sets.ts";
 export const DetailSets = ({ row }: { row: SkillRow }) =>
   logicalId(row) === undefined ? null : (
     <section aria-label="Sets" className="flex flex-wrap items-center gap-1.5">
-      {row.sets.map(({ color, name }) => (
+      {row.sets.map(({ color, disabled, name }) => (
         <SetPill
           key={name}
-          size="detail"
           track="skill.open-set"
           color={color}
           name={name}
+          off={disabled}
           onClick={() => {
             openSet(name, row.key);
           }}

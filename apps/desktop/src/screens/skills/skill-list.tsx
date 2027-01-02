@@ -48,6 +48,7 @@ import { useOnNewKey } from "#/lib/new-key.ts";
 import { useNow } from "#/lib/now.ts";
 import { openSource } from "#/lib/source-route.ts";
 import { startSweep } from "#/lib/sweep.ts";
+import { cn } from "#/lib/utils.ts";
 import { AddSkillDialog } from "#/screens/skills/add-skill-dialog.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
 import { useAdoptRun } from "#/screens/skills/adopt.ts";
@@ -71,7 +72,7 @@ import {
   sizeRails,
   useRailHeader,
 } from "#/screens/skills/section-rails.ts";
-import { SetMenu } from "#/screens/skills/set-menu.tsx";
+import { SetMenu, SetSwitch } from "#/screens/skills/set-menu.tsx";
 import {
   seesUniversal,
   UNIVERSAL,
@@ -1038,9 +1039,13 @@ const Title = ({ set }: { set: SkillSet | undefined }) =>
       className="type-page-title text-text-primary m-0 -my-1 flex min-w-0 items-baseline gap-3 py-1"
     >
       <span className="self-center">
-        <SetDot color={set.color} size="lg" />
+        <SetDot color={set.color} off={set.disabled} size="lg" />
       </span>
-      <span className="truncate">{set.name}</span>
+      <span
+        className={cn("truncate", set.disabled === true && "text-set-off-text")}
+      >
+        {set.name}
+      </span>
     </h1>
   );
 
@@ -1118,7 +1123,10 @@ export const SkillList = ({
               <AddSkills />
             </>
           ) : (
-            <SetMenu set={set} />
+            <>
+              <SetSwitch key={set.name} set={set} />
+              <SetMenu set={set} />
+            </>
           )}
         </div>
       </div>

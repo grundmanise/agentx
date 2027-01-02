@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -462,6 +463,8 @@ func (inv *invocation) stagePlacement(m *home.Mutation, p placeable, t placeTarg
 		// The link another tool made into its own folder: it gives way to
 		// agentx's, or the client would keep reading that tool's copy.
 		displace = true
+	case home.IsLink(state) && leadsNowhere(placePath):
+		displace = true
 	case home.IsLink(state) && p.anyLink:
 		displace, unlink = true, true
 	case home.IsDir(state) && (p.foreignCopies || skillshare.UneditedCopy(placePath)):
@@ -734,6 +737,14 @@ func linkInto(path, dir string) bool {
 	}
 	link, dir = canonicalPath(link), canonicalPath(dir)
 	return link == dir || strings.HasPrefix(link, dir+string(filepath.Separator))
+}
+
+// leadsNowhere reports whether what the symlink at path leads to does not
+// exist. No client reads a skill through such a link, so a placement
+// replaces it.
+func leadsNowhere(path string) bool {
+	_, err := os.Stat(path)
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 // isLibraryDirectory reports whether path is a real directory, not a link,

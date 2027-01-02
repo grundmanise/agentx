@@ -291,7 +291,7 @@ The file in agentx home that holds one in-flight operation's state on the target
 _Avoid_: queue entry, outbox row
 
 **Set**:
-A named, colored group of skills the user made, of any origin: a source, a plugin or the machine itself. A skill can be in several sets. Kept in `sets.json` in agentx home, by logical asset, and on this machine alone. A skill that leaves the machine keeps its place in its sets, and one that is renamed, forked in its place, imported, published or moved takes its place with it.
+A named, colored group of skills the user made, of any origin: a source, a plugin or the machine itself. A skill can be in several sets. Kept in `sets.json` in agentx home, by logical asset, and on this machine alone. A skill that leaves the machine keeps its place in its sets, and one that is renamed, forked in its place, imported, published or moved takes its place with it. Disabling a set takes its library skills out of every configuration, and enabling it puts each back where it was.
 _Avoid_: group, label, tag, collection, bundle, profile
 
 **Eval**:

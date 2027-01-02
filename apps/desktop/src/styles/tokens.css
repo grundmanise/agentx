@@ -40,6 +40,7 @@
   --gray-800: #2c2c31;
   --gray-700: #3a3a41;
   --gray-600: #4a4a52;
+  --gray-400: #6c6c74;
   --gray-300: #8b8b93;
   --gray-250: #a0a0a8;
   --gray-200: #b4b4bb;
@@ -282,6 +283,7 @@
   --color-set-blue: var(--blue-200);
   --color-set-violet: var(--violet-200);
   --color-set-pink: var(--pink-200);
+  --color-set-off-text: var(--gray-400);
 
   /* Agent logos and toggle rows */
   --color-logo-bg: var(--white);

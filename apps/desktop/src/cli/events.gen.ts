@@ -441,6 +441,7 @@ export interface SkillSet {
   name: string;
   color: SetColor;
   skills: string[];
+  disabled?: boolean;
 }
 
 export interface Adoptable {
@@ -795,6 +796,7 @@ export interface SetEvent {
   name: string;
   color: SetColor;
   skills: SetSkill[];
+  disabled?: boolean;
 }
 
 export interface EvalAgentEvent {
