@@ -28,7 +28,7 @@ agentx eval run pdf --source acme/skills --prompt "Make an invoice"
 | `--model`, `--effort` | The model and effort. To see what you can pick, run `agentx eval agents`. |
 | `--runs` | Runs on each side, 1 to 10. The default is 3. |
 
-During an eval, your other skills, MCP servers and instructions are off on both sides. Commands the agent runs can only write in the copy and cannot use the network.
+During an eval, your other skills, MCP servers and instructions are off on both sides. One exception: if Codex keeps its sign-in in the system keychain, it still reads your own `AGENTS.md`. Commands the agent runs can only write in the copy and cannot use the network.
 
 ## See your evals
 

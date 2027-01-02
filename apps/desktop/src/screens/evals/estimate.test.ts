@@ -35,6 +35,7 @@ const past = (model: string, cost: number): EvalEvent => ({
   prompt: "Write the release notes",
   runs: 1,
   schema_version: 1,
+  selector: "release-notes",
   skill: "release-notes",
   started_at: "2026-12-30T14:02:00Z",
   type: "eval",

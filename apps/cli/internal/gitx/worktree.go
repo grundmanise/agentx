@@ -57,7 +57,7 @@ func (w *WorkTree) run(ctx context.Context, args ...string) (string, error) {
 // global is what every git over the work tree is given before its
 // subcommand, and call the environment it runs in.
 func (w *WorkTree) global() []string {
-	full := append(isolatedConfig(), "-c", "core.safecrlf=false")
+	full := append(isolatedConfig(), "-c", "core.safecrlf=false", "-c", "core.quotePath=false")
 	if w.excludesFile != "" {
 		full = append(full, "-c", "core.excludesFile="+w.excludesFile)
 	}

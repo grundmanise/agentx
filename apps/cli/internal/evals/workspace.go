@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 
 	"github.com/grundmanise/agentx/apps/cli/internal/gitx"
@@ -64,8 +65,19 @@ func Open(ctx context.Context, git *gitx.Runner, folder, dir, exclude string) (*
 	if err := appendFile(filepath.Join(w.snap, "info", "exclude"), strings.Join(agentDirs, "/\n")+"/\nnode_modules/\n"); err != nil {
 		return nil, err
 	}
+	tracked := ""
+	if w.start != "" {
+		objects, err := os.ReadFile(filepath.Join(w.base, ".git", "objects", "info", "alternates"))
+		if err != nil {
+			return nil, err
+		}
+		if err := appendFile(filepath.Join(w.snap, "objects", "info", "alternates"), string(objects)); err != nil {
+			return nil, err
+		}
+		tracked = w.start + "^{tree}"
+	}
 	var err error
-	w.tree, err = w.snapshot(ctx, w.base, func(wt *gitx.WorkTree) (string, error) { return wt.WriteTree(ctx) })
+	w.tree, err = w.snapshot(ctx, w.base, tracked, func(wt *gitx.WorkTree) (string, error) { return wt.WriteTree(ctx) })
 	return w, err
 }
 
@@ -98,7 +110,10 @@ func (w *Workspace) fill(ctx context.Context, folder string) error {
 		return err
 	}
 	// git goes on as if the tracked files of the agents were there.
-	pathspecs := append([]string{"ls-files", "-z", "--"}, w.agentPaths()...)
+	pathspecs := []string{"ls-files", "-z", "--"}
+	for _, d := range agentDirs {
+		pathspecs = append(pathspecs, ":(glob)**/"+d, ":(glob)**/"+d+"/**")
+	}
 	tracked, err := w.git.InCheckout(ctx, w.base, pathspecs...)
 	if err != nil {
 		return err
@@ -195,33 +210,76 @@ func (w *Workspace) copyEdits(ctx context.Context, top string) error {
 			if path == "" {
 				continue
 			}
-			if err := copyFile(filepath.Join(top, path), filepath.Join(w.base, path)); err != nil {
+			if err := w.copyEdit(top, path); err != nil {
 				return err
 			}
 		}
 	}
+	// The folder the agent starts in is a directory in the checkout, and may
+	// be a link in the commit.
+	if link := blocker(w.base, filepath.Join(w.sub, "file")); link != "" {
+		return os.Remove(link)
+	}
 	return nil
 }
 
-// agentPaths are the agents' directories in the base: those of the
-// repository and those of the folder in it.
-func (w *Workspace) agentPaths() []string {
-	paths := append([]string{}, agentDirs...)
-	if w.sub != "" && w.sub != "." {
-		for _, d := range agentDirs {
-			paths = append(paths, filepath.Join(w.sub, d))
+// copyEdit makes path in the base what it is in the checkout at top. A link
+// above it is followed on neither side: it may lead out of the base.
+func (w *Workspace) copyEdit(top, path string) error {
+	to, link := filepath.Join(w.base, path), blocker(w.base, path)
+	_, err := os.Lstat(filepath.Join(top, path))
+	if blocker(top, path) != "" || errors.Is(err, fs.ErrNotExist) {
+		if link != "" {
+			return nil
 		}
+		return os.RemoveAll(to)
 	}
-	return paths
-}
-
-func (w *Workspace) dropAgentDirs() error {
-	for _, p := range w.agentPaths() {
-		if err := os.RemoveAll(filepath.Join(w.base, p)); err != nil {
+	if err != nil {
+		return err
+	}
+	if link != "" {
+		if err := os.Remove(link); err != nil {
 			return err
 		}
 	}
-	return nil
+	return copyFile(filepath.Join(top, path), to)
+}
+
+// blocker is what stands in root where path needs a directory: a link or a
+// file, "" for nothing.
+func blocker(root, path string) string {
+	at := root
+	parts := strings.Split(filepath.Clean(path), string(filepath.Separator))
+	for _, part := range parts[:len(parts)-1] {
+		at = filepath.Join(at, part)
+		info, err := os.Lstat(at)
+		if err != nil {
+			return ""
+		}
+		if !info.IsDir() {
+			return at
+		}
+	}
+	return ""
+}
+
+// dropAgentDirs removes the agents' directories, wherever in the base.
+func (w *Workspace) dropAgentDirs() error {
+	return filepath.WalkDir(w.base, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		switch {
+		case slices.Contains(agentDirs, d.Name()):
+			err = os.RemoveAll(path)
+		case d.Name() != ".git":
+			return nil
+		}
+		if err == nil && d.IsDir() {
+			return fs.SkipDir
+		}
+		return err
+	})
 }
 
 // Folder is the copy of the base one run works in.
@@ -249,7 +307,7 @@ func (w *Workspace) Folder(ctx context.Context, name string) (*Folder, error) {
 // Work is what the run that said answer left in the folder.
 func (f *Folder) Work(ctx context.Context, answer string) (Work, error) {
 	work := Work{Answer: answer}
-	patch, err := f.w.snapshot(ctx, f.root, func(wt *gitx.WorkTree) (string, error) {
+	patch, err := f.w.snapshot(ctx, f.root, f.w.tree, func(wt *gitx.WorkTree) (string, error) {
 		_, patch, err := wt.DiffCached(ctx, f.w.tree)
 		return patch, err
 	})
@@ -269,13 +327,19 @@ func (f *Folder) Work(ctx context.Context, answer string) (Work, error) {
 	return work, nil
 }
 
-// snapshot records the files of dir and hands the work tree to read.
-func (w *Workspace) snapshot(ctx context.Context, dir string, read func(wt *gitx.WorkTree) (string, error)) (string, error) {
+// snapshot records the files of dir, those of the tree tracked also when git
+// ignores them, and hands the work tree to read.
+func (w *Workspace) snapshot(ctx context.Context, dir, tracked string, read func(wt *gitx.WorkTree) (string, error)) (string, error) {
 	wt, err := w.git.NewWorkTree(w.snap, dir, w.exclude)
 	if err != nil {
 		return "", err
 	}
 	defer wt.Close()
+	if tracked != "" {
+		if err := wt.Load(ctx, tracked); err != nil {
+			return "", err
+		}
+	}
 	if err := wt.AddAll(ctx); err != nil {
 		return "", err
 	}
@@ -324,8 +388,14 @@ func copyFile(from, to string) error {
 	if errors.Is(err, fs.ErrNotExist) {
 		return os.RemoveAll(to)
 	}
-	if err != nil || info.IsDir() {
-		return err // a repository in the repository is listed as a directory
+	if err != nil {
+		return err
+	}
+	if info.IsDir() { // a repository in the repository, or what was a file or a link
+		if was, err := os.Lstat(to); err == nil && !was.IsDir() {
+			return os.Remove(to)
+		}
+		return nil
 	}
 	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err

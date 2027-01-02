@@ -193,6 +193,7 @@ export const releaseNotes: EvalEvent = {
   prompt: "Write the release notes for everything merged since v1.4",
   runs: 3,
   schema_version: 10,
+  selector: "release-notes",
   skill: "release-notes",
   started_at: "2026-12-30T14:02:00Z",
   type: "eval",
@@ -217,6 +218,7 @@ export const frontendDesign: EvalEvent = {
   model: "sonnet",
   model_used: "claude-sonnet-5-6",
   prompt: "Build a pricing page with three plans",
+  selector: "frontend-design",
   skill: "frontend-design",
   source: SOURCE_URL,
   started_at: "2026-12-28T09:40:00Z",
@@ -247,6 +249,7 @@ export const review: EvalEvent = {
   confidence: 0.5,
   id: "eval-3",
   prompt: "Review the changes on this branch",
+  selector: "review",
   skill: "review",
   started_at: "2026-12-27T18:20:00Z",
   with: side(

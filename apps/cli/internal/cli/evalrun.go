@@ -105,7 +105,7 @@ func (inv *invocation) evalRun(ctx context.Context, r evalRequest) error {
 	suffix := make([]byte, 2)
 	_, _ = rand.Read(suffix)
 	e.ev = evalEvent{event: newEvent("eval"), ID: started.UTC().Format("20060102-150405") + "-" + hex.EncodeToString(suffix),
-		Skill: name, Source: url, Agent: agent.ID, Model: e.job.Model, Effort: r.effort, Prompt: r.prompt, Folder: folder,
+		Skill: name, Selector: r.skill, Source: url, Agent: agent.ID, Model: e.job.Model, Effort: r.effort, Prompt: r.prompt, Folder: folder,
 		Runs: r.runs, StartedAt: started.UTC().Format(time.RFC3339), Checks: []evalCheck{},
 		With: evalSide{Runs: []evalRun{}}, Without: evalSide{Runs: []evalRun{}}}
 	for _, text := range r.checks {
@@ -142,7 +142,15 @@ func (inv *invocation) evalFolder(arg string) (string, error) {
 	if info, err := os.Stat(folder); err != nil || !info.IsDir() {
 		return "", fail(exitNotFound, "there is no folder at "+quotedPath(folder), "")
 	}
-	if rel, err := filepath.Rel(folder, inv.dirs.User); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+	real, err := filepath.EvalSymlinks(folder)
+	if err != nil {
+		return "", err
+	}
+	user, err := filepath.EvalSymlinks(inv.dirs.User)
+	if err != nil {
+		return "", err
+	}
+	if rel, err := filepath.Rel(real, user); err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return "", fail(exitRefused, "an eval runs in a copy of one project, not of the home folder", "")
 	}
 	return folder, nil

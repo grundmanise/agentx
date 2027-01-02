@@ -73,7 +73,7 @@ const claudeTools = "Bash,Edit,Glob,Grep,NotebookEdit,Read,Skill,Task,WebFetch,W
 // claudeSettings keep the user's memory, hooks and instructions out of a run,
 // and its commands inside the folder.
 const claudeSettings = `{"autoMemoryEnabled":false,"disableAllHooks":true,` +
-	`"claudeMdExcludes":["**/CLAUDE.md","**/CLAUDE.local.md","**/.claude/rules/**"],` +
+	`"claudeMdExcludes":["**/CLAUDE.md","**/CLAUDE.local.md","**/AGENTS.md","**/.claude/rules/**"],` +
 	`"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false}}`
 
 // claudeMode is the permission mode of a run: it edits files without asking.

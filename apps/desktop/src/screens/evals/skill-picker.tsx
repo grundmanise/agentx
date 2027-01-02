@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 import { FieldButton } from "#/components/field-button.tsx";
 import { SearchIcon } from "#/components/icons/search.tsx";
@@ -30,25 +30,29 @@ const SkillOption = ({
   skill: EvalSkill;
   picked: boolean;
   onPick: () => void;
-}) => (
-  <li className="rounded-popover-row hover:bg-popover-row-hover relative flex items-center gap-3 px-2.5 py-2">
-    <span className="flex min-w-0 flex-1 flex-col">
-      <RowButton
-        name={skill.name}
-        current={picked}
-        ring
-        onClick={onPick}
-        track="evals.skill-pick"
-      />
-      <span className="type-secondary text-text-muted truncate">
-        {skill.origin}
+}) => {
+  const originId = useId();
+  return (
+    <li className="rounded-popover-row hover:bg-popover-row-hover relative flex items-center gap-3 px-2.5 py-2">
+      <span className="flex min-w-0 flex-1 flex-col">
+        <RowButton
+          name={skill.name}
+          describedBy={originId}
+          current={picked}
+          ring
+          onClick={onPick}
+          track="evals.skill-pick"
+        />
+        <span id={originId} className="type-secondary text-text-muted truncate">
+          {skill.origin}
+        </span>
       </span>
-    </span>
-    {skill.source !== undefined && (
-      <span className="type-secondary text-text-muted">Not installed</span>
-    )}
-  </li>
-);
+      {skill.source !== undefined && (
+        <span className="type-secondary text-text-muted">Not installed</span>
+      )}
+    </li>
+  );
+};
 
 const Options = ({
   value,

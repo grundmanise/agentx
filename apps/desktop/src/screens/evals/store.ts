@@ -75,7 +75,7 @@ export const changeDraft = (change: Partial<Draft>) => {
 
 /** Fills the form with what `result` was asked, to run it again. */
 export const againDraft = (result: EvalEvent) => {
-  const { skill, source } = result;
+  const { selector, skill, source } = result;
   changeDraft({
     agent: result.agent,
     checks: result.checks
@@ -88,8 +88,8 @@ export const againDraft = (result: EvalEvent) => {
     prompt: result.prompt,
     runs: result.runs,
     skill: {
-      arg: skill,
-      key: source === undefined ? skill : `${source} ${skill}`,
+      arg: selector,
+      key: source === undefined ? selector : `${source} ${selector}`,
       name: skill,
       origin: source === undefined ? "" : shortSource(source),
       ...(source === undefined ? {} : { source }),
@@ -108,13 +108,20 @@ export const checksOf = (text: string) =>
 export const runKey = (side: EvalSideName, run: number) => `${side} ${run}`;
 
 /** Reads the evals of this machine, newest first. */
-const loadEvals = async () => {
+const loadEvals = async (): Promise<void> => {
+  const { evals } = useEvals.getState();
   const { events, exitCode } = await agentx(["eval", "list"], {
     label: "eval list",
     sideEffect: false,
   });
-  if (exitCode === 0) {
+  if (exitCode !== 0) {
+    return;
+  }
+  // An eval that ended or was removed meanwhile may not be as this list has it.
+  if (useEvals.getState().evals === evals) {
     useEvals.setState({ evals: events.filter((e) => e.type === "eval") });
+  } else {
+    await loadEvals();
   }
 };
 

@@ -66,7 +66,7 @@ test("runs an eval of a skill that is not installed, with the runs picked on the
     [
       "eval",
       "run",
-      "frontend-design",
+      "skills/frontend-design",
       `--source=${SOURCE_URL}`,
       "--prompt=Build a pricing page with three plans",
       "--check=Shows three plans",

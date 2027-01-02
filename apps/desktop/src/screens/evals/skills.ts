@@ -54,7 +54,7 @@ export const sourceSkills = (
             )
         )
         .map((skill) => ({
-          arg: skill.name,
+          arg: skill.subpath === "" ? skill.name : skill.subpath,
           key: `${id}/${skill.subpath}`,
           name: skill.name,
           origin: shortSource(url),

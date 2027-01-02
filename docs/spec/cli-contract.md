@@ -396,6 +396,7 @@ A step is reported when it ends rather than when it starts, so that `current` is
 |---|---|---|
 | `id` | string | the eval's id |
 | `skill`, `source` | string | the skill's name, and the URL of its source when `--source` named one |
+| `selector` | string | the skill as `eval run` was given it: its name, `<plugin>:<skill>`, or its folder in the source |
 | `agent`, `model`, `effort` | string | what ran, as asked for; `""` for the agent's own model or the model's own effort |
 | `model_used` | string | the model as the agent names it, `""` when it does not |
 | `prompt`, `folder` | string | the prompt, and the folder the runs got a copy of, `""` for an empty one |

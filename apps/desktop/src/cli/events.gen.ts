@@ -820,6 +820,7 @@ export interface EvalEvent {
   schema_version: number;
   id: string;
   skill: string;
+  selector: string;
   source?: string;
   agent: string;
   model: string;

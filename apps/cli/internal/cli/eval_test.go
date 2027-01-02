@@ -144,6 +144,10 @@ func TestEvalRefusals(t *testing.T) {
 	h, _ := evalHarness(t, "#!/bin/sh\ncat > /dev/null\n"+`echo '{"type":"result","is_error":true,"result":"Not logged in"}'`+"\n")
 	h.addLibrarySkill(t, "notes")
 	h.env["PATH"] = strings.Split(h.env["PATH"], ":")[0] + ":/usr/bin:/bin"
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(h.home, link); err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -154,6 +158,7 @@ func TestEvalRefusals(t *testing.T) {
 		{"too many runs", []string{"notes", "--prompt", "p", "--runs", "11"}, exitUsage, "1 to 10"},
 		{"an agent with no tool here", []string{"notes", "--prompt", "p", "--agent", "codex"}, exitNotFound, "Codex has no command line tool"},
 		{"the home folder", []string{"notes", "--prompt", "p", "--folder", h.home}, exitRefused, "home folder"},
+		{"a link to the home folder", []string{"notes", "--prompt", "p", "--folder", link}, exitRefused, "home folder"},
 		{"an agent that is not signed in", []string{"notes", "--prompt", "p", "--check", "c", "--runs", "1"}, exitRefused, "Not logged in"},
 	} {
 		out := h.run(append([]string{"eval", "run"}, tc.args...)...)

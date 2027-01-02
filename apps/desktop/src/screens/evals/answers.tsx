@@ -58,12 +58,18 @@ const Answer = ({
         <div className="bg-code-bg border-card-border type-secondary text-text-body max-h-code overflow-auto border-y px-4 py-3 wrap-anywhere whitespace-pre-wrap select-text">
           {run?.answer ?? ""}
         </div>
-        {patchFiles(run?.diff ?? "").map(({ path, patch }) => (
+        {patchFiles(run?.diff ?? "").map(({ path, patch, note }) => (
           <div key={path} className="border-card-border flex flex-col border-b">
             <span className="type-technical-sm text-text-secondary px-4 py-2 wrap-anywhere">
               {path}
             </span>
-            <CodePane path={path} label={`${title}: ${path}`} patch={patch} />
+            {note === undefined ? (
+              <CodePane path={path} label={`${title}: ${path}`} patch={patch} />
+            ) : (
+              <span className="type-secondary text-text-muted px-4 pb-3">
+                {note}
+              </span>
+            )}
           </div>
         ))}
       </>

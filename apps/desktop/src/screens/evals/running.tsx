@@ -16,7 +16,7 @@ import type { RunningEval } from "#/screens/evals/store.ts";
 
 const RunState = ({ run }: { run: EvalRunEvent | undefined }) => {
   if (run === undefined) {
-    return <span className="text-text-disabled">Waiting</span>;
+    return <span className="text-text-muted">Waiting</span>;
   }
   switch (run.state) {
     case "running": {

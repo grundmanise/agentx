@@ -70,6 +70,7 @@ type evalEvent struct {
 	event
 	ID        string      `json:"id"`
 	Skill     string      `json:"skill"`
+	Selector  string      `json:"selector"`         // the skill as it was named to eval run
 	Source    string      `json:"source,omitempty"` // the source of a skill that is not installed
 	Agent     string      `json:"agent"`
 	Model     string      `json:"model"`      // as asked for; empty for the agent's own
