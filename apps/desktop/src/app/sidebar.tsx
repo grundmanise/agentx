@@ -38,8 +38,8 @@ const MachineLabel = () => {
  * One screen's nav item, active on its own routes. A nested screen has a path of its own, outside
  * its parent's, so Skills is active on a skill and on Update review, and Sources alone on its page;
  * a set has an item of its own, active in place of Skills while the set is open. The item goes back
- * to the route its screen last showed, such as the skill selected there; Skills, while a set is
- * open, to every skill.
+ * to the route its screen last showed, such as the skill selected there; Skills always to every
+ * skill, never to a set.
  */
 const NavItem = ({
   screen: { icon: ScreenIcon, label, path, track },

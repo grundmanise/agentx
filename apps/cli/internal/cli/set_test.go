@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -115,6 +116,7 @@ func TestSetRefusals(t *testing.T) {
 	h.mustRun("skill", "add", s.url, "--name", "alpha")
 	h.mustRun("set", "create", "Writing")
 	h.mustRun("set", "create", "Archive")
+	h.mustRun("set", "create", "Plugins", "formatter:format")
 	path := filepath.Join(h.agentx, "sets.json")
 	before := fileBody(t, path)
 	for _, c := range []struct {
@@ -130,6 +132,7 @@ func TestSetRefusals(t *testing.T) {
 		{"a set that is not there", []string{"add", "Zzz", "alpha"}, 5, `there is no set called "Zzz"`},
 		{"a name that is taken", []string{"create", "WRITING"}, 6, `there is a set called "Writing" already`},
 		{"a rename to a name that is taken", []string{"edit", "Archive", "--name", "writing"}, 6, `there is a set called "Writing" already`},
+		{"a set with no library skill, to disable", []string{"disable", "Plugins"}, 6, "Plugins holds no skill of the library, so there is nothing to disable"},
 		{"an unknown color", []string{"create", "New", "--color", "mauve"}, 1, `unknown color "mauve"`},
 		{"an edit of nothing", []string{"edit", "Writing"}, 1, "give the set a new --name, a new --color or both"},
 	} {
@@ -267,4 +270,179 @@ func TestSetsFollowASkillToItsSource(t *testing.T) {
 			equal(t, sk.Name+": origin", sk.Origin.Kind, scan.OriginSource)
 		}
 	}
+}
+
+// placedNow is where each skill of names is placed, as "<name>: <mode>
+// <configuration>...", a skill placed nowhere as "<name>:".
+func placedNow(t *testing.T, h *harness, names ...string) string {
+	t.Helper()
+	var now []string
+	for _, name := range names {
+		line := name + ":"
+		for _, p := range h.listed(name)["placements"].([]any) {
+			p := p.(map[string]any)
+			if p["mode"] != modeUniversal || p["configuration"] == "universal" {
+				line += fmt.Sprintf(" %s %s", p["kind"], p["configuration"])
+			}
+		}
+		now = append(now, line)
+	}
+	return strings.Join(now, ", ")
+}
+
+// TestSetDisableAndEnable: disabling a set takes its library skills out of
+// every configuration, and enabling it puts each back where it was, as the
+// copy or the symlink it was, but for a configuration that left the machine
+// meanwhile. A skill two disabled sets hold is back once either is enabled,
+// one placed nowhere stays so, and a copy with edits is kept.
+func TestSetDisableAndEnable(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	pluginHome(t, h)
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--name", "beta")
+	h.mustRun("skill", "remove", "beta", "--from", "universal", "--from", "cortex")
+	h.mustRun("skill", "place", "beta", "--to", "cortex", "--copy")
+	h.mustRun("skill", "new", "gamma", "--description", "Third")
+	for _, id := range []string{"claude-code", "cortex", "universal"} {
+		h.mustRun("skill", "remove", "gamma", "--from", id)
+	}
+	h.mustRun("set", "create", "Writing", "alpha", "beta", "gamma", "formatter:format")
+	h.mustRun("set", "create", "Other", "beta")
+	placed := placedNow(t, h, "alpha", "beta", "gamma")
+	equal(t, "before", placed, "alpha: symlink claude-code symlink cortex symlink universal, beta: symlink claude-code copy cortex, gamma:")
+
+	out := h.mustRun("--json", "set", "disable", "writing")
+	equal(t, "the set event", h.one(out.stdout, "set")["disabled"], any(true))
+	contains(t, "the plugin's skill", out.stderr, "format stays enabled: only skills in the library can be disabled")
+	equal(t, "disabled", placedNow(t, h, "alpha", "beta", "gamma"), "alpha:, beta:, gamma:")
+	equal(t, "the inventory", scanned(t, h).Sets[1].Disabled, true)
+	contains(t, "the list", h.mustRun("set", "list").stdout, "4 skills, disabled")
+
+	contains(t, "disable the other", h.mustRun("set", "disable", "Other").stdout, "disabled Other: 0 skills")
+	contains(t, "enable the other", h.mustRun("set", "enable", "Other").stdout, "enabled Other: 1 skill")
+	contains(t, "enable", h.mustRun("set", "enable", "Writing").stdout, "enabled Writing: 1 skill")
+	equal(t, "enabled", placedNow(t, h, "alpha", "beta", "gamma"), placed)
+	equal(t, "the inventory", scanned(t, h).Sets[1].Disabled, false)
+
+	edited := filepath.Join(h.home, ".snowflake", "cortex", "skills", "beta")
+	writeFile(t, filepath.Join(edited, "notes.md"), "mine")
+	contains(t, "a copy with edits", h.mustRun("set", "disable", "Writing").stderr, "cortex's copy of beta is different from the library, so it was kept")
+	equal(t, "a copy with edits stays", fileBody(t, filepath.Join(edited, "notes.md")), "mine")
+
+	if err := os.RemoveAll(filepath.Join(h.home, ".snowflake")); err != nil {
+		t.Fatal(err)
+	}
+	h.mustRun("set", "enable", "Writing")
+	equal(t, "without cortex", placedNow(t, h, "alpha", "beta"), "alpha: symlink claude-code symlink universal, beta: symlink claude-code")
+	if _, err := os.Stat(filepath.Join(h.home, ".snowflake")); !os.IsNotExist(err) {
+		t.Errorf("the directory of a configuration that left was made again: %v", err)
+	}
+}
+
+// TestSetEnableWithNoAgentLeft: a skill whose configurations have all left
+// the machine stays disabled, and is back once one of them is.
+func TestSetEnableWithNoAgentLeft(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "cortex")
+	h.mustRun("set", "create", "Writing", "alpha")
+	h.mustRun("set", "disable", "Writing")
+	cortex, away := filepath.Join(h.home, ".snowflake"), filepath.Join(h.home, "away")
+	if err := os.Rename(cortex, away); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, "no agent left", h.mustRun("set", "enable", "Writing").stderr, "alpha stays disabled: no agent it was in is on this machine")
+	if err := os.Rename(away, cortex); err != nil {
+		t.Fatal(err)
+	}
+	h.mustRun("set", "enable", "Writing")
+	equal(t, "once it is back", placedNow(t, h, "alpha"), "alpha: symlink cortex")
+}
+
+// TestSetDisableKeepsTheLibrary: a configuration whose skills directory has
+// become a link to the library holds the skill itself, whatever copy the
+// settings record there, so disabling a set takes nothing out of it.
+func TestSetDisableKeepsTheLibrary(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "cortex", "--copy")
+	h.mustRun("set", "create", "Writing", "alpha")
+	skills := filepath.Join(h.home, ".snowflake", "cortex", "skills")
+	if err := os.RemoveAll(skills); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(h.library, skills); err != nil {
+		t.Fatal(err)
+	}
+	edited := filepath.Join(h.library, "alpha", "notes.md")
+	writeFile(t, edited, "mine")
+	contains(t, "disable", h.mustRun("set", "disable", "Writing").stderr, "is the library's own folder of alpha and was kept; cortex still sees it")
+	equal(t, "the edit", fileBody(t, edited), "mine")
+}
+
+// TestSetEnableInPart: a configuration that could not take a skill back is
+// tried again by a later run, and disabling the set meanwhile forgets none
+// of the others.
+func TestSetEnableInPart(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code", "--to", "cortex")
+	h.mustRun("set", "create", "Writing", "alpha")
+	placed := placedNow(t, h, "alpha")
+	h.mustRun("set", "disable", "Writing")
+	blocked := filepath.Join(h.home, ".claude", "skills", "alpha")
+	if err := os.Mkdir(blocked, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(blocked, "SKILL.md"), "another skill")
+	h.mustRun("set", "enable", "Writing")
+	if err := os.RemoveAll(blocked); err != nil {
+		t.Fatal(err)
+	}
+	equal(t, "in part", placedNow(t, h, "alpha"), "alpha: symlink cortex")
+
+	h.mustRun("set", "disable", "Writing")
+	h.mustRun("set", "enable", "Writing")
+	equal(t, "disabled and enabled", placedNow(t, h, "alpha"), placed)
+}
+
+// TestSetEnableInASharedDirectory: configurations that share a skills
+// directory share one copy, and each keeps it as its own.
+func TestSetEnableInASharedDirectory(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	claude := filepath.Join(h.home, ".claude", "skills")
+	cortex := filepath.Join(h.home, ".snowflake", "cortex", "skills")
+	if err := os.MkdirAll(claude, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(cortex); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(claude, cortex); err != nil {
+		t.Fatal(err)
+	}
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--to", "claude-code", "--to", "cortex", "--copy")
+	h.mustRun("set", "create", "Writing", "alpha")
+	settings := filepath.Join(h.agentx, "settings.json")
+	before := fileBody(t, settings)
+	h.mustRun("set", "disable", "Writing")
+	h.mustRun("set", "enable", "Writing")
+	equal(t, "the settings", fileBody(t, settings), before)
+}
+
+// TestSetCreateDisabled: a set made disabled takes nothing out, and enabling
+// it puts back what an earlier one of its skills took out.
+func TestSetCreateDisabled(t *testing.T) {
+	t.Parallel()
+	h, s := installHarness(t)
+	h.mustRun("skill", "add", s.url, "--name", "alpha", "--name", "beta", "--to", "cortex")
+	h.mustRun("set", "create", "Writing", "alpha")
+	h.mustRun("set", "disable", "Writing")
+	h.mustRun("set", "delete", "Writing")
+	out := h.mustRun("--json", "set", "create", "Writing", "alpha", "beta", "--disabled")
+	equal(t, "the set event", h.one(out.stdout, "set")["disabled"], any(true))
+	equal(t, "made", placedNow(t, h, "alpha", "beta"), "alpha:, beta: symlink cortex")
+	h.mustRun("set", "enable", "Writing")
+	equal(t, "enabled", placedNow(t, h, "alpha", "beta"), "alpha: symlink cortex, beta: symlink cortex")
 }
