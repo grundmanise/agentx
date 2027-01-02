@@ -144,7 +144,8 @@ jobs:
             ci=$(ci_run "$sha")
             case $ci in
               "success "*) ;;
-              " "*) skip "CI has not finished on $short, the head of main" ;;
+              # A newer commit on main cancels the run of the one before it.
+              " "* | "cancelled "*) skip "CI has not finished on $short, the head of main" ;;
               *)
                 echo "blocked_by=${ci#* }" >> "$GITHUB_OUTPUT"
                 echo "sha=$sha" >> "$GITHUB_OUTPUT"
@@ -748,10 +749,12 @@ jobs:
       ${{ !cancelled() && (needs.plan.outputs.blocked_by != ''
       || contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions: {}
     steps:
       # The scheduled checks find the same commit held back every 30 minutes, so the cache remembers
-      # the commit once its alert is posted.
+      # the commit once its alert is posted. Lookup only: other jobs on main can write the cache, so
+      # nothing from it is unpacked next to the webhook.
       - name: Look for an earlier alert
         id: alerted
         if: needs.plan.outputs.blocked_by != ''
@@ -759,6 +762,7 @@ jobs:
         with:
           path: alerted
           key: nightly-blocked-${{ needs.plan.outputs.sha }}
+          lookup-only: true
 
       - name: Post the alert
         if: steps.alerted.outputs.cache-hit != 'true'
