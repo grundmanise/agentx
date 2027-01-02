@@ -666,6 +666,25 @@ func TestSkillUpdateAllRefreshesEachSkillsCopies(t *testing.T) {
 		"  beta   "+moved["beta"]+"  1 copy placement refreshed, 1 placement skipped\n")
 }
 
+// TestSkillUpdateOfACopyThatIsTheLibrary: where Cortex Code's skills
+// directory has become a link to the library, the copy the settings record
+// there is the library directory, and the update replaces it once.
+func TestSkillUpdateOfACopyThatIsTheLibrary(t *testing.T) {
+	t.Parallel()
+	h, s, _ := updateHarness(t)
+	skills := filepath.Join(h.home, ".snowflake/cortex", "skills")
+	remove(t, skills)
+	link(t, h.library, skills)
+	newVersion(t, s)
+	want := secondTree(t, s)
+	h.mustRun("skill", "check-updates")
+
+	out := h.mustRun("skill", "update", "alpha")
+	sameTree(t, "the library directory", libraryTree(t, filepath.Join(h.library, "alpha")), want)
+	contains(t, "the text", out.stdout, ", 1 copy placement refreshed")
+	equal(t, "journals", journalCount(t, h), 0)
+}
+
 // TestSkillUpdateSkipsACopyItCannotRead: a copy placement this machine
 // cannot read whole can be judged neither unchanged nor edited, so the
 // update leaves it as it is, counts it as skipped and names it with the
