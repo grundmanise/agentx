@@ -4,22 +4,23 @@ import type { SetColor } from "#/cli/events.gen.ts";
 import { CloseIcon } from "#/components/icons/close.tsx";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
+import { cn } from "#/lib/utils.ts";
 
 const dotVariants = cva("rounded-set-dot block flex-none", {
   variants: {
     color: {
-      amber: "bg-set-amber",
-      blue: "bg-set-blue",
-      green: "bg-set-green",
-      lime: "bg-set-lime",
-      orange: "bg-set-orange",
-      pink: "bg-set-pink",
-      red: "bg-set-red",
-      sky: "bg-set-sky",
-      teal: "bg-set-teal",
-      violet: "bg-set-violet",
+      amber: "text-set-amber",
+      blue: "text-set-blue",
+      green: "text-set-green",
+      lime: "text-set-lime",
+      orange: "text-set-orange",
+      pink: "text-set-pink",
+      red: "text-set-red",
+      sky: "text-set-sky",
+      teal: "text-set-teal",
+      violet: "text-set-violet",
     } satisfies Record<SetColor, string>,
-    off: { false: "", true: "border-text-disabled border" },
+    off: { false: "bg-current", true: "border border-current" },
     size: { lg: "size-3", md: "size-2", sm: "size-1.5" },
   },
 });
@@ -31,16 +32,11 @@ export const SetDot = ({
   size,
 }: {
   color: SetColor;
-  /** Whether the set is disabled: a grey ring in place of the colour. */
+  /** Whether the set is disabled: only the ring of the dot is left. */
   off?: boolean;
   /** 6px in a pill, 8 in the sidebar and a picker, 12 as a swatch or by a title. */
   size: "sm" | "md" | "lg";
-}) => (
-  <span
-    aria-hidden
-    className={dotVariants({ color: off ? undefined : color, off, size })}
-  />
-);
+}) => <span aria-hidden className={dotVariants({ color, off, size })} />;
 
 const pillVariants = cva(
   "rounded-pill bg-pill-neutral-bg hover:bg-pill-neutral-hover type-row-desc text-pill-neutral-text group/pill relative flex min-w-0",
@@ -63,6 +59,7 @@ const pillVariants = cva(
 export const SetPill = ({
   color,
   name,
+  off = false,
   size,
   onClick,
   onRemove,
@@ -70,6 +67,8 @@ export const SetPill = ({
 }: Tracked & {
   color: SetColor;
   name: string;
+  /** Whether the set is disabled: its dot is a ring and its name is in `text.disabled`. */
+  off?: boolean;
   /** 20px high on a row, 22 in the detail header, as every pill. */
   size: "row" | "detail";
   onClick: () => void;
@@ -80,12 +79,14 @@ export const SetPill = ({
       type="button"
       {...trackAttribute(track)}
       aria-label={`Open set ${name}`}
-      title={name}
+      title={off ? `${name}, disabled` : name}
       onClick={onClick}
       className="rounded-pill flex min-w-0 items-center gap-1.5 px-2"
     >
-      <SetDot color={color} size="sm" />
-      <span className="truncate">{name}</span>
+      <SetDot color={color} off={off} size="sm" />
+      <span className={cn("truncate", off && "text-text-disabled")}>
+        {name}
+      </span>
     </button>
     {onRemove && (
       <button

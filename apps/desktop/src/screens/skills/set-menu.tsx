@@ -236,12 +236,15 @@ export const SetContextMenu = ({
 export const SetColorMenu = ({
   color,
   disabled,
+  off,
   open,
   onOpenChange,
   onPick,
 }: {
   color: SetColor;
   disabled: boolean;
+  /** Whether the set is disabled. */
+  off: boolean | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPick: (color: SetColor) => void;
@@ -256,7 +259,7 @@ export const SetColorMenu = ({
         title="Color"
         disabled={disabled}
       >
-        <SetDot color={color} size="md" />
+        <SetDot color={color} off={off} size="md" />
       </Button>
     </DropdownMenuTrigger>
     <DropdownMenuContent

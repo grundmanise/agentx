@@ -398,6 +398,7 @@ test("Undo makes a deleted set that was disabled again, disabled", async ({
   await expect(setItem(page, "Writing")).toHaveAccessibleDescription(
     "Disabled"
   );
+  await expect(list(page).getByTitle("Writing, disabled")).toBeVisible();
 });
 
 test("a set is renamed by a double click on it in the sidebar", async ({

@@ -32,7 +32,7 @@ import { usePending } from "#/store/runner.ts";
  * once and is saved with the name.
  */
 const SetNameField = ({
-  set: { color, name },
+  set: { color, disabled, name },
   pending,
 }: {
   set: SkillSet;
@@ -46,6 +46,7 @@ const SetNameField = ({
         <SetColorMenu
           color={picked ?? color}
           disabled={pending}
+          off={disabled}
           open={picking}
           onOpenChange={setPicking}
           onPick={setPicked}

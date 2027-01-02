@@ -17,6 +17,7 @@ import {
   PopoverTrigger,
 } from "#/components/ui/popover.tsx";
 import { isComposing } from "#/lib/composing.ts";
+import { cn } from "#/lib/utils.ts";
 import type { SkillRow } from "#/screens/skills/projection.ts";
 import {
   addToSet,
@@ -47,8 +48,13 @@ const SetOption = ({
     pending={usePending(setLabel(set.name))}
     onChange={onChange}
   >
-    <SetDot color={set.color} size="md" />
-    <span className="type-secondary text-text-primary min-w-0 truncate">
+    <SetDot color={set.color} off={set.disabled} size="md" />
+    <span
+      className={cn(
+        "type-secondary text-text-primary min-w-0 truncate",
+        set.disabled === true && "text-text-disabled"
+      )}
+    >
       {set.name}
     </span>
   </CheckOption>

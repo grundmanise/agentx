@@ -45,6 +45,7 @@ import { formatAgo } from "#/lib/dates.ts";
 import { useOnNewKey } from "#/lib/new-key.ts";
 import { useNow } from "#/lib/now.ts";
 import { openSource } from "#/lib/source-route.ts";
+import { cn } from "#/lib/utils.ts";
 import { AddSkillDialog } from "#/screens/skills/add-skill-dialog.tsx";
 import { AdoptDialog } from "#/screens/skills/adopt-dialog.tsx";
 import { useAdoptRun } from "#/screens/skills/adopt.ts";
@@ -968,9 +969,16 @@ const Title = ({ set }: { set: SkillSet | undefined }) =>
       className="type-page-title text-text-primary m-0 -my-1 flex min-w-0 items-baseline gap-3 py-1"
     >
       <span className="self-center">
-        <SetDot color={set.color} size="lg" />
+        <SetDot color={set.color} off={set.disabled} size="lg" />
       </span>
-      <span className="truncate">{set.name}</span>
+      <span
+        className={cn(
+          "truncate",
+          set.disabled === true && "text-text-disabled"
+        )}
+      >
+        {set.name}
+      </span>
     </h1>
   );
 
