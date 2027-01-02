@@ -3,7 +3,7 @@
 // tag, its full URL with its pin beneath, which opens the repository in the browser, Refresh and
 // Remove, a menu that makes a writable source the Default, and a strip of facts from the inventory
 // and its listing. The name, the URL and the facts' values are selectable.
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 
 import type { Source } from "#/cli/events.gen.ts";
 import { MoreIcon } from "#/components/icons/more.tsx";
@@ -19,10 +19,11 @@ import {
   DropdownMenuTrigger,
 } from "#/components/ui/dropdown-menu.tsx";
 import { Spinner } from "#/components/ui/spinner.tsx";
+import { Toggle } from "#/components/ui/toggle.tsx";
 import { openInBrowser } from "#/lib/open-url.ts";
 import { cn } from "#/lib/utils.ts";
 import { shortId, shortSource } from "#/screens/skills/projection.ts";
-import { fetchedFact, webUrl } from "#/screens/sources/projection.ts";
+import { count, fetchedFact, webUrl } from "#/screens/sources/projection.ts";
 
 /** The source as `source add` takes it: its URL, with `#<pin>` when pinned. */
 const fullSource = (source: Source) =>
@@ -35,9 +36,12 @@ const Fact = ({
   label,
   value,
   attention = false,
+  end,
 }: {
   label: string;
   value: string;
+  /** What follows the value, on its line. */
+  end?: ReactNode;
   /** The value needs a look, in `tone.attention.fg`: a source never fetched. */
   attention?: boolean;
 }) => (
@@ -45,11 +49,12 @@ const Fact = ({
     <dt className="type-secondary text-source-card-fact-label">{label}</dt>
     <dd
       className={cn(
-        "type-technical-sm m-0 truncate select-text",
+        "type-technical-sm m-0 flex min-w-0 items-center gap-2",
         attention ? "text-tone-attention-fg" : "text-source-card-fact-value"
       )}
     >
-      {value}
+      <span className="min-w-0 truncate select-text">{value}</span>
+      {end}
     </dd>
   </div>
 );
@@ -123,6 +128,9 @@ const DefaultMenu = ({
 export const SourceDetail = ({
   source,
   skills,
+  newSkills,
+  onlyNew,
+  onOnlyNewChange,
   now,
   refreshing,
   onRefresh,
@@ -135,6 +143,11 @@ export const SourceDetail = ({
   source: Source;
   /** How many skills it holds, once known. */
   skills: number | undefined;
+  /** How many of them are new. */
+  newSkills: number;
+  /** The list shows only the new skills. */
+  onlyNew: boolean;
+  onOnlyNewChange: (onlyNew: boolean) => void;
   /** Date.now(), for the Fetched fact. */
   now: number;
   /** The source is being fetched again. */
@@ -212,6 +225,21 @@ export const SourceDetail = ({
       <Fact
         label="Skills"
         value={skills === undefined ? NONE : String(skills)}
+        end={
+          newSkills > 0 && (
+            <div className="-my-px flex">
+              <Toggle
+                kind="new-skills"
+                track="source-detail.new-skills"
+                aria-label={count(newSkills, "new skill")}
+                pressed={onlyNew}
+                onPressedChange={onOnlyNewChange}
+              >
+                {`${newSkills} new`}
+              </Toggle>
+            </div>
+          )
+        }
       />
       {source.default_branch !== undefined && (
         <Fact label="Branch" value={source.default_branch} />

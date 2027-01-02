@@ -27,6 +27,10 @@ const toggleVariants = cva("inline-flex shrink-0 outline-none", {
       // `logo.toggle-radius`, not `logo.radius`: a 50% radius on the stack's 48x28 box is an ellipse that cuts into the
       // logos, while the full radius is a circle around one logo and a stadium clear of the stack.
       logo: "rounded-logo-toggle ring-offset-overlay-bg aria-pressed:ring-accent-primary items-center justify-center opacity-55 ring-offset-2 aria-pressed:opacity-100 aria-pressed:ring-2",
+      // The filter on a source's new skills (DESIGN.md §6 "Sources screen"): the accent as its label,
+      // and as its fill while it is on.
+      "new-skills":
+        "rounded-pill type-pill bg-button-ghost-bg text-accent-primary hover:text-accent-primary-hover aria-pressed:bg-pill-update-bg aria-pressed:text-pill-update-text aria-pressed:hover:bg-pill-update-hover focus-visible:outline-shell-focus-ring h-5 cursor-pointer items-center px-2 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid",
       // A source pill (DESIGN.md §2.2 "Buttons", `source-pill.*`): `source-pill.bg` with its label
       // in `text.secondary`; the active one `source-pill.active-bg` and `source-pill.active-text`.
       "source-pill":
