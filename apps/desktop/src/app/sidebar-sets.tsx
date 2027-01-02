@@ -82,7 +82,7 @@ const SetItem = ({
   count: number;
   active: boolean;
 }) => {
-  const { color, name } = set;
+  const { color, disabled, name } = set;
   const drop = dropOnSet(name);
   const over = useDrag((s) => s.over === drop);
   const pending = usePending(setLabel(name));
@@ -95,12 +95,12 @@ const SetItem = ({
       track="sidebar.set"
       nested
       active={active}
-      icon={<SetDot color={color} size="md" />}
+      icon={<SetDot color={color} off={disabled} size="md" />}
       label={name}
       drop={drop}
       over={over}
-      off={set.disabled}
-      end={<NavCount n={count} pending={pending} />}
+      off={disabled}
+      end={<NavCount n={count} pending={pending} off={disabled} />}
       onDoubleClick={() => {
         startNaming({ kind: "set", name });
       }}

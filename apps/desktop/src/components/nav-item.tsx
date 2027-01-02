@@ -11,17 +11,22 @@ import { isComposing } from "#/lib/composing.ts";
 import { trackAttribute } from "#/lib/track.ts";
 import type { Tracked } from "#/lib/track.ts";
 import { useSlow } from "#/lib/use-slow.ts";
-import { cn } from "#/lib/utils.ts";
 
 const navItemVariants = cva(
   "rounded-shell-nav type-nav gap-nav-icon flex min-w-0 flex-none items-center px-2.5 text-left focus-visible:-outline-offset-2",
   {
+    compoundVariants: [
+      { active: false, className: "text-shell-nav-text", off: false },
+      { active: true, className: "text-shell-nav-active-text", off: false },
+    ],
+    defaultVariants: { off: false },
     variants: {
       active: {
-        false: "text-shell-nav-text hover:text-text-primary",
-        true: "bg-shell-nav-active-bg text-shell-nav-active-text",
+        false: "hover:text-text-primary",
+        true: "bg-shell-nav-active-bg",
       },
       nested: { false: "h-nav", true: "h-8" },
+      off: { false: "", true: "text-text-disabled" },
       // What is dragged is over the item: letting go drops it there.
       over: {
         false: "",
@@ -47,23 +52,12 @@ const NavContent = ({
   icon,
   label,
   end,
-  off = false,
-}: Pick<NavItemProps, "icon" | "label"> & {
-  end?: ReactNode;
-  off?: boolean;
-}) => (
+}: Pick<NavItemProps, "icon" | "label"> & { end?: ReactNode }) => (
   <>
-    <span
-      className={cn(
-        "flex size-4 flex-none items-center justify-center",
-        off && "opacity-row-off"
-      )}
-    >
+    <span className="flex size-4 flex-none items-center justify-center">
       {icon}
     </span>
-    <span className={cn("min-w-0 flex-1 truncate", off && "opacity-row-off")}>
-      {label}
-    </span>
+    <span className="min-w-0 flex-1 truncate">{label}</span>
     {end}
   </>
 );
@@ -85,7 +79,7 @@ export const NavLink = ({
   to: string;
   active: boolean;
   end?: ReactNode;
-  /** Whether what it opens is disabled: the icon and the label are washed out. */
+  /** Whether what it opens is disabled: its text is in `text.disabled` until it is pointed at. */
   off?: boolean;
   onDoubleClick?: () => void;
 }) => {
@@ -104,9 +98,9 @@ export const NavLink = ({
       title={off ? "Disabled" : undefined}
       data-drop={drop}
       onDoubleClick={onDoubleClick}
-      className={navItemVariants({ active, nested, over })}
+      className={navItemVariants({ active, nested, off, over })}
     >
-      <NavContent icon={icon} label={label} end={end} off={off} />
+      <NavContent icon={icon} label={label} end={end} />
     </Link>
   );
 };
@@ -133,13 +127,30 @@ export const NavButton = ({
 );
 
 /** How many of a nav item's things there are, or a `Spinner` while a slow command changes them. */
-export const NavCount = ({ n, pending }: { n: number; pending: boolean }) =>
+export const NavCount = ({
+  n,
+  pending,
+  off = false,
+}: {
+  n: number;
+  pending: boolean;
+  /** Whether the item is off, as on `NavLink`. */
+  off?: boolean;
+}) =>
   useSlow(pending) ? (
     <span className="text-text-muted flex">
       <Spinner />
     </span>
   ) : (
-    <span className="type-technical-sm text-shell-nav-count">{n}</span>
+    <span
+      className={
+        off
+          ? "type-technical-sm text-text-disabled"
+          : "type-technical-sm text-shell-nav-count"
+      }
+    >
+      {n}
+    </span>
   );
 
 /**

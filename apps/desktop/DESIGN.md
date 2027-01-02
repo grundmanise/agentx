@@ -442,7 +442,7 @@ Every text colour token reaches at least 4.5:1 (WCAG AA) on the backgrounds it i
 
 - Body text is `text.primary`–`text.muted`. `text.hint` and `text.caption` are for helper text, keys, captions, counts, meta and placeholders.
 - A caption, the title of a section or of a group, is lighter and heavier than the text under it: `type.caption` in `text.primary`, `group.label`, `subgroup.label` or `popover.caption`.
-- `gray-300` is the darkest grey for text a person needs to read. `text.disabled` and `text.faint` (`gray-600`, `gray-700`) stay below 4.5:1, so use them only for disabled controls, which WCAG exempts, and for line numbers and marks that are not content.
+- `gray-300` is the darkest grey for text a person needs to read. `text.disabled` and `text.faint` (`gray-600`, `gray-700`) stay below 4.5:1, so use them only for what is disabled, such as a control, which WCAG exempts, or a disabled set in the sidebar, and for line numbers and marks that are not content.
 - Check a new pairing before you use it, and keep it at 4.5:1 or more.
 - Never put alpha-muted text on accent fills.
 
@@ -570,7 +570,7 @@ A size or gap inside a component that no token lists uses Tailwind's spacing ste
 | `row.tag-max-width` | 130 | `max-w-row-tag` | A set on a row that shows several; one alone takes the line |
 | `row.inline-gap` | 8 | `gap-row-inline` | Name → pills → chips |
 | `row.spacing` | 2 | `gap-rows`, `pt-rows` | Between rows; `pt-rows` on a row of the Skills list, which places each row itself |
-| `row.off` | 50% | `opacity-row-off` | Opacity of a row in no agent client, of a disabled set in the sidebar, and of a disabled plugin's row on Plugins: washed out, unless the skill has an error |
+| `row.off` | 50% | `opacity-row-off` | Opacity of a row in no agent client, and of a disabled plugin's row on Plugins: washed out, unless the skill has an error |
 | `group.padding` | 4 14 8 | `pt-group-top px-group pb-group-bottom` | Group header |
 | `group.spacing` | 16 | `pt-group-spacing` | Above each group but the first, outside its pinned header |
 | `group.header-height` | 30 | `min-h-group-header`, `top-group-header` | Least height of a group header; a plugin's header pins this far down, under its group's |
@@ -958,7 +958,7 @@ A set is its dot and its name wherever it shows (`src/components/set-tag.tsx`): 
 - **On a row**, among every skill: one line of pills under the description (`pill.neutral-*`, `pill.radius`, 20 high, `type.row-desc`), at most three sets, then "+n" with the rest in its tooltip. A row in no set has no such line. Inside an open set no row shows its sets.
 - **In the detail pane**: the same pills, 22 high, between the name and the notices, each with a 10px `CloseIcon` that lies over the dot, on the pill's own fill, while the pill is pointed at or the cross has the focus, so nothing moves; it takes the skill out of the set. Then a ghost icon button as tall that opens the picker; with no set, a ghost button with a label.
 - **The picker** (`src/screens/skills/set-picker.tsx`): a popover with 8px padding, a list search field, a checkbox row per set and, for a name no set has, a row that makes it. A row whose command runs longer than `spinner.delay` ends with a `Spinner`.
-- **Disable or Enable**: a small secondary morph button before the menu's while a set is open, disabled when no agent has a library skill of the set. While its command runs longer than `spinner.delay`, the menu button beside it shows a `Spinner`, so the title keeps its width. A disabled set's dot and name in the sidebar are at `row.off`.
+- **Disable or Enable**: a small secondary morph button before the menu's while a set is open, disabled when no agent has a library skill of the set. While its command runs longer than `spinner.delay`, the menu button beside it shows a `Spinner`, so the title keeps its width. In the sidebar a disabled set's dot is a 1px ring, and the ring, the name and the count are in `text.disabled`; the name brightens when pointed at, as any nav item.
 - **The menu of a set**, under a `MoreIcon` button in the place of the Skills header's actions while the set is open, and on a right-click on the set in the sidebar: Rename, Disable set or Enable set, the ten colours as a radio group of swatches in one row, the set's ringed, and Delete in `tone.danger.fg`. Delete asks nothing, since no skill goes and the toast has Undo.
 
 **Dragging.** A row drags its skill, a picked row every picked one, and a group's or plugin's header the skills listed under it, onto a set in the sidebar or onto New set. A press is a drag once the pointer has moved 6px, so a click still selects. A label with the skill's name or the count follows the pointer, on the menu's surface, the item under it takes `shell.nav-drop-bg` and `shell.nav-drop-border`, and the list of sets scrolls while the pointer is at its top or bottom edge. Escape gives up. The screens take no pointer meanwhile, so nothing tints or opens under a drag, and a move of the pointer renders nothing but the two items the target leaves and enters. The picker does the same without dragging.

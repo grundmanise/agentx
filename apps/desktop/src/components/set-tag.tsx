@@ -19,6 +19,7 @@ const dotVariants = cva("rounded-set-dot block flex-none", {
       teal: "bg-set-teal",
       violet: "bg-set-violet",
     } satisfies Record<SetColor, string>,
+    off: { false: "", true: "border-text-disabled border" },
     size: { lg: "size-3", md: "size-2", sm: "size-1.5" },
   },
 });
@@ -26,12 +27,20 @@ const dotVariants = cva("rounded-set-dot block flex-none", {
 /** The dot in a set's colour that goes before its name wherever the name shows (DESIGN.md §6 "Sets"). */
 export const SetDot = ({
   color,
+  off = false,
   size,
 }: {
   color: SetColor;
+  /** Whether the set is disabled: a grey ring in place of the colour. */
+  off?: boolean;
   /** 6px in a pill, 8 in the sidebar and a picker, 12 as a swatch or by a title. */
   size: "sm" | "md" | "lg";
-}) => <span aria-hidden className={dotVariants({ color, size })} />;
+}) => (
+  <span
+    aria-hidden
+    className={dotVariants({ color: off ? undefined : color, off, size })}
+  />
+);
 
 const pillVariants = cva(
   "rounded-pill bg-pill-neutral-bg hover:bg-pill-neutral-hover type-row-desc text-pill-neutral-text group/pill relative flex min-w-0",
