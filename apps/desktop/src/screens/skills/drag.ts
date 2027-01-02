@@ -120,7 +120,8 @@ const drop = (target: string, rows: SkillRow[]) => {
 
 /**
  * Watches a press on something that stands for skills: once the pointer moves, `holds` says
- * which, and they are dragged until the button is let go or Escape cancels.
+ * which, and they are dragged until the button is let go or Escape cancels. `currentTarget` holds
+ * the pointer from then on, so nothing the pointer passes over is hovered.
  */
 export const startDrag = (down: Press, holds: () => Held) => {
   if (down.button !== 0 || down.pointerType === "touch") {
@@ -132,6 +133,7 @@ export const startDrag = (down: Press, holds: () => Held) => {
   }
   const listening = new AbortController();
   const { signal } = listening;
+  const { currentTarget: source, pointerId } = down;
   const from = { x: down.clientX, y: down.clientY };
   let rows: SkillRow[] | undefined;
   let at = from;
@@ -181,6 +183,7 @@ export const startDrag = (down: Press, holds: () => Held) => {
           return;
         }
         rows = taken;
+        source.setPointerCapture(pointerId);
         document.documentElement.dataset.dragging = "";
         drags += 1;
         useDrag.setState(

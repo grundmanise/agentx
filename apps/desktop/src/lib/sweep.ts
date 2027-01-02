@@ -31,7 +31,8 @@ const nearest = (list: Element, rows: DrawnRow[], y: number) => {
 
 /**
  * Watches a press on the row `from` of `list`: each time the pointer reaches another row, `onSweep`
- * takes it, with whether it is the first one, until the button is let go.
+ * takes it, with whether it is the first one, until the button is let go. `list` holds the pointer
+ * from the first one on, so nothing the pointer passes over is hovered.
  */
 export const startSweep = (
   press: Press,
@@ -64,6 +65,9 @@ export const startSweep = (
     const key = nearest(list, rows(), y);
     if (key !== undefined && key !== over) {
       over = key;
+      if (!swept) {
+        list.setPointerCapture(press.pointerId);
+      }
       onSweep(key, !swept);
       swept = true;
     }
