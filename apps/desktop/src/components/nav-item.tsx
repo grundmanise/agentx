@@ -15,12 +15,18 @@ import { useSlow } from "#/lib/use-slow.ts";
 const navItemVariants = cva(
   "rounded-shell-nav type-nav gap-nav-icon flex min-w-0 flex-none items-center px-2.5 text-left focus-visible:-outline-offset-2",
   {
+    compoundVariants: [
+      { active: false, className: "text-shell-nav-text", off: false },
+      { active: true, className: "text-shell-nav-active-text", off: false },
+    ],
+    defaultVariants: { off: false },
     variants: {
       active: {
-        false: "text-shell-nav-text hover:text-text-primary",
-        true: "bg-shell-nav-active-bg text-shell-nav-active-text",
+        false: "hover:text-text-primary",
+        true: "bg-shell-nav-active-bg",
       },
       nested: { false: "h-nav", true: "h-8" },
+      off: { false: "", true: "text-set-off-text" },
       // What is dragged is over the item: letting go drops it there.
       over: {
         false: "",
@@ -66,12 +72,15 @@ export const NavLink = ({
   nested = false,
   drop,
   over = false,
+  off = false,
   onDoubleClick,
   track,
 }: NavItemProps & {
   to: string;
   active: boolean;
   end?: ReactNode;
+  /** Whether what it opens is disabled: its text is in `set.off-text` until it is pointed at. */
+  off?: boolean;
   onDoubleClick?: () => void;
 }) => {
   const ref = useRef<HTMLAnchorElement>(null);
@@ -86,9 +95,10 @@ export const NavLink = ({
       to={to}
       {...trackAttribute(track)}
       aria-current={active ? "page" : undefined}
+      title={off ? "Disabled" : undefined}
       data-drop={drop}
       onDoubleClick={onDoubleClick}
-      className={navItemVariants({ active, nested, over })}
+      className={navItemVariants({ active, nested, off, over })}
     >
       <NavContent icon={icon} label={label} end={end} />
     </Link>
@@ -117,13 +127,30 @@ export const NavButton = ({
 );
 
 /** How many of a nav item's things there are, or a `Spinner` while a slow command changes them. */
-export const NavCount = ({ n, pending }: { n: number; pending: boolean }) =>
+export const NavCount = ({
+  n,
+  pending,
+  off = false,
+}: {
+  n: number;
+  pending: boolean;
+  /** Whether the item is off, as on `NavLink`. */
+  off?: boolean;
+}) =>
   useSlow(pending) ? (
     <span className="text-text-muted flex">
       <Spinner />
     </span>
   ) : (
-    <span className="type-technical-sm text-shell-nav-count">{n}</span>
+    <span
+      className={
+        off
+          ? "type-technical-sm text-set-off-text"
+          : "type-technical-sm text-shell-nav-count"
+      }
+    >
+      {n}
+    </span>
   );
 
 /**

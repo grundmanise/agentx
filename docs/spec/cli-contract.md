@@ -378,6 +378,7 @@ A step is reported when it ends rather than when it starts, so that `current` is
 | `name` | string | the set's name, unique ignoring case |
 | `color` | string | its color, one of the names under [Sets](#sets) |
 | `skills` | array | the skills it holds, in the order they were added, one object each, those no longer on this machine included; `[]` for an empty set. `id` is the skill's logical id, the `logical_id` of a `skill` node, and `name` the name the skill had when it was added, or when a command last gave it another id |
+| `disabled` | boolean | `true` while the set is disabled (see [Sets](#sets)); absent otherwise |
 
 `inventory`, emitted by `agentx scan`, is described under [Inventory](#inventory).
 
@@ -711,7 +712,7 @@ The event:
 | `library` | array | one object per skill directory of the library, sorted by `name`: the [`library_skill`](#event-types) event `agentx skill list` emits for it, every field and nothing else, without `type` and `schema_version`, so its `kind` is `managed` or `unmanaged` and where a skill is published to and came from are its `source` and `upstream` fields; `[]` when the library holds no skill, or when git cannot read the store, which a warning then says (see below). A managed skill whose import branch the store holds but whose library directory is gone is not listed, and so has no `state` and no `drift`: it is named in `warnings` instead, one per skill, as `agentx skill list` names it (see **Listing** under [Skills](#skills)). A skill whose skill folder is missing, one of a source included when its library entry is a symlink, is named in `warnings` and listed too, with `folder_missing` |
 | `installs` | array | when each skill last entered the library of this machine and when it last left it, as `installs.json` in agentx home holds them (see below); `[]` when the file holds none, and when it cannot be read, which a warning then says |
 | `arrivals` | array | the skills that appeared in a source after this machine added it, and when a fetch first found each, as `arrivals.json` in agentx home holds them (see below); `[]` when the file holds none, and when it cannot be read, which a warning then says |
-| `sets` | array | the user's sets, sorted by `name` ignoring case (see [Sets](#sets)): `name`, `color` and `skills`, the logical ids of the skills each holds, in the order they were added, those of skills no longer on this machine included, so a reader shows the ones it finds under `skills`; `[]` when there is none, and when `sets.json` cannot be read, which a warning then says |
+| `sets` | array | the user's sets, sorted by `name` ignoring case (see [Sets](#sets)): `name`, `color` and `skills`, the logical ids of the skills each holds, in the order they were added, those of skills no longer on this machine included, so a reader shows the ones it finds under `skills`, and `disabled`, `true` while the set is disabled and absent otherwise; `[]` when there is none, and when `sets.json` cannot be read, which a warning then says |
 | `adoptable` | array | the skills another tool installed on this machine, one object per tool and source its records name (see below); `[]` when no tool recorded one, when a record file cannot be read, which a warning then says, and when git cannot read the store, as `library` |
 | `mcp_servers` | array | the MCP server nodes, sorted by `physical_id` |
 | `plugins` | array | the plugin nodes, sorted by `physical_id`, each with its occurrences |
@@ -1324,7 +1325,16 @@ A set is a named, colored group of skills of any origin, which the user makes ([
     {
       "name": "Client work",
       "color": "blue",
-      "skills": [{ "id": "skill:5278da11...", "name": "client-brief" }]
+      "skills": [{ "id": "skill:5278da11...", "name": "client-brief" }],
+      "disabled": true
+    }
+  ],
+  "disabled_skills": [
+    {
+      "id": "skill:5278da11...",
+      "name": "client-brief",
+      "configurations": ["claude-code", "universal"],
+      "copies": ["claude-code"]
     }
   ]
 }
@@ -1336,8 +1346,16 @@ A set is a named, colored group of skills of any origin, which the user makes ([
 | `name` | trimmed, 1 to 60 characters, no control character, and unique ignoring case. It is the set's identity: every command finds a set by it, ignoring case |
 | `color` | `red`, `orange`, `amber`, `lime`, `green`, `teal`, `sky`, `blue`, `violet` or `pink`. A set made without one takes the first of these no set has, in this order, and once every one is taken each in turn |
 | `skills` | the skills in the order they were added, each by its logical id, `id`, with the `name` it had then |
+| `disabled` | `true` once `set disable` ran on the set, until `set enable` does; absent otherwise |
+| `disabled_skills` | the skills `set disable` took out of the configurations, one entry each however many sets hold it: `configurations`, the ids of those it had a placement in, and `copies`, those of them whose placement was a copy. Absent when there is none |
 
-The commands are `agentx set list`, `set create <name> [<skill>...] [--color <color>]`, `set edit <set> [--name <new>] [--color <color>]`, `set delete <set>`, `set add <set> <skill>...` and `set remove <set> <skill>...`. For `set create` and `set edit`, `--color` is the set's color wherever it stands, and not the [global flag](#invocation): `NO_COLOR` turns the output's color off there. No command touches a skill or its files.
+The commands are `agentx set list`, `set create <name> [<skill>...] [--color <color>] [--disabled]`, `set edit <set> [--name <new>] [--color <color>]`, `set delete <set>`, `set add <set> <skill>...`, `set remove <set> <skill>...`, `set disable <set>` and `set enable <set>`. For `set create` and `set edit`, `--color` is the set's color wherever it stands, and not the [global flag](#invocation): `NO_COLOR` turns the output's color off there. No command touches a skill's files, and only `set disable` and `set enable` change its placements.
+
+**Disabling a set.** `set disable` takes every placement agentx made of the set's library skills away and records in `disabled_skills` where each was, in one journaled mutation with the settings, whose `copy_mode` loses the copies it removed. The skills stay in the library. A skill another set holds too is taken out all the same. What it does not take out stays with a warning: a skill outside the library, such as a plugin's; a copy whose files differ from the library's; a directory or link agentx did not place; and the library's own directory, which a configuration whose skills directory leads to the library holds. A skill that has a record already keeps the configurations it names beside the ones it was taken out of now, so disabling a second set that holds it loses nothing. `set create --disabled` makes a set that is disabled and takes nothing out. A set with no library skill on this machine is refused, exit code 6.
+
+**Enabling a set.** `set enable` places each skill of the set that has a record in every configuration the record names, by the rules of a placement `skill add` makes, a copy where `copies` names it, and drops the record. A configuration that is no longer detected is skipped and forgotten; one whose place holds something else stays in the record, and a later `set enable` tries it again. A skill placed nowhere, since none of its configurations is left or each place holds something else, keeps its whole record and is warned of. A skill two disabled sets hold is back once either is enabled.
+
+A skill added to a disabled set stays where it is placed, and deleting a disabled set or removing a skill from it places nothing: the record stays, and any set that holds the skill puts it back, once disabled and enabled.
 
 **Naming a skill.** `<skill>` is matched against the skills a scan of the machine finds, by the first of these that names any: a logical id; a name in the library; `<plugin>:<directory>` for a plugin's skill; a directory name. One that names several skills is refused, exit code 6, `"format" names 2 skills: formatter:format, linter:format`, each by what names it alone, its logical id when `<plugin>:<directory>` does not. One that names none is exit code 5. `set remove` looks among the set's own skills first, and finds one that is no longer on this machine by its logical id or the `name` the set keeps. Every skill is found before anything is written, so a refused command changes nothing.
 

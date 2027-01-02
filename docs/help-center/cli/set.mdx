@@ -1,6 +1,6 @@
 ---
 title: "agentx set"
-description: "Group skills from any source into named, colored sets, and list, rename, recolor and delete the sets."
+description: "Group skills from any source into named, colored sets, and list, rename, recolor, disable and delete the sets."
 ---
 
 A set is a group of skills with a name and a color. Use sets to keep the skills for one kind of work together. A set holds skills from anywhere: a source, a plugin or any folder on your machine. A skill can be in several sets.
@@ -28,6 +28,8 @@ agentx set create Writing --color teal
 ```
 
 The colors are `red`, `orange`, `amber`, `lime`, `green`, `teal`, `sky`, `blue`, `violet` and `pink`.
+
+To make a set that is already disabled, add `--disabled`. Its skills stay where they are.
 
 ## Name a skill
 
@@ -76,6 +78,30 @@ agentx set edit Writing --name Documents --color blue
 ✓ renamed Writing to Documents, now blue
 ```
 
+## Disable or enable a set
+
+```sh
+agentx set disable Documents
+```
+
+```text
+✓ disabled Documents: 2 skills
+```
+
+Disabling a set takes its skills out of every agent. They stay in your library, and in their other sets. To put each skill back in the agents it was in, enable the set:
+
+```sh
+agentx set enable Documents
+```
+
+If an agent is no longer on this machine, agentx skips it.
+
+agentx warns you about what it leaves enabled:
+
+- a skill outside your library, such as a plugin's
+- a copy of a skill that you edited in an agent's folder
+- a folder or link that agentx did not place
+
 ## Delete a set
 
 ```sh
@@ -85,6 +111,8 @@ agentx set delete Documents
 ```text
 ✓ deleted Documents; its skills stay
 ```
+
+The skills of a disabled set stay disabled. To use them again, enable the set before you delete it.
 
 ## When a skill changes
 

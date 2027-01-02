@@ -326,7 +326,7 @@ func inventorySets(sets []home.Set) []scan.Set {
 		for _, sk := range s.Skills {
 			ids = append(ids, sk.ID)
 		}
-		listed = append(listed, scan.Set{Name: s.Name, Color: s.Color, Skills: ids})
+		listed = append(listed, scan.Set{Name: s.Name, Color: s.Color, Skills: ids, Disabled: s.Disabled})
 	}
 	return listed
 }
